@@ -44,7 +44,13 @@ export function TeamSettings({ client }: { client: ResearcherApi }) {
           return (
             <li key={u.email} className="flex items-center gap-2 px-3 py-2 text-sm">
               <span className="min-w-0 flex-1 truncate">
-                {u.email}
+                {u.name ? (
+                  <>
+                    {u.name} <span className="text-muted-foreground">{u.email}</span>
+                  </>
+                ) : (
+                  u.email
+                )}
                 {u.pending && !u.disabled && (
                   <span
                     className="ml-1.5 text-xs text-muted-foreground"

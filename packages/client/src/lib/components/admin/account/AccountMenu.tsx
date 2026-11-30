@@ -5,17 +5,30 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ExternalLink, KeyRound, LogIn, LogOut, Moon, ShieldAlert, Sun, Trash2, UserCircle } from "lucide-react";
+import {
+  ExternalLink,
+  KeyRound,
+  LogIn,
+  LogOut,
+  Moon,
+  Settings,
+  ShieldAlert,
+  Sun,
+  Trash2,
+  UserCircle,
+} from "lucide-react";
 import { useTheme } from "../../../context/theme";
 import { httpsUrl } from "../../../admin/format";
 import { DeleteAccountDialog } from "./DeleteAccountDialog";
 import { afterLogout } from "./afterLogout";
 
 /**
- * The user menu of the top bar: who is logged in, their API keys, light or
- * dark mode, logging in or out, and deleting the account. A login without a second factor shows
- * an orange shield, and the menu says what it is needed for and links to
- * the login provider's page to set one up (`TwoFactorNote`). `me` null: not logged in (`canLogIn`:
+ * The user menu of the top bar: who is logged in (their name, else their
+ * email address), a link to their account settings at the login provider
+ * (password, second factor, other devices), their API keys, light or dark
+ * mode, logging in or out, and deleting the account. A login without a
+ * second factor shows an orange shield, and the menu says what it is needed
+ * for and links to the login provider's page to set one up (`TwoFactorNote`). `me` null: not logged in (`canLogIn`:
  * the server has a login). `dev`: a development server without login, where
  * everyone is the development user.
  */
@@ -36,6 +49,7 @@ export function AccountMenu({
   const [deleting, setDeleting] = useState(false);
   const [theme, setTheme] = useTheme();
   const noSecondFactor = !!me && !dev && me.twoFactor.enabled && !me.twoFactor.used;
+  const accountSettings = me && !dev ? httpsUrl(me.accountUrl) : null;
 
   async function logOut() {
     afterLogout(await client.logout(), onLoggedOut);
@@ -55,14 +69,15 @@ export function AccountMenu({
           <Button variant="ghost" size="sm" className="gap-1.5 text-xs" aria-label="Account and settings">
             {noSecondFactor && <ShieldAlert className="h-4 w-4 text-ember" aria-label="No second factor" role="img" />}
             <UserCircle className="h-5 w-5" />
-            <span className="hidden max-w-48 truncate sm:inline">{me ? me.email : "Not logged in"}</span>
+            <span className="hidden max-w-48 truncate sm:inline">{me ? (me.name ?? me.email) : "Not logged in"}</span>
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" className="w-64 p-1.5">
           <div className="px-2 py-1.5 text-xs">
             {me ? (
               <>
-                <div className="truncate font-semibold">{me.email}</div>
+                {me.name && <div className="truncate font-semibold">{me.name}</div>}
+                <div className={me.name ? "truncate text-muted-foreground" : "truncate font-semibold"}>{me.email}</div>
                 <div className="text-muted-foreground">
                   {{ user: "User", researcher: "Researcher", admin: "Admin" }[me.role]}
                 </div>
@@ -92,6 +107,13 @@ export function AccountMenu({
             </div>
           </div>
           <div className="my-1 border-t border-border" />
+          {accountSettings && (
+            <Button variant="ghost" size="sm" className="w-full justify-start gap-2" asChild>
+              <a href={accountSettings} target="_blank" rel="noreferrer">
+                <Settings className="h-4 w-4" /> Account settings <ExternalLink className="ml-auto h-3 w-3" />
+              </a>
+            </Button>
+          )}
           {me && (
             <Button variant="ghost" size="sm" className="w-full justify-start gap-2" onClick={() => setKeysOpen(true)}>
               <KeyRound className="h-4 w-4" /> API keys
@@ -142,7 +164,7 @@ export function AccountMenu({
 
 /** A login without a second factor: what it is needed for, and where to set one up. */
 function TwoFactorNote({ me, onLogIn }: { me: MeResponse; onLogIn: () => void }) {
-  const setupUrl = httpsUrl(me.twoFactor.setupUrl);
+  const setupUrl = httpsUrl(me.accountUrl);
   return (
     <div role="note" className="mx-1 mb-1 rounded-md border border-ember/40 bg-ember/10 p-2 text-xs">
       <p className="flex items-center gap-1.5 font-semibold">

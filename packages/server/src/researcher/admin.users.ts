@@ -9,7 +9,7 @@ import {
   type AccountRole,
   type AdminUser,
 } from "@annotinder/contracts";
-import { and, desc, eq, isNull, like, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, isNull, like, or, sql } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { roles, sessions, users } from "../db/schema/index.js";
 import {
@@ -25,12 +25,14 @@ import {
 import { adminLogger, likeLiteral, selectUsers, type UserRow } from "../shared/adminQueries.js";
 import { listPage } from "../shared/paging.js";
 import { forgetDeletedStudy } from "../shared/studies.js";
+import { endedSession } from "../shared/sessions.js";
 import { checkSensitive } from "./auth.js";
 
 function toAdminUser({ user, ...row }: UserRow, limitRules: LimitRules): AdminUser {
   return {
     id: user.id,
     email: user.email,
+    name: user.name,
     role: row.role,
     roleVia: row.roleVia,
     registered: row.registered,
@@ -83,7 +85,9 @@ export function adminUsers(server: Server): Hono<Env> {
   app.get("/admin/users", async (c) => {
     const q = (c.req.query("q") ?? "").trim().toLowerCase();
     const rows = await selectUsers(db, issuer())
-      .where(q === "" ? undefined : like(users.email, `%${likeLiteral(q)}%`))
+      .where(
+        q === "" ? undefined : or(like(users.email, `%${likeLiteral(q)}%`), ilike(users.name, `%${likeLiteral(q)}%`)),
+      )
       .orderBy(sql`${users.lastLoginAt} DESC NULLS LAST`, desc(users.id));
     // A page of the most recently active: the admin searches for the others (or pages on)
     const page = listPage(
@@ -142,6 +146,7 @@ export function adminUsers(server: Server): Hono<Env> {
     const { confirm } = await parseJson(c, ConfirmDeletionSchema);
     const deleted = await deleteAccount(db, id, confirm);
     for (const study of deleted.studies) await forgetDeletedStudy(server, study.id);
+    void server.login?.tokens.revoke(deleted.sessions);
     await log(c, "delete user", deleted.email, {
       studies: deleted.studies.map((study) => `#${study.id} ${study.name}`),
     });
@@ -157,7 +162,7 @@ export function adminUsers(server: Server): Hono<Env> {
     }
     if (update.role) await checkAdminChange(c, id, { role: update.role });
     if (update.blocked !== undefined || update.restoreRoles) await checkAdminChange(c, id);
-    await db.transaction(async (tx) => {
+    const ended = await db.transaction(async (tx) => {
       if (update.role) await setServerRole(tx, id, update.role, c.get("researcher").email);
       // The safeguards turned their roles off: restored (their dates count from now)
       if (update.restoreRoles)
@@ -174,10 +179,12 @@ export function adminUsers(server: Server): Hono<Env> {
           .set({ blockedAt: sql`COALESCE(${users.blockedAt}, now())` })
           .where(user);
         // Blocked: their logins end now (API keys stop working too, shared/accounts.ts).
-        await tx.delete(sessions).where(eq(sessions.userId, id));
+        return tx.delete(sessions).where(eq(sessions.userId, id)).returning(endedSession);
       }
       if (update.blocked === false) await tx.update(users).set({ blockedAt: null }).where(user);
+      return [];
     });
+    void server.login?.tokens.revoke(ended);
     await log(
       c,
       update.blocked === true

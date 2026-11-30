@@ -137,7 +137,7 @@ describe("account roles", () => {
 
 describe("identities and invitations (JIT account claiming, safeguards)", () => {
   const login = (sub: string, email: string, mfa = true) =>
-    loginUser(db, { iss: "https://idp.test", sub, email, emailVerified: true, mfa }, []);
+    loginUser(db, { iss: "https://idp.test", sub, email, emailVerified: true, name: null, mfa }, []);
   const backdate = (email: string, what: "granted" | "login", months: number) =>
     what === "granted"
       ? query(
@@ -203,7 +203,14 @@ describe("identities and invitations (JIT account claiming, safeguards)", () => 
     expect(
       await loginUser(
         db,
-        { iss: "https://new-idp.test", sub: "new-sub", email: "jane@uni.nl", emailVerified: true, mfa: true },
+        {
+          iss: "https://new-idp.test",
+          sub: "new-sub",
+          email: "jane@uni.nl",
+          emailVerified: true,
+          name: null,
+          mfa: true,
+        },
         [],
       ),
     ).toMatchObject({
@@ -223,6 +230,7 @@ describe("identities and invitations (JIT account claiming, safeguards)", () => 
     expect((await call(owner, "putStudyUsers", { id: study.id }, { users })).status).toBe(204);
     expect((await call(owner, "getStudyUsers", { id: study.id })).data).toContainEqual({
       email: "coll@uni.nl",
+      name: null,
       role: "WRITE",
       pending: true,
       disabled: false,
@@ -233,6 +241,7 @@ describe("identities and invitations (JIT account claiming, safeguards)", () => 
     expect((await call(collKey, "listStudies")).data.studies.map((s: { id: number }) => s.id)).toContain(study.id);
     expect((await call(owner, "getStudyUsers", { id: study.id })).data).toContainEqual({
       email: "coll@uni.nl",
+      name: null,
       role: "WRITE",
       pending: false,
       disabled: false,

@@ -24,6 +24,7 @@ import {
 import { accountRole } from "../db/sql.js";
 import { randomToken, sha256Hex } from "./crypto.js";
 import { HttpError } from "./http.js";
+import { endedSession, type EndedSession } from "./sessions.js";
 
 // Users, their identities and roles, limits, and API keys (contracts
 // account.ts, docs/accounts.md). A user is who logs in with an identity (the
@@ -35,6 +36,8 @@ import { HttpError } from "./http.js";
 export interface User {
   id: number;
   email: string;
+  /** Their name at the provider, for display only; null: none (show the email address). */
+  name: string | null;
   role: AccountRole;
 }
 
@@ -51,8 +54,8 @@ function toApiKeyResponse(row: typeof apiKeys.$inferSelect): ApiKeyResponse {
   };
 }
 
-/** A user's id, email and account role, to select. */
-const userFields = { id: users.id, email: users.email, role: accountRole(users.id) };
+/** A user's id, email, name and account role, to select. */
+const userFields = { id: users.id, email: users.email, name: users.name, role: accountRole(users.id) };
 
 /** Registered users first, then the most recently active. */
 const mostRecentlyActive = [sql`${users.lastLoginAt} DESC NULLS LAST`, desc(users.id)];
@@ -151,13 +154,19 @@ export async function setServerRole(
     });
 }
 
-/** A login, as the provider says (oidc.ts). */
-export interface LoginIdentity {
-  iss: string;
-  sub: string;
+/** Who someone is, as the provider says (oidc.ts). */
+export interface Profile {
   email: string;
   /** The provider confirmed the address (`email_verified: true`). */
   emailVerified: boolean;
+  /** For display only. */
+  name: string | null;
+}
+
+/** A login, as the provider says (oidc.ts). */
+export interface LoginIdentity extends Profile {
+  iss: string;
+  sub: string;
   mfa: boolean;
 }
 
@@ -192,6 +201,7 @@ export async function loginUser(db: Db, login: LoginIdentity, admins: readonly s
       .set({
         email,
         emailVerified: login.emailVerified,
+        name: login.name,
         hasMfa: login.mfa,
         registeredAt: sql`COALESCE(${users.registeredAt}, now())`,
         reactivatedAt: sql`CASE WHEN ${users.lastLoginAt} < now() - interval '1 year' THEN now() ELSE ${users.reactivatedAt} END`,
@@ -205,6 +215,30 @@ export async function loginUser(db: Db, login: LoginIdentity, admins: readonly s
     // An address the provider didn't confirm names no admin, whatever AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION lets log in
     if (login.emailVerified && admins.includes(email)) await setServerRole(tx, userId, "admin", "ANNOTINDER_ADMINS");
     return (await userById(tx, userId))!;
+  });
+}
+
+/**
+ * What the session check heard from the provider (shared/sessionTokens.ts):
+ * the user's current email address, whether it confirmed it, and their
+ * name. A new address claims its shadow user as at a login, when it may
+ * (`claim`: confirmed, or `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION`). An
+ * address the provider no longer confirms doesn't end the session; it
+ * stops roles that need a verified address, and the next login.
+ */
+export async function updateProfile(
+  db: Db,
+  userId: number,
+  profile: Profile,
+  { claim }: { claim: boolean },
+): Promise<void> {
+  const email = profile.email.trim().toLowerCase();
+  await db.transaction(async (tx) => {
+    if (claim) await claimShadowUser(tx, userId, email);
+    await tx
+      .update(users)
+      .set({ email, emailVerified: profile.emailVerified, name: profile.name })
+      .where(eq(users.id, userId));
   });
 }
 
@@ -402,13 +436,14 @@ export async function accountDeletion(db: Db, userId: number): Promise<AccountDe
  * the user with their logins, sessions, roles, API keys and security log,
  * and the studies only they have a role in, with all their data. Refused
  * (409) while `accountDeletion` says something keeps the account. Returns
- * what went; the caller drops the deleted studies' runtimes.
+ * what went; the caller drops the deleted studies' runtimes and revokes the
+ * ended sessions' tokens.
  */
 export async function deleteAccount(
   db: Db,
   userId: number,
   confirm: string,
-): Promise<{ email: string; studies: { id: number; name: string }[] }> {
+): Promise<{ email: string; studies: { id: number; name: string }[]; sessions: EndedSession[] }> {
   return db.transaction(async (tx) => {
     const deletion = await accountDeletion(tx, userId);
     if (!deletion) throw new HttpError(404, "User not found");
@@ -426,8 +461,9 @@ export async function deleteAccount(
       throw new HttpError(409, "This is the server's only admin: make another user admin first", "last_admin");
     const studyIds = deletion.studies.map((study) => study.id);
     if (studyIds.length > 0) await tx.delete(studies).where(inArray(studies.id, studyIds));
+    const ended = await tx.delete(sessions).where(eq(sessions.userId, userId)).returning(endedSession);
     await tx.delete(users).where(eq(users.id, userId));
-    return { email: deletion.email, studies: deletion.studies };
+    return { email: deletion.email, studies: deletion.studies, sessions: ended };
   });
 }
 

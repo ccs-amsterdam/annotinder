@@ -12,6 +12,10 @@ under one version.
   and revoking keys needs a login with a second factor, and where to set
   one up, instead of sending you back to the login provider again and
   again. A step-up login that didn't work now says why.
+- The account menu shows your name (from the login provider) above your
+  email address, and always has an **Account settings** link to the login
+  provider's account page (password, second factor, other devices). The
+  admin's user list and a study's Team list show names too.
 
 ### For coders
 
@@ -28,9 +32,31 @@ under one version.
   provider session. Add `<ANNOTINDER_PUBLIC_URL>/` as the client's
   post-logout redirect URI (Keycloak: **Valid post logout redirect URIs**)
   before updating (`docs/hosting.md`, "Login provider").
-- The login session now keeps the login's ID token (deleted with the
-  session; a new database migration). Sessions from before the update log
-  out at AnnoTinder only.
+- **The session check** (the lab's Authentication standard): AnnoTinder now
+  asks for the scopes `openid email profile offline_access`, and keeps the
+  provider's refresh token with the session, encrypted with a key derived
+  from `ANNOTINDER_SECRET`. While a session is used, the server refreshes it
+  every 5 minutes (`OIDC_SESSION_CHECK_INTERVAL`): a session ended at the
+  provider (a user disabled, a device signed out in the account settings)
+  ends in AnnoTinder too, and the user's email address and name are
+  updated. When AnnoTinder's session ends, the token is revoked at the
+  provider. **Before updating**, on Keycloak: assign the client scopes
+  `profile` and `offline_access` to the client, set its **Client Offline
+  Session Idle** to at least 30 minutes and **Client Offline Session Max**
+  to at least 24 hours (or at least `AUTH_SESSION_IDLE` and
+  `AUTH_SESSION_MAX`), and keep `offline_access` in the realm's default
+  roles (`docs/hosting.md`, "Login provider"). A provider without
+  `offline_access`: set `OIDC_SESSION_CHECK=false` (a hardening warning
+  says so). Changing `ANNOTINDER_SECRET` now also logs researchers out.
+- The login session now keeps the latest ID token and the refresh token,
+  encrypted (deleted with the session; a new database migration, which also
+  adds the user's name). Sessions from before the update log out at
+  AnnoTinder only, and aren't checked with the provider.
+- Users have a name, from the provider's `name` claim (scope `profile`),
+  for display only: `GET /me`, the admin's user list (searchable by name)
+  and a study's users (`name`). `GET /me` and `GET /auth/options` have
+  `accountUrl` (`OIDC_ACCOUNT_URL`); `GET /me`'s `twoFactor.setupUrl` is
+  gone: use `accountUrl`.
 - Login sessions follow the lab's Authentication standard: a session ends
   after 30 minutes without activity and 24 hours after the login, instead
   of 14 days after its last use (`AUTH_SESSION_IDLE`, `AUTH_SESSION_MAX`,

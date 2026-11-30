@@ -55,6 +55,8 @@ export function me(server: Server): Hono<Env> {
       .where(and(eq(researcherRequests.userId, id), isNull(researcherRequests.decidedAt)));
     return {
       email: researcher.email,
+      name: researcher.name,
+      accountUrl: server.login?.accountUrl ?? null,
       role: researcher.accountRole,
       limits: await effectiveLimits(db, id),
       usage: await usage(db, id),
@@ -63,7 +65,6 @@ export function me(server: Server): Hono<Env> {
       twoFactor: {
         enabled: !server.insecure.disable2fa,
         used: researcher.mfa,
-        setupUrl: server.login?.accountUrl ?? null,
         adminOff: researcher.adminOff ?? false,
         freshUntil: freshUntil(server, researcher),
       },
@@ -96,6 +97,7 @@ export function me(server: Server): Hono<Env> {
     const { confirm } = await parseJson(c, ConfirmDeletionSchema);
     const deleted = await deleteAccount(db, userId(c), confirm);
     for (const study of deleted.studies) await forgetDeletedStudy(server, study.id);
+    void server.login?.tokens.revoke(deleted.sessions);
     deleteCookie(c, SESSION_COOKIE, { path: "/" });
     return c.body(null, 204);
   });

@@ -37,15 +37,26 @@ export function UsersTab({ server, migrating }: { server: ServerApi; migrating: 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Input className="max-w-xs" placeholder="Search by email" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Input
+          className="max-w-xs"
+          placeholder="Search by name or email"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
         <AddUser server={server} plans={plans.data ?? []} />
       </div>
       <ErrorLine error={update.error ?? withdraw.error} />
-      <Table head={["Email", "Role", "Plan", "Limits", "Studies", "Last login", ""]}>
+      <Table head={["User", "Role", "Plan", "Limits", "Studies", "Last login", ""]}>
         {(users.data ?? []).map((u) => (
           <tr key={u.id} className={`border-b last:border-0 ${u.blockedAt ? "opacity-60" : ""}`}>
             <td className="p-2">
-              {u.email}
+              {u.name ? (
+                <>
+                  {u.name} <span className="text-muted-foreground">{u.email}</span>
+                </>
+              ) : (
+                u.email
+              )}
               {u.blockedAt && <span className="ml-1.5 text-xs text-destructive">blocked</span>}
               <UserStatus
                 user={u}

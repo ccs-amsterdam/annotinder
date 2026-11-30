@@ -98,3 +98,6 @@ The top of the page lists what weakens security:
   provider and `OIDC_MFA_CLAIM`;
 - a **move to another login provider** (`OIDC_PREVIOUS_*`): users not yet
   linked, and when to remove the old settings.
+- **No session check** (`OIDC_SESSION_CHECK=false`): someone disabled at the
+  login provider stays logged in here until their session expires; block
+  them here to end it at once.

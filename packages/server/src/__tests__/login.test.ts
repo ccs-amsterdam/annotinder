@@ -3,6 +3,7 @@ import type { Db } from "../db/index.js";
 import { createApp } from "../app.js";
 import type { MfaClaim } from "../oidc.js";
 import { createSession, DEFAULT_LOGIN_LIMITS, sweepExpiredSessions, type LoginLimits } from "../shared/sessions.js";
+import { decrypt, deriveKey, encrypt } from "../shared/crypto.js";
 import { emptyDb, query } from "./testDb.js";
 import { CLIENT_ID, CLIENT_SECRET, ISSUER, mockIssuer } from "./mockIssuer.js";
 
@@ -95,11 +96,13 @@ describe("researcher login", () => {
       login: true,
       devMode: false,
       previous: null,
+      accountUrl: `${ISSUER}/account`,
     });
     expect(await (await createApp(db).request("/api/auth/options")).json()).toEqual({
       login: false,
       devMode: false,
       previous: null,
+      accountUrl: null,
     });
   });
 
@@ -109,7 +112,7 @@ describe("researcher login", () => {
     expect(url.origin + url.pathname).toBe(`${ISSUER}/authorize`);
     expect(url.searchParams.get("redirect_uri")).toBe(`${PUBLIC_URL}/api/auth/callback`);
     expect(url.searchParams.get("code_challenge_method")).toBe("S256");
-    expect(url.searchParams.get("scope")).toBe("openid email");
+    expect(url.searchParams.get("scope")).toBe("openid email profile offline_access");
     for (const p of ["state", "nonce", "code_challenge"]) expect(url.searchParams.get(p)).toBeTruthy();
   });
 
@@ -224,7 +227,8 @@ describe("researcher login", () => {
     expect(await b.logIn({ ...verified, amr: ["pwd"] })).toBe("/studies?x=1");
     expect(await (await b.api("/api/me")).json()).toMatchObject({
       role: "researcher",
-      twoFactor: { enabled: true, used: false, setupUrl: `${ISSUER}/account`, adminOff: false, freshUntil: null },
+      accountUrl: `${ISSUER}/account`,
+      twoFactor: { enabled: true, used: false, adminOff: false, freshUntil: null },
     });
     expect((await b.api("/api/study", { method: "POST", body: JSON.stringify({ name: "x" }) })).status).toBe(201);
     // ... but sensitive actions need a login with one
@@ -540,7 +544,7 @@ describe("researcher login", () => {
       query(db, "INSERT INTO sessions (user_id, key_hash, created) VALUES (1, 'old', now() - interval '2 days')");
     const left = async () => (await query<{ n: number }>(db, "SELECT count(*)::int AS n FROM sessions"))[0]!.n;
     await expire();
-    const stop = sweepExpiredSessions(db, DEFAULT_LOGIN_LIMITS, 10);
+    const stop = sweepExpiredSessions(db, DEFAULT_LOGIN_LIMITS, () => {}, 10);
     await vi.waitFor(async () => expect(await left()).toBe(1));
     stop();
     // A sweep that started before stop() may still be running: let it finish first
@@ -566,23 +570,27 @@ describe("researcher login", () => {
 });
 
 const storedTokens = () => query<{ id_token: string | null }>(db, "SELECT id_token FROM sessions");
+/** A token as the server stores it: encrypted with a key derived from its secret. */
+const tokensKey = deriveKey("test-secret", "annotinder session tokens");
 const logOut = async (b: ReturnType<typeof browser>) =>
   (await (await b.api("/api/auth/logout", { method: "POST" })).json()) as { redirect: string | null };
 
 describe("logout at the login provider (RP-Initiated Logout)", () => {
-  it("keeps the login's ID token with the session, and never sends it to the client", async () => {
+  it("keeps the login's ID token with the session, encrypted, and never sends it to the client", async () => {
     const b = browser();
     await b.logIn(verified);
     const [stored] = await storedTokens();
-    const payload = JSON.parse(Buffer.from(stored!.id_token!.split(".")[1]!, "base64url").toString());
+    expect(stored!.id_token).toMatch(/^v1\./);
+    const idToken = decrypt(tokensKey, stored!.id_token!)!;
+    const payload = JSON.parse(Buffer.from(idToken.split(".")[1]!, "base64url").toString());
     expect(payload).toMatchObject({ iss: ISSUER, sub: "user-1" });
-    expect(await (await b.api("/api/me")).text()).not.toContain(stored!.id_token!);
+    expect(await (await b.api("/api/me")).text()).not.toContain(idToken);
   });
 
   it("ends the session here, then sends the browser to the provider's end_session_endpoint", async () => {
     const b = browser();
     await b.logIn(verified);
-    const idToken = (await storedTokens())[0]!.id_token!;
+    const idToken = decrypt(tokensKey, (await storedTokens())[0]!.id_token!);
     const { redirect } = await logOut(b);
     const url = new URL(redirect!);
     expect(url.origin + url.pathname).toBe(`${ISSUER}/logout`);
@@ -632,7 +640,8 @@ describe("logout at the login provider (RP-Initiated Logout)", () => {
     const [user] = await query<{ id: number }>(db, "INSERT INTO users (email) VALUES ('jane@uni.nl') RETURNING id");
     const login = { mfa: true, authTime: new Date(), issuer: OLD };
     const b = browser();
-    b.cookies.set("annotinder_session", await createSession(db, user!.id, login, "t"));
+    const tokens = { idToken: encrypt(tokensKey, "t"), refreshToken: null };
+    b.cookies.set("annotinder_session", await createSession(db, user!.id, login, tokens));
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(await logOut(b)).toEqual({ redirect: null });
     expect(warn).toHaveBeenCalledWith("Logout at the login provider skipped:", expect.anything());

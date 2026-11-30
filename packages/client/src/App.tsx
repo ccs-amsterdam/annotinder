@@ -66,7 +66,9 @@ function useResearcherState(): Researcher {
   const [state, setState] = useState<Researcher["state"]>(null);
   useEffect(() => {
     void (async () => {
-      const options = await sessionApi.getAuthOptions().catch(() => ({ login: false, devMode: false, previous: null }));
+      const options = await sessionApi
+        .getAuthOptions()
+        .catch(() => ({ login: false, devMode: false, previous: null, accountUrl: null }));
       const api = !options.login && options.devMode ? devApi : sessionApi;
       const me = await api.getMe().catch(() => null);
       setState({ options, me });

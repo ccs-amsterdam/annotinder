@@ -4,15 +4,16 @@ import type { LoginError } from "@annotinder/contracts";
 import type { Server, Env } from "../context.js";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { identities, users } from "../db/schema/index.js";
-import type { LoginState } from "../oidc.js";
+import { sameIssuer, type LoginState } from "../oidc.js";
 import { loginUser } from "../shared/accounts.js";
 import {
   createSession,
   deleteExpiredSessions,
   deleteSession,
-  userForSession,
+  type EndedSession,
   type LoginLimits,
 } from "../shared/sessions.js";
+import { sessionUser } from "../shared/sessionTokens.js";
 import { isSecure } from "../shared/cookies.js";
 import { securityLog } from "../shared/securityLog.js";
 import { CLIENT_HEADER } from "../runtime/session.js";
@@ -38,10 +39,13 @@ import { CLIENT_HEADER } from "../runtime/session.js";
 // provider, and the current provider must authenticate whoever links
 // (`prompt=login`).
 //
-// Logout ends our session and, when the provider publishes an
-// `end_session_endpoint`, tells the client to send the browser there (OIDC
-// RP-Initiated Logout, with the login's ID token), so the provider's session
-// ends too and the next login asks again.
+// The session keeps the login's tokens, encrypted (shared/sessionTokens.ts):
+// with the refresh token (`offline_access`), the server checks the session
+// with the provider while it is used, and revokes it when the session ends.
+// Logout ends our session, revokes its refresh token and, when the provider
+// publishes an `end_session_endpoint`, tells the client to send the browser
+// there (OIDC RP-Initiated Logout, with the latest ID token), so the
+// provider's session ends too and the next login asks again.
 
 export const SESSION_COOKIE = "annotinder_session";
 const LOGIN_COOKIE = "annotinder_login";
@@ -56,9 +60,6 @@ function safeReturnTo(value: string | undefined): string {
   if (!value || CONTROL_CHARACTER.test(value)) return "/";
   return value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : "/";
 }
-
-/** Issuers are compared without their trailing slashes (providers differ in how they write themselves). */
-const sameIssuer = (a: string, b: string) => a.replace(/\/+$/, "") === b.replace(/\/+$/, "");
 
 function parseLoginState(raw: string | false | undefined): LoginState | null {
   if (!raw) return null;
@@ -103,7 +104,7 @@ export function stepUpUntil(
 
 export function login(server: Server): Hono<Env> {
   const app = new Hono<Env>();
-  const { oidc, publicUrl, previous } = server.login ?? {};
+  const { oidc, publicUrl, previous, accountUrl, tokens } = server.login ?? {};
   /** The previous provider, while it is still accepted. */
   const previousOidc = () => (previous && Date.now() < previous.until.getTime() ? previous.oidc : null);
   const redirectUri = publicUrl ? `${publicUrl}/api/auth/callback` : "";
@@ -115,6 +116,7 @@ export function login(server: Server): Hono<Env> {
       login: !!oidc,
       devMode: server.devMode,
       previous: previousOidc() && previous ? { until: previous.until } : null,
+      accountUrl: accountUrl ?? null,
     }),
   );
 
@@ -140,7 +142,7 @@ export function login(server: Server): Hono<Env> {
   async function linkingUser(c: Context): Promise<{ id: number; fresh: boolean } | null> {
     const old = previousOidc();
     const key = getCookie(c, SESSION_COOKIE);
-    const user = key ? await userForSession(server.db, key, server.loginLimits, { active: false }) : null;
+    const user = key ? await sessionUser(server, key, { active: false }) : null;
     // Only while moving providers, and only for someone who logged in with the previous one
     if (!oidc || !old || !user || !sameIssuer(user.issuer, old.issuer)) return null;
     // One identity per provider: a second one would be someone else's login
@@ -186,7 +188,7 @@ export function login(server: Server): Hono<Env> {
   });
 
   app.get("/auth/callback", async (c) => {
-    if (!oidc) return c.json({ error: "Login is not configured on this server" }, 404);
+    if (!oidc || !tokens) return c.json({ error: "Login is not configured on this server" }, 404);
     const raw = await getSignedCookie(c, server.secret, LOGIN_COOKIE);
     deleteCookie(c, LOGIN_COOKIE, { path: "/api/auth" });
     const state = parseLoginState(raw);
@@ -201,9 +203,13 @@ export function login(server: Server): Hono<Env> {
     if (!provider) return back(state.returnTo, "login_failed");
     const result = await provider.finish(callbackUrl, state);
     if ("error" in result) return back(state.returnTo, result.error);
+    /** A refused login: its offline session at the provider ends too. */
+    const refuse = (error: LoginError) => {
+      void tokens.revokeToken(result.iss, result.refreshToken);
+      return back(state.returnTo, error);
+    };
     // An address the provider didn't confirm: refused, unless AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION
-    if (!result.emailVerified && !server.insecure.disableEmailVerification)
-      return back(state.returnTo, "email_unverified");
+    if (!result.emailVerified && !server.insecure.disableEmailVerification) return refuse("email_unverified");
 
     if (state.linkUserId !== undefined) {
       // Account linking: this identity joins the user who was logged in. Not
@@ -213,13 +219,13 @@ export function login(server: Server): Hono<Env> {
         .select({ userId: identities.userId })
         .from(identities)
         .where(and(eq(identities.iss, result.iss), eq(identities.sub, result.sub)));
-      if (owner || (await hasIdentityAt(state.linkUserId, result.iss))) return back(state.returnTo, "link_failed");
+      if (owner || (await hasIdentityAt(state.linkUserId, result.iss))) return refuse("link_failed");
       await server.db.insert(identities).values({ iss: result.iss, sub: result.sub, userId: state.linkUserId });
       await securityLog(server.db, state.linkUserId, "identity_linked", { issuer: result.iss });
     }
     const user = await loginUser(server.db, result, server.admins);
     if ((await server.db.$count(users, and(eq(users.id, user.id), isNotNull(users.blockedAt)))) > 0)
-      return back(state.returnTo, "blocked");
+      return refuse("blocked");
     const login = { mfa: result.mfa, authTime: result.authTime, issuer: result.iss };
     await securityLog(server.db, user.id, "login", {
       issuer: result.iss,
@@ -229,9 +235,10 @@ export function login(server: Server): Hono<Env> {
     });
     // The session this login replaces ends now, not when it expires
     const replaced = getCookie(c, SESSION_COOKIE);
-    if (replaced) await deleteSession(server.db, replaced);
-    await deleteExpiredSessions(server.db, server.loginLimits);
-    const key = await createSession(server.db, user.id, login, result.idToken);
+    const ended = [replaced ? await deleteSession(server.db, replaced) : null];
+    ended.push(...(await deleteExpiredSessions(server.db, server.loginLimits)));
+    void tokens.revoke(ended);
+    const key = await createSession(server.db, user.id, login, tokens.seal(result));
     setSessionCookie(c, key, server.loginLimits.sessionMax);
     // A step-up login must bring a recent second factor (checked here, whatever the provider did with max_age)
     if (state.stepUp && !stepUpUntil({ ...login, stepUpAt: null }, server.loginLimits, requireMfa))
@@ -241,20 +248,17 @@ export function login(server: Server): Hono<Env> {
     return back(state.returnTo);
   });
 
-  /** The provider a session's login came from: the current one or the previous one (whatever its end date). */
-  const providerOf = (issuer: string) =>
-    [oidc, previous?.oidc].find((provider) => provider && sameIssuer(provider.issuer, issuer)) ?? null;
-
   /**
    * Where the browser ends an ended session's login at the provider as well
-   * (RP-Initiated Logout); null without an ID token, a known provider, or
-   * an `end_session_endpoint` there.
+   * (RP-Initiated Logout); null without an ID token (or one that can't be
+   * decrypted), a known provider, or an `end_session_endpoint` there.
    */
-  async function providerLogoutUrl(ended: { issuer: string; idToken: string | null } | null): Promise<string | null> {
-    const provider = ended?.idToken ? providerOf(ended.issuer) : null;
-    if (!provider || !ended?.idToken) return null;
+  async function providerLogoutUrl(ended: EndedSession | null): Promise<string | null> {
+    const provider = ended && tokens?.providerOf(ended.issuer);
+    const idToken = tokens?.open(ended?.idToken ?? null);
+    if (!provider || !idToken) return null;
     try {
-      return (await provider.endSessionUrl(ended.idToken, `${publicUrl}/`))?.href ?? null;
+      return (await provider.endSessionUrl(idToken, `${publicUrl}/`))?.href ?? null;
     } catch (err) {
       console.warn("Logout at the login provider skipped:", err instanceof Error ? err.message : err);
       return null;
@@ -266,7 +270,7 @@ export function login(server: Server): Hono<Env> {
   app.post("/auth/activity", async (c) => {
     if (c.req.header(CLIENT_HEADER) !== "1") return c.json({ error: `Missing ${CLIENT_HEADER} header` }, 403);
     const key = getCookie(c, SESSION_COOKIE);
-    const user = key ? await userForSession(server.db, key, server.loginLimits, { active: true }) : null;
+    const user = key ? await sessionUser(server, key, { active: true }) : null;
     if (!user) return c.json({ error: "Unauthorized" }, 401);
     return c.body(null, 204);
   });
@@ -277,6 +281,7 @@ export function login(server: Server): Hono<Env> {
     const key = getCookie(c, SESSION_COOKIE);
     const ended = key ? await deleteSession(server.db, key) : null;
     deleteCookie(c, SESSION_COOKIE, { path: "/" });
+    void tokens?.revoke([ended]);
     return c.json({ redirect: await providerLogoutUrl(ended) });
   });
 

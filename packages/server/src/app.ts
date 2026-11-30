@@ -45,6 +45,7 @@ import { HttpError, TooManyRequests, logLines, postgresCode } from "./shared/htt
 import { DEFAULT_RATE_LIMITS, RateLimiter, rateLimit, type RateLimits } from "./shared/rateLimit.js";
 import { securityHeaders } from "./shared/securityHeaders.js";
 import { DEFAULT_LOGIN_LIMITS, type LoginLimits } from "./shared/sessions.js";
+import { DEFAULT_SESSION_CHECK, SessionTokens } from "./shared/sessionTokens.js";
 import { CLIENT_VERSION } from "./version.js";
 
 export interface AppOptions {
@@ -65,8 +66,17 @@ export interface AppOptions {
    * Researcher login with an OpenID Connect provider (oidc.ts). `publicUrl`
    * is where browsers reach this server (and the client), e.g.
    * `https://annotinder.com`; the provider redirects to `<publicUrl>/api/auth/callback`.
+   * `sessionCheck`: seconds between session checks of a session in use
+   * (`OIDC_SESSION_CHECK_INTERVAL`, default 300), or false: none
+   * (`OIDC_SESSION_CHECK=false`; shared/sessionTokens.ts).
    */
-  login?: { oidc: OidcOptions; publicUrl: string; accountUrl?: string; previous?: { oidc: OidcOptions; until: Date } };
+  login?: {
+    oidc: OidcOptions;
+    publicUrl: string;
+    accountUrl?: string;
+    previous?: { oidc: OidcOptions; until: Date };
+    sessionCheck?: number | false;
+  };
   /** Emails that are admins (docs/accounts.md). */
   admins?: string[];
   /** How long logins and step-ups last (`AUTH_SESSION_*`, `AUTH_STEP_UP_*`); what isn't given: the defaults (shared/sessions.ts). */
@@ -99,6 +109,11 @@ export interface AppOptions {
  * database is a restart: runtimes rebuild from the database.
  */
 export function createApp(db: Db, options: AppOptions = {}) {
+  return createServer(db, options).app;
+}
+
+/** The app, and what its endpoints get (index.ts: for the hourly sweep of sessions). */
+export function createServer(db: Db, options: AppOptions = {}) {
   const server = buildServer(db, options);
 
   const app = new Hono<Env>();
@@ -110,7 +125,7 @@ export function createApp(db: Db, options: AppOptions = {}) {
   app.onError(errorResponse);
   app.route("/api", api(server, options));
   if (options.clientDir) serveClient(app, options.clientDir);
-  return app;
+  return { app, server };
 }
 
 /** What every endpoint gets, from the options. */
@@ -120,16 +135,7 @@ function buildServer(db: Db, options: AppOptions): Server {
     db,
     deployments: new Deployments(db, secret, { ...DEFAULT_RUNTIME_OPTIONS, ...options.runtime }, options.wrapStore),
     devMode: options.devMode ?? false,
-    login: options.login
-      ? {
-          oidc: new Oidc(options.login.oidc),
-          publicUrl: options.login.publicUrl.replace(/\/$/, ""),
-          accountUrl: options.login.accountUrl ?? null,
-          previous: options.login.previous
-            ? { oidc: new Oidc(options.login.previous.oidc), until: options.login.previous.until }
-            : null,
-        }
-      : null,
+    login: options.login ? buildLogin(db, options.login, secret, options.insecure) : null,
     secret,
     files: options.files ?? new DiskFileStore(),
     admins: (options.admins ?? []).map((e) => e.trim().toLowerCase()).filter(Boolean),
@@ -141,6 +147,31 @@ function buildServer(db: Db, options: AppOptions): Server {
     rateLimiter: options.rateLimits
       ? new RateLimiter(db, { ...DEFAULT_RATE_LIMITS, ...options.rateLimits }, options.trustProxy ?? "none")
       : null,
+  };
+}
+
+/** The login providers, and the session check with them. */
+function buildLogin(
+  db: Db,
+  login: NonNullable<AppOptions["login"]>,
+  secret: string,
+  insecure: AppOptions["insecure"],
+): NonNullable<Server["login"]> {
+  const sessionCheck = login.sessionCheck ?? DEFAULT_SESSION_CHECK;
+  const provider = (oidc: OidcOptions) => new Oidc({ ...oidc, offlineAccess: sessionCheck !== false });
+  const oidc = provider(login.oidc);
+  const previous = login.previous ? { oidc: provider(login.previous.oidc), until: login.previous.until } : null;
+  return {
+    oidc,
+    publicUrl: login.publicUrl.replace(/\/$/, ""),
+    accountUrl: login.accountUrl ?? null,
+    previous,
+    tokens: new SessionTokens(db, {
+      secret,
+      providers: previous ? [oidc, previous.oidc] : [oidc],
+      checkEvery: sessionCheck === false ? null : sessionCheck,
+      disableEmailVerification: insecure?.disableEmailVerification ?? false,
+    }),
   };
 }
 

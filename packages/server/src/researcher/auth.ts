@@ -8,7 +8,8 @@ import { HttpError } from "../shared/http.js";
 import type { Env, Server } from "../context.js";
 import { getCookie } from "hono/cookie";
 import { ensureUser, userForKey } from "../shared/accounts.js";
-import { isActivity, recordStepUp, userForSession } from "../shared/sessions.js";
+import { isActivity, recordStepUp } from "../shared/sessions.js";
+import { sessionUser } from "../shared/sessionTokens.js";
 import { CLIENT_HEADER } from "../runtime/session.js";
 import { SESSION_COOKIE, stepUpUntil } from "./login.js";
 import { idParam } from "../shared/request.js";
@@ -51,6 +52,8 @@ const allowedWhileSuspended = (c: Context) =>
 /** Who a researcher request is from. */
 export interface Researcher {
   email: string;
+  /** Their name at the login provider, for display only. */
+  name: string | null;
   userId: number;
   /** What they may do on this server. */
   accountRole: AccountRole;
@@ -76,16 +79,26 @@ async function authenticate(c: Context, server: Server): Promise<Researcher | nu
     if (!user) return null;
     // A key is no admin: an admin's key works as a researcher's
     const accountRole = user.role === "admin" ? "researcher" : user.role;
-    return { email: user.email, userId: user.id, accountRole, via: "key", mfa: true, authTime: null, stepUpAt: null };
+    return {
+      email: user.email,
+      name: user.name,
+      userId: user.id,
+      accountRole,
+      via: "key",
+      mfa: true,
+      authTime: null,
+      stepUpAt: null,
+    };
   }
   const session = getCookie(c, SESSION_COOKIE);
   if (session && c.req.header(CLIENT_HEADER) === "1") {
-    const user = await userForSession(server.db, session, server.loginLimits, { active: isActivity(c.req.method) });
+    const user = await sessionUser(server, session, { active: isActivity(c.req.method) });
     if (user) {
       // Server admin access needs a login with a second factor (unless AUTH_INSECURE_DISABLE_2FA)
       const adminOff = user.role === "admin" && !user.mfa && !server.insecure.disable2fa;
       return {
         email: user.email,
+        name: user.name,
         userId: user.id,
         accountRole: adminOff ? "researcher" : user.role,
         via: "session",
@@ -103,6 +116,7 @@ async function authenticate(c: Context, server: Server): Promise<Researcher | nu
     const user = await ensureUser(server.db, c.req.header("x-dev-email") ?? "dev@localhost");
     return {
       email: user.email,
+      name: user.name,
       userId: user.id,
       devRole,
       accountRole,

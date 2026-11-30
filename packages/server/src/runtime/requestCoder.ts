@@ -8,7 +8,8 @@ import type { User } from "../shared/accounts.js";
 import { HttpError } from "../shared/http.js";
 import { crowdSignInAllowed } from "../shared/limits.js";
 import { linkInfo } from "../shared/links.js";
-import { isActivity, userForSession } from "../shared/sessions.js";
+import { isActivity } from "../shared/sessions.js";
+import { sessionUser } from "../shared/sessionTokens.js";
 import { isPreviewId, type Proof } from "./registry.js";
 import type { DeploymentRuntime } from "./runtime.js";
 import { coderKey, newDeviceId, possibleCoderKeys, readDevice, writeDevice } from "./session.js";
@@ -62,14 +63,15 @@ function loginOf(server: Server, c: Context): (() => Promise<{ email: string } |
 
 /**
  * Reads the login of a coder's request, if it has a login cookie: the
- * request is activity, as a researcher's (shared/sessions.ts). Coding
+ * request is activity, as a researcher's (shared/sessions.ts), and the
+ * session is checked with the provider (shared/sessionTokens.ts). Coding
  * doesn't need the login once the session is linked to its email: the
  * device's session goes on when the login ends.
  */
 export function loginReader(server: Server, c: Context): (() => Promise<User | null>) | undefined {
   const cookie = getCookie(c, SESSION_COOKIE);
   if (!cookie) return undefined;
-  return () => userForSession(server.db, cookie, server.loginLimits, { active: isActivity(c.req.method) });
+  return () => sessionUser(server, cookie, { active: isActivity(c.req.method) });
 }
 
 /**

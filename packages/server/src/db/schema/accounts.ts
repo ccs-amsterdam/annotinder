@@ -26,6 +26,8 @@ export const users = pgTable(
   {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
     email: text().notNull(),
+    /** Their name at the provider (`name`), from the latest login or session check; for display only. */
+    name: text(),
     planId: integer().references(() => plans.id, { onDelete: "set null" }),
     limits: jsonb().$type<Limits>().notNull().default({}),
     created: timestamptz().notNull().defaultNow(),
@@ -147,8 +149,11 @@ export const domainPlans = pgTable("domain_plans", {
  * issuer: the identity provider; last_active: the user's last activity
  * (a session ends after `AUTH_SESSION_IDLE` without, or `AUTH_SESSION_MAX`
  * after created); step_up_at: the last sensitive action (step-up);
- * id_token: the login's ID token (raw JWT), to end the provider's session
- * at logout (never sent to clients; deleted with the row).
+ * id_token: the latest ID token, to end the provider's session at logout;
+ * refresh_token: the provider's offline refresh token, for the session
+ * check; checked_at: the last session check, or attempt at one. Both
+ * tokens are encrypted (shared/sessionTokens.ts), never sent to clients,
+ * and deleted with the row.
  */
 export const sessions = pgTable(
   "sessions",
@@ -165,6 +170,8 @@ export const sessions = pgTable(
     stepUpAt: timestamptz(),
     issuer: text().notNull().default(""),
     idToken: text(),
+    refreshToken: text(),
+    checkedAt: timestamptz().notNull().defaultNow(),
   },
   (t) => [index("sessions_user").on(t.userId)],
 );

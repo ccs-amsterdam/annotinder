@@ -10,6 +10,7 @@ import {
 import { useReportActivity } from "../../../hooks/useReportActivity";
 import { Button } from "@/components/ui/button";
 import { LogIn, ShieldCheck } from "lucide-react";
+import { httpsUrl } from "../../../admin/format";
 
 const LOGIN_ERRORS: Record<LoginError, string> = {
   email_unverified: "Your login provider did not confirm your email address. Verify it there and try again.",
@@ -22,6 +23,24 @@ const LOGIN_ERRORS: Record<LoginError, string> = {
   link_failed:
     "That login couldn't be linked to your account: it belongs to another account here, or you were no longer logged in.",
 };
+
+/**
+ * What went wrong with a login. An email address the provider didn't
+ * confirm links to the account settings there (`accountUrl`), if known.
+ */
+function LoginErrorText({ error, accountUrl }: { error: LoginError; accountUrl: string | null }) {
+  const settings = httpsUrl(accountUrl);
+  if (error !== "email_unverified" || !settings) return LOGIN_ERRORS[error];
+  return (
+    <>
+      Your login provider did not confirm your email address. Verify it in your{" "}
+      <a href={settings} target="_blank" rel="noreferrer" className="font-medium underline underline-offset-2">
+        account settings
+      </a>{" "}
+      there and try again.
+    </>
+  );
+}
 
 /** The `loginError` the server added to this page's URL after a refused login, if any. */
 function loginErrorFromUrl(): LoginError | null {
@@ -60,13 +79,13 @@ function LinkBanner({ client }: { client: ResearcherApi }) {
 }
 
 /** A login refused while the researcher stays logged in (a step-up or a link that didn't work). */
-function LoginErrorBanner({ error }: { error: LoginError }) {
+function LoginErrorBanner({ error, accountUrl }: { error: LoginError; accountUrl: string | null }) {
   return (
     <p
       role="alert"
       className="mx-auto mb-3 max-w-6xl rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive"
     >
-      {LOGIN_ERRORS[error]}
+      <LoginErrorText error={error} accountUrl={accountUrl} />
     </p>
   );
 }
@@ -149,7 +168,7 @@ export function ResearcherGate({
     return (
       <>
         {state.ended && <SessionEndedBanner client={client} />}
-        {loginError && <LoginErrorBanner error={loginError} />}
+        {loginError && <LoginErrorBanner error={loginError} accountUrl={state.me.accountUrl} />}
         {state.me.linkNeeded && <LinkBanner client={client} />}
         {children(state.me)}
       </>
@@ -172,7 +191,9 @@ export function ResearcherGate({
       <div className="flex w-full max-w-sm flex-col gap-4 rounded-2xl border border-border bg-card p-6 shadow-sm">
         <h1 className="font-heading text-lg font-bold">Log in to manage studies</h1>
         {loginError && (
-          <p className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{LOGIN_ERRORS[loginError]}</p>
+          <p className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+            <LoginErrorText error={loginError} accountUrl={state.options?.accountUrl ?? null} />
+          </p>
         )}
         {state.options?.login ? (
           <>

@@ -41,7 +41,11 @@ To do on the server (the guide's steps):
    - a researcher without a second factor (the orange shield, its link to
      `OIDC_ACCOUNT_URL`) and an admin with one (`OIDC_MFA_CLAIM`);
    - a step-up for a sensitive action (an API key);
-   - logging out;
+   - logging out (also at the provider: its offline session is gone from the
+     user's Device activity);
+   - the session check: sign out AnnoTinder's session in the provider's
+     account settings (Keycloak: Device activity), and see AnnoTinder ask
+     for a login within 5 minutes of the next click;
    - a coder signing in on a link whose invitation requires sign-in.
 6. **The smoke test with an API key**, and one full study (steps 6 and 7).
 7. **Backups:** copy the dumps off the machine, and run the restore test once

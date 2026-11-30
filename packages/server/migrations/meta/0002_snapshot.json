@@ -1,5 +1,5 @@
 {
-  "id": "19179f88-64f4-4463-ae2e-ceb52f3623b2",
+  "id": "1173739f-d955-4d0b-9215-fe7aebf714a7",
   "prevId": "5229d76f-2387-4b5c-af34-023149f91145",
   "version": "7",
   "dialect": "postgresql",
@@ -707,6 +707,19 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "refresh_token": {
+          "name": "refresh_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {
@@ -781,6 +794,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "plan_id": {
           "name": "plan_id",

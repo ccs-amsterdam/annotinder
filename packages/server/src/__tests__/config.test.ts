@@ -50,6 +50,7 @@ describe("the server's settings", () => {
       },
       publicUrl: "https://annotinder.example.org",
       accountUrl: "https://auth.example.org/realms/idp/account",
+      sessionCheck: 300,
     });
     expect(config.https).toBe(true);
     expect(config.admins).toEqual(["a@vu.nl", "b@vu.nl"]);
@@ -130,6 +131,24 @@ describe("the server's settings", () => {
     expect(() => readConfig({ AUTH_STEP_UP_MAX_AGE: "600" })).toThrow(
       "AUTH_STEP_UP_IDLE can't be longer than AUTH_STEP_UP_MAX_AGE",
     );
+  });
+
+  it("the session check: on by default, every OIDC_SESSION_CHECK_INTERVAL seconds, or off", () => {
+    expect(readConfig({ ...LOGIN, OIDC_SESSION_CHECK_INTERVAL: "60" }).login?.sessionCheck).toBe(60);
+    expect(readConfig({ ...LOGIN, OIDC_SESSION_CHECK: "true", OIDC_SESSION_CHECK_INTERVAL: " " }).login).toMatchObject({
+      sessionCheck: 300,
+    });
+    expect(readConfig({ ...LOGIN, OIDC_SESSION_CHECK: "false" }).login?.sessionCheck).toBe(false);
+    expect(() => readConfig({ ...LOGIN, OIDC_SESSION_CHECK: "off" })).toThrow(
+      "OIDC_SESSION_CHECK must be true or false",
+    );
+    for (const interval of ["0", "-5", "5 minutes", "1.5"])
+      expect(() => readConfig({ ...LOGIN, OIDC_SESSION_CHECK_INTERVAL: interval })).toThrow(
+        "OIDC_SESSION_CHECK_INTERVAL must be a number of seconds",
+      );
+    expect(describeConfig(readConfig({ ...LOGIN, OIDC_SESSION_CHECK: "false" })).warnings).toEqual([
+      "OIDC_SESSION_CHECK=false: sessions ended at the login provider (a user disabled or signed out there) go on here until they expire.",
+    ]);
   });
 
   it("refuses values it can't read", () => {

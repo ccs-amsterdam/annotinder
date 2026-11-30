@@ -149,14 +149,16 @@ Implementation: [`researcher/me.ts`](../../packages/server/src/researcher/me.ts)
 
 `GET /auth/options` → `AuthOptionsSchema`, without authentication: whether
 this server has login (`login`), accepts development headers (`devMode`),
-and, while it moves to another login provider, until when the previous one
-is accepted (`previous: { until }`, else null).
+while it moves to another login provider, until when the previous one is
+accepted (`previous: { until }`, else null), and the provider's account page
+(`accountUrl`, `OIDC_ACCOUNT_URL`, else null: the client links to it when a
+login is refused because the email address isn't confirmed).
 
 ### logout
 
 `POST /auth/logout` (with `x-annotinder: 1`) → `LogoutResponseSchema`,
-`{ redirect: string | null }`: ends the login session and clears its
-cookie. `redirect`: where the browser goes to end the login provider's
+`{ redirect: string | null }`: ends the login session, clears its cookie,
+and revokes the session's refresh token at the provider. `redirect`: where the browser goes to end the login provider's
 session too (its `end_session_endpoint` with `id_token_hint`, `client_id`
 and `post_logout_redirect_uri`, which brings it back to the home page);
 null when there is none (no such endpoint, a session without an ID token,
@@ -181,8 +183,10 @@ The session cookie (`annotinder_session`, httpOnly) is sent once, at login,
 and lasts `AUTH_SESSION_MAX` seconds (default 24 hours). The server ends the
 session sooner after `AUTH_SESSION_IDLE` seconds without activity (default
 30 minutes): requests that change something (not `GET`), and
-`reportActivity`, are activity (`security.md` §1, "The session"). Then
-requests with the cookie answer 401.
+`reportActivity`, are activity (`security.md` §1, "The session"). While the
+session is used, the server checks it with the provider every 5 minutes;
+a session ended there ends here too (`security.md` §1, "The session
+check"). Then requests with the cookie answer 401.
 
 ### reportActivity
 
@@ -194,11 +198,13 @@ it while the user is active, at most every 5 minutes.
 ### getMe
 
 `GET /me` → `MeResponseSchema`: the email the request is authenticated as,
+their `name` at the login provider (for display only; null without one),
+`accountUrl` (the provider's account page, `OIDC_ACCOUNT_URL`: the Account
+settings link, also where a second factor is set up; null without one),
 their account `role`, their `limits` and `usage` (studies they own and their
 units), an open `researcherRequest`, whether the server takes requests
 (`canRequestResearcher`), and `twoFactor`: `enabled` (the server asks for a
-second factor), `used` (this login had one), `setupUrl` (the provider's
-account page, `OIDC_ACCOUNT_URL`), `adminOff` (a server admin whose login
+second factor), `used` (this login had one), `adminOff` (a server admin whose login
 had none: admin access is off) and `freshUntil` (until when sensitive
 actions work without logging in again: each one moves it on, up to
 `AUTH_STEP_UP_MAX_AGE` after the login; null: they need a step-up login
@@ -381,8 +387,8 @@ is refused.
 
 ### getStudyUsers
 
-`GET /study/:id/users` → `StudyUserResponseSchema[]`: email and role per
-user; `pending`: invited, not logged in yet; `disabled`: the safeguards
+`GET /study/:id/users` → `StudyUserResponseSchema[]`: email, `name` (at
+the login provider, for display; null without one) and role per user; `pending`: invited, not logged in yet; `disabled`: the safeguards
 turned the role off (an invitation older than 3 months, or a user back
 after a year without a second factor; `docs/accounts.md` §2).
 

@@ -97,11 +97,12 @@ exactly: no trailing slash, no wildcard, and the post-logout redirect URI
 https://annotinder.example.org/
 ```
 
-with its trailing slash. AnnoTinder asks for the scopes `openid email`.
-Copy the client ID and secret.
+with its trailing slash. AnnoTinder asks for the scopes `openid email
+profile offline_access`. Copy the client ID and secret.
 What the provider must send is in [Login provider](#login-provider): a
-verified email address, a second factor signalled in the ID token, and
-`auth_time` for step-up.
+verified email address, a second factor signalled in the ID token,
+`auth_time` for step-up, and a refresh token for `offline_access` (the
+session check).
 
 ### 3. Settings and secrets
 
@@ -116,11 +117,11 @@ quoting).
 | --- | --- | --- |
 | `ANNOTINDER_VERSION` | e.g. `0.9.0` | The release to run: `compose.yml` pulls `ghcr.io/ccs-amsterdam/annotinder:0.9.0` |
 | `ANNOTINDER_PUBLIC_URL` | `https://annotinder.example.org` | Where browsers reach the server: no path, no trailing slash. Must match the redirect URI above. `https://` turns on HSTS. **Required** |
-| `ANNOTINDER_SECRET` | `openssl rand -hex 32` | Signs login state, preview links and download links. **Required**, at least 32 characters |
+| `ANNOTINDER_SECRET` | `openssl rand -hex 32` | Signs login state, preview links and download links, and encrypts the login provider's tokens kept with sessions. **Required**, at least 32 characters |
 | `POSTGRES_PASSWORD` | `openssl rand -hex 32` | Letters and digits only (`compose.yml` builds `DATABASE_URL` from it). Set before the first start: Postgres keeps the first password |
 | `OIDC_HOST` | the provider's issuer URL | The server must reach it |
 | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | from step 2 | |
-| `OIDC_ACCOUNT_URL` | the provider's account page | Where users set up a second factor (Keycloak: `<OIDC_HOST>/account`). Required unless `AUTH_INSECURE_DISABLE_2FA` |
+| `OIDC_ACCOUNT_URL` | the provider's account page | The **Account settings** link: where users change their password and set up a second factor (Keycloak: `<OIDC_HOST>/account`). Required unless `AUTH_INSECURE_DISABLE_2FA` |
 | `ANNOTINDER_ADMINS` | `a@example.org,b@example.org` | The first admins: these verified addresses get the admin role at login |
 
 Also fill in what the server's "About this server" page (`/about`) tells
@@ -141,8 +142,10 @@ and `OIDC_CLIENT_SECRET`. Keep a copy of all three in the password manager:
 a restored server needs the same `.env`.
 
 - **Losing or changing `ANNOTINDER_SECRET`** is not a disaster: logins in
-  progress, preview links and download links stop working. Sessions of
-  researchers and coders are in the database and go on.
+  progress, preview links and download links stop working, and logged-in
+  researchers log in again (their sessions end at their next session check:
+  the provider's tokens kept with them can't be decrypted any more). Coders'
+  sessions are in the database and go on.
 - **Changing `POSTGRES_PASSWORD`** in `.env` alone breaks the app: Postgres
   keeps the password it was created with. Change it in the database first
   (`ALTER USER annotinder PASSWORD '...'`), then in `.env`.
@@ -283,6 +286,9 @@ lower it for accounts you don't know ([accounts](accounts.md) §3).
 | "Logging in didn't work"; the log has `Login failed: invalid_client` (or `unauthorized_client`) | Wrong client secret or ID. |
 | "Logging in didn't work" every time | The site was opened at another address than `ANNOTINDER_PUBLIC_URL` (`http://`, the IP address): the login's cookie is on the other address. |
 | "Your login provider did not confirm your email address" | `email_verified` isn't `true`: the user hasn't verified it, or the client lacks the `email` scope. |
+| "Logging in didn't work"; the log has `Login failed:` and `invalid_scope` (or the provider says the scope isn't allowed) | The client lacks the `profile` or `offline_access` scope (Keycloak: **Client scopes**), or the user lacks the `offline_access` role. Or set `OIDC_SESSION_CHECK=false` for a provider without `offline_access`. |
+| Researchers are logged out after a few minutes, though active; the log shows no warnings | The provider ends its offline sessions sooner than AnnoTinder's own: on Keycloak, raise the client's **Client Offline Session Idle** (at least 30 minutes, `AUTH_SESSION_IDLE`) and **Max** (at least 24 hours, `AUTH_SESSION_MAX`), or the realm's **Offline Session Idle**. |
+| The log has `Session check at the login provider failed, the session goes on:` | The server couldn't reach the provider for a session check: sessions go on, and are checked again 5 minutes later. |
 | No admin role, orange shield ("Add a second factor") | The ID token has no second-factor signal (`OIDC_MFA_CLAIM`, default `amr` containing `mfa`): no second factor at the provider, or it was set up during this login (log out and in again), or the provider doesn't send the claim. |
 | No admin role, no shield | The address isn't in `ANNOTINDER_ADMINS` (the startup log lists them) or isn't verified. The role is given at login: log in again after recreating the app. |
 | "That login didn't confirm it's you" after a sensitive action | The step-up login had no second factor, or its `auth_time` wasn't recent: the provider doesn't honour `max_age=0` / `prompt=login`. Also check the server's clock. |
@@ -792,11 +798,13 @@ those for `compose.yml`.
 | --- | --- |
 | `ANNOTINDER_VERSION` | Compose only: the release to run (the image tag) |
 | `ANNOTINDER_PUBLIC_URL` | Where browsers reach AnnoTinder, no path or trailing slash. The login callback is `<ANNOTINDER_PUBLIC_URL>/api/auth/callback`; `https://` turns on HSTS. Required with `DATABASE_URL` (the server doesn't start without it, except in development mode) |
-| `ANNOTINDER_SECRET` | Signs login state, preview links and download links (`openssl rand -hex 32`); at least 32 characters. Required with `DATABASE_URL`; without it (development) these end at every restart |
+| `ANNOTINDER_SECRET` | Signs login state, preview links and download links, and encrypts the login provider's tokens kept with sessions (`openssl rand -hex 32`); at least 32 characters. Changing it ends logged-in sessions at their next session check. Required with `DATABASE_URL`; without it (development) these end at every restart |
 | `DATABASE_URL` | Postgres, e.g. `postgres://user:pass@host:5432/annotinder` (compose sets it). Without it: PGlite in `PGLITE_DIR` (development) |
 | `OIDC_HOST`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | The login provider's issuer and client. Without them nobody can log in |
 | `OIDC_MFA_CLAIM` | Which ID token claim is a second factor: `amr:mfa` (default) or `acr:<value>` ([security](security.md) §1) |
-| `OIDC_ACCOUNT_URL` | The provider's account page for setting up a second factor; required unless `AUTH_INSECURE_DISABLE_2FA` |
+| `OIDC_ACCOUNT_URL` | The provider's account page: the **Account settings** link, where users set up a second factor; required unless `AUTH_INSECURE_DISABLE_2FA` |
+| `OIDC_SESSION_CHECK` | `false`: no session check with the provider (for a provider without `offline_access`); default `true`. A hardening warning says so ([security](security.md) §1) |
+| `OIDC_SESSION_CHECK_INTERVAL` | Seconds between session checks of a session in use; default 300 (5 minutes) |
 | `OIDC_PREVIOUS_HOST`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_MFA_CLAIM`, `OIDC_PREVIOUS_UNTIL` | The previous provider while changing providers, until a date ([accounts](accounts.md), "Changing providers") |
 | `AUTH_SESSION_IDLE` | Seconds a login session lasts without activity (default 1800; at least 600) |
 | `AUTH_SESSION_MAX` | Seconds a login session lasts in total (default 86400) |
@@ -860,25 +868,31 @@ second factor.
 - Register a confidential web client with redirect URI
   `<ANNOTINDER_PUBLIC_URL>/api/auth/callback`, PKCE S256, and post-logout
   redirect URI `<ANNOTINDER_PUBLIC_URL>/` (with the trailing slash; Keycloak:
-  **Valid post logout redirect URIs**). The server asks for `openid email`.
-- **Two logins, with their own lifetimes.** The provider is used to log in
-  only: AnnoTinder keeps no access or refresh tokens and has its own session
+  **Valid post logout redirect URIs**). The server asks for `openid email
+  profile offline_access` (without `offline_access` when
+  `OIDC_SESSION_CHECK=false`).
+- **Two logins, with their own lifetimes.** AnnoTinder has its own session
   (it ends after 30 minutes without activity, `AUTH_SESSION_IDLE`, and 24
   hours after the login, `AUTH_SESSION_MAX`). The provider's session
   (single sign-on, per browser) is what lets the next login through without
   a password; on Keycloak it ends after **SSO Session Idle** (default 30
-  minutes) or **SSO Session Max** (default 10 hours). The provider doesn't
-  tell AnnoTinder when its session ends (no back-channel logout). So
-  AnnoTinder can stay logged in after the provider's session has ended,
-  and the other way round, and changes at the provider (a
-  blocked account, a new address, a new second factor) count from the next
-  login: to lock someone out at once, block them in AnnoTinder
-  ([accounts](accounts.md)). Details: [security](security.md) §1, "The
-  session".
+  minutes) or **SSO Session Max** (default 10 hours). A sign-out in another
+  application ends the provider's session, not AnnoTinder's (no back-channel
+  logout).
+- **The session check.** With `offline_access` the provider keeps an
+  offline session for each login, and AnnoTinder keeps its refresh token
+  (encrypted). While a session is used, AnnoTinder refreshes it every 5
+  minutes (`OIDC_SESSION_CHECK_INTERVAL`): when the provider refuses, the
+  session was ended there (a user disabled by an admin, a device signed out
+  in the account settings), and AnnoTinder's ends too. The new ID token
+  brings the user's current address and name. When AnnoTinder's session
+  ends, it revokes the token. A second factor set up at the provider counts
+  from the next login. Details: [security](security.md) §1, "The session
+  check".
 - **Logging out ends the provider's session too** (OpenID Connect
   RP-Initiated Logout), when the provider publishes an
   `end_session_endpoint` (Keycloak does): after AnnoTinder's session ends,
-  the browser goes to the provider with the login's ID token and comes back
+  the browser goes to the provider with the session's ID token and comes back
   to the home page, so the next login asks again. Other applications in that
   browser keep their own sessions, but can't log in through the provider
   without a password any more; on Keycloak, their (online) refresh tokens
@@ -894,9 +908,18 @@ second factor.
   (`OIDC_ACCOUNT_URL`; OpenID Connect has no standard way to find it).
   Details: [security](security.md) §1.
 - On Keycloak that means a confidential client with standard flow only, PKCE
-  S256 (**Advanced** tab), the `email` and `amr` scopes as default, and for
-  `amr` the AMR mapper with reference values (`pwd`, `mfa`), so the ID token
-  has `"amr": ["pwd", "mfa"]`.
+  S256 (**Advanced** tab), the `email`, `profile` and `amr` scopes as
+  default and `offline_access` as default or optional (**Client scopes**),
+  and for `amr` the AMR mapper with reference values (`pwd`, `mfa`), so the
+  ID token has `"amr": ["pwd", "mfa"]`. For the session check: the client's
+  **Client Offline Session Idle** at least 30 minutes and **Client Offline
+  Session Max** at least 24 hours (**Advanced** tab; at least
+  `AUTH_SESSION_IDLE` and `AUTH_SESSION_MAX`), or Keycloak ends sessions
+  that are still valid here; and users need the `offline_access` role (in
+  the realm's default roles, as it is by default).
+- **A provider without `offline_access`:** set `OIDC_SESSION_CHECK=false`.
+  Sessions then end only by their time limits or a logout in AnnoTinder,
+  also for a user disabled at the provider; a hardening warning says so.
 - **For teaching or a low-sensitivity server** with a provider lacking these
   (e.g. a free Auth0 tenant): `AUTH_INSECURE_DISABLE_2FA=true` or
   `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION=true`. Never with sensitive

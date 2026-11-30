@@ -296,7 +296,8 @@ out doesn't affect coding. Code: `runtime/requestCoder.ts`,
   only for what reads the login: another device, the coder home's studies
   on other devices, and their own settings. Where the login is read
   (`loginReader`, `runtime/requestCoder.ts`), a request that changes
-  something is activity for it, as for researchers.
+  something is activity for it, as for researchers, and the login is
+  checked with the provider (§7, the session check).
 - **Accounts**: logging in creates a user with account role `user`
   (`accounts.md`).
 
@@ -315,8 +316,8 @@ with a short signed assertion, so coders don't log in twice.
 
 ## 7. Researcher login
 
-Code: `server/src/oidc.ts`, `researcher/login.ts`, `shared/sessions.ts`;
-client `components/admin/account/`. Endpoints: `docs/api/researcher.md`.
+Code: `server/src/oidc.ts`, `researcher/login.ts`, `shared/sessions.ts`,
+`shared/sessionTokens.ts`; client `components/admin/account/`. Endpoints: `docs/api/researcher.md`.
 
 - **The provider proves who someone is; the session is ours.** Any OpenID
   Connect provider, by issuer URL. The server runs the authorization code flow
@@ -328,20 +329,27 @@ client `components/admin/account/`. Endpoints: `docs/api/researcher.md`.
   request that changes something, or the client reporting that the user is
   at work (`POST /auth/activity`), written at most once a minute. The cookie
   is sent once, at login, for `AUTH_SESSION_MAX` (`security.md` §1, "The
-  session"). Requests need `x-annotinder: 1` (CSRF). The session keeps only the login's ID
-  token (for logout). Logging out (`POST /auth/logout`) ends our session
-  and, when the provider has an `end_session_endpoint`, the provider's
-  (`security.md`, "Logout").
+  session"). Requests need `x-annotinder: 1` (CSRF). The session keeps the
+  provider's ID token (for logout) and refresh token (`offline_access`),
+  encrypted. While the session is used, the server refreshes the token every
+  5 minutes (`OIDC_SESSION_CHECK_INTERVAL`): a session ended at the provider
+  ends here too, and the user's address and name are updated (`security.md`
+  §1, "The session check"). Logging out (`POST /auth/logout`) ends our
+  session, revokes its refresh token and, when the provider has an
+  `end_session_endpoint`, ends the provider's session (`security.md`,
+  "Logout").
 - **A new login ends the one it replaces.** Coming back from the provider
   (`/api/auth/callback`, also for a step-up login), the server deletes the
   session of the login cookie the browser had, so it stops working at once.
   At every login it also deletes all sessions that have ended
   (`deleteExpiredSessions`, `shared/sessions.ts`), and the server does so
   every hour (`sweepExpiredSessions`, started in `index.ts`), so an ended
-  session's row stays an hour at most.
+  session's row stays an hour at most. Each ended session's refresh token is
+  revoked at the provider.
 - **Identity is the login, not the email** (`accounts.md` §1). A login
   without `email_verified: true` is refused. The user is `iss` + `sub`; the
-  email is updated at each login. Roles given to an address before its owner
+  email (and the name, for display) is updated at each login and session
+  check. Roles given to an address before its owner
   logged in are claimed at first login (within 3 months).
 - **Reassigned addresses**: a later owner of an address doesn't get the
   previous owner's account, and the safeguards keep them from old

@@ -33,6 +33,7 @@ const rolesOf = (db: Db, studyId: number) =>
     .select({
       userId: users.id,
       email: users.email,
+      name: users.name,
       role: sql<Role>`${roles.role}`,
       grantedAt: roles.grantedAt,
       registered: sql<boolean>`${users.registeredAt} IS NOT NULL`,
@@ -52,6 +53,7 @@ export function studyUsers(server: Server): Hono<Env> {
     return c.json(
       rows.map((r): StudyUserResponse => ({
         email: r.email,
+        name: r.name,
         role: r.role,
         pending: !r.registered,
         disabled: isDisabled(r),

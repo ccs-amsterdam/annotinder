@@ -8,18 +8,23 @@ that. Follows the lab's Authentication standard. See also `security.md`
 
 - **A user is an identity, not an email address**: the provider (`iss`) and
   the user there (`sub`), in `identities`. Roles belong to the user, so they
-  survive an address change; each login updates `users.email` (`loginUser`,
-  `shared/accounts.ts`). A different login with an address someone used
-  before is someone else.
+  survive an address change; each login and session check updates
+  `users.email` (`loginUser`, `updateProfile`, `shared/accounts.ts`;
+  `security.md` §1, "The session check"). A different login with an address
+  someone used before is someone else.
 - **The email address is how people find each other**: giving a colleague a
   study role, an admin inviting a researcher. The role goes to the user who
   owns the address now, or else to a **shadow user** (`users.registered_at`
   NULL): an invitation.
-- **Claiming**: the first login with a verified address that has a shadow
-  user claims it (its roles and plan become the user's).
-- `users` also has `email_verified`, `last_login_at`, `has_mfa` (the latest
-  login had a second factor) and `reactivated_at` (the first login after a
-  year away).
+- **Claiming**: the first login (or session check) with a verified address
+  that has a shadow user claims it (its roles and plan become the user's).
+- **The name** (`users.name`) is the provider's `name` claim (scope
+  `profile`), from the latest login or session check. For display only (the
+  account menu, user lists, with the address): users choose it themselves,
+  so it never decides anything. Without one, the address is shown.
+- `users` also has `email_verified` (from the latest login or session
+  check), `last_login_at`, `has_mfa` (the latest login had a second factor)
+  and `reactivated_at` (the first login after a year away).
 
 Coders need no account unless their link asks them to log in
 (`coder-identity.md` §5). **A study's expert coders are not users**: they
@@ -154,12 +159,13 @@ A proxy in front can have a lower limit of its own (Cloudflare: 100 MB,
 
 ## 4. Admins
 
-Admins see accounts and study counts, not study data; to work in a study they
-need a study role like anyone else. They can:
+Admins see accounts (name and email address) and study counts, not study
+data; to work in a study they need a study role like anyone else. They can:
 
 - change account roles, plans and limits; invite users by email and withdraw
   unclaimed invitations; restore roles the safeguards turned off;
 - **block** a user: sessions end, logins are refused, API keys stop working;
+  their sessions' tokens are revoked at the provider;
 - **delete** a registered user's account (§5);
 - **suspend** a study: coders are refused (`study_suspended`), and so is
   every change by its researchers (403 `study_suspended`). They can still
@@ -170,6 +176,17 @@ need a study role like anyone else. They can:
 Every admin change is logged (`admin_log`). Changes of who is an admin are
 sensitive actions (`security.md` §1). The admin API needs a web session: an
 API key is never an admin.
+
+**Locking someone out** (e.g. a compromised account): **disable them at the
+provider**. They can't log in again anywhere, and their open sessions here
+end at their next use after at most `OIDC_SESSION_CHECK_INTERVAL` (5
+minutes; the session check, `security.md` §1). Block them here too where it
+matters: that ends their sessions at once and stops their API keys, which
+the provider can't. On Keycloak, disabling the user, an admin's **Sign out**
+or deleting their session (**Sessions** tab) ends their offline sessions; a
+new password set by an admin doesn't (sign them out as well). With
+`OIDC_SESSION_CHECK=false`, only blocking here ends their sessions before
+they expire.
 
 ## 5. Deleting a study or an account
 

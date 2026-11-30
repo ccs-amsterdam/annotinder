@@ -6,6 +6,7 @@ import type { Oidc } from "./oidc.js";
 import type { FileStore } from "./shared/files.js";
 import type { RateLimiter } from "./shared/rateLimit.js";
 import type { LoginLimits } from "./shared/sessions.js";
+import type { SessionTokens } from "./shared/sessionTokens.js";
 
 /** What every endpoint gets (built in app.ts). */
 export interface Server {
@@ -18,13 +19,16 @@ export interface Server {
    * Researcher login (researcher/login.ts); null when no provider is
    * configured. `previous`: the provider being moved away from
    * (`OIDC_PREVIOUS_*`), accepted until `until` (docs/accounts.md "Changing providers").
+   * `tokens`: the providers' tokens kept with sessions, the session check
+   * and revocation (shared/sessionTokens.ts).
    */
   login: {
     oidc: Oidc;
     publicUrl: string;
-    /** The provider's account page, where users set up a second factor (`OIDC_ACCOUNT_URL`). */
+    /** The provider's account page, where users manage their account and set up a second factor (`OIDC_ACCOUNT_URL`). */
     accountUrl: string | null;
     previous: { oidc: Oidc; until: Date } | null;
+    tokens: SessionTokens;
   } | null;
   /** Signs short-lived cookies, preview tokens and download links. */
   secret: string;

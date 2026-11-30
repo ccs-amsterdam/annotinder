@@ -4,6 +4,7 @@ import { parseMfaClaim, type OidcOptions } from "./oidc.js";
 import { TRUST_PROXY, TRUST_PROXY_SOURCE, type TrustProxy } from "./shared/clientAddress.js";
 import type { RateLimits } from "./shared/rateLimit.js";
 import { DEFAULT_LOGIN_LIMITS, type LoginLimits } from "./shared/sessions.js";
+import { DEFAULT_SESSION_CHECK } from "./shared/sessionTokens.js";
 
 // The server's settings, from environment variables (docs/hosting.md
 // "Settings" has the full list). An empty value counts as unset.
@@ -25,7 +26,9 @@ import { DEFAULT_LOGIN_LIMITS, type LoginLimits } from "./shared/sessions.js";
 // 1800 and 86400), AUTH_STEP_UP_MAX_AGE and AUTH_STEP_UP_IDLE (how old the
 // login with a second factor may be for a sensitive action, and how long
 // after it or the last sensitive action: seconds, default 3600 and 900),
-// and during a move to another provider
+// OIDC_SESSION_CHECK=false (no session check with the provider: without
+// `offline_access`) and OIDC_SESSION_CHECK_INTERVAL (seconds between checks
+// of a session in use, default 300), and during a move to another provider
 // OIDC_PREVIOUS_HOST, OIDC_PREVIOUS_CLIENT_ID, OIDC_PREVIOUS_CLIENT_SECRET,
 // OIDC_PREVIOUS_MFA_CLAIM, OIDC_PREVIOUS_UNTIL; AUTH_DEV_MODE=1 (development
 // headers instead of a login: refused unless the server listens on localhost
@@ -204,9 +207,23 @@ function readLogin(env: Environment, port: number, insecure: Config["insecure"])
       mfaClaim: parseMfaClaim(env.OIDC_MFA_CLAIM),
     },
     publicUrl: env.ANNOTINDER_PUBLIC_URL || `http://localhost:${port}`,
+    sessionCheck: readSessionCheck(env),
     ...(accountUrl ? { accountUrl } : {}),
     ...(previous ? { previous } : {}),
   };
+}
+
+/**
+ * The session check with the provider (docs/security.md "The session"):
+ * seconds between checks of a session in use, or false when
+ * OIDC_SESSION_CHECK=false (a provider without `offline_access`).
+ */
+function readSessionCheck(env: Environment): number | false {
+  const value = env.OIDC_SESSION_CHECK?.trim().toLowerCase();
+  if (value === "false") return false;
+  if (value && value !== "true")
+    throw new Error(`OIDC_SESSION_CHECK must be true or false, not "${env.OIDC_SESSION_CHECK}"`);
+  return readSeconds(env, "OIDC_SESSION_CHECK_INTERVAL", DEFAULT_SESSION_CHECK);
 }
 
 /** Moving to another provider: the previous one, accepted until OIDC_PREVIOUS_UNTIL (docs/accounts.md "Changing providers"). */
@@ -292,6 +309,12 @@ export function describeConfig(config: Config): { lines: string[]; warnings: str
       "AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION: unverified email addresses can log in and claim invitations. Not for sensitive research data.",
     );
   if (login && !config.secret)
-    warnings.push("ANNOTINDER_SECRET is not set: logins in progress and previews end with a restart");
+    warnings.push(
+      "ANNOTINDER_SECRET is not set: logins in progress, previews and (with the session check) sessions end with a restart",
+    );
+  if (login?.sessionCheck === false)
+    warnings.push(
+      "OIDC_SESSION_CHECK=false: sessions ended at the login provider (a user disabled or signed out there) go on here until they expire.",
+    );
   return { lines, warnings };
 }

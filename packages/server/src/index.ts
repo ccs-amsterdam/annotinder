@@ -1,5 +1,5 @@
 import { serve } from "@hono/node-server";
-import { createApp } from "./app.js";
+import { createServer } from "./app.js";
 import { describeConfig, readConfig } from "./config.js";
 import { describeDatabase, openDatabase } from "./database.js";
 import { studies } from "./db/schema/index.js";
@@ -16,7 +16,11 @@ const db = await openDatabase();
 // Development: an empty database gets a demo study.
 if (demo && (await db.$count(studies)) === 0) await seed(db);
 
-const app = createApp(db, { ...options, files: new DiskFileStore(filesDir), log: console.log });
+const { app, server: appServer } = createServer(db, {
+  ...options,
+  files: new DiskFileStore(filesDir),
+  log: console.log,
+});
 
 const server = serve({ fetch: app.fetch, port, ...(host ? { hostname: host } : {}) }, (info) => {
   console.log(`@annotinder/server listening on http://localhost:${info.port} (${describeDatabase()})`);
@@ -25,7 +29,9 @@ const server = serve({ fetch: app.fetch, port, ...(host ? { hostname: host } : {
   for (const warning of warnings) console.warn(`  WARNING: ${warning}`);
 });
 
-const stopSweeping = sweepExpiredSessions(db, config.loginLimits);
+const stopSweeping = sweepExpiredSessions(db, config.loginLimits, (ended) => {
+  void appServer.login?.tokens.revoke(ended);
+});
 
 const shutdown = () => {
   stopSweeping();

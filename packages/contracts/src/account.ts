@@ -52,6 +52,14 @@ export type Usage = z.infer<typeof UsageSchema>;
 /** `GET /me`: who the request is authenticated as. */
 export const MeResponseSchema = z.object({
   email: z.string(),
+  /** Their name at the login provider, for display only; null: none (show the email address). */
+  name: z.string().nullable(),
+  /**
+   * The login provider's account page (`OIDC_ACCOUNT_URL`), where users
+   * change their password, set up a second factor and sign out other
+   * devices; null: none set (or development mode).
+   */
+  accountUrl: z.string().nullable(),
   role: AccountRoleSchema,
   /** Their limits (plan, domain and personal overrides together), and what they use. */
   limits: LimitsSchema,
@@ -66,8 +74,7 @@ export const MeResponseSchema = z.object({
    * answers, coders' data or a study, admin roles) and server admin access
    * need a login with one.
    * - `enabled`: the server asks for it (false with `AUTH_INSECURE_DISABLE_2FA`);
-   * - `used`: this login used one;
-   * - `setupUrl`: where to set one up (the provider's account page, `OIDC_ACCOUNT_URL`);
+   * - `used`: this login used one (they set one up at `accountUrl`);
    * - `adminOff`: a server admin whose login had none: admin access is off
    *   until they log in with one;
    * - `freshUntil`: until when sensitive actions work without logging in
@@ -77,7 +84,6 @@ export const MeResponseSchema = z.object({
   twoFactor: z.object({
     enabled: z.boolean(),
     used: z.boolean(),
-    setupUrl: z.string().nullable(),
     adminOff: z.boolean(),
     freshUntil: z.coerce.date().nullable(),
   }),
@@ -169,6 +175,8 @@ export const AuthOptionsSchema = z.object({
    * (docs/accounts.md "Changing providers"). Null otherwise.
    */
   previous: z.object({ until: z.coerce.date() }).nullable(),
+  /** The login provider's account page (`OIDC_ACCOUNT_URL`), e.g. to confirm an email address; null: none set. */
+  accountUrl: z.string().nullable(),
 });
 export type AuthOptions = z.infer<typeof AuthOptionsSchema>;
 

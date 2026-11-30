@@ -50,7 +50,8 @@ Notes:
 
 - **warnings**: what makes the server less secure (`2fa_not_required`,
   `email_verification_not_required`, `unverified_roles`, `no_2fa_signal`,
-  `migration_not_finished`; `security.md` §1 "Hardening warnings").
+  `migration_not_finished`, `no_session_check`; `security.md` §1
+  "Hardening warnings").
 - **settings**: `registration` (`open`: every user with an email address
   is a researcher, a role row for everyone; `requests`: users can ask), `defaultPlanId`, and the largest
   unit (`unitBytes`) and answer (`answerBytes`), in bytes of JSON.
@@ -70,7 +71,8 @@ Notes:
   of who is an admin is sensitive (403 `step_up_required` without a recent
   login): giving or taking the `admin` role, and blocking, unblocking or
   restoring the roles of a user who holds it.
-- **listUsers**: per user also where their account role comes from
+- **listUsers**: `q` finds users by email address or name. Per user also
+  their `name` at the login provider (for display), where their account role comes from
   (`roleVia`: their own role, their `domain`, or `everyone`), whether they
   logged in yet (`registered`; else an invitation, `invitationExpired`
   after 3 months), roles the safeguards turned off (`rolesDisabled`),

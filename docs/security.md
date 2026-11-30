@@ -21,6 +21,7 @@ an httpOnly cookie. It checks each requirement itself:
 | **Verified email** | `"email_verified": true` in the ID token, else the login is refused (unless `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION`) |
 | **A signalled second factor** | a claim saying 2FA was used: `OIDC_MFA_CLAIM`, `amr:mfa` (default) or `acr:<value>` (e.g. SURFconext's `acr:http://test.surfconext.nl/assurance/loa2`). Can be turned off (`AUTH_INSECURE_DISABLE_2FA`) |
 | **Step-up** | honours `max_age=0` and `prompt=login`, and returns `auth_time`. Can't be turned off |
+| **Session check** (should) | issues a refresh token for the scope `offline_access`, and refuses it (`invalid_grant`) once the session was ended at the provider (by the user, an admin, or disabling the user). Without it: `OIDC_SESSION_CHECK=false` |
 
 **Who needs the second factor:**
 
@@ -35,6 +36,15 @@ an httpOnly cookie. It checks each requirement itself:
 
 Coding never needs a second factor or a login. Account recovery is the
 provider's job.
+
+**Account settings.** Users manage their account at the provider, never in
+AnnoTinder: their password, their second factor, their name and email
+address, and signing out other devices. While someone is logged in, the
+account menu has an **Account settings** link to `OIDC_ACCOUNT_URL` (`GET
+/me`: `accountUrl`; only an `https:` address), and so does the message for a
+login refused because the provider didn't confirm the email address (`GET
+/auth/options`: `accountUrl`). Without `OIDC_ACCOUNT_URL` (allowed with
+`AUTH_INSECURE_DISABLE_2FA`) there is no link.
 
 **Step-up for sensitive actions.** These need a web session whose login (with
 the second factor) is at most `AUTH_STEP_UP_MAX_AGE` seconds old (default
@@ -108,6 +118,7 @@ it listens on localhost only. Never on a server others use.
 | Roles for unverified email addresses | users with roles whose address wasn't confirmed (marked in *Users*): check they are the right people |
 | No 2FA signal | admins logged in recently without the 2FA claim: if they did use one, check the provider and `OIDC_MFA_CLAIM` |
 | Migration not finished | `OIDC_PREVIOUS_*` is set: how many users haven't linked their new login; remove the settings after `OIDC_PREVIOUS_UNTIL` |
+| No session check | `OIDC_SESSION_CHECK=false`: a user who is disabled at the provider keeps their open sessions until these expire (at most `AUTH_SESSION_MAX`) |
 
 **Who someone is**: their login at the provider (`iss` + `sub`), not their
 address. Safeguards keep a later owner of an address from getting someone's
@@ -129,19 +140,21 @@ from then on, so the server allows it only:
 
 Anything else comes back with `loginError=link_failed`.
 
-**Two logins.** The provider is used to log in only. From the ID token the
-server takes who it is, the email address, whether it is verified and
-whether a second factor was used; it asks for `openid email`, keeps no
-access or refresh tokens and doesn't call the provider for a session it has.
-The provider's own session (single sign-on, per browser; on Keycloak until
-**SSO Session Idle** or **SSO Session Max**) is separate: it decides whether
-the next login needs a password, not how long AnnoTinder stays logged in
-(that is AnnoTinder's own session, below). The provider doesn't tell
-AnnoTinder when its session ends (no back-channel logout).
-The server goes back to the provider only for a new login, a step-up and
-logout. So a change at the provider (an account blocked or deleted, a new
-address, a second factor set up) counts from the next login; blocking a
-user in AnnoTinder (`users.blocked_at`) refuses their session at once.
+**Two logins.** The server asks the provider for the scopes `openid email
+profile offline_access` (without `offline_access` when
+`OIDC_SESSION_CHECK=false`). From the ID token it takes who it is (`sub`),
+the email address, whether it is verified, the name (`name`, for display
+only), whether a second factor was used and `auth_time`. The provider's own
+session (single sign-on, per browser; on Keycloak until **SSO Session Idle**
+or **SSO Session Max**) is separate: it decides whether the next login needs
+a password, not how long AnnoTinder stays logged in (that is AnnoTinder's
+own session, below). A sign-out in another application ends the provider's
+session, not AnnoTinder's (no back-channel logout). But a session that is
+ended deliberately at the provider ends in AnnoTinder too, through the
+session check (below): a user disabled by an admin, a device signed out in
+the account settings (Keycloak: **Device activity**). A second factor set up
+at the provider counts from the next login; blocking a user in AnnoTinder
+(`users.blocked_at`) refuses their session at once.
 
 **The session.** A random key in an httpOnly, `SameSite=Lax` cookie
 (`Secure` over HTTPS); the database has only its hash. It ends after
@@ -162,13 +175,59 @@ hour, removes the sessions that have ended (`coder-identity.md` §7). Coders
 code without a session: a coder who logged in keeps coding on the device
 when the login ends (`coder-identity.md` §5).
 
+**The session check.** With `offline_access`, the provider keeps an offline
+session for each login: a session of AnnoTinder alone, which outlives the
+provider's sign-in session and is listed with the user's sessions there.
+The server keeps its refresh token with AnnoTinder's session. While the
+session is used (any request that reads it, a researcher's or a coder's), and
+its last check is at least `OIDC_SESSION_CHECK_INTERVAL` seconds ago
+(default 300, 5 minutes), the server refreshes the token at the provider the
+session logged in with, and keeps the new one (providers may rotate it):
+
+- the provider refuses (`invalid_grant`): the session was ended there, and
+  AnnoTinder's session ends now (the request is answered as without a
+  login; `security_log`: `session_ended_at_provider`). So a session ended at
+  the provider ends here within 5 minutes of its next use;
+- the provider can't be reached or answers with another error: the session
+  goes on, the server logs a warning, and tries again an interval later (the
+  attempt counts as a check, so a provider that is down isn't asked at every
+  request);
+- the new ID token brings the current email address, whether it is verified,
+  and the name: these are updated in `users` (a new address claims its
+  invitations, as at a login). An address the provider no longer confirms
+  doesn't end the session; it stops the roles that need a verified address,
+  and the next login is refused (unless
+  `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION`). The session's login (the
+  second factor, `auth_time`) stays as it was: a refreshed ID token may not
+  say;
+- concurrent requests of one session share one check.
+
+When AnnoTinder's session ends (logout, a new login replacing it, its time
+limits at the hourly sweep or a login, account deletion, a user blocked),
+and when a login is refused (an unconfirmed address, a blocked user, a link
+that fails), the server revokes its refresh token at the provider (RFC 7009), so the
+provider's list of sessions stays right. Revoking happens in the
+background: a provider that can't be reached is logged, and stops nothing.
+
+**Tokens at rest.** The session keeps the provider's refresh token and its
+latest ID token (for logout, below), encrypted with AES-256-GCM: the key is
+derived from `ANNOTINDER_SECRET` (HKDF-SHA256, for this purpose only), with
+a random IV per value. They are never sent to the browser, never logged,
+and deleted with the session. A database backup holds them only encrypted.
+A token that can't be decrypted (`ANNOTINDER_SECRET` changed) ends its
+session at its next check: the user logs in again. Sessions from before the
+session check (AnnoTinder 0.9.0) have no refresh token: they aren't checked,
+and end by their time limits.
+
+**`OIDC_SESSION_CHECK=false`** turns the check off, for a provider without
+`offline_access`: the server doesn't ask for the scope, and sessions end
+only by their time limits or a logout here. A hardening warning says so.
+
 **Logout.** `POST /auth/logout` (with `x-annotinder: 1`) deletes the
-session and its cookie. The session keeps its login's ID token, never
-sent to the browser by the API and deleted with the
-session (logout, the hourly sweep, a new login, account deletion). When the
-login's provider publishes an `end_session_endpoint`, the answer names
-where the browser goes next: that endpoint with `id_token_hint` (the ID
-token), `client_id` and `post_logout_redirect_uri` (`ANNOTINDER_PUBLIC_URL`
+session and its cookie, and revokes the session's refresh token (its offline
+session at the provider). When the login's provider publishes an
+`end_session_endpoint`, the answer names where the browser goes next: that
+endpoint with `id_token_hint` (the session's latest ID token), `client_id` and `post_logout_redirect_uri` (`ANNOTINDER_PUBLIC_URL`
 + `/`), so the provider's session ends too (OpenID Connect RP-Initiated
 Logout) and the next login asks again. A session of the previous provider
 (`OIDC_PREVIOUS_*`) goes to that provider. Without the endpoint, an ID
@@ -180,6 +239,7 @@ token or a reachable provider, logout ends AnnoTinder's session only.
 | --- | --- | --- |
 | `login` | every login | the provider, whether a second factor was used, whether it was a step-up login, an unconfirmed address |
 | `identity_linked` | a login was linked to the account | the provider |
+| `session_ended_at_provider` | the session check ended a session the provider had ended | the provider |
 | `api_key_created`, `api_key_revoked` | | the key's id and label |
 | `study_exported` | a study export was downloaded | the study |
 | `answers_reset` | answers were reset (`POST /study/:studyId/annotations/reset`) | the study, and how many answers were retired |
@@ -322,7 +382,9 @@ coders' answers; who can get them, and when they are removed:
 | --- | --- |
 | `OIDC_HOST`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | the login provider (§1) |
 | `OIDC_MFA_CLAIM` | the second-factor claim: `amr:mfa` (default) or `acr:<value>` (§1) |
-| `OIDC_ACCOUNT_URL` | where users set up a second factor; required unless `AUTH_INSECURE_DISABLE_2FA` (§1) |
+| `OIDC_ACCOUNT_URL` | the provider's account page: the Account settings link, where users set up a second factor; required unless `AUTH_INSECURE_DISABLE_2FA` (§1) |
+| `OIDC_SESSION_CHECK` | `false`: no session check with the provider, and no `offline_access` (§1) |
+| `OIDC_SESSION_CHECK_INTERVAL` | seconds between session checks of a session in use (default 300) |
 | `OIDC_PREVIOUS_*`, `OIDC_PREVIOUS_UNTIL` | the previous provider while changing (`accounts.md`) |
 | `AUTH_SESSION_IDLE` | seconds a session lasts without activity (default 1800; at least 600) |
 | `AUTH_SESSION_MAX` | seconds a session lasts after the login (default 86400) |
@@ -336,5 +398,5 @@ coders' answers; who can get them, and when they are removed:
 | `ANNOTINDER_TRUST_PROXY` | `none` (default), `proxy` or `cloudflare`: what is in front of the server (§3) |
 | `ANNOTINDER_RATE_LIMITS` | `off`: no rate limits (§3) |
 | `ANNOTINDER_NEW_SESSIONS_PER_ADDRESS` | new coder sessions per address per 10 minutes (default 500), or `off` (§3) |
-| `ANNOTINDER_SECRET` | signs login state, preview links and download links; at least 32 characters, required with `DATABASE_URL` |
+| `ANNOTINDER_SECRET` | signs login state, preview links and download links, and encrypts the provider's tokens kept with sessions (changing it ends logged-in sessions at their next check); at least 32 characters, required with `DATABASE_URL` |
 | `ANNOTINDER_ADMINS` | addresses that get the admin role at login, if the provider confirmed the address |

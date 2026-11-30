@@ -15,7 +15,9 @@ import { randomToken, sha256Hex } from "./crypto.js";
 // at most once a minute. A session remembers whether its login used a
 // second factor (`mfa`), when the provider authenticated the user
 // (`authTime`) and the last sensitive action (`stepUpAt`): step-up,
-// researcher/auth.ts.
+// researcher/auth.ts. It keeps the provider's tokens, encrypted, for the
+// session check and to end the provider's sessions with ours
+// (shared/sessionTokens.ts): functions that end sessions return them.
 
 /** How long logins and step-ups last, in seconds (config.ts has the settings). */
 export interface LoginLimits {
@@ -51,12 +53,24 @@ export interface SessionLogin {
   issuer: string;
 }
 
-/** A new session for a user; returns the key for the cookie. `idToken`: the login's, to end the provider's session at logout. */
+/** The provider's tokens kept with a session, encrypted (`SessionTokens.seal`); null: none. */
+export interface StoredTokens {
+  idToken: string | null;
+  refreshToken: string | null;
+}
+
+/** An ended session: its provider and tokens, to end the provider's sessions as well. */
+export type EndedSession = StoredTokens & { issuer: string };
+
+/** What `EndedSession` reads from a deleted row. */
+export const endedSession = { issuer: sessions.issuer, idToken: sessions.idToken, refreshToken: sessions.refreshToken };
+
+/** A new session for a user; returns the key for the cookie. */
 export async function createSession(
   db: Db,
   userId: number,
   login: SessionLogin,
-  idToken: string | null = null,
+  tokens: StoredTokens = { idToken: null, refreshToken: null },
 ): Promise<string> {
   const key = randomToken();
   await db.insert(sessions).values({
@@ -65,7 +79,7 @@ export async function createSession(
     mfa: login.mfa,
     authTime: login.authTime,
     issuer: login.issuer,
-    idToken: idToken || null,
+    ...tokens,
   });
   return key;
 }
@@ -78,26 +92,37 @@ const live = ({ sessionIdle, sessionMax }: LoginLimits) =>
   );
 
 /**
+ * A live session's user, its login, its last sensitive action, and its last
+ * session check (`checkable`: it has a refresh token).
+ */
+export type SessionUser = User &
+  SessionLogin & { sessionId: number; stepUpAt: Date | null; checkedAt: Date; checkable: boolean };
+
+/**
  * The user of a live session key (not blocked), with the session's login
  * and last sensitive action. `active`: the request is the user's activity,
- * which keeps the session.
+ * which keeps the session. The session check is the caller's
+ * (`sessionUser`, shared/sessionTokens.ts).
  */
 export async function userForSession(
   db: Db,
   key: string,
   limits: LoginLimits,
   { active }: { active: boolean },
-): Promise<(User & SessionLogin & { sessionId: number; stepUpAt: Date | null }) | null> {
+): Promise<SessionUser | null> {
   const [row] = await db
     .select({
       id: users.id,
       email: users.email,
+      name: users.name,
       role: accountRole(users.id),
       sessionId: sessions.id,
       mfa: sessions.mfa,
       authTime: sessions.authTime,
       stepUpAt: sessions.stepUpAt,
       issuer: sessions.issuer,
+      checkedAt: sessions.checkedAt,
+      checkable: sql<boolean>`${sessions.refreshToken} IS NOT NULL`,
       written: sql<boolean>`${sessions.lastActive} > now() - ${ACTIVITY_WRITE_EVERY}`,
     })
     .from(sessions)
@@ -118,29 +143,40 @@ export async function recordStepUp(db: Db, sessionId: number): Promise<void> {
   await db.update(sessions).set({ stepUpAt: new Date() }).where(eq(sessions.id, sessionId));
 }
 
-/** Ends a session; returns its provider and ID token (null without one), or null if there was no such session. */
-export async function deleteSession(db: Db, key: string): Promise<{ issuer: string; idToken: string | null } | null> {
+/** Ends a session; null if there was no such session. */
+export async function deleteSession(db: Db, key: string): Promise<EndedSession | null> {
   const [ended] = await db
     .delete(sessions)
     .where(eq(sessions.keyHash, sha256Hex(key)))
-    .returning({ issuer: sessions.issuer, idToken: sessions.idToken });
+    .returning(endedSession);
   return ended ?? null;
 }
 
 /** Removes the sessions that have ended: at each login, and every hour (`sweepExpiredSessions`). */
-export async function deleteExpiredSessions(db: Db, limits: LoginLimits): Promise<void> {
-  await db.delete(sessions).where(not(live(limits)!));
+export async function deleteExpiredSessions(db: Db, limits: LoginLimits): Promise<EndedSession[]> {
+  return db
+    .delete(sessions)
+    .where(not(live(limits)!))
+    .returning(endedSession);
 }
 
 const SWEEP_EVERY_MS = 60 * 60_000;
 
 /**
  * Removes ended sessions every hour, so their records don't wait for the
- * next login. Returns how to stop.
+ * next login; `onEnded` gets them (to revoke their tokens). Returns how to
+ * stop.
  */
-export function sweepExpiredSessions(db: Db, limits: LoginLimits, everyMs = SWEEP_EVERY_MS): () => void {
+export function sweepExpiredSessions(
+  db: Db,
+  limits: LoginLimits,
+  onEnded: (ended: EndedSession[]) => void,
+  everyMs = SWEEP_EVERY_MS,
+): () => void {
   const sweep = () =>
-    void deleteExpiredSessions(db, limits).catch((error) => console.error("Sweeping sessions failed", error));
+    void deleteExpiredSessions(db, limits)
+      .then(onEnded)
+      .catch((error) => console.error("Sweeping sessions failed", error));
   const timer = setInterval(sweep, everyMs);
   return () => clearInterval(timer);
 }
