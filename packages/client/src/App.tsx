@@ -24,6 +24,7 @@ import { AboutLink, AboutPage } from "./pages/AboutPage";
 import { WelcomePage } from "./pages/WelcomePage";
 import { CodeHomePage } from "./pages/CodeHomePage";
 import { CodePage } from "./pages/CodePage";
+import { ConnectPage } from "./pages/ConnectPage";
 import { Logo, LogoSmoke } from "./components/Logo";
 import { Popover, PopoverContent, PopoverTrigger } from "./components/ui/popover";
 
@@ -254,6 +255,7 @@ function ResearchPage({ location }: { location: AdminLocation }) {
 function ResearchLayout() {
   const { pathname, search } = useLocation();
   const parts = pathname.replace(/\/+$/, "").split("/").slice(2);
+  if (parts[0] === "connect") return <ConnectRoute requestId={(search as StringSearch).request ?? ""} />;
   let location: AdminLocation = { page: "studies" };
   if (parts[0] === "admin") location = { page: "server" };
   else if (parts[0] === "studies" && Number(parts[1]) > 0) {
@@ -266,6 +268,31 @@ function ResearchLayout() {
     };
   }
   return <ResearchPage location={location} />;
+}
+
+/** An AI assistant asks to connect (oauth.ts sends the browser here): the consent page, after logging in. */
+function ConnectRoute({ requestId }: { requestId: string }) {
+  const researcher = useResearcher();
+  const loading = (
+    <div className="flex h-full min-h-[300px] items-center justify-center p-8">
+      <LogoSmoke label="Loading…" />
+    </div>
+  );
+  return (
+    <WithHeader>
+      <Suspense fallback={loading}>
+        {!researcher.state ? (
+          loading
+        ) : researcher.dev ? (
+          <ConnectPage client={devApi} requestId={requestId} />
+        ) : (
+          <ResearcherGate client={sessionApi}>
+            {() => <ConnectPage client={sessionApi} requestId={requestId} />}
+          </ResearcherGate>
+        )}
+      </Suspense>
+    </WithHeader>
+  );
 }
 
 /** Search parameters as plain strings (a coder id "007" stays "007"). */
@@ -321,6 +348,7 @@ const researchRoute = createRoute({
 });
 const researchIndexRoute = createRoute({ getParentRoute: () => researchRoute, path: "/" });
 const serverAdminRoute = createRoute({ getParentRoute: () => researchRoute, path: "/admin" });
+const connectRoute = createRoute({ getParentRoute: () => researchRoute, path: "/connect" });
 const studyRoute = createRoute({
   getParentRoute: () => researchRoute,
   path: "/studies/$studyId",
@@ -381,7 +409,7 @@ const routeTree = rootRoute.addChildren([
   researcherPagesRoute.addChildren([
     welcomeRoute,
     aboutRoute,
-    researchRoute.addChildren([researchIndexRoute, serverAdminRoute, studyRoute, studyTabRoute]),
+    researchRoute.addChildren([researchIndexRoute, serverAdminRoute, connectRoute, studyRoute, studyTabRoute]),
     codeHomeRoute,
   ]),
   codeRoute,

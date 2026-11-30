@@ -12,7 +12,7 @@ export function sets(server: Server): Hono<Env> {
   const app = new Hono<Env>();
 
   // ?live=true: the deployed sets (what links and coders get)
-  app.get("/study/:studyId/sets", requireStudyUser(server, "READ"), async (c) =>
+  app.get("/study/:studyId/sets", requireStudyUser(server, "READ", "results:read"), async (c) =>
     c.json(await listSetGroups(db, c.get("studyId"), c.req.query("live") === "true")),
   );
 

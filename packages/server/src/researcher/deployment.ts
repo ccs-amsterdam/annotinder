@@ -25,7 +25,7 @@ export function deployment(server: Server): Hono<Env> {
     c.json(await deploymentVersions(db, c.get("studyId"))),
   );
 
-  app.put("/study/:studyId/deployment", requireStudyUser(server, "ADMIN"), async (c) => {
+  app.put("/study/:studyId/deployment", requireStudyUser(server, "ADMIN", "studies:deploy"), async (c) => {
     const body = await parseJson(c, DeploymentWriteSchema);
 
     const studyId = c.get("studyId");

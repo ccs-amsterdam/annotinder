@@ -60,6 +60,8 @@ export interface Config {
   stepUpMaxAge: number;
   insecure: { disable2fa: boolean; disableEmailVerification: boolean };
   clientDir: string | undefined;
+  /** The help topics and glossary for AI assistants (mcp/guide.ts); undefined: the checkout's. */
+  guideDir: string | undefined;
   frameAncestors: string[];
   https: boolean;
   /** Undefined: no rate limits. */
@@ -100,6 +102,7 @@ export function readConfig(env: Environment): Config {
     stepUpMaxAge: readStepUpMaxAge(env),
     insecure,
     clientDir: env.ANNOTINDER_CLIENT_DIR || undefined,
+    guideDir: env.ANNOTINDER_GUIDE_DIR || undefined,
     frameAncestors: (env.ANNOTINDER_FRAME_ANCESTORS ?? "").split(/[\s,]+/).filter(Boolean),
     https: env.ANNOTINDER_PUBLIC_URL?.startsWith("https://") ?? false,
     rateLimits: readRateLimits(env),

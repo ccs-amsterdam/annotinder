@@ -12,7 +12,7 @@ export function unitsPage(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
 
-  app.get("/study/:studyId/units/page", requireStudyUser(server, "READ"), async (c) => {
+  app.get("/study/:studyId/units/page", requireStudyUser(server, "READ", "results:read"), async (c) => {
     const studyId = c.get("studyId");
     const offset = Math.max(0, Number(c.req.query("offset") ?? 0) || 0);
     const limit = Math.min(MAX_PAGE, Math.max(1, Number(c.req.query("limit") ?? 50) || 50));

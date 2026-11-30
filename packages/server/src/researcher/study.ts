@@ -20,7 +20,7 @@ export function studies(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
 
-  app.get("/study", requireResearcher(server), async (c) => {
+  app.get("/study", requireResearcher(server, { scope: "studies:read" }), async (c) => {
     const researcher = c.get("researcher");
     const rows = await db
       .select()
@@ -30,7 +30,7 @@ export function studies(server: Server): Hono<Env> {
     return c.json(listPage(c, "studies", rows.map(toStudyResponse)));
   });
 
-  app.post("/study", requireResearcher(server, { role: "researcher" }), async (c) => {
+  app.post("/study", requireResearcher(server, { role: "researcher", scope: "studies:write" }), async (c) => {
     const body = await parseJson(c, StudyWriteSchema);
 
     const researcher = c.get("researcher");

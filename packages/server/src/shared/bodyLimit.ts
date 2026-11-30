@@ -15,6 +15,8 @@ const BODY_LIMITS: [path: RegExp, bytes: number][] = [
   [/^\/api\/study\/(import|from-recipe)$/, 256 * MB],
   // Designs, sets and the rest of the researcher API
   [/^\/api\/study(\/|$)/, 4 * MB],
+  // AI assistants (mcp/): a design, or a batch of units
+  [/^\/api\/mcp$/, 4 * MB],
   // A coder sends one unit's answers at a time
   [/^\/api\/d\//, 2 * MB],
   [/^\/api\/admin\//, 1 * MB],

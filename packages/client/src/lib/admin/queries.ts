@@ -28,6 +28,7 @@ import type {
   CodersCreated,
   DeleteCoders,
   StudyUser,
+  StudyKey,
   StudyUserResponse,
   ResetAnnotations,
   UnitResponse,
@@ -58,6 +59,7 @@ const keys = {
   examples: ["admin", "examples"] as const,
   study: (id?: number) => ["admin", "study", id ?? "current"] as const,
   studyUsers: (id: number) => ["admin", "study", id, "users"] as const,
+  studyKeys: (id: number) => ["admin", "study", id, "keys"] as const,
   designVersions: (studyId?: number) => ["admin", "study", studyId ?? "current", "designVersions"] as const,
   designVersion: (studyId: number | undefined, id: number) =>
     ["admin", "study", studyId ?? "current", "designVersion", id] as const,
@@ -435,6 +437,12 @@ export function useDeploymentQuery(client: ResearcherApi): UseQueryResult<Deploy
 export function useStudyUsersQuery(client: ResearcherApi): UseQueryResult<StudyUserResponse[]> {
   const studyId = client.studyId!;
   return useQuery({ queryKey: keys.studyUsers(studyId), queryFn: () => client.getStudyUsers(studyId), retry: false });
+}
+
+/** ADMIN: the active API keys that reach the study (scripts, AI assistants). */
+export function useStudyKeysQuery(client: ResearcherApi): UseQueryResult<StudyKey[]> {
+  const studyId = client.studyId!;
+  return useQuery({ queryKey: keys.studyKeys(studyId), queryFn: () => client.listStudyKeys(studyId), retry: false });
 }
 
 /** Replaces the study's users (the whole list). */

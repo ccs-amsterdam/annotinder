@@ -22,8 +22,10 @@ carry one of:
 - the **session cookie** from logging in (the researcher UI): same origin
   only, with the header `x-annotinder: 1` (CSRF). See `docs/coder-identity.md` §7.
 - a personal **API key**: `authorization: Bearer <key>` (keys start with
-  `atk_`). Made in the UI ([createApiKey](#createapikey)) or, without login,
-  with the server's `keys` command (`packages/server/README.md`).
+  `atk_`). Made in the UI ([createApiKey](#createapikey)), by an AI
+  assistant connecting ([mcp.md](mcp.md)), or, without login, with the
+  server's `keys` command (`packages/server/README.md`). A key has
+  **scopes** and may expire; see below.
 - development only (`AUTH_DEV_MODE=1`, as `pnpm dev` sets; localhost only):
   `x-dev-role` / `x-dev-email` (and `x-dev-account-role`, default `admin`).
 
@@ -33,6 +35,17 @@ Each user also has an **account role** (`docs/accounts.md`): `user`,
 `researcher` (creates studies), `admin` (also the [admin API](admin.md)).
 A study the user has no role in answers **404**, like a study that doesn't
 exist; 403 is for a role that is too low.
+
+**Scopes.** An API key does at most what its scopes allow, on top of the
+user's roles (403 `insufficient_scope` otherwise; sessions have every
+scope). Keys made before scopes existed have all four.
+
+| Scope | Gives |
+| --- | --- |
+| `studies:read` | reading studies: list, overview, designs, unit fields, deployment and pending changes, examples |
+| `studies:write` | creating studies (also from an example, a recipe or an export), saving designs, adding units and sets, study settings |
+| `studies:deploy` | deploying, pausing and resuming ([putDeployment](#putdeployment)) |
+| `results:read` | everything with unit texts, coders, links or answers: units, sets, coders, sessions, devices, links, annotations, unit versions, results, deployment status (`coder_set` names are coder ids); writes there need `studies:write` too |
 
 **Second factor and sensitive actions.** Researchers work without a second
 factor; server admin access needs one (else 403 `mfa_required`;
@@ -73,6 +86,9 @@ also has `requestId`):
 | [listApiKeys](#listapikeys) | `GET /me/keys` | any | – | `ApiKeyResponseSchema[]` |
 | [createApiKey](#createapikey) | `POST /me/keys` | any | `ApiKeyWriteSchema` | `ApiKeyCreatedSchema` |
 | [revokeApiKey](#revokeapikey) | `POST /me/keys/:id/revoke` | any | – | `ApiKeyResponseSchema` |
+| [getOAuthRequest](#getoauthrequest) | `GET /oauth/requests/:id` | any | – | `OAuthRequestInfoSchema` |
+| [approveOAuthRequest](#approveoauthrequest) | `POST /oauth/requests/:id/approve` | any | `OAuthApproveSchema` | `OAuthRedirectSchema` |
+| [denyOAuthRequest](#denyoauthrequest) | `POST /oauth/requests/:id/deny` | any | – | `OAuthRedirectSchema` |
 | **Studies** | | | | |
 | [listStudies](#liststudies) | `GET /study` | any | – | `{ studies: StudyResponseSchema[], next? }` |
 | [createStudy](#createstudy) | `POST /study` | any | `StudyWriteSchema` | `StudyResponseSchema` |
@@ -86,6 +102,7 @@ also has `requestId`):
 | [deleteStudy](#deletestudy) | `DELETE /study/:id` | ADMIN | `ConfirmDeletionSchema` | – |
 | [getStudyUsers](#getstudyusers) | `GET /study/:id/users` | ADMIN | – | `StudyUserResponseSchema[]` |
 | [putStudyUsers](#putstudyusers) | `PUT /study/:id/users` | ADMIN | `StudyUsersWriteSchema` | – |
+| [listStudyKeys](#liststudykeys) | `GET /study/:id/keys` | ADMIN | – | `StudyKeySchema[]` |
 | [getOverview](#getoverview) | `GET /study/:studyId/overview` | READ | – | `StudyOverviewSchema` |
 | **Designs** | | | | |
 | [listDesignVersions](#listdesignversions) | `GET /study/:studyId/design` | READ | – | `{ versions: DesignVersionMetaSchema[], next? }` |
@@ -216,20 +233,44 @@ admin; nothing is deleted then. Sensitive, as `createApiKey`.
 ### listApiKeys
 
 `GET /me/keys` → `ApiKeyResponseSchema[]`: your keys, revoked ones
-included, with their prefix and when they were last used. Never the keys
-themselves: the server stores only a hash.
+included, with their prefix, scopes, expiry, the AI assistant a key was
+made for (`client`, null for one made by hand) and when they were last
+used. Never the keys themselves: the server stores only a hash.
 
 ### createApiKey
 
-`POST /me/keys` → `ApiKeyCreatedSchema` (201): a new key, `key` shown only
-in this response. Sensitive: a web session with a recent second factor
-(403 `step_up_required`), never an API key (403 `not_with_api_key`). Keys
-never do sensitive actions.
+`POST /me/keys` with `{ label, scopes, expiresInDays }` (`scopes`: at
+least one; `expiresInDays`: 30, 90, 365, or null for no expiry) →
+`ApiKeyCreatedSchema` (201): a new key, `key` shown only in this response.
+Sensitive: a web session with a recent second factor (403
+`step_up_required`), never an API key (403 `not_with_api_key`). Keys never
+do sensitive actions. An expired key gets 401, as a revoked one.
 
 ### revokeApiKey
 
 `POST /me/keys/:id/revoke` → `ApiKeyResponseSchema`. The key stops working
-at once. 404 if it isn't one of your keys. Sensitive, as `createApiKey`.
+at once (for an AI assistant: it is disconnected). 404 if it isn't one of
+your keys. Sensitive, as `createApiKey`.
+
+### getOAuthRequest
+
+`GET /oauth/requests/:id` → `OAuthRequestInfoSchema`: for the consent page
+(`/research/connect?request=<id>`), an AI assistant's request to connect:
+the client as it names itself, where the browser returns to, and the
+scopes it asks for (`studies:read`, `studies:write`). 404
+`request_expired` after 10 minutes, or once answered. See [mcp.md](mcp.md).
+
+### approveOAuthRequest
+
+`POST /oauth/requests/:id/approve` with `{ scopes, lifetimeDays: 30 | 90 }`
+→ `{ redirectTo }`: back to the assistant with a code, which its token
+request exchanges once for an API key with these scopes (at most what it
+asked for; 400 otherwise) and lifetime. Sensitive, as `createApiKey`.
+
+### denyOAuthRequest
+
+`POST /oauth/requests/:id/deny` → `{ redirectTo }`: back to the assistant
+with `error=access_denied`.
 
 ## Studies
 
@@ -365,6 +406,14 @@ is refused.
 user; `pending`: invited, not logged in yet; `disabled`: the safeguards
 turned the role off (an invitation older than 3 months, or a user back
 after a year without a second factor; `docs/accounts.md` §2).
+
+### listStudyKeys
+
+`GET /study/:id/keys` (`ADMIN`) → `StudyKeySchema[]`: the active API keys
+of the users with a role in the study (they reach it): owner email, label,
+prefix, scopes, AI assistant, expiry and last use. Never the keys
+themselves. A key is revoked by its owner, or loses this study when its
+owner's role is removed.
 
 ### putStudyUsers
 

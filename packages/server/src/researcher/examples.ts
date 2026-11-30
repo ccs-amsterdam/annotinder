@@ -15,7 +15,7 @@ export function examples(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
 
-  app.get("/examples", requireResearcher(server), (c) => c.json(listExamples()));
+  app.get("/examples", requireResearcher(server, { scope: "studies:read" }), (c) => c.json(listExamples()));
 
   /** The new study's owner, within their limit on studies; development headers keep the bootstrap rule (a study without study users is open). */
   async function owner(c: Context<Env>) {
@@ -25,21 +25,29 @@ export function examples(server: Server): Hono<Env> {
     return { ownerId, ownerIsAdmin: !researcher.devRole };
   }
 
-  app.post("/study/from-example", requireResearcher(server, { role: "researcher" }), async (c) => {
-    const body = await parseJson(c, StudyFromExampleSchema);
-    const study = await createStudyFromExample(db, body.example, {
-      name: body.name,
-      ...(await owner(c)),
-    });
-    return c.json(toStudyResponse(study), 201);
-  });
+  app.post(
+    "/study/from-example",
+    requireResearcher(server, { role: "researcher", scope: "studies:write" }),
+    async (c) => {
+      const body = await parseJson(c, StudyFromExampleSchema);
+      const study = await createStudyFromExample(db, body.example, {
+        name: body.name,
+        ...(await owner(c)),
+      });
+      return c.json(toStudyResponse(study), 201);
+    },
+  );
 
-  app.post("/study/from-recipe", requireResearcher(server, { role: "researcher" }), async (c) => {
-    const body = await parseJson(c, RecipeSchema);
-    const options = await owner(c);
-    const { study } = await db.transaction((tx) => createStudyFromRecipe(tx, body, options));
-    return c.json(toStudyResponse(study), 201);
-  });
+  app.post(
+    "/study/from-recipe",
+    requireResearcher(server, { role: "researcher", scope: "studies:write" }),
+    async (c) => {
+      const body = await parseJson(c, RecipeSchema);
+      const options = await owner(c);
+      const { study } = await db.transaction((tx) => createStudyFromRecipe(tx, body, options));
+      return c.json(toStudyResponse(study), 201);
+    },
+  );
 
   return app;
 }

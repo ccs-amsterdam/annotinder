@@ -1,18 +1,39 @@
-import { and, asc, count, desc, eq, exists, gt, inArray, isNotNull, isNull, lt, ne, not, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  getTableColumns,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  ne,
+  not,
+  or,
+  sql,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type {
   AccountDeletion,
   AccountRole,
   ApiKeyCreated,
   ApiKeyResponse,
+  ApiScope,
   Limits,
+  StudyKey,
   ServerSettings,
 } from "@annotinder/contracts";
+import { API_SCOPES, StudyKeySchema } from "@annotinder/contracts";
 import type { Db } from "../db/index.js";
 import {
   apiKeys,
   domainPlans,
   identities,
+  oauthClients,
   plans,
   roles,
   serverSettings,
@@ -21,7 +42,7 @@ import {
   units,
   users,
 } from "../db/schema/index.js";
-import { accountRole } from "../db/sql.js";
+import { accountRole, studyRole } from "../db/sql.js";
 import { randomToken, sha256Hex } from "./crypto.js";
 import { HttpError } from "./http.js";
 
@@ -40,11 +61,17 @@ export interface User {
 
 const KEY_PREFIX = "atk_";
 
-function toApiKeyResponse(row: typeof apiKeys.$inferSelect): ApiKeyResponse {
+/** A key's row with the name of the assistant it was made for. */
+type ApiKeyRow = typeof apiKeys.$inferSelect & { client: string | null };
+
+function toApiKeyResponse(row: ApiKeyRow): ApiKeyResponse {
   return {
     id: row.id,
     label: row.label,
     prefix: row.prefix,
+    scopes: row.scopes,
+    expiresAt: row.expiresAt,
+    client: row.client,
     created: row.created,
     lastUsed: row.lastUsed,
     revokedAt: row.revokedAt,
@@ -292,23 +319,69 @@ export async function resetIdentities(db: Db): Promise<{ users: number; unclaima
 }
 
 /**
- * A new key for a user: returned this once, stored as a hash. Made only in
+ * A new key for a user (all scopes unless given): returned this once, stored as a hash. Made only in
  * a web session with a recent second factor (or by the server's operator),
  * and never allowed sensitive actions (researcher/auth.ts).
  */
-export async function createApiKey(db: Db, userId: number, label: string): Promise<ApiKeyCreated> {
-  const key = KEY_PREFIX + randomToken();
+export async function createApiKey(
+  db: Db,
+  userId: number,
+  key: { label: string; scopes?: ApiScope[]; expiresAt?: Date | null; clientId?: string | null },
+): Promise<ApiKeyCreated> {
+  const secret = KEY_PREFIX + randomToken();
   const [row] = await db
     .insert(apiKeys)
-    .values({ userId, label, keyHash: sha256Hex(key), prefix: key.slice(0, KEY_PREFIX.length + 6) })
+    .values({
+      userId,
+      label: key.label,
+      keyHash: sha256Hex(secret),
+      prefix: secret.slice(0, KEY_PREFIX.length + 6),
+      scopes: key.scopes ?? [...API_SCOPES],
+      expiresAt: key.expiresAt ?? null,
+      clientId: key.clientId ?? null,
+    })
     .returning();
-  return { ...toApiKeyResponse(row!), key };
+  const client = key.clientId ? await clientName(db, key.clientId) : null;
+  return { ...toApiKeyResponse({ ...row!, client }), key: secret };
 }
 
+const clientName = async (db: Db, clientId: string) =>
+  (await db.select({ name: oauthClients.name }).from(oauthClients).where(eq(oauthClients.clientId, clientId)))[0]
+    ?.name ?? null;
+
+/** A key's columns with its assistant's name (left join on `oauth_clients`). */
+const apiKeyFields = { ...getTableColumns(apiKeys), client: oauthClients.name };
+
 export async function listApiKeys(db: Db, userId: number): Promise<ApiKeyResponse[]> {
-  return (await db.select().from(apiKeys).where(eq(apiKeys.userId, userId)).orderBy(asc(apiKeys.id))).map(
-    toApiKeyResponse,
-  );
+  const rows = await db
+    .select(apiKeyFields)
+    .from(apiKeys)
+    .leftJoin(oauthClients, eq(oauthClients.clientId, apiKeys.clientId))
+    .where(eq(apiKeys.userId, userId))
+    .orderBy(asc(apiKeys.id));
+  return rows.map(toApiKeyResponse);
+}
+
+/** The active keys of the users with a role in a study (they reach it), with their owners. */
+export async function studyApiKeys(db: Db, studyId: number): Promise<StudyKey[]> {
+  const rows = await db
+    .select({ ...apiKeyFields, email: users.email })
+    .from(apiKeys)
+    .innerJoin(users, eq(users.id, apiKeys.userId))
+    .leftJoin(oauthClients, eq(oauthClients.clientId, apiKeys.clientId))
+    .where(
+      and(
+        isNull(apiKeys.revokedAt),
+        or(isNull(apiKeys.expiresAt), gt(apiKeys.expiresAt, sql`now()`)),
+        isNotNull(studyRole(studyId, apiKeys.userId)),
+      ),
+    )
+    .orderBy(asc(users.email), asc(apiKeys.id));
+  // Active keys only: no `revokedAt`
+  return rows.map(({ email, ...row }) => ({
+    ...StudyKeySchema.omit({ email: true }).parse(toApiKeyResponse(row)),
+    email,
+  }));
 }
 
 /** Revokes one of the user's keys; null if they have no such key. */
@@ -318,11 +391,21 @@ export async function revokeApiKey(db: Db, userId: number, id: number): Promise<
     .set({ revokedAt: sql`COALESCE(${apiKeys.revokedAt}, now())` })
     .where(and(eq(apiKeys.userId, userId), eq(apiKeys.id, id)))
     .returning();
-  return row ? toApiKeyResponse(row) : null;
+  return row ? toApiKeyResponse({ ...row, client: row.clientId ? await clientName(db, row.clientId) : null }) : null;
 }
 
-/** The user an API key belongs to, if the key is valid (and not revoked) and the user isn't blocked. Records its use. */
-export async function userForKey(db: Db, key: string): Promise<User | null> {
+/** Who uses an API key: its user, what the key allows, and the assistant it was made for. */
+export interface KeyUser extends User {
+  keyId: number;
+  scopes: ApiScope[];
+  client: string | null;
+}
+
+/**
+ * The user an API key belongs to, if the key is valid (not revoked or
+ * expired) and the user isn't blocked. Records its use.
+ */
+export async function userForKey(db: Db, key: string): Promise<KeyUser | null> {
   if (!key.startsWith(KEY_PREFIX)) return null;
   const [row] = await db
     .update(apiKeys)
@@ -332,12 +415,23 @@ export async function userForKey(db: Db, key: string): Promise<User | null> {
       and(
         eq(apiKeys.keyHash, sha256Hex(key)),
         isNull(apiKeys.revokedAt),
+        or(isNull(apiKeys.expiresAt), gt(apiKeys.expiresAt, sql`now()`)),
         eq(users.id, apiKeys.userId),
         isNull(users.blockedAt),
       ),
     )
-    .returning(userFields);
-  return row ?? null;
+    .returning({ ...userFields, keyId: apiKeys.id, scopes: apiKeys.scopes, clientId: apiKeys.clientId });
+  if (!row) return null;
+  const { clientId, ...user } = row;
+  return { ...user, client: clientId ? await clientName(db, clientId) : null };
+}
+
+/** Revokes a key whatever its user (a reused OAuth code, oauth.ts). */
+export async function revokeApiKeyById(db: Db, id: number): Promise<void> {
+  await db
+    .update(apiKeys)
+    .set({ revokedAt: sql`COALESCE(${apiKeys.revokedAt}, now())` })
+    .where(eq(apiKeys.id, id));
 }
 
 // ---- deleting an account -----------------------------------------------------

@@ -20,16 +20,16 @@ export function results(server: Server): Hono<Env> {
   const app = new Hono<Env>();
   const cache = new ResultsCache();
   const { db } = server;
-  app.get("/study/:studyId/results/answers", requireStudyUser(server, "READ"), (c) =>
+  app.get("/study/:studyId/results/answers", requireStudyUser(server, "READ", "results:read"), (c) =>
     cache.respond(c, db, "answers", async () => ({ questions: await answerCounts(db, c.get("studyId")) })),
   );
-  app.get("/study/:studyId/results/agreement", requireStudyUser(server, "READ"), (c) =>
+  app.get("/study/:studyId/results/agreement", requireStudyUser(server, "READ", "results:read"), (c) =>
     cache.respond(c, db, "agreement", async () => ({ questions: await agreement(db, c.get("studyId")) })),
   );
-  app.get("/study/:studyId/results/units", requireStudyUser(server, "READ"), (c) =>
+  app.get("/study/:studyId/results/units", requireStudyUser(server, "READ", "results:read"), (c) =>
     cache.respond(c, db, "units", async () => ({ units: await resultUnits(db, c.get("studyId")) })),
   );
-  app.get("/study/:studyId/results/units/:unitId", requireStudyUser(server, "READ"), async (c) => {
+  app.get("/study/:studyId/results/units/:unitId", requireStudyUser(server, "READ", "results:read"), async (c) => {
     const unitId = idParam(c, "unitId");
     return cache.respond(c, db, `unit-${unitId}`, async () => {
       const found = await resultUnit(db, c.get("studyId"), unitId);
@@ -38,7 +38,7 @@ export function results(server: Server): Hono<Env> {
     });
   });
   // The raw export (shared/resultsExport.ts): written or reused, then a download link
-  app.post("/study/:studyId/results/export", requireStudyUser(server, "READ"), async (c) => {
+  app.post("/study/:studyId/results/export", requireStudyUser(server, "READ", "results:read"), async (c) => {
     const { key, size, filename } = await ensureResultsExport(server.db, server.files, c.get("studyId"));
     const expires = Date.now() + LINK_SECONDS * 1000;
     return c.json({
@@ -47,7 +47,7 @@ export function results(server: Server): Hono<Env> {
       size,
     });
   });
-  app.get("/study/:studyId/results/coders", requireStudyUser(server, "READ"), (c) =>
+  app.get("/study/:studyId/results/coders", requireStudyUser(server, "READ", "results:read"), (c) =>
     cache.respond(c, db, "coders", async () => ({ coders: await resultCoders(db, c.get("studyId")) })),
   );
   return app;

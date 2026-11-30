@@ -9,6 +9,8 @@ import type { Env, Server } from "./context.js";
 import { coderApi } from "./coder.js";
 import { coderAccount } from "./coderAccount.js";
 import { databaseAnswers, type Db } from "./db/index.js";
+import { mcpRoutes, type InternalFetch } from "./mcp/index.js";
+import { oauth, oauthDiscovery, fetchPublic } from "./oauth.js";
 import { Oidc, type OidcOptions } from "./oidc.js";
 import { admin } from "./researcher/admin.js";
 import { annotations } from "./researcher/annotations.js";
@@ -90,6 +92,10 @@ export interface AppOptions {
   info?: ServerOperatorInfo;
   /** Writes a line per API request (shared/requestLog.ts); absent: no request log (tests). The server logs to the console. */
   log?: (line: string) => void;
+  /** Fetches AI assistants' client metadata documents (oauth.ts); tests pass their own. */
+  fetchClientMetadata?: (url: string) => Promise<Response>;
+  /** The help topics and glossary AI assistants can read (mcp/guide.ts, `ANNOTINDER_GUIDE_DIR`); default: the checkout's. */
+  guideDir?: string;
 }
 
 /**
@@ -107,7 +113,11 @@ export function createApp(db: Db, options: AppOptions = {}) {
   // x-annotinder header, researcher/auth.ts).
   app.use("*", compress({ encoding: "gzip" }));
   app.onError(errorResponse);
-  app.route("/api", api(server, options));
+  // The MCP endpoint calls the researcher API through the whole app (mcp/)
+  const internal: InternalFetch = (request, env) => app.fetch(request, env);
+  app.route("/api", api(server, options, internal));
+  // OAuth discovery for AI assistants (oauth.ts): at the origin's root, as clients look for it there
+  app.route("/", oauthDiscovery(server));
   if (options.clientDir) serveClient(app, options.clientDir);
   return app;
 }
@@ -140,6 +150,7 @@ function buildServer(db: Db, options: AppOptions): Server {
     rateLimiter: options.rateLimits
       ? new RateLimiter(db, { ...DEFAULT_RATE_LIMITS, ...options.rateLimits }, options.trustProxy ?? "none")
       : null,
+    fetchClientMetadata: options.fetchClientMetadata ?? fetchPublic,
   };
 }
 
@@ -168,7 +179,7 @@ function errorResponse(err: Error, c: Context<Env>) {
 }
 
 /** The APIs, all under /api (contracts endpoint paths are relative to it). */
-function api(server: Server, options: AppOptions): Hono<Env> {
+function api(server: Server, options: AppOptions, internal: InternalFetch): Hono<Env> {
   const api = new Hono<Env>();
   api.onError(errorResponse);
   api.use("*", requestLog(options.log));
@@ -177,6 +188,7 @@ function api(server: Server, options: AppOptions): Hono<Env> {
   mountLimits(api, server);
   coderRoutes(api, server);
   researcherRoutes(api, server);
+  api.route("/", mcpRoutes(server, internal, options.guideDir));
   filesRoute(api, server);
   // Anything else under /api: not found, as JSON (never the app)
   api.all("*", (c) => c.json({ error: "Not found" }, 404));
@@ -220,7 +232,11 @@ function mountLimits(api: Hono<Env>, server: Server): void {
   // Logins and their callbacks (against guessing)
   for (const path of ["/auth/login", "/auth/callback"]) api.use(path, rateLimit(limiter, "login"));
   // ("/study/*" also matches "/study")
-  for (const path of ["/study/*", "/me/*", "/admin/*"]) api.use(path, rateLimit(limiter, "researcherAddress"));
+  for (const path of ["/study/*", "/me/*", "/admin/*", "/oauth/requests/*"])
+    api.use(path, rateLimit(limiter, "researcherAddress"));
+  // AI assistants (oauth.ts, mcp/): registering clients, and the rest of OAuth and MCP
+  api.use("/oauth/register", rateLimit(limiter, "oauthRegister"));
+  for (const path of ["/oauth/authorize", "/oauth/token", "/mcp"]) api.use(path, rateLimit(limiter, "oauth"));
 }
 
 /** The coder API (coder.ts): same origin as the client, no CORS. */
@@ -238,6 +254,7 @@ function researcherRoutes(api: Hono<Env>, server: Server): void {
   for (const routes of [
     login,
     me,
+    oauth,
     admin,
     examples,
     studyExports,

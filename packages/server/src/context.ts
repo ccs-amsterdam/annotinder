@@ -43,6 +43,8 @@ export interface Server {
   insecure: { disable2fa: boolean; disableEmailVerification: boolean };
   /** Counts requests against the rate limits (shared/rateLimit.ts); null: no limits (`ANNOTINDER_RATE_LIMITS=off`, tests). */
   rateLimiter: RateLimiter | null;
+  /** Fetches an AI assistant's client metadata document (oauth.ts `fetchPublic`; tests replace it). */
+  fetchClientMetadata: (url: string) => Promise<Response>;
 }
 
 /** Hono context variables, set by the auth middleware. */

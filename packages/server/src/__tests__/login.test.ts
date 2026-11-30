@@ -1,3 +1,4 @@
+import { API_SCOPES } from "@annotinder/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "../db/index.js";
 import { createApp } from "../app.js";
@@ -5,6 +6,9 @@ import type { MfaClaim } from "../oidc.js";
 import { sweepExpiredSessions } from "../shared/sessions.js";
 import { emptyDb, query } from "./testDb.js";
 import { CLIENT_ID, CLIENT_SECRET, ISSUER, mockIssuer } from "./mockIssuer.js";
+
+/** A key with every scope, until revoked (`POST /me/keys`). */
+const newKey = (label: string) => ({ label, scopes: [...API_SCOPES], expiresInDays: null });
 
 // Researcher login against a mock OpenID Connect provider: the test plays
 // the browser, following the redirects and keeping cookies.
@@ -195,7 +199,7 @@ describe("researcher login", () => {
       twoFactor: { enabled: false, used: false, freshUntil: null },
     });
     expect((await b.api("/api/study", { method: "POST", body: JSON.stringify({ name: "x" }) })).status).toBe(201);
-    const key = await b.api("/api/me/keys", { method: "POST", body: JSON.stringify({ label: "R" }) });
+    const key = await b.api("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("R")) });
     expect(key.status).toBe(403);
     expect(await key.json()).toMatchObject({ code: "step_up_required" });
     // Step-up: a recent login is enough, without a second factor; an old one still fails
@@ -203,7 +207,7 @@ describe("researcher login", () => {
       "/x?loginError=step_up_failed",
     );
     expect(await b.logIn({ ...verified, amr: ["pwd"], auth_time: secondsAgo(5) }, "/x", true)).toBe("/x");
-    expect((await b.api("/api/me/keys", { method: "POST", body: JSON.stringify({ label: "R" }) })).status).toBe(201);
+    expect((await b.api("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("R")) })).status).toBe(201);
     // Whether logins use 2FA is still recorded
     expect((await query(db, "SELECT has_mfa FROM users WHERE email = 'jane@uni.nl'"))[0]).toEqual({ has_mfa: false });
     const warnings = ((await (await b.api("/api/admin/warnings")).json()) as { code: string }[]).map((w) => w.code);
@@ -224,7 +228,7 @@ describe("researcher login", () => {
     expect((await b.api("/api/study", { method: "POST", body: JSON.stringify({ name: "x" }) })).status).toBe(201);
     // ... but sensitive actions need a login with one
     expect(
-      await (await b.api("/api/me/keys", { method: "POST", body: JSON.stringify({ label: "R" }) })).json(),
+      await (await b.api("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("R")) })).json(),
     ).toMatchObject({
       code: "step_up_required",
     });
@@ -266,7 +270,7 @@ describe("researcher login", () => {
     await b.logIn({ ...verified, auth_time: secondsAgo(20 * 60) });
     expect(await (await b.api("/api/me")).json()).toMatchObject({ twoFactor: { used: true, freshUntil: null } });
     expect((await b.api("/api/study", { method: "POST", body: JSON.stringify({ name: "x" }) })).status).toBe(201);
-    const key = await b.api("/api/me/keys", { method: "POST", body: JSON.stringify({ label: "R" }) });
+    const key = await b.api("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("R")) });
     expect(key.status).toBe(403);
     expect(await key.json()).toMatchObject({ code: "step_up_required" });
 
@@ -284,7 +288,7 @@ describe("researcher login", () => {
     expect((await b.api("/api/me")).ok).toBe(true);
     const me = (await (await b.api("/api/me")).json()) as { twoFactor: { freshUntil: string } };
     expect(new Date(me.twoFactor.freshUntil).getTime()).toBeGreaterThan(Date.now() + 9 * 60_000);
-    expect((await b.api("/api/me/keys", { method: "POST", body: JSON.stringify({ label: "R" }) })).status).toBe(201);
+    expect((await b.api("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("R")) })).status).toBe(201);
   });
 
   it("asks the provider for a new login after a second factor was set up (its session still holds the old login)", async () => {
@@ -309,7 +313,7 @@ describe("researcher login", () => {
     const b = browser();
     await b.logIn({ ...verified, auth_time: secondsAgo(5) });
     const { key } = (await (
-      await b.api("/api/me/keys", { method: "POST", body: JSON.stringify({ label: "R" }) })
+      await b.api("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("R")) })
     ).json()) as { key: string };
     const asKey = (path: string, init: RequestInit = {}) =>
       app.request(path, { ...init, headers: { "content-type": "application/json", authorization: `Bearer ${key}` } });
@@ -321,7 +325,7 @@ describe("researcher login", () => {
       expect(res.status).toBe(403);
       expect(await res.json()).toMatchObject({ code: "not_with_api_key" });
     };
-    await refused(await asKey("/api/me/keys", { method: "POST", body: JSON.stringify({ label: "another" }) }));
+    await refused(await asKey("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("another")) }));
     await refused(await asKey("/api/me/keys/1/revoke", { method: "POST" }));
     await refused(
       await asKey(`/api/study/${study.id}/annotations/reset`, { method: "POST", body: JSON.stringify({}) }),

@@ -456,7 +456,7 @@ describe("study exports", { timeout: 60_000 }, () => {
     const user = await ensureUser(db, "key@uni.nl");
     await setServerRole(db, user.id, "researcher");
     await query(db, "INSERT INTO roles (role, study_id, user_id) VALUES ('ADMIN', $1, $2)", [study, user.id]);
-    const { key } = await createApiKey(db, user.id, "script");
+    const { key } = await createApiKey(db, user.id, { label: "script" });
     const res = await app.request(`/api/study/${study}/export`, { headers: { authorization: `Bearer ${key}` } });
     expect(res.status).toBe(403);
     expect(await res.json()).toMatchObject({ code: "not_with_api_key" });

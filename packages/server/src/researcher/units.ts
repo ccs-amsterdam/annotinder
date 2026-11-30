@@ -69,7 +69,7 @@ export function units(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
 
-  app.get("/study/:studyId/units", requireStudyUser(server, "READ"), async (c) => {
+  app.get("/study/:studyId/units", requireStudyUser(server, "READ", "results:read"), async (c) => {
     return c.json(listPage(c, "units", await draftUnitMetas(db, c.get("studyId"))));
   });
 
