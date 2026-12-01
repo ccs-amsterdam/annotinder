@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { IdSchema } from "./common.js";
 import { CoderKindSchema, isEmail, type Invite } from "./design/session.js";
-import { ListQuerySchema, listResponse } from "./paging.js";
+import { ListQuerySchema } from "./paging.js";
 import { DeletionRequestSchema, DisplayChangeSchema, SessionEndSchema } from "./session.js";
 import { VariableValueSchema } from "./variableValue.js";
 
@@ -12,8 +12,8 @@ import { VariableValueSchema } from "./variableValue.js";
 export const CoderProgressSchema = z.object({
   id: IdSchema,
   email: z.string().email().optional(),
-  /** The coder id (`$session.coder`), e.g. a panel's participant id; a label, never a key (docs/coder-identity.md). */
-  coder: z.string().optional(),
+  /** The coder's id (`$session.coder`): random, says nothing about the person (docs/coder-identity.md §2). */
+  coder: z.string(),
   /** The link the coder came in through. */
   linkId: IdSchema,
   linkLabel: z.string(),
@@ -56,31 +56,39 @@ export const CoderProgressSchema = z.object({
 export type CoderProgress = z.infer<typeof CoderProgressSchema>;
 
 // The study's coders (docs/coder-identity.md §2): expert coders, made by the
-// researchers, and a crowd's coders, made when a session with a new coder id
-// starts. A coder id is per study and never changes; ids that differ only in
-// case are the same coder.
+// researchers, and a crowd's coders, made when a session starts. A coder is
+// known by a random id (`coder`, local to the study, never changed), which
+// says nothing about the person, and has a pseudonym. What does say
+// something (an expert coder's name and email address, a crowd's
+// participant id) is personal data: shown only to who may see it
+// (`listCoders` with `details`).
 
-/** The longest id of an expert coder. */
-export const MAX_CODER_ID = 64;
+/** How long a coder id is: 8 characters of `CODER_ID_ALPHABET`. */
+export const CODER_ID_LENGTH = 8;
+/** The characters of a coder id: lower case letters and digits without look-alikes (no 0, 1, l, o). */
+export const CODER_ID_ALPHABET = "23456789abcdefghijkmnpqrstuvwxyz";
+
+/** The longest name of an expert coder, and the longest pseudonym. */
+export const MAX_CODER_NAME = 64;
 
 /**
- * Why a text can't be an expert coder's id, or null if it can: 1 to 64
- * characters, no spaces at its ends, no control characters, and no `;` or
- * `#` (the id is a value of the units' `coder_set` column, whose cells use
- * them). A name, a number or an email address all fit.
+ * Why a text can't be an expert coder's name (or a pseudonym), or null if it
+ * can: 1 to 64 characters, no spaces at its ends, no control characters, and
+ * no `;` or `#` (a CSV's `coder_set` cells name coders, and use them as
+ * separators).
  */
-export function coderIdProblem(id: string): string | null {
-  if (id.length === 0) return "A coder id can't be empty";
-  if (id.length > MAX_CODER_ID) return `A coder id has at most ${MAX_CODER_ID} characters`;
-  if (id.trim() !== id) return "A coder id has no spaces at its ends";
-  if (/\p{Cc}/u.test(id)) return "A coder id has no control characters (tabs, line breaks)";
-  if (/[;#]/.test(id)) return "A coder id has no ; or #";
+export function coderNameProblem(name: string): string | null {
+  if (name.length === 0) return "A name can't be empty";
+  if (name.length > MAX_CODER_NAME) return `A name has at most ${MAX_CODER_NAME} characters`;
+  if (name.trim() !== name) return "A name has no spaces at its ends";
+  if (/\p{Cc}/u.test(name)) return "A name has no control characters (tabs, line breaks)";
+  if (/[;#]/.test(name)) return "A name has no ; or #";
   return null;
 }
 
-/** An expert coder's id (`coderIdProblem`). */
-export const CoderIdSchema = z.string().superRefine((id, ctx) => {
-  const problem = coderIdProblem(id);
+/** An expert coder's name, or a pseudonym (`coderNameProblem`). */
+export const CoderNameSchema = z.string().superRefine((name, ctx) => {
+  const problem = coderNameProblem(name);
   if (problem) ctx.addIssue({ code: "custom", message: problem });
 });
 
@@ -88,55 +96,98 @@ export const CoderIdSchema = z.string().superRefine((id, ctx) => {
 export const CoderEmailSchema = z.string().max(254).refine(isEmail, "Not an email address");
 
 /**
- * The ids given more than once, ignoring case (each once, as first
- * repeated): among `ids` themselves, or against the ids `existing` has.
+ * The names given more than once, ignoring case (each once, as first
+ * repeated): among `names` themselves, or against the names `existing` has.
  */
-export function duplicateCoders(ids: readonly string[], existing: readonly string[] = []): string[] {
-  const seen = new Set(existing.map((id) => id.toLowerCase()));
+export function duplicateCoders(names: readonly string[], existing: readonly string[] = []): string[] {
+  const seen = new Set(existing.map((name) => name.toLowerCase()));
   const twice = new Map<string, string>();
-  for (const id of ids) {
-    const key = id.toLowerCase();
-    if (seen.has(key) && !twice.has(key)) twice.set(key, id);
+  for (const name of names) {
+    const key = name.toLowerCase();
+    if (seen.has(key) && !twice.has(key)) twice.set(key, name);
     seen.add(key);
   }
   return [...twice.values()];
 }
 
-/** The names that aren't one of the expert coders (an id is matched as written), each once. */
-export function unknownCoders(names: readonly string[], experts: readonly string[]): string[] {
+/** The ids that aren't one of the expert coders' (matched as written), each once. */
+export function unknownCoders(ids: readonly string[], experts: readonly string[]): string[] {
   const known = new Set(experts);
-  return [...new Set(names)].filter((name) => !known.has(name));
+  return [...new Set(ids)].filter((id) => !known.has(id));
 }
 
-/** Coders in a message: at most ten by id, then how many more. */
-export function listedCoders(ids: readonly string[]): string {
-  const shown = ids.slice(0, 10).join(", ");
-  return ids.length > 10 ? `${shown} and ${ids.length - 10} more` : shown;
+/** Coders in a message: at most ten, then how many more. */
+export function listedCoders(names: readonly string[]): string {
+  const shown = names.slice(0, 10).join(", ");
+  return names.length > 10 ? `${shown} and ${names.length - 10} more` : shown;
+}
+
+/** How much of a text a shortened form keeps (`maskedText`): its first and last characters, and an address's domain. */
+export interface MaskOptions {
+  first: number;
+  last: number;
+  domain: boolean;
+}
+
+/**
+ * A shortened form of a name or an email address, e.g. `k***s@uni.nl`:
+ * the first and last characters (of an address: of the part before the @),
+ * `***` between, and the domain if kept.
+ */
+export function maskedText(text: string, { first, last, domain }: MaskOptions): string {
+  const at = isEmail(text) ? text.lastIndexOf("@") : -1;
+  const local = at < 0 ? text : text.slice(0, at);
+  const head = local.slice(0, Math.max(0, first));
+  const tail = last > 0 ? local.slice(Math.max(head.length, local.length - last)) : "";
+  return `${head}***${tail}${at >= 0 && domain ? text.slice(at) : ""}`;
+}
+
+/** The name an email address gives an expert coder: `k***@uni.nl`. */
+export const nameOfEmail = (email: string) => maskedText(email, { first: 1, last: 0, domain: true });
+
+/**
+ * `wanted` made unique among `taken` (lower case), with a number:
+ * `k***@uni.nl`, `k***@uni.nl 2`, ... Adds the result to `taken`.
+ */
+export function uniqueName(wanted: string, taken: Set<string>): string {
+  let name = wanted;
+  for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${wanted} ${n}`;
+  taken.add(name.toLowerCase());
+  return name;
+}
+
+/**
+ * How researchers see a coder (`[id] [name | email | participant id |
+ * pseudonym]`): the first of name, email address and participant id the
+ * coder has (where the researcher may see them), else the pseudonym.
+ */
+export function coderLabel(c: Pick<CoderResponse, "pseudonym" | "name" | "email" | "participantId">): string {
+  return c.name || c.email || c.participantId || c.pseudonym;
 }
 
 /**
  * What the invitation asks of the expert coders who have units (the
  * `coder_set` about to be deployed). Where coders sign in (`link:
  * "login"`), each needs an email address: an error naming those without.
- * Where coders pick their name (`pick_name`), the ids are shown to anyone
+ * Where coders pick their name (`pick_name`), the names are shown to anyone
  * with the link: a warning if they look like email addresses.
  */
 export function coderInviteChecks(
   invite: Invite,
-  assigned: readonly { coder: string; email: string | null }[],
+  assigned: readonly { name: string; email: string | null }[],
 ): { errors: string[]; warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
   if (invite.mode !== "coders") return { errors, warnings };
-  const noEmail = assigned.filter((c) => !c.email).map((c) => c.coder);
+  const noEmail = assigned.filter((c) => !c.email).map((c) => c.name);
   if (invite.link === "login" && noEmail.length > 0)
     errors.push(
       `Coders sign in with their email address, but ${noEmail.length === 1 ? "this coder has" : "these coders have"} none: ${listedCoders(noEmail)}. Give them an email address (Coders), or give each coder a link.`,
     );
-  const addresses = assigned.filter((c) => isEmail(c.coder)).map((c) => c.coder);
+  const addresses = assigned.filter((c) => isEmail(c.name) && !c.name.includes("*")).map((c) => c.name);
   if (invite.link === "pick_name" && addresses.length > 0)
     warnings.push(
-      `Coders pick their name from a list that anyone with the link sees, and ${addresses.length === 1 ? "this coder id looks" : "these coder ids look"} like an email address: ${listedCoders(addresses)}.`,
+      `Coders pick their name from a list that anyone with the link sees, and ${addresses.length === 1 ? "this name looks" : "these names look"} like an email address: ${listedCoders(addresses)}.`,
     );
   return { errors, warnings };
 }
@@ -147,15 +198,21 @@ export function coderInviteChecks(
  * `coder_set`, and `assignedDraft`, in the draft's (`draftDiffers`: not the
  * same units; deploying the units applies the draft); `remaining`: the
  * deployed ones they haven't answered. A crowd's coders have no units of
- * their own: null. `done`: the units their sessions answered.
+ * their own: null. `done`: the units their sessions answered. `name`,
+ * `email` and `participantId` (personal data) only with `details`.
  */
 export const CoderResponseSchema = z.object({
-  /** A number for the list's pages (`after`); the coder is known by `coder`. */
-  id: IdSchema,
+  /** The coder's id: random, local to the study, never changed (`$session.coder`, the results' `coder`). */
   coder: z.string(),
   kind: CoderKindSchema,
-  /** The address an expert coder signs in with, if the researchers gave one. */
-  email: z.string().nullable(),
+  /** A readable id ("fast blue heron"), unique in the study; the researchers can change it. Not personal data. */
+  pseudonym: z.string(),
+  /** An expert coder's name (with `details`). */
+  name: z.string().nullable().optional(),
+  /** The address an expert coder signs in with, if the researchers gave one (with `details`). */
+  email: z.string().nullable().optional(),
+  /** A crowd's participant id from the link (`participantParam`), if any (with `details`). */
+  participantId: z.string().nullable().optional(),
   created: z.coerce.date(),
   assigned: z.number().int().nonnegative().nullable(),
   assignedDraft: z.number().int().nonnegative().nullable(),
@@ -180,54 +237,93 @@ export const UnassignedUnitsSchema = z.object({
 });
 export type UnassignedUnits = z.infer<typeof UnassignedUnitsSchema>;
 
-/** `GET /study/:studyId/coders`: a page of the coders, and the units no expert coder has. */
-export const CoderListSchema = listResponse("coders", CoderResponseSchema).extend({
+/**
+ * `GET /study/:studyId/coders`: a page of the coders (in the order they
+ * were made: `created`, then `coder`; `next`: the last one's id, the
+ * `after` of the next page), and the units no expert coder has.
+ */
+export const CoderListSchema = z.object({
+  coders: z.array(CoderResponseSchema),
+  next: z.string().optional(),
   unassigned: UnassignedUnitsSchema,
 });
 export type CoderList = z.infer<typeof CoderListSchema>;
 
-/** The query of `GET /study/:studyId/coders`: a list's, and optionally one kind of coder. */
-export const CodersQuerySchema = ListQuerySchema.extend({ kind: CoderKindSchema.optional() });
+/**
+ * The query of `GET /study/:studyId/coders`: a page (`after`: the id of the
+ * last coder of the page before), optionally one kind of coder, and
+ * `details=true` for their names, email addresses and participant ids (only
+ * for who may see personal data: else 403).
+ */
+export const CodersQuerySchema = z.object({
+  after: z.string().min(1).optional(),
+  limit: ListQuerySchema.shape.limit,
+  kind: CoderKindSchema.optional(),
+  details: z
+    .enum(["true", "false"])
+    .transform((v) => v === "true")
+    .optional(),
+});
 
 /** The most expert coders one request creates. */
 export const MAX_CODERS_PER_REQUEST = 5000;
 
-/** Body of `POST /study/:studyId/coders`: expert coders to create, each with an email address or without. */
+/** Body of `POST /study/:studyId/coders`: expert coders to create, by name, each with an email address or without. */
 export const CodersCreateSchema = z.object({
   coders: z
-    .array(z.object({ coder: CoderIdSchema, email: CoderEmailSchema.optional() }))
+    .array(z.object({ name: CoderNameSchema, email: CoderEmailSchema.optional() }))
     .min(1)
     .max(MAX_CODERS_PER_REQUEST),
 });
 export type CodersCreate = z.infer<typeof CodersCreateSchema>;
 
-/** Response of `POST /study/:studyId/coders`: the coders created. */
+/** Response of `POST /study/:studyId/coders`: the coders created, with their ids and details, in the order given. */
 export const CodersCreatedSchema = z.object({ coders: z.array(CoderResponseSchema) });
 export type CodersCreated = z.infer<typeof CodersCreatedSchema>;
 
-/** Body of `PATCH /study/:studyId/coders/:coder`: the coder's email address (null: none). */
-export const CoderPatchSchema = z.object({ email: CoderEmailSchema.nullable() });
+/**
+ * Body of `PATCH /study/:studyId/coders/:coder`: an expert coder's name or
+ * email address (null: none), or any coder's pseudonym. At least one.
+ */
+export const CoderPatchSchema = z
+  .object({
+    name: CoderNameSchema.optional(),
+    email: CoderEmailSchema.nullable().optional(),
+    pseudonym: CoderNameSchema.optional(),
+  })
+  .refine((p) => p.name !== undefined || p.email !== undefined || p.pseudonym !== undefined, {
+    message: "Give a name, an email address or a pseudonym",
+  });
 export type CoderPatch = z.infer<typeof CoderPatchSchema>;
 
 /**
+ * What the deletion log keeps of a deleted coder's participant id: the id
+ * itself, or only its hash (`participantIdHash`).
+ */
+export const ParticipantIdsKeptSchema = z.enum(["keep", "hash"]);
+export type ParticipantIdsKept = z.infer<typeof ParticipantIdsKeptSchema>;
+
+/**
  * Body for `POST /study/:studyId/coders/delete`: which coders to delete, by
- * session id, coder id or email (any combination; at least one). Deletes the
- * sessions and all their answers, also reset ones, for good. By coder id (or
- * a coder's email address) the coder goes too: their row, every session, and
- * their units in the draft and the deployed `coder_set`.
+ * session id or coder id (either or both; at least one). Deletes the
+ * sessions and all their answers, also reset ones, for good. By coder id
+ * the coder goes too: their row, every session, and their units in the
+ * draft and the deployed `coder_set`. `participantIds`: what the deletion
+ * log keeps of their participant ids; required when one of them has one
+ * (400 `participant_ids_choice`).
  */
 export const DeleteCodersSchema = z
   .object({
     sessionIds: z.array(z.number().int().positive()).optional(),
     coders: z.array(z.string().min(1)).optional(),
-    emails: z.array(z.string().min(1)).optional(),
+    participantIds: ParticipantIdsKeptSchema.optional(),
   })
-  .refine((d) => (d.sessionIds?.length ?? 0) + (d.coders?.length ?? 0) + (d.emails?.length ?? 0) > 0, {
-    message: "Name at least one session id, coder id or email",
+  .refine((d) => (d.sessionIds?.length ?? 0) + (d.coders?.length ?? 0) > 0, {
+    message: "Name at least one session id or coder id",
   });
 export type DeleteCoders = z.infer<typeof DeleteCodersSchema>;
 
-/** Response of `POST /study/:studyId/coders/delete`: the sessions deleted, how many answers they had, and the coders that are gone. */
+/** Response of `POST /study/:studyId/coders/delete`: the sessions deleted, how many answers they had, and the coders (ids) that are gone. */
 export const DeleteCodersResponseSchema = z.object({
   sessionIds: z.array(z.number().int().positive()),
   answers: z.number().int().nonnegative(),
@@ -236,13 +332,19 @@ export const DeleteCodersResponseSchema = z.object({
 export type DeleteCodersResponse = z.infer<typeof DeleteCodersResponseSchema>;
 
 /**
- * A deleted coder, from the study's deletion log (`GET /study/:studyId/coders/deletions`).
- * Kept after the data is gone, so researchers can delete the same coder from
- * results they downloaded earlier: it has the identifiers those results use.
+ * A deleted coder's session, from the study's deletion log (`GET
+ * /study/:studyId/coders/deletions`). Kept after the data is gone, so
+ * researchers can delete the same coder from results they downloaded
+ * earlier (by `coder`), and pass the participant ids on to the panel: the
+ * id itself or only its hash, as the researcher chose when deleting.
  */
 export const CoderDeletionSchema = z.object({
   sessionId: z.number().int().positive(),
   coder: z.string().nullable(),
+  /** The coder's participant id, where the researcher kept it. */
+  participantId: z.string().nullable(),
+  /** Where only that was kept: the participant id's hash (`participantIdHash`: SHA-256 of the id exactly as stored, hexadecimal). */
+  participantIdHash: z.string().nullable(),
   /** When the coder asked for it, if they did. */
   requestedAt: z.coerce.date().nullable(),
   deletedAt: z.coerce.date(),
@@ -252,6 +354,26 @@ export const CoderDeletionSchema = z.object({
   answers: z.number().int().nonnegative(),
 });
 export type CoderDeletion = z.infer<typeof CoderDeletionSchema>;
+
+/** The most participant ids one search of the deletion log takes. */
+export const MAX_DELETION_SEARCH = 10_000;
+
+/** Body of `POST /study/:studyId/coders/deletions/search`: participant ids, as the panel has them. */
+export const DeletionSearchSchema = z.object({
+  participantIds: z.array(z.string().trim().min(1).max(256)).min(1).max(MAX_DELETION_SEARCH),
+});
+export type DeletionSearch = z.infer<typeof DeletionSearchSchema>;
+
+/**
+ * Response of the deletion log's search: the participant ids given that
+ * were deleted (found by the id kept, or by its hash), and when; and the
+ * ones not found.
+ */
+export const DeletionSearchResponseSchema = z.object({
+  found: z.array(z.object({ participantId: z.string(), coder: z.string().nullable(), deletedAt: z.coerce.date() })),
+  notFound: z.array(z.string()),
+});
+export type DeletionSearchResponse = z.infer<typeof DeletionSearchResponseSchema>;
 
 /**
  * A link (docs/coder-identity.md §3). Links are generated from the
@@ -277,7 +399,7 @@ export const LinkResponseSchema = z.object({
    * already started keep working. A link can only be deleted while unused.
    */
   revokedAt: z.coerce.date().nullable(),
-  /** The values this link carries: a link per coder, its coder (`$session.coder`). */
+  /** The values this link carries: a link per coder, its coder's id (`$session.coder`). */
   params: z.record(z.string(), z.string()),
   /**
    * Set when the deployed design version no longer makes this link (e.g. its set

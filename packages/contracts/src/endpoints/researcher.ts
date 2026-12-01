@@ -25,6 +25,8 @@ import {
   DeleteCodersSchema,
   DeleteCodersResponseSchema,
   CoderUnitsSchema,
+  DeletionSearchSchema,
+  DeletionSearchResponseSchema,
 } from "../coder.js";
 import { StudyOverviewSchema } from "../overview.js";
 import { StudyEventSchema } from "../studyEvents.js";
@@ -264,21 +266,25 @@ export const researcherEndpoints = {
   },
   deleteSetGroup: { method: "DELETE", path: "/study/:studyId/sets/:group", request: z.void(), response: z.void() },
 
-  /** The study's coders (expert and crowd) with their units; `?kind=expert|crowd` for one kind. */
+  /**
+   * The study's coders (expert and crowd) by id, with their pseudonyms and units; `?kind=expert|crowd` for one
+   * kind; `?details=true` also their names, email addresses and participant ids (personal data: 403 for who
+   * may not see it).
+   */
   listCoders: {
     method: "GET",
     path: "/study/:studyId/coders",
     request: z.void(),
     response: CoderListSchema,
   },
-  /** Creates expert coders, each with an email address or without (WRITE). */
+  /** Creates expert coders by name, each with an email address or without (WRITE); returns them with their new ids. */
   createCoders: {
     method: "POST",
     path: "/study/:studyId/coders",
     request: CodersCreateSchema,
     response: CodersCreatedSchema,
   },
-  /** Sets or clears a coder's email address (WRITE); the id never changes. */
+  /** Changes a coder's name, email address or pseudonym, by their id (WRITE); the id never changes. */
   updateCoder: {
     method: "PATCH",
     path: "/study/:studyId/coders/:coder",
@@ -299,7 +305,10 @@ export const researcherEndpoints = {
     request: z.void(),
     response: CoderUnitsSchema,
   },
-  /** Deletes sessions and all their answers for good (e.g. a coder withdrew), by session id, coder id or email; by coder id the coder too (ADMIN). */
+  /**
+   * Deletes sessions and all their answers for good (e.g. a coder withdrew), by session id or coder id; by
+   * coder id the coder too (ADMIN). `participantIds`: what the deletion log keeps of their participant ids.
+   */
   deleteCoders: {
     method: "POST",
     path: "/study/:studyId/coders/delete",
@@ -319,6 +328,13 @@ export const researcherEndpoints = {
     path: "/study/:studyId/coders/deletions",
     request: z.void(),
     response: z.array(CoderDeletionSchema),
+  },
+  /** Which of these participant ids were deleted, and when: found by the id kept in the log, or by its hash. */
+  searchCoderDeletions: {
+    method: "POST",
+    path: "/study/:studyId/coders/deletions/search",
+    request: DeletionSearchSchema,
+    response: DeletionSearchResponseSchema,
   },
   listLinks: {
     method: "GET",

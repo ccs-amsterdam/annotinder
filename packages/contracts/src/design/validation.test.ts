@@ -173,7 +173,7 @@ describe("the Session item", () => {
       name: "q",
       variable: {
         type: "confirm",
-        question: "Hi $session.channel, $session.source, $session.coder",
+        question: "Hi $session.channel, $session.source, $session.coder, $session.coder_name, $session.participant_id, $session.email, $session.pseudonym",
       },
     };
     expect(messages([session({ urlParams: [{ name: "channel" }] }), text])).toEqual([]);
@@ -197,7 +197,7 @@ describe("the Session item", () => {
     ]);
     expect(
       messages([
-        session({ urlParams: [{ name: "a", param: "PID" }], invite: { mode: "crowd", coderParam: { param: "PID" } } }),
+        session({ urlParams: [{ name: "a", param: "PID" }], invite: { mode: "crowd", participantParam: { param: "PID" } } }),
       ]),
     ).toEqual(["Two URL parameters use the key 'PID'"]);
     // The keys of the coder link itself (/code/<study>?link=...&transfer=...&login=...)
@@ -205,11 +205,11 @@ describe("the Session item", () => {
       "'link' is part of every study link (link, transfer, login): use another key",
       "'transfer' is part of every study link (link, transfer, login): use another key",
     ]);
-    expect(messages([session({ invite: { mode: "crowd", coderParam: { param: "login" } } })])).toEqual([
+    expect(messages([session({ invite: { mode: "crowd", participantParam: { param: "login" } } })])).toEqual([
       "'login' is part of every study link (link, transfer, login): use another key",
     ]);
     expect(messages([session({ urlParams: [{ name: "source" }] })])).toContain(
-      "coder and source are built in: choose another name",
+      "coder, coder_name, participant_id, email, pseudonym, source are built in: choose another name",
     );
     expect(messages([session({ urlParams: [{ name: "x", values: [{ value: "a" }], default: "b" }] })])).toEqual([
       "The default 'b' is not one of the values",
@@ -231,7 +231,7 @@ describe("the Session item", () => {
     expect(warnings([session({ invite: { mode: "coders", link: "per_coder" } }), q])).toEqual([
       expect.stringContaining("no unit loop yet"),
     ]);
-    expect(messages([session({ invite: { mode: "crowd", coderParam: { param: "PID", optional: true } } }), q])).toEqual(
+    expect(messages([session({ invite: { mode: "crowd", participantParam: { param: "PID", optional: true } } }), q])).toEqual(
       [],
     );
   });

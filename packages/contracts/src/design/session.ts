@@ -11,13 +11,18 @@ import { urlPatternError } from "./urlPattern.js";
 // return link). All are `$session.<name>` values, stored on the session
 // when it starts.
 
-/** Session values that can't be declared: the coder (who the coder is), and the `source` URL parameter. */
-export const RESERVED_SESSION_NAMES = ["coder", "source"] as const;
+/**
+ * Session values that can't be declared: who the coder is (`coder`, their
+ * random id; `coder_name`, an expert coder's name; `participant_id`, a
+ * crowd's id from the link; `email`, the address the session signed in
+ * with; `pseudonym`), and the `source` URL parameter.
+ */
+export const RESERVED_SESSION_NAMES = ["coder", "coder_name", "participant_id", "email", "pseudonym", "source"] as const;
 
 /** The coder link's own query names (`/code/<study>?link=…`, a transfer, the return from logging in): no URL parameter can use them. */
 export const RESERVED_URL_KEYS: readonly string[] = ["link", "transfer", "login"];
 
-/** The longest value a session parameter takes (coder ids are short; it also bounds a pattern match). */
+/** The longest value a session parameter takes (participant ids are short; it also bounds a pattern match). */
 export const MAX_SESSION_VALUE = 256;
 
 /** A URL parameter name, as it appears in links (e.g. `PROLIFIC_PID`). */
@@ -59,22 +64,24 @@ export const UrlParamSchema = z
     description: z.string().max(500).optional(),
   })
   .refine((p) => !(RESERVED_SESSION_NAMES as readonly string[]).includes(p.name), {
-    message: "coder and source are built in: choose another name",
+    message: `${RESERVED_SESSION_NAMES.join(", ")} are built in: choose another name`,
     path: ["name"],
   })
   .refine((p) => !(p.values && p.pattern), { message: "Give values or a pattern, not both", path: ["pattern"] });
 export type UrlParam = z.infer<typeof UrlParamSchema>;
 
 /**
- * The coder's id from a URL parameter of the link (e.g. a panel's
- * `PROLIFIC_PID`): `$session.coder`. Required to start, unless `optional`.
+ * The panel's participant id from a URL parameter of the link (e.g.
+ * `PROLIFIC_PID`): `$session.participant_id`, how a returning coder is
+ * found. Personal data: the coder is known by a random id. Required to
+ * start, unless `optional`.
  */
-export const CoderParamSchema = z.strictObject({
+export const ParticipantParamSchema = z.strictObject({
   param: UrlParamNameSchema,
   pattern: UrlParamPatternSchema.optional(),
   optional: z.boolean().optional(),
 });
-export type CoderParam = z.infer<typeof CoderParamSchema>;
+export type ParticipantParam = z.infer<typeof ParticipantParamSchema>;
 
 /**
  * Who codes in a study, and who a coder is: the researchers' expert coders,
@@ -89,12 +96,12 @@ export type CoderKind = z.infer<typeof CoderKindSchema>;
 /**
  * Expert coders (docs/architecture.md §6.1): who codes which units is the
  * units' `coder_set` column; each of its values is one of the study's
- * expert coders, by their coder id (`$session.coder`, also when the design
+ * expert coders, by their random id (`$session.coder`, also when the design
  * has no unit loop: e.g. a survey of known experts). Overlap units
  * (`test_set`) are everyone's.
  * `link`: `per_coder`, a link each; `login`, one link where coders sign in
  * and get the units of the coder with their email address (each coder with
- * units has one); `pick_name`, one link where coders pick their id from the
+ * units has one); `pick_name`, one link where coders pick their name from the
  * column's values (shown to anyone with the link: names, not addresses).
  * `nameDevices` (with `pick_name`): `first`, a name is the first device's
  * that picks it (others can't pick it again; the default); `any`, any device
@@ -111,15 +118,16 @@ export type CodersInvite = z.infer<typeof CodersInviteSchema>;
 
 /**
  * A crowd (docs/architecture.md §6.1), also for surveys and survey
- * experiments: one link for everyone. Who the coder is (`$session.coder`):
- * from a URL parameter (`coderParam`), else nobody. A crowd never has to
+ * experiments: one link for everyone. Every session has a coder (a random
+ * id, `$session.coder`): the coder with the participant id of the link
+ * (`participantParam`) if one has it, else a new one. A crowd never has to
  * sign in. Whether the units are divided among the coders is each loop's
  * (unitLoop.ts `divide`). `maxCoders`: the link takes at most this many
  * sessions.
  */
 export const CrowdInviteSchema = z.strictObject({
   mode: z.literal("crowd"),
-  coderParam: CoderParamSchema.optional(),
+  participantParam: ParticipantParamSchema.optional(),
   maxCoders: z.number().int().positive().optional(),
 });
 export type CrowdInvite = z.infer<typeof CrowdInviteSchema>;
