@@ -2,7 +2,7 @@ import { expect, test } from "./fixtures";
 import type { StudyResponse, UnitResponse } from "@annotinder/contracts";
 import { addCoders, api, coderIds, list, question } from "./helpers";
 
-// Who gets which units (docs/architecture.md §6, docs/plans/unit-sets.md):
+// Who gets which units (docs/architecture.md §6):
 // the who codes show the coders of the units' coder_set, and a
 // dialog makes it from the study's expert coders (the Coders page has them);
 // an experiment that selects units gives each session the

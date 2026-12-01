@@ -10,7 +10,7 @@ import {
   type UnitSet,
 } from "@annotinder/contracts";
 
-// The units' columns with a role (docs/plans/unit-sets.md): how the
+// The units' columns with a role (docs/architecture.md §6): how the
 // researcher UI names them and explains what they do.
 
 /** The role columns as people read them. */

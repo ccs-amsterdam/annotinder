@@ -34,7 +34,7 @@ only.
 ## API keys
 
 Scripts authenticate with personal API keys. Logged-in researchers make
-them in the researcher UI (account menu, "API keys"). On a server without
+them in the researcher UI (account menu, "Sessions and API keys"). On a server without
 login, keys are made on the server's machine, with the same database
 settings as the server (stop the server first when it runs on PGlite: only
 one process can open it):
@@ -49,7 +49,7 @@ The key is printed once. `--role` sets the **user's** account role (`user`,
 `researcher` or `admin`), not the key's: only a researcher can create studies
 (and becomes their ADMIN), and an admin also manages the server.
 `--scopes` limits what the key may do (comma-separated, e.g.
-`studies:read,results:read`; default: all four, [docs/api/researcher.md](../../docs/api/researcher.md)
+`studies:read,results:read`; default: all five, `coders:details` included, [docs/api/researcher.md](../../docs/api/researcher.md)
 "Scopes"), and `--expires-days` when it stops working (default: never).
 
 What the key itself can do ([docs/security.md](../../docs/security.md) §1):

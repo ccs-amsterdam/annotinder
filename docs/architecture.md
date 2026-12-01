@@ -176,8 +176,9 @@ never which unit ids or which people.
 | Role columns | the units' `coder_set`, `condition_set`, `part_set` and `test_set`: per value, its units in order | data |
 | Links | made from the who codes (one, or one per coder of `coder_set`), with their secrets and uses | no (server only) |
 
-**Role columns** (`docs/plans/unit-sets.md`, contracts `sets.ts`). Four unit
-columns have a fixed name and meaning; any other column is data:
+**Role columns** (contracts `sets.ts`). Four unit columns have a fixed name
+and meaning; any other column is data, and a column with one of these
+names is always that role's column (uploads, the Units page, validation):
 
 | Column | Values | Used by |
 | --- | --- | --- |
@@ -425,8 +426,8 @@ anew), and divides the rest over the coders. The Units page's split tooling make
 
 **Deploy checks** (server `shared/deployChecks.ts`, `assignmentChecks`):
 
-Deploy issues (contracts `deployIssues.ts`): data with a code, coders and
-units by database id only, never names or unit data.
+Deploy issues (contracts `deployIssues.ts`): data with a code, coders by
+their coder id and units by database id, never names or unit data.
 
 - errors: expert coders without `coder_set` values; where coders sign in
   (`link: "login"`), coders of `coder_set` without an email address
@@ -754,7 +755,9 @@ the contract schemas), `login.test.ts` login against a mock provider. The
    blanks a value everywhere.
 7. **History.** Unit versions and reset answers are kept; a coder's own edits
    update in place (no history).
-8. **Researcher sessions**: list active sessions, log out everywhere.
+8. **Waves**: a `wave` item (top level) with the number of waves and their
+   settings (open from, until), and a `wave_set` column; `part_set` stays
+   the split within a session.
 9. **Multimedia** should not flow through JSON: units reference media by id,
    the server returns short-lived signed URLs to a blob store.
 10. **Semantic validation.** Running conditions on the server to

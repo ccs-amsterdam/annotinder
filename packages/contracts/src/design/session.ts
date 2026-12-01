@@ -17,7 +17,14 @@ import { urlPatternError } from "./urlPattern.js";
  * crowd's id from the link; `email`, the address the session signed in
  * with; `pseudonym`), and the `source` URL parameter.
  */
-export const RESERVED_SESSION_NAMES = ["coder", "coder_name", "participant_id", "email", "pseudonym", "source"] as const;
+export const RESERVED_SESSION_NAMES = [
+  "coder",
+  "coder_name",
+  "participant_id",
+  "email",
+  "pseudonym",
+  "source",
+] as const;
 
 /** The coder link's own query names (`/code/<study>?link=…`, a transfer, the return from logging in): no URL parameter can use them. */
 export const RESERVED_URL_KEYS: readonly string[] = ["link", "transfer", "login"];

@@ -2,7 +2,7 @@ import { expect, test } from "./fixtures";
 import type { StudyResponse, SetGroupResponse } from "@annotinder/contracts";
 import { addCoders, answers, api, createStudy, list, question } from "./helpers";
 
-// Sets and links (docs/architecture.md §6, docs/plans/unit-sets.md): columns
+// Sets and links (docs/architecture.md §6): columns
 // of the CSV named like a role column (coder_set, test_set) are that
 // column; with expert coders each coder_set value gets a link, and a coder
 // gets their units, with the overlap units (test_set).

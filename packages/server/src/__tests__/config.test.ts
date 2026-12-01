@@ -128,9 +128,15 @@ describe("the server's settings", () => {
     expect(() => readConfig({ AUTH_SESSION_IDLE: "7200", AUTH_SESSION_MAX: "3600" })).toThrow(
       "AUTH_SESSION_IDLE can't be longer than AUTH_SESSION_MAX",
     );
-    expect(() => readConfig({ AUTH_STEP_UP_MAX_AGE: "600" })).toThrow(
+    expect(() => readConfig({ AUTH_STEP_UP_MAX_AGE: "600", AUTH_STEP_UP_IDLE: "900" })).toThrow(
       "AUTH_STEP_UP_IDLE can't be longer than AUTH_STEP_UP_MAX_AGE",
     );
+    // A 0.9.0 .env had AUTH_STEP_UP_MAX_AGE=600: unset, the idle time is at most the maximum
+    expect(readConfig({ AUTH_STEP_UP_MAX_AGE: "600" }).loginLimits).toMatchObject({
+      stepUpMaxAge: 600,
+      stepUpIdle: 600,
+    });
+    expect(readConfig({}).loginLimits).toMatchObject({ stepUpMaxAge: 3600, stepUpIdle: 900 });
   });
 
   it("the session check: on by default, every OIDC_SESSION_CHECK_INTERVAL seconds, or off", () => {

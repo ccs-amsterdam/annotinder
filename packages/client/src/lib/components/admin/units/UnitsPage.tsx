@@ -28,7 +28,7 @@ const PAGE_SIZE = 50;
 
 /**
  * Units and their columns with a role in one place (docs/client.md §7,
- * docs/plans/unit-sets.md): a table of units with a column per field and
+ * docs/architecture.md §6): a table of units with a column per field and
  * per role column (coder set, condition set, part set, test set; its cell
  * as in a CSV). Pick a value to see its units in its order; select units to
  * put them in a set, or create a role column ("Create special set": the

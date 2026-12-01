@@ -6,81 +6,134 @@ under one version.
 
 ## Unreleased
 
-### Breaking changes (0.10.0)
+### Before updating a 0.9.0 server
 
-Coders get random ids. A coder's id (`coder`: the API, `$session.coder`,
-every file of the results) is now 8 random characters, local to the
-study, e.g. `k7m2q9xt`, and says nothing about the person. Names, email
-addresses and panels' participant ids are columns of their own, personal
-data, shown only to who may see them (`docs/coder-identity.md` §2).
+1. **Take a database dump and keep it** (`docs/hosting.md`, "Backups"). The
+   update rewrites every study's coders and designs (migrations `0002` to
+   `0006`): going back to 0.9.0 needs that dump.
+2. **Change the client at the login provider first** (`docs/hosting.md`,
+   "Login provider"). On Keycloak:
+   - add `<ANNOTINDER_PUBLIC_URL>/` (with the trailing slash) to **Valid
+     post logout redirect URIs**;
+   - assign the client scopes `profile` and `offline_access` to the client;
+   - set the client's **Client Offline Session Idle** to at least 30 minutes
+     and **Client Offline Session Max** to at least 24 hours (at least
+     `AUTH_SESSION_IDLE` and `AUTH_SESSION_MAX`);
+   - keep `offline_access` in the realm's default roles (it is there by
+     default): users need that role.
+
+   For a provider without `offline_access`, set `OIDC_SESSION_CHECK=false`.
+3. **`AUTH_STEP_UP_MAX_AGE`**: the 0.9.0 example set it to 600. Remove it
+   from `.env` for the new default (an hour), or keep it: an unset
+   `AUTH_STEP_UP_IDLE` is then 600 too. An `AUTH_STEP_UP_IDLE` longer than
+   `AUTH_STEP_UP_MAX_AGE` keeps the server from starting.
+4. **Tell researchers that logins are shorter**: a login now ends after 30
+   minutes without activity and 24 hours after it began (it was 14 days
+   after its last use), so everyone logs in again more often.
+5. **Coder ids of existing studies are personal data.** Coders keep their
+   ids, so results from before and after the update match: an expert
+   coder's id is their former name or email address, a crowd's coder's id
+   their participant id. Such ids show wherever coder ids show: the
+   results' `coder` column (also in `coders.csv`, whatever is chosen for
+   the details), the API, `$session.coder`, the MCP endpoint's
+   `list_coders` and deploy issues. Coders made after the update get random
+   ids (`docs/coder-identity.md` §2).
+
+### Breaking changes
+
+Coders get random ids. A new coder's id (`coder`: the API, `$session.coder`,
+every file of the results) is 8 random characters, local to the study, e.g.
+`k7m2q9xt`, and says nothing about the person. Names, email addresses and a
+crowd's participant ids are columns of their own, personal data, shown only
+to who may see them (`docs/coder-identity.md` §2).
+
+For those who run a server:
+
+- **Existing studies are converted when the server starts** (migration
+  `0003`): coders keep their ids (see above), which also become an expert
+  coder's name or a crowd's coder's participant id, and get a pseudonym;
+  crowd sessions without a coder get one; designs' `coderParam` becomes
+  `participantParam`, and in a crowd's designs (and the study's redirect
+  settings) `$session.coder` becomes `$session.participant_id`. A URL
+  parameter named `coder_name`, `participant_id`, `email` or `pseudonym`
+  (built in now) gets `_param` after its name (its key in links stays). A
+  crowd's deletion log gets the deleted participant ids, and expert coders
+  who signed in with their address where the study requires it have it
+  confirmed. Study exports from earlier releases are converted the same way
+  when imported.
+- **Scripts that read the database directly**: `coders.id` is gone; `name`,
+  `participant_id`, `pseudonym` and `email_verified_at` are new; a coder
+  session always has a coder.
+- **Images are tagged only with releases and branches**, no longer with
+  each commit: a test server on a commit tag moves to a release or a
+  branch.
+
+For API and script users:
 
 - **The API names coders by id only.** `GET /study/:id/coders` gives
   `coder`, `kind`, `pseudonym` and the units; `?details=true` also `name`,
-  `email` and `participantId` (a role in the study). Its pages go by
-  `after=<coder id>`; `id` is gone. `POST /study/:id/coders` takes
-  `{ coders: [{ name, email? }] }` and returns the new coders with their
-  ids; `PATCH /study/:id/coders/:coder` changes `name`, `email` or
-  `pseudonym` by id. `POST /study/:id/coders/delete` takes `sessionIds`
-  and `coders` (ids; `emails` is gone) and `participantIds: "keep" |
-  "hash"`, required where a deleted coder has a participant id (400
+  `email`, `emailVerifiedAt` and `participantId` (a role in the study, and
+  for an API key the scope `coders:details`). Its pages go by `after=<coder
+  id>`; `id` is gone. `POST /study/:id/coders` takes `{ coders: [{ name,
+  email? }] }` and returns the new coders with their ids, in the order
+  given (409 `coder_exists` for a name, address or participant id taken
+  meanwhile); `PATCH /study/:id/coders/:coder` changes `name`, `email` or
+  `pseudonym` by id. `POST /study/:id/coders/delete` takes `sessionIds` and
+  `coders` (ids; `emails` is gone) and `participantIds: "keep" | "hash"`,
+  required where a deleted coder has a participant id (400
   `participant_ids_choice`). The deletion log has `participantId` and
   `participantIdHash`; `POST /study/:id/coders/deletions/search` finds
   pasted participant ids in it. The 409 `coder_is_expert` is gone.
 - **The units' `coder_set` holds coder ids.** Uploading a CSV still takes
   what people write: each value is an email address, else a name, else an
-  exact coder id. Recipes (`POST /study/from-recipe`) name their coders and
-  `coder_set` by name (`coders: [{ name, email? }]`).
-- **The design format**: `participantParam` replaces `coderParam` (the
-  URL parameter with a panel's participant id). `$session.coder` is the
-  coder's random id; new are `$session.coder_name`,
-  `$session.participant_id`, `$session.email` and `$session.pseudonym`. A
-  crowd's return link uses `$session.participant_id`.
-- **Results**: every file names coders by id; `coders.csv` has `pseudonym`
-  and `kind`, and their name, email address and participant id only as you
-  choose when you download. `deleted_coders.csv` has `participant_id` and
+  exact coder id, found however it is written (`Anna`, `anna`,
+  `anna@uni.nl`: one coder). Recipes (`POST /study/from-recipe`) name their
+  coders and `coder_set` by name (`coders: [{ name, email? }]`).
+- **API keys have scopes and may expire.** `POST /me/keys` takes `{ label,
+  scopes, expiresInDays }`; a key gets 403 `insufficient_scope` for what its
+  scopes don't allow (`studies:read`, `studies:write`, `studies:deploy`,
+  `results:read`, `coders:details`; `docs/api/researcher.md` "Scopes").
+  Coders' names, email addresses and participant ids need
+  `coders:details`, a preview `results:read`, and setting a study's
+  `redirectUrls` `studies:deploy`. Existing keys get every scope and no
+  expiry.
+- **Access is managed in the web client only**: changing a study's users
+  (`PUT /study/:id/users`, also READ and WRITE), listing one's keys (`GET
+  /me/keys`) and asking to become a researcher answer an API key 403
+  `not_with_api_key`. An AI assistant's key (made through OAuth) works only
+  through `/api/mcp`: 403 `assistant_key` elsewhere.
+- **Deploy checks are data.** A refused deploy answers 400 `deploy_invalid`
+  with `deployIssues` (`{ code, severity, params, coders?, units? }`;
+  coders by their coder id, never by name), and a deploy's `warnings` are
+  such issues too, no longer texts. `assignment_invalid` and
+  `undeclared_fields` as codes of a refused deploy are gone
+  (`undeclared_fields` is an issue's code now).
+- **`POST /auth/logout`** answers `200 { redirect: string | null }` instead
+  of 204: where the browser goes to end the provider's session, or null.
+- **`GET /me`**: `twoFactor.setupUrl` is gone; use `accountUrl` (also in
+  `GET /auth/options`).
+
+For design files and results:
+
+- **Design format 2.** `participantParam` replaces `coderParam` (the URL
+  parameter with a crowd's participant id). `$session.coder` is the coder's
+  id; new are `$session.coder_name`, `$session.participant_id`,
+  `$session.email` and `$session.pseudonym`. A crowd's return link uses
+  `$session.participant_id`. Designs of format 1 (0.9.0's design files,
+  recipes, the design API with `formatVersion: 1`) are converted when they
+  come in.
+- **Results export format 2** (`export_format: 2` in the download's
+  `README.txt`, `formatVersion: 2` in the raw export's manifest): `coder`
+  in every file is the coder's id, no longer a name, email address or
+  participant id. `coders.csv` has `pseudonym` and `kind`, and the name,
+  the email address (with `email_verified_at`) and the participant id (or
+  its hash) only as chosen when downloading. The raw export's
+  `coders.jsonl` has `coder`, `kind`, `pseudonym` and `created`, and
+  `name`, `email`, `emailVerifiedAt` and `participantId` for who may see
+  them. `deleted_coders.csv` has `participant_id` and
   `participant_id_hash`; ids that looked like email addresses are no longer
-  logged as `sha256:<hash>`.
-- **Existing studies are converted when the server updates** (a database
-  migration): coders keep their ids, which become an expert coder's name
-  or a crowd coder's participant id, and get a pseudonym; crowd sessions
-  without a coder get one; designs' `coderParam` becomes `participantParam`,
-  and in a crowd's designs (and the study's redirect settings)
-  `$session.coder` becomes `$session.participant_id`. A URL parameter
-  named `coder_name`, `participant_id`, `email` or `pseudonym` (built in
-  now) gets `_param` after its name (its key in links stays). A crowd's
-  deletion log gets the deleted participant ids, and expert coders who
-  signed in with their address where the study requires it have it
-  confirmed. Study exports from earlier releases are converted the same way
-  when imported.
-- **Design format 2.** Designs of AnnoTinder 0.9 (format 1: design files,
-  recipes, the design API with `formatVersion: 1`) are converted the same
-  way when they come in.
-
-API keys have scopes, and deploy checks are data:
-
-- **API keys have scopes and may expire.** `POST /me/keys` takes
-  `{ label, scopes, expiresInDays }`; a key gets 403 `insufficient_scope`
-  for what its scopes don't allow (`studies:read`, `studies:write`,
-  `studies:deploy`, `results:read`, `coders:details`; `docs/api/researcher.md`
-  "Scopes"). Coders' names, email addresses and participant ids need
-  `coders:details`. Existing keys get every scope and no expiry.
-- **A refused deploy** answers 400 `deploy_invalid` with `deployIssues`
-  (`{ code, severity, params, coders?, units? }`; coders by their coder id,
-  never by name), and a deploy's `warnings` are such issues too, no longer
-  texts. `assignment_invalid` and `undeclared_fields` as codes of a refused
-  deploy are gone (`undeclared_fields` is an issue's code now).
-- **API keys don't manage access**: changing a study's users (`PUT
-  /study/:id/users`, also READ and WRITE), listing one's keys (`GET
-  /me/keys`) and asking to become a researcher answer a key 403
-  `not_with_api_key`. A preview needs `results:read`, and setting a study's
-  `redirectUrls` needs `studies:deploy`. An AI assistant's key (made
-  through OAuth) works only through `/api/mcp`: 403 `assistant_key`
-  elsewhere.
-- **OAuth token requests** need the authorization request's `redirect_uri`
-  and a well-formed `code_verifier` (400 `invalid_request`). The consent
-  page shows who vouches for an assistant (its metadata document's host, or
-  "unverified"), no longer the home page it states (`OAuthClientInfo.uri`
-  is now `verifiedHost`).
+  logged as `sha256:<hash>`. Without coders' details, `sessions.csv` and
+  `sessions.jsonl` have no email addresses either.
 
 ### For researchers
 
@@ -89,14 +142,42 @@ API keys have scopes, and deploy checks are data:
   and edits them as drafts (designs, units, sets), and deploys or pauses
   them: deploying shows a dry run first, and happens only after you agree.
   You choose on a consent page what it may do and for 30 or 90 days, after
-  logging in with a second factor; it gets an API key you can revoke. It
-  never sees unit texts, answers, or coders' names, email addresses or
-  participant ids: coders only by their coder id and pseudonym.
-- **API keys** on the Sessions and API keys page have scopes (what the key
-  may do), an expiry, and say which assistant they were made for. A study's
-  ADMINs see the keys that reach the study (Team).
-- **The deploy history** says who deployed each version, and how (the
-  web, an API key, an AI assistant).
+  logging in with a second factor; the page says who vouches for the
+  assistant. It gets an API key you can revoke. It never sees unit texts,
+  answers, or coders' names, email addresses or participant ids: coders
+  only by their coder id and pseudonym.
+- **Sessions and API keys**: a page (from the account menu) with the
+  browsers you are logged in on (which browser, when you logged in and were
+  last active), to end any of them or all others at once, and your API
+  keys, which were in a dialog before. Keys have scopes (what the key may
+  do), an expiry, and say which assistant they were made for. Creating and
+  revoking keys needs a login with a second factor: without one, the page
+  says so and where to set one up, instead of sending you back to the login
+  provider again and again. A step-up login that didn't work says why. A
+  study's ADMINs see the keys that reach the study (Team).
+- **Account settings**: the account menu shows your name (from the login
+  provider) above your email address, and always links to the provider's
+  account page (password, second factor, other devices). The admin's user
+  list and a study's Team list show names too.
+- **Shorter logins**: a login ends after 30 minutes without activity and 24
+  hours after it began. Typing, clicking and changes count as activity;
+  pages that refresh on their own don't. When a login ends during work, the
+  page stays and offers to log in again; unsaved design edits are kept.
+  Sensitive actions (API keys, deleting data, admin changes) work for an
+  hour after a login with a second factor, as long as at most 15 minutes
+  passed since that login or the last sensitive action; a step-up login
+  always asks the provider for a new login.
+- **Live updates**: a study's pages update by themselves when it changes
+  elsewhere: a colleague in another browser, a script with an API key, an
+  AI assistant, or coders answering (their progress, at most every 5
+  seconds). The pages no longer refresh every 10 or 30 seconds. The
+  Results page marks its views out of date and keeps its Refresh button. An
+  open design without unsaved edits shows a colleague's save; with unsaved
+  edits it keeps them, and saving asks what to do, as before. Scripts can
+  follow a study too: `GET /api/study/<id>/events`
+  (`docs/api/researcher.md`).
+- **The deploy history** says who deployed each version, and how (the web,
+  an API key, an AI assistant).
 - **Coders have names you can change** and a **pseudonym** ("fast blue
   heron"), also changeable, and made from the name or email address if you
   like (`k***s@uni.nl`). The Coders, Units, Links, Results and Preview
@@ -104,149 +185,95 @@ API keys have scopes, and deploy checks are data:
   pseudonym, whichever they have and you may see). **Add coders** takes
   names; with "these are email addresses" the address is what the coder
   signs in with, and a shortened form of it their name.
+- **Confirmed email addresses**: an expert coder's address counts as
+  confirmed once they sign in with it where the study requires sign-in;
+  changing the address makes it unconfirmed again. The Coders page says
+  "confirmed" or "not confirmed" next to each address.
 - **Downloading results** asks per detail of the coders (name, email
   address, participant id) whether it goes along, with no default: include
   or leave out, a participant id also as its SHA-256 hash, to match it with
   the panel's. The browser remembers your choice per study. The README says
   how the hash is made (with R and Python).
-- **Confirmed email addresses**: an expert coder's address counts as
-  confirmed once they sign in with it where the study requires sign-in
-  (`coders.email_verified_at`; changing the address makes it unconfirmed
-  again). The Coders page says "confirmed" or "not confirmed" next to each
-  address; the API's coder details have `emailVerifiedAt`, and a download
-  with the email addresses has `email_verified_at` next to them in
-  `coders.csv`.
-- **Deleting coders** asks what the deletion log keeps of their
-  participant ids (the ids, or only their hash), and lists them to copy for
-  the panel. **Delete all requests** deletes every open deletion request
-  at once. The deletion log can be searched by pasted participant ids.
+- **Deleting coders** asks what the deletion log keeps of their participant
+  ids (the ids, or only their hash), and lists them to copy for the panel.
+  **Delete all requests** deletes every open deletion request at once. The
+  deletion log can be searched by pasted participant ids.
+- **Uploading units whose `coder_set` names new coders** offers to add them
+  as expert coders, by name, or as email addresses (to sign in with).
 - Script conditions list the coders they name, and offer
   `$session.coder is <name>`.
-- **Uploading units whose `coder_set` names new coders** offers to add
-  them as expert coders, by name, or as email addresses (to sign in with).
-- **API keys** without a second factor: the dialog now says that creating
-  and revoking keys needs a login with a second factor, and where to set
-  one up, instead of sending you back to the login provider again and
-  again. A step-up login that didn't work now says why.
-- The account menu shows your name (from the login provider) above your
-  email address, and always has an **Account settings** link to the login
-  provider's account page (password, second factor, other devices). The
-  admin's user list and a study's Team list show names too.
-- **Sessions and API keys**: a page (from the account menu) with the
-  browsers you are logged in on (which browser, when you logged in and
-  were last active), to end any of them or all others at once, and your
-  API keys, which were in a dialog before. It links to your login
-  provider's account settings, where you see and end your sessions too.
-- **Live updates**: a study's pages update by themselves when it changes
-  elsewhere: a colleague in another browser, a script with an API key, an
-  AI assistant, or coders answering (their progress, at most every 5
-  seconds). The pages no longer refresh every 10 or 30 seconds. The
-  Results page marks its views out of date and keeps its Refresh button.
-  An open design without unsaved edits shows a colleague's save; with
-  unsaved edits it keeps them, and saving asks what to do, as before.
-  Scripts can follow a study too: `GET /api/study/<id>/events`
-  (`docs/api/researcher.md`).
+- **Exporting a whole study** takes the coders as they are (names, the
+  email addresses you gave, participant ids); only the addresses coders
+  signed in with for themselves stay out unless the deployed design
+  requires sign-in.
+- **Examples**: up-to-date texts; the list of examples shows one line each,
+  and the chosen one with its description.
 
 ### For coders
 
 - **Sign in with another account** (when the signed-in account has no
   access to the study) now also logs out at the login provider, so it
   doesn't sign the same account in again, and comes back to the study.
+- Coders who signed in keep coding when their login ends.
 
 ### For those who run a server
 
-- **AI assistants**: the server is a small OAuth authorization server for
-  its MCP endpoint: `/.well-known/oauth-protected-resource/api/mcp`,
-  `/.well-known/oauth-authorization-server`, `/api/oauth/*` and `/api/mcp`,
-  with their own rate limits (`docs/security.md`). The image copies the
-  help topics and the glossary for assistants to read (`ANNOTINDER_GUIDE_DIR`).
-- Two more database migrations: API keys get scopes, an expiry and the
-  assistant they were made for, with tables for OAuth clients and
-  requests; deploys record who deployed and how.
-- **A database migration gives coders random ids** (see Breaking changes):
-  it converts every study's coders, sessions and designs when the server
-  starts. Back up the database before updating. Scripts that read
-  `coders`, `coder_sessions` or `session_deletions` directly: `coders.id`
-  is gone, `name`, `participant_id` and `pseudonym` are new, and a
-  session always has a coder.
-- **Live updates** keep a request open per study page (Server-Sent
-  Events, a keep-alive comment every 25 seconds). Caddy and Cloudflare pass
-  it as is; a proxy must not buffer it nor close it within a minute idle
-  (`docs/hosting.md`, "The HTTPS proxy").
-- Logging out ends the login provider's session too (OpenID Connect
-  RP-Initiated Logout), when the provider publishes an
-  `end_session_endpoint` (Keycloak does), so the next login asks again.
-  This also logs the user out of other applications that share that
-  provider session. Add `<ANNOTINDER_PUBLIC_URL>/` as the client's
-  post-logout redirect URI (Keycloak: **Valid post logout redirect URIs**)
-  before updating (`docs/hosting.md`, "Login provider").
-- **The session check** (the lab's Authentication standard): AnnoTinder now
+- **Database migrations** `0002` to `0006`, applied at start: login
+  sessions keep the provider's tokens (encrypted), the browser, the last
+  activity and the step-up, and users get a name (`0002`); coders get
+  random ids, pseudonyms, names and participant ids, and designs format 2
+  (`0003`); API keys get scopes, an expiry and the assistant they were made
+  for, with tables for OAuth clients and requests (`0004`); deploys record
+  who deployed and how (`0005`); coders' email addresses record when they
+  were confirmed (`0006`, `email_verified_at`).
+- **The session check** (the lab's Authentication standard): AnnoTinder
   asks for the scopes `openid email profile offline_access`, and keeps the
   provider's refresh token with the session, encrypted with a key derived
   from `ANNOTINDER_SECRET`. While a session is used, the server refreshes it
   every 5 minutes (`OIDC_SESSION_CHECK_INTERVAL`): a session ended at the
   provider (a user disabled, a device signed out in the account settings)
-  ends in AnnoTinder too, and the user's email address and name are
-  updated. When AnnoTinder's session ends, the token is revoked at the
-  provider. **Before updating**, on Keycloak: assign the client scopes
-  `profile` and `offline_access` to the client, set its **Client Offline
-  Session Idle** to at least 30 minutes and **Client Offline Session Max**
-  to at least 24 hours (or at least `AUTH_SESSION_IDLE` and
-  `AUTH_SESSION_MAX`), and keep `offline_access` in the realm's default
-  roles (`docs/hosting.md`, "Login provider"). A provider without
-  `offline_access`: set `OIDC_SESSION_CHECK=false` (a hardening warning
-  says so). Changing `ANNOTINDER_SECRET` now also logs researchers out.
-- The login session now keeps the latest ID token and the refresh token,
-  encrypted, and the browser and operating system at login ("Firefox on
-  Linux", for the sessions page; not the user agent itself) (deleted with
-  the session; a new database migration, which also adds the user's name).
-  Sessions from before the update log out at AnnoTinder only, aren't
-  checked with the provider, and show as "Unknown browser".
-- `GET /me/sessions`, `DELETE /me/sessions/:id` and
-  `POST /me/sessions/end-others`: the user's login sessions, to see and
-  end (web sessions only; `security_log`: `session_ended_by_user`).
-- Users have a name, from the provider's `name` claim (scope `profile`),
-  for display only: `GET /me`, the admin's user list (searchable by name)
-  and a study's users (`name`). `GET /me` and `GET /auth/options` have
-  `accountUrl` (`OIDC_ACCOUNT_URL`); `GET /me`'s `twoFactor.setupUrl` is
-  gone: use `accountUrl`.
-- Login sessions follow the lab's Authentication standard: a session ends
-  after 30 minutes without activity and 24 hours after the login, instead
-  of 14 days after its last use (`AUTH_SESSION_IDLE`, `AUTH_SESSION_MAX`,
-  in seconds). Users log in again much more often. Typing, clicking and
-  changes count as activity; pages the client refreshes on its own don't.
-  When a session ends during work, the page stays and offers to log in
-  again; unsaved design edits are kept. Coders who logged in keep coding
-  when their login ends. The session cookie is sent once, at login.
-- Sensitive actions (API keys, deleting data, admin changes) work for an
-  hour after a login with a second factor (`AUTH_STEP_UP_MAX_AGE`, was 600
-  seconds), as long as at most 15 minutes passed since that login or the
-  last sensitive action (`AUTH_STEP_UP_IDLE`). A step-up login now always
-  asks the provider for a new login (`max_age=0`, `prompt=login`).
-- New endpoint `POST /api/auth/activity`: the client reports that the user
-  is at work (`docs/api/researcher.md`). It and `POST /api/auth/logout` are
-  rate-limited as the researcher API, per address.
-- The session check takes a new email address from the provider only when
-  the provider confirms it; coders sign in only with a confirmed address
-  (unless `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION`).
-- AI assistants' client metadata documents are fetched from public addresses
-  only, also when written in IPv6 forms (mapped, NAT64, 6to4), checked at
-  the connection itself. Assistants that registered themselves and got no
-  key within a week are deleted.
-- A results download without coders' details has no email addresses in
-  `sessions.jsonl` / `sessions.csv` either.
-- Coders added in one request are listed in the order given; a coder whose
-  name, address or participant id was taken meanwhile answers 409
-  `coder_exists`. New pseudonyms no longer read all of a study's.
-- A CSV's `coder_set` finds one coder however it is written (`Anna`,
-  `anna`, `anna@uni.nl`): one set. Live updates: deleting coders updates
-  units and the deployment; checking a deploy and searching the deletion
-  log update nothing.
-- `POST /api/auth/logout` answers `200 { redirect: string | null }` instead
-  of 204: where the browser goes to end the provider's session, or null.
-- Images are no longer tagged with each commit, only with releases and
-  branches. Untagged images older than 30 days are deleted weekly; releases
-  are kept.
+  ends in AnnoTinder too, and the user's email address (only when the
+  provider confirms it) and name are updated. When AnnoTinder's session
+  ends, the token is revoked at the provider. Without `offline_access`:
+  `OIDC_SESSION_CHECK=false` (a hardening warning says so). Changing
+  `ANNOTINDER_SECRET` now also logs researchers out. Sessions from before
+  the update log out at AnnoTinder only, aren't checked with the provider,
+  and show as "Unknown browser".
+- **Logging out ends the login provider's session too** (OpenID Connect
+  RP-Initiated Logout), when the provider publishes an
+  `end_session_endpoint` (Keycloak does), so the next login asks again.
+  This also logs the user out of other applications in that browser that
+  share the provider's session.
+- **Login limits**: `AUTH_SESSION_IDLE` (default 1800) and
+  `AUTH_SESSION_MAX` (default 86400), in seconds; `AUTH_STEP_UP_MAX_AGE`
+  (default 3600, was 600) and the new `AUTH_STEP_UP_IDLE` (default 900, or
+  `AUTH_STEP_UP_MAX_AGE` if that is shorter). The session cookie is sent
+  once, at login. Coders sign in only with a confirmed address (unless
+  `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION`).
+- **New endpoints** for the client: `POST /api/auth/activity` (the user is
+  at work), and `GET /me/sessions`, `DELETE /me/sessions/:id` and `POST
+  /me/sessions/end-others` (web sessions only; `security_log`:
+  `session_ended_by_user`). `POST /api/auth/activity` and `POST
+  /api/auth/logout` are rate-limited as the researcher API, per address.
+- **AI assistants**: the server is a small OAuth authorization server for
+  its MCP endpoint: `/.well-known/oauth-protected-resource/api/mcp`,
+  `/.well-known/oauth-authorization-server`, `/api/oauth/*` and `/api/mcp`,
+  with their own rate limits (`docs/security.md` §3). The proxy must pass
+  them to the app (Caddy does); Cloudflare's Bot Fight Mode blocks them.
+  Client metadata documents are fetched from public addresses only,
+  checked at the connection itself. Assistants that registered themselves
+  and got no key within a week are deleted. The image copies the help
+  topics and the glossary for assistants to read (`ANNOTINDER_GUIDE_DIR`).
+  The MCP endpoint has no setting to turn it off: an assistant can do only
+  what a key of the researcher who allowed it may.
+- **Live updates** keep a request open per study page (Server-Sent Events,
+  a keep-alive comment every 25 seconds). Caddy and Cloudflare pass it as
+  is; a proxy must not buffer it nor close it within a minute idle
+  (`docs/hosting.md`, "The HTTPS proxy").
+- **Images**: untagged images older than 30 days are deleted weekly;
+  releases are kept.
+- The smoke test also checks the OAuth metadata and that `/api/mcp` asks
+  for a key.
 
 ## 0.9.0 (2026-11-25)
 

@@ -310,8 +310,11 @@ email.
    the random id, and of a participant id what the researcher chose: the
    id, or only its hash (`shared/coderDeletion.ts`); never a name or an
    email address. The export of a whole study (for the study's admins)
-   holds email addresses, names and participant ids only where the deployed
-   design requires sign-in (`shared/studyExport.ts`). (c) Built (`docs/plans/go-live.md`, P-15):
+   holds the coders as they are: names, the email addresses researchers
+   gave expert coders, participant ids and pseudonyms. Only the address a
+   coder signed in with for themselves (`coder_sessions.email`) is left out
+   unless the deployed design requires sign-in (`shared/studyExport.ts`).
+   (c) Built (`docs/plans/go-live.md`, P-15):
    the results download is kept as a file on the server until the next
    download of that study is made, and is removed when a coder's data or
    the study is deleted and when answers are reset.

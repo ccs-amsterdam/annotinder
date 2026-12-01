@@ -20,7 +20,7 @@ export const ClientVersionSchema = z.object({ release: z.string().min(1).max(64)
 export type ClientVersion = z.infer<typeof ClientVersionSchema>;
 
 /** The results export's format (its manifest's `formatVersion`): bumped when its files or their rows change. */
-export const RESULTS_EXPORT_FORMAT_VERSION = 1;
+export const RESULTS_EXPORT_FORMAT_VERSION = 2;
 
 /**
  * A design file (`design.json`, docs/plans/design-viewer.md §1): a whole

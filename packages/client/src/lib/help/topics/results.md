@@ -206,7 +206,7 @@ after it with a dot: `topic.label`, `topic.special`, `topic.comment`,
 `check.names = FALSE` (or readr) to keep the dots as they are; in Stata and
 SPSS the dots become underscores on import.
 
-`README.txt` starts with `export_format: 1`: the version of these file and
+`README.txt` starts with `export_format: 2`: the version of these file and
 column names.
 
 ## variables.csv

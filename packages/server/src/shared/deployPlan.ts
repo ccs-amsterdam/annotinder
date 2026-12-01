@@ -77,7 +77,7 @@ export async function planDeployment(db: Db, studyId: number, body: DeploymentWr
   else {
     // The units it runs: the drafts (`units`, and always the first time), or the deployed ones.
     const live = !body.units && !!previous;
-    // Who gets which units: the columns with a role (docs/plans/unit-sets.md)
+    // Who gets which units: the columns with a role (docs/architecture.md §6)
     issues.push(...(await assignmentChecks(db, studyId, items, live)));
     // Links follow the design's coder unit assignment (docs/architecture.md §7).
     const count = await linkCount(db, studyId, items, live);

@@ -40,7 +40,9 @@ describe("URL parameter patterns", () => {
     const issues = (schema: typeof UrlParamSchema | typeof ParticipantParamSchema, value: object) =>
       schema.safeParse(value).error?.issues.map((i) => i.message) ?? [];
     expect(issues(UrlParamSchema, { name: "panel", pattern: "(a)\\1" })).toEqual(["This pattern is not supported"]);
-    expect(issues(ParticipantParamSchema, { param: "PID", pattern: "a(?=b)" })).toEqual(["This pattern is not supported"]);
+    expect(issues(ParticipantParamSchema, { param: "PID", pattern: "a(?=b)" })).toEqual([
+      "This pattern is not supported",
+    ]);
     expect(issues(UrlParamSchema, { name: "panel", pattern: "a*a*a*a*a*a*b" })).toEqual([]);
     expect(issues(ParticipantParamSchema, { param: "PID", pattern: "[0-9a-f]{24}" })).toEqual([]);
   });

@@ -10,7 +10,7 @@ import { TEST_SET, isRoleColumn } from "./sets.js";
  * so `{{$unit.count > 40}}` compares numbers. `null` is an empty value of
  * any type.
  *
- * The columns with a role (sets.ts, docs/plans/unit-sets.md) have a type
+ * The columns with a role (sets.ts, docs/architecture.md §6) have a type
  * of their own: `set` for `coder_set`, `condition_set` and `part_set`
  * (cells name the sets a unit is in: `anna`, `anna;bob`), `test_set` for
  * `test_set` (`overlap`, `practice` or `gold`, or empty). Their cells are

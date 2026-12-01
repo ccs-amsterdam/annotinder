@@ -2,7 +2,7 @@ import { CODER_SET, CONDITION_SET } from "../sets.js";
 import { inviteOf, sessionItem } from "./session.js";
 import { forEachItem, loopKey } from "./walk.js";
 
-// Who gets which units (docs/architecture.md §6, docs/plans/unit-sets.md):
+// Who gets which units (docs/architecture.md §6):
 // a session's units are those whose cells hold its values, in every set
 // column a value is linked to (its share). The coder (expert coders,
 // `coder_set`) holds for every loop; the condition of the experiment that

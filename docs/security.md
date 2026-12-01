@@ -49,9 +49,10 @@ login refused because the provider didn't confirm the email address (`GET
 **Step-up for sensitive actions.** These need a web session whose login (with
 the second factor) is at most `AUTH_STEP_UP_MAX_AGE` seconds old (default
 3600, an hour), and at most `AUTH_STEP_UP_IDLE` seconds (default 900, 15
-minutes) after that login or the last sensitive action: each sensitive action
-renews the 15 minutes, as GitHub's sudo mode does. `GET /me` says until when
-they work (`twoFactor.freshUntil`). The sensitive actions:
+minutes, or `AUTH_STEP_UP_MAX_AGE` if that is shorter) after that login or the
+last sensitive action: each sensitive action renews that time, as GitHub's sudo
+mode does. `GET /me` says until when they work (`twoFactor.freshUntil`). The
+sensitive actions:
 
 - creating or revoking API keys;
 - resetting answers, deleting coders' data, exporting a study;
@@ -458,7 +459,7 @@ coders' answers; who can get them, and when they are removed:
 | `AUTH_SESSION_IDLE` | seconds a session lasts without activity (default 1800; at least 600) |
 | `AUTH_SESSION_MAX` | seconds a session lasts after the login (default 86400) |
 | `AUTH_STEP_UP_MAX_AGE` | seconds after a login with a second factor that sensitive actions work (default 3600) |
-| `AUTH_STEP_UP_IDLE` | seconds after that login or the last sensitive action that the next one works (default 900) |
+| `AUTH_STEP_UP_IDLE` | seconds after that login or the last sensitive action that the next one works (default 900, or `AUTH_STEP_UP_MAX_AGE` if shorter) |
 | `AUTH_INSECURE_DISABLE_2FA` | `true`: no second factor required (§1) |
 | `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION` | `true`: unverified addresses can log in (§1) |
 | `AUTH_DEV_MODE` | `1`: development headers, localhost only |

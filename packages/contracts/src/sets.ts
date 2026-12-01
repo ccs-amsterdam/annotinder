@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { IdSchema } from "./common.js";
 
-// Unit columns with a role (docs/plans/unit-sets.md): a fixed name says
+// Unit columns with a role (docs/architecture.md §6): a fixed name says
 // what the column does. The set columns (`coder_set`, `condition_set`,
 // `part_set`) name per unit the sets it is in, e.g. `anna`, `anna;bob`, or
 // `pre#3;post#1` (positions); `test_set` says whether a unit is a test unit
@@ -195,7 +195,7 @@ export function splitIntoSets<T>(
 }
 
 /**
- * Divides units over named coders (`coder_set`, docs/plans/unit-sets.md):
+ * Divides units over named coders (`coder_set`, docs/architecture.md §6):
  * test units aside (`testUnits`, e.g. those of an existing `test_set`
  * column, and `newTestUnits`: this many units of each type, drawn now),
  * every other unit to `perUnit` coders, each unit to the coders with the

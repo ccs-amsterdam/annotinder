@@ -172,11 +172,13 @@ const MIN_SESSION_IDLE = 10 * 60;
 
 /** How long logins and step-ups last (docs/security.md "The session", "Step-up"). */
 function readLoginLimits(env: Environment): LoginLimits {
+  const stepUpMaxAge = readSeconds(env, "AUTH_STEP_UP_MAX_AGE", DEFAULT_LOGIN_LIMITS.stepUpMaxAge);
   const limits: LoginLimits = {
     sessionIdle: readSeconds(env, "AUTH_SESSION_IDLE", DEFAULT_LOGIN_LIMITS.sessionIdle),
     sessionMax: readSeconds(env, "AUTH_SESSION_MAX", DEFAULT_LOGIN_LIMITS.sessionMax),
-    stepUpMaxAge: readSeconds(env, "AUTH_STEP_UP_MAX_AGE", DEFAULT_LOGIN_LIMITS.stepUpMaxAge),
-    stepUpIdle: readSeconds(env, "AUTH_STEP_UP_IDLE", DEFAULT_LOGIN_LIMITS.stepUpIdle),
+    stepUpMaxAge,
+    // Unset, the idle time fits a shorter maximum (the 0.9.0 example set AUTH_STEP_UP_MAX_AGE=600)
+    stepUpIdle: readSeconds(env, "AUTH_STEP_UP_IDLE", Math.min(DEFAULT_LOGIN_LIMITS.stepUpIdle, stepUpMaxAge)),
   };
   if (limits.sessionIdle < MIN_SESSION_IDLE)
     throw new Error(`AUTH_SESSION_IDLE must be at least ${MIN_SESSION_IDLE} seconds, not ${limits.sessionIdle}`);

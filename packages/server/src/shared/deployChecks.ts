@@ -26,7 +26,7 @@ import { expertCoders } from "./studyCoders.js";
 import { servedUnits, unitIds } from "./units.js";
 
 // Checks of a design about to be deployed against the units' columns with a
-// role (docs/plans/unit-sets.md), as deploy issues (contracts
+// role (docs/architecture.md §6), as deploy issues (contracts
 // deployIssues.ts): errors keep the deploy from happening; warnings are
 // shown with it. Coders by their coder ids and units by their database ids, never by name.
 

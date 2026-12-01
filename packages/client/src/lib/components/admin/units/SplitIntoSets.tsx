@@ -26,7 +26,7 @@ const EXAMPLES: Record<SplitColumn, { names: string; prefix: string; use: string
 };
 
 /**
- * Fills a part set or condition set (docs/plans/unit-sets.md): splits
+ * Fills a part set or condition set (docs/architecture.md §6): splits
  * units (all, or those of one set) evenly over values `part1..partN` (or
  * `condition1..`), or over names you give (e.g. `pre` and `post`, or the
  * conditions). The split happens here (`splitIntoSets`, shuffled with a

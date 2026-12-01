@@ -196,6 +196,13 @@ What AnnoTinder needs from any proxy:
 - **`X-Forwarded-Proto: https`**: the session cookies are marked `Secure`
   only when the request came over https.
 - **The `Host` header** as sent by the browser.
+- **Every path to the app**, not only `/api`: AI assistants find the MCP
+  endpoint's login at `/.well-known/oauth-authorization-server` and
+  `/.well-known/oauth-protected-resource/...`, and then use `/api/oauth/*`
+  and `/api/mcp` ([api/mcp.md](api/mcp.md)). Caddy's `reverse_proxy` above
+  passes everything. The MCP endpoint has no setting to turn it off: an
+  assistant can do only what a key of a logged-in researcher may, and
+  only after that researcher allowed it with a second factor.
 - **No body size limit below 256 MB** (units uploads and study imports) and
   no timeout that cuts off exports. Caddy has neither; nginx needs
   `client_max_body_size 256m` and longer `proxy_read_timeout`.
@@ -207,9 +214,9 @@ What AnnoTinder needs from any proxy:
   a keep-alive comment every 25 seconds. The proxy must not buffer it nor
   close it sooner than after a minute idle. Caddy streams it as is; nginx
   holds answers back unless told not to (the server sends
-  `X-Accel-Buffering: no`, which nginx follows) and closes after
-  `proxy_read_timeout` (60 s by default: enough). Without it the pages still
-  work; they only update when reloaded.
+  `X-Accel-Buffering: no`, which nginx follows; or set `proxy_buffering
+  off`) and closes after `proxy_read_timeout` (60 s by default: enough).
+  Without it the pages still work; they only update when reloaded.
 
 Caddy sets the first three by itself; other proxies need them spelled out.
 
@@ -246,8 +253,10 @@ Needs only bash and curl; exits with 1 if a check fails. It checks
 `/api/health`, the app with its security headers (and HSTS over HTTPS), that
 login is configured and not in development mode, that `/api/auth/login`
 redirects to the provider (printing client, scope, PKCE and redirect URI),
-that `/api/me` refuses anonymous requests, the coder home, and JSON 404s for
-unknown `/api` paths. With an API key (step 7) it also checks `GET /api/me`;
+that `/api/me` refuses anonymous requests, the coder home, JSON 404s for
+unknown `/api` paths, and, for AI assistants, that
+`/.well-known/oauth-authorization-server` answers and `/api/mcp` asks for a
+key (401). With an API key (step 7) it also checks `GET /api/me`;
 pass the key in `ANNOTINDER_API_KEY` to keep it out of the shell history:
 
 ```bash
@@ -317,6 +326,15 @@ Read the release's entry in `CHANGELOG.md` first: a new minor version
 (it prints the new commit). The server is away for some seconds while its
 container is replaced: update at a quiet hour.
 
+- **From 0.9.0 to 0.10.0**: do the steps under "Before updating a 0.9.0
+  server" in `CHANGELOG.md` first: a dump you keep (going back needs it),
+  and changes to the client at the login provider. The update converts
+  every study's coders and designs (migrations `0002` to `0006`). Coders of
+  studies from before the update keep their ids, which are their names,
+  email addresses or participant ids: such ids are personal data and show
+  wherever coder ids show ([coder-identity](coder-identity.md) §2); new
+  coders get random ids. Logins now end after 30 minutes without activity
+  and 24 hours after the login: researchers log in again more often.
 - **A server installed before 0.9.0 can't be updated.** Until 0.9.0 the
   first migration was regenerated in place when the schema changed, and the
   server skips a migration it has already applied without noticing that the
@@ -731,7 +749,7 @@ The app's pages only allow scripts from its own address ([security](security.md)
 | **Rocket Loader** (*Speed*) | Rewrites the page's scripts: the security policy blocks that, and the app does not start |
 | **Web Analytics / RUM** (often on by default on new Free zones), Zaraz, anything that "adds a snippet" | Adds a script: blocked by the security policy, and the privacy statement says there are no analytics |
 | **Email Address Obfuscation** (*Scrape Shield*) | Rewrites pages that contain addresses; nothing to gain here |
-| **Bot Fight Mode** (*Security › Bots*) | Challenges programs: R and Python clients, the smoke test and uptime checks get a challenge page instead of JSON. On the Free plan no rule can exempt them |
+| **Bot Fight Mode** (*Security › Bots*) | Challenges programs: R and Python clients, AI assistants connecting to the MCP endpoint (`/.well-known/oauth-*`, `/api/oauth/*`, `/api/mcp`), the smoke test and uptime checks get a challenge page instead of JSON. On the Free plan no rule can exempt them |
 | **Under Attack mode** | Only during an attack: every visitor waits at a check, and API clients fail |
 
 Leave on: the default DDoS protection, the free managed WAF rules (but see
@@ -818,7 +836,7 @@ those for `compose.yml`.
 | `AUTH_SESSION_IDLE` | Seconds a login session lasts without activity (default 1800; at least 600) |
 | `AUTH_SESSION_MAX` | Seconds a login session lasts in total (default 86400) |
 | `AUTH_STEP_UP_MAX_AGE` | Seconds after a login with a second factor that sensitive actions work (default 3600) |
-| `AUTH_STEP_UP_IDLE` | Seconds after that login or the last sensitive action that the next one works (default 900) |
+| `AUTH_STEP_UP_IDLE` | Seconds after that login or the last sensitive action that the next one works (default 900, or `AUTH_STEP_UP_MAX_AGE` if shorter) |
 | `AUTH_INSECURE_DISABLE_2FA`, `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION` | `true`: weaker security, for teaching and servers without sensitive data ([security](security.md) §1) |
 | `ANNOTINDER_ADMINS` | Comma-separated addresses that get the admin role at login |
 | `ANNOTINDER_TRUST_PROXY` | What is in front of the server, which says where the client's address (for rate limits) comes from. `none`: the connection. `proxy`: the last entry of `X-Forwarded-For`; only when the server is reachable only through one proxy (`compose.yml` sets it as its default). `cloudflare`: `CF-Connecting-IP` for requests that reached your proxy from Cloudflare ([The visitor's real address](#4-the-visitors-real-address)). Any other value: the server doesn't start. Outside compose the default is `none` |

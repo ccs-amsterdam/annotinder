@@ -7,8 +7,9 @@
 #
 # Checks the health endpoint (and prints the release and commit), the app and
 # the coder pages, the login settings, that the researcher API refuses
-# requests without a login, and, with an API key, `GET /api/me`. The key can
-# also come from ANNOTINDER_API_KEY, which keeps it out of the shell history.
+# requests without a login, that AI assistants find the OAuth metadata and the
+# MCP endpoint, and, with an API key, `GET /api/me`. The key can also come
+# from ANNOTINDER_API_KEY, which keeps it out of the shell history.
 # Needs only bash and curl. Exits with 1 if any check fails.
 
 set -u
@@ -16,7 +17,7 @@ set -u
 base="${1:-}"
 key="${2:-${ANNOTINDER_API_KEY:-}}"
 if [ -z "$base" ] || [ "$base" = "-h" ] || [ "$base" = "--help" ]; then
-	sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
 	exit 2
 fi
 base="${base%/}"
@@ -149,6 +150,20 @@ if [ "$status" = "404" ] && printf '%s' "$body" | grep -q '"error"'; then
 	pass "GET /api/<unknown>: 404 as JSON"
 else
 	fail "GET /api/<unknown>: status $status, expected a JSON 404"
+fi
+
+# 7. AI assistants (docs/api/mcp.md): the OAuth metadata reaches the app through the proxy, and the MCP endpoint wants a key
+get /.well-known/oauth-authorization-server
+if [ "$status" = "200" ] && [ -n "$(field issuer)" ]; then
+	pass "GET /.well-known/oauth-authorization-server: issuer $(field issuer)"
+else
+	fail "GET /.well-known/oauth-authorization-server: status $status, expected JSON (does the proxy pass /.well-known/ to the app? Bot Fight Mode?)"
+fi
+get /api/mcp -X POST -H "content-type: application/json" --data '{"jsonrpc":"2.0","id":1,"method":"ping"}'
+if [ "$status" = "401" ] && [ -n "$(header www-authenticate)" ]; then
+	pass "POST /api/mcp without a key: 401, with WWW-Authenticate"
+else
+	fail "POST /api/mcp without a key: status $status, expected 401 with WWW-Authenticate"
 fi
 
 if [ "$failures" -gt 0 ]; then

@@ -5,7 +5,7 @@ import { requireStudyUser } from "./auth.js";
 import { deleteSetGroup, groupInUse, listSetGroups, putSetGroup } from "../shared/sets.js";
 import { parseJson } from "../shared/request.js";
 
-// The columns with a role (docs/plans/unit-sets.md), stored as sets: the draft's.
+// The columns with a role (docs/architecture.md §6), stored as sets: the draft's.
 // Coders and links get them when they are deployed (docs/architecture.md §8.4).
 export function sets(server: Server): Hono<Env> {
   const { db } = server;

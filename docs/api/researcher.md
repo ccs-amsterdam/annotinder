@@ -441,13 +441,13 @@ otherwise. Sensitive: a web session with a recent second factor (403
 included, as gzipped JSON lines (a manifest, `StudyExportManifestSchema`,
 then the rows). Study ADMIN, and sensitive: a web session with a recent
 second factor (403 `step_up_required`), never an API key (403
-`not_with_api_key`). Logged in `security_log` (`study_exported`). Coders'
-ids and pseudonyms go along as they are. Their personal data (email
-addresses, the ones sessions signed in with and the ones the researchers
-gave expert coders; names; participant ids) is in the file only if the
-deployed design asks coders to sign in: otherwise an expert coder's name
-is their pseudonym, participant ids are left out, and the deletion log
-keeps only their hashes. See `docs/hosting.md` "Moving a study".
+`not_with_api_key`). Logged in `security_log` (`study_exported`). The
+coders go along as they are (ids, pseudonyms, names, the email addresses
+the researchers gave expert coders, participant ids), and so does the
+deletion log, with what was chosen at each deletion. Only the address a
+session signed in with (`coder_sessions.email`, a coder's own login) is
+left out unless the deployed design requires sign-in. See
+`docs/hosting.md` "Moving a study" and `docs/coder-identity.md`.
 
 ### importStudy
 
@@ -691,7 +691,7 @@ is kept for those, and comes back when uploaded again. Deleting the last
 unit resets the fields.
 
 **Role columns.** Four unit columns have a fixed name and meaning
-(`docs/architecture.md` §6, `docs/plans/unit-sets.md`): `coder_set` (who
+(`docs/architecture.md` §6): `coder_set` (who
 codes a unit, expert coders), `condition_set` (the conditions of the
 experiment that selects units), `part_set` (a loop shows one part) and
 `test_set` (`overlap`, `practice` or `gold`). Their values are named sets

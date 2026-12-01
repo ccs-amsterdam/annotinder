@@ -121,7 +121,10 @@ test("branches: a label and a condition, else items; questions and loops at the 
 
   // A branch after the loop, with a label and a condition (a new branch's is empty until set): the +
   // of the loop's last item asks where, in the loop or after it
-  const layout = page.locator("div.group").filter({ hasText: /^Unit layout/ }).first();
+  const layout = page
+    .locator("div.group")
+    .filter({ hasText: /^Unit layout/ })
+    .first();
   await layout.hover();
   await layout.getByRole("button", { name: "Add an item below" }).click();
   await page.getByRole("button", { name: "At the top level", exact: true }).click();

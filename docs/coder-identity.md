@@ -23,7 +23,7 @@ sessions (§9) and response times (§10). Complements `architecture.md`.
 | **Device id** | A random secret the server gives a browser once, for all studies, in the httpOnly cookie `annotinder_device`. Never stored by the server | the browser |
 | **Device key** | SHA-256 of device id, deployment and the crowd's participant id from the URL (if any): the device's key to its session in one study. Only this is stored, so a device's sessions in different studies can't be linked. One per device of a session | `session_devices` |
 | **Coder** | Someone who codes in a study: an **expert coder** (made by the researchers, with their own units) or a **crowd's** coder (made when they start) | `coders` |
-| **Coder id** (`coder`) | Who the coder is: `$session.coder`, the results' `coder` column, the values of the units' `coder_set`. Random, 8 characters, per study, never changed, and saying nothing about the person. Not personal data | `coders.coder`, `coder_sessions.coder` |
+| **Coder id** (`coder`) | Who the coder is: `$session.coder`, the results' `coder` column, the values of the units' `coder_set`. Random, 8 characters, per study, never changed, and saying nothing about the person. Not personal data, except in studies from before 0.10.0 (below) | `coders.coder`, `coder_sessions.coder` |
 | **Pseudonym** | A readable id ("fast blue heron"), made with the coder; the researchers can change it. Unique per study. Not personal data, but see below | `coders.pseudonym` |
 | **Name** | An expert coder's name, given by the researchers, who can change it. Personal data | `coders.name` |
 | **Coder's email address** | The address an expert coder signs in with, where the study has them sign in. Given by the researchers, who can change it. Personal data | `coders.email` |
@@ -34,6 +34,18 @@ sessions (§9) and response times (§10). Complements `architecture.md`.
 
 The system never merges sessions. Researchers who want to merge sessions of
 one person group them by coder id in analysis.
+
+**Studies from before 0.10.0 keep readable coder ids.** The migration that
+brought random ids (`0003_coder_ids`) kept every existing coder's id, so
+results from before and after the update match: an expert coder's id is
+what it was, their name or email address, and a crowd's coder's id is
+their participant id (the migration also copied it to `name` or
+`participant_id`). Such an id is personal data, and it shows wherever coder
+ids show: the results' `coder` column (also in `coders.csv` and
+`deleted_coders.csv`, whatever is chosen for the details), the API without
+`details`, the units' `coder_set`, `$session.coder`, the MCP endpoint's
+`list_coders` and deploy issues, and the deletion log. Only coders made
+since have random ids. Crowd sessions without a coder got a random id.
 
 ### The study's coders
 
@@ -483,11 +495,15 @@ Code: `server/src/oidc.ts`, `researcher/login.ts`, `shared/sessions.ts`,
   (`security.md` §1).
 - **Account roles** and limits: `accounts.md`.
 - **Setting up a provider** (e.g. Authentik): redirect URI
-  `<ANNOTINDER_PUBLIC_URL>/api/auth/callback`, scopes `openid email`, a
-  confidential client. `email_verified` must reflect a real check; social
+  `<ANNOTINDER_PUBLIC_URL>/api/auth/callback`, scopes `openid email
+  profile offline_access` (`openid email profile` with
+  `OIDC_SESSION_CHECK=false`), a confidential client. `email_verified` must reflect a real check; social
   logins may only be linked to existing users by email if that source verifies
   addresses; a lost second factor must not be recoverable by email alone.
-- **Not built:** a list of active sessions, logging out everywhere.
+- **The user's sessions**: the Sessions and API keys page (account menu)
+  lists the browsers a user is logged in on, and ends any of them or all
+  others at once (`GET /me/sessions`, `DELETE /me/sessions/:id`, `POST
+  /me/sessions/end-others`).
 
 ## 8. Quitting, and deleting a coder's data
 

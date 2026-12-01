@@ -135,7 +135,7 @@ export function fieldUsage(items: readonly unknown[]): Map<string, FieldUse> {
 }
 
 /**
- * The set columns a design selects units by (docs/plans/unit-sets.md):
+ * The set columns a design selects units by (docs/architecture.md §6):
  * `coder_set` for expert coders, `condition_set` for an experiment that
  * selects units, `part_set` for loops that show a part.
  */

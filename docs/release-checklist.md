@@ -46,7 +46,18 @@ To do on the server (the guide's steps):
    - the session check: sign out AnnoTinder's session in the provider's
      account settings (Keycloak: Device activity), and see AnnoTinder ask
      for a login within 5 minutes of the next click;
-   - a coder signing in on a link whose invitation requires sign-in.
+   - a coder signing in on a link whose invitation requires sign-in;
+   - logging out in one browser leaves another logged in: log in on two
+     browsers, log out on one, and the other is still logged in after 5
+     minutes (some Keycloak versions end all of a user's offline sessions
+     for the client at a logout);
+   - an AI assistant connecting through OAuth (`api/mcp.md`): it finds the
+     login, the researcher logs in with a second factor, chooses on
+     `/research/connect`, the key shows on the Sessions and API keys page,
+     and the assistant lists the researcher's studies;
+   - live updates through the real proxy (and Cloudflare, if used): a
+     second browser on the study's Results page sees a new answer within
+     seconds, without reloading.
 6. **The smoke test with an API key**, and one full study (steps 6 and 7).
 7. **Backups:** copy the dumps off the machine, and run the restore test once
    (`hosting.md`, "Backups").
@@ -62,15 +73,14 @@ To do on the server (the guide's steps):
 
 ## 2. Decisions
 
-1. **MCP branch** (`claude/annotinder-mcp`): rebase onto this branch
-   before merging. Its `0006_oauth.sql` predates the Drizzle schema: its
-   tables go into `server/src/db/schema/` and `db:generate` makes the
-   migration. **Decide**:
-   - token lifetimes (proposed: access 1 hour, refresh 30 days);
-   - rate limits (proposed: client registration 10 per minute, other
-     OAuth endpoints 600);
-   - whether study admins see the MCP connections of their study's users;
-   - whether a read-only connection requires the `READ` role.
+1. **Decided: the MCP endpoint** (0.10.0, `api/mcp.md`). Its tables came
+   with the Drizzle schema (migrations `0004_mcp_keys`, `0005_deployed_by`).
+   An assistant gets an API key, not tokens: 30 or 90 days, chosen on the
+   consent page, no refresh tokens. Rate limits as in `security.md` §3
+   (client registration 10 per minute, the other OAuth endpoints and
+   `/mcp` 600). A study's ADMINs see its users' keys, assistants' keys
+   included (Team). A connection works with its user's role in each study,
+   as any key does: no extra requirement for READ.
 2. **Texts**: the README, the welcome page and the "About AnnoTinder"
    help topic from `philosophy.md` (pending the maintainer).
 
@@ -104,11 +114,24 @@ Known limitations, documented rather than fixed:
 
 ## 4. Every release
 
-1. Bump `RELEASE` (contracts `version.ts`) and every `package.json`
-   version together (a server test checks they agree), and tag the release
-   `v<release>`: CI builds the image with its commit and publishes it
-   (`hosting.md`, "Versions"). A breaking change
-   to the design schema bumps `DESIGN_FORMAT_VERSION`.
+1. Bump the version together, and tag the release `v<release>`: CI builds
+   the image with its commit and publishes it (`hosting.md`, "Versions"):
+   - `RELEASE` (contracts `version.ts`) and every `package.json` version (a
+     server test checks they agree);
+   - `CHANGELOG.md`: the heading `## Unreleased` becomes
+     `## <release> (<date>)`;
+   - `.env.example`: `ANNOTINDER_VERSION`;
+   - `README.md`: the raw URLs with the `v<release>` tag, and
+     `ANNOTINDER_VERSION`;
+   - `hosting.md`: the URLs with the `v<release>` tag, and the
+     `ANNOTINDER_VERSION` example.
+
+   The format versions are bumped with the change, not at the release: a
+   breaking change to the design schema bumps `DESIGN_FORMAT_VERSION`, to
+   the results download `RESULTS_EXPORT_FORMAT_VERSION` and
+   `EXPORT_FORMAT_VERSION` (`exportColumns.ts`), to the study export
+   `STUDY_EXPORT_FORMAT_VERSION`. Check that the CHANGELOG names each one
+   that changed.
 2. Migrations only add: change `server/src/db/schema/` and run
    `db:generate`; never edit a released migration.
 3. Run the checks: `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm format:check`,

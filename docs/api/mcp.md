@@ -13,8 +13,8 @@ made on the consent page or by hand.
 ## Connecting
 
 - **Clients that can set a header** (Claude Code, Claude's connectors with
-  request headers): a key made by hand (account menu, API keys), sent as
-  `authorization: Bearer <key>`.
+  request headers): a key made by hand (account menu, Sessions and API
+  keys), sent as `authorization: Bearer <key>`.
 - **Other clients** use OAuth: `/api/mcp` without a key answers 401 with
   `WWW-Authenticate: Bearer resource_metadata="…"`, and the client finds
   the rest from there. The researcher logs in, chooses on the consent page

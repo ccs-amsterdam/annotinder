@@ -13,7 +13,7 @@ type Tab = (typeof TABS)[number];
 
 /**
  * Makes or updates the units' `coder_set` (who codes which units;
- * docs/plans/unit-sets.md) in two tabs: "Select coders", which of the
+ * docs/architecture.md §6) in two tabs: "Select coders", which of the
  * study's expert coders get units and how the units are divided; and
  * "Manage coders", adding expert coders. It opens on "Manage coders" while
  * the study has none: a coder set names expert coders only.
