@@ -167,12 +167,13 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
 
 ### Study export and import
 
-Ids, pseudonyms and the other columns go along as they are, so results
-from before and after an import match by coder. Personal data goes along
-only where the deployed design has coders sign in: email addresses (the
-coders' and the sessions'), names and participant ids. Elsewhere an expert
-coder's name becomes their pseudonym (they need one), a participant id is
-left out, and the deletion log keeps only participant ids' hashes
+The coders go along as they are (ids, pseudonyms, names, the email
+addresses the researchers gave, participant ids), so results from before
+and after an import match by coder; so does the deletion log, with what was
+chosen at each deletion (participant ids or their hashes). Only the address
+a session signed in with (`coder_sessions.email`) goes along just where the
+deployed design requires sign-in: elsewhere it is a coder's own login, for
+their own sessions and settings, and not the researchers' data
 (`shared/studyExport.ts`).
 
 ## 3. Links

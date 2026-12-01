@@ -325,6 +325,6 @@ email.
    use should say they must), and the legal basis. The address is in the
    study's database, on the Coders page for everyone with a role in the
    study, in a results download only if the researcher chooses, and in
-   study exports only where the deployed study has coders sign in;
+   study exports (it is the researcher's own data);
    deleting the coder deletes it, and the deletion record keeps no name or
    address (only the coder's random id).

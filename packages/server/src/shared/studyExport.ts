@@ -54,7 +54,6 @@ import { designVersionItems, designVersionUnits, itemsValid, type DesignVersionR
 import { HttpError, type RequestIssue } from "./http.js";
 import { randomToken, sha256Hex } from "./crypto.js";
 import { deployedSession } from "./links.js";
-import { participantIdHash } from "./coderDeletion.js";
 import type { StudyRow } from "./studies.js";
 
 // Study exports (contracts `StudyExportManifestSchema`, docs/hosting.md
@@ -283,8 +282,8 @@ export async function exportStudy(
         study: { name: study!.name },
         tables,
       };
-      // Coders' personal data goes along only where coders sign in (the deployed design requires it)
-      const personal = loginRequired(await deployedSession(tx, studyId));
+      // The addresses coders signed in with for themselves go along only where the deployed design requires it
+      const signInRequired = loginRequired(await deployedSession(tx, studyId));
       const file = gzippedLines();
       await file.write(JSON.stringify(manifest));
       for (const { table } of EXPORTED) {
@@ -292,7 +291,7 @@ export async function exportStudy(
           for (const row of page) {
             // The owner is this server's user: the importer becomes the owner
             if (table === studies) row.owner_id = null;
-            if (!personal) withoutPersonalData(table, row);
+            if (!signInRequired && table === coderSessions) row.email = null;
             // Who deployed: this server's users and keys (how stays)
             if (table === deploymentVersions) row.deployed_by = row.api_key_id = null;
             await file.write(JSON.stringify({ table: nameOf(table), row }));
@@ -303,25 +302,6 @@ export async function exportStudy(
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },
   );
-}
-
-/**
- * Leaves coders' personal data out of an exported row: email addresses
- * (the coder's and the session's), names (an expert coder's name becomes
- * their pseudonym: they need one) and participant ids (the deletion log
- * keeps only the hash).
- */
-function withoutPersonalData(table: PgTable, row: Row): void {
-  if (table === coderSessions) row.email = null;
-  if (table === coders) {
-    row.email = null;
-    row.participant_id = null;
-    if (row.name !== null) row.name = row.pseudonym;
-  }
-  if (table === sessionDeletions && typeof row.participant_id === "string") {
-    row.participant_id_hash = participantIdHash(row.participant_id);
-    row.participant_id = null;
-  }
 }
 
 /**

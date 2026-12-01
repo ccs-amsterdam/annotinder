@@ -399,8 +399,11 @@ coders' answers; who can get them, and when they are removed:
 - **Expert coders' email addresses** (`coders.email`, entered by the
   researchers; `coder-identity.md` §2) say who may sign in as which coder.
   Everyone with a role in the study sees them (the Coders page); changing
-  them needs WRITE. They are in exports only where the deployed design has
-  coders sign in, and never in the deletion log.
+  them needs WRITE. They are in a results download only when the researcher
+  chooses, in study exports (the researchers' own data), and never in the
+  deletion log. The address a coder signed in with for themselves
+  (`coder_sessions.email`) is only shown and exported where the deployed
+  design requires sign-in.
 - **Logging in** on a link links the login's email to the session, but
   only where the study requires sign-in or the coder chose it
   (`x-use-login`, `coder-identity.md` §5): a login that is just there in the

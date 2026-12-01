@@ -398,28 +398,26 @@ describe("study exports", { timeout: 60_000 }, () => {
     });
   });
 
-  it("leaves coders' personal data out, unless the deployed design has coders sign in", async () => {
+  it("keeps the coders as they are; the addresses coders signed in with only where the design requires sign-in", async () => {
     const study = await exampleStudy();
     await query(db, "UPDATE coder_sessions SET email = 'coder' || id || '@uni.nl' WHERE study_id = $1", [study]);
     await query(db, "UPDATE coders SET email = 'coder' || coder || '@uni.nl' WHERE study_id = $1", [study]);
-    const emails = async () => {
-      const { rows } = unpacked(await exported(study));
-      return [...rowsOf(rows, "coder_sessions"), ...rowsOf(rows, "coders")].map((s) => s.email);
-    };
-    expect((await emails()).length).toBeGreaterThan(0);
-    expect((await emails()).every((email) => email === null)).toBe(true);
-    // An expert coder's name is their pseudonym (they need one), and the deletion log keeps only hashes
-    const coders = rowsOf(unpacked(await exported(study)).rows, "coders");
-    for (const c of coders) expect([c.name, c.participant_id]).toEqual([c.pseudonym, null]);
+    const rowsOfTable = async (table: string) => rowsOf(unpacked(await exported(study)).rows, table);
+    // The researchers' coders go along whole: names, the addresses they gave, pseudonyms
+    const coders = await rowsOfTable("coders");
+    expect(coders.length).toBeGreaterThan(0);
+    for (const c of coders) expect(String(c.email)).toMatch(/^coder\w+@uni\.nl$/);
+    expect(coders.map((c) => c.name)).toContain("anna");
+    // A session's address (a coder signing in for themselves) stays out
+    expect((await rowsOfTable("coder_sessions")).every((s) => s.email === null)).toBe(true);
     await query(
       db,
       `UPDATE design_versions SET session = jsonb_set(session, '{invite}', '{"mode": "coders", "link": "login"}')
        WHERE id = (SELECT design_version_id FROM deployments WHERE study_id = $1)`,
       [study],
     );
-    expect((await emails()).every((email) => /^coder\w+@uni\.nl$/.test(String(email)))).toBe(true);
-    const named = rowsOf(unpacked(await exported(study)).rows, "coders").map((c) => c.name);
-    expect(named).toContain("anna");
+    const sessions = await rowsOfTable("coder_sessions");
+    expect(sessions.every((s) => /^coder\d+@uni\.nl$/.test(String(s.email)))).toBe(true);
   });
 
   it.each(listExamples().map((e) => e.id))("the %s example is exported and imported as the same study", async (id) => {
