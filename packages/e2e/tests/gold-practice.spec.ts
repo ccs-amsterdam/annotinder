@@ -116,10 +116,12 @@ test("the example's layout marks practice headlines with $unit.test_set, a unit'
   request,
 }) => {
   const { study } = await fromExample(request, "gold-practice");
+  // The editor knows it (as $unit.id): no warning once the unit fields are in (not "networkidle": the live
+  // updates' stream stays open)
+  const fields = page.waitForResponse((r) => r.url().endsWith(`/study/${study.id}/units/fields`) && r.ok());
   await page.goto(`/research/studies/${study.id}/design`);
   await page.getByRole("button", { name: "The headline" }).click();
-  // The editor knows it (as $unit.id): no warning once the unit fields are in
-  await page.waitForLoadState("networkidle");
+  await fields;
   const warnings = page.getByRole("button", { name: /\d+ warnings?/ });
   if ((await warnings.count()) > 0) await warnings.click();
   await expect(page.getByText(/is not a unit field/)).toHaveCount(0);

@@ -60,6 +60,8 @@ test("a practice question gives feedback when wrong, answered again until right;
   });
   await page.getByRole("button", { name: /Use column names/ }).click();
   await page.getByRole("button", { name: /Upload 4 units/ }).click();
+  // Done once the form closes: the units first, then each role column (s1's count can show before the test_set is in)
+  await expect(page.getByRole("button", { name: /^(Upload 4 units|Uploading)/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^s1 1$/ })).toBeVisible();
 
   await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: codebook.id });
