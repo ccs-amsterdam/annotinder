@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HttpResearcherApi } from "../../../api/httpResearcherApi";
 import { ResearcherGate } from "./ResearcherGate";
@@ -25,7 +25,8 @@ describe("ResearcherGate", () => {
     const api = new HttpResearcherApi({ baseUrl: "/api" });
     render(<ResearcherGate client={api}>{() => <textarea defaultValue="unsaved edits" />}</ResearcherGate>);
     expect(await screen.findByDisplayValue("unsaved edits")).toBeTruthy();
-    expect(asked).toEqual(["/api/me", "/api/auth/activity"]);
+    // The page opening counts as activity: reported just after it renders
+    await waitFor(() => expect(asked).toEqual(["/api/me", "/api/auth/activity"]));
 
     loggedIn = false;
     await act(() => expect(api.forStudy(1).listLinks()).rejects.toMatchObject({ status: 401 }));
