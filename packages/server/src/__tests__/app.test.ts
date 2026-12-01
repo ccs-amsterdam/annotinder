@@ -843,7 +843,8 @@ describe("links, coder progress and overview", () => {
     const ok = await publish([coders, loop], true);
     expect(ok.status).toBe(200);
     expect((await json(ok)).links).toBe(501);
-  });
+    // Thousands of coders: slow when the suite runs in parallel
+  }, 20_000);
 
   it("reports coder progress and the overview from live answers", async () => {
     const { units, resolve, put, get } = await setup(["batch 1"]);

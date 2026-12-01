@@ -56,6 +56,7 @@ import {
 } from "../annotations.js";
 import {
   DeploymentWriteSchema,
+  DeploymentPlanSchema,
   DeploymentResponseSchema,
   DeploymentStatusSchema,
   DeploymentVersionSchema,
@@ -352,6 +353,13 @@ export const researcherEndpoints = {
     path: "/study/:studyId/deployment",
     request: DeploymentWriteSchema,
     response: DeploymentResponseSchema,
+  },
+  /** A dry run of putDeployment: its errors, warnings and changes, and a token that confirms it. */
+  checkDeployment: {
+    method: "POST",
+    path: "/study/:studyId/deployment/check",
+    request: DeploymentWriteSchema,
+    response: DeploymentPlanSchema,
   },
   /** What deploying the drafts would change (docs/architecture.md §8.4). */
   getPendingChanges: {

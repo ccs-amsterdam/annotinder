@@ -137,6 +137,7 @@ also has `requestId`):
 | **Deploying** | | | | |
 | [getDeployment](#getdeployment) | `GET /study/:studyId/deployment` | READ | – | `DeploymentResponseSchema \| null` |
 | [putDeployment](#putdeployment) | `PUT /study/:studyId/deployment` | ADMIN | `DeploymentWriteSchema` | `DeploymentResponseSchema` |
+| [checkDeployment](#checkdeployment) | `POST /study/:studyId/deployment/check` | READ | `DeploymentWriteSchema` | `DeploymentPlanSchema` |
 | [getPendingChanges](#getpendingchanges) | `GET /study/:studyId/deployment/pending` | READ | – | `PendingChangesSchema` |
 | [listDeploymentVersions](#listdeploymentversions) | `GET /study/:studyId/deployment/versions` | READ | – | `DeploymentVersionSchema[]` |
 | [getDeploymentStatus](#getdeploymentstatus) | `GET /study/:studyId/deployment/status` | READ | – | `DeploymentStatusSchema` |
@@ -866,6 +867,33 @@ deploy's `error` is its errors' texts. Codes: `design_invalid`,
 `units_unassigned`, `test_units_missing`, `answer_keys_unfit`,
 `answer_keys_missing`, `loop_removed`, `loop_reopens`, `redirect_unset`,
 `too_many_links`, `many_links`.
+
+A deploy is planned (server `shared/deployPlan.ts`) inside its
+transaction, with the study's units locked, and refused or deployed by
+that plan. `confirm`: the `token` of a dry run
+([checkDeployment](#checkdeployment)) with the same body: the deploy
+happens only if its plan is still the same (the design version and its
+revision, the draft units and sets when they are deployed, the options,
+the reopen time, the issues and the link count) and the token hasn't
+expired (15 minutes); otherwise 409 `deploy_changed` with the new plan as
+`plan`. A token confirms many links too. Through MCP a token is required
+(400 `confirm_required`), except for a call that changes nothing but
+`active` (pausing, resuming); the web client and scripts may deploy
+without one.
+
+### checkDeployment
+
+`POST /study/:studyId/deployment/check` (`DeploymentWriteSchema`, READ,
+scope `studies:read`) → `DeploymentPlanSchema`: what
+[putDeployment](#putdeployment) with this body would do, without doing
+it. `errors` and `warnings` as deploy issues (with `many_links` among the
+warnings above 500 links); `links`: how many links it makes;
+`firstDeploy`: on the first deploy, who codes (fixed for good) and how
+many expert coders a crowd's first deploy deletes, null after it;
+`changes`: whether the design version changes, and the units (null:
+kept); `reopenMinutes` and `newUnitsMessage` in effect; `token`: confirms
+deploying exactly this (`confirm`), null when there are errors. Nothing is
+written; a study without errors is not refused here.
 
 ### getPendingChanges
 

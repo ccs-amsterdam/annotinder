@@ -61,6 +61,7 @@ curl -H "Authorization: Bearer $ANNOTINDER_KEY" https://annotinder.example.org/a
 | Save a design version                 | `POST /study/<id>/design` with `{ "items": [...], "note": ... }`              |
 | Deploy (makes the links)              | `PUT /study/<id>/deployment` with `{ "designVersionId": ..., "units": true }` |
 | What deploying would change; versions | `GET /study/<id>/deployment/pending`, `.../deployment/versions`               |
+| Dry run of a deploy (its warnings)    | `POST /study/<id>/deployment/check`, same body as the deploy                  |
 | List links, change one                | `GET /study/<id>/links`; `PUT /study/<id>/links/<link id>`                    |
 | A coder's address                     | `<server>/code/<publicId>?link=<secret>`: the study's `publicId`, not `<id>`  |
 | Coders: list, add, set an address     | `GET`, `POST /study/<id>/coders`; `PATCH /study/<id>/coders/<coder id>`       |

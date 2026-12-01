@@ -35,7 +35,7 @@ import { anyUnitChanges, deployDraftUnits, unitChanges } from "./units.js";
 import { recordCoderKind, studyCoderKind } from "./coderKind.js";
 
 /** A study's deployment row, if it is deployed. */
-async function deploymentRow(db: Db, studyId: number) {
+export async function deploymentRow(db: Db, studyId: number) {
   const [row] = await db.select().from(deployments).where(eq(deployments.studyId, studyId));
   return row;
 }
@@ -68,17 +68,13 @@ async function designVersion(db: Db, studyId: number, id?: number) {
  * Deploys: a design version, with the draft units and sets (`units`, always on
  * the first deploy, which also fixes who codes: `recordCoderKind`) or the deployed ones. A new deployment version when the design version
  * or the units change (docs/architecture.md §8.4), recorded with what
- * changed. Freezes the design version. Warns when a loop gains questions while
- * coders already finished units in it (those units count as unfinished
- * again, docs/architecture.md §8.2), and when a loop coders worked in is gone.
+ * changed. Freezes the design version. What it warns about is planned
+ * before (shared/deployPlan.ts).
  */
 export async function putDeployment(db: Db, studyId: number, body: DeploymentWrite): Promise<DeploymentResponse> {
   const previous = await deploymentRow(db, studyId);
   // The first deploy fixes who codes, before the units are deployed: a crowd's leftover expert coders go
   if (!previous) await recordFirstDeploy(db, studyId, body.designVersionId);
-  const warnings = previous
-    ? await designChangeWarnings(db, studyId, previous.designVersionId, body.designVersionId)
-    : [];
   const units = !previous || body.units ? await unitChanges(db, studyId) : null;
   const newUnits = units !== null && (!previous || anyUnitChanges(units));
   const changes: DeploymentChanges = {
@@ -120,7 +116,7 @@ export async function putDeployment(db: Db, studyId: number, body: DeploymentWri
     .update(designVersions)
     .set({ immutable: true })
     .where(and(eq(designVersions.studyId, studyId), eq(designVersions.id, body.designVersionId)));
-  return { ...(await getDeployment(db, studyId))!, ...(warnings.length > 0 ? { warnings } : {}) };
+  return (await getDeployment(db, studyId))!;
 }
 
 /** The first deploy records the kind of coders its design invites (`recordCoderKind`). */
@@ -183,7 +179,7 @@ export async function loopQuestions(db: Db, studyId: number, designVersionId: nu
  * that gained questions (finished units reopen), and a loop that is gone
  * while coders worked in it.
  */
-async function designChangeWarnings(
+export async function designChangeWarnings(
   db: Db,
   studyId: number,
   previousDesignVersionId: number,
