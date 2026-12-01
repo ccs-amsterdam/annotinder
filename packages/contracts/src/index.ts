@@ -45,6 +45,7 @@ export * from "./coder.js";
 export * from "./variableValue.js";
 export * from "./session.js";
 export * from "./deployment.js";
+export * from "./deployIssues.js";
 export * from "./overview.js";
 export * from "./account.js";
 export * from "./oauth.js";

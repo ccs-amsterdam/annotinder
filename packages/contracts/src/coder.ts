@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { IdSchema } from "./common.js";
+import { deployIssue, type DeployIssue } from "./deployIssues.js";
 import { CoderKindSchema, isEmail, type Invite } from "./design/session.js";
 import { ListQuerySchema, listResponse } from "./paging.js";
 import { DeletionRequestSchema, DisplayChangeSchema, SessionEndSchema } from "./session.js";
@@ -116,29 +117,26 @@ export function listedCoders(ids: readonly string[]): string {
 
 /**
  * What the invitation asks of the expert coders who have units (the
- * `coder_set` about to be deployed). Where coders sign in (`link:
- * "login"`), each needs an email address: an error naming those without.
- * Where coders pick their name (`pick_name`), the ids are shown to anyone
- * with the link: a warning if they look like email addresses.
+ * `coder_set` about to be deployed), as deploy issues (`coders`: their
+ * `coders.id`, for those that have one). Where coders sign in (`link:
+ * "login"`), each needs an email address: an error. Where coders pick their
+ * name (`pick_name`), the ids are shown to anyone with the link: a warning
+ * if they look like email addresses.
  */
 export function coderInviteChecks(
   invite: Invite,
-  assigned: readonly { coder: string; email: string | null }[],
-): { errors: string[]; warnings: string[] } {
-  const errors: string[] = [];
-  const warnings: string[] = [];
-  if (invite.mode !== "coders") return { errors, warnings };
-  const noEmail = assigned.filter((c) => !c.email).map((c) => c.coder);
+  assigned: readonly { id: number | null; coder: string; email: string | null }[],
+): DeployIssue[] {
+  if (invite.mode !== "coders") return [];
+  const issues: DeployIssue[] = [];
+  const ids = (cs: typeof assigned) => cs.flatMap((c) => (c.id === null ? [] : [c.id]));
+  const noEmail = assigned.filter((c) => !c.email);
   if (invite.link === "login" && noEmail.length > 0)
-    errors.push(
-      `Coders sign in with their email address, but ${noEmail.length === 1 ? "this coder has" : "these coders have"} none: ${listedCoders(noEmail)}. Give them an email address (Coders), or give each coder a link.`,
-    );
-  const addresses = assigned.filter((c) => isEmail(c.coder)).map((c) => c.coder);
+    issues.push(deployIssue("coders_without_email", { count: noEmail.length }, { coders: ids(noEmail) }));
+  const addresses = assigned.filter((c) => isEmail(c.coder));
   if (invite.link === "pick_name" && addresses.length > 0)
-    warnings.push(
-      `Coders pick their name from a list that anyone with the link sees, and ${addresses.length === 1 ? "this coder id looks" : "these coder ids look"} like an email address: ${listedCoders(addresses)}.`,
-    );
-  return { errors, warnings };
+    issues.push(deployIssue("coder_ids_like_email", { count: addresses.length }, { coders: ids(addresses) }));
+  return issues;
 }
 
 /**

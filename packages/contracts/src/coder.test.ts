@@ -84,31 +84,25 @@ describe("the coders a coder set names", () => {
 });
 
 describe("what the invitation asks of the assigned coders", () => {
-  const anna = { coder: "anna", email: "anna@uni.nl" };
-  const bob = { coder: "bob", email: null };
-  const carl = { coder: "carl@uni.nl", email: null };
+  const anna = { id: 1, coder: "anna", email: "anna@uni.nl" };
+  const bob = { id: 2, coder: "bob", email: null };
+  // Named in coder_set, without a coders row: counted, no id
+  const carl = { id: null, coder: "carl@uni.nl", email: null };
 
-  it("signing in: every assigned coder needs an email address; those without are named", () => {
-    const checks = coderInviteChecks({ mode: "coders", link: "login" }, [anna, bob, carl]);
-    expect(checks.errors).toHaveLength(1);
-    expect(checks.errors[0]).toContain("these coders have none: bob, carl@uni.nl");
-    expect(coderInviteChecks({ mode: "coders", link: "login" }, [anna]).errors).toEqual([]);
-    expect(coderInviteChecks({ mode: "coders", link: "login" }, [anna, bob]).errors[0]).toContain(
-      "this coder has none: bob",
-    );
+  it("signing in: every assigned coder needs an email address; those without by their database id", () => {
+    const issues = coderInviteChecks({ mode: "coders", link: "login" }, [anna, bob, carl]);
+    expect(issues).toEqual([{ code: "coders_without_email", severity: "error", params: { count: 2 }, coders: [2] }]);
+    expect(coderInviteChecks({ mode: "coders", link: "login" }, [anna])).toEqual([]);
   });
 
   it("picking a name: a warning for ids that look like email addresses", () => {
-    const checks = coderInviteChecks({ mode: "coders", link: "pick_name" }, [anna, carl]);
-    expect(checks.errors).toEqual([]);
-    expect(checks.warnings).toHaveLength(1);
-    expect(checks.warnings[0]).toContain("this coder id looks like an email address: carl@uni.nl");
-    expect(coderInviteChecks({ mode: "coders", link: "pick_name" }, [anna, bob]).warnings).toEqual([]);
+    const issues = coderInviteChecks({ mode: "coders", link: "pick_name" }, [anna, carl]);
+    expect(issues).toEqual([{ code: "coder_ids_like_email", severity: "warning", params: { count: 1 }, coders: [] }]);
+    expect(coderInviteChecks({ mode: "coders", link: "pick_name" }, [anna, bob])).toEqual([]);
   });
 
   it("a link each, or a crowd: nothing", () => {
-    const nothing = { errors: [], warnings: [] };
-    expect(coderInviteChecks({ mode: "coders", link: "per_coder" }, [bob, carl])).toEqual(nothing);
-    expect(coderInviteChecks({ mode: "crowd" }, [bob, carl])).toEqual(nothing);
+    expect(coderInviteChecks({ mode: "coders", link: "per_coder" }, [bob, carl])).toEqual([]);
+    expect(coderInviteChecks({ mode: "crowd" }, [bob, carl])).toEqual([]);
   });
 });

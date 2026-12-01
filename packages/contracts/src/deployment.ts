@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ClientVersionSchema } from "./version.js";
 import { IdSchema } from "./common.js";
+import { DeployIssueSchema } from "./deployIssues.js";
 
 // Deploying a study (researcher API): which design version coders get, its status,
 // and previews. The coder side is the coder API (endpoints/coder.ts).
@@ -84,7 +85,7 @@ export const DeploymentResponseSchema = DeploymentWriteSchema.omit({ units: true
    * Things the researcher should know about this deploy, e.g. that a loop
    * gained questions, which reopens units coders already finished.
    */
-  warnings: z.array(z.string()).optional(),
+  warnings: z.array(DeployIssueSchema).optional(),
   /** How many active links the design's who codes makes. */
   links: z.number().int().nonnegative().optional(),
 });

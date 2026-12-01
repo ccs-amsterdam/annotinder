@@ -36,9 +36,9 @@ export async function findCoder(db: Db, studyId: number, coder: string): Promise
 }
 
 /** The study's expert coders, with their email addresses. */
-export function expertCoders(db: Db, studyId: number): Promise<{ coder: string; email: string | null }[]> {
+export function expertCoders(db: Db, studyId: number): Promise<{ id: number; coder: string; email: string | null }[]> {
   return db
-    .select({ coder: coders.coder, email: coders.email })
+    .select({ id: coders.id, coder: coders.coder, email: coders.email })
     .from(coders)
     .where(and(eq(coders.studyId, studyId), eq(coders.kind, "expert")))
     .orderBy(asc(coders.id));

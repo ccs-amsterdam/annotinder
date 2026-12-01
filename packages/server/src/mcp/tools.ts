@@ -165,7 +165,6 @@ export function registerTools(server: McpServer, api: ResearcherApi, scopes: Api
                 liveVersion: live?.version ?? null,
                 updated: deployment.updated,
                 links: deployment.links ?? null,
-                warnings: deployment.warnings ?? [],
               }
             : null,
           pending: {

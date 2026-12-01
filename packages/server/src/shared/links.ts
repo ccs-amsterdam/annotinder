@@ -8,6 +8,9 @@ import {
   linkKey,
   linkMaxCoders,
   sessionItem,
+  deployIssue,
+  deployIssueText,
+  type DeployIssue,
   type DesignItem,
   type LinkResponse,
   type SessionItem,
@@ -48,6 +51,23 @@ async function linksOf(db: Db, studyId: number, items: DesignItem[], live: boole
 }
 
 /**
+ * How many links deploying a design makes, with what to say about it: more
+ * than `MAX_LINKS` is an error (`too_many_links`), more than `CONFIRM_LINKS`
+ * a warning that deploying must confirm (`many_links`).
+ */
+export async function linkCount(
+  db: Db,
+  studyId: number,
+  items: DesignItem[],
+  live: boolean,
+): Promise<{ links: number; issue: DeployIssue | null }> {
+  const n = (await linksOf(db, studyId, items, live)).length;
+  if (n > MAX_LINKS) return { links: n, issue: deployIssue("too_many_links", { links: n, max: MAX_LINKS }) };
+  if (n > CONFIRM_LINKS) return { links: n, issue: deployIssue("many_links", { links: n }) };
+  return { links: n, issue: null };
+}
+
+/**
  * Checks how many links deploying a design makes: at most `MAX_LINKS`
  * (400), and more than `CONFIRM_LINKS` only when confirmed (409
  * `confirm_links`). Returns the number.
@@ -59,10 +79,9 @@ export async function checkLinkCount(
   confirmed: boolean,
   live: boolean,
 ): Promise<number> {
-  const n = (await linksOf(db, studyId, items, live)).length;
-  if (n > MAX_LINKS)
-    throw new HttpError(400, `This design makes ${n} links; at most ${MAX_LINKS} are possible.`, "too_many_links");
-  if (n > CONFIRM_LINKS && !confirmed)
+  const { links: n, issue } = await linkCount(db, studyId, items, live);
+  if (issue?.code === "too_many_links") throw new HttpError(400, deployIssueText(issue), "too_many_links");
+  if (issue?.code === "many_links" && !confirmed)
     throw new HttpError(409, `This design makes ${n} links. Deploy anyway?`, "confirm_links");
   return n;
 }

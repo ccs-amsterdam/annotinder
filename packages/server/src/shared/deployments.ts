@@ -7,6 +7,8 @@ import {
   type DesignItem,
   DEFAULT_NEW_UNITS_MESSAGE,
   DEFAULT_REOPEN_MINUTES,
+  deployIssue,
+  type DeployIssue,
   type DeploymentChanges,
   type DeploymentResponse,
   type DeploymentVersion,
@@ -186,7 +188,7 @@ async function designChangeWarnings(
   studyId: number,
   previousDesignVersionId: number,
   designVersionId: number,
-): Promise<string[]> {
+): Promise<DeployIssue[]> {
   if (previousDesignVersionId === designVersionId) return [];
   const before = await loopQuestions(db, studyId, previousDesignVersionId);
   const after = await loopQuestions(db, studyId, designVersionId);
@@ -202,8 +204,8 @@ async function removedLoopWarnings(
   studyId: number,
   before: LoopQuestions[],
   after: LoopQuestions[],
-): Promise<string[]> {
-  const warnings: string[] = [];
+): Promise<DeployIssue[]> {
+  const warnings: DeployIssue[] = [];
   for (const removed of before.filter((b) => !after.some((a) => a.loop === b.loop))) {
     const [worked] = await db
       .select({
@@ -218,15 +220,16 @@ async function removedLoopWarnings(
     );
     if (reached === 0 && !worked?.units) continue;
     warnings.push(
-      `Loop '${removed.title}' (${removed.loop}) is no longer in the design: ${plural(reached, "coder")} reached it ` +
-        `(${plural(worked?.units ?? 0, "finished unit coding")}). Their answers are kept, but coders no longer get ` +
-        `this loop. To continue it, put the loop back with its id.`,
+      deployIssue("loop_removed", {
+        loop: removed.title,
+        id: removed.loop,
+        coders: reached,
+        codings: worked?.units ?? 0,
+      }),
     );
   }
   return warnings;
 }
-
-const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
 /** For each loop that gained questions while coders had finished units in it: a warning (those units reopen). */
 async function reopenWarnings(
@@ -234,8 +237,8 @@ async function reopenWarnings(
   studyId: number,
   before: LoopQuestions[],
   after: LoopQuestions[],
-): Promise<string[]> {
-  const warnings: string[] = [];
+): Promise<DeployIssue[]> {
+  const warnings: DeployIssue[] = [];
   for (const { loop, title, variables } of after) {
     const previous = before.find((b) => b.loop === loop)?.variables;
     if (!previous) continue;
@@ -243,12 +246,8 @@ async function reopenWarnings(
     if (added.length === 0) continue;
     const finished = (await listFinished(db, studyId, { loops: [{ level: "unit", loop, variables: previous }] }))
       .length;
-    if (finished > 0) {
-      warnings.push(
-        `Loop '${title}' gained questions (${added.join(", ")}): ${finished} finished unit codings ` +
-          `will be unfinished again, and coders get these units back to answer the new questions.`,
-      );
-    }
+    if (finished > 0)
+      warnings.push(deployIssue("loop_reopens", { loop: title, id: loop, questions: added, codings: finished }));
   }
   return warnings;
 }

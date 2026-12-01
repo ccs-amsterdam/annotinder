@@ -204,8 +204,9 @@ describe("coders", () => {
     });
     expect(deploy.status).toBe(400);
     expect(await deploy.json()).toMatchObject({
-      code: "assignment_invalid",
-      error: expect.stringContaining("this coder has none: anna."),
+      code: "deploy_invalid",
+      error: expect.stringContaining("1 coder has none."),
+      deployIssues: [expect.objectContaining({ code: "coders_without_email" })],
     });
     // A text field isn't a column with a role
     expect(
@@ -244,7 +245,7 @@ describe("coders", () => {
       body: JSON.stringify({ designVersionId: id, units: true }),
     });
     expect(await deploy.json()).toMatchObject({
-      code: "assignment_invalid",
+      code: "deploy_invalid",
       error: expect.stringContaining("the units have no coder_set column yet"),
     });
   });

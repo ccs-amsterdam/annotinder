@@ -338,7 +338,7 @@ A recipe has no links: deploying its design makes them. 400
 `recipe_invalid` for a unit id used twice, a set naming an unknown unit, a
 column defined twice, or a design to deploy that has issues (also one
 without an invitation: "Choose who codes first…") or fails the
-deploy's errors ([putDeployment](#putdeployment)); nothing is created then. Example studies are recipes too
+deploy's errors ([putDeployment](#putdeployment); those as `deployIssues`); nothing is created then. Example studies are recipes too
 (`packages/server/examples/`), with example answers.
 
 ### getStudy
@@ -537,7 +537,7 @@ Uploads keep it up to date: new columns are added to the draft design (a
 new draft if the latest version is deployed); the first upload (no units
 yet) takes its types from the values. A design write without `units`
 keeps the fields; deploying a design version that uses an undeclared field is 400
-`undeclared_fields`.
+`deploy_invalid` (issue `undeclared_fields`).
 
 ### putUnitFields
 
@@ -803,16 +803,17 @@ out: unchanged, the first deploy: "{n} new units were added for you.";
 (`docs/architecture.md` §8.4):
 
 1. check that the design version passes validation and has chosen who
-   codes (400 with `issues` if not: drafts may be saved with issues, coders
-   only get valid designs; without `session.invite` the issue is "Choose
-   who codes first: expert coders or a crowd (one link)" at `[0,
-   "invite"]`; after the first deploy an invitation for the other kind of
-   coders is an issue too), and
-   check it against the role columns (400 `assignment_invalid` with the
-   errors: expert coders without `coder_set` values, coders of it without
-   an email address where coders sign in (named), an experiment that selects
-   units without `condition_set` or with listed conditions it has no units
-   for; `shared/deployChecks.ts` `assignmentChecks`);
+   codes (issue `design_invalid`, its params the design's `issues`: drafts
+   may be saved with issues, coders only get valid designs; without
+   `session.invite` the issue is "Choose who codes first: expert coders or
+   a crowd (one link)" at `[0, "invite"]`; after the first deploy an
+   invitation for the other kind of coders is an issue too), that it
+   declares the unit fields it uses (`undeclared_fields`), and
+   check it against the role columns (`no_coder_set`, `coders_without_email`
+   where coders sign in, `no_condition_set` and `conditions_without_units`
+   for an experiment that selects units; `shared/deployChecks.ts`
+   `assignmentChecks`). Refused: 400 `deploy_invalid` with the errors as
+   `deployIssues` (see [Deploy issues](#deploy-issues));
 2. the first deploy records who codes: the study's `coderKind` becomes the
    kind the design invites (`expert` or `crowd`), fixed from then on. A
    first deploy as a crowd deletes the study's expert coders made before
@@ -839,13 +840,32 @@ Paused (`active: false`): coders save what they have open, but get no new
 units and no new sessions (409 `study_paused`; the coding screen says the
 study is paused) until it is resumed.
 
-Return `warnings` the researcher should see, e.g. a loop that gained
-questions, which makes units coders finished unfinished again, conditions
-of `condition_set` the experiment doesn't list, a loop's part `part_set`
-doesn't have, a part no loop shows, units no coder gets, practice or gold
+Return `warnings` the researcher should see, as deploy issues: a loop that
+gained questions, which makes units coders finished unfinished again
+(`loop_reopens`), a loop coders worked in that is gone (`loop_removed`),
+conditions of `condition_set` the experiment doesn't list, a loop's part
+`part_set` doesn't have, a part no loop shows, units no coder gets, coder
+ids like email addresses where coders pick their name, practice or gold
 units a loop checks but doesn't have (or without right answers in
-`answer_<q>`), or an
-end item's redirect setting without a URL.
+`answer_<q>`), or an end item's redirect setting without a URL
+(`redirect_unset`).
+
+#### Deploy issues
+
+Contracts `DeployIssueSchema` (`deployIssues.ts`): `{ code, severity:
+"error" | "warning", params, coders?, units? }`. `params` holds only what
+comes from the design and the set columns (loops, questions, columns,
+parts, conditions, counts); `coders` and `units` are database ids
+(`coders.id`, `units.id`; at most 1000 units, `params.count` says how
+many), never coder ids, names, email addresses, the researcher's unit ids
+or unit data. `deployIssueText` writes an issue as plain text; a refused
+deploy's `error` is its errors' texts. Codes: `design_invalid`,
+`undeclared_fields`, `no_coder_set`, `coders_without_email`,
+`coder_ids_like_email`, `no_condition_set`, `conditions_without_units`,
+`conditions_not_listed`, `loop_part_empty`, `part_not_shown`,
+`units_unassigned`, `test_units_missing`, `answer_keys_unfit`,
+`answer_keys_missing`, `loop_removed`, `loop_reopens`, `redirect_unset`,
+`too_many_links`, `many_links`.
 
 ### getPendingChanges
 

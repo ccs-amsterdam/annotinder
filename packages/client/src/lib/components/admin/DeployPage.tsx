@@ -3,10 +3,12 @@ import { AlertTriangle, CircleCheck, CircleDot, Loader2 } from "lucide-react";
 import {
   NO_INVITE,
   deployErrors,
+  deployIssueText,
   designItems,
   inviteOf,
   sessionItem,
   undeclaredFields,
+  type DeployIssue,
   type TopLevelItem,
 } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
@@ -61,7 +63,7 @@ export function DeployPage({
   const study = useStudyQuery(client).data ?? null;
   const updateStudy = useUpdateStudyMutation(client);
   // The last deploy's warnings: shown after the page has moved on to what is (not) deployed now
-  const [deployed, setDeployed] = useState<string[] | null>(null);
+  const [deployed, setDeployed] = useState<DeployIssue[] | null>(null);
 
   // The study too: the panel starts from its settings
   if (deploymentQuery.isLoading || designVersionsQuery.isLoading || (candidateId !== null && !candidate) || !study)
@@ -111,7 +113,9 @@ export function DeployPage({
           {deployed.map((w, i) => (
             <p key={i} className="flex gap-2 rounded-md bg-amber-500/10 p-2">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-              {w}
+              <span>
+                {deployIssueText(w)} {w.coders && openCoders}
+              </span>
             </p>
           ))}
         </section>
