@@ -85,7 +85,7 @@ test("the who codes show the coders; a dialog makes or updates the coder set, ke
 
   // Signing in needs an email address for every coder with units
   await page.getByLabel(/One link: coders sign in with their email address/).check();
-  await expect(page.getByText(/these coders have none: (anna, bob|bob, anna)/)).toBeVisible();
+  await expect(page.getByText(/2 coders have none\..* Which: (anna, bob|bob, anna)\./)).toBeVisible();
   await page.getByLabel(/A link per coder/).check();
 
   // Made again in the dialog: three new coders (added under Manage coders), two per unit
