@@ -155,7 +155,7 @@ describe("the token endpoint", () => {
     // The key works on the researcher API, within its scopes, for every study the researcher has a role in
     const headers = { authorization: `Bearer ${key}` };
     expect((await app.request(`/api/study/${studyId}/overview`, { headers })).status).toBe(200);
-    expect((await app.request(`/api/study/${studyId}/units`, { headers })).status).toBe(403);
+    expect((await app.request(`/api/study/${studyId}/units/page`, { headers })).status).toBe(403); // unit texts: results:read
     // It is in the researcher's key list, with the assistant's name
     const keys = (await (await app.request("/api/me/keys", { headers: jane })).json()) as {
       label: string;

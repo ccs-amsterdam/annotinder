@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "../db/index.js";
-import type { createApp } from "../app.js";
+import { createApp } from "../app.js";
 import { createApiKey, ensureUser } from "../shared/accounts.js";
 import { emptyDb, query } from "./testDb.js";
 import { BASE, appWithDocuments, connect, createStudy, researcher } from "./oauthFlow.js";
@@ -72,13 +72,21 @@ describe("connecting", () => {
     expect(String(init.body.result?.instructions)).toContain("list_studies");
 
     const tools = (await rpc(key, "tools/list")).body.result!.tools as { name: string }[];
-    expect(tools.map((t) => t.name).sort()).toEqual([
+    const reading = [
+      "diff_draft_vs_live",
       "get_design",
       "get_study_overview",
       "get_units_summary",
       "list_design_versions",
       "list_studies",
-    ]);
+    ];
+    expect(tools.map((t) => t.name).sort()).toEqual(reading);
+    // With studies:write, the tools that change studies too
+    const both = await keyFor("jane@uni.nl", ["studies:read", "studies:write"]);
+    const all = (await rpc(both, "tools/list")).body.result!.tools as { name: string }[];
+    expect(all.map((t) => t.name).sort()).toEqual(
+      [...reading, "add_units", "create_study", "save_design_draft", "set_sets", "validate_design"].sort(),
+    );
     const resources = (await rpc(key, "resources/list")).body.result!.resources as { uri: string }[];
     expect(resources.map((r) => r.uri)).toEqual(
       expect.arrayContaining(["annotinder://schema/design", "annotinder://glossary", "annotinder://help/unit-loops"]),
@@ -186,11 +194,199 @@ describe("the read tools", () => {
       await call(key, "list_design_versions", { studyId }),
       await call(key, "get_design", { studyId }),
       await call(key, "get_units_summary", { studyId }),
+      await call(key, "diff_draft_vs_live", { studyId }),
     ];
     for (const version of [1, 2, 3]) outputs.push(await call(key, "get_design", { studyId, version }));
     const text = JSON.stringify(outputs);
     expect(text).toContain("coder_set");
     for (const s of strings) expect(text, `a tool returned "${s}"`).not.toContain(s);
     expect(text).not.toContain("@");
+  });
+});
+
+/** A study from an example, made in the web client, and its design as get_design gives it. */
+async function exampleStudy(headers: Record<string, string>, key: string) {
+  const res = await app.request("/api/study/from-example", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ example: "swipe-sentiment" }),
+  });
+  expect(res.status).toBe(201);
+  const studyId = ((await res.json()) as { id: number }).id;
+  const got = (await call(key, "get_design", { studyId })).structuredContent!;
+  return { studyId, design: got.design as { items: unknown[]; session: unknown; public: unknown; units: unknown } };
+}
+
+describe("the write tools", () => {
+  it("set up a study: design, units and sets, as a draft without coders", async () => {
+    const jane = await researcher(db, "jane@uni.nl");
+    const { key } = await connect(app, jane);
+    const { studyId: exampleId, design } = await exampleStudy(jane, key);
+
+    expect((await call(key, "validate_design", { design, studyId: exampleId })).structuredContent).toEqual({
+      valid: true,
+      issues: [],
+    });
+    const empty = (await call(key, "validate_design", { design: { items: [] } })).structuredContent!;
+    expect(empty).toMatchObject({ valid: false, issues: [expect.objectContaining({ path: "items" })] });
+
+    const text = (i: number) => `A secret unit text number ${i}`;
+    const created = await call(key, "create_study", {
+      name: "From the chat",
+      design: { items: design.items, session: design.session },
+      units: [1, 2, 3].map((i) => ({ id: `u${i}`, data: { text: text(i) } })),
+      // Not in the tool's input: ignored
+      deploy: true,
+      coders: [{ coder: "anna" }],
+    });
+    expect(created.isError, created.content[0]!.text).toBeFalsy();
+    const studyId = created.structuredContent!.studyId as number;
+    expect(created.structuredContent).toMatchObject({ units: 3, version: 1, status: "draft" });
+    const overview = (await call(key, "get_study_overview", { studyId })).structuredContent!;
+    expect(overview).toMatchObject({ units: 3, coders: { total: 0 }, deployment: null });
+
+    // Units: an existing id needs overwrite, so a batch can be sent again
+    const units = [3, 4].map((i) => ({ id: `u${i}`, data: { text: text(i) } }));
+    const again = await call(key, "add_units", { studyId, units });
+    expect(again.isError).toBe(true);
+    expect(again.content[0]!.text).toContain("u3");
+    const added = await call(key, "add_units", { studyId, units, overwrite: true });
+    expect(added.structuredContent).toMatchObject({ saved: 2, unitsInDraft: 4, fields: [{ name: "text" }] });
+
+    // Sets by the researcher's unit ids
+    const sets = await call(key, "set_sets", {
+      studyId,
+      column: "part_set",
+      sets: [
+        { name: "first", units: ["u1", "u2"] },
+        { name: "second", units: ["u3", "u4"], ordered: true },
+      ],
+    });
+    expect(sets.isError, sets.content[0]!.text).toBeFalsy();
+    expect(sets.structuredContent).toEqual({
+      column: "part_set",
+      sets: [
+        { name: "first", units: 2 },
+        { name: "second", units: 2 },
+      ],
+    });
+    const unknown = await call(key, "set_sets", { studyId, column: "part_set", sets: [{ name: "x", units: ["u9"] }] });
+    expect(unknown.isError).toBe(true);
+    expect(unknown.content[0]!.text).toContain("u9");
+    // coder_set names the study's coders, added in the web client
+    const coders = await call(key, "set_sets", {
+      studyId,
+      column: "coder_set",
+      sets: [{ name: "anna", units: ["u1"] }],
+    });
+    expect(coders.isError).toBe(true);
+    expect(coders.content[0]!.text).toContain("Add them first");
+
+    // Not deployed: everything is new
+    const diff = (await call(key, "diff_draft_vs_live", { studyId })).structuredContent!;
+    expect(diff).toMatchObject({ liveVersion: null, draftVersion: 1, units: { added: 4, sets: true } });
+    expect((diff.design as { added: string[] }).added.length).toBeGreaterThan(0);
+
+    const outputs = JSON.stringify([created, again, added, sets, diff]);
+    expect(outputs).not.toContain("secret unit text");
+    expect(await query(db, "SELECT count(*)::int AS n FROM deployments WHERE study_id = $1", [studyId])).toEqual([
+      { n: 0 },
+    ]);
+  });
+
+  it("save the draft only on top of the revision they read, within the researcher's role", async () => {
+    const jane = await researcher(db, "jane@uni.nl");
+    const { key } = await connect(app, jane);
+    const { studyId: exampleId, design } = await exampleStudy(jane, key);
+    const created = await call(key, "create_study", { name: "Drafts", design });
+    const studyId = created.structuredContent!.studyId as number;
+
+    // A draft exists: its revision is required
+    const blind = await call(key, "save_design_draft", { studyId, design });
+    expect(blind.isError).toBe(true);
+    expect(blind.content[0]!.text).toContain("revision 1");
+    const saved = await call(key, "save_design_draft", { studyId, design, revision: 1, note: "From the chat" });
+    expect(saved.structuredContent).toMatchObject({ version: 1, status: "draft", revision: 2, valid: true });
+    expect((await call(key, "list_design_versions", { studyId })).structuredContent).toEqual({
+      versions: [expect.objectContaining({ version: 1, note: "From the chat", revision: 2 })],
+    });
+
+    // Saved in the web editor meanwhile: refused, without saying who
+    const versionId = (
+      (await (await app.request(`/api/study/${studyId}/design`, { headers: jane })).json()) as {
+        versions: { id: number }[];
+      }
+    ).versions[0]!.id;
+    const web = await app.request(`/api/study/${studyId}/design/${versionId}`, {
+      method: "PUT",
+      headers: jane,
+      body: JSON.stringify({ items: design.items, revision: 2 }),
+    });
+    expect(web.status).toBe(200);
+    const stale = await call(key, "save_design_draft", { studyId, design, revision: 2 });
+    expect(stale.isError).toBe(true);
+    expect(stale.content[0]!.text).toContain("revision 3");
+    expect(stale.content[0]!.text).not.toContain("jane");
+
+    // A reader can't save
+    const users = await app.request(`/api/study/${studyId}/users`, {
+      method: "PUT",
+      headers: jane,
+      body: JSON.stringify({
+        users: [
+          { email: "jane@uni.nl", role: "ADMIN" },
+          { email: "bob@uni.nl", role: "READ" },
+        ],
+      }),
+    });
+    expect(users.status).toBe(204);
+    const bob = await keyFor("bob@uni.nl");
+    expect((await call(bob, "get_design", { studyId })).isError).toBeFalsy();
+    expect((await call(bob, "save_design_draft", { studyId, design, revision: 3 })).isError).toBe(true);
+
+    // The example's design is deployed, not a draft: saving makes a new version
+    const listed = (await call(key, "list_design_versions", { studyId: exampleId })).structuredContent!;
+    const versions = listed.versions as { version: number; status: string }[];
+    expect(versions.at(-1)!.status).toBe("live");
+    const next = await call(key, "save_design_draft", { studyId: exampleId, design });
+    expect(next.structuredContent).toMatchObject({
+      version: versions.length + 1,
+      status: "draft",
+      revision: 1,
+      valid: true,
+    });
+    const diff = (await call(key, "diff_draft_vs_live", { studyId: exampleId })).structuredContent!;
+    expect(diff).toMatchObject({
+      liveVersion: versions.length,
+      draftVersion: versions.length + 1,
+      design: { added: [], removed: [], changed: [], moved: [], reordered: [], sessionChanged: false },
+    });
+  });
+});
+
+describe("in development mode", () => {
+  it("a key works as the development headers do: a researcher, in studies without user roles", async () => {
+    app = createApp(db, { devMode: true });
+    const dev = { "x-dev-role": "ADMIN", "content-type": "application/json" };
+    const made = await app.request("/api/study", {
+      method: "POST",
+      headers: dev,
+      body: JSON.stringify({ name: "Dev" }),
+    });
+    expect(made.status).toBe(201);
+    // The consent page's key is dev@localhost's, who has no roles
+    const key = await keyFor("dev@localhost", ["studies:read", "studies:write"]);
+    const studies = (await call(key, "list_studies")).structuredContent!;
+    expect(studies).toEqual({ studies: [expect.objectContaining({ name: "Dev" })] });
+    const created = await call(key, "create_study", { name: "From the chat", design: { items: [] } });
+    expect(created.isError, created.content[0]!.text).toBeFalsy();
+    // Its scopes still apply
+    const reader = await keyFor("dev@localhost", ["studies:read"]);
+    const refused = await app.request("/api/study", {
+      method: "POST",
+      headers: { authorization: `Bearer ${reader}`, "content-type": "application/json" },
+      body: JSON.stringify({ name: "No" }),
+    });
+    expect(refused.status).toBe(403);
   });
 });

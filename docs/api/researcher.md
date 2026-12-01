@@ -42,10 +42,10 @@ scope). Keys made before scopes existed have all four.
 
 | Scope | Gives |
 | --- | --- |
-| `studies:read` | reading studies: list, overview, designs, unit fields, deployment and pending changes, examples |
+| `studies:read` | reading studies: list, overview, designs, unit fields, unit ids (`GET /units`: no data), deployment and pending changes, examples |
 | `studies:write` | creating studies (also from an example, a recipe or an export), saving designs, adding units and sets, study settings |
 | `studies:deploy` | deploying, pausing and resuming ([putDeployment](#putdeployment)) |
-| `results:read` | everything with unit texts, coders, links or answers: units, sets, coders, sessions, devices, links, annotations, unit versions, results, deployment status (`coder_set` names are coder ids); writes there need `studies:write` too |
+| `results:read` | everything with unit texts, coders, links or answers: units with their data, sets, coders, sessions, devices, links, annotations, unit versions, results, deployment status (`coder_set` names are coder ids); writes there need `studies:write` too |
 
 **Second factor and sensitive actions.** Researchers work without a second
 factor; server admin access needs one (else 403 `mfa_required`;

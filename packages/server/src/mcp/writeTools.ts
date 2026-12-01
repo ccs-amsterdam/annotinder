@@ -1,0 +1,325 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import {
+  DesignWriteSchema,
+  ROLE_COLUMNS,
+  UnitDataSchema,
+  designItems,
+  validateDesignItems,
+  type CoderKind,
+  type DesignVersion,
+  type SessionSpec,
+  type PublicInfo,
+  type SetGroupResponse,
+  type StudyResponse,
+  type UnitField,
+  type UnitMeta,
+  type UnitResponse,
+} from "@annotinder/contracts";
+import { ApiError, failure, result, studyId, versionsOf, type ResearcherApi } from "./tools.js";
+
+// The MCP tools that change studies (docs/api/mcp.md), for keys with
+// studies:write: creating a study, saving the design's draft, adding units
+// and sets. Like the read tools, they call the researcher API as the key's
+// researcher (roles, limits and validation as for any script) and answer
+// with counts and ids, never the units' data. Nothing is deployed: coders
+// get what the researcher deploys in the web client.
+
+/** A design as get_design gives it, and as these tools take it. */
+const design = z
+  .object({
+    items: z
+      .array(z.record(z.string(), z.unknown()))
+      .describe("The items: questions, unit loops, branches, end items (not the Study entry)"),
+    session: z
+      .record(z.string(), z.unknown())
+      .optional()
+      .describe("Who codes (invite) and the URL parameters; left out: as it was (a new design: not chosen yet)"),
+    public: z.record(z.string(), z.unknown()).nullable().optional().describe("What coders see about the study"),
+    units: z
+      .object({ fields: z.array(z.record(z.string(), z.unknown())) })
+      .optional()
+      .describe("The declared unit fields; left out: as they are (uploads add fields)"),
+  })
+  .describe("A design in the format of the resource annotinder://schema/design, as get_design returns it");
+type DesignInput = z.infer<typeof design>;
+
+const units = z
+  .array(
+    z.object({
+      id: z.string().min(1).describe("Your id for the unit (e.g. the CSV's id column)"),
+      data: UnitDataSchema,
+    }),
+  )
+  .max(200)
+  .describe(
+    "At most 200 units: their id and fields (every unit the same fields, e.g. a CSV's columns; null for empty). A column with a role (coder_set, test_set, ...) assigns the unit to that set.",
+  );
+const setsInput = z
+  .array(
+    z.object({
+      name: z.string().min(1).describe("The set's name (for coder_set: a coder's id)"),
+      units: z.array(z.string()).describe("The units' ids (as given to add_units)"),
+      ordered: z.boolean().optional().describe("Coders get the units in this order"),
+    }),
+  )
+  .describe("The column's sets, replacing what it had");
+
+/** What validation says about a design: errors (block deploying) and warnings, by where they are. */
+function check(input: DesignInput, coderKind: CoderKind | null) {
+  const shape = DesignWriteSchema.safeParse({ ...input, items: [] });
+  const issues: { path: string; message: string; warning?: true }[] = shape.success
+    ? []
+    : shape.error.issues.map((i) => ({ path: i.path.join("."), message: i.message }));
+  const items = designItems({
+    items: input.items,
+    session: (input.session as SessionSpec | undefined) ?? null,
+    public: (input.public as PublicInfo | null | undefined) ?? null,
+  });
+  for (const issue of validateDesignItems(items, coderKind)) {
+    // The Study entry is first among the items validation sees
+    const [at, ...rest] = issue.path;
+    const path = at === 0 ? ["session", ...rest] : typeof at === "number" ? ["items", at - 1, ...rest] : issue.path;
+    issues.push({ path: path.join("."), message: issue.message, ...(issue.warning ? { warning: true as const } : {}) });
+  }
+  const asks = input.items.length > 0;
+  return {
+    valid: asks && !issues.some((i) => !i.warning),
+    issues: asks ? issues : [...issues, { path: "items", message: "A design needs at least one item" }],
+  };
+}
+
+/** The design as the routes take it (`DesignWriteSchema`). */
+const designBody = (input: DesignInput) => ({
+  items: input.items,
+  ...(input.session ? { session: input.session } : {}),
+  ...(input.public !== undefined ? { public: input.public } : {}),
+  ...(input.units ? { units: input.units } : {}),
+});
+
+/** All of a study's draft units' ids, by the researcher's unit id. */
+async function unitIds(api: ResearcherApi, study: number): Promise<Map<string, number>> {
+  const ids = new Map<string, number>();
+  let after: number | undefined;
+  do {
+    const page = await api<{ units: UnitMeta[]; next?: number }>(
+      `/study/${study}/units?limit=10000${after ? `&after=${after}` : ""}`,
+    );
+    for (const u of page.units) ids.set(u.externalId, u.id);
+    after = page.next;
+  } while (after);
+  return ids;
+}
+
+/** The unit fields, without descriptions: what a model needs to fit its next batch. */
+const fieldsOf = (fields: UnitField[]) => fields.map((f) => ({ name: f.name, type: f.type }));
+
+export function registerWriteTools(server: McpServer, api: ResearcherApi): void {
+  server.registerTool(
+    "validate_design",
+    {
+      title: "Validate a design",
+      description:
+        "Checks a design without saving it: the errors that keep it from being deployed and the warnings, each with where it is (e.g. items.2.variable). With a studyId, also whether its invitation fits the study's coders (fixed by its first deploy).",
+      inputSchema: { design, studyId: studyId.optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ design: input, studyId: study }) => {
+      try {
+        const coderKind = study ? (await api<StudyResponse>(`/study/${study}`)).coderKind : null;
+        return result(check(input, coderKind));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "save_design_draft",
+    {
+      title: "Save the design draft",
+      description:
+        "Saves the whole design (all items, as get_design returns it, with your changes) as the study's draft. Coders keep getting the live version until the researcher deploys the draft in AnnoTinder. If there is a draft, pass the revision get_design gave, so changes saved since (e.g. in the web editor) aren't overwritten. Returns the version, its new revision, and the validation errors and warnings: a draft may be saved with errors, but can't be deployed with them.",
+      inputSchema: {
+        studyId,
+        design,
+        revision: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe("The draft's revision, as get_design returned it (required when there is a draft)"),
+        note: z.string().max(1000).optional().describe('What changed, e.g. "Added a sentiment question"'),
+      },
+      annotations: { destructiveHint: false },
+    },
+    async ({ studyId: study, design: input, revision, note }) => {
+      try {
+        const [versions, { coderKind }] = await Promise.all([
+          versionsOf(api, study),
+          api<StudyResponse>(`/study/${study}`),
+        ]);
+        const draft = versions.find((v) => v.status === "draft");
+        if (draft && revision === undefined)
+          return failure(
+            new ApiError(
+              400,
+              `There is a draft (v${draft.version}, revision ${draft.meta.revision}): call get_design for it, make your changes to it, and pass its revision`,
+            ),
+          );
+        const saved = draft
+          ? await api<DesignVersion>(`/study/${study}/design/${draft.meta.id}`, {
+              method: "PUT",
+              body: { ...designBody(input), note: note ?? draft.meta.note ?? undefined, revision },
+            })
+          : await api<DesignVersion>(`/study/${study}/design`, {
+              method: "POST",
+              body: { ...designBody(input), ...(note ? { note } : {}) },
+            });
+        return result({
+          version: draft?.version ?? versions.length + 1,
+          status: "draft",
+          revision: saved.revision,
+          ...check(input, coderKind),
+        });
+      } catch (err) {
+        // The route's message names who saved: not for an assistant
+        if (err instanceof ApiError && err.code === "design_conflict") {
+          const now = (err.body as { revision?: number } | undefined)?.revision;
+          return failure(
+            new ApiError(
+              409,
+              `The draft was saved by someone else since you read it${now ? ` (now revision ${now})` : ""}: call get_design, merge your changes into it, and save again`,
+            ),
+          );
+        }
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "create_study",
+    {
+      title: "Create a study",
+      description:
+        "Creates a study owned by the researcher, with its design (a draft) and optionally its first units (at most 200; add more with add_units) and sets. Coders are added, and the study deployed, by the researcher in AnnoTinder. Returns the study's id and the design's validation errors and warnings.",
+      inputSchema: {
+        name: z.string().min(1).max(200).describe("The study's name"),
+        design,
+        units: units.optional(),
+        sets: z
+          .array(z.object({ column: z.enum(ROLE_COLUMNS), sets: setsInput }))
+          .optional()
+          .describe("Columns with a role and their sets, by the units' ids"),
+        note: z.string().max(1000).optional().describe("A note on the first design version"),
+      },
+      annotations: { destructiveHint: false, idempotentHint: false },
+    },
+    async ({ name, design: input, units: given, sets, note }) => {
+      try {
+        const study = await api<StudyResponse>("/study/from-recipe", {
+          method: "POST",
+          body: {
+            name,
+            units: given ?? [],
+            sets: sets ?? [],
+            // Never coders or a deploy from an assistant (docs/api/mcp.md)
+            coders: [],
+            deploy: false,
+            design: {
+              ...designBody(input),
+              public: input.public ?? undefined,
+              ...(note ? { note } : {}),
+            },
+          },
+        });
+        return result({
+          studyId: study.id,
+          name: study.name,
+          units: given?.length ?? 0,
+          version: 1,
+          status: "draft",
+          ...check(input, null),
+        });
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "add_units",
+    {
+      title: "Add units",
+      description:
+        "Adds up to 200 units to the study's draft (call again for more): each with your id and its fields. All or nothing: if one unit doesn't fit (fields, types), none is added. A unit whose id exists is refused unless overwrite is true, so a batch can be sent again safely with overwrite. Units reach coders when the researcher deploys. Returns how many were saved and the unit fields, never the units.",
+      inputSchema: {
+        studyId,
+        units,
+        overwrite: z.boolean().optional().describe("Replace units with the same id (not ones coders answered)"),
+        overwriteCoded: z
+          .boolean()
+          .optional()
+          .describe("Also replace units coders answered (their answers keep the text they saw)"),
+      },
+      annotations: { destructiveHint: false },
+    },
+    async ({ studyId: study, units: given, overwrite, overwriteCoded }) => {
+      try {
+        const saved = await api<UnitResponse[]>(`/study/${study}/units`, {
+          method: "POST",
+          body: {
+            units: given.map((u) => ({ externalId: u.id, data: u.data })),
+            ...(overwrite ? { overwrite } : {}),
+            ...(overwriteCoded ? { overwriteCoded } : {}),
+          },
+        });
+        const [fields, all] = await Promise.all([
+          api<UnitField[]>(`/study/${study}/units/fields`),
+          unitIds(api, study),
+        ]);
+        return result({ saved: saved.length, unitsInDraft: all.size, fields: fieldsOf(fields) });
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "set_sets",
+    {
+      title: "Set a column's sets",
+      description:
+        "Sets which units are in which set for a column with a role (e.g. coder_set: the units per coder; test_set: overlap and practice units), by the units' ids, replacing what the column had in the draft. coder_set can only name the study's coders, whom the researcher adds in AnnoTinder. Returns the number of units per set (for coder_set only how many sets).",
+      inputSchema: { studyId, column: z.enum(ROLE_COLUMNS), sets: setsInput },
+      annotations: { destructiveHint: true, idempotentHint: true },
+    },
+    async ({ studyId: study, column, sets }) => {
+      try {
+        const ids = await unitIds(api, study);
+        const unknown = [...new Set(sets.flatMap((s) => s.units).filter((u) => !ids.has(u)))];
+        if (unknown.length)
+          return failure(
+            new ApiError(
+              400,
+              `${unknown.length} unit id(s) are not in the study, e.g. ${unknown.slice(0, 5).join(", ")}: add them with add_units first`,
+            ),
+          );
+        const stored = await api<SetGroupResponse>(`/study/${study}/sets/${column}`, {
+          method: "PUT",
+          body: {
+            sets: sets.map((s) => ({ name: s.name, unitIds: s.units.map((u) => ids.get(u)!), ordered: !!s.ordered })),
+          },
+        });
+        return result(
+          column === "coder_set"
+            ? { column, sets: stored.sets.length, units: stored.sets.reduce((n, s) => n + s.unitIds.length, 0) }
+            : { column, sets: stored.sets.map((s) => ({ name: s.name, units: s.unitIds.length })) },
+        );
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+}

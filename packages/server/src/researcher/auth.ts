@@ -78,13 +78,17 @@ async function authenticate(c: Context, server: Server): Promise<Researcher | nu
     const user = await userForKey(server.db, bearer.trim());
     if (!user) return null;
     // A key is no admin: an admin's key works as a researcher's
-    const accountRole = user.role === "admin" ? "researcher" : user.role;
+    const accountRole = user.role === "admin" || server.devMode ? "researcher" : user.role;
     // Set only by the MCP endpoint's internal calls (mcp/), never by a request from outside
     const via = (c.env as { mcp?: boolean } | undefined)?.mcp ? "mcp" : "key";
     return {
       email: user.email,
       userId: user.id,
       accountRole,
+      // Development (localhost only): a key works as the development headers do,
+      // e.g. a key made on the consent page by dev@localhost, who has no roles
+      // (a researcher, in every study without user roles); its scopes still apply
+      ...(server.devMode ? { devRole: "ADMIN" as const } : {}),
       via,
       scopes: user.scopes,
       ...(user.client ? { client: user.client } : {}),
@@ -155,6 +159,8 @@ async function roleIn(server: Server, researcher: Researcher, studyId: number): 
     return (await server.db.$count(roles, and(eq(roles.studyId, studyId), isNotNull(roles.userId)))) > 0
       ? null
       : researcher.devRole;
+  // A key (development) has the role it was given
+  if (researcher.via !== "dev") return row.role;
   return ROLE_RANK[row.role] < ROLE_RANK[researcher.devRole] ? null : researcher.devRole;
 }
 

@@ -6,8 +6,9 @@ import { RELEASE, designJsonSchema } from "@annotinder/contracts";
 import type { Env, Server } from "../context.js";
 import { baseUrl, resourceMetadataUrl } from "../oauth.js";
 import { userForKey } from "../shared/accounts.js";
+import { registerWriteTools } from "./writeTools.js";
 import { defaultGuideDir, loadGuide, type GuideDoc } from "./guide.js";
-import { ApiError, registerTools, type ResearcherApi } from "./tools.js";
+import { ApiError, registerTools, type ApiInit, type ResearcherApi } from "./tools.js";
 
 // The MCP endpoint (docs/api/mcp.md): AI assistants set up studies for the
 // researcher whose API key they have (a key made on the consent page,
@@ -23,11 +24,13 @@ import { ApiError, registerTools, type ResearcherApi } from "./tools.js";
 /** Sends a request through the whole app, with these bindings (app.ts). */
 export type InternalFetch = (request: Request, env: Record<string, unknown>) => Response | Promise<Response>;
 
-const INSTRUCTIONS = `This server is AnnoTinder, a tool for annotation and survey studies. You act for one researcher, in the studies they have a role in.
+const INSTRUCTIONS = `This server is AnnoTinder, a tool for annotation and survey studies. You act for one researcher, in the studies they have a role in. You never see unit texts, answers or who the coders are.
 
-What you can do for now is read: list_studies, then for a study get_study_overview (where it stands, in counts), get_design and list_design_versions (what coders do), and get_units_summary (the declared unit fields and how many units there are). You never see unit texts, answers or who the coders are.
+Reading: list_studies, then for a study get_study_overview (where it stands, in counts), get_design and list_design_versions (what coders do), get_units_summary (the unit fields and how many units there are), and diff_draft_vs_live (what deploying would change).
 
-Before explaining or proposing a design, read the JSON Schema (resource annotinder://schema/design) and the help topics (annotinder://help/...); the glossary (annotinder://glossary) explains the terms: a study's design has versions (v1, v2, ...); the latest is a draft until the researcher deploys it, and coders get the deployed (live) version.`;
+Before writing or explaining a design, read the JSON Schema (resource annotinder://schema/design) and the help topics (annotinder://help/...); the glossary (annotinder://glossary) explains the terms. A study's design has versions (v1, v2, ...); the latest is a draft until the researcher deploys it, and coders get the deployed (live) version.
+
+Setting up a study (if the key allows writing): check the design with validate_design, then create_study (the design and up to 200 units), add_units for the rest (batches of at most 200, with stable ids; a failed batch can be sent again with overwrite: true), and set_sets for columns with a role. To change a design: get_design, change it, and save_design_draft with the revision get_design gave. Everything you write is a draft: the researcher adds coders and deploys in AnnoTinder. Don't ask for coders' names or email addresses.`;
 
 /** The resources: the design's JSON Schema, and the help about designing (guide.ts). */
 function registerResources(mcp: McpServer, guide: GuideDoc[]): void {
@@ -79,14 +82,23 @@ export function mcpRoutes(server: Server, internal: InternalFetch, guideDir: str
       return c.json({ error, error_description: description }, 401);
     }
 
-    const api: ResearcherApi = async <T>(path: string) => {
-      const request = new Request(new URL(`/api${path}`, c.req.url), { headers: { authorization: `Bearer ${key}` } });
+    const api: ResearcherApi = async <T>(path: string, init: ApiInit = {}) => {
+      const request = new Request(new URL(`/api${path}`, c.req.url), {
+        method: init.method ?? "GET",
+        headers: {
+          authorization: `Bearer ${key}`,
+          ...(init.body !== undefined ? { "content-type": "application/json" } : {}),
+        },
+        ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+      });
       const res = await internal(request, { ...(c.env as Record<string, unknown> | undefined), mcp: true });
-      const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+      const body = (await res.json().catch(() => null)) as { error?: unknown; code?: unknown } | null;
       if (!res.ok)
         throw new ApiError(
           res.status,
           typeof body?.error === "string" ? body.error : `${res.status} ${res.statusText}`,
+          typeof body?.code === "string" ? body.code : undefined,
+          body,
         );
       return body as T;
     };
@@ -96,6 +108,7 @@ export function mcpRoutes(server: Server, internal: InternalFetch, guideDir: str
       { instructions: INSTRUCTIONS },
     );
     registerTools(mcp, api, user.scopes);
+    if (user.scopes.includes("studies:write")) registerWriteTools(mcp, api);
     registerResources(mcp, guide);
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,

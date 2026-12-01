@@ -1,8 +1,8 @@
 # The MCP endpoint (AI assistants)
 
-Status: phase 1 of [#22](https://github.com/ccs-amsterdam/annotinder/issues/22):
-connecting, and read-only tools. Creating and editing studies, deploying
-and results come later.
+Status: phases 1 and 2 of [#22](https://github.com/ccs-amsterdam/annotinder/issues/22):
+connecting, reading, and creating and editing studies (as drafts).
+Deploying, an upload page for large files, and results come later.
 
 Researchers use AnnoTinder from Claude (web, desktop) or another assistant
 through a remote MCP server at `/api/mcp`. The assistant acts for one
@@ -34,6 +34,15 @@ scopes, expiry and last use; revoking it ends the connection.
 | `list_design_versions` | `studies:read` | the versions (v1, v2, …) with their status (live, draft, history) |
 | `get_design` | `studies:read` | a version's design: items, session, public info, unit fields |
 | `get_units_summary` | `studies:read` | the number of units, the declared unit fields, set sizes |
+| `diff_draft_vs_live` | `studies:read` | what deploying would change: items added, removed, changed, moved or reordered; the Study entry, public info and unit fields; unit counts |
+| `validate_design` | `studies:write` | a design's errors and warnings, by path, without saving it |
+| `create_study` | `studies:write` | a new study (`from-recipe`) with a draft design, up to 200 units and sets; never coders or a deploy. Returns its id and the validation issues |
+| `save_design_draft` | `studies:write` | saves the whole design as the draft (a new version if the latest is deployed). With a draft, the revision from `get_design` is required; saved since by someone else: refused, without saying by whom |
+| `add_units` | `studies:write` | up to 200 units into the draft (`overwrite`, `overwriteCoded` as the API); returns counts and the unit fields, never the units |
+| `set_sets` | `studies:write` | a role column's sets by the researcher's unit ids (mapped with `GET /units`); `coder_set` only names coders added in the web client. Returns units per set (`coder_set`: only how many) |
+
+Everything the write tools change is a draft: coders get it when the
+researcher deploys in the web client. Coders are added there too.
 
 Resources: the design's JSON Schema (`annotinder://schema/design`), the
 help topics about designing (`annotinder://help/<topic>`) and the glossary
@@ -41,10 +50,12 @@ help topics about designing (`annotinder://help/<topic>`) and the glossary
 topics and `docs/glossary.md`; the Docker image copies them
 (`ANNOTINDER_GUIDE_DIR`).
 
-**What never goes to an assistant**: unit texts and field values, answers,
-coder ids, names and email addresses (`coder_set` sets show only how many
+**What never goes to an assistant**: unit texts and field values (the
+assistant may send them, from the researcher's chat; no tool returns
+them), answers, coder ids, names and email addresses (`coder_set` sets show only how many
 there are), `$session` values, link secrets, and who saved a design
-version. A test calls every tool on an example study and checks this.
+version. A test calls every read tool on an example study and checks
+this; the write tools' tests check their answers too.
 
 ## Protocol
 

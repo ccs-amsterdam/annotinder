@@ -210,6 +210,7 @@ describe("authentication", () => {
     expect((await call(reader, "getOverview", id)).status).toBe(200);
     expect((await call(reader, "listDesignVersions", id)).status).toBe(200);
     expect((await call(reader, "getUnitFields", id)).status).toBe(200);
+    expect((await call(reader, "listUnits", id)).status).toBe(200); // ids and hashes, no data
     // Not unit texts, coders, links, sets (coder ids), answers or results
     const lacks = async (method: string, path: string, scope: string) => {
       const res = await app.request(`/api${path}`, {
@@ -221,7 +222,7 @@ describe("authentication", () => {
       expect(await res.json()).toMatchObject({ code: "insufficient_scope", error: expect.stringContaining(scope) });
     };
     const base = `/study/${study.id}`;
-    for (const path of ["units", "units/page", "coders", "links", "sets", "annotations", "results/answers", "sessions"])
+    for (const path of ["units/page", "coders", "links", "sets", "annotations", "results/answers", "sessions"])
       await lacks("GET", `${base}/${path}`, "results:read");
     // Nor writing or deploying
     await lacks("POST", "/study", "studies:write");

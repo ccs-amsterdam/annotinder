@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { diffDesigns } from "./diff.js";
 import type {
   ApiScope,
   DeploymentResponse,
@@ -19,27 +20,38 @@ import type {
 // link secrets (the routes these tools call return none of them, except
 // where noted below).
 
-/** Calls a researcher route (a GET under /api) as the key's researcher; throws `ApiError`. */
-export type ResearcherApi = <T>(path: string) => Promise<T>;
+/** How to call a route: GET without a body by default. */
+export interface ApiInit {
+  method?: "GET" | "POST" | "PUT" | "DELETE";
+  /** Sent as JSON. */
+  body?: unknown;
+}
+
+/** Calls a researcher route (under /api) as the key's researcher; throws `ApiError`. */
+export type ResearcherApi = <T>(path: string, init?: ApiInit) => Promise<T>;
 
 /** A researcher route's refusal, as the tool reports it. */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** The route's `code`, e.g. `design_conflict`. */
+    readonly code?: string,
+    /** The route's whole answer. */
+    readonly body?: unknown,
   ) {
     super(message);
   }
 }
 
 /** A tool's result: the value as JSON text, and as structured content. */
-const result = (value: Record<string, unknown>) => ({
+export const result = (value: Record<string, unknown>) => ({
   content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }],
   structuredContent: value,
 });
 
 /** What a tool says when the API refused: its message, so the model can explain or retry. */
-const failure = (err: unknown) => {
+export const failure = (err: unknown) => {
   if (!(err instanceof ApiError)) throw err;
   const message =
     err.status === 404
@@ -48,10 +60,10 @@ const failure = (err: unknown) => {
   return { content: [{ type: "text" as const, text: message }], isError: true };
 };
 
-const studyId = z.number().int().positive().describe("The study's id, as list_studies shows it");
+export const studyId = z.number().int().positive().describe("The study's id, as list_studies shows it");
 
 /** The design versions with their numbers as people see them (v1, v2, ...: by age) and status. */
-async function versionsOf(api: ResearcherApi, study: number) {
+export async function versionsOf(api: ResearcherApi, study: number) {
   const [{ versions }, deployment] = await Promise.all([
     api<{ versions: DesignVersionMeta[] }>(`/study/${study}/design`),
     api<DeploymentResponse | null>(`/study/${study}/deployment`),
@@ -70,7 +82,7 @@ async function versionsOf(api: ResearcherApi, study: number) {
 }
 
 /** A version as a model sees it: never who saved it (`updatedBy` is an email). */
-const versionInfo = ({ meta, version, status }: Awaited<ReturnType<typeof versionsOf>>[number]) => ({
+export const versionInfo = ({ meta, version, status }: Awaited<ReturnType<typeof versionsOf>>[number]) => ({
   version,
   status,
   note: meta.note,
@@ -80,14 +92,14 @@ const versionInfo = ({ meta, version, status }: Awaited<ReturnType<typeof versio
 });
 
 /** The overview's set groups; a `coder_set`'s sets are named by coder id: only how many. */
-const groupsOf = (groups: StudyOverview["groups"]) =>
+export const groupsOf = (groups: StudyOverview["groups"]) =>
   groups.map((g) =>
     g.name === "coder_set"
       ? { name: g.name, coders: g.sets.length, units: g.sets.reduce((n, s) => n + s.units, 0) }
       : g,
   );
 
-/** The tools a key's scopes allow. */
+/** The read tools, if the key has studies:read (writeTools.ts: the others). */
 export function registerTools(server: McpServer, api: ResearcherApi, scopes: ApiScope[]): void {
   if (!scopes.includes("studies:read")) return;
 
@@ -219,7 +231,7 @@ export function registerTools(server: McpServer, api: ResearcherApi, scopes: Api
         return result({
           ...versionInfo(chosen),
           formatVersion: design.formatVersion,
-          design: { public: design.public, session: design.session, units: design.units, items: design.items },
+          design: designParts(design),
         });
       } catch (err) {
         return failure(err);
@@ -248,4 +260,43 @@ export function registerTools(server: McpServer, api: ResearcherApi, scopes: Api
       }
     },
   );
+
+  server.registerTool(
+    "diff_draft_vs_live",
+    {
+      title: "Draft against live",
+      description:
+        "What deploying would change: the items added, removed, changed, moved or reordered in the draft design against the live (deployed) one, whether the Study entry, public info or unit fields changed, and how many units would be added, changed or removed. Before the first deploy, everything is new.",
+      inputSchema: { studyId },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ studyId: study }) => {
+      try {
+        const [pending, versions] = await Promise.all([
+          api<PendingChanges>(`/study/${study}/deployment/pending`),
+          versionsOf(api, study),
+        ]);
+        const live = versions.find((v) => v.status === "live");
+        const draft = versions.find((v) => v.meta.id === pending.designVersionId);
+        const designOf = async (v: typeof live) =>
+          v ? designParts(await api<DesignVersion>(`/study/${study}/design/${v.meta.id}`)) : { items: [] };
+        return result({
+          liveVersion: live?.version ?? null,
+          draftVersion: draft?.version ?? null,
+          design: draft ? diffDesigns(await designOf(live), await designOf(draft)) : "no changes",
+          units: pending.units,
+        });
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
 }
+
+/** A stored design as tools give and take it. */
+export const designParts = (design: DesignVersion) => ({
+  public: design.public,
+  session: design.session,
+  units: design.units,
+  items: design.items as unknown[],
+});

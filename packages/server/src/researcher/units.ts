@@ -69,7 +69,9 @@ export function units(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
 
-  app.get("/study/:studyId/units", requireStudyUser(server, "READ", "results:read"), async (c) => {
+  // Ids, data hashes and whether coded; never data or coders: studies:read
+  // (MCP's set_sets maps the researcher's unit ids to these ids with it)
+  app.get("/study/:studyId/units", requireStudyUser(server, "READ", "studies:read"), async (c) => {
     return c.json(listPage(c, "units", await draftUnitMetas(db, c.get("studyId"))));
   });
 
