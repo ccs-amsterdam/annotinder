@@ -62,7 +62,11 @@ export function deployment(server: Server): Hono<Env> {
       } else if (plan.warnings.some((w) => w.code === "many_links") && !body.confirmLinks) {
         throw new HttpError(409, `This design makes ${plan.links} links. Deploy anyway?`, "confirm_links");
       }
-      const deployment = await putDeployment(tx, studyId, body);
+      const deployment = await putDeployment(tx, studyId, body, {
+        userId: researcher.userId,
+        via: researcher.via,
+        keyId: researcher.keyId ?? null,
+      });
       const warnings = plan.warnings.filter((w) => w.code !== "many_links");
       return { ...deployment, links: await syncLinks(tx, studyId), ...(warnings.length > 0 ? { warnings } : {}) };
     });

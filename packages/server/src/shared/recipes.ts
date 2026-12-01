@@ -194,7 +194,13 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
   const designVersionId = designVersion!.id;
   let firstLink: number | null = null;
   if (recipe.deploy) {
-    await putDeployment(tx, study.id, { designVersionId, active: true, units: true });
+    await putDeployment(
+      tx,
+      study.id,
+      { designVersionId, active: true, units: true },
+      // Its creator; how isn't known here
+      { userId: options.ownerId, via: null, keyId: null },
+    );
     const { errors } = splitIssues(
       await assignmentChecks(tx, study.id, designItems(recipe.design) as DesignItem[], true),
     );

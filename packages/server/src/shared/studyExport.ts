@@ -291,6 +291,8 @@ export async function exportStudy(
           for (const row of page) {
             // The owner is this server's user: the importer becomes the owner
             if (table === studies) row.owner_id = null;
+            // Who deployed: this server's users and keys (how stays)
+            if (table === deploymentVersions) row.deployed_by = row.api_key_id = null;
             if ((table === coderSessions || table === coders) && !withEmail) row.email = null;
             await file.write(JSON.stringify({ table: nameOf(table), row }));
           }

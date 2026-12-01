@@ -908,7 +908,11 @@ and whether the `sets` differ; all added before the first deploy) and
 newest first: each deployed version with its design version and what it changed
 (`changes.design`, `changes.units`: null when the units stayed), and the
 client it ran on (`client: { release, commit }`; null for deployments
-before this was recorded). A design version as a file (`design.json`,
+before this was recorded), who deployed it (`deployedBy`: their email
+address; `deployedVia`: `session`, `key`, `mcp` or `dev`; `apiKey`: the
+key's assistant, or else its label; null when unknown: deploys before this
+was recorded, deleted accounts or keys, a study's first deploy from a
+recipe says only who). Study exports leave who out. A design version as a file (`design.json`,
 contracts `DesignFileSchema`) is built from `getDesignVersion` and this.
 
 ### getDeploymentStatus

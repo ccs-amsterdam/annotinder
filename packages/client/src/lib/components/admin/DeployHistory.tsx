@@ -1,13 +1,13 @@
 import type { ResearcherApi } from "../../api/httpResearcherApi";
 import { useDeploymentVersionsQuery, useDesignVersionsQuery } from "../../admin/queries";
 import { describeVersions } from "../../design/versions";
-import { formatWhen } from "../../admin/format";
+import { deployedBy, formatWhen } from "../../admin/format";
 import { describeUnitChanges } from "../../admin/unitChanges";
 
 /**
  * The deploys, newest first (docs/architecture.md §8.4): which design version
  * each made live (with its note), what changed in the units, when, and on
- * which release. Deploys are numbered on their own (#3), design versions as
+ * which release, and by whom. Deploys are numbered on their own (#3), design versions as
  * v2.
  */
 export function DeployHistory({ client }: { client: ResearcherApi }) {
@@ -30,6 +30,7 @@ export function DeployHistory({ client }: { client: ResearcherApi }) {
               <span className="font-mono text-xs text-muted-foreground">#{v.version}</span>
               <span>{parts.length > 0 ? parts.join("; ") : "settings only"}</span>
               <span className="text-xs text-muted-foreground">{formatWhen(v.created)}</span>
+              {deployedBy(v) && <span className="text-xs text-muted-foreground">{deployedBy(v)}</span>}
               {v.client && (
                 <span
                   className="text-xs text-muted-foreground"

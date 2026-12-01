@@ -12,6 +12,7 @@ import {
   type DeploymentChanges,
   type DeploymentResponse,
   type DeploymentVersion,
+  type DeployedVia,
   type DeploymentWrite,
   type PendingChanges,
 } from "@annotinder/contracts";
@@ -24,6 +25,9 @@ import {
   unitCodings,
   designVersions,
   studies,
+  users,
+  apiKeys,
+  oauthClients,
 } from "../db/schema/index.js";
 import { designVersionItems, itemsValid, toDesignVersion, type DesignVersionRow } from "./designVersions.js";
 import { HttpError } from "./http.js";
@@ -71,7 +75,19 @@ async function designVersion(db: Db, studyId: number, id?: number) {
  * changed. Freezes the design version. What it warns about is planned
  * before (shared/deployPlan.ts).
  */
-export async function putDeployment(db: Db, studyId: number, body: DeploymentWrite): Promise<DeploymentResponse> {
+/** Who deploys, and how (recorded with each deployment version). */
+export interface Deployer {
+  userId: number | null;
+  via: DeployedVia | null;
+  keyId: number | null;
+}
+
+export async function putDeployment(
+  db: Db,
+  studyId: number,
+  body: DeploymentWrite,
+  who: Deployer,
+): Promise<DeploymentResponse> {
   const previous = await deploymentRow(db, studyId);
   // The first deploy fixes who codes, before the units are deployed: a crowd's leftover expert coders go
   if (!previous) await recordFirstDeploy(db, studyId, body.designVersionId);
@@ -110,6 +126,9 @@ export async function putDeployment(db: Db, studyId: number, body: DeploymentWri
       changes,
       clientRelease: CLIENT_VERSION.release,
       clientCommit: CLIENT_VERSION.commit,
+      deployedBy: who.userId,
+      deployedVia: who.via,
+      apiKeyId: who.keyId,
     });
   }
   await db
@@ -136,18 +155,29 @@ export async function pendingChanges(db: Db, studyId: number): Promise<PendingCh
   };
 }
 
-/** The deployed versions, newest first. */
+/** The deployed versions, newest first, with who deployed them (an API key: its assistant, else its label). */
 export async function deploymentVersions(db: Db, studyId: number): Promise<DeploymentVersion[]> {
   const rows = await db
-    .select()
+    .select({
+      row: deploymentVersionsTable,
+      email: users.email,
+      assistant: oauthClients.name,
+      keyLabel: apiKeys.label,
+    })
     .from(deploymentVersionsTable)
+    .leftJoin(users, eq(users.id, deploymentVersionsTable.deployedBy))
+    .leftJoin(apiKeys, eq(apiKeys.id, deploymentVersionsTable.apiKeyId))
+    .leftJoin(oauthClients, eq(oauthClients.clientId, apiKeys.clientId))
     .where(eq(deploymentVersionsTable.studyId, studyId))
     .orderBy(desc(deploymentVersionsTable.version));
-  return rows.map((r) => ({
+  return rows.map(({ row: r, email, assistant, keyLabel }) => ({
     version: r.version,
     designVersionId: r.designVersionId,
     changes: r.changes,
     client: { release: r.clientRelease, commit: r.clientCommit },
+    deployedBy: email,
+    deployedVia: r.deployedVia,
+    apiKey: assistant ?? keyLabel,
     created: r.created,
   }));
 }

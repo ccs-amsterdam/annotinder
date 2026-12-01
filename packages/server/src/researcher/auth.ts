@@ -62,6 +62,8 @@ export interface Researcher {
   scopes: ApiScope[] | null;
   /** The assistant an API key was made for (OAuth), e.g. for "saved by". */
   client?: string;
+  /** The API key the request came with (`key`, `mcp`). */
+  keyId?: number;
   /** The login used a second factor (API keys: counted as yes; they are never admins, see above). */
   mfa: boolean;
   /** Sessions: when the provider authenticated the user (step-up). */
@@ -90,6 +92,7 @@ async function authenticate(c: Context, server: Server): Promise<Researcher | nu
       // (a researcher, in every study without user roles); its scopes still apply
       ...(server.devMode ? { devRole: "ADMIN" as const } : {}),
       via,
+      keyId: user.keyId,
       scopes: user.scopes,
       ...(user.client ? { client: user.client } : {}),
       mfa: true,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { DeploymentPlan, DeploymentResponse } from "@annotinder/contracts";
+import type { DeploymentPlan, DeploymentResponse, DeploymentVersion } from "@annotinder/contracts";
 import { confirms, planToken, type Plan } from "../shared/deployPlan.js";
 import {
   adminHeaders,
@@ -128,5 +128,24 @@ describe("a deploy's token", () => {
     // Its time can't be moved
     const [, signature] = token.split(".");
     expect(confirms("secret", 1, plan, `${now + 10 ** 9}.${signature}`, now)).toBe(false);
+  });
+});
+
+describe("the deploy history", () => {
+  it("says who deployed and how", async () => {
+    const id = await saveDesign();
+    const headers = { ...adminHeaders, "x-dev-email": "jane@uni.nl" };
+    expect((await deploy({ designVersionId: id, units: true }, headers)).status).toBe(200);
+    const versions = (await (
+      await server.request("/api/study/1/deployment/versions", { headers: adminHeaders })
+    ).json()) as DeploymentVersion[];
+    expect(versions[0]).toMatchObject({
+      designVersionId: id,
+      deployedBy: "jane@uni.nl",
+      deployedVia: "dev",
+      apiKey: null,
+    });
+    // Deploys from before this was recorded: unknown
+    expect(versions.at(-1)).toMatchObject({ deployedBy: null, deployedVia: null });
   });
 });

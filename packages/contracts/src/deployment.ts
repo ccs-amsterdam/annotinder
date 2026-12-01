@@ -27,13 +27,22 @@ export const DeploymentChangesSchema = z.object({
 });
 export type DeploymentChanges = z.infer<typeof DeploymentChangesSchema>;
 
+/** How a deploy was made: the web client (`session`), an API key (`key`), an assistant through MCP (`mcp`), development headers (`dev`). */
+export const DeployedViaSchema = z.enum(["session", "key", "mcp", "dev"]);
+export type DeployedVia = z.infer<typeof DeployedViaSchema>;
+
 /** `GET /study/:studyId/deployment/versions`: the deployed versions, newest first. */
 export const DeploymentVersionSchema = z.object({
   version: z.number().int().positive(),
   designVersionId: IdSchema,
   changes: DeploymentChangesSchema,
-  /** The client this deployment ran on (release and commit). */
+  /** The client this deployment ran on (release and commit), for reproducibility. */
   client: ClientVersionSchema,
+  /** Who deployed it (their email address), and how; null: unknown (older deploys, deleted accounts). */
+  deployedBy: z.string().nullable(),
+  deployedVia: DeployedViaSchema.nullable(),
+  /** The API key's assistant (OAuth) or else its label, for `key` and `mcp`. */
+  apiKey: z.string().nullable(),
   created: z.coerce.date(),
 });
 export type DeploymentVersion = z.infer<typeof DeploymentVersionSchema>;

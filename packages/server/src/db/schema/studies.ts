@@ -1,8 +1,13 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, index, integer, jsonb, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
 import { newPublicId } from "../publicId.js";
-import { DEFAULT_REOPEN_MINUTES, type CoderKind, type DeploymentChanges } from "@annotinder/contracts";
-import { users } from "./accounts.js";
+import {
+  DEFAULT_REOPEN_MINUTES,
+  type CoderKind,
+  type DeployedVia,
+  type DeploymentChanges,
+} from "@annotinder/contracts";
+import { apiKeys, users } from "./accounts.js";
 import { bigId, timestamptz } from "./columns.js";
 
 // Studies: the design, its deployments, links. Almost everything belongs to
@@ -103,9 +108,17 @@ export const deploymentVersions = pgTable(
     changes: jsonb().$type<DeploymentChanges>().notNull(),
     clientRelease: text().notNull(),
     clientCommit: text().notNull(),
+    /** Who deployed it, and how (contracts `DeployedVia`); null: unknown (before this was recorded, or a deleted account or key). */
+    deployedBy: integer().references(() => users.id, { onDelete: "set null" }),
+    deployedVia: text().$type<DeployedVia>(),
+    /** The API key it was deployed with (`key`, `mcp`): which assistant or script. */
+    apiKeyId: integer().references(() => apiKeys.id, { onDelete: "set null" }),
     created: timestamptz().notNull().defaultNow(),
   },
-  (t) => [primaryKey({ name: "deployment_versions_pkey", columns: [t.studyId, t.version] })],
+  (t) => [
+    primaryKey({ name: "deployment_versions_pkey", columns: [t.studyId, t.version] }),
+    check("deployment_versions_deployed_via_check", sql`${t.deployedVia} IN ('session', 'key', 'mcp', 'dev')`),
+  ],
 );
 
 /**
