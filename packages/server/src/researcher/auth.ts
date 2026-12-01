@@ -32,8 +32,9 @@ import { idParam } from "../shared/request.js";
 // (step-up: `AUTH_STEP_UP_MAX_AGE`, and `AUTH_STEP_UP_IDLE` since that
 // login or the last sensitive action; each one allowed renews it). A key has scopes (contracts `API_SCOPES`), checked on top of
 // the user's role in a study (`requireStudyUser`, `requireResearcher`), and
-// may expire. Keys of AI assistants are used through the MCP endpoint
-// (mcp/, `via: "mcp"`), which calls these routes internally.
+// may expire. Keys of AI assistants (made through OAuth) work only through
+// the MCP endpoint (mcp/, `via: "mcp"`), which calls these routes
+// internally; on the REST API they get 403 `assistant_key`.
 // - Development only (`devMode`, AUTH_DEV_MODE=1): plain
 //   `x-dev-role` / `x-dev-email` headers (a registered user with that email),
 //   checked against nothing but the study's roles, and `x-dev-account-role`
@@ -90,6 +91,8 @@ async function authenticate(c: Context, server: Server): Promise<Researcher | nu
     const accountRole = user.role === "admin" || server.devMode ? "researcher" : user.role;
     // Set only by the MCP endpoint's internal calls (mcp/), never by a request from outside
     const via = (c.env as { mcp?: boolean } | undefined)?.mcp ? "mcp" : "key";
+    if (user.assistant && via !== "mcp")
+      throw new HttpError(403, "This key is an AI assistant's: it works only through /api/mcp", "assistant_key");
     return {
       email: user.email,
       name: user.name,
@@ -230,6 +233,18 @@ export function checkScope(researcher: Researcher, need: ScopeNeed): void {
   const missing = [need].flat().filter((s) => !researcher.scopes!.includes(s));
   if (missing.length)
     throw new HttpError(403, `This API key lacks the scope ${missing.join(" and ")}`, "insufficient_scope");
+}
+
+/**
+ * Middleware: web sessions and development headers only (403
+ * `not_with_api_key` for API keys, also through MCP): what manages access
+ * itself, such as a user's keys and sessions or a study's users. After an
+ * authentication middleware.
+ */
+export async function webOnly(c: Context<Env>, next: Next) {
+  if (!["session", "dev"].includes(c.get("researcher").via))
+    throw new HttpError(403, "This can't be done with an API key: use the web client", "not_with_api_key");
+  await next();
 }
 
 /** Middleware: `checkSensitive` for every request of the route (after an authentication middleware). */

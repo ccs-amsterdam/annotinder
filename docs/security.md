@@ -94,24 +94,45 @@ revoked only in the web client with a fresh second factor (by hand, or by
 allowing an AI assistant on the consent page, `api/mcp.md`). A key has no
 second factor, so it can do less than its user:
 
-- it never does sensitive actions (403 `not_with_api_key`);
+- it never does sensitive actions (403 `not_with_api_key`), nor manages
+  access: it can't change a study's users (`PUT /study/:id/users`, also
+  READ and WRITE), list its user's keys or sessions, or ask for an account
+  role (403 `not_with_api_key`, also through MCP);
 - it is **never an admin**: an admin's key works as a researcher's, and the
   admin API answers it 403 `admin_required`. Server admin work needs a web
   session;
 - it has **scopes** (`studies:read`, `studies:write`, `studies:deploy`,
   `results:read`, `coders:details`; `api/researcher.md` "Scopes"), checked
   on every route on top of the user's role in the study (403
-  `insufficient_scope`). Unit texts, coders, links and answers need
-  `results:read`, which AI assistants can't get yet; coders' personal data
+  `insufficient_scope`). Unit texts, coders, links, answers and previews
+  (which show the units) need `results:read`, which AI assistants can't get
+  yet; setting a study's redirect URLs (which can pass coders' `$session`
+  values to another site) needs `studies:deploy`, as deploying does; coders' personal data
   (names, email addresses, participant ids) needs `coders:details` too,
   which an assistant never gets: the MCP endpoint names coders only by
   their coder id and pseudonym;
+- an AI assistant's key (made through OAuth, `api/mcp.md`) works only
+  through the MCP endpoint `/api/mcp`; the REST API answers it 403
+  `assistant_key`;
 - it may **expire** (30, 90 or 365 days, or never for a key made by hand;
   30 or 90 days for an assistant, which then connects again: there are no
   refresh tokens). An expired key gets 401, as a revoked one.
 
 A study's ADMINs see the active keys of its users (`GET /study/:id/keys`):
 each reaches every study its owner has a role in.
+
+**Fetching from the internet.** The only thing the server fetches from an
+address someone else names is an AI assistant's client metadata document
+(the `client_id` URL, `api/mcp.md`): https only, no redirects, 5 seconds,
+64 KB (`shared/publicFetch.ts`). It must not be a way into the networks
+the server can reach, so every address the host resolves to must be public:
+not loopback, private, link-local (cloud metadata services), carrier-grade
+NAT, benchmarking, documentation, multicast or reserved networks, nor the
+IPv6 ones (`::1`, `fc00::/7`, `fe80::/10`, ...), nor an IPv4 address
+written in IPv6 forms (mapped `::ffff:7f00:1`, compatible, NAT64
+`64:ff9b::/96`, 6to4 `2002::/16`, Teredo). The check is in the connection's
+own address lookup, so the address checked is the one connected to: a host
+that changes its address in between (DNS rebinding) can't slip through.
 
 The operator can make a key on the command line
 (`packages/server/README.md`, "API keys"); the same holds for it.
@@ -223,9 +244,13 @@ session logged in with, and keeps the new one (providers may rotate it):
   attempt counts as a check, so a provider that is down isn't asked at every
   request);
 - the new ID token brings the current email address, whether it is verified,
-  and the name: these are updated in `users` (a new address claims its
-  invitations, as at a login). An address the provider no longer confirms
-  doesn't end the session; it stops the roles that need a verified address,
+  and the name: these are updated in `users`. A new address replaces the
+  stored one (and claims its invitations, as at a login) only when the
+  provider confirms it (or with `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION`);
+  an unconfirmed new address leaves the stored address and its confirmation
+  as they were, so it never takes another's invitations or expert coder. The
+  stored address the provider no longer confirms doesn't end the session; it
+  stops the roles that need a verified address and signing in as a coder,
   and the next login is refused (unless
   `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION`). The session's login (the
   second factor, `auth_time`) stays as it was: a refreshed ID token may not
@@ -322,7 +347,7 @@ counted per address or per user, in windows of a fixed length
 | New coder sessions: a device without a session in a study asking for one (also guessed links) | address | 10 minutes | 500 (`ANNOTINDER_NEW_SESSIONS_PER_ADDRESS`: a number, or `off`) |
 | Redeeming transfer tokens | address | 1 minute | 30 |
 | Logging in: starting a login and coming back from the provider | address | 1 minute | 60 |
-| Researcher API (`/study`, `/me`, `/admin`), before the request is authenticated | address | 1 minute | 6000 |
+| Researcher API (`/study`, `/me`, `/admin`; also a session's activity and logout, `/auth/activity`, `/auth/logout`), before the request is authenticated | address | 1 minute | 6000 |
 | Researcher API, once authenticated | user | 1 minute | 1200 |
 | All coder requests (`/d`, `/coder`; in memory, per process) | address | 1 minute | 10,000 |
 | AI assistants registering as OAuth clients (`/oauth/register`) | address | 1 minute | 10 |
@@ -403,7 +428,9 @@ coders' answers; who can get them, and when they are removed:
   chooses, in study exports (the researchers' own data), and never in the
   deletion log. The address a coder signed in with for themselves
   (`coder_sessions.email`) is only shown and exported where the deployed
-  design requires sign-in.
+  design requires sign-in, and goes into a results download (`sessions.csv`;
+  the raw export's `sessions.jsonl`) only as coders' details do: when the
+  researcher chooses to include email addresses.
 - **Logging in** on a link links the login's email to the session, but
   only where the study requires sign-in or the coder chose it
   (`x-use-login`, `coder-identity.md` §5): a login that is just there in the

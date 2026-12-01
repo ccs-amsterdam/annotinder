@@ -111,7 +111,10 @@ describe("the download's column names", () => {
   });
 
   it("the coders' table has its own columns, then the loops', the test units' and the questions'", () => {
-    const table = codersTable([coder({ age: answer("x") })]);
+    const table = codersTable([coder({ age: answer("x") })], [], undefined, undefined, undefined, {
+      choices: { email: "include" },
+      hashes: new Map(),
+    });
     expect(table.headers).toEqual([...CODER_COLUMNS, "finished_loop_1", "gold_finished", "age"]);
     expect(unique(table.headers)).toBe(true);
   });

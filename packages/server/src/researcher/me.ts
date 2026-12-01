@@ -1,4 +1,4 @@
-import { Hono, type Context, type Next } from "hono";
+import { Hono, type Context } from "hono";
 import { deleteCookie } from "hono/cookie";
 import {
   ApiKeyWriteSchema,
@@ -9,7 +9,7 @@ import {
 import type { Server, Env } from "../context.js";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { identities, researcherRequests } from "../db/schema/index.js";
-import { freshUntil, requireResearcher, requireSensitive } from "./auth.js";
+import { freshUntil, requireResearcher, requireSensitive, webOnly } from "./auth.js";
 import { HttpError } from "../shared/http.js";
 import {
   accountDeletion,
@@ -26,13 +26,6 @@ import { SESSION_COOKIE } from "./login.js";
 import { idParam, parseJson } from "../shared/request.js";
 import { forgetDeletedStudy } from "../shared/studies.js";
 import { securityLog } from "../shared/securityLog.js";
-
-/** Web sessions and development headers only (403 `not_with_api_key`). */
-async function webOnly(c: Context<Env>, next: Next) {
-  if (!["session", "dev"].includes(c.get("researcher").via))
-    throw new HttpError(403, "This can't be done with an API key: use the web client", "not_with_api_key");
-  await next();
-}
 
 /**
  * The authenticated user: their account (role, limits), becoming a
@@ -85,7 +78,8 @@ export function me(server: Server): Hono<Env> {
 
   app.get("/me", signedIn, async (c) => c.json(await meResponse(c)));
 
-  app.post("/me/researcher-request", signedIn, async (c) => {
+  // Asking for an account role: the person themselves, in a web session
+  app.post("/me/researcher-request", signedIn, webOnly, async (c) => {
     const body = await parseJson(c, ResearcherRequestWriteSchema);
     if (c.get("researcher").accountRole !== "user") throw new HttpError(409, "You are a researcher already");
     if (!(await getSettings(db)).registration.requests)
@@ -140,7 +134,8 @@ export function me(server: Server): Hono<Env> {
     return c.json({ ended: ended.length });
   });
 
-  app.get("/me/keys", signedIn, async (c) => c.json(await listApiKeys(db, userId(c))));
+  // The user's keys: managed in a web session only, as their sessions are
+  app.get("/me/keys", signedIn, webOnly, async (c) => c.json(await listApiKeys(db, userId(c))));
 
   // Sensitive: only in a web session with a recent second factor (step-up), never with an API key
   app.post("/me/keys", signedIn, requireSensitive(server), async (c) => {

@@ -1,5 +1,3 @@
-import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
 import { createHash, randomBytes } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
@@ -48,6 +46,8 @@ const REQUEST_TTL_S = 10 * 60;
 const METADATA_TTL_MS = 60 * 60 * 1000;
 const METADATA_MAX_BYTES = 64 * 1024;
 const CODE_PREFIX = "atc_";
+/** A PKCE code verifier (RFC 7636 §4.1). */
+const PKCE_VERIFIER = /^[\w.~-]{43,128}$/;
 
 /** Where browsers and clients reach this server: the configured public URL, else the request's origin. */
 export function baseUrl(server: Server, c: Context): string {
@@ -111,42 +111,6 @@ function redirectMatches(registered: string[], given: string): boolean {
   });
 }
 
-/** Whether an address is private, loopback or otherwise not on the public internet. */
-function privateAddress(address: string): boolean {
-  if (isIP(address) === 4) {
-    const [a, b] = address.split(".").map(Number) as [number, number];
-    return (
-      a === 10 ||
-      a === 127 ||
-      a === 0 ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      a >= 224
-    );
-  }
-  const v6 = address.toLowerCase();
-  if (v6.startsWith("::ffff:")) return privateAddress(v6.slice(7));
-  return v6 === "::1" || v6 === "::" || v6.startsWith("fc") || v6.startsWith("fd") || v6.startsWith("fe80");
-}
-
-/**
- * Fetches a client metadata document, refusing hosts on private networks
- * (the server must not be a way into them). The address is checked before
- * the request; a host that changes its address in between (DNS rebinding)
- * could still slip through, hence the short timeout, no redirects, and the
- * size limit.
- */
-export async function fetchPublic(url: string): Promise<Response> {
-  const { hostname } = new URL(url);
-  const host = hostname.replace(/^\[|\]$/g, "");
-  const addresses = isIP(host) ? [{ address: host }] : await lookup(host, { all: true });
-  if (addresses.length === 0 || addresses.some((a) => privateAddress(a.address)))
-    throw new Error("not a public address");
-  return fetch(url, { redirect: "error", signal: AbortSignal.timeout(5000), headers: { accept: "application/json" } });
-}
-
 /** Reads a client metadata document (the `client_id` URL): its name, home page and redirect URIs. */
 async function fetchClientMetadata(
   server: Server,
@@ -154,6 +118,7 @@ async function fetchClientMetadata(
 ): Promise<Pick<ClientRow, "clientId" | "name" | "uri" | "redirectUris"> | null> {
   let res: Response;
   try {
+    // Public addresses only (shared/publicFetch.ts `fetchPublic`, unless tests replace it)
     res = await server.fetchClientMetadata(clientId);
   } catch {
     return null;
@@ -393,7 +358,8 @@ export function oauth(server: Server): Hono<Env> {
       client: {
         clientId: client.clientId,
         name: client.name,
-        uri: client.uri,
+        // A home page the client states proves nothing; the host its metadata document is served from does
+        verifiedHost: client.kind === "metadata" ? new URL(client.clientId).host : null,
         redirectHost: new URL(request.redirectUri).host || request.redirectUri,
       },
       scopes: request.scopes,
@@ -458,8 +424,10 @@ export function oauth(server: Server): Hono<Env> {
     if (f.resource && f.resource !== mcpResource(base))
       return oauthError(c, "invalid_target", `The only resource here is ${mcpResource(base)}`);
     const { code, code_verifier: verifier, client_id: clientId, redirect_uri: redirectUri } = f;
-    if (!code || !verifier || !clientId)
-      return oauthError(c, "invalid_request", "code, code_verifier and client_id are required");
+    if (!code || !verifier || !clientId || !redirectUri)
+      return oauthError(c, "invalid_request", "code, code_verifier, client_id and redirect_uri are required");
+    if (!PKCE_VERIFIER.test(verifier))
+      return oauthError(c, "invalid_request", "code_verifier: 43 to 128 of the characters A-Z, a-z, 0-9, -._~");
 
     // One transaction, holding the request's row: a code is spent by its first use, even a
     // failed one, and a second use waits for the first and then revokes the key it made.
@@ -487,8 +455,8 @@ export function oauth(server: Server): Hono<Env> {
         .where(eq(oauthRequests.id, request.id));
       if (!row.fresh) return { error: "This code has expired" };
       if (request.clientId !== clientId) return { error: "This code is for another client" };
-      if (redirectUri !== undefined && redirectUri !== request.redirectUri)
-        return { error: "redirect_uri does not match" };
+      // The authorization request always has one (it is required there): the same one, exactly
+      if (redirectUri !== request.redirectUri) return { error: "redirect_uri does not match" };
       if (challengeOf(verifier) !== request.codeChallenge) return { error: "code_verifier does not match" };
       const lifetimeS = request.lifetimeDays! * 24 * 60 * 60;
       const key = await createApiKey(tx, request.userId!, {

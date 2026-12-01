@@ -105,7 +105,7 @@ export const researcherEndpoints = {
    * `account_has_studies` or `last_admin` while something keeps it.
    */
   deleteAccount: { method: "DELETE", path: "/me", request: ConfirmDeletionSchema, response: z.void() },
-  /** Ask an admin to become a researcher (when the server takes requests). */
+  /** Ask an admin to become a researcher (when the server takes requests). Web session only (403 `not_with_api_key`). */
   requestResearcher: {
     method: "POST",
     path: "/me/researcher-request",
@@ -131,6 +131,7 @@ export const researcherEndpoints = {
     request: z.void(),
     response: EndedSessionsSchema,
   },
+  /** Web session only (403 `not_with_api_key`), as the login sessions. */
   listApiKeys: { method: "GET", path: "/me/keys", request: z.void(), response: z.array(ApiKeyResponseSchema) },
   /** Sensitive (like deleting answers or admin roles): a web session with a recent second factor (step-up, 403 `step_up_required`), never an API key (403 `not_with_api_key`). */
   createApiKey: { method: "POST", path: "/me/keys", request: ApiKeyWriteSchema, response: ApiKeyCreatedSchema },
@@ -202,6 +203,7 @@ export const researcherEndpoints = {
     request: z.void(),
     response: z.array(StudyUserResponseSchema),
   },
+  /** Web session only (403 `not_with_api_key`); giving or taking ADMIN is sensitive (step-up). */
   putStudyUsers: { method: "PUT", path: "/study/:id/users", request: StudyUsersWriteSchema, response: z.void() },
   /** ADMIN: the active API keys (scripts, AI assistants) of the study's users: they reach this study. Never the keys themselves. */
   listStudyKeys: { method: "GET", path: "/study/:id/keys", request: z.void(), response: z.array(StudyKeySchema) },
@@ -432,6 +434,7 @@ export const researcherEndpoints = {
     request: z.void(),
     response: DeploymentStatusSchema,
   },
+  /** A preview of the latest design with the study's units: an API key needs `results:read` too. */
   createPreview: {
     method: "POST",
     path: "/study/:studyId/deployment/preview",

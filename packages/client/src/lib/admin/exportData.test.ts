@@ -187,7 +187,6 @@ describe("data download", () => {
     expect(table.headers).toEqual([
       "session_id",
       "coder",
-      "email",
       "link",
       "started",
       "last_active",
@@ -201,7 +200,6 @@ describe("data download", () => {
     expect(table.rows[0]).toEqual([
       "1",
       "p1",
-      "",
       "Open link",
       at.toISOString(),
       at.toISOString(),
@@ -212,6 +210,21 @@ describe("data download", () => {
       "1",
       "42",
     ]);
+  });
+
+  it("has the address a coder signed in with only when the researcher includes email addresses", () => {
+    const signedIn = [coder(1, { coder: "p1", email: "anna@uni.nl" })];
+    const left = codersTable(signedIn, [], undefined, undefined, undefined, {
+      choices: { email: "leave" },
+      hashes: new Map(),
+    });
+    expect(left.headers).not.toContain("email");
+    expect(left.rows[0]).not.toContain("anna@uni.nl");
+    const included = codersTable(signedIn, [], undefined, undefined, undefined, {
+      choices: { email: "include" },
+      hashes: new Map(),
+    });
+    expect(included.rows[0]![included.headers.indexOf("email")]).toBe("anna@uni.nl");
   });
 
   it("lists every change of a coder's display, to join answers by time", async () => {

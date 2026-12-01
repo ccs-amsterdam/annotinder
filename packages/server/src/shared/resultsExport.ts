@@ -108,6 +108,12 @@ async function coderRows(tx: Db, studyId: number, details: boolean) {
   }));
 }
 
+/** The coders' sessions; without `details`, not the address a coder signed in with. */
+async function sessionRows(tx: Db, studyId: number, details: boolean) {
+  const sessions = await listCoderProgress(tx, studyId);
+  return details ? sessions : sessions.map((session) => ({ ...session, email: undefined }));
+}
+
 /** The deletion log; without `details`, not the participant ids kept in it (their hashes stay). */
 async function deletionRows(tx: Db, studyId: number, details: boolean) {
   const logged = await listCoderDeletions(tx, studyId);
@@ -164,7 +170,7 @@ async function* exportZip(
 
   yield* file("answers.jsonl", batches(tx, "export_answers", answersQuery(studyId), batch));
   yield* file("units.jsonl", batches(tx, "export_units", unitsQuery(studyId), batch));
-  yield* file("sessions.jsonl", await listCoderProgress(tx, studyId));
+  yield* file("sessions.jsonl", await sessionRows(tx, studyId, details));
   yield* file("coders.jsonl", await coderRows(tx, studyId, details));
   const coderKind = await studyCoderKind(tx, studyId);
   const versions = await tx

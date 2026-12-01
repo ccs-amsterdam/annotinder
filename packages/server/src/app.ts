@@ -10,7 +10,8 @@ import { coderApi } from "./coder.js";
 import { coderAccount } from "./coderAccount.js";
 import { databaseAnswers, type Db } from "./db/index.js";
 import { mcpRoutes, type InternalFetch } from "./mcp/index.js";
-import { oauth, oauthDiscovery, fetchPublic } from "./oauth.js";
+import { oauth, oauthDiscovery } from "./oauth.js";
+import { fetchPublic } from "./shared/publicFetch.js";
 import { Oidc, type OidcOptions } from "./oidc.js";
 import { admin } from "./researcher/admin.js";
 import { annotations } from "./researcher/annotations.js";
@@ -268,8 +269,8 @@ function mountLimits(api: Hono<Env>, server: Server): void {
   api.use("/d/:deployment/transfer/redeem", rateLimit(limiter, "transfer"));
   // Logins and their callbacks (against guessing)
   for (const path of ["/auth/login", "/auth/callback"]) api.use(path, rateLimit(limiter, "login"));
-  // ("/study/*" also matches "/study")
-  for (const path of ["/study/*", "/me/*", "/admin/*", "/oauth/requests/*"])
+  // ("/study/*" also matches "/study"); the session's activity and logout read the session as the API does
+  for (const path of ["/study/*", "/me/*", "/admin/*", "/oauth/requests/*", "/auth/activity", "/auth/logout"])
     api.use(path, rateLimit(limiter, "researcherAddress"));
   // AI assistants (oauth.ts, mcp/): registering clients, and the rest of OAuth and MCP
   api.use("/oauth/register", rateLimit(limiter, "oauthRegister"));

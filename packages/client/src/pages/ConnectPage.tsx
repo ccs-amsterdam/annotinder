@@ -76,6 +76,19 @@ export function ConnectPage({ client, requestId }: { client: ResearcherApi; requ
         </div>
       </div>
 
+      {info && (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg border border-border bg-card p-4 text-sm">
+          <dt className="text-muted-foreground">Published by</dt>
+          <dd className="font-medium">{info.client.verifiedHost ?? "unverified (registered by itself)"}</dd>
+          <dt className="text-muted-foreground">Returns to</dt>
+          <dd className="font-medium">{info.client.redirectHost}</dd>
+          <dd className="col-span-2 mt-1 text-xs text-muted-foreground">
+            The name is as the assistant states it. Allow it only if you started connecting it here, and it returns to
+            the assistant you use.
+          </dd>
+        </dl>
+      )}
+
       {error && (
         <p
           role="alert"
@@ -124,9 +137,6 @@ export function ConnectPage({ client, requestId }: { client: ResearcherApi; requ
               </select>
               <span className="text-muted-foreground">then you connect it again</span>
             </label>
-            <p className="mt-2 text-xs text-muted-foreground">
-              Client: {info.client.uri ?? info.client.clientId} · returns to {info.client.redirectHost}
-            </p>
           </fieldset>
 
           <p className="flex items-start gap-2 text-xs text-muted-foreground">

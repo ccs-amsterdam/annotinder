@@ -502,13 +502,14 @@ describe("the deploy tools", () => {
     expect(refused.status).toBe(400);
     expect(await refused.json()).toMatchObject({ code: "confirm_required" });
     expect((await put({ designVersionId, active: false })).status).toBe(200);
-    // With the key outside MCP, as now
+    // The assistant's key outside MCP: refused
     const script = await app.request(`/api/study/${studyId}/deployment`, {
       method: "PUT",
       headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
       body: JSON.stringify({ designVersionId: versions.at(-1)!.id }),
     });
-    expect(script.status, await script.clone().text()).toBe(200);
+    expect(script.status).toBe(403);
+    expect(await script.json()).toMatchObject({ code: "assistant_key" });
   });
 });
 

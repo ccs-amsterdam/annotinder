@@ -118,7 +118,7 @@ has two):
 
 | Column                                                   | Meaning                                                                                                                      |
 | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `session_id`, `coder`, `email`, `link`                   | who (`email` only with required [sign-in](links.md#login))                                                                   |
+| `session_id`, `coder`, `email`, `link`                   | who (`email` only with required [sign-in](links.md#login), and if you chose to include email addresses)                      |
 | `started`, `last_active`                                 | start and last answer                                                                                                        |
 | `ended`, `ended_at`                                      | `complete`, `screenout` ([end items](end-items.md)) or `quit`                                                                |
 | `deletion_requested`                                     | when they asked for deletion (see [Deleting a coder's data](coders-and-progress.md#deleting-a-coders-data))                  |
@@ -134,17 +134,17 @@ A row per **coder** of the study (see
 [The Coders page](coders-and-progress.md#the-coders-page)), also coders
 who haven't started; join `sessions.csv` and `annotations.csv` on `coder`.
 
-| Column                | Meaning                                                                       |
-| --------------------- | ----------------------------------------------------------------------------- |
-| `coder`               | the coder id (random, the same in every download)                             |
-| `kind`                | `expert` (a coder you added) or `crowd` (made when they started)              |
-| `pseudonym`           | their pseudonym                                                               |
-| `name`                | an expert coder's name, if you chose to include it                            |
-| `email`               | an expert coder's email address, if you chose to include it                   |
-| `email_verified_at`   | with `email`: when the coder first signed in with it (required sign-in only)  |
-| `participant_id`      | a crowd coder's participant id, if you chose to include it                    |
-| `participant_id_hash` | the SHA-256 of the participant id, if you chose to hash it                    |
-| `created`             | when the coder was added, or first started                                    |
+| Column                | Meaning                                                                      |
+| --------------------- | ---------------------------------------------------------------------------- |
+| `coder`               | the coder id (random, the same in every download)                            |
+| `kind`                | `expert` (a coder you added) or `crowd` (made when they started)             |
+| `pseudonym`           | their pseudonym                                                              |
+| `name`                | an expert coder's name, if you chose to include it                           |
+| `email`               | an expert coder's email address, if you chose to include it                  |
+| `email_verified_at`   | with `email`: when the coder first signed in with it (required sign-in only) |
+| `participant_id`      | a crowd coder's participant id, if you chose to include it                   |
+| `participant_id_hash` | the SHA-256 of the participant id, if you chose to hash it                   |
+| `created`             | when the coder was added, or first started                                   |
 
 `participant_id_hash` is the SHA-256 of the participant id exactly as
 stored (as the panel spelled it), in hexadecimal: hash the panel's ids the

@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { StudyUsersWriteSchema, type Role, type StudyUserResponse } from "@annotinder/contracts";
 import type { Server, Env } from "../context.js";
-import { checkSensitive, requireStudyUser } from "./auth.js";
+import { checkSensitive, requireStudyUser, webOnly } from "./auth.js";
 import { and, asc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { roles, users } from "../db/schema/index.js";
@@ -13,8 +13,9 @@ import { securityLog } from "../shared/securityLog.js";
 
 // A study's users: roles in the study given to users (docs/accounts.md). An
 // email address without a user becomes an invitation (a shadow user), which
-// its owner's first login claims. Giving or taking the ADMIN role is
-// sensitive (researcher/auth.ts). A role the safeguards turned off is
+// its owner's first login claims. Changing them is for web sessions only
+// (`webOnly`: never an API key, also not through MCP), and giving or taking
+// the ADMIN role is sensitive (researcher/auth.ts). A role the safeguards turned off is
 // turned on again only when asked (`restore`).
 
 const THREE_MONTHS_MS = 91 * 24 * 60 * 60_000;
@@ -66,7 +67,7 @@ export function studyUsers(server: Server): Hono<Env> {
     c.json(await studyApiKeys(db, c.get("studyId"))),
   );
 
-  app.put("/study/:studyId/users", requireStudyUser(server, "ADMIN"), async (c) => {
+  app.put("/study/:studyId/users", requireStudyUser(server, "ADMIN"), webOnly, async (c) => {
     const body = await parseJson(c, StudyUsersWriteSchema);
     // The list replaces the study's users: it must keep someone who can manage them.
     if (!body.users.some((u) => u.role === "ADMIN")) return c.json({ error: "A study needs at least one ADMIN" }, 400);

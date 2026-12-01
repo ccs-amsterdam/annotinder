@@ -30,14 +30,22 @@ export const CHOICE_LABELS: Record<DetailChoice, string> = { include: "Include",
 
 const DETAILS: CoderDetail[] = ["name", "email", "participantId"];
 
-/** The details the study's coders have (the export has them only for who may see them). */
+/**
+ * The details the study's coders have (the export has them only for who may
+ * see them); `sessions`: the address a session signed in with is an email
+ * address too.
+ */
 export function detailsOf(
   coders: readonly Pick<ExportedCoder, CoderDetail>[],
   deletions: readonly CoderDeletion[] = [],
+  sessions: readonly { email?: string | null }[] = [],
 ): CoderDetail[] {
-  return DETAILS.filter(
-    (d) => coders.some((c) => c[d]) || (d === "participantId" && deletions.some((x) => x.participantId)),
-  );
+  const other: Record<CoderDetail, boolean> = {
+    name: false,
+    email: sessions.some((s) => s.email),
+    participantId: deletions.some((x) => x.participantId),
+  };
+  return DETAILS.filter((d) => coders.some((c) => c[d]) || other[d]);
 }
 
 /** Whether each of these details has a choice (the Download button waits for it). */

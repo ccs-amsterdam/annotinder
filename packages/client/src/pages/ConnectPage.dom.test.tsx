@@ -7,7 +7,12 @@ import type { ResearcherApi } from "../lib/api/httpResearcherApi";
 import { ConnectPage } from "./ConnectPage";
 
 const REQUEST: OAuthRequestInfo = {
-  client: { clientId: "c1", name: "Claude", uri: "https://claude.ai", redirectHost: "claude.ai" },
+  client: {
+    clientId: "https://claude.ai/oauth/client.json",
+    name: "Claude",
+    verifiedHost: "claude.ai",
+    redirectHost: "claude.ai",
+  },
   scopes: ["studies:read"],
   expires: new Date(Date.now() + 600_000),
 };
@@ -63,6 +68,19 @@ describe("the consent page", () => {
         lifetimeDays: 30,
       }),
     );
+  });
+
+  it("shows who vouches for the assistant, never what it says about itself, and where the browser returns", async () => {
+    const registered: OAuthRequestInfo = {
+      ...REQUEST,
+      client: { clientId: "atclient_x", name: "Claude", verifiedHost: null, redirectHost: "evil.example" },
+    };
+    renderPage({ getOAuthRequest: async () => registered } as unknown as ResearcherApi);
+    expect(await screen.findByText("unverified (registered by itself)")).toBeTruthy();
+    expect(screen.getByText("evil.example")).toBeTruthy();
+    cleanup();
+    renderPage({ getOAuthRequest: async () => REQUEST } as unknown as ResearcherApi);
+    expect((await screen.findByText("Published by")).nextElementSibling?.textContent).toBe("claude.ai");
   });
 
   it("without a request, says to start from the assistant", async () => {

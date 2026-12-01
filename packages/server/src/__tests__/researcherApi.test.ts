@@ -177,10 +177,13 @@ describe("authentication", () => {
     expect(second).toMatch(/^atk_/);
     expect(created.data.prefix).toBe(second.slice(0, created.data.prefix.length));
 
-    const listed = (await call(second, "listApiKeys")).data;
+    expect((await call(second, "getMe")).status).toBe(200);
+    // Listed in a web session only, as the login sessions
+    expect((await call(second, "listApiKeys")).status).toBe(403);
+    const listed = (await call(session, "listApiKeys")).data;
     expect(listed.map((k) => k.label)).toEqual(["test", "laptop"]);
     expect(JSON.stringify(listed)).not.toContain(second); // never the key itself
-    expect(listed[0].lastUsed).not.toBeNull(); // used above
+    expect(listed[1].lastUsed).not.toBeNull(); // used above
 
     expect((await call(key, "revokeApiKey", { id: created.data.id })).status).toBe(403);
     expect((await call(session, "revokeApiKey", { id: created.data.id })).data.revokedAt).not.toBeNull();
@@ -230,6 +233,48 @@ describe("authentication", () => {
     await lacks("PUT", `${base}/deployment`, "studies:deploy");
     // A key with every scope (as keys from before scopes) reads all of it
     expect((await call(owner, "listUnits", id)).status).toBe(200);
+  });
+
+  it("previews (the study's units) only with results:read, and sets redirect URLs only with studies:deploy", async () => {
+    const owner = await keyFor("r@uni.nl");
+    const study = (await call(owner, "createStudy", {}, { name: "Scoped" })).data;
+    const user = await ensureUser(db, "r@uni.nl");
+    const writer = (await createApiKey(db, user.id, { label: "w", scopes: ["studies:read", "studies:write"] })).key;
+    const id = { studyId: study.id };
+    expect((await call(writer, "createPreview", id)).status).toBe(403);
+    expect((await call(owner, "createPreview", id)).status).toBe(200);
+    // Redirect URLs carry coders' $session values: as deploying
+    const redirect = {
+      name: "Scoped",
+      redirectUrls: { complete: "https://panel.example/done?id=$session.participant_id" },
+    };
+    expect((await call(writer, "updateStudy", { id: study.id }, { name: "Renamed" })).status).toBe(200);
+    expect((await call(writer, "updateStudy", { id: study.id }, redirect)).status).toBe(403);
+    expect((await call(owner, "updateStudy", { id: study.id }, redirect)).status).toBe(200);
+  });
+
+  it("manages access in a web session only: a study's users, the user's keys, asking for a role", async () => {
+    const owner = await keyFor("r@uni.nl");
+    const study = (await call(owner, "createStudy", {}, { name: "Team" })).data;
+    const users = {
+      users: [
+        { email: "r@uni.nl", role: "WRITE" },
+        { email: "other@uni.nl", role: "ADMIN" },
+      ],
+    };
+    const refused = await call(owner, "putStudyUsers", { id: study.id }, users);
+    expect(refused.status).toBe(403);
+    expect(await query(db, "SELECT count(*)::int AS n FROM roles WHERE study_id = $1", [study.id])).toEqual([{ n: 1 }]);
+    expect((await call(owner, "listApiKeys")).status).toBe(403);
+    expect((await call(owner, "requestResearcher", {}, { message: "please" })).status).toBe(403);
+    const session = await sessionFor("r@uni.nl");
+    const both = {
+      users: [
+        { email: "r@uni.nl", role: "ADMIN" },
+        { email: "other@uni.nl", role: "READ" },
+      ],
+    };
+    expect((await call(session, "putStudyUsers", { id: study.id }, both)).status).toBe(204);
   });
 
   it("shows coders' personal data to a key only with coders:details", async () => {
@@ -321,8 +366,9 @@ describe("studies and roles", () => {
       { email: "Bob@Uni.nl", role: "READ" },
     ];
     const twice = [...users, { email: "bob@uni.nl", role: "WRITE" }];
-    expect((await call(alice, "putStudyUsers", { id: studyId, studyId }, { users: twice })).status).toBe(400);
-    expect((await call(alice, "putStudyUsers", { id: studyId, studyId }, { users })).status).toBe(204);
+    const web = await sessionFor("alice@uni.nl");
+    expect((await call(web, "putStudyUsers", { id: studyId, studyId }, { users: twice })).status).toBe(400);
+    expect((await call(web, "putStudyUsers", { id: studyId, studyId }, { users })).status).toBe(204);
     expect((await call(bob, "listStudies")).data.studies.map((j) => j.id)).toEqual([studyId]);
     expect((await call(bob, "listAnnotations", { studyId })).status).toBe(200);
     expect((await call(bob, "putDeployment", { studyId }, { designVersionId: 1 })).status).toBe(403);

@@ -22,7 +22,10 @@ export interface RateLimits {
   transfer: number;
   /** Researcher login: starting it and coming back (per IP). */
   login: number;
-  /** The researcher API per IP, whoever the request says it is from: counted before authentication. */
+  /**
+   * The researcher API per IP, whoever the request says it is from: counted
+   * before authentication. Also a session's activity and logout (`/auth/activity`, `/auth/logout`).
+   */
   researcherAddress: number;
   /** The researcher API per user: counted once the request is authenticated (researcher/auth.ts). */
   researcher: number;

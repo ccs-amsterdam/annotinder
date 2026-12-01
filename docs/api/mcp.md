@@ -24,7 +24,9 @@ made on the consent page or by hand.
   the key expires (401 `invalid_token`), the researcher connects again.
 
 Either way the key is in the researcher's list of API keys, with its
-scopes, expiry and last use; revoking it ends the connection.
+scopes, expiry and last use; revoking it ends the connection. A key made
+through OAuth is the assistant's: it works only through `/api/mcp`, and the
+REST API answers it 403 `assistant_key`.
 
 ## Tools and resources
 
@@ -103,11 +105,20 @@ endpoint (`server/src/oauth.ts`).
 | `GET /.well-known/oauth-authorization-server` | the endpoints below (RFC 8414; also at `openid-configuration`) |
 | `POST /api/oauth/register` | dynamic client registration (RFC 7591): public clients only |
 | `GET /api/oauth/authorize` | PKCE (S256) required; scopes `studies:read`, `studies:write`, `studies:deploy`; to the consent page |
-| `POST /api/oauth/token` | `authorization_code` only: the code and verifier for a key (`access_token`, `expires_in`) |
+| `POST /api/oauth/token` | `authorization_code` only: the code, its `redirect_uri` (required, the same as in the authorization request) and the PKCE verifier (43 to 128 of `A-Z a-z 0-9 - . _ ~`) for a key (`access_token`, `expires_in`) |
 
 - **Clients**: registered dynamically, or a client ID metadata document
   (the `client_id` is an https URL the server fetches: public addresses
-  only, 5 seconds, 64 KB, no redirects; cached for an hour).
+  only, 5 seconds, 64 KB, no redirects; cached for an hour;
+  `server/src/shared/publicFetch.ts`, `security.md` §1). A client that
+  registered itself and got no key within a week is deleted (the hourly
+  sweep).
+- **Who the client is**: its name is as it states it. The consent page
+  shows who vouches for it: for a metadata document the host of its
+  `client_id` ("Published by"), for a client that registered itself
+  "unverified (registered by itself)"; a home page it states
+  (`client_uri`) isn't shown. And where the browser goes back to (the
+  redirect URI's host), prominently.
 - **Redirect URIs**: https, http on loopback (any port), or an app's own
   scheme; matched exactly. An unknown client or redirect URI gets a 400
   without a redirect.

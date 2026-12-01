@@ -185,7 +185,8 @@ export function resetAnswersTable(
 }
 
 /**
- * Coders as a table: who they are (link, coder), when they
+ * Coders as a table: who they are (link, coder; the address they signed in
+ * with only when the researcher chose to include email addresses), when they
  * started and were last active, how their session ended, units finished
  * per loop, and their coder-level answers (survey questions, `auto` groups;
  * labels from the live design version).
@@ -196,7 +197,9 @@ export function codersTable(
   labels?: Labels,
   nested: ReadonlySet<string> = new Set(),
   numeric: ReadonlySet<string> = new Set(),
+  details: DetailsOut = NO_DETAILS,
 ): Table {
+  const withEmail = details.choices.email === "include";
   // The live design's loops in their order (the server lists them so): columns by the loop's id, `finished_loop_1`,
   // since labels can repeat and hold spaces; the variables table has each loop's id and label
   const loops = [...new Set(coders.flatMap((c) => c.finished.map((f) => f.loop)))];
@@ -214,7 +217,7 @@ export function codersTable(
   );
   return {
     headers: [
-      ...CODER_COLUMNS,
+      ...CODER_COLUMNS.filter((column) => withEmail || column !== "email"),
       ...sessionNames.map((n) => `session.${n}`),
       ...loops.map(finishedColumn),
       ...specials.map(testUnitsColumn),
@@ -223,7 +226,7 @@ export function codersTable(
     rows: coders.map((c) => [
       String(c.id),
       c.coder ?? "",
-      c.email ?? "",
+      ...(withEmail ? [c.email ?? ""] : []),
       c.linkLabel ?? "",
       time(c.started),
       time(c.lastActive),

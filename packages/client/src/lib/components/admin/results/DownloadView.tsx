@@ -42,7 +42,11 @@ export function DownloadView({ client }: { client: ResearcherApi }) {
   const [format, setFormat] = useState<Format>("csv");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const details = detailsOf(useCodersQuery(client).data?.coders ?? [], useCoderDeletionsQuery(client).data ?? []);
+  const details = detailsOf(
+    useCodersQuery(client).data?.coders ?? [],
+    useCoderDeletionsQuery(client).data ?? [],
+    coders.data ?? [],
+  );
   const [choices, setChoices] = useState<CoderDetailChoices>(() => rememberedChoices(client.studyId ?? 0));
   const chosen = allChosen(details, choices);
   const choose = (next: CoderDetailChoices) => {

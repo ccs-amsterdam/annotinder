@@ -24,7 +24,10 @@ keys you no longer need.
 A key can't do everything you can. It never does the actions that ask you
 to log in again: making or revoking keys, deleting a study, your account or
 coders' data, resetting answers, exporting a study, changing who is a
-study's ADMIN. And it is never a server admin, also when you are one.
+study's ADMIN. It doesn't manage access either: it can't change a study's
+users, list your keys or sessions, or ask to become a researcher. And it is
+never a server admin, also when you are one. A key an AI assistant got when
+you connected it works only for that assistant, not for scripts.
 
 ## How requests work
 

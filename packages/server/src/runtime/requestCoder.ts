@@ -4,11 +4,10 @@ import { own, type SignIn } from "@annotinder/contracts";
 import type { Server } from "../context.js";
 import { SESSION_COOKIE } from "../researcher/login.js";
 import { deviceDetails } from "../shared/devices.js";
-import type { User } from "../shared/accounts.js";
 import { HttpError } from "../shared/http.js";
 import { crowdSignInAllowed } from "../shared/limits.js";
 import { linkInfo } from "../shared/links.js";
-import { isActivity } from "../shared/sessions.js";
+import { isActivity, type SessionUser } from "../shared/sessions.js";
 import { sessionUser } from "../shared/sessionTokens.js";
 import { isPreviewId, type Proof } from "./registry.js";
 import type { DeploymentRuntime } from "./runtime.js";
@@ -55,10 +54,15 @@ export async function proofOf(server: Server, c: Context): Promise<Proof> {
   };
 }
 
-/** Reads the request's login (the same as researchers', docs/coder-identity.md §5) when asked. Never in previews. */
+/**
+ * Reads the request's login (the same as researchers', docs/coder-identity.md
+ * §5) when asked, if its address is confirmed (`withVerifiedEmail`). Never
+ * in previews.
+ */
 function loginOf(server: Server, c: Context): (() => Promise<{ email: string } | null>) | undefined {
   if (isPreviewId(c.req.param("deployment")!)) return undefined;
-  return loginReader(server, c);
+  const read = loginReader(server, c);
+  return read && (async () => withVerifiedEmail(server, await read()));
 }
 
 /**
@@ -68,10 +72,19 @@ function loginOf(server: Server, c: Context): (() => Promise<{ email: string } |
  * doesn't need the login once the session is linked to its email: the
  * device's session goes on when the login ends.
  */
-export function loginReader(server: Server, c: Context): (() => Promise<User | null>) | undefined {
+export function loginReader(server: Server, c: Context): (() => Promise<SessionUser | null>) | undefined {
   const cookie = getCookie(c, SESSION_COOKIE);
   if (!cookie) return undefined;
   return () => sessionUser(server, cookie, { active: isActivity(c.req.method) });
+}
+
+/**
+ * The login, if its email address may name a coder: one the provider
+ * confirmed (or `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION`). A login whose
+ * address the provider no longer confirms signs in as no one.
+ */
+export function withVerifiedEmail(server: Server, user: SessionUser | null): SessionUser | null {
+  return user && (user.emailVerified || server.insecure.disableEmailVerification) ? user : null;
 }
 
 /**

@@ -4,6 +4,7 @@ import { sessions, users } from "../db/schema/index.js";
 import { accountRole } from "../db/sql.js";
 import type { User } from "./accounts.js";
 import { randomToken, sha256Hex } from "./crypto.js";
+import { deleteUnusedOAuthClients } from "./oauthClients.js";
 
 // Login sessions (the `sessions` table): a random key in an httpOnly
 // cookie, its hash in the database (docs/security.md "The session"). A
@@ -98,11 +99,18 @@ const live = ({ sessionIdle, sessionMax }: LoginLimits) =>
   );
 
 /**
- * A live session's user, its login, its last sensitive action, and its last
- * session check (`checkable`: it has a refresh token).
+ * A live session's user, whether the provider confirmed their address, its
+ * login, its last sensitive action, and its last session check
+ * (`checkable`: it has a refresh token).
  */
 export type SessionUser = User &
-  SessionLogin & { sessionId: number; stepUpAt: Date | null; checkedAt: Date; checkable: boolean };
+  SessionLogin & {
+    emailVerified: boolean;
+    sessionId: number;
+    stepUpAt: Date | null;
+    checkedAt: Date;
+    checkable: boolean;
+  };
 
 /**
  * The user of a live session key (not blocked), with the session's login
@@ -122,6 +130,7 @@ export async function userForSession(
       email: users.email,
       name: users.name,
       role: accountRole(users.id),
+      emailVerified: sql<boolean>`${users.emailVerified} IS TRUE`,
       sessionId: sessions.id,
       mfa: sessions.mfa,
       authTime: sessions.authTime,
@@ -211,8 +220,9 @@ const SWEEP_EVERY_MS = 60 * 60_000;
 
 /**
  * Removes ended sessions every hour, so their records don't wait for the
- * next login; `onEnded` gets them (to revoke their tokens). Returns how to
- * stop.
+ * next login; `onEnded` gets them (to revoke their tokens). Also removes AI
+ * assistants that registered themselves and never got a key
+ * (shared/oauthClients.ts). Returns how to stop.
  */
 export function sweepExpiredSessions(
   db: Db,
@@ -221,9 +231,9 @@ export function sweepExpiredSessions(
   everyMs = SWEEP_EVERY_MS,
 ): () => void {
   const sweep = () =>
-    void deleteExpiredSessions(db, limits)
-      .then(onEnded)
-      .catch((error) => console.error("Sweeping sessions failed", error));
+    void Promise.all([deleteExpiredSessions(db, limits).then(onEnded), deleteUnusedOAuthClients(db)]).catch((error) =>
+      console.error("Sweeping sessions failed", error),
+    );
   const timer = setInterval(sweep, everyMs);
   return () => clearInterval(timer);
 }

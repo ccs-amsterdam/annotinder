@@ -18,6 +18,8 @@ describe("coders' details in the download", () => {
     expect(detailsOf([coder({})])).toEqual([]);
     const logged = [{ participantId: "P9" } as CoderDeletion];
     expect(detailsOf([coder({})], logged)).toEqual(["participantId"]);
+    // The address a session signed in with asks about email addresses too
+    expect(detailsOf([coder({})], [], [{ email: "c@uni.nl" }])).toEqual(["email"]);
   });
 
   it("need a choice each, with no default; names and addresses have no hash", () => {

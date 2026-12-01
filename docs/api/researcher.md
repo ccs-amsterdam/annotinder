@@ -44,8 +44,8 @@ scope). Keys made before scopes existed have all five.
 | --- | --- |
 | `studies:read` | reading studies: list, overview, designs, unit fields, unit ids (`GET /units`: no data), deployment and pending changes, examples |
 | `studies:write` | creating studies (also from an example, a recipe or an export), saving designs, adding units and sets, study settings |
-| `studies:deploy` | deploying, pausing and resuming ([putDeployment](#putdeployment)) |
-| `results:read` | everything with unit texts, coders, links or answers: units with their data, sets, coders, sessions, devices, links, annotations, unit versions, results, deployment status (`coder_set` names are coder ids); writes there need `studies:write` too |
+| `studies:deploy` | deploying, pausing and resuming ([putDeployment](#putdeployment)); setting a study's `redirectUrls` ([updateStudy](#updatestudy)) |
+| `results:read` | everything with unit texts, coders, links or answers: units with their data, sets, coders, sessions, devices, links, annotations, unit versions, results, deployment status, previews (`coder_set` names are coder ids); writes there need `studies:write` too |
 | `coders:details` | with `results:read`: coders' personal data, their names, email addresses and participant ids (`listCoders?details=true`, the results export with them, sessions' email addresses, the deletion log's participant ids and its search). Never for an AI assistant (not an OAuth scope; through `/api/mcp` no key sees them) |
 
 **Second factor and sensitive actions.** Researchers work without a second
@@ -60,9 +60,13 @@ last sensitive action (403 `step_up_required`: log in again with
 `/auth/login?stepUp=1`), and never
 work with an API key (403 `not_with_api_key`).
 
-**API keys** do everything else their user can do as a researcher. A key is
-never an admin: an admin's key works as a researcher's (`GET /me` answers
-`role: "researcher"` for it).
+**API keys** do everything else their user can do as a researcher, except
+managing access: a study's users ([putStudyUsers](#putstudyusers)), the
+user's keys and sessions, asking for an account role (web session only,
+403 `not_with_api_key`). A key is never an admin: an admin's key works as a
+researcher's (`GET /me` answers `role: "researcher"` for it). A key an AI
+assistant got through OAuth works only through `/api/mcp` ([mcp.md](mcp.md));
+here it gets 403 `assistant_key`.
 
 **Errors** are `{ error, code?, issues? }` ([README](README.md#errors); a 500
 also has `requestId`):
@@ -71,7 +75,7 @@ also has `requestId`):
 |---|---|
 | 400 | invalid body or parameter (`issues`: what the schema refused); `confirmation_mismatch` (a deletion's `confirm` isn't the name or address) |
 | 401 | not logged in, no valid API key |
-| 403 | a role in the study that is too low; `researcher_required` (the account role); `limit_reached` (the owner's limits); `study_suspended` (a server admin suspended the study: only reading, deleting coders' data and deleting the study still work); `step_up_required`, `not_with_api_key` (sensitive actions) |
+| 403 | a role in the study that is too low; `researcher_required` (the account role); `limit_reached` (the owner's limits); `study_suspended` (a server admin suspended the study: only reading, deleting coders' data and deleting the study still work); `step_up_required`, `not_with_api_key` (sensitive actions, managing access); `assistant_key` (an AI assistant's key outside `/api/mcp`) |
 | 404 | not found, or a study the user has no role in |
 | 409 | not allowed in this state (e.g. editing a deployed design version) |
 | 413 | too large (`request_too_large`, `unit_too_large`) |
@@ -238,7 +242,7 @@ now).
 
 `POST /me/researcher-request` (`{ message }`) → `MeResponseSchema`: asks
 the server's admins to become a researcher. 403 if the server takes no
-requests, 409 for researchers.
+requests, 409 for researchers. Web session only (403 `not_with_api_key`).
 
 ### getAccountDeletion
 
@@ -291,7 +295,8 @@ all your sessions but this one, as [endLoginSession](#endloginsession).
 `GET /me/keys` → `ApiKeyResponseSchema[]`: your keys, revoked ones
 included, with their prefix, scopes, expiry, the AI assistant a key was
 made for (`client`, null for one made by hand) and when they were last
-used. Never the keys themselves: the server stores only a hash.
+used. Never the keys themselves: the server stores only a hash. Web
+session only, as the login sessions (403 `not_with_api_key`).
 
 ### createApiKey
 
@@ -410,7 +415,8 @@ finishing (null: always, the session stays open; a day by default:
 `docs/coder-identity.md` §9), or `redirectUrls`: the
 deployment settings end items' `redirectSetting` names, e.g. a panel's
 return links (`docs/architecture.md` §5); coders get them at once, without
-a deploy. `StudyResponseSchema` also has
+a deploy. Since they can carry coders' `$session` values to another site,
+an API key needs `studies:deploy` to set them. `StudyResponseSchema` also has
 `suspendedAt` (a server admin suspended the study).
 
 `coderKind` can't be changed here (a `coderKind` in the body is ignored):
@@ -477,7 +483,7 @@ owner's role is removed.
 
 ### putStudyUsers
 
-`PUT /study/:id/users` → 204. Replaces the whole list; it must keep at least one `ADMIN` (400 otherwise). Emails are stored lowercased, as accounts are; an email twice in the list is a 400. The role goes to the user who has the address now, or to an invitation (a shadow user) that their first login claims. `restore: true` on an entry turns a `disabled` role on again. A change in who is `ADMIN` is sensitive: a web session with a recent second factor (403 `step_up_required`), never an API key (403 `not_with_api_key`). Every change is logged in `security_log` (`study_users_changed`: who went from which role to which).
+`PUT /study/:id/users` → 204. Replaces the whole list; it must keep at least one `ADMIN` (400 otherwise). Emails are stored lowercased, as accounts are; an email twice in the list is a 400. The role goes to the user who has the address now, or to an invitation (a shadow user) that their first login claims. `restore: true` on an entry turns a `disabled` role on again. Web session only: never an API key, also not through MCP (403 `not_with_api_key`); a change in who is `ADMIN` is sensitive, with a recent second factor (403 `step_up_required`). Every change is logged in `security_log` (`study_users_changed`: who went from which role to which).
 
 ### getOverview
 
@@ -1043,7 +1049,8 @@ deployed.
 the latest design version (deployed or not), as deployment `<publicId>.preview`:
 the real units, but coders and answers kept in memory only. The token (an
 HMAC with the server's secret, valid 12 hours) is used like a link
-secret. A latest design version with validation issues can't be previewed: the
+secret. It shows the units, so an API key needs `results:read` (and
+`studies:write`). A latest design version with validation issues can't be previewed: the
 preview's coder API answers 409 `design_invalid`.
 
 ### resetAnnotations
@@ -1166,7 +1173,7 @@ shapes: `answers.jsonl` (`AnnotationRow`, also reset answers with
 haven't started: `coder`, `kind`, `pseudonym`, `created`, and `name`,
 `email` and `participantId` for who may see personal data: a role in the
 study, through an API key with `coders:details`; otherwise a separate export without them, where `deletions.jsonl`
-has no participant ids either), `design_versions.jsonl` (`DesignVersion` plus its
+has no participant ids and `sessions.jsonl` no `email` either), `design_versions.jsonl` (`DesignVersion` plus its
 `number`), `deployments.jsonl`, `sets.jsonl`, `devices.jsonl`,
 `deletions.jsonl`, and `manifest.json` (`ResultsExportManifestSchema`) with
 the rows per file. The manifest is written last: a zip without it, or with

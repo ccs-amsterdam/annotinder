@@ -247,6 +247,15 @@ describe("expert coders", () => {
     expect(await confirmedAt()).toBeNull();
   });
 
+  it("don't sign in with a login whose address the provider doesn't confirm", async () => {
+    await redeploy({}, [codersInvite("login")]);
+    await logIn("laptop", "anna@uni.nl");
+    await query(db, "UPDATE users SET email_verified = false");
+    expect(await session("laptop")).toMatchObject({ status: 401, body: { code: "auth_required" } });
+    expect(await confirmedAt()).toBeNull();
+    expect(await emails()).toEqual([]);
+  });
+
   it("who choose to sign in, with the address the researchers gave, don't confirm it", async () => {
     await redeploy({}, [codersInvite("per_coder")]);
     const secret = await annaLink();

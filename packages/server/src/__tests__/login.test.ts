@@ -342,17 +342,15 @@ describe("researcher login", () => {
       }),
     );
     await refused(await asKey(`/api/study/${study.id}`, { method: "DELETE" }));
-    // Study roles: READ and WRITE can be given; the study's ADMINs can't be changed
+    // Study roles: not changed with a key at all, also not READ or WRITE
     const users = (list: { email: string; role: string }[]) =>
       asKey(`/api/study/${study.id}/users`, { method: "PUT", body: JSON.stringify({ users: list }) });
-    expect(
-      (
-        await users([
-          { email: "jane@uni.nl", role: "ADMIN" },
-          { email: "bob@uni.nl", role: "WRITE" },
-        ])
-      ).status,
-    ).toBe(204);
+    await refused(
+      await users([
+        { email: "jane@uni.nl", role: "ADMIN" },
+        { email: "bob@uni.nl", role: "WRITE" },
+      ]),
+    );
     await refused(
       await users([
         { email: "jane@uni.nl", role: "ADMIN" },

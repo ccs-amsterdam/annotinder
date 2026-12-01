@@ -347,7 +347,11 @@ out doesn't affect coding. Code: `runtime/requestCoder.ts`,
   units has an address (`architecture.md` §8.4).
 - **When a login counts**: only where the deployed design requires sign-in,
   or the coder chose to code with their account (the request has
-  `x-use-login: 1`). A login that is just there in the browser is left out:
+  `x-use-login: 1`), and only with an address the provider confirms
+  (`withVerifiedEmail`, `runtime/requestCoder.ts`; or
+  `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION`): a login whose address the
+  session check found no longer confirmed signs in as no one, and **Your
+  studies** lists nothing for it. A login that is just there in the browser is left out:
   a researcher who opens a coder link, or a coder who logged in for another
   study, gets a session without an email, and a second link in that browser
   (another panel id) starts its own session.
@@ -456,7 +460,8 @@ Code: `server/src/oidc.ts`, `researcher/login.ts`, `shared/sessions.ts`,
 - **Identity is the login, not the email** (`accounts.md` §1). A login
   without `email_verified: true` is refused. The user is `iss` + `sub`; the
   email (and the name, for display) is updated at each login and session
-  check. Roles given to an address before its owner
+  check; the session check takes a new address only when the provider
+  confirms it (`security.md` §1). Roles given to an address before its owner
   logged in are claimed at first login (within 3 months).
 - **Reassigned addresses**: a later owner of an address doesn't get the
   previous owner's account, and the safeguards keep them from old

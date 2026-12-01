@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import type { Env, Server } from "./context.js";
 import { HttpError } from "./shared/http.js";
-import { loginReader } from "./runtime/requestCoder.js";
+import { loginReader, withVerifiedEmail } from "./runtime/requestCoder.js";
 import { requireClientHeader } from "./runtime/session.js";
 import { coderStudies } from "./shared/coderStudies.js";
 import { eq, sql } from "drizzle-orm";
@@ -25,7 +25,8 @@ export function coderAccount(server: Server): Hono<Env> {
     return user;
   };
   app.get("/coder/sessions", async (c) => {
-    const user = await loggedIn(c, "see your studies on other devices");
+    const user = withVerifiedEmail(server, await loggedIn(c, "see your studies on other devices"));
+    if (!user) return c.json([]);
     return c.json(await coderStudies(server.db, sql`lower(${coderSessions.email}) = lower(${user.email})`));
   });
   // The logged-in person's own settings (theme, keys): on every device

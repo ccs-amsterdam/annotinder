@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "../db/index.js";
 import type { createApp } from "../app.js";
 import { createApiKey, ensureUser } from "../shared/accounts.js";
+import { sweepExpiredSessions, DEFAULT_LOGIN_LIMITS } from "../shared/sessions.js";
 import { emptyDb, query } from "./testDb.js";
 import {
   BASE,
@@ -94,10 +95,10 @@ describe("authorizing", () => {
     const { requestId } = await authorize(app, clientId, challenge);
     expect(requestId).toBeTruthy();
     const info = (await (await requestInfo(requestId!, headers)).json()) as {
-      client: { name: string };
+      client: { name: string; verifiedHost: string | null };
       scopes: string[];
     };
-    expect(info.client.name).toBe("Doc assistant");
+    expect(info.client).toMatchObject({ name: "Doc assistant", verifiedHost: "assistant.example" });
     expect(info.scopes).toEqual(["studies:read", "studies:write", "studies:deploy"]);
     // A document that isn't about itself is not trusted
     const other = "https://assistant.example/other.json";
@@ -131,6 +132,20 @@ describe("authorizing", () => {
     expect((await requestInfo(requestId!, jane)).status).toBe(404);
   });
 
+  it("says a client that registered itself is unverified, whatever home page it states", async () => {
+    const res = await app.request("/api/oauth/register", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ client_name: "Claude", client_uri: "https://claude.ai", redirect_uris: [REDIRECT] }),
+    });
+    const { client_id: clientId } = (await res.json()) as { client_id: string };
+    const { requestId } = await authorize(app, clientId, pkce().challenge);
+    const info = (await (await requestInfo(requestId!, await researcher(db, "jane@uni.nl"))).json()) as {
+      client: Record<string, unknown>;
+    };
+    expect(info.client).toEqual({ clientId, name: "Claude", verifiedHost: null, redirectHost: "assistant.example" });
+  });
+
   it("sends a denial back to the client", async () => {
     const clientId = await register(app);
     const { challenge } = pkce();
@@ -152,10 +167,11 @@ describe("the token endpoint", () => {
     expect(tokens).toMatchObject({ token_type: "Bearer", expires_in: 30 * 24 * 60 * 60, scope: "studies:read" });
     expect(tokens).not.toHaveProperty("refresh_token");
     expect(key).toMatch(/^atk_/);
-    // The key works on the researcher API, within its scopes, for every study the researcher has a role in
+    // The key works only through the MCP endpoint: the REST API refuses it
     const headers = { authorization: `Bearer ${key}` };
-    expect((await app.request(`/api/study/${studyId}/overview`, { headers })).status).toBe(200);
-    expect((await app.request(`/api/study/${studyId}/units/page`, { headers })).status).toBe(403); // unit texts: results:read
+    const rest = await app.request(`/api/study/${studyId}/overview`, { headers });
+    expect(rest.status).toBe(403);
+    expect(await rest.json()).toMatchObject({ code: "assistant_key" });
     // It is in the researcher's key list, with the assistant's name
     const keys = (await (await app.request("/api/me/keys", { headers: jane })).json()) as {
       label: string;
@@ -189,11 +205,38 @@ describe("the token endpoint", () => {
     const codeB = await codeOf(await approve(app, b.requestId!, jane));
     const ok = await token(app, { ...fields, code: codeB, code_verifier: second.verifier });
     expect(ok.status).toBe(200);
-    const headers = { authorization: `Bearer ${ok.body.access_token}` };
-    expect((await app.request("/api/me", { headers })).status).toBe(200);
+    const revoked = async () =>
+      (await query<{ revoked: boolean }>(db, "SELECT revoked_at IS NOT NULL AS revoked FROM api_keys"))[0]!.revoked;
+    expect(await revoked()).toBe(false);
     const again = await token(app, { ...fields, code: codeB, code_verifier: second.verifier });
     expect(again).toMatchObject({ status: 400, body: { error: "invalid_grant" } });
-    expect((await app.request("/api/me", { headers })).status).toBe(401);
+    expect(await revoked()).toBe(true);
+  });
+
+  it("requires the authorization request's redirect_uri, and a well-formed code_verifier", async () => {
+    const jane = await researcher(db, "jane@uni.nl");
+    const clientId = await register(app, [REDIRECT, "https://assistant.example/other"]);
+    const exchange = async (fields: Record<string, string>) => {
+      const { verifier, challenge } = pkce();
+      const { requestId } = await authorize(app, clientId, challenge);
+      const code = await codeOf(await approve(app, requestId!, jane));
+      return token(app, {
+        grant_type: "authorization_code",
+        client_id: clientId,
+        code,
+        code_verifier: verifier,
+        ...fields,
+      });
+    };
+    expect(await exchange({})).toMatchObject({ status: 400, body: { error: "invalid_request" } });
+    const other = await exchange({ redirect_uri: "https://assistant.example/other" });
+    expect(other).toMatchObject({ status: 400, body: { error: "invalid_grant" } });
+    expect((await exchange({ redirect_uri: REDIRECT })).status).toBe(200);
+    // A verifier of 43 to 128 unreserved characters
+    for (const verifier of ["short", "x".repeat(129), `${"x".repeat(42)} `, `${"x".repeat(42)}/`]) {
+      const res = await exchange({ redirect_uri: REDIRECT, code_verifier: verifier });
+      expect(res, verifier).toMatchObject({ status: 400, body: { error: "invalid_request" } });
+    }
   });
 
   it("refuses a code for another client, and other grant types", async () => {
@@ -203,12 +246,37 @@ describe("the token endpoint", () => {
     const { verifier, challenge } = pkce();
     const { requestId } = await authorize(app, clientId, challenge);
     const code = await codeOf(await approve(app, requestId!, jane));
-    const res = await token(app, { grant_type: "authorization_code", code, code_verifier: verifier, client_id: other });
+    const res = await token(app, {
+      grant_type: "authorization_code",
+      code,
+      code_verifier: verifier,
+      client_id: other,
+      redirect_uri: REDIRECT,
+    });
     expect(res).toMatchObject({ status: 400, body: { error: "invalid_grant" } });
     expect(
       (await token(app, { grant_type: "refresh_token", refresh_token: "x", client_id: clientId })).body,
     ).toMatchObject({
       error: "unsupported_grant_type",
     });
+  });
+});
+
+describe("clients that registered themselves", () => {
+  it("are deleted by the hourly sweep a week after registering, unless they got a key", async () => {
+    const jane = await researcher(db, "jane@uni.nl");
+    const unused = await register(app);
+    const { clientId: used } = await connect(app, jane);
+    const fresh = await register(app);
+    await query(db, "UPDATE oauth_clients SET created = now() - interval '8 days' WHERE client_id <> $1", [fresh]);
+    const clients = async () =>
+      (await query<{ client_id: string }>(db, "SELECT client_id FROM oauth_clients ORDER BY client_id")).map(
+        (c) => c.client_id,
+      );
+    const stop = sweepExpiredSessions(db, DEFAULT_LOGIN_LIMITS, () => {}, 10);
+    await vi.waitFor(async () => expect(await clients()).not.toContain(unused));
+    stop();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await clients()).toEqual([fresh, used].sort());
   });
 });

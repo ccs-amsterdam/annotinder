@@ -198,6 +198,24 @@ describe("results export", () => {
     for (const c of coders) expect(Object.keys(c).sort()).toEqual(["coder", "created", "kind", "pseudonym"]);
   });
 
+  it("has the address a session signed in with only with the details", async () => {
+    const study = await example("swipe-sentiment");
+    // The deployed design has its coders sign in
+    await db.execute(
+      sql`UPDATE design_versions SET session = jsonb_set(session, '{invite,link}', '"login"') WHERE study_id = ${study}`,
+    );
+    await db.execute(
+      sql`UPDATE coder_sessions SET email = 'anna@uni.nl' WHERE id = (SELECT min(id) FROM coder_sessions WHERE study_id = ${study})`,
+    );
+    const emails = (lines: unknown[]) => lines.map((s) => (s as { email?: string }).email).filter(Boolean);
+    expect(emails((await download((await exportOf(study)).url)).lines("sessions.jsonl"))).toEqual(["anna@uni.nl"]);
+    const { key } = await ensureResultsExport(db, files, study, { details: false });
+    const res = await app.request(`/api/files/${fileToken(secret, key, "x.zip", Date.now() + 60_000)}`);
+    const sessions = strFromU8(unzipSync(new Uint8Array(await res.arrayBuffer()))["sessions.jsonl"]);
+    expect(sessions).not.toContain("anna@uni.nl");
+    expect(sessions).not.toContain('"email"');
+  });
+
   it("the deletion log keeps the coder's id, and their participant id or only its hash as chosen", async () => {
     const study = await example("swipe-sentiment");
     const sessions = await rows<{ id: number }>(

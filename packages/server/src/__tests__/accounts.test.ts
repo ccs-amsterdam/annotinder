@@ -85,7 +85,8 @@ describe("account roles", () => {
 
   it("a user asks to become a researcher; an admin approves", async () => {
     const admin = await adminSession("boss@uni.nl");
-    const user = await keyFor("student@gmail.com", "user");
+    await keyFor("student@gmail.com", "user");
+    const user = await sessionFor("student@gmail.com");
     const asked = await call(user, "requestResearcher", {}, { message: "PhD at UvA" });
     expect(asked.data).toMatchObject({ role: "user", researcherRequest: { at: expect.any(Date) } });
     const requests = (await call(admin, "listResearcherRequests")).data;
@@ -102,8 +103,8 @@ describe("account roles", () => {
       {},
       { ...(await call(admin, "getSettings")).data, registration: { open: false, requests: false } },
     );
-    const other = await keyFor("other@gmail.com", "user");
-    expect((await call(other, "requestResearcher", {}, {})).status).toBe(403);
+    await keyFor("other@gmail.com", "user");
+    expect((await call(await sessionFor("other@gmail.com"), "requestResearcher", {}, {})).status).toBe(403);
   });
 
   it("invites by email: a shadow user until its first login, withdrawn while unclaimed", async () => {

@@ -113,7 +113,7 @@ function downloadTables(
   const labels = withLabels ? new Labels(designVersions, liveDesignVersionId) : undefined;
   const tables: [string, Table][] = [
     ["annotations", annotationsTable(annotations, raw.sessions, order, labels, nested, numberOf, numeric)],
-    ["sessions", codersTable(raw.sessions, order, labels, nested, numeric)],
+    ["sessions", codersTable(raw.sessions, order, labels, nested, numeric, details)],
     ["coders", coderListTable(raw.coders, details)],
     ["units", unitsTable(raw.units, annotations, raw.sets)],
     ["variables", variablesTable(designVersions, numberOf)],

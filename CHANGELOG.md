@@ -61,6 +61,18 @@ API keys have scopes, and deploy checks are data:
   never by name), and a deploy's `warnings` are such issues too, no longer
   texts. `assignment_invalid` and `undeclared_fields` as codes of a refused
   deploy are gone (`undeclared_fields` is an issue's code now).
+- **API keys don't manage access**: changing a study's users (`PUT
+  /study/:id/users`, also READ and WRITE), listing one's keys (`GET
+  /me/keys`) and asking to become a researcher answer a key 403
+  `not_with_api_key`. A preview needs `results:read`, and setting a study's
+  `redirectUrls` needs `studies:deploy`. An AI assistant's key (made
+  through OAuth) works only through `/api/mcp`: 403 `assistant_key`
+  elsewhere.
+- **OAuth token requests** need the authorization request's `redirect_uri`
+  and a well-formed `code_verifier` (400 `invalid_request`). The consent
+  page shows who vouches for an assistant (its metadata document's host, or
+  "unverified"), no longer the home page it states (`OAuthClientInfo.uri`
+  is now `verifiedHost`).
 
 ### For researchers
 
@@ -204,7 +216,17 @@ API keys have scopes, and deploy checks are data:
   last sensitive action (`AUTH_STEP_UP_IDLE`). A step-up login now always
   asks the provider for a new login (`max_age=0`, `prompt=login`).
 - New endpoint `POST /api/auth/activity`: the client reports that the user
-  is at work (`docs/api/researcher.md`).
+  is at work (`docs/api/researcher.md`). It and `POST /api/auth/logout` are
+  rate-limited as the researcher API, per address.
+- The session check takes a new email address from the provider only when
+  the provider confirms it; coders sign in only with a confirmed address
+  (unless `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION`).
+- AI assistants' client metadata documents are fetched from public addresses
+  only, also when written in IPv6 forms (mapped, NAT64, 6to4), checked at
+  the connection itself. Assistants that registered themselves and got no
+  key within a week are deleted.
+- A results download without coders' details has no email addresses in
+  `sessions.jsonl` / `sessions.csv` either.
 - `POST /api/auth/logout` answers `200 { redirect: string | null }` instead
   of 204: where the browser goes to end the provider's session, or null.
 - Images are no longer tagged with each commit, only with releases and

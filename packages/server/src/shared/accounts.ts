@@ -248,8 +248,10 @@ export async function loginUser(db: Db, login: LoginIdentity, admins: readonly s
 /**
  * What the session check heard from the provider (shared/sessionTokens.ts):
  * the user's current email address, whether it confirmed it, and their
- * name. A new address claims its shadow user as at a login, when it may
- * (`claim`: confirmed, or `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION`). An
+ * name. A new address replaces the stored one and claims its shadow user
+ * as at a login only when it may (`claim`: confirmed, or
+ * `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION`); an unconfirmed new address
+ * leaves the stored one and its confirmation as they were. The stored
  * address the provider no longer confirms doesn't end the session; it
  * stops roles that need a verified address, and the next login.
  */
@@ -262,9 +264,12 @@ export async function updateProfile(
   const email = profile.email.trim().toLowerCase();
   await db.transaction(async (tx) => {
     if (claim) await claimShadowUser(tx, userId, email);
+    const address = claim
+      ? { email, emailVerified: profile.emailVerified }
+      : { emailVerified: sql<boolean>`${users.emailVerified} AND ${users.email} <> ${email}` };
     await tx
       .update(users)
-      .set({ email, emailVerified: profile.emailVerified, name: profile.name })
+      .set({ ...address, name: profile.name })
       .where(eq(users.id, userId));
   });
 }
@@ -432,6 +437,8 @@ export async function revokeApiKey(db: Db, userId: number, id: number): Promise<
 export interface KeyUser extends User {
   keyId: number;
   scopes: ApiScope[];
+  /** The key was made for an AI assistant (OAuth): it works only through the MCP endpoint. */
+  assistant: boolean;
   client: string | null;
 }
 
@@ -457,7 +464,7 @@ export async function userForKey(db: Db, key: string): Promise<KeyUser | null> {
     .returning({ ...userFields, keyId: apiKeys.id, scopes: apiKeys.scopes, clientId: apiKeys.clientId });
   if (!row) return null;
   const { clientId, ...user } = row;
-  return { ...user, client: clientId ? await clientName(db, clientId) : null };
+  return { ...user, assistant: clientId !== null, client: clientId ? await clientName(db, clientId) : null };
 }
 
 /** Revokes a key whatever its user (a reused OAuth code, oauth.ts). */

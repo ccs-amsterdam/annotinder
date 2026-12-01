@@ -3,7 +3,7 @@ import { ConfirmDeletionSchema, StudyWriteSchema } from "@annotinder/contracts";
 import { and, eq } from "drizzle-orm";
 import { studies } from "../db/schema/index.js";
 import type { Server, Env } from "../context.js";
-import { requireSensitive, requireStudyUser } from "./auth.js";
+import { checkScope, requireSensitive, requireStudyUser } from "./auth.js";
 import { forgetDeletedStudy, toStudyResponse } from "../shared/studies.js";
 import { HttpError } from "../shared/http.js";
 import { parseJson } from "../shared/request.js";
@@ -25,6 +25,8 @@ export function study(server: Server): Hono<Env> {
     const body = await parseJson(c, StudyWriteSchema);
 
     const { name, archived, reopenMinutes, redirectUrls } = body;
+    // Where coders go at the end, with their $session values (who they are): as deploying, for an API key
+    if (redirectUrls) checkScope(c.get("researcher"), "studies:deploy");
     const studyId = c.get("studyId");
     const [row] = await db
       .update(studies)

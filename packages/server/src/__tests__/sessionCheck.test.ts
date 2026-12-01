@@ -110,7 +110,7 @@ describe("the session check", () => {
     const { session } = await logIn();
     expect(await me(session)).toMatchObject({ email: "jane@uni.nl", name: "Jane", accountUrl: `${ISSUER}/account` });
     const [before] = await query<{ auth_time: Date; mfa: boolean }>(db, "SELECT auth_time, mfa FROM sessions");
-    issuer.updateProfile("user-1", { email: "Jane@New.org", name: "Jane Doe", email_verified: false });
+    issuer.updateProfile("user-1", { email: "Jane@New.org", name: "Jane Doe" });
     await checkedAgo(10);
     // Refreshed ID tokens may lack the second factor (amr): the session's login stays as it was
     expect(await me(session)).toMatchObject({
@@ -121,7 +121,32 @@ describe("the session check", () => {
     });
     expect(await query(db, "SELECT auth_time, mfa FROM sessions")).toEqual([before]);
     // An address the provider no longer confirms: recorded; the next login is refused, this session goes on
-    expect(await query(db, "SELECT email_verified FROM users")).toEqual([{ email_verified: false }]);
+    issuer.updateProfile("user-1", { email_verified: false });
+    await checkedAgo(10);
+    await me(session);
+    expect(await query(db, "SELECT email, email_verified FROM users")).toEqual([
+      { email: "jane@new.org", email_verified: false },
+    ]);
+  });
+
+  it("keeps the stored address when the provider sends a new one it didn't confirm", async () => {
+    const { session } = await logIn();
+    await query(db, "INSERT INTO users (email) VALUES ('mallory@uni.nl')");
+    await query(
+      db,
+      "INSERT INTO roles (role, user_id) SELECT 'researcher', id FROM users WHERE email = 'mallory@uni.nl'",
+    );
+    issuer.updateProfile("user-1", { email: "mallory@uni.nl", name: "Jane Doe", email_verified: false });
+    await checkedAgo(10);
+    expect(await me(session)).toMatchObject({ email: "jane@uni.nl", name: "Jane Doe" });
+    expect(await query(db, "SELECT email, email_verified FROM users ORDER BY id")).toEqual([
+      { email: "jane@uni.nl", email_verified: true },
+      { email: "mallory@uni.nl", email_verified: null },
+    ]);
+    // The invitation to the unconfirmed address stays unclaimed
+    expect(
+      await query(db, "SELECT u.email FROM users u JOIN roles r ON r.user_id = u.id WHERE r.role = 'researcher'"),
+    ).toEqual([{ email: "mallory@uni.nl" }]);
   });
 
   it("a new address claims its invitations, as at a login", async () => {

@@ -16,11 +16,16 @@ export const OAUTH_OPT_IN_SCOPES: readonly ApiScope[] = ["studies:deploy"];
 /** How long a connection lasts, in days: then the researcher connects again (there are no refresh tokens). */
 export const OAUTH_LIFETIMES = [30, 90] as const;
 
-/** A client as the consent page shows it: its own name and home page (as it states them). */
+/**
+ * A client as the consent page shows it. Its name is as it states it, so
+ * what tells who it is: `verifiedHost`, the host of its client id (a client
+ * metadata document, served from that host); null for a client that
+ * registered itself (dynamic registration), which is unverified.
+ */
 export const OAuthClientInfoSchema = z.object({
   clientId: z.string(),
   name: z.string(),
-  uri: z.string().nullable(),
+  verifiedHost: z.string().nullable(),
   /** Where the browser goes back to afterwards (its host, to show). */
   redirectHost: z.string(),
 });
