@@ -33,6 +33,7 @@ import { results } from "./researcher/results.js";
 import { sets } from "./researcher/sets.js";
 import { study } from "./researcher/study.$id.js";
 import { studyUsers } from "./researcher/study.$id.users.js";
+import { studyKeys } from "./researcher/study.$id.keys.js";
 import { studies } from "./researcher/study.js";
 import { studyExports } from "./researcher/studyExport.js";
 import { unit } from "./researcher/units.$id.js";
@@ -305,6 +306,7 @@ function researcherRoutes(api: Hono<Env>, server: Server): void {
     studies,
     study,
     studyUsers,
+    studyKeys,
     designVersions,
     designVersion,
     units,

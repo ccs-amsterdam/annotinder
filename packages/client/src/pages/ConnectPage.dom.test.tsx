@@ -27,6 +27,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const STUDIES = [
+  { id: 7, name: "Pilot" },
+  { id: 8, name: "Main" },
+];
+
+/** A client with this authorization request and the researcher's studies. */
+const clientFor = (info: OAuthRequestInfo, approveOAuthRequest?: ResearcherApi["approveOAuthRequest"]) =>
+  ({
+    getOAuthRequest: async () => info,
+    listStudies: async () => STUDIES,
+    approveOAuthRequest,
+  }) as unknown as ResearcherApi;
+
 /** The page in a router (it links to the About page). */
 function renderPage(client: ResearcherApi, requestId = "r1") {
   const rootRoute = createRootRoute({ component: () => <ConnectPage client={client} requestId={requestId} /> });
@@ -39,7 +52,7 @@ describe("the consent page", () => {
     const approveOAuthRequest = vi.fn<(id: string, body: OAuthApprove) => Promise<OAuthRedirect>>(async () => ({
       redirectTo: "https://claude.ai/cb?code=x",
     }));
-    const client = { getOAuthRequest: async () => REQUEST, approveOAuthRequest } as unknown as ResearcherApi;
+    const client = clientFor(REQUEST, approveOAuthRequest);
     renderPage(client);
     expect(await screen.findByText("Read studies")).toBeTruthy();
     // Writing wasn't asked for: not offered
@@ -56,7 +69,7 @@ describe("the consent page", () => {
       redirectTo: "https://claude.ai/cb?code=x",
     }));
     const asked = { ...REQUEST, scopes: ["studies:read", "studies:deploy"] } as OAuthRequestInfo;
-    const client = { getOAuthRequest: async () => asked, approveOAuthRequest } as unknown as ResearcherApi;
+    const client = clientFor(asked, approveOAuthRequest);
     renderPage(client);
     const boxes = (await screen.findAllByRole("checkbox")) as HTMLInputElement[];
     expect(boxes.map((b) => b.checked)).toEqual([true, false]);
@@ -70,16 +83,40 @@ describe("the consent page", () => {
     );
   });
 
+  it("offers reading data unticked, for studies that allow it, and a choice of studies", async () => {
+    const approveOAuthRequest = vi.fn<(id: string, body: OAuthApprove) => Promise<OAuthRedirect>>(async () => ({
+      redirectTo: "https://claude.ai/cb?code=x",
+    }));
+    const asked = { ...REQUEST, scopes: ["studies:read", "results:read"] } as OAuthRequestInfo;
+    renderPage(clientFor(asked, approveOAuthRequest));
+    const data = (await screen.findByText("Read data")).closest("label")!.querySelector("input")!;
+    expect(data.checked).toBe(false);
+    expect(screen.getByText(/Only in studies whose ADMIN allowed AI access to their data/)).toBeTruthy();
+    fireEvent.click(data);
+    fireEvent.click(screen.getByLabelText(/only these studies/));
+    // None chosen yet: nothing to allow
+    expect((screen.getByText("Allow").closest("button") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(await screen.findByLabelText("Pilot"));
+    fireEvent.click(screen.getByText("Allow"));
+    await waitFor(() =>
+      expect(approveOAuthRequest).toHaveBeenCalledWith("r1", {
+        scopes: ["studies:read", "results:read"],
+        studies: [7],
+        lifetimeDays: 30,
+      }),
+    );
+  });
+
   it("shows who vouches for the assistant, never what it says about itself, and where the browser returns", async () => {
     const registered: OAuthRequestInfo = {
       ...REQUEST,
       client: { clientId: "atclient_x", name: "Claude", verifiedHost: null, redirectHost: "evil.example" },
     };
-    renderPage({ getOAuthRequest: async () => registered } as unknown as ResearcherApi);
+    renderPage(clientFor(registered));
     expect(await screen.findByText("unverified (registered by itself)")).toBeTruthy();
     expect(screen.getByText("evil.example")).toBeTruthy();
     cleanup();
-    renderPage({ getOAuthRequest: async () => REQUEST } as unknown as ResearcherApi);
+    renderPage(clientFor(REQUEST));
     expect((await screen.findByText("Published by")).nextElementSibling?.textContent).toBe("claude.ai");
   });
 

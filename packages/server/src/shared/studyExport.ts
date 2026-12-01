@@ -289,8 +289,9 @@ export async function exportStudy(
       for (const { table } of EXPORTED) {
         for await (const page of pagesOf(tx, table, studyId, pageRows)) {
           for (const row of page) {
-            // The owner is this server's user: the importer becomes the owner
-            if (table === studies) row.owner_id = null;
+            // The owner is this server's user: the importer becomes the owner. So is who allowed
+            // AI access to the data: an import starts without it (the keys' scopes go along)
+            if (table === studies) row.owner_id = row.ai_results_consent_at = row.ai_results_consent_by = null;
             if (!signInRequired && table === coderSessions) row.email = null;
             // Who deployed: this server's users and keys (how stays)
             if (table === deploymentVersions) row.deployed_by = row.api_key_id = null;
@@ -682,6 +683,9 @@ function transform(
         public_id: newPublicId(),
         name: options.name ?? r.name,
         suspended_at: null,
+        // Given by a user of the server it came from
+        ai_results_consent_at: null,
+        ai_results_consent_by: null,
       };
     case "links":
       // Links are this server's: new secrets (and no coders yet, without them)

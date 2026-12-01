@@ -31,6 +31,8 @@ import type {
   DeleteCoders,
   StudyUser,
   StudyKey,
+  StudyKeySettings,
+  StudyKeySettingsWrite,
   StudyUserResponse,
   ResetAnnotations,
   UnitResponse,
@@ -66,6 +68,7 @@ const keys = {
   study: (id?: number) => ["admin", "study", id ?? "current"] as const,
   studyUsers: (id: number) => ["admin", "study", id, "users"] as const,
   studyKeys: (id: number) => ["admin", "study", id, "keys"] as const,
+  studyKeySettings: (id: number) => ["admin", "study", id, "key-settings"] as const,
   designVersions: (studyId?: number) => ["admin", "study", studyId ?? "current", "designVersions"] as const,
   designVersion: (studyId: number | undefined, id: number) =>
     ["admin", "study", studyId ?? "current", "designVersion", id] as const,
@@ -504,6 +507,28 @@ export function useStudyUsersQuery(client: ResearcherApi): UseQueryResult<StudyU
 export function useStudyKeysQuery(client: ResearcherApi): UseQueryResult<StudyKey[]> {
   const studyId = client.studyId!;
   return useQuery({ queryKey: keys.studyKeys(studyId), queryFn: () => client.listStudyKeys(studyId), retry: false });
+}
+
+/** ADMIN: what keys may do in the study, and whether MCP keys may read its data. */
+export function useStudyKeySettingsQuery(client: ResearcherApi): UseQueryResult<StudyKeySettings> {
+  const studyId = client.studyId!;
+  return useQuery({
+    queryKey: keys.studyKeySettings(studyId),
+    queryFn: () => client.getStudyKeySettings(studyId),
+    retry: false,
+  });
+}
+
+/** Changes what keys may do in the study (web session, ADMIN). */
+export function useStudyKeySettingsMutation(
+  client: ResearcherApi,
+): UseMutationResult<StudyKeySettings, Error, StudyKeySettingsWrite> {
+  const queryClient = useQueryClient();
+  const studyId = client.studyId!;
+  return useMutation({
+    mutationFn: (body: StudyKeySettingsWrite) => client.putStudyKeySettings(studyId, body),
+    onSuccess: (settings) => queryClient.setQueryData(keys.studyKeySettings(studyId), settings),
+  });
 }
 
 /** Replaces the study's users (the whole list). */

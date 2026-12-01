@@ -14,6 +14,7 @@ import { formatWhen } from "../../../admin/format";
 import { StudySettings } from "../StudySettings";
 import { ActivityChart } from "./ActivityChart";
 import { TeamSettings } from "./TeamSettings";
+import { KeySettings } from "./KeySettings";
 import { ExampleNotice } from "./ExampleNotice";
 
 type OverviewTarget = "Units" | "Links" | "Coders" | "Results";
@@ -141,12 +142,15 @@ function Fact({ label, value, onClick }: { label: string; value: string; onClick
   );
 }
 
-/** The study's Settings page: who has access, and the study's settings (name, sessions, archive, delete). */
+/** The study's Settings page: who has access, what keys may do, and the study's settings (name, sessions, archive, delete). */
 export function StudySettingsPage({ client, onDeleted }: { client: ResearcherApi; onDeleted?: () => void }) {
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4">
       <Card title="Who has access" subtitle="People who can see and work on this study">
         <TeamSettings client={client} />
+      </Card>
+      <Card title="API and MCP keys" subtitle="What scripts and AI applications may do in this study">
+        <KeySettings client={client} />
       </Card>
       <Card title="Settings">
         <StudySettings client={client} onDeleted={onDeleted} />

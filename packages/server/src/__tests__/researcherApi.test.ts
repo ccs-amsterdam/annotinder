@@ -196,7 +196,7 @@ describe("authentication", () => {
     expect(await query(db, "SELECT event, details FROM security_log ORDER BY id")).toEqual([
       {
         event: "api_key_created",
-        details: { keyId: created.data.id, label: "laptop", scopes: [...API_SCOPES], expiresAt: null },
+        details: { keyId: created.data.id, label: "laptop", scopes: [...API_SCOPES], studies: null, expiresAt: null },
       },
       { event: "api_key_revoked", details: { keyId: created.data.id, label: "laptop" } },
     ]);

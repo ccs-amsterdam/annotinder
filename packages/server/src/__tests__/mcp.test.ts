@@ -93,7 +93,7 @@ describe("connecting", () => {
     const deployer = await keyFor("jane@uni.nl", ["studies:read", "studies:deploy"]);
     const deploying = (await rpc(deployer, "tools/list")).body.result!.tools as { name: string }[];
     expect(deploying.map((t) => t.name).sort()).toEqual([...reading, "deploy_study", "pause_study"].sort());
-    // With results:read (a key made by hand: assistants can't get it), the coders by id
+    // With results:read, the coders by id (in studies that allow AI access to their data)
     const reader = await keyFor("jane@uni.nl", ["studies:read", "results:read"]);
     const results = (await rpc(reader, "tools/list")).body.result!.tools as { name: string }[];
     expect(results.map((t) => t.name).sort()).toEqual([...reading, "list_coders"].sort());
@@ -159,7 +159,7 @@ describe("the read tools", () => {
     const refused = await call(bob, "get_study_overview", { studyId });
     expect(refused.isError).toBe(true);
     expect(refused.content[0]!.text).toContain("Study not found");
-    // The internal calls authenticate with the assistant's key (and Bob's)
+    // The internal calls authenticate with the MCP key (and Bob's)
     expect(await query(db, "SELECT count(*)::int AS n FROM api_keys WHERE last_used IS NOT NULL")).toEqual([{ n: 2 }]);
   });
 
@@ -196,9 +196,21 @@ describe("the read tools", () => {
     sensitive.forEach(collect);
     expect(strings.size).toBeGreaterThan(10); // unit texts, link secrets, participant ids, ...
 
-    const { key } = await connect(app, jane);
+    const { key } = await connect(app, jane, ["studies:read", "results:read"]);
+    // Reading the study's data only once its ADMIN allowed AI access to it, also with a key made by hand
+    for (const k of [key, owner]) {
+      const refused = await call(k, "list_coders", { studyId });
+      expect(refused.isError).toBe(true);
+      expect(refused.content[0]!.text).toContain("hasn't allowed AI access to its data");
+    }
+    const consent = await app.request(`/api/study/${studyId}/key-settings`, {
+      method: "PUT",
+      headers: jane,
+      body: JSON.stringify({ aiResults: true, confirmed: true }),
+    });
+    expect(consent.status, await consent.clone().text()).toBe(200);
+    // Then still never coders' details (not even with coders:details), and no tool gives unit texts or answers
     const outputs = [
-      // A key made by hand with every scope, coders' details too: not through MCP
       await call(owner, "list_coders", { studyId }),
       await call(key, "list_studies"),
       await call(key, "get_study_overview", { studyId }),
@@ -502,14 +514,14 @@ describe("the deploy tools", () => {
     expect(refused.status).toBe(400);
     expect(await refused.json()).toMatchObject({ code: "confirm_required" });
     expect((await put({ designVersionId, active: false })).status).toBe(200);
-    // The assistant's key outside MCP: refused
+    // The MCP key outside MCP: refused
     const script = await app.request(`/api/study/${studyId}/deployment`, {
       method: "PUT",
       headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
       body: JSON.stringify({ designVersionId: versions.at(-1)!.id }),
     });
     expect(script.status).toBe(403);
-    expect(await script.json()).toMatchObject({ code: "assistant_key" });
+    expect(await script.json()).toMatchObject({ code: "mcp_key" });
   });
 });
 

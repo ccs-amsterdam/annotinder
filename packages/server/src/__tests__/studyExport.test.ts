@@ -205,11 +205,32 @@ describe("study exports", { timeout: 60_000 }, () => {
     expect(copy.links.map((l) => l.uses)).toEqual(before.links.map(() => 0));
   });
 
+  it("takes the scopes keys may use along, but not the AI access to the data a user here allowed", async () => {
+    const studyId = await exampleStudy();
+    const settings = { keyScopes: ["studies:read", "results:read"], aiResults: true, confirmed: true };
+    const put = await call(`/api/study/${studyId}/key-settings`, { method: "PUT", body: JSON.stringify(settings) });
+    expect((await put.json()) as object).toMatchObject({ aiResults: { by: "r@uni.nl" } });
+    const bytes = await exported(studyId);
+    const [study] = rowsOf(unpacked(bytes).rows, "studies");
+    expect(study).toMatchObject({ key_scopes: settings.keyScopes, ai_results_consent_at: null });
+    expect(study!.ai_results_consent_by).toBeNull();
+    const res = await imported(bytes);
+    expect(res.status, await res.clone().text()).toBe(201);
+    const { id } = StudyResponseSchema.parse(await res.json());
+    expect(await json(`/api/study/${id}/key-settings`)).toEqual({ keyScopes: settings.keyScopes, aiResults: null });
+  });
+
   it("an export from an earlier migration is migrated on import", async () => {
     const { manifest, rows } = unpacked(await exported(await exampleStudy()));
     // As if exported before coders had names and pseudonyms (0002): the migrations after it run on its rows
-    expect((manifest.migration as { idx: number }).idx).toBe(6);
+    expect((manifest.migration as { idx: number }).idx).toBe(7);
     const older = rows.map(({ table, row }, i) => {
+      // Before keys had limits in a study (0007)
+      if (table === "studies") {
+        const { key_scopes, ai_results_consent_at, ai_results_consent_by, ...rest } = row;
+        void [key_scopes, ai_results_consent_at, ai_results_consent_by];
+        return { table, row: rest };
+      }
       // Before who deployed was recorded (0005)
       if (table === "deployment_versions") {
         const { deployed_by, deployed_via, api_key_id, ...rest } = row;

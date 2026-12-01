@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { Server, Env } from "../context.js";
 import { requireResearcher, requireSensitive, requireStudyUser } from "./auth.js";
-import { checkStudyLimit } from "./study.js";
+import { checkNewStudy } from "./study.js";
 import { toStudyResponse } from "../shared/studies.js";
 import { exportStudy, importStudy } from "../shared/studyExport.js";
 import { securityLog } from "../shared/securityLog.js";
@@ -16,7 +16,7 @@ export function studyExports(server: Server): Hono<Env> {
 
   app.post("/study/import", requireResearcher(server, { role: "researcher", scope: "studies:write" }), async (c) => {
     const researcher = c.get("researcher");
-    await checkStudyLimit(db, researcher.userId);
+    await checkNewStudy(db, researcher);
     const bytes = Buffer.from(await c.req.arrayBuffer());
     const study = await db.transaction((tx) =>
       importStudy(tx, bytes, {

@@ -43,3 +43,14 @@ Agree who edits when, and leave deploying to one person.
 
 Scripts use an API key that acts as you, with your roles. See
 [Scripts and the researcher API](researcher-api.md).
+
+## API and MCP keys
+
+Admins see the keys that reach the study under **Settings** → **API and
+MCP keys**, and choose what keys may do there at most (whatever a key
+itself allows). AI assistants (MCP keys) can't read the study's data
+(units, answers, coders by id and pseudonym) until an admin allows it
+there, by confirming that the data is suitable to be seen by an AI
+assistant and that this is allowed for it. The page shows who allowed it
+and when; **Turn off** takes it back. What an assistant reads goes to its
+AI provider.
