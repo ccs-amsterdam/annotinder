@@ -7,6 +7,7 @@ import { query } from "./testDb.js";
 import {
   CODER_LOGIN,
   addCoders,
+  linksByName,
   coder,
   codersInvite,
   createSet,
@@ -73,7 +74,7 @@ describe("a crowd's coders, where the owner's plan doesn't let them sign in", ()
   });
 
   it("a coder id that started elsewhere isn't offered to log in here", async () => {
-    await redeploy({}, [crowd(undefined, { coderParam: { param: "pid" } })]);
+    await redeploy({}, [crowd(undefined, { participantParam: { param: "pid" } })]);
     expect((await session("first", { params: "pid=P1" })).status).toBe(200);
     const elsewhere = await session("second", { params: "pid=P1" });
     expect(elsewhere).toMatchObject({ status: 409, body: { code: "coder_has_session", canLogIn: false } });
@@ -114,7 +115,7 @@ describe("a crowd's coders, where the owner's plan lets them sign in", () => {
 
   it("a coder id that started elsewhere is offered to log in here", async () => {
     await ownedBy("owner@example.org", { crowdSignIn: true });
-    await redeploy({}, [crowd(undefined, { coderParam: { param: "pid" } })]);
+    await redeploy({}, [crowd(undefined, { participantParam: { param: "pid" } })]);
     await session("first", { params: "pid=P1" });
     const elsewhere = await session("second", { params: "pid=P1" });
     expect(elsewhere).toMatchObject({ status: 409, body: { code: "coder_has_session", canLogIn: true } });
@@ -176,16 +177,10 @@ describe("a crowd's coders, where the owner's plan lets them sign in", () => {
 
 describe("expert coders", () => {
   beforeEach(async () => {
-    await addCoders([{ coder: "anna", email: "anna@uni.nl" }]);
+    await addCoders([{ name: "anna", email: "anna@uni.nl" }]);
     await createSet("anna", ["unit-1"], "coder_set");
   });
-  const annaLink = async () =>
-    (
-      await query<{ secret: string }>(
-        db,
-        "SELECT secret FROM links WHERE retired_at IS NULL AND params->>'coder' = 'anna'",
-      )
-    )[0]!.secret;
+  const annaLink = async () => (await linksByName()).anna!;
   const onLink = async (device: string, secret: string, signIn = false) => {
     const headers = { "x-link-secret": secret, ...(signIn ? { "x-use-login": "1" } : {}) };
     return (await (await send(device, "/session", {}, headers)).json()) as Session;
@@ -223,7 +218,7 @@ describe("expert coders", () => {
 
 describe("a coder whose login ends while coding", () => {
   beforeEach(async () => {
-    await addCoders([{ coder: "anna", email: "anna@uni.nl" }]);
+    await addCoders([{ name: "anna", email: "anna@uni.nl" }]);
     await createSet("anna", ["unit-1"], "coder_set");
   });
 

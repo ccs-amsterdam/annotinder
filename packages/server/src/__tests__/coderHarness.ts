@@ -1,5 +1,6 @@
 import { beforeEach, expect } from "vitest";
 import type {
+  CoderResponse,
   CoderUnitResponse,
   DeploymentResponse,
   Limits,
@@ -290,10 +291,10 @@ export async function draftUnit(id: number): Promise<{ externalId: string; data:
   return row!;
 }
 
-/** Makes expert coders of study 1 (those there already stay as they are); `email`: what they sign in with. */
-export async function addCoders(coders: (string | { coder: string; email?: string })[]): Promise<void> {
-  const known = new Set(((await listOf("coders")) as { coder: string }[]).map((c) => c.coder));
-  const fresh = coders.map((c) => (typeof c === "string" ? { coder: c } : c)).filter((c) => !known.has(c.coder));
+/** Makes expert coders of study 1 by name (those there already stay as they are); `email`: what they sign in with. */
+export async function addCoders(coders: (string | { name: string; email?: string })[]): Promise<void> {
+  const known = await coderIds();
+  const fresh = coders.map((c) => (typeof c === "string" ? { name: c } : c)).filter((c) => !(c.name in known));
   if (fresh.length === 0) return;
   const res = await server.request("/api/study/1/coders", {
     method: "POST",
@@ -303,22 +304,56 @@ export async function addCoders(coders: (string | { coder: string; email?: strin
   expect(res.status, await res.clone().text()).toBe(201);
 }
 
+/** Study 1's coders with their details (names, email addresses, participant ids). */
+export async function codersWithDetails(): Promise<CoderResponse[]> {
+  const res = await server.request("/api/study/1/coders?details=true", { headers: adminHeaders });
+  return ((await res.json()) as { coders: CoderResponse[] }).coders;
+}
+
+/** Study 1's expert coders' ids, by name. */
+export async function coderIds(): Promise<Record<string, string>> {
+  const all = await codersWithDetails();
+  return Object.fromEntries(all.flatMap((c) => (c.name ? [[c.name, c.coder]] : [])));
+}
+
+/** The id of study 1's expert coder with this name. */
+export async function coderId(name: string): Promise<string> {
+  const id = (await coderIds())[name];
+  if (id === undefined) throw new Error(`No coder named ${name}`);
+  return id;
+}
+
+/** Study 1's coders' names (expert coders) or participant ids (a crowd's), by id. */
+export async function coderNames(): Promise<Record<string, string | null>> {
+  return Object.fromEntries((await codersWithDetails()).map((c) => [c.coder, c.name ?? c.participantId ?? null]));
+}
+
+/** The secrets of the links per coder, by the coder's name. */
+export async function linksByName(): Promise<Record<string, string>> {
+  const names = await coderNames();
+  return Object.fromEntries(
+    (await links()).filter((l) => !l.retiredAt).map((l) => [names[l.params.coder!] ?? l.params.coder, l.secret]),
+  );
+}
+
 /**
  * Adds a set to a column with a role, replacing a set of that name. Returns
- * its unit ids. A set of `coder_set` is a coder's: made an expert coder first.
+ * its unit ids. A set of `coder_set` is a coder's, by name: made an expert
+ * coder first, and named by their id.
  */
 export async function createSet(name: string, externalIds: string[], group: string) {
   if (group === "coder_set") await addCoders([name]);
+  const setName = group === "coder_set" ? await coderId(name) : name;
   const ids = await Promise.all(externalIds.map(async (e) => (await unitByExternalId(e)).id));
   const groups = (await (await server.request("/api/study/1/sets", { headers: adminHeaders })).json()) as {
     name: string;
     sets: { name: string }[];
   }[];
-  const sets = (groups.find((g) => g.name === group)?.sets ?? []).filter((s) => s.name !== name);
+  const sets = (groups.find((g) => g.name === group)?.sets ?? []).filter((s) => s.name !== setName);
   const res = await server.request(`/api/study/1/sets/${group}`, {
     method: "PUT",
     headers: adminHeaders,
-    body: JSON.stringify({ sets: [...sets, { name, unitIds: ids }] }),
+    body: JSON.stringify({ sets: [...sets, { name: setName, unitIds: ids }] }),
   });
   expect(res.status, await res.clone().text()).toBe(200);
   return ids;

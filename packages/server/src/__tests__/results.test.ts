@@ -27,6 +27,13 @@ beforeEach(async () => {
   app = createApp(db, { devMode: true });
 });
 
+/** The study's coders' names, by id. */
+async function coderNames(study: number): Promise<Record<string, string>> {
+  const res = await app.request(`/api/study/${study}/coders?details=true`, { headers });
+  const { coders } = (await res.json()) as { coders: { coder: string; name: string }[] };
+  return Object.fromEntries(coders.map((c) => [c.coder, c.name]));
+}
+
 async function example(id: string): Promise<number> {
   const res = await app.request("/api/study/from-example", {
     method: "POST",
@@ -70,7 +77,12 @@ describe("results", () => {
     const [sentiment] = (await agreement(study)).questions;
     expect(sentiment).toMatchObject({ question: "sentiment", metric: "nominal", units: 5 });
     expect(sentiment.alpha).toBeCloseTo(0.611, 3);
-    expect(sentiment.coders.map((c) => c.coder)).toEqual(["Example coder 1", "Example coder 2", "Example coder 3"]);
+    const names = await coderNames(study);
+    expect(sentiment.coders.map((c) => names[c.coder!]).sort()).toEqual([
+      "Example coder 1",
+      "Example coder 2",
+      "Example coder 3",
+    ]);
     // Survey questions (outside loops) have none
     expect((await agreement(await example("simple-survey"))).questions).toEqual([]);
   });
@@ -97,7 +109,12 @@ describe("results", () => {
 
     const unit = await get(`/study/${study}/results/units/${units[0].unitId}`, ResultsUnitSchema);
     expect(unit.externalId).toBe(units[0].externalId);
-    expect(unit.answers.map((a) => a.coder).sort()).toEqual(["Example coder 1", "Example coder 2", "Example coder 3"]);
+    const names = await coderNames(study);
+    expect(unit.answers.map((a) => names[a.coder!]).sort()).toEqual([
+      "Example coder 1",
+      "Example coder 2",
+      "Example coder 3",
+    ]);
     expect(unit.versions).toHaveLength(1);
     expect(unit.versions[0].data).toHaveProperty("headline");
     const other = await example("actor-spans");
@@ -113,7 +130,8 @@ describe("results", () => {
   it("list per coder id the units they answered (kept with them when redistributing) and were only sent", async () => {
     const study = await example("swipe-sentiment");
     const { coders } = await get(`/study/${study}/coders/units`, CoderUnitsSchema);
-    expect(coders.map((c) => c.coder)).toEqual(["Example coder 1", "Example coder 2", "Example coder 3"]);
+    const names = await coderNames(study);
+    expect(coders.map((c) => names[c.coder]).sort()).toEqual(["Example coder 1", "Example coder 2", "Example coder 3"]);
     expect(coders.every((c) => c.coded.length === 10 && c.served.length === 0)).toBe(true);
   });
 

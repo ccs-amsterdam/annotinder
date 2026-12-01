@@ -167,8 +167,8 @@ export class DeploymentRuntime {
   }
 
   /**
-   * A pick-your-name link's names: the coders (`coder_set`), and which
-   * are taken (where a name is the first device's that picks it).
+   * A pick-your-name link's names: the names of the coders (`coder_set`),
+   * A to Z, and which are taken (where a name is the first device's that picks it).
    */
   async pickNames(): Promise<PickNamesResponse> {
     const invite = runtimeInvite(this.sessionRules.item);
@@ -177,8 +177,10 @@ export class DeploymentRuntime {
     const taken = new Set<string>();
     if ((invite.nameDevices ?? "first") === "first")
       for (const coder of await this.store.listCoders()) if (coder.session.coder) taken.add(coder.session.coder);
-    const names = this.deployed.groups.get(CODER_SET) ?? [];
-    return { names: names.map((name) => ({ name, taken: taken.has(name) })) };
+    const ids = this.deployed.groups.get(CODER_SET) ?? [];
+    const names = await this.store.coderNames(ids);
+    const picks = ids.flatMap((id) => (names.has(id) ? [{ name: names.get(id)!, taken: taken.has(id) }] : []));
+    return { names: picks.sort((a, b) => a.name.localeCompare(b.name)) };
   }
 
   /** Whether the deployed design invites a crowd (the study's kind of coders, fixed by its first deploy). */
@@ -191,10 +193,10 @@ export class DeploymentRuntime {
     return loginRequired(this.sessionRules.item);
   }
 
-  /** The URL parameter with a crowd's coder id, if any: part of a device's session key. */
-  get coderParam(): string | null {
+  /** The URL parameter with a crowd's participant id, if any: part of a device's session key. */
+  get participantParam(): string | null {
     const invite = runtimeInvite(this.sessionRules.item);
-    return invite.mode === "crowd" ? (invite.coderParam?.param ?? null) : null;
+    return invite.mode === "crowd" ? (invite.participantParam?.param ?? null) : null;
   }
 
   /**

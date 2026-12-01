@@ -1,6 +1,15 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
-import { openPglite } from "../db/index.js";
+import { migrationsFolder, openPglite } from "../db/index.js";
 import { query } from "./testDb.js";
+
+/** Runs a migration's statements (`migrations/<tag>.sql`). */
+async function migrate(db: PGlite, tag: string): Promise<void> {
+  const text = readFileSync(join(migrationsFolder, `${tag}.sql`), "utf8");
+  for (const statement of text.split("--> statement-breakpoint")) if (statement.trim()) await db.exec(statement);
+}
 
 describe("migrations", () => {
   it("apply to an empty database, once, with the seed rows", async () => {
@@ -100,7 +109,8 @@ describe("migrations", () => {
     await query(db, "INSERT INTO studies (name, public_id) VALUES ('s', 'abcdefghijkl')");
     await query(db, "INSERT INTO design_versions (study_id, items) VALUES (1, '[]')");
     await query(db, "INSERT INTO links (study_id, label, secret) VALUES (1, 'l', 'x')");
-    await query(db, "INSERT INTO coder_sessions (study_id, link_id) VALUES (1, 1)");
+    await query(db, "INSERT INTO coders (study_id, coder, kind, pseudonym) VALUES (1, 'c', 'crowd', 'p')");
+    await query(db, "INSERT INTO coder_sessions (study_id, link_id, coder) VALUES (1, 1, 'c')");
     await query(db, "INSERT INTO units (study_id, external_id) VALUES (1, 'u')");
     await query(db, "INSERT INTO unit_versions (study_id, unit_id, from_deploy) VALUES (1, 1, 1)");
     const insert = (unit: string, version: string) =>
@@ -112,6 +122,77 @@ describe("migrations", () => {
     await expect(insert("1", "NULL")).rejects.toThrow();
     await insert("1", "1");
     await insert("NULL", "NULL");
+    await db.close();
+  }, 30_000);
+
+  it("0003 gives coders random ids, pseudonyms, names and participant ids; designs get participantParam", async () => {
+    const db = await PGlite.create();
+    for (const tag of ["0000_init", "0001_seed", "0002_session_login_details"]) await migrate(db, tag);
+    const session = {
+      invite: { mode: "crowd", coderParam: { param: "PID" } },
+      end: { redirectUrl: "https://p.example/?id=$session.coder" },
+    };
+    const items = [
+      { type: "question", name: "q", variable: { type: "confirm", question: "Hi $session.coder_x $session.coder" } },
+    ];
+    await db.exec(`
+      INSERT INTO studies (name, public_id, coder_kind, redirect_urls) VALUES ('experts', 'aaaaaaaaaaaa', 'expert', '{}'),
+        ('crowd', 'bbbbbbbbbbbb', 'crowd', '{"done": "https://p.example/?id=$session.coder"}');
+      INSERT INTO design_versions (study_id, items, session) VALUES (1, '[]', '{"invite": {"mode": "coders", "link": "per_coder"}}'),
+        (2, '${JSON.stringify(items)}', '${JSON.stringify(session)}');
+      INSERT INTO links (study_id, label, secret) VALUES (1, 'l', 'x'), (2, 'l', 'y');
+      INSERT INTO coders (study_id, coder, kind, email) VALUES (1, 'Anna', 'expert', 'anna@uni.nl'), (1, 'bob', 'expert', NULL);
+      INSERT INTO coders (study_id, coder, kind) VALUES (2, 'P1', 'crowd');
+      INSERT INTO coder_sessions (study_id, link_id, coder, session) VALUES (1, 1, 'Anna', '{"coder": "Anna"}'),
+        (2, 2, 'P1', '{"coder": "P1"}'), (2, 2, NULL, '{}'), (2, 2, NULL, '{"source": "mail"}');
+    `);
+    await migrate(db, "0003_coder_ids");
+    const coders = (
+      await db.query<Record<string, string | null>>(
+        "SELECT study_id, coder, kind, name, email, participant_id, pseudonym FROM coders ORDER BY study_id, coder IN ('Anna', 'bob', 'P1') DESC, coder",
+      )
+    ).rows;
+    expect(coders.slice(0, 3).map((c) => ({ ...c, pseudonym: undefined }))).toEqual([
+      { study_id: 1, coder: "Anna", kind: "expert", name: "Anna", email: "anna@uni.nl", participant_id: null },
+      { study_id: 1, coder: "bob", kind: "expert", name: "bob", email: null, participant_id: null },
+      { study_id: 2, coder: "P1", kind: "crowd", name: null, email: null, participant_id: "P1" },
+    ]);
+    // The sessions without a coder have one each now: a new crowd coder with a random id, without a participant id
+    const made = coders.slice(3);
+    expect(made).toHaveLength(2);
+    for (const c of made) {
+      expect(c.coder).toMatch(/^[2-9a-km-np-z]{8}$/);
+      expect([c.kind, c.participant_id]).toEqual(["crowd", null]);
+    }
+    for (const c of coders) expect(c.pseudonym).toMatch(/^[a-z]+ [a-z]+ [a-z]+$/);
+    expect(new Set(coders.map((c) => `${c.study_id} ${c.pseudonym}`)).size).toBe(coders.length);
+    const sessions = (
+      await db.query<{ coder: string; session: Record<string, string> }>(
+        "SELECT coder, session FROM coder_sessions WHERE study_id = 2 ORDER BY id",
+      )
+    ).rows;
+    expect(sessions.map((s) => s.session.coder)).toEqual(sessions.map((s) => s.coder));
+    expect(sessions[2]!.session.source).toBe("mail");
+    // A crowd's design: participantParam, and $session.coder (the id from the link) is $session.participant_id
+    const [design] = (
+      await db.query<{ items: unknown; session: unknown }>(
+        "SELECT items, session FROM design_versions WHERE study_id = 2",
+      )
+    ).rows;
+    expect(design!.session).toEqual({
+      invite: { mode: "crowd", participantParam: { param: "PID" } },
+      end: { redirectUrl: "https://p.example/?id=$session.participant_id" },
+    });
+    expect(JSON.stringify(design!.items)).toContain("Hi $session.coder_x $session.participant_id");
+    const [study] = (await db.query<{ redirect_urls: unknown }>("SELECT redirect_urls FROM studies WHERE id = 2")).rows;
+    expect(study!.redirect_urls).toEqual({ done: "https://p.example/?id=$session.participant_id" });
+    // An expert coder has a name and no participant id; a crowd's coder no name and no email address
+    await expect(
+      db.exec("INSERT INTO coders (study_id, coder, kind, pseudonym) VALUES (1, 'x', 'expert', 'p')"),
+    ).rejects.toThrow();
+    await expect(
+      db.exec("INSERT INTO coders (study_id, coder, kind, pseudonym, name) VALUES (2, 'x', 'crowd', 'p', 'n')"),
+    ).rejects.toThrow();
     await db.close();
   }, 30_000);
 });

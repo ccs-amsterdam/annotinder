@@ -36,6 +36,14 @@ export interface Store {
   getUnits(ids: number[], live: boolean): Promise<Unit[]>;
   /** All coders (for researcher status). */
   listCoders(): Promise<Coder[]>;
+  /**
+   * Who a session's coder is, for their own session (`$session.coder_name`,
+   * `participant_id`, `pseudonym`, `email`): read from the coder, never
+   * stored with the session (sessionValues.ts `identityValues`).
+   */
+  sessionIdentity(coder: Coder): Promise<Record<string, string>>;
+  /** The names of these expert coders (by id): a pick-your-name link's. */
+  coderNames(ids: readonly string[]): Promise<Map<string, string>>;
   /** The coder for a coder key, created from a link on first use (docs/coder-identity.md). */
   resolveCoder(request: ResolveCoderRequest): Promise<ResolvedCoder>;
   /** Adds a device to a session (a transfer link): its key now finds this coder. Returns the device's row. */

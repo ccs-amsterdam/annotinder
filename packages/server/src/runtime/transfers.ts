@@ -17,7 +17,7 @@ export async function createTransfer(d: Deployed, coder: Coder): Promise<Transfe
   const expires = new Date(d.options.now() + d.options.transferTtlMs);
   await d.store.createTransfer(await sha256(token), {
     sessionId: coder.sessionId,
-    coder: coder.session.coder ?? null,
+    participantId: (await d.store.sessionIdentity(coder)).participant_id ?? null,
     expires,
   });
   return { token, expiresAt: expires };
@@ -25,15 +25,15 @@ export async function createTransfer(d: Deployed, coder: Coder): Promise<Transfe
 
 /**
  * Redeems a transfer token (once): the new device joins the session, with
- * its keys for it (`keys`, from the session's coder id: coder.ts).
+ * its keys for it (`keys`, from the coder's participant id: coder.ts).
  */
 export async function redeemTransfer(
   d: Deployed,
   token: string,
-  keys: (coderId: string | null) => Promise<string[]>,
+  keys: (participantId: string | null) => Promise<string[]>,
   device: DeviceDetails,
 ): Promise<void> {
   const transfer = await d.store.redeemTransfer(await sha256(token), new Date(d.options.now()));
   if (!transfer) throw new HttpError(404, "This link has expired or was already used", "transfer_invalid");
-  for (const key of await keys(transfer.coder)) await d.store.addDevice(transfer.sessionId, key, device);
+  for (const key of await keys(transfer.participantId)) await d.store.addDevice(transfer.sessionId, key, device);
 }

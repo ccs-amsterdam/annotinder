@@ -8,8 +8,10 @@ import {
 } from "@annotinder/contracts";
 import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql, type AnyColumn } from "drizzle-orm";
 import { withoutTimeLimits, type Db } from "../db/index.js";
+import { anyOf } from "../db/sql.js";
 import {
   annotationValues,
+  coders,
   coderSessions,
   deployments,
   studies,
@@ -45,6 +47,8 @@ import type {
 import { advisoryLock, inTurn, lockUnits } from "../db/locks.js";
 import { insertCodings, putAnnotation } from "../shared/annotations.js";
 import { addDevice, findOrCreateCoder, knownCoder } from "./startSession.js";
+import { identityValues } from "./sessionValues.js";
+import { coderIdentity } from "../shared/studyCoders.js";
 import { abandonedBefore, type Store } from "./store.js";
 
 /** A study's data in the database. */
@@ -98,6 +102,20 @@ export class DbStore implements Store {
         .where(eq(coderSessions.studyId, this.studyId))
         .orderBy(asc(coderSessions.id))
     ).map(toCoder);
+  }
+
+  async coderNames(ids: readonly string[]): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map();
+    const found = await this.db
+      .select({ coder: coders.coder, name: coders.name })
+      .from(coders)
+      .where(and(eq(coders.studyId, this.studyId), anyOf(coders.coder, ids)));
+    return new Map(found.flatMap((c) => (c.name === null ? [] : [[c.coder, c.name]])));
+  }
+
+  async sessionIdentity(coder: Coder): Promise<Record<string, string>> {
+    const who = coder.session.coder ? await coderIdentity(this.db, this.studyId, coder.session.coder) : undefined;
+    return identityValues(who, coder.email);
   }
 
   async resolveCoder(request: ResolveCoderRequest): Promise<ResolvedCoder> {
@@ -218,7 +236,11 @@ export class DbStore implements Store {
     const [redeemed] = await this.db
       .delete(transfers)
       .where(and(eq(transfers.tokenHash, tokenHash), eq(transfers.studyId, this.studyId)))
-      .returning({ sessionId: transfers.sessionId, coder: transfers.coder, expires: transfers.expires });
+      .returning({
+        sessionId: transfers.sessionId,
+        participantId: transfers.participantId,
+        expires: transfers.expires,
+      });
     if (!redeemed || redeemed.expires <= now) return null;
     return redeemed;
   }

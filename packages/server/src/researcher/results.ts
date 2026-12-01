@@ -3,6 +3,7 @@ import type { Server, Env } from "../context.js";
 import { HttpError } from "../shared/http.js";
 import { fileToken, LINK_SECONDS } from "../shared/files.js";
 import { ensureResultsExport } from "../shared/resultsExport.js";
+import { maySeeCoderDetails } from "./coders.js";
 import { agreement } from "../shared/results/agreement.js";
 import { answerCounts } from "../shared/results/answerCounts.js";
 import { resultCoders } from "../shared/results/resultCoders.js";
@@ -39,7 +40,9 @@ export function results(server: Server): Hono<Env> {
   });
   // The raw export (shared/resultsExport.ts): written or reused, then a download link
   app.post("/study/:studyId/results/export", requireStudyUser(server, "READ"), async (c) => {
-    const { key, size, filename } = await ensureResultsExport(server.db, server.files, c.get("studyId"));
+    const { key, size, filename } = await ensureResultsExport(server.db, server.files, c.get("studyId"), {
+      details: maySeeCoderDetails(c),
+    });
     const expires = Date.now() + LINK_SECONDS * 1000;
     return c.json({
       url: `/api/files/${fileToken(server.secret, key, filename, expires)}`,

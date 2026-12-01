@@ -5,8 +5,8 @@ import { type Db } from "../db/index.js";
 import { annotationValues, sessionDevices, coderSessions, links } from "../db/schema/index.js";
 import { type CoderRow } from "../shared/coders.js";
 import { HttpError } from "../shared/http.js";
-import { emailCoders, runtimeInvite, sessionValues, type SessionLogin } from "./sessionValues.js";
-import { coderOfEmail, crowdCoder, forgetCrowdCoders } from "../shared/studyCoders.js";
+import { emailCoders, runtimeInvite, sessionValues, type SessionCoder, type SessionLogin } from "./sessionValues.js";
+import { coderOfEmail, coderOfName, crowdCoder, forgetCrowdCoders } from "../shared/studyCoders.js";
 import { nothingHere } from "./session.js";
 import { checkNewCoder } from "../shared/limits.js";
 import type { ResolveCoderRequest } from "./types.js";
@@ -92,9 +92,9 @@ export async function findOrCreateCoder(
     const picked = await pickName(db, studyId, request, invite);
     if ("taken" in picked)
       return { row: picked.taken, deviceId: await addDevice(db, studyId, picked.taken.id, coderKey, device) };
-    params = { ...params, coder: picked.name };
+    params = { ...params, coder: picked.coder };
   }
-  // A coder id is a label, never a credential: a new device for a
+  // A participant id is a label, never a credential: a new device for a
   // known coder gets a *new* session, and only when asked for.
   const values = sessionValues(
     request.sessionRules ?? { item: null, coders: [] },
@@ -102,9 +102,9 @@ export async function findOrCreateCoder(
     request.urlParams ?? {},
     signedIn,
   );
-  const coder = values.coder === null ? null : await studyCoder(db, studyId, invite.mode, values.coder);
-  const session = coder === null ? values.session : { ...values.session, coder };
-  const coderHasSession = coder !== null && (await coderHasSessions(db, studyId, request, coder));
+  const coder = await studyCoder(db, studyId, values.coder);
+  const session = { ...values.session, coder };
+  const coderHasSession = await coderHasSessions(db, studyId, request, coder);
   if (request.paused) throw new HttpError(409, "This study is paused", "study_paused");
   await checkNewCoder(db, studyId);
   // A new session of a known coder is the same person: it doesn't use up the link.
@@ -130,19 +130,19 @@ async function sessionLogin(
 
 /**
  * The study's coder a new session is of (`coders`, the session's `coder`).
- * Expert coders exist (the researchers made them). A crowd's id is made a
- * coder the first time it starts a session, one request at a time per id;
- * an id that only differs in case from a coder's is that coder.
+ * Expert coders exist (the researchers made them). A crowd's coder is found
+ * by the link's participant id (ignoring case), one request at a time per
+ * id, and made the first time it starts a session; without a participant
+ * id every session has a coder of its own.
  */
-async function studyCoder(db: Db, studyId: number, mode: "coders" | "crowd", coder: string): Promise<string> {
-  if (mode === "coders") return coder;
-  await lockCoder(db, studyId, coder);
-  return crowdCoder(db, studyId, coder);
+async function studyCoder(db: Db, studyId: number, who: SessionCoder): Promise<string> {
+  if ("expert" in who) return who.expert;
+  if (who.participantId !== null) await advisoryLock(db, `participant:${studyId}:${who.participantId.toLowerCase()}`);
+  return crowdCoder(db, studyId, who.participantId);
 }
 
-/** One request at a time per coder id (whatever its case), until the transaction ends. */
-const lockCoder = (db: Db, studyId: number, coder: string) =>
-  advisoryLock(db, `coder:${studyId}:${coder.toLowerCase()}`);
+/** One request at a time per coder, until the transaction ends. */
+const lockCoder = (db: Db, studyId: number, coder: string) => advisoryLock(db, `coder:${studyId}:${coder}`);
 
 /** The latest session of a coder in this study. */
 async function sessionOfCoder(db: Db, studyId: number, coder: string): Promise<CoderRow | undefined> {
@@ -194,14 +194,14 @@ async function removeIfUnused(db: Db, studyId: number, left: CoderRow): Promise<
   if (devices > 0 || answers > 0 || left.ended !== null) return;
   await db.delete(coderSessions).where(eq(coderSessions.id, left.id));
   await returnLinkUse(db, studyId, left);
-  if (left.coder !== null) await forgetCrowdCoders(db, studyId, [left.coder]);
+  await forgetCrowdCoders(db, studyId, [left.coder]);
 }
 
 /** Gives a removed session's place on its link back, unless it didn't take one (a known coder's further session). */
 async function returnLinkUse(db: Db, studyId: number, removed: CoderRow): Promise<void> {
   const { linkId, coder } = removed;
-  const others = and(eq(coderSessions.studyId, studyId), eq(coderSessions.coder, coder ?? ""));
-  const knownCoder = coder !== null && (await db.$count(coderSessions, others)) > 0;
+  const others = and(eq(coderSessions.studyId, studyId), eq(coderSessions.coder, coder));
+  const knownCoder = (await db.$count(coderSessions, others)) > 0;
   if (linkId === null || knownCoder) return;
   await db
     .update(links)
@@ -282,27 +282,28 @@ async function countLinkUse(db: Db, linkId: number, request: ResolveCoderRequest
 
 /**
  * On a link where coders pick their name (docs/architecture.md §6.1): the
- * picked name, which becomes the link's coder. Taken by another device's
- * session: refused, or (`nameDevices: any`) that session (`taken`), which
- * this device joins.
+ * coder with the picked name (ignoring case), who becomes the link's coder.
+ * Taken by another device's session: refused, or (`nameDevices: any`) that
+ * session (`taken`), which this device joins.
  */
 async function pickName(
   db: Db,
   studyId: number,
   request: ResolveCoderRequest,
   invite: CodersInvite,
-): Promise<{ name: string } | { taken: CoderRow }> {
+): Promise<{ coder: string } | { taken: CoderRow }> {
   const name = request.pickedName;
-  if (!name || !request.sessionRules!.coders.includes(name))
+  const coder = name ? await coderOfName(db, studyId, name) : null;
+  if (coder === null || !request.sessionRules!.coders.includes(coder))
     throw new HttpError(409, "Pick your name to start", "name_required");
-  await advisoryLock(db, `pick_name:${studyId}:${name}`);
+  await advisoryLock(db, `pick_name:${studyId}:${coder}`);
   const [taken] = await db
     .select()
     .from(coderSessions)
-    .where(and(eq(coderSessions.studyId, studyId), sql`${coderSessions.session}->>'coder' = ${name}`))
+    .where(and(eq(coderSessions.studyId, studyId), eq(coderSessions.coder, coder)))
     .orderBy(asc(coderSessions.id))
     .limit(1);
-  if (!taken) return { name };
+  if (!taken) return { coder };
   if ((invite.nameDevices ?? "first") === "first")
     throw new HttpError(409, "This name was picked on another device", "name_taken");
   return { taken };

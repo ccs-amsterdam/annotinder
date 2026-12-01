@@ -156,18 +156,20 @@ describe("study routes", () => {
       const study = await createStudy(name);
       const units = ["u1", "u2"].map((externalId) => ({ externalId, data: { text: "A text" } }));
       expect((await call("POST", `${study.id}/units`, { units })).status).toBe(201);
-      const coders = [{ coder: "anna", email: "anna@example.org" }, { coder: "bob" }];
-      expect((await call("POST", `${study.id}/coders`, { coders })).status).toBe(201);
+      const coders = [{ name: "anna", email: "anna@example.org" }, { name: "bob" }];
+      const made = await call("POST", `${study.id}/coders`, { coders });
+      expect(made.status).toBe(201);
+      const [anna, bob] = (await json(made)).coders.map((c: { coder: string }) => c.coder);
       const ids = (await read(`${study.id}/units`)).units.map((u: { id: number }) => u.id);
       const sets = [
-        { name: "anna", unitIds: [ids[0]] },
-        { name: "bob", unitIds: [ids[1]] },
+        { name: anna, unitIds: [ids[0]] },
+        { name: bob, unitIds: [ids[1]] },
       ];
       expect((await call("PUT", `${study.id}/sets/coder_set`, { sets })).status).toBe(200);
       return study;
     };
-    const coderIds = async (studyId: number) =>
-      (await read(`${studyId}/coders`)).coders.map((c: { coder: string }) => c.coder);
+    const coderNames = async (studyId: number) =>
+      (await read(`${studyId}/coders?details=true`)).coders.map((c: { name: string }) => c.name).sort();
 
     it("isn't chosen when a study is made or changed: null until the first deploy", async () => {
       const study = await createStudy("New");
@@ -259,12 +261,12 @@ describe("study routes", () => {
 
     it("a crowd's first deploy deletes the expert coders made before, with their units in coder_set", async () => {
       const study = await studyWithExperts("Crowd after all");
-      expect(await coderIds(study.id)).toEqual(["anna", "bob"]);
+      expect(await coderNames(study.id)).toEqual(["anna", "bob"]);
       const design = await postDesign(study.id, CROWD);
       // Saving the crowd's design deletes nothing
-      expect(await coderIds(study.id)).toEqual(["anna", "bob"]);
+      expect(await coderNames(study.id)).toEqual(["anna", "bob"]);
       expect((await deploy(study.id, design.id)).status).toBe(200);
-      expect(await coderIds(study.id)).toEqual([]);
+      expect(await coderNames(study.id)).toEqual([]);
       const columns = await read(`${study.id}/sets`);
       const coderSet = columns.find((g: { name: string }) => g.name === "coder_set");
       expect(coderSet?.sets ?? []).toEqual([]);
@@ -278,12 +280,14 @@ describe("study routes", () => {
       const study = await studyWithExperts("Experts stay");
       const first = await postDesign(study.id, EXPERTS);
       expect((await deploy(study.id, first.id)).status).toBe(200);
-      expect(await coderIds(study.id)).toEqual(["anna", "bob"]);
+      expect(await coderNames(study.id)).toEqual(["anna", "bob"]);
       const next = await postDesign(study.id, { invite: { mode: "coders", link: "pick_name" } });
       expect((await deploy(study.id, next.id)).status).toBe(200);
-      expect(await coderIds(study.id)).toEqual(["anna", "bob"]);
-      const anna = (await read(`${study.id}/coders`)).coders[0];
-      expect(anna).toMatchObject({ coder: "anna", email: "anna@example.org", assigned: 1 });
+      expect(await coderNames(study.id)).toEqual(["anna", "bob"]);
+      const anna = (await read(`${study.id}/coders?details=true`)).coders.find(
+        (c: { name: string }) => c.name === "anna",
+      );
+      expect(anna).toMatchObject({ name: "anna", email: "anna@example.org", assigned: 1 });
     });
   });
 
@@ -700,23 +704,29 @@ describe("links, coder progress and overview", () => {
   const value = (code: string): VariableValue => ({ done: true, skip: false, values: [{ value: code }] });
 
   /** Sets the coders of `coder_set` (one empty set each), made expert coders first. */
-  const setCoders = async (studyId: number, names: string[]) => {
-    const { coders: known } = await json(await app.request(`/api/study/${studyId}/coders`, { headers: adminHeaders }));
-    const fresh = names.filter((name) => !known.some((c: { coder: string }) => c.coder === name));
+  /** Makes these expert coders (by name) the coder set; returns their ids by name. */
+  const setCoders = async (studyId: number, names: string[]): Promise<Record<string, string>> => {
+    const list = async () =>
+      (await json(await app.request(`/api/study/${studyId}/coders?details=true`, { headers: adminHeaders })))
+        .coders as { coder: string; name: string }[];
+    const known = new Set((await list()).map((c) => c.name));
+    const fresh = names.filter((name) => !known.has(name));
     if (fresh.length > 0) {
       const made = await app.request(`/api/study/${studyId}/coders`, {
         method: "POST",
         headers: adminHeaders,
-        body: JSON.stringify({ coders: fresh.map((coder) => ({ coder })) }),
+        body: JSON.stringify({ coders: fresh.map((name) => ({ name })) }),
       });
       expect(made.status, await made.clone().text()).toBe(201);
     }
+    const ids = Object.fromEntries((await list()).map((c) => [c.name, c.coder]));
     const res = await app.request(`/api/study/${studyId}/sets/coder_set`, {
       method: "PUT",
       headers: adminHeaders,
-      body: JSON.stringify({ sets: names.map((name) => ({ name, unitIds: [] })) }),
+      body: JSON.stringify({ sets: names.map((name) => ({ name: ids[name], unitIds: [] })) }),
     });
     expect(res.status, await res.clone().text()).toBe(200);
+    return ids;
   };
   const coders = { type: "session", invite: { mode: "coders", link: "per_coder" } };
 
@@ -744,7 +754,7 @@ describe("links, coder progress and overview", () => {
       units: {},
       children: [{ type: "layout", template: "" }, question("q1"), question("q2")],
     };
-    if (names) await setCoders(study.id, names);
+    const ids = names ? await setCoders(study.id, names) : {};
     let designVersionId = 0;
     const publish = async (items: object[], confirmLinks?: boolean) => {
       const codebook = await json(
@@ -768,18 +778,23 @@ describe("links, coder progress and overview", () => {
       store.putAnnotation({ unitId, sessionId, variables, designVersionId });
     const get = async (path: string) =>
       json(await app.request(`/api/study/${study.id}${path}`, { headers: adminHeaders }));
-    return { study, units, loop, publish, resolve, put, get };
+    return { study, units, loop, publish, resolve, put, get, ids };
   }
   it("makes a link per coder; links are revoked, renewed or retired, never deleted", async () => {
-    const { study, loop, publish, resolve, get } = await setup(["used", "waiting"]);
+    const { study, loop, publish, resolve, get, ids } = await setup(["used", "waiting"]);
     const { links } = await get("/links");
-    expect(links.map((i: { label: string; params: object }) => [i.label, i.params])).toEqual([
-      ["used", { coder: "used" }],
-      ["waiting", { coder: "waiting" }],
-    ]);
-    const [used, unused] = links;
+    // A link per coder carries the coder's id, never their name
+    type Link = { id: number; label: string; params: { coder: string }; secret: string; uses: number };
+    expect(links.map((i: Link) => [i.label, i.params]).sort()).toEqual(
+      [
+        [ids.used, { coder: ids.used }],
+        [ids.waiting, { coder: ids.waiting }],
+      ].sort(),
+    );
+    const linkOf = (all: Link[], name: string) => all.find((l) => l.params.coder === ids[name])!;
+    const [used, unused] = [linkOf(links, "used"), linkOf(links, "waiting")];
     expect(await status(resolve("a", used.secret))).toBe(200);
-    expect((await get("/links")).links[0].uses).toBe(1);
+    expect(linkOf((await get("/links")).links, "used").uses).toBe(1);
 
     // A new secret: the old one stops working
     const renewed = await json(
@@ -803,15 +818,15 @@ describe("links, coder progress and overview", () => {
     expect(await status(resolve("c2", renewed.secret))).toBe(200);
 
     // Republished with other coders: "waiting" is retired, "new" made; "used" keeps its row
-    await setCoders(study.id, ["used", "zeta"]);
+    const now = await setCoders(study.id, ["used", "zeta"]);
     expect((await publish([coders, loop])).status).toBe(200);
     const after = (await get("/links")).links;
     expect(
       after.map((i: { params: { coder: string }; retiredAt: string | null }) => [i.params.coder, i.retiredAt === null]),
     ).toEqual([
-      ["used", true],
-      ["zeta", true],
-      ["waiting", false],
+      [ids.used, true],
+      [now.zeta, true],
+      [ids.waiting, false],
     ]);
     expect(await status(resolve("d", unused.secret))).toBe(403);
   });
@@ -836,7 +851,7 @@ describe("links, coder progress and overview", () => {
   });
 
   it("reports coder progress and the overview from live answers", async () => {
-    const { units, resolve, put, get } = await setup(["batch 1"]);
+    const { units, resolve, put, get, ids } = await setup(["batch 1"]);
     const [link] = (await get("/links")).links;
     const coderA = await resolve("a", link.secret);
     await resolve("b", link.secret);
@@ -845,7 +860,7 @@ describe("links, coder progress and overview", () => {
 
     const { sessions: coders } = await get("/sessions");
     expect(coders[0]).toMatchObject({
-      linkLabel: "batch 1",
+      linkLabel: ids["batch 1"],
       answers: 3,
       finished: [{ loop: "loop_1", title: "l", units: 1 }],
     });

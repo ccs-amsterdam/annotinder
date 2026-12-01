@@ -123,10 +123,10 @@ export async function resolveRequestCoder(
   const link = linkSecret ? await linkInfo(server.db, linkSecret) : null;
   const ownLink = link?.studyId === runtime.studyId;
   // The device's key is the hash of the device id, the deployment and the
-  // coder id the link carries (a device keeps a session per coder id).
+  // participant id the link carries (a device keeps a session per participant id).
   const existingDevice = readDevice(c);
   const device = existingDevice ?? newDeviceId();
-  const key = await coderKey(device, deploymentId, coderFromUrl(runtime, urlParams));
+  const key = await coderKey(device, deploymentId, participantFromUrl(runtime, urlParams));
   const signIn = optionalSignIn(server, runtime);
   // The coder chose to sign in: counts only where their study's coders may
   const useLogin = c.req.header("x-use-login") === "1" && (await signIn());
@@ -135,7 +135,7 @@ export async function resolveRequestCoder(
     coderKey: key,
     linkSecret,
     urlParams,
-    // The coder asked for a new session (a coder id that already has one elsewhere)
+    // The coder asked for a new session (a coder who already has one elsewhere)
     newSession: c.req.header("x-new-session") === "1",
     device: deviceDetails(c.req.header("user-agent")),
     // A login counts only where the study requires sign-in or the coder
@@ -175,14 +175,14 @@ export async function resolveRequestCoder(
   }
 }
 
-/** The page's query parameters (`x-url-params`): the coder id and the design's URL parameters. */
+/** The page's query parameters (`x-url-params`): a crowd's participant id and the design's URL parameters. */
 export function urlParamsOf(c: Context): Record<string, string> {
   return Object.fromEntries(new URLSearchParams(c.req.header("x-url-params") ?? ""));
 }
 
-/** The coder id a crowd's URL parameter carries (`coderParam`), if any. */
-export function coderFromUrl(runtime: DeploymentRuntime, urlParams: Record<string, string>): string | undefined {
-  const param = runtime.coderParam;
+/** The participant id a crowd's URL parameter carries (`participantParam`), if any. */
+export function participantFromUrl(runtime: DeploymentRuntime, urlParams: Record<string, string>): string | undefined {
+  const param = runtime.participantParam;
   return param ? own(urlParams, param)?.trim() || undefined : undefined;
 }
 

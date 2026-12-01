@@ -105,9 +105,13 @@ export async function assignmentChecks(db: Db, studyId: number, items: DesignIte
 /**
  * Expert coders need a `coder_set` column; what the invitation asks of its
  * coders (contracts `coderInviteChecks`): an email address each where they
- * sign in, and a warning for ids like email addresses where they pick their name.
+ * sign in, and a warning for names like email addresses where they pick their name.
  */
-function coderChecks(invite: Invite, coders: string[], experts: { coder: string; email: string | null }[]): Checks {
+function coderChecks(
+  invite: Invite,
+  coders: string[],
+  experts: { coder: string; name: string; email: string | null }[],
+): Checks {
   // Who codes not chosen yet: nothing to ask of coders
   if (invite === null) return { errors: [], warnings: [] };
   if (invite.mode === "coders" && coders.length === 0)
@@ -115,10 +119,10 @@ function coderChecks(invite: Invite, coders: string[], experts: { coder: string;
       errors: [`Expert coders: the units have no ${CODER_SET} column yet, which says who codes which units: make one.`],
       warnings: [],
     };
-  const emails = new Map(experts.map((c) => [c.coder, c.email]));
+  const byId = new Map(experts.map((c) => [c.coder, c]));
   return coderInviteChecks(
     invite,
-    coders.map((coder) => ({ coder, email: emails.get(coder) ?? null })),
+    coders.map((coder) => ({ name: byId.get(coder)?.name ?? coder, email: byId.get(coder)?.email ?? null })),
   );
 }
 

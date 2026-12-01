@@ -195,14 +195,31 @@ describe("study exports", { timeout: 60_000 }, () => {
   });
 
   it("an export from an earlier migration is migrated on import", async () => {
-    const bytes = await exported(await exampleStudy());
-    // As if exported before the last migration (the seed): that migration runs on the export's rows
-    const [first, ...rest] = gunzipSync(bytes).toString("utf8").trim().split("\n");
-    const manifest = JSON.parse(first!) as { migration: { idx: number; tag: string } };
-    expect(manifest.migration.idx).toBeGreaterThan(0);
-    manifest.migration = { idx: 0, tag: "0000_init" };
-    const older = gzipSync(Buffer.from([JSON.stringify(manifest), ...rest].join("\n")));
-    expect((await imported(older)).status).toBe(201);
+    const { manifest, rows } = unpacked(await exported(await exampleStudy()));
+    // As if exported before coders had names and pseudonyms (0002): the migrations after it run on its rows
+    expect((manifest.migration as { idx: number }).idx).toBe(3);
+    const older = rows.map(({ table, row }, i) => {
+      if (table !== "coders") return { table, row };
+      const { pseudonym, name, participant_id, ...rest } = row;
+      void pseudonym;
+      void participant_id;
+      return { table, row: { ...rest, id: i + 1, coder: name } };
+    });
+    const sessions = older.filter((r) => r.table === "coder_sessions");
+    const names = new Map(rows.filter((r) => r.table === "coders").map((r) => [r.row.coder, r.row.name]));
+    for (const s of sessions) s.row = { ...s.row, coder: names.get(s.row.coder) };
+    const migration = { idx: 2, tag: "0002_session_login_details" };
+    const res = await imported(packed({ ...manifest, migration }, older));
+    expect(res.status, await res.clone().text()).toBe(201);
+    // Their ids were their names; now those are their names too, and they have pseudonyms
+    const { id } = StudyResponseSchema.parse(await res.json());
+    const coders = await query<{ coder: string; name: string; pseudonym: string }>(
+      db,
+      "SELECT coder, name, pseudonym FROM coders WHERE study_id = $1",
+      [id],
+    );
+    expect(coders.map((c) => c.coder).sort()).toEqual([...names.values()].sort());
+    for (const c of coders) expect([c.name, c.pseudonym]).toEqual([c.coder, expect.any(String)]);
   });
 
   it("refuses what isn't an export, or comes from a newer or unknown database", async () => {
@@ -362,7 +379,8 @@ describe("study exports", { timeout: 60_000 }, () => {
 
   it("refuses an export whose session has a coder the export doesn't have", async () => {
     const { manifest, rows } = unpacked(await exported(await exampleStudy()));
-    const without = rows.filter((r) => !(r.table === "coders" && r.row.coder === "Example coder 1"));
+    const coded = rowsOf(rows, "coder_sessions")[0]!.coder;
+    const without = rows.filter((r) => !(r.table === "coders" && r.row.coder === coded));
     const tables = (manifest.tables as { name: string; rows: number }[]).map((t) =>
       t.name === "coders" ? { ...t, rows: t.rows - 1 } : t,
     );
@@ -374,23 +392,28 @@ describe("study exports", { timeout: 60_000 }, () => {
     });
   });
 
-  it("leaves coders' email addresses out, unless the deployed design has coders sign in", async () => {
+  it("leaves coders' personal data out, unless the deployed design has coders sign in", async () => {
     const study = await exampleStudy();
     await query(db, "UPDATE coder_sessions SET email = 'coder' || id || '@uni.nl' WHERE study_id = $1", [study]);
-    await query(db, "UPDATE coders SET email = 'coder' || id || '@uni.nl' WHERE study_id = $1", [study]);
+    await query(db, "UPDATE coders SET email = 'coder' || coder || '@uni.nl' WHERE study_id = $1", [study]);
     const emails = async () => {
       const { rows } = unpacked(await exported(study));
       return [...rowsOf(rows, "coder_sessions"), ...rowsOf(rows, "coders")].map((s) => s.email);
     };
     expect((await emails()).length).toBeGreaterThan(0);
     expect((await emails()).every((email) => email === null)).toBe(true);
+    // An expert coder's name is their pseudonym (they need one), and the deletion log keeps only hashes
+    const coders = rowsOf(unpacked(await exported(study)).rows, "coders");
+    for (const c of coders) expect([c.name, c.participant_id]).toEqual([c.pseudonym, null]);
     await query(
       db,
       `UPDATE design_versions SET session = jsonb_set(session, '{invite}', '{"mode": "coders", "link": "login"}')
        WHERE id = (SELECT design_version_id FROM deployments WHERE study_id = $1)`,
       [study],
     );
-    expect((await emails()).every((email) => /^coder\d+@uni\.nl$/.test(String(email)))).toBe(true);
+    expect((await emails()).every((email) => /^coder\w+@uni\.nl$/.test(String(email)))).toBe(true);
+    const named = rowsOf(unpacked(await exported(study)).rows, "coders").map((c) => c.name);
+    expect(named).toContain("anna");
   });
 
   it.each(listExamples().map((e) => e.id))("the %s example is exported and imported as the same study", async (id) => {

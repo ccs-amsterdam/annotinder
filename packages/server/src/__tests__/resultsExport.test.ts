@@ -95,11 +95,17 @@ describe("results export", () => {
     for (const row of lines("answers.jsonl")) AnnotationRowSchema.parse(row);
     for (const row of lines("units.jsonl")) UnitVersionSchema.parse(row);
     for (const row of lines("sessions.jsonl")) CoderProgressSchema.parse(row);
-    // The study's coders, also the ones who haven't started (anna, bob and carla)
-    expect(lines("coders.jsonl")).toEqual(
-      ["anna", "bob", "carla", "Example coder 1", "Example coder 2", "Example coder 3"].map((coder) => ({
-        coder,
+    // The study's coders by id with their pseudonyms, also the ones who haven't started (anna, bob and carla),
+    // and their details: the download asks which to include
+    const coders = lines("coders.jsonl") as { name: string }[];
+    expect([...coders].sort((a, b) => a.name.localeCompare(b.name))).toEqual(
+      ["anna", "bob", "carla", "Example coder 1", "Example coder 2", "Example coder 3"].map((name) => ({
+        coder: expect.stringMatching(/^[2-9a-z]{8}$/),
         kind: "expert",
+        pseudonym: expect.any(String),
+        name,
+        email: null,
+        participantId: null,
         created: expect.any(String),
       })),
     );
@@ -167,47 +173,60 @@ describe("results export", () => {
     expect(await readdir(join(files.root, "exports"))).toEqual([]);
   });
 
-  it("the coders' email addresses are in it only where the deployed design has coders sign in", async () => {
+  it("has the coders' details for who may see them; a change of a name or an address makes a new file", async () => {
     const study = await example("swipe-sentiment");
-    await db.execute(sql`UPDATE coders SET email = 'anna@uni.nl' WHERE study_id = ${study} AND coder = 'anna'`);
     const emails = async () =>
       (await download((await exportOf(study)).url)).lines("coders.jsonl").map((c) => (c as { email?: string }).email);
-    expect((await emails()).every((email) => email === undefined)).toBe(true);
-    await db.execute(
-      sql`UPDATE design_versions SET updated = now(), session = jsonb_set(session, '{invite,link}', '"login"')
-          WHERE id = (SELECT design_version_id FROM deployments WHERE study_id = ${study})`,
-    );
-    // The address changed what the export holds: a new file, with it
+    expect((await emails()).filter(Boolean)).toEqual([]);
+    await db.execute(sql`UPDATE coders SET email = 'anna@uni.nl' WHERE study_id = ${study} AND name = 'anna'`);
     expect((await emails()).filter(Boolean)).toEqual(["anna@uni.nl"]);
+    // Without details: an export of its own, by id and pseudonym only
+    const { key } = await ensureResultsExport(db, files, study, { details: false });
+    const res = await app.request(`/api/files/${fileToken(secret, key, "x.zip", Date.now() + 60_000)}`);
+    const zip = unzipSync(new Uint8Array(await res.arrayBuffer()));
+    const coders = strFromU8(zip["coders.jsonl"])
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l) as object);
+    for (const c of coders) expect(Object.keys(c).sort()).toEqual(["coder", "created", "kind", "pseudonym"]);
   });
 
-  it("the deletion log keeps a hash where the coder id is an email address", async () => {
+  it("the deletion log keeps the coder's id, and their participant id or only its hash as chosen", async () => {
     const study = await example("swipe-sentiment");
     const sessions = await rows<{ id: number }>(
       db,
       sql`SELECT id FROM coder_sessions WHERE study_id = ${study} ORDER BY id LIMIT 2`,
     );
-    const [withAddress, withName] = sessions.map((s) => Number(s.id));
+    const [hashed, kept] = sessions.map((s) => Number(s.id));
     await db.execute(
-      sql`INSERT INTO coders (study_id, coder, kind) VALUES (${study}, 'Ann@Uni.nl', 'crowd'), (${study}, 'coder-7', 'crowd')`,
+      sql`INSERT INTO coders (study_id, coder, kind, pseudonym, participant_id)
+          VALUES (${study}, 'aaaa2222', 'crowd', 'p1', 'Ann@Uni.nl'), (${study}, 'bbbb3333', 'crowd', 'p2', 'P-7')`,
     );
-    await db.execute(sql`UPDATE coder_sessions SET coder = 'Ann@Uni.nl' WHERE id = ${withAddress}`);
-    await db.execute(sql`UPDATE coder_sessions SET coder = 'coder-7' WHERE id = ${withName}`);
-    const res = await app.request(`/api/study/${study}/coders/delete`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ sessionIds: [withAddress, withName] }),
-    });
-    expect(res.status).toBe(200);
+    await db.execute(sql`UPDATE coder_sessions SET coder = 'aaaa2222' WHERE id = ${hashed}`);
+    await db.execute(sql`UPDATE coder_sessions SET coder = 'bbbb3333' WHERE id = ${kept}`);
+    const remove = (sessionIds: number[], participantIds: string) =>
+      app.request(`/api/study/${study}/coders/delete`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ sessionIds, participantIds }),
+      });
+    expect((await remove([hashed!], "hash")).status).toBe(200);
+    expect((await remove([kept!], "keep")).status).toBe(200);
     const log = (await (await app.request(`/api/study/${study}/coders/deletions`, { headers })).json()) as {
       sessionId: number;
       coder: string;
+      participantId: string | null;
+      participantIdHash: string | null;
     }[];
-    const logged = new Map(log.map((d) => [d.sessionId, d.coder]));
-    expect(logged.get(withName!)).toBe("coder-7");
-    // The address in lower case, hashed: found again from results downloaded earlier, and names nobody
-    expect(logged.get(withAddress!)).toBe(`sha256:${createHash("sha256").update("ann@uni.nl").digest("hex")}`);
-    expect(JSON.stringify(await db.execute(sql`SELECT coder FROM session_deletions`))).not.toMatch(/uni\.nl/i);
+    const logged = new Map(log.map((d) => [d.sessionId, d]));
+    expect(logged.get(kept!)).toMatchObject({ coder: "bbbb3333", participantId: "P-7", participantIdHash: null });
+    // The id exactly as stored, hashed: the panel's ids are found again, and the log names nobody
+    expect(logged.get(hashed!)).toMatchObject({
+      coder: "aaaa2222",
+      participantId: null,
+      participantIdHash: createHash("sha256").update("Ann@Uni.nl").digest("hex"),
+    });
+    expect(JSON.stringify(await db.execute(sql`SELECT * FROM session_deletions`))).not.toMatch(/ann@uni/i);
   });
 
   it("refuses expired, altered and unknown links, and studies the user can't read", async () => {

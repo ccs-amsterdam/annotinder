@@ -142,7 +142,7 @@ export async function listCoderProgress(db: Db, studyId: number): Promise<CoderP
   return coders.map(({ coder: c, linkLabel }) => ({
     id: c.id,
     ...(c.email && showEmails ? { email: c.email } : {}),
-    ...(c.coder ? { coder: c.coder } : {}),
+    coder: c.coder,
     linkId: c.linkId,
     linkLabel,
     started: c.created,

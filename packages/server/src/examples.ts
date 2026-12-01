@@ -16,20 +16,14 @@ import {
 } from "@annotinder/contracts";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import type { Db } from "./db/index.js";
-import {
-  annotationValues,
-  coderSessions,
-  coders,
-  links as linksTable,
-  units,
-  unitVersions,
-} from "./db/schema/index.js";
+import { annotationValues, coderSessions, links as linksTable, units, unitVersions } from "./db/schema/index.js";
 import { collectCoderVariables, collectLoops } from "./runtime/designItems.js";
 import { runtimeInvite } from "./runtime/sessionValues.js";
 import { putCoderValues } from "./shared/coders.js";
 import { HttpError } from "./shared/http.js";
 import type { StudyRow } from "./shared/studies.js";
 import { createStudyFromRecipe } from "./shared/recipes.js";
+import { insertCoders, type StudyCoder } from "./shared/studyCoders.js";
 
 // Example studies (docs/examples.md): recipes (shared/recipes.ts) that
 // ship with AnnoTinder, as files in `examples/<id>.json`, with a deployed
@@ -62,7 +56,7 @@ const ExampleFileSchema = RecipeSchema.extend({
       z.object({
         variables: z.record(z.string(), ShortAnswerSchema).default({}),
         units: z.record(z.string(), z.record(z.string(), ShortAnswerSchema)).default({}),
-        /** The coder's `$session` values, e.g. `{ coder: "anna" }`: they start from the link that carries them. */
+        /** The coder's `$session` values, e.g. `{ coder: "anna" }` (an expert coder by name): they start from the link that carries them. */
         session: z.record(z.string(), z.string()).default({}),
       }),
     )
@@ -139,7 +133,7 @@ export async function createStudyFromExample(db: Db, id: string, options: FromEx
   if (issues.length > 0) throw new Error(`examples/${id}.json: ${issues.map((i) => i.message).join("; ")}`);
 
   return db.transaction(async (tx) => {
-    const { study, designVersionId, unitIds, firstLink } = await createStudyFromRecipe(
+    const { study, designVersionId, unitIds, coderIds, firstLink } = await createStudyFromRecipe(
       tx,
       { ...example, name: options.name ?? example.name },
       {
@@ -176,23 +170,25 @@ export async function createStudyFromExample(db: Db, id: string, options: FromEx
     for (const [i, coder] of example.answers.entries()) {
       const at = (unit: number) => exampleTime(started, i, example.answers.length, unit);
       const unitCount = Object.keys(coder.units).length;
-      // The link whose values the coder's session has (a link per coder: their coder id)
-      const link = links.find((l) => Object.entries(l.params).every(([name, value]) => coder.session[name] === value));
+      // The link whose values the coder's session has (a link per coder: their coder's id)
+      const named = coder.session.coder;
+      const session: Record<string, string> = { ...coder.session, ...(named ? { coder: coderIds.get(named)! } : {}) };
+      const link = links.find((l) => Object.entries(l.params).every(([name, value]) => session[name] === value));
       if (Object.keys(coder.session).length > 0 && !link)
         throw new Error(`examples/${id}.json: no link for example coder ${i + 1}'s session`);
       const linkId = link?.id ?? firstLink;
       if (linkId === null) throw new Error(`examples/${id}.json: example coders need a deployed study (deploy)`);
       // A coder of the study's kind (not one of its expert coders with units: those are for real coders)
-      const exampleCoder = `Example coder ${i + 1}`;
       const kind = inviteKind(runtimeInvite(sessionItem(withSession)));
-      await tx.insert(coders).values({ studyId: study.id, coder: exampleCoder, kind });
+      const name = kind === "expert" ? `Example coder ${i + 1}` : null;
+      const [{ coder: exampleCoder }] = (await insertCoders(tx, study.id, [{ kind, name }])) as [StudyCoder];
       const [made] = await tx
         .insert(coderSessions)
         .values({
           studyId: study.id,
           coder: exampleCoder,
           linkId,
-          session: coder.session,
+          session: { ...session, coder: exampleCoder },
           created: at(0),
           ended: { outcome: "complete", at: at(unitCount) },
         })

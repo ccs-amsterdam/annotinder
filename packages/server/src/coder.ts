@@ -18,7 +18,7 @@ import { and, eq } from "drizzle-orm";
 import { sessionDevices, coderSessions } from "./db/schema/index.js";
 import { coderKey, newDeviceId, nothingHere, readDevice, requireClientHeader, writeDevice } from "./runtime/session.js";
 import {
-  coderFromUrl,
+  participantFromUrl,
   loadRuntime,
   proofOf,
   resolveRequestCoder,
@@ -79,7 +79,7 @@ export function coderApi(server: Server): Hono {
     const device = readDevice(c);
     if (!device || isPreviewId(deploymentId)) throw nothingHere();
     const runtime = await server.deployments.admit(deploymentId, await proofOf(server, c));
-    const key = await coderKey(device, deploymentId, coderFromUrl(runtime, urlParamsOf(c)));
+    const key = await coderKey(device, deploymentId, participantFromUrl(runtime, urlParamsOf(c)));
     const [study] = await coderStudies(
       server.db,
       and(

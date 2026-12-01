@@ -1,4 +1,4 @@
-import { RESULTS_EXPORT_FORMAT_VERSION, loginRequired } from "@annotinder/contracts";
+import { RESULTS_EXPORT_FORMAT_VERSION } from "@annotinder/contracts";
 import { sha256Hex } from "./crypto.js";
 import { Zip, ZipDeflate, strToU8 } from "fflate";
 import { asc, eq, sql, type SQL } from "drizzle-orm";
@@ -11,7 +11,6 @@ import { deploymentVersions } from "./deployments.js";
 import { toDesignVersion } from "./designVersions.js";
 import { studyCoderKind } from "./coderKind.js";
 import type { FileStore } from "./files.js";
-import { deployedSession } from "./links.js";
 import { listCoderProgress } from "./progress.js";
 import { listSetGroups } from "./sets.js";
 
@@ -28,12 +27,14 @@ const BATCH = 5000;
 export interface ExportOptions {
   /** Rows per database fetch (tests use a small one). */
   batch?: number;
+  /** With coders' names, email addresses and participant ids (who may see them: `maySeeCoderDetails`). Default yes. */
+  details?: boolean;
 }
 
 /**
  * What an export of the study holds, as a short hash: it changes when
  * answers, unit versions, design versions, deployments, sessions (their
- * ending, deletion requests, display), coders (their email addresses),
+ * ending, deletion requests, display), coders (their names, email addresses, pseudonyms),
  * devices, deletions or sets change.
  */
 export async function exportStamp(db: Db, studyId: number): Promise<string> {
@@ -46,7 +47,8 @@ export async function exportStamp(db: Db, studyId: number): Promise<string> {
       (SELECT max(version) FROM deployment_versions WHERE study_id = ${studyId}) AS deployments,
       (SELECT md5(string_agg(concat_ws('/', id, ended, deletion_request, display, coder), ',' ORDER BY id))
         FROM coder_sessions WHERE study_id = ${studyId}) AS sessions,
-      (SELECT md5(string_agg(concat_ws('/', id, email), ',' ORDER BY id)) FROM coders WHERE study_id = ${studyId}) AS coders,
+      (SELECT md5(string_agg(concat_ws('/', coder, name, email, pseudonym), ',' ORDER BY coder))
+        FROM coders WHERE study_id = ${studyId}) AS coders,
       (SELECT max(id) FROM session_devices WHERE study_id = ${studyId}) AS devices,
       (SELECT max(id) FROM session_deletions WHERE study_id = ${studyId}) AS deletions,
       (SELECT md5(string_agg(concat_ws('/', m.set_id, m.unit_id, m.position), ',' ORDER BY m.set_id, m.unit_id))
@@ -78,18 +80,35 @@ const unitsQuery = (studyId: number): SQL => sql`
   ) versions ORDER BY id`;
 
 /**
- * The study's coders (expert and crowd), also ones who haven't started. An
- * expert coder's email address only where the deployed design has coders
- * sign in (as for sessions' addresses).
+ * The study's coders (expert and crowd), also ones who haven't started, by
+ * id, with their pseudonyms. Their names, email addresses and participant
+ * ids (personal data) only with `details`: the download then asks which to
+ * include (docs/coder-identity.md, "Results").
  */
-async function coderRows(tx: Db, studyId: number) {
-  const withEmail = loginRequired(await deployedSession(tx, studyId));
+async function coderRows(tx: Db, studyId: number, details: boolean) {
   const found = await tx
-    .select({ coder: coders.coder, kind: coders.kind, email: coders.email, created: coders.created })
+    .select({
+      coder: coders.coder,
+      kind: coders.kind,
+      pseudonym: coders.pseudonym,
+      name: coders.name,
+      email: coders.email,
+      participantId: coders.participantId,
+      created: coders.created,
+    })
     .from(coders)
     .where(eq(coders.studyId, studyId))
-    .orderBy(asc(coders.id));
-  return found.map(({ email, ...coder }) => ({ ...coder, ...(withEmail && email ? { email } : {}) }));
+    .orderBy(asc(coders.created), asc(coders.coder));
+  return found.map(({ name, email, participantId, ...coder }) => ({
+    ...coder,
+    ...(details ? { name, email, participantId } : {}),
+  }));
+}
+
+/** The deletion log; without `details`, not the participant ids kept in it (their hashes stay). */
+async function deletionRows(tx: Db, studyId: number, details: boolean) {
+  const logged = await listCoderDeletions(tx, studyId);
+  return details ? logged : logged.map((d) => ({ ...d, participantId: null }));
 }
 
 /** A query's rows in batches, through a cursor (in the caller's transaction). */
@@ -107,7 +126,12 @@ async function* batches(tx: Db, name: string, query: SQL, batch: number): AsyncG
 }
 
 /** The zip's bytes as they are made, from the study's tables in one snapshot. */
-async function* exportZip(tx: Db, studyId: number, studyName: string, batch: number): AsyncGenerator<Uint8Array> {
+async function* exportZip(
+  tx: Db,
+  studyId: number,
+  studyName: string,
+  { batch, details }: Required<ExportOptions>,
+): AsyncGenerator<Uint8Array> {
   const out: Uint8Array[] = [];
   let failed: Error | null = null;
   const zip = new Zip((error, chunk) => {
@@ -138,7 +162,7 @@ async function* exportZip(tx: Db, studyId: number, studyName: string, batch: num
   yield* file("answers.jsonl", batches(tx, "export_answers", answersQuery(studyId), batch));
   yield* file("units.jsonl", batches(tx, "export_units", unitsQuery(studyId), batch));
   yield* file("sessions.jsonl", await listCoderProgress(tx, studyId));
-  yield* file("coders.jsonl", await coderRows(tx, studyId));
+  yield* file("coders.jsonl", await coderRows(tx, studyId, details));
   const coderKind = await studyCoderKind(tx, studyId);
   const versions = await tx
     .select()
@@ -167,7 +191,7 @@ async function* exportZip(tx: Db, studyId: number, studyName: string, batch: num
       .where(eq(sessionDevices.studyId, studyId))
       .orderBy(asc(sessionDevices.id)),
   );
-  yield* file("deletions.jsonl", await listCoderDeletions(tx, studyId));
+  yield* file("deletions.jsonl", await deletionRows(tx, studyId, details));
 
   // Last: a file without it (or with other counts) is incomplete
   const manifest = new ZipDeflate("manifest.json", { level: 6 });
@@ -216,20 +240,21 @@ async function removeExportsOfDeletedStudies(db: Db, files: FileStore): Promise<
 
 /**
  * The study's raw export in `files`: the stored one if the study hasn't
- * changed since, else a new one (and the older ones removed). Returns its
- * key and size, and the name to save it as.
+ * changed since, else a new one (and the older ones removed). Without
+ * `details` an export of its own, without coders' personal data. Returns
+ * its key and size, and the name to save it as.
  */
 export async function ensureResultsExport(
   db: Db,
   files: FileStore,
   studyId: number,
-  { batch = BATCH }: ExportOptions = {},
+  { batch = BATCH, details = true }: ExportOptions = {},
 ): Promise<{ key: string; size: number; filename: string }> {
   const [study] = await db.select({ name: studies.name }).from(studies).where(eq(studies.id, studyId));
   const name = study?.name ?? `study ${studyId}`;
   const filename = `${name.replace(/[^\w-]+/g, "_")}_results_${new Date().toISOString().slice(0, 10)}.zip`;
   const stamp = await exportStamp(db, studyId);
-  const key = `${exportPrefix(studyId)}/${stamp}.zip`;
+  const key = `${exportPrefix(studyId)}/${stamp}${details ? "" : "-pseudonyms"}.zip`;
   const stored = await files.size(key);
   if (stored !== null) return { key, size: stored, filename };
 
@@ -237,7 +262,7 @@ export async function ensureResultsExport(
     async (tx) => {
       // Every answer of a large study takes longer to write out than a request's statements may
       await withoutTimeLimits(tx);
-      return files.put(key, exportZip(tx as unknown as Db, studyId, name, batch));
+      return files.put(key, exportZip(tx as unknown as Db, studyId, name, { batch, details }));
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },
   );

@@ -82,7 +82,14 @@ describe("resuming and codebook updates", () => {
 describe("finished units follow the current codebook", () => {
   it("stores rederived codings a few thousand per statement", async () => {
     await query(db, "INSERT INTO units (study_id, external_id) SELECT 1, 'bulk-' || n FROM generate_series(1, 200) n");
-    await query(db, "INSERT INTO coder_sessions (study_id, link_id) SELECT 1, 1 FROM generate_series(1, 100)");
+    await query(
+      db,
+      "INSERT INTO coders (study_id, coder, kind, pseudonym) SELECT 1, 'c' || n, 'crowd', 'p' || n FROM generate_series(1, 100) n",
+    );
+    await query(
+      db,
+      "INSERT INTO coder_sessions (study_id, link_id, coder) SELECT 1, 1, 'c' || n FROM generate_series(1, 100) n",
+    );
     const unitIds = (await query<{ id: number }>(db, "SELECT id FROM units WHERE external_id LIKE 'bulk-%'")).map(
       (u) => u.id,
     );
