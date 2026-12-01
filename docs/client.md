@@ -1040,7 +1040,9 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   where `<x>` is no question of the design: the prefixes are reserved), its
   message is shown as it is. A `coder_set` column that names a coder who
   isn't an expert coder of the study isn't uploaded: the form says who
-  (`unknownFileCoders`), before anything is sent.
+  (`unknownFileCoders`), before anything is sent, and offers to add them
+  (`upload/AddUnknownCoders.tsx`: as written, or "These are email
+  addresses", checked as Add coders checks them, `parseCoderIds`).
   A line says how many expert coders the study has, with the way to the
   Coders page (`units/CodersSummary.tsx`), and a notice how many units have
   no coder.

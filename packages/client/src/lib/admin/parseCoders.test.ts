@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { codersToCreate, parseCoders } from "./parseCoders";
+import { codersToCreate, parseCoderIds, parseCoders } from "./parseCoders";
 
 const read = (text: string, idIsEmail = false, existing: { coder: string; email: string | null }[] = []) =>
   parseCoders(text, { idIsEmail, existing });
@@ -88,5 +88,24 @@ describe("what is saved", () => {
   it("is nothing while a line has an error, or without any coder", () => {
     expect(codersToCreate(read("anna\nanna"))).toBeNull();
     expect(codersToCreate(read(""))).toBeNull();
+  });
+});
+
+describe("a file's unknown coder ids", () => {
+  const existing = [{ coder: "anna", email: "anna@uni.nl" }];
+
+  it("are taken as they are: a comma or a header-like name is part of the id", () => {
+    const parsed = parseCoderIds(["Smith, J.", "name"], { idIsEmail: false, existing });
+    expect(parsed.map((p) => [p.coder, p.email, p.error])).toEqual([
+      ["Smith, J.", null, null],
+      ["name", null, null],
+    ]);
+  });
+
+  it("as email addresses are both the id and the address, and a taken address is refused", () => {
+    const parsed = parseCoderIds(["bob@uni.nl", "ANNA@uni.nl"], { idIsEmail: true, existing });
+    expect(parsed[0]).toMatchObject({ coder: "bob@uni.nl", email: "bob@uni.nl", error: null });
+    expect(parsed[1]!.error).not.toBeNull();
+    expect(codersToCreate(parsed)).toBeNull();
   });
 });

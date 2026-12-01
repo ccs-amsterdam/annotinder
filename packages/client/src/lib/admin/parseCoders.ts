@@ -62,11 +62,34 @@ export function parseCoders(
   text: string,
   { idIsEmail, existing }: { idIsEmail: boolean; existing: readonly Existing[] },
 ): ParsedCoder[] {
-  const idSeen = seenTexts(existing.map((c) => c.coder));
-  const emailSeen = seenTexts(existing.map((c) => c.email));
   const lines = text.split(/\r?\n/).map((raw, i) => ({ line: i + 1, cells: cellsOf(raw), blank: raw.trim() === "" }));
   const filled = lines.filter((l) => !l.blank);
   const rows = filled.length > 0 && isHeader(filled[0].cells, idIsEmail) ? filled.slice(1) : filled;
+  return checkCoders(rows, { idIsEmail, existing });
+}
+
+/**
+ * Coder ids as they are (e.g. the ones a file's coder_set names that the
+ * study doesn't have), checked as `parseCoders` checks lines: one id each,
+ * no header, no separators. `idIsEmail`: the ids are email addresses.
+ */
+export function parseCoderIds(
+  ids: readonly string[],
+  options: { idIsEmail: boolean; existing: readonly Existing[] },
+): ParsedCoder[] {
+  return checkCoders(
+    ids.map((id, i) => ({ line: i + 1, cells: [id] })),
+    options,
+  );
+}
+
+/** Each row's coder, or what is wrong with it (also an id or address taken by an earlier row or an existing coder). */
+function checkCoders(
+  rows: readonly { line: number; cells: string[] }[],
+  { idIsEmail, existing }: { idIsEmail: boolean; existing: readonly Existing[] },
+): ParsedCoder[] {
+  const idSeen = seenTexts(existing.map((c) => c.coder));
+  const emailSeen = seenTexts(existing.map((c) => c.email));
   return rows.map(({ line, cells }) => {
     const read = readLine(cells, idIsEmail);
     if (read.error !== null) return { line, ...read };

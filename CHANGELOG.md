@@ -8,6 +8,9 @@ under one version.
 
 ### For researchers
 
+- **Uploading units whose `coder_set` names new coders** offers to add
+  them as expert coders, also with their email addresses as id and sign-in
+  address.
 - **API keys** without a second factor: the dialog now says that creating
   and revoking keys needs a login with a second factor, and where to set
   one up, instead of sending you back to the login provider again and

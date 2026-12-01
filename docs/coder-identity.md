@@ -69,7 +69,10 @@ the researcher UI on the Coders page (`client.md` §7).
 - **The units' `coder_set` names expert coders only.** A coder set (made in
   the dialog, uploaded with units, or in a recipe) that names anyone else is
   refused, listing the unknown ids (400 `unknown_coders`): add the coders
-  first. Nothing makes them on the way.
+  first. The server never makes them on the way; uploading units from a CSV
+  offers to add the ones the file names (as written, or with "these are
+  email addresses": the address as id and email), with the same checks as
+  Add coders.
 - **A crowd's coders are made when they start**: a session with a coder id
   that isn't a coder yet (`coderParam`) makes one, kind `crowd`. An id that
   differs only in case from a coder's is that coder (the session's `coder`
