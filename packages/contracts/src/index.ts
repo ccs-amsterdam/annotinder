@@ -46,6 +46,7 @@ export * from "./variableValue.js";
 export * from "./session.js";
 export * from "./deployment.js";
 export * from "./overview.js";
+export * from "./studyEvents.js";
 export * from "./account.js";
 export * from "./admin.js";
 export * from "./annotations.js";

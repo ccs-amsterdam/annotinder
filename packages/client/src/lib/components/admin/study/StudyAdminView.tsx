@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { LogoSmoke } from "@/components/Logo";
 import { ResearcherApiError, type ResearcherApi } from "../../../api/httpResearcherApi";
 import { useStudiesQuery, useStudyQuery } from "../../../admin/queries";
+import { useStudyEvents } from "../../../admin/studyEvents";
 import type { TabId } from "../../../admin/tabs";
 import type { DesignBackup } from "../../../design/localBackup";
 import type { LeaveGuard } from "../AdminApp";
@@ -47,6 +48,8 @@ export function StudyAdminView({
   useLeaveGuard: LeaveGuard;
 }) {
   const studyQuery = useStudyQuery(client);
+  // Live updates: what others change in the study shows here by itself
+  useStudyEvents(client);
   const allStudiesQuery = useStudiesQuery(rootClient);
   const study = studyQuery.data;
   const unsaved = useSaveBeforeLeaving(useLeaveGuard, client.studyId!, tab === "Design");

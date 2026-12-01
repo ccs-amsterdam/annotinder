@@ -93,6 +93,7 @@ also has `requestId`):
 | [getStudyUsers](#getstudyusers) | `GET /study/:id/users` | ADMIN | – | `StudyUserResponseSchema[]` |
 | [putStudyUsers](#putstudyusers) | `PUT /study/:id/users` | ADMIN | `StudyUsersWriteSchema` | – |
 | [getOverview](#getoverview) | `GET /study/:studyId/overview` | READ | – | `StudyOverviewSchema` |
+| [studyEvents](#studyevents) | `GET /study/:studyId/events` | READ | – | `text/event-stream` of `StudyEventSchema` |
 | **Designs** | | | | |
 | [listDesignVersions](#listdesignversions) | `GET /study/:studyId/design` | READ | – | `{ versions: DesignVersionMetaSchema[], next? }` |
 | [getDesignVersion](#getdesignversion) | `GET /study/:studyId/design/:id` | READ | – | `DesignVersionSchema` |
@@ -430,6 +431,36 @@ page: units, role columns with their values' sizes (`groups: [{ name, sets:
 24 hours), live answers, finished codings for the live design's loops, and
 answers per day for the last 30 days. "Finished": every question of the
 loop has a live answer.
+
+### studyEvents
+
+`GET /study/:studyId/events` → `text/event-stream` (Server-Sent Events): live
+updates of the study, for pages that show it. Whenever something in the study
+changes (a researcher in the web client, a script with a key, an AI
+assistant over MCP, coders at work) the stream sends
+
+```
+event: changed
+data: {"type":"changed","what":["design"],"by":{"via":"key"}}
+```
+
+`what`: the topics that changed (`StudyTopicSchema`): `study` (name,
+settings, team and roles), `design`, `units` (units, unit fields, sets),
+`coders`, `links`, `deployment`, `results` (answers, coder sessions and their
+progress). `by.via`: `web`, `key`, `mcp` or `coder`. No content and no other
+ids: ask again for what changed. Coders' activity is at most one `results`
+event per 5 seconds per study. Other event types may come later; ignore what
+you don't know.
+
+The stream starts with a `retry:` hint (ms) and sends a comment (`:
+keep-alive`) every 25 seconds; before each, the credentials are checked
+again, and the stream ends when they no longer give a role in the study (a
+login session that ended, a revoked key, a removed role): connecting again
+then answers 401 or 404. At most 10 streams per user at once (429
+`too_many_streams`). Opening it is one request against the rate limits, and
+no activity of a login session. The web client reads it with `fetch` (its
+headers, like any request); `EventSource` can't send `x-annotinder`, so with
+a session cookie it gets a 401.
 
 ## Designs
 

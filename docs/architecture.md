@@ -615,6 +615,37 @@ field the design uses exists.
   deploy; earlier answers keep theirs, so spans always match their text. A
   unit with versions or answers is never deleted, only taken out of the draft.
 
+### 8.5 Live updates
+
+A study's pages update by themselves when anything in the study changes,
+whoever changed it: a researcher in another browser, a script with an API
+key, an AI assistant over MCP, coders at work. Server-Sent Events per study
+(`GET /study/:studyId/events`, [api/researcher.md](api/researcher.md#studyevents)),
+and the client asks again for what changed (`docs/client.md` §7).
+
+- **Events** say only which topics changed (`study`, `design`, `units`,
+  `coders`, `links`, `deployment`, `results`; contracts `studyEvents.ts`) and
+  how (`web`, `key`, `mcp`, `coder`): no content, no ids, so every page asks
+  with its own permissions. The message has a `type`, so other kinds (who
+  else has the study open) can ride on the same stream later.
+- **Publishing** happens in two places, not per route. Researcher writes: a
+  middleware on `/study/*` (`researcher/events.ts` `publishStudyChanges`)
+  publishes after a 2xx write, the topics from the path (`changedTopics` in
+  `shared/studyEvents.ts`: a table of path prefixes; an unknown path changes
+  everything). Coders: the coder API's session middleware (`coder.ts`), after
+  a write or a new session, `results` at most once per 5 s per study,
+  and only while someone listens. A server admin's change of a study
+  publishes `study` (`admin.studies.ts`). New studies (created, imported,
+  from an example) have no one listening yet.
+- **In process.** `StudyEvents` (`shared/studyEvents.ts`) keeps the listeners
+  in memory: the server is one process (§11.1). With several, publishing
+  becomes a Postgres `NOTIFY` and each process `LISTEN`s and tells its own
+  listeners; nothing else changes.
+- **The stream** is one request (one count against the rate limits), not
+  activity of a login session, at most 10 per user. A comment every 25 s
+  keeps proxies from closing it; before each, the credentials are checked
+  again, so it ends with its login session, key or role.
+
 ## 9. The database
 
 Postgres through [Drizzle](https://orm.drizzle.team). One `Db` type is the
@@ -656,6 +687,7 @@ transaction.
 | `server/src/shared/` | queries shared by the APIs; `results/` (the results summaries), `deployChecks.ts` (a design against the role columns) |
 | `server/src/shared/studyCoders.ts`, `coderDeletion.ts` | the study's coders (`coders`): making expert coders, a crowd's coder for a new session, the list with their units, the units without a coder; deleting coders and sessions |
 | `server/src/shared/request.ts`, `http.ts` | reading a request (`parseJson`, `parseQuery`, `idParam`) and the one error shape |
+| `server/src/shared/studyEvents.ts`, `researcher/events.ts` | live updates (§8.5): the event bus and what a write changes; the event stream and the middleware that publishes researcher writes |
 | `server/src/shared/bodyLimit.ts`, `rateLimit.ts`, `clientAddress.ts`, `requestLog.ts` | body sizes per route, rate limits, whose address a request is from, the request log and request ids |
 | `server/src/db/` | `schema/`, `index.ts` (open and migrate), `sql.ts`, `locks.ts` (every lock: `advisoryLock`, `lockUnits`, `inTurn`, the migration lock) |
 | `server/src/shared/annotations.ts` | writing a unit's answers with the codings they finish (`putAnnotation`); `insertCodings` (codings in batches) |

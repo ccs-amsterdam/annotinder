@@ -21,6 +21,15 @@ under one version.
   were last active), to end any of them or all others at once, and your
   API keys, which were in a dialog before. It links to your login
   provider's account settings, where you see and end your sessions too.
+- **Live updates**: a study's pages update by themselves when it changes
+  elsewhere: a colleague in another browser, a script with an API key, an
+  AI assistant, or coders answering (their progress, at most every 5
+  seconds). The pages no longer refresh every 10 or 30 seconds. The
+  Results page marks its views out of date and keeps its Refresh button.
+  An open design without unsaved edits shows a colleague's save; with
+  unsaved edits it keeps them, and saving asks what to do, as before.
+  Scripts can follow a study too: `GET /api/study/<id>/events`
+  (`docs/api/researcher.md`).
 
 ### For coders
 
@@ -30,6 +39,10 @@ under one version.
 
 ### For those who run a server
 
+- **Live updates** keep a request open per study page (Server-Sent
+  Events, a keep-alive comment every 25 seconds). Caddy and Cloudflare pass
+  it as is; a proxy must not buffer it nor close it within a minute idle
+  (`docs/hosting.md`, "The HTTPS proxy").
 - Logging out ends the login provider's session too (OpenID Connect
   RP-Initiated Logout), when the provider publishes an
   `end_session_endpoint` (Keycloak does), so the next login asks again.

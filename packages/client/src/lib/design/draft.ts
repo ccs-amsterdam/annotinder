@@ -120,6 +120,18 @@ export function withSaved(draft: DraftState, sent: TopLevelItem[], result: { rev
   return { ...draft, saved: sent, revision: result.revision, conflict: null };
 }
 
+/**
+ * The version as saved elsewhere since (a newer revision, e.g. a colleague's
+ * save shown by a live update): the editor takes it over if it has no
+ * unsaved edits (items keep their keys: the selection stays), without the
+ * undo steps. With edits it keeps them; saving then finds the conflict.
+ */
+export function withNewer(draft: DraftState, version: DesignVersion): DraftState {
+  if (draft.revision === undefined || version.revision <= draft.revision || isDirty(draft)) return draft;
+  const items = ensureKeys(carryKeys(designItems(version) as TopLevelItem[], draft.items));
+  return openDraft({ items, saved: items, revision: version.revision });
+}
+
 export function withConflict(draft: DraftState, conflict: DesignConflict | null): DraftState {
   return { ...draft, conflict };
 }

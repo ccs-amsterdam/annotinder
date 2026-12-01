@@ -211,6 +211,11 @@ export interface ResearcherApi {
 
   /** Counts and activity for the study's overview page. */
   getOverview(): Promise<StudyOverview>;
+  /**
+   * The study's live updates (`GET /study/:studyId/events`): the open
+   * Server-Sent Events stream, read until `signal` aborts (admin/studyEvents.ts).
+   */
+  openStudyEvents(signal: AbortSignal): Promise<Response>;
 
   /** The live design version (what coders get); null if nothing was deployed yet. */
   getDeployment(): Promise<DeploymentResponse | null>;
@@ -740,6 +745,10 @@ export class HttpResearcherApi implements ResearcherApi {
 
   async getOverview(): Promise<StudyOverview> {
     return this.request(this.studyPath(researcherEndpoints.getOverview.path));
+  }
+
+  openStudyEvents(signal: AbortSignal): Promise<Response> {
+    return this.send(this.studyPath(researcherEndpoints.studyEvents.path), { signal });
   }
 
   async getDeploymentStatus(): Promise<DeploymentStatus> {

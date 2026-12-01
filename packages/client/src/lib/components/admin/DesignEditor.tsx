@@ -118,7 +118,7 @@ export function DesignEditor({
   const deployedItems = useMemo(() => (deployed ? designItems(deployed) : null), [deployed]);
   const deployedValues = useMemo(() => deployedOptionValues(deployedItems), [deployedItems]);
   // The units coders finished per loop: deleting a loop they worked in asks first
-  const coders = useSessionsQuery(client, { enabled: deployment !== null && !readOnly, poll: false }).data;
+  const coders = useSessionsQuery(client, { enabled: deployment !== null && !readOnly }).data;
   const loopProgress = useMemo(() => finishedPerLoop(coders ?? []), [coders]);
   const draft = useDesignDraft({
     client,

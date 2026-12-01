@@ -1,0 +1,90 @@
+import { setTimeout as sleep } from "node:timers/promises";
+import { Hono, type MiddlewareHandler } from "hono";
+import { streamSSE, type SSEStreamingApi } from "hono/streaming";
+import type { Server, Env } from "../context.js";
+import { HttpError } from "../shared/http.js";
+import { changedTopics } from "../shared/studyEvents.js";
+import { requireStudyUser, stillStudyUser } from "./auth.js";
+
+// Live updates (docs/api/researcher.md "Live updates"): Server-Sent Events of
+// one study (shared/studyEvents.ts). Opening the stream is one request (one
+// count against the rate limits); it is not activity of a login session
+// (a GET). A comment every `keepAliveMs` keeps proxies from closing it (Cloudflare:
+// after 100 s idle); before each, the credentials are checked again: the stream
+// ends once the login session ended, the key was revoked or the role is gone.
+
+/** The most streams one user has open at once (tabs, browsers, scripts). */
+export const MAX_STREAMS_PER_USER = 10;
+/** How long a client waits before connecting again (the `retry:` hint, ms). */
+const RETRY_MS = 5000;
+
+export function events(server: Server): Hono<Env> {
+  const app = new Hono<Env>();
+  const open = new Map<number, number>();
+
+  app.get("/study/:studyId/events", requireStudyUser(server, "READ"), (c) => {
+    const { userId } = c.get("researcher");
+    const count = open.get(userId) ?? 0;
+    if (count >= MAX_STREAMS_PER_USER)
+      throw new HttpError(429, "Too many live update streams: close some of this study's pages", "too_many_streams");
+    open.set(userId, count + 1);
+    // Nginx and the like: don't hold the events back
+    c.header("X-Accel-Buffering", "no");
+    return streamSSE(c, async (stream) => {
+      try {
+        const studyId = c.get("studyId");
+        await follow(server, studyId, stream, c.req.raw.signal, () => stillStudyUser(server, c, studyId));
+      } finally {
+        const left = (open.get(userId) ?? 1) - 1;
+        if (left > 0) open.set(userId, left);
+        else open.delete(userId);
+      }
+    });
+  });
+
+  return app;
+}
+
+/** Sends the study's events until the client goes (`request` aborts) or `allowed` says no more. */
+async function follow(
+  server: Server,
+  studyId: number,
+  stream: SSEStreamingApi,
+  request: AbortSignal,
+  allowed: () => Promise<boolean>,
+) {
+  const gone = new AbortController();
+  stream.onAbort(() => gone.abort());
+  request.addEventListener("abort", () => gone.abort());
+  const unsubscribe = server.studyEvents.subscribe(studyId, (event) => {
+    void stream.writeSSE({ event: event.type, data: JSON.stringify(event) });
+  });
+  try {
+    await stream.write(`retry: ${RETRY_MS}\n\n`);
+    while (!gone.signal.aborted) {
+      await sleep(server.studyEvents.keepAliveMs, undefined, { signal: gone.signal }).catch(() => {});
+      if (gone.signal.aborted || !(await allowed())) return;
+      await stream.write(": keep-alive\n\n");
+    }
+  } finally {
+    unsubscribe();
+  }
+}
+
+const STUDY_PATH = /^\/api\/study\/(\d+)(\/.*)?$/;
+const WRITES = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+/**
+ * Middleware for the researcher API: after a write to a study that
+ * succeeded, tells the study's listeners what changed, by its path
+ * (shared/studyEvents.ts `changedTopics`).
+ */
+export function publishStudyChanges(server: Server): MiddlewareHandler<Env> {
+  return async (c, next) => {
+    await next();
+    const study = STUDY_PATH.exec(c.req.path);
+    if (!study || !WRITES.has(c.req.method) || c.res.status < 200 || c.res.status >= 300) return;
+    const via = c.get("researcher")?.via === "key" ? "key" : "web";
+    server.studyEvents.publish(Number(study[1]), changedTopics(study[2] ?? ""), via);
+  };
+}

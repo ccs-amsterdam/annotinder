@@ -746,6 +746,25 @@ versions, the backup), each with its tests.
 | `units/`, `units/upload/` | The Units page; the CSV upload (`UploadUnits.tsx`, `CsvUnitsForm.tsx`, `ColumnsTable.tsx`, `UploadChoices.tsx`, `useCsvMapping.ts`) |
 | `deploy/`, `links/`, `coders/`, `results/`, `overview/`, `preview/`, `guide/` | The parts of those pages |
 
+**Live updates** (`architecture.md` §8.5). `useStudyEvents` (`admin/studyEvents.ts`),
+used once by `StudyAdminView`, follows the study's event stream
+(`GET /study/:studyId/events`) and asks again, with `invalidateQueries`, for
+what each event says changed: `invalidateStudyTopics` in `admin/queries.ts`
+maps a topic to the query keys that show it, next to `keys`. The Results
+page's views are only marked stale (costly; its Refresh stays). After a
+reconnect it asks again for all of the study (events may have been missed).
+It reads the stream with `fetch` (`ResearcherApi.openStudyEvents`), not
+`EventSource`, so the request carries the client's headers: `x-annotinder`
+for the session cookie, and development mode's `x-dev-role`. It connects
+again after the server's `retry:` hint, doubling per failure up to a minute,
+and stops when the server refuses (no access, logged out). No page polls:
+the 10 s and 30 s refreshes of the sessions, coders, links and overview are
+gone. The design editor keeps its draft in its own state
+(`useDesignDraft`): a version saved elsewhere replaces what it shows only
+while it has no unsaved edits (`withNewer` in `design/draft.ts`); with edits,
+saving finds the conflict as before (409 `design_conflict`). Forms (Settings)
+start from what was loaded and keep what is typed.
+
 `ConfirmDeletionDialog.tsx` is the one dialog for deletions that can't be
 undone (a study, an account): it says what goes and asks to type its name or
 email address, which the request carries as `confirm` (`admin/confirmDeletion.ts`).
@@ -1153,8 +1172,9 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
 
 ## 9. Known gaps
 
-- No notice that someone else is editing the same design (a conflict shows
-  only on save).
+- No notice that someone else is editing the same design (a save of theirs
+  shows by itself while there are no unsaved edits, §7; with edits, a
+  conflict shows only on save).
 - Spans: no image regions. Relations: no relations between relations; no
   agreement measure for them yet.
 - Swipe could become `layout: "swipe"` of `nominal`.
