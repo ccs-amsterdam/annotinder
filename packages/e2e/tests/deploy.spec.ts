@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { RELEASE, type StudyResponse } from "@annotinder/contracts";
+import { DESIGN_FORMAT_VERSION, RELEASE, type StudyResponse } from "@annotinder/contracts";
 import { api, list } from "./helpers";
 
 // Everything is a draft until deployed (docs/architecture.md §8.4): units and
@@ -146,7 +146,7 @@ test("export: the codebook as a document (what coders see), and the design file"
   expect(design.name).toBe("design.json");
   expect(JSON.parse(design.text)).toMatchObject({
     format: "annotinder-design",
-    formatVersion: 1,
+    formatVersion: DESIGN_FORMAT_VERSION,
     client: { release: RELEASE },
     name: "Codebook export",
     version: 1,
