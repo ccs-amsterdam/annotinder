@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { OAUTH_LIFETIMES, OAUTH_SCOPES, type OAuthApprove, type OAuthRequestInfo } from "@annotinder/contracts";
+import {
+  OAUTH_LIFETIMES,
+  OAUTH_OPT_IN_SCOPES,
+  OAUTH_SCOPES,
+  type OAuthApprove,
+  type OAuthRequestInfo,
+} from "@annotinder/contracts";
 import { Bot, ShieldCheck } from "lucide-react";
 import { ResearcherApiError, type ResearcherApi } from "../lib/api/httpResearcherApi";
 import { SCOPE_TEXT } from "../lib/admin/apiScopes";
@@ -33,7 +39,8 @@ export function ConnectPage({ client, requestId }: { client: ResearcherApi; requ
       .getOAuthRequest(requestId)
       .then((loaded) => {
         setInfo(loaded);
-        setScopes(OAUTH_SCOPES.filter((s) => loaded.scopes.includes(s)));
+        // Deploying is chosen, not given by default
+        setScopes(OAUTH_SCOPES.filter((s) => loaded.scopes.includes(s) && !OAUTH_OPT_IN_SCOPES.includes(s)));
       })
       .catch((err: unknown) => setError(reason(err)));
   }, [client, requestId]);

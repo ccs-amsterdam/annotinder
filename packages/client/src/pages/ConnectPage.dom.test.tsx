@@ -46,6 +46,25 @@ describe("the consent page", () => {
     expect(approveOAuthRequest).toHaveBeenCalledWith("r1", { scopes: ["studies:read"], lifetimeDays: 90 });
   });
 
+  it("leaves deploying unticked until the researcher chooses it", async () => {
+    const approveOAuthRequest = vi.fn<(id: string, body: OAuthApprove) => Promise<OAuthRedirect>>(async () => ({
+      redirectTo: "https://claude.ai/cb?code=x",
+    }));
+    const asked = { ...REQUEST, scopes: ["studies:read", "studies:deploy"] } as OAuthRequestInfo;
+    const client = { getOAuthRequest: async () => asked, approveOAuthRequest } as unknown as ResearcherApi;
+    renderPage(client);
+    const boxes = (await screen.findAllByRole("checkbox")) as HTMLInputElement[];
+    expect(boxes.map((b) => b.checked)).toEqual([true, false]);
+    fireEvent.click(boxes[1]!);
+    fireEvent.click(screen.getByText("Allow"));
+    await waitFor(() =>
+      expect(approveOAuthRequest).toHaveBeenCalledWith("r1", {
+        scopes: ["studies:read", "studies:deploy"],
+        lifetimeDays: 30,
+      }),
+    );
+  });
+
   it("without a request, says to start from the assistant", async () => {
     renderPage({} as ResearcherApi, "");
     expect(await screen.findByText(/start from the assistant/)).toBeTruthy();

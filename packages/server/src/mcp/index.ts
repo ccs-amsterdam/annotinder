@@ -6,6 +6,7 @@ import { RELEASE, designJsonSchema } from "@annotinder/contracts";
 import type { Env, Server } from "../context.js";
 import { baseUrl, resourceMetadataUrl } from "../oauth.js";
 import { userForKey } from "../shared/accounts.js";
+import { registerDeployTools } from "./deployTools.js";
 import { registerWriteTools } from "./writeTools.js";
 import { defaultGuideDir, loadGuide, type GuideDoc } from "./guide.js";
 import { ApiError, registerTools, type ApiInit, type ResearcherApi } from "./tools.js";
@@ -30,7 +31,9 @@ Reading: list_studies, then for a study get_study_overview (where it stands, in 
 
 Before writing or explaining a design, read the JSON Schema (resource annotinder://schema/design) and the help topics (annotinder://help/...); the glossary (annotinder://glossary) explains the terms. A study's design has versions (v1, v2, ...); the latest is a draft until the researcher deploys it, and coders get the deployed (live) version.
 
-Setting up a study (if the key allows writing): check the design with validate_design, then create_study (the design and up to 200 units), add_units for the rest (batches of at most 200, with stable ids; a failed batch can be sent again with overwrite: true), and set_sets for columns with a role. To change a design: get_design, change it, and save_design_draft with the revision get_design gave. Everything you write is a draft: the researcher adds coders and deploys in AnnoTinder. Don't ask for coders' names or email addresses.`;
+Setting up a study (if the key allows writing): check the design with validate_design, then create_study (the design and up to 200 units), add_units for the rest (batches of at most 200, with stable ids; a failed batch can be sent again with overwrite: true), and set_sets for columns with a role. To change a design: get_design, change it, and save_design_draft with the revision get_design gave. Everything you write is a draft until it is deployed. Coders are added by the researcher in AnnoTinder; don't ask for coders' names or email addresses.
+
+Deploying (if the key allows it): deploy_study makes the draft live for coders. Call it first without confirm: a dry run that deploys nothing. Always show the researcher what it says will happen and every warning, explaining what each means for the coders, and deploy (the same call with confirm) only after the researcher explicitly agrees; never on your own initiative. With no warnings, still say what happens. The first deploy fixes for good who codes (expert coders or a crowd). If the deploy answers that things changed, show the new plan and ask again. The reopen time and the message for returning coders are study settings in AnnoTinder, which deploy_study leaves as they are. pause_study pauses or resumes a deployed study: ask first.`;
 
 /** The resources: the design's JSON Schema, and the help about designing (guide.ts). */
 function registerResources(mcp: McpServer, guide: GuideDoc[]): void {
@@ -109,6 +112,7 @@ export function mcpRoutes(server: Server, internal: InternalFetch, guideDir: str
     );
     registerTools(mcp, api, user.scopes);
     if (user.scopes.includes("studies:write")) registerWriteTools(mcp, api);
+    if (user.scopes.includes("studies:deploy")) registerDeployTools(mcp, api);
     registerResources(mcp, guide);
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,

@@ -258,7 +258,8 @@ your keys. Sensitive, as `createApiKey`.
 `GET /oauth/requests/:id` → `OAuthRequestInfoSchema`: for the consent page
 (`/research/connect?request=<id>`), an AI assistant's request to connect:
 the client as it names itself, where the browser returns to, and the
-scopes it asks for (`studies:read`, `studies:write`). 404
+scopes it asks for (`studies:read`, `studies:write`, `studies:deploy`; the
+consent page leaves deploying unticked). 404
 `request_expired` after 10 minutes, or once answered. See [mcp.md](mcp.md).
 
 ### approveOAuthRequest

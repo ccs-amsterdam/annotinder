@@ -1,8 +1,8 @@
 # The MCP endpoint (AI assistants)
 
-Status: phases 1 and 2 of [#22](https://github.com/ccs-amsterdam/annotinder/issues/22):
-connecting, reading, and creating and editing studies (as drafts).
-Deploying, an upload page for large files, and results come later.
+Status: phases 1 to 3 of [#22](https://github.com/ccs-amsterdam/annotinder/issues/22):
+connecting, reading, creating and editing studies (as drafts), and
+deploying. An upload page for large files, and results, come later.
 
 Researchers use AnnoTinder from Claude (web, desktop) or another assistant
 through a remote MCP server at `/api/mcp`. The assistant acts for one
@@ -19,7 +19,8 @@ made on the consent page or by hand.
   `WWW-Authenticate: Bearer resource_metadata="…"`, and the client finds
   the rest from there. The researcher logs in, chooses on the consent page
   (`/research/connect`) what the assistant may do and for how long (30 or
-  90 days), and the assistant gets a key. There are no refresh tokens: when
+  90 days), and the assistant gets a key. Deploying (`studies:deploy`)
+  starts unticked: the researcher chooses it. There are no refresh tokens: when
   the key expires (401 `invalid_token`), the researcher connects again.
 
 Either way the key is in the researcher's list of API keys, with its
@@ -40,9 +41,26 @@ scopes, expiry and last use; revoking it ends the connection.
 | `save_design_draft` | `studies:write` | saves the whole design as the draft (a new version if the latest is deployed). With a draft, the revision from `get_design` is required; saved since by someone else: refused, without saying by whom |
 | `add_units` | `studies:write` | up to 200 units into the draft (`overwrite`, `overwriteCoded` as the API); returns counts and the unit fields, never the units |
 | `set_sets` | `studies:write` | a role column's sets by the researcher's unit ids (mapped with `GET /units`); `coder_set` only names coders added in the web client. Returns units per set (`coder_set`: only how many) |
+| `deploy_study` | `studies:deploy` | in two calls: a dry run ([checkDeployment](researcher.md#checkdeployment)) with what would happen, the warnings as texts and counts, and a `confirm` token; then, with the token, the deploy. `design` and `units` (both default true) as the Deploy page's switches. Link counts, never links |
+| `pause_study` | `studies:deploy` | pauses or resumes a deployed study (`active`), without a dry run |
 
-Everything the write tools change is a draft: coders get it when the
-researcher deploys in the web client. Coders are added there too.
+Everything the write tools change is a draft: coders get it when it is
+deployed. Coders are added in the web client.
+
+**Deploying.** The server checks that the assistant deploys what the dry
+run showed: a deploy through MCP needs the token (except pausing and
+resuming), and anything changed since (units saved in the web client, a
+new draft, other warnings) answers with the new plan instead of
+deploying. That the researcher agreed rests on the instructions:
+`deploy_study`'s description, its dry run's answer and the server's
+instructions say to show the researcher what happens and every warning,
+with what it means for coders, and to deploy only after they explicitly
+agree. The first deploy fixes who codes for good; the dry run says so.
+`deploy_study` leaves the reopen time and the message for returning
+coders as they are (study settings; an expert-coders study keeps the
+default of a day, where the web client's first deploy suggests "stays
+open"). The deploy history records the deploy as through MCP, with the
+key's assistant.
 
 Resources: the design's JSON Schema (`annotinder://schema/design`), the
 help topics about designing (`annotinder://help/<topic>`) and the glossary
@@ -75,7 +93,7 @@ endpoint (`server/src/oauth.ts`).
 | `GET /.well-known/oauth-protected-resource/api/mcp` | the resource (RFC 9728) |
 | `GET /.well-known/oauth-authorization-server` | the endpoints below (RFC 8414; also at `openid-configuration`) |
 | `POST /api/oauth/register` | dynamic client registration (RFC 7591): public clients only |
-| `GET /api/oauth/authorize` | PKCE (S256) required; scopes `studies:read`, `studies:write`; to the consent page |
+| `GET /api/oauth/authorize` | PKCE (S256) required; scopes `studies:read`, `studies:write`, `studies:deploy`; to the consent page |
 | `POST /api/oauth/token` | `authorization_code` only: the code and verifier for a key (`access_token`, `expires_in`) |
 
 - **Clients**: registered dynamically, or a client ID metadata document

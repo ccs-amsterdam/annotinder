@@ -7,8 +7,11 @@ import { ApiScopeSchema, type ApiScope } from "./account.js";
 // gets an API key with the scopes and lifetime chosen there, which reaches
 // every study the researcher has a role in.
 
-/** The scopes an assistant can be given (deploying and results come later). */
-export const OAUTH_SCOPES = ["studies:read", "studies:write"] as const satisfies readonly ApiScope[];
+/** The scopes an assistant can be given (results come later). */
+export const OAUTH_SCOPES = ["studies:read", "studies:write", "studies:deploy"] as const satisfies readonly ApiScope[];
+
+/** Scopes the consent page leaves unticked until the researcher chooses them: deploying reaches coders. */
+export const OAUTH_OPT_IN_SCOPES: readonly ApiScope[] = ["studies:deploy"];
 
 /** How long a connection lasts, in days: then the researcher connects again (there are no refresh tokens). */
 export const OAUTH_LIFETIMES = [30, 90] as const;

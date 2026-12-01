@@ -87,6 +87,10 @@ describe("connecting", () => {
     expect(all.map((t) => t.name).sort()).toEqual(
       [...reading, "add_units", "create_study", "save_design_draft", "set_sets", "validate_design"].sort(),
     );
+    // With studies:deploy, deploying and pausing
+    const deployer = await keyFor("jane@uni.nl", ["studies:read", "studies:deploy"]);
+    const deploying = (await rpc(deployer, "tools/list")).body.result!.tools as { name: string }[];
+    expect(deploying.map((t) => t.name).sort()).toEqual([...reading, "deploy_study", "pause_study"].sort());
     const resources = (await rpc(key, "resources/list")).body.result!.resources as { uri: string }[];
     expect(resources.map((r) => r.uri)).toEqual(
       expect.arrayContaining(["annotinder://schema/design", "annotinder://glossary", "annotinder://help/unit-loops"]),
@@ -361,6 +365,116 @@ describe("the write tools", () => {
       draftVersion: versions.length + 1,
       design: { added: [], removed: [], changed: [], moved: [], reordered: [], sessionChanged: false },
     });
+  });
+});
+
+describe("the deploy tools", () => {
+  it("deploy in two calls: a dry run, then the deploy with its token; pause and resume", async () => {
+    const jane = await researcher(db, "jane@uni.nl");
+    const { key } = await connect(app, jane, ["studies:read", "studies:write", "studies:deploy"]);
+    const { design } = await exampleStudy(jane, key);
+    const text = (i: number) => `A secret unit text number ${i}`;
+    const created = await call(key, "create_study", {
+      name: "From the chat",
+      // A crowd: one link, no coders to add
+      design: { items: design.items, session: { ...(design.session as object), invite: { mode: "crowd" } } },
+      units: [1, 2].map((i) => ({ id: `u${i}`, data: { headline: text(i) } })),
+    });
+    const studyId = created.structuredContent!.studyId as number;
+
+    // The dry run deploys nothing, and says what would happen
+    const dry = await call(key, "deploy_study", { studyId });
+    expect(dry.isError, dry.content[0]!.text).toBeFalsy();
+    const plan = dry.structuredContent!;
+    expect(plan).toMatchObject({
+      dryRun: true,
+      canDeploy: true,
+      errors: [],
+      firstDeploy: { coderKind: "crowd", expertCodersDeleted: 0 },
+      changes: { design: true, units: { added: 2 } },
+      links: 1,
+      confirm: expect.any(String),
+    });
+    expect((plan.whatHappens as string[]).join(" ")).toContain("first deploy");
+    expect(await query(db, "SELECT count(*)::int AS n FROM deployments WHERE study_id = $1", [studyId])).toEqual([
+      { n: 0 },
+    ]);
+
+    // Units added since: the token no longer holds, and a new plan comes back
+    await call(key, "add_units", { studyId, units: [{ id: "u3", data: { headline: text(3) } }] });
+    const stale = await call(key, "deploy_study", { studyId, confirm: plan.confirm });
+    expect(stale.isError, stale.content[0]!.text).toBeFalsy();
+    expect(stale.structuredContent).toMatchObject({ deployed: false, changes: { units: { added: 3 } } });
+    const confirm = stale.structuredContent!.confirm as string;
+    expect(confirm).not.toBe(plan.confirm);
+
+    const done = await call(key, "deploy_study", { studyId, confirm });
+    expect(done.isError, done.content[0]!.text).toBeFalsy();
+    expect(done.structuredContent).toMatchObject({ deployed: true, liveVersion: 1, active: true, links: 1 });
+    // Deployed: nothing left to deploy
+    const again = (await call(key, "deploy_study", { studyId })).structuredContent!;
+    expect(again).toMatchObject({ changes: { design: false, units: null } });
+
+    // The history says who, and through which assistant
+    const versions = (await (
+      await app.request(`/api/study/${studyId}/deployment/versions`, { headers: jane })
+    ).json()) as { deployedBy: string; deployedVia: string; apiKey: string }[];
+    expect(versions[0]).toMatchObject({ deployedBy: "jane@uni.nl", deployedVia: "mcp", apiKey: expect.any(String) });
+
+    // Pausing and resuming: no dry run, no new deployment version
+    expect((await call(key, "pause_study", { studyId, paused: true })).structuredContent).toEqual({
+      active: false,
+      paused: true,
+    });
+    expect((await call(key, "pause_study", { studyId, paused: false })).structuredContent).toMatchObject({
+      active: true,
+    });
+    expect(
+      await query(db, "SELECT count(*)::int AS n FROM deployment_versions WHERE study_id = $1", [studyId]),
+    ).toEqual([{ n: 1 }]);
+
+    // Never unit texts or link secrets
+    const { links } = (await (await app.request(`/api/study/${studyId}/links`, { headers: jane })).json()) as {
+      links: { secret: string }[];
+    };
+    const outputs = JSON.stringify([dry, stale, done]);
+    expect(outputs).not.toContain("secret unit text");
+    for (const link of links) expect(outputs).not.toContain(link.secret);
+  });
+
+  it("through MCP, the deploy route wants a dry run's token, except to pause", async () => {
+    const jane = await researcher(db, "jane@uni.nl");
+    const { key } = await connect(app, jane, ["studies:read", "studies:write", "studies:deploy"]);
+    const { studyId, design } = await exampleStudy(jane, key);
+    await call(key, "save_design_draft", { studyId, design });
+    const { versions } = (await (await app.request(`/api/study/${studyId}/design`, { headers: jane })).json()) as {
+      versions: { id: number }[];
+    };
+    const { designVersionId } = (await (
+      await app.request(`/api/study/${studyId}/deployment`, { headers: jane })
+    ).json()) as { designVersionId: number };
+    // As the MCP endpoint calls the route (mcp/index.ts)
+    const put = (body: object) =>
+      app.request(
+        `/api/study/${studyId}/deployment`,
+        {
+          method: "PUT",
+          headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+          body: JSON.stringify(body),
+        },
+        { mcp: true },
+      );
+    const refused = await put({ designVersionId: versions.at(-1)!.id });
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ code: "confirm_required" });
+    expect((await put({ designVersionId, active: false })).status).toBe(200);
+    // With the key outside MCP, as now
+    const script = await app.request(`/api/study/${studyId}/deployment`, {
+      method: "PUT",
+      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+      body: JSON.stringify({ designVersionId: versions.at(-1)!.id }),
+    });
+    expect(script.status, await script.clone().text()).toBe(200);
   });
 });
 

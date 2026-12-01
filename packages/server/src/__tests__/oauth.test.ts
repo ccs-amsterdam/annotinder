@@ -44,7 +44,7 @@ describe("discovery", () => {
     expect(resource).toMatchObject({
       resource: `${BASE}/api/mcp`,
       authorization_servers: [BASE],
-      scopes_supported: ["studies:read", "studies:write"],
+      scopes_supported: ["studies:read", "studies:write", "studies:deploy"],
     });
     const server = (await (await app.request("/.well-known/oauth-authorization-server")).json()) as Record<
       string,
@@ -78,9 +78,9 @@ describe("authorizing", () => {
     expect(plain.origin + plain.pathname).toBe(REDIRECT);
     expect(plain.searchParams.get("error")).toBe("invalid_request");
     expect(plain.searchParams.get("state")).toBe("xyz");
-    // Deploying and results are not for assistants yet
+    // Results are not for assistants yet
     const { challenge } = pkce();
-    for (const scope of ["studies:deploy", "results:read", "studies:read nonsense"]) {
+    for (const scope of ["results:read", "studies:read nonsense"]) {
       const res = new URL((await authorize(app, clientId, challenge, { scope })).location);
       expect(res.searchParams.get("error")).toBe("invalid_scope");
     }
@@ -98,7 +98,7 @@ describe("authorizing", () => {
       scopes: string[];
     };
     expect(info.client.name).toBe("Doc assistant");
-    expect(info.scopes).toEqual(["studies:read", "studies:write"]);
+    expect(info.scopes).toEqual(["studies:read", "studies:write", "studies:deploy"]);
     // A document that isn't about itself is not trusted
     const other = "https://assistant.example/other.json";
     documents.set(other, { client_id: clientId, redirect_uris: [REDIRECT] });
