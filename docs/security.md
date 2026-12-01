@@ -89,14 +89,29 @@ logged at start and shown as hardening warnings.
   Domain roles and roles for everyone still need a verified address. Only for
   a provider that verifies but doesn't send the claim.
 
-**API keys** are for other clients (R, Python): made and revoked only in the
-web client with a fresh second factor. A key has no second factor and no
-expiry, so it can do less than its user:
+**API keys** are for other clients (R, Python, AI assistants): made and
+revoked only in the web client with a fresh second factor (by hand, or by
+allowing an AI assistant on the consent page, `api/mcp.md`). A key has no
+second factor, so it can do less than its user:
 
 - it never does sensitive actions (403 `not_with_api_key`);
 - it is **never an admin**: an admin's key works as a researcher's, and the
   admin API answers it 403 `admin_required`. Server admin work needs a web
-  session.
+  session;
+- it has **scopes** (`studies:read`, `studies:write`, `studies:deploy`,
+  `results:read`, `coders:details`; `api/researcher.md` "Scopes"), checked
+  on every route on top of the user's role in the study (403
+  `insufficient_scope`). Unit texts, coders, links and answers need
+  `results:read`, which AI assistants can't get yet; coders' personal data
+  (names, email addresses, participant ids) needs `coders:details` too,
+  which an assistant never gets: the MCP endpoint names coders only by
+  their coder id and pseudonym;
+- it may **expire** (30, 90 or 365 days, or never for a key made by hand;
+  30 or 90 days for an assistant, which then connects again: there are no
+  refresh tokens). An expired key gets 401, as a revoked one.
+
+A study's ADMINs see the active keys of its users (`GET /study/:id/keys`):
+each reaches every study its owner has a role in.
 
 The operator can make a key on the command line
 (`packages/server/README.md`, "API keys"); the same holds for it.
@@ -257,7 +272,7 @@ token or a reachable provider, logout ends AnnoTinder's session only.
 | `identity_linked` | a login was linked to the account | the provider |
 | `session_ended_at_provider` | the session check ended a session the provider had ended | the provider |
 | `session_ended_by_user` | the user ended other sessions on the sessions page | the session's id, or how many others ended |
-| `api_key_created`, `api_key_revoked` | | the key's id and label |
+| `api_key_created`, `api_key_revoked` | | the key's id and label; made: its scopes and expiry, and for an AI assistant `via: "oauth"` and its client id |
 | `study_exported` | a study export was downloaded | the study |
 | `answers_reset` | answers were reset (`POST /study/:studyId/annotations/reset`) | the study, and how many answers were retired |
 | `study_deleted` | | the study's id and name |
@@ -310,6 +325,8 @@ counted per address or per user, in windows of a fixed length
 | Researcher API (`/study`, `/me`, `/admin`), before the request is authenticated | address | 1 minute | 6000 |
 | Researcher API, once authenticated | user | 1 minute | 1200 |
 | All coder requests (`/d`, `/coder`; in memory, per process) | address | 1 minute | 10,000 |
+| AI assistants registering as OAuth clients (`/oauth/register`) | address | 1 minute | 10 |
+| AI assistants: the other OAuth endpoints and `/mcp` | address | 1 minute | 600 |
 
 - **Per researcher user**: one user's requests are one count, whatever
   address they come from and whether by session or by any of their API keys.
@@ -377,7 +394,8 @@ coders' answers; who can get them, and when they are removed:
 - **Coders' personal data** (names, email addresses, participant ids) is
   kept apart from their random ids, which are all that sessions, links,
   sets, results and the deletion log name; it is shown only to who has a
-  role in the study (`maySeeCoderDetails`, `coder-identity.md` §2).
+  role in the study, to an API key only with the scope `coders:details`,
+  and never to an AI assistant (`maySeeCoderDetails`, `coder-identity.md` §2).
 - **Expert coders' email addresses** (`coders.email`, entered by the
   researchers; `coder-identity.md` §2) say who may sign in as which coder.
   Everyone with a role in the study sees them (the Coders page); changing

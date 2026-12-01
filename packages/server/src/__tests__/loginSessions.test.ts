@@ -156,7 +156,7 @@ describe("the user's login sessions", () => {
   it("are not for API keys", async () => {
     const laptop = await logIn(FIREFOX);
     const [user] = await query<{ id: number }>(db, "SELECT id FROM users");
-    const key = `Bearer ${(await createApiKey(db, user!.id, "script")).key}`;
+    const key = `Bearer ${(await createApiKey(db, user!.id, { label: "script" })).key}`;
     const [session] = await list(laptop);
     for (const res of [
       await api(key, "/me/sessions"),

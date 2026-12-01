@@ -205,8 +205,18 @@ describe("study routes", () => {
       const refused = await deploy(study.id, none.id);
       expect(refused.status).toBe(400);
       expect(await json(refused)).toEqual({
-        error: "Fix the design's issues before deploying it",
-        issues: [{ path: [0, "invite"], message: "Choose who codes first: expert coders or a crowd (one link)" }],
+        error:
+          "The design has 1 problem: fix it before deploying (Choose who codes first: expert coders or a crowd (one link)).",
+        code: "deploy_invalid",
+        deployIssues: [
+          {
+            code: "design_invalid",
+            severity: "error",
+            params: {
+              issues: [{ path: [0, "invite"], message: "Choose who codes first: expert coders or a crowd (one link)" }],
+            },
+          },
+        ],
       });
       expect(await read(`${study.id}/deployment`)).toBeNull();
       expect(await coderKind(study.id)).toBeNull();
@@ -236,7 +246,7 @@ describe("study routes", () => {
       expect(saved).toMatchObject({ valid: false, session: EXPERTS });
       const refused = await deploy(study.id, saved.id);
       expect(refused.status).toBe(400);
-      expect((await json(refused)).issues).toEqual([
+      expect((await json(refused)).deployIssues[0].params.issues).toEqual([
         { path: [0, "invite"], message: expect.stringContaining("This study has a crowd since its first deploy") },
       ]);
       // The kind's own invitation deploys, and the kind stays
@@ -362,7 +372,7 @@ describe("codebook routes", () => {
     expect(draft).toMatchObject({ valid: false, revision: 1, updatedBy: "dev@localhost", immutable: false });
     const refused = await publish(draft.id);
     expect(refused.status).toBe(400);
-    expect((await json(refused)).issues.length).toBeGreaterThan(0);
+    expect((await json(refused)).deployIssues[0].params.issues.length).toBeGreaterThan(0);
 
     expect((await post("not a list")).status).toBe(400);
 
@@ -371,7 +381,7 @@ describe("codebook routes", () => {
     expect(open.valid).toBe(true);
     const unchosen = await publish(open.id);
     expect(unchosen.status).toBe(400);
-    expect((await json(unchosen)).issues).toEqual([
+    expect((await json(unchosen)).deployIssues[0].params.issues).toEqual([
       { path: [0, "invite"], message: "Choose who codes first: expert coders or a crowd (one link)" },
     ]);
 
@@ -848,7 +858,8 @@ describe("links, coder progress and overview", () => {
     const ok = await publish([coders, loop], true);
     expect(ok.status).toBe(200);
     expect((await json(ok)).links).toBe(501);
-  });
+    // Thousands of coders: slow when the suite runs in parallel
+  }, 20_000);
 
   it("reports coder progress and the overview from live answers", async () => {
     const { units, resolve, put, get, ids } = await setup(["batch 1"]);

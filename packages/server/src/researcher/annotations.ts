@@ -29,7 +29,7 @@ export function annotations(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
 
-  app.get("/study/:studyId/annotations", requireStudyUser(server, "READ"), async (c) => {
+  app.get("/study/:studyId/annotations", requireStudyUser(server, "READ", "results:read"), async (c) => {
     const { after, limit, retired } = parseQuery(c, AnnotationsQuerySchema);
     const rows = await db
       .select({
@@ -65,7 +65,7 @@ export function annotations(server: Server): Hono<Env> {
     return c.json({ annotations: page, next: rows.length > limit ? page[page.length - 1].id : null });
   });
 
-  app.get("/study/:studyId/devices", requireStudyUser(server, "READ"), async (c) =>
+  app.get("/study/:studyId/devices", requireStudyUser(server, "READ", "results:read"), async (c) =>
     c.json(
       listPage(
         c,
@@ -88,7 +88,7 @@ export function annotations(server: Server): Hono<Env> {
 
   // Unit versions (contracts UnitVersionSchema), oldest first: every answer
   // points to the version deployed when it was given (docs/architecture.md §8.4).
-  app.get("/study/:studyId/unit-versions", requireStudyUser(server, "READ"), async (c) => {
+  app.get("/study/:studyId/unit-versions", requireStudyUser(server, "READ", "results:read"), async (c) => {
     const { after, limit } = parseQuery(c, UnitVersionsQuerySchema);
     const versions = db
       .select({

@@ -24,7 +24,7 @@ beforeEach(async () => {
   app = createApp(db);
   const user = await ensureUser(db, "r@uni.nl");
   await setServerRole(db, user.id, "researcher");
-  key = (await createApiKey(db, user.id, "test")).key;
+  key = (await createApiKey(db, user.id, { label: "test" })).key;
 });
 
 const researcher = (path: string, init: RequestInit = {}) =>

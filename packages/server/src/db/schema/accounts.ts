@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, index, integer, jsonb, pgTable, primaryKey, text, uniqueIndex } from "drizzle-orm/pg-core";
-import type { Limits, UserSettings } from "@annotinder/contracts";
+import type { ApiScope, Limits, UserSettings } from "@annotinder/contracts";
 import { timestamptz } from "./columns.js";
 import { studies } from "./studies.js";
 
@@ -189,9 +189,63 @@ export const apiKeys = pgTable(
     label: text().notNull(),
     keyHash: text().notNull().unique("api_keys_key_hash_key"),
     prefix: text().notNull(),
+    /** Contracts `API_SCOPES`; keys from before scopes have all of them. */
+    scopes: text()
+      .array()
+      .$type<ApiScope[]>()
+      .notNull()
+      .default(sql`ARRAY['studies:read', 'studies:write', 'studies:deploy', 'results:read', 'coders:details']::text[]`),
+    /** NULL: until revoked. */
+    expiresAt: timestamptz(),
+    /** The assistant it was made for (OAuth); NULL for a key made by hand. */
+    clientId: text().references(() => oauthClients.clientId, { onDelete: "set null" }),
     created: timestamptz().notNull().defaultNow(),
     lastUsed: timestamptz(),
     revokedAt: timestamptz(),
   },
   (t) => [index("api_keys_user").on(t.userId)],
 );
+
+/**
+ * AI assistants (OAuth clients, docs/api/mcp.md): a client ID metadata
+ * document (`client_id` is its https URL, fetched and cached:
+ * `fetched_at`) or registered here (RFC 7591).
+ */
+export const oauthClients = pgTable(
+  "oauth_clients",
+  {
+    clientId: text().primaryKey(),
+    kind: text().$type<"metadata" | "registered">().notNull(),
+    name: text().notNull(),
+    uri: text(),
+    redirectUris: jsonb().$type<string[]>().notNull(),
+    created: timestamptz().notNull().defaultNow(),
+    fetchedAt: timestamptz(),
+  },
+  (t) => [check("oauth_clients_kind", sql`${t.kind} IN ('metadata', 'registered')`)],
+);
+
+/**
+ * An authorization request: waiting for the researcher's consent, then
+ * (`user_id` set) holding the code, which the token endpoint exchanges once
+ * for an API key (`api_key_id`). Codes are stored as hashes.
+ */
+export const oauthRequests = pgTable("oauth_requests", {
+  id: text().primaryKey(),
+  clientId: text()
+    .notNull()
+    .references(() => oauthClients.clientId, { onDelete: "cascade" }),
+  redirectUri: text().notNull(),
+  codeChallenge: text().notNull(),
+  /** Asked for; on approval, what the researcher allowed. */
+  scopes: text().array().$type<ApiScope[]>().notNull(),
+  state: text(),
+  resource: text().notNull(),
+  expires: timestamptz().notNull(),
+  userId: integer().references(() => users.id, { onDelete: "cascade" }),
+  lifetimeDays: integer(),
+  codeHash: text().unique("oauth_requests_code_hash_key"),
+  codeExpires: timestamptz(),
+  usedAt: timestamptz(),
+  apiKeyId: integer().references(() => apiKeys.id, { onDelete: "set null" }),
+});

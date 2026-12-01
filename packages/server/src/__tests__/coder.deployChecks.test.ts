@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { deployIssueText, type DeployIssue } from "@annotinder/contracts";
 
 import {
   adminHeaders,
@@ -12,6 +13,7 @@ import {
   crowd,
   codersInvite,
   designFor,
+  coderIds,
 } from "./coderHarness.js";
 
 describe("deploy checks of the columns with a role", () => {
@@ -26,7 +28,9 @@ describe("deploy checks of the columns with a role", () => {
       { ...sentimentQuestion, name: `sentiment_${label}` },
     ],
   });
-  /** Deploys these items (no other loop); the warnings, or the error. */
+  /** The last deploy's issues, as sent. */
+  let issues: DeployIssue[] = [];
+  /** Deploys these items (no other loop); the warnings, or the error, as text. */
   const deploy = async (items: object[]) => {
     const split = await designFor(items);
     const design = await server.request("/api/study/1/design", {
@@ -41,8 +45,9 @@ describe("deploy checks of the columns with a role", () => {
       headers: adminHeaders,
       body: JSON.stringify({ designVersionId: id, units: true }),
     });
-    const body = (await res.json()) as { error?: string; warnings?: string[] };
-    return res.status === 200 ? (body.warnings ?? []) : { error: body.error };
+    const body = (await res.json()) as { error?: string; warnings?: DeployIssue[]; deployIssues?: DeployIssue[] };
+    issues = (res.status === 200 ? body.warnings : body.deployIssues) ?? [];
+    return res.status === 200 ? issues.map(deployIssueText) : { error: body.error };
   };
 
   it("warn about parts no loop shows, loop parts no unit has, and units no loop gives anyone", async () => {
@@ -93,13 +98,19 @@ describe("deploy checks of the columns with a role", () => {
     await createSet("bob@uni.nl", ["unit-3"], "coder_set");
     const invite = (link: string) => sessionItem({ invite: { mode: "coders", link } });
     // carl has no address either, but no units: he isn't asked for one
+    const ids = await coderIds();
     expect(await deploy([invite("login"), loop({})])).toEqual({
       error:
-        "Coders sign in with their email address, but this coder has none: anna. Give them an email address (Coders), or give each coder a link.",
+        "Coders sign in with their email address, but 1 coder has none. Give them an email address (Coders), or give each coder a link.",
     });
-    expect(await deploy([invite("pick_name"), loop({})])).toEqual([
-      "Coders pick their name from a list that anyone with the link sees, and this name looks like an email address: bob@uni.nl.",
+    // By their coder id, never their name or address
+    expect(issues).toEqual([
+      { code: "coders_without_email", severity: "error", params: { count: 1 }, coders: [ids["anna"]] },
     ]);
+    expect(await deploy([invite("pick_name"), loop({})])).toEqual([
+      "Coders pick their name from a list that anyone with the link sees, and 1 name looks like an email address (Coders).",
+    ]);
+    expect(issues[0]?.coders).toEqual([ids["bob@uni.nl"]]);
     expect(await deploy([invite("per_coder"), loop({})])).toEqual([]);
   });
 
@@ -117,8 +128,14 @@ describe("deploy checks of the columns with a role", () => {
     expect(await deploy([checked])).toEqual(["Loop 'main': it checks gold units, but it has none (test_set 'gold')."]);
     await createSet("gold", ["unit-1", "g1"], "test_set");
     expect(await deploy([checked])).toEqual([
-      "Loop 'main': answer_sentiment_main has answers that don't fit 'sentiment_main' (g1: nope (not an option)): those can never be right.",
-      "Loop 'main': 1 gold unit has no right answer for 'sentiment_main' in column answer_sentiment_main (unit-1): they aren't checked.",
+      "Loop 'main': 1 unit has an answer in answer_sentiment_main that doesn't fit 'sentiment_main': it can never be right.",
+      "Loop 'main': 1 gold unit has no right answer for 'sentiment_main' in column answer_sentiment_main: they aren't checked.",
     ]);
+    // The units by their database id, not the researcher's id or the answer
+    expect(issues.map((i) => i.units)).toEqual([
+      [(await unitByExternalId("g1")).id],
+      [(await unitByExternalId("unit-1")).id],
+    ]);
+    expect(JSON.stringify(issues)).not.toMatch(/g1|unit-1|nope/);
   });
 });

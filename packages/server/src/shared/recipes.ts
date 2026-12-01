@@ -13,6 +13,8 @@ import {
   isSetType,
   roleColumnType,
   type DesignItem,
+  deployIssuesText,
+  splitIssues,
   type Recipe,
   type UnitData,
   type UnitField,
@@ -202,9 +204,18 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
   const designVersionId = designVersion!.id;
   let firstLink: number | null = null;
   if (recipe.deploy) {
-    await putDeployment(tx, study.id, { designVersionId, active: true, units: true });
-    const checks = await assignmentChecks(tx, study.id, designItems(recipe.design) as DesignItem[], true);
-    if (checks.errors.length > 0) throw invalid(checks.errors.join(" "));
+    await putDeployment(
+      tx,
+      study.id,
+      { designVersionId, active: true, units: true },
+      // Its creator; how isn't known here
+      { userId: options.ownerId, via: null, keyId: null },
+    );
+    const { errors } = splitIssues(
+      await assignmentChecks(tx, study.id, designItems(recipe.design) as DesignItem[], true),
+    );
+    if (errors.length > 0)
+      throw new HttpError(400, deployIssuesText(errors), "recipe_invalid", undefined, { deployIssues: errors });
     await checkLinkCount(tx, study.id, designItems(recipe.design) as DesignItem[], true, true);
     await syncLinks(tx, study.id, { secrets: options.secrets });
     const [first] = await tx

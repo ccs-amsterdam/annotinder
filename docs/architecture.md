@@ -425,8 +425,11 @@ anew), and divides the rest over the coders. The Units page's split tooling make
 
 **Deploy checks** (server `shared/deployChecks.ts`, `assignmentChecks`):
 
+Deploy issues (contracts `deployIssues.ts`): data with a code, coders and
+units by database id only, never names or unit data.
+
 - errors: expert coders without `coder_set` values; where coders sign in
-  (`link: "login"`), coders of `coder_set` without an email address, named
+  (`link: "login"`), coders of `coder_set` without an email address
   (contracts `coderInviteChecks`); an experiment
   that selects units without `condition_set`, or with listed conditions it
   has no units for;

@@ -7,7 +7,7 @@ import { createSession, deleteSession } from "../shared/sessions.js";
 import { SESSION_COOKIE } from "../researcher/login.js";
 import { MAX_STREAMS_PER_USER } from "../researcher/events.js";
 import { StudyEvents, changedTopics } from "../shared/studyEvents.js";
-import { emptyDb } from "./testDb.js";
+import { emptyDb, query } from "./testDb.js";
 import { events, reading } from "./eventStream.js";
 
 // Live updates: the study event bus, and `GET /study/:studyId/events`.
@@ -112,9 +112,15 @@ describe("GET /study/:studyId/events", () => {
 
   it("is refused without a role in the study, and without credentials", async () => {
     const id = await newStudy("Mine");
+    // In development a key acts as the development headers do, and a study without user roles lets those in
+    await query(
+      db,
+      "INSERT INTO roles (role, study_id, user_id) SELECT 'ADMIN', $1, id FROM users WHERE email = 'r@uni.nl'",
+      [id],
+    );
     const someone = await ensureUser(db, "someone@else.nl");
     await setServerRole(db, someone.id, "researcher");
-    const stranger = { authorization: `Bearer ${(await createApiKey(db, someone.id, "script")).key}` };
+    const stranger = { authorization: `Bearer ${(await createApiKey(db, someone.id, { label: "script" })).key}` };
     expect((await app.request(`/api/study/${id}/events`, { headers: stranger })).status).toBe(404);
     expect((await app.request(`/api/study/${id}/events`)).status).toBe(401);
   });

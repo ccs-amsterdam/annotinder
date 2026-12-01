@@ -1,4 +1,12 @@
-import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  createHmac,
+  hkdfSync,
+  randomBytes,
+  timingSafeEqual,
+} from "node:crypto";
 
 /** A text's SHA-256, in hex: how keys and secrets are stored and looked up. */
 export const sha256Hex = (text: string): string => createHash("sha256").update(text).digest("hex");
@@ -44,4 +52,14 @@ export function decrypt(key: Buffer, value: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** A text's HMAC-SHA256 with a key, in hex: a value the server signed. */
+export const hmacHex = (key: string, text: string): string => createHmac("sha256", key).update(text).digest("hex");
+
+/** Whether two texts are equal, in a time that doesn't tell how much of them matches. */
+export function sameText(a: string, b: string): boolean {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
 }

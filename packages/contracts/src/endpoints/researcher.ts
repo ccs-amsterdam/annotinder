@@ -30,6 +30,7 @@ import {
 } from "../coder.js";
 import { StudyOverviewSchema } from "../overview.js";
 import { StudyEventSchema } from "../studyEvents.js";
+import { OAuthApproveSchema, OAuthRedirectSchema, OAuthRequestInfoSchema } from "../oauth.js";
 import {
   ResultsAgreementSchema,
   ResultsAnswersSchema,
@@ -42,6 +43,7 @@ import {
   AccountDeletionSchema,
   ApiKeyCreatedSchema,
   ApiKeyResponseSchema,
+  StudyKeySchema,
   ApiKeyWriteSchema,
   AuthOptionsSchema,
   ConfirmDeletionSchema,
@@ -60,6 +62,7 @@ import {
 } from "../annotations.js";
 import {
   DeploymentWriteSchema,
+  DeploymentPlanSchema,
   DeploymentResponseSchema,
   DeploymentStatusSchema,
   DeploymentVersionSchema,
@@ -134,6 +137,22 @@ export const researcherEndpoints = {
   /** Sensitive, as createApiKey. */
   revokeApiKey: { method: "POST", path: "/me/keys/:id/revoke", request: z.void(), response: ApiKeyResponseSchema },
 
+  /** The consent page (docs/api/mcp.md): an AI assistant's authorization request, 404 `request_expired` after 10 minutes. */
+  getOAuthRequest: { method: "GET", path: "/oauth/requests/:id", request: z.void(), response: OAuthRequestInfoSchema },
+  /** Sensitive, as createApiKey: the assistant gets an API key with these scopes, for this long. */
+  approveOAuthRequest: {
+    method: "POST",
+    path: "/oauth/requests/:id/approve",
+    request: OAuthApproveSchema,
+    response: OAuthRedirectSchema,
+  },
+  denyOAuthRequest: {
+    method: "POST",
+    path: "/oauth/requests/:id/deny",
+    request: z.void(),
+    response: OAuthRedirectSchema,
+  },
+
   /** Query: `after`, `limit` (paging.ts). */
   listStudies: {
     method: "GET",
@@ -184,6 +203,8 @@ export const researcherEndpoints = {
     response: z.array(StudyUserResponseSchema),
   },
   putStudyUsers: { method: "PUT", path: "/study/:id/users", request: StudyUsersWriteSchema, response: z.void() },
+  /** ADMIN: the active API keys (scripts, AI assistants) of the study's users: they reach this study. Never the keys themselves. */
+  listStudyKeys: { method: "GET", path: "/study/:id/keys", request: z.void(), response: z.array(StudyKeySchema) },
 
   listDesignVersions: {
     method: "GET",
@@ -383,6 +404,13 @@ export const researcherEndpoints = {
     path: "/study/:studyId/deployment",
     request: DeploymentWriteSchema,
     response: DeploymentResponseSchema,
+  },
+  /** A dry run of putDeployment: its errors, warnings and changes, and a token that confirms it. */
+  checkDeployment: {
+    method: "POST",
+    path: "/study/:studyId/deployment/check",
+    request: DeploymentWriteSchema,
+    response: DeploymentPlanSchema,
   },
   /** What deploying the drafts would change (docs/architecture.md §8.4). */
   getPendingChanges: {

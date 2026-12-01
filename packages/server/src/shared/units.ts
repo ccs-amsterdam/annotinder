@@ -320,6 +320,22 @@ export async function unitChanges(db: Db, studyId: number): Promise<UnitChanges>
   return changes!;
 }
 
+/**
+ * A digest of the draft units' content and the draft's sets: it changes
+ * whenever a unit or a set does (a deploy's confirmation token covers it,
+ * shared/deployPlan.ts). Made in the database, without the units' data.
+ */
+export async function draftFingerprint(db: Db, studyId: number): Promise<string> {
+  const found = await row<{ units: string | null; sets: string | null }>(
+    db,
+    sql`WITH ${content(studyId)}, ${setRows(studyId)}
+    SELECT
+      (SELECT md5(string_agg(d.unit_id || '=' || d.content::text, ',' ORDER BY d.unit_id)) FROM draft d) AS units,
+      (SELECT md5(string_agg(concat_ws('|', s.grp, s.name, s.unit_id, s.position), ',' ORDER BY s.grp, s.name, s.position, s.unit_id)) FROM draft_sets s) AS sets`,
+  );
+  return `${found?.units ?? ""}:${found?.sets ?? ""}`;
+}
+
 /** Whether a change summary changes anything. */
 export const anyUnitChanges = (c: UnitChanges) => c.added > 0 || c.changed > 0 || c.removed > 0 || c.sets;
 

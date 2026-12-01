@@ -51,6 +51,8 @@ export interface Server {
   rateLimiter: RateLimiter | null;
   /** What changed in which study, for the researcher pages' live updates (shared/studyEvents.ts). */
   studyEvents: StudyEvents;
+  /** Fetches an AI assistant's client metadata document (oauth.ts `fetchPublic`; tests replace it). */
+  fetchClientMetadata: (url: string) => Promise<Response>;
 }
 
 /** Hono context variables, set by the auth middleware. */

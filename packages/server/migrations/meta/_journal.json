@@ -29,6 +29,20 @@
       "when": 1796143595036,
       "tag": "0003_coder_ids",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796148777436,
+      "tag": "0004_mcp_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796148782253,
+      "tag": "0005_deployed_by",
+      "breakpoints": true
     }
   ]
 }

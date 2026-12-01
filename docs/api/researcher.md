@@ -22,8 +22,10 @@ carry one of:
 - the **session cookie** from logging in (the researcher UI): same origin
   only, with the header `x-annotinder: 1` (CSRF). See `docs/coder-identity.md` §7.
 - a personal **API key**: `authorization: Bearer <key>` (keys start with
-  `atk_`). Made in the UI ([createApiKey](#createapikey)) or, without login,
-  with the server's `keys` command (`packages/server/README.md`).
+  `atk_`). Made in the UI ([createApiKey](#createapikey)), by an AI
+  assistant connecting ([mcp.md](mcp.md)), or, without login, with the
+  server's `keys` command (`packages/server/README.md`). A key has
+  **scopes** and may expire; see below.
 - development only (`AUTH_DEV_MODE=1`, as `pnpm dev` sets; localhost only):
   `x-dev-role` / `x-dev-email` (and `x-dev-account-role`, default `admin`).
 
@@ -33,6 +35,18 @@ Each user also has an **account role** (`docs/accounts.md`): `user`,
 `researcher` (creates studies), `admin` (also the [admin API](admin.md)).
 A study the user has no role in answers **404**, like a study that doesn't
 exist; 403 is for a role that is too low.
+
+**Scopes.** An API key does at most what its scopes allow, on top of the
+user's roles (403 `insufficient_scope` otherwise; sessions have every
+scope). Keys made before scopes existed have all five.
+
+| Scope | Gives |
+| --- | --- |
+| `studies:read` | reading studies: list, overview, designs, unit fields, unit ids (`GET /units`: no data), deployment and pending changes, examples |
+| `studies:write` | creating studies (also from an example, a recipe or an export), saving designs, adding units and sets, study settings |
+| `studies:deploy` | deploying, pausing and resuming ([putDeployment](#putdeployment)) |
+| `results:read` | everything with unit texts, coders, links or answers: units with their data, sets, coders, sessions, devices, links, annotations, unit versions, results, deployment status (`coder_set` names are coder ids); writes there need `studies:write` too |
+| `coders:details` | with `results:read`: coders' personal data, their names, email addresses and participant ids (`listCoders?details=true`, the results export with them, sessions' email addresses, the deletion log's participant ids and its search). Never for an AI assistant (not an OAuth scope; through `/api/mcp` no key sees them) |
 
 **Second factor and sensitive actions.** Researchers work without a second
 factor; server admin access needs one (else 403 `mfa_required`;
@@ -79,6 +93,9 @@ also has `requestId`):
 | [listApiKeys](#listapikeys) | `GET /me/keys` | any | – | `ApiKeyResponseSchema[]` |
 | [createApiKey](#createapikey) | `POST /me/keys` | any | `ApiKeyWriteSchema` | `ApiKeyCreatedSchema` |
 | [revokeApiKey](#revokeapikey) | `POST /me/keys/:id/revoke` | any | – | `ApiKeyResponseSchema` |
+| [getOAuthRequest](#getoauthrequest) | `GET /oauth/requests/:id` | any | – | `OAuthRequestInfoSchema` |
+| [approveOAuthRequest](#approveoauthrequest) | `POST /oauth/requests/:id/approve` | any | `OAuthApproveSchema` | `OAuthRedirectSchema` |
+| [denyOAuthRequest](#denyoauthrequest) | `POST /oauth/requests/:id/deny` | any | – | `OAuthRedirectSchema` |
 | **Studies** | | | | |
 | [listStudies](#liststudies) | `GET /study` | any | – | `{ studies: StudyResponseSchema[], next? }` |
 | [createStudy](#createstudy) | `POST /study` | any | `StudyWriteSchema` | `StudyResponseSchema` |
@@ -92,6 +109,7 @@ also has `requestId`):
 | [deleteStudy](#deletestudy) | `DELETE /study/:id` | ADMIN | `ConfirmDeletionSchema` | – |
 | [getStudyUsers](#getstudyusers) | `GET /study/:id/users` | ADMIN | – | `StudyUserResponseSchema[]` |
 | [putStudyUsers](#putstudyusers) | `PUT /study/:id/users` | ADMIN | `StudyUsersWriteSchema` | – |
+| [listStudyKeys](#liststudykeys) | `GET /study/:id/keys` | ADMIN | – | `StudyKeySchema[]` |
 | [getOverview](#getoverview) | `GET /study/:studyId/overview` | READ | – | `StudyOverviewSchema` |
 | [studyEvents](#studyevents) | `GET /study/:studyId/events` | READ | – | `text/event-stream` of `StudyEventSchema` |
 | **Designs** | | | | |
@@ -128,6 +146,7 @@ also has `requestId`):
 | **Deploying** | | | | |
 | [getDeployment](#getdeployment) | `GET /study/:studyId/deployment` | READ | – | `DeploymentResponseSchema \| null` |
 | [putDeployment](#putdeployment) | `PUT /study/:studyId/deployment` | ADMIN | `DeploymentWriteSchema` | `DeploymentResponseSchema` |
+| [checkDeployment](#checkdeployment) | `POST /study/:studyId/deployment/check` | READ | `DeploymentWriteSchema` | `DeploymentPlanSchema` |
 | [getPendingChanges](#getpendingchanges) | `GET /study/:studyId/deployment/pending` | READ | – | `PendingChangesSchema` |
 | [listDeploymentVersions](#listdeploymentversions) | `GET /study/:studyId/deployment/versions` | READ | – | `DeploymentVersionSchema[]` |
 | [getDeploymentStatus](#getdeploymentstatus) | `GET /study/:studyId/deployment/status` | READ | – | `DeploymentStatusSchema` |
@@ -270,20 +289,45 @@ all your sessions but this one, as [endLoginSession](#endloginsession).
 ### listApiKeys
 
 `GET /me/keys` → `ApiKeyResponseSchema[]`: your keys, revoked ones
-included, with their prefix and when they were last used. Never the keys
-themselves: the server stores only a hash.
+included, with their prefix, scopes, expiry, the AI assistant a key was
+made for (`client`, null for one made by hand) and when they were last
+used. Never the keys themselves: the server stores only a hash.
 
 ### createApiKey
 
-`POST /me/keys` → `ApiKeyCreatedSchema` (201): a new key, `key` shown only
-in this response. Sensitive: a web session with a recent second factor
-(403 `step_up_required`), never an API key (403 `not_with_api_key`). Keys
-never do sensitive actions.
+`POST /me/keys` with `{ label, scopes, expiresInDays }` (`scopes`: at
+least one; `expiresInDays`: 30, 90, 365, or null for no expiry) →
+`ApiKeyCreatedSchema` (201): a new key, `key` shown only in this response.
+Sensitive: a web session with a recent second factor (403
+`step_up_required`), never an API key (403 `not_with_api_key`). Keys never
+do sensitive actions. An expired key gets 401, as a revoked one.
 
 ### revokeApiKey
 
 `POST /me/keys/:id/revoke` → `ApiKeyResponseSchema`. The key stops working
-at once. 404 if it isn't one of your keys. Sensitive, as `createApiKey`.
+at once (for an AI assistant: it is disconnected). 404 if it isn't one of
+your keys. Sensitive, as `createApiKey`.
+
+### getOAuthRequest
+
+`GET /oauth/requests/:id` → `OAuthRequestInfoSchema`: for the consent page
+(`/research/connect?request=<id>`), an AI assistant's request to connect:
+the client as it names itself, where the browser returns to, and the
+scopes it asks for (`studies:read`, `studies:write`, `studies:deploy`; the
+consent page leaves deploying unticked). 404
+`request_expired` after 10 minutes, or once answered. See [mcp.md](mcp.md).
+
+### approveOAuthRequest
+
+`POST /oauth/requests/:id/approve` with `{ scopes, lifetimeDays: 30 | 90 }`
+→ `{ redirectTo }`: back to the assistant with a code, which its token
+request exchanges once for an API key with these scopes (at most what it
+asked for; 400 otherwise) and lifetime. Sensitive, as `createApiKey`.
+
+### denyOAuthRequest
+
+`POST /oauth/requests/:id/deny` → `{ redirectTo }`: back to the assistant
+with `error=access_denied`.
 
 ## Studies
 
@@ -351,7 +395,7 @@ A recipe has no links: deploying its design makes them. 400
 `recipe_invalid` for a unit id used twice, a set naming an unknown unit, a
 column defined twice, or a design to deploy that has issues (also one
 without an invitation: "Choose who codes first…") or fails the
-deploy's errors ([putDeployment](#putdeployment)); nothing is created then. Example studies are recipes too
+deploy's errors ([putDeployment](#putdeployment); those as `deployIssues`); nothing is created then. Example studies are recipes too
 (`packages/server/examples/`), with example answers.
 
 ### getStudy
@@ -422,6 +466,14 @@ is refused.
 the login provider, for display; null without one) and role per user; `pending`: invited, not logged in yet; `disabled`: the safeguards
 turned the role off (an invitation older than 3 months, or a user back
 after a year without a second factor; `docs/accounts.md` §2).
+
+### listStudyKeys
+
+`GET /study/:id/keys` (`ADMIN`) → `StudyKeySchema[]`: the active API keys
+of the users with a role in the study (they reach it): owner email, label,
+prefix, scopes, AI assistant, expiry and last use. Never the keys
+themselves. A key is revoked by its owner, or loses this study when its
+owner's role is removed.
 
 ### putStudyUsers
 
@@ -575,7 +627,7 @@ Uploads keep it up to date: new columns are added to the draft design (a
 new draft if the latest version is deployed); the first upload (no units
 yet) takes its types from the values. A design write without `units`
 keeps the fields; deploying a design version that uses an undeclared field is 400
-`undeclared_fields`.
+`deploy_invalid` (issue `undeclared_fields`).
 
 ### putUnitFields
 
@@ -718,8 +770,9 @@ order they were made: `created`, then `coder`; `?limit=`, and
 - With `?details=true` also their personal data: `name` (an expert
   coder's), `email` (the address an expert coder signs in with, or null)
   and `participantId` (a crowd's id from the link, or null). Only for who
-  may see personal data (a role in the study, also through an API key),
-  else 403 (`docs/coder-identity.md` §2).
+  may see personal data (a role in the study; through an API key only with
+  the scope `coders:details`, never through MCP), else 403
+  (`docs/coder-identity.md` §2).
 - Their units, for expert coders (null for a crowd's): `assigned`, the units
   of their set in the deployed `coder_set`; `assignedDraft`, in the
   draft's; `draftDiffers`, whether those are other units (deploying the
@@ -861,16 +914,17 @@ out: unchanged, the first deploy: "{n} new units were added for you.";
 (`docs/architecture.md` §8.4):
 
 1. check that the design version passes validation and has chosen who
-   codes (400 with `issues` if not: drafts may be saved with issues, coders
-   only get valid designs; without `session.invite` the issue is "Choose
-   who codes first: expert coders or a crowd (one link)" at `[0,
-   "invite"]`; after the first deploy an invitation for the other kind of
-   coders is an issue too), and
-   check it against the role columns (400 `assignment_invalid` with the
-   errors: expert coders without `coder_set` values, coders of it without
-   an email address where coders sign in (named), an experiment that selects
-   units without `condition_set` or with listed conditions it has no units
-   for; `shared/deployChecks.ts` `assignmentChecks`);
+   codes (issue `design_invalid`, its params the design's `issues`: drafts
+   may be saved with issues, coders only get valid designs; without
+   `session.invite` the issue is "Choose who codes first: expert coders or
+   a crowd (one link)" at `[0, "invite"]`; after the first deploy an
+   invitation for the other kind of coders is an issue too), that it
+   declares the unit fields it uses (`undeclared_fields`), and
+   check it against the role columns (`no_coder_set`, `coders_without_email`
+   where coders sign in, `no_condition_set` and `conditions_without_units`
+   for an experiment that selects units; `shared/deployChecks.ts`
+   `assignmentChecks`). Refused: 400 `deploy_invalid` with the errors as
+   `deployIssues` (see [Deploy issues](#deploy-issues));
 2. the first deploy records who codes: the study's `coderKind` becomes the
    kind the design invites (`expert` or `crowd`), fixed from then on. A
    first deploy as a crowd deletes the study's expert coders made before
@@ -897,13 +951,60 @@ Paused (`active: false`): coders save what they have open, but get no new
 units and no new sessions (409 `study_paused`; the coding screen says the
 study is paused) until it is resumed.
 
-Return `warnings` the researcher should see, e.g. a loop that gained
-questions, which makes units coders finished unfinished again, conditions
-of `condition_set` the experiment doesn't list, a loop's part `part_set`
-doesn't have, a part no loop shows, units no coder gets, practice or gold
+Return `warnings` the researcher should see, as deploy issues: a loop that
+gained questions, which makes units coders finished unfinished again
+(`loop_reopens`), a loop coders worked in that is gone (`loop_removed`),
+conditions of `condition_set` the experiment doesn't list, a loop's part
+`part_set` doesn't have, a part no loop shows, units no coder gets, coders'
+names like email addresses where coders pick their name, practice or gold
 units a loop checks but doesn't have (or without right answers in
-`answer_<q>`), or an
-end item's redirect setting without a URL.
+`answer_<q>`), or an end item's redirect setting without a URL
+(`redirect_unset`).
+
+#### Deploy issues
+
+Contracts `DeployIssueSchema` (`deployIssues.ts`): `{ code, severity:
+"error" | "warning", params, coders?, units? }`. `params` holds only what
+comes from the design and the set columns (loops, questions, columns,
+parts, conditions, counts); `coders` are coder ids (random, saying
+nothing about the person: `docs/coder-identity.md` §2) and `units`
+database ids (`units.id`; at most 1000 units, `params.count` says how
+many), never coders' names, email addresses or participant ids, the
+researcher's unit ids or unit data. `deployIssueText` writes an issue as plain text; a refused
+deploy's `error` is its errors' texts. Codes: `design_invalid`,
+`undeclared_fields`, `no_coder_set`, `coders_without_email`,
+`coder_names_like_email`, `no_condition_set`, `conditions_without_units`,
+`conditions_not_listed`, `loop_part_empty`, `part_not_shown`,
+`units_unassigned`, `test_units_missing`, `answer_keys_unfit`,
+`answer_keys_missing`, `loop_removed`, `loop_reopens`, `redirect_unset`,
+`too_many_links`, `many_links`.
+
+A deploy is planned (server `shared/deployPlan.ts`) inside its
+transaction, with the study's units locked, and refused or deployed by
+that plan. `confirm`: the `token` of a dry run
+([checkDeployment](#checkdeployment)) with the same body: the deploy
+happens only if its plan is still the same (the design version and its
+revision, the draft units and sets when they are deployed, the options,
+the reopen time, the issues and the link count) and the token hasn't
+expired (15 minutes); otherwise 409 `deploy_changed` with the new plan as
+`plan`. A token confirms many links too. Through MCP a token is required
+(400 `confirm_required`), except for a call that changes nothing but
+`active` (pausing, resuming); the web client and scripts may deploy
+without one.
+
+### checkDeployment
+
+`POST /study/:studyId/deployment/check` (`DeploymentWriteSchema`, READ,
+scope `studies:read`) → `DeploymentPlanSchema`: what
+[putDeployment](#putdeployment) with this body would do, without doing
+it. `errors` and `warnings` as deploy issues (with `many_links` among the
+warnings above 500 links); `links`: how many links it makes;
+`firstDeploy`: on the first deploy, who codes (fixed for good) and how
+many expert coders a crowd's first deploy deletes, null after it;
+`changes`: whether the design version changes, and the units (null:
+kept); `reopenMinutes` and `newUnitsMessage` in effect; `token`: confirms
+deploying exactly this (`confirm`), null when there are errors. Nothing is
+written; a study without errors is not refused here.
 
 ### getPendingChanges
 
@@ -918,7 +1019,11 @@ and whether the `sets` differ; all added before the first deploy) and
 newest first: each deployed version with its design version and what it changed
 (`changes.design`, `changes.units`: null when the units stayed), and the
 client it ran on (`client: { release, commit }`; null for deployments
-before this was recorded). A design version as a file (`design.json`,
+before this was recorded), who deployed it (`deployedBy`: their email
+address; `deployedVia`: `session`, `key`, `mcp` or `dev`; `apiKey`: the
+key's assistant, or else its label; null when unknown: deploys before this
+was recorded, deleted accounts or keys, a study's first deploy from a
+recipe says only who). Study exports leave who out. A design version as a file (`design.json`,
 contracts `DesignFileSchema`) is built from `getDesignVersion` and this.
 
 ### getDeploymentStatus
@@ -1056,7 +1161,7 @@ shapes: `answers.jsonl` (`AnnotationRow`, also reset answers with
 (`CoderProgress`), `coders.jsonl` (the study's coders, also ones who
 haven't started: `coder`, `kind`, `pseudonym`, `created`, and `name`,
 `email` and `participantId` for who may see personal data: a role in the
-study; otherwise a separate export without them, where `deletions.jsonl`
+study, through an API key with `coders:details`; otherwise a separate export without them, where `deletions.jsonl`
 has no participant ids either), `design_versions.jsonl` (`DesignVersion` plus its
 `number`), `deployments.jsonl`, `sets.jsonl`, `devices.jsonl`,
 `deletions.jsonl`, and `manifest.json` (`ResultsExportManifestSchema`) with

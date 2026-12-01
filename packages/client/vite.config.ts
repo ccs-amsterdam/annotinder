@@ -4,6 +4,11 @@ import { defineConfig } from "vite";
 
 // The app: `pnpm dev` serves it against the server, and `vite build` makes
 // the build the server serves (Dockerfile, docs/hosting.md).
+// The server, as it is reached through this one: the Host header stays
+// localhost:5173 (a string target would rewrite it), since the server builds
+// the URLs it gives AI assistants (OAuth, server oauth.ts) from it.
+const server = { target: process.env.SERVER_URL ?? "http://localhost:8787", changeOrigin: false };
+
 export default defineConfig({
   plugins: [react()],
   resolve: {
@@ -16,7 +21,9 @@ export default defineConfig({
     // The server is same-origin with the client (session cookies): forward
     // its paths (coder API, researcher API, admin API, login) to it.
     proxy: {
-      "^/api(/|\\?|$)": process.env.SERVER_URL ?? "http://localhost:8787",
+      "^/api(/|\\?|$)": server,
+      // OAuth discovery for AI assistants (server oauth.ts): at the origin's root
+      "^/\\.well-known/(oauth-|openid-)": server,
     },
   },
 });

@@ -20,7 +20,7 @@ export function links(server: Server): Hono<Env> {
   const app = new Hono<Env>();
   const respond = async (row: LinkRow) => Response.json(toLinkResponse(row, await deployedSession(db, row.studyId)));
 
-  app.get("/study/:studyId/links", requireStudyUser(server, "WRITE"), async (c) => {
+  app.get("/study/:studyId/links", requireStudyUser(server, "WRITE", "results:read"), async (c) => {
     const rows = await db
       .select()
       .from(linksTable)
@@ -37,42 +37,54 @@ export function links(server: Server): Hono<Env> {
   });
 
   // No new coders from this link; coders who already started keep working.
-  app.post("/study/:studyId/links/:id/revoke", requireStudyUser(server, "WRITE"), async (c) => {
-    const [row] = await db
-      .update(linksTable)
-      .set({ revokedAt: sql`COALESCE(${linksTable.revokedAt}, now())` })
-      .where(linkWhere(c.get("studyId"), idParam(c, "id")))
-      .returning();
-    if (!row) return c.json({ error: "Link not found" }, 404);
-    return respond(row);
-  });
+  app.post(
+    "/study/:studyId/links/:id/revoke",
+    requireStudyUser(server, "WRITE", ["studies:write", "results:read"]),
+    async (c) => {
+      const [row] = await db
+        .update(linksTable)
+        .set({ revokedAt: sql`COALESCE(${linksTable.revokedAt}, now())` })
+        .where(linkWhere(c.get("studyId"), idParam(c, "id")))
+        .returning();
+      if (!row) return c.json({ error: "Link not found" }, 404);
+      return respond(row);
+    },
+  );
 
   // Open to new coders again (undoes a revoke)
-  app.post("/study/:studyId/links/:id/reopen", requireStudyUser(server, "WRITE"), async (c) => {
-    const [row] = await db
-      .update(linksTable)
-      .set({ revokedAt: null })
-      .where(linkWhere(c.get("studyId"), idParam(c, "id")))
-      .returning();
-    if (!row) return c.json({ error: "Link not found" }, 404);
-    return respond(row);
-  });
+  app.post(
+    "/study/:studyId/links/:id/reopen",
+    requireStudyUser(server, "WRITE", ["studies:write", "results:read"]),
+    async (c) => {
+      const [row] = await db
+        .update(linksTable)
+        .set({ revokedAt: null })
+        .where(linkWhere(c.get("studyId"), idParam(c, "id")))
+        .returning();
+      if (!row) return c.json({ error: "Link not found" }, 404);
+      return respond(row);
+    },
+  );
 
   // A new secret: the old link stops working (e.g. it was shared too widely); sessions that started go on.
-  app.post("/study/:studyId/links/:id/secret", requireStudyUser(server, "WRITE"), async (c) => {
-    const [old] = await db
-      .select()
-      .from(linksTable)
-      .where(linkWhere(c.get("studyId"), idParam(c, "id")));
-    if (!old) return c.json({ error: "Link not found" }, 404);
-    const [row] = await db
-      .update(linksTable)
-      .set({ secret: randomBytes(16).toString("hex") })
-      .where(eq(linksTable.id, old.id))
-      .returning();
-    forgetLink(old.secret);
-    return respond(row!);
-  });
+  app.post(
+    "/study/:studyId/links/:id/secret",
+    requireStudyUser(server, "WRITE", ["studies:write", "results:read"]),
+    async (c) => {
+      const [old] = await db
+        .select()
+        .from(linksTable)
+        .where(linkWhere(c.get("studyId"), idParam(c, "id")));
+      if (!old) return c.json({ error: "Link not found" }, 404);
+      const [row] = await db
+        .update(linksTable)
+        .set({ secret: randomBytes(16).toString("hex") })
+        .where(eq(linksTable.id, old.id))
+        .returning();
+      forgetLink(old.secret);
+      return respond(row!);
+    },
+  );
 
   return app;
 }

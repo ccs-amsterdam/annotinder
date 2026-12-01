@@ -51,6 +51,11 @@ import {
   type ApiKeyCreated,
   type LoginSession,
   type EndedSessions,
+  type ApiKeyWrite,
+  type OAuthApprove,
+  type OAuthRedirect,
+  type OAuthRequestInfo,
+  type StudyKey,
   type AnnotationPage,
   type UnitVersionPage,
   type UnitVersionsQuery,
@@ -136,9 +141,14 @@ export interface ResearcherApi {
   /** Ends all the user's sessions but this one; returns how many. */
   endOtherLoginSessions(): Promise<number>;
   listApiKeys(): Promise<ApiKeyResponse[]>;
-  /** A new API key: `key` is returned only this once. */
-  createApiKey(label: string): Promise<ApiKeyCreated>;
+  /** A new API key: `key` is returned only this once. Sensitive. */
+  createApiKey(body: ApiKeyWrite): Promise<ApiKeyCreated>;
   revokeApiKey(id: number): Promise<ApiKeyResponse>;
+  /** The consent page: an AI assistant's authorization request (docs/api/mcp.md). */
+  getOAuthRequest(id: string): Promise<OAuthRequestInfo>;
+  /** Allows the assistant: it gets an API key with these scopes. Sensitive. */
+  approveOAuthRequest(id: string, body: OAuthApprove): Promise<OAuthRedirect>;
+  denyOAuthRequest(id: string): Promise<OAuthRedirect>;
   /** What deleting one's account would delete, and what keeps it from being deleted. */
   getAccountDeletion(): Promise<AccountDeletion>;
   /** Deletes one's account for good and logs out; `confirm` is its email address. Sensitive. */
@@ -162,6 +172,8 @@ export interface ResearcherApi {
   deleteStudy(id: number, confirm: string): Promise<void>;
   getStudyUsers(id: number): Promise<StudyUserResponse[]>;
   putStudyUsers(id: number, users: StudyUser[]): Promise<void>;
+  /** ADMIN: the active API keys of the study's users (scripts, AI assistants). */
+  listStudyKeys(id: number): Promise<StudyKey[]>;
 
   listDesignVersions(): Promise<DesignVersionMeta[]>;
   getDesignVersion(id: number): Promise<DesignVersion>;
@@ -420,12 +432,29 @@ export class HttpResearcherApi implements ResearcherApi {
     return this.request(researcherEndpoints.listApiKeys.path);
   }
 
-  async createApiKey(label: string): Promise<ApiKeyCreated> {
-    return this.request(researcherEndpoints.createApiKey.path, { method: "POST", body: JSON.stringify({ label }) });
+  async createApiKey(body: ApiKeyWrite): Promise<ApiKeyCreated> {
+    return this.request(researcherEndpoints.createApiKey.path, { method: "POST", body: JSON.stringify(body) });
   }
 
   async revokeApiKey(id: number): Promise<ApiKeyResponse> {
     return this.request(researcherEndpoints.revokeApiKey.path.replace(":id", String(id)), { method: "POST" });
+  }
+
+  async getOAuthRequest(id: string): Promise<OAuthRequestInfo> {
+    return this.request(researcherEndpoints.getOAuthRequest.path.replace(":id", encodeURIComponent(id)));
+  }
+
+  async approveOAuthRequest(id: string, body: OAuthApprove): Promise<OAuthRedirect> {
+    return this.request(researcherEndpoints.approveOAuthRequest.path.replace(":id", encodeURIComponent(id)), {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  async denyOAuthRequest(id: string): Promise<OAuthRedirect> {
+    return this.request(researcherEndpoints.denyOAuthRequest.path.replace(":id", encodeURIComponent(id)), {
+      method: "POST",
+    });
   }
 
   async getAccountDeletion(): Promise<AccountDeletion> {
@@ -562,6 +591,10 @@ export class HttpResearcherApi implements ResearcherApi {
 
   async getStudyUsers(id: number): Promise<StudyUserResponse[]> {
     return this.request(researcherEndpoints.getStudyUsers.path.replace(":id", String(id)));
+  }
+
+  async listStudyKeys(id: number): Promise<StudyKey[]> {
+    return this.request(researcherEndpoints.listStudyKeys.path.replace(":id", String(id)));
   }
 
   async putStudyUsers(id: number, users: StudyUser[]): Promise<void> {

@@ -48,8 +48,35 @@ data, shown only to who may see them (`docs/coder-identity.md` §2).
   `$session.coder` becomes `$session.participant_id`. Study exports from
   earlier releases are converted the same way when imported.
 
+API keys have scopes, and deploy checks are data:
+
+- **API keys have scopes and may expire.** `POST /me/keys` takes
+  `{ label, scopes, expiresInDays }`; a key gets 403 `insufficient_scope`
+  for what its scopes don't allow (`studies:read`, `studies:write`,
+  `studies:deploy`, `results:read`, `coders:details`; `docs/api/researcher.md`
+  "Scopes"). Coders' names, email addresses and participant ids need
+  `coders:details`. Existing keys get every scope and no expiry.
+- **A refused deploy** answers 400 `deploy_invalid` with `deployIssues`
+  (`{ code, severity, params, coders?, units? }`; coders by their coder id,
+  never by name), and a deploy's `warnings` are such issues too, no longer
+  texts. `assignment_invalid` and `undeclared_fields` as codes of a refused
+  deploy are gone (`undeclared_fields` is an issue's code now).
+
 ### For researchers
 
+- **AI assistants (MCP)**: connect Claude or another assistant to
+  `<server>/api/mcp` (`docs/api/mcp.md`). It reads your studies, creates
+  and edits them as drafts (designs, units, sets), and deploys or pauses
+  them: deploying shows a dry run first, and happens only after you agree.
+  You choose on a consent page what it may do and for 30 or 90 days, after
+  logging in with a second factor; it gets an API key you can revoke. It
+  never sees unit texts, answers, or coders' names, email addresses or
+  participant ids: coders only by their coder id and pseudonym.
+- **API keys** on the Sessions and API keys page have scopes (what the key
+  may do), an expiry, and say which assistant they were made for. A study's
+  ADMINs see the keys that reach the study (Team).
+- **The deploy history** says who deployed each version, and how (the
+  web, an API key, an AI assistant).
 - **Coders have names you can change** and a **pseudonym** ("fast blue
   heron"), also changeable, and made from the name or email address if you
   like (`k***s@uni.nl`). The Coders, Units, Links, Results and Preview
@@ -101,6 +128,14 @@ data, shown only to who may see them (`docs/coder-identity.md` §2).
 
 ### For those who run a server
 
+- **AI assistants**: the server is a small OAuth authorization server for
+  its MCP endpoint: `/.well-known/oauth-protected-resource/api/mcp`,
+  `/.well-known/oauth-authorization-server`, `/api/oauth/*` and `/api/mcp`,
+  with their own rate limits (`docs/security.md`). The image copies the
+  help topics and the glossary for assistants to read (`ANNOTINDER_GUIDE_DIR`).
+- Two more database migrations: API keys get scopes, an expiry and the
+  assistant they were made for, with tables for OAuth clients and
+  requests; deploys record who deployed and how.
 - **A database migration gives coders random ids** (see Breaking changes):
   it converts every study's coders, sessions and designs when the server
   starts. Back up the database before updating. Scripts that read

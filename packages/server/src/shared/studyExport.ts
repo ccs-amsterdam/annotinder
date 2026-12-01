@@ -293,6 +293,8 @@ export async function exportStudy(
             // The owner is this server's user: the importer becomes the owner
             if (table === studies) row.owner_id = null;
             if (!personal) withoutPersonalData(table, row);
+            // Who deployed: this server's users and keys (how stays)
+            if (table === deploymentVersions) row.deployed_by = row.api_key_id = null;
             await file.write(JSON.stringify({ table: nameOf(table), row }));
           }
         }

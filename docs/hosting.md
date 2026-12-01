@@ -836,6 +836,7 @@ those for `compose.yml`.
 | `PGPOOL_MAX` | Database connections per server process (default 20) |
 | `PGLITE_DIR` | Without `DATABASE_URL`: the PGlite folder (default `packages/server/.pglite`) |
 | `ANNOTINDER_CLIENT_DIR` | The built client (the image sets it) |
+| `ANNOTINDER_GUIDE_DIR` | The help topics and glossary AI assistants can read (`api/mcp.md`; the image sets it) |
 | `ANNOTINDER_FILES_DIR` | Where results downloads are kept (default: a folder in the temp folder; in the image that is inside the container, so it is emptied when the container is replaced). A cache: losing it only means the next download is written again. One file per study, replaced by the next download; it holds coders' answers, so it is removed when the study is deleted, a coder's data is deleted or answers are reset |
 | `ANNOTINDER_DEMO` | `1`: an empty database gets the demo study. Development only |
 | `AUTH_DEV_MODE` | `1`: development auth headers instead of a login; the server only starts if it listens on localhost. **Never on a server others use** |

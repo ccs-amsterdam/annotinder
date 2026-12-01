@@ -28,7 +28,7 @@ beforeEach(async () => {
 async function keyFor(email: string, role: AccountRole): Promise<string> {
   const user = await ensureUser(db, email);
   await setServerRole(db, user.id, role);
-  return (await createApiKey(db, user.id, "test")).key;
+  return (await createApiKey(db, user.id, { label: "test" })).key;
 }
 
 /** A web session with a recent second factor (as after a step-up login): for sensitive actions (researcher/auth.ts). */
@@ -237,7 +237,7 @@ describe("identities and invitations (JIT account claiming, safeguards)", () => 
     });
     const coll = await login("coll", "coll@uni.nl");
     await setServerRole(db, coll.id, "researcher");
-    const collKey = (await createApiKey(db, coll.id, "t")).key;
+    const collKey = (await createApiKey(db, coll.id, { label: "t" })).key;
     expect((await call(collKey, "listStudies")).data.studies.map((s: { id: number }) => s.id)).toContain(study.id);
     expect((await call(owner, "getStudyUsers", { id: study.id })).data).toContainEqual({
       email: "coll@uni.nl",

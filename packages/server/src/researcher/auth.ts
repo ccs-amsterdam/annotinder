@@ -1,5 +1,5 @@
 import type { Context, Next } from "hono";
-import { accountRoleAtLeast, type AccountRole, type Role } from "@annotinder/contracts";
+import { accountRoleAtLeast, type AccountRole, type ApiScope, type Role } from "@annotinder/contracts";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { roles, studies } from "../db/schema/index.js";
 import { studyRole } from "../db/sql.js";
@@ -26,11 +26,14 @@ import { idParam } from "../shared/request.js";
 // come from `roles` (`studyRole()`, `accountRole()` in db/sql.ts).
 // Researchers work without a second factor (the provider's,
 // `OIDC_MFA_CLAIM`); server admin access needs one. API keys have no second
-// factor and no expiry: a key acts as a researcher at most, also an admin's
-// (the admin API needs a web session), and never does sensitive actions
+// factor: a key acts as a researcher at most, also an admin's (the admin API
+// needs a web session), and never does sensitive actions
 // (`requireSensitive`): those need a web session with a recent login
 // (step-up: `AUTH_STEP_UP_MAX_AGE`, and `AUTH_STEP_UP_IDLE` since that
-// login or the last sensitive action; each one allowed renews it).
+// login or the last sensitive action; each one allowed renews it). A key has scopes (contracts `API_SCOPES`), checked on top of
+// the user's role in a study (`requireStudyUser`, `requireResearcher`), and
+// may expire. Keys of AI assistants are used through the MCP endpoint
+// (mcp/, `via: "mcp"`), which calls these routes internally.
 // - Development only (`devMode`, AUTH_DEV_MODE=1): plain
 //   `x-dev-role` / `x-dev-email` headers (a registered user with that email),
 //   checked against nothing but the study's roles, and `x-dev-account-role`
@@ -57,8 +60,14 @@ export interface Researcher {
   userId: number;
   /** What they may do on this server. */
   accountRole: AccountRole;
-  /** How the request authenticated: a web session, an API key, or development headers. */
-  via: "session" | "key" | "dev";
+  /** How the request authenticated: a web session, an API key (`mcp`: through the MCP endpoint), or development headers. */
+  via: "session" | "key" | "mcp" | "dev";
+  /** What an API key allows (contracts `API_SCOPES`); null: everything the user's roles allow (sessions, dev headers). */
+  scopes: ApiScope[] | null;
+  /** The assistant an API key was made for (OAuth), e.g. for "saved by". */
+  client?: string;
+  /** The API key the request came with (`key`, `mcp`). */
+  keyId?: number;
   /** The login used a second factor (API keys: counted as yes; they are never admins, see above). */
   mfa: boolean;
   /** Sessions: when the provider authenticated the user, and the last sensitive action (step-up). */
@@ -78,13 +87,22 @@ async function authenticate(c: Context, server: Server): Promise<Researcher | nu
     const user = await userForKey(server.db, bearer.trim());
     if (!user) return null;
     // A key is no admin: an admin's key works as a researcher's
-    const accountRole = user.role === "admin" ? "researcher" : user.role;
+    const accountRole = user.role === "admin" || server.devMode ? "researcher" : user.role;
+    // Set only by the MCP endpoint's internal calls (mcp/), never by a request from outside
+    const via = (c.env as { mcp?: boolean } | undefined)?.mcp ? "mcp" : "key";
     return {
       email: user.email,
       name: user.name,
       userId: user.id,
       accountRole,
-      via: "key",
+      // Development (localhost only): a key works as the development headers do,
+      // e.g. a key made on the consent page by dev@localhost, who has no roles
+      // (a researcher, in every study without user roles); its scopes still apply
+      ...(server.devMode ? { devRole: "ADMIN" as const } : {}),
+      via,
+      keyId: user.keyId,
+      scopes: user.scopes,
+      ...(user.client ? { client: user.client } : {}),
       mfa: true,
       authTime: null,
       stepUpAt: null,
@@ -102,6 +120,7 @@ async function authenticate(c: Context, server: Server): Promise<Researcher | nu
         userId: user.id,
         accountRole: adminOff ? "researcher" : user.role,
         via: "session",
+        scopes: null,
         mfa: user.mfa,
         authTime: user.authTime,
         stepUpAt: user.stepUpAt,
@@ -121,6 +140,7 @@ async function authenticate(c: Context, server: Server): Promise<Researcher | nu
       devRole,
       accountRole,
       via: "dev",
+      scopes: null,
       mfa: true,
       authTime: null,
       stepUpAt: null,
@@ -154,6 +174,8 @@ async function roleIn(server: Server, researcher: Researcher, studyId: number): 
     return (await server.db.$count(roles, and(eq(roles.studyId, studyId), isNotNull(roles.userId)))) > 0
       ? null
       : researcher.devRole;
+  // A key (development) has the role it was given
+  if (researcher.via !== "dev") return row.role;
   return ROLE_RANK[row.role] < ROLE_RANK[researcher.devRole] ? null : researcher.devRole;
 }
 
@@ -187,13 +209,27 @@ export function freshUntil(server: Server, researcher: Researcher): Date | null 
  * authentication.
  */
 export async function checkSensitive(server: Server, researcher: Researcher, within: Db = server.db): Promise<void> {
-  if (researcher.via === "key")
+  if (researcher.via === "key" || researcher.via === "mcp")
     throw new HttpError(403, "This can't be done with an API key: use the web client", "not_with_api_key");
   if (!freshUntil(server, researcher)) {
     const how = server.insecure.disable2fa ? "log in again" : "log in again with your second factor";
     throw new HttpError(403, `Confirm it's you: ${how} to do this`, "step_up_required");
   }
   if (researcher.sessionId !== undefined) await recordStepUp(within, researcher.sessionId);
+}
+
+/** Scopes a route needs from an API key: one, or all of several. */
+export type ScopeNeed = ApiScope | ApiScope[];
+
+/** What a route needs by its method, unless it says: reading `studies:read`, anything else `studies:write`. */
+const defaultScope = (c: Context): ApiScope => (c.req.method === "GET" ? "studies:read" : "studies:write");
+
+/** Checks an API key's scopes (403 `insufficient_scope`); sessions and dev headers pass. */
+export function checkScope(researcher: Researcher, need: ScopeNeed): void {
+  if (!researcher.scopes) return;
+  const missing = [need].flat().filter((s) => !researcher.scopes!.includes(s));
+  if (missing.length)
+    throw new HttpError(403, `This API key lacks the scope ${missing.join(" and ")}`, "insufficient_scope");
 }
 
 /** Middleware: `checkSensitive` for every request of the route (after an authentication middleware). */
@@ -208,12 +244,14 @@ export function requireSensitive(server: Server) {
  * Middleware: an authenticated user (401 otherwise), as `researcher`; with
  * `role`, at least that account role (403). Researchers work without a
  * second factor; server admin access needs one (403 `mfa_required` for an
- * admin whose login had none).
+ * admin whose login had none). With `scope`, what an API key needs (403
+ * `insufficient_scope`).
  */
-export function requireResearcher(server: Server, { role }: { role?: AccountRole } = {}) {
+export function requireResearcher(server: Server, { role, scope }: { role?: AccountRole; scope?: ScopeNeed } = {}) {
   return async (c: Context<Env>, next: Next) => {
     const researcher = await authenticateCounted(c, server);
     if (!researcher) return c.json({ error: "Unauthorized" }, 401);
+    if (scope) checkScope(researcher, scope);
     if (role && !accountRoleAtLeast(researcher.accountRole, role)) {
       if (role === "admin" && researcher.adminOff)
         return c.json(
@@ -235,11 +273,15 @@ export function requireResearcher(server: Server, { role }: { role?: AccountRole
  * of the `:studyId` path param. 401 without (valid) credentials; 404 for an
  * unknown study and for one the researcher has no role in (the same answer:
  * ids don't tell which studies exist); 403 with a role that is too low.
+ * An API key also needs `scope`: by default `studies:read` to read and
+ * `studies:write` otherwise; routes with unit texts, coders, links or
+ * answers need `results:read` (403 `insufficient_scope`).
  */
-export function requireStudyUser(server: Server, minRole: Role) {
+export function requireStudyUser(server: Server, minRole: Role, scope?: ScopeNeed) {
   return async (c: Context<Env>, next: Next) => {
     const researcher = await authenticateCounted(c, server);
     if (!researcher) return c.json({ error: "Unauthorized" }, 401);
+    checkScope(researcher, scope ?? defaultScope(c));
 
     const studyId = idParam(c, "studyId");
     const [study] = await server.db

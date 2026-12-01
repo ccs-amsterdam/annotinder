@@ -157,10 +157,34 @@ export type LoginSession = z.infer<typeof LoginSessionSchema>;
 export const EndedSessionsSchema = z.object({ ended: z.number().int() });
 export type EndedSessions = z.infer<typeof EndedSessionsSchema>;
 
+/**
+ * What an API key may do (docs/security.md), on top of the user's role in
+ * each study. `studies:read`: studies, overview, design, unit fields and
+ * counts. `studies:write`: create studies, save design drafts, add units and
+ * sets. `studies:deploy`: deploy, pause, resume. `results:read`: everything
+ * with unit texts, coders, links or answers. `coders:details`: coders'
+ * personal data (names, email addresses, participant ids), with
+ * `results:read`; never for an assistant (`OAUTH_SCOPES`).
+ */
+export const API_SCOPES = [
+  "studies:read",
+  "studies:write",
+  "studies:deploy",
+  "results:read",
+  "coders:details",
+] as const;
+export const ApiScopeSchema = z.enum(API_SCOPES);
+export type ApiScope = z.infer<typeof ApiScopeSchema>;
+
+/** How long a key made by hand lasts, in days (null: until revoked). */
+export const API_KEY_LIFETIMES = [30, 90, 365] as const;
+
 /** `POST /me/keys`. */
 export const ApiKeyWriteSchema = z.object({
   /** What the key is for, e.g. "laptop R scripts". */
   label: z.string().min(1).max(128),
+  scopes: z.array(ApiScopeSchema).min(1),
+  expiresInDays: z.union([z.literal(30), z.literal(90), z.literal(365)]).nullable(),
 });
 export type ApiKeyWrite = z.infer<typeof ApiKeyWriteSchema>;
 
@@ -170,11 +194,20 @@ export const ApiKeyResponseSchema = z.object({
   label: z.string(),
   /** The key's first characters, to recognize it. */
   prefix: z.string(),
+  scopes: z.array(ApiScopeSchema),
+  /** Null: until revoked. */
+  expiresAt: z.coerce.date().nullable(),
+  /** The assistant it was made for (OAuth); null for a key made by hand. */
+  client: z.string().nullable(),
   created: z.coerce.date(),
   lastUsed: z.coerce.date().nullable(),
   revokedAt: z.coerce.date().nullable(),
 });
 export type ApiKeyResponse = z.infer<typeof ApiKeyResponseSchema>;
+
+/** `GET /study/:id/keys` (ADMIN): an active key of a user with a role in the study (it reaches the study). */
+export const StudyKeySchema = ApiKeyResponseSchema.omit({ revokedAt: true }).extend({ email: z.string() });
+export type StudyKey = z.infer<typeof StudyKeySchema>;
 
 /** `POST /me/keys` response: the key, shown this once. */
 export const ApiKeyCreatedSchema = ApiKeyResponseSchema.extend({

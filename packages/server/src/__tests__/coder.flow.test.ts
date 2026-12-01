@@ -538,7 +538,7 @@ describe("names that every object has (constructor, toString)", () => {
   it("as a deployment setting of an end item: still warned about while it has no URL", async () => {
     const end = { type: "end", name: "done", outcome: "complete", redirectSetting: "toString" };
     const deployed = await redeploy({}, [end]);
-    expect(deployed.warnings?.join(" ")).toContain("'toString'");
+    expect(deployed.warnings).toContainEqual(expect.objectContaining({ params: { setting: "toString" } }));
   });
 });
 
@@ -785,7 +785,10 @@ describe("unit fields in the design", () => {
       body: JSON.stringify({ designVersionId: id }),
     });
     expect(deploy.status).toBe(400);
-    expect(await deploy.json()).toMatchObject({ code: "undeclared_fields" });
+    expect(await deploy.json()).toMatchObject({
+      code: "deploy_invalid",
+      deployIssues: [expect.objectContaining({ code: "undeclared_fields" })],
+    });
 
     // Declared on the Units page (PUT /units/fields): then it deploys. Removing an unused field drops it from the draft units.
     const putFields = (fields: object[]) =>

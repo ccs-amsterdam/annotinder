@@ -197,8 +197,14 @@ describe("study exports", { timeout: 60_000 }, () => {
   it("an export from an earlier migration is migrated on import", async () => {
     const { manifest, rows } = unpacked(await exported(await exampleStudy()));
     // As if exported before coders had names and pseudonyms (0002): the migrations after it run on its rows
-    expect((manifest.migration as { idx: number }).idx).toBe(3);
+    expect((manifest.migration as { idx: number }).idx).toBe(5);
     const older = rows.map(({ table, row }, i) => {
+      // Before who deployed was recorded (0005)
+      if (table === "deployment_versions") {
+        const { deployed_by, deployed_via, api_key_id, ...rest } = row;
+        void [deployed_by, deployed_via, api_key_id];
+        return { table, row: rest };
+      }
       if (table !== "coders") return { table, row };
       const { pseudonym, name, participant_id, ...rest } = row;
       void pseudonym;
@@ -479,7 +485,7 @@ describe("study exports", { timeout: 60_000 }, () => {
     const user = await ensureUser(db, "key@uni.nl");
     await setServerRole(db, user.id, "researcher");
     await query(db, "INSERT INTO roles (role, study_id, user_id) VALUES ('ADMIN', $1, $2)", [study, user.id]);
-    const { key } = await createApiKey(db, user.id, "script");
+    const { key } = await createApiKey(db, user.id, { label: "script" });
     const res = await app.request(`/api/study/${study}/export`, { headers: { authorization: `Bearer ${key}` } });
     expect(res.status).toBe(403);
     expect(await res.json()).toMatchObject({ code: "not_with_api_key" });

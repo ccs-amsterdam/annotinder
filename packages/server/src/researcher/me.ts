@@ -145,8 +145,14 @@ export function me(server: Server): Hono<Env> {
   // Sensitive: only in a web session with a recent second factor (step-up), never with an API key
   app.post("/me/keys", signedIn, requireSensitive(server), async (c) => {
     const body = await parseJson(c, ApiKeyWriteSchema);
-    const key = await createApiKey(db, userId(c), body.label);
-    await securityLog(db, userId(c), "api_key_created", { keyId: key.id, label: key.label });
+    const expiresAt = body.expiresInDays === null ? null : new Date(Date.now() + body.expiresInDays * 86_400_000);
+    const key = await createApiKey(db, userId(c), { label: body.label, scopes: body.scopes, expiresAt });
+    await securityLog(db, userId(c), "api_key_created", {
+      keyId: key.id,
+      label: key.label,
+      scopes: key.scopes,
+      expiresAt,
+    });
     return c.json(key, 201);
   });
 

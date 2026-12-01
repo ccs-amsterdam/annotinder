@@ -84,7 +84,9 @@ export function publishStudyChanges(server: Server): MiddlewareHandler<Env> {
     await next();
     const study = STUDY_PATH.exec(c.req.path);
     if (!study || !WRITES.has(c.req.method) || c.res.status < 200 || c.res.status >= 300) return;
-    const via = c.get("researcher")?.via === "key" ? "key" : "web";
+    // An API key, an AI assistant through the MCP endpoint (mcp/: its calls come through here), or the web client
+    const by = c.get("researcher")?.via;
+    const via = by === "key" || by === "mcp" ? by : "web";
     server.studyEvents.publish(Number(study[1]), changedTopics(study[2] ?? ""), via);
   };
 }

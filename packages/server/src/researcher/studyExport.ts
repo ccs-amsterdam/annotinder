@@ -14,7 +14,7 @@ export function studyExports(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
 
-  app.post("/study/import", requireResearcher(server, { role: "researcher" }), async (c) => {
+  app.post("/study/import", requireResearcher(server, { role: "researcher", scope: "studies:write" }), async (c) => {
     const researcher = c.get("researcher");
     await checkStudyLimit(db, researcher.userId);
     const bytes = Buffer.from(await c.req.arrayBuffer());

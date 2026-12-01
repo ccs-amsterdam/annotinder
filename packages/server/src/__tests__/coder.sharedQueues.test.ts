@@ -215,8 +215,11 @@ describe("shared queues", () => {
     // The main loop (loop_1) replaced by a new loop, with a new id
     const deployed = await redeploy({ id: "loop_3", label: "new" }, [crowd(), other]);
     expect(deployed.warnings).toEqual([
-      "Loop 'main_loop' (loop_1) is no longer in the design: 1 coder reached it (1 finished unit coding). " +
-        "Their answers are kept, but coders no longer get this loop. To continue it, put the loop back with its id.",
+      {
+        code: "loop_removed",
+        severity: "warning",
+        params: { loop: "main_loop", id: "loop_1", coders: 1, codings: 1 },
+      },
     ]);
     // A loop nobody reached goes without a warning
     expect((await redeploy({ id: "loop_3", label: "new" }, [crowd()])).warnings ?? []).toEqual([]);

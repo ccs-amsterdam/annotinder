@@ -133,10 +133,10 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   to it.
 - **Who may see personal data**: `listCoders` gives ids, kinds,
   pseudonyms and units; with `details=true` also names, email addresses and
-  participant ids, only for who may see personal data: a role in the study
-  (also through an API key, which acts as its user), else 403
-  (`maySeeCoderDetails`, `researcher/coders.ts`: the one place to decide,
-  e.g. for a key's scope). The results export holds them likewise. The
+  participant ids, only for who may see personal data: a role in the study,
+  through an API key only with the scope `coders:details`, and never
+  through the MCP endpoint (AI assistants), else 403
+  (`maySeeCoderDetails`, `researcher/coders.ts`: the one place to decide). The results export holds them likewise. The
   names and email addresses are stored before a coder ever signs in, which
   the privacy statement says (`legal/privacy-statement.md`).
 - **`$session`**: `$session.coder` is the coder's id; `$session.coder_name`
