@@ -2,7 +2,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { migrationsFolder } from "../db/index.js";
-import { ADJECTIVES, ANIMALS, COLOURS, newPseudonym, randomCoderId, randomCoderIds } from "../shared/pseudonyms.js";
+import {
+  ADJECTIVES,
+  ANIMALS,
+  COLOURS,
+  PLAIN_TRIES,
+  randomCoderId,
+  randomCoderIds,
+  randomPseudonym,
+} from "../shared/pseudonyms.js";
 
 // Coders' random ids and pseudonyms (shared/pseudonyms.ts).
 
@@ -20,7 +28,7 @@ describe("a pseudonym", () => {
   it("is an adjective, a colour and an animal from lists of about 40, 15 and 60 short words", () => {
     expect([ADJECTIVES.length, COLOURS.length, ANIMALS.length]).toEqual([40, 15, 60]);
     for (const word of [...ADJECTIVES, ...COLOURS, ...ANIMALS]) expect(word).toMatch(/^[a-z]{2,8}$/);
-    const [adjective, colour, animal] = newPseudonym(new Set()).split(" ");
+    const [adjective, colour, animal] = randomPseudonym().split(" ");
     expect([ADJECTIVES.includes(adjective!), COLOURS.includes(colour!), ANIMALS.includes(animal!)]).toEqual([
       true,
       true,
@@ -28,13 +36,13 @@ describe("a pseudonym", () => {
     ]);
   });
 
-  it("is one the study doesn't use yet; a number only when every combination is used", () => {
-    const used = new Set<string>();
-    const made = Array.from({ length: 2000 }, () => newPseudonym(used));
-    expect(new Set(made).size).toBe(2000);
-    expect(made.every((p) => p.split(" ").length === 3)).toBe(true);
-    const all = new Set(ADJECTIVES.flatMap((a) => COLOURS.flatMap((c) => ANIMALS.map((n) => `${a} ${c} ${n}`))));
-    expect(newPseudonym(all)).toMatch(/^[a-z]+ [a-z]+ [a-z]+ 2$/);
+  it("is drawn at random; with a number once a coder's earlier ones were taken a few times", () => {
+    const made = Array.from({ length: 200 }, () => randomPseudonym());
+    expect(new Set(made).size).toBeGreaterThan(150);
+    expect(made.every((p) => /^[a-z]+ [a-z]+ [a-z]+$/.test(p))).toBe(true);
+    expect(randomPseudonym(PLAIN_TRIES - 1)).toMatch(/^[a-z]+ [a-z]+ [a-z]+$/);
+    for (let taken = PLAIN_TRIES; taken < PLAIN_TRIES + 5; taken++)
+      expect(randomPseudonym(taken)).toMatch(/^[a-z]+ [a-z]+ [a-z]+ \d+$/);
   });
 
   it("the migration that gave existing coders pseudonyms has the same lists", () => {

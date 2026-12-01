@@ -83,13 +83,21 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   case letters and digits without `0 1 l o`), e.g. `k7m2q9xt`, unique per
   study. Made by the server when a coder is made, distinct within a batch,
   and inserted with `ON CONFLICT DO NOTHING`: a coder that didn't go in
-  (its id or pseudonym was taken meanwhile) gets new ones and is tried
-  again, a few times, then the request fails.
+  because its id or pseudonym was taken gets new ones and is tried again,
+  a few times, then the request fails; one whose name, email address or
+  participant id another coder has (made meanwhile) refuses the request
+  with 409 `coder_exists` (a crowd's session then continues the coder of
+  that participant id). Coders made in one request are made a microsecond
+  apart in the order given (`created`), so lists show them in that order.
 - **Pseudonyms**: an adjective, a colour and an animal, e.g. "fast blue
   heron", "old red fox": lists of short, common, neutral words (no words
   that read as a judgement of the person, such as "slow"), 40 × 15 × 60, so
-  36,000 combinations per study. Drawn at random among the study's unused
-  ones; a number only when all are used ("fast blue heron 2"). The
+  36,000 combinations per study. Drawn at random, without reading the
+  study's pseudonyms: the unique index refuses one that is taken, and the
+  coder is tried again with another; after 3 taken ones, with a number
+  ("fast blue heron 2", from a range that grows with each try), as in a
+  study that uses most combinations. (The migration that gave existing
+  coders pseudonyms, `0003_coder_ids.sql`, numbered them in order.) The
   researchers can change a pseudonym, and the Coders page can make it from
   the name or the email address: the first and last characters (1 and 1 by
   default) with `***` between, and whether an address's domain stays
@@ -132,7 +140,10 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   `runtime/startSession.ts`); later sign-ins keep it. Optional sign-in
   confirms nothing, also with the same address. Changing or removing the
   address (updateCoder) clears it. The Coders page shows "confirmed" (when:
-  on hover) or "not confirmed" next to an address.
+  on hover) or "not confirmed" next to an address. Coders from before
+  0.10.0 had it set by the migration (`0006_coder_email_verified.sql`): the
+  first session of the coder that signed in with that address (ignoring
+  case), where the study's deployed design requires sign-in.
 - **What researchers see**: `[id] [name | email | participant id |
   pseudonym]`: next to the id, the first of name, email address and
   participant id that the coder has and the researcher may see, else the
@@ -548,8 +559,10 @@ participant id it keeps what the researcher chose:
   /study/:studyId/coders/deletions/search`); the server hashes them and
   says which were deleted, and when (found by the id kept, ignoring case,
   or by its hash).
-- Deletions logged before 0.10.0 keep a coder id that looked like an email
-  address as `sha256:<hash of the address in lower case>`.
+- Deletions logged before 0.10.0: a crowd's coder id was its participant
+  id, so the migration copied it to `participant_id` (the search finds it).
+  One that looked like an email address was kept as `sha256:<hash of the
+  address in lower case>`, and stays so (no participant id).
 
 `deletedBy` is the researcher's address. The export's `sessions.csv` also has `ended` = `quit`
 and a `deletion_requested` column.

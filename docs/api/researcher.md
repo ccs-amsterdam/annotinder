@@ -386,8 +386,9 @@ recipe (`contracts/src/recipe.ts`), as importing a design file writes one, like
   [createCoders](#createcoders); each gets an id), and `sets`: role columns by the units' ids
   (`[{ group, sets: [{ name, units, ordered? }] }]`, `group` one of
   `coder_set`, `condition_set`, `part_set`, `test_set`). A `coder_set` names
-  the recipe's `coders` only, by name (400 otherwise);
-- `design` (`{ note?, public?, session?, units?, items }`): the first version, saved as a draft that
+  the recipe's `coders` only, by name, ignoring case (400 otherwise);
+- `design` (`{ formatVersion?, note?, public?, session?, units?, items }`; a design of
+  an earlier format is converted, see [createDesignVersion](#createdesignversion)): the first version, saved as a draft that
   may have issues (e.g. questions without an answer type yet). With
   `deploy: true` it is deployed, and must then pass validation and have
   chosen who codes (`session.invite`); deploying records the study's
@@ -510,7 +511,10 @@ data: {"type":"changed","what":["design"],"by":{"via":"key"}}
 settings, team and roles), `design`, `units` (units, unit fields, sets),
 `coders`, `links`, `deployment`, `results` (answers, coder sessions and their
 progress). `by.via`: `web`, `key`, `mcp` or `coder`. No content and no other
-ids: ask again for what changed. Coders' activity is at most one `results`
+ids: ask again for what changed. A write says what it changes by its path
+(`shared/studyEvents.ts`): deleting coders also `units` and `deployment`
+(their answers went); POSTs that only read (`deployment/check`,
+`coders/deletions/search`, a preview, a results export) nothing. Coders' activity is at most one `results`
 event per 5 seconds per study. Other event types may come later; ignore what
 you don't know.
 
@@ -550,6 +554,18 @@ progress): `items` only has to be a list (`DraftItemsSchema`). The response says
 (`DesignItemsSchema`: nesting rules, unique names, references), which
 deploying and previewing require. Versions also have `updated`,
 `updatedBy` (the email of who saved last) and `revision`.
+
+**The design format.** A design version has a `formatVersion` (contracts
+`DESIGN_FORMAT_VERSION`, now 2): what a write sends may say which format its
+design is in (left out: the current one; a newer one is refused). A design
+of format 1 (AnnoTinder 0.9: design files, recipes, scripts) is converted
+first (`contracts/src/design/upgrade.ts`), as the database migration
+converted stored designs: `coderParam` becomes `participantParam`; in a
+crowd's design `$session.coder` becomes `$session.participant_id`
+(`$session.coder` is now the coder's random id); and a URL parameter, or an
+experiment that selects units, named `coder_name`, `participant_id`,
+`email` or `pseudonym` (built-in session values now) gets `_param` after
+its name, keeping its key in links (`param`), with the references to it.
 
 A design version is `{ public, session, units, items }`: `public` what
 coders see about the study (`{ title }`, or null), `session` how a coder's

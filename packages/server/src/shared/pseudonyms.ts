@@ -52,24 +52,17 @@ function pseudonymOf(k: number): string {
   return `${adjective} ${colour} ${animal}`;
 }
 
-/** Random tries before going through every combination. */
-const TRIES = 50;
+/** Pseudonyms of the three words that were taken before one with a number is drawn. */
+export const PLAIN_TRIES = 3;
 
 /**
- * A pseudonym that isn't in `used` (lower case), drawn at random among the
- * unused ones; with a number only when every combination is used. Adds it
- * to `used`.
+ * A random pseudonym for a coder whose last `taken` ones were the study's
+ * already (the unique index says so: the study's pseudonyms are never all
+ * read). After `PLAIN_TRIES` such, as in a study that uses most
+ * combinations, one with a number after it, from a range that grows with
+ * each try.
  */
-export function newPseudonym(used: Set<string>): string {
-  const take = (name: string) => (used.add(name.toLowerCase()), name);
-  for (let i = 0; i < TRIES; i++) {
-    const name = pseudonymOf(randomBelow(COMBINATIONS));
-    if (!used.has(name)) return take(name);
-  }
-  const free = Array.from({ length: COMBINATIONS }, (_, k) => pseudonymOf(k)).filter((name) => !used.has(name));
-  if (free.length > 0) return take(free[randomBelow(free.length)]!);
-  for (let n = 2; ; n++) {
-    const name = `${pseudonymOf(randomBelow(COMBINATIONS))} ${n}`;
-    if (!used.has(name)) return take(name);
-  }
+export function randomPseudonym(taken = 0): string {
+  const name = pseudonymOf(randomBelow(COMBINATIONS));
+  return taken < PLAIN_TRIES ? name : `${name} ${2 + randomBelow(100 * 2 ** (taken - PLAIN_TRIES))}`;
 }

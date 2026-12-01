@@ -45,8 +45,16 @@ data, shown only to who may see them (`docs/coder-identity.md` §2).
   or a crowd coder's participant id, and get a pseudonym; crowd sessions
   without a coder get one; designs' `coderParam` becomes `participantParam`,
   and in a crowd's designs (and the study's redirect settings)
-  `$session.coder` becomes `$session.participant_id`. Study exports from
-  earlier releases are converted the same way when imported.
+  `$session.coder` becomes `$session.participant_id`. A URL parameter
+  named `coder_name`, `participant_id`, `email` or `pseudonym` (built in
+  now) gets `_param` after its name (its key in links stays). A crowd's
+  deletion log gets the deleted participant ids, and expert coders who
+  signed in with their address where the study requires it have it
+  confirmed. Study exports from earlier releases are converted the same way
+  when imported.
+- **Design format 2.** Designs of AnnoTinder 0.9 (format 1: design files,
+  recipes, the design API with `formatVersion: 1`) are converted the same
+  way when they come in.
 
 API keys have scopes, and deploy checks are data:
 
@@ -227,6 +235,13 @@ API keys have scopes, and deploy checks are data:
   key within a week are deleted.
 - A results download without coders' details has no email addresses in
   `sessions.jsonl` / `sessions.csv` either.
+- Coders added in one request are listed in the order given; a coder whose
+  name, address or participant id was taken meanwhile answers 409
+  `coder_exists`. New pseudonyms no longer read all of a study's.
+- A CSV's `coder_set` finds one coder however it is written (`Anna`,
+  `anna`, `anna@uni.nl`): one set. Live updates: deleting coders updates
+  units and the deployment; checking a deploy and searching the deletion
+  log update nothing.
 - `POST /api/auth/logout` answers `200 { redirect: string | null }` instead
   of 204: where the browser goes to end the provider's session, or null.
 - Images are no longer tagged with each commit, only with releases and

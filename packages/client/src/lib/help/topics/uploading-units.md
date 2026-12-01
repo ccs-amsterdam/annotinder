@@ -96,7 +96,9 @@ a role**; any column can be made one. See
 > isn't uploaded until they are coders: _The coder_set column names a coder
 > who isn't an expert coder of this study (by email address, name or coder
 > id): carl…_ Below it, **Add this coder** (or **Add these 3 coders**) adds
-> them as expert coders, by the name in the file. When they are email
+> them as expert coders, by the name in the file (`Carl` and `carl` are one
+> coder). One coder written in several ways (`Anna`, `anna`, `anna@uni.nl`)
+> gets one set of units. When they are email
 > addresses, tick **These are email addresses**: each address is then the
 > address they sign in with, and a shortened form of it (`k***@uni.nl`)
 > their name. Without it, add addresses later on the Coders page.

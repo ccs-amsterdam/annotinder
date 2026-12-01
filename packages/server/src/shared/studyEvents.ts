@@ -36,9 +36,12 @@ export const DEFAULT_STUDY_EVENTS: StudyEventsOptions = { coderActivityMs: 5000,
  * A write that matches none changes everything (a new route is never missed).
  */
 const WRITE_TOPICS: [prefix: string, topics: StudyTopic[]][] = [
-  // A preview link and a results export change nothing others see
+  // A preview link and a results export change nothing others see; checking a deploy and
+  // searching the deletion log only read
   ["/deployment/preview", []],
+  ["/deployment/check", []],
   ["/results/export", []],
+  ["/coders/deletions/search", []],
   // Deploying: the design version becomes read only, links follow it, the first deploy fixes who codes
   ["/deployment", ["deployment", "design", "links", "units", "coders", "study"]],
   ["/users", ["study"]],
@@ -47,7 +50,8 @@ const WRITE_TOPICS: [prefix: string, topics: StudyTopic[]][] = [
   ["/units", ["units", "design"]],
   // A column with a role is a unit field too
   ["/sets", ["units", "design"]],
-  // Deleting coders deletes their answers
+  // Deleting coders deletes their answers: their units' counts and the deployment's status change too
+  ["/coders/delete", ["coders", "results", "units", "deployment"]],
   ["/coders", ["coders", "results"]],
   ["/sessions", ["coders", "results"]],
   ["/links", ["links"]],

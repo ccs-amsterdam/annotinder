@@ -54,6 +54,12 @@ describe("the study event bus", () => {
     expect(changedTopics("/units/fields")).toEqual(["units", "design"]);
     expect(changedTopics("/links/3/revoke")).toEqual(["links"]);
     expect(changedTopics("/deployment/preview")).toEqual([]);
+    // Read-only POSTs change nothing
+    expect(changedTopics("/deployment/check")).toEqual([]);
+    expect(changedTopics("/coders/deletions/search")).toEqual([]);
+    // Deleting coders: their answers, so the units' counts and the deployment's status too
+    expect(changedTopics("/coders/delete")).toEqual(["coders", "results", "units", "deployment"]);
+    expect(changedTopics("/coders/k7m2q9xt")).toEqual(["coders", "results"]);
     expect(changedTopics("/deployment")).toContain("links");
     // Unknown: everything
     expect(changedTopics("/something-new")).toHaveLength(7);

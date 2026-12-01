@@ -113,10 +113,12 @@ async function saveRecipeSets(
   declared: UnitField[],
   dataFields: UnitField[],
   unitIds: Map<string, number>,
+  /** The coders' ids by their names in lower case. */
   coderIds: Map<string, string>,
 ): Promise<UnitField[]> {
-  // A coder set names coders by name: the study knows them by id
-  const setName = (column: string, name: string) => (column === CODER_SET ? (coderIds.get(name) ?? name) : name);
+  // A coder set names coders by name (ignoring case, as everywhere): the study knows them by id
+  const setName = (column: string, name: string) =>
+    column === CODER_SET ? (coderIds.get(name.toLowerCase()) ?? name) : name;
   const unitId = (id: string) => {
     const found = unitIds.get(id);
     if (found === undefined) throw invalid(`No unit '${id}'`);
@@ -182,7 +184,7 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
   if (declaredTwice !== undefined) throw invalid(`Unit field '${declaredTwice}' is declared twice`);
   const { dataFields, unitIds } = await saveRecipeUnits(tx, study.id, recipe, declared);
   const ids = recipe.coders.length > 0 ? await createCoders(tx, study.id, { coders: recipe.coders }) : [];
-  const coderIds = new Map(recipe.coders.map((c, i) => [c.name, ids[i]!]));
+  const coderIds = new Map(recipe.coders.map((c, i) => [c.name.toLowerCase(), ids[i]!]));
   const setFields = await saveRecipeSets(tx, study.id, recipe, declared, dataFields, unitIds, coderIds);
   // Declared fields in their order, the others after them (a stable sort)
   const place = (name: string) => (names.includes(name) ? names.indexOf(name) : names.length);

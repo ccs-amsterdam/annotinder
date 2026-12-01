@@ -231,6 +231,55 @@ describe("studies from a recipe", () => {
     ).toEqual(["Open link"]);
   });
 
+  it("its coder_set names coders by name, ignoring case", async () => {
+    const res = await post({
+      ...recipe,
+      coders: [{ name: "Anna" }, { name: "bob" }],
+      sets: [
+        {
+          column: "coder_set",
+          sets: [
+            { name: "anna", units: ["a"] },
+            { name: "BOB", units: ["b"] },
+          ],
+        },
+      ],
+    });
+    expect(res.status, await res.clone().text()).toBe(201);
+    const { id } = StudyResponseSchema.parse(await res.json());
+    const ids = await query<{ name: string; coder: string }>(
+      db,
+      "SELECT name, coder FROM coders WHERE study_id = $1 ORDER BY name",
+      [id],
+    );
+    const groups = (await (await researcher(`/api/study/${id}/sets`)).json()) as {
+      name: string;
+      sets: { name: string }[];
+    }[];
+    const coderSet = groups.find((g) => g.name === "coder_set")!;
+    expect(coderSet.sets.map((s) => s.name).sort()).toEqual(ids.map((c) => c.coder).sort());
+  });
+
+  it("a design of AnnoTinder 0.9 (format 1) is converted: coderParam, a crowd's $session.coder", async () => {
+    const session = { invite: { mode: "crowd", coderParam: { param: "PID" } }, urlParams: [{ name: "email" }] };
+    const old = { items: [{ ...items[0], name: "arm" }], session, formatVersion: 1 };
+    const res = await post({ ...recipe, sets: [], design: old });
+    expect(res.status, await res.clone().text()).toBe(201);
+    const { id } = StudyResponseSchema.parse(await res.json());
+    const [version] = await query<{ session: unknown; format_version: number }>(
+      db,
+      "SELECT session, format_version FROM design_versions WHERE study_id = $1",
+      [id],
+    );
+    expect(version).toEqual({
+      format_version: 2,
+      session: {
+        invite: { mode: "crowd", participantParam: { param: "PID" } },
+        urlParams: [{ name: "email_param", param: "email" }],
+      },
+    });
+  });
+
   it("publishes only a valid codebook; a refused recipe leaves nothing", async () => {
     const res = await post({ ...recipe, deploy: true });
     expect(res.status).toBe(400);

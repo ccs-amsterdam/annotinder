@@ -86,6 +86,30 @@ describe("uploading units", () => {
     ]);
   });
 
+  it("translates a coder_set's values to coder ids before making sets: one coder, however written, is one set", async () => {
+    const { api, groups } = server();
+    const ids: Record<string, string> = { anna: "k7m2q9xt", "anna@uni.nl": "k7m2q9xt", bob: "b0b0b0b0" };
+    const cells = [
+      { externalId: "u1", cell: "Anna" },
+      { externalId: "u2", cell: "anna@uni.nl;bob" },
+      { externalId: "u3", cell: "anna;ANNA@uni.nl" },
+    ];
+    const outcome = await uploadUnits(
+      plan({
+        units: units(3),
+        setGroups: [{ group: "coder_set", cells }],
+        coderIdOf: (value) => ids[value.toLowerCase()],
+      }),
+      api,
+      () => {},
+    );
+    expect(outcome.error).toBeNull();
+    expect(groups.coder_set.sets.map((s) => [s.name, s.unitIds])).toEqual([
+      ["k7m2q9xt", [1, 2, 3]],
+      ["b0b0b0b0", [2]],
+    ]);
+  });
+
   it("sets that can't be saved: the units stay uploaded, and it says so", async () => {
     const { api } = server();
     const failing: UploadApi = { ...api, putSetGroup: () => Promise.reject(new Error("no such column")) };
@@ -191,9 +215,9 @@ describe("a file's coder_set column", () => {
   const experts = coderNames([coder("k7m2q9xt", "Anna", "anna@uni.nl"), coder("x3x3x3x3", "carl")]);
 
   it("names expert coders by email address, name (ignoring case) or id: the others are found, each once", () => {
+    // Bob and bob are one coder to add
     expect(unknownFileCoders(cells("anna", "ANNA@uni.nl;bob", "carl#2;x3x3x3x3", "Bob;", ""), experts.idOf)).toEqual([
       "bob",
-      "Bob",
     ]);
     expect(unknownFileCoders(cells("k7m2q9xt", "anna;carl"), experts.idOf)).toEqual([]);
   });

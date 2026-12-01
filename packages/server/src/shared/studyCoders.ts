@@ -10,13 +10,13 @@ import {
   type CodersCreate,
   type UnassignedUnits,
 } from "@annotinder/contracts";
-import { and, asc, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, notExists, or, sql } from "drizzle-orm";
 import { row, rows, type Db } from "../db/index.js";
 import { advisoryLock } from "../db/locks.js";
 import { anyOf } from "../db/sql.js";
 import { coderSessions, coders, deployments } from "../db/schema/index.js";
 import { HttpError } from "./http.js";
-import { newPseudonym, randomCoderIds } from "./pseudonyms.js";
+import { randomCoderIds, randomPseudonym } from "./pseudonyms.js";
 
 // The study's coders (`coders`, docs/coder-identity.md §2): expert coders are
 // made by the researchers, here; a crowd's coders when a session starts
@@ -56,22 +56,34 @@ export function expertCoders(
 /** One at a time per study: creating coders and changing their names or addresses check what is there, then write. */
 const lockCoders = (db: Db, studyId: number) => advisoryLock(db, `coders:${studyId}`);
 
-/** How often a coder whose id or pseudonym was taken meanwhile is tried again with new ones. */
-const INSERT_TRIES = 5;
+/** How often a coder whose id or pseudonym was taken is tried again with new ones. */
+const INSERT_TRIES = 8;
 
 /**
  * Inserts coders, each with a new random id and pseudonym (distinct within
- * the batch). A row that doesn't go in (its id or pseudonym was taken
- * meanwhile) is tried again with new ones, a few times. Returns the rows in
- * the order given.
+ * the batch), in the order given: their `created` follows it (lists show
+ * coders so). A row that doesn't go in because its id or pseudonym was
+ * taken (the unique indexes say so) is tried again with new ones; one
+ * whose name, email address or participant id is another coder's already
+ * (ignoring case) refuses the whole batch: 409 `coder_exists`. Returns the
+ * rows in the order given.
  */
 export async function insertCoders(db: Db, studyId: number, wanted: NewCoder[]): Promise<StudyCoder[]> {
   const made = new Map<number, StudyCoder>();
   let left = wanted.map((_, i) => i);
+  // One time for the batch, a microsecond apart in the order given (also for rows tried again)
+  const at = (await row<{ now: string }>(db, sql`SELECT now()::text AS now`))!.now;
   for (let tried = 0; tried < INSERT_TRIES && left.length > 0; tried++) {
-    const used = await usedPseudonyms(db, studyId);
     const ids = randomCoderIds(left.length);
-    const values = left.map((i, n) => ({ ...wanted[i]!, studyId, coder: ids[n]!, pseudonym: newPseudonym(used) }));
+    const pseudonyms = distinctPseudonyms(left.length, tried);
+    const values = left.map((i, n) => ({
+      ...wanted[i]!,
+      studyId,
+      coder: ids[n]!,
+      pseudonym: pseudonyms[n]!,
+      created: sql`${at}::timestamptz + ${i}::int * interval '1 microsecond'`,
+    }));
+    // Any unique index: the id and pseudonym are tried again; a name, address or participant id is refused below
     const inserted = await db.insert(coders).values(values).onConflictDoNothing().returning();
     const byId = new Map(inserted.map((c) => [c.coder, c]));
     left = left.filter((i, n) => {
@@ -79,15 +91,48 @@ export async function insertCoders(db: Db, studyId: number, wanted: NewCoder[]):
       if (found) made.set(i, found);
       return !found;
     });
+    if (left.length > 0)
+      await refuseTakenDetails(
+        db,
+        studyId,
+        left.map((i) => wanted[i]!),
+      );
   }
   if (left.length > 0) throw new Error("Couldn't give new coders an id of their own: try again");
   return wanted.map((_, i) => made.get(i)!);
 }
 
-/** The study's pseudonyms, in lower case. */
-async function usedPseudonyms(db: Db, studyId: number): Promise<Set<string>> {
-  const found = await db.select({ p: coders.pseudonym }).from(coders).where(eq(coders.studyId, studyId));
-  return new Set(found.map((c) => lower(c.p)));
+/** `n` random pseudonyms, none twice; `taken`: how often these coders' pseudonyms were taken (`randomPseudonym`). */
+function distinctPseudonyms(n: number, taken: number): string[] {
+  const drawn = new Set<string>();
+  while (drawn.size < n) drawn.add(randomPseudonym(taken));
+  return [...drawn];
+}
+
+/** 409 `coder_exists` when a new coder's name, email address or participant id is another coder's (ignoring case). */
+async function refuseTakenDetails(db: Db, studyId: number, rows: NewCoder[]): Promise<void> {
+  const given = rows.flatMap((r) => [r.name, r.email, r.participantId]).filter((v): v is string => !!v);
+  if (given.length === 0) return;
+  const keys = given.map(lower);
+  const found = await db
+    .select({ name: coders.name, email: coders.email, participantId: coders.participantId })
+    .from(coders)
+    .where(
+      and(
+        eq(coders.studyId, studyId),
+        or(
+          anyOf(sql`lower(${coders.name})`, keys),
+          anyOf(sql`lower(${coders.email})`, keys),
+          anyOf(sql`lower(${coders.participantId})`, keys),
+        ),
+      ),
+    );
+  const theirs = new Set(
+    found.flatMap((c) => [c.name, c.email, c.participantId]).flatMap((v) => (v ? [lower(v)] : [])),
+  );
+  refuseDuplicates("names, email addresses or participant ids of other coders already", [
+    ...new Set(given.filter((v) => theirs.has(lower(v)))),
+  ]);
 }
 
 /**
@@ -242,8 +287,15 @@ export async function crowdCoder(db: Db, studyId: number, participantId: string 
       .where(and(eq(coders.studyId, studyId), sql`lower(${coders.participantId}) = ${lower(participantId)}`));
     if (found) return found.coder;
   }
-  const [made] = await insertCoders(db, studyId, [{ kind: "crowd", participantId }]);
-  return made!.coder;
+  try {
+    const [made] = await insertCoders(db, studyId, [{ kind: "crowd", participantId }]);
+    return made!.coder;
+  } catch (error) {
+    // Made meanwhile, by another session of that participant id: theirs
+    const found = participantId !== null && error instanceof HttpError && error.code === "coder_exists";
+    if (found) return crowdCoder(db, studyId, participantId);
+    throw error;
+  }
 }
 
 /**
