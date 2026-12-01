@@ -8,6 +8,7 @@ import type { RateLimiter } from "./shared/rateLimit.js";
 import type { LoginLimits } from "./shared/sessions.js";
 import type { SessionTokens } from "./shared/sessionTokens.js";
 import type { StudyEvents } from "./shared/studyEvents.js";
+import type { StudyPresence } from "./shared/presence.js";
 
 /** What every endpoint gets (built in app.ts). */
 export interface Server {
@@ -51,6 +52,8 @@ export interface Server {
   rateLimiter: RateLimiter | null;
   /** What changed in which study, for the researcher pages' live updates (shared/studyEvents.ts). */
   studyEvents: StudyEvents;
+  /** Who is at work in which study, on which page (shared/presence.ts). */
+  presence: StudyPresence;
   /** Fetches an AI assistant's client metadata document (oauth.ts `fetchPublic`; tests replace it). */
   fetchClientMetadata: (url: string) => Promise<Response>;
 }

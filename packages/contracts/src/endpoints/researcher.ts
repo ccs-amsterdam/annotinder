@@ -29,7 +29,7 @@ import {
   DeletionSearchResponseSchema,
 } from "../coder.js";
 import { StudyOverviewSchema } from "../overview.js";
-import { StudyEventSchema } from "../studyEvents.js";
+import { PresenceWriteSchema, StudyEventSchema } from "../studyEvents.js";
 import { OAuthApproveSchema, OAuthRedirectSchema, OAuthRequestInfoSchema } from "../oauth.js";
 import {
   ResultsAgreementSchema,
@@ -393,6 +393,19 @@ export const researcherEndpoints = {
    * changes, whoever changed it. Not JSON: read as a stream.
    */
   studyEvents: { method: "GET", path: "/study/:studyId/events", request: z.void(), response: StudyEventSchema },
+  /**
+   * Presence: the researcher is at work on this page of the study (web
+   * sessions only; the client sends it on their input, at most every 45 s).
+   * The study's streams get a `presence` event when who or where changes.
+   */
+  reportPresence: {
+    method: "POST",
+    path: "/study/:studyId/presence",
+    request: PresenceWriteSchema,
+    response: z.void(),
+  },
+  /** Presence: the researcher left the study's pages. */
+  leavePresence: { method: "DELETE", path: "/study/:studyId/presence", request: z.void(), response: z.void() },
 
   // Deploying a study: which design version coders get (docs/architecture.md).
   getDeployment: {

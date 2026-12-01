@@ -22,13 +22,20 @@ export type StudyListener = (event: StudyEvent) => void;
  * `coderActivityMs`: coders' answers and sessions are at most one `results`
  * event per study this often. `keepAliveMs`: how often an open stream gets a
  * comment, and its credentials are checked again (researcher/events.ts).
+ * `presenceMs`: how long a researcher stays present after their last
+ * heartbeat (shared/presence.ts; the client sends one at most every 45 s).
  */
 export interface StudyEventsOptions {
   coderActivityMs: number;
   keepAliveMs: number;
+  presenceMs: number;
 }
 
-export const DEFAULT_STUDY_EVENTS: StudyEventsOptions = { coderActivityMs: 5000, keepAliveMs: 25_000 };
+export const DEFAULT_STUDY_EVENTS: StudyEventsOptions = {
+  coderActivityMs: 5000,
+  keepAliveMs: 25_000,
+  presenceMs: 90_000,
+};
 
 /**
  * The topics a researcher write changes, by its path under
@@ -42,6 +49,8 @@ const WRITE_TOPICS: [prefix: string, topics: StudyTopic[]][] = [
   ["/deployment/check", []],
   ["/results/export", []],
   ["/coders/deletions/search", []],
+  // Presence is its own event (shared/presence.ts)
+  ["/presence", []],
   // Deploying: the design version becomes read only, links follow it, the first deploy fixes who codes
   ["/deployment", ["deployment", "design", "links", "units", "coders", "study"]],
   ["/users", ["study"]],
@@ -77,6 +86,10 @@ export class StudyEvents {
     return this.options.keepAliveMs;
   }
 
+  get presenceMs(): number {
+    return this.options.presenceMs;
+  }
+
   /** Calls `listener` with every event of the study from now on; returns how to stop. */
   subscribe(studyId: number, listener: StudyListener): () => void {
     let set = this.listeners.get(studyId);
@@ -90,10 +103,12 @@ export class StudyEvents {
 
   /** Tells the study's listeners that `what` changed (nothing: no event). */
   publish(studyId: number, what: StudyTopic[], via?: ChangedVia): void {
-    const set = this.listeners.get(studyId);
-    if (!set || what.length === 0) return;
-    const event: StudyEvent = { type: "changed", what, ...(via ? { by: { via } } : {}) };
-    for (const listener of set) listener(event);
+    if (what.length > 0) this.send(studyId, { type: "changed", what, ...(via ? { by: { via } } : {}) });
+  }
+
+  /** Sends an event to the study's listeners (e.g. presence, shared/presence.ts). */
+  send(studyId: number, event: StudyEvent): void {
+    for (const listener of this.listeners.get(studyId) ?? []) listener(event);
   }
 
   /**

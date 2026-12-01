@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { IdSchema } from "./common.js";
 
 /**
  * What changed in a study, coarsely: each topic is a group of the
@@ -20,16 +21,52 @@ export type StudyTopic = z.infer<typeof StudyTopicSchema>;
 export const ChangedViaSchema = z.enum(["web", "key", "mcp", "coder"]);
 export type ChangedVia = z.infer<typeof ChangedViaSchema>;
 
-/**
- * An event of `GET /study/:studyId/events` (docs/api/researcher.md "Live
- * updates"): `changed`, with the topics that changed. No content and no ids
- * besides the study's: the client asks again, with its own permissions.
- * Other types may come later (e.g. who else has the study open); clients
- * ignore types they don't know.
- */
-export const StudyEventSchema = z.object({
+/** A study's pages in the web client: where a researcher is (`presence`). */
+export const STUDY_PAGE_IDS = [
+  "Overview",
+  "Design",
+  "Units",
+  "Coders",
+  "Deploy",
+  "Links",
+  "Results",
+  "Settings",
+  "Preview",
+] as const;
+export const StudyPageSchema = z.enum(STUDY_PAGE_IDS);
+export type StudyPage = z.infer<typeof StudyPageSchema>;
+
+/** `POST /study/:studyId/presence`: the researcher is at work on this page of the study. */
+export const PresenceWriteSchema = z.object({ page: StudyPageSchema });
+export type PresenceWrite = z.infer<typeof PresenceWriteSchema>;
+
+/** Someone at work in the study: their user id, name (else email), page, and since when on that page. */
+export const PresentSchema = z.object({
+  user: IdSchema,
+  name: z.string(),
+  page: StudyPageSchema,
+  since: z.coerce.date(),
+});
+export type Present = z.infer<typeof PresentSchema>;
+
+/** `changed`: the topics that changed. No content and no ids besides the study's: the client asks again, with its own permissions. */
+export const StudyChangedEventSchema = z.object({
   type: z.literal("changed"),
   what: z.array(StudyTopicSchema),
   by: z.object({ via: ChangedViaSchema }).optional(),
 });
+
+/** `presence`: who else is at work in the study now (everyone but the stream's own user), and where. */
+export const PresenceEventSchema = z.object({
+  type: z.literal("presence"),
+  who: z.array(PresentSchema),
+});
+export type PresenceEvent = z.infer<typeof PresenceEventSchema>;
+
+/**
+ * An event of `GET /study/:studyId/events` (docs/api/researcher.md "Live
+ * updates"), by its `type`. Other types may come later; clients ignore
+ * types they don't know.
+ */
+export const StudyEventSchema = z.discriminatedUnion("type", [StudyChangedEventSchema, PresenceEventSchema]);
 export type StudyEvent = z.infer<typeof StudyEventSchema>;

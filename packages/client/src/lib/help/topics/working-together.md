@@ -34,8 +34,10 @@ in through a [link](links.md).
 
 ## Editing together
 
-Everyone with **Write** edits the same draft. If two people save at once,
-the second chooses whose changes to keep (see
+Everyone with **Write** edits the same draft. The study's header shows
+who else is active in the study and on which page; a page updates by itself
+when someone changes something. If two people save at once, the second
+chooses whose changes to keep (see
 [Working with co-editors](design-editor.md#working-with-co-editors)).
 Agree who edits when, and leave deploying to one person.
 

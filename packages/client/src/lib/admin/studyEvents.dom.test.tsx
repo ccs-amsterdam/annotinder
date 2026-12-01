@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { act, cleanup, render, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ResearcherApiError, type ResearcherApi } from "../api/httpResearcherApi";
+import { useStudyPresence } from "./presence";
 import { parseEvents, useStudyEvents } from "./studyEvents";
 
 // Live updates in the client: the event stream read and parsed, and the
@@ -41,13 +42,13 @@ function studyPage(opened: (() => Promise<Response>)[]) {
     useStudyEvents(client as unknown as ResearcherApi);
     return null;
   }
-  render(
+  const { unmount } = render(
     <QueryClientProvider client={queryClient}>
       <Page />
     </QueryClientProvider>,
   );
   const keys = () => invalidated.mock.calls.map(([filters]) => filters?.queryKey);
-  return { client, invalidated, keys };
+  return { client, invalidated, keys, unmount };
 }
 
 describe("useStudyEvents", () => {
@@ -66,6 +67,25 @@ describe("useStudyEvents", () => {
       ["admin", "studies"],
       ["admin", "study", 7, "users"],
     ]);
+  });
+
+  it("keeps who else is present, until the study's pages go", async () => {
+    const first = stream();
+    const { unmount } = studyPage([async () => first.response]);
+    const { result } = renderHook(() => useStudyPresence(7));
+    expect(result.current).toEqual([]);
+    first.send(
+      'event: presence\ndata: {"type":"presence","who":[{"user":2,"name":"Anna","page":"Design","since":"2026-01-05T10:42:00.000Z"}]}\n\n',
+    );
+    await waitFor(() => expect(result.current).toHaveLength(1));
+    expect(result.current[0]).toEqual({
+      user: 2,
+      name: "Anna",
+      page: "Design",
+      since: new Date("2026-01-05T10:42:00Z"),
+    });
+    act(() => unmount());
+    expect(result.current).toEqual([]);
   });
 
   it("connects again when the stream ends, and then asks again for all of the study", async () => {

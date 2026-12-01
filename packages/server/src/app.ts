@@ -28,6 +28,7 @@ import { links } from "./researcher/links.js";
 import { login } from "./researcher/login.js";
 import { me } from "./researcher/me.js";
 import { overview } from "./researcher/overview.js";
+import { presence } from "./researcher/presence.js";
 import { results } from "./researcher/results.js";
 import { sets } from "./researcher/sets.js";
 import { study } from "./researcher/study.$id.js";
@@ -51,6 +52,7 @@ import { securityHeaders } from "./shared/securityHeaders.js";
 import { DEFAULT_LOGIN_LIMITS, type LoginLimits } from "./shared/sessions.js";
 import { DEFAULT_SESSION_CHECK, SessionTokens } from "./shared/sessionTokens.js";
 import { DEFAULT_STUDY_EVENTS, StudyEvents, type StudyEventsOptions } from "./shared/studyEvents.js";
+import { StudyPresence } from "./shared/presence.js";
 import { CLIENT_VERSION } from "./version.js";
 
 export interface AppOptions {
@@ -106,7 +108,7 @@ export interface AppOptions {
   info?: ServerOperatorInfo;
   /** Writes a line per API request (shared/requestLog.ts); absent: no request log (tests). The server logs to the console. */
   log?: (line: string) => void;
-  /** Tests: how often coders' activity is an event, and the event stream's keep-alive (shared/studyEvents.ts). */
+  /** Tests: how often coders' activity is an event, the event stream's keep-alive, how long presence lasts (shared/studyEvents.ts). */
   studyEvents?: Partial<StudyEventsOptions>;
   /** Fetches AI assistants' client metadata documents (oauth.ts); tests pass their own. */
   fetchClientMetadata?: (url: string) => Promise<Response>;
@@ -146,6 +148,7 @@ export function createServer(db: Db, options: AppOptions = {}) {
 /** What every endpoint gets, from the options. */
 function buildServer(db: Db, options: AppOptions): Server {
   const secret = options.secret ?? crypto.randomUUID();
+  const studyEvents = new StudyEvents({ ...DEFAULT_STUDY_EVENTS, ...options.studyEvents });
   return {
     db,
     deployments: new Deployments(db, secret, { ...DEFAULT_RUNTIME_OPTIONS, ...options.runtime }, options.wrapStore),
@@ -162,7 +165,8 @@ function buildServer(db: Db, options: AppOptions): Server {
     rateLimiter: options.rateLimits
       ? new RateLimiter(db, { ...DEFAULT_RATE_LIMITS, ...options.rateLimits }, options.trustProxy ?? "none")
       : null,
-    studyEvents: new StudyEvents({ ...DEFAULT_STUDY_EVENTS, ...options.studyEvents }),
+    studyEvents,
+    presence: new StudyPresence(studyEvents),
     fetchClientMetadata: options.fetchClientMetadata ?? fetchPublic,
   };
 }
@@ -318,6 +322,7 @@ function researcherRoutes(api: Hono<Env>, server: Server): void {
     annotations,
     results,
     events,
+    presence,
   ])
     api.route("/", routes(server));
 }

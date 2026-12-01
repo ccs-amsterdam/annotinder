@@ -736,11 +736,11 @@ versions, the backup), each with its tests.
 
 | Folder under `components/admin/` | Holds |
 | --- | --- |
-| `study/` | A study's shell: `StudyAdminView.tsx` (loads the study; "doesn't exist, or no access" for a 404), `StudyHeader.tsx`, `StudyPage.tsx`, `useSaveBeforeLeaving.ts` |
+| `study/` | A study's shell: `StudyAdminView.tsx` (loads the study; "doesn't exist, or no access" for a 404), `StudyHeader.tsx`, `PresenceIndicator.tsx`, `StudyPage.tsx`, `useSaveBeforeLeaving.ts` |
 | `studyList/` | The studies list's cards, the create menu and dialog, `DeleteStudyDialog.tsx` |
 | `account/` | `ResearcherGate.tsx`, `AccountMenu.tsx`, `ResearcherAccess.tsx`, `DeleteAccountDialog.tsx` |
 | `server/` | The server admin page, a tab per file (`UsersTab.tsx`, `PlansTab.tsx`, `RequestsTab.tsx`, `StudiesTab.tsx`) |
-| `designEditor/` | The editor's parts: `useDesignDraft.ts` (the draft, saving, the backup), `EditorToolbar.tsx`, `TreePanel.tsx`, `ItemPanel.tsx`, `ItemPreview.tsx`, `ItemJsonEditor.tsx`, `SessionHeader.tsx` |
+| `designEditor/` | The editor's parts: `useDesignDraft.ts` (the draft, saving, the backup), `EditorToolbar.tsx`, `LiveUpdateBanner.tsx`, `TreePanel.tsx`, `ItemPanel.tsx`, `ItemPreview.tsx`, `ItemJsonEditor.tsx`, `SessionHeader.tsx` |
 | `designTree/`, `itemForm/`, `variableType/`, `unitLoop/`, `session/` | The tree's rows, and the forms of an item, a question type, a unit loop and the Study entry |
 | `jsonEditor/` | Monaco: the JSON and template editors and their setup |
 | `units/`, `units/upload/` | The Units page; the CSV upload (`UploadUnits.tsx`, `CsvUnitsForm.tsx`, `ColumnsTable.tsx`, `UploadChoices.tsx`, `useCsvMapping.ts`) |
@@ -762,8 +762,29 @@ the 10 s and 30 s refreshes of the sessions, coders, links and overview are
 gone. The design editor keeps its draft in its own state
 (`useDesignDraft`): a version saved elsewhere replaces what it shows only
 while it has no unsaved edits (`withNewer` in `design/draft.ts`); with edits,
-saving finds the conflict as before (409 `design_conflict`). Forms (Settings)
-start from what was loaded and keep what is typed.
+saving finds the conflict as before (409 `design_conflict`). Either way the
+draft's `newer` says so, and `designEditor/LiveUpdateBanner.tsx` shows it at
+the top of the editor at once: with edits "Anna saved a newer version at
+10:42. Your unsaved changes are kept; when you save you choose whose to
+keep." (until saved; undoing the edits takes the newer version), without
+"Updated with Anna's changes from 10:42" (dismissible). The name is the
+version's `updatedBy`, else "Someone". A version just like the draft (the
+editor's own save arriving first) is no news. Forms (Settings) start from
+what was loaded and keep what is typed.
+
+**Presence** (`architecture.md` §8.5; `admin/presence.ts`).
+`usePresenceHeartbeat`, in `StudyAdminView`, sends the open page (the
+`TabId`, contracts `STUDY_PAGE_IDS`) with `reportPresence`: when the page
+opens or changes, and on the user's input (`useOnActivity` in
+`hooks/useReportActivity.ts`, the activity report's events) at most every
+45 s; reading without input for 90 s ends it. Leaving the study's pages, or
+`pagehide`, sends `leavePresence` (a `keepalive` fetch). `useStudyEvents`
+keeps the stream's `presence` events per study for `useStudyPresence`.
+`study/PresenceIndicator.tsx`, in the header next to the guide, shows the
+others (the server leaves yourself out) as "Anna · Design" chips, up to
+three and "+n", with a tooltip "Anna Smith is active · Design, since
+10:42"; the editor's banner adds "Anna is also on the Design page". Wording:
+`admin/liveText.ts`.
 
 `ConfirmDeletionDialog.tsx` is the one dialog for deletions that can't be
 undone (a study, an account): it says what goes and asks to type its name or
@@ -1203,9 +1224,9 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
 
 ## 9. Known gaps
 
-- No notice that someone else is editing the same design (a save of theirs
-  shows by itself while there are no unsaved edits, §7; with edits, a
-  conflict shows only on save).
+- No notice of someone else's unsaved edits in the same design: presence
+  says who is on the Design page, and a save of theirs shows at once (§7),
+  but two people can still edit at the same time until one saves.
 - Spans: no image regions. Relations: no relations between relations; no
   agreement measure for them yet.
 - Swipe could become `layout: "swipe"` of `nominal`.

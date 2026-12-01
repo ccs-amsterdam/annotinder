@@ -43,11 +43,17 @@ import { idParam } from "../shared/request.js";
 
 const ROLE_RANK: Record<Role, number> = { READ: 0, WRITE: 1, ADMIN: 2 };
 
+/** Presence (researcher/presence.ts) is no activity of a login session: the client sends it on input, as it reports activity. */
+const PRESENCE_PATH = /^\/api\/study\/\d+\/presence$/;
+
 /** What still works in a suspended study besides reading: deleting it, or coders' data. */
 const SUSPENDED_ALLOWED: { method: string; path: RegExp }[] = [
   { method: "DELETE", path: /^\/api\/study\/\d+$/ },
   { method: "POST", path: /^\/api\/study\/\d+\/coders\/delete$/ },
   { method: "POST", path: /^\/api\/study\/\d+\/sessions\/\d+\/deletion-request\/postpone$/ },
+  // Presence changes nothing in the study
+  { method: "POST", path: PRESENCE_PATH },
+  { method: "DELETE", path: PRESENCE_PATH },
 ];
 
 const allowedWhileSuspended = (c: Context) =>
@@ -113,7 +119,8 @@ async function authenticate(c: Context, server: Server): Promise<Researcher | nu
   }
   const session = getCookie(c, SESSION_COOKIE);
   if (session && c.req.header(CLIENT_HEADER) === "1") {
-    const user = await sessionUser(server, session, { active: isActivity(c.req.method) });
+    const active = isActivity(c.req.method) && !PRESENCE_PATH.test(c.req.path);
+    const user = await sessionUser(server, session, { active });
     if (user) {
       // Server admin access needs a login with a second factor (unless AUTH_INSECURE_DISABLE_2FA)
       const adminOff = user.role === "admin" && !user.mfa && !server.insecure.disable2fa;

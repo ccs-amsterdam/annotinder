@@ -19,6 +19,8 @@ const stubClient: ResearcherApi = {
   deleteAccount: () => new Promise(() => {}),
   getStudy: () => new Promise(() => {}),
   openStudyEvents: () => new Promise(() => {}),
+  reportPresence: async () => {},
+  leavePresence: async () => {},
   updateStudy: () => new Promise(() => {}),
   getStudyUsers: () => new Promise(() => {}),
   putStudyUsers: () => new Promise(() => {}),

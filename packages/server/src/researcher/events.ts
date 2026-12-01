@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { Hono, type MiddlewareHandler } from "hono";
+import type { StudyEvent } from "@annotinder/contracts";
 import { streamSSE, type SSEStreamingApi } from "hono/streaming";
 import type { Server, Env } from "../context.js";
 import { HttpError } from "../shared/http.js";
@@ -12,6 +13,8 @@ import { requireStudyUser, stillStudyUser } from "./auth.js";
 // (a GET). A comment every `keepAliveMs` keeps proxies from closing it (Cloudflare:
 // after 100 s idle); before each, the credentials are checked again: the stream
 // ends once the login session ended, the key was revoked or the role is gone.
+// It starts with who else is present (shared/presence.ts), and sends that
+// again whenever it changes: never the stream's own user.
 
 /** The most streams one user has open at once (tabs, browsers, scripts). */
 export const MAX_STREAMS_PER_USER = 10;
@@ -33,7 +36,7 @@ export function events(server: Server): Hono<Env> {
     return streamSSE(c, async (stream) => {
       try {
         const studyId = c.get("studyId");
-        await follow(server, studyId, stream, c.req.raw.signal, () => stillStudyUser(server, c, studyId));
+        await follow(server, { studyId, userId }, stream, c.req.raw.signal, () => stillStudyUser(server, c, studyId));
       } finally {
         const left = (open.get(userId) ?? 1) - 1;
         if (left > 0) open.set(userId, left);
@@ -45,10 +48,17 @@ export function events(server: Server): Hono<Env> {
   return app;
 }
 
-/** Sends the study's events until the client goes (`request` aborts) or `allowed` says no more. */
+/** An event as this stream's user gets it: presence without themselves. */
+const forUser = (event: StudyEvent, userId: number): StudyEvent =>
+  event.type === "presence" ? { ...event, who: event.who.filter((p) => p.user !== userId) } : event;
+
+/**
+ * Sends the study's events, starting with who is present, until the client
+ * goes (`request` aborts) or `allowed` says no more.
+ */
 async function follow(
   server: Server,
-  studyId: number,
+  { studyId, userId }: { studyId: number; userId: number },
   stream: SSEStreamingApi,
   request: AbortSignal,
   allowed: () => Promise<boolean>,
@@ -56,11 +66,12 @@ async function follow(
   const gone = new AbortController();
   stream.onAbort(() => gone.abort());
   request.addEventListener("abort", () => gone.abort());
-  const unsubscribe = server.studyEvents.subscribe(studyId, (event) => {
-    void stream.writeSSE({ event: event.type, data: JSON.stringify(event) });
-  });
+  const send = (event: StudyEvent) =>
+    stream.writeSSE({ event: event.type, data: JSON.stringify(forUser(event, userId)) });
+  const unsubscribe = server.studyEvents.subscribe(studyId, (event) => void send(event));
   try {
     await stream.write(`retry: ${RETRY_MS}\n\n`);
+    await send({ type: "presence", who: server.presence.who(studyId) });
     while (!gone.signal.aborted) {
       await sleep(server.studyEvents.keepAliveMs, undefined, { signal: gone.signal }).catch(() => {});
       if (gone.signal.aborted || !(await allowed())) return;
