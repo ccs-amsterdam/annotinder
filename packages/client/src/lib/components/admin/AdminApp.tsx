@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { MeResponse } from "@annotinder/contracts";
 import type { ServerApi } from "../../api/serverApi";
 import { ServerAdmin } from "./server/ServerAdmin";
+import { SessionsPage } from "./account/SessionsPage";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
 import { StudyList } from "./StudyList";
 import { clearBackup, readBackup, type DesignBackup } from "../../design/localBackup";
@@ -14,10 +15,14 @@ import type { AskFirst } from "./study/useSaveBeforeLeaving";
 
 /**
  * Where the researcher is (the app's URL, router.tsx): the studies, the server
- * admin's page, or a study's page (the editor on a version: its number, v1, v2, ...).
+ * admin's page, their sessions and API keys, or a study's page (the editor on
+ * a version: its number, v1, v2, ...).
  */
 export type AdminLocation =
-  { page: "studies" } | { page: "server" } | { page: "study"; studyId: number; tab: TabId; version?: number };
+  | { page: "studies" }
+  | { page: "server" }
+  | { page: "sessions" }
+  | { page: "study"; studyId: number; tab: TabId; version?: number };
 
 /**
  * Asks before leaving a page with unsaved edits (when `when`), e.g. the
@@ -29,7 +34,10 @@ const noGuard: LeaveGuard = () => ({ blocked: false, proceed: () => {}, stay: ()
 
 const defaultQueryClient = new QueryClient();
 
-/** The researcher UI (docs/client.md §7): the study list, a study's pages, and the server admin's page. */
+/**
+ * The researcher UI (docs/client.md §7): the study list, a study's pages, the
+ * server admin's page, and the user's sessions and API keys.
+ */
 export function AdminApp({
   client,
   location,
@@ -125,6 +133,8 @@ function AdminAppInner({
         {banner((action) => action())}
         {serverPage && server ? (
           <ServerAdmin server={server} onBack={() => onNavigate({ page: "studies" })} />
+        ) : location.page === "sessions" ? (
+          <SessionsPage client={client} me={me} onBack={() => onNavigate({ page: "studies" })} />
         ) : (
           <StudyList
             client={client}

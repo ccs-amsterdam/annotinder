@@ -73,6 +73,9 @@ also has `requestId`):
 | [requestResearcher](#requestresearcher) | `POST /me/researcher-request` | any | `ResearcherRequestWriteSchema` | `MeResponseSchema` |
 | [getAccountDeletion](#getaccountdeletion) | `GET /me/deletion` | any | – | `AccountDeletionSchema` |
 | [deleteAccount](#deleteaccount) | `DELETE /me` | any | `ConfirmDeletionSchema` | – |
+| [listLoginSessions](#listloginsessions) | `GET /me/sessions` | any | – | `LoginSessionSchema[]` |
+| [endLoginSession](#endloginsession) | `DELETE /me/sessions/:id` | any | – | – |
+| [endOtherLoginSessions](#endotherloginsessions) | `POST /me/sessions/end-others` | any | – | `EndedSessionsSchema` |
 | [listApiKeys](#listapikeys) | `GET /me/keys` | any | – | `ApiKeyResponseSchema[]` |
 | [createApiKey](#createapikey) | `POST /me/keys` | any | `ApiKeyWriteSchema` | `ApiKeyCreatedSchema` |
 | [revokeApiKey](#revokeapikey) | `POST /me/keys/:id/revoke` | any | – | `ApiKeyResponseSchema` |
@@ -238,6 +241,29 @@ cookie. `confirm` is compared without capitals and surrounding spaces: 400
 `confirmation_mismatch` if it isn't the address. 409 `account_has_studies`
 while `blocking` has studies, 409 `last_admin` for the server's only
 admin; nothing is deleted then. Sensitive, as `createApiKey`.
+
+### listLoginSessions
+
+`GET /me/sessions` → `LoginSessionSchema[]`: the browsers you are logged
+in on (your live login sessions), the latest activity first: `device`, the
+browser and operating system at login ("Firefox on Linux"; null when not
+recognized), `created`, `lastActive`, `mfa` (the login had a second
+factor) and `current` (the session of this request). Only in a web
+session: an API key gets 403 `not_with_api_key`, here and in the two below.
+
+### endLoginSession
+
+`DELETE /me/sessions/:id` → 204: ends one of your other sessions, and
+revokes its refresh token at the login provider, so its session there
+ends too. 404 if it isn't one of yours; 409 `current_session` for the
+session of this request ([logout](#logout) ends that one). Not sensitive:
+ending your own sessions protects the account. Logged as
+`session_ended_by_user`.
+
+### endOtherLoginSessions
+
+`POST /me/sessions/end-others` → `EndedSessionsSchema`, `{ ended }`: ends
+all your sessions but this one, as [endLoginSession](#endloginsession).
 
 ### listApiKeys
 

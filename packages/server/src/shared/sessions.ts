@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull, not, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, ne, not, sql } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { sessions, users } from "../db/schema/index.js";
 import { accountRole } from "../db/sql.js";
@@ -17,7 +17,9 @@ import { randomToken, sha256Hex } from "./crypto.js";
 // (`authTime`) and the last sensitive action (`stepUpAt`): step-up,
 // researcher/auth.ts. It keeps the provider's tokens, encrypted, for the
 // session check and to end the provider's sessions with ours
-// (shared/sessionTokens.ts): functions that end sessions return them.
+// (shared/sessionTokens.ts): functions that end sessions return them. The
+// user sees their live sessions, with the browser of each (`device`), and
+// ends them (`GET /me/sessions`, researcher/me.ts).
 
 /** How long logins and step-ups last, in seconds (config.ts has the settings). */
 export interface LoginLimits {
@@ -65,11 +67,14 @@ export type EndedSession = StoredTokens & { issuer: string };
 /** What `EndedSession` reads from a deleted row. */
 export const endedSession = { issuer: sessions.issuer, idToken: sessions.idToken, refreshToken: sessions.refreshToken };
 
-/** A new session for a user; returns the key for the cookie. */
+/**
+ * A new session for a user; returns the key for the cookie. `device`: the
+ * browser, coarsely ("Firefox on Linux", shared/devices.ts).
+ */
 export async function createSession(
   db: Db,
   userId: number,
-  login: SessionLogin,
+  login: SessionLogin & { device?: string | null },
   tokens: StoredTokens = { idToken: null, refreshToken: null },
 ): Promise<string> {
   const key = randomToken();
@@ -79,6 +84,7 @@ export async function createSession(
     mfa: login.mfa,
     authTime: login.authTime,
     issuer: login.issuer,
+    device: login.device ?? null,
     ...tokens,
   });
   return key;
@@ -150,6 +156,47 @@ export async function deleteSession(db: Db, key: string): Promise<EndedSession |
     .where(eq(sessions.keyHash, sha256Hex(key)))
     .returning(endedSession);
   return ended ?? null;
+}
+
+/** A user's live session, as they see it in their list. */
+export interface UserSession {
+  id: number;
+  device: string | null;
+  created: Date;
+  lastActive: Date;
+  mfa: boolean;
+}
+
+/** A user's live sessions, the latest activity first. */
+export async function listUserSessions(db: Db, userId: number, limits: LoginLimits): Promise<UserSession[]> {
+  return db
+    .select({
+      id: sessions.id,
+      device: sessions.device,
+      created: sessions.created,
+      lastActive: sessions.lastActive,
+      mfa: sessions.mfa,
+    })
+    .from(sessions)
+    .where(and(eq(sessions.userId, userId), live(limits)))
+    .orderBy(desc(sessions.lastActive), desc(sessions.id));
+}
+
+/** Ends one of a user's sessions; null if they have no such session. */
+export async function endUserSession(db: Db, userId: number, id: number): Promise<EndedSession | null> {
+  const [ended] = await db
+    .delete(sessions)
+    .where(and(eq(sessions.id, id), eq(sessions.userId, userId)))
+    .returning(endedSession);
+  return ended ?? null;
+}
+
+/** Ends all of a user's sessions but `keep` (the one asking). */
+export async function endOtherUserSessions(db: Db, userId: number, keep: number): Promise<EndedSession[]> {
+  return db
+    .delete(sessions)
+    .where(and(eq(sessions.userId, userId), ne(sessions.id, keep)))
+    .returning(endedSession);
 }
 
 /** Removes the sessions that have ended: at each login, and every hour (`sweepExpiredSessions`). */

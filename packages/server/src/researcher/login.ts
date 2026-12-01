@@ -15,6 +15,7 @@ import {
 } from "../shared/sessions.js";
 import { sessionUser } from "../shared/sessionTokens.js";
 import { isSecure } from "../shared/cookies.js";
+import { deviceDescription } from "../shared/devices.js";
 import { securityLog } from "../shared/securityLog.js";
 import { CLIENT_HEADER } from "../runtime/session.js";
 
@@ -39,7 +40,8 @@ import { CLIENT_HEADER } from "../runtime/session.js";
 // provider, and the current provider must authenticate whoever links
 // (`prompt=login`).
 //
-// The session keeps the login's tokens, encrypted (shared/sessionTokens.ts):
+// The session keeps the browser, coarsely ("Firefox on Linux"), for the
+// user's list of sessions, and the login's tokens, encrypted (shared/sessionTokens.ts):
 // with the refresh token (`offline_access`), the server checks the session
 // with the provider while it is used, and revokes it when the session ends.
 // Logout ends our session, revokes its refresh token and, when the provider
@@ -238,7 +240,8 @@ export function login(server: Server): Hono<Env> {
     const ended = [replaced ? await deleteSession(server.db, replaced) : null];
     ended.push(...(await deleteExpiredSessions(server.db, server.loginLimits)));
     void tokens.revoke(ended);
-    const key = await createSession(server.db, user.id, login, tokens.seal(result));
+    const device = deviceDescription(c.req.header("user-agent"));
+    const key = await createSession(server.db, user.id, { ...login, device }, tokens.seal(result));
     setSessionCookie(c, key, server.loginLimits.sessionMax);
     // A step-up login must bring a recent second factor (checked here, whatever the provider did with max_age)
     if (state.stepUp && !stepUpUntil({ ...login, stepUpAt: null }, server.loginLimits, requireMfa))

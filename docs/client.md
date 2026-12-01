@@ -753,11 +753,20 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
 - **Login**: `account/ResearcherGate.tsx` shows a login screen unless logged
   in (with the previous provider while the server changes providers, and a
   banner asking to link the new login). `account/AccountMenu.tsx`: email (an
-  orange shield when the login had no second factor), API keys, theme,
+  orange shield when the login had no second factor), **Account settings**
+  (the provider's account page), **Sessions and API keys**, theme,
   **Delete account**, log out (then on to the login provider to end its
   session too, when the server answers with where: `afterLogout.ts`). On a
   development server, development headers
   replace the login.
+- **Sessions and API keys** (`account/SessionsPage.tsx`,
+  `/research/sessions`, a page of the researcher UI): the browsers the
+  user is logged in on (`account/LoginSessions.tsx`: the browser, when it
+  started and was last active, a second factor, **This browser**), each
+  with **End** but this one, **End all other sessions**, and a link to the
+  provider's account settings; then their API keys
+  (`account/ApiKeysSection.tsx`: creating and revoking need a login with a
+  second factor).
 - **The login session** ends without activity (`security.md` §1, "The
   session"). While logged in, `ResearcherGate` reports the user's typing,
   clicks and scrolling to the server at most every 5 minutes

@@ -44,6 +44,7 @@ import type {
   UnitsCreateBody,
   SetGroupResponse,
   SetGroupWrite,
+  LoginSession,
 } from "@annotinder/contracts";
 import { ResearcherApiError, type ResearcherApi } from "../api/httpResearcherApi";
 import { whoCodes, type WhoCodes } from "./whoCodes";
@@ -54,6 +55,7 @@ import { whoCodes, type WhoCodes } from "./whoCodes";
 // Query keys share prefixes, so invalidating a study's key refreshes all of it.
 
 const keys = {
+  loginSessions: ["admin", "me", "sessions"] as const,
   studies: ["admin", "studies"] as const,
   examples: ["admin", "examples"] as const,
   study: (id?: number) => ["admin", "study", id ?? "current"] as const,
@@ -613,5 +615,21 @@ export function useCoderUnitsQuery(client: ResearcherApi, enabled = true): UseQu
     queryKey: [...keys.coders(client.studyId), "units"],
     queryFn: () => client.listCoderUnits(),
     enabled,
+  });
+}
+
+/** The browsers the user is logged in on. */
+export function useLoginSessionsQuery(client: ResearcherApi): UseQueryResult<LoginSession[]> {
+  return useQuery({ queryKey: keys.loginSessions, queryFn: () => client.listLoginSessions() });
+}
+
+/** Ends one of the user's other sessions (`id`), or all of them (`"others"`). */
+export function useEndLoginSessionsMutation(
+  client: ResearcherApi,
+): UseMutationResult<unknown, Error, number | "others"> {
+  const queryClient = useQueryClient();
+  return useMutation<unknown, Error, number | "others">({
+    mutationFn: (which) => (which === "others" ? client.endOtherLoginSessions() : client.endLoginSession(which)),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.loginSessions }),
   });
 }

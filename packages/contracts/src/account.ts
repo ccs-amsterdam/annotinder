@@ -135,6 +135,28 @@ export type AccountDeletion = z.infer<typeof AccountDeletionSchema>;
 export const ResearcherRequestWriteSchema = z.object({ message: z.string().max(2000).default("") });
 export type ResearcherRequestWrite = z.infer<typeof ResearcherRequestWriteSchema>;
 
+/**
+ * `GET /me/sessions`: one of the user's live login sessions (browsers they
+ * are logged in on), to see and end (docs/security.md "The session").
+ */
+export const LoginSessionSchema = z.object({
+  id: IdSchema,
+  /** The browser at login, coarsely: "Firefox on Linux", "Safari on iPhone"; null: not recognized. */
+  device: z.string().nullable(),
+  created: z.coerce.date(),
+  /** The user's last activity in it (written at most once a minute). */
+  lastActive: z.coerce.date(),
+  /** The session of this request: ended with Log out, not here. */
+  current: z.boolean(),
+  /** The login used a second factor. */
+  mfa: z.boolean(),
+});
+export type LoginSession = z.infer<typeof LoginSessionSchema>;
+
+/** `POST /me/sessions/end-others`: how many sessions ended. */
+export const EndedSessionsSchema = z.object({ ended: z.number().int() });
+export type EndedSessions = z.infer<typeof EndedSessionsSchema>;
+
 /** `POST /me/keys`. */
 export const ApiKeyWriteSchema = z.object({
   /** What the key is for, e.g. "laptop R scripts". */

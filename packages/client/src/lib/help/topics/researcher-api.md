@@ -13,7 +13,7 @@ a web API before.
 
 ## API keys
 
-1. Click your account (top right) → **API keys**.
+1. Click your account (top right) → **Sessions and API keys**.
 2. Describe the key (_laptop R scripts_) and click **Create**.
 3. Copy the key (`atk_...`); it is shown only once.
 

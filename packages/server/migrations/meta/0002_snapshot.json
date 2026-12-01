@@ -720,6 +720,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "device": {
+          "name": "device",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {

@@ -175,6 +175,21 @@ hour, removes the sessions that have ended (`coder-identity.md` §7). Coders
 code without a session: a coder who logged in keeps coding on the device
 when the login ends (`coder-identity.md` §5).
 
+**The sessions page.** Researchers see their live sessions on **Sessions
+and API keys** (`/research/sessions`, from the account menu), with their API
+keys: for each session the browser at login, coarsely (browser and
+operating system, "Firefox on Linux", from the `User-Agent`; never the
+header itself or versions, `sessions.device`), when it started and was last
+active, whether it had a second factor, and which one is this browser. They
+end any other session, or all of them at once (`/me/sessions`,
+`api/researcher.md`); this one ends with Log out. Ending a session revokes
+its refresh token, so its offline session at the provider ends too
+(`security_log`: `session_ended_by_user`). It needs no step-up: it only
+takes access away. Web sessions only: an API key can't list or end
+sessions. The page links to the provider's account settings, where the
+user sees and ends their sessions there too (Keycloak: **Device
+activity**), which ends them here through the session check.
+
 **The session check.** With `offline_access`, the provider keeps an offline
 session for each login: a session of AnnoTinder alone, which outlives the
 provider's sign-in session and is listed with the user's sessions there.
@@ -202,7 +217,8 @@ session logged in with, and keeps the new one (providers may rotate it):
   say;
 - concurrent requests of one session share one check.
 
-When AnnoTinder's session ends (logout, a new login replacing it, its time
+When AnnoTinder's session ends (logout, the user ending it on the sessions
+page, a new login replacing it, its time
 limits at the hourly sweep or a login, account deletion, a user blocked),
 and when a login is refused (an unconfirmed address, a blocked user, a link
 that fails), the server revokes its refresh token at the provider (RFC 7009), so the
@@ -240,6 +256,7 @@ token or a reachable provider, logout ends AnnoTinder's session only.
 | `login` | every login | the provider, whether a second factor was used, whether it was a step-up login, an unconfirmed address |
 | `identity_linked` | a login was linked to the account | the provider |
 | `session_ended_at_provider` | the session check ended a session the provider had ended | the provider |
+| `session_ended_by_user` | the user ended other sessions on the sessions page | the session's id, or how many others ended |
 | `api_key_created`, `api_key_revoked` | | the key's id and label |
 | `study_exported` | a study export was downloaded | the study |
 | `answers_reset` | answers were reset (`POST /study/:studyId/annotations/reset`) | the study, and how many answers were retired |

@@ -42,6 +42,8 @@ import {
   ApiKeyWriteSchema,
   AuthOptionsSchema,
   ConfirmDeletionSchema,
+  EndedSessionsSchema,
+  LoginSessionSchema,
   LogoutResponseSchema,
   MeResponseSchema,
   ResearcherRequestWriteSchema,
@@ -103,6 +105,25 @@ export const researcherEndpoints = {
     path: "/me/researcher-request",
     request: ResearcherRequestWriteSchema,
     response: MeResponseSchema,
+  },
+  /**
+   * The user's live login sessions (browsers), the latest activity first;
+   * `current`: this one. Web session only: an API key gets 403
+   * `not_with_api_key` here and in the two below.
+   */
+  listLoginSessions: { method: "GET", path: "/me/sessions", request: z.void(), response: z.array(LoginSessionSchema) },
+  /**
+   * Ends one of the user's other sessions, and its login at the provider
+   * (its refresh token is revoked). 404 for none of theirs; 409
+   * `current_session` for this one (log out instead).
+   */
+  endLoginSession: { method: "DELETE", path: "/me/sessions/:id", request: z.void(), response: z.void() },
+  /** Ends all the user's sessions but this one, as endLoginSession. */
+  endOtherLoginSessions: {
+    method: "POST",
+    path: "/me/sessions/end-others",
+    request: z.void(),
+    response: EndedSessionsSchema,
   },
   listApiKeys: { method: "GET", path: "/me/keys", request: z.void(), response: z.array(ApiKeyResponseSchema) },
   /** Sensitive (like deleting answers or admin roles): a web session with a recent second factor (step-up, 403 `step_up_required`), never an API key (403 `not_with_api_key`). */

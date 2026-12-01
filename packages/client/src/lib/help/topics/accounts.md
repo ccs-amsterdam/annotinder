@@ -49,6 +49,16 @@ Your login ends after 30 minutes without activity, and 24 hours after
 logging in (the server's operator can change these). Unsaved design changes
 are kept in your browser: log in again and continue with them.
 
+## Sessions and API keys
+
+Click your account (top right) → **Sessions and API keys** to see the
+browsers you are logged in on: which browser, when you logged in and were
+last active. **End** one you don't recognize or no longer use, or **End
+all other sessions**; this browser logs out with **Log out**. Your login
+provider's account settings list your sessions too (on Keycloak:
+**Device activity**); ending one there ends it here within minutes. The
+same page lists your [API keys](researcher-api.md#api-keys).
+
 ## Deleting your account
 
 Click your account (top right) → **Delete account**. It can't be undone.

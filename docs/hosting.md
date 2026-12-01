@@ -260,7 +260,7 @@ verified address; the role only works on a login with a second factor
    consent screen if the provider shows one.
 3. **Check the admin role**: the user menu says "Admin" and the study list
    has a **Server admin** button. If not: [Login troubleshooting](#login-troubleshooting).
-4. **Make an API key** (user menu → **API keys**) and run the smoke test with
+4. **Make an API key** (user menu → **Sessions and API keys**) and run the smoke test with
    it. A sensitive action: more than 15 minutes after the login (or the last
    sensitive action) means one more login.
 5. **One full study**: **Create new study** → **Start from an example**,

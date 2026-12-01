@@ -16,6 +16,11 @@ under one version.
   email address, and always has an **Account settings** link to the login
   provider's account page (password, second factor, other devices). The
   admin's user list and a study's Team list show names too.
+- **Sessions and API keys**: a page (from the account menu) with the
+  browsers you are logged in on (which browser, when you logged in and
+  were last active), to end any of them or all others at once, and your
+  API keys, which were in a dialog before. It links to your login
+  provider's account settings, where you see and end your sessions too.
 
 ### For coders
 
@@ -49,9 +54,14 @@ under one version.
   `offline_access`: set `OIDC_SESSION_CHECK=false` (a hardening warning
   says so). Changing `ANNOTINDER_SECRET` now also logs researchers out.
 - The login session now keeps the latest ID token and the refresh token,
-  encrypted (deleted with the session; a new database migration, which also
-  adds the user's name). Sessions from before the update log out at
-  AnnoTinder only, and aren't checked with the provider.
+  encrypted, and the browser and operating system at login ("Firefox on
+  Linux", for the sessions page; not the user agent itself) (deleted with
+  the session; a new database migration, which also adds the user's name).
+  Sessions from before the update log out at AnnoTinder only, aren't
+  checked with the provider, and show as "Unknown browser".
+- `GET /me/sessions`, `DELETE /me/sessions/:id` and
+  `POST /me/sessions/end-others`: the user's login sessions, to see and
+  end (web sessions only; `security_log`: `session_ended_by_user`).
 - Users have a name, from the provider's `name` claim (scope `profile`),
   for display only: `GET /me`, the admin's user list (searchable by name)
   and a study's users (`name`). `GET /me` and `GET /auth/options` have

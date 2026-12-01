@@ -48,6 +48,8 @@ import {
   type MeResponse,
   type ApiKeyResponse,
   type ApiKeyCreated,
+  type LoginSession,
+  type EndedSessions,
   type AnnotationPage,
   type UnitVersionPage,
   type UnitVersionsQuery,
@@ -126,6 +128,12 @@ export interface ResearcherApi {
   loginUrl(returnTo: string, options?: LoginUrlOptions): string;
   /** Who the client is authenticated as. */
   getMe(): Promise<MeResponse>;
+  /** The browsers the user is logged in on (`current`: this one). */
+  listLoginSessions(): Promise<LoginSession[]>;
+  /** Ends another of the user's sessions, and its login at the provider. */
+  endLoginSession(id: number): Promise<void>;
+  /** Ends all the user's sessions but this one; returns how many. */
+  endOtherLoginSessions(): Promise<number>;
   listApiKeys(): Promise<ApiKeyResponse[]>;
   /** A new API key: `key` is returned only this once. */
   createApiKey(label: string): Promise<ApiKeyCreated>;
@@ -380,6 +388,21 @@ export class HttpResearcherApi implements ResearcherApi {
 
   async getMe(): Promise<MeResponse> {
     return this.request(researcherEndpoints.getMe.path);
+  }
+
+  async listLoginSessions(): Promise<LoginSession[]> {
+    return this.request(researcherEndpoints.listLoginSessions.path);
+  }
+
+  async endLoginSession(id: number): Promise<void> {
+    await this.request(researcherEndpoints.endLoginSession.path.replace(":id", String(id)), { method: "DELETE" });
+  }
+
+  async endOtherLoginSessions(): Promise<number> {
+    const { ended } = await this.request<EndedSessions>(researcherEndpoints.endOtherLoginSessions.path, {
+      method: "POST",
+    });
+    return ended;
   }
 
   async listApiKeys(): Promise<ApiKeyResponse[]> {

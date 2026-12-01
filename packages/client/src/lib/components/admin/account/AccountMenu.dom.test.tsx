@@ -59,6 +59,15 @@ describe("the account menu", () => {
     expect(screen.queryByRole("link", { name: /Account settings/ })).toBeNull();
   });
 
+  it("opens the Sessions and API keys page, and closes", () => {
+    const onOpenSessions = vi.fn();
+    render(<AccountMenu client={{} as ResearcherApi} me={me()} onOpenSessions={onOpenSessions} />);
+    fireEvent.click(screen.getByRole("button", { name: "Account and settings" }));
+    fireEvent.click(screen.getByRole("button", { name: /Sessions and API keys/ }));
+    expect(onOpenSessions).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /Sessions and API keys/ })).toBeNull();
+  });
+
   it("links a login without a second factor to the account settings to set one up", () => {
     openMenu({ me: me({ twoFactor: { enabled: true, used: false, adminOff: false, freshUntil: null } }) });
     expect(screen.getByRole("link", { name: /Set one up/ }).getAttribute("href")).toBe(ACCOUNT_URL);

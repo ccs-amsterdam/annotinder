@@ -153,7 +153,8 @@ export const domainPlans = pgTable("domain_plans", {
  * refresh_token: the provider's offline refresh token, for the session
  * check; checked_at: the last session check, or attempt at one. Both
  * tokens are encrypted (shared/sessionTokens.ts), never sent to clients,
- * and deleted with the row.
+ * and deleted with the row. device: the browser at login, coarsely
+ * ("Firefox on Linux", shared/device.ts), for the user's list of sessions.
  */
 export const sessions = pgTable(
   "sessions",
@@ -172,6 +173,7 @@ export const sessions = pgTable(
     idToken: text(),
     refreshToken: text(),
     checkedAt: timestamptz().notNull().defaultNow(),
+    device: text(),
   },
   (t) => [index("sessions_user").on(t.userId)],
 );

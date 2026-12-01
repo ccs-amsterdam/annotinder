@@ -25,6 +25,9 @@ that. Follows the lab's Authentication standard. See also `security.md`
 - `users` also has `email_verified` (from the latest login or session
   check), `last_login_at`, `has_mfa` (the latest login had a second factor)
   and `reactivated_at` (the first login after a year away).
+- **Sessions and API keys** (the account menu; `/research/sessions`): users
+  see the browsers they are logged in on and end them, and make and revoke
+  their API keys, on one page (`security.md` §1, "The sessions page").
 
 Coders need no account unless their link asks them to log in
 (`coder-identity.md` §5). **A study's expert coders are not users**: they

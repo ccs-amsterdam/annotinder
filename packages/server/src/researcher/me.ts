@@ -1,4 +1,4 @@
-import { Hono, type Context } from "hono";
+import { Hono, type Context, type Next } from "hono";
 import { deleteCookie } from "hono/cookie";
 import {
   ApiKeyWriteSchema,
@@ -21,12 +21,23 @@ import {
   revokeApiKey,
   usage,
 } from "../shared/accounts.js";
+import { endOtherUserSessions, endUserSession, listUserSessions } from "../shared/sessions.js";
 import { SESSION_COOKIE } from "./login.js";
 import { idParam, parseJson } from "../shared/request.js";
 import { forgetDeletedStudy } from "../shared/studies.js";
 import { securityLog } from "../shared/securityLog.js";
 
-/** The authenticated user: their account (role, limits), becoming a researcher, deleting it, and their API keys. */
+/** Web sessions and development headers only (403 `not_with_api_key`). */
+async function webOnly(c: Context<Env>, next: Next) {
+  if (!["session", "dev"].includes(c.get("researcher").via))
+    throw new HttpError(403, "This can't be done with an API key: use the web client", "not_with_api_key");
+  await next();
+}
+
+/**
+ * The authenticated user: their account (role, limits), becoming a
+ * researcher, deleting it, their login sessions and their API keys.
+ */
 export function me(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
@@ -100,6 +111,33 @@ export function me(server: Server): Hono<Env> {
     void server.login?.tokens.revoke(deleted.sessions);
     deleteCookie(c, SESSION_COOKIE, { path: "/" });
     return c.body(null, 204);
+  });
+
+  // The user's logins (browsers): only in a web session, as an API key can't
+  // see or end them. Ending one's other sessions protects the account, so it
+  // needs no step-up; this session ends with Log out (researcher/login.ts).
+  app.get("/me/sessions", signedIn, webOnly, async (c) => {
+    const current = c.get("researcher").sessionId;
+    const list = await listUserSessions(db, userId(c), server.loginLimits);
+    return c.json(list.map((session) => ({ ...session, current: session.id === current })));
+  });
+
+  app.delete("/me/sessions/:id", signedIn, webOnly, async (c) => {
+    const id = idParam(c, "id");
+    if (id === c.get("researcher").sessionId)
+      throw new HttpError(409, "This is the session you are using: log out instead", "current_session");
+    const ended = await endUserSession(db, userId(c), id);
+    if (!ended) return c.json({ error: "Session not found" }, 404);
+    void server.login?.tokens.revoke([ended]);
+    await securityLog(db, userId(c), "session_ended_by_user", { sessionId: id });
+    return c.body(null, 204);
+  });
+
+  app.post("/me/sessions/end-others", signedIn, webOnly, async (c) => {
+    const ended = await endOtherUserSessions(db, userId(c), c.get("researcher").sessionId ?? 0);
+    void server.login?.tokens.revoke(ended);
+    if (ended.length) await securityLog(db, userId(c), "session_ended_by_user", { others: ended.length });
+    return c.json({ ended: ended.length });
   });
 
   app.get("/me/keys", signedIn, async (c) => c.json(await listApiKeys(db, userId(c))));

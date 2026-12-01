@@ -84,6 +84,7 @@ const useResearcher = () => useContext(ResearcherContext)!;
 /** The app's header (not on the coding screen): home, the two sections, the account. */
 function AppHeader() {
   const researcher = useResearcher();
+  const navigate = useNavigate();
   // The active section: the wood accent underneath (one of the few places wood is used)
   const nav =
     "rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
@@ -144,6 +145,7 @@ function AppHeader() {
               me={researcher.state.me}
               dev={researcher.dev}
               canLogIn={researcher.state.options.login}
+              onOpenSessions={() => void navigate({ to: "/research/sessions" })}
             />
           </Suspense>
         )}
@@ -215,6 +217,7 @@ function ResearchPage({ location }: { location: AdminLocation }) {
     const replace = options?.replace ?? false;
     if (to.page === "studies") void navigate({ to: "/research", replace });
     else if (to.page === "server") void navigate({ to: "/research/admin", replace });
+    else if (to.page === "sessions") void navigate({ to: "/research/sessions", replace });
     else
       void navigate({
         to: "/research/studies/$studyId/$tab",
@@ -259,6 +262,7 @@ function ResearchLayout() {
   const parts = pathname.replace(/\/+$/, "").split("/").slice(2);
   let location: AdminLocation = { page: "studies" };
   if (parts[0] === "admin") location = { page: "server" };
+  else if (parts[0] === "sessions") location = { page: "sessions" };
   else if (parts[0] === "studies" && Number(parts[1]) > 0) {
     const version = Number((search as StringSearch).version);
     location = {
@@ -325,6 +329,7 @@ const researchRoute = createRoute({
 });
 const researchIndexRoute = createRoute({ getParentRoute: () => researchRoute, path: "/" });
 const serverAdminRoute = createRoute({ getParentRoute: () => researchRoute, path: "/admin" });
+const sessionsRoute = createRoute({ getParentRoute: () => researchRoute, path: "/sessions" });
 const studyRoute = createRoute({
   getParentRoute: () => researchRoute,
   path: "/studies/$studyId",
@@ -385,7 +390,7 @@ const routeTree = rootRoute.addChildren([
   researcherPagesRoute.addChildren([
     welcomeRoute,
     aboutRoute,
-    researchRoute.addChildren([researchIndexRoute, serverAdminRoute, studyRoute, studyTabRoute]),
+    researchRoute.addChildren([researchIndexRoute, serverAdminRoute, sessionsRoute, studyRoute, studyTabRoute]),
     codeHomeRoute,
   ]),
   codeRoute,
