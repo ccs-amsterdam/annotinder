@@ -66,11 +66,11 @@ A redirect starts with `https://` and can contain `$var` and `$session`
 references, URL-encoded:
 
 ```text
-https://panel.example/return?status=complete&id=$session.coder&group=$var.group.value
+https://panel.example/return?status=complete&id=$session.participant_id&group=$var.group.value
 ```
 
-`$session.coder` is the coder id from the link (see
-[Links](links.md#coder-ids)). Use `.value`, not `.label`. No `$unit` or
+`$session.participant_id` is the panel's id from the link (see
+[Links](links.md#coder-ids)); `$session.coder` is the coder's random id. Use `.value`, not `.label`. No `$unit` or
 `{{ }}`.
 
 ## Typical uses

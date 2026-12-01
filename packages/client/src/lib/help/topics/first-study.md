@@ -86,12 +86,12 @@ so, and deploying needs the choice. Click **Who codes** above the tree and
 choose one of the two cards:
 
 - **Crowd (one link)**: one link for anyone. Without more settings,
-  every coder codes all units. Optionally take a coder id from the URL
-  (for a panel), or set a maximum number of coders. Whether coders divide
+  every coder codes all units. Optionally take a participant id from the
+  URL (for a panel), or set a maximum number of coders. Whether coders divide
   the units is set on each unit loop.
 - **Expert coders**: coders you know, each with their own units. You add
   them on **Coders**, and the units' coder set (`coder_set`) names them.
-  They get a link each, pick their coder id from one link, or sign in.
+  They get a link each, pick their name from one link, or sign in.
 
 For this study, choose **Crowd (one link)**: its link needs no settings.
 You can change the choice until the study's first deploy, which fixes it.

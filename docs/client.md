@@ -629,7 +629,7 @@ them by default (`GET /coders/units`, contracts `distributeUnits`).
 and the expert coders there are; the dialog opens on it while the study has
 none. No names are typed into the coder set: it names expert coders only.
 The One link form has
-the coder id URL parameter and "Max. nr of coders". **At the end**, a button below the tree, edits the normal end
+the participant id URL parameter ("Participant id from a URL parameter (e.g. `PROLIFIC_PID`)") and "Max. nr of coders". **At the end**, a button below the tree, edits the normal end
 (`session.end`).
 
 ## 5. Scripting sandbox: QuickJS
@@ -662,7 +662,7 @@ redirect links (`design/references.ts`).
 | `$var.<q>.items.<item>.value`, `.label` | one item                                                                           | scale                                             |
 | `$var.<q>.special`, `.items.<item>.special` | the special answer given (`dont_know`, `not_applicable`), else `null`; helpers also match it (`.is("dont_know")`) | questions with `specials` |
 | `$var.<q>.answered`                     | answered and not skipped                                                           | any                                               |
-| `$session.coder`, `.source`, `.<name>`  | the coder id, `?source=`, the declared URL parameters (strings; empty when absent) |                                                   |
+| `$session.coder`, `.coder_name`, `.participant_id`, `.email`, `.pseudonym`, `.source`, `.<name>`  | the coder's random id, their name, participant id, signed-in address and pseudonym, `?source=`, the declared URL parameters (strings; empty when absent) |                                                   |
 
 `.value` on a multiple-answer question (or `.values` on a single one) is a
 validation error. Every question is in `$var`, so scripts never throw on an
@@ -1026,7 +1026,7 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   units and sets: it lists changes against the live version (`design/diff.ts`), takes a version note, and shows
   the server's errors and warnings (reopened units, removed option values,
   changed types). With expert coders it also says, before deploying, which
-  coders lack an email address where coders sign in and which ids look like
+  coders lack an email address where coders sign in and which names look like
   addresses where they pick a name (`coders/InviteChecks.tsx`), and how many
   units have no coder (`coders/UnassignedNotice.tsx`), with the way to the
   Coders page. Below, it lists every deploy with its design version's note
@@ -1057,11 +1057,15 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   it: the form says how many units not in the file lose their value. When
   the server refuses the upload (a column `answer_<x>` or `feedback_<x>`
   where `<x>` is no question of the design: the prefixes are reserved), its
-  message is shown as it is. A `coder_set` column that names a coder who
-  isn't an expert coder of the study isn't uploaded: the form says who
-  (`unknownFileCoders`), before anything is sent, and offers to add them
-  (`upload/AddUnknownCoders.tsx`: as written, or "These are email
-  addresses", checked as Add coders checks them, `parseCoderIds`).
+  message is shown as it is. A `coder_set` column names coders as people
+  write them: each value is looked up as an expert coder's email address,
+  else a name (both ignoring case), else an exact coder id
+  (`CoderNames.idOf`, `admin/coderNames.ts`), and uploaded by id. One that
+  names nobody isn't uploaded: the form says who (`unknownFileCoders`),
+  before anything is sent, and offers to add them
+  (`upload/AddUnknownCoders.tsx`: by name, or "These are email addresses",
+  checked as Add coders checks them, `parseCoderNames`). The Units page
+  shows a coder set's coders by name (`roleCells`, `SetsBar`).
   A line says how many expert coders the study has, with the way to the
   Coders page (`units/CodersSummary.tsx`), and a notice how many units have
   no coder.
@@ -1092,7 +1096,7 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   list) says what goes (design versions, units, coders and their answers,
   sessions, results downloads) and asks to type the study's name.
 - **Links** (`LinksPanel.tsx`, `links/`): the links deploying made, with their
-  label, coder or set, uses (of the design's maximum), status and the URL
+  label (a link per coder: the coder's id and name, `CoderName`), uses (of the design's maximum), status and the URL
   parameters they take (copied with placeholders). Per link: revoke,
   reopen, new secret; no settings of their own.
   Retired links are listed apart. There is no "create": the Study entry
@@ -1105,26 +1109,40 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   design", **Delete them**), in a table
   (`coders/CodersTable.tsx`, its columns and order in
   `admin/codersTable.ts`) that sorts on every column, most left to do
-  first: coder, and for expert coders their email address and their units
-  as deployed and in the draft, with a marker where those differ (a click
-  says: "The draft assigns different units; deploy to apply."), done,
-  remaining, last active. A row's actions (`coders/CoderActions.tsx`): their
-  email address (`EditEmailDialog.tsx`), their own link (expert coders with
-  a link each: copy or open), moving the units they haven't coded to the
-  other coders of the draft (`useHandOver.ts`, `admin/moveUnits.ts`), and
-  deleting the coder (`coder-identity.md` §8). **Add coders**
-  (`AddCodersForm.tsx`, parsed by `admin/parseCoders.ts`): one text box, a
-  coder per line: an id, or an id and an email address with a comma,
-  semicolon or tab between them, an optional header line; with "The coder
-  id is the email address" each line is an address that is both. What was
-  read shows as a table, with what is wrong per line, before saving.
+  first: coder (`[id] name`, `coders/CoderName.tsx`: the first of name,
+  email address and participant id the researcher may see, else the
+  pseudonym), for expert coders their email address, the pseudonym, and
+  their units as deployed and in the draft, with a marker where those
+  differ (a click says: "The draft assigns different units; deploy to
+  apply."), done, remaining, last active. The coders come from one cached
+  query with their details (`useCodersQuery`, `listCoders` with `details`;
+  `useCoderNames` and `admin/coderNames.ts` join them to the ids wherever
+  coders are shown, and `CoderNamesContext` hands them to the Results views
+  and the editor). A row's actions (`coders/CoderActions.tsx`): changing
+  the coder (`EditCoderDialog.tsx`: an expert coder's name and email
+  address, any coder's pseudonym, which `PseudonymFrom.tsx` can make from
+  the name or address with the first and last characters and the domain:
+  `k***s@uni.nl`, saying it then holds a hint of who the coder is), their
+  own link (expert coders with a link each: copy or open), moving the units
+  they haven't coded to the other coders of the draft (`useHandOver.ts`,
+  `admin/moveUnits.ts`), and deleting the coder (`coder-identity.md` §8).
+  **Add coders** (`AddCodersForm.tsx`, parsed by `admin/parseCoders.ts`):
+  one text box, a coder per line: a name, or a name and an email address
+  with a comma, semicolon or tab between them, an optional header line;
+  with "These are email addresses" each line is an address, and a
+  shortened form of it the name (`k***@uni.nl`, numbered where two
+  collide). What was read shows as a table, with what is wrong per line,
+  before saving.
   **Make coder set** opens the coder set dialog (§4). A notice says how many
   units no coder has, deployed and in the draft (`UnassignedNotice.tsx`,
   also on Units and Deploy).
   Below, **Sessions** (`coders/SessionsPanel.tsx`, deletion in `coders/`): per coder session the link, started, last active, answers,
-  finished units per loop, and how it ended; also sessions without a coder
-  id. Deletion requests come first.
-  Reset or delete data per session, or by coder ids or emails
+  finished units per loop, and how it ended. Deletion requests come first
+  (**Delete all requests** for all at once). Reset or delete data per
+  session, or find coders by name, email address, participant id,
+  pseudonym or id. Deleting a crowd's coder asks what the deletion log keeps
+  of their participant ids (the ids or their hash), listing them to copy;
+  the log (**Deleted coders**) is searched by pasted participant ids
   (`coder-identity.md` §8).
 - **Results** (`results/`, opens on Questions; the open view in
   `results/resultsView.ts`): **Questions**, **Agreement** (per question
@@ -1147,7 +1165,8 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
     version), a column per question (scales a column per item);
   - `sessions.csv`: per coder session the coder-level answers, how it ended, units finished;
   - `coders.csv`: the study's coders, also ones who haven't started (coder id,
-    kind, and an expert coder's email address where coders sign in);
+    kind, pseudonym, and the details chosen: name, email address,
+    participant id or its hash, `participant_id_hash`);
   - `units.csv`: the unit versions answered (`architecture.md` §8.4);
   - `variables.csv`: labels per design version, question and option;
   - `devices.csv`, `timings.csv`, `deleted_coders.csv` (`coder-identity.md`
@@ -1158,6 +1177,16 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   (the label the coder saw). Several answers are joined with "; ", spans as
   "value: text", relations as "value: from → to". Answers that don't fit a
   cell also get a `.json` column. CSV is UTF-8, written as it is.
+
+  Every file names coders by id. **Coders' details** (`results/CoderDetailsChoice.tsx`,
+  `admin/coderDetails.ts`): for each detail the study's coders have, the
+  download asks, with no default: name (include / leave out), email address
+  (include / leave out), participant id (include / hash / leave out); the
+  Download button works once each is chosen, and the browser remembers the
+  choice per study (`localStorage`). The hash (`participant_id_hash`, in
+  `coders.csv` and `deleted_coders.csv`) is the SHA-256 of the id as stored,
+  hex, made in the browser (`crypto.subtle`); the README says how, with R
+  and Python.
 
 - **Preview** runs the latest design as deployment `<publicId>.preview`
   (`POST /study/:studyId/deployment/preview`); nothing is stored

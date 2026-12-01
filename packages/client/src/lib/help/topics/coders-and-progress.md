@@ -76,22 +76,30 @@ bob, bob@uni.nl
 carla; carla@uni.nl
 ```
 
-- a **coder id** (`anna`), or a coder id and an **email address**, with a
-  comma, a semicolon or a tab between them. A first line `coder,email` is
-  skipped;
-- **The coder id is the email address**: each line is an address, used as
-  both;
-- below the box you see what was read, with what is wrong per line (an
-  id that already exists, something that isn't an email address). Nothing
-  is saved until every line is right.
+- a **name** (`anna`), or a name and an **email address**, with a comma, a
+  semicolon or a tab between them. A first line `name,email` is skipped;
+- **These are email addresses**: each line is an address, which the coder
+  signs in with; their name becomes a shortened form of it (`k***@uni.nl`,
+  with a number where two are alike), which you can change;
+- below the box you see what was read, with what is wrong per line (a
+  name that already exists, something that isn't an email address).
+  Nothing is saved until every line is right.
 
-The **coder id** is what your results call the coder (the `coder` column)
-and what the units' [coder set](sets.md) names. It is 1 to 64 characters,
-without `;` or `#`, and **it never changes**: to rename a coder, delete
-them and add them again. Ids that differ only in capitals are the same
-coder. The **email address** is only needed where coders
-[sign in](links.md#login); you can add, change or remove it any time (the
-envelope icon).
+A **name** is 1 to 64 characters, without `;` or `#`; names that differ
+only in capitals are the same. You can change it any time (the pencil
+icon), also to fix a typo. Each coder gets a **coder id**, 8 random
+characters such as `k7m2q9xt`: what your results call the coder (the
+`coder` column), and what the units' [coder set](sets.md) holds; **it
+never changes**. And a **pseudonym** ("fast blue heron"), which you can
+change too, or make from the name or address (`k***s@uni.nl`: how many
+first and last characters, whether the domain stays). The **email
+address** is only needed where coders [sign in](links.md#login); you can
+add, change or remove it any time.
+
+Names, email addresses and participant ids are personal data: you see
+them here, and a download holds them only if you choose so. Coder ids and
+pseudonyms may go anywhere, but a pseudonym made from a name or an address
+holds a hint of who the coder is.
 
 > You enter these addresses before your coders ever log in. Tell them, and
 > mention it in your information to coders.
@@ -101,8 +109,9 @@ Then **Make coder set** gives them units (see
 
 | Column                 | Shows                                                       |
 | ---------------------- | ----------------------------------------------------------- |
-| **Coder**              | the coder id                                                |
+| **Coder**              | the coder id, and their name                                |
 | **Email**              | the address they sign in with, if you gave one              |
+| **Pseudonym**          | their pseudonym                                             |
 | **Assigned (current)** | their units as deployed: what they have now                 |
 | **Assigned (draft)**   | their units in the draft: what they get when you deploy     |
 | **Done**               | units they answered (test units and earlier units included) |
@@ -116,7 +125,7 @@ to read _"The draft assigns different units; deploy to apply."_
 
 Per coder:
 
-- the envelope: their **email address**;
+- the pencil: their **name**, **email address** and **pseudonym**;
 - the link icon (with **A link per coder**): **their link**, to copy and
   send. Opening it yourself starts their session in your browser;
 - the hand icon: **move the units they haven't coded** to the other
@@ -134,16 +143,11 @@ the units. The same notice is on **Units** and **Deploy**.
 
 ### A crowd's coders
 
-With **Crowd (one link)**, a coder appears here the first time someone
-starts with a **coder id** (from a URL parameter such as a panel's
-`PROLIFIC_PID`). You don't add them. The table shows the coder id, the units they answered and
-when they were last active. Sessions without a coder id (an anonymous
-link) have no coder: they are under **Sessions**.
-
-A crowd's coder id that is the id of one of your expert coders (possible
-only if expert coders were added to the study after it was deployed as a
-crowd's) can't start: _"This coder id belongs to one of the study's
-expert coders"_.
+With **Crowd (one link)**, a coder appears here when someone starts: one
+per **participant id** (from a URL parameter such as a panel's
+`PROLIFIC_PID`), or one per session without one. You don't add them. The
+table shows the coder id with their participant id (or pseudonym), the
+units they answered and when they were last active.
 
 ## Sessions
 
@@ -152,7 +156,7 @@ on a device. A coder who restarted on another device has two.
 
 | Column            | Shows                                        |
 | ----------------- | -------------------------------------------- |
-| **Coder**         | the coder id, or a number                    |
+| **Coder**         | the coder id, and their name (or pseudonym)  |
 | **Link**          | the link's label                             |
 | **Started**       | first opened the link                        |
 | **Last active**   | last answer                                  |
@@ -173,23 +177,33 @@ Coders can **ask**: **Quit and ask to delete my answers** (door icon) or
 **Ask to delete my answers** on the last screen. The request shows at the
 top of **Sessions**:
 
-- **Delete now**: deletes the session and its answers;
+- **Delete now**: deletes the session and its answers (**Delete all
+  requests** does so for every open request at once);
 - **Delete later**: hides the request (e.g. while you find the data in
   your own copies); the row stays marked "deletion requested".
 
 It is a request, not automatic, because you may have downloaded the data,
 and paid coders could otherwise take back paid work. Check your consent
-text and institution's rules. A coder who writes to you can only be found
-by coder id or sign-in email.
+text and institution's rules. A coder who writes to you can be found by
+name, email address, participant id, pseudonym or coder id.
 
 ### Deleting a session yourself
 
 Under **Sessions**: the bin icon in a row, or **Delete a coder's data…** to
-find sessions by coder id or email (one per line). This deletes for good
-the session and all its answers (also reset ones). Your own downloads
-aren't affected: **Deleted coders** below the table (and
-`deleted_coders.csv`) lists what was deleted (the session and the coder
-id, never the units or an email address), so you can delete copies too.
+find sessions by name, email address, participant id, pseudonym or coder
+id (one per line). This deletes for good the session and all its answers
+(also reset ones). Your own downloads aren't affected: **Deleted coders**
+below the table (and `deleted_coders.csv`) lists what was deleted (the
+session and the coder id, never the units, a name or an email address), so
+you can delete copies too.
+
+For a crowd's coder the dialog asks what the log keeps of their
+**participant ids**, and waits for your answer: the ids as they are (to
+pass on to the panel), or only their **hash** (SHA-256 of the id as
+stored), so the log names nobody. It lists the participant ids with a copy
+button. To check later whether a participant's data was deleted, paste
+their ids into the search under **Deleted coders**: it finds them either
+way.
 Their units are handed out again where needed. An expert coder stays, with
 their units; a crowd's coder goes with their last session.
 
@@ -198,15 +212,15 @@ their units; a crowd's coder goes with their last session.
 The bin icon in a coder's row deletes the **coder**, for good:
 
 - every session of theirs and all their answers, as above;
-- the coder, with their email address;
+- the coder, with their name and email address;
 - **their units**: they leave the coder set, as deployed and in the draft.
   From that moment those units have no coder: the page says how many.
   Divide them again (**Make coder set**) and deploy the units;
 - **their link** (with a link per coder), which is deleted.
 
-You can add a coder with the same id again afterwards: a new coder,
-without the earlier one's units or sessions, who gets a new link when you
-deploy the units with them in the coder set.
+You can add a coder with the same name again afterwards: a new coder (a
+new id), without the earlier one's units or sessions, who gets a new link
+when you deploy the units with them in the coder set.
 
 ## What counts as finished
 

@@ -83,7 +83,11 @@ A [scale](scale.md) item: `$var.trust.items.media.value`.
 
 | Reference         | Gives                                                              |
 | ----------------- | ------------------------------------------------------------------ |
-| `$session.coder`  | the coder id: from the coders' column, the URL, or a sign-in email |
+| `$session.coder`  | the coder's id: random, the same as in the results' `coder` column |
+| `$session.coder_name` | an expert coder's name                                         |
+| `$session.participant_id` | a panel's participant id from the link (a crowd)           |
+| `$session.email`  | the address the session signed in with, if any                     |
+| `$session.pseudonym` | the coder's pseudonym                                           |
 | `$session.source` | the link's `?source=`                                              |
 | `$session.<name>` | a URL parameter of the design, e.g. a wave                         |
 

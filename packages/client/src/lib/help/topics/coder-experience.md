@@ -82,12 +82,12 @@ are held for a coder for 15 minutes.)
 
 Another browser, a private window or cleared data means a new session,
 unless the coder moves it (below). When AnnoTinder knows who the coder is
-(a link of their own, a coder id, a picked name), it says **You already
+(a link of their own, a participant id, a picked name), it says **You already
 started on another device** and offers to continue there, to **Log in**
 (for a coder who logged in on that device; only where they
 [may sign in](links.md#login)) or to **Start a new session**
 (empty). A coder can do that a few times only: with 5 sessions
-under one coder id in a study, the next try says **You can't start another
+of one coder in a study, the next try says **You can't start another
 session** (see [Coder ids](links.md#coder-ids)).
 
 ## Continuing on another device

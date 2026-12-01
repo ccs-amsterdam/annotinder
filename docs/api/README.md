@@ -93,7 +93,7 @@ users (`users`).
 - `limit` (query, optional): the most items to return, at most 10,000.
   Without it a list comes whole, up to 10,000 items (the admin's users: 200).
 - `next` (response): present when items are left: the id of the last item
-  returned.
+  returned (coders: their coder id, a text; the others: a number).
 - `after` (query, optional): the `next` of the page before; the list
   continues after that item. 400 if the item is no longer in the list:
   start again.

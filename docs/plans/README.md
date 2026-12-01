@@ -15,7 +15,6 @@ the public server, the open questions, and the code items they lead to).
 | [results-viewer.md](results-viewer.md) | Looking at the answers in the app: answers per question, agreement, a unit with every coder's answers, a coder's answers and times |
 | [final-answers.md](final-answers.md) | One answer per unit from several coders' (a majority rule, or a researcher deciding); coding jobs: links to decide disagreements or code a sample first |
 | [exports-and-files.md](exports-and-files.md) | The raw results export (built) and file storage: S3 and Garage later, multimedia |
-| [coder-ids.md](coder-ids.md) | Random coder ids, pseudonyms, and names, email addresses and participant ids as personal data shown only to who may see them (0.10.0) |
 | [encryption.md](encryption.md) | Encrypting participants' answers in the browser (on hold) |
 
 Elsewhere: local coding from R and Python (`../compositions.md`), templates

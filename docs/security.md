@@ -327,10 +327,10 @@ counted per address or per user, in windows of a fixed length
   - a request the server refuses before it loads the study, with 404
     `link_not_found` or a preview's 401 (`loadRuntime`): a guessed link
     secret, study id or preview token.
-- **Sessions per coder id.** A coder id has at most 5 sessions in a study
+- **Sessions per coder.** A coder has at most 5 sessions in a study
   (`MAX_SESSIONS_PER_CODER`; 403 `coder_session_limit`,
   `coder-identity.md` §4). Not a rate limit and not a setting: a new session
-  of a known coder id doesn't use up the link's `maxCoders`, so without it
+  of a known coder (a known participant id) doesn't use up the link's `maxCoders`, so without it
   one participant could fill a study with sessions.
 - Over a limit: 429 `rate_limited` with `Retry-After` (the seconds until the
   window ends); the coding client waits and retries.
@@ -372,8 +372,12 @@ coders' answers; who can get them, and when they are removed:
 ## 5. Coders
 
 - **Sessions** are a device cookie (`coder-identity.md` §4): httpOnly, only a
-  hash stored. A coder id is a label: a link with a known coder id on a new
-  device doesn't continue that session.
+  hash stored. A participant id is a label: a link with a known participant
+  id on a new device doesn't continue that session.
+- **Coders' personal data** (names, email addresses, participant ids) is
+  kept apart from their random ids, which are all that sessions, links,
+  sets, results and the deletion log name; it is shown only to who has a
+  role in the study (`maySeeCoderDetails`, `coder-identity.md` §2).
 - **Expert coders' email addresses** (`coders.email`, entered by the
   researchers; `coder-identity.md` §2) say who may sign in as which coder.
   Everyone with a role in the study sees them (the Coders page); changing

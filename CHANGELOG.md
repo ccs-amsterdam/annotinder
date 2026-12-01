@@ -6,11 +6,70 @@ under one version.
 
 ## Unreleased
 
+### Breaking changes (0.10.0)
+
+Coders get random ids. A coder's id (`coder`: the API, `$session.coder`,
+every file of the results) is now 8 random characters, local to the
+study, e.g. `k7m2q9xt`, and says nothing about the person. Names, email
+addresses and panels' participant ids are columns of their own, personal
+data, shown only to who may see them (`docs/coder-identity.md` §2).
+
+- **The API names coders by id only.** `GET /study/:id/coders` gives
+  `coder`, `kind`, `pseudonym` and the units; `?details=true` also `name`,
+  `email` and `participantId` (a role in the study). Its pages go by
+  `after=<coder id>`; `id` is gone. `POST /study/:id/coders` takes
+  `{ coders: [{ name, email? }] }` and returns the new coders with their
+  ids; `PATCH /study/:id/coders/:coder` changes `name`, `email` or
+  `pseudonym` by id. `POST /study/:id/coders/delete` takes `sessionIds`
+  and `coders` (ids; `emails` is gone) and `participantIds: "keep" |
+  "hash"`, required where a deleted coder has a participant id (400
+  `participant_ids_choice`). The deletion log has `participantId` and
+  `participantIdHash`; `POST /study/:id/coders/deletions/search` finds
+  pasted participant ids in it. The 409 `coder_is_expert` is gone.
+- **The units' `coder_set` holds coder ids.** Uploading a CSV still takes
+  what people write: each value is an email address, else a name, else an
+  exact coder id. Recipes (`POST /study/from-recipe`) name their coders and
+  `coder_set` by name (`coders: [{ name, email? }]`).
+- **The design format**: `participantParam` replaces `coderParam` (the
+  URL parameter with a panel's participant id). `$session.coder` is the
+  coder's random id; new are `$session.coder_name`,
+  `$session.participant_id`, `$session.email` and `$session.pseudonym`. A
+  crowd's return link uses `$session.participant_id`.
+- **Results**: every file names coders by id; `coders.csv` has `pseudonym`
+  and `kind`, and their name, email address and participant id only as you
+  choose when you download. `deleted_coders.csv` has `participant_id` and
+  `participant_id_hash`; ids that looked like email addresses are no longer
+  logged as `sha256:<hash>`.
+- **Existing studies are converted when the server updates** (a database
+  migration): coders keep their ids, which become an expert coder's name
+  or a crowd coder's participant id, and get a pseudonym; crowd sessions
+  without a coder get one; designs' `coderParam` becomes `participantParam`,
+  and in a crowd's designs (and the study's redirect settings)
+  `$session.coder` becomes `$session.participant_id`. Study exports from
+  earlier releases are converted the same way when imported.
+
 ### For researchers
 
+- **Coders have names you can change** and a **pseudonym** ("fast blue
+  heron"), also changeable, and made from the name or email address if you
+  like (`k***s@uni.nl`). The Coders, Units, Links, Results and Preview
+  pages show coders as `[id] name` (or email address, participant id,
+  pseudonym, whichever they have and you may see). **Add coders** takes
+  names; with "these are email addresses" the address is what the coder
+  signs in with, and a shortened form of it their name.
+- **Downloading results** asks per detail of the coders (name, email
+  address, participant id) whether it goes along, with no default: include
+  or leave out, a participant id also as its SHA-256 hash, to match it with
+  the panel's. The browser remembers your choice per study. The README says
+  how the hash is made (with R and Python).
+- **Deleting coders** asks what the deletion log keeps of their
+  participant ids (the ids, or only their hash), and lists them to copy for
+  the panel. **Delete all requests** deletes every open deletion request
+  at once. The deletion log can be searched by pasted participant ids.
+- Script conditions list the coders they name, and offer
+  `$session.coder is <name>`.
 - **Uploading units whose `coder_set` names new coders** offers to add
-  them as expert coders, also with their email addresses as id and sign-in
-  address.
+  them as expert coders, by name, or as email addresses (to sign in with).
 - **API keys** without a second factor: the dialog now says that creating
   and revoking keys needs a login with a second factor, and where to set
   one up, instead of sending you back to the login provider again and
@@ -42,6 +101,12 @@ under one version.
 
 ### For those who run a server
 
+- **A database migration gives coders random ids** (see Breaking changes):
+  it converts every study's coders, sessions and designs when the server
+  starts. Back up the database before updating. Scripts that read
+  `coders`, `coder_sessions` or `session_deletions` directly: `coders.id`
+  is gone, `name`, `participant_id` and `pseudonym` are new, and a
+  session always has a coder.
 - **Live updates** keep a request open per study page (Server-Sent
   Events, a keep-alive comment every 25 seconds). Caddy and Cloudflare pass
   it as is; a proxy must not buffer it nor close it within a minute idle

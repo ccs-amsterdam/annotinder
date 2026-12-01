@@ -2,7 +2,7 @@
 title: Links
 section: Coders
 order: 1
-summary: The links coders open to start - made for the study's expert coders or its crowd, with coder ids, sign-in and a maximum number of coders per link.
+summary: The links coders open to start - made for the study's expert coders or its crowd, with coder ids, participant ids, sign-in and a maximum number of coders per link.
 ---
 
 Coders start by opening a **link**, listed under **Links**.
@@ -31,9 +31,9 @@ coder set…** makes one. Then how they get in:
 
 - **A link per coder**: send each coder theirs (the **Links** page, or the
   link icon in their row on **Coders**);
-- **One link: coders pick their coder id from the coder set**: a name stays
+- **One link: coders pick their name from the coder set**: a name stays
   on the first device that picks it, or (for a team sharing devices) any
-  device continues it. Everyone with the link sees the coder ids;
+  device continues it. Everyone with the link sees the names;
 - **One link: coders sign in with their email address**: the address you
   gave each coder on **Coders**.
 
@@ -41,8 +41,8 @@ See [Giving each coder their own units](own-units.md).
 
 **Crowd (one link)**, optionally with:
 
-- **Coder id from a URL parameter**, e.g. a panel's `PROLIFIC_PID` (see
-  [Coder ids](#coder-ids));
+- **Participant id from a URL parameter**, e.g. a panel's `PROLIFIC_PID`
+  (see [Coder ids](#coder-ids));
 - **Max. nr of coders**: the sample size (see
   [Max. nr of coders](#max-nr-of-coders)).
 
@@ -60,43 +60,51 @@ Deploying a different invitation makes the links it needs and **retires**
 the rest. A new coder in the coder set gets a link when the units are
 deployed; a removed coder's link is retired; a returning coder gets the
 same link again. Deleting a coder (on **Coders**) **deletes** their link:
-a coder you add again with the same id gets a new one when you deploy the
-units. Retired links show _"This link is no longer active"_;
+a coder you add again with the same name is a new coder, who gets a new
+link when you deploy the units. The **Links** page shows each coder's
+name next to their link, so you know which to send; the link itself holds
+only its secret. Retired links show _"This link is no longer active"_;
 coders who started keep working. More than 500 links asks to confirm; at
 most 2000.
 
 ## Coder ids
 
-A **coder id** says who the coder is, in the **Coder** column and the
-`coder` column of the results, to link to your other data. In the design:
-`$session.coder`.
+Every coder has a **coder id**: 8 random characters such as `k7m2q9xt`,
+made by AnnoTinder, the same in every download of the study, and saying
+nothing about the person. It is the `coder` column of the results, to link
+to your other data. In the design: `$session.coder`. Each coder also has a
+**pseudonym** ("fast blue heron") you can change on **Coders**.
 
-| Invitation                            | Coder id                   |
-| ------------------------------------- | -------------------------- |
-| Expert coders                         | the coder id you gave them |
-| One link                              | none (anonymous; a number) |
-| One link, coder id from URL parameter | the parameter's value      |
-| One link with sign-in                 | their email address        |
+What says who the coder is (their name, email address or a panel's
+participant id) is personal data: you see it on **Coders**, and a download
+holds it only if you choose so (see [Results](results.md)). In the design:
+`$session.coder_name`, `$session.participant_id`, `$session.email` and
+`$session.pseudonym`.
 
-Expert coders keep their coder id however they get in: also when they sign
-in, they are `anna` in your results, not their address.
+| Invitation                                  | Who the coder is                                      |
+| ------------------------------------------- | ----------------------------------------------------- |
+| Expert coders                               | the coder you added, by name                          |
+| One link                                    | a new coder per session                               |
+| One link, participant id from URL parameter | the coder with that participant id (new the first time) |
+| One link with sign-in                       | the coder with the address they sign in with          |
 
-**Coder id from a URL parameter**: name the **URL parameter**, optionally
-a **Pattern** (e.g. `[0-9]{6}`), and whether it is **Required** (default:
-a link without it doesn't start). Copied links end in
-`PROLIFIC_PID=<coder id>`: fill it in, or let a panel do so (see
-[Online panels and crowd coding](online-panels.md)). The parameter can't
-be called `link`, `transfer`, `login` or `source`: every study link uses
-those itself.
+**Participant id from a URL parameter**: name the **URL parameter**,
+optionally a **Pattern** (e.g. `[0-9]{6}`), and whether it is **Required**
+(default: a link without it doesn't start). Copied links end in
+`PROLIFIC_PID=<participant id>`: fill it in, or let a panel do so (see
+[Online panels and crowd coding](online-panels.md)). The same participant
+id (also in other capitals) is the same coder. The parameter can't be
+called `link`, `transfer`, `login` or `source`: every study link uses those
+itself.
 
-A coder id is a label, **never a key**: anyone could type it. Opening a
-link with an id that already has a session elsewhere shows _"You already
-started on another device"_, with how to continue there. Only if they
-can't get back can they start a new, empty session; the results then have
-two `session_id`s with the same `coder`. Often? A personal link may have
-been shared.
+A participant id is a label, **never a key**: anyone could type it.
+Opening a link with a participant id (or a personal link) that already has
+a session elsewhere shows _"You already started on another device"_, with
+how to continue there. Only if they can't get back can they start a new,
+empty session; the results then have two `session_id`s with the same
+`coder`. Often? A personal link may have been shared.
 
-One coder id can have **at most 5 sessions** in a study. After that the
+One coder can have **at most 5 sessions** in a study. After that the
 coder sees _"You can't start another session"_ and has to continue where
 they started. If they really can't, delete one of their sessions (see
 [Coders and progress](coders-and-progress.md)); a deleted session no
@@ -109,8 +117,8 @@ the link there continues it. **Continue on another device** moves it (see
 [What coders see](coder-experience.md)).
 
 > On a **shared computer** (a lab), a second person opening the same link
-> without a coder id continues the first person's session. Give each
-> person a coder id, or use private windows.
+> without a participant id continues the first person's session. Give
+> each person a participant id in their link, or use private windows.
 
 ## Max. nr of coders
 

@@ -12,28 +12,33 @@ expect them back when done.
 
 1. The panel sends a participant to your link with its id for them (on
    Prolific `PROLIFIC_PID`).
-2. AnnoTinder stores it as the coder id (`$session.coder`), plus other
-   values from the link if you like.
+2. AnnoTinder stores it as the coder's **participant id**
+   (`$session.participant_id`), plus other values from the link if you
+   like. The coder gets a random coder id of their own (`$session.coder`).
 3. The coder answers and codes.
-4. An **end item** sends them to the panel's return link.
-5. You match the panel's records to the results by coder id.
+4. An **end item** sends them to the panel's return link, with the
+   participant id in it.
+5. You match the panel's records to the results by participant id: choose
+   to include it (or its hash) when you download.
 
 ## The link for the panel
 
-1. **Who codes** → **Crowd (one link)** → tick **Coder id from a URL
-   parameter**, with the panel's name for it (`PROLIFIC_PID`). Keep
+1. **Who codes** → **Crowd (one link)** → tick **Participant id from a
+   URL parameter**, with the panel's name for it (`PROLIFIC_PID`). Keep
    **Required** on; optionally a **pattern** such as `[0-9a-f]{24}`.
 2. Deploy. The link under **Links** ends in
-   `PROLIFIC_PID=<coder id>`.
-3. Replace `<coder id>` with the panel's placeholder (Prolific:
+   `PROLIFIC_PID=<participant id>`.
+3. Replace `<participant id>` with the panel's placeholder (Prolific:
    `{{%PROLIFIC_PID%}}`) and give that link to the panel.
 4. Optionally set **Max. nr of coders** (in **Who codes**,
    before deploying) a bit above the number of places.
 
-The id shows on **Coders** and as `coder` in the results, and keeps
-sessions apart (see [Coder ids](links.md#coder-ids)). One id can start at
-most 5 sessions in a study, so a participant can't fill your study by
-starting over and over.
+The participant id shows on **Coders** and finds a returning participant;
+the results name the coder by their random `coder` id, and add the
+participant id (as it is, or as its hash) only if you choose so when you
+download (see [Coder ids](links.md#coder-ids)). One participant can start
+at most 5 sessions in a study, so they can't fill your study by starting
+over and over.
 
 ## Values from the link
 
@@ -71,7 +76,7 @@ deploying, and each run fills in its own. (A fixed link can go in the end
 item: _This URL_.) References are URL-encoded:
 
 ```text
-https://panel.example/complete?id=$session.coder&study=$session.study
+https://panel.example/complete?id=$session.participant_id&study=$session.study
 https://app.prolific.com/submissions/complete?cc=C1A2B3C4
 ```
 
@@ -121,6 +126,7 @@ For an experiment where everyone judges the same few messages, keep
 1. **Preview** the design, also on a phone.
 2. Deploy and open the panel link yourself with made-up values
    (`PROLIFIC_PID=test1&STUDY_ID=s1`); check you land on the panel's page.
-3. Check **Coders** shows the id. Test sessions are real coders (they take
-   queue units too): give them recognisable ids and leave them out.
+3. Check **Coders** shows the participant id. Test sessions are real
+   coders (they take queue units too): give them recognisable ids and leave
+   them out.
 4. Run a small pilot batch first.

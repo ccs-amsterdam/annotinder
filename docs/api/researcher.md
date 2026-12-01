@@ -124,6 +124,7 @@ also has `requestId`):
 | [listSessions](#listsessions) | `GET /study/:studyId/sessions` | READ | – | `{ sessions: CoderProgressSchema[], next? }` |
 | [postponeDeletion](#postponedeletion) | `POST /study/:studyId/sessions/:id/deletion-request/postpone` | ADMIN | – | – |
 | [listCoderDeletions](#listcoderdeletions) | `GET /study/:studyId/coders/deletions` | READ | – | `CoderDeletionSchema[]` |
+| [searchCoderDeletions](#searchcoderdeletions) | `POST /study/:studyId/coders/deletions/search` | READ | `DeletionSearchSchema` | `DeletionSearchResponseSchema` |
 | **Deploying** | | | | |
 | [getDeployment](#getdeployment) | `GET /study/:studyId/deployment` | READ | – | `DeploymentResponseSchema \| null` |
 | [putDeployment](#putdeployment) | `PUT /study/:studyId/deployment` | ADMIN | `DeploymentWriteSchema` | `DeploymentResponseSchema` |
@@ -332,11 +333,11 @@ recipe (`contracts/src/recipe.ts`), as importing a design file writes one, like
 `createStudy` (the same role, limits and ownership), in one transaction:
 
 - `units` (`{ id, data }`; the first unit's fields become the study's),
-  `coders`: its expert coders (`[{ coder, email? }]`, as
-  [createCoders](#createcoders)), and `sets`: role columns by the units' ids
+  `coders`: its expert coders by name (`[{ name, email? }]`, as
+  [createCoders](#createcoders); each gets an id), and `sets`: role columns by the units' ids
   (`[{ group, sets: [{ name, units, ordered? }] }]`, `group` one of
   `coder_set`, `condition_set`, `part_set`, `test_set`). A `coder_set` names
-  the recipe's `coders` only (400 otherwise);
+  the recipe's `coders` only, by name (400 otherwise);
 - `design` (`{ note?, public?, session?, units?, items }`): the first version, saved as a draft that
   may have issues (e.g. questions without an answer type yet). With
   `deploy: true` it is deployed, and must then pass validation and have
@@ -390,9 +391,12 @@ included, as gzipped JSON lines (a manifest, `StudyExportManifestSchema`,
 then the rows). Study ADMIN, and sensitive: a web session with a recent
 second factor (403 `step_up_required`), never an API key (403
 `not_with_api_key`). Logged in `security_log` (`study_exported`). Coders'
-email addresses (the ones sessions signed in with, and the ones the
-researchers gave expert coders) are in the file only if the deployed design
-asks coders to sign in. See `docs/hosting.md` "Moving a study".
+ids and pseudonyms go along as they are. Their personal data (email
+addresses, the ones sessions signed in with and the ones the researchers
+gave expert coders; names; participant ids) is in the file only if the
+deployed design asks coders to sign in: otherwise an expert coder's name
+is their pseudonym, participant ids are left out, and the deletion log
+keeps only their hashes. See `docs/hosting.md` "Moving a study".
 
 ### importStudy
 
@@ -492,7 +496,7 @@ deploying and previewing require. Versions also have `updated`,
 A design version is `{ public, session, units, items }`: `public` what
 coders see about the study (`{ title }`, or null), `session` how a coder's
 session starts (the invitation `invite`, URL parameters `urlParams`,
-the normal end `end`; `{}` without; a URL parameter's key and `coderParam`
+the normal end `end`; `{}` without; a URL parameter's key and `participantParam`
 can't be `link`, `transfer`, `login` or `source`: not `valid`). The
 invitation chooses who codes: `mode: "coders"` for expert coders, `mode:
 "crowd"` for a crowd; without one, who codes isn't chosen yet (a new
@@ -702,14 +706,20 @@ coders who already started keep working.
 ### listCoders
 
 `GET /study/:studyId/coders` → `CoderListSchema`: `{ coders:
-CoderResponseSchema[], next?, unassigned }` (a [list](README.md#lists), in
-the order the coders were made; `?kind=expert` or `?kind=crowd` for one
-kind). Per coder:
+CoderResponseSchema[], next?, unassigned }` (a page of the coders in the
+order they were made: `created`, then `coder`; `?limit=`, and
+`?after=<coder id>`, the `next` of the page before; `?kind=expert` or
+`?kind=crowd` for one kind). Per coder:
 
-- `coder` (their id), `kind` (`expert`: made by the researchers; `crowd`:
-  made when a session with a new coder id started), `email` (the address an
-  expert coder signs in with, or null; every role in the study sees it) and
-  `created`. `id` is only the list's cursor (`after`).
+- `coder` (their random id, local to the study, never changed), `kind`
+  (`expert`: made by the researchers; `crowd`: made when a session
+  started), `pseudonym` (a readable id, e.g. "fast blue heron") and
+  `created`.
+- With `?details=true` also their personal data: `name` (an expert
+  coder's), `email` (the address an expert coder signs in with, or null)
+  and `participantId` (a crowd's id from the link, or null). Only for who
+  may see personal data (a role in the study, also through an API key),
+  else 403 (`docs/coder-identity.md` §2).
 - Their units, for expert coders (null for a crowd's): `assigned`, the units
   of their set in the deployed `coder_set`; `assignedDraft`, in the
   draft's; `draftDiffers`, whether those are other units (deploying the
@@ -726,33 +736,35 @@ the reader: clients sort it (the researcher UI does, by any column).
 
 ### createCoders
 
-`POST /study/:studyId/coders` (`CodersCreateSchema`: `{ coders: [{ coder,
-email? }] }`, 1 to 5000) → 201 `{ coders: CoderResponseSchema[] }`. WRITE.
-Makes expert coders. A coder id is 1 to 64 characters, without spaces at
-its ends, control characters, `;` or `#` (400): a name, a number, an email
-address. All or nothing: an id or an email address that is given twice, or
-that a coder of the study has already (expert or crowd, ignoring case),
-refuses the request with 409 `coder_exists`, naming them. Email addresses
-are stored in lower case.
+`POST /study/:studyId/coders` (`CodersCreateSchema`: `{ coders: [{ name,
+email? }] }`, 1 to 5000) → 201 `{ coders: CoderResponseSchema[] }`, the new
+coders in the order given, with their ids, pseudonyms and details. WRITE.
+Makes expert coders, each with a random id and a pseudonym. A name is 1
+to 64 characters, without spaces at its ends, control characters, `;` or
+`#` (400). All or nothing: a name or an email address that is given twice,
+or that a coder of the study has already (ignoring case), refuses the
+request with 409 `coder_exists`, naming them. Email addresses are stored in
+lower case.
 
 ### updateCoder
 
-`PATCH /study/:studyId/coders/:coder` (`{ email }`: an address, or null for
-none) → `CoderResponseSchema`. WRITE. Sets or clears an expert coder's email
-address; the id (in the path, as written) can't be changed. 404 for an
-unknown coder, 400 for a crowd's coder, 409 `coder_exists` for another
-coder's address. Signing in uses the new address from then on; a session
-keeps the address it started with.
+`PATCH /study/:studyId/coders/:coder` (`{ name?, email?, pseudonym? }`, at
+least one; `email: null` for none) → `CoderResponseSchema`. WRITE. Changes
+a coder, by id: an expert coder's name and email address, any coder's
+pseudonym; the id never changes. 404 for an unknown coder, 400 for a
+crowd's coder's name or address, 409 `coder_exists` for another coder's
+name, address or pseudonym (ignoring case). Signing in uses the new
+address from then on; a session keeps the address it started with.
 
 ### listSessions
 
 `GET /study/:studyId/sessions` → `{ sessions: CoderProgressSchema[], next? }` (a [list](README.md#lists)): per coder session
-(`id`) the link, the coder id (`coder`), started, last active, live answers, `finished`: per
+(`id`) the link, the coder's id (`coder`), started, last active, live answers, `finished`: per
 loop of the live design version (in design order) `{ loop, title, units }` (the loop's id, its label or else its id, the units finished), `testUnits`: the deployed test units
 (`test_set`: `overlap`, `gold`, `practice`) they finished, of how many (for
 the kinds the study has), `variables`: their coder-level values
 (answers outside unit loops, and experiments' conditions), `session`: their
-`$session` values (URL parameters, `source`, the coder), `email` only where
+stored `$session` values (URL parameters, `source`, the coder's id), `email` only where
 the who codes requires sign-in, `ended`: how the
 session ended (at an `end` item: item, outcome `screenout` or `complete`;
 or outcome `quit`; and the time), or null, and `deletionRequest`: the
@@ -772,28 +784,30 @@ between coders (a row action on the Coders page, `admin/moveUnits.ts`).
 ### deleteCoders
 
 `POST /study/:studyId/coders/delete` (`DeleteCodersSchema`: `{ sessionIds?,
-coders?, emails? }`, at least one) → `{ sessionIds, answers, coders }`. ADMIN.
-Deletes the matching coder sessions of the study and all their answers, also reset
-ones, for good (a coder withdrew; docs/coder-identity.md §8), and the
-study's stored results downloads. Sensitive, as `createApiKey`. Units
-nobody has answers for any more can be deleted again; unit versions stay.
-Each deleted session is logged (listCoderDeletions); `deletedBy` is the
-researcher's email.
+coders?, participantIds? }`, at least one session or coder) → `{
+sessionIds, answers, coders }`. ADMIN. Deletes the matching coder sessions
+of the study and all their answers, also reset ones, for good (a coder
+withdrew; docs/coder-identity.md §8), and the study's stored results
+downloads. Sensitive, as `createApiKey`. Units nobody has answers for any
+more can be deleted again; unit versions stay. Each deleted session is
+logged (listCoderDeletions); `deletedBy` is the researcher's email.
 
 - `sessionIds`: those sessions. An expert coder stays; a crowd's coder
   whose last session this was goes too.
-- `coders` (coder ids, as written): the coders, with every session of
-  theirs. Also a coder who never started.
-- `emails`: the sessions that signed in with the address, and the coder the
-  researchers gave it to.
+- `coders` (coder ids): the coders, with every session of theirs. Also a
+  coder who never started.
+- `participantIds`: what the deletion log keeps of the deleted coders'
+  participant ids: `keep` (the ids) or `hash` (only their SHA-256, of the
+  id as stored, hex). Required when one of them has a participant id: 400
+  `participant_ids_choice` without it.
 
-Deleting a coder (`coders` in the response) also removes their row and
-email address, takes them out of the units' `coder_set` in the draft and as
-deployed (their units then have no coder: `unassigned` of
-[listCoders](#listcoders)), and deletes their own link (a link per coder;
-404 `link_not_found` for whoever has it). The id can be made again
-afterwards: a new coder, who gets a new link (another secret) when the
-units are deployed with them in the coder set.
+Deleting a coder (`coders` in the response) also removes their row (name,
+email address, participant id), takes them out of the units' `coder_set`
+in the draft and as deployed (their units then have no coder: `unassigned`
+of [listCoders](#listcoders)), and deletes their own link (a link per
+coder; 404 `link_not_found` for whoever has it). The name can be given
+again afterwards: a new coder with a new id, who gets a new link (another
+secret) when the units are deployed with them in the coder set.
 
 ### postponeDeletion
 
@@ -804,13 +818,23 @@ UI then no longer brings up. The request stays until the coder is deleted.
 ### listCoderDeletions
 
 `GET /study/:studyId/coders/deletions` → `CoderDeletionSchema[]`, newest first:
-per deleted coder session `sessionId`, `coder`, `requestedAt` (if
-they asked), `deletedAt`, `deletedBy` and `answers` (rows deleted). Kept
-after the data is gone, with the ids downloaded results use, so the coder
-can be deleted from those too. No units, and not the email address: a `coder` that looks like an
-email address (a panel's id, or an id the researchers chose) is `sha256:<hex>`, the SHA-256 of the
-address in lower case, which still matches the coder in earlier downloads
-(`docs/coder-identity.md` §8). Nothing that identifies the person is kept.
+per deleted coder session `sessionId`, `coder` (the coder's id),
+`participantId` or `participantIdHash` (as the researcher chose; null for
+a coder without one), `requestedAt` (if they asked), `deletedAt`,
+`deletedBy` and `answers` (rows deleted). Kept after the data is gone, with
+the ids downloaded results use, so the coder can be deleted from those
+too, and the participant ids can be passed on to the panel. No units, no
+name, no email address (`docs/coder-identity.md` §8). Deletions logged
+before 0.10.0 keep a `coder` that looked like an email address as
+`sha256:<hex>`.
+
+### searchCoderDeletions
+
+`POST /study/:studyId/coders/deletions/search` (`{ participantIds }`, 1 to
+10,000, as the panel has them) → `{ found: [{ participantId, coder,
+deletedAt }], notFound }`. READ. Which of these participant ids the
+deletion log has: by the id kept (ignoring case) or by its hash (the
+server hashes each id as given).
 
 ## Deploying
 
@@ -1030,8 +1054,10 @@ The export is a zip of JSON-lines files, one per table, rows in this API's
 shapes: `answers.jsonl` (`AnnotationRow`, also reset answers with
 `retiredAt`), `units.jsonl` (`UnitVersion`), `sessions.jsonl`
 (`CoderProgress`), `coders.jsonl` (the study's coders, also ones who
-haven't started: `coder`, `kind`, `created`, and `email` where the deployed
-design has coders sign in), `design_versions.jsonl` (`DesignVersion` plus its
+haven't started: `coder`, `kind`, `pseudonym`, `created`, and `name`,
+`email` and `participantId` for who may see personal data: a role in the
+study; otherwise a separate export without them, where `deletions.jsonl`
+has no participant ids either), `design_versions.jsonl` (`DesignVersion` plus its
 `number`), `deployments.jsonl`, `sets.jsonl`, `devices.jsonl`,
 `deletions.jsonl`, and `manifest.json` (`ResultsExportManifestSchema`) with
 the rows per file. The manifest is written last: a zip without it, or with

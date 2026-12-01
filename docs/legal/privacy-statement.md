@@ -64,7 +64,7 @@ You don't need an account. Per study, the server stores:
 | How your screen looked | The style of keyboard shortcuts, whether the screen was narrow or wide, light or dark theme, and when these changed |
 | A participant id | If the researcher's link carries one (for example the id a panel company gave you), or a name you picked from the study's list |
 | Other link details | Only the ones the study is set up to keep (for example a condition, or a panel's session id) |
-| Your email address, entered by the researcher | In a study with named coders (people the researcher asked to code), the researcher can enter your email address next to your coder id, so that you can log in for the study. It is then stored before you ever log in; the researcher can change or remove it, and it is deleted when the researcher deletes you from the study. The researcher should have told you so `[SEE REVIEWER NOTE 9]` |
+| Your email address, entered by the researcher | In a study with named coders (people the researcher asked to code), the researcher can enter your name and email address, so that you can log in for the study. It is then stored before you ever log in; the researcher can change or remove it, and it is deleted when the researcher deletes you from the study. The researcher should have told you so `[SEE REVIEWER NOTE 9]` |
 | Your email address, from logging in | Only if you log in for the study. Some studies require that; in others it is your own choice (to continue on another device). Being logged in on this server for something else doesn't count: your address is stored with a study only when the study requires login or you chose "Log in" there. The researcher sees it in the results only where the study requires login `[SEE REVIEWER NOTE 8]` |
 | A request to delete | If you quit and ask for your answers to be deleted (§8) |
 
@@ -301,24 +301,29 @@ email.
    study requires sign-in or the coder chose "Log in" on the coding screen
    (or opened the study from their own list of studies on another device);
    a browser that is merely logged in gets a session without an email
-   (`docs/coder-identity.md` §5). §4 above says so. (b) Built (D18, B1-23): where a study requires
-   login, the participant id is the email address; the deletion record
-   keeps it as a hash (`sha256:…`, `shared/coderDeletion.ts`), and the
-   export of a whole study (for the study's admins) holds sessions' email
-   addresses only where the deployed design requires sign-in
-   (`shared/studyExport.ts`). (c) Built (`docs/plans/go-live.md`, P-15):
+   (`docs/coder-identity.md` §5). §4 above says so. (b) Built (0.10.0): a
+   coder is known by a random id that says nothing about them; their name,
+   email address and participant id are kept apart, shown only to who has
+   a role in the study, and in a results download only as the researcher
+   chooses (a participant id possibly as a hash). The deletion record keeps
+   the random id, and of a participant id what the researcher chose: the
+   id, or only its hash (`shared/coderDeletion.ts`); never a name or an
+   email address. The export of a whole study (for the study's admins)
+   holds email addresses, names and participant ids only where the deployed
+   design requires sign-in (`shared/studyExport.ts`). (c) Built (`docs/plans/go-live.md`, P-15):
    the results download is kept as a file on the server until the next
    download of that study is made, and is removed when a coder's data or
    the study is deleted and when answers are reset.
 9. **Email addresses of named coders, entered by the researcher**
    (`docs/coder-identity.md` §2). Where a study has expert coders, the
-   researcher keeps a list of them (the Coders page): a coder id each, and
+   researcher keeps a list of them (the Coders page): a name each, and
    optionally an email address, which the coder signs in with if the study
    asks for that. So an address is stored before its owner has logged in or
    opened the study, on the researcher's word. §4 above says so. Check:
    who informs these coders (the researcher, as controller: the terms of
    use should say they must), and the legal basis. The address is in the
    study's database, on the Coders page for everyone with a role in the
-   study, and in exports only where the deployed study has coders sign in;
-   deleting the coder deletes it, and the deletion record keeps no address
-   (a coder id that looks like one is kept as a hash).
+   study, in a results download only if the researcher chooses, and in
+   study exports only where the deployed study has coders sign in;
+   deleting the coder deletes it, and the deletion record keeps no name or
+   address (only the coder's random id).

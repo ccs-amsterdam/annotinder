@@ -84,8 +84,9 @@ and server share an origin; in development Vite proxies `/api`.
    (`Store.locked`, `pg_advisory_xact_lock`), so two coders never get the
    same slot. Starting a session does too: a lock per device key (of two
    first requests of one device at once, the second finds the session the
-   first made), per coder id (the count for the most sessions of a coder
-   id, `coder-identity.md` §4) and per picked name. The locks are in one
+   first made), per participant id (a crowd's coder is made once), per
+   coder (the count for the most sessions of a coder, `coder-identity.md`
+   §4) and per picked name. The locks are in one
    file, `db/locks.ts`: `advisoryLock` (a database lock on a text key, until
    the transaction ends), `lockUnits` (a study's unit writes and deploys
    against answer writes), `inTurn` (a line per key within one process, so
@@ -133,10 +134,10 @@ secret.
 **A coder session:**
 
 1. **First request.** The runtime finds the session by device key (a hash of
-   the device cookie's id, the deployment and a crowd's coder id:
+   the device cookie's id, the deployment and a crowd's participant id:
    `coder-identity.md` §4) or creates it from the link secret, storing its
-   coder and `$session` values (URL parameters, `source`, the coder; §6.1,
-   §7; `runtime/sessionValues.ts`).
+   coder and `$session` values (URL parameters, `source`, the coder's id;
+   §6.1, §7; `runtime/sessionValues.ts`).
 2. **`GET /session`** returns the coder codebook (the coders' view of the
    design), per-loop progress and the coder's variables (so client-side
    conditions can use drawn values).
@@ -180,7 +181,7 @@ columns have a fixed name and meaning; any other column is data:
 
 | Column | Values | Used by |
 | --- | --- | --- |
-| `coder_set` | the ids of the study's expert coders (`anna;bob`: several; `coder-identity.md` §2) | expert coders: who codes the unit |
+| `coder_set` | the study's expert coders, by their random id (stored), or as people write them in a CSV: an email address, a name or an id (`Anna;Bob`: several; `coder-identity.md` §2) | expert coders: who codes the unit |
 | `condition_set` | an experiment's conditions (several per unit) | the experiment that selects units |
 | `part_set` | parts of the study, e.g. `pre`, `post` (several per unit) | a loop shows one part |
 | `test_set` | one of `overlap`, `practice`, `gold`, or empty (a coding unit) | where loops place test units, and their checks |
@@ -221,7 +222,7 @@ deploy" and offers only that kind's options. Both kinds stay in the data
 model (`coders.kind`).
 
 Expert coders made before a first deploy as a crowd aren't used: that
-deploy deletes them (their rows with their email addresses, and their
+deploy deletes them (their rows with their names and email addresses, and their
 units in `coder_set`; they have no sessions yet). Before that they are
 never out of sight: the Coders page and the editor's Who codes say "N
 expert coders (with email addresses) aren't used by this design", with a
@@ -237,7 +238,7 @@ session:
 session:
   invite:
     mode: crowd                                   # "One link"; the default: { mode: crowd }
-    coderParam: { param: PROLIFIC_PID, pattern: "[0-9a-f]{24}" }   # optional: the coder id
+    participantParam: { param: PROLIFIC_PID, pattern: "[0-9a-f]{24}" }   # optional: the panel's participant id
     maxCoders: 200                                # optional: the link's sample size
 ```
 
@@ -249,24 +250,28 @@ saves, deploying can't.
 
 | `link` | How coders get in |
 | --- | --- |
-| `per_coder` | a link per coder; the link's coder (`links.params.coder`) is the session's. A link whose coder left `coder_set`: 403 `link_inactive` |
+| `per_coder` | a link per coder; the link's coder (`links.params.coder`, their id) is the session's. A link whose coder left `coder_set`: 403 `link_inactive` |
 | `login` | one link, sign-in required; the coder is the one whose email address (`coders.email`) the login has, their id is the session's coder (every coder with units needs an address; other logins get 403 `email_not_allowed`) |
-| `pick_name` | one link; coders pick their coder id (`GET /names`, then `x-coder-name`; 409 `name_required` until they do). `nameDevices: "first"` (default): a name belongs to the first device that picks it (others: 409 `name_taken`); `"any"`: picking a name continues its session. The ids are visible to anyone with the link (deploying warns about ids that look like email addresses) |
+| `pick_name` | one link; coders pick their name (`GET /names`: the names of the coders of `coder_set`, A to Z; then `x-coder-name`, found by name ignoring case; 409 `name_required` until they do). `nameDevices: "first"` (default): a name belongs to the first device that picks it (others: 409 `name_taken`); `"any"`: picking a name continues its session. The names are visible to anyone with the link (deploying warns about names that look like email addresses) |
 
 **Crowd (one link)** (`mode: "crowd"`, also for surveys and survey experiments): one
 link for everyone.
 
-- `coderParam`: the coder id from a URL parameter, required (400
-  `url_param_missing` / `url_param_invalid`) unless `optional: true`. A new
-  id becomes a coder of the study (kind `crowd`); an id of one of the
-  study's expert coders is refused (409 `coder_is_expert`).
+- `participantParam`: the panel's participant id from a URL parameter,
+  required (400 `url_param_missing` / `url_param_invalid`) unless
+  `optional: true`. It finds the coder with that participant id (ignoring
+  case); a new one becomes a coder of the study (kind `crowd`, with a
+  random id). Without one, every session gets a new coder.
 - `maxCoders`: the link starts at most this many sessions (contracts
   `linkMaxCoders`).
 - Whether units are divided among the coders is each loop's (`divide`,
   §6.2). Without it every coder codes all their units.
 
-**Who the coder is** (`$session.coder`): the expert coder's id, or a
-crowd's `coderParam` value (without one: nobody). A session with a coder id is of one of the study's coders (`coders`). A new
+**Who the coder is** (`$session.coder`): the coder's random id, an expert
+coder's or a crowd's (`coder-identity.md` §2); every session is of one of
+the study's coders (`coders`). `$session.coder_name`,
+`$session.participant_id`, `$session.email` and `$session.pseudonym` say
+more, for the coder's own session (read from the coder). A new
 device for a coder who already has a session is asked first (409
 `coder_has_session`, `coder-identity.md` §4).
 
@@ -425,7 +430,7 @@ anew), and divides the rest over the coders. The Units page's split tooling make
   (contracts `coderInviteChecks`); an experiment
   that selects units without `condition_set`, or with listed conditions it
   has no units for;
-- warnings: where coders pick their name (`pick_name`), coder ids that look
+- warnings: where coders pick their name (`pick_name`), names that look
   like email addresses; conditions of `condition_set` the experiment doesn't list; a
   loop's part `part_set` doesn't have; a part no loop shows (when every loop
   has a part); units no coder gets (not test units, and without a coder, a
@@ -467,7 +472,7 @@ end and the display settings:
 
 ```yaml
 session:
-  invite: { mode: crowd, coderParam: { param: PROLIFIC_PID } }
+  invite: { mode: crowd, participantParam: { param: PROLIFIC_PID } }
   urlParams:
     - { name: study, param: STUDY_ID, pattern: "[0-9a-f]{24}" }
     - { name: wave, values: [{ value: "1" }, { value: "2" }], default: "1" }
@@ -491,11 +496,14 @@ session:
   `url_param_missing`; not fitting: 400 `url_param_invalid`.
 
 All are `$session.<name>`, stored on the session when it starts. Built in:
-`$session.source` (an optional `?source=` on any link) and
-`$session.coder`; `coder` and `source` are reserved names. Reserved as keys
+`$session.source` (an optional `?source=` on any link), `$session.coder`
+(the coder's id), and who the coder is (`$session.coder_name`,
+`$session.participant_id`, `$session.email`, `$session.pseudonym`; read
+from the coder, not stored with the session); `coder`, `coder_name`,
+`participant_id`, `email`, `pseudonym` and `source` are reserved names. Reserved as keys
 in the URL are `source` and the link's own query names `link`, `transfer`
 and `login` (contracts `RESERVED_URL_KEYS`): a URL parameter can't have one
-as its key (`param`, or its name without one), nor can `coderParam`. The
+as its key (`param`, or its name without one), nor can `participantParam`. The
 coding page keeps those three for itself and never sends them to the server
 as URL parameters. Experimental conditions come from experiments, never
 session values.
@@ -685,7 +693,7 @@ transaction.
 | `server/src/researcher/` | researcher API, one file per path; `auth.ts`, `login.ts`; the admin API in `admin.ts` with a file per section (`admin.*.ts`) |
 | `server/src/oidc.ts`, `shared/accounts.ts`, `shared/sessions.ts` | researcher login, users and API keys, sessions |
 | `server/src/shared/` | queries shared by the APIs; `results/` (the results summaries), `deployChecks.ts` (a design against the role columns) |
-| `server/src/shared/studyCoders.ts`, `coderDeletion.ts` | the study's coders (`coders`): making expert coders, a crowd's coder for a new session, the list with their units, the units without a coder; deleting coders and sessions |
+| `server/src/shared/studyCoders.ts`, `pseudonyms.ts`, `coderDeletion.ts` | the study's coders (`coders`): random ids and pseudonyms, making expert coders by name, a crowd's coder for a new session, the list with their units (and details), the units without a coder; deleting coders and sessions, the deletion log and its search |
 | `server/src/shared/request.ts`, `http.ts` | reading a request (`parseJson`, `parseQuery`, `idParam`) and the one error shape |
 | `server/src/shared/studyEvents.ts`, `researcher/events.ts` | live updates (§8.5): the event bus and what a write changes; the event stream and the middleware that publishes researcher writes |
 | `server/src/shared/bodyLimit.ts`, `rateLimit.ts`, `clientAddress.ts`, `requestLog.ts` | body sizes per route, rate limits, whose address a request is from, the request log and request ids |
@@ -696,7 +704,7 @@ transaction.
 | `server/src/runtime/session.ts` | the device cookie, device keys, the CSRF header, the one 404 (`nothingHere`) |
 | `server/src/runtime/runtime.ts` | `DeploymentRuntime`, the facade: loading and refreshing the deployment, keeping codings in step, and one-line methods for what the modules below do |
 | `server/src/runtime/deployed.ts` | `Deployed`: the deployment as read (the spec and what is looked up in it per request); `RuntimeOptions` |
-| `server/src/runtime/startSession.ts`, `sessionValues.ts` | a device's session, or a new one from its link (login, pick a name, the link's uses, at most 5 sessions per coder id); a new session's `$session` values |
+| `server/src/runtime/startSession.ts`, `sessionValues.ts` | a device's session, or a new one from its link (login, pick a name, a crowd's coder by participant id, the link's uses, at most 5 sessions per coder); a new session's `$session` values |
 | `server/src/runtime/shares.ts` | which units are a coder's in a loop (`Share`, `Route`, `shareOf`): pure lookups in the sets |
 | `server/src/runtime/picking.ts` | a coder's next units; in a shared queue under its lock, for every request waiting |
 | `server/src/runtime/submit.ts` | answers coming in: validation, the unit version seen, gold checks; coder-level answers |
