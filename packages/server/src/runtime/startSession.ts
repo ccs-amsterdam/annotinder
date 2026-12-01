@@ -6,7 +6,7 @@ import { annotationValues, sessionDevices, coderSessions, links } from "../db/sc
 import { type CoderRow } from "../shared/coders.js";
 import { HttpError } from "../shared/http.js";
 import { emailCoders, runtimeInvite, sessionValues, type SessionCoder, type SessionLogin } from "./sessionValues.js";
-import { coderOfEmail, coderOfName, crowdCoder, forgetCrowdCoders } from "../shared/studyCoders.js";
+import { coderOfEmail, coderOfName, confirmCoderEmail, crowdCoder, forgetCrowdCoders } from "../shared/studyCoders.js";
 import { nothingHere } from "./session.js";
 import { checkNewCoder } from "../shared/limits.js";
 import type { ResolveCoderRequest } from "./types.js";
@@ -83,6 +83,7 @@ export async function findOrCreateCoder(
   const { coderKey, device } = request;
   if (known && login) return linkLogin(db, studyId, request, known, login);
   const signedIn = login ? await sessionLogin(db, studyId, request, login) : null;
+  if (signedIn?.coder) await confirmCoderEmail(db, studyId, signedIn.coder, signedIn.email);
   const mine = signedIn ? await sessionOfLogin(db, studyId, request, signedIn) : undefined;
   if (mine) return { row: mine, deviceId: await addDevice(db, studyId, mine.id, coderKey, device) };
   const link = await openLink(db, studyId, request);
@@ -117,7 +118,10 @@ export async function findOrCreateCoder(
   return { row: created!, deviceId: await addDevice(db, studyId, created!.id, coderKey, device) };
 }
 
-/** A login for a new session: where expert coders sign in, with the coder whose email address it has. */
+/**
+ * A login for a new session: where expert coders sign in, with the coder
+ * whose email address it has (which the login confirms: `confirmCoderEmail`).
+ */
 async function sessionLogin(
   db: Db,
   studyId: number,

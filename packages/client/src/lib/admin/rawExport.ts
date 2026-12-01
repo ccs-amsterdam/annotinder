@@ -19,8 +19,8 @@ import {
 
 /**
  * A coder as the export lists them (the server's `coders.jsonl`): by id,
- * with their pseudonym; their name, email address and participant id where
- * the researcher may see them.
+ * with their pseudonym; their name, email address (and when it was
+ * confirmed) and participant id where the researcher may see them.
  */
 export interface ExportedCoder {
   coder: string;
@@ -28,6 +28,8 @@ export interface ExportedCoder {
   pseudonym: string;
   name?: string | null;
   email?: string | null;
+  /** When the coder first signed in with that address where the study requires sign-in. */
+  emailVerifiedAt?: string | null;
   participantId?: string | null;
   created: string;
 }

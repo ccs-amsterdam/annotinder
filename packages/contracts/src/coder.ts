@@ -197,7 +197,8 @@ export function coderInviteChecks(
  * same units; deploying the units applies the draft); `remaining`: the
  * deployed ones they haven't answered. A crowd's coders have no units of
  * their own: null. `done`: the units their sessions answered. `name`,
- * `email` and `participantId` (personal data) only with `details`.
+ * `email`, `emailVerifiedAt` and `participantId` (personal data) only with
+ * `details`.
  */
 export const CoderResponseSchema = z.object({
   /** The coder's id: random, local to the study, never changed (`$session.coder`, the results' `coder`). */
@@ -209,6 +210,8 @@ export const CoderResponseSchema = z.object({
   name: z.string().nullable().optional(),
   /** The address an expert coder signs in with, if the researchers gave one (with `details`). */
   email: z.string().nullable().optional(),
+  /** When the coder first signed in with that address where the study requires sign-in; null: not confirmed (with `details`). */
+  emailVerifiedAt: z.coerce.date().nullable().optional(),
   /** A crowd's participant id from the link (`participantParam`), if any (with `details`). */
   participantId: z.string().nullable().optional(),
   created: z.coerce.date(),

@@ -105,6 +105,7 @@ describe("results export", () => {
         pseudonym: expect.any(String),
         name,
         email: null,
+        emailVerifiedAt: null,
         participantId: null,
         created: expect.any(String),
       })),
@@ -180,6 +181,12 @@ describe("results export", () => {
     expect((await emails()).filter(Boolean)).toEqual([]);
     await db.execute(sql`UPDATE coders SET email = 'anna@uni.nl' WHERE study_id = ${study} AND name = 'anna'`);
     expect((await emails()).filter(Boolean)).toEqual(["anna@uni.nl"]);
+    // When it was confirmed goes along, and makes a new file
+    await db.execute(sql`UPDATE coders SET email_verified_at = now() WHERE study_id = ${study} AND name = 'anna'`);
+    const confirmed = (await download((await exportOf(study)).url)).lines("coders.jsonl") as {
+      emailVerifiedAt?: string | null;
+    }[];
+    expect(confirmed.filter((c) => c.emailVerifiedAt)).toHaveLength(1);
     // Without details: an export of its own, by id and pseudonym only
     const { key } = await ensureResultsExport(db, files, study, { details: false });
     const res = await app.request(`/api/files/${fileToken(secret, key, "x.zip", Date.now() + 60_000)}`);

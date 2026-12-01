@@ -126,7 +126,9 @@ Join annotations and sessions on session_id. Times are UTC (ISO 8601).
 function detailsText(details: CoderDetailChoices): string {
   const parts = [
     details.name === "include" ? "name (an expert coder's)" : null,
-    details.email === "include" ? "email (an expert coder's address)" : null,
+    details.email === "include"
+      ? "email (an expert coder's address), email_verified_at (when the coder first\n                 signed in with it where the study required sign-in; empty: not\n                 confirmed)"
+      : null,
     details.participantId === "include" ? "participant_id (a crowd coder's id from the panel's link)" : null,
     details.participantId === "hash" ? "participant_id_hash (the hash of a crowd coder's participant id, below)" : null,
   ].filter((p): p is string => p !== null);

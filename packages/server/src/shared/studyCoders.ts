@@ -10,7 +10,7 @@ import {
   type CodersCreate,
   type UnassignedUnits,
 } from "@annotinder/contracts";
-import { and, asc, eq, inArray, notExists, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
 import { row, rows, type Db } from "../db/index.js";
 import { advisoryLock } from "../db/locks.js";
 import { anyOf } from "../db/sql.js";
@@ -128,10 +128,10 @@ const capitalised = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 
 /**
  * Changes a coder: an expert coder's name or email address (what they sign
- * in with from now on; sessions keep the address they signed in with), or
- * any coder's pseudonym. 404 for an unknown coder, 400 for a crowd's
- * coder's name or address, 409 for another coder's name, address or
- * pseudonym (ignoring case).
+ * in with from now on, not confirmed until they do; sessions keep the
+ * address they signed in with), or any coder's pseudonym. 404 for an
+ * unknown coder, 400 for a crowd's coder's name or address, 409 for another
+ * coder's name, address or pseudonym (ignoring case).
  */
 export async function updateCoder(db: Db, studyId: number, coder: string, patch: CoderPatch): Promise<void> {
   await lockCoders(db, studyId);
@@ -149,10 +149,16 @@ export async function updateCoder(db: Db, studyId: number, coder: string, patch:
     .update(coders)
     .set({
       ...(patch.name !== undefined ? { name: patch.name } : {}),
-      ...(patch.email !== undefined ? { email: patch.email === null ? null : lower(patch.email) } : {}),
+      ...(patch.email !== undefined ? newEmail(found, patch.email) : {}),
       ...(patch.pseudonym !== undefined ? { pseudonym: patch.pseudonym } : {}),
     })
     .where(and(eq(coders.studyId, studyId), eq(coders.coder, coder)));
+}
+
+/** A coder's new email address (in lower case); a changed or cleared one isn't confirmed (`email_verified_at`). */
+function newEmail(found: StudyCoder, given: string | null): { email: string | null; emailVerifiedAt?: null } {
+  const email = given === null ? null : lower(given);
+  return email === found.email ? { email } : { email, emailVerifiedAt: null };
 }
 
 const COLUMN = { name: coders.name, "email address": coders.email, pseudonym: coders.pseudonym } as const;
@@ -193,6 +199,25 @@ export async function coderOfEmail(db: Db, studyId: number, email: string): Prom
     .from(coders)
     .where(and(eq(coders.studyId, studyId), eq(coders.kind, "expert"), sql`lower(${coders.email}) = ${lower(email)}`));
   return found?.coder ?? null;
+}
+
+/**
+ * Records that an expert coder signed in with their address where the
+ * study requires sign-in (`email_verified_at`): the first time only, and only
+ * while it is still their address.
+ */
+export async function confirmCoderEmail(db: Db, studyId: number, coder: string, email: string): Promise<void> {
+  await db
+    .update(coders)
+    .set({ emailVerifiedAt: sql`now()` })
+    .where(
+      and(
+        eq(coders.studyId, studyId),
+        eq(coders.coder, coder),
+        sql`lower(${coders.email}) = ${lower(email)}`,
+        isNull(coders.emailVerifiedAt),
+      ),
+    );
 }
 
 /** The expert coder with this name (ignoring case), if any: a pick-your-name link's. */
@@ -255,6 +280,7 @@ interface CoderListRow {
   pseudonym: string;
   name: string | null;
   email: string | null;
+  emailVerifiedAt: Date | null;
   participantId: string | null;
   created: Date;
   live: number | null;
@@ -310,7 +336,8 @@ export async function listCoders(db: Db, studyId: number, only: CoderListOptions
       WHERE a.study_id = ${studyId} AND a.retired_at IS NULL AND NOT a.assigned
       GROUP BY s.coder
     )
-    SELECT c.coder, c.kind, c.pseudonym, c.name, c.email, c.participant_id AS "participantId", c.created,
+    SELECT c.coder, c.kind, c.pseudonym, c.name, c.email, c.email_verified_at AS "emailVerifiedAt",
+      c.participant_id AS "participantId", c.created,
       a.live, a.draft, a.differs, d.n AS done, r.n AS remaining, s.n AS sessions, v.at AS "lastActive"
     FROM coders c
     LEFT JOIN assigned a ON a.coder = c.coder
@@ -329,11 +356,12 @@ export async function listCoders(db: Db, studyId: number, only: CoderListOptions
 /** A coder of the list: only expert coders have units of their own; personal data only with `details`. */
 function toCoderResponse(c: CoderListRow, details: boolean): CoderResponse {
   const expert = c.kind === "expert";
+  const verifiedAt = c.emailVerifiedAt ? new Date(c.emailVerifiedAt) : null;
   return {
     coder: c.coder,
     kind: c.kind,
     pseudonym: c.pseudonym,
-    ...(details ? { name: c.name, email: c.email, participantId: c.participantId } : {}),
+    ...(details ? { name: c.name, email: c.email, emailVerifiedAt: verifiedAt, participantId: c.participantId } : {}),
     created: new Date(c.created),
     assigned: expert ? (c.live ?? 0) : null,
     assignedDraft: expert ? (c.draft ?? 0) : null,

@@ -89,6 +89,13 @@ API keys have scopes, and deploy checks are data:
   or leave out, a participant id also as its SHA-256 hash, to match it with
   the panel's. The browser remembers your choice per study. The README says
   how the hash is made (with R and Python).
+- **Confirmed email addresses**: an expert coder's address counts as
+  confirmed once they sign in with it where the study requires sign-in
+  (`coders.email_verified_at`; changing the address makes it unconfirmed
+  again). The Coders page says "confirmed" or "not confirmed" next to each
+  address; the API's coder details have `emailVerifiedAt`, and a download
+  with the email addresses has `email_verified_at` next to them in
+  `coders.csv`.
 - **Deleting coders** asks what the deletion log keeps of their
   participant ids (the ids, or only their hash), and lists them to copy for
   the panel. **Delete all requests** deletes every open deletion request

@@ -110,13 +110,18 @@ Then **Make coder set** gives them units (see
 | Column                 | Shows                                                       |
 | ---------------------- | ----------------------------------------------------------- |
 | **Coder**              | the coder id, and their name                                |
-| **Email**              | the address they sign in with, if you gave one              |
+| **Email**              | the address they sign in with, if you gave one; confirmed?  |
 | **Pseudonym**          | their pseudonym                                             |
 | **Assigned (current)** | their units as deployed: what they have now                 |
 | **Assigned (draft)**   | their units in the draft: what they get when you deploy     |
 | **Done**               | units they answered (test units and earlier units included) |
 | **Remaining**          | deployed units of theirs they haven't answered              |
 | **Last active**        | their last answer                                           |
+
+Next to an address, **confirmed** means the coder signed in with it where
+the study requires sign-in (hover for when): the address is right. **Not
+confirmed**: they haven't yet, or you changed it since; signing in by
+choice doesn't confirm it.
 
 Click a column's name to sort by it (again: the other way round). The table
 starts with who has the most left. A **≠** next to the draft's number

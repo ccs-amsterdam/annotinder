@@ -99,8 +99,12 @@ describe("expert coders", () => {
     expect(plain).not.toHaveProperty("name");
     expect(plain).not.toHaveProperty("email");
     expect(plain).not.toHaveProperty("participantId");
+    expect(plain).not.toHaveProperty("emailVerifiedAt");
     const [detailed] = (await coderList("?details=true")).coders;
-    expect(detailed).toMatchObject({ name: "anna", email: "anna@uni.nl", participantId: null });
+    expect(detailed).toMatchObject({ name: "anna", email: "anna@uni.nl", emailVerifiedAt: null, participantId: null });
+    await query(db, "UPDATE coders SET email_verified_at = '2026-11-03T09:00:00Z'");
+    const [confirmed] = (await coderList("?details=true")).coders;
+    expect(new Date(confirmed!.emailVerifiedAt!).toISOString()).toBe("2026-11-03T09:00:00.000Z");
   });
 
   it("need the WRITE role to make or change; READ sees them, with their details", async () => {

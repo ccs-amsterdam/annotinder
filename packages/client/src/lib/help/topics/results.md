@@ -141,6 +141,7 @@ who haven't started; join `sessions.csv` and `annotations.csv` on `coder`.
 | `pseudonym`           | their pseudonym                                                               |
 | `name`                | an expert coder's name, if you chose to include it                            |
 | `email`               | an expert coder's email address, if you chose to include it                   |
+| `email_verified_at`   | with `email`: when the coder first signed in with it (required sign-in only)  |
 | `participant_id`      | a crowd coder's participant id, if you chose to include it                    |
 | `participant_id_hash` | the SHA-256 of the participant id, if you chose to hash it                    |
 | `created`             | when the coder was added, or first started                                    |

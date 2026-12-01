@@ -146,6 +146,13 @@ async function contents(studyId: number) {
 describe("study exports", { timeout: 60_000 }, () => {
   it("an export imports as a new study: units, sets, design versions, deployment, links, coders and answers", async () => {
     const original = await exampleStudy();
+    // A coder's address, confirmed by their sign-in
+    await query(
+      db,
+      `UPDATE coders SET email = 'anna@uni.nl', email_verified_at = '2026-11-03T09:00:00Z'
+       WHERE coder = (SELECT min(coder) FROM coders WHERE study_id = $1 AND kind = 'expert')`,
+      [original],
+    );
     const bytes = await exported(original);
     const res = await imported(bytes, "?name=Moved");
     expect(res.status, await res.clone().text()).toBe(201);
@@ -157,6 +164,10 @@ describe("study exports", { timeout: 60_000 }, () => {
     const after = await contents(copy.id);
     expect(after.answers.length).toBeGreaterThan(0);
     expect({ ...after, study: { ...after.study, name: before.study.name } }).toEqual(before);
+    const addresses = (id: number) =>
+      query(db, "SELECT coder, email, email_verified_at FROM coders WHERE study_id = $1 ORDER BY coder", [id]);
+    expect(await addresses(copy.id)).toEqual(await addresses(original));
+    expect((await addresses(copy.id)).filter((c) => c.email_verified_at !== null)).toHaveLength(1);
     // Links are this server's: new secrets
     const secrets = async (id: number) =>
       (await json<{ links: { secret: string }[] }>(`/api/study/${id}/links`)).links.map((l) => l.secret);
@@ -197,7 +208,7 @@ describe("study exports", { timeout: 60_000 }, () => {
   it("an export from an earlier migration is migrated on import", async () => {
     const { manifest, rows } = unpacked(await exported(await exampleStudy()));
     // As if exported before coders had names and pseudonyms (0002): the migrations after it run on its rows
-    expect((manifest.migration as { idx: number }).idx).toBe(5);
+    expect((manifest.migration as { idx: number }).idx).toBe(6);
     const older = rows.map(({ table, row }, i) => {
       // Before who deployed was recorded (0005)
       if (table === "deployment_versions") {
@@ -206,9 +217,9 @@ describe("study exports", { timeout: 60_000 }, () => {
         return { table, row: rest };
       }
       if (table !== "coders") return { table, row };
-      const { pseudonym, name, participant_id, ...rest } = row;
-      void pseudonym;
-      void participant_id;
+      // Before coders' addresses were confirmed (0006)
+      const { pseudonym, name, participant_id, email_verified_at, ...rest } = row;
+      void [pseudonym, participant_id, email_verified_at];
       return { table, row: { ...rest, id: i + 1, coder: name } };
     });
     const sessions = older.filter((r) => r.table === "coder_sessions");

@@ -35,7 +35,9 @@ import { units, unitVersions } from "./units.js";
  * readable id, changeable, unique per study. Personal data: name (an
  * expert coder's, required, unique per study), email (the address an
  * expert coder signs in with, one coder's per study) and participant_id (a
- * crowd's id from the link, unique per study). Lists go by created, then
+ * crowd's id from the link, unique per study). email_verified_at: when the
+ * coder first signed in with that address where the study requires sign-in
+ * (cleared when the researchers change it). Lists go by created, then
  * coder.
  */
 export const coders = pgTable(
@@ -49,6 +51,7 @@ export const coders = pgTable(
     pseudonym: text().notNull(),
     name: text(),
     email: text(),
+    emailVerifiedAt: timestamptz(),
     participantId: text(),
     created: timestamptz().notNull().defaultNow(),
   },

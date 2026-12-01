@@ -768,8 +768,10 @@ order they were made: `created`, then `coder`; `?limit=`, and
   started), `pseudonym` (a readable id, e.g. "fast blue heron") and
   `created`.
 - With `?details=true` also their personal data: `name` (an expert
-  coder's), `email` (the address an expert coder signs in with, or null)
-  and `participantId` (a crowd's id from the link, or null). Only for who
+  coder's), `email` (the address an expert coder signs in with, or null),
+  `emailVerifiedAt` (when the coder first signed in with that address where
+  the study requires sign-in; null: not confirmed, also after the address
+  changed) and `participantId` (a crowd's id from the link, or null). Only for who
   may see personal data (a role in the study; through an API key only with
   the scope `coders:details`, never through MCP), else 403
   (`docs/coder-identity.md` §2).
@@ -807,7 +809,9 @@ a coder, by id: an expert coder's name and email address, any coder's
 pseudonym; the id never changes. 404 for an unknown coder, 400 for a
 crowd's coder's name or address, 409 `coder_exists` for another coder's
 name, address or pseudonym (ignoring case). Signing in uses the new
-address from then on; a session keeps the address it started with.
+address from then on; a session keeps the address it started with. A
+changed or removed address isn't confirmed (`emailVerifiedAt: null`) until
+the coder signs in with it where the study requires sign-in.
 
 ### listSessions
 

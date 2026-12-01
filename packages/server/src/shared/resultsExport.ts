@@ -34,8 +34,9 @@ export interface ExportOptions {
 /**
  * What an export of the study holds, as a short hash: it changes when
  * answers, unit versions, design versions, deployments, sessions (their
- * ending, deletion requests, display), coders (their names, email addresses, pseudonyms),
- * devices, deletions or sets change.
+ * ending, deletion requests, display), coders (their names, email addresses
+ * and when those were confirmed, pseudonyms), devices, deletions or sets
+ * change.
  */
 export async function exportStamp(db: Db, studyId: number): Promise<string> {
   const [row] = await rows<Record<string, unknown>>(
@@ -47,7 +48,7 @@ export async function exportStamp(db: Db, studyId: number): Promise<string> {
       (SELECT max(version) FROM deployment_versions WHERE study_id = ${studyId}) AS deployments,
       (SELECT md5(string_agg(concat_ws('/', id, ended, deletion_request, display, coder), ',' ORDER BY id))
         FROM coder_sessions WHERE study_id = ${studyId}) AS sessions,
-      (SELECT md5(string_agg(concat_ws('/', coder, name, email, pseudonym), ',' ORDER BY coder))
+      (SELECT md5(string_agg(concat_ws('/', coder, name, email, email_verified_at, pseudonym), ',' ORDER BY coder))
         FROM coders WHERE study_id = ${studyId}) AS coders,
       (SELECT max(id) FROM session_devices WHERE study_id = ${studyId}) AS devices,
       (SELECT max(id) FROM session_deletions WHERE study_id = ${studyId}) AS deletions,
@@ -81,9 +82,10 @@ const unitsQuery = (studyId: number): SQL => sql`
 
 /**
  * The study's coders (expert and crowd), also ones who haven't started, by
- * id, with their pseudonyms. Their names, email addresses and participant
- * ids (personal data) only with `details`: the download then asks which to
- * include (docs/coder-identity.md, "Results").
+ * id, with their pseudonyms. Their names, email addresses (with when each
+ * was confirmed) and participant ids (personal data) only with `details`:
+ * the download then asks which to include (docs/coder-identity.md,
+ * "Results").
  */
 async function coderRows(tx: Db, studyId: number, details: boolean) {
   const found = await tx
@@ -93,15 +95,16 @@ async function coderRows(tx: Db, studyId: number, details: boolean) {
       pseudonym: coders.pseudonym,
       name: coders.name,
       email: coders.email,
+      emailVerifiedAt: coders.emailVerifiedAt,
       participantId: coders.participantId,
       created: coders.created,
     })
     .from(coders)
     .where(eq(coders.studyId, studyId))
     .orderBy(asc(coders.created), asc(coders.coder));
-  return found.map(({ name, email, participantId, ...coder }) => ({
+  return found.map(({ name, email, emailVerifiedAt, participantId, ...coder }) => ({
     ...coder,
-    ...(details ? { name, email, participantId } : {}),
+    ...(details ? { name, email, emailVerifiedAt, participantId } : {}),
   }));
 }
 

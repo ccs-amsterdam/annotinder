@@ -27,6 +27,7 @@ sessions (§9) and response times (§10). Complements `architecture.md`.
 | **Pseudonym** | A readable id ("fast blue heron"), made with the coder; the researchers can change it. Unique per study. Not personal data, but see below | `coders.pseudonym` |
 | **Name** | An expert coder's name, given by the researchers, who can change it. Personal data | `coders.name` |
 | **Coder's email address** | The address an expert coder signs in with, where the study has them sign in. Given by the researchers, who can change it. Personal data | `coders.email` |
+| **Confirmed address** | When the expert coder first signed in with that address where the study requires sign-in (§5); none until then, and again after the researchers change it | `coders.email_verified_at` |
 | **Participant id** | A crowd's id from the link's URL parameter (`participantParam`, e.g. `PROLIFIC_PID`): how a returning coder is found and how the panel pays. Personal data; never changes. A label, never a credential | `coders.participant_id` |
 | **Linked email** | A verified address from a login (§5), linked to the session once, to continue on other devices | `coder_sessions.email` |
 | **Transfer link** | A one-time link (15 minutes) that adds another device to the session | `transfers` (token hash only) |
@@ -63,6 +64,7 @@ A study's coders are rows of `coders`:
 | `pseudonym` | Made by the server (below), changeable. Unique per study, ignoring case | no (but see below) | yes |
 | `name` | Expert coders: required, unique per study ignoring case, 1 to 64 characters, no `;` or `#` (a CSV's `coder_set` cells name coders, and use them as separators), no control characters, no spaces at its ends. Crowd: none | yes | yes |
 | `email` | Expert coders: the address they sign in with, unique per study ignoring case, or none. Crowd: none | yes | yes |
+| `email_verified_at` | When the coder first signed in with `email` where the study requires sign-in (§5): the address is right. None until then; cleared when the researchers change or remove the address | yes (with the address) | yes |
 | `participant_id` | Crowd: the participant id from the link, unique per study ignoring case; none without `participantParam`. Expert coders: none | yes | never |
 | `created` | When the coder was made | no | never |
 
@@ -122,6 +124,15 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   `PATCH /study/:studyId/coders/:coder { name?, email?, pseudonym? }` (a
   crowd's coder: only the pseudonym). Signing in uses the address as it is
   now (§5); a session keeps the address it was started with.
+- **A confirmed address.** The researchers can type an address wrong, and a
+  study needn't have its coders sign in, so an address is unconfirmed until
+  the coder signs in with it where the study requires sign-in (expert
+  coders, `link: "login"`, §5): then `email_verified_at` is when they first
+  did (`confirmCoderEmail`, called from `findOrCreateCoder`,
+  `runtime/startSession.ts`); later sign-ins keep it. Optional sign-in
+  confirms nothing, also with the same address. Changing or removing the
+  address (updateCoder) clears it. The Coders page shows "confirmed" (when:
+  on hover) or "not confirmed" next to an address.
 - **What researchers see**: `[id] [name | email | participant id |
   pseudonym]`: next to the id, the first of name, email address and
   participant id that the coder has and the researcher may see, else the
@@ -132,8 +143,8 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   coder's id in their values); the link list shows the coder's name next
   to it.
 - **Who may see personal data**: `listCoders` gives ids, kinds,
-  pseudonyms and units; with `details=true` also names, email addresses and
-  participant ids, only for who may see personal data: a role in the study,
+  pseudonyms and units; with `details=true` also names, email addresses
+  (with `emailVerifiedAt`) and participant ids, only for who may see personal data: a role in the study,
   through an API key only with the scope `coders:details`, and never
   through the MCP endpoint (AI assistants), else 403
   (`maySeeCoderDetails`, `researcher/coders.ts`: the one place to decide). The results export holds them likewise. The
@@ -152,8 +163,9 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   `pseudonym` and `kind`.
 - **Coders' details are chosen one by one, with no default**: for each
   detail the study's coders have, the download asks: name (include / leave
-  out), email address (include / leave out), participant id (include /
-  hash / leave out). Download works once each is chosen; the browser
+  out), email address (include / leave out; with it `email_verified_at`,
+  when it was confirmed, empty if not), participant id (include / hash /
+  leave out). Download works once each is chosen; the browser
   remembers the last choice per study. Only who may see personal data gets
   these choices; others get the pseudonyms only (the server makes a raw
   export without the details for them).
@@ -168,7 +180,8 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
 ### Study export and import
 
 The coders go along as they are (ids, pseudonyms, names, the email
-addresses the researchers gave, participant ids), so results from before
+addresses the researchers gave and when they were confirmed, participant
+ids), so results from before
 and after an import match by coder; so does the deletion log, with what was
 chosen at each deletion (participant ids or their hashes). Only the address
 a session signed in with (`coder_sessions.email`) goes along just where the
@@ -329,7 +342,8 @@ out doesn't affect coding. Code: `runtime/requestCoder.ts`,
   tab's `sessionStorage`). They have one session
   each, found by the coder (not by the address): after the researchers
   change a coder's address, the new address continues that coder's session
-  and the old one has no access. Deploying checks that every coder with
+  and the old one has no access. Such a sign-in confirms the coder's
+  address, the first time (`coders.email_verified_at`, §2). Deploying checks that every coder with
   units has an address (`architecture.md` §8.4).
 - **When a login counts**: only where the deployed design requires sign-in,
   or the coder chose to code with their account (the request has

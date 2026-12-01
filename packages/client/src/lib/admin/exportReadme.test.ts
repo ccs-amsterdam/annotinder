@@ -23,9 +23,15 @@ describe("the download's README", () => {
     expect(text).toContain("name (an expert coder's)");
     expect(text).toContain("participant_id_hash");
     expect(text).not.toContain("email (an expert coder's address)");
+    expect(text).not.toContain("email_verified_at");
     expect(text).toContain('digest::digest(participant_id, algo = "sha256", serialize = FALSE)');
     expect(text).toContain('hashlib.sha256(participant_id.encode("utf-8")).hexdigest()');
     expect(text).toContain("pseudonymised, not anonymous");
+  });
+
+  it("with the email addresses, says when each was confirmed (email_verified_at)", () => {
+    const text = readme("Framing", at, true, "csv", { email: "include" });
+    expect(text).toContain("email (an expert coder's address), email_verified_at");
   });
 
   it("names every file of the download", () => {

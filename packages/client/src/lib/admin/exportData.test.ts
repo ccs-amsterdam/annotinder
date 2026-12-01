@@ -544,6 +544,7 @@ describe("the coders table of the download", () => {
       pseudonym: "fast blue heron",
       name: "Anna",
       email: "anna@uni.nl",
+      emailVerifiedAt: "2026-11-03T09:00:00.000Z",
       participantId: null,
       created: "2026-11-01T10:00:00.000Z",
     },
@@ -567,15 +568,24 @@ describe("the coders table of the download", () => {
     ]);
   });
 
-  it("has the details chosen: a name, an address, a participant id or its hash", () => {
+  it("has the details chosen: a name, an address (with when it was confirmed), a participant id or its hash", () => {
     const hashes = new Map([["P77", "abc123"]]);
     const all = coderListTable(coders, {
       choices: { name: "include", email: "include", participantId: "include" },
       hashes,
     });
-    expect(all.headers).toEqual(["coder", "kind", "pseudonym", "name", "email", "participant_id", "created"]);
-    expect(all.rows[0]!.slice(3, 6)).toEqual(["Anna", "anna@uni.nl", ""]);
-    expect(all.rows[1]!.slice(3, 6)).toEqual(["", "", "P77"]);
+    expect(all.headers).toEqual([
+      "coder",
+      "kind",
+      "pseudonym",
+      "name",
+      "email",
+      "email_verified_at",
+      "participant_id",
+      "created",
+    ]);
+    expect(all.rows[0]!.slice(3, 7)).toEqual(["Anna", "anna@uni.nl", "2026-11-03T09:00:00.000Z", ""]);
+    expect(all.rows[1]!.slice(3, 7)).toEqual(["", "", "", "P77"]);
     const hashed = coderListTable(coders, {
       choices: { name: "leave", email: "leave", participantId: "hash" },
       hashes,

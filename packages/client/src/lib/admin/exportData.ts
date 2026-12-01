@@ -456,22 +456,25 @@ export interface DetailsOut {
 
 const NO_DETAILS: DetailsOut = { choices: {}, hashes: new Map() };
 
-/** The details' columns, as chosen: name, email, and participant_id or its hash. */
+/** The details' columns, as chosen: name, email (with when it was confirmed), and participant_id or its hash. */
 function detailColumns({ choices }: DetailsOut): string[] {
   return [
     ...(choices.name === "include" ? ["name"] : []),
-    ...(choices.email === "include" ? ["email"] : []),
+    ...(choices.email === "include" ? ["email", "email_verified_at"] : []),
     ...(choices.participantId === "include" ? ["participant_id"] : []),
     ...(choices.participantId === "hash" ? ["participant_id_hash"] : []),
   ];
 }
 
 /** A coder's cells in the details' columns. */
-function detailCells(c: Pick<ExportedCoder, "name" | "email" | "participantId">, out: DetailsOut): string[] {
+function detailCells(
+  c: Pick<ExportedCoder, "name" | "email" | "emailVerifiedAt" | "participantId">,
+  out: DetailsOut,
+): string[] {
   const { choices, hashes } = out;
   return [
     ...(choices.name === "include" ? [c.name ?? ""] : []),
-    ...(choices.email === "include" ? [c.email ?? ""] : []),
+    ...(choices.email === "include" ? [c.email ?? "", time(c.emailVerifiedAt)] : []),
     ...(choices.participantId === "include" ? [c.participantId ?? ""] : []),
     ...(choices.participantId === "hash" ? [c.participantId ? (hashes.get(c.participantId) ?? "") : ""] : []),
   ];

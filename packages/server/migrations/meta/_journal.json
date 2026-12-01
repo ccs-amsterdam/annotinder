@@ -43,6 +43,13 @@
       "when": 1796148782253,
       "tag": "0005_deployed_by",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796152073652,
+      "tag": "0006_coder_email_verified",
+      "breakpoints": true
     }
   ]
 }

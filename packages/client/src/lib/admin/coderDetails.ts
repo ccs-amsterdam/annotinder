@@ -31,7 +31,10 @@ export const CHOICE_LABELS: Record<DetailChoice, string> = { include: "Include",
 const DETAILS: CoderDetail[] = ["name", "email", "participantId"];
 
 /** The details the study's coders have (the export has them only for who may see them). */
-export function detailsOf(coders: readonly ExportedCoder[], deletions: readonly CoderDeletion[] = []): CoderDetail[] {
+export function detailsOf(
+  coders: readonly Pick<ExportedCoder, CoderDetail>[],
+  deletions: readonly CoderDeletion[] = [],
+): CoderDetail[] {
   return DETAILS.filter(
     (d) => coders.some((c) => c[d]) || (d === "participantId" && deletions.some((x) => x.participantId)),
   );

@@ -7,6 +7,8 @@ import { query } from "./testDb.js";
 import {
   CODER_LOGIN,
   addCoders,
+  adminHeaders,
+  coderId,
   linksByName,
   coder,
   codersInvite,
@@ -20,6 +22,7 @@ import {
   restartWithLogin,
   send,
   sentiment,
+  server,
   useServer,
 } from "./coderHarness.js";
 
@@ -50,6 +53,18 @@ async function logIn(device: string, email: string) {
 
 const emails = async () =>
   (await query<{ email: string | null }>(db, "SELECT email FROM coder_sessions ORDER BY id")).map((s) => s.email);
+
+/** When anna's email address was confirmed (`coders.email_verified_at`). */
+const confirmedAt = async () =>
+  (await query<{ at: Date | null }>(db, "SELECT email_verified_at AS at FROM coders WHERE name = 'anna'"))[0]!.at;
+
+/** The researchers change anna's email address. */
+const changeEmail = async (email: string | null) =>
+  server.request(`/api/study/1/coders/${await coderId("anna")}`, {
+    method: "PATCH",
+    headers: adminHeaders,
+    body: JSON.stringify({ email }),
+  });
 
 beforeEach(() => useServer(restartWithLogin()));
 
@@ -207,6 +222,38 @@ describe("expert coders", () => {
     await redeploy({}, [codersInvite("login")]);
     await logIn("laptop", "anna@uni.nl");
     expect((await session("laptop")).body).toMatchObject({ login: "anna@uni.nl", canLogIn: false, signIn: "required" });
+  });
+
+  it("who must sign in confirm their address the first time; changing it makes it unconfirmed", async () => {
+    await redeploy({}, [codersInvite("login")]);
+    expect(await confirmedAt()).toBeNull();
+    await logIn("laptop", "Anna@uni.nl");
+    await session("laptop");
+    const first = await confirmedAt();
+    expect(first).not.toBeNull();
+    // Signing in again on another device keeps the first time
+    await logIn("phone", "anna@uni.nl");
+    await session("phone");
+    expect(await confirmedAt()).toEqual(first);
+    // The same address (in other case) stays confirmed; another one isn't, until the coder signs in with it
+    expect((await changeEmail("ANNA@uni.nl")).status).toBe(200);
+    expect(await confirmedAt()).toEqual(first);
+    await changeEmail("anna@other.nl");
+    expect(await confirmedAt()).toBeNull();
+    await logIn("tablet", "anna@other.nl");
+    await session("tablet");
+    expect(await confirmedAt()).not.toBeNull();
+    await changeEmail(null);
+    expect(await confirmedAt()).toBeNull();
+  });
+
+  it("who choose to sign in, with the address the researchers gave, don't confirm it", async () => {
+    await redeploy({}, [codersInvite("per_coder")]);
+    const secret = await annaLink();
+    await onLink("laptop", secret);
+    await logIn("laptop", "anna@uni.nl");
+    expect(await onLink("laptop", secret, true)).toMatchObject({ login: "anna@uni.nl" });
+    expect(await confirmedAt()).toBeNull();
   });
 
   it("on a server without a login: no signing in", async () => {

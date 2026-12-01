@@ -20,6 +20,7 @@ const coder = (
   pseudonym,
   name: name[0]!.toUpperCase() + name.slice(1),
   email: `${name}@uni.example`,
+  emailVerifiedAt: now,
   participantId: null,
   created: now,
   assigned: 0,
@@ -36,7 +37,13 @@ const coder = (
 export const SAMPLE_CODERS: CoderResponse[] = [
   coder("anna", "fast blue heron", { assigned: 2, assignedDraft: 2, done: 2 }),
   coder("bob", "old red fox", { assigned: 2, assignedDraft: 2, done: 1, remaining: 1 }),
-  coder("carla", "spotted grey owl", { assignedDraft: 1, draftDiffers: true, sessions: 0, lastActive: null }),
+  coder("carla", "spotted grey owl", {
+    emailVerifiedAt: null,
+    assignedDraft: 1,
+    draftDiffers: true,
+    sessions: 0,
+    lastActive: null,
+  }),
 ];
 
 const link = (id: number, name: keyof typeof SAMPLE_CODER_IDS, uses: number): LinkResponse => ({
