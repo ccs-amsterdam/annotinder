@@ -6,9 +6,9 @@ import { createApiKey, ensureUser, setServerRole } from "../shared/accounts.js";
 import { createSession, deleteSession } from "../shared/sessions.js";
 import { SESSION_COOKIE } from "../researcher/login.js";
 import { MAX_STREAMS_PER_USER } from "../researcher/events.js";
-import { StudyEvents, changedTopics } from "../shared/studyEvents.js";
+import { DEFAULT_STUDY_EVENTS, StudyEvents, changedTopics } from "../shared/studyEvents.js";
 import { emptyDb, query } from "./testDb.js";
-import { events, reading } from "./eventStream.js";
+import { events, presences, reading } from "./eventStream.js";
 
 // Live updates: the study event bus, and `GET /study/:studyId/events`.
 
@@ -31,7 +31,7 @@ describe("the study event bus", () => {
 
   it("makes many coders' changes one results event per interval, and none while nobody listens", () => {
     vi.useFakeTimers();
-    const events = new StudyEvents({ coderActivityMs: 5000, keepAliveMs: 25_000 });
+    const events = new StudyEvents({ ...DEFAULT_STUDY_EVENTS, coderActivityMs: 5000 });
     events.coderActivity(1);
     const seen: StudyEvent[] = [];
     events.subscribe(1, (e) => seen.push(e));
@@ -61,6 +61,8 @@ describe("the study event bus", () => {
     expect(changedTopics("/coders/delete")).toEqual(["coders", "results", "units", "deployment"]);
     expect(changedTopics("/coders/k7m2q9xt")).toEqual(["coders", "results"]);
     expect(changedTopics("/deployment")).toContain("links");
+    // Presence has its own event
+    expect(changedTopics("/presence")).toEqual([]);
     // Unknown: everything
     expect(changedTopics("/something-new")).toHaveLength(7);
   });
@@ -154,5 +156,87 @@ describe("GET /study/:studyId/events", () => {
     await new Promise((r) => setTimeout(r, 20));
     const again = await follow(id);
     for (const stream of [...streams.slice(1), again]) await stream.close();
+  });
+});
+
+describe("presence", () => {
+  const anna = { ...dev, "x-dev-email": "anna@uni.nl" };
+  const here = (id: number, page: string, headers: Record<string, string> = anna) =>
+    app.request(`/api/study/${id}/presence`, { method: "POST", headers, body: JSON.stringify({ page }) });
+  const gone = (id: number, headers: Record<string, string> = anna) =>
+    app.request(`/api/study/${id}/presence`, { method: "DELETE", headers });
+
+  it("tells the study's streams who else is at work and where, not other studies' streams", async () => {
+    const id = await newStudy("Mine");
+    const other = await newStudy("Other");
+    const mine = await follow(id);
+    const elsewhere = await follow(other);
+    expect(await mine.until((t) => presences(t).length === 1)).toBe(true);
+    expect(presences(mine.text)).toEqual([[]]);
+
+    expect((await here(id, "Design")).status).toBe(204);
+    expect(await mine.until((t) => presences(t).length === 2)).toBe(true);
+    expect(presences(mine.text)[1]).toEqual(["anna@uni.nl Design"]);
+    // The same page again: no news. Yourself: never in your own stream.
+    expect((await here(id, "Design")).status).toBe(204);
+    expect((await here(id, "Units", dev)).status).toBe(204);
+    expect(await mine.until((t) => presences(t).length === 3)).toBe(true);
+    expect(presences(mine.text)[2]).toEqual(["anna@uni.nl Design"]);
+    // A stream opened now starts with who is present
+    const annas = await follow(id, anna);
+    expect(await annas.until((t) => presences(t).length === 1)).toBe(true);
+    expect(presences(annas.text)).toEqual([["r@uni.nl Units"]]);
+
+    expect((await gone(id)).status).toBe(204);
+    expect(await mine.until((t) => presences(t).length === 4)).toBe(true);
+    expect(presences(mine.text)[3]).toEqual([]);
+    expect(await mine.until((t) => presences(t).length > 4, 200)).toBe(false);
+    // Presence is no change of the study
+    expect(events(mine.text)).toEqual([]);
+    expect(await elsewhere.until((t) => presences(t).length > 1, 200)).toBe(false);
+    expect(presences(elsewhere.text)).toEqual([[]]);
+    for (const stream of [mine, elsewhere, annas]) await stream.close();
+  });
+
+  it("ends without heartbeats, and tells the streams", async () => {
+    start({ studyEvents: { presenceMs: 50 } });
+    const id = await newStudy("Mine");
+    const stream = await follow(id);
+    expect((await here(id, "Results")).status).toBe(204);
+    expect(await stream.until((t) => presences(t).length === 3)).toBe(true);
+    expect(presences(stream.text)).toEqual([[], ["anna@uni.nl Results"], []]);
+    await stream.close();
+  });
+
+  it("is refused for API keys, without a role in the study, and without credentials", async () => {
+    const id = await newStudy("Mine");
+    const owner = await ensureUser(db, "r@uni.nl");
+    await query(db, "INSERT INTO roles (role, study_id, user_id) VALUES ('ADMIN', $1, $2)", [id, owner.id]);
+    const key = { authorization: `Bearer ${(await createApiKey(db, owner.id, { label: "script" })).key}` };
+    const refused = await here(id, "Design", key);
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({ code: "not_with_api_key" });
+    expect((await gone(id, key)).status).toBe(403);
+    // Anna has no role in a study with user roles
+    expect((await here(id, "Design")).status).toBe(404);
+    expect((await here(id, "Design", { "content-type": "application/json" })).status).toBe(401);
+    expect((await here(id, "Nowhere", dev)).status).toBe(400);
+  });
+
+  it("is no activity of the login session", async () => {
+    start({ devMode: false });
+    const user = await ensureUser(db, "r@uni.nl");
+    await setServerRole(db, user.id, "researcher");
+    const key = await createSession(db, user.id, { mfa: true, authTime: new Date(), issuer: "https://idp.test" });
+    const web = { "content-type": "application/json", "x-annotinder": "1", cookie: `${SESSION_COOKIE}=${key}` };
+    const id = await newStudy("Mine", web);
+    await query(db, "UPDATE sessions SET last_active = now() - interval '5 minutes'");
+    const idle = async () =>
+      Number(
+        (await query<{ s: string }>(db, "SELECT extract(epoch FROM now() - last_active) AS s FROM sessions"))[0]!.s,
+      );
+    const before = await idle();
+    expect((await here(id, "Overview", web)).status).toBe(204);
+    expect(await idle()).toBeGreaterThanOrEqual(before);
   });
 });

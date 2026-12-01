@@ -1,4 +1,4 @@
-import type { StudyEvent } from "@annotinder/contracts";
+import type { PresenceEvent, StudyEvent } from "@annotinder/contracts";
 
 // Reading `GET /study/:studyId/events` in tests (studyEvents.test.ts, coder.liveUpdates.test.ts).
 
@@ -40,5 +40,12 @@ export function reading(res: Response) {
   };
 }
 
+/** The `changed` events in the text. */
 export const events = (text: string): StudyEvent[] =>
   [...text.matchAll(/^event: changed\ndata: (.*)$/gm)].map((m) => JSON.parse(m[1]!) as StudyEvent);
+
+/** Who is present (names and pages) per `presence` event in the text. */
+export const presences = (text: string): string[][] =>
+  [...text.matchAll(/^event: presence\ndata: (.*)$/gm)].map((m) =>
+    (JSON.parse(m[1]!) as PresenceEvent).who.map((p) => `${p.name} ${p.page}`),
+  );

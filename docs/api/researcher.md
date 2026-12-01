@@ -116,6 +116,8 @@ also has `requestId`):
 | [listStudyKeys](#liststudykeys) | `GET /study/:id/keys` | ADMIN | – | `StudyKeySchema[]` |
 | [getOverview](#getoverview) | `GET /study/:studyId/overview` | READ | – | `StudyOverviewSchema` |
 | [studyEvents](#studyevents) | `GET /study/:studyId/events` | READ | – | `text/event-stream` of `StudyEventSchema` |
+| [reportPresence](#reportpresence) | `POST /study/:studyId/presence` | READ | `PresenceWriteSchema` | – |
+| [leavePresence](#leavepresence) | `DELETE /study/:studyId/presence` | READ | – | – |
 | **Designs** | | | | |
 | [listDesignVersions](#listdesignversions) | `GET /study/:studyId/design` | READ | – | `{ versions: DesignVersionMetaSchema[], next? }` |
 | [getDesignVersion](#getdesignversion) | `GET /study/:studyId/design/:id` | READ | – | `DesignVersionSchema` |
@@ -511,7 +513,18 @@ data: {"type":"changed","what":["design"],"by":{"via":"key"}}
 settings, team and roles), `design`, `units` (units, unit fields, sets),
 `coders`, `links`, `deployment`, `results` (answers, coder sessions and their
 progress). `by.via`: `web`, `key`, `mcp` or `coder`. No content and no other
-ids: ask again for what changed. A write says what it changes by its path
+ids: ask again for what changed. Right after the `retry:` hint, and whenever
+it changes, the stream also sends who else is at work in the study
+([reportPresence](#reportpresence)), never the stream's own user:
+
+```
+event: presence
+data: {"type":"presence","who":[{"user":12,"name":"Anna Smith","page":"Design","since":"2026-12-01T10:42:00.000Z"}]}
+```
+
+`name`: the user's name at the login provider, else their email address;
+`page`: a page of the web client (`StudyPageSchema`); `since`: when they came
+to that page. A write says what it changes by its path
 (`shared/studyEvents.ts`): deleting coders also `units` and `deployment`
 (their answers went); POSTs that only read (`deployment/check`,
 `coders/deletions/search`, a preview, a results export) nothing. Coders' activity is at most one `results`
@@ -527,6 +540,28 @@ then answers 401 or 404. At most 10 streams per user at once (429
 no activity of a login session. The web client reads it with `fetch` (its
 headers, like any request); `EventSource` can't send `x-annotinder`, so with
 a session cookie it gets a 401.
+
+### reportPresence
+
+`POST /study/:studyId/presence` with `{ "page": "Design" }`
+(`PresenceWriteSchema`; a page of the web client: `Overview`, `Design`,
+`Units`, `Coders`, `Deploy`, `Links`, `Results`, `Settings`, `Preview`) →
+204: the researcher is at work on that page of the study. Web sessions only
+(API keys, also through MCP: 403 `not_with_api_key`); READ is enough, also in
+a suspended study. The web client sends it on the user's input, at most every
+45 seconds; 90 seconds after the last one they are no longer present. A new
+user, or another page, is a `presence` event on the study's
+[event stream](#studyevents); the same page again is none. It is no activity
+of the login session (the client reports that with
+[reportActivity](#reportactivity)), and no `changed` event. Presence is kept
+in the server's memory: a restart forgets it until the next heartbeats.
+
+### leavePresence
+
+`DELETE /study/:studyId/presence` → 204: the researcher left the study's
+pages (the web client sends it with `keepalive` when the page closes). A
+`presence` event if they were present. The same access as
+[reportPresence](#reportpresence).
 
 ## Designs
 

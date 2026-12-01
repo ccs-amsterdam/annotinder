@@ -638,8 +638,24 @@ and the client asks again for what changed (`docs/client.md` §7).
 - **Events** say only which topics changed (`study`, `design`, `units`,
   `coders`, `links`, `deployment`, `results`; contracts `studyEvents.ts`) and
   how (`web`, `key`, `mcp`, `coder`): no content, no ids, so every page asks
-  with its own permissions. The message has a `type`, so other kinds (who
-  else has the study open) can ride on the same stream later.
+  with its own permissions. The message has a `type`: `changed`, or
+  `presence` (below).
+- **Presence**: who else is at work in the study, and on which page ("Anna
+  is active · Design"); no editing state, no locks. The web client sends
+  `POST /study/:studyId/presence { page }` (a study page, contracts
+  `STUDY_PAGE_IDS`) on the researcher's input, at most every 45 s, and
+  `DELETE` when they leave (`pagehide`: a `keepalive` fetch). READ is enough;
+  web sessions only (API keys and MCP get 403 `not_with_api_key`); allowed
+  in a suspended study; neither a `changed` event nor activity of the login
+  session (`researcher/auth.ts`: the client reports activity as before, and
+  sends presence only on input). `StudyPresence` (`shared/presence.ts`)
+  keeps per study each user's name (`users.name`, else email), page and
+  since when on it, in memory, and forgets them 90 s after their last
+  heartbeat (`presenceMs`). Each change of who or where, and an expiry, is
+  `{ type: "presence", who: [{ user, name, page, since }] }` to the study's
+  streams; a stream opens with the current one. Each stream leaves its own
+  user out. A user is one entry: two tabs on different pages show the one
+  that sent last.
 - **Publishing** happens in two places, not per route. Researcher writes: a
   middleware on `/study/*` (`researcher/events.ts` `publishStudyChanges`)
   publishes after a 2xx write, the topics from the path (`changedTopics` in
@@ -652,7 +668,8 @@ and the client asks again for what changed (`docs/client.md` §7).
 - **In process.** `StudyEvents` (`shared/studyEvents.ts`) keeps the listeners
   in memory: the server is one process (§11.1). With several, publishing
   becomes a Postgres `NOTIFY` and each process `LISTEN`s and tells its own
-  listeners; nothing else changes.
+  listeners; nothing else changes. Presence is per process as well: a
+  restart forgets it until the next heartbeats.
 - **The stream** is one request (one count against the rate limits), not
   activity of a login session, at most 10 per user. A comment every 25 s
   keeps proxies from closing it; before each, the credentials are checked
@@ -700,6 +717,7 @@ transaction.
 | `server/src/shared/studyCoders.ts`, `pseudonyms.ts`, `coderDeletion.ts` | the study's coders (`coders`): random ids and pseudonyms, making expert coders by name, a crowd's coder for a new session, the list with their units (and details), the units without a coder; deleting coders and sessions, the deletion log and its search |
 | `server/src/shared/request.ts`, `http.ts` | reading a request (`parseJson`, `parseQuery`, `idParam`) and the one error shape |
 | `server/src/shared/studyEvents.ts`, `researcher/events.ts` | live updates (§8.5): the event bus and what a write changes; the event stream and the middleware that publishes researcher writes |
+| `server/src/shared/presence.ts`, `researcher/presence.ts` | presence (§8.5): who is at work in a study and where, in memory; the heartbeat route |
 | `server/src/shared/bodyLimit.ts`, `rateLimit.ts`, `clientAddress.ts`, `requestLog.ts` | body sizes per route, rate limits, whose address a request is from, the request log and request ids |
 | `server/src/db/` | `schema/`, `index.ts` (open and migrate), `sql.ts`, `locks.ts` (every lock: `advisoryLock`, `lockUnits`, `inTurn`, the migration lock) |
 | `server/src/shared/annotations.ts` | writing a unit's answers with the codings they finish (`putAnnotation`); `insertCodings` (codings in batches) |

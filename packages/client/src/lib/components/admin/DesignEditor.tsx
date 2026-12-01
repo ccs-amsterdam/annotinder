@@ -40,6 +40,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { TreePanel } from "./designEditor/TreePanel";
+import { LiveUpdateBanner } from "./designEditor/LiveUpdateBanner";
+import { useStudyPresence } from "../../admin/presence";
 import { downloadFile } from "../../admin/download";
 import { ItemPanel, PreviewPanel } from "./designEditor/ItemPanel";
 import { CoderKindContext } from "./session/coderKind";
@@ -144,6 +146,8 @@ export function DesignEditor({
   const [view, setView] = useState<EditorView>("tree");
   const unitFieldsQuery = useUnitFieldsQuery(client);
   const studyName = useStudyQuery(client).data?.name;
+  const present = useStudyPresence(client.studyId);
+  const onDesignPage = useMemo(() => present.filter((p) => p.page === "Design"), [present]);
   // Warnings, not errors: units may still be uploaded after the design is written
   // (Fields the design doesn't declare are errors already, at the same items)
   const warnings = useMemo(
@@ -270,6 +274,8 @@ export function DesignEditor({
                 downloadFile(JSON.stringify(file, null, 2), "design.json", "application/json");
               }}
             />
+
+            <LiveUpdateBanner newer={draft.newer} onDismiss={draft.dismissNewer} alsoHere={onDesignPage} />
 
             {draft.saveError && <p className="text-sm text-destructive">{draft.saveError.message}</p>}
 

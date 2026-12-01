@@ -176,6 +176,15 @@ For design files and results:
   edits it keeps them, and saving asks what to do, as before. Scripts can
   follow a study too: `GET /api/study/<id>/events`
   (`docs/api/researcher.md`).
+- **Who else is active**: the study's header shows who else is at work in
+  the study and on which page ("Anna · Design"; the tooltip says since
+  when). Someone who stops typing and clicking for 90 seconds, or leaves,
+  is no longer shown.
+- **The design editor says when someone saved**: a colleague's newer save
+  shows at the top of the editor right away. With unsaved changes: "Anna
+  saved a newer version at 10:42. Your unsaved changes are kept; when you
+  save you choose whose to keep." Without: "Updated with Anna's changes
+  from 10:42". It also says who else is on the Design page.
 - **The deploy history** says who deployed each version, and how (the web,
   an API key, an AI assistant).
 - **Coders have names you can change** and a **pseudonym** ("fast blue

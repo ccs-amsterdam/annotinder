@@ -41,6 +41,7 @@ import {
   withConflict,
   withEdit,
   withNewer,
+  withoutNewer,
   withRedo,
   withSaved,
   withUndo,
@@ -94,7 +95,7 @@ export function useDesignDraft({
 }: UseDesignDraftOptions) {
   // The items, the items as last saved, the revision the edits are based on, undo steps (design/draft.ts)
   const [draft, setDraft] = useState(() => openDraft(startDraft(version, restore)));
-  const { items, saved, revision, history, conflict } = draft;
+  const { items, saved, revision, history, conflict, newer } = draft;
   const [selected, setSelected] = useState<string | null>(null);
   // Saved elsewhere since (a live update): shown, unless there are unsaved edits (draft.ts `withNewer`)
   const [shownVersion, setShownVersion] = useState(version);
@@ -102,6 +103,9 @@ export function useDesignDraft({
     setShownVersion(version);
     if (version) setDraft((d) => withNewer(d, version));
   }
+  // Unsaved edits that kept a newer version out are gone (undone, reverted): it is taken now
+  if (newer?.kept && version && !isDirty(draft) && withNewer(draft, version) !== draft)
+    setDraft((d) => withNewer(d, version));
 
   const createDesignVersion = useCreateDesignVersionMutation(client);
   const updateDesignVersion = useUpdateDesignVersionMutation(client);
@@ -300,6 +304,9 @@ export function useDesignDraft({
     canRedo: history.future.length > 0,
     conflict,
     dismissConflict: () => setDraft((d) => withConflict(d, null)),
+    /** A newer saved version arrived meanwhile (a live update): taken over, or kept out by unsaved edits. */
+    newer,
+    dismissNewer: () => setDraft(withoutNewer),
     saving: createDesignVersion.isPending || updateDesignVersion.isPending,
     saveError: conflict ? null : (createDesignVersion.error ?? updateDesignVersion.error),
     select: setSelected,

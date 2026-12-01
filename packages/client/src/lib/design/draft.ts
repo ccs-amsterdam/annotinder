@@ -89,15 +89,29 @@ function conflictWith(draft: DesignVersionMeta): DesignConflict {
   };
 }
 
+/**
+ * A newer saved version arrived while editing (a live update): who saved it
+ * and when. `kept`: the editor has unsaved edits and kept them (saving
+ * then asks whose to keep); else it took the newer version over.
+ */
+export interface NewerSave {
+  by: string | null;
+  at: Date;
+  revision: number;
+  kept: boolean;
+}
+
 /** The draft while it is edited: its items, what is saved, the undo steps, and a save someone else was ahead of. */
 export interface DraftState extends DraftStart {
   history: EditHistory<TopLevelItem[]>;
   /** A save was refused because someone else saved meanwhile: the editor asks what to do. */
   conflict: DesignConflict | null;
+  /** A newer saved version arrived meanwhile, until dismissed or saved over. */
+  newer: NewerSave | null;
 }
 
 export function openDraft(start: DraftStart): DraftState {
-  return { ...start, history: emptyHistory(), conflict: null };
+  return { ...start, history: emptyHistory(), conflict: null, newer: null };
 }
 
 /** An edit: the items replaced, which is an undo step (editHistory.ts: edits close in time are one). */
@@ -117,7 +131,7 @@ export function withRedo(draft: DraftState): DraftState {
 
 /** The draft after `sent` was saved as `result`: edits made while it was saving stay unsaved. */
 export function withSaved(draft: DraftState, sent: TopLevelItem[], result: { revision: number }): DraftState {
-  return { ...draft, saved: sent, revision: result.revision, conflict: null };
+  return { ...draft, saved: sent, revision: result.revision, conflict: null, newer: null };
 }
 
 /**
@@ -125,11 +139,22 @@ export function withSaved(draft: DraftState, sent: TopLevelItem[], result: { rev
  * save shown by a live update): the editor takes it over if it has no
  * unsaved edits (items keep their keys: the selection stays), without the
  * undo steps. With edits it keeps them; saving then finds the conflict.
+ * Either way `newer` says so. A version just like the draft (e.g. this
+ * editor's own save, arriving first) is no news.
  */
 export function withNewer(draft: DraftState, version: DesignVersion): DraftState {
-  if (draft.revision === undefined || version.revision <= draft.revision || isDirty(draft)) return draft;
+  if (draft.revision === undefined || version.revision <= draft.revision) return draft;
   const items = ensureKeys(carryKeys(designItems(version) as TopLevelItem[], draft.items));
-  return openDraft({ items, saved: items, revision: version.revision });
+  if (!isDirty({ items, saved: draft.items }))
+    return { ...draft, saved: draft.items, revision: version.revision, newer: null };
+  const newer = { by: version.updatedBy, at: version.updated, revision: version.revision, kept: isDirty(draft) };
+  if (!newer.kept) return { ...openDraft({ items, saved: items, revision: version.revision }), newer };
+  return draft.newer?.revision === version.revision ? draft : { ...draft, newer };
+}
+
+/** The notice of a newer version dismissed. */
+export function withoutNewer(draft: DraftState): DraftState {
+  return draft.newer ? { ...draft, newer: null } : draft;
 }
 
 export function withConflict(draft: DraftState, conflict: DesignConflict | null): DraftState {
