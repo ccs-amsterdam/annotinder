@@ -39,6 +39,8 @@ test("a coder_set column makes the coder set; a link per coder; a coder codes th
   });
   await page.getByRole("button", { name: /Use column names/ }).click();
   await page.getByRole("button", { name: /Upload 3 units/ }).click();
+  // Done once the form closes: the units first, then each role column (s2's count can show before the test_set is in)
+  await expect(page.getByRole("button", { name: /^(Upload 3 units|Uploading)/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^s2 1$/ })).toBeVisible();
   const groups = await api<Groups>(request, "GET", `/study/${study.id}/sets`);
   expect(named(counts(groups, "coder_set")).sort()).toEqual([
