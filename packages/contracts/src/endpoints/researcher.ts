@@ -27,6 +27,7 @@ import {
   CoderUnitsSchema,
 } from "../coder.js";
 import { StudyOverviewSchema } from "../overview.js";
+import { StudyEventSchema } from "../studyEvents.js";
 import {
   ResultsAgreementSchema,
   ResultsAnswersSchema,
@@ -347,6 +348,12 @@ export const researcherEndpoints = {
     response: LinkResponseSchema,
   },
   getOverview: { method: "GET", path: "/study/:studyId/overview", request: z.void(), response: StudyOverviewSchema },
+  /**
+   * Live updates (Server-Sent Events, `text/event-stream`): an event
+   * `changed` (`response`, as its data) whenever something in the study
+   * changes, whoever changed it. Not JSON: read as a stream.
+   */
+  studyEvents: { method: "GET", path: "/study/:studyId/events", request: z.void(), response: StudyEventSchema },
 
   // Deploying a study: which design version coders get (docs/architecture.md).
   getDeployment: {

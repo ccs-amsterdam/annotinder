@@ -38,7 +38,7 @@ type Open = { dialog: "add" | "set" } | { dialog: "email" | "delete"; coder: Cod
 export function CodersPage({ client }: { client: ResearcherApi }) {
   const who = useWhoCodes(client);
   const kind = who?.kind;
-  const codersQuery = useCodersQuery(client, { poll: true });
+  const codersQuery = useCodersQuery(client);
   const all = codersQuery.data?.coders ?? [];
   const groups = useSetGroupsQuery(client).data ?? [];
   const [open, setOpen] = useState<Open>(null);

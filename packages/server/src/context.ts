@@ -7,6 +7,7 @@ import type { FileStore } from "./shared/files.js";
 import type { RateLimiter } from "./shared/rateLimit.js";
 import type { LoginLimits } from "./shared/sessions.js";
 import type { SessionTokens } from "./shared/sessionTokens.js";
+import type { StudyEvents } from "./shared/studyEvents.js";
 
 /** What every endpoint gets (built in app.ts). */
 export interface Server {
@@ -48,6 +49,8 @@ export interface Server {
   insecure: { disable2fa: boolean; disableEmailVerification: boolean };
   /** Counts requests against the rate limits (shared/rateLimit.ts); null: no limits (`ANNOTINDER_RATE_LIMITS=off`, tests). */
   rateLimiter: RateLimiter | null;
+  /** What changed in which study, for the researcher pages' live updates (shared/studyEvents.ts). */
+  studyEvents: StudyEvents;
 }
 
 /** Hono context variables, set by the auth middleware. */

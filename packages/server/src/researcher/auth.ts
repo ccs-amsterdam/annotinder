@@ -157,6 +157,18 @@ async function roleIn(server: Server, researcher: Researcher, studyId: number): 
   return ROLE_RANK[row.role] < ROLE_RANK[researcher.devRole] ? null : researcher.devRole;
 }
 
+/**
+ * Whether the request's credentials still give a role in the study: for a
+ * request that lasts (the event stream, researcher/events.ts), asked again
+ * now and then. Not counted against the rate limit, and no activity of a
+ * session (only as a GET is).
+ */
+export async function stillStudyUser(server: Server, c: Context, studyId: number): Promise<boolean> {
+  const researcher = await authenticate(c, server);
+  if (!researcher || (await server.db.$count(studies, eq(studies.id, studyId))) === 0) return false;
+  return (await roleIn(server, researcher, studyId)) !== null;
+}
+
 /** Until when a researcher may do sensitive actions without logging in again; null: not now (docs/security.md "Step-up"). */
 export function freshUntil(server: Server, researcher: Researcher): Date | null {
   if (researcher.via === "dev") return new Date(Date.now() + server.loginLimits.stepUpIdle * 1000);

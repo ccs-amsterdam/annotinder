@@ -2,6 +2,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type InvalidateQueryFilters,
   type QueryClient,
   type UseMutationResult,
   type UseQueryResult,
@@ -45,6 +46,7 @@ import type {
   SetGroupResponse,
   SetGroupWrite,
   LoginSession,
+  StudyTopic,
 } from "@annotinder/contracts";
 import { ResearcherApiError, type ResearcherApi } from "../api/httpResearcherApi";
 import { whoCodes, type WhoCodes } from "./whoCodes";
@@ -79,6 +81,52 @@ const keys = {
   results: (studyId: number | undefined, view: string) =>
     ["admin", "study", studyId ?? "current", "results", view] as const,
 };
+
+/**
+ * What each live update's topic (contracts `StudyTopic`, admin/studyEvents.ts)
+ * refreshes: the queries that show it. The Results page's views are only
+ * marked stale (its Refresh asks again; they are costly to compute).
+ */
+function topicQueries(studyId: number | undefined): Record<StudyTopic, InvalidateQueryFilters[]> {
+  const study = keys.study(studyId);
+  const sessions = [{ queryKey: keys.sessions(studyId) }, { queryKey: keys.overview(studyId) }];
+  return {
+    study: [{ queryKey: study, exact: true }, { queryKey: keys.studies }, { queryKey: [...study, "users"] }],
+    design: [
+      { queryKey: keys.designVersions(studyId) },
+      { queryKey: [...study, "designVersion"] },
+      { queryKey: keys.pending(studyId) },
+      { queryKey: keys.unitFields(studyId) },
+    ],
+    units: [
+      { queryKey: keys.units(studyId) },
+      { queryKey: keys.sets(studyId) },
+      { queryKey: keys.coders(studyId) },
+      { queryKey: keys.pending(studyId) },
+      { queryKey: keys.overview(studyId) },
+    ],
+    coders: [{ queryKey: keys.coders(studyId) }, ...sessions],
+    links: [{ queryKey: keys.links(studyId) }],
+    deployment: [{ queryKey: keys.deployment(studyId) }, { queryKey: keys.overview(studyId) }],
+    // Coders at work: their progress, the links' uses, the counts
+    results: [
+      ...sessions,
+      { queryKey: keys.coders(studyId) },
+      { queryKey: keys.links(studyId) },
+      { queryKey: [...study, "results"], refetchType: "none" },
+    ],
+  };
+}
+
+/** Refreshes what shows these topics of the study (a live update). */
+export async function invalidateStudyTopics(
+  queryClient: QueryClient,
+  studyId: number | undefined,
+  topics: readonly StudyTopic[],
+): Promise<void> {
+  const queries = topicQueries(studyId);
+  await Promise.all(topics.flatMap((topic) => queries[topic].map((filters) => queryClient.invalidateQueries(filters))));
+}
 
 export function useStudiesQuery(client: ResearcherApi): UseQueryResult<StudyResponse[]> {
   return useQuery({ queryKey: keys.studies, queryFn: () => client.listStudies() });
@@ -325,29 +373,17 @@ export function useDeleteSetGroupMutation(client: ResearcherApi): UseMutationRes
   return useSetGroupMutation(client, (group: string) => client.deleteSetGroup(group));
 }
 
-/** The coder sessions with their progress; kept up to date (every 10 seconds) unless `poll` is false. */
+/** The coder sessions with their progress (kept up to date by live updates, admin/studyEvents.ts). */
 export function useSessionsQuery(
   client: ResearcherApi,
-  { enabled = true, poll = true }: { enabled?: boolean; poll?: boolean } = {},
+  { enabled = true }: { enabled?: boolean } = {},
 ): UseQueryResult<CoderProgress[]> {
-  return useQuery({
-    queryKey: keys.sessions(client.studyId),
-    queryFn: () => client.listSessions(),
-    refetchInterval: poll ? 10_000 : false,
-    enabled,
-  });
+  return useQuery({ queryKey: keys.sessions(client.studyId), queryFn: () => client.listSessions(), enabled });
 }
 
-/** The study's coders with their units, and the units no expert coder has; `poll`: kept up to date (every 10 seconds). */
-export function useCodersQuery(
-  client: ResearcherApi,
-  { poll = false }: { poll?: boolean } = {},
-): UseQueryResult<CoderList> {
-  return useQuery({
-    queryKey: keys.coders(client.studyId),
-    queryFn: () => client.listCoders(),
-    refetchInterval: poll ? 10_000 : false,
-  });
+/** The study's coders with their units, and the units no expert coder has. */
+export function useCodersQuery(client: ResearcherApi): UseQueryResult<CoderList> {
+  return useQuery({ queryKey: keys.coders(client.studyId), queryFn: () => client.listCoders() });
 }
 
 /** Making expert coders and changing a coder's email address; both refresh the coders. */
@@ -382,7 +418,7 @@ export function useCoderDeletionMutations(client: ResearcherApi) {
 }
 
 export function useLinksQuery(client: ResearcherApi): UseQueryResult<LinkResponse[]> {
-  return useQuery({ queryKey: keys.links(client.studyId), queryFn: () => client.listLinks(), refetchInterval: 30_000 });
+  return useQuery({ queryKey: keys.links(client.studyId), queryFn: () => client.listLinks() });
 }
 
 /** Change, revoke or renew a link; each refreshes the link list. */
@@ -407,11 +443,7 @@ export function useRenewLinkSecretMutation(client: ResearcherApi) {
 }
 
 export function useOverviewQuery(client: ResearcherApi): UseQueryResult<StudyOverview> {
-  return useQuery({
-    queryKey: keys.overview(client.studyId),
-    queryFn: () => client.getOverview(),
-    refetchInterval: 30_000,
-  });
+  return useQuery({ queryKey: keys.overview(client.studyId), queryFn: () => client.getOverview() });
 }
 
 /** What deploying the drafts would change (docs/architecture.md §8.4). */

@@ -202,6 +202,14 @@ What AnnoTinder needs from any proxy:
 - **No access log with query strings**: coder links carry their secret in
   `?link=...`, next to panel ids. Caddy writes no access log unless you ask
   for one.
+- **Streams passed on as they come**: a study's pages keep a request open
+  for live updates (`GET /api/study/<id>/events`, Server-Sent Events), with
+  a keep-alive comment every 25 seconds. The proxy must not buffer it nor
+  close it sooner than after a minute idle. Caddy streams it as is; nginx
+  holds answers back unless told not to (the server sends
+  `X-Accel-Buffering: no`, which nginx follows) and closes after
+  `proxy_read_timeout` (60 s by default: enough). Without it the pages still
+  work; they only update when reloaded.
 
 Caddy sets the first three by itself; other proxies need them spelled out.
 
@@ -736,6 +744,7 @@ Leave on: the default DDoS protection, the free managed WAF rules (but see
 | Size of one request | **100 MB** (Business: 200 MB) | 256 MB for a units upload, a study import and a study from a recipe; 4 MB for the rest of the researcher API, 2 MB for coders, 1 MB for admin, 64 KB for everything else (`shared/bodyLimit.ts`) | An upload or study import between 100 and 256 MB works without Cloudflare and fails behind it (413). Split the upload |
 | Time until the server starts answering | **100 to 120 seconds** (only Enterprise can raise it), then error 524 | None | Affected: making the results download, exporting or importing a study, a very large upload or deploy (the exports are built completely before the answer starts). Fine for ordinary studies; measure with your largest one |
 | Size of a download | No limit for answers that aren't cached | None | Results downloads of any size pass |
+| An open connection without data | **100 seconds**, then closed | A keep-alive comment every 25 seconds on the live updates' stream | Live updates pass. Cloudflare doesn't buffer `text/event-stream` |
 
 ### 8. Attacks, WAF and rate limiting
 

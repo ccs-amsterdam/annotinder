@@ -1,0 +1,146 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { StudyResponseSchema, type StudyEvent } from "@annotinder/contracts";
+import type { Db } from "../db/index.js";
+import { createApp, type AppOptions } from "../app.js";
+import { createApiKey, ensureUser, setServerRole } from "../shared/accounts.js";
+import { createSession, deleteSession } from "../shared/sessions.js";
+import { SESSION_COOKIE } from "../researcher/login.js";
+import { MAX_STREAMS_PER_USER } from "../researcher/events.js";
+import { StudyEvents, changedTopics } from "../shared/studyEvents.js";
+import { emptyDb } from "./testDb.js";
+import { events, reading } from "./eventStream.js";
+
+// Live updates: the study event bus, and `GET /study/:studyId/events`.
+
+describe("the study event bus", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("tells a study's listeners, and only them, until they unsubscribe", () => {
+    const events = new StudyEvents();
+    const one: StudyEvent[] = [];
+    const two: StudyEvent[] = [];
+    const stop = events.subscribe(1, (e) => one.push(e));
+    events.subscribe(2, (e) => two.push(e));
+    events.publish(1, ["design"], "key");
+    events.publish(1, []);
+    stop();
+    events.publish(1, ["units"]);
+    expect(one).toEqual([{ type: "changed", what: ["design"], by: { via: "key" } }]);
+    expect(two).toEqual([]);
+  });
+
+  it("makes many coders' changes one results event per interval, and none while nobody listens", () => {
+    vi.useFakeTimers();
+    const events = new StudyEvents({ coderActivityMs: 5000, keepAliveMs: 25_000 });
+    events.coderActivity(1);
+    const seen: StudyEvent[] = [];
+    events.subscribe(1, (e) => seen.push(e));
+    vi.advanceTimersByTime(10_000);
+    expect(seen).toEqual([]);
+    for (let i = 0; i < 20; i++) events.coderActivity(1);
+    vi.advanceTimersByTime(4999);
+    expect(seen).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(seen).toEqual([{ type: "changed", what: ["results"], by: { via: "coder" } }]);
+    events.coderActivity(1);
+    vi.advanceTimersByTime(5000);
+    expect(seen).toHaveLength(2);
+  });
+
+  it("knows what a write changes from its path", () => {
+    expect(changedTopics("")).toEqual(["study"]);
+    expect(changedTopics("/users")).toEqual(["study"]);
+    expect(changedTopics("/design/4")).toEqual(["design"]);
+    expect(changedTopics("/units/fields")).toEqual(["units", "design"]);
+    expect(changedTopics("/links/3/revoke")).toEqual(["links"]);
+    expect(changedTopics("/deployment/preview")).toEqual([]);
+    expect(changedTopics("/deployment")).toContain("links");
+    // Unknown: everything
+    expect(changedTopics("/something-new")).toHaveLength(7);
+  });
+});
+
+let db: Db;
+let app: ReturnType<typeof createApp>;
+const dev = { "content-type": "application/json", "x-dev-role": "ADMIN", "x-dev-email": "r@uni.nl" };
+
+function start(options: Partial<AppOptions> = {}) {
+  app = createApp(db, { devMode: true, secret: "test-secret", ...options });
+}
+
+beforeEach(async () => {
+  db = await emptyDb();
+  start();
+});
+
+async function newStudy(name: string, headers: Record<string, string> = dev): Promise<number> {
+  const res = await app.request("/api/study", { method: "POST", headers, body: JSON.stringify({ name }) });
+  return StudyResponseSchema.parse(await res.json()).id;
+}
+
+const rename = (id: number, name: string, headers: Record<string, string> = dev) =>
+  app.request(`/api/study/${id}`, { method: "PUT", headers, body: JSON.stringify({ name }) });
+
+async function follow(studyId: number, headers: Record<string, string> = dev) {
+  const res = await app.request(`/api/study/${studyId}/events`, { headers });
+  expect(res.status).toBe(200);
+  expect(res.headers.get("content-type")).toContain("text/event-stream");
+  expect(res.headers.get("x-accel-buffering")).toBe("no");
+  expect(res.headers.get("content-encoding")).toBeNull();
+  const stream = reading(res);
+  expect(await stream.until((t) => t.includes("retry: "))).toBe(true);
+  return stream;
+}
+
+describe("GET /study/:studyId/events", () => {
+  it("streams what changed in the study after a write, not another study's changes, nor reads", async () => {
+    const id = await newStudy("Mine");
+    const other = await newStudy("Other");
+    const stream = await follow(id);
+
+    expect((await rename(other, "Other 2")).status).toBe(200);
+    await app.request(`/api/study/${id}`, { headers: dev });
+    expect((await rename(id, "Mine 2")).status).toBe(200);
+    expect(await stream.until((t) => events(t).length > 0)).toBe(true);
+    expect(events(stream.text)).toEqual([{ type: "changed", what: ["study"], by: { via: "web" } }]);
+    // A refused write changes nothing
+    expect((await app.request(`/api/study/${id}/design/999`, { method: "DELETE", headers: dev })).status).toBe(404);
+    await app.request(`/api/study/${id}/links/1/revoke`, { method: "POST", headers: dev });
+    expect(await stream.until((t) => events(t).length > 1, 200)).toBe(false);
+    await stream.close();
+  });
+
+  it("is refused without a role in the study, and without credentials", async () => {
+    const id = await newStudy("Mine");
+    const someone = await ensureUser(db, "someone@else.nl");
+    await setServerRole(db, someone.id, "researcher");
+    const stranger = { authorization: `Bearer ${(await createApiKey(db, someone.id, "script")).key}` };
+    expect((await app.request(`/api/study/${id}/events`, { headers: stranger })).status).toBe(404);
+    expect((await app.request(`/api/study/${id}/events`)).status).toBe(401);
+  });
+
+  it("sends a keep-alive comment, and ends once the login session ended", async () => {
+    start({ devMode: false, studyEvents: { keepAliveMs: 50 } });
+    const user = await ensureUser(db, "r@uni.nl");
+    await setServerRole(db, user.id, "researcher");
+    const key = await createSession(db, user.id, { mfa: true, authTime: new Date(), issuer: "https://idp.test" });
+    const web = { "content-type": "application/json", "x-annotinder": "1", cookie: `${SESSION_COOKIE}=${key}` };
+    const stream = await follow(await newStudy("Mine", web), web);
+
+    expect(await stream.until((t) => t.includes(": keep-alive\n\n"))).toBe(true);
+    await deleteSession(db, key);
+    await stream.until(() => false, 300);
+    expect(stream.ended).toBe(true);
+  });
+
+  it(`allows a user ${MAX_STREAMS_PER_USER} streams at once`, async () => {
+    const id = await newStudy("Mine");
+    const streams = await Promise.all(Array.from({ length: MAX_STREAMS_PER_USER }, () => follow(id)));
+    const refused = await app.request(`/api/study/${id}/events`, { headers: dev });
+    expect(refused.status).toBe(429);
+    await streams[0]!.close();
+    await new Promise((r) => setTimeout(r, 20));
+    const again = await follow(id);
+    for (const stream of [...streams.slice(1), again]) await stream.close();
+  });
+});

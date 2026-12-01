@@ -46,6 +46,8 @@ export function adminStudies(server: Server): Hono<Env> {
       `#${id} ${study.name}`,
       update,
     );
+    // Its pages, open elsewhere, show the new owner or the suspension
+    server.studyEvents.publish(id, ["study"], "web");
     const [updated] = await selectStudies(db).where(eq(studies.id, id));
     return c.json(updated!);
   });

@@ -110,13 +110,13 @@ export interface SignInOffer {
  * `signInOffer`: what the session says about signing in, read when asked
  * (`GET /session`). A coder id that has a session elsewhere (409
  * `coder_has_session`) is told whether signing in here is offered
- * (`canLogIn`).
+ * (`canLogIn`). `newSession`: this request started the session.
  */
 export async function resolveRequestCoder(
   server: Server,
   c: Context,
   runtime: DeploymentRuntime,
-): Promise<ResolvedCoder & { signInOffer: () => Promise<SignInOffer> }> {
+): Promise<ResolvedCoder & { signInOffer: () => Promise<SignInOffer>; newSession: boolean }> {
   const deploymentId = c.req.param("deployment")!;
   const linkSecret = c.req.header("x-link-secret");
   const urlParams = urlParamsOf(c);
@@ -130,6 +130,7 @@ export async function resolveRequestCoder(
   const signIn = optionalSignIn(server, runtime);
   // The coder chose to sign in: counts only where their study's coders may
   const useLogin = c.req.header("x-use-login") === "1" && (await signIn());
+  let newSession = false;
   const resolved = await resolve({
     coderKey: key,
     linkSecret,
@@ -142,14 +143,17 @@ export async function resolveRequestCoder(
     // session to its email once, or to find the email's session on a new device.
     login: loginOf(server, c),
     useLogin,
-    beforeNewSession: () => countNewSession(server, c),
+    beforeNewSession: () => {
+      newSession = true;
+      return countNewSession(server, c);
+    },
     // A login that counts links a session started on this study's link to its email, once.
     linkable: ownLink,
     pickedName: pickedName(c.req.header("x-coder-name")),
   });
   // Only once the coder was accepted (a link may be invalid or used up).
   if (device !== existingDevice) writeDevice(c, device);
-  return { ...resolved, signInOffer };
+  return { ...resolved, signInOffer, newSession };
 
   /** `canLogIn`: the request has the study's link, which offers a login the session hasn't used. */
   async function signInOffer(): Promise<SignInOffer> {

@@ -19,6 +19,7 @@ import { deploymentPreview } from "./researcher/deployment.preview.js";
 import { deploymentStatus } from "./researcher/deployment.status.js";
 import { designVersion } from "./researcher/design.$id.js";
 import { designVersions } from "./researcher/design.js";
+import { events, publishStudyChanges } from "./researcher/events.js";
 import { examples } from "./researcher/examples.js";
 import { links } from "./researcher/links.js";
 import { login } from "./researcher/login.js";
@@ -46,6 +47,7 @@ import { DEFAULT_RATE_LIMITS, RateLimiter, rateLimit, type RateLimits } from "./
 import { securityHeaders } from "./shared/securityHeaders.js";
 import { DEFAULT_LOGIN_LIMITS, type LoginLimits } from "./shared/sessions.js";
 import { DEFAULT_SESSION_CHECK, SessionTokens } from "./shared/sessionTokens.js";
+import { DEFAULT_STUDY_EVENTS, StudyEvents, type StudyEventsOptions } from "./shared/studyEvents.js";
 import { CLIENT_VERSION } from "./version.js";
 
 export interface AppOptions {
@@ -101,6 +103,8 @@ export interface AppOptions {
   info?: ServerOperatorInfo;
   /** Writes a line per API request (shared/requestLog.ts); absent: no request log (tests). The server logs to the console. */
   log?: (line: string) => void;
+  /** Tests: how often coders' activity is an event, and the event stream's keep-alive (shared/studyEvents.ts). */
+  studyEvents?: Partial<StudyEventsOptions>;
 }
 
 /**
@@ -147,6 +151,7 @@ function buildServer(db: Db, options: AppOptions): Server {
     rateLimiter: options.rateLimits
       ? new RateLimiter(db, { ...DEFAULT_RATE_LIMITS, ...options.rateLimits }, options.trustProxy ?? "none")
       : null,
+    studyEvents: new StudyEvents({ ...DEFAULT_STUDY_EVENTS, ...options.studyEvents }),
   };
 }
 
@@ -266,6 +271,8 @@ function researcherRoutes(api: Hono<Env>, server: Server): void {
   // CORS, so a client on another origin (e.g. the Vite dev server) can call it.
   // Cookies are same-origin only: CORS here is for API keys.
   for (const path of ["/study", "/study/*", "/me", "/me/*", "/admin/*"]) api.use(path, cors());
+  // Live updates: a write to a study tells who has it open (researcher/events.ts)
+  api.use("/study/*", publishStudyChanges(server));
   // Order matters: units/fields and units/page before units/:id.
   for (const routes of [
     login,
@@ -292,6 +299,7 @@ function researcherRoutes(api: Hono<Env>, server: Server): void {
     annotationsReset,
     annotations,
     results,
+    events,
   ])
     api.route("/", routes(server));
 }

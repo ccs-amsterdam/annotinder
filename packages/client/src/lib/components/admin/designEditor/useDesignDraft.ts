@@ -40,6 +40,7 @@ import {
   startDraft,
   withConflict,
   withEdit,
+  withNewer,
   withRedo,
   withSaved,
   withUndo,
@@ -95,6 +96,12 @@ export function useDesignDraft({
   const [draft, setDraft] = useState(() => openDraft(startDraft(version, restore)));
   const { items, saved, revision, history, conflict } = draft;
   const [selected, setSelected] = useState<string | null>(null);
+  // Saved elsewhere since (a live update): shown, unless there are unsaved edits (draft.ts `withNewer`)
+  const [shownVersion, setShownVersion] = useState(version);
+  if (version !== shownVersion) {
+    setShownVersion(version);
+    if (version) setDraft((d) => withNewer(d, version));
+  }
 
   const createDesignVersion = useCreateDesignVersionMutation(client);
   const updateDesignVersion = useUpdateDesignVersionMutation(client);
