@@ -37,6 +37,7 @@ export function CoderChecklist({
           <label key={c.coder} className="flex items-center gap-2 text-xs">
             <input
               type="checkbox"
+              aria-label={coderLabel(c)}
               checked={selected.includes(c.coder)}
               onChange={(e) => toggle(c.coder, e.target.checked)}
             />

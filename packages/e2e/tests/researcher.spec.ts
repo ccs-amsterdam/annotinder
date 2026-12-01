@@ -6,10 +6,19 @@ import { answers, api, createStudy, fromExample, list, question } from "./helper
 
 // The researcher UI, in a real browser (development login).
 
-async function downloadZip(page: Page, format: "CSV" | "Excel (.xlsx)" = "CSV"): Promise<Record<string, string>> {
+async function downloadZip(
+  page: Page,
+  format: "CSV" | "Excel (.xlsx)" = "CSV",
+  chooseNames = false,
+): Promise<Record<string, string>> {
   await page.getByRole("button", { name: "Results", exact: true }).click();
   await page.getByRole("tab", { name: "Download" }).click();
   await page.getByLabel(format).check();
+  if (chooseNames) {
+    // The coders' names: the download waits for a choice (remembered for the next one)
+    await expect(page.getByRole("button", { name: "Download", exact: true })).toBeDisabled();
+    await page.getByRole("radiogroup", { name: "Name" }).getByLabel("Include").check();
+  }
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.getByRole("button", { name: "Download", exact: true }).click(),
@@ -32,7 +41,7 @@ test("a study from an example: the dialog, the overview note, and its results in
   await page.getByRole("button", { name: "Create study" }).click();
   await expect(page.getByText(/Made from the example/)).toBeVisible();
 
-  const files = await downloadZip(page);
+  const files = await downloadZip(page, "CSV", true);
   for (const name of [
     "README.txt",
     "annotations.csv",
@@ -49,8 +58,12 @@ test("a study from an example: the dialog, the overview note, and its results in
   // 3 example coders, 10 units each
   expect(csvRows(files["annotations.csv"])).toHaveLength(1 + 30);
   expect(csvRows(files["sessions.csv"])).toHaveLength(1 + 3);
-  // The study's coders: anna, bob and carla (who haven't started), and the three example coders
-  expect(csvRows(files["coders.csv"])).toHaveLength(1 + 6);
+  // The study's coders: anna, bob and carla (who haven't started), and the three example coders, by id, with
+  // their names as chosen
+  const coders = csvRows(files["coders.csv"]);
+  expect(coders).toHaveLength(1 + 6);
+  expect(coders[0]).toBe("coder,kind,pseudonym,name,created");
+  expect(coders.some((row) => row.includes(",anna,"))).toBe(true);
 
   // For spreadsheets: one workbook, a sheet per table
   const workbook = await downloadZip(page, "Excel (.xlsx)");

@@ -6,7 +6,7 @@
 export function CoderName({ id, label }: { id: string; label: string }) {
   return (
     <span className="inline-flex items-baseline gap-1.5">
-      <span className="font-mono text-xs text-muted-foreground">{id}</span>
+      <span className="font-mono text-xs text-muted-foreground">{id}</span>{" "}
       {label !== id && <span className="font-medium">{label}</span>}
     </span>
   );

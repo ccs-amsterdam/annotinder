@@ -17,7 +17,7 @@ test("a practice question gives feedback when wrong, answered again until right;
   await createStudy(page, "Checked coders");
   await expect(page.getByRole("button", { name: "Overview" })).toBeVisible();
   const study = (await list<StudyResponse>(request, "/study")).find((j) => j.name === "Checked coders")!;
-  await addCoders(request, study.id, ["s1"]);
+  const ids = await addCoders(request, study.id, ["s1"]);
 
   // The design first: answer_ and feedback_ columns are for its questions
   const codebook = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
@@ -66,7 +66,7 @@ test("a practice question gives feedback when wrong, answered again until right;
 
   await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: codebook.id });
   const links = await list<{ secret: string; params: Record<string, string> }>(request, `/study/${study.id}/links`);
-  const s1 = links.find((l) => l.params.coder === "s1")!;
+  const s1 = links.find((l) => l.params.coder === ids.s1)!;
 
   const coder = await (await browser.newContext()).newPage();
   await coder.goto(`/code/${study.publicId}?link=${s1.secret}`);

@@ -195,11 +195,11 @@ test("on a phone, a coder picks their name from the list", async ({ request, bro
       { externalId: "b1", data: { text: "Bob's text" } },
     ],
   });
-  await addCoders(request, study.id, ["anna", "bob"]);
+  const ids = await addCoders(request, study.id, ["anna", "bob"]);
   await api(request, "PUT", `/study/${study.id}/sets/coder_set`, {
     sets: [
-      { name: "anna", unitIds: [units[0].id] },
-      { name: "bob", unitIds: [units[1].id] },
+      { name: ids.anna, unitIds: [units[0].id] },
+      { name: ids.bob, unitIds: [units[1].id] },
     ],
   });
   const design = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
