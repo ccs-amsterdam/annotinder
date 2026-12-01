@@ -500,6 +500,8 @@ test("the Units page creates special sets: a part set anew (asking first), units
   await page.getByRole("button", { name: "Make the part set with 2 values" }).click();
   await expect(page.getByText("The part set exists (pre): overwrite it?")).toBeVisible();
   await page.getByRole("button", { name: "Overwrite" }).click();
+  // The panel closes once the saved sets are read again: wait for it, or its closing closes the next one
+  await expect(page.getByRole("button", { name: /^Make the part set/ })).toHaveCount(0);
   await expect
     .poll(async () => (await sets("part_set")).map((s) => [s.name, s.unitIds.length]).sort())
     .toEqual([
