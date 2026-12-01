@@ -1395,7 +1395,7 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
-          "default": 1
+          "default": 2
         },
         "items": {
           "name": "items",

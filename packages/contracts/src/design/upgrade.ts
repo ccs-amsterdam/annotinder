@@ -1,0 +1,127 @@
+import { DESIGN_FORMAT_VERSION } from "./format.js";
+import { selectsUnits } from "./assignment.js";
+import { forEachItem } from "./walk.js";
+
+// Designs of an earlier format in the current one (`DESIGN_FORMAT_VERSION`),
+// wherever a design comes in from outside: a design file, a recipe, the
+// design API. The database's own designs were converted by its migrations
+// (server migrations/0003_coder_ids.sql does what `upgradeFormat1` does).
+//
+// Format 1 (AnnoTinder 0.9) to 2, when coders got random ids:
+// - the participant id's URL parameter is `participantParam` (was
+//   `coderParam`); in a crowd's design `$session.coder` (then the id from
+//   the link) is `$session.participant_id`: `$session.coder` is now the
+//   coder's random id;
+// - `coder_name`, `participant_id`, `email` and `pseudonym` are built-in
+//   session values now: a URL parameter, or an experiment that selects
+//   units (its condition is a session value), with such a name gets
+//   `_param` after it, and the references to it follow. A renamed URL
+//   parameter keeps its key in links (`param`).
+
+/** Session names that became built in with format 2. */
+export const FORMAT_2_SESSION_NAMES: readonly string[] = ["coder_name", "participant_id", "email", "pseudonym"];
+
+/** A design as it comes in: its items and session, not validated yet. */
+export interface WrittenDesign {
+  items: unknown[];
+  session?: unknown;
+}
+
+/** A design of format `formatVersion` (left out: the current one) in the current format. */
+export function upgradeDesign<T extends WrittenDesign>(design: T, formatVersion = DESIGN_FORMAT_VERSION): T {
+  return formatVersion < 2 ? upgradeFormat1(design) : design;
+}
+
+/**
+ * A written design (`DesignWrite`, a recipe's design) in the current format,
+ * with `formatVersion` set to it: for a schema's `z.preprocess`. Anything
+ * that isn't such a design is left for the schema to refuse.
+ */
+export function upgradeWrittenDesign(raw: unknown): unknown {
+  const written = raw as { formatVersion?: unknown; items?: unknown } | null;
+  if (typeof written?.formatVersion !== "number" || written.formatVersion >= DESIGN_FORMAT_VERSION) return raw;
+  if (!Array.isArray(written.items)) return raw;
+  return { ...upgradeDesign(written as WrittenDesign, written.formatVersion), formatVersion: DESIGN_FORMAT_VERSION };
+}
+
+type Json = Record<string, unknown>;
+const isObject = (value: unknown): value is Json => !!value && typeof value === "object" && !Array.isArray(value);
+
+function upgradeFormat1<T extends WrittenDesign>(design: T): T {
+  const copy = JSON.parse(JSON.stringify(design)) as T;
+  const session = isObject(copy.session) ? copy.session : undefined;
+  const invite = isObject(session?.invite) ? session.invite : undefined;
+  if (invite && "coderParam" in invite) {
+    invite.participantParam = invite.coderParam;
+    delete invite.coderParam;
+  }
+  const sessionRenames = renameUrlParams(session);
+  const experimentRenames = renameExperiments(copy.items, sessionRenames);
+  for (const [from, to] of experimentRenames) sessionRenames.set(from, to);
+  const crowd = invite?.mode === "crowd";
+  const rewrite = (value: unknown) =>
+    JSON.parse(
+      JSON.stringify(value)
+        .replace(/\$session\.([A-Za-z0-9_]+)/g, (ref, name: string) =>
+          sessionRenames.has(name)
+            ? `$session.${sessionRenames.get(name)}`
+            : crowd && name === "coder"
+              ? "$session.participant_id"
+              : ref,
+        )
+        .replace(/\$var\.([A-Za-z0-9_]+)/g, (ref, name: string) =>
+          experimentRenames.has(name) ? `$var.${experimentRenames.get(name)}` : ref,
+        ),
+    ) as unknown;
+  return {
+    ...copy,
+    items: rewrite(copy.items) as unknown[],
+    ...(copy.session !== undefined ? { session: rewrite(copy.session) } : {}),
+  };
+}
+
+/** A free name for `name` taken by the format: `<name>_param` (more `_param` if that is taken too). */
+function freeName(name: string, taken: Set<string>): string {
+  let free = `${name}_param`;
+  while (taken.has(free)) free += "_param";
+  taken.add(free);
+  return free;
+}
+
+/** Renames the URL parameters with a name now built in (in place), keeping their key in links; old -> new. */
+function renameUrlParams(session: Json | undefined): Map<string, string> {
+  const renames = new Map<string, string>();
+  const params = Array.isArray(session?.urlParams) ? session.urlParams.filter(isObject) : [];
+  const taken = new Set(params.map((p) => p.name).filter((n): n is string => typeof n === "string"));
+  for (const param of params) {
+    const name = param.name;
+    if (typeof name !== "string" || !FORMAT_2_SESSION_NAMES.includes(name)) continue;
+    param.name = freeName(name, taken);
+    param.param ??= name;
+    renames.set(name, param.name as string);
+  }
+  return renames;
+}
+
+/**
+ * Renames experiments that select units with a name now built in (in
+ * place), and points experiments drawn from a renamed URL parameter at its
+ * new name; old -> new experiment names.
+ */
+function renameExperiments(items: unknown[], paramRenames: Map<string, string>): Map<string, string> {
+  const renames = new Map<string, string>();
+  const taken = new Set<string>(paramRenames.values());
+  forEachItem<Json>(items, (item) => {
+    if (typeof item.name === "string") taken.add(item.name);
+  });
+  forEachItem<Json>(items, (item) => {
+    const variable = isObject(item.variable) ? item.variable : undefined;
+    if (variable?.type === "experiment" && typeof variable.param === "string" && paramRenames.has(variable.param))
+      variable.param = paramRenames.get(variable.param);
+    if (!selectsUnits(item) || !FORMAT_2_SESSION_NAMES.includes(item.name)) return;
+    const name = renames.get(item.name) ?? freeName(item.name, taken);
+    renames.set(item.name, name);
+    item.name = name;
+  });
+  return renames;
+}

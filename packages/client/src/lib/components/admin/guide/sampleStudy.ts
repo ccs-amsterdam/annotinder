@@ -1,4 +1,5 @@
 import {
+  DESIGN_FORMAT_VERSION,
   firstInvite,
   type DesignVersion,
   type SetGroupResponse,
@@ -134,7 +135,7 @@ export function sampleDesign(): DesignVersion {
   return {
     id: DESIGN_ID,
     studyId: STUDY_ID,
-    formatVersion: 1,
+    formatVersion: DESIGN_FORMAT_VERSION,
     note: null,
     created: now,
     updated: now,

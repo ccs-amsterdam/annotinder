@@ -309,7 +309,7 @@ describe("study routes", () => {
 });
 
 describe("codebook routes", () => {
-  it("stores a design version's format: the current one unless given, never a newer one", async () => {
+  it("stores a design version's format: the current one, converting an older one; never a newer one", async () => {
     const study = await createStudy();
     const save = (method: string, path: string, body: object) =>
       app.request(`/api/study/${study.id}/design${path}`, {
@@ -320,7 +320,13 @@ describe("codebook routes", () => {
     const made = await json(await save("POST", "", {}));
     expect(made.formatVersion).toBe(DESIGN_FORMAT_VERSION);
     expect((await json(await save("PUT", `/${made.id}`, { note: "again" }))).formatVersion).toBe(DESIGN_FORMAT_VERSION);
-    expect((await json(await save("POST", "", { formatVersion: 1 }))).formatVersion).toBe(1);
+    // A design of AnnoTinder 0.9 (format 1) is converted (contracts design/upgrade.ts), also on PUT
+    const old = { formatVersion: 1, session: { invite: { mode: "crowd", coderParam: { param: "pid" } } } };
+    for (const saved of [await save("POST", "", old), await save("PUT", `/${made.id}`, old)])
+      expect(await json(saved)).toMatchObject({
+        formatVersion: DESIGN_FORMAT_VERSION,
+        session: { invite: { mode: "crowd", participantParam: { param: "pid" } } },
+      });
     const newer = { formatVersion: DESIGN_FORMAT_VERSION + 1 };
     expect((await save("POST", "", newer)).status).toBe(400);
     expect((await save("PUT", `/${made.id}`, newer)).status).toBe(400);

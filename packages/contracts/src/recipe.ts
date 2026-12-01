@@ -1,4 +1,5 @@
 import { WrittenDesignFormatSchema } from "./design/format.js";
+import { upgradeWrittenDesign } from "./design/upgrade.js";
 import { z } from "zod";
 import { DraftItemsSchema } from "./design/designVersion.js";
 import { PublicInfoSchema, SessionSpecSchema } from "./design/session.js";
@@ -7,6 +8,22 @@ import { StudyNameSchema } from "./study.js";
 import { RoleColumnSchema, SetNameSchema } from "./sets.js";
 import { UnitsSpecSchema } from "./unitFields.js";
 import { CoderEmailSchema, CoderNameSchema } from "./coder.js";
+
+/** A recipe's design: its first design version. */
+const RecipeDesignSchema = z.object({
+  /** The design format the items are in, as in a design file. Left out: the current one. */
+  formatVersion: WrittenDesignFormatSchema,
+  note: z.string().max(1000).optional(),
+  public: PublicInfoSchema.optional(),
+  session: SessionSpecSchema.optional(),
+  /**
+   * The unit fields, declared (types, descriptions), as in a design file. Fields the units have that aren't
+   * declared are added as with an upload; the units' values must fit.
+   * Without it, the fields are read from the units.
+   */
+  units: UnitsSpecSchema.optional(),
+  items: DraftItemsSchema,
+});
 
 /**
  * A recipe: everything a new study starts with, in one document
@@ -34,21 +51,15 @@ export const RecipeSchema = z.object({
       }),
     )
     .default([]),
-  /** The first design version: a draft, or deployed with `deploy` (then it must pass validation). */
-  design: z.object({
-    /** The design format the items are in, as in a design file. Left out: the current one. */
-    formatVersion: WrittenDesignFormatSchema,
-    note: z.string().max(1000).optional(),
-    public: PublicInfoSchema.optional(),
-    session: SessionSpecSchema.optional(),
-    /**
-     * The unit fields, declared (types, descriptions), as in a design file. Fields the units have that aren't
-     * declared are added as with an upload; the units' values must fit.
-     * Without it, the fields are read from the units.
-     */
-    units: UnitsSpecSchema.optional(),
-    items: DraftItemsSchema,
-  }),
+  /**
+   * The first design version: a draft, or deployed with `deploy` (then it
+   * must pass validation). A design of an older `formatVersion` is
+   * converted to the current one first (design/upgrade.ts).
+   */
+  design: z.preprocess<unknown, typeof RecipeDesignSchema, z.input<typeof RecipeDesignSchema>>(
+    upgradeWrittenDesign,
+    RecipeDesignSchema,
+  ),
   /** Deploy the design, so coders can start right away (examples). Default: a draft. */
   deploy: z.boolean().default(false),
 });

@@ -195,4 +195,102 @@ describe("migrations", () => {
     ).rejects.toThrow();
     await db.close();
   }, 30_000);
+
+  it("0003 renames URL parameters now built in, logs crowds' deleted participant ids, and marks designs format 2", async () => {
+    const db = await PGlite.create();
+    for (const tag of ["0000_init", "0001_seed", "0002_session_login_details"]) await migrate(db, tag);
+    const session = {
+      invite: { mode: "crowd" },
+      urlParams: [{ name: "email" }, { name: "pseudonym", param: "nick" }, { name: "channel" }],
+      end: { redirectUrl: "https://p.example/?m=$session.email&c=$session.coder" },
+    };
+    const items = [
+      { type: "question", name: "q", variable: { type: "confirm", question: "$session.email $session.emails" } },
+      { type: "experiment", name: "arm", variable: { type: "experiment", draw: "url_param", param: "email" } },
+    ];
+    await db.exec(`
+      INSERT INTO studies (name, public_id, coder_kind, redirect_urls) VALUES
+        ('crowd', 'aaaaaaaaaaaa', 'crowd', '{"done": "https://p.example/?m=$session.email"}'),
+        ('experts', 'bbbbbbbbbbbb', 'expert', '{}');
+      INSERT INTO design_versions (study_id, items, session) VALUES (1, '${JSON.stringify(items)}', '${JSON.stringify(session)}'),
+        (2, '[]', '{"invite": {"mode": "coders", "link": "per_coder"}}');
+      INSERT INTO links (study_id, label, secret) VALUES (1, 'l', 'x');
+      INSERT INTO coder_sessions (study_id, link_id, coder, session) VALUES
+        (1, 1, NULL, '{"email": "a@b.nl", "pseudonym": "Al", "channel": "mail"}');
+      INSERT INTO session_deletions (study_id, session_id, coder, answers) VALUES
+        (1, 10, 'P-7', 1), (1, 11, 'sha256:abc', 1), (1, 12, NULL, 1), (2, 13, 'anna', 1);
+    `);
+    await migrate(db, "0003_coder_ids");
+    const [design] = (
+      await db.query<{ items: unknown; session: unknown; format_version: number }>(
+        "SELECT items, session, format_version FROM design_versions WHERE study_id = 1",
+      )
+    ).rows;
+    expect(design!.session).toEqual({
+      invite: { mode: "crowd" },
+      urlParams: [
+        { name: "email_param", param: "email" },
+        { name: "pseudonym_param", param: "nick" },
+        { name: "channel" },
+      ],
+      end: { redirectUrl: "https://p.example/?m=$session.email_param&c=$session.participant_id" },
+    });
+    expect(design!.items).toEqual([
+      {
+        type: "question",
+        name: "q",
+        variable: { type: "confirm", question: "$session.email_param $session.emails" },
+      },
+      { type: "experiment", name: "arm", variable: { type: "experiment", draw: "url_param", param: "email_param" } },
+    ]);
+    expect(design!.format_version).toBe(2);
+    const [study] = (await db.query<{ redirect_urls: unknown }>("SELECT redirect_urls FROM studies WHERE id = 1")).rows;
+    expect(study!.redirect_urls).toEqual({ done: "https://p.example/?m=$session.email_param" });
+    const [values] = (
+      await db.query<{ session: Record<string, string> }>("SELECT session FROM coder_sessions WHERE study_id = 1")
+    ).rows;
+    expect(values!.session).toMatchObject({ email_param: "a@b.nl", pseudonym_param: "Al", channel: "mail" });
+    expect(values!.session).not.toHaveProperty("email");
+    // A crowd's deletion log: the coder was its participant id (not one kept as a hash); experts' are names
+    const deletions = (
+      await db.query<{ coder: string | null; participant_id: string | null }>(
+        "SELECT coder, participant_id FROM session_deletions ORDER BY session_id",
+      )
+    ).rows;
+    expect(deletions.map((d) => d.participant_id)).toEqual(["P-7", null, null, null]);
+    await db.close();
+  }, 30_000);
+
+  it("0006 marks expert coders' addresses confirmed where they signed in with them and the study requires it", async () => {
+    const db = await PGlite.create();
+    for (const tag of ["0000_init", "0001_seed", "0002_session_login_details", "0003_coder_ids"])
+      await migrate(db, tag);
+    for (const tag of ["0004_mcp_keys", "0005_deployed_by"]) await migrate(db, tag);
+    const login = '{"invite": {"mode": "coders", "link": "login"}}';
+    const perCoder = '{"invite": {"mode": "coders", "link": "per_coder"}}';
+    await db.exec(`
+      INSERT INTO studies (name, public_id, coder_kind) VALUES ('login', 'aaaaaaaaaaaa', 'expert'), ('links', 'bbbbbbbbbbbb', 'expert');
+      INSERT INTO design_versions (study_id, items, session) VALUES (1, '[]', '${login}'), (2, '[]', '${perCoder}');
+      INSERT INTO deployments (study_id, design_version_id, version, updated) VALUES (1, 1, 1, now()), (2, 2, 1, now());
+      INSERT INTO links (study_id, label, secret) VALUES (1, 'l', 'x'), (2, 'l', 'y');
+      INSERT INTO coders (study_id, coder, kind, name, email, pseudonym) VALUES
+        (1, 'anna0001', 'expert', 'Anna', 'anna@uni.nl', 'p1'), (1, 'bob00001', 'expert', 'Bob', 'bob@uni.nl', 'p2'),
+        (2, 'cleo0001', 'expert', 'Cleo', 'cleo@uni.nl', 'p3');
+      INSERT INTO coder_sessions (study_id, link_id, coder, email, created) VALUES
+        (1, 1, 'anna0001', 'Anna@Uni.nl', '2026-10-02'), (1, 1, 'anna0001', 'anna@uni.nl', '2026-10-01'),
+        (1, 1, 'bob00001', 'other@uni.nl', '2026-10-01'), (2, 2, 'cleo0001', 'cleo@uni.nl', '2026-10-01');
+    `);
+    await migrate(db, "0006_coder_email_verified");
+    const confirmed = (
+      await db.query<{ coder: string; at: Date | null }>(
+        "SELECT coder, email_verified_at AS at FROM coders ORDER BY coder",
+      )
+    ).rows;
+    expect(confirmed.map((c) => [c.coder, c.at && c.at.toISOString().slice(0, 10)])).toEqual([
+      ["anna0001", "2026-10-01"],
+      ["bob00001", null],
+      ["cleo0001", null],
+    ]);
+    await db.close();
+  }, 30_000);
 });

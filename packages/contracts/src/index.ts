@@ -31,6 +31,7 @@ export * from "./design/assignment.js";
 export * from "./design/validation.js";
 export * from "./design/answers.js";
 export * from "./design/designVersion.js";
+export * from "./design/upgrade.js";
 export * from "./design/jsonSchema.js";
 
 export * from "./unit.js";
