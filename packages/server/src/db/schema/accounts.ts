@@ -189,12 +189,12 @@ export const apiKeys = pgTable(
     label: text().notNull(),
     keyHash: text().notNull().unique("api_keys_key_hash_key"),
     prefix: text().notNull(),
-    /** Contracts `API_SCOPES`; keys from before scopes have all of them. */
+    /** Contracts `API_SCOPES`; keys from before scopes have all but `coders:details` (personal data: only when chosen). */
     scopes: text()
       .array()
       .$type<ApiScope[]>()
       .notNull()
-      .default(sql`ARRAY['studies:read', 'studies:write', 'studies:deploy', 'results:read', 'coders:details']::text[]`),
+      .default(sql`ARRAY['studies:read', 'studies:write', 'studies:deploy', 'results:read']::text[]`),
     /** NULL: until revoked. */
     expiresAt: timestamptz(),
     /** The assistant it was made for (OAuth); NULL for a key made by hand. */

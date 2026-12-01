@@ -167,9 +167,9 @@ function UserActions({
       <Button
         size="xs"
         variant="ghost"
-        onClick={() => confirm(`Withdraw the invitation of ${user.email}?`) && onWithdraw()}
+        onClick={() => confirm(`Remove ${user.email}? They haven't logged in yet.`) && onWithdraw()}
       >
-        <Trash2 className="h-3.5 w-3.5" /> Withdraw
+        <Trash2 className="h-3.5 w-3.5" /> Remove
       </Button>
     );
   const blockWarning = `Block ${user.email}? They are logged out, and can't log in or use API keys until unblocked.`;
@@ -190,8 +190,8 @@ function UserActions({
 }
 
 /**
- * Where a user's account stands (docs/accounts.md): invited and not logged
- * in yet (or too late: the invitation expired), roles the safeguards turned
+ * Where a user's account stands (docs/accounts.md): added and not logged
+ * in yet (or too late: not claimed within 3 months), roles the safeguards turned
  * off (restorable), no second factor at their latest login, and, while
  * moving to another login provider, not linked yet.
  */
@@ -203,16 +203,16 @@ function UserStatus({ user, migrating, onRestore }: { user: AdminUser; migrating
         (user.invitationExpired ? (
           <span
             className={`${badge} bg-destructive/10 text-destructive`}
-            title="Not claimed within 3 months: their roles won't apply at login, until restored"
+            title="Not logged in within 3 months of being added: their roles won't apply at login, until restored"
           >
-            invitation expired
+            not claimed in time
           </span>
         ) : (
           <span
             className={`${badge} bg-muted text-muted-foreground`}
-            title="Their first login with this (verified) email address claims the account"
+            title="Added, not logged in yet: their first login with this (verified) email address claims the account"
           >
-            invited
+            not logged in yet
           </span>
         ))}
       {migrating && user.registered && !user.linked && (
@@ -278,7 +278,7 @@ function AddUser({ server, plans }: { server: ServerApi; plans: Plan[] }) {
       <Input
         className="h-8 w-56 text-xs"
         type="email"
-        placeholder="Invite by email"
+        placeholder="Email address"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
       />
@@ -300,7 +300,7 @@ function AddUser({ server, plans }: { server: ServerApi; plans: Plan[] }) {
         ))}
       </select>
       <Button size="sm" type="submit" disabled={!email || add.isPending}>
-        <Plus className="h-3.5 w-3.5" /> Invite
+        <Plus className="h-3.5 w-3.5" /> Add user
       </Button>
       <ErrorLine error={add.error} />
     </form>

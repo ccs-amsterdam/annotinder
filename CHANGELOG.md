@@ -95,8 +95,8 @@ For API and script users:
   `results:read`, `coders:details`; `docs/api/researcher.md` "Scopes").
   Coders' names, email addresses and participant ids need
   `coders:details`, a preview `results:read`, and setting a study's
-  `redirectUrls` `studies:deploy`. Existing keys get every scope and no
-  expiry.
+  `redirectUrls` `studies:deploy`. Existing keys get every scope but
+  `coders:details`, and no expiry.
 - **Access is managed in the web client only**: changing a study's users
   (`PUT /study/:id/users`, also READ and WRITE), listing one's keys (`GET
   /me/keys`) and asking to become a researcher answer an API key 403

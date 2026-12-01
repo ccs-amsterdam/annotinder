@@ -29,7 +29,7 @@ const command = positionals[0];
 if (!["create", "list", "revoke"].includes(command ?? "") || !values.email) {
   console.error(
     "Usage: keys create|list|revoke --email <email> [--label <label>] [--id <key id>] [--role user|researcher|admin]\n" +
-      `  create: [--scopes <${API_SCOPES.join(",")}> (default: all)] [--expires-days <days> (default: never)]`,
+      `  create: [--scopes <${API_SCOPES.join(",")}> (default: all but coders:details)] [--expires-days <days> (default: never)]`,
   );
   process.exit(1);
 }

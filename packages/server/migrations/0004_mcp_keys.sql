@@ -27,7 +27,7 @@ CREATE TABLE "oauth_requests" (
 	CONSTRAINT "oauth_requests_code_hash_key" UNIQUE("code_hash")
 );
 --> statement-breakpoint
-ALTER TABLE "api_keys" ADD COLUMN "scopes" text[] DEFAULT ARRAY['studies:read', 'studies:write', 'studies:deploy', 'results:read', 'coders:details']::text[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "api_keys" ADD COLUMN "scopes" text[] DEFAULT ARRAY['studies:read', 'studies:write', 'studies:deploy', 'results:read']::text[] NOT NULL;--> statement-breakpoint
 ALTER TABLE "api_keys" ADD COLUMN "expires_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "api_keys" ADD COLUMN "client_id" text;--> statement-breakpoint
 ALTER TABLE "oauth_requests" ADD CONSTRAINT "oauth_requests_client_id_oauth_clients_client_id_fk" FOREIGN KEY ("client_id") REFERENCES "public"."oauth_clients"("client_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

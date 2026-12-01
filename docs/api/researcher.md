@@ -38,7 +38,7 @@ exist; 403 is for a role that is too low.
 
 **Scopes.** An API key does at most what its scopes allow, on top of the
 user's roles (403 `insufficient_scope` otherwise; sessions have every
-scope). Keys made before scopes existed have all five.
+scope). Keys made before scopes existed have all but `coders:details`: personal data only for a key it was chosen for.
 
 | Scope | Gives |
 | --- | --- |

@@ -57,7 +57,7 @@ export function TeamSettings({ client }: { client: ResearcherApi }) {
                     className="ml-1.5 text-xs text-muted-foreground"
                     title="Not logged in yet: their first login with this email address gives them access"
                   >
-                    invited
+                    not logged in yet
                   </span>
                 )}
                 {u.disabled && (
@@ -65,11 +65,11 @@ export function TeamSettings({ client }: { client: ResearcherApi }) {
                     className="ml-1.5 text-xs text-amber-700"
                     title={
                       u.pending
-                        ? "Invited more than 3 months ago and never logged in: the invitation expired"
+                        ? "Added more than 3 months ago and never logged in: their access here lapsed"
                         : "Back after a year away without a second factor: their role here was turned off"
                     }
                   >
-                    {u.pending ? "invitation expired" : "role turned off"}
+                    {u.pending ? "not claimed in time" : "role turned off"}
                   </span>
                 )}
               </span>

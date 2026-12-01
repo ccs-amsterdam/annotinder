@@ -83,7 +83,7 @@ apply when:
 - **Expired invitation**: it was claimed more than 3 months after it was given.
   Unclaimed invitations show as expired after 3 months.
 
-Admins see both (*Users*: "invitation expired", "roles off") and can restore
+Admins see both (*Users*: "not claimed in time", "roles off") and can restore
 them (`restoreRoles`); a study's ADMINs restore study roles (*Team*,
 `restore`).
 

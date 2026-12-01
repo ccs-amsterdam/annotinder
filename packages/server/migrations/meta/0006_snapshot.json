@@ -54,7 +54,7 @@
           "type": "text[]",
           "primaryKey": false,
           "notNull": true,
-          "default": "ARRAY['studies:read', 'studies:write', 'studies:deploy', 'results:read', 'coders:details']::text[]"
+          "default": "ARRAY['studies:read', 'studies:write', 'studies:deploy', 'results:read']::text[]"
         },
         "expires_at": {
           "name": "expires_at",
