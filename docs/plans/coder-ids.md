@@ -29,7 +29,7 @@ doing so by `(study_id, coder)`.
 | --- | --- | --- | --- |
 | `coder` | Random id, e.g. `k7m2q9xt` (below). Every coder has one, also a crowd's coder without a participant id | no | never |
 | `kind` | `expert` or `crowd` (as now) | no | never |
-| `pseudonym` | Made by the server: "fast blue heron" (below). Unique per study | no | never |
+| `pseudonym` | A readable id: made by the server ("fast blue heron", below), changeable by the researchers. Unique per study (ignoring case) | no (but see below) | yes |
 | `name` | Expert coders: given by the researchers. Required, unique per study (ignoring case). Crowd: empty | yes | yes |
 | `email` | Expert coders: the address they sign in with (as now). Crowd: empty | yes | yes |
 | `participant_id` | Crowd: the panel's id from the link (`participantParam`), how a returning coder is found and how the panel pays. Unique per study (ignoring case). Expert coders, and a crowd without `participantParam`: empty | yes | never |
@@ -68,8 +68,19 @@ doing so by `(study_id, coder)`.
   thousands of combinations per study.
 - Drawn at random among the study's unused ones; a number only as a last
   resort ("fast blue heron 2").
-- Made once with the coder and never changed, so a pseudonym means the
-  same coder in every download.
+- Made with the coder. Researchers can change it, and the Coders page
+  can make it from the name or the email address: `k***s@uni.nl` (how many
+  first and last characters, 1 and 1 by default, and whether the domain
+  stays), or from a name the same way without a domain. Whatever is in it
+  goes where pseudonyms go (downloads, assistants): the page says so when it
+  is made from a name or an address, because it then holds a hint of who
+  the coder is.
+
+### What the researchers see
+
+`[id] [name | email | participant id | pseudonym]`: next to the id, the
+first of name, email address and participant id that the coder has and the
+researcher may see; else the pseudonym.
 
 ## The migration
 
@@ -137,13 +148,20 @@ type or read:
 
 - **Every file names coders by `coder`** (the id), and `coders.csv` adds
   their `pseudonym` and `kind`.
-- **Personal data only when ticked**: the download has a choice "Include
-  coders' personal data (names, email addresses, participant ids)", off by
-  default. With it, `coders.csv` has `name`, `email`, `participant_id`.
-- **Without it, `participant_id_hash`**: the SHA-256 of the participant id
-  in lower case, as hexadecimal, so researchers can still match with the
-  panel. The download's `README.txt` says how it is made, with a line of R
-  and of Python that computes it.
+- **Coders' details, chosen one by one, with no default**: for each detail
+  the study's coders have, the download asks: name (include / leave out),
+  email address (include / leave out), participant id (include / hash /
+  leave out). The Download button works once each is chosen; the browser
+  remembers the last choice per study, shown and changeable. The pseudonym
+  is always included. Only who may see personal data gets these choices;
+  others get the pseudonyms only.
+- **`participant_id_hash`**: the SHA-256 of the participant id exactly as
+  stored (the panel's spelling), as hexadecimal, so researchers can still
+  match with the panel. The download's `README.txt` says how it is made,
+  with a line of R and of Python that computes it, and that it is
+  pseudonymised, not anonymous (an id that can be guessed can be found).
+- **No hash for names or email addresses**: they are easy to guess, so a
+  hash of them would only look safe.
 
 ## Deleting a coder's data
 
@@ -151,7 +169,7 @@ type or read:
   ids in the deletion log, or keep only their hash (same hash as above). It
   lists the participant ids with a copy button, to pass on to the panel.
 - **The deletion log** keeps the coder id, and the participant id or its
-  hash as chosen. The hashing of email-like coder ids (`loggedCoder`) is no
+  hash as chosen (the same hash: the id exactly as stored). The hashing of email-like coder ids (`loggedCoder`) is no
   longer needed: ids are random.
 - **Search in the deletion log**: paste participant ids; the server hashes
   them and shows which were deleted, and when.
@@ -186,7 +204,5 @@ participant ids the same way).
 
 ## Open points
 
-- Whether researchers may see the pseudonym next to the name everywhere,
-  or only where details aren't allowed.
-- The word lists for pseudonyms: checked for words that could offend in
-  combination.
+- The word lists for pseudonyms: checked later for words that could offend
+  in combination.
