@@ -7,7 +7,6 @@ import {
   parseSetCell,
   roleColumnProblem,
   setsFromCells,
-  unknownCoders,
   type RoleColumn,
   type SetGroupResponse,
   type SetGroupWrite,
@@ -93,22 +92,26 @@ interface CsvSetGroup {
 }
 
 /**
- * The coders a file's `coder_set` column names that aren't expert coders of
- * the study (as written): the server refuses such a coder set, so the upload
- * doesn't start. Cells that can't be read are left to their own error.
+ * The values of a file's `coder_set` column that name no expert coder of the
+ * study (`idOf`: an expert coder's email address, name or id, admin/coderNames.ts),
+ * each once: the upload doesn't start until they are added. Cells that can't
+ * be read are left to their own error.
  */
-export function unknownFileCoders(setGroups: readonly CsvSetGroup[], experts: readonly string[]): string[] {
+export function unknownFileCoders(
+  setGroups: readonly CsvSetGroup[],
+  idOf: (value: string) => string | undefined,
+): string[] {
   const cells = setGroups.find((g) => g.group === CODER_SET)?.cells ?? [];
   const named = cells.flatMap(({ cell }) => {
     const entries = parseSetCell(cell);
     return "error" in entries ? [] : entries.map((e) => e.set);
   });
-  return unknownCoders(named, experts);
+  return [...new Set(named)].filter((value) => idOf(value) === undefined);
 }
 
 /** What to tell the researcher about coders a file names that the study doesn't have. */
 export function unknownCodersText(unknown: readonly string[]): string {
-  return `The coder_set column names ${unknown.length === 1 ? "a coder who isn't" : "coders who aren't"} an expert coder of this study: ${listedCoders(unknown)}. Add them on the Coders page first (with the same spelling), or take them out of the file.`;
+  return `The coder_set column names ${unknown.length === 1 ? "a coder who isn't" : "coders who aren't"} an expert coder of this study (by email address, name or coder id): ${listedCoders(unknown)}. Add them on the Coders page first, or take them out of the file.`;
 }
 
 /** What a CSV makes: the units, and its columns with a role. */
@@ -129,6 +132,8 @@ export interface UnitsUpload {
   addedIds: string[];
   /** For shuffling the new units over sets. */
   seed: number;
+  /** The id of the expert coder a `coder_set` value names (by email address, name or id). */
+  coderIdOf: (value: string) => string | undefined;
 }
 
 /** The server calls an upload makes. */
@@ -187,7 +192,9 @@ async function uploadSets(upload: UnitsUpload, api: UploadApi): Promise<void> {
       cells.flatMap((c) => (ids.has(c.externalId) ? [{ unitId: ids.get(c.externalId)!, cell: c.cell }] : [])),
     );
     if ("error" in sets) throw new Error(sets.error);
-    await api.putSetGroup(group, { sets });
+    // A coder set names coders as people wrote them: the study knows them by id
+    const named = group === CODER_SET ? sets.map((s) => ({ ...s, name: upload.coderIdOf(s.name) ?? s.name })) : sets;
+    await api.putSetGroup(group, { sets: named });
   }
 }
 

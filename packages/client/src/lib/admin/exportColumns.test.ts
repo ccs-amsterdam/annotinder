@@ -40,6 +40,7 @@ const row = (variable: string, value: VariableValue, unitId: number | null = 1):
 });
 const coder = (variables: Record<string, VariableValue> = {}): CoderProgress => ({
   id: 1,
+  coder: "k7m2q9xt",
   display: [],
   linkId: 1,
   linkLabel: "Open link",

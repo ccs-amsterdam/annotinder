@@ -1,4 +1,5 @@
 import { EXPORT_FORMAT_VERSION } from "@annotinder/contracts";
+import type { CoderDetailChoices } from "./coderDetails";
 
 // The README.txt of the data download (results/DownloadView.tsx): what each file and
 // column holds. Keep it in step with the tables in exportData.ts.
@@ -13,7 +14,13 @@ export const CSV_FORMULA_ADVICE =
   "To look at the data in a spreadsheet, download it as Excel (.xlsx): its text is never run as a formula.";
 
 /** What the files in the download are, for the README. */
-export function readme(study: string, exported: Date, labels: boolean, format: "csv" | "xlsx" = "csv"): string {
+export function readme(
+  study: string,
+  exported: Date,
+  labels: boolean,
+  format: "csv" | "xlsx" = "csv",
+  details: CoderDetailChoices = {},
+): string {
   return `Data of ${study}, downloaded ${exported.toISOString()} from AnnoTinder.
 export_format: ${EXPORT_FORMAT_VERSION}
 ${format === "xlsx" ? XLSX_NOTE : CSV_NOTE}
@@ -34,8 +41,7 @@ annotations.csv  A row per unit and coder: the unit's id (unit_id), the unit
                      : ""
                  }
 sessions.csv     A row per coder session (session_id): the coder (their coder
-                 id: an expert coder's, or a panel's id from the URL),
-                 email (where signing in was required), link, started, last
+                 id), email (where signing in was required), link, started, last
                  active, how their session ended (complete, screenout or
                  quit), when they asked for their answers to be deleted
                  (deletion_requested; not done yet), their session values
@@ -46,8 +52,8 @@ sessions.csv     A row per coder session (session_id): the coder (their coder
 coders.csv       A row per coder of the study, also the ones who haven't
                  started: coder (their coder id), kind (expert: made by the
                  researchers, with their own units; crowd: made when they
-                 started), email (an expert coder's address, where coders
-                 sign in with it) and created. Join sessions on coder.
+                 started), pseudonym (a readable id, e.g. fast blue heron),${detailsText(details)}
+                 and created. Join sessions on coder.
 units.csv        The units as deployed, a row per version: a unit replaced
                  after it was coded has a row per version (deployed: when).
                  Coders saw only the fields the design shows; the others
@@ -92,7 +98,11 @@ timings.csv      Response times, a row per answer: as the coder's browser
                  for answers outside unit loops.
 deleted_coders.csv  Coders whose data was deleted from AnnoTinder (for
                  instance a coder who withdrew), by session_id and coder:
-                 delete them from earlier downloads too.
+                 delete them from earlier downloads too. A crowd coder's
+                 participant id as the deletion log kept it: the id
+                 (participant_id, where this download includes them) or
+                 its hash (participant_id_hash, see below).
+${CODER_IDS}
 reset_answers.csv  (if included) Answers a researcher reset, a row per
                  answer, with when it was given (answered) and reset
                  (reset_at). Units are coded again after a reset; the new
@@ -111,6 +121,32 @@ with the ids of their spans.
 Join annotations and sessions on session_id. Times are UTC (ISO 8601).
 `;
 }
+
+/** What coders.csv says of the coders' details, as chosen. */
+function detailsText(details: CoderDetailChoices): string {
+  const parts = [
+    details.name === "include" ? "name (an expert coder's)" : null,
+    details.email === "include" ? "email (an expert coder's address)" : null,
+    details.participantId === "include" ? "participant_id (a crowd coder's id from the panel's link)" : null,
+    details.participantId === "hash" ? "participant_id_hash (the hash of a crowd coder's participant id, below)" : null,
+  ].filter((p): p is string => p !== null);
+  if (parts.length === 0) return "";
+  return `\n                 ${parts.join(",\n                 ")},`;
+}
+
+/** About coder ids, pseudonyms and the participant ids' hash. */
+const CODER_IDS = `
+Coders are named by their coder id: random, the same in every download of
+the study, and saying nothing about the person. Names, email addresses and
+participant ids are personal data: a download has them only where you chose
+so. participant_id_hash is the SHA-256 of the participant id exactly as
+stored (the panel's spelling), as hexadecimal: hash the panel's ids the same
+way to match them. In R:
+  digest::digest(participant_id, algo = "sha256", serialize = FALSE)
+In Python:
+  hashlib.sha256(participant_id.encode("utf-8")).hexdigest()
+It is pseudonymised, not anonymous: an id that can be guessed can be found.
+`;
 
 const XLSX_NOTE = `
 results.xlsx has a sheet per table below, named as its file (without .csv).

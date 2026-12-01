@@ -1,33 +1,50 @@
 import { useState } from "react";
 import { RotateCcw, UserX } from "lucide-react";
-import type { CoderProgress, DeleteCoders } from "@annotinder/contracts";
+import type { CoderProgress } from "@annotinder/contracts";
 import { Button } from "@/components/ui/button";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { useCoderDeletionMutations, useCoderDeletionsQuery, useSessionsQuery } from "../../../admin/queries";
+import {
+  useCoderDeletionMutations,
+  useCoderDeletionsQuery,
+  useCoderNames,
+  useDeletionSearch,
+  useSessionsQuery,
+} from "../../../admin/queries";
 import { InfoTip } from "@/components/ui/info-tip";
 import { ResetAnswersDialog, type ResetScope } from "../ResetAnswersDialog";
 import { ConfirmDeleteDialog, DeleteByIdDialog, DeletionLog } from "./CoderDeletion";
+import { deletionTarget, type DeletionTarget } from "./deletionTarget";
 import { coderName } from "./coderName";
 import { SessionsTable } from "./SessionsTable";
+import type { CoderNames } from "../../../admin/coderNames";
 import { DeletionRequests } from "./DeletionRequests";
 
 /**
  * The coder sessions, on the Coders page (docs/client.md §7): per session
  * the link, when it started and was last active, how it ended, and the units
- * finished per loop of the live design version; also sessions without a
- * coder id. Requests to delete answers come first (delete now, or later:
- * then they stay marked on the row). Any session's data can be deleted, or
- * its answers reset.
+ * finished per loop of the live design version. Requests to delete answers
+ * come first (delete now, one or all, or later: then they stay marked on
+ * the row). Any session's data can be deleted, or its answers reset.
  */
 export function SessionsPanel({ client }: { client: ResearcherApi }) {
   const codersQuery = useSessionsQuery(client);
   const coders = sortByActivity(codersQuery.data ?? []);
   const deletions = useCoderDeletionsQuery(client).data ?? [];
+  const names = useCoderNames(client);
+  const search = useDeletionSearch(client);
   const { remove, postpone } = useCoderDeletionMutations(client);
-  const [deleting, setDeleting] = useState<{ select: DeleteCoders; names: string[] } | null>(null);
+  const [deleting, setDeleting] = useState<DeletionTarget | null>(null);
   const [byId, setById] = useState(false);
   const [resetting, setResetting] = useState<ResetScope | null>(null);
-  const deleteCoder = (c: CoderProgress) => setDeleting({ select: { sessionIds: [c.id] }, names: [coderName(c)] });
+  const deleteSessions = (sessions: CoderProgress[]) =>
+    setDeleting(
+      deletionTarget(
+        { sessionIds: sessions.map((c) => c.id) },
+        sessions.map((c) => c.coder),
+        names,
+      ),
+    );
+  const deleteCoder = (c: CoderProgress) => deleteSessions([c]);
 
   return (
     <div className="flex flex-col gap-2">
@@ -51,28 +68,31 @@ export function SessionsPanel({ client }: { client: ResearcherApi }) {
 
       <DeletionRequests
         coders={coders}
+        names={names}
         postponing={postpone.isPending}
-        onDelete={deleteCoder}
+        onDelete={deleteSessions}
         onPostpone={(c) => postpone.mutate(c.id)}
       />
 
       <CoderSessions
         loading={codersQuery.isLoading}
         coders={coders}
-        onReset={(c) => setResetting({ sessionIds: [c.id], label: coderName(c) })}
+        names={names}
+        onReset={(c) => setResetting({ sessionIds: [c.id], label: coderName(c, names) })}
         onDelete={deleteCoder}
       />
 
-      {deletions.length > 0 && <DeletionLog deletions={deletions} />}
+      {deletions.length > 0 && <DeletionLog deletions={deletions} onSearch={(ids) => search.mutateAsync(ids)} />}
 
       <ResetAnswersDialog client={client} scope={resetting} onClose={() => setResetting(null)} />
       <DeleteByIdDialog
         open={byId}
         coders={coders}
+        names={names}
         onClose={() => setById(false)}
-        onFound={(select, names) => {
+        onFound={(target) => {
           setById(false);
-          setDeleting({ select, names });
+          setDeleting(target);
         }}
       />
       <ConfirmDeleteDialog
@@ -83,7 +103,7 @@ export function SessionsPanel({ client }: { client: ResearcherApi }) {
           remove.reset();
           setDeleting(null);
         }}
-        onConfirm={() => remove.mutate(deleting!.select, { onSuccess: () => setDeleting(null) })}
+        onConfirm={(kept) => remove.mutate({ ...deleting!.select, ...kept }, { onSuccess: () => setDeleting(null) })}
       />
     </div>
   );
@@ -96,6 +116,7 @@ function CoderSessions({
 }: {
   loading: boolean;
   coders: CoderProgress[];
+  names: CoderNames;
   onReset: (coder: CoderProgress) => void;
   onDelete: (coder: CoderProgress) => void;
 }) {

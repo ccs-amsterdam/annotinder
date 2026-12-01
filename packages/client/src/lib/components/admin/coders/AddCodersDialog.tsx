@@ -9,7 +9,7 @@ export function AddCodersDialog({
   onClose,
 }: {
   client: ResearcherApi;
-  existing: readonly { coder: string; email: string | null }[];
+  existing: readonly { name?: string | null; email?: string | null }[];
   onClose: () => void;
 }) {
   return (
@@ -19,7 +19,8 @@ export function AddCodersDialog({
           <DialogTitle>Add coders</DialogTitle>
           <DialogDescription>
             Expert coders, each with their own units. Give them units afterwards with &quot;Make coder set&quot;. An
-            email address is needed only where coders sign in; you can add or change it later.
+            email address is needed only where coders sign in; you can add or change it later, and the name too. Each
+            coder gets a random id, which your results use, and a pseudonym.
           </DialogDescription>
         </DialogHeader>
         <AddCodersForm client={client} existing={existing} onAdded={onClose} />

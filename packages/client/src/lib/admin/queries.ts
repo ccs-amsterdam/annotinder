@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import {
   useMutation,
   useQuery,
@@ -50,6 +51,7 @@ import type {
 } from "@annotinder/contracts";
 import { ResearcherApiError, type ResearcherApi } from "../api/httpResearcherApi";
 import { whoCodes, type WhoCodes } from "./whoCodes";
+import { coderNames, type CoderNames } from "./coderNames";
 
 // TanStack Query hooks over `ResearcherApi` for the researcher UI
 // (docs/client.md §7). Each hook takes the API client as an argument, not
@@ -381,12 +383,32 @@ export function useSessionsQuery(
   return useQuery({ queryKey: keys.sessions(client.studyId), queryFn: () => client.listSessions(), enabled });
 }
 
-/** The study's coders with their units, and the units no expert coder has. */
+/**
+ * The study's coders with their units, and the units no expert coder has:
+ * with their names, email addresses and participant ids where the
+ * researcher may see them, else by id and pseudonym.
+ */
 export function useCodersQuery(client: ResearcherApi): UseQueryResult<CoderList> {
-  return useQuery({ queryKey: keys.coders(client.studyId), queryFn: () => client.listCoders() });
+  return useQuery({ queryKey: keys.coders(client.studyId), queryFn: () => codersWithDetails(client) });
 }
 
-/** Making expert coders and changing a coder's email address; both refresh the coders. */
+/** The coders with their details, or without them for who may not see them (403). */
+async function codersWithDetails(client: ResearcherApi): Promise<CoderList> {
+  try {
+    return await client.listCoders({ details: true });
+  } catch (e) {
+    if (e instanceof ResearcherApiError && e.status === 403) return client.listCoders();
+    throw e;
+  }
+}
+
+/** The study's coders by id, to show them by name (or pseudonym) and look them up (admin/coderNames.ts). */
+export function useCoderNames(client: ResearcherApi): CoderNames {
+  const coders = useCodersQuery(client).data?.coders;
+  return useMemo(() => coderNames(coders ?? []), [coders]);
+}
+
+/** Making expert coders and changing a coder's name, email address or pseudonym; both refresh the coders. */
 export function useCoderMutations(client: ResearcherApi): {
   create: UseMutationResult<CodersCreated, Error, CodersCreate>;
   update: UseMutationResult<CoderResponse, Error, { coder: string; body: CoderPatch }>;
@@ -405,6 +427,11 @@ export function useCoderMutations(client: ResearcherApi): {
 /** The study's deletion log: coders whose data was deleted. */
 export function useCoderDeletionsQuery(client: ResearcherApi): UseQueryResult<CoderDeletion[]> {
   return useQuery({ queryKey: keys.coderDeletions(client.studyId), queryFn: () => client.listCoderDeletions() });
+}
+
+/** Which of these participant ids were deleted (the deletion log's search). */
+export function useDeletionSearch(client: ResearcherApi) {
+  return useMutation({ mutationFn: (participantIds: string[]) => client.searchCoderDeletions(participantIds) });
 }
 
 /** Delete coders' data, now or later (a deletion request); both refresh the coder list (and the counts on the overview). */

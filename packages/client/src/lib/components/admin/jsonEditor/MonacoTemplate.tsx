@@ -153,7 +153,7 @@ monaco.languages.registerCompletionItemProvider(LANGUAGE, {
         suggestions: [
           item("unit.", "a field of the unit", monaco.languages.CompletionItemKind.Module),
           item("var.", "an earlier answer", monaco.languages.CompletionItemKind.Module),
-          item("session.", "the session: coder id, URL parameters", monaco.languages.CompletionItemKind.Module),
+          item("session.", "the session: who the coder is, URL parameters", monaco.languages.CompletionItemKind.Module),
         ].map((s) => ({ ...s, command: { id: "editor.action.triggerSuggest", title: "names" } })),
       };
     }

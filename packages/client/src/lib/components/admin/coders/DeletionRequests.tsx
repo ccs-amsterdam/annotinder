@@ -1,24 +1,27 @@
 import type { CoderProgress } from "@annotinder/contracts";
+import type { CoderNames } from "../../../admin/coderNames";
 import { Button } from "@/components/ui/button";
 import { formatWhen } from "../../../admin/format";
 import { HelpButton } from "../../../help/HelpButton";
 import { coderName } from "./coderName";
 
 /**
- * Coders who ask to delete their answers: delete now, or later (then the
- * request leaves this list and stays marked on the coder's row; how many are
- * so is said below it).
+ * Coders who ask to delete their answers: delete now (one, or all of them
+ * at once), or later (then the request leaves this list and stays marked on
+ * the coder's row; how many are so is said below it).
  */
 export function DeletionRequests({
   coders,
+  names,
   postponing,
   onDelete,
   onPostpone,
 }: {
   coders: CoderProgress[];
+  names: CoderNames;
   /** A "later" is being saved. */
   postponing: boolean;
-  onDelete: (coder: CoderProgress) => void;
+  onDelete: (sessions: CoderProgress[]) => void;
   onPostpone: (coder: CoderProgress) => void;
 }) {
   const requests = coders.filter((c) => c.deletionRequest && !c.deletionRequest.postponedAt);
@@ -30,17 +33,22 @@ export function DeletionRequests({
           <h3 className="flex items-center gap-1.5 text-sm font-semibold">
             {requests.length === 1 ? "A coder asks" : `${requests.length} coders ask`} to delete their answers
             <HelpButton topic="coders-and-progress#deleting-a-coders-data" label="Help: deleting a coder's data" />
+            {requests.length > 1 && (
+              <Button size="xs" variant="destructive" className="ml-auto" onClick={() => onDelete(requests)}>
+                Delete all requests
+              </Button>
+            )}
           </h3>
           <ul className="flex flex-col gap-1.5 text-sm">
             {requests.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">{coderName(c)}</span>
+                <span className="font-medium">{coderName(c, names)}</span>
                 <span className="text-xs text-muted-foreground">
                   asked {formatWhen(c.deletionRequest!.at)} · {c.answers} answers
                   {c.linkLabel ? ` · ${c.linkLabel}` : ""}
                 </span>
                 <span className="ml-auto flex gap-1">
-                  <Button size="xs" variant="destructive" onClick={() => onDelete(c)}>
+                  <Button size="xs" variant="destructive" onClick={() => onDelete([c])}>
                     Delete now
                   </Button>
                   <Button

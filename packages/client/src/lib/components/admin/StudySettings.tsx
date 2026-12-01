@@ -115,7 +115,7 @@ function StudyEditForm({
                 <Input
                   aria-label={`URL for ${setting}`}
                   className="font-mono text-xs"
-                  placeholder="https://panel.example/return?id=$session.coder"
+                  placeholder="https://panel.example/return?id=$session.participant_id"
                   value={redirects[setting] ?? ""}
                   onChange={(e) => setRedirects({ ...redirects, [setting]: e.target.value })}
                 />

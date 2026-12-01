@@ -3,7 +3,9 @@ import { labelOf } from "../../../api/lenient";
 import type { CoderProgress } from "@annotinder/contracts";
 import { Button } from "@/components/ui/button";
 import { formatWhen } from "../../../admin/format";
+import type { CoderNames } from "../../../admin/coderNames";
 import { coderName } from "./coderName";
+import { CoderName } from "./CoderName";
 import { usePage } from "../usePage";
 
 const SPECIAL_KINDS = ["overlap", "gold", "practice"] as const;
@@ -24,10 +26,12 @@ function endedText(ended: CoderProgress["ended"]): string {
  */
 export function SessionsTable({
   coders,
+  names,
   onReset,
   onDelete,
 }: {
   coders: CoderProgress[];
+  names: CoderNames;
   onReset: (coder: CoderProgress) => void;
   onDelete: (coder: CoderProgress) => void;
 }) {
@@ -43,7 +47,7 @@ export function SessionsTable({
           <thead>
             <tr className="border-b bg-muted/50 text-left text-xs text-muted-foreground">
               <th className="p-2 font-medium">Coder</th>
-                <th className="p-2 font-medium">Started</th>
+              <th className="p-2 font-medium">Started</th>
               <th className="p-2 font-medium">Last active</th>
               <th className="p-2 text-right font-medium">Answers</th>
               <th className="p-2 font-medium">Ended</th>
@@ -71,6 +75,7 @@ export function SessionsTable({
               <CoderSessionRow
                 key={coder.id}
                 coder={coder}
+                names={names}
                 loops={loops}
                 specials={specials}
                 onReset={() => onReset(coder)}
@@ -87,25 +92,28 @@ export function SessionsTable({
 
 function CoderSessionRow({
   coder,
+  names,
   loops,
   specials,
   onReset,
   onDelete,
 }: {
   coder: CoderProgress;
+  names: CoderNames;
   loops: { loop: string; title: string }[];
   specials: SpecialKind[];
   onReset: () => void;
   onDelete: () => void;
 }) {
-  const named = coder.coder || coder.email;
   const special = (kind: SpecialKind) => {
     const progress = coder.testUnits?.[kind];
     return progress ? `${progress.done} of ${progress.total}` : "–";
   };
   return (
     <tr className="border-b last:border-0">
-      <td className="p-2">{named ? coderName(coder) : <span className="text-muted-foreground">#{coder.id}</span>}</td>
+      <td className="p-2">
+        <CoderName id={coder.coder} label={coderName(coder, names)} />
+      </td>
       <td className="p-2 whitespace-nowrap text-muted-foreground">{formatWhen(coder.started)}</td>
       <td className="p-2 whitespace-nowrap">{formatWhen(coder.lastActive)}</td>
       <td className="p-2 text-right tabular-nums">{coder.answers}</td>
@@ -137,7 +145,7 @@ function CoderSessionRow({
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={`Reset ${coderName(coder)}'s answers`}
+          aria-label={`Reset ${coderName(coder, names)}'s answers`}
           title="Reset this coder's answers"
           onClick={onReset}
         >
@@ -146,7 +154,7 @@ function CoderSessionRow({
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={`Delete ${coderName(coder)}'s data`}
+          aria-label={`Delete ${coderName(coder, names)}'s data`}
           title="Delete this coder's data"
           onClick={onDelete}
         >

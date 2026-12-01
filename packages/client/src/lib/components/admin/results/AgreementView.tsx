@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import type { QuestionAgreement } from "@annotinder/contracts";
 import type { DesignLabels } from "./designLabels";
 import { cn } from "cn";
+import { useCoderLabel } from "../coders/CoderNamesContext";
 
 const METRICS = { nominal: "categories", ordinal: "ordered", interval: "numbers" } as const;
 
@@ -136,6 +137,7 @@ function CoderTable({ question }: { question: QuestionAgreement }) {
 }
 
 function CoderRows({ coders }: { coders: QuestionAgreement["coders"] }) {
+  const label = useCoderLabel();
   return (
     <table className="w-full text-xs">
       <thead className="text-left text-muted-foreground">
@@ -161,7 +163,7 @@ function CoderRows({ coders }: { coders: QuestionAgreement["coders"] }) {
       <tbody>
         {coders.map((c) => (
           <tr key={c.sessionId}>
-            <td className="py-1">{c.coder ?? `Session ${c.sessionId}`}</td>
+            <td className="py-1">{c.coder ? label(c.coder) : `Session ${c.sessionId}`}</td>
             <td className="py-1 text-right tabular-nums">{c.units}</td>
             <td className="py-1 text-right tabular-nums">{percent(c.percent)}</td>
             <td className={cn("py-1 text-right tabular-nums", alphaClass(c.kappa))}>{fixed(c.kappa)}</td>
@@ -183,7 +185,11 @@ const MATRIX_CODERS = 10;
 function PairMatrix({ question }: { question: QuestionAgreement }) {
   const all = [...question.coders].sort((a, b) => (a.kappa ?? 2) - (b.kappa ?? 2));
   const [chosen, setChosen] = useState<number[]>(() => all.slice(0, MATRIX_CODERS).map((c) => c.sessionId));
-  const nameOf = (id: number) => all.find((c) => c.sessionId === id)?.coder ?? `Session ${id}`;
+  const label = useCoderLabel();
+  const nameOf = (id: number) => {
+    const coder = all.find((c) => c.sessionId === id)?.coder;
+    return coder ? label(coder) : `Session ${id}`;
+  };
   const pair = (x: number, y: number) =>
     question.pairs.find((p) => (p.a === x && p.b === y) || (p.a === y && p.b === x));
   const others = all.filter((c) => !chosen.includes(c.sessionId));
@@ -250,7 +256,7 @@ function PairMatrix({ question }: { question: QuestionAgreement }) {
             <option value="">Choose…</option>
             {others.map((c) => (
               <option key={c.sessionId} value={c.sessionId}>
-                {c.coder ?? `Session ${c.sessionId}`}
+                {nameOf(c.sessionId)}
               </option>
             ))}
           </select>

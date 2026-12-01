@@ -22,6 +22,7 @@ import {
   type SetGroupResponse,
   type SetGroupWrite,
   type CoderDeletion,
+  type DeletionSearchResponse,
   type Device,
   type ResultsAgreement,
   type ResultsAnswers,
@@ -185,23 +186,28 @@ export interface ResearcherApi {
   /** Refused (409) while the design uses the column. */
   deleteSetGroup(group: string): Promise<void>;
 
-  /** The study's coders (expert and crowd) with their units, and the units no expert coder has. */
-  listCoders(): Promise<CoderList>;
-  /** Makes expert coders; refused as a whole when an id or address is taken. */
+  /**
+   * The study's coders (expert and crowd) by id, with their pseudonyms and units, and the units no expert
+   * coder has; `details`: also their names, email addresses and participant ids (403 for who may not see them).
+   */
+  listCoders(options?: { details?: boolean }): Promise<CoderList>;
+  /** Makes expert coders by name; refused as a whole when a name or address is taken. */
   createCoders(body: CodersCreate): Promise<CodersCreated>;
-  /** Sets or clears an expert coder's email address. */
+  /** Changes a coder's name, email address or pseudonym, by id. */
   updateCoder(coder: string, body: CoderPatch): Promise<CoderResponse>;
   /** The coder sessions with their progress. */
   listSessions(): Promise<CoderProgress[]>;
-  /** Deletes sessions and all their answers for good, by session id, coder id or email; by coder id the coder too (ADMIN). */
+  /** Deletes sessions and all their answers for good, by session id or coder id; by coder id the coder too (ADMIN). */
   deleteCoders(select: DeleteCoders): Promise<DeleteCodersResponse>;
   /** Deletes later: the coder's deletion request stays, but is no longer brought up (ADMIN). */
   postponeDeletion(sessionId: number): Promise<void>;
   /** The study's deletion log, newest first. */
   listCoderDeletions(): Promise<CoderDeletion[]>;
+  /** Which of these participant ids the deletion log has (by the id kept, or its hash), and when. */
+  searchCoderDeletions(participantIds: string[]): Promise<DeletionSearchResponse>;
   /** The links (made from the deployed design version), active ones first. */
   listLinks(): Promise<LinkResponse[]>;
-  /** A link's access settings: label, login, emails, max uses, coder id. */
+  /** A link's access settings: label, login, emails, max uses. */
   /** No new coders from this link; coders who started keep working. */
   revokeLink(id: number): Promise<LinkResponse>;
   /** A revoked link takes new coders again. */
@@ -676,12 +682,12 @@ export class HttpResearcherApi implements ResearcherApi {
   }
 
   /** Every page of the coders; the units without a coder are the same on each, so the first page's. */
-  async listCoders(): Promise<CoderList> {
-    const path = this.studyPath(researcherEndpoints.listCoders.path);
+  async listCoders({ details = false }: { details?: boolean } = {}): Promise<CoderList> {
+    const path = `${this.studyPath(researcherEndpoints.listCoders.path)}?details=${details}`;
     const first = await this.request<CoderList>(path);
     const coders = [...first.coders];
     for (let next = first.next; next !== undefined;) {
-      const page = await this.request<CoderList>(`${path}?after=${next}`);
+      const page = await this.request<CoderList>(`${path}&after=${encodeURIComponent(next)}`);
       coders.push(...page.coders);
       next = page.next;
     }
@@ -720,6 +726,13 @@ export class HttpResearcherApi implements ResearcherApi {
 
   async listCoderDeletions(): Promise<CoderDeletion[]> {
     return this.request(this.studyPath(researcherEndpoints.listCoderDeletions.path));
+  }
+
+  async searchCoderDeletions(participantIds: string[]): Promise<DeletionSearchResponse> {
+    return this.request(this.studyPath(researcherEndpoints.searchCoderDeletions.path), {
+      method: "POST",
+      body: JSON.stringify({ participantIds }),
+    });
   }
 
   private studyPath(path: string, id?: number): string {

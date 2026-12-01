@@ -22,6 +22,7 @@ export function SetsBar({
   groups,
   allCount,
   current,
+  setLabel,
   onSelect,
   onCreate,
   onOpenCoders,
@@ -30,6 +31,8 @@ export function SetsBar({
   groups: SetGroupResponse[];
   allCount: number;
   current: ShownSet | null;
+  /** How a set is shown (a coder set's coders by name). */
+  setLabel: (group: string, set: string) => string;
   onSelect: (set: ShownSet | null) => void;
   onCreate: (column: RoleColumn) => void;
   /** Opens the Coders page (the coders, their units and progress). */
@@ -76,7 +79,7 @@ export function SetsBar({
                 onClick={() => onSelect({ group: g.name, set: set.name })}
               >
                 {g.name === TEST_SET && <Sparkles className="mr-0.5 inline h-3 w-3 text-ember" aria-hidden="true" />}
-                <span className="font-mono">{set.name}</span>{" "}
+                <span className="font-mono">{setLabel(g.name, set.name)}</span>{" "}
                 <span className="text-muted-foreground">{set.unitIds.length}</span>
               </button>
             ))}

@@ -1,14 +1,26 @@
-import type { CoderKind, CoderResponse, LinkResponse, UnassignedUnits } from "@annotinder/contracts";
+import {
+  coderLabel,
+  type CoderKind,
+  type CoderResponse,
+  type LinkResponse,
+  type UnassignedUnits,
+} from "@annotinder/contracts";
 
 // The Coders page's table (docs/client.md §7, "Coders"): which coders and
 // columns it shows, and its order.
 
-/** The table's columns, by the coder's field they show. */
-export type CoderColumn = "coder" | "email" | "assigned" | "assignedDraft" | "done" | "remaining" | "lastActive";
+/**
+ * The table's columns, by the coder's field they show. `coder`: the id, and
+ * how researchers see the coder (`coderLabel`: name, email address,
+ * participant id or pseudonym).
+ */
+export type CoderColumn =
+  "coder" | "email" | "pseudonym" | "assigned" | "assignedDraft" | "done" | "remaining" | "lastActive";
 
 export const CODER_COLUMN_LABELS: Record<CoderColumn, string> = {
   coder: "Coder",
   email: "Email",
+  pseudonym: "Pseudonym",
   assigned: "Assigned (current)",
   assignedDraft: "Assigned (draft)",
   done: "Done",
@@ -18,8 +30,8 @@ export const CODER_COLUMN_LABELS: Record<CoderColumn, string> = {
 
 /** A crowd's coders have no address and no units of their own: those columns are the expert coders'. */
 const COLUMNS: Record<CoderKind, CoderColumn[]> = {
-  expert: ["coder", "email", "assigned", "assignedDraft", "done", "remaining", "lastActive"],
-  crowd: ["coder", "done", "lastActive"],
+  expert: ["coder", "email", "pseudonym", "assigned", "assignedDraft", "done", "remaining", "lastActive"],
+  crowd: ["coder", "pseudonym", "done", "lastActive"],
 };
 
 export const coderColumns = (kind: CoderKind): CoderColumn[] => COLUMNS[kind];
@@ -37,7 +49,7 @@ export interface CoderSort {
 /** Who has the most left to do first. */
 export const DEFAULT_CODER_SORT: CoderSort = { column: "remaining", descending: true };
 
-const TEXT_COLUMNS: CoderColumn[] = ["coder", "email"];
+const TEXT_COLUMNS: CoderColumn[] = ["coder", "email", "pseudonym"];
 
 /** The order after a click on a column's header: the other way round, or a new column (texts A to Z, numbers and dates highest first). */
 export function nextSort(current: CoderSort, column: CoderColumn): CoderSort {
@@ -47,8 +59,8 @@ export function nextSort(current: CoderSort, column: CoderColumn): CoderSort {
 
 /** A coder's value in a column, to compare: a text, a number, or null without one. */
 function sortValue(coder: CoderResponse, column: CoderColumn): string | number | null {
-  const value = coder[column];
-  if (value === null) return null;
+  const value = column === "coder" ? coderLabel(coder) : coder[column];
+  if (value === null || value === undefined) return null;
   if (column === "lastActive") return new Date(value).getTime();
   return typeof value === "string" ? value.toLowerCase() : (value as number);
 }

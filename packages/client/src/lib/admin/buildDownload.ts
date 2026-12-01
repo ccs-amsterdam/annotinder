@@ -5,6 +5,7 @@ import {
   coderListTable,
   codersTable,
   deletedCodersTable,
+  type DetailsOut,
   devicesTable,
   displayChangesTable,
   resetAnswersTable,
@@ -35,6 +36,8 @@ export interface DownloadOptions {
   format: "csv" | "xlsx";
   /** When it is downloaded. */
   now: Date;
+  /** Coders' details as the researcher chose them (none: by id and pseudonym only). */
+  details?: DetailsOut;
 }
 
 /** The files of the data download, by their name in the zip. */
@@ -47,7 +50,7 @@ export function buildDownload(raw: RawExport, options: DownloadOptions): Record<
       ? { "results.xlsx": toXlsx(tables.map(([sheet, table]) => ({ name: sheet, table }))) }
       : Object.fromEntries(tables.map(([file, table]) => [`${file}.csv`, strToU8(toCsv(table))]));
   return {
-    "README.txt": strToU8(readme(study, now, withLabels, format)),
+    "README.txt": strToU8(readme(study, now, withLabels, format, options.details?.choices)),
     ...data,
     ...designFiles(raw, used, study, now),
   };
@@ -97,7 +100,7 @@ function designFiles(
 function downloadTables(
   raw: RawExport,
   used: RawExport["designVersions"],
-  { liveDesignVersionId, withLabels, withReset }: DownloadOptions,
+  { liveDesignVersionId, withLabels, withReset, details }: DownloadOptions,
 ): [string, Table][] {
   const rows = answersOf(raw, withReset);
   const annotations = rows.filter((a) => !a.retiredAt);
@@ -111,13 +114,13 @@ function downloadTables(
   const tables: [string, Table][] = [
     ["annotations", annotationsTable(annotations, raw.sessions, order, labels, nested, numberOf, numeric)],
     ["sessions", codersTable(raw.sessions, order, labels, nested, numeric)],
-    ["coders", coderListTable(raw.coders)],
+    ["coders", coderListTable(raw.coders, details)],
     ["units", unitsTable(raw.units, annotations, raw.sets)],
     ["variables", variablesTable(designVersions, numberOf)],
     ["timings", timingsTable(annotations, raw.sessions)],
     ["devices", devicesTable(raw.devices)],
     ["display_changes", displayChangesTable(raw.sessions)],
-    ["deleted_coders", deletedCodersTable(raw.deletions)],
+    ["deleted_coders", deletedCodersTable(raw.deletions, details)],
   ];
   if (withReset) tables.push(["reset_answers", resetAnswersTable(rows, labels, numberOf, numeric)]);
   return tables;

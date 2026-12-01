@@ -155,7 +155,7 @@ describe("the sample study's API", () => {
   it("answers from memory and refuses writes", async () => {
     const client = sampleClient();
     expect((await client.listUnitPage({ offset: 0, limit: 2 })).units).toHaveLength(2);
-    expect((await client.listCoders()).coders.map((c) => c.coder)).toEqual(["anna", "bob", "carla"]);
+    expect((await client.listCoders()).coders.map((c) => c.name)).toEqual(["Anna", "Bob", "Carla"]);
     await expect(client.deleteUnit(1)).rejects.toThrow("can't be changed");
   });
 });

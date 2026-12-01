@@ -8,16 +8,19 @@ import { columnValues } from "../../../design/assignment";
  * What an invitation asks of the coders of the draft's coder set, as the
  * server checks it when the units are deployed (contracts
  * `coderInviteChecks`): coders without an email address where they sign in
- * (deploying is refused), and coder ids that look like email addresses
- * where coders pick their name (a warning).
+ * (deploying is refused), and names that look like email addresses where
+ * coders pick their name (a warning).
  */
 export function InviteChecks({ client, invite }: { client: ResearcherApi; invite: Invite }) {
   const groups = useSetGroupsQuery(client).data;
   const coders = useCodersQuery(client).data?.coders;
   // Nothing to say before both are known: a coder not read yet would count as one without an address
   if (!groups || !coders) return null;
-  const emails = new Map(coders.map((c) => [c.coder, c.email]));
-  const assigned = columnValues(groups, CODER_SET).map((coder) => ({ coder, email: emails.get(coder) ?? null }));
+  const byId = new Map(coders.map((c) => [c.coder, c]));
+  const assigned = columnValues(groups, CODER_SET).map((coder) => ({
+    name: byId.get(coder)?.name ?? coder,
+    email: byId.get(coder)?.email ?? null,
+  }));
   const { errors, warnings } = coderInviteChecks(invite, assigned);
   if (errors.length + warnings.length === 0) return null;
   return (

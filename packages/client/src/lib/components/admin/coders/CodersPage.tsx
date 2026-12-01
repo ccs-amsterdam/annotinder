@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { UserPlus, Users } from "lucide-react";
-import type { CoderKind, CoderResponse } from "@annotinder/contracts";
+import { coderLabel, type CoderKind, type CoderResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { DEFAULT_CODER_SORT, codersOfKind, linkOfCoder, sortCoders, type CoderSort } from "../../../admin/codersTable";
 import {
@@ -17,15 +17,17 @@ import { CoderSetDialog } from "../session/CoderSetDialog";
 import { AddCodersDialog } from "./AddCodersDialog";
 import { CoderActions } from "./CoderActions";
 import { ConfirmDeleteDialog } from "./CoderDeletion";
+import { deletionTarget } from "./deletionTarget";
+import { coderNames } from "../../../admin/coderNames";
 import { CodersTable } from "./CodersTable";
-import { EditEmailDialog } from "./EditEmailDialog";
+import { EditCoderDialog } from "./EditCoderDialog";
 import { SessionsPanel } from "./SessionsPanel";
 import { UnassignedNotice } from "./UnassignedNotice";
 import { UnusedExpertsNotice } from "./UnusedExpertsNotice";
 import { useHandOver } from "./useHandOver";
 
 /** What is open on top of the page. */
-type Open = { dialog: "add" | "set" } | { dialog: "email" | "delete"; coder: CoderResponse } | null;
+type Open = { dialog: "add" | "set" } | { dialog: "edit" | "delete"; coder: CoderResponse } | null;
 
 /**
  * The Coders page (docs/client.md §7, "Coders"): the study's coders of the
@@ -85,7 +87,7 @@ export function CodersPage({ client }: { client: ResearcherApi }) {
             client={client}
             kind={kind}
             coders={codersOfKind(all, kind)}
-            onEditEmail={(coder) => setOpen({ dialog: "email", coder })}
+            onEdit={(coder) => setOpen({ dialog: "edit", coder })}
             onDelete={(coder) => setOpen({ dialog: "delete", coder })}
           />
         ) : (
@@ -97,7 +99,7 @@ export function CodersPage({ client }: { client: ResearcherApi }) {
 
       {open?.dialog === "add" && <AddCodersDialog client={client} existing={all} onClose={close} />}
       {open?.dialog === "set" && <CoderSetDialog client={client} groups={groups} onDone={close} />}
-      {open?.dialog === "email" && <EditEmailDialog client={client} coder={open.coder} onClose={close} />}
+      {open?.dialog === "edit" && <EditCoderDialog client={client} coder={open.coder} onClose={close} />}
       <DeleteCoder client={client} coder={open?.dialog === "delete" ? open.coder : null} onClose={close} />
     </div>
   );
@@ -105,8 +107,7 @@ export function CodersPage({ client }: { client: ResearcherApi }) {
 
 const NO_CODERS: Record<CoderKind, string> = {
   expert: "No expert coders yet. Add coders, then divide the units over them (Make coder set).",
-  crowd:
-    "No coders yet. A crowd's coders appear here when they start with a coder id (from their link); sessions without one are under Sessions.",
+  crowd: "No coders yet. A crowd's coders appear here when they start, one for each participant id from the link.",
 };
 
 /** The coders of one kind as a sortable table, with each row's actions. */
@@ -114,13 +115,13 @@ function KindCoders({
   client,
   kind,
   coders,
-  onEditEmail,
+  onEdit,
   onDelete,
 }: {
   client: ResearcherApi;
   kind: CoderKind;
   coders: CoderResponse[];
-  onEditEmail: (coder: CoderResponse) => void;
+  onEdit: (coder: CoderResponse) => void;
   onDelete: (coder: CoderResponse) => void;
 }) {
   const [sort, setSort] = useState<CoderSort>(DEFAULT_CODER_SORT);
@@ -144,8 +145,8 @@ function KindCoders({
             publicId={publicId}
             link={linkOfCoder(links, coder.coder)}
             movable={movable(coder.coder)}
-            onEditEmail={() => onEditEmail(coder)}
-            onHandOver={() => handOver(coder.coder)}
+            onEdit={() => onEdit(coder)}
+            onHandOver={() => handOver(coder.coder, coderLabel(coder))}
             onDelete={() => onDelete(coder)}
           />
         )}
@@ -169,14 +170,14 @@ function DeleteCoder({
   const select = coder ? { coders: [coder.coder] } : null;
   return (
     <ConfirmDeleteDialog
-      target={coder && select ? { select, names: [coder.coder], expert: coder.kind === "expert" } : null}
+      target={coder && select ? deletionTarget(select, [coder.coder], coderNames([coder])) : null}
       busy={remove.isPending}
       error={remove.error instanceof Error ? remove.error.message : null}
       onClose={() => {
         remove.reset();
         onClose();
       }}
-      onConfirm={() => select && remove.mutate(select, { onSuccess: onClose })}
+      onConfirm={(kept) => select && remove.mutate({ ...select, ...kept }, { onSuccess: onClose })}
     />
   );
 }

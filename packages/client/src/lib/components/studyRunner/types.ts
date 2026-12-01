@@ -2,7 +2,7 @@ export interface StudyRunnerProps {
   /** Server URL including the deployment, e.g. `/api/d/k3v9x2m4q7ta` (same origin as the client). */
   baseUrl: string;
   linkSecret?: string;
-  /** The page's other query parameters: the coder id and the design's URL parameters (the server stores the ones it needs when the coder starts). */
+  /** The page's other query parameters: a panel's participant id and the design's URL parameters (the server stores the ones it needs when the coder starts). */
   urlParams?: Record<string, string>;
   /** The coder chose to code with their account: a login in the browser counts for the session (`x-use-login`). */
   useLogin?: boolean;

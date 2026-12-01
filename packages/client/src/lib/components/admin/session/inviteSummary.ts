@@ -6,6 +6,6 @@ export function inviteSummary(invite: Invite | null): string {
   if (invite.mode === "coders")
     return `expert coders, ${invite.link === "login" ? "signing in" : invite.link === "pick_name" ? "picking their name" : "a link each"}`;
   const parts = ["crowd, one link"];
-  if (invite.coderParam) parts.push(`coder id from ?${invite.coderParam.param}`);
+  if (invite.participantParam) parts.push(`participant id from ?${invite.participantParam.param}`);
   return parts.join(", ");
 }

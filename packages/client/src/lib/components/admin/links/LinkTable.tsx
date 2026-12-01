@@ -6,6 +6,7 @@ import { formatWhen } from "../../../admin/format";
 import { IconButton } from "@/components/ui/icon-button";
 import { useCopied } from "./useCopied";
 import { usePage } from "../usePage";
+import { CoderName } from "../coders/CoderName";
 
 /** The links, a row each. */
 export function LinkTable({
@@ -74,7 +75,9 @@ function LinkRow({ client, link, url }: { client: ResearcherApi; link: LinkRespo
   return (
     <>
       <tr className="border-b align-top last:border-0">
-        <td className="p-2 font-medium">{link.label}</td>
+        <td className="p-2 font-medium">
+          {link.params.coder ? <CoderName id={link.params.coder} label={link.label} /> : link.label}
+        </td>
         <td className="p-2">
           {carried.length > 0 ? (
             <div className="flex flex-wrap gap-1">

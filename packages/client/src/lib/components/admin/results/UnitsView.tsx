@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import type { DesignLabels } from "./designLabels";
 import { questionAnswerRows } from "./unitAnswers";
+import { useCoderLabel } from "../coders/CoderNamesContext";
 
 const PAGE = 50;
 
@@ -195,6 +196,7 @@ function QuestionAnswers({
   const type = labels.questions.get(question);
   const items = type?.type === "scale" ? type.items.map((i) => i.name) : [undefined];
   const { rows, differ } = questionAnswerRows(detail, question, items, (v) => labels.valueLabel(question, v));
+  const label = useCoderLabel();
   if (rows.length === 0) return null;
   return (
     <section
@@ -212,7 +214,9 @@ function QuestionAnswers({
         <tbody>
           {rows.map((row) => (
             <tr key={row.sessionId} className="align-top">
-              <td className="w-40 py-0.5 pr-3 text-muted-foreground">{row.coder ?? `Session ${row.sessionId}`}</td>
+              <td className="w-40 py-0.5 pr-3 text-muted-foreground">
+                {row.coder ? label(row.coder) : `Session ${row.sessionId}`}
+              </td>
               <td className="py-0.5">
                 {items.map((item, i) => (
                   <div key={item ?? ""}>

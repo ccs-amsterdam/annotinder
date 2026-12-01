@@ -1,4 +1,5 @@
-import type { CoderResponse } from "@annotinder/contracts";
+import { coderLabel, type CoderResponse } from "@annotinder/contracts";
+import { CoderName } from "../../coders/CoderName";
 
 /** The study's expert coders as a checklist: those checked get units. */
 export function CoderChecklist({
@@ -39,8 +40,8 @@ export function CoderChecklist({
               checked={selected.includes(c.coder)}
               onChange={(e) => toggle(c.coder, e.target.checked)}
             />
-            <span className="truncate font-mono" title={c.email ?? undefined}>
-              {c.coder}
+            <span className="truncate" title={c.email ?? undefined}>
+              <CoderName id={c.coder} label={coderLabel(c)} />
             </span>
           </label>
         ))}

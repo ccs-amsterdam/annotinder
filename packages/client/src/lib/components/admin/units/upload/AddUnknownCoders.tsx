@@ -2,16 +2,17 @@ import { useState } from "react";
 import { isEmail } from "@annotinder/contracts";
 import { Loader2, UserPlus } from "lucide-react";
 import type { ResearcherApi } from "../../../../api/httpResearcherApi";
-import { codersToCreate, parseCoderIds } from "../../../../admin/parseCoders";
+import { codersToCreate, parseCoderNames } from "../../../../admin/parseCoders";
 import { useCoderMutations } from "../../../../admin/queries";
 import { unknownCodersText } from "../../../../admin/uploadUnits";
 import { Button } from "@/components/ui/button";
 
 /**
  * The coders a file's coder_set names that the study doesn't have: adds
- * them as expert coders, without an address or with their id as address
- * ("these are email addresses", as in Add coders). Ids that can't be
- * coders, or are taken, say why and add nothing.
+ * them as expert coders by name, without an address; or ("these are email
+ * addresses", as in Add coders) with the value as address and a shortened
+ * form of it as name. Values that can't be names, or are taken, say why and
+ * add nothing. Once added, the file's values find them (by address or name).
  */
 export function AddUnknownCoders({
   client,
@@ -20,13 +21,13 @@ export function AddUnknownCoders({
 }: {
   client: ResearcherApi;
   unknown: readonly string[];
-  /** The study's coders (all kinds): their ids and addresses are taken. */
-  existing: readonly { coder: string; email: string | null }[];
+  /** The study's coders (all kinds): their names and addresses are taken. */
+  existing: readonly { name?: string | null; email?: string | null }[];
 }) {
   const { create } = useCoderMutations(client);
   const allEmails = unknown.every((id) => isEmail(id));
-  const [idIsEmail, setIdIsEmail] = useState(false);
-  const parsed = parseCoderIds(unknown, { idIsEmail: idIsEmail && allEmails, existing });
+  const [emailsOnly, setEmailsOnly] = useState(false);
+  const parsed = parseCoderNames(unknown, { emailsOnly: emailsOnly && allEmails, existing });
   const problems = parsed.filter((p) => p.error !== null);
   const body = codersToCreate(parsed);
 
@@ -35,7 +36,7 @@ export function AddUnknownCoders({
       <p className="text-destructive">{unknownCodersText(unknown)}</p>
       {problems.map((p) => (
         <p key={p.line} className="text-xs text-destructive">
-          {p.coder}: {p.error}
+          {p.name}: {p.error}
         </p>
       ))}
       {allEmails && (
@@ -43,13 +44,14 @@ export function AddUnknownCoders({
           <input
             type="checkbox"
             className="mt-0.5"
-            checked={idIsEmail}
-            onChange={(e) => setIdIsEmail(e.target.checked)}
+            checked={emailsOnly}
+            onChange={(e) => setEmailsOnly(e.target.checked)}
           />
           <span>
             These are email addresses
             <span className="block text-muted-foreground">
-              Each address becomes the coder&apos;s id and the address they sign in with.
+              Each address becomes the address the coder signs in with; their name a shortened form of it (k***@uni.nl),
+              which you can change on the Coders page.
             </span>
           </span>
         </label>

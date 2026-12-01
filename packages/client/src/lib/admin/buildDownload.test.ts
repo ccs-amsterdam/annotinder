@@ -34,7 +34,7 @@ const raw: RawExport = {
   answers: [],
   units: [],
   sessions: [],
-  coders: [{ coder: "anna", kind: "expert", created: "2026-01-05T10:00:00.000Z" }],
+  coders: [{ coder: "k7m2q9xt", kind: "expert", pseudonym: "fast blue heron", created: "2026-01-05T10:00:00.000Z" }],
   designVersions: [design(11, 1), design(12, 2), design(13, 3), design(14, 4)],
   deployments: [
     { designVersionId: 12, client: { release: "0.1.0", commit: "abc" } } as unknown as RawExport["deployments"][number],

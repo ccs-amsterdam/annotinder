@@ -26,9 +26,9 @@ export function useHandOver(client: ResearcherApi) {
     error: putGroup.error,
     /** Nothing to move without units left to code, or without other coders to take them. */
     movable: (coder: string) => (sets.length > 1 ? (toCode.get(coder) ?? 0) : 0),
-    handOver: (coder: string) => {
+    handOver: (coder: string, label: string) => {
       const { sets: next, moved } = spreadUnits(sets, coder, work);
-      const question = `Move ${moved} unit${moved === 1 ? "" : "s"} ${coder} hasn't coded to the other coders? This changes the draft: deploy the units to apply it.`;
+      const question = `Move ${moved} unit${moved === 1 ? "" : "s"} ${label} hasn't coded to the other coders? This changes the draft: deploy the units to apply it.`;
       if (moved > 0 && confirm(question)) putGroup.mutate({ group: CODER_SET, body: { sets: next } });
     },
   };

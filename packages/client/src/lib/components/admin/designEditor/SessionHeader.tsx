@@ -48,43 +48,43 @@ export function SessionHeader({ draft, readOnly }: { draft: DesignDraft; readOnl
         </InfoTip>
       </div>
       <div className="flex flex-col items-start gap-1 px-1">
-        <div className=" w-full flex justify-between flex-auto">
-        <HeaderButton
-          guide="who-codes"
-          icon={invite?.mode === "coders" ? Users : Globe}
-          label="Who codes"
-          summary={inviteSummary(invite)}
-          selected={selected && tab === "invite"}
-          // Not chosen: needed to deploy
-          issues={issuesOf("invite") + (invite ? 0 : 1)}
-          title="Who codes, and how they get in. Open to edit"
-          onClick={() => open("invite")}
-        />
-
-        <HeaderButton
-          icon={Monitor}
-          label="Display"
-          summary={[
-            session.display?.layouts === "responsive" ? "responsive" : "fixed layouts",
-            ...(session.display?.theme && session.display.theme !== "coder"
-              ? [`always ${session.display.theme}`]
-              : []),
-          ].join(", ")}
-          selected={selected && tab === "display"}
-          issues={issuesOf("display")}
-          title="How the coding screen looks: layouts and theme. Open to edit"
-          onClick={() => open("display")}
-        />
-      </div>
+        <div className="flex w-full flex-auto justify-between">
           <HeaderButton
-            icon={Link2}
-            label="URL parameters"
-            summary={params.length === 0 ? "none" : params.map((p) => p.name).join(", ")}
-            selected={selected && tab === "urlParams"}
-            issues={issuesOf("urlParams")}
-            title="Values a link carries, e.g. from a panel. Open to edit"
-            onClick={() => open("urlParams")}
+            guide="who-codes"
+            icon={invite?.mode === "coders" ? Users : Globe}
+            label="Who codes"
+            summary={inviteSummary(invite)}
+            selected={selected && tab === "invite"}
+            // Not chosen: needed to deploy
+            issues={issuesOf("invite") + (invite ? 0 : 1)}
+            title="Who codes, and how they get in. Open to edit"
+            onClick={() => open("invite")}
           />
+
+          <HeaderButton
+            icon={Monitor}
+            label="Display"
+            summary={[
+              session.display?.layouts === "responsive" ? "responsive" : "fixed layouts",
+              ...(session.display?.theme && session.display.theme !== "coder"
+                ? [`always ${session.display.theme}`]
+                : []),
+            ].join(", ")}
+            selected={selected && tab === "display"}
+            issues={issuesOf("display")}
+            title="How the coding screen looks: layouts and theme. Open to edit"
+            onClick={() => open("display")}
+          />
+        </div>
+        <HeaderButton
+          icon={Link2}
+          label="URL parameters"
+          summary={params.length === 0 ? "none" : params.map((p) => p.name).join(", ")}
+          selected={selected && tab === "urlParams"}
+          issues={issuesOf("urlParams")}
+          title="Values a link carries, e.g. from a panel. Open to edit"
+          onClick={() => open("urlParams")}
+        />
       </div>
     </div>
   );

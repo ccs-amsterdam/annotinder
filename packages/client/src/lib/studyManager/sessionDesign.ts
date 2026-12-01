@@ -28,7 +28,7 @@ export class SessionDesign {
   readonly coderQuestions: Map<string, AnyVariableType>;
   /** Per loop key, the coder-level questions it depends on (frozen once a unit there is saved). */
   private readonly dependencies: Map<string, string[]>;
-  /** The session's `$session` values (the coder id, the design's URL parameters). */
+  /** The session's `$session` values (who the coder is, the design's URL parameters). */
   readonly session: Record<string, string>;
 
   constructor(session?: SessionResponse) {

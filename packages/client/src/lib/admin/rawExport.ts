@@ -17,11 +17,18 @@ import {
 // JSON lines in the researcher API's shapes. The data download builds its
 // tables from it (exportData.ts).
 
-/** A coder as the export lists them (the server's `coders.jsonl`). */
+/**
+ * A coder as the export lists them (the server's `coders.jsonl`): by id,
+ * with their pseudonym; their name, email address and participant id where
+ * the researcher may see them.
+ */
 export interface ExportedCoder {
   coder: string;
   kind: CoderKind;
-  email?: string;
+  pseudonym: string;
+  name?: string | null;
+  email?: string | null;
+  participantId?: string | null;
   created: string;
 }
 
@@ -32,7 +39,7 @@ export interface RawExport {
   units: UnitVersion[];
   /** The coder sessions, with their progress. */
   sessions: CoderProgress[];
-  /** The study's coders, also ones without a session; `email` only where coders sign in. */
+  /** The study's coders, also ones without a session. */
   coders: ExportedCoder[];
   /** Every design version, with its number as researchers see it. */
   designVersions: (DesignVersion & { number: number })[];

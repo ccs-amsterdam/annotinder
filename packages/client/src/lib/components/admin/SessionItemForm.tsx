@@ -102,8 +102,10 @@ function UrlParamsSettings({
         <InfoTip label="About URL parameters">
           A parameter without a default is required: a link without it doesn&apos;t start. Built in:{" "}
           <span className="font-mono">$session.source</span> (the optional <span className="font-mono">?source=</span>{" "}
-          of any link), and <span className="font-mono">$session.coder</span> (who the coder is: their name, or a
-          crowd&apos;s id).
+          of any link), and who the coder is: <span className="font-mono">$session.coder</span> (their random id),{" "}
+          <span className="font-mono">$session.coder_name</span>,{" "}
+          <span className="font-mono">$session.participant_id</span> (a panel&apos;s id from the link),{" "}
+          <span className="font-mono">$session.email</span> and <span className="font-mono">$session.pseudonym</span>.
         </InfoTip>
         <HelpButton topic="session-parameters" label="Help: URL parameters" />
       </p>

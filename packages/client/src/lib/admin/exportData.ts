@@ -19,6 +19,7 @@ import {
   type VariableValue,
 } from "@annotinder/contracts";
 import type { ExportedCoder } from "./rawExport";
+import type { CoderDetailChoices } from "./coderDetails";
 import { answerColumns, answerJson, answerText, cellOf, header, optionsOf, type Labels } from "./exportAnswers";
 
 // The researcher UI's data download (docs/client.md §7, "Results"): one zip
@@ -447,21 +448,73 @@ export function devicesTable(devices: Device[]): Table {
   };
 }
 
-/** The study's coders, also ones who haven't started: their id, kind, and an expert coder's email address where coders sign in. */
-export function coderListTable(coders: ExportedCoder[]): Table {
+/** How coders' details go into the download: the researcher's choices, and the participant ids' hashes. */
+export interface DetailsOut {
+  choices: CoderDetailChoices;
+  hashes: ReadonlyMap<string, string>;
+}
+
+const NO_DETAILS: DetailsOut = { choices: {}, hashes: new Map() };
+
+/** The details' columns, as chosen: name, email, and participant_id or its hash. */
+function detailColumns({ choices }: DetailsOut): string[] {
+  return [
+    ...(choices.name === "include" ? ["name"] : []),
+    ...(choices.email === "include" ? ["email"] : []),
+    ...(choices.participantId === "include" ? ["participant_id"] : []),
+    ...(choices.participantId === "hash" ? ["participant_id_hash"] : []),
+  ];
+}
+
+/** A coder's cells in the details' columns. */
+function detailCells(c: Pick<ExportedCoder, "name" | "email" | "participantId">, out: DetailsOut): string[] {
+  const { choices, hashes } = out;
+  return [
+    ...(choices.name === "include" ? [c.name ?? ""] : []),
+    ...(choices.email === "include" ? [c.email ?? ""] : []),
+    ...(choices.participantId === "include" ? [c.participantId ?? ""] : []),
+    ...(choices.participantId === "hash" ? [c.participantId ? (hashes.get(c.participantId) ?? "") : ""] : []),
+  ];
+}
+
+/**
+ * The study's coders, also ones who haven't started: their id, kind and
+ * pseudonym, and the details the researcher chose (`DetailsOut`).
+ */
+export function coderListTable(coders: ExportedCoder[], details: DetailsOut = NO_DETAILS): Table {
   return {
-    headers: ["coder", "kind", "email", "created"],
-    rows: coders.map((c) => [c.coder, c.kind, c.email ?? "", time(c.created)]),
+    headers: ["coder", "kind", "pseudonym", ...detailColumns(details), "created"],
+    rows: coders.map((c) => [c.coder, c.kind, c.pseudonym, ...detailCells(c, details), time(c.created)]),
   };
 }
 
-/** The deletion log: coders whose data was deleted, so they can be deleted from earlier downloads too. */
-export function deletedCodersTable(deletions: CoderDeletion[]): Table {
+/**
+ * The deletion log: coders whose data was deleted, so they can be deleted
+ * from earlier downloads too (by coder), and their participant ids as the
+ * log kept them: the id as the download's choice says, else only its hash.
+ */
+export function deletedCodersTable(deletions: CoderDeletion[], details: DetailsOut = NO_DETAILS): Table {
+  const { choices, hashes } = details;
+  const kept = (d: CoderDeletion) => (choices.participantId === "include" ? (d.participantId ?? "") : "");
+  const hashOf = (d: CoderDeletion) =>
+    d.participantIdHash ??
+    (d.participantId && choices.participantId === "hash" ? (hashes.get(d.participantId) ?? "") : "");
   return {
-    headers: ["session_id", "coder", "requested_at", "deleted_at", "deleted_by", "answers"],
+    headers: [
+      "session_id",
+      "coder",
+      "participant_id",
+      "participant_id_hash",
+      "requested_at",
+      "deleted_at",
+      "deleted_by",
+      "answers",
+    ],
     rows: deletions.map((d) => [
       String(d.sessionId),
       d.coder ?? "",
+      kept(d),
+      hashOf(d),
       time(d.requestedAt),
       time(d.deletedAt),
       d.deletedBy ?? "",

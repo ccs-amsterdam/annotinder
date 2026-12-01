@@ -9,7 +9,7 @@ import { AddUnknownCoders } from "./AddUnknownCoders";
 afterEach(cleanup);
 
 /** The notice for a file whose coder_set names `unknown`; returns what was sent to make coders. */
-function notice(unknown: string[], existing = [{ coder: "anna", email: "anna@uni.nl" }]) {
+function notice(unknown: string[], existing = [{ name: "anna", email: "anna@uni.nl" }]) {
   const sent: CodersCreate[] = [];
   const client = {
     studyId: 1,
@@ -30,19 +30,19 @@ function notice(unknown: string[], existing = [{ coder: "anna", email: "anna@uni
 const addButton = () => screen.getByRole<HTMLButtonElement>("button", { name: /^Add/ });
 
 describe("adding the coders a file names", () => {
-  it("adds them as they are, without an address", async () => {
+  it("adds them by name as they are, without an address", async () => {
     const sent = notice(["bob", "Smith, J."]);
     expect(screen.queryByText(/These are email addresses/)).toBeNull();
     expect(addButton().textContent).toContain("Add these 2 coders");
     fireEvent.click(addButton());
-    await waitFor(() => expect(sent).toEqual([{ coders: [{ coder: "bob" }, { coder: "Smith, J." }] }]));
+    await waitFor(() => expect(sent).toEqual([{ coders: [{ name: "bob" }, { name: "Smith, J." }] }]));
   });
 
-  it("email addresses can be both id and address", async () => {
+  it("email addresses are the addresses, with a shortened name", async () => {
     const sent = notice(["bob@uni.nl"]);
     fireEvent.click(screen.getByText(/These are email addresses/));
     fireEvent.click(addButton());
-    await waitFor(() => expect(sent).toEqual([{ coders: [{ coder: "bob@uni.nl", email: "bob@uni.nl" }] }]));
+    await waitFor(() => expect(sent).toEqual([{ coders: [{ name: "b***@uni.nl", email: "bob@uni.nl" }] }]));
   });
 
   it("an address another coder has says so and adds nothing", () => {

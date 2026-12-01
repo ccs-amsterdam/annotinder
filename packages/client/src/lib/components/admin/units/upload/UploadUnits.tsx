@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { HelpButton } from "../../../../help/HelpButton";
 import { codersOfKind } from "../../../../admin/codersTable";
+import { coderNames } from "../../../../admin/coderNames";
 import { AddUnknownCoders } from "./AddUnknownCoders";
 import { CsvUnitsForm } from "./CsvUnitsForm";
 import { JoinSets, LosingRoles, ReplaceExisting } from "./UploadChoices";
@@ -68,8 +69,8 @@ export function UploadUnits({
 
   const losing = result ? unitsLosingRole(result.setGroups, groups, existingUnits) : [];
   // Coders the file's coder_set names that the study doesn't have (unknown until the coders are read)
-  const experts = codersOfKind(coders ?? [], "expert").map((c) => c.coder);
-  const unknown = result && coders ? unknownFileCoders(result.setGroups, experts) : [];
+  const experts = coderNames(codersOfKind(coders ?? [], "expert"));
+  const unknown = result && coders ? unknownFileCoders(result.setGroups, experts.idOf) : [];
 
   async function upload() {
     if (!result) return;
@@ -86,6 +87,7 @@ export function UploadUnits({
         }),
         addedIds: added.map((u) => u.externalId),
         seed,
+        coderIdOf: experts.idOf,
       },
       {
         createUnits: (body) => createUnits.mutateAsync(body),

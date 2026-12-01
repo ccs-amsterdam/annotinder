@@ -11,9 +11,10 @@ import {
 } from "./codersTable";
 
 const coder = (id: string, extra: Partial<CoderResponse> = {}): CoderResponse => ({
-  id: 1,
   coder: id,
   kind: "expert",
+  pseudonym: `p ${id}`,
+  name: id,
   email: null,
   created: new Date("2026-01-01"),
   assigned: 0,
@@ -38,13 +39,14 @@ describe("which coders the table shows", () => {
     expect(coderColumns("expert")).toEqual([
       "coder",
       "email",
+      "pseudonym",
       "assigned",
       "assignedDraft",
       "done",
       "remaining",
       "lastActive",
     ]);
-    expect(coderColumns("crowd")).toEqual(["coder", "done", "lastActive"]);
+    expect(coderColumns("crowd")).toEqual(["coder", "pseudonym", "done", "lastActive"]);
   });
 });
 

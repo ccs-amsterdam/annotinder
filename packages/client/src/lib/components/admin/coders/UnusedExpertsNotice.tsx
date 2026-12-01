@@ -6,6 +6,8 @@ import { useCoderDeletionMutations, useCodersQuery } from "../../../admin/querie
 import { unusedExperts, unusedExpertsText } from "../../../admin/whoCodes";
 import { Button } from "@/components/ui/button";
 import { ConfirmDeleteDialog } from "./CoderDeletion";
+import { deletionTarget } from "./deletionTarget";
+import { coderNames } from "../../../admin/coderNames";
 
 /**
  * Says that the study has expert coders its design doesn't use (`kind`: who
@@ -34,7 +36,7 @@ export function UnusedExpertsNotice({ client, kind }: { client: ResearcherApi; k
         Delete them
       </Button>
       <ConfirmDeleteDialog
-        target={confirming ? { select, names: select.coders, expert: true } : null}
+        target={confirming ? deletionTarget(select, select.coders, coderNames(experts)) : null}
         busy={remove.isPending}
         error={remove.error instanceof Error ? remove.error.message : null}
         onClose={close}

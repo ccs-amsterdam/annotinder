@@ -43,6 +43,7 @@ const stubClient: ResearcherApi = {
   deleteCoders: () => new Promise(() => {}),
   postponeDeletion: () => new Promise(() => {}),
   listCoderDeletions: () => Promise.resolve([]),
+  searchCoderDeletions: () => Promise.resolve({ found: [], notFound: [] }),
   listDevices: () => Promise.resolve([]),
   getResultsAnswers: () => Promise.resolve({ questions: [] }),
   getResultsAgreement: () => Promise.resolve({ questions: [] }),

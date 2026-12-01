@@ -1,50 +1,53 @@
-import { coderIdProblem, isEmail, type CodersCreate } from "@annotinder/contracts";
+import { coderNameProblem, isEmail, nameOfEmail, uniqueName, type CodersCreate } from "@annotinder/contracts";
 
 // The "Add coders" text (docs/client.md §7, "Coders"): one coder per line,
-// `id` or `id<sep>email` with a comma, semicolon or tab between them, and an
-// optional header line. With "the coder id is the email address", each line
-// is an address that is both.
+// `name` or `name<sep>email` with a comma, semicolon or tab between them, and
+// an optional header line. With "these are email addresses", each line is an
+// address: the coder's email address, and a shortened form of it
+// (`k***@uni.nl`, a number where two collide) their name, which the
+// researchers can change.
 
 /** A line of the text as it was read: the coder it gives, or why it gives none. */
 export interface ParsedCoder {
   /** The line's number in the text, from 1. */
   line: number;
-  coder: string;
+  name: string;
   email: string | null;
   error: string | null;
 }
 
-/** A coder there already is: its id and address are taken. */
-type Existing = { coder: string; email: string | null };
+/** A coder there already is: their name and address are taken. */
+type Existing = { name?: string | null; email?: string | null };
 
-const ID_HEADERS = ["coder", "coder id", "coder_id", "id", "name"];
+const NAME_HEADERS = ["coder", "name", "coder name", "coder_name", "id"];
 const EMAIL_HEADERS = ["email", "e-mail", "email address", "mail"];
 
 const cellsOf = (line: string) => line.split(/[,;\t]/).map((cell) => cell.trim());
 
 /** Whether a first line names the columns instead of a coder. */
-function isHeader(cells: string[], idIsEmail: boolean): boolean {
+function isHeader(cells: string[], emailsOnly: boolean): boolean {
   const [first, second] = cells.map((cell) => cell.toLowerCase());
-  if (idIsEmail) return cells.length === 1 && [...ID_HEADERS, ...EMAIL_HEADERS].includes(first);
-  return ID_HEADERS.includes(first) && (second === undefined || EMAIL_HEADERS.includes(second)) && cells.length <= 2;
+  if (emailsOnly) return cells.length === 1 && [...NAME_HEADERS, ...EMAIL_HEADERS].includes(first);
+  return NAME_HEADERS.includes(first) && (second === undefined || EMAIL_HEADERS.includes(second)) && cells.length <= 2;
 }
 
-/** What a line says, before it is compared with the other lines: an id and an address, or what is wrong with it. */
-function readLine(cells: string[], idIsEmail: boolean): Omit<ParsedCoder, "line"> {
-  const [coder, second] = cells;
-  const email = idIsEmail ? coder : second || null;
-  const problem = (error: string) => ({ coder, email, error });
-  if (idIsEmail && cells.length > 1) return problem("One email address per line");
-  if (cells.length > 2) return problem("Too many values: a coder id, or a coder id and an email address");
-  const idProblem = coderIdProblem(coder);
-  if (idProblem) return problem(idProblem);
+/** What a line says, before it is compared with the other lines: a name and an address, or what is wrong with it. */
+function readLine(cells: string[], emailsOnly: boolean): Omit<ParsedCoder, "line"> {
+  const [first, second] = cells;
+  const email = emailsOnly ? first : second || null;
+  const name = first;
+  const problem = (error: string) => ({ name, email, error });
+  if (emailsOnly && cells.length > 1) return problem("One email address per line");
+  if (cells.length > 2) return problem("Too many values: a name, or a name and an email address");
   if (email !== null && !isEmail(email)) return problem(`Not an email address: ${email}`);
-  return { coder, email, error: null };
+  const nameProblem = emailsOnly ? null : coderNameProblem(name);
+  if (nameProblem) return problem(nameProblem);
+  return { name, email, error: null };
 }
 
 /** A set of the texts seen so far, ignoring case; `add` says whether a text was there already. */
-function seenTexts(initial: (string | null)[]) {
-  const seen = new Set(initial.flatMap((text) => (text === null ? [] : [text.toLowerCase()])));
+function seenTexts(initial: (string | null | undefined)[]) {
+  const seen = new Set(initial.flatMap((text) => (text ? [text.toLowerCase()] : [])));
   return (text: string) => {
     const before = seen.has(text.toLowerCase());
     seen.add(text.toLowerCase());
@@ -54,50 +57,59 @@ function seenTexts(initial: (string | null)[]) {
 
 /**
  * Reads the text: per line with something on it (a header line aside) the
- * coder, or an error: an id that can't be one, an address that isn't one,
- * or an id or address that another line or one of the study's coders
- * (`existing`) has, ignoring case.
+ * coder, or an error: a name that can't be one, an address that isn't one,
+ * or a name or address that another line or one of the study's coders
+ * (`existing`) has, ignoring case. `emailsOnly`: each line is an address.
  */
 export function parseCoders(
   text: string,
-  { idIsEmail, existing }: { idIsEmail: boolean; existing: readonly Existing[] },
+  { emailsOnly, existing }: { emailsOnly: boolean; existing: readonly Existing[] },
 ): ParsedCoder[] {
   const lines = text.split(/\r?\n/).map((raw, i) => ({ line: i + 1, cells: cellsOf(raw), blank: raw.trim() === "" }));
   const filled = lines.filter((l) => !l.blank);
-  const rows = filled.length > 0 && isHeader(filled[0].cells, idIsEmail) ? filled.slice(1) : filled;
-  return checkCoders(rows, { idIsEmail, existing });
+  const rows = filled.length > 0 && isHeader(filled[0].cells, emailsOnly) ? filled.slice(1) : filled;
+  return checkCoders(rows, { emailsOnly, existing });
 }
 
 /**
- * Coder ids as they are (e.g. the ones a file's coder_set names that the
- * study doesn't have), checked as `parseCoders` checks lines: one id each,
- * no header, no separators. `idIsEmail`: the ids are email addresses.
+ * Names as they are (e.g. the values a file's coder_set names that the
+ * study doesn't have), checked as `parseCoders` checks lines: one each, no
+ * header, no separators. `emailsOnly`: they are email addresses.
  */
-export function parseCoderIds(
-  ids: readonly string[],
-  options: { idIsEmail: boolean; existing: readonly Existing[] },
+export function parseCoderNames(
+  names: readonly string[],
+  options: { emailsOnly: boolean; existing: readonly Existing[] },
 ): ParsedCoder[] {
   return checkCoders(
-    ids.map((id, i) => ({ line: i + 1, cells: [id] })),
+    names.map((name, i) => ({ line: i + 1, cells: [name] })),
     options,
   );
 }
 
-/** Each row's coder, or what is wrong with it (also an id or address taken by an earlier row or an existing coder). */
+/**
+ * Each row's coder, or what is wrong with it (also a name or address taken
+ * by an earlier row or an existing coder). Where the lines are addresses,
+ * the names are their shortened forms, numbered where they collide.
+ */
 function checkCoders(
   rows: readonly { line: number; cells: string[] }[],
-  { idIsEmail, existing }: { idIsEmail: boolean; existing: readonly Existing[] },
+  { emailsOnly, existing }: { emailsOnly: boolean; existing: readonly Existing[] },
 ): ParsedCoder[] {
-  const idSeen = seenTexts(existing.map((c) => c.coder));
+  const nameSeen = seenTexts(existing.map((c) => c.name));
   const emailSeen = seenTexts(existing.map((c) => c.email));
+  const names = new Set(existing.flatMap((c) => (c.name ? [c.name.toLowerCase()] : [])));
   return rows.map(({ line, cells }) => {
-    const read = readLine(cells, idIsEmail);
+    const read = readLine(cells, emailsOnly);
     if (read.error !== null) return { line, ...read };
+    if (emailsOnly) {
+      const error = emailSeen(read.email!) ? "Another coder has this email address" : null;
+      return { line, ...read, name: error ? read.name : uniqueName(nameOfEmail(read.email!), names), error };
+    }
     // Both are noted before either is refused, so a later line sees them as taken
-    const idTaken = idSeen(read.coder);
+    const nameTaken = nameSeen(read.name);
     const emailTaken = read.email !== null && emailSeen(read.email);
-    const error = idTaken
-      ? "There is a coder with this id already"
+    const error = nameTaken
+      ? "There is a coder with this name already"
       : emailTaken
         ? "Another coder has this email address"
         : null;
@@ -108,5 +120,5 @@ function checkCoders(
 /** The request that makes the coders read, or null while a line has an error or there is none. */
 export function codersToCreate(parsed: readonly ParsedCoder[]): CodersCreate | null {
   if (parsed.length === 0 || parsed.some((p) => p.error !== null)) return null;
-  return { coders: parsed.map((p) => ({ coder: p.coder, ...(p.email === null ? {} : { email: p.email }) })) };
+  return { coders: parsed.map((p) => ({ name: p.name, ...(p.email === null ? {} : { email: p.email }) })) };
 }
