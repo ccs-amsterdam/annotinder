@@ -1,17 +1,25 @@
 import { z } from "zod";
-import { ApiScopeSchema, type ApiScope } from "./account.js";
+import { ApiScopeSchema, KeyStudiesSchema, type ApiScope } from "./account.js";
 
-// AI assistants (MCP clients, docs/api/mcp.md): AnnoTinder is a small OAuth
+// AI applications (MCP clients, docs/api/mcp.md): AnnoTinder is a small OAuth
 // authorization server for its MCP endpoint (`/api/mcp`). A researcher
 // allows a client on the consent page (`/research/connect`); the client then
-// gets an API key with the scopes and lifetime chosen there, which reaches
-// every study the researcher has a role in.
+// gets an MCP key with the scopes, studies and lifetime chosen there.
 
-/** The scopes an assistant can be given (results come later). */
-export const OAUTH_SCOPES = ["studies:read", "studies:write", "studies:deploy"] as const satisfies readonly ApiScope[];
+/** The scopes an MCP key can be given (never coders' personal data). */
+export const OAUTH_SCOPES = [
+  "studies:read",
+  "studies:write",
+  "studies:deploy",
+  "results:read",
+] as const satisfies readonly ApiScope[];
 
-/** Scopes the consent page leaves unticked until the researcher chooses them: deploying reaches coders. */
-export const OAUTH_OPT_IN_SCOPES: readonly ApiScope[] = ["studies:deploy"];
+/**
+ * Scopes the consent page leaves unticked until the researcher chooses them:
+ * deploying reaches coders; reading data works only in studies whose ADMIN
+ * allowed AI access to it.
+ */
+export const OAUTH_OPT_IN_SCOPES: readonly ApiScope[] = ["studies:deploy", "results:read"];
 
 /** How long a connection lasts, in days: then the researcher connects again (there are no refresh tokens). */
 export const OAUTH_LIFETIMES = [30, 90] as const;
@@ -40,9 +48,10 @@ export const OAuthRequestInfoSchema = z.object({
 });
 export type OAuthRequestInfo = z.infer<typeof OAuthRequestInfoSchema>;
 
-/** `POST /oauth/requests/:id/approve`: allow the client, with these scopes, for this long. */
+/** `POST /oauth/requests/:id/approve`: allow the client, with these scopes, in these studies (left out: all), for this long. */
 export const OAuthApproveSchema = z.object({
   scopes: z.array(z.enum(OAUTH_SCOPES)).min(1),
+  studies: KeyStudiesSchema.optional(),
   lifetimeDays: z.union([z.literal(30), z.literal(90)]),
 });
 export type OAuthApprove = z.infer<typeof OAuthApproveSchema>;

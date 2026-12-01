@@ -25,7 +25,7 @@ import { ApiError, registerTools, type ApiInit, type ResearcherApi } from "./too
 /** Sends a request through the whole app, with these bindings (app.ts). */
 export type InternalFetch = (request: Request, env: Record<string, unknown>) => Response | Promise<Response>;
 
-const INSTRUCTIONS = `This server is AnnoTinder, a tool for annotation and survey studies. You act for one researcher, in the studies they have a role in. You never see unit texts, answers or who the coders are: coders are known by their coder id (random, e.g. k7mz2xqa) and a pseudonym.
+const INSTRUCTIONS = `This server is AnnoTinder, a tool for annotation and survey studies. You act for one researcher, in the studies they have a role in (and their key reaches). You never see unit texts, answers or who the coders are: coders are known by their coder id (random, e.g. k7mz2xqa) and a pseudonym.
 
 Reading: list_studies, then for a study get_study_overview (where it stands, in counts), get_design and list_design_versions (what coders do), get_units_summary (the unit fields and how many units there are), and diff_draft_vs_live (what deploying would change).
 

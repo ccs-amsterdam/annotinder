@@ -49,6 +49,7 @@ function renderPage(sessions: LoginSession[], { used = true } = {}) {
       return ended;
     }),
     listApiKeys: async () => [],
+    listStudies: async () => [],
   };
   render(
     <QueryClientProvider client={new QueryClient()}>

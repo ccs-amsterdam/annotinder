@@ -45,7 +45,7 @@ describe("discovery", () => {
     expect(resource).toMatchObject({
       resource: `${BASE}/api/mcp`,
       authorization_servers: [BASE],
-      scopes_supported: ["studies:read", "studies:write", "studies:deploy"],
+      scopes_supported: ["studies:read", "studies:write", "studies:deploy", "results:read"],
     });
     const server = (await (await app.request("/.well-known/oauth-authorization-server")).json()) as Record<
       string,
@@ -79,9 +79,9 @@ describe("authorizing", () => {
     expect(plain.origin + plain.pathname).toBe(REDIRECT);
     expect(plain.searchParams.get("error")).toBe("invalid_request");
     expect(plain.searchParams.get("state")).toBe("xyz");
-    // Results are not for assistants yet
+    // Coders' personal data is never for an AI application
     const { challenge } = pkce();
-    for (const scope of ["results:read", "studies:read nonsense"]) {
+    for (const scope of ["coders:details", "studies:read nonsense"]) {
       const res = new URL((await authorize(app, clientId, challenge, { scope })).location);
       expect(res.searchParams.get("error")).toBe("invalid_scope");
     }
@@ -99,7 +99,7 @@ describe("authorizing", () => {
       scopes: string[];
     };
     expect(info.client).toMatchObject({ name: "Doc assistant", verifiedHost: "assistant.example" });
-    expect(info.scopes).toEqual(["studies:read", "studies:write", "studies:deploy"]);
+    expect(info.scopes).toEqual(["studies:read", "studies:write", "studies:deploy", "results:read"]);
     // A document that isn't about itself is not trusted
     const other = "https://assistant.example/other.json";
     documents.set(other, { client_id: clientId, redirect_uris: [REDIRECT] });
@@ -171,7 +171,7 @@ describe("the token endpoint", () => {
     const headers = { authorization: `Bearer ${key}` };
     const rest = await app.request(`/api/study/${studyId}/overview`, { headers });
     expect(rest.status).toBe(403);
-    expect(await rest.json()).toMatchObject({ code: "assistant_key" });
+    expect(await rest.json()).toMatchObject({ code: "mcp_key" });
     // It is in the researcher's key list, with the assistant's name
     const keys = (await (await app.request("/api/me/keys", { headers: jane })).json()) as {
       label: string;

@@ -197,8 +197,10 @@ export const apiKeys = pgTable(
       .default(sql`ARRAY['studies:read', 'studies:write', 'studies:deploy', 'results:read']::text[]`),
     /** NULL: until revoked. */
     expiresAt: timestamptz(),
-    /** The assistant it was made for (OAuth); NULL for a key made by hand. */
+    /** An MCP key: the AI application it was made for (OAuth); NULL for an API key (made by hand). */
     clientId: text().references(() => oauthClients.clientId, { onDelete: "set null" }),
+    /** The studies it may reach (ids; a deleted study's stays, reaching nothing); NULL: every study the user has a role in. */
+    studyIds: integer().array(),
     created: timestamptz().notNull().defaultNow(),
     lastUsed: timestamptz(),
     revokedAt: timestamptz(),
@@ -239,6 +241,8 @@ export const oauthRequests = pgTable("oauth_requests", {
   codeChallenge: text().notNull(),
   /** Asked for; on approval, what the researcher allowed. */
   scopes: text().array().$type<ApiScope[]>().notNull(),
+  /** On approval: the studies the key may reach; NULL: all. */
+  studyIds: integer().array(),
   state: text(),
   resource: text().notNull(),
   expires: timestamptz().notNull(),

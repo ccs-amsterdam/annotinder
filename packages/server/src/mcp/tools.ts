@@ -296,7 +296,7 @@ function registerCoderTools(server: McpServer, api: ResearcherApi): void {
     {
       title: "List coders",
       description:
-        "A study's coders by their coder id (random, the id coder_set uses) and pseudonym, never who they are: their kind (expert or crowd), their units (assigned in the deployed and the draft coder_set, done, remaining) and sessions.",
+        "A study's coders by their coder id (random, the id coder_set uses) and pseudonym, never who they are: their kind (expert or crowd), their units (assigned in the deployed and the draft coder_set, done, remaining) and sessions. Only in studies whose ADMIN allowed AI access to the study's data.",
       inputSchema: { studyId },
       annotations: { readOnlyHint: true },
     },

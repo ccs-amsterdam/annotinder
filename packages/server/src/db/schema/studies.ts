@@ -2,7 +2,9 @@ import { sql } from "drizzle-orm";
 import { boolean, check, index, integer, jsonb, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
 import { newPublicId } from "../publicId.js";
 import {
+  API_SCOPES,
   DEFAULT_REOPEN_MINUTES,
+  type ApiScope,
   type CoderKind,
   type DeployedVia,
   type DeploymentChanges,
@@ -19,7 +21,8 @@ import { bigId, timestamptz } from "./columns.js";
  * `expert` coders or a `crowd` (null until the first deploy, which records
  * the deployed design's kind and fixes it); reopen_minutes: how long coders can go
  * back after finishing (null: always, the session stays open); redirect_urls: panel return links by
- * setting name; suspended_at: blocked by an admin.
+ * setting name; suspended_at: blocked by an admin; key_scopes and
+ * ai_results_consent_*: what keys may do in it (docs/security.md "Keys").
  */
 export const studies = pgTable(
   "studies",
@@ -36,6 +39,15 @@ export const studies = pgTable(
     redirectUrls: jsonb().$type<Record<string, string>>().notNull().default({}),
     created: timestamptz().notNull().defaultNow(),
     suspendedAt: timestamptz(),
+    /** The most keys may use in this study (contracts `API_SCOPES`), set by its ADMINs. */
+    keyScopes: text()
+      .array()
+      .$type<ApiScope[]>()
+      .notNull()
+      .default(sql.raw(`ARRAY[${API_SCOPES.map((s) => `'${s}'`).join(", ")}]::text[]`)),
+    /** MCP keys may read the study's data (`results:read`): when an ADMIN allowed it, and who; NULL: not allowed. */
+    aiResultsConsentAt: timestamptz(),
+    aiResultsConsentBy: integer().references(() => users.id, { onDelete: "set null" }),
   },
   (t) => [check("studies_coder_kind_check", sql`${t.coderKind} IN ('expert', 'crowd')`)],
 );

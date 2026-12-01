@@ -1,6 +1,7 @@
 import { Hono, type Context } from "hono";
 import { deleteCookie } from "hono/cookie";
 import {
+  ApiKeyEditSchema,
   ApiKeyWriteSchema,
   ConfirmDeletionSchema,
   ResearcherRequestWriteSchema,
@@ -9,16 +10,19 @@ import {
 import type { Server, Env } from "../context.js";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { identities, researcherRequests } from "../db/schema/index.js";
-import { freshUntil, requireResearcher, requireSensitive, webOnly } from "./auth.js";
+import { checkKeyStudies, checkSensitive, freshUntil, requireResearcher, requireSensitive, webOnly } from "./auth.js";
 import { HttpError } from "../shared/http.js";
 import {
   accountDeletion,
+  apiKeyOf,
   createApiKey,
   deleteAccount,
+  editedKey,
   effectiveLimits,
   getSettings,
   listApiKeys,
   revokeApiKey,
+  updateApiKey,
   usage,
 } from "../shared/accounts.js";
 import { endOtherUserSessions, endUserSession, listUserSessions } from "../shared/sessions.js";
@@ -140,15 +144,49 @@ export function me(server: Server): Hono<Env> {
   // Sensitive: only in a web session with a recent second factor (step-up), never with an API key
   app.post("/me/keys", signedIn, requireSensitive(server), async (c) => {
     const body = await parseJson(c, ApiKeyWriteSchema);
+    await checkKeyStudies(server, c.get("researcher"), body.studies);
     const expiresAt = body.expiresInDays === null ? null : new Date(Date.now() + body.expiresInDays * 86_400_000);
-    const key = await createApiKey(db, userId(c), { label: body.label, scopes: body.scopes, expiresAt });
+    const key = await createApiKey(db, userId(c), {
+      label: body.label,
+      scopes: body.scopes,
+      studies: body.studies,
+      expiresAt,
+    });
     await securityLog(db, userId(c), "api_key_created", {
       keyId: key.id,
       label: key.label,
       scopes: key.scopes,
+      studies: key.studies,
       expiresAt,
     });
     return c.json(key, 201);
+  });
+
+  // A key's scopes and studies, by its owner in a web session: giving it more is sensitive,
+  // as making a key, and an MCP key only loses them (more needs a new consent)
+  app.patch("/me/keys/:id", signedIn, webOnly, async (c) => {
+    const edit = await parseJson(c, ApiKeyEditSchema);
+    const found = await apiKeyOf(db, userId(c), idParam(c, "id"));
+    if (!found) return c.json({ error: "API key not found" }, 404);
+    if (!found.active) throw new HttpError(409, "This key was revoked or has expired", "key_inactive");
+    const change = editedKey(found.key, edit);
+    if (change.widens && found.mcp)
+      throw new HttpError(
+        403,
+        "An MCP key can only lose scopes and studies: connect the application again for more",
+        "mcp_key_widen",
+      );
+    if (change.widens) await checkSensitive(server, c.get("researcher"));
+    await checkKeyStudies(server, c.get("researcher"), edit.studies);
+    const key = await updateApiKey(db, found.key.id, change);
+    await securityLog(db, userId(c), "api_key_changed", {
+      keyId: key.id,
+      label: key.label,
+      scopes: key.scopes,
+      studies: key.studies,
+      before: { scopes: found.key.scopes, studies: found.key.studies },
+    });
+    return c.json(key);
   });
 
   app.post("/me/keys/:id/revoke", signedIn, requireSensitive(server), async (c) => {

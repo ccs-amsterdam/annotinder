@@ -54,7 +54,7 @@ last sensitive action: each sensitive action renews that time, as GitHub's sudo
 mode does. `GET /me` says until when they work (`twoFactor.freshUntil`). The
 sensitive actions:
 
-- creating or revoking API keys;
+- creating or revoking API keys, and giving an API key more scopes or studies;
 - resetting answers, deleting coders' data, exporting a study;
 - deleting a study, and deleting an account (one's own, or an admin deleting
   a registered user's). These also ask to type what goes: the study's name,
@@ -90,10 +90,15 @@ logged at start and shown as hardening warnings.
   Domain roles and roles for everyone still need a verified address. Only for
   a provider that verifies but doesn't send the claim.
 
-**API keys** are for other clients (R, Python, AI assistants): made and
-revoked only in the web client with a fresh second factor (by hand, or by
-allowing an AI assistant on the consent page, `api/mcp.md`). A key has no
-second factor, so it can do less than its user:
+**Keys.** Other clients use keys, of two kinds:
+
+- an **API key**, made by hand, for R, Python and other clients;
+- an **MCP key**, made through OAuth when the researcher allows an AI
+  application on the consent page (`api/mcp.md`): marked by the
+  application it was made for, and working only through `/api/mcp`.
+
+Both are made and revoked only in the web client with a fresh second
+factor. A key has no second factor, so it can do less than its user:
 
 - it never does sensitive actions (403 `not_with_api_key`), nor manages
   access: it can't change a study's users (`PUT /study/:id/users`, also
@@ -104,23 +109,44 @@ second factor, so it can do less than its user:
   session;
 - it has **scopes** (`studies:read`, `studies:write`, `studies:deploy`,
   `results:read`, `coders:details`; `api/researcher.md` "Scopes"), checked
-  on every route on top of the user's role in the study (403
-  `insufficient_scope`). Unit texts, coders, links, answers and previews
-  (which show the units) need `results:read`, which AI assistants can't get
-  yet; setting a study's redirect URLs (which can pass coders' `$session`
+  on every route (403 `insufficient_scope`). Unit texts, coders, links,
+  answers and previews (which show the units) need `results:read`;
+  setting a study's redirect URLs (which can pass coders' `$session`
   values to another site) needs `studies:deploy`, as deploying does; coders' personal data
-  (names, email addresses, participant ids) needs `coders:details` too,
-  which an assistant never gets: the MCP endpoint names coders only by
-  their coder id and pseudonym;
-- an AI assistant's key (made through OAuth, `api/mcp.md`) works only
-  through the MCP endpoint `/api/mcp`; the REST API answers it 403
-  `assistant_key`;
+  (names, email addresses, participant ids) needs `coders:details` too
+  (only with `results:read`), which no request through MCP gets: the MCP
+  endpoint names coders only by their coder id and pseudonym;
+- it may be **limited to studies**: then it reaches only those (others
+  answer 404, as for a stranger, and aren't listed), and can't create
+  studies (403 `key_limited_to_studies`: a new study would be out of its
+  reach). Without a list it reaches every study its user has a role in;
+- **in a study**, its scopes are its own, within the scopes the study's
+  ADMINs let keys use there (`studies.key_scopes`, by default all), within
+  the user's role there. Through MCP, `results:read` also needs the
+  study's **AI access to its data** (below);
+- an MCP key works only through the MCP endpoint `/api/mcp`; the REST API
+  answers it 403 `mcp_key`;
 - it may **expire** (30, 90 or 365 days, or never for a key made by hand;
-  30 or 90 days for an assistant, which then connects again: there are no
-  refresh tokens). An expired key gets 401, as a revoked one.
+  30 or 90 days for an MCP key, whose application then connects again:
+  there are no refresh tokens). An expired key gets 401, as a revoked one.
 
-A study's ADMINs see the active keys of its users (`GET /study/:id/keys`):
-each reaches every study its owner has a role in.
+Its owner can change a key's scopes and studies (Sessions and API keys,
+`PATCH /me/keys/:id`, web session only): taking away always works; giving
+an API key more is sensitive, as making one; an MCP key only loses them
+(more needs a new consent). Revoked and expired keys can't be changed.
+
+A study's ADMINs see the active keys that reach it (`GET /study/:id/keys`)
+and set what keys may do there (study settings, "API and MCP keys"; web
+session only): the scopes keys may use at most, and **AI access to the
+data**. That is off by default: AI applications (requests through MCP)
+then can't read units, answers or coders in the study, whatever their key
+allows. An ADMIN turns it on only by ticking a statement: that the data
+(units, answers, coders by id and pseudonym) is suitable to be seen by an
+AI assistant, and that this is allowed for this data. The study records
+who and when (`ai_results_consent_by`, `ai_results_consent_at`; shown in
+the settings), the security log records it with the statement, and
+turning it off clears it. A study export takes the key scopes along but
+not the AI access: that was a user of this server's decision.
 
 **Fetching from the internet.** The only thing the server fetches from an
 address someone else names is an AI assistant's client metadata document
@@ -298,7 +324,10 @@ token or a reachable provider, logout ends AnnoTinder's session only.
 | `identity_linked` | a login was linked to the account | the provider |
 | `session_ended_at_provider` | the session check ended a session the provider had ended | the provider |
 | `session_ended_by_user` | the user ended other sessions on the sessions page | the session's id, or how many others ended |
-| `api_key_created`, `api_key_revoked` | | the key's id and label; made: its scopes and expiry, and for an AI assistant `via: "oauth"` and its client id |
+| `api_key_created`, `api_key_revoked` | | the key's id and label; made: its scopes, studies and expiry, and for an MCP key `via: "oauth"` and its client id |
+| `api_key_changed` | a key's scopes or studies were changed | the key's id and label, its scopes and studies, and what they were before |
+| `study_key_scopes_changed` | a study's ADMIN changed the scopes keys may use there | the study, the scopes, and what they were before |
+| `ai_results_allowed`, `ai_results_disallowed` | a study's ADMIN turned AI access to its data on or off | the study; on: the statement they confirmed |
 | `study_exported` | a study export was downloaded | the study |
 | `answers_reset` | answers were reset (`POST /study/:studyId/annotations/reset`) | the study, and how many answers were retired |
 | `study_deleted` | | the study's id and name |
@@ -421,7 +450,7 @@ coders' answers; who can get them, and when they are removed:
   kept apart from their random ids, which are all that sessions, links,
   sets, results and the deletion log name; it is shown only to who has a
   role in the study, to an API key only with the scope `coders:details`,
-  and never to an AI assistant (`maySeeCoderDetails`, `coder-identity.md` §2).
+  and never through MCP (`maySeeCoderDetails`, `coder-identity.md` §2).
 - **Expert coders' email addresses** (`coders.email`, entered by the
   researchers; `coder-identity.md` §2) say who may sign in as which coder.
   Everyone with a role in the study sees them (the Coders page); changing

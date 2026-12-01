@@ -6,7 +6,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizz
 import type { Db } from "../db/index.js";
 import { roles, users } from "../db/schema/index.js";
 import { roleApplies } from "../db/sql.js";
-import { studyApiKeys, userForEmail } from "../shared/accounts.js";
+import { userForEmail } from "../shared/accounts.js";
 import { firstDuplicate } from "../shared/lists.js";
 import { parseJson } from "../shared/request.js";
 import { securityLog } from "../shared/securityLog.js";
@@ -61,11 +61,6 @@ export function studyUsers(server: Server): Hono<Env> {
       })),
     );
   });
-
-  // The keys that reach this study (scripts, AI assistants): who has them and what they allow
-  app.get("/study/:studyId/keys", requireStudyUser(server, "ADMIN"), async (c) =>
-    c.json(await studyApiKeys(db, c.get("studyId"))),
-  );
 
   app.put("/study/:studyId/users", requireStudyUser(server, "ADMIN"), webOnly, async (c) => {
     const body = await parseJson(c, StudyUsersWriteSchema);

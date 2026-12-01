@@ -73,6 +73,7 @@ function toApiKeyResponse(row: ApiKeyRow): ApiKeyResponse {
     label: row.label,
     prefix: row.prefix,
     scopes: row.scopes,
+    studies: row.studyIds,
     expiresAt: row.expiresAt,
     client: row.client,
     created: row.created,
@@ -365,7 +366,13 @@ export async function resetIdentities(db: Db): Promise<{ users: number; unclaima
 export async function createApiKey(
   db: Db,
   userId: number,
-  key: { label: string; scopes?: ApiScope[]; expiresAt?: Date | null; clientId?: string | null },
+  key: {
+    label: string;
+    scopes?: ApiScope[];
+    expiresAt?: Date | null;
+    clientId?: string | null;
+    studies?: number[] | null;
+  },
 ): Promise<ApiKeyCreated> {
   const secret = KEY_PREFIX + randomToken();
   const [row] = await db
@@ -378,6 +385,7 @@ export async function createApiKey(
       scopes: key.scopes ?? [...API_SCOPES],
       expiresAt: key.expiresAt ?? null,
       clientId: key.clientId ?? null,
+      studyIds: keyStudies(key.studies),
     })
     .returning();
   const client = key.clientId ? await clientName(db, key.clientId) : null;
@@ -401,7 +409,13 @@ export async function listApiKeys(db: Db, userId: number): Promise<ApiKeyRespons
   return rows.map(toApiKeyResponse);
 }
 
-/** The active keys of the users with a role in a study (they reach it), with their owners. */
+/** A key that works: not revoked, not expired. */
+const activeKey = and(isNull(apiKeys.revokedAt), or(isNull(apiKeys.expiresAt), gt(apiKeys.expiresAt, sql`now()`)));
+
+/** The studies a key may reach, as stored: none chosen (or none left) is every study. */
+const keyStudies = (studies: number[] | null | undefined) => (studies?.length ? [...new Set(studies)] : null);
+
+/** The active keys that reach a study: of users with a role in it, and not limited to other studies. */
 export async function studyApiKeys(db: Db, studyId: number): Promise<StudyKey[]> {
   const rows = await db
     .select({ ...apiKeyFields, email: users.email })
@@ -410,9 +424,9 @@ export async function studyApiKeys(db: Db, studyId: number): Promise<StudyKey[]>
     .leftJoin(oauthClients, eq(oauthClients.clientId, apiKeys.clientId))
     .where(
       and(
-        isNull(apiKeys.revokedAt),
-        or(isNull(apiKeys.expiresAt), gt(apiKeys.expiresAt, sql`now()`)),
+        activeKey,
         isNotNull(studyRole(studyId, apiKeys.userId)),
+        or(isNull(apiKeys.studyIds), sql`${studyId} = ANY(${apiKeys.studyIds})`),
       ),
     )
     .orderBy(asc(users.email), asc(apiKeys.id));
@@ -433,12 +447,73 @@ export async function revokeApiKey(db: Db, userId: number, id: number): Promise<
   return row ? toApiKeyResponse({ ...row, client: row.clientId ? await clientName(db, row.clientId) : null }) : null;
 }
 
-/** Who uses an API key: its user, what the key allows, and the assistant it was made for. */
+/** One of the user's keys, whether it still works, and whether it is an MCP key; null if they have no such key. */
+export async function apiKeyOf(
+  db: Db,
+  userId: number,
+  id: number,
+): Promise<{ key: ApiKeyResponse; active: boolean; mcp: boolean } | null> {
+  const [row] = await db
+    .select({ ...apiKeyFields, active: sql<boolean>`${activeKey}` })
+    .from(apiKeys)
+    .leftJoin(oauthClients, eq(oauthClients.clientId, apiKeys.clientId))
+    .where(and(eq(apiKeys.userId, userId), eq(apiKeys.id, id)));
+  return row ? { key: toApiKeyResponse(row), active: row.active, mcp: row.clientId !== null } : null;
+}
+
+/** A key's scopes and studies after an edit (contracts `ApiKeyEdit`), and whether that gives it more. */
+export function editedKey(
+  key: Pick<ApiKeyResponse, "scopes" | "studies">,
+  edit: { scopes?: ApiScope[]; studies?: number[] | null },
+): { scopes: ApiScope[]; studies: number[] | null; widens: boolean } {
+  const scopes = edit.scopes ? API_SCOPES.filter((s) => edit.scopes!.includes(s)) : key.scopes;
+  const studies = edit.studies === undefined ? key.studies : keyStudies(edit.studies);
+  const moreStudies = key.studies !== null && (studies === null || studies.some((id) => !key.studies!.includes(id)));
+  return { scopes, studies, widens: moreStudies || scopes.some((s) => !key.scopes.includes(s)) };
+}
+
+/** Sets a key's scopes and studies. */
+export async function updateApiKey(
+  db: Db,
+  id: number,
+  change: { scopes: ApiScope[]; studies: number[] | null },
+): Promise<ApiKeyResponse> {
+  await db.update(apiKeys).set({ scopes: change.scopes, studyIds: change.studies }).where(eq(apiKeys.id, id));
+  const [row] = await db
+    .select(apiKeyFields)
+    .from(apiKeys)
+    .leftJoin(oauthClients, eq(oauthClients.clientId, apiKeys.clientId))
+    .where(eq(apiKeys.id, id));
+  return toApiKeyResponse(row!);
+}
+
+/**
+ * Of these study ids, those the user can't limit a key to: studies that
+ * don't exist or they have no role in (`anyStudy`: development headers,
+ * every study).
+ */
+export async function studiesOutOfReach(
+  db: Db,
+  userId: number,
+  ids: number[],
+  { anyStudy = false } = {},
+): Promise<number[]> {
+  if (ids.length === 0) return [];
+  const reached = await db
+    .select({ id: studies.id })
+    .from(studies)
+    .where(and(inArray(studies.id, ids), anyStudy ? undefined : isNotNull(studyRole(studies.id, userId))));
+  return ids.filter((id) => !reached.some((r) => r.id === id));
+}
+
+/** Who uses a key: its user, what the key allows, and the AI application of an MCP key. */
 export interface KeyUser extends User {
   keyId: number;
   scopes: ApiScope[];
-  /** The key was made for an AI assistant (OAuth): it works only through the MCP endpoint. */
-  assistant: boolean;
+  /** The studies it may reach; null: every study the user has a role in. */
+  studies: number[] | null;
+  /** An MCP key (made for an AI application through OAuth): it works only through the MCP endpoint. */
+  mcpKey: boolean;
   client: string | null;
 }
 
@@ -452,19 +527,17 @@ export async function userForKey(db: Db, key: string): Promise<KeyUser | null> {
     .update(apiKeys)
     .set({ lastUsed: sql`now()` })
     .from(users)
-    .where(
-      and(
-        eq(apiKeys.keyHash, sha256Hex(key)),
-        isNull(apiKeys.revokedAt),
-        or(isNull(apiKeys.expiresAt), gt(apiKeys.expiresAt, sql`now()`)),
-        eq(users.id, apiKeys.userId),
-        isNull(users.blockedAt),
-      ),
-    )
-    .returning({ ...userFields, keyId: apiKeys.id, scopes: apiKeys.scopes, clientId: apiKeys.clientId });
+    .where(and(eq(apiKeys.keyHash, sha256Hex(key)), activeKey, eq(users.id, apiKeys.userId), isNull(users.blockedAt)))
+    .returning({
+      ...userFields,
+      keyId: apiKeys.id,
+      scopes: apiKeys.scopes,
+      studies: apiKeys.studyIds,
+      clientId: apiKeys.clientId,
+    });
   if (!row) return null;
   const { clientId, ...user } = row;
-  return { ...user, assistant: clientId !== null, client: clientId ? await clientName(db, clientId) : null };
+  return { ...user, mcpKey: clientId !== null, client: clientId ? await clientName(db, clientId) : null };
 }
 
 /** Revokes a key whatever its user (a reused OAuth code, oauth.ts). */

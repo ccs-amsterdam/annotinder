@@ -63,7 +63,7 @@ export async function authorize(app: App, clientId: string, challenge: string, e
     code_challenge: challenge,
     code_challenge_method: "S256",
     state: "xyz",
-    scope: "studies:read studies:write studies:deploy",
+    scope: "studies:read studies:write studies:deploy results:read",
     resource: `${BASE}/api/mcp`,
     ...extra,
   });
@@ -102,11 +102,16 @@ export async function codeOf(approved: Response): Promise<string> {
 }
 
 /** The whole flow: an assistant connected by `headers`' researcher, with its key (the access token). */
-export async function connect(app: App, headers: Record<string, string>, scopes = ["studies:read", "studies:write"]) {
+export async function connect(
+  app: App,
+  headers: Record<string, string>,
+  scopes = ["studies:read", "studies:write"],
+  studies?: number[],
+) {
   const clientId = await register(app);
   const { verifier, challenge } = pkce();
   const { requestId } = await authorize(app, clientId, challenge);
-  const code = await codeOf(await approve(app, requestId!, headers, { scopes, lifetimeDays: 30 }));
+  const code = await codeOf(await approve(app, requestId!, headers, { scopes, studies, lifetimeDays: 30 }));
   const tokens = await token(app, {
     grant_type: "authorization_code",
     code,

@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { StudyFromExampleSchema, RecipeSchema } from "@annotinder/contracts";
 import type { Server, Env } from "../context.js";
 import { requireResearcher } from "./auth.js";
-import { checkStudyLimit } from "./study.js";
+import { checkNewStudy } from "./study.js";
 import { createStudyFromExample, listExamples } from "../examples.js";
 import { toStudyResponse } from "../shared/studies.js";
 import { createStudyFromRecipe } from "../shared/recipes.js";
@@ -21,7 +21,7 @@ export function examples(server: Server): Hono<Env> {
   async function owner(c: Context<Env>) {
     const researcher = c.get("researcher");
     const ownerId = researcher.userId;
-    await checkStudyLimit(db, ownerId);
+    await checkNewStudy(db, researcher);
     return { ownerId, ownerIsAdmin: !researcher.devRole };
   }
 

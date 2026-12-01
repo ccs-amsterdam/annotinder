@@ -11,16 +11,16 @@ import {
 } from "@annotinder/contracts";
 import type { Env, Server } from "./context.js";
 import { oauthClients, oauthRequests } from "./db/schema/index.js";
-import { checkSensitive, requireResearcher } from "./researcher/auth.js";
+import { checkKeyStudies, checkSensitive, requireResearcher } from "./researcher/auth.js";
 import { createApiKey, revokeApiKeyById } from "./shared/accounts.js";
 import { randomToken, sha256Hex } from "./shared/crypto.js";
 import { HttpError } from "./shared/http.js";
 import { parseJson } from "./shared/request.js";
 import { securityLog } from "./shared/securityLog.js";
 
-// AI assistants (docs/api/mcp.md). AnnoTinder is a small OAuth 2.1
+// AI applications (docs/api/mcp.md). AnnoTinder is a small OAuth 2.1
 // authorization server for its own MCP endpoint (mcp/), following the MCP
-// authorization spec, that hands out API keys:
+// authorization spec, that hands out MCP keys:
 //
 // - Discovery: `/.well-known/oauth-protected-resource` (RFC 9728) names this
 //   server as the authorization server; `/.well-known/oauth-authorization-server`
@@ -30,14 +30,14 @@ import { securityLog } from "./shared/securityLog.js";
 //   All clients are public: PKCE (S256) is required, no client secrets.
 // - `/api/oauth/authorize` checks the request and sends the browser to the
 //   consent page (`/research/connect`): the researcher logs in as usual and
-//   allows the client, with scopes and a lifetime (a sensitive action, like
+//   allows the client, with scopes, studies and a lifetime (a sensitive action, like
 //   making a key by hand: a recent second factor, step-up). The browser then
 //   goes back to the client with a code.
-// - `/api/oauth/token`: the code (with the PKCE verifier) for a new API key,
+// - `/api/oauth/token`: the code (with the PKCE verifier) for a new MCP key,
 //   returned as the access token with its `expires_in`. No refresh tokens:
 //   when the key expires, the researcher connects again. A code works once;
 //   one coming back revokes the key made from it.
-// The key is like any other (shared/accounts.ts): it shows in the
+// The key is like any other (shared/accounts.ts), but works only through MCP: it shows in the
 // researcher's key list, where revoking it ends the connection.
 
 const CODE_TTL_S = 5 * 60;
@@ -379,6 +379,7 @@ export function oauth(server: Server): Hono<Env> {
     // At most what the client asked for
     const scopes = body.scopes.filter((s) => request.scopes.includes(s));
     if (scopes.length === 0) throw new HttpError(400, "Allow at least one of the scopes the assistant asked for");
+    await checkKeyStudies(server, researcher, body.studies);
     const code = CODE_PREFIX + randomToken();
     // Answered once: the request now holds the code
     const [approved] = await db
@@ -387,6 +388,7 @@ export function oauth(server: Server): Hono<Env> {
         userId: researcher.userId,
         scopes,
         lifetimeDays: body.lifetimeDays,
+        studyIds: body.studies?.length ? body.studies : null,
         codeHash: sha256Hex(code),
         codeExpires: sql`now() + make_interval(secs => ${CODE_TTL_S})`,
       })
@@ -462,6 +464,7 @@ export function oauth(server: Server): Hono<Env> {
       const key = await createApiKey(tx, request.userId!, {
         label: row.clientName,
         scopes: request.scopes,
+        studies: request.studyIds,
         expiresAt: new Date(Date.now() + lifetimeS * 1000),
         clientId: request.clientId,
       });
@@ -475,6 +478,7 @@ export function oauth(server: Server): Hono<Env> {
       keyId: key.id,
       label: key.label,
       scopes: key.scopes,
+      studies: key.studies,
       expiresAt: key.expiresAt,
       via: "oauth",
       client: clientId,

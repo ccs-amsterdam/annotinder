@@ -5,8 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InfoTip } from "@/components/ui/info-tip";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { useStudyKeysQuery, useStudyUsersMutation, useStudyUsersQuery } from "../../../admin/queries";
-import { SCOPE_TEXT, expiryText, keyClientText } from "../../../admin/apiScopes";
+import { useStudyUsersMutation, useStudyUsersQuery } from "../../../admin/queries";
 
 const ROLES: { value: Role; label: string; help: string }[] = [
   { value: "READ", label: "Read", help: "sees the study and downloads the results" },
@@ -165,47 +164,6 @@ export function TeamSettings({ client }: { client: ResearcherApi }) {
       </form>
 
       {save.isError && <p className="text-sm text-destructive">{save.error.message}</p>}
-      <StudyKeys client={client} />
     </div>
-  );
-}
-
-/**
- * The API keys that reach the study: each user's keys for scripts and AI
- * assistants act in every study they have a role in. Revoked by their
- * owners (account menu, API keys), or by removing the user here.
- */
-function StudyKeys({ client }: { client: ResearcherApi }) {
-  const keysQuery = useStudyKeysQuery(client);
-  const studyKeys = keysQuery.data ?? [];
-  if (keysQuery.isLoading || keysQuery.isError) return null;
-  return (
-    <section className="mt-3 flex flex-col gap-1.5">
-      <h3 className="flex items-center gap-1.5 text-sm font-medium">
-        API keys with access
-        <InfoTip label="About API keys">
-          <p>
-            Scripts (R, Python) and AI assistants use API keys. A key acts as its owner, in every study they have a role
-            in, within its scopes. Its owner revokes it in their account menu (API keys); removing them here also takes
-            its access to this study.
-          </p>
-        </InfoTip>
-      </h3>
-      {studyKeys.length === 0 ? (
-        <p className="text-xs text-muted-foreground">None: nobody in this study has an active API key.</p>
-      ) : (
-        <ul className="flex flex-col divide-y rounded-lg border text-xs">
-          {studyKeys.map((k) => (
-            <li key={k.id} className="px-3 py-2">
-              <span className="font-medium">{k.label}</span> <span className="text-muted-foreground">of {k.email}</span>
-              <span className="block text-muted-foreground">
-                {k.scopes.map((s) => SCOPE_TEXT[s].label).join(", ")} · {keyClientText(k)} · {expiryText(k)} · last used{" "}
-                {k.lastUsed ? new Date(k.lastUsed).toLocaleDateString() : "never"}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
   );
 }

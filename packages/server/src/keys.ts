@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { API_SCOPES, ApiScopeSchema } from "@annotinder/contracts";
+import { API_SCOPES, KeyScopesSchema } from "@annotinder/contracts";
 import { describeDatabase, openDatabase } from "./database.js";
 import { createApiKey, ensureUser, listApiKeys, revokeApiKey, setServerRole } from "./shared/accounts.js";
 
@@ -46,7 +46,9 @@ try {
   console.error(`${describeDatabase()}, user ${user.email}`);
   if (command === "create") {
     // Made on the server by its operator; like any key, it never does sensitive actions (researcher/auth.ts)
-    const scopes = values.scopes ? values.scopes.split(",").map((s) => ApiScopeSchema.parse(s.trim())) : undefined;
+    const scopes = values.scopes
+      ? KeyScopesSchema.parse(values.scopes.split(",").map((s) => s.trim()))
+      : API_SCOPES.filter((s) => s !== "coders:details");
     const days = values["expires-days"] ? Number(values["expires-days"]) : null;
     if (days !== null && !(Number.isInteger(days) && days > 0))
       throw new Error("--expires-days is a whole number of days");

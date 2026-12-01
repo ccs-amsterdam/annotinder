@@ -52,6 +52,9 @@ import {
   type LoginSession,
   type EndedSessions,
   type ApiKeyWrite,
+  type ApiKeyEdit,
+  type StudyKeySettings,
+  type StudyKeySettingsWrite,
   type OAuthApprove,
   type OAuthRedirect,
   type OAuthRequestInfo,
@@ -143,10 +146,12 @@ export interface ResearcherApi {
   listApiKeys(): Promise<ApiKeyResponse[]>;
   /** A new API key: `key` is returned only this once. Sensitive. */
   createApiKey(body: ApiKeyWrite): Promise<ApiKeyCreated>;
+  /** A key's scopes and studies; giving an API key more is sensitive, an MCP key only loses them. */
+  editApiKey(id: number, body: ApiKeyEdit): Promise<ApiKeyResponse>;
   revokeApiKey(id: number): Promise<ApiKeyResponse>;
-  /** The consent page: an AI assistant's authorization request (docs/api/mcp.md). */
+  /** The consent page: an AI application's authorization request (docs/api/mcp.md). */
   getOAuthRequest(id: string): Promise<OAuthRequestInfo>;
-  /** Allows the assistant: it gets an API key with these scopes. Sensitive. */
+  /** Allows the application: it gets an MCP key with these scopes and studies. Sensitive. */
   approveOAuthRequest(id: string, body: OAuthApprove): Promise<OAuthRedirect>;
   denyOAuthRequest(id: string): Promise<OAuthRedirect>;
   /** What deleting one's account would delete, and what keeps it from being deleted. */
@@ -172,8 +177,11 @@ export interface ResearcherApi {
   deleteStudy(id: number, confirm: string): Promise<void>;
   getStudyUsers(id: number): Promise<StudyUserResponse[]>;
   putStudyUsers(id: number, users: StudyUser[]): Promise<void>;
-  /** ADMIN: the active API keys of the study's users (scripts, AI assistants). */
+  /** ADMIN: the active keys that reach the study (scripts, AI applications). */
   listStudyKeys(id: number): Promise<StudyKey[]>;
+  /** ADMIN: what keys may do in the study, and whether MCP keys may read its data. */
+  getStudyKeySettings(id: number): Promise<StudyKeySettings>;
+  putStudyKeySettings(id: number, body: StudyKeySettingsWrite): Promise<StudyKeySettings>;
 
   listDesignVersions(): Promise<DesignVersionMeta[]>;
   getDesignVersion(id: number): Promise<DesignVersion>;
@@ -436,6 +444,13 @@ export class HttpResearcherApi implements ResearcherApi {
     return this.request(researcherEndpoints.createApiKey.path, { method: "POST", body: JSON.stringify(body) });
   }
 
+  async editApiKey(id: number, body: ApiKeyEdit): Promise<ApiKeyResponse> {
+    return this.request(researcherEndpoints.editApiKey.path.replace(":id", String(id)), {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    });
+  }
+
   async revokeApiKey(id: number): Promise<ApiKeyResponse> {
     return this.request(researcherEndpoints.revokeApiKey.path.replace(":id", String(id)), { method: "POST" });
   }
@@ -595,6 +610,17 @@ export class HttpResearcherApi implements ResearcherApi {
 
   async listStudyKeys(id: number): Promise<StudyKey[]> {
     return this.request(researcherEndpoints.listStudyKeys.path.replace(":id", String(id)));
+  }
+
+  async getStudyKeySettings(id: number): Promise<StudyKeySettings> {
+    return this.request(researcherEndpoints.getStudyKeySettings.path.replace(":id", String(id)));
+  }
+
+  async putStudyKeySettings(id: number, body: StudyKeySettingsWrite): Promise<StudyKeySettings> {
+    return this.request(researcherEndpoints.putStudyKeySettings.path.replace(":id", String(id)), {
+      method: "PUT",
+      body: JSON.stringify(body),
+    });
   }
 
   async putStudyUsers(id: number, users: StudyUser[]): Promise<void> {

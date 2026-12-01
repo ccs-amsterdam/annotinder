@@ -14,20 +14,34 @@ a web API before.
 ## API keys
 
 1. Click your account (top right) → **Sessions and API keys**.
-2. Describe the key (_laptop R scripts_) and click **Create**.
+2. Describe the key (_laptop R scripts_), tick what it may do, choose the
+   studies (every study, or only some) and click **Create**.
 3. Copy the key (`atk_...`); it is shown only once.
 
-A key acts as you in every study you have a role in. Keep it out of shared
-scripts (use an environment variable, e.g. in `.Renviron`) and **Revoke**
-keys you no longer need.
+A key acts as you in the studies it reaches, with what you ticked. Keep it
+out of shared scripts (use an environment variable, e.g. in `.Renviron`)
+and **Revoke** keys you no longer need. **Edit** changes what a key may do
+and where; giving it more asks you to log in again, as making one does. A
+key limited to some studies can't create studies.
+
+A study's admins can narrow what keys may do in their study (study
+**Settings** → **API and MCP keys**): a key then does what you ticked,
+within what the study allows, within your role there.
 
 A key can't do everything you can. It never does the actions that ask you
 to log in again: making or revoking keys, deleting a study, your account or
 coders' data, resetting answers, exporting a study, changing who is a
 study's ADMIN. It doesn't manage access either: it can't change a study's
 users, list your keys or sessions, or ask to become a researcher. And it is
-never a server admin, also when you are one. A key an AI assistant got when
-you connected it works only for that assistant, not for scripts.
+never a server admin, also when you are one.
+
+When you connect an AI assistant (MCP), it gets an **MCP key**, listed with
+your API keys. It works only for that assistant, not for scripts; you can
+take scopes or studies away from it, but for more you connect it again.
+It reads a study's data (units, answers, coders by id and pseudonym) only
+if you allowed that when connecting and the study's admins allowed AI
+access to the study's data in its settings. It never sees coders' names,
+email addresses or participant ids.
 
 ## How requests work
 

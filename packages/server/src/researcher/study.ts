@@ -1,12 +1,12 @@
 import { Hono } from "hono";
 import { listPage } from "../shared/paging.js";
 import { StudyWriteSchema } from "@annotinder/contracts";
-import { asc, isNotNull } from "drizzle-orm";
+import { and, asc, inArray, isNotNull, sql } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { roles, studies as studiesTable } from "../db/schema/index.js";
 import { studyRole } from "../db/sql.js";
 import type { Server, Env } from "../context.js";
-import { requireResearcher } from "./auth.js";
+import { requireResearcher, type Researcher } from "./auth.js";
 import { toStudyResponse } from "../shared/studies.js";
 import { effectiveLimits, usage } from "../shared/accounts.js";
 import { HttpError } from "../shared/http.js";
@@ -25,7 +25,14 @@ export function studies(server: Server): Hono<Env> {
     const rows = await db
       .select()
       .from(studiesTable)
-      .where(researcher.devRole ? undefined : isNotNull(studyRole(studiesTable.id, researcher.userId)))
+      .where(
+        and(
+          researcher.devRole ? undefined : isNotNull(studyRole(studiesTable.id, researcher.userId)),
+          // A key: the studies it may reach, that let keys read them
+          researcher.studies ? inArray(studiesTable.id, researcher.studies) : undefined,
+          researcher.scopes ? sql`'studies:read' = ANY(${studiesTable.keyScopes})` : undefined,
+        ),
+      )
       .orderBy(asc(studiesTable.id));
     return c.json(listPage(c, "studies", rows.map(toStudyResponse)));
   });
@@ -35,7 +42,7 @@ export function studies(server: Server): Hono<Env> {
 
     const researcher = c.get("researcher");
     const ownerId = researcher.userId;
-    await checkStudyLimit(db, ownerId);
+    await checkNewStudy(db, researcher);
     const row = await db.transaction(async (tx) => {
       const [study] = await tx
         .insert(studiesTable)
@@ -56,10 +63,15 @@ export function studies(server: Server): Hono<Env> {
   return app;
 }
 
-/** Refuses a new study past the owner's limit on studies (docs/accounts.md). */
-export async function checkStudyLimit(db: Db, ownerId: number): Promise<void> {
-  const { studies: maxStudies } = await effectiveLimits(db, ownerId);
-  if (maxStudies != null && (await usage(db, ownerId)).studies >= maxStudies) {
+/**
+ * Refuses a new study with a key limited to studies (it couldn't reach it),
+ * and past the owner's limit on studies (docs/accounts.md).
+ */
+export async function checkNewStudy(db: Db, researcher: Researcher): Promise<void> {
+  if (researcher.studies)
+    throw new HttpError(403, "This key is limited to some studies: it can't create studies", "key_limited_to_studies");
+  const { studies: maxStudies } = await effectiveLimits(db, researcher.userId);
+  if (maxStudies != null && (await usage(db, researcher.userId)).studies >= maxStudies) {
     throw new HttpError(
       403,
       `You can own at most ${maxStudies} studies: delete one, or ask an admin for more`,

@@ -10,7 +10,7 @@ under one version.
 
 1. **Take a database dump and keep it** (`docs/hosting.md`, "Backups"). The
    update rewrites every study's coders and designs (migrations `0002` to
-   `0006`): going back to 0.9.0 needs that dump.
+   `0007`): going back to 0.9.0 needs that dump.
 2. **Change the client at the login provider first** (`docs/hosting.md`,
    "Login provider"). On Keycloak:
    - add `<ANNOTINDER_PUBLIC_URL>/` (with the trailing slash) to **Valid
@@ -100,8 +100,15 @@ For API and script users:
 - **Access is managed in the web client only**: changing a study's users
   (`PUT /study/:id/users`, also READ and WRITE), listing one's keys (`GET
   /me/keys`) and asking to become a researcher answer an API key 403
-  `not_with_api_key`. An AI assistant's key (made through OAuth) works only
-  through `/api/mcp`: 403 `assistant_key` elsewhere.
+  `not_with_api_key`. An MCP key (made through OAuth for an AI application)
+  works only through `/api/mcp`: 403 `mcp_key` elsewhere (the code was
+  `assistant_key` in earlier builds of this release).
+- **A key's scopes in a study are also the study's.** A study's ADMINs set
+  which scopes keys may use there (`PUT /study/:id/key-settings`, default:
+  all), so a key may get 403 `insufficient_scope` in one study for what it
+  may do in another. A key limited to studies (`studies` on `POST
+  /me/keys`) gets 404 for other studies, and 403 `key_limited_to_studies`
+  when it creates a study.
 - **Deploy checks are data.** A refused deploy answers 400 `deploy_invalid`
   with `deployIssues` (`{ code, severity, params, coders?, units? }`;
   coders by their coder id, never by name), and a deploy's `warnings` are
@@ -143,18 +150,28 @@ For design files and results:
   them: deploying shows a dry run first, and happens only after you agree.
   You choose on a consent page what it may do and for 30 or 90 days, after
   logging in with a second factor; the page says who vouches for the
-  assistant. It gets an API key you can revoke. It never sees unit texts,
-  answers, or coders' names, email addresses or participant ids: coders
-  only by their coder id and pseudonym.
+  assistant, and you choose its studies (all, or some). It gets an MCP key
+  you can narrow or revoke. It never sees coders' names, email addresses or
+  participant ids: coders only by their coder id and pseudonym, and those
+  (Read data, an option on the consent page) only in studies whose admin
+  allowed AI access to their data.
 - **Sessions and API keys**: a page (from the account menu) with the
   browsers you are logged in on (which browser, when you logged in and were
   last active), to end any of them or all others at once, and your API
   keys, which were in a dialog before. Keys have scopes (what the key may
-  do), an expiry, and say which assistant they were made for. Creating and
+  do), may be limited to some studies, have an expiry, and say which
+  assistant they were made for (MCP keys). **Edit** changes a key's scopes
+  and studies (an MCP key only loses them). Creating and
   revoking keys needs a login with a second factor: without one, the page
   says so and where to set one up, instead of sending you back to the login
   provider again and again. A step-up login that didn't work says why. A
-  study's ADMINs see the keys that reach the study (Team).
+  study's ADMINs see the keys that reach the study.
+- **API and MCP keys in study settings** (ADMIN): which scopes keys may use
+  in the study at most, and whether AI assistants (MCP keys) may read its
+  data: off until an admin confirms the data is suitable to be seen by an
+  AI assistant and that this is allowed; the page shows who allowed it and
+  when, and the security log records it. A study export doesn't take that
+  along.
 - **Account settings**: the account menu shows your name (from the login
   provider) above your email address, and always links to the provider's
   account page (password, second factor, other devices). The admin's user
@@ -218,14 +235,16 @@ For design files and results:
 
 ### For those who run a server
 
-- **Database migrations** `0002` to `0006`, applied at start: login
+- **Database migrations** `0002` to `0007`, applied at start: login
   sessions keep the provider's tokens (encrypted), the browser, the last
   activity and the step-up, and users get a name (`0002`); coders get
   random ids, pseudonyms, names and participant ids, and designs format 2
   (`0003`); API keys get scopes, an expiry and the assistant they were made
   for, with tables for OAuth clients and requests (`0004`); deploys record
   who deployed and how (`0005`); coders' email addresses record when they
-  were confirmed (`0006`, `email_verified_at`).
+  were confirmed (`0006`, `email_verified_at`); keys may be limited to
+  studies, and studies get the scopes keys may use there and who allowed
+  AI access to their data (`0007`).
 - **The session check** (the lab's Authentication standard): AnnoTinder
   asks for the scopes `openid email profile offline_access`, and keeps the
   provider's refresh token with the session, encrypted with a key derived

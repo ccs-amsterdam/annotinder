@@ -45,6 +45,9 @@ import {
   ApiKeyResponseSchema,
   StudyKeySchema,
   ApiKeyWriteSchema,
+  ApiKeyEditSchema,
+  StudyKeySettingsSchema,
+  StudyKeySettingsWriteSchema,
   AuthOptionsSchema,
   ConfirmDeletionSchema,
   EndedSessionsSchema,
@@ -135,12 +138,19 @@ export const researcherEndpoints = {
   listApiKeys: { method: "GET", path: "/me/keys", request: z.void(), response: z.array(ApiKeyResponseSchema) },
   /** Sensitive (like deleting answers or admin roles): a web session with a recent second factor (step-up, 403 `step_up_required`), never an API key (403 `not_with_api_key`). */
   createApiKey: { method: "POST", path: "/me/keys", request: ApiKeyWriteSchema, response: ApiKeyCreatedSchema },
+  /**
+   * Web session only, the key's owner: its scopes and studies. Adding scopes
+   * or studies is sensitive, as createApiKey, and only for an API key (an MCP
+   * key only loses them: 403 `mcp_key_widen`); 409 `key_inactive` for a
+   * revoked or expired key.
+   */
+  editApiKey: { method: "PATCH", path: "/me/keys/:id", request: ApiKeyEditSchema, response: ApiKeyResponseSchema },
   /** Sensitive, as createApiKey. */
   revokeApiKey: { method: "POST", path: "/me/keys/:id/revoke", request: z.void(), response: ApiKeyResponseSchema },
 
   /** The consent page (docs/api/mcp.md): an AI assistant's authorization request, 404 `request_expired` after 10 minutes. */
   getOAuthRequest: { method: "GET", path: "/oauth/requests/:id", request: z.void(), response: OAuthRequestInfoSchema },
-  /** Sensitive, as createApiKey: the assistant gets an API key with these scopes, for this long. */
+  /** Sensitive, as createApiKey: the AI application gets an MCP key with these scopes and studies, for this long. */
   approveOAuthRequest: {
     method: "POST",
     path: "/oauth/requests/:id/approve",
@@ -207,6 +217,20 @@ export const researcherEndpoints = {
   putStudyUsers: { method: "PUT", path: "/study/:id/users", request: StudyUsersWriteSchema, response: z.void() },
   /** ADMIN: the active API keys (scripts, AI assistants) of the study's users: they reach this study. Never the keys themselves. */
   listStudyKeys: { method: "GET", path: "/study/:id/keys", request: z.void(), response: z.array(StudyKeySchema) },
+  /** ADMIN: what keys may do in the study, and whether MCP keys may read its data. */
+  getStudyKeySettings: {
+    method: "GET",
+    path: "/study/:id/key-settings",
+    request: z.void(),
+    response: StudyKeySettingsSchema,
+  },
+  /** ADMIN, web session only (403 `not_with_api_key`). */
+  putStudyKeySettings: {
+    method: "PUT",
+    path: "/study/:id/key-settings",
+    request: StudyKeySettingsWriteSchema,
+    response: StudyKeySettingsSchema,
+  },
 
   listDesignVersions: {
     method: "GET",
