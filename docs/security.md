@@ -240,10 +240,13 @@ when the login ends (`coder-identity.md` §5).
 
 **The sessions page.** Researchers see their live sessions on **Sessions
 and API keys** (`/research/sessions`, from the account menu), with their API
-keys: for each session the browser at login, coarsely (browser and
-operating system, "Firefox on Linux", from the `User-Agent`; never the
-header itself or versions, `sessions.device`), when it started and was last
-active, whether it had a second factor, and which one is this browser. They
+keys and their recent account activity (§7): for each session the browser
+at login, coarsely (browser and operating system, "Firefox on Linux", from
+the `User-Agent`; never the header itself or versions, `sessions.device`),
+the client address it logged in from (`sessions.address`), when it started
+and was last active, whether it had a second factor, and which one is this
+browser; for each key its activity of the last 7 days and the address it
+was last used from (§7). They
 end any other session, or all of them at once (`/me/sessions`,
 `api/researcher.md`); this one ends with Log out. Ending a session revokes
 its refresh token, so its offline session at the provider ends too
@@ -316,15 +319,16 @@ Logout) and the next login asks again. A session of the previous provider
 (`OIDC_PREVIOUS_*`) goes to that provider. Without the endpoint, an ID
 token or a reachable provider, logout ends AnnoTinder's session only.
 
-**The security log** (`security_log`, per user) records:
+**The security log** (`security_log`, per user) records, each with the
+client address of the request that did it (`address`, §7):
 
 | Event | When | Details |
 | --- | --- | --- |
-| `login` | every login | the provider, whether a second factor was used, whether it was a step-up login, an unconfirmed address |
+| `login` | every login | the provider, whether a second factor was used, whether it was a step-up login, an unconfirmed address, the browser (as on the sessions page) |
 | `identity_linked` | a login was linked to the account | the provider |
-| `session_ended_at_provider` | the session check ended a session the provider had ended | the provider |
+| `session_ended_at_provider` | the session check ended a session the provider had ended (the address: of the request that found it) | the provider |
 | `session_ended_by_user` | the user ended other sessions on the sessions page | the session's id, or how many others ended |
-| `api_key_created`, `api_key_revoked` | | the key's id and label; made: its scopes, studies and expiry, and for an MCP key `via: "oauth"` and its client id |
+| `api_key_created`, `api_key_revoked` | | the key's id and label; made: its scopes, studies and expiry, and for an MCP key `via: "oauth"` and its client id (the address: the AI application's, which got the key) |
 | `api_key_changed` | a key's scopes or studies were changed | the key's id and label, its scopes and studies, and what they were before |
 | `study_key_scopes_changed` | a study's ADMIN changed the scopes keys may use there | the study, the scopes, and what they were before |
 | `ai_results_allowed`, `ai_results_disallowed` | a study's ADMIN turned AI access to its data on or off | the study; on: the statement they confirmed |
@@ -333,8 +337,9 @@ token or a reachable provider, logout ends AnnoTinder's session only.
 | `study_deleted` | | the study's id and name |
 | `study_users_changed` | a study's users were changed | who went from which role to which, roles restored |
 
-A user's log is deleted with their account. What admins do (also deleting a
-user) is in `admin_log`, with the admin's address.
+A user's log is deleted with their account, and entries older than
+`ANNOTINDER_SECURITY_LOG_DAYS` every hour (§7). What admins do (also
+deleting a user) is in `admin_log`, with the admin's email address.
 
 ## 2. Headers
 
@@ -494,8 +499,67 @@ coders' answers; who can get them, and when they are removed:
 | `AUTH_DEV_MODE` | `1`: development headers, localhost only |
 | `ANNOTINDER_PUBLIC_URL` | the public address; `https` turns on HSTS |
 | `ANNOTINDER_FRAME_ANCESTORS` | origins that may frame AnnoTinder (§2) |
-| `ANNOTINDER_TRUST_PROXY` | `none` (default), `proxy` or `cloudflare`: what is in front of the server (§3) |
+| `ANNOTINDER_TRUST_PROXY` | `none` (default), `proxy` or `cloudflare`: what is in front of the server, where the client addresses of rate limits and logs come from (§3, §7) |
+| `ANNOTINDER_SECURITY_LOG_DAYS` | days the security log is kept (default 365; §7) |
+| `ANNOTINDER_ADMIN_LOG_DAYS` | days the admin log is kept (default 730; §7) |
 | `ANNOTINDER_RATE_LIMITS` | `off`: no rate limits (§3) |
 | `ANNOTINDER_NEW_SESSIONS_PER_ADDRESS` | new coder sessions per address per 10 minutes (default 500), or `off` (§3) |
 | `ANNOTINDER_SECRET` | signs login state, preview links and download links, and encrypts the provider's tokens kept with sessions (changing it ends logged-in sessions at their next check); at least 32 characters, required with `DATABASE_URL` |
 | `ANNOTINDER_ADMINS` | addresses that get the admin role at login, if the provider confirmed the address |
+
+## 7. Logs and retention
+
+AnnoTinder records what is needed to answer three questions, and no more:
+who changed this study, and how; was my account used by someone else; and
+what did the server's admins do. Never the content of what was done (unit
+texts, answers and designs are in the study itself), no request bodies.
+Each kind of record has its purpose, its audience and its retention; the
+hourly sweep that removes ended login sessions also deletes what is older
+than it is kept (`shared/retention.ts`).
+
+| Kind | What | Who sees it | Kept |
+| --- | --- | --- | --- |
+| **The study's history** (`study_changes`) | who changed what in a study, and how (the web client, an API key, an AI assistant over MCP): settings, the team, key scopes, AI access, design versions, units, unit fields, sets, coders, links, deploys, pauses and resumes, answers reset. Counts and ids, never content, names or email addresses | everyone with a role in the study (`GET /study/:id/history`, the Overview) | with the study; in its export without this server's users and keys |
+| **The security log** (`security_log`, §1) | per user: logins (provider, second factor, step-up, browser), identities linked, sessions ended, keys made, changed and revoked, and sensitive actions (study exported, answers reset, study deleted, its users, key scopes and AI access changed), each with the client address | the user (`GET /me/activity`: the last 90 days, "Recent account activity" on the Sessions and API keys page) | `ANNOTINDER_SECURITY_LOG_DAYS` (default 365), and deleted with the account |
+| **Key activity** (`api_key_usage`) | per key and day (UTC): how many requests, how many of them wrote (not GET), and the client address it last came from that day | the key's owner (`GET /me/keys`: the last 7 days and the last address); a study's ADMINs the counts of the keys that reach the study, never their addresses (`GET /study/:id/keys`) | 90 days, and deleted with the key's account |
+| **The admin log** (`admin_log`) | what server admins did, by the admin's email address (kept when the admin's account goes) | server admins (*Server admin › Log*) | `ANNOTINDER_ADMIN_LOG_DAYS` (default 730) |
+
+Besides these: deploys are also in `deployment_versions` (who, how, which
+key), the last save of a design version in `design_versions.updated_by`,
+coders' data deleted in `session_deletions`, a key's last use in
+`api_keys.last_used`, and the request log on stdout (`hosting.md`, "Logs":
+no query strings, bodies, headers or addresses). Coders' own activity is
+research data (sessions, answers, timings), not logged separately. Nothing
+in these records is shown to an AI assistant (MCP).
+
+**Why these periods.** A year of security log covers the period in which
+an incident is usually found (ISO 27001 and NIS2 practice ask for 6 to 12
+months), without keeping a history of someone's working days for longer.
+Admin actions are rare, and their history matters longer: two years. Key
+activity is for noticing a key in use that shouldn't be: 90 days.
+
+**Key activity is counted, not logged.** The server counts a key's
+requests in memory and writes them, with `api_keys.last_used`, at most once
+a minute per key (`shared/keyUsage.ts`), and before the counts are read, at
+the hourly sweep and at shutdown: no extra write per request. A call
+through the MCP endpoint counts once (a write if it changed something),
+however many requests it makes inside the server.
+
+**The study's history** is written in one place: the middleware that sees
+every study write that succeeded (`researcher/events.ts`), with the action
+named by the route; a handler that knows more adds counts
+(`shared/studyChanges.ts`, `architecture.md` "The study's history").
+
+**Client addresses.** The security log, login sessions
+(`sessions.address`, at login) and key activity (the last address of the
+day) keep the client address, for the user to recognize their own logins
+and keys and notice someone else's: security is a legitimate interest for
+them (GDPR recital 49). They are kept as long as the records they are in,
+and are personal data: the privacy statement says so. The address is the
+one the rate limits use (`shared/clientAddress.ts`, §3), so
+`ANNOTINDER_TRUST_PROXY` must say what is in front of the server: with
+`none` behind a proxy, every record has the proxy's address; with `proxy`
+on a server browsers reach directly, a header can make one up. Coders'
+addresses are never stored (only counted for the rate limits, for a
+minute). The proxy in front (Caddy, Cloudflare) may keep its own logs,
+under the operator's retention.

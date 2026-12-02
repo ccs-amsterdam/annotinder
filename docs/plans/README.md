@@ -15,7 +15,6 @@ the public server, the open questions, and the code items they lead to).
 | [results-viewer.md](results-viewer.md) | Looking at the answers in the app: answers per question, agreement, a unit with every coder's answers, a coder's answers and times |
 | [final-answers.md](final-answers.md) | One answer per unit from several coders' (a majority rule, or a researcher deciding); coding jobs: links to decide disagreements or code a sample first |
 | [exports-and-files.md](exports-and-files.md) | The raw results export (built) and file storage: S3 and Garage later, multimedia |
-| [logging.md](logging.md) | What is recorded and for how long: the study's history, the account's security log (1 year), key activity per day (90 days), the admin log (2 years); no IP addresses; recent activity on the Sessions and API keys page |
 | [encryption.md](encryption.md) | Encrypting participants' answers in the browser (on hold) |
 
 Elsewhere: local coding from R and Python (`../compositions.md`), templates

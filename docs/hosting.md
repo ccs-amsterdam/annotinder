@@ -574,6 +574,11 @@ Not built: an error tracker, and metrics.
   finds the error (`Error in request <id>`) and the request's own line. Of a
   failed query the log has its text and the database's message, never its
   parameters.
+- In the database, not on stdout: each user's security log (with client
+  addresses), the admin log, keys' activity per day and each study's
+  history, deleted after their periods by the hourly sweep
+  ([security](security.md) §7, `ANNOTINDER_SECURITY_LOG_DAYS`,
+  `ANNOTINDER_ADMIN_LOG_DAYS`).
 - `docker compose logs db db-backup` for the database and the dumps. Docker
   never trims logs itself, so `compose.yml` caps each service at 3 files of
   10 MB.
@@ -797,7 +802,12 @@ What to get right on any server ([security](security.md) has the reasoning):
   browsers connect directly), `proxy` (one reverse proxy that is the only
   way in; `compose.yml` sets it) or `cloudflare`. Set it to what is true:
   with a wrong value, rate limits are counted under the wrong address or
-  can be dodged with a header.
+  can be dodged with a header, and the security log, login sessions and
+  keys' activity record the proxy's address instead of the user's (or one
+  a header made up).
+- **How long logs are kept**: `ANNOTINDER_SECURITY_LOG_DAYS` (default 365)
+  and `ANNOTINDER_ADMIN_LOG_DAYS` (default 730); say the same in your
+  privacy statement ([security](security.md), "Logs and retention").
 - **Second factor**: leave `AUTH_INSECURE_DISABLE_2FA` and
   `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION` unset on any server with
   research data. They are for teaching servers; the server warns at every
@@ -839,7 +849,9 @@ those for `compose.yml`.
 | `AUTH_STEP_UP_IDLE` | Seconds after that login or the last sensitive action that the next one works (default 900, or `AUTH_STEP_UP_MAX_AGE` if shorter) |
 | `AUTH_INSECURE_DISABLE_2FA`, `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION` | `true`: weaker security, for teaching and servers without sensitive data ([security](security.md) §1) |
 | `ANNOTINDER_ADMINS` | Comma-separated addresses that get the admin role at login |
-| `ANNOTINDER_TRUST_PROXY` | What is in front of the server, which says where the client's address (for rate limits) comes from. `none`: the connection. `proxy`: the last entry of `X-Forwarded-For`; only when the server is reachable only through one proxy (`compose.yml` sets it as its default). `cloudflare`: `CF-Connecting-IP` for requests that reached your proxy from Cloudflare ([The visitor's real address](#4-the-visitors-real-address)). Any other value: the server doesn't start. Outside compose the default is `none` |
+| `ANNOTINDER_TRUST_PROXY` | What is in front of the server, which says where the client's address comes from (for rate limits, and recorded in the security log, with login sessions and with keys' activity: [security](security.md), "Logs and retention"). `none`: the connection. `proxy`: the last entry of `X-Forwarded-For`; only when the server is reachable only through one proxy (`compose.yml` sets it as its default). `cloudflare`: `CF-Connecting-IP` for requests that reached your proxy from Cloudflare ([The visitor's real address](#4-the-visitors-real-address)). A wrong value records the proxy's address. Any other value: the server doesn't start. Outside compose the default is `none` |
+| `ANNOTINDER_SECURITY_LOG_DAYS` | Days the security log (users' logins, keys and sensitive actions, with addresses) is kept; older entries are deleted every hour. Default 365; a positive number of days, else the server doesn't start |
+| `ANNOTINDER_ADMIN_LOG_DAYS` | Days the admin log is kept, as the security log. Default 730 |
 | `ANNOTINDER_RATE_LIMITS` | `off`: no rate limits (e.g. a load test from one machine) |
 | `ANNOTINDER_NEW_SESSIONS_PER_ADDRESS` | How many new coder sessions one address may ask for per 10 minutes (default 500: a brake only, since a whole class can share one address), or `off` |
 | `ANNOTINDER_FRAME_ANCESTORS` | Origins (space or comma separated) that may frame AnnoTinder, e.g. `https://amcat.example.org` |

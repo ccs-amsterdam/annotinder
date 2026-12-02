@@ -234,6 +234,22 @@ For design files and results:
   requires sign-in.
 - **Examples**: up-to-date texts; the list of examples shows one line each,
   and the chosen one with its description.
+- **Recent account activity** on the Sessions and API keys page: your
+  logins (browser, second factor, address), keys made, changed and revoked,
+  and sensitive actions of the last 90 days, in plain words, so you notice
+  what you didn't do (`GET /me/activity`). Each session also shows the
+  address it logged in from.
+- **Key activity**: each key shows how much it was used on each of the last
+  7 days (requests, and how many changed something) and the address it was
+  last used from (`GET /me/keys`: `usage`, `lastAddress`). A study's admins
+  see the counts of the keys that reach the study, not where they were used
+  from.
+- **The study's history** on the Overview: who changed what, and how (the
+  web, an API key, an AI assistant): designs saved, units uploaded, coders
+  added or deleted, deploys, pauses, who has access, AI access, and more;
+  counts, never contents. Everyone with a role in the study sees it (`GET
+  /study/:id/history`; live updates send `history`), and a study export takes
+  it along without who did it.
 
 ### For coders
 
@@ -244,7 +260,7 @@ For design files and results:
 
 ### For those who run a server
 
-- **Database migrations** `0002` to `0007`, applied at start: login
+- **Database migrations** `0002` to `0008`, applied at start: login
   sessions keep the provider's tokens (encrypted), the browser, the last
   activity and the step-up, and users get a name (`0002`); coders get
   random ids, pseudonyms, names and participant ids, and designs format 2
@@ -253,7 +269,24 @@ For design files and results:
   who deployed and how (`0005`); coders' email addresses record when they
   were confirmed (`0006`, `email_verified_at`); keys may be limited to
   studies, and studies get the scopes keys may use there and who allowed
-  AI access to their data (`0007`).
+  AI access to their data (`0007`). And `0008`: the study's history
+  (`study_changes`), keys' activity per day (`api_key_usage`), and client
+  addresses in the security log and with login sessions.
+- **Logs are kept for a set time** (`docs/security.md` §7): the hourly
+  sweep deletes the security log after `ANNOTINDER_SECURITY_LOG_DAYS`
+  (default 365), the admin log after `ANNOTINDER_ADMIN_LOG_DAYS` (default
+  730; it was kept forever) and keys' activity after 90 days. A value that
+  isn't a positive number of days keeps the server from starting. On the
+  first start after the update, entries older than these go.
+- **Client addresses are stored**: in the security log, with login sessions
+  and as a key's last address per day, kept as long as those records, for
+  the security of accounts. They come from `ANNOTINDER_TRUST_PROXY`, as
+  for the rate limits: with a wrong value every record has the proxy's
+  address. Mention them in your privacy statement
+  (`docs/legal/privacy-statement.md` has the text). Coders' addresses are
+  still not stored.
+- **Keys' last use** (`api_keys.last_used`) is written at most once a
+  minute per key, with its counts, instead of at every request.
 - **The session check** (the lab's Authentication standard): AnnoTinder
   asks for the scopes `openid email profile offline_access`, and keeps the
   provider's refresh token with the session, encrypted with a key derived

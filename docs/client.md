@@ -801,12 +801,19 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   replace the login.
 - **Sessions and API keys** (`account/SessionsPage.tsx`,
   `/research/sessions`, a page of the researcher UI): the browsers the
-  user is logged in on (`account/LoginSessions.tsx`: the browser, when it
-  started and was last active, a second factor, **This browser**), each
-  with **End** but this one, **End all other sessions**, and a link to the
-  provider's account settings; then their API keys
-  (`account/ApiKeysSection.tsx`: creating and revoking need a login with a
-  second factor).
+  user is logged in on (`account/LoginSessions.tsx`: the browser, the
+  address it logged in from, when it started and was last active, a second
+  factor, **This browser**), each with **End** but this one, **End all other
+  sessions**, and a link to the provider's account settings; then their API
+  keys (`account/ApiKeysSection.tsx`: creating and revoking need a login
+  with a second factor; each key's activity of the last 7 days as a bar per
+  day and in words, "Used on 5 of the last 7 days · 1,240 requests, 12
+  writes", `account/KeyUsage.tsx`, and the address it was last used from);
+  then **Recent account activity** (`account/AccountActivity.tsx`, `GET
+  /me/activity`): the security log of the last 90 days in plain words
+  ("Logged in · Firefox on Linux · with second factor · 145.1.2.3", "API key
+  'laptop R' made", "Study 'X' exported"; `admin/logText.ts`; an event the
+  client doesn't know by its name), 20 at a time with **Show more**.
 - **The login session** ends without activity (`security.md` §1, "The
   session"). While logged in, `ResearcherGate` reports the user's typing,
   clicks and scrolling to the server at most every 5 minutes
@@ -1106,10 +1113,17 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   the live and draft versions; the study in one card of facts (who codes:
   the expert coders and how many started, or the crowd coders who started;
   units; finished units and answers; last activity; active links), each
-  opening its page; and the answers per day. Example studies' answers are
+  opening its page; the answers per day; and the study's **History**
+  (`overview/StudyHistory.tsx`, `GET /study/:id/history`,
+  `architecture.md` §8.6): who changed what, and how, in plain words
+  ("Uploaded 200 units · Jane Doe with API key 'laptop R'", "Deployed
+  version 3 · Jane Doe via Claude"; `admin/logText.ts`), the latest 20 with
+  **Show more**, refreshed by the live updates' `history` topic. Example studies' answers are
   spread over the past two weeks (server `exampleTime`), so this looks like
   a running study. Pausing and resuming (`LiveControls.tsx`) is on the
-  Deploy page, the deploys' history too.
+  Deploy page, the deploys' history too. The study's settings show each key
+  that reaches the study with its activity of the last 7 days (counts only:
+  where a key was used from is its owner's).
 - **Settings** (`StudySettingsPage` in `overview/StudyOverview.tsx`): the
   team (`overview/TeamSettings.tsx`, at least one ADMIN) and
   `StudySettings.tsx`: rename, archive,

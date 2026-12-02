@@ -636,7 +636,7 @@ key, an AI assistant over MCP, coders at work. Server-Sent Events per study
 and the client asks again for what changed (`docs/client.md` §7).
 
 - **Events** say only which topics changed (`study`, `design`, `units`,
-  `coders`, `links`, `deployment`, `results`; contracts `studyEvents.ts`) and
+  `coders`, `links`, `deployment`, `results`, `history`; contracts `studyEvents.ts`) and
   how (`web`, `key`, `mcp`, `coder`): no content, no ids, so every page asks
   with its own permissions. The message has a `type`: `changed`, or
   `presence` (below).
@@ -660,7 +660,8 @@ and the client asks again for what changed (`docs/client.md` §7).
   middleware on `/study/*` (`researcher/events.ts` `publishStudyChanges`)
   publishes after a 2xx write, the topics from the path (`changedTopics` in
   `shared/studyEvents.ts`: a table of path prefixes; an unknown path changes
-  everything). Coders: the coder API's session middleware (`coder.ts`), after
+  everything), and `history` when the write got an entry in the study's
+  history (§8.6). Coders: the coder API's session middleware (`coder.ts`), after
   a write or a new session, `results` at most once per 5 s per study,
   and only while someone listens. A server admin's change of a study
   publishes `study` (`admin.studies.ts`). New studies (created, imported,
@@ -674,6 +675,47 @@ and the client asks again for what changed (`docs/client.md` §7).
   activity of a login session, at most 10 per user. A comment every 25 s
   keeps proxies from closing it; before each, the credentials are checked
   again, so it ends with its login session, key or role.
+
+### 8.6 The study's history
+
+Who changed what in a study, and how: a row per change in `study_changes`
+(the study, when, the user, `via` `web`, `key` or `mcp`, the API key, a
+stable action name in `what`, and `details`). It is part of the study, kept
+as long as the study, and read by everyone with a role in it (`GET
+/study/:id/history`, READ; a key needs `studies:read`), newest first, in
+pages; the Overview shows it. The other logs (security log, key activity,
+admin log) and their retention: `security.md` §7.
+
+- **One writer.** The middleware that publishes live updates
+  (`researcher/events.ts` `publishStudyChanges`) sees every researcher write
+  that succeeded, whoever made it: the web client, a key, an AI assistant
+  over MCP (its tools call the researcher API inside the server). After a
+  2xx write it records an entry (`shared/studyChanges.ts`
+  `recordStudyChanges`) named by the route: a table of method and path
+  pattern to action (`ROUTE_CHANGES`; ids from the path, such as the design
+  version, the set group or the coder id, go into `details`). A route
+  that changes nothing (presence, a deploy's dry run, a preview, a results
+  export, searching the deletion log) or deletes the study has none; an
+  unknown write is `changed`, with its method and path pattern.
+- **Handlers say more** (`noteChange`, `noteNoChange`): counts the route
+  can't know (units uploaded and replaced, coders added or deleted, answers
+  reset), what a request that may do several things did (key settings:
+  scopes, AI access allowed or withdrawn, or nothing), what a deploy did
+  (`deployed`, `paused`, `resumed`), and the new study of a request outside
+  `/study/:studyId` (created, imported).
+- **Never content**: no unit texts, no names or email addresses (coders by
+  their random id), no request bodies. Who made a change is shown by their
+  name, else their email address: researchers with a role in a study see
+  each other already.
+- **Deploys** are in both `deployment_versions` (what was deployed) and the
+  history (a pause or resume makes no new deployment version): one table
+  to read for the history, no join.
+- **Export and import**: the history goes along without this server's
+  users and keys (`user_id`, `api_key_id` cleared, as `deployed_by`); the
+  import adds `study_imported`. `design_versions.updated_by` stays as it was
+  (the last save's email address).
+- A write whose history entry can't be written is still answered as done
+  (the error is logged): the change was made.
 
 ## 9. The database
 

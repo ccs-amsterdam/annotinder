@@ -105,7 +105,8 @@ also has `requestId`):
 | [listLoginSessions](#listloginsessions) | `GET /me/sessions` | any | – | `LoginSessionSchema[]` |
 | [endLoginSession](#endloginsession) | `DELETE /me/sessions/:id` | any | – | – |
 | [endOtherLoginSessions](#endotherloginsessions) | `POST /me/sessions/end-others` | any | – | `EndedSessionsSchema` |
-| [listApiKeys](#listapikeys) | `GET /me/keys` | any | – | `ApiKeyResponseSchema[]` |
+| [listAccountActivity](#listaccountactivity) | `GET /me/activity` | any | – | `AccountActivityPageSchema` |
+| [listApiKeys](#listapikeys) | `GET /me/keys` | any | – | `ApiKeyListedSchema[]` |
 | [createApiKey](#createapikey) | `POST /me/keys` | any | `ApiKeyWriteSchema` | `ApiKeyCreatedSchema` |
 | [editApiKey](#editapikey) | `PATCH /me/keys/:id` | any | `ApiKeyEditSchema` | `ApiKeyResponseSchema` |
 | [revokeApiKey](#revokeapikey) | `POST /me/keys/:id/revoke` | any | – | `ApiKeyResponseSchema` |
@@ -126,6 +127,7 @@ also has `requestId`):
 | [getStudyUsers](#getstudyusers) | `GET /study/:id/users` | ADMIN | – | `StudyUserResponseSchema[]` |
 | [putStudyUsers](#putstudyusers) | `PUT /study/:id/users` | ADMIN | `StudyUsersWriteSchema` | – |
 | [listStudyKeys](#liststudykeys) | `GET /study/:id/keys` | ADMIN | – | `StudyKeySchema[]` |
+| [getStudyHistory](#getstudyhistory) | `GET /study/:id/history` | READ | – | `StudyHistorySchema` |
 | [getStudyKeySettings](#getstudykeysettings) | `GET /study/:id/key-settings` | ADMIN | – | `StudyKeySettingsSchema` |
 | [putStudyKeySettings](#putstudykeysettings) | `PUT /study/:id/key-settings` | ADMIN | `StudyKeySettingsWriteSchema` | `StudyKeySettingsSchema` |
 | [getOverview](#getoverview) | `GET /study/:studyId/overview` | READ | – | `StudyOverviewSchema` |
@@ -289,8 +291,10 @@ admin; nothing is deleted then. Sensitive, as `createApiKey`.
 in on (your live login sessions), the latest activity first: `device`, the
 browser and operating system at login ("Firefox on Linux"; null when not
 recognized), `created`, `lastActive`, `mfa` (the login had a second
-factor) and `current` (the session of this request). Only in a web
-session: an API key gets 403 `not_with_api_key`, here and in the two below.
+factor), `address` (the client address it logged in from, `docs/security.md`
+§7; null when not known) and `current` (the session of this request). Only
+in a web session: an API key gets 403 `not_with_api_key`, here and in the
+two below.
 
 ### endLoginSession
 
@@ -306,12 +310,31 @@ ending your own sessions protects the account. Logged as
 `POST /me/sessions/end-others` → `EndedSessionsSchema`, `{ ended }`: ends
 all your sessions but this one, as [endLoginSession](#endloginsession).
 
+### listAccountActivity
+
+`GET /me/activity?before=&limit=` → `AccountActivityPageSchema`, `{ events,
+next? }`: your recent account activity, your security log of the last 90
+days (`docs/security.md` §7), newest first, `limit` per page (default 20,
+at most 100); `next`: give it as `before` for older entries. Each entry:
+`id`, `at`, `event` (contracts `SECURITY_EVENTS`; a newer server may add
+others), `address` (the client address of the request that did it; null
+when not known), `device` (a login's browser, "Firefox on Linux") and
+`details` in a form to show: `provider` (the login provider's host), `mfa`,
+`stepUp`, `key` (a key's label), `study` (a study's current name; null for
+a deleted study without a recorded name), `count` (sessions ended, answers
+reset, users changed). Only your own entries. Web session only, as the
+login sessions (403 `not_with_api_key`).
+
 ### listApiKeys
 
-`GET /me/keys` → `ApiKeyResponseSchema[]`: your keys, revoked ones
+`GET /me/keys` → `ApiKeyListedSchema[]`: your keys, revoked ones
 included, with their prefix, scopes, studies (null: all), expiry, the AI
-application an MCP key was made for (`client`, null for an API key) and
-when they were last used. Never the keys themselves: the server stores only a hash. Web
+application an MCP key was made for (`client`, null for an API key),
+when they were last used, `usage` (per day of the last 7, oldest first,
+today included, UTC: `{ day, requests, writes }`; a call through MCP counts
+once; written at most a minute late, `docs/security.md` §7) and
+`lastAddress` (the client address it was last used from in the last 90
+days; null: none). Never the keys themselves: the server stores only a hash. Web
 session only, as the login sessions (403 `not_with_api_key`).
 
 ### createApiKey
@@ -512,10 +535,30 @@ after a year without a second factor; `docs/accounts.md` §2).
 `GET /study/:id/keys` (`ADMIN`) → `StudyKeySchema[]`: the active keys
 that reach the study (of users with a role in it, not limited to other
 studies): owner email, label, prefix, scopes, studies, AI application
-(MCP keys), expiry and last use. Never the keys themselves. A key is
+(MCP keys), expiry, last use, and `usage` as in
+[listApiKeys](#listapikeys) (its requests in all the studies it reaches),
+but not its addresses: those are its owner's. Never the keys themselves. A key is
 revoked or limited by its owner, or loses this study when its owner's
 role is removed. What it may do here is also limited by the study's key
 settings.
+
+### getStudyHistory
+
+`GET /study/:id/history?before=&limit=` (`READ`; a key needs
+`studies:read`) → `StudyHistorySchema`, `{ changes, next? }`: who changed
+what in the study, and how (`docs/architecture.md` §8.6), newest first,
+`limit` per page (default 20, at most 100); `next`: give it as `before` for
+older entries. Each change: `id`, `at`, `what` (an action, contracts
+`STUDY_CHANGES`, e.g. `units_uploaded`, `design_saved`, `deployed`,
+`paused`, `coders_deleted`, `ai_access_allowed`; a newer server may add
+others), `by` (the user's name, else their email address; null for a
+deleted account or before an import), `via` (`web`, `key`, `mcp`),
+`apiKey` (the key's AI application or else its label; null without one)
+and `details`: counts and ids, never content (e.g. `{ units: 200,
+replaced: 0 }`, `{ version: 3, designVersionId: 12 }`, `{ count: 2,
+coders: ["k7m2q9xt", ...] }`). Every successful write to the study makes
+an entry, from the web client, a key or MCP alike; live updates send
+`history` with it.
 
 ### getStudyKeySettings
 
@@ -566,7 +609,8 @@ data: {"type":"changed","what":["design"],"by":{"via":"key"}}
 `what`: the topics that changed (`StudyTopicSchema`): `study` (name,
 settings, team and roles), `design`, `units` (units, unit fields, sets),
 `coders`, `links`, `deployment`, `results` (answers, coder sessions and their
-progress). `by.via`: `web`, `key`, `mcp` or `coder`. No content and no other
+progress), `history` (the study's history, [getStudyHistory](#getstudyhistory)).
+`by.via`: `web`, `key`, `mcp` or `coder`. No content and no other
 ids: ask again for what changed. Right after the `retry:` hint, and whenever
 it changes, the stream also sends who else is at work in the study
 ([reportPresence](#reportpresence)), never the stream's own user:

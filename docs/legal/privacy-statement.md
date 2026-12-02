@@ -69,10 +69,11 @@ You don't need an account. Per study, the server stores:
 | A request to delete | If you quit and ask for your answers to be deleted (§8) |
 
 If you log in, you also get an account like a researcher's (below), without
-the right to create studies.
+the right to create studies: your logins are then in the security log, with
+the IP address you logged in from.
 
-Not stored about you by AnnoTinder: your name, your IP address or your
-location. Without a login, nothing stored links the studies you took part
+Not stored about you by AnnoTinder while you code: your name, your IP
+address or your location. Without a login, nothing stored links the studies you took part
 in: your browser keeps one random id for all studies in a cookie, but the
 server stores only a separate code per study derived from it. With a login,
 your sessions in different studies carry the same email address.
@@ -93,9 +94,10 @@ for what they include.
 | Your account | Your email address, your name as your login provider has it (shown with your address; updated at each login, and every few minutes while you use AnnoTinder), an id from your login provider, whether the provider verified your address, whether your last login used a second factor, when you registered and last logged in, and your display and keyboard settings | To give you access and let colleagues add you to a study by email address | `[TO DECIDE, e.g. performing the agreement with you (the terms of use) / legitimate interest / public task]` |
 | Roles and limits | Your role on the server and in studies, your plan and limits, a request to become a researcher if you made one | To decide what you may do | The same |
 | An invitation | If a colleague or an admin gives your email address a role before you ever logged in: that address and the role, waiting for your first login | So that you get the role when you log in | The same |
-| Login sessions and API keys | A random key per session or API key, stored only as a hash; for a session also the provider, when it authenticated you and whether with a second factor, your browser and operating system, roughly (for example "Firefox on Linux", not the full "user agent"; so you can recognize the session in your list of sessions), and two tokens the provider issued, stored encrypted: the latest ID token (to end your login there too when you log out) and a refresh token (to check with the provider, every few minutes while you use AnnoTinder, that your login there wasn't ended, for example when you signed out a device in your account settings; it is revoked at the provider when the session ends); for a key its label, what it may do (its scopes) and in which studies, when it expires, when it was made and last used, and the AI assistant it was made for if you connected one (an MCP key: the name and web address the assistant gives). An AI assistant you connect gets the study designs and counts the key allows, and a study's data (units, answers, coders by id and pseudonym) only where that study's admin allowed AI access to it; never coders' names, email addresses or participant ids | To keep you logged in; for R and Python clients and AI assistants | The same |
-| Security log | Your logins: when, with which provider, with a second factor or not; logins you linked; keys you made, changed or revoked; exports of a whole study you made; AI access to a study's data you allowed or turned off | To detect misuse of accounts | `[TO DECIDE, e.g. legitimate interest in a secure service]` |
+| Login sessions and API keys | A random key per session or API key, stored only as a hash; for a session also the provider, when it authenticated you and whether with a second factor, your browser and operating system, roughly (for example "Firefox on Linux", not the full "user agent"), and the IP address you logged in from (both so you can recognize the session in your list of sessions), and two tokens the provider issued, stored encrypted: the latest ID token (to end your login there too when you log out) and a refresh token (to check with the provider, every few minutes while you use AnnoTinder, that your login there wasn't ended, for example when you signed out a device in your account settings; it is revoked at the provider when the session ends); for a key its label, what it may do (its scopes) and in which studies, when it expires, when it was made and last used, how many requests it made on each day (and how many of them changed something) with the IP address it was last used from that day, and the AI assistant it was made for if you connected one (an MCP key: the name and web address the assistant gives). An AI assistant you connect gets the study designs and counts the key allows, and a study's data (units, answers, coders by id and pseudonym) only where that study's admin allowed AI access to it; never coders' names, email addresses or participant ids | To keep you logged in; for R and Python clients and AI assistants | The same |
+| Security log | Your logins: when, with which provider, with a second factor or not, your browser roughly; logins you linked; sessions you ended or your login provider ended; keys you made, changed or revoked; sensitive actions: exports of a whole study, answers reset, a study deleted, who has access to a study, what keys may do in a study, AI access to a study's data allowed or turned off. Each with the IP address it came from. You see the last 90 days of it on the Sessions and API keys page ("Recent account activity"); the server's admins can read it in the database | To detect misuse of accounts, and so you can notice what you didn't do | `[TO DECIDE, e.g. legitimate interest in a secure service; for the IP addresses: legitimate interest in network and information security, GDPR recital 49]` |
 | Admin log | Changes that the server's admins made to accounts and studies, with the admin's email address | Accountability | The same |
+| A study's history | Who changed what in a study you have a role in (you, by your account) and how: the web, an API key (its label or assistant). Never what was changed (no unit texts, no names). Seen by everyone with a role in the study; it goes with the study, and in a study export without who did it | So the study's team knows who did what | The same |
 | Deploy history | Who deployed each version of a study (you, by your account), and how: the web, an API key (its label or assistant) | So the study's team knows who made what live | The same |
 | AI access to a study's data | If you, as a study's admin, allowed AI assistants to read its data: that you did and when, with the statement you confirmed (shown to the study's admins; cleared when it is turned off, and not taken along when the study is exported) | So the study's team knows who decided that AI assistants may see the data | The same |
 | Your studies | Everything you put in them: see "Study data" in §3 | To provide the service | Processing on your behalf |
@@ -109,9 +111,15 @@ or a change of these terms. Not for anything else.
 
 ### Technical data
 
-- **IP addresses.** The application doesn't store them, with one
-  exception: to limit floods and guessing, it counts requests per address
-  and per minute. These counters are deleted after about ten minutes.
+- **IP addresses.** To limit floods and guessing, the application counts
+  requests per address and per minute; these counters are deleted after
+  about ten minutes. For the security of accounts (to show you your own
+  logins and keys, and to look into misuse), it stores the IP address of
+  researchers' and logged-in users' logins and sensitive actions (security
+  log), of each login session, and the last one per day of each API key,
+  for as long as those records are kept (§7). Coders' IP addresses are not
+  stored. `[IF THE SERVER IS BEHIND A PROXY: the address is the one the
+  proxy passes on, as the operator configured it]`.
 - **Server logs.** The application itself writes no log of requests.
   `[DESCRIBE THE WEB SERVER IN FRONT: e.g. "It keeps no access logs" /
   "It keeps access logs with IP addresses for N days, for security"]`.
@@ -177,7 +185,10 @@ it to another AnnoTinder server.
 | Researcher accounts | Until you ask us to delete it. `[OPTIONAL: "Accounts not used for N years are deleted after a warning."]` |
 | Login sessions | They stop working after 30 minutes without use, 24 hours after the login, at logout, and when you log in again in the same browser. The record of an ended session (a hash, the provider, times, your browser, the encrypted tokens) is removed within an hour; at once at logout, a new login, or when you end the session on the Sessions and API keys page. A session also ends when you end it at your login provider (signing out a device, or an admin disabling your account there): within 5 minutes of its next use |
 | Links to continue on another device | 15 minutes |
-| Security and admin logs | `[PERIOD; today they are kept until someone removes them: SEE REVIEWER NOTE 5]` |
+| Security log (with IP addresses) | 1 year, then deleted automatically `[OR THE PERIOD SET WITH ANNOTINDER_SECURITY_LOG_DAYS]`; at once when the account is deleted. You see the last 90 days |
+| Admin log | 2 years, then deleted automatically `[OR THE PERIOD SET WITH ANNOTINDER_ADMIN_LOG_DAYS]` |
+| API keys' use per day (with IP addresses) | 90 days |
+| A study's history | As long as the study |
 | Invitations nobody used | They stop working after 3 months; `[PERIOD UNTIL REMOVED]` |
 | Rate limit counters with IP addresses | About 10 minutes |
 | Backups | `[PERIOD, e.g. 60 days]`. Deleted data disappears from the backups when they expire |
@@ -284,14 +295,14 @@ email.
    (`docs/accounts.md` §5). The studies only that user has a role in are
    deleted with it; an account that owns a study others work in can't be
    deleted until the study is deleted or has another owner. §8 above can say
-   so. **Still by hand:** most of retention in §7: the
-   server removes nothing by itself except rate limit counters, used or
-   expired links to continue on another device, and login sessions (a
-   login ends the session it replaces; every login and an hourly sweep
-   remove all expired ones: `deleteExpiredSessions` and
-   `sweepExpiredSessions`, `shared/sessions.ts`).
-   The security log and the admin log stay until someone removes them
-   (`docs/plans/go-live.md`, P-11).
+   so. **Built since:** the hourly sweep (`sweepExpiredSessions`,
+   `shared/sessions.ts`, with `deleteOldLogs`, `shared/retention.ts`)
+   removes ended login sessions, the security log after
+   `ANNOTINDER_SECURITY_LOG_DAYS` (default 365), the admin log after
+   `ANNOTINDER_ADMIN_LOG_DAYS` (default 730) and keys' use per day after 90
+   days (`docs/security.md` §7). If the operator changes the two settings,
+   change the periods in §7. **Still by hand:** studies and accounts nobody
+   uses (§7's optional limits).
 6. **The lab's own server** can use a shortened version: §2, §4, §5, §7,
    §8, with the university's general privacy statement for the rest, if
    the privacy officer agrees.
@@ -332,3 +343,10 @@ email.
    study exports (it is the researcher's own data);
    deleting the coder deletes it, and the deletion record keeps no name or
    address (only the coder's random id).
+10. **IP addresses are stored** (decided by the owner, December 2026): in
+   the security log, with login sessions and per API key per day, for the
+   security of accounts (a legitimate interest, GDPR recital 49), kept as
+   long as the records they are in. Behind a proxy the address is the one
+   `ANNOTINDER_TRUST_PROXY` says to believe (`docs/security.md` §3); with a
+   wrong setting it is the proxy's. Check the legal basis in §4 and that
+   coders who log in are told (§4, "If you take part").

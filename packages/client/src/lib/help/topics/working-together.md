@@ -44,6 +44,16 @@ Agree who edits when, and leave deploying to one person.
 Scripts use an API key that acts as you, with your roles. See
 [Scripts and the researcher API](researcher-api.md).
 
+## The study's history
+
+The **Overview** ends with the study's **History**: who changed what, and
+how (in the web page, with an API key, or by an AI assistant), newest
+first: designs saved, units uploaded, coders added or deleted, deploys,
+pauses, who has access, and more. It names people and counts things, never
+the contents (no unit texts, no coders' names). Everyone with a role in the
+study sees it, and it goes along when the study is exported (without who
+did it: those are this server's users).
+
 ## API and MCP keys
 
 Admins see the keys that reach the study under **Settings** → **API and
@@ -53,4 +63,6 @@ itself allows). AI assistants (MCP keys) can't read the study's data
 there, by confirming that the data is suitable to be seen by an AI
 assistant and that this is allowed for it. The page shows who allowed it
 and when; **Turn off** takes it back. What an assistant reads goes to its
-AI provider.
+AI provider. Each key shows how much it was used on each of the last 7
+days, so you see which scripts and assistants are at work; where a key was
+used from only its owner sees.
