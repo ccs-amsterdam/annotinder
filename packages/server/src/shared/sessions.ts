@@ -236,12 +236,12 @@ export function sweepExpiredSessions(
   everyMs = SWEEP_EVERY_MS,
   also: (() => Promise<unknown>)[] = [],
 ): () => void {
+  // One step after another: run together, they lock the same rows (keys' activity, OAuth clients' keys) in turn
+  const steps = [() => deleteExpiredSessions(db, limits).then(onEnded), () => deleteUnusedOAuthClients(db), ...also];
   const sweep = () =>
-    void Promise.all([
-      deleteExpiredSessions(db, limits).then(onEnded),
-      deleteUnusedOAuthClients(db),
-      ...also.map((work) => work()),
-    ]).catch((error) => console.error("Sweeping sessions failed", error));
+    void (async () => {
+      for (const step of steps) await step();
+    })().catch((error) => console.error("Sweeping sessions failed", error));
   const timer = setInterval(sweep, everyMs);
   return () => clearInterval(timer);
 }
