@@ -64,6 +64,13 @@
       "when": 1796170230692,
       "tag": "0008_logging",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796201857223,
+      "tag": "0009_roles_one_rule",
+      "breakpoints": true
     }
   ]
 }

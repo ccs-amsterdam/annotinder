@@ -9,6 +9,7 @@ import {
   pgTable,
   primaryKey,
   text,
+  unique,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import type { ApiScope, Limits, UserSettings } from "@annotinder/contracts";
@@ -81,7 +82,8 @@ export const identities = pgTable(
  * Roles: on the server (study_id NULL: researcher, admin) or on a study
  * (READ, WRITE, ADMIN), for a user, everyone with an email at a domain, or
  * everyone (require_email: with a non-empty email). Admin roles go to users
- * only. Which roles apply: `roleApplies` (src/db/sql.ts).
+ * only. One role per target (`roles_one_per_target`). Which roles apply:
+ * `roleApplies` (src/db/sql.ts).
  */
 export const roles = pgTable(
   "roles",
@@ -98,19 +100,10 @@ export const roles = pgTable(
   (t) => [
     index("roles_study").on(t.studyId),
     index("roles_user").on(t.userId),
-    // One role per user on the server and per user on a study; one per domain and one for everyone on the server.
-    uniqueIndex("roles_user_server")
-      .on(t.userId)
-      .where(sql`${t.studyId} IS NULL AND ${t.userId} IS NOT NULL AND ${t.emailDomain} IS NULL`),
-    uniqueIndex("roles_user_study")
-      .on(t.studyId, t.userId)
-      .where(sql`${t.studyId} IS NOT NULL AND ${t.userId} IS NOT NULL AND ${t.emailDomain} IS NULL`),
-    uniqueIndex("roles_domain_server")
-      .on(t.emailDomain)
-      .where(sql`${t.studyId} IS NULL AND ${t.userId} IS NULL AND ${t.emailDomain} IS NOT NULL`),
-    uniqueIndex("roles_everyone_server")
-      .on(t.role)
-      .where(sql`${t.studyId} IS NULL AND ${t.userId} IS NULL AND ${t.emailDomain} IS NULL`),
+    // One role per target: a user, a domain or everyone, on the server or on a study (NULLs count as equal)
+    unique("roles_one_per_target").on(t.studyId, t.userId, t.emailDomain).nullsNotDistinct(),
+    // Domains are compared as stored: always lowercase
+    check("roles_email_domain_lower_check", sql`${t.emailDomain} = lower(${t.emailDomain})`),
     check(
       "roles_role_fits_context",
       sql`(${t.studyId} IS NULL AND ${t.role} IN ('researcher', 'admin')) OR (${t.studyId} IS NOT NULL AND ${t.role} IN ('READ', 'WRITE', 'ADMIN'))`,

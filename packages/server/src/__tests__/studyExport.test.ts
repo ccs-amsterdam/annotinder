@@ -223,7 +223,7 @@ describe("study exports", { timeout: 60_000 }, () => {
   it("an export from an earlier migration is migrated on import", async () => {
     const { manifest, rows } = unpacked(await exported(await exampleStudy()));
     // As if exported before coders had names and pseudonyms (0002): the migrations after it run on its rows
-    expect((manifest.migration as { idx: number }).idx).toBe(8);
+    expect((manifest.migration as { idx: number }).idx).toBe(9);
     const older = rows.map(({ table, row }, i) => {
       // Before keys had limits in a study (0007)
       if (table === "studies") {
