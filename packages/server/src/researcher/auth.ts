@@ -108,7 +108,11 @@ async function authenticate(c: Context, server: Server): Promise<Researcher | nu
     const via = (c.env as { mcp?: boolean } | undefined)?.mcp ? "mcp" : "key";
     // The MCP endpoint lets only MCP keys in (mcp/index.ts)
     if (user.audience === "mcp" && via !== "mcp")
-      throw new HttpError(403, "This is an MCP key (an AI application's): it works only through /api/mcp. Use an API key here", "wrong_audience");
+      throw new HttpError(
+        403,
+        "This is an MCP key (an AI application's): it works only through /api/mcp. Use an API key here",
+        "wrong_audience",
+      );
     return {
       email: user.email,
       name: user.name,
