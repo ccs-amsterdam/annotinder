@@ -7,7 +7,7 @@ import { createApiKey, ensureUser, listApiKeys, revokeApiKey, setServerRole } fr
 // for a researcher's scripts:
 //
 //   pnpm --filter @annotinder/server keys create --email a@uni.nl --label "R scripts" --role researcher
-//   pnpm --filter @annotinder/server keys create --email a@uni.nl --scopes studies:read,results:read --expires-days 90
+//   pnpm --filter @annotinder/server keys create --email a@uni.nl --scopes studies:read,units:read,results:read --expires-days 90
 //   pnpm --filter @annotinder/server keys list --email a@uni.nl
 //   pnpm --filter @annotinder/server keys revoke --email a@uni.nl --id 3
 //

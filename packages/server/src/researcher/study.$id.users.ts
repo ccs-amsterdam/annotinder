@@ -88,11 +88,14 @@ export function studyUsers(server: Server): Hono<Env> {
         emailOf.set(id, user.email);
         if (user.restore) restore.add(id);
       }
-      // Giving or taking the study's ADMIN role is sensitive: not with an API key, and with a recent second factor
-      const adminSet = (ids: number[]) => ids.sort((a, b) => a - b).join(",");
-      const adminsBefore = adminSet(before.filter((r) => r.role === "ADMIN").map((r) => r.userId));
-      const adminsAfter = adminSet([...wanted].filter(([, role]) => role === "ADMIN").map(([id]) => id));
-      if (adminsBefore !== adminsAfter) await checkSensitive(server, researcher, tx);
+      const roleBefore = new Map(before.map((r) => [r.userId, r.role]));
+      const changes = [...emailOf]
+        .map(([id, email]) => ({ email, from: roleBefore.get(id) ?? null, to: wanted.get(id) ?? null }))
+        .filter((change) => change.from !== change.to);
+      // Restored: a role the safeguards turned off applies again (its date counts from now)
+      const restored = before.filter((r) => restore.has(r.userId) && isDisabled(r)).map((r) => r.userId);
+      // Every change of the study's team is sensitive: not with an API key, and with a recent second factor
+      if (changes.length + restored.length > 0) await checkSensitive(server, researcher, tx);
 
       await tx.delete(roles).where(and(userRolesOf(studyId), notInArray(roles.userId, [...wanted.keys()])));
       // A role given again or changed counts from now (granted_at); an unchanged one keeps its date
@@ -111,8 +114,6 @@ export function studyUsers(server: Server): Hono<Env> {
             },
           });
       }
-      // Restored: a role the safeguards turned off applies again (its date counts from now)
-      const restored = before.filter((r) => restore.has(r.userId) && isDisabled(r)).map((r) => r.userId);
       if (restored.length > 0) {
         await tx
           .update(roles)
@@ -120,10 +121,6 @@ export function studyUsers(server: Server): Hono<Env> {
           .where(and(userRolesOf(studyId), inArray(roles.userId, restored)));
       }
 
-      const roleBefore = new Map(before.map((r) => [r.userId, r.role]));
-      const changes = [...emailOf]
-        .map(([id, email]) => ({ email, from: roleBefore.get(id) ?? null, to: wanted.get(id) ?? null }))
-        .filter((change) => change.from !== change.to);
       if (changes.length + restored.length > 0)
         await securityLog(
           tx,

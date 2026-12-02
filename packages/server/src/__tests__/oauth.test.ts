@@ -45,7 +45,7 @@ describe("discovery", () => {
     expect(resource).toMatchObject({
       resource: `${BASE}/api/mcp`,
       authorization_servers: [BASE],
-      scopes_supported: ["studies:read", "studies:write", "studies:deploy", "results:read"],
+      scopes_supported: ["studies:read", "studies:write", "studies:deploy", "units:read", "results:read"],
     });
     const server = (await (await app.request("/.well-known/oauth-authorization-server")).json()) as Record<
       string,
@@ -99,7 +99,7 @@ describe("authorizing", () => {
       scopes: string[];
     };
     expect(info.client).toMatchObject({ name: "Doc assistant", verifiedHost: "assistant.example" });
-    expect(info.scopes).toEqual(["studies:read", "studies:write", "studies:deploy", "results:read"]);
+    expect(info.scopes).toEqual(["studies:read", "studies:write", "studies:deploy", "units:read", "results:read"]);
     // A document that isn't about itself is not trusted
     const other = "https://assistant.example/other.json";
     documents.set(other, { client_id: clientId, redirect_uris: [REDIRECT] });

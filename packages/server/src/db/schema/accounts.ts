@@ -11,7 +11,7 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
-import type { ApiScope, Limits, UserSettings } from "@annotinder/contracts";
+import type { ApiScope, KeyAudience, Limits, UserSettings } from "@annotinder/contracts";
 import { timestamptz } from "./columns.js";
 import { studies } from "./studies.js";
 
@@ -210,7 +210,9 @@ export const apiKeys = pgTable(
       .default(sql`ARRAY['studies:read', 'studies:write', 'studies:deploy', 'results:read']::text[]`),
     /** NULL: until revoked. */
     expiresAt: timestamptz(),
-    /** An MCP key: the AI application it was made for (OAuth); NULL for an API key (made by hand). */
+    /** Where it works (contracts `KEY_AUDIENCES`): the researcher API, or only the MCP endpoint. */
+    audience: text().$type<KeyAudience>().notNull().default("api"),
+    /** The application it was made for through OAuth; NULL for a key made by hand. */
     clientId: text().references(() => oauthClients.clientId, { onDelete: "set null" }),
     /** The studies it may reach (ids; a deleted study's stays, reaching nothing); NULL: every study the user has a role in. */
     studyIds: integer().array(),
@@ -218,7 +220,10 @@ export const apiKeys = pgTable(
     lastUsed: timestamptz(),
     revokedAt: timestamptz(),
   },
-  (t) => [index("api_keys_user").on(t.userId)],
+  (t) => [
+    index("api_keys_user").on(t.userId),
+    check("api_keys_audience_check", sql`${t.audience} IN ('api', 'mcp')`),
+  ],
 );
 
 /**

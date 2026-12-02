@@ -12,7 +12,9 @@ import {
   ResultsExportSchema,
   StudyResponseSchema,
   UnitVersionSchema,
+  type ApiScope,
 } from "@annotinder/contracts";
+import { createApiKey, ensureUser } from "../shared/accounts.js";
 import { rows, type Db } from "../db/index.js";
 import { createApp } from "../app.js";
 import { DiskFileStore, fileToken } from "../shared/files.js";
@@ -196,6 +198,36 @@ describe("results export", () => {
       .split("\n")
       .map((l) => JSON.parse(l) as object);
     for (const c of coders) expect(Object.keys(c).sort()).toEqual(["coder", "created", "kind", "pseudonym"]);
+  });
+
+  it("has the units' data only for a key with units:read; without, their ids to join the answers", async () => {
+    const study = await example("swipe-sentiment");
+    const unitsWith = async (scopes: ApiScope[]) => {
+      const { key } = await createApiKey(db, (await ensureUser(db, "r@uni.nl")).id, { label: "R", scopes });
+      const res = await app.request(`/api/study/${study}/results/export`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${key}` },
+      });
+      expect(res.status, await res.clone().text()).toBe(200);
+      return (await download(ResultsExportSchema.parse(await res.json()).url)).lines("units.jsonl") as Record<
+        string,
+        unknown
+      >[];
+    };
+    const without = await unitsWith(["studies:read", "results:read"]);
+    expect(without.length).toBeGreaterThan(0);
+    for (const u of without) expect(Object.keys(u).sort()).toEqual(["created", "externalId", "hash", "id", "unitId"]);
+    const withData = await unitsWith(["studies:read", "units:read", "results:read"]);
+    expect(withData.map((u) => u.id)).toEqual(without.map((u) => u.id));
+    for (const u of withData) expect(u.data).toHaveProperty("headline");
+    // Answers only: no export
+    const res = await app.request(`/api/study/${study}/results/export`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${(await createApiKey(db, (await ensureUser(db, "r@uni.nl")).id, { label: "R", scopes: ["studies:read", "units:read"] })).key}`,
+      },
+    });
+    expect(res.status).toBe(403);
   });
 
   it("has the address a session signed in with only with the details", async () => {

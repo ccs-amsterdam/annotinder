@@ -286,17 +286,17 @@ export function registerTools(server: McpServer, api: ResearcherApi, scopes: Api
     },
   );
 
-  if (scopes.includes("results:read")) registerCoderTools(server, api);
+  registerCoderTools(server, api);
 }
 
-/** With results:read: the study's coders, by coder id and pseudonym (`listCoders` without details). */
+/** The study's coders, by coder id and pseudonym (`listCoders` without details). */
 function registerCoderTools(server: McpServer, api: ResearcherApi): void {
   server.registerTool(
     "list_coders",
     {
       title: "List coders",
       description:
-        "A study's coders by their coder id (random, the id coder_set uses) and pseudonym, never who they are: their kind (expert or crowd), their units (assigned in the deployed and the draft coder_set, done, remaining) and sessions. Only in studies whose ADMIN allowed AI access to the study's data.",
+        "A study's coders by their coder id (random, the id coder_set uses) and pseudonym, never who they are: their kind (expert or crowd), their units (assigned in the deployed and the draft coder_set, done, remaining) and sessions.",
       inputSchema: { studyId },
       annotations: { readOnlyHint: true },
     },

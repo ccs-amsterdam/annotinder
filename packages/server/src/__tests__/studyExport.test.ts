@@ -205,30 +205,39 @@ describe("study exports", { timeout: 60_000 }, () => {
     expect(copy.links.map((l) => l.uses)).toEqual(before.links.map(() => 0));
   });
 
-  it("takes the scopes keys may use along, but not the AI access to the data a user here allowed", async () => {
+  it("takes the scopes API keys may use along, but not the AI policy users here allowed", async () => {
     const studyId = await exampleStudy();
-    const settings = { keyScopes: ["studies:read", "results:read"], aiResults: true, confirmed: true };
+    const settings = {
+      keyScopes: ["studies:read", "results:read"],
+      ai: { level: "deploy", data: ["results"] },
+      confirmed: ["deploy", "results"],
+    };
     const put = await call(`/api/study/${studyId}/key-settings`, { method: "PUT", body: JSON.stringify(settings) });
-    expect((await put.json()) as object).toMatchObject({ aiResults: { by: "r@uni.nl" } });
+    expect((await put.json()) as object).toMatchObject({ aiConsents: [{ by: "r@uni.nl" }, { by: "r@uni.nl" }] });
     const bytes = await exported(studyId);
-    const [study] = rowsOf(unpacked(bytes).rows, "studies");
-    expect(study).toMatchObject({ key_scopes: settings.keyScopes, ai_results_consent_at: null });
-    expect(study!.ai_results_consent_by).toBeNull();
+    const { rows } = unpacked(bytes);
+    const [study] = rowsOf(rows, "studies");
+    expect(study).toMatchObject({ key_scopes: settings.keyScopes, ai_scopes: ["studies:read", "studies:write"] });
+    expect(rows.some((r) => r.table === "study_ai_consents")).toBe(false);
     const res = await imported(bytes);
     expect(res.status, await res.clone().text()).toBe(201);
     const { id } = StudyResponseSchema.parse(await res.json());
-    expect(await json(`/api/study/${id}/key-settings`)).toEqual({ keyScopes: settings.keyScopes, aiResults: null });
+    expect(await json(`/api/study/${id}/key-settings`)).toEqual({
+      keyScopes: settings.keyScopes,
+      ai: { level: "design", data: [] },
+      aiConsents: [],
+    });
   });
 
   it("an export from an earlier migration is migrated on import", async () => {
     const { manifest, rows } = unpacked(await exported(await exampleStudy()));
     // As if exported before coders had names and pseudonyms (0002): the migrations after it run on its rows
-    expect((manifest.migration as { idx: number }).idx).toBe(8);
+    expect((manifest.migration as { idx: number }).idx).toBe(9);
     const older = rows.map(({ table, row }, i) => {
-      // Before keys had limits in a study (0007)
+      // Before keys had limits in a study (0007) and studies an AI policy (0009)
       if (table === "studies") {
-        const { key_scopes, ai_results_consent_at, ai_results_consent_by, ...rest } = row;
-        void [key_scopes, ai_results_consent_at, ai_results_consent_by];
+        const { key_scopes, ai_scopes, ...rest } = row;
+        void [key_scopes, ai_scopes];
         return { table, row: rest };
       }
       // Before the study had a history (0008)

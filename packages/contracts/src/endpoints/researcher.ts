@@ -32,6 +32,7 @@ import { StudyOverviewSchema } from "../overview.js";
 import { PresenceWriteSchema, StudyEventSchema } from "../studyEvents.js";
 import { AccountActivityPageSchema, LogPageQuerySchema, StudyHistorySchema } from "../logs.js";
 import { OAuthApproveSchema, OAuthRedirectSchema, OAuthRequestInfoSchema } from "../oauth.js";
+import { StudyKeySettingsSchema, StudyKeySettingsWriteSchema } from "../aiPolicy.js";
 import {
   ResultsAgreementSchema,
   ResultsAnswersSchema,
@@ -48,8 +49,6 @@ import {
   StudyKeySchema,
   ApiKeyWriteSchema,
   ApiKeyEditSchema,
-  StudyKeySettingsSchema,
-  StudyKeySettingsWriteSchema,
   AuthOptionsSchema,
   ConfirmDeletionSchema,
   EndedSessionsSchema,
@@ -493,7 +492,7 @@ export const researcherEndpoints = {
     request: z.void(),
     response: DeploymentStatusSchema,
   },
-  /** A preview of the latest design with the study's units: an API key needs `results:read` too. */
+  /** A preview of the latest design with the study's units: an API key needs `units:read` too. */
   createPreview: {
     method: "POST",
     path: "/study/:studyId/deployment/preview",

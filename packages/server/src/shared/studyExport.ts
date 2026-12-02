@@ -7,7 +7,9 @@ import { StringDecoder } from "node:string_decoder";
 import { createGunzip, createGzip } from "node:zlib";
 import { PGlite } from "@electric-sql/pglite";
 import {
+  AI_DEFAULT_POLICY,
   DesignWriteSchema,
+  aiScopesOf,
   loginRequired,
   STUDY_EXPORT_FORMAT_VERSION,
   StudyExportManifestSchema,
@@ -35,6 +37,7 @@ import {
   links,
   roles,
   studies,
+  studyAiConsents,
   studyChanges,
   transfers,
   unitCodings,
@@ -104,13 +107,20 @@ const EXPORTED: { table: PgTable; coders?: true }[] = [
  * `deployments.codings_basis` cleared). A test checks every table that
  * refers to a study is in one of these lists.
  */
-export const NOT_EXPORTED: readonly PgTable[] = [roles, unitLeases, transfers, unitCodings];
+export const NOT_EXPORTED: readonly PgTable[] = [roles, unitLeases, transfers, unitCodings, studyAiConsents];
 export const EXPORTED_TABLES: readonly PgTable[] = EXPORTED.map((e) => e.table);
 
 /** A row as the database gives it (`to_jsonb`): column -> value. */
 type Row = Record<string, unknown>;
 /** Rows per table name. */
 type Rows = Map<string, Row[]>;
+
+/**
+ * A study's AI policy, back to a new study's: the levels with a consent were
+ * given by a user of the server it came from (docs/security.md "Keys"), whose
+ * consents (`study_ai_consents`) stay behind.
+ */
+const NO_AI_CONSENT = { ai_scopes: aiScopesOf(AI_DEFAULT_POLICY) };
 
 /** How many rows the export reads from the database at a time. */
 const EXPORT_PAGE_ROWS = 2000;
@@ -292,8 +302,8 @@ export async function exportStudy(
         for await (const page of pagesOf(tx, table, studyId, pageRows)) {
           for (const row of page) {
             // The owner is this server's user: the importer becomes the owner. So is who allowed
-            // AI access to the data: an import starts without it (the keys' scopes go along)
-            if (table === studies) row.owner_id = row.ai_results_consent_at = row.ai_results_consent_by = null;
+            // AI more than designing: an import starts with a new study's AI policy (API keys' scopes go along)
+            if (table === studies) Object.assign(row, { owner_id: null, ...NO_AI_CONSENT });
             if (!signInRequired && table === coderSessions) row.email = null;
             // Who deployed or changed what: this server's users and keys (how stays)
             if (table === deploymentVersions) row.deployed_by = row.api_key_id = null;
@@ -687,8 +697,7 @@ function transform(
         name: options.name ?? r.name,
         suspended_at: null,
         // Given by a user of the server it came from
-        ai_results_consent_at: null,
-        ai_results_consent_by: null,
+        ...NO_AI_CONSENT,
       };
     case "links":
       // Links are this server's: new secrets (and no coders yet, without them)

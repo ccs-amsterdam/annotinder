@@ -3,9 +3,11 @@ import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import {
+  KEY_AUDIENCES,
   OAUTH_SCOPES,
   OAuthApproveSchema,
   type ApiKeyCreated,
+  type KeyAudience,
   type OAuthRedirect,
   type OAuthRequestInfo,
 } from "@annotinder/contracts";
@@ -19,13 +21,17 @@ import { parseJson } from "./shared/request.js";
 import { securityLog } from "./shared/securityLog.js";
 import { recordedAddress } from "./shared/clientAddress.js";
 
-// AI applications (docs/api/mcp.md). AnnoTinder is a small OAuth 2.1
-// authorization server for its own MCP endpoint (mcp/), following the MCP
-// authorization spec, that hands out MCP keys:
+// Applications that connect through OAuth (docs/api/mcp.md). AnnoTinder is a
+// small OAuth 2.1 authorization server for its own two resources, following
+// the MCP authorization spec, that hands out keys:
 //
-// - Discovery: `/.well-known/oauth-protected-resource` (RFC 9728) names this
-//   server as the authorization server; `/.well-known/oauth-authorization-server`
-//   (RFC 8414) its endpoints.
+// - Resources (RFC 8707): the MCP endpoint `<base>/api/mcp`, for MCP keys
+//   (AI assistants), and the researcher API `<base>/api`, for API keys (e.g.
+//   an R package). The authorization request must name one (`resource`,
+//   else `invalid_target`): it decides the key's audience.
+// - Discovery: `/.well-known/oauth-protected-resource/api/mcp` and
+//   `.../api` (RFC 9728) name this server as their authorization server;
+//   `/.well-known/oauth-authorization-server` (RFC 8414) its endpoints.
 // - Clients: a client ID metadata document (the `client_id` is an https URL
 //   we fetch), or dynamic client registration (RFC 7591, `/api/oauth/register`).
 //   All clients are public: PKCE (S256) is required, no client secrets.
@@ -33,12 +39,13 @@ import { recordedAddress } from "./shared/clientAddress.js";
 //   consent page (`/research/connect`): the researcher logs in as usual and
 //   allows the client, with scopes, studies and a lifetime (a sensitive action, like
 //   making a key by hand: a recent second factor, step-up). The browser then
-//   goes back to the client with a code.
-// - `/api/oauth/token`: the code (with the PKCE verifier) for a new MCP key,
+//   goes back to the client with a code. The request waits 10 minutes, renewed
+//   each time the consent page loads it (after a step-up login, say).
+// - `/api/oauth/token`: the code (with the PKCE verifier) for a new key,
 //   returned as the access token with its `expires_in`. No refresh tokens:
 //   when the key expires, the researcher connects again. A code works once;
 //   one coming back revokes the key made from it.
-// The key is like any other (shared/accounts.ts), but works only through MCP: it shows in the
+// The key is like any other (shared/accounts.ts), with the resource's audience: it shows in the
 // researcher's key list, where revoking it ends the connection.
 
 const CODE_TTL_S = 5 * 60;
@@ -55,11 +62,21 @@ export function baseUrl(server: Server, c: Context): string {
   return server.login?.publicUrl ?? new URL(c.req.url).origin;
 }
 
-/** The MCP endpoint: the resource keys from here are for (RFC 8707). */
-export const mcpResource = (base: string) => `${base}/api/mcp`;
+/** The resources keys from here are for (RFC 8707), by their audience: the researcher API and the MCP endpoint. */
+const RESOURCE_PATHS: Record<KeyAudience, string> = { api: "/api", mcp: "/api/mcp" };
 
-/** The protected resource metadata URL for the MCP endpoint (RFC 9728, with the resource's path). */
-export const resourceMetadataUrl = (base: string) => `${base}/.well-known/oauth-protected-resource/api/mcp`;
+export const resourceUrl = (base: string, audience: KeyAudience) => base + RESOURCE_PATHS[audience];
+
+/** The audience of a key for this resource; null: not one of this server's. */
+const audienceOf = (base: string, resource: string | undefined): KeyAudience | null =>
+  KEY_AUDIENCES.find((audience) => resource === resourceUrl(base, audience)) ?? null;
+
+/** The audience of a key for a request's resource (one of this server's: checked when it was made). */
+const requestAudience = (resource: string): KeyAudience => (resource.endsWith(RESOURCE_PATHS.mcp) ? "mcp" : "api");
+
+/** A resource's protected resource metadata URL (RFC 9728, with the resource's path). */
+export const resourceMetadataUrl = (base: string, audience: KeyAudience) =>
+  `${base}/.well-known/oauth-protected-resource${RESOURCE_PATHS[audience]}`;
 
 // ---- clients -----------------------------------------------------------------
 
@@ -209,7 +226,9 @@ const challengeOf = (verifier: string) => createHash("sha256").update(verifier).
 const isOAuthScope = (s: string): s is (typeof OAUTH_SCOPES)[number] => (OAUTH_SCOPES as readonly string[]).includes(s);
 
 /** What exchanging a code gives: a new key, or why not. */
-type TokenResult = { error: string } | { key: ApiKeyCreated; lifetimeS: number; userId: number };
+type TokenResult =
+  | { error: string; code?: "invalid_target" }
+  | { key: ApiKeyCreated; lifetimeS: number; userId: number };
 
 const EXPIRED = {
   error: "This request has expired: start connecting again from the assistant",
@@ -222,19 +241,21 @@ const EXPIRED = {
 export function oauthDiscovery(server: Server): Hono<Env> {
   const app = new Hono<Env>();
   app.use("/.well-known/*", cors());
-  const resourceMetadata = (c: Context) => {
+  const resourceMetadata = (audience: KeyAudience) => (c: Context) => {
     const base = baseUrl(server, c);
     return c.json({
-      resource: mcpResource(base),
+      resource: resourceUrl(base, audience),
       authorization_servers: [base],
       scopes_supported: [...OAUTH_SCOPES],
       bearer_methods_supported: ["header"],
-      resource_name: "AnnoTinder",
+      resource_name: audience === "mcp" ? "AnnoTinder (MCP)" : "AnnoTinder API",
       resource_documentation: `${base}/research`,
     });
   };
-  app.get("/.well-known/oauth-protected-resource/api/mcp", resourceMetadata);
-  app.get("/.well-known/oauth-protected-resource", resourceMetadata);
+  app.get("/.well-known/oauth-protected-resource/api/mcp", resourceMetadata("mcp"));
+  app.get("/.well-known/oauth-protected-resource/api", resourceMetadata("api"));
+  // MCP clients that look at the origin's root (before RFC 9728's path form) mean the MCP endpoint
+  app.get("/.well-known/oauth-protected-resource", resourceMetadata("mcp"));
   const serverMetadata = (c: Context) => {
     const base = baseUrl(server, c);
     return c.json({
@@ -319,8 +340,13 @@ export function oauth(server: Server): Hono<Env> {
     if (q.response_type !== "code") return back("unsupported_response_type", "Only response_type=code");
     if (!q.code_challenge || q.code_challenge_method !== "S256" || !/^[A-Za-z0-9_-]{43}$/.test(q.code_challenge))
       return back("invalid_request", "PKCE is required: code_challenge with code_challenge_method=S256");
-    if (q.resource && q.resource !== mcpResource(base))
-      return back("invalid_target", `The only resource here is ${mcpResource(base)}`);
+    // The resource decides where the key works (RFC 8707; required, as in the MCP spec)
+    const audience = audienceOf(base, q.resource);
+    if (!audience)
+      return back(
+        "invalid_target",
+        `resource: ${resourceUrl(base, "mcp")} (the MCP endpoint) or ${resourceUrl(base, "api")} (the API)`,
+      );
     const requested = (q.scope ?? OAUTH_SCOPES.join(" ")).split(" ").filter(Boolean);
     if (requested.length === 0 || !requested.every(isOAuthScope))
       return back("invalid_scope", `Scopes: ${OAUTH_SCOPES.join(", ")}`);
@@ -332,7 +358,7 @@ export function oauth(server: Server): Hono<Env> {
       codeChallenge: q.code_challenge,
       scopes: OAUTH_SCOPES.filter((s) => requested.includes(s)),
       state: q.state ?? null,
-      resource: mcpResource(base),
+      resource: resourceUrl(base, audience),
       expires: sql`now() + make_interval(secs => ${REQUEST_TTL_S})`,
     });
     // Requests that were never answered, and codes long used or expired
@@ -350,11 +376,17 @@ export function oauth(server: Server): Hono<Env> {
     return row ?? null;
   };
 
-  // The consent page: what is asked, and by whom
+  // The consent page: what is asked, and by whom. Loading it renews the request's time (a step-up
+  // login on the way to it takes a while)
   app.get("/oauth/requests/:id", requireResearcher(server), async (c) => {
     const found = await pendingRequest(c.req.param("id") ?? "");
     if (!found) return c.json(EXPIRED, 404);
     const { request, client } = found;
+    const [renewed] = await db
+      .update(oauthRequests)
+      .set({ expires: sql`now() + make_interval(secs => ${REQUEST_TTL_S})` })
+      .where(eq(oauthRequests.id, request.id))
+      .returning({ expires: oauthRequests.expires });
     const info: OAuthRequestInfo = {
       client: {
         clientId: client.clientId,
@@ -363,8 +395,9 @@ export function oauth(server: Server): Hono<Env> {
         verifiedHost: client.kind === "metadata" ? new URL(client.clientId).host : null,
         redirectHost: new URL(request.redirectUri).host || request.redirectUri,
       },
+      audience: requestAudience(request.resource),
       scopes: request.scopes,
-      expires: request.expires,
+      expires: renewed?.expires ?? request.expires,
     };
     return c.json(info);
   });
@@ -424,8 +457,8 @@ export function oauth(server: Server): Hono<Env> {
     const base = baseUrl(server, c);
     if (f.grant_type !== "authorization_code")
       return oauthError(c, "unsupported_grant_type", "Only authorization_code");
-    if (f.resource && f.resource !== mcpResource(base))
-      return oauthError(c, "invalid_target", `The only resource here is ${mcpResource(base)}`);
+    if (f.resource && !audienceOf(base, f.resource))
+      return oauthError(c, "invalid_target", `resource: ${resourceUrl(base, "mcp")} or ${resourceUrl(base, "api")}`);
     const { code, code_verifier: verifier, client_id: clientId, redirect_uri: redirectUri } = f;
     if (!code || !verifier || !clientId || !redirectUri)
       return oauthError(c, "invalid_request", "code, code_verifier, client_id and redirect_uri are required");
@@ -461,10 +494,14 @@ export function oauth(server: Server): Hono<Env> {
       // The authorization request always has one (it is required there): the same one, exactly
       if (redirectUri !== request.redirectUri) return { error: "redirect_uri does not match" };
       if (challengeOf(verifier) !== request.codeChallenge) return { error: "code_verifier does not match" };
+      // A resource named here too must be the authorization request's
+      if (f.resource && f.resource !== request.resource)
+        return { error: "resource does not match the authorization request", code: "invalid_target" };
       const lifetimeS = request.lifetimeDays! * 24 * 60 * 60;
       const key = await createApiKey(tx, request.userId!, {
         label: row.clientName,
         scopes: request.scopes,
+        audience: requestAudience(request.resource),
         studies: request.studyIds,
         expiresAt: new Date(Date.now() + lifetimeS * 1000),
         clientId: request.clientId,
@@ -472,17 +509,17 @@ export function oauth(server: Server): Hono<Env> {
       await tx.update(oauthRequests).set({ apiKeyId: key.id }).where(eq(oauthRequests.id, request.id));
       return { key, lifetimeS, userId: request.userId! };
     });
-    if (!("key" in result)) return oauthError(c, "invalid_grant", result.error);
+    if (!("key" in result)) return oauthError(c, result.code ?? "invalid_grant", result.error);
 
     const { key, lifetimeS, userId } = result;
-    // The address the key went to: the AI application's
+    // The address the key went to: the application's
     const address = recordedAddress(c, server.trustProxy);
     const made = { keyId: key.id, label: key.label, scopes: key.scopes, studies: key.studies };
     await securityLog(
       db,
       userId,
       "api_key_created",
-      { ...made, expiresAt: key.expiresAt, via: "oauth", client: clientId },
+      { ...made, expiresAt: key.expiresAt, audience: key.audience, via: "oauth", client: clientId },
       address,
     );
     c.header("cache-control", "no-store");

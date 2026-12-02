@@ -29,6 +29,8 @@ export interface ExportOptions {
   batch?: number;
   /** With coders' names, email addresses and participant ids (who may see them: `maySeeCoderDetails`). Default yes. */
   details?: boolean;
+  /** With the units' data (texts, fields: who may see them, `units:read`); without, only their ids and hashes. Default yes. */
+  unitData?: boolean;
 }
 
 /**
@@ -71,9 +73,12 @@ const answersQuery = (studyId: number): SQL => sql`
   WHERE a.study_id = ${studyId}
   ORDER BY a.id`;
 
-/** Unit versions in `UnitVersion`'s shape (contracts annotations.ts), oldest first. */
-const unitsQuery = (studyId: number): SQL => sql`
-  SELECT id, "unitId", "externalId", ${unitDataHash(sql.raw("data"))} AS hash, data, created FROM (
+/**
+ * Unit versions in `UnitVersion`'s shape (contracts annotations.ts), oldest
+ * first; without `withData`, without `data` (the ids and hash still join the answers).
+ */
+const unitsQuery = (studyId: number, withData: boolean): SQL => sql`
+  SELECT id, "unitId", "externalId", ${unitDataHash(sql.raw("data"))} AS hash${withData ? sql`, data` : sql``}, created FROM (
     SELECT v.id, v.unit_id AS "unitId", u.external_id AS "externalId",
       ${unitVersionData(sql.raw("v.id"))} AS data, v.created
     FROM unit_versions v JOIN units u ON u.id = v.unit_id
@@ -139,7 +144,7 @@ async function* exportZip(
   tx: Db,
   studyId: number,
   studyName: string,
-  { batch, details }: Required<ExportOptions>,
+  { batch, details, unitData }: Required<ExportOptions>,
 ): AsyncGenerator<Uint8Array> {
   const out: Uint8Array[] = [];
   let failed: Error | null = null;
@@ -169,7 +174,7 @@ async function* exportZip(
   }
 
   yield* file("answers.jsonl", batches(tx, "export_answers", answersQuery(studyId), batch));
-  yield* file("units.jsonl", batches(tx, "export_units", unitsQuery(studyId), batch));
+  yield* file("units.jsonl", batches(tx, "export_units", unitsQuery(studyId, unitData), batch));
   yield* file("sessions.jsonl", await sessionRows(tx, studyId, details));
   yield* file("coders.jsonl", await coderRows(tx, studyId, details));
   const coderKind = await studyCoderKind(tx, studyId);
@@ -250,20 +255,21 @@ async function removeExportsOfDeletedStudies(db: Db, files: FileStore): Promise<
 /**
  * The study's raw export in `files`: the stored one if the study hasn't
  * changed since, else a new one (and the older ones removed). Without
- * `details` an export of its own, without coders' personal data. Returns
- * its key and size, and the name to save it as.
+ * `details` an export of its own, without coders' personal data; without
+ * `unitData`, one without the units' data. Returns its key and size, and
+ * the name to save it as.
  */
 export async function ensureResultsExport(
   db: Db,
   files: FileStore,
   studyId: number,
-  { batch = BATCH, details = true }: ExportOptions = {},
+  { batch = BATCH, details = true, unitData = true }: ExportOptions = {},
 ): Promise<{ key: string; size: number; filename: string }> {
   const [study] = await db.select({ name: studies.name }).from(studies).where(eq(studies.id, studyId));
   const name = study?.name ?? `study ${studyId}`;
   const filename = `${name.replace(/[^\w-]+/g, "_")}_results_${new Date().toISOString().slice(0, 10)}.zip`;
   const stamp = await exportStamp(db, studyId);
-  const key = `${exportPrefix(studyId)}/${stamp}${details ? "" : "-pseudonyms"}.zip`;
+  const key = `${exportPrefix(studyId)}/${stamp}${details ? "" : "-pseudonyms"}${unitData ? "" : "-no-units"}.zip`;
   const stored = await files.size(key);
   if (stored !== null) return { key, size: stored, filename };
 
@@ -271,7 +277,7 @@ export async function ensureResultsExport(
     async (tx) => {
       // Every answer of a large study takes longer to write out than a request's statements may
       await withoutTimeLimits(tx);
-      return files.put(key, exportZip(tx as unknown as Db, studyId, name, { batch, details }));
+      return files.put(key, exportZip(tx as unknown as Db, studyId, name, { batch, details, unitData }));
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },
   );

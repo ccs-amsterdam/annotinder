@@ -10,7 +10,7 @@ export function unit(server: Server): Hono<Env> {
 
   const findDraftUnit = async (studyId: number, id: number) => (await draftUnits(db, studyId, { ids: [id] }))[0];
 
-  app.get("/study/:studyId/units/:id", requireStudyUser(server, "READ", "results:read"), async (c) => {
+  app.get("/study/:studyId/units/:id", requireStudyUser(server, "READ", "units:read"), async (c) => {
     const row = await findDraftUnit(c.get("studyId"), idParam(c, "id"));
     if (!row) return c.json({ error: "Unit not found" }, 404);
     return c.json(toUnitResponse(row));

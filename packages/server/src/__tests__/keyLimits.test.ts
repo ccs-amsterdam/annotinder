@@ -7,8 +7,8 @@ import { emptyDb, query } from "./testDb.js";
 import { appWithDocuments, connect, createStudy, researcher } from "./oauthFlow.js";
 
 // What keys may do (docs/security.md "Keys"): editing a key's scopes and
-// studies, keys limited to studies, a study's limit on keys' scopes, and AI
-// access to a study's data (results:read for MCP keys).
+// studies, keys limited to studies, a study's limit on API keys' scopes, and its
+// AI policy (what MCP keys may do in it).
 
 let db: Db;
 let app: ReturnType<typeof createApp>;
@@ -92,7 +92,7 @@ describe("editing a key", () => {
     for (const widen of [{ scopes: ["studies:read", "studies:write"] }, { studies: null }]) {
       const refused = await editKey(jane, id!, widen);
       expect(refused.status).toBe(403);
-      expect(await refused.json()).toMatchObject({ code: "mcp_key_widen" });
+      expect(await refused.json()).toMatchObject({ code: "oauth_key_widen" });
     }
   });
 });
@@ -158,10 +158,14 @@ describe("a study's limit on keys", () => {
     const jane = await researcher(db, "jane@uni.nl");
     const studyId = await createStudy(app, jane);
     const headers = bearer((await apiKey("jane@uni.nl", ["studies:read", "results:read"])).key);
-    expect((await app.request(`/api/study/${studyId}/sets`, { headers })).status).toBe(200);
+    expect((await app.request(`/api/study/${studyId}/annotations`, { headers })).status).toBe(200);
     const put = await putKeySettings(jane, studyId, { keyScopes: ["studies:read"] });
-    expect(await put.json()).toEqual({ keyScopes: ["studies:read"], aiResults: null });
-    const refused = await app.request(`/api/study/${studyId}/sets`, { headers });
+    expect(await put.json()).toEqual({
+      keyScopes: ["studies:read"],
+      ai: { level: "design", data: [] },
+      aiConsents: [],
+    });
+    const refused = await app.request(`/api/study/${studyId}/annotations`, { headers });
     expect(refused.status).toBe(403);
     expect(await refused.json()).toMatchObject({ code: "insufficient_scope" });
     expect((await app.request(`/api/study/${studyId}`, { headers })).status).toBe(200);
@@ -169,7 +173,7 @@ describe("a study's limit on keys", () => {
     await putKeySettings(jane, studyId, { keyScopes: [] });
     expect(await (await app.request("/api/study", { headers })).json()).toMatchObject({ studies: [] });
     // The web session isn't limited
-    expect((await app.request(`/api/study/${studyId}/sets`, { headers: jane })).status).toBe(200);
+    expect((await app.request(`/api/study/${studyId}/annotations`, { headers: jane })).status).toBe(200);
     expect(await events("study_key_scopes_changed")).toHaveLength(2);
   });
 
@@ -193,44 +197,88 @@ describe("a study's limit on keys", () => {
   });
 });
 
-describe("AI access to a study's data", () => {
-  it("is allowed by an ADMIN confirming the statement, recorded with who and when, and turned off again", async () => {
+describe("a study's AI policy", () => {
+  it("starts at designing and managing; deploying and each kind of data need a statement and a second factor", async () => {
     const jane = await researcher(db, "jane@uni.nl");
     const studyId = await createStudy(app, jane);
-    expect((await putKeySettings(jane, studyId, { aiResults: true })).status).toBe(400);
-    const allowed = await putKeySettings(jane, studyId, { aiResults: true, confirmed: true });
-    expect(await allowed.json()).toMatchObject({ aiResults: { by: "jane@uni.nl", at: expect.any(String) } });
-    expect(await events("ai_results_allowed")).toEqual([
-      { details: { studyId, statement: expect.stringContaining("suitable to be seen by an AI assistant") } },
+    const settings = async () => (await app.request(`/api/study/${studyId}/key-settings`, { headers: jane })).json();
+    expect(await settings()).toEqual({
+      keyScopes: ["studies:read", "studies:write", "studies:deploy", "units:read", "results:read", "coders:details"],
+      ai: { level: "design", data: [] },
+      aiConsents: [],
+    });
+
+    // Reading answers: not without its statement, nor with a stale login
+    const answers = { ai: { level: "design", data: ["results"] } };
+    const unconfirmed = await putKeySettings(jane, studyId, answers);
+    expect(unconfirmed.status).toBe(400);
+    expect(await unconfirmed.json()).toMatchObject({ code: "statement_required" });
+    const stale = await researcher(db, "jane@uni.nl", { stale: true });
+    const old = await putKeySettings(stale, studyId, { ...answers, confirmed: ["results"] });
+    expect(await old.json()).toMatchObject({ code: "step_up_required" });
+    const allowed = await putKeySettings(jane, studyId, { ...answers, confirmed: ["results"] });
+    expect(allowed.status, await allowed.clone().text()).toBe(200);
+    expect(await allowed.json()).toMatchObject({
+      ai: { level: "design", data: ["results"] },
+      aiConsents: [{ level: "results", by: "jane@uni.nl", at: expect.any(String) }],
+    });
+    expect(await events("ai_access_allowed")).toEqual([
+      { details: { studyId, level: "results", statement: expect.stringContaining("Open-text answers can quote") } },
     ]);
-    const off = await putKeySettings(jane, studyId, { aiResults: false });
-    expect(await off.json()).toMatchObject({ aiResults: null });
-    expect(await query(db, "SELECT ai_results_consent_by FROM studies")).toEqual([{ ai_results_consent_by: null }]);
-    expect(await events("ai_results_disallowed")).toEqual([{ details: { studyId } }]);
+
+    // The data settings are independent: unit data without answers, deploying without either
+    const units = await putKeySettings(jane, studyId, {
+      ai: { level: "deploy", data: ["units"] },
+      confirmed: ["deploy", "units"],
+    });
+    expect(await units.json()).toMatchObject({
+      ai: { level: "deploy", data: ["units"] },
+      aiConsents: [
+        { level: "deploy", by: "jane@uni.nl" },
+        { level: "units", by: "jane@uni.nl" },
+      ],
+    });
+    expect(await query(db, "SELECT ai_scopes FROM studies")).toEqual([
+      { ai_scopes: ["studies:read", "studies:write", "studies:deploy", "units:read"] },
+    ]);
+    // Turning a setting off needs no statement or second factor
+    expect((await putKeySettings(stale, studyId, { ai: { level: "deploy", data: [] } })).status).toBe(200);
+
+    // Data only with AI allowed; "No AI" ends everything, consents too
+    expect((await putKeySettings(jane, studyId, { ai: { level: "none", data: ["units"] } })).status).toBe(400);
+    const none = await putKeySettings(jane, studyId, { ai: { level: "none", data: [] } });
+    expect(await none.json()).toMatchObject({ ai: { level: "none", data: [] }, aiConsents: [] });
+    expect(await query(db, "SELECT count(*)::int AS n FROM study_ai_consents")).toEqual([{ n: 0 }]);
+    expect((await events("ai_access_disallowed")).map((e) => e.details.level)).toEqual([
+      "results",
+      "units",
+      "deploy",
+      "design",
+    ]);
   });
 
-  it("lets an MCP key with results:read read the data only while it is allowed", async () => {
+  it("limits MCP keys, and API keys only the study's limit on keys", async () => {
     const jane = await researcher(db, "jane@uni.nl");
     const studyId = await createStudy(app, jane);
-    const { key } = await connect(app, jane, ["studies:read", "results:read"]);
-    const listCoders = async () => {
+    const { key } = await connect(app, jane, ["studies:read", "studies:write"]);
+    const listStudies = async () => {
       const res = await app.request("/api/mcp", {
         method: "POST",
         headers: { ...bearer(key), accept: "application/json, text/event-stream" },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 1,
-          method: "tools/call",
-          params: { name: "list_coders", arguments: { studyId } },
-        }),
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_studies" } }),
       });
-      return ((await res.json()) as { result: { isError?: boolean; content: { text: string }[] } }).result;
+      const { result } = (await res.json()) as { result: { structuredContent: { studies: { id: number }[] } } };
+      return result.structuredContent.studies.map((s) => s.id);
     };
-    expect(await listCoders()).toMatchObject({ isError: true });
-    await putKeySettings(jane, studyId, { aiResults: true, confirmed: true });
-    expect((await listCoders()).isError).toBeFalsy();
-    // Within the study's limit on keys too
-    await putKeySettings(jane, studyId, { keyScopes: ["studies:read"] });
-    expect(await listCoders()).toMatchObject({ isError: true });
+    const script = bearer((await apiKey("jane@uni.nl", ["studies:read"])).key);
+    expect(await listStudies()).toEqual([studyId]);
+    // The limit on (API) keys doesn't limit the assistant
+    await putKeySettings(jane, studyId, { keyScopes: [] });
+    expect(await listStudies()).toEqual([studyId]);
+    expect((await app.request(`/api/study/${studyId}`, { headers: script })).status).toBe(403);
+    // No AI: the assistant doesn't see the study; the API key's limit is its own
+    await putKeySettings(jane, studyId, { keyScopes: ["studies:read"], ai: { level: "none", data: [] } });
+    expect(await listStudies()).toEqual([]);
+    expect((await app.request(`/api/study/${studyId}`, { headers: script })).status).toBe(200);
   });
 });

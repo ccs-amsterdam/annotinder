@@ -24,6 +24,7 @@ import type {
   ApiKeyListed,
   ApiKeyResponse,
   ApiScope,
+  KeyAudience,
   Limits,
   StudyKey,
   ServerSettings,
@@ -77,6 +78,7 @@ function toApiKeyResponse(row: ApiKeyRow): ApiKeyResponse {
     scopes: row.scopes,
     studies: row.studyIds,
     expiresAt: row.expiresAt,
+    audience: row.audience,
     client: row.client,
     created: row.created,
     lastUsed: row.lastUsed,
@@ -361,8 +363,10 @@ export async function resetIdentities(db: Db): Promise<{ users: number; unclaima
 }
 
 /**
- * A new key for a user (all scopes unless given): returned this once, stored as a hash. Made only in
- * a web session with a recent second factor (or by the server's operator),
+ * A new key for a user (all scopes unless given; an MCP key never has
+ * `coders:details`), for the researcher API unless `audience` says the MCP
+ * endpoint: returned this once, stored as a hash. Made only in a web session
+ * with a recent second factor, through OAuth, or by the server's operator,
  * and never allowed sensitive actions (researcher/auth.ts).
  */
 export async function createApiKey(
@@ -371,12 +375,15 @@ export async function createApiKey(
   key: {
     label: string;
     scopes?: ApiScope[];
+    audience?: KeyAudience;
     expiresAt?: Date | null;
     clientId?: string | null;
     studies?: number[] | null;
   },
 ): Promise<ApiKeyCreated> {
   const secret = KEY_PREFIX + randomToken();
+  const audience = key.audience ?? "api";
+  const scopes = key.scopes ?? [...API_SCOPES];
   const [row] = await db
     .insert(apiKeys)
     .values({
@@ -384,7 +391,8 @@ export async function createApiKey(
       label: key.label,
       keyHash: sha256Hex(secret),
       prefix: secret.slice(0, KEY_PREFIX.length + 6),
-      scopes: key.scopes ?? [...API_SCOPES],
+      scopes: audience === "mcp" ? scopes.filter((s) => s !== "coders:details") : scopes,
+      audience,
       expiresAt: key.expiresAt ?? null,
       clientId: key.clientId ?? null,
       studyIds: keyStudies(key.studies),
@@ -465,18 +473,18 @@ export async function revokeApiKey(db: Db, userId: number, id: number): Promise<
   return row ? toApiKeyResponse({ ...row, client: row.clientId ? await clientName(db, row.clientId) : null }) : null;
 }
 
-/** One of the user's keys, whether it still works, and whether it is an MCP key; null if they have no such key. */
+/** One of the user's keys, whether it still works, and whether it was made through OAuth; null if they have no such key. */
 export async function apiKeyOf(
   db: Db,
   userId: number,
   id: number,
-): Promise<{ key: ApiKeyResponse; active: boolean; mcp: boolean } | null> {
+): Promise<{ key: ApiKeyResponse; active: boolean; oauth: boolean } | null> {
   const [row] = await db
     .select({ ...apiKeyFields, active: sql<boolean>`${activeKey}` })
     .from(apiKeys)
     .leftJoin(oauthClients, eq(oauthClients.clientId, apiKeys.clientId))
     .where(and(eq(apiKeys.userId, userId), eq(apiKeys.id, id)));
-  return row ? { key: toApiKeyResponse(row), active: row.active, mcp: row.clientId !== null } : null;
+  return row ? { key: toApiKeyResponse(row), active: row.active, oauth: row.clientId !== null } : null;
 }
 
 /** A key's scopes and studies after an edit (contracts `ApiKeyEdit`), and whether that gives it more. */
@@ -524,14 +532,15 @@ export async function studiesOutOfReach(
   return ids.filter((id) => !reached.some((r) => r.id === id));
 }
 
-/** Who uses a key: its user, what the key allows, and the AI application of an MCP key. */
+/** Who uses a key: its user, what the key allows and where, and the application it was made for. */
 export interface KeyUser extends User {
   keyId: number;
   scopes: ApiScope[];
   /** The studies it may reach; null: every study the user has a role in. */
   studies: number[] | null;
-  /** An MCP key (made for an AI application through OAuth): it works only through the MCP endpoint. */
-  mcpKey: boolean;
+  /** Where it works: the researcher API, or only the MCP endpoint. */
+  audience: KeyAudience;
+  /** The application it was made for through OAuth. */
   client: string | null;
 }
 
@@ -548,6 +557,7 @@ export async function userForKey(db: Db, key: string): Promise<KeyUser | null> {
       keyId: apiKeys.id,
       scopes: apiKeys.scopes,
       studies: apiKeys.studyIds,
+      audience: apiKeys.audience,
       clientId: apiKeys.clientId,
     })
     .from(apiKeys)
@@ -555,7 +565,7 @@ export async function userForKey(db: Db, key: string): Promise<KeyUser | null> {
     .where(and(eq(apiKeys.keyHash, sha256Hex(key)), activeKey, isNull(users.blockedAt)));
   if (!row) return null;
   const { clientId, ...user } = row;
-  return { ...user, mcpKey: clientId !== null, client: clientId ? await clientName(db, clientId) : null };
+  return { ...user, client: clientId ? await clientName(db, clientId) : null };
 }
 
 /** Revokes a key whatever its user (a reused OAuth code, oauth.ts). */

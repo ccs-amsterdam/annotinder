@@ -63,7 +63,7 @@ export async function authorize(app: App, clientId: string, challenge: string, e
     code_challenge: challenge,
     code_challenge_method: "S256",
     state: "xyz",
-    scope: "studies:read studies:write studies:deploy results:read",
+    scope: "studies:read studies:write studies:deploy units:read results:read",
     resource: `${BASE}/api/mcp`,
     ...extra,
   });

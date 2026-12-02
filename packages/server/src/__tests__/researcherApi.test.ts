@@ -214,7 +214,12 @@ describe("authentication", () => {
     expect((await call(reader, "listDesignVersions", id)).status).toBe(200);
     expect((await call(reader, "getUnitFields", id)).status).toBe(200);
     expect((await call(reader, "listUnits", id)).status).toBe(200); // ids and hashes, no data
-    // Not unit texts, coders, links, sets (coder ids), answers or results
+    // Coders by id and pseudonym, sets, and results metadata too
+    for (const path of ["coders", "sets", "results/answers", "results/coders", "sessions"]) {
+      const res = await app.request(`/api/study/${study.id}/${path}`, { headers: { authorization: `Bearer ${reader}` } });
+      expect([path, res.status]).toEqual([path, 200]);
+    }
+    // Not unit texts, links or answers
     const lacks = async (method: string, path: string, scope: string) => {
       const res = await app.request(`/api${path}`, {
         method,
@@ -225,8 +230,8 @@ describe("authentication", () => {
       expect(await res.json()).toMatchObject({ code: "insufficient_scope", error: expect.stringContaining(scope) });
     };
     const base = `/study/${study.id}`;
-    for (const path of ["units/page", "coders", "links", "sets", "annotations", "results/answers", "sessions"])
-      await lacks("GET", `${base}/${path}`, "results:read");
+    for (const path of ["units/page", "unit-versions"]) await lacks("GET", `${base}/${path}`, "units:read");
+    for (const path of ["links", "annotations"]) await lacks("GET", `${base}/${path}`, "results:read");
     // Nor writing or deploying
     await lacks("POST", "/study", "studies:write");
     await lacks("PUT", `${base}/units/fields`, "studies:write");
@@ -235,7 +240,7 @@ describe("authentication", () => {
     expect((await call(owner, "listUnits", id)).status).toBe(200);
   });
 
-  it("previews (the study's units) only with results:read, and sets redirect URLs only with studies:deploy", async () => {
+  it("previews (the study's units) only with units:read, and sets redirect URLs only with studies:deploy", async () => {
     const owner = await keyFor("r@uni.nl");
     const study = (await call(owner, "createStudy", {}, { name: "Scoped" })).data;
     const user = await ensureUser(db, "r@uni.nl");

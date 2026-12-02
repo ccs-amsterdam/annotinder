@@ -19,7 +19,7 @@ describe("migrations", () => {
       "SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
     );
     expect(tables.map((t) => t.name)).toContain("annotation_values");
-    expect(tables.length).toBe(38);
+    expect(tables.length).toBe(39);
     expect(await query(db, "SELECT relpersistence FROM pg_class WHERE relname = 'rate_limits'")).toEqual([
       { relpersistence: "u" },
     ]);
@@ -290,6 +290,44 @@ describe("migrations", () => {
       ["anna0001", "2026-10-01"],
       ["bob00001", null],
       ["cleo0001", null],
+    ]);
+    await db.close();
+  }, 30_000);
+
+  it("0009 gives OAuth keys the MCP audience, units:read with results:read, and studies their AI policy", async () => {
+    const db = await PGlite.create();
+    const tags = ["0000_init", "0001_seed", "0002_session_login_details", "0003_coder_ids", "0004_mcp_keys"];
+    for (const tag of [...tags, "0005_deployed_by", "0006_coder_email_verified", "0007_key_limits", "0008_logging"])
+      await migrate(db, tag);
+    await db.exec(`
+      INSERT INTO users (email) VALUES ('jane@uni.nl');
+      INSERT INTO oauth_clients (client_id, kind, name, redirect_uris) VALUES ('c1', 'registered', 'Claude', '[]');
+      INSERT INTO api_keys (user_id, label, key_hash, prefix, scopes, client_id) VALUES
+        (1, 'R', 'h1', 'p', ARRAY['studies:read', 'results:read'], NULL),
+        (1, 'Claude', 'h2', 'p', ARRAY['studies:read', 'studies:write'], 'c1');
+      INSERT INTO studies (name, public_id, key_scopes, ai_results_consent_at, ai_results_consent_by) VALUES
+        ('consented', 'aaaaaaaaaaaa', DEFAULT, '2026-11-01', 1),
+        ('plain', 'bbbbbbbbbbbb', DEFAULT, NULL, NULL),
+        ('read only', 'cccccccccccc', ARRAY['studies:read', 'results:read'], '2026-11-01', 1);
+    `);
+    await migrate(db, "0009_key_audience");
+    const keys = (await db.query("SELECT label, audience, scopes FROM api_keys ORDER BY id")).rows;
+    expect(keys).toEqual([
+      { label: "R", audience: "api", scopes: ["studies:read", "results:read", "units:read"] },
+      { label: "Claude", audience: "mcp", scopes: ["studies:read", "studies:write"] },
+    ]);
+    const studies = (await db.query<{ name: string; ai_scopes: string[] }>("SELECT name, ai_scopes FROM studies ORDER BY id"))
+      .rows;
+    // Deploying by AI isn't carried over: it needs its own statement now
+    expect(studies.map((s) => [s.name, s.ai_scopes])).toEqual([
+      ["consented", ["studies:read", "studies:write", "units:read", "results:read"]],
+      ["plain", ["studies:read", "studies:write"]],
+      ["read only", []],
+    ]);
+    const consents = (await db.query("SELECT study_id, level, user_id FROM study_ai_consents ORDER BY level")).rows;
+    expect(consents).toEqual([
+      { study_id: 1, level: "results", user_id: 1 },
+      { study_id: 1, level: "units", user_id: 1 },
     ]);
     await db.close();
   }, 30_000);

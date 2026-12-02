@@ -230,7 +230,7 @@ describe("recent account activity", () => {
       request(jane, "/me/keys", "POST", { label: "laptop R", scopes: ["studies:read"], expiresInDays: 30 }),
     );
     await json(request(jane, `/me/keys/${key.id}/revoke`, "POST"));
-    await json(request(jane, `/study/${studyId}/key-settings`, "PUT", { aiResults: true, confirmed: true }));
+    await json(request(jane, `/study/${studyId}/key-settings`, "PUT", { ai: { level: "design", data: ["results"] }, confirmed: ["results"] }));
     // Older than 90 days: not shown
     await query(
       db,
@@ -239,7 +239,7 @@ describe("recent account activity", () => {
 
     const page = await json(request(jane, "/me/activity"), AccountActivityPageSchema);
     expect(page.events.map((e) => e.event)).toEqual([
-      "ai_results_allowed",
+      "ai_access_allowed",
       "api_key_revoked",
       "api_key_created",
       "login",
@@ -300,9 +300,9 @@ describe("the study's history", () => {
       request(jane, `/study/${studyId}/coders`, "POST", { coders: [{ name: "Anna de Vries", email: "anna@uni.nl" }] }),
     );
     await json(request(jane, `/study/${studyId}/coders/delete`, "POST", { coders: [coders[0]!.coder] }));
-    await json(request(jane, `/study/${studyId}/key-settings`, "PUT", { aiResults: true, confirmed: true }));
+    await json(request(jane, `/study/${studyId}/key-settings`, "PUT", { ai: { level: "design", data: ["results"] }, confirmed: ["results"] }));
     // Sent as it was: nothing changed
-    await json(request(jane, `/study/${studyId}/key-settings`, "PUT", { aiResults: true, confirmed: true }));
+    await json(request(jane, `/study/${studyId}/key-settings`, "PUT", { ai: { level: "design", data: ["results"] }, confirmed: ["results"] }));
 
     const { key } = await apiKey("jane@uni.nl");
     const version = await json<{ id: number }>(request(bearer(key), `/study/${studyId}/design`, "POST", { items: [] }));

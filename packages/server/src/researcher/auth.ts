@@ -34,10 +34,10 @@ import { recordedAddress } from "../shared/clientAddress.js";
 // login or the last sensitive action; each one allowed renews it). A key has scopes (contracts `API_SCOPES`),
 // may be limited to some studies, and may expire; in a study its scopes are
 // also limited by the study (`scopesInStudy`), all on top of the user's role
-// there (`requireStudyUser`, `requireResearcher`). MCP keys (made through
-// OAuth for an AI application) work only through the MCP endpoint (mcp/,
-// `via: "mcp"`), which calls these routes internally; on the REST API they
-// get 403 `mcp_key`.
+// there (`requireStudyUser`, `requireResearcher`). A key's audience says
+// where it works: MCP keys (made through OAuth for an AI application) only
+// through the MCP endpoint (mcp/, `via: "mcp"`), which calls these routes
+// internally; on the REST API they get 403 `mcp_key`. API keys only here.
 // - Development only (`devMode`, AUTH_DEV_MODE=1): plain
 //   `x-dev-role` / `x-dev-email` headers (a registered user with that email),
 //   checked against nothing but the study's roles, and `x-dev-account-role`
@@ -106,7 +106,8 @@ async function authenticate(c: Context, server: Server): Promise<Researcher | nu
     const accountRole = user.role === "admin" || server.devMode ? "researcher" : user.role;
     // Set only by the MCP endpoint's internal calls (mcp/), never by a request from outside
     const via = (c.env as { mcp?: boolean } | undefined)?.mcp ? "mcp" : "key";
-    if (user.mcpKey && via !== "mcp")
+    // The MCP endpoint lets only MCP keys in (mcp/index.ts)
+    if (user.audience === "mcp" && via !== "mcp")
       throw new HttpError(403, "This is an MCP key (an AI application's): it works only through /api/mcp", "mcp_key");
     return {
       email: user.email,
@@ -222,17 +223,13 @@ export async function stillStudyUser(server: Server, c: Context, studyId: number
   return (await roleIn(server, researcher, studyId)) !== null;
 }
 
-/** What a study lets keys do (docs/security.md "Keys"): its scopes at most, and AI access to its data. */
-type StudyKeyLimits = Pick<typeof studies.$inferSelect, "keyScopes" | "aiResultsConsentAt">;
+/** What a study lets keys do (docs/security.md "Keys"): API keys' scopes at most, and MCP keys' (its AI policy). */
+type StudyKeyLimits = Pick<typeof studies.$inferSelect, "keyScopes" | "aiScopes">;
 
 /** A study's suspension and key limits; undefined if there is no such study. */
 async function studyKeyLimits(server: Server, studyId: number) {
   const [study] = await server.db
-    .select({
-      suspendedAt: studies.suspendedAt,
-      keyScopes: studies.keyScopes,
-      aiResultsConsentAt: studies.aiResultsConsentAt,
-    })
+    .select({ suspendedAt: studies.suspendedAt, keyScopes: studies.keyScopes, aiScopes: studies.aiScopes })
     .from(studies)
     .where(eq(studies.id, studyId));
   return study;
@@ -242,16 +239,19 @@ async function studyKeyLimits(server: Server, studyId: number) {
 const reachesStudy = (researcher: Researcher, studyId: number) =>
   !researcher.studies || researcher.studies.includes(studyId);
 
+/** The most a key may use in a study: through MCP the study's AI policy (`ai_scopes`), else its `key_scopes`. */
+const studyLimit = (researcher: Researcher, study: StudyKeyLimits) =>
+  researcher.via === "mcp" ? study.aiScopes : study.keyScopes;
+
 /**
  * A key's scopes in a study (docs/security.md "Keys"): its own, within the
- * study's `key_scopes`; through MCP, `results:read` only while the study's
- * ADMIN allows AI access to its data. Null (sessions, dev headers): what the
- * user's role allows. The role still limits what a key does.
+ * study's limit for its kind (`studyLimit`). Null (sessions, dev headers):
+ * what the user's role allows. The role still limits what a key does.
  */
 function scopesInStudy(researcher: Researcher, study: StudyKeyLimits): ApiScope[] | null {
   if (!researcher.scopes) return null;
-  const aiMayRead = researcher.via !== "mcp" || study.aiResultsConsentAt !== null;
-  return researcher.scopes.filter((s) => study.keyScopes.includes(s) && (s !== "results:read" || aiMayRead));
+  const limit = studyLimit(researcher, study);
+  return researcher.scopes.filter((s) => limit.includes(s));
 }
 
 /** Checks what a key needs against what it may do in the study (403 `insufficient_scope`). */
@@ -259,12 +259,10 @@ function checkStudyScope(researcher: Researcher, study: StudyKeyLimits, need: Sc
   const allowed = scopesInStudy(researcher, study);
   const missing = [need].flat().filter((s) => allowed && !allowed.includes(s));
   if (missing.length === 0) return;
-  const aiOff =
-    researcher.via === "mcp" && missing.includes("results:read") && study.keyScopes.includes("results:read");
   throw new HttpError(
     403,
-    aiOff
-      ? "This study's ADMIN hasn't allowed AI access to its data (results:read)"
+    researcher.via === "mcp"
+      ? `This study's AI policy doesn't let AI assistants use ${missing.join(" and ")}: a study ADMIN can allow it in the study's settings`
       : `This study doesn't let keys use ${missing.join(" and ")}`,
     "insufficient_scope",
   );
@@ -279,7 +277,8 @@ export function freshUntil(server: Server, researcher: Researcher): Date | null 
 
 /**
  * Checks a sensitive action (creating or revoking API keys, deleting
- * answers or coders' data, deleting a study, changing who is an admin):
+ * answers or coders' data, deleting a study, changing a study's team or who is an
+ * admin, allowing AI access to a study's data):
  * never with an API key (403 `not_with_api_key`), and only with a recent
  * login, with a second factor unless `AUTH_INSECURE_DISABLE_2FA` (403
  * `step_up_required`: the client logs in again with `?stepUp=1`). An
@@ -305,6 +304,12 @@ export async function checkKeyStudies(
 ): Promise<void> {
   const out = await studiesOutOfReach(server.db, researcher.userId, ids ?? [], { anyStudy: !!researcher.devRole });
   if (out.length) throw new HttpError(400, `You have no role in study ${out.join(", ")}`, "unknown_study");
+}
+
+/** Whether the request may use a scope (in a study: there); sessions and dev headers may. After authentication. */
+export function mayUse(c: Context<Env>, scope: ApiScope): boolean {
+  const { scopes } = c.get("researcher");
+  return scopes === null || scopes.includes(scope);
 }
 
 /** Scopes a route needs from an API key: one, or all of several. */
@@ -376,8 +381,8 @@ export function requireResearcher(server: Server, { role, scope }: { role?: Acco
  * ids don't tell which studies exist); 403 with a role that is too low.
  * A key limited to other studies gets 404 too. A key also needs `scope`,
  * in the study (`scopesInStudy`): by default `studies:read` to read and
- * `studies:write` otherwise; routes with unit texts, coders, links or
- * answers need `results:read` (403 `insufficient_scope`). The route sees
+ * `studies:write` otherwise; routes with unit data need `units:read`, with
+ * answers or links `results:read` (403 `insufficient_scope`). The route sees
  * the key's scopes in this study (`researcher.scopes`).
  */
 export function requireStudyUser(server: Server, minRole: Role, scope?: ScopeNeed) {

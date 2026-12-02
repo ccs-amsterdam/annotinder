@@ -13,6 +13,8 @@ import {
 import type { Db } from "../db/index.js";
 import { createApp } from "../app.js";
 import { emptyDb } from "./testDb.js";
+import { createApiKey, ensureUser } from "../shared/accounts.js";
+import type { ApiScope } from "@annotinder/contracts";
 import { sql } from "drizzle-orm";
 
 // The results views (contracts results.ts): counts and agreement, on studies
@@ -119,6 +121,27 @@ describe("results", () => {
     expect(unit.versions[0].data).toHaveProperty("headline");
     const other = await example("actor-spans");
     expect((await app.request(`/api/study/${other}/results/units/${units[0].unitId}`, { headers })).status).toBe(404);
+    // A key needs both the units' data and the answers for it; the list needs neither
+    const user = await ensureUser(db, "r@uni.nl");
+    for (const scopes of [
+      ["studies:read", "results:read"],
+      ["studies:read", "units:read"],
+    ] satisfies ApiScope[][]) {
+      const { key } = await createApiKey(db, user.id, { label: "R", scopes });
+      const auth = { authorization: `Bearer ${key}` };
+      expect((await app.request(`/api/study/${study}/results/units/${units[0].unitId}`, { headers: auth })).status).toBe(
+        403,
+      );
+      expect((await app.request(`/api/study/${study}/results/units`, { headers: auth })).status).toBe(200);
+    }
+    const { key } = await createApiKey(db, user.id, {
+      label: "R",
+      scopes: ["studies:read", "units:read", "results:read"],
+    });
+    const both = { authorization: `Bearer ${key}` };
+    expect((await app.request(`/api/study/${study}/results/units/${units[0].unitId}`, { headers: both })).status).toBe(
+      200,
+    );
   });
 
   it("per coder: units, median time per unit, practice tries", async () => {

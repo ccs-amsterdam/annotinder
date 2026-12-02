@@ -6,13 +6,13 @@ const PREVIEW_TTL_MS = 12 * 60 * 60_000;
 
 // A preview session for researchers (contracts PreviewSessionSchema): the
 // latest design version, run in memory, writing nothing back (runtime/preview.ts).
-// It shows the study's units, so an API key needs `results:read` too.
+// It shows the study's units, so an API key needs `units:read` too.
 export function deploymentPreview(server: Server): Hono<Env> {
   const app = new Hono<Env>();
 
   app.post(
     "/study/:studyId/deployment/preview",
-    requireStudyUser(server, "WRITE", ["studies:write", "results:read"]),
+    requireStudyUser(server, "WRITE", ["studies:write", "units:read"]),
     async (c) => {
       const studyId = c.get("studyId");
       const expiresAt = Date.now() + PREVIEW_TTL_MS;

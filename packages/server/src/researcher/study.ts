@@ -29,9 +29,11 @@ export function studies(server: Server): Hono<Env> {
       .where(
         and(
           researcher.devRole ? undefined : isNotNull(studyRole(studiesTable.id, researcher.userId)),
-          // A key: the studies it may reach, that let keys read them
+          // A key: the studies it may reach, that let keys read them (an MCP key: whose AI policy does)
           researcher.studies ? inArray(studiesTable.id, researcher.studies) : undefined,
-          researcher.scopes ? sql`'studies:read' = ANY(${studiesTable.keyScopes})` : undefined,
+          researcher.scopes
+            ? sql`'studies:read' = ANY(${researcher.via === "mcp" ? studiesTable.aiScopes : studiesTable.keyScopes})`
+            : undefined,
         ),
       )
       .orderBy(asc(studiesTable.id));

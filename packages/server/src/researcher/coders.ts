@@ -23,14 +23,15 @@ import { noteChange } from "../shared/studyChanges.js";
 /**
  * Whether the request may see coders' personal data (their names, email
  * addresses and participant ids): who has a role in the study (the route
- * checked that); through an API key only with the scope `coders:details`
- * (never an assistant's: the MCP endpoint names coders by their id).
+ * checked that); through an API key only with the scopes `coders:details`
+ * and `results:read` in the study (never an assistant's: the MCP endpoint
+ * names coders by their id).
  */
 export function maySeeCoderDetails(c: Context<Env>): boolean {
   if (c.get("studyUser") === undefined) return false;
   const { scopes, via } = c.get("researcher");
   if (via === "mcp") return false;
-  return scopes === null || scopes.includes("coders:details");
+  return scopes === null || (scopes.includes("coders:details") && scopes.includes("results:read"));
 }
 
 /**
@@ -51,7 +52,7 @@ export function coders(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
 
-  app.get("/study/:studyId/coders", requireStudyUser(server, "READ", "results:read"), async (c) => {
+  app.get("/study/:studyId/coders", requireStudyUser(server, "READ", "studies:read"), async (c) => {
     const studyId = c.get("studyId");
     const { kind, details = false, after, limit = DEFAULT_LIST_LIMIT } = parseQuery(c, CodersQuerySchema);
     if (details && !maySeeCoderDetails(c)) return c.json({ error: "You can't see coders' personal data" }, 403);
@@ -61,7 +62,7 @@ export function coders(server: Server): Hono<Env> {
 
   app.post(
     "/study/:studyId/coders",
-    requireStudyUser(server, "WRITE", ["studies:write", "results:read"]),
+    requireStudyUser(server, "WRITE", "studies:write"),
     async (c) => {
       const body = await parseJson(c, CodersCreateSchema);
       const studyId = c.get("studyId");
@@ -76,7 +77,7 @@ export function coders(server: Server): Hono<Env> {
 
   app.patch(
     "/study/:studyId/coders/:coder",
-    requireStudyUser(server, "WRITE", ["studies:write", "results:read"]),
+    requireStudyUser(server, "WRITE", "studies:write"),
     async (c) => {
       const patch = await parseJson(c, CoderPatchSchema);
       const studyId = c.get("studyId");
@@ -87,7 +88,7 @@ export function coders(server: Server): Hono<Env> {
     },
   );
 
-  app.get("/study/:studyId/coders/units", requireStudyUser(server, "READ", "results:read"), async (c) =>
+  app.get("/study/:studyId/coders/units", requireStudyUser(server, "READ", "studies:read"), async (c) =>
     c.json({ coders: await coderUnits(db, c.get("studyId")) }),
   );
 
@@ -121,7 +122,7 @@ export function coders(server: Server): Hono<Env> {
     return c.json(await searchDeletions(db, c.get("studyId"), participantIds));
   });
 
-  app.get("/study/:studyId/sessions", requireStudyUser(server, "READ", "results:read"), async (c) => {
+  app.get("/study/:studyId/sessions", requireStudyUser(server, "READ", "studies:read"), async (c) => {
     const sessions = await listCoderProgress(db, c.get("studyId"));
     const shown = maySeeCoderDetails(c) ? sessions : sessions.map((s) => ({ ...s, email: undefined }));
     return c.json(listPage(c, "sessions", shown));

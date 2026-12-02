@@ -1,25 +1,28 @@
 import { z } from "zod";
-import { ApiScopeSchema, KeyStudiesSchema, type ApiScope } from "./account.js";
+import { ApiScopeSchema, KeyAudienceSchema, KeyStudiesSchema, type ApiScope } from "./account.js";
 
-// AI applications (MCP clients, docs/api/mcp.md): AnnoTinder is a small OAuth
-// authorization server for its MCP endpoint (`/api/mcp`). A researcher
-// allows a client on the consent page (`/research/connect`); the client then
-// gets an MCP key with the scopes, studies and lifetime chosen there.
+// Applications that connect through OAuth (docs/api/mcp.md "OAuth"):
+// AnnoTinder is a small OAuth authorization server for its own API. A
+// researcher allows a client on the consent page (`/research/connect`); the
+// client then gets a key with the scopes, studies and lifetime chosen there,
+// for the resource it asked for (RFC 8707): an MCP key for `/api/mcp` (AI
+// assistants), an API key for `/api` (e.g. an R package).
 
-/** The scopes an MCP key can be given (never coders' personal data). */
+/** The scopes a key made through OAuth can be given (never coders' personal data). */
 export const OAUTH_SCOPES = [
   "studies:read",
   "studies:write",
   "studies:deploy",
+  "units:read",
   "results:read",
 ] as const satisfies readonly ApiScope[];
 
 /**
  * Scopes the consent page leaves unticked until the researcher chooses them:
- * deploying reaches coders; reading data works only in studies whose ADMIN
- * allowed AI access to it.
+ * deploying reaches coders; for an MCP key, reading units and answers works
+ * only in studies with the AI consent for them.
  */
-export const OAUTH_OPT_IN_SCOPES: readonly ApiScope[] = ["studies:deploy", "results:read"];
+export const OAUTH_OPT_IN_SCOPES: readonly ApiScope[] = ["studies:deploy", "units:read", "results:read"];
 
 /** How long a connection lasts, in days: then the researcher connects again (there are no refresh tokens). */
 export const OAUTH_LIFETIMES = [30, 90] as const;
@@ -39,9 +42,15 @@ export const OAuthClientInfoSchema = z.object({
 });
 export type OAuthClientInfo = z.infer<typeof OAuthClientInfoSchema>;
 
-/** `GET /oauth/requests/:id`: an authorization request waiting for consent. */
+/**
+ * `GET /oauth/requests/:id`: an authorization request waiting for consent.
+ * Each load renews its time (`expires`, 10 minutes from then), so a step-up
+ * login on the way doesn't make it expire.
+ */
 export const OAuthRequestInfoSchema = z.object({
   client: OAuthClientInfoSchema,
+  /** The key it would get: an MCP key (`/api/mcp`) or an API key (`/api`). */
+  audience: KeyAudienceSchema,
   /** What the client asked for (the researcher may allow less). */
   scopes: z.array(ApiScopeSchema),
   expires: z.coerce.date(),

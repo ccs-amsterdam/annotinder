@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "../db/index.js";
-import type { StudyEvent } from "@annotinder/contracts";
+import { consentsOf, type AiPolicy, type StudyEvent } from "@annotinder/contracts";
 import { createApp, createServer } from "../app.js";
 import { createApiKey, ensureUser } from "../shared/accounts.js";
 import { emptyDb, query } from "./testDb.js";
@@ -44,8 +44,19 @@ type ToolResult = { structuredContent?: Record<string, unknown>; isError?: boole
 const call = async (key: string, name: string, args: Record<string, unknown> = {}) =>
   (await rpc(key, "tools/call", { name, arguments: args })).body.result as ToolResult;
 
+/** An MCP key made by the server's operator (as OAuth would make it). */
 const keyFor = async (email: string, scopes?: Parameters<typeof createApiKey>[2]["scopes"]) =>
-  (await createApiKey(db, (await ensureUser(db, email)).id, { label: "test", scopes })).key;
+  (await createApiKey(db, (await ensureUser(db, email)).id, { label: "test", scopes, audience: "mcp" })).key;
+
+/** A study's AI policy, set by its ADMIN in the web client (confirming each statement). */
+async function setAiPolicy(headers: Record<string, string>, studyId: number, ai: AiPolicy) {
+  const res = await app.request(`/api/study/${studyId}/key-settings`, {
+    method: "PUT",
+    headers,
+    body: JSON.stringify({ ai, confirmed: consentsOf(ai) }),
+  });
+  expect(res.status, await res.clone().text()).toBe(200);
+}
 
 describe("connecting", () => {
   it("answers without a key, or with an expired one, with where to get one", async () => {
@@ -61,6 +72,11 @@ describe("connecting", () => {
     const expired = await rpc(key, "ping");
     expect(expired.status).toBe(401);
     expect(expired.headers.get("www-authenticate")).toContain('error="invalid_token"');
+    // An API key is for the researcher API: here it gets where to get an MCP key
+    const apiKey = (await createApiKey(db, (await ensureUser(db, "jane@uni.nl")).id, { label: "R" })).key;
+    const notHere = await rpc(apiKey, "ping");
+    expect(notHere.status).toBe(401);
+    expect(JSON.parse(notHere.text)).toMatchObject({ code: "api_key_not_for_mcp" });
   });
 
   it("initializes, and lists the tools the key's scopes allow and the resources", async () => {
@@ -76,9 +92,13 @@ describe("connecting", () => {
     const tools = (await rpc(key, "tools/list")).body.result!.tools as { name: string }[];
     const reading = [
       "diff_draft_vs_live",
+      "get_agreement",
+      "get_answer_counts",
       "get_design",
+      "get_progress",
       "get_study_overview",
       "get_units_summary",
+      "list_coders",
       "list_design_versions",
       "list_studies",
     ];
@@ -93,10 +113,6 @@ describe("connecting", () => {
     const deployer = await keyFor("jane@uni.nl", ["studies:read", "studies:deploy"]);
     const deploying = (await rpc(deployer, "tools/list")).body.result!.tools as { name: string }[];
     expect(deploying.map((t) => t.name).sort()).toEqual([...reading, "deploy_study", "pause_study"].sort());
-    // With results:read, the coders by id (in studies that allow AI access to their data)
-    const reader = await keyFor("jane@uni.nl", ["studies:read", "results:read"]);
-    const results = (await rpc(reader, "tools/list")).body.result!.tools as { name: string }[];
-    expect(results.map((t) => t.name).sort()).toEqual([...reading, "list_coders"].sort());
     const resources = (await rpc(key, "resources/list")).body.result!.resources as { uri: string }[];
     expect(resources.map((r) => r.uri)).toEqual(
       expect.arrayContaining(["annotinder://schema/design", "annotinder://glossary", "annotinder://help/unit-loops"]),
@@ -165,7 +181,9 @@ describe("the read tools", () => {
 
   it("never return unit texts, answers, coders' names, email addresses or participant ids, or link secrets", async () => {
     const jane = await researcher(db, "jane@uni.nl");
-    const owner = await keyFor("jane@uni.nl");
+    // An API key with every scope (for the researcher API), an MCP key with every scope it can have
+    const owner = (await createApiKey(db, (await ensureUser(db, "jane@uni.nl")).id, { label: "R" })).key;
+    const assistant = await keyFor("jane@uni.nl");
     const res = await app.request("/api/study/from-example", {
       method: "POST",
       headers: jane,
@@ -196,22 +214,12 @@ describe("the read tools", () => {
     sensitive.forEach(collect);
     expect(strings.size).toBeGreaterThan(10); // unit texts, link secrets, participant ids, ...
 
-    const { key } = await connect(app, jane, ["studies:read", "results:read"]);
-    // Reading the study's data only once its ADMIN allowed AI access to it, also with a key made by hand
-    for (const k of [key, owner]) {
-      const refused = await call(k, "list_coders", { studyId });
-      expect(refused.isError).toBe(true);
-      expect(refused.content[0]!.text).toContain("hasn't allowed AI access to its data");
-    }
-    const consent = await app.request(`/api/study/${studyId}/key-settings`, {
-      method: "PUT",
-      headers: jane,
-      body: JSON.stringify({ aiResults: true, confirmed: true }),
-    });
-    expect(consent.status, await consent.clone().text()).toBe(200);
-    // Then still never coders' details (not even with coders:details), and no tool gives unit texts or answers
+    const { key } = await connect(app, jane, ["studies:read", "units:read", "results:read"]);
+    // Even with the study's AI policy at its widest: never coders' details (an MCP key never has
+    // coders:details), and no tool gives unit texts or answers
+    await setAiPolicy(jane, studyId, { level: "deploy", data: ["results", "units"] });
     const outputs = [
-      await call(owner, "list_coders", { studyId }),
+      await call(assistant, "list_coders", { studyId }),
       await call(key, "list_studies"),
       await call(key, "get_study_overview", { studyId }),
       await call(key, "list_design_versions", { studyId }),
@@ -402,11 +410,12 @@ describe("live updates", () => {
     expect(added.isError, added.content[0]!.text).toBeFalsy();
     expect(seen.length).toBeGreaterThan(0);
     for (const event of seen) expect(event).toMatchObject({ type: "changed", by: { via: "mcp" } });
-    // The same key outside MCP is a key
+    // An API key (on the researcher API) is a key
     seen.length = 0;
+    const apiKey = (await createApiKey(db, (await ensureUser(db, "jane@uni.nl")).id, { label: "R" })).key;
     const res = await app.request(`/api/study/${studyId}`, {
       method: "PUT",
-      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+      headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
       body: JSON.stringify({ name: "Pilot 2" }),
     });
     expect(res.status, await res.clone().text()).toBe(200);
@@ -427,6 +436,12 @@ describe("the deploy tools", () => {
       units: [1, 2].map((i) => ({ id: `u${i}`, data: { headline: text(i) } })),
     });
     const studyId = created.structuredContent!.studyId as number;
+
+    // Deploying only once the study's ADMIN let AI deploy (a new study: AI can design and manage)
+    const refused = await call(key, "deploy_study", { studyId, confirm: "a token" });
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0]!.text).toContain("AI policy doesn't let AI assistants use studies:deploy");
+    await setAiPolicy(jane, studyId, { level: "deploy", data: [] });
 
     // The dry run deploys nothing, and says what would happen
     const dry = await call(key, "deploy_study", { studyId });
@@ -492,6 +507,7 @@ describe("the deploy tools", () => {
     const jane = await researcher(db, "jane@uni.nl");
     const { key } = await connect(app, jane, ["studies:read", "studies:write", "studies:deploy"]);
     const { studyId, design } = await exampleStudy(jane, key);
+    await setAiPolicy(jane, studyId, { level: "deploy", data: [] });
     await call(key, "save_design_draft", { studyId, design });
     const { versions } = (await (await app.request(`/api/study/${studyId}/design`, { headers: jane })).json()) as {
       versions: { id: number }[];

@@ -88,7 +88,7 @@ export function annotations(server: Server): Hono<Env> {
 
   // Unit versions (contracts UnitVersionSchema), oldest first: every answer
   // points to the version deployed when it was given (docs/architecture.md §8.4).
-  app.get("/study/:studyId/unit-versions", requireStudyUser(server, "READ", "results:read"), async (c) => {
+  app.get("/study/:studyId/unit-versions", requireStudyUser(server, "READ", "units:read"), async (c) => {
     const { after, limit } = parseQuery(c, UnitVersionsQuerySchema);
     const versions = db
       .select({

@@ -178,18 +178,18 @@ export function me(server: Server): Hono<Env> {
   });
 
   // A key's scopes and studies, by its owner in a web session: giving it more is sensitive,
-  // as making a key, and an MCP key only loses them (more needs a new consent)
+  // as making a key, and a key made through OAuth only loses them (more needs a new consent)
   app.patch("/me/keys/:id", signedIn, webOnly, async (c) => {
     const edit = await parseJson(c, ApiKeyEditSchema);
     const found = await apiKeyOf(db, userId(c), idParam(c, "id"));
     if (!found) return c.json({ error: "API key not found" }, 404);
     if (!found.active) throw new HttpError(409, "This key was revoked or has expired", "key_inactive");
     const change = editedKey(found.key, edit);
-    if (change.widens && found.mcp)
+    if (change.widens && found.oauth)
       throw new HttpError(
         403,
-        "An MCP key can only lose scopes and studies: connect the application again for more",
-        "mcp_key_widen",
+        "A key made through OAuth can only lose scopes and studies: connect the application again for more",
+        "oauth_key_widen",
       );
     if (change.widens) await checkSensitive(server, c.get("researcher"));
     await checkKeyStudies(server, c.get("researcher"), edit.studies);

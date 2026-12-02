@@ -2,8 +2,11 @@ import { sql } from "drizzle-orm";
 import { boolean, check, index, integer, jsonb, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
 import { newPublicId } from "../publicId.js";
 import {
+  AI_DEFAULT_POLICY,
   API_SCOPES,
   DEFAULT_REOPEN_MINUTES,
+  aiScopesOf,
+  type AiConsentLevel,
   type ApiScope,
   type ChangeVia,
   type CoderKind,
@@ -23,7 +26,7 @@ import { bigId, timestamptz } from "./columns.js";
  * the deployed design's kind and fixes it); reopen_minutes: how long coders can go
  * back after finishing (null: always, the session stays open); redirect_urls: panel return links by
  * setting name; suspended_at: blocked by an admin; key_scopes and
- * ai_results_consent_*: what keys may do in it (docs/security.md "Keys").
+ * ai_scopes: what API keys and MCP keys may do in it (docs/security.md "Keys").
  */
 export const studies = pgTable(
   "studies",
@@ -46,11 +49,40 @@ export const studies = pgTable(
       .$type<ApiScope[]>()
       .notNull()
       .default(sql.raw(`ARRAY[${API_SCOPES.map((s) => `'${s}'`).join(", ")}]::text[]`)),
-    /** MCP keys may read the study's data (`results:read`): when an ADMIN allowed it, and who; NULL: not allowed. */
-    aiResultsConsentAt: timestamptz(),
-    aiResultsConsentBy: integer().references(() => users.id, { onDelete: "set null" }),
+    /**
+     * The most MCP keys (AI applications) may use in this study: its AI
+     * policy (contracts aiPolicy.ts), set by its ADMINs. Without
+     * `studies:read` MCP keys don't see it at all.
+     */
+    aiScopes: text()
+      .array()
+      .$type<ApiScope[]>()
+      .notNull()
+      .default(sql.raw(`ARRAY[${aiScopesOf(AI_DEFAULT_POLICY).map((s) => `'${s}'`).join(", ")}]::text[]`)),
   },
   (t) => [check("studies_coder_kind_check", sql`${t.coderKind} IN ('expert', 'crowd')`)],
+);
+
+/**
+ * A study's AI consents (contracts `AI_CONSENT_STATEMENTS`): an ADMIN
+ * confirmed a level's statement to let MCP keys deploy, read the units or
+ * read the answers; who and when. A level turned off loses its consent.
+ */
+export const studyAiConsents = pgTable(
+  "study_ai_consents",
+  {
+    studyId: integer()
+      .notNull()
+      .references(() => studies.id, { onDelete: "cascade" }),
+    level: text().$type<AiConsentLevel>().notNull(),
+    at: timestamptz().notNull().defaultNow(),
+    /** Who confirmed it; NULL: a deleted account. */
+    userId: integer().references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.studyId, t.level] }),
+    check("study_ai_consents_level_check", sql`${t.level} IN ('deploy', 'units', 'results')`),
+  ],
 );
 
 /**

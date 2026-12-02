@@ -162,19 +162,25 @@ export type EndedSessions = z.infer<typeof EndedSessionsSchema>;
 
 /**
  * What a key may do (docs/security.md "Keys"), on top of the user's role in
- * each study and the study's own limit (`StudyKeySettings`).
- * `studies:read`: studies, overview, design, unit fields and counts.
+ * each study and the study's own limit (`StudyKeySettings`), in tiers:
+ * `studies:read`: studies, designs, overview, unit fields and counts, and
+ * results metadata (agreement, progress per coder and per unit, counts of
+ * closed answers), with coders by id and pseudonym only.
  * `studies:write`: create studies, save design drafts, add units and sets.
- * `studies:deploy`: deploy, pause, resume. `results:read`: everything with
- * unit texts, coders, links or answers (for an MCP key only in a study
- * whose ADMIN allowed AI access to its data). `coders:details`: coders'
- * personal data (names, email addresses, participant ids), with
- * `results:read`; never through MCP (`OAUTH_SCOPES`).
+ * `studies:deploy`: deploy, pause, resume. `units:read`: unit content
+ * (texts, fields) wherever it appears: units, unit versions, previews, a
+ * unit with its answers, the units' data in the results export.
+ * `results:read`: the answers themselves (open text too), annotations,
+ * links, the results export (with unit data only with `units:read`).
+ * `coders:details`: coders' personal data (names, email addresses,
+ * participant ids), with `results:read`; never for an MCP key. In a study,
+ * an MCP key uses at most what the study's AI policy allows (aiPolicy.ts).
  */
 export const API_SCOPES = [
   "studies:read",
   "studies:write",
   "studies:deploy",
+  "units:read",
   "results:read",
   "coders:details",
 ] as const;
@@ -188,6 +194,15 @@ export const KeyScopesSchema = z
   .refine((scopes) => !scopes.includes("coders:details") || scopes.includes("results:read"), {
     message: "Coders' personal data (coders:details) needs results:read too",
   });
+
+/**
+ * Where a key works: `api`, the researcher API (made by hand, or through
+ * OAuth for the resource `<public URL>/api`); `mcp`, only the MCP endpoint
+ * `/api/mcp` (made through OAuth for the resource `<public URL>/api/mcp`).
+ */
+export const KEY_AUDIENCES = ["api", "mcp"] as const;
+export const KeyAudienceSchema = z.enum(KEY_AUDIENCES);
+export type KeyAudience = z.infer<typeof KeyAudienceSchema>;
 
 /**
  * The studies a key may reach: their ids (at most these, and only while the
@@ -211,9 +226,10 @@ export const ApiKeyWriteSchema = z.object({
 export type ApiKeyWrite = z.infer<typeof ApiKeyWriteSchema>;
 
 /**
- * `PATCH /me/keys/:id`: a key's scopes and studies (left out: kept). An MCP
- * key's scopes and studies can only shrink (more needs a new consent);
- * revoked and expired keys can't be changed (409 `key_inactive`).
+ * `PATCH /me/keys/:id`: a key's scopes and studies (left out: kept). A key
+ * made through OAuth can only shrink (more needs a new consent, 403
+ * `oauth_key_widen`); revoked and expired keys can't be changed (409
+ * `key_inactive`).
  */
 export const ApiKeyEditSchema = z.object({
   scopes: KeyScopesSchema.optional(),
@@ -232,7 +248,9 @@ export const ApiKeyResponseSchema = z.object({
   studies: z.array(IdSchema).nullable(),
   /** Null: until revoked. */
   expiresAt: z.coerce.date().nullable(),
-  /** An MCP key: the AI application it was made for (OAuth); null for an API key (made by hand). */
+  /** Where it works: the researcher API, or only the MCP endpoint. */
+  audience: KeyAudienceSchema,
+  /** The application it was made for through OAuth; null for a key made by hand. */
   client: z.string().nullable(),
   created: z.coerce.date(),
   lastUsed: z.coerce.date().nullable(),
@@ -267,43 +285,6 @@ export const ApiKeyCreatedSchema = ApiKeyResponseSchema.extend({
   key: z.string(),
 });
 export type ApiKeyCreated = z.infer<typeof ApiKeyCreatedSchema>;
-
-/**
- * What a study's ADMIN confirms to let MCP keys (AI applications) read the
- * study's data (`results:read`), as the settings show it.
- */
-export const AI_RESULTS_STATEMENT =
-  "I confirm the data in this study (units, answers, coders by id and pseudonym) is suitable to be seen by an AI assistant, and that this is allowed for this data.";
-
-/**
- * `GET /study/:id/key-settings` (ADMIN): what keys may do in this study.
- * A key's scopes in the study are its own scopes, within `keyScopes`, within
- * the user's role; an MCP key gets `results:read` only while `aiResults` is set.
- */
-export const StudyKeySettingsSchema = z.object({
-  /** The most a key may use here (default: every scope). */
-  keyScopes: z.array(ApiScopeSchema),
-  /** AI access to the study's data: who allowed it and when; null: not allowed. */
-  aiResults: z.object({ at: z.coerce.date(), by: z.string().nullable() }).nullable(),
-});
-export type StudyKeySettings = z.infer<typeof StudyKeySettingsSchema>;
-
-/**
- * `PUT /study/:id/key-settings` (ADMIN, web session only); left out: kept.
- * Allowing AI access needs `confirmed: true`: the ADMIN ticked
- * `AI_RESULTS_STATEMENT` (400 otherwise).
- */
-export const StudyKeySettingsWriteSchema = z
-  .object({
-    keyScopes: z.array(ApiScopeSchema).optional(),
-    aiResults: z.boolean().optional(),
-    confirmed: z.literal(true).optional(),
-  })
-  .refine((b) => b.aiResults !== true || b.confirmed === true, {
-    message: "Allowing AI access to the data needs the statement confirmed",
-    path: ["confirmed"],
-  });
-export type StudyKeySettingsWrite = z.infer<typeof StudyKeySettingsWriteSchema>;
 
 /**
  * `GET /auth/options` (no authentication): how researchers can sign in here.

@@ -7,7 +7,7 @@ export function deploymentStatus(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
 
-  app.get("/study/:studyId/deployment/status", requireStudyUser(server, "READ", "results:read"), async (c) => {
+  app.get("/study/:studyId/deployment/status", requireStudyUser(server, "READ", "studies:read"), async (c) => {
     const studyId = c.get("studyId");
     if (!(await getDeployment(db, studyId))) return c.json({ error: "Study is not deployed" }, 404);
     return c.json(await server.deployments.status(studyId));
