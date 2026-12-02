@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { IdSchema } from "./common.js";
+import { KeyUsageDaySchema } from "./logs.js";
 
 // Researchers and their API keys (researcher API, docs/api/researcher.md).
 // A researcher is a user, identified by their verified email; what they may
@@ -150,6 +151,8 @@ export const LoginSessionSchema = z.object({
   current: z.boolean(),
   /** The login used a second factor. */
   mfa: z.boolean(),
+  /** The client address at login (docs/security.md "Logs and retention"); null: not known. */
+  address: z.string().nullable(),
 });
 export type LoginSession = z.infer<typeof LoginSessionSchema>;
 
@@ -237,8 +240,26 @@ export const ApiKeyResponseSchema = z.object({
 });
 export type ApiKeyResponse = z.infer<typeof ApiKeyResponseSchema>;
 
-/** `GET /study/:id/keys` (ADMIN): an active key of a user with a role in the study that reaches it. */
-export const StudyKeySchema = ApiKeyResponseSchema.omit({ revokedAt: true }).extend({ email: z.string() });
+/**
+ * `GET /me/keys`: a key with its activity of the last `KEY_USAGE_DAYS` days
+ * (oldest first, a day without requests too), and the client address it
+ * last came from (null: none in the last 90 days).
+ */
+export const ApiKeyListedSchema = ApiKeyResponseSchema.extend({
+  usage: z.array(KeyUsageDaySchema),
+  lastAddress: z.string().nullable(),
+});
+export type ApiKeyListed = z.infer<typeof ApiKeyListedSchema>;
+
+/**
+ * `GET /study/:id/keys` (ADMIN): an active key of a user with a role in the
+ * study that reaches it, with its activity as `ApiKeyListed` (in all the
+ * studies it reaches) but not its addresses: those are its owner's.
+ */
+export const StudyKeySchema = ApiKeyResponseSchema.omit({ revokedAt: true }).extend({
+  email: z.string(),
+  usage: z.array(KeyUsageDaySchema),
+});
 export type StudyKey = z.infer<typeof StudyKeySchema>;
 
 /** `POST /me/keys` response: the key, shown this once. */

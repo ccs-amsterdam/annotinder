@@ -7,6 +7,7 @@ import { createStudyFromExample, listExamples } from "../examples.js";
 import { toStudyResponse } from "../shared/studies.js";
 import { createStudyFromRecipe } from "../shared/recipes.js";
 import { parseJson } from "../shared/request.js";
+import { noteChange } from "../shared/studyChanges.js";
 
 // New studies made for the researcher, owned by them like any study they
 // create: from an example, and from a recipe, as importing a design file writes one
@@ -34,6 +35,7 @@ export function examples(server: Server): Hono<Env> {
         name: body.name,
         ...(await owner(c)),
       });
+      noteChange(c, "study_created", { example: body.example }, study.id);
       return c.json(toStudyResponse(study), 201);
     },
   );
@@ -45,6 +47,7 @@ export function examples(server: Server): Hono<Env> {
       const body = await parseJson(c, RecipeSchema);
       const options = await owner(c);
       const { study } = await db.transaction((tx) => createStudyFromRecipe(tx, body, options));
+      noteChange(c, "study_created", { recipe: true }, study.id);
       return c.json(toStudyResponse(study), 201);
     },
   );

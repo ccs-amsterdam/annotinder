@@ -17,6 +17,7 @@ import { randomToken, sha256Hex } from "./shared/crypto.js";
 import { HttpError } from "./shared/http.js";
 import { parseJson } from "./shared/request.js";
 import { securityLog } from "./shared/securityLog.js";
+import { recordedAddress } from "./shared/clientAddress.js";
 
 // AI applications (docs/api/mcp.md). AnnoTinder is a small OAuth 2.1
 // authorization server for its own MCP endpoint (mcp/), following the MCP
@@ -474,15 +475,16 @@ export function oauth(server: Server): Hono<Env> {
     if (!("key" in result)) return oauthError(c, "invalid_grant", result.error);
 
     const { key, lifetimeS, userId } = result;
-    await securityLog(db, userId, "api_key_created", {
-      keyId: key.id,
-      label: key.label,
-      scopes: key.scopes,
-      studies: key.studies,
-      expiresAt: key.expiresAt,
-      via: "oauth",
-      client: clientId,
-    });
+    // The address the key went to: the AI application's
+    const address = recordedAddress(c, server.trustProxy);
+    const made = { keyId: key.id, label: key.label, scopes: key.scopes, studies: key.studies };
+    await securityLog(
+      db,
+      userId,
+      "api_key_created",
+      { ...made, expiresAt: key.expiresAt, via: "oauth", client: clientId },
+      address,
+    );
     c.header("cache-control", "no-store");
     return c.json({
       access_token: key.key,

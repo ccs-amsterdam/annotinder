@@ -80,17 +80,21 @@ export class SessionTokens {
     return Date.now() - session.checkedAt.getTime() >= this.checkEvery * 1000;
   }
 
-  /** Checks a session at its provider, if it is due; concurrent calls for one session share one check. */
-  check(sessionId: number): Promise<void> {
+  /**
+   * Checks a session at its provider, if it is due; concurrent calls for one
+   * session share one check. `address`: the client address of the request
+   * that asks, for the security log.
+   */
+  check(sessionId: number, address: string | null = null): Promise<void> {
     let pending = this.pending.get(sessionId);
     if (!pending) {
-      pending = this.refresh(sessionId).finally(() => this.pending.delete(sessionId));
+      pending = this.refresh(sessionId, address).finally(() => this.pending.delete(sessionId));
       this.pending.set(sessionId, pending);
     }
     return pending;
   }
 
-  private async refresh(sessionId: number): Promise<void> {
+  private async refresh(sessionId: number, address: string | null): Promise<void> {
     if (this.checkEvery === null) return;
     // Taking the check records the attempt: a provider that is down is asked again an interval later
     const [session] = await this.db
@@ -119,7 +123,7 @@ export class SessionTokens {
     }
     if ("ended" in result) {
       await this.end(sessionId);
-      await securityLog(this.db, session.userId, "session_ended_at_provider", { issuer: session.issuer });
+      await securityLog(this.db, session.userId, "session_ended_at_provider", { issuer: session.issuer }, address);
       return;
     }
     const sealed = this.seal(result);
@@ -172,15 +176,16 @@ export class SessionTokens {
 /**
  * The user of a live session key (`userForSession`), after its session check
  * if one is due: null when the session has ended, here or at the provider.
+ * `address`: the request's client address, for the security log.
  */
 export async function sessionUser(
   server: Server,
   key: string,
-  { active }: { active: boolean },
+  { active, address = null }: { active: boolean; address?: string | null },
 ): Promise<SessionUser | null> {
   const user = await userForSession(server.db, key, server.loginLimits, { active });
   const tokens = server.login?.tokens;
   if (!user || !tokens?.due(user)) return user;
-  await tokens.check(user.sessionId);
+  await tokens.check(user.sessionId, address);
   return userForSession(server.db, key, server.loginLimits, { active: false });
 }

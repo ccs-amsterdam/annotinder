@@ -70,12 +70,13 @@ export const endedSession = { issuer: sessions.issuer, idToken: sessions.idToken
 
 /**
  * A new session for a user; returns the key for the cookie. `device`: the
- * browser, coarsely ("Firefox on Linux", shared/devices.ts).
+ * browser, coarsely ("Firefox on Linux", shared/devices.ts); `address`:
+ * the client address (shared/clientAddress.ts).
  */
 export async function createSession(
   db: Db,
   userId: number,
-  login: SessionLogin & { device?: string | null },
+  login: SessionLogin & { device?: string | null; address?: string | null },
   tokens: StoredTokens = { idToken: null, refreshToken: null },
 ): Promise<string> {
   const key = randomToken();
@@ -86,6 +87,7 @@ export async function createSession(
     authTime: login.authTime,
     issuer: login.issuer,
     device: login.device ?? null,
+    address: login.address ?? null,
     ...tokens,
   });
   return key;
@@ -174,6 +176,7 @@ export interface UserSession {
   created: Date;
   lastActive: Date;
   mfa: boolean;
+  address: string | null;
 }
 
 /** A user's live sessions, the latest activity first. */
@@ -185,6 +188,7 @@ export async function listUserSessions(db: Db, userId: number, limits: LoginLimi
       created: sessions.created,
       lastActive: sessions.lastActive,
       mfa: sessions.mfa,
+      address: sessions.address,
     })
     .from(sessions)
     .where(and(eq(sessions.userId, userId), live(limits)))
@@ -222,18 +226,22 @@ const SWEEP_EVERY_MS = 60 * 60_000;
  * Removes ended sessions every hour, so their records don't wait for the
  * next login; `onEnded` gets them (to revoke their tokens). Also removes AI
  * assistants that registered themselves and never got a key
- * (shared/oauthClients.ts). Returns how to stop.
+ * (shared/oauthClients.ts), and does the rest of the hourly work `also`
+ * gives (index.ts: old logs, keys' activity). Returns how to stop.
  */
 export function sweepExpiredSessions(
   db: Db,
   limits: LoginLimits,
   onEnded: (ended: EndedSession[]) => void,
   everyMs = SWEEP_EVERY_MS,
+  also: (() => Promise<unknown>)[] = [],
 ): () => void {
   const sweep = () =>
-    void Promise.all([deleteExpiredSessions(db, limits).then(onEnded), deleteUnusedOAuthClients(db)]).catch((error) =>
-      console.error("Sweeping sessions failed", error),
-    );
+    void Promise.all([
+      deleteExpiredSessions(db, limits).then(onEnded),
+      deleteUnusedOAuthClients(db),
+      ...also.map((work) => work()),
+    ]).catch((error) => console.error("Sweeping sessions failed", error));
   const timer = setInterval(sweep, everyMs);
   return () => clearInterval(timer);
 }

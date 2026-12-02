@@ -1,5 +1,16 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, index, integer, jsonb, pgTable, primaryKey, text, uniqueIndex } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  check,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
 import type { ApiScope, Limits, UserSettings } from "@annotinder/contracts";
 import { timestamptz } from "./columns.js";
 import { studies } from "./studies.js";
@@ -154,7 +165,8 @@ export const domainPlans = pgTable("domain_plans", {
  * check; checked_at: the last session check, or attempt at one. Both
  * tokens are encrypted (shared/sessionTokens.ts), never sent to clients,
  * and deleted with the row. device: the browser at login, coarsely
- * ("Firefox on Linux", shared/device.ts), for the user's list of sessions.
+ * ("Firefox on Linux", shared/device.ts), and address: the client address
+ * at login (shared/clientAddress.ts), for the user's list of sessions.
  */
 export const sessions = pgTable(
   "sessions",
@@ -174,6 +186,7 @@ export const sessions = pgTable(
     refreshToken: text(),
     checkedAt: timestamptz().notNull().defaultNow(),
     device: text(),
+    address: text(),
   },
   (t) => [index("sessions_user").on(t.userId)],
 );
@@ -206,6 +219,26 @@ export const apiKeys = pgTable(
     revokedAt: timestamptz(),
   },
   (t) => [index("api_keys_user").on(t.userId)],
+);
+
+/**
+ * A key's activity per day (UTC): its requests, of which writes (not GET;
+ * an MCP call counts once), and the client address it last came from that
+ * day. Counted in memory and written at most once a minute per key
+ * (shared/keyUsage.ts); deleted after 90 days (shared/retention.ts).
+ */
+export const apiKeyUsage = pgTable(
+  "api_key_usage",
+  {
+    keyId: integer()
+      .notNull()
+      .references(() => apiKeys.id, { onDelete: "cascade" }),
+    day: date({ mode: "string" }).notNull(),
+    requests: integer().notNull().default(0),
+    writes: integer().notNull().default(0),
+    lastAddress: text(),
+  },
+  (t) => [primaryKey({ name: "api_key_usage_pkey", columns: [t.keyId, t.day] }), index("api_key_usage_day").on(t.day)],
 );
 
 /**

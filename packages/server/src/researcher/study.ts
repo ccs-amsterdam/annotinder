@@ -11,6 +11,7 @@ import { toStudyResponse } from "../shared/studies.js";
 import { effectiveLimits, usage } from "../shared/accounts.js";
 import { HttpError } from "../shared/http.js";
 import { parseJson } from "../shared/request.js";
+import { noteChange } from "../shared/studyChanges.js";
 
 // A server hosts any number of studies. A researcher (account role, see
 // docs/accounts.md) may create one within their limits: they own it (it
@@ -57,6 +58,7 @@ export function studies(server: Server): Hono<Env> {
       if (!researcher.devRole) await tx.insert(roles).values({ role: "ADMIN", studyId: study!.id, userId: ownerId });
       return study!;
     });
+    noteChange(c, "study_created", {}, row.id);
     return c.json(toStudyResponse(row), 201);
   });
 

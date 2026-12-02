@@ -8,6 +8,8 @@ import { forgetDeletedStudy, toStudyResponse } from "../shared/studies.js";
 import { HttpError } from "../shared/http.js";
 import { parseJson } from "../shared/request.js";
 import { securityLog } from "../shared/securityLog.js";
+import { recordedAddress } from "../shared/clientAddress.js";
+import { noteChange } from "../shared/studyChanges.js";
 
 export function study(server: Server): Hono<Env> {
   const { db } = server;
@@ -39,6 +41,8 @@ export function study(server: Server): Hono<Env> {
       })
       .where(eq(studies.id, studyId))
       .returning();
+    const fields = Object.entries({ name, archived, reopenMinutes, redirectUrls }).filter(([, v]) => v !== undefined);
+    noteChange(c, "settings_changed", { fields: fields.map(([field]) => field) });
     // The runtime reads whether sessions stay open and the redirect URLs with the deployment.
     await server.deployments.bumpRevision(c.get("studyId"));
     return c.json(toStudyResponse(row!));
@@ -53,7 +57,8 @@ export function study(server: Server): Hono<Env> {
     const [deleted] = await db.delete(studies).where(named).returning({ name: studies.name });
     if (!deleted) throw new HttpError(400, "Type the study's name to confirm", "confirmation_mismatch");
     await forgetDeletedStudy(server, studyId);
-    await securityLog(db, c.get("researcher").userId, "study_deleted", { studyId, name: deleted.name });
+    const address = recordedAddress(c, server.trustProxy);
+    await securityLog(db, c.get("researcher").userId, "study_deleted", { studyId, name: deleted.name }, address);
     return c.body(null, 204);
   });
 

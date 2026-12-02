@@ -21,6 +21,7 @@ import type {
   AccountDeletion,
   AccountRole,
   ApiKeyCreated,
+  ApiKeyListed,
   ApiKeyResponse,
   ApiScope,
   Limits,
@@ -45,6 +46,7 @@ import {
 import { accountRole, studyRole } from "../db/sql.js";
 import { randomToken, sha256Hex } from "./crypto.js";
 import { HttpError } from "./http.js";
+import { keyLastAddresses, keyUsageDays } from "./keyUsage.js";
 import { endedSession, type EndedSession } from "./sessions.js";
 
 // Users, their identities and roles, limits, and API keys (contracts
@@ -399,14 +401,21 @@ const clientName = async (db: Db, clientId: string) =>
 /** A key's columns with its assistant's name (left join on `oauth_clients`). */
 const apiKeyFields = { ...getTableColumns(apiKeys), client: oauthClients.name };
 
-export async function listApiKeys(db: Db, userId: number): Promise<ApiKeyResponse[]> {
+/** The user's keys, with their activity per day and the address each last came from (shared/keyUsage.ts). */
+export async function listApiKeys(db: Db, userId: number): Promise<ApiKeyListed[]> {
   const rows = await db
     .select(apiKeyFields)
     .from(apiKeys)
     .leftJoin(oauthClients, eq(oauthClients.clientId, apiKeys.clientId))
     .where(eq(apiKeys.userId, userId))
     .orderBy(asc(apiKeys.id));
-  return rows.map(toApiKeyResponse);
+  const ids = rows.map((row) => row.id);
+  const [usage, addresses] = await Promise.all([keyUsageDays(db, ids), keyLastAddresses(db, ids)]);
+  return rows.map((row) => ({
+    ...toApiKeyResponse(row),
+    usage: usage.get(row.id)!,
+    lastAddress: addresses.get(row.id) ?? null,
+  }));
 }
 
 /** A key that works: not revoked, not expired. */
@@ -415,7 +424,11 @@ const activeKey = and(isNull(apiKeys.revokedAt), or(isNull(apiKeys.expiresAt), g
 /** The studies a key may reach, as stored: none chosen (or none left) is every study. */
 const keyStudies = (studies: number[] | null | undefined) => (studies?.length ? [...new Set(studies)] : null);
 
-/** The active keys that reach a study: of users with a role in it, and not limited to other studies. */
+/**
+ * The active keys that reach a study: of users with a role in it, and not
+ * limited to other studies. With their activity per day, not their
+ * addresses (those are their owners').
+ */
 export async function studyApiKeys(db: Db, studyId: number): Promise<StudyKey[]> {
   const rows = await db
     .select({ ...apiKeyFields, email: users.email })
@@ -430,10 +443,15 @@ export async function studyApiKeys(db: Db, studyId: number): Promise<StudyKey[]>
       ),
     )
     .orderBy(asc(users.email), asc(apiKeys.id));
+  const usage = await keyUsageDays(
+    db,
+    rows.map((row) => row.id),
+  );
   // Active keys only: no `revokedAt`
   return rows.map(({ email, ...row }) => ({
-    ...StudyKeySchema.omit({ email: true }).parse(toApiKeyResponse(row)),
+    ...StudyKeySchema.omit({ email: true, usage: true }).parse(toApiKeyResponse(row)),
     email,
+    usage: usage.get(row.id)!,
   }));
 }
 
@@ -519,22 +537,22 @@ export interface KeyUser extends User {
 
 /**
  * The user an API key belongs to, if the key is valid (not revoked or
- * expired) and the user isn't blocked. Records its use.
+ * expired) and the user isn't blocked. Its use is the caller's to count
+ * (`KeyUsage`, shared/keyUsage.ts).
  */
 export async function userForKey(db: Db, key: string): Promise<KeyUser | null> {
   if (!key.startsWith(KEY_PREFIX)) return null;
   const [row] = await db
-    .update(apiKeys)
-    .set({ lastUsed: sql`now()` })
-    .from(users)
-    .where(and(eq(apiKeys.keyHash, sha256Hex(key)), activeKey, eq(users.id, apiKeys.userId), isNull(users.blockedAt)))
-    .returning({
+    .select({
       ...userFields,
       keyId: apiKeys.id,
       scopes: apiKeys.scopes,
       studies: apiKeys.studyIds,
       clientId: apiKeys.clientId,
-    });
+    })
+    .from(apiKeys)
+    .innerJoin(users, eq(users.id, apiKeys.userId))
+    .where(and(eq(apiKeys.keyHash, sha256Hex(key)), activeKey, isNull(users.blockedAt)));
   if (!row) return null;
   const { clientId, ...user } = row;
   return { ...user, mcpKey: clientId !== null, client: clientId ? await clientName(db, clientId) : null };

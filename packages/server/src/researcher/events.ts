@@ -5,6 +5,7 @@ import { streamSSE, type SSEStreamingApi } from "hono/streaming";
 import type { Server, Env } from "../context.js";
 import { HttpError } from "../shared/http.js";
 import { changedTopics } from "../shared/studyEvents.js";
+import { changeVia, recordStudyChanges } from "../shared/studyChanges.js";
 import { requireStudyUser, stillStudyUser } from "./auth.js";
 
 // Live updates (docs/api/researcher.md "Live updates"): Server-Sent Events of
@@ -86,18 +87,27 @@ const STUDY_PATH = /^\/api\/study\/(\d+)(\/.*)?$/;
 const WRITES = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 /**
- * Middleware for the researcher API: after a write to a study that
- * succeeded, tells the study's listeners what changed, by its path
- * (shared/studyEvents.ts `changedTopics`).
+ * Middleware for the researcher API: after a write that succeeded, records
+ * what it changed in the study's history (shared/studyChanges.ts), and
+ * tells the study's listeners what changed, by its path
+ * (shared/studyEvents.ts `changedTopics`), and `history` when it got an
+ * entry. Writes from the web client, API keys and AI assistants through
+ * the MCP endpoint (mcp/: its calls come through here) alike.
  */
 export function publishStudyChanges(server: Server): MiddlewareHandler<Env> {
   return async (c, next) => {
     await next();
+    if (!WRITES.has(c.req.method) || c.res.status < 200 || c.res.status >= 300) return;
     const study = STUDY_PATH.exec(c.req.path);
-    if (!study || !WRITES.has(c.req.method) || c.res.status < 200 || c.res.status >= 300) return;
-    // An API key, an AI assistant through the MCP endpoint (mcp/: its calls come through here), or the web client
-    const by = c.get("researcher")?.via;
-    const via = by === "key" || by === "mcp" ? by : "web";
-    server.studyEvents.publish(Number(study[1]), changedTopics(study[2] ?? ""), via);
+    const at = study ? { studyId: Number(study[1]), path: study[2] ?? "" } : null;
+    // The change is made: a history that can't be written is logged, not answered as an error
+    const recorded = await recordStudyChanges(server.db, c, at).catch((error: unknown): number[] => {
+      console.error(`Recording a study change failed in request ${c.get("requestId")}`, error);
+      return [];
+    });
+    if (!at) return;
+    const topics = changedTopics(at.path);
+    const history = recorded.includes(at.studyId) && !topics.includes("history") ? ["history" as const] : [];
+    server.studyEvents.publish(at.studyId, [...topics, ...history], changeVia(c.get("researcher")?.via));
   };
 }

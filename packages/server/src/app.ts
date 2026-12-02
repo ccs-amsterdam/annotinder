@@ -34,6 +34,7 @@ import { sets } from "./researcher/sets.js";
 import { study } from "./researcher/study.$id.js";
 import { studyUsers } from "./researcher/study.$id.users.js";
 import { studyKeys } from "./researcher/study.$id.keys.js";
+import { studyHistory } from "./researcher/study.$id.history.js";
 import { studies } from "./researcher/study.js";
 import { studyExports } from "./researcher/studyExport.js";
 import { unit } from "./researcher/units.$id.js";
@@ -48,6 +49,7 @@ import { requestLog } from "./shared/requestLog.js";
 import type { TrustProxy } from "./shared/clientAddress.js";
 import { DiskFileStore, readFileToken, type FileStore } from "./shared/files.js";
 import { HttpError, TooManyRequests, logLines, postgresCode } from "./shared/http.js";
+import { KeyUsage } from "./shared/keyUsage.js";
 import { DEFAULT_RATE_LIMITS, RateLimiter, rateLimit, type RateLimits } from "./shared/rateLimit.js";
 import { securityHeaders } from "./shared/securityHeaders.js";
 import { DEFAULT_LOGIN_LIMITS, type LoginLimits } from "./shared/sessions.js";
@@ -126,7 +128,7 @@ export function createApp(db: Db, options: AppOptions = {}) {
   return createServer(db, options).app;
 }
 
-/** The app, and what its endpoints get (index.ts: for the hourly sweep of sessions). */
+/** The app, and what its endpoints get (index.ts: for the hourly sweep, and the keys' activity at shutdown). */
 export function createServer(db: Db, options: AppOptions = {}) {
   const server = buildServer(db, options);
 
@@ -166,6 +168,8 @@ function buildServer(db: Db, options: AppOptions): Server {
     rateLimiter: options.rateLimits
       ? new RateLimiter(db, { ...DEFAULT_RATE_LIMITS, ...options.rateLimits }, options.trustProxy ?? "none")
       : null,
+    trustProxy: options.trustProxy ?? "none",
+    keyUsage: new KeyUsage(db),
     studyEvents,
     presence: new StudyPresence(studyEvents),
     fetchClientMetadata: options.fetchClientMetadata ?? fetchPublic,
@@ -307,6 +311,7 @@ function researcherRoutes(api: Hono<Env>, server: Server): void {
     study,
     studyUsers,
     studyKeys,
+    studyHistory,
     designVersions,
     designVersion,
     units,

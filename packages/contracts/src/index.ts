@@ -50,6 +50,7 @@ export * from "./deployIssues.js";
 export * from "./overview.js";
 export * from "./studyEvents.js";
 export * from "./account.js";
+export * from "./logs.js";
 export * from "./oauth.js";
 export * from "./admin.js";
 export * from "./annotations.js";

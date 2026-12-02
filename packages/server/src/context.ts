@@ -4,11 +4,14 @@ import type { Deployments } from "./runtime/registry.js";
 import type { Researcher } from "./researcher/auth.js";
 import type { Oidc } from "./oidc.js";
 import type { FileStore } from "./shared/files.js";
+import type { TrustProxy } from "./shared/clientAddress.js";
+import type { KeyUsage } from "./shared/keyUsage.js";
 import type { RateLimiter } from "./shared/rateLimit.js";
 import type { LoginLimits } from "./shared/sessions.js";
 import type { SessionTokens } from "./shared/sessionTokens.js";
 import type { StudyEvents } from "./shared/studyEvents.js";
 import type { StudyPresence } from "./shared/presence.js";
+import type { StudyChangeNote } from "./shared/studyChanges.js";
 
 /** What every endpoint gets (built in app.ts). */
 export interface Server {
@@ -50,6 +53,10 @@ export interface Server {
   insecure: { disable2fa: boolean; disableEmailVerification: boolean };
   /** Counts requests against the rate limits (shared/rateLimit.ts); null: no limits (`ANNOTINDER_RATE_LIMITS=off`, tests). */
   rateLimiter: RateLimiter | null;
+  /** What is in front of the server (`ANNOTINDER_TRUST_PROXY`): where client addresses come from (shared/clientAddress.ts). */
+  trustProxy: TrustProxy;
+  /** Keys' activity per day, counted in memory and written at most once a minute per key (shared/keyUsage.ts). */
+  keyUsage: KeyUsage;
   /** What changed in which study, for the researcher pages' live updates (shared/studyEvents.ts). */
   studyEvents: StudyEvents;
   /** Who is at work in which study, on which page (shared/presence.ts). */
@@ -67,5 +74,7 @@ export interface Env {
     /** Researcher API only (researcher/auth.ts). */
     researcher: Researcher;
     studyUser?: { email: string; role: Role };
+    /** What a study write changed, for the study's history, as its handler says (shared/studyChanges.ts `noteChange`). */
+    studyChanges?: StudyChangeNote[];
   };
 }

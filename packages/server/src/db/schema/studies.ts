@@ -5,6 +5,7 @@ import {
   API_SCOPES,
   DEFAULT_REOPEN_MINUTES,
   type ApiScope,
+  type ChangeVia,
   type CoderKind,
   type DeployedVia,
   type DeploymentChanges,
@@ -130,6 +131,35 @@ export const deploymentVersions = pgTable(
   (t) => [
     primaryKey({ name: "deployment_versions_pkey", columns: [t.studyId, t.version] }),
     check("deployment_versions_deployed_via_check", sql`${t.deployedVia} IN ('session', 'key', 'mcp', 'dev')`),
+  ],
+);
+
+/**
+ * The study's history (docs/architecture.md "The study's history"): who
+ * changed what, and how (`web`, an API key, an AI assistant over MCP).
+ * `what`: a stable action name (shared/studyChanges.ts); details: counts
+ * and ids, never content (unit texts, names, email addresses). Written by
+ * the middleware that sees every study write (researcher/events.ts).
+ */
+export const studyChanges = pgTable(
+  "study_changes",
+  {
+    id: bigId().primaryKey().generatedAlwaysAsIdentity(),
+    studyId: integer()
+      .notNull()
+      .references(() => studies.id, { onDelete: "cascade" }),
+    at: timestamptz().notNull().defaultNow(),
+    /** Who; null: a deleted account, or an imported study's (another server's user). */
+    userId: integer().references(() => users.id, { onDelete: "set null" }),
+    via: text().$type<ChangeVia>().notNull(),
+    /** The API key (`key`, `mcp`): which script or assistant. */
+    apiKeyId: integer().references(() => apiKeys.id, { onDelete: "set null" }),
+    what: text().notNull(),
+    details: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+  },
+  (t) => [
+    index("study_changes_study").on(t.studyId, t.at, t.id),
+    check("study_changes_via_check", sql`${t.via} IN ('web', 'key', 'mcp')`),
   ],
 );
 

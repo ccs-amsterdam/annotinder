@@ -13,6 +13,7 @@ import { sessionUser } from "../shared/sessionTokens.js";
 import { CLIENT_HEADER } from "../runtime/session.js";
 import { SESSION_COOKIE, stepUpUntil } from "./login.js";
 import { idParam } from "../shared/request.js";
+import { recordedAddress } from "../shared/clientAddress.js";
 
 // Researcher authentication (docs/api/researcher.md).
 //
@@ -129,7 +130,7 @@ async function authenticate(c: Context, server: Server): Promise<Researcher | nu
   const session = getCookie(c, SESSION_COOKIE);
   if (session && c.req.header(CLIENT_HEADER) === "1") {
     const active = isActivity(c.req.method) && !PRESENCE_PATH.test(c.req.path);
-    const user = await sessionUser(server, session, { active });
+    const user = await sessionUser(server, session, { active, address: recordedAddress(c, server.trustProxy) });
     if (user) {
       // Server admin access needs a login with a second factor (unless AUTH_INSECURE_DISABLE_2FA)
       const adminOff = user.role === "admin" && !user.mfa && !server.insecure.disable2fa;
@@ -179,6 +180,12 @@ async function authenticate(c: Context, server: Server): Promise<Researcher | nu
 async function authenticateCounted(c: Context, server: Server): Promise<Researcher | null> {
   const researcher = await authenticate(c, server);
   if (researcher) await server.rateLimiter?.count("researcher", researcher.userId);
+  // A key's activity per day (shared/keyUsage.ts); through MCP, the MCP call counts once (mcp/index.ts)
+  if (researcher?.via === "key" && researcher.keyId !== undefined)
+    await server.keyUsage.record(researcher.keyId, {
+      write: isActivity(c.req.method),
+      address: recordedAddress(c, server.trustProxy),
+    });
   return researcher;
 }
 

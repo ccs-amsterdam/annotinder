@@ -30,6 +30,7 @@ import {
 } from "../coder.js";
 import { StudyOverviewSchema } from "../overview.js";
 import { PresenceWriteSchema, StudyEventSchema } from "../studyEvents.js";
+import { AccountActivityPageSchema, LogPageQuerySchema, StudyHistorySchema } from "../logs.js";
 import { OAuthApproveSchema, OAuthRedirectSchema, OAuthRequestInfoSchema } from "../oauth.js";
 import {
   ResultsAgreementSchema,
@@ -42,6 +43,7 @@ import {
 import {
   AccountDeletionSchema,
   ApiKeyCreatedSchema,
+  ApiKeyListedSchema,
   ApiKeyResponseSchema,
   StudyKeySchema,
   ApiKeyWriteSchema,
@@ -134,8 +136,20 @@ export const researcherEndpoints = {
     request: z.void(),
     response: EndedSessionsSchema,
   },
-  /** Web session only (403 `not_with_api_key`), as the login sessions. */
-  listApiKeys: { method: "GET", path: "/me/keys", request: z.void(), response: z.array(ApiKeyResponseSchema) },
+  /**
+   * The user's recent account activity: their security log of the last
+   * `ACCOUNT_ACTIVITY_DAYS` days, newest first, in pages. Web session only
+   * (403 `not_with_api_key`), as the login sessions.
+   */
+  listAccountActivity: {
+    method: "GET",
+    path: "/me/activity",
+    request: z.void(),
+    query: LogPageQuerySchema,
+    response: AccountActivityPageSchema,
+  },
+  /** Web session only (403 `not_with_api_key`), as the login sessions. With each key's activity per day. */
+  listApiKeys: { method: "GET", path: "/me/keys", request: z.void(), response: z.array(ApiKeyListedSchema) },
   /** Sensitive (like deleting answers or admin roles): a web session with a recent second factor (step-up, 403 `step_up_required`), never an API key (403 `not_with_api_key`). */
   createApiKey: { method: "POST", path: "/me/keys", request: ApiKeyWriteSchema, response: ApiKeyCreatedSchema },
   /**
@@ -217,6 +231,14 @@ export const researcherEndpoints = {
   putStudyUsers: { method: "PUT", path: "/study/:id/users", request: StudyUsersWriteSchema, response: z.void() },
   /** ADMIN: the active API keys (scripts, AI assistants) of the study's users: they reach this study. Never the keys themselves. */
   listStudyKeys: { method: "GET", path: "/study/:id/keys", request: z.void(), response: z.array(StudyKeySchema) },
+  /** The study's history (who changed what, and how), newest first, in pages. READ; a key needs `studies:read`. */
+  getStudyHistory: {
+    method: "GET",
+    path: "/study/:id/history",
+    request: z.void(),
+    query: LogPageQuerySchema,
+    response: StudyHistorySchema,
+  },
   /** ADMIN: what keys may do in the study, and whether MCP keys may read its data. */
   getStudyKeySettings: {
     method: "GET",

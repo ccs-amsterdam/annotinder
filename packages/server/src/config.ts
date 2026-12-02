@@ -3,6 +3,7 @@ import type { AppOptions } from "./app.js";
 import { parseMfaClaim, type OidcOptions } from "./oidc.js";
 import { TRUST_PROXY, TRUST_PROXY_SOURCE, type TrustProxy } from "./shared/clientAddress.js";
 import type { RateLimits } from "./shared/rateLimit.js";
+import { DEFAULT_RETENTION, type Retention } from "./shared/retention.js";
 import { DEFAULT_LOGIN_LIMITS, type LoginLimits } from "./shared/sessions.js";
 import { DEFAULT_SESSION_CHECK } from "./shared/sessionTokens.js";
 
@@ -40,7 +41,9 @@ import { DEFAULT_SESSION_CHECK } from "./shared/sessionTokens.js";
 // ANNOTINDER_TRUST_PROXY=proxy or cloudflare (what is in front: where client addresses come from);
 // ANNOTINDER_RATE_LIMITS=off (no rate limits; docs/security.md); ANNOTINDER_NEW_SESSIONS_PER_ADDRESS
 // (new coder sessions per address per 10 minutes: default 500, or off); ANNOTINDER_FILES_DIR
-// (where exports are kept; default a temp folder: they are a cache).
+// (where exports are kept; default a temp folder: they are a cache);
+// ANNOTINDER_SECURITY_LOG_DAYS and ANNOTINDER_ADMIN_LOG_DAYS (days the security
+// log and the admin log are kept: default 365 and 730; shared/retention.ts).
 //
 // The "About this server" page (all optional): ANNOTINDER_OPERATOR (who runs
 // the server), ANNOTINDER_HOSTING (where it is hosted), ANNOTINDER_CONTACT
@@ -77,6 +80,8 @@ export interface Config {
   trustProxy: TrustProxy;
   /** What the "About this server" page says (null: not set). */
   info: ServerOperatorInfo;
+  /** How long the logs are kept (the hourly sweep, index.ts). */
+  retention: Retention;
 }
 
 /** Development mode only on this machine: never on a server other people reach. */
@@ -116,6 +121,7 @@ export function readConfig(env: Environment): Config {
     rateLimits: readRateLimits(env),
     trustProxy: readTrustProxy(env),
     info: readInfo(env),
+    retention: readRetention(env),
   };
 }
 
@@ -156,12 +162,23 @@ function insecureFlag(env: Environment, name: string): boolean {
   throw new Error(`${name} must be true or false, not "${env[name]}"`);
 }
 
-/** A number of seconds, or `fallback` when unset. */
-function readSeconds(env: Environment, name: string, fallback: number): number {
+/** A positive whole number of `unit` (seconds, days), or `fallback` when unset. */
+function readPositive(env: Environment, name: string, fallback: number, unit: string): number {
   const value = env[name]?.trim();
   if (!value) return fallback;
-  if (!/^[1-9][0-9]*$/.test(value)) throw new Error(`${name} must be a number of seconds, not "${value}"`);
+  if (!/^[1-9][0-9]*$/.test(value)) throw new Error(`${name} must be a number of ${unit}, not "${value}"`);
   return Number(value);
+}
+
+/** A number of seconds, or `fallback` when unset. */
+const readSeconds = (env: Environment, name: string, fallback: number) => readPositive(env, name, fallback, "seconds");
+
+/** How long the security log and the admin log are kept (docs/security.md "Logs and retention"). */
+function readRetention(env: Environment): Retention {
+  return {
+    securityLogDays: readPositive(env, "ANNOTINDER_SECURITY_LOG_DAYS", DEFAULT_RETENTION.securityLogDays, "days"),
+    adminLogDays: readPositive(env, "ANNOTINDER_ADMIN_LOG_DAYS", DEFAULT_RETENTION.adminLogDays, "days"),
+  };
 }
 
 /**
@@ -298,7 +315,8 @@ export function describeConfig(config: Config): { lines: string[]; warnings: str
     config.clientDir
       ? `client: ${config.clientDir}`
       : "client: not served here (ANNOTINDER_CLIENT_DIR; in development Vite serves it)",
-    `client addresses (rate limits): ${config.rateLimits ? TRUST_PROXY_SOURCE[config.trustProxy] : "not used (ANNOTINDER_RATE_LIMITS=off)"}`,
+    `client addresses (rate limits, logs): ${TRUST_PROXY_SOURCE[config.trustProxy]}${config.rateLimits ? "" : "; no rate limits (ANNOTINDER_RATE_LIMITS=off)"}`,
+    `logs kept: security log ${config.retention.securityLogDays} days, admin log ${config.retention.adminLogDays} days`,
   ];
   if (config.devMode)
     lines.push(

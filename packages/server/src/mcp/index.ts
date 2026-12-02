@@ -6,6 +6,8 @@ import { RELEASE, designJsonSchema } from "@annotinder/contracts";
 import type { Env, Server } from "../context.js";
 import { baseUrl, resourceMetadataUrl } from "../oauth.js";
 import { userForKey } from "../shared/accounts.js";
+import { recordedAddress } from "../shared/clientAddress.js";
+import { isActivity } from "../shared/sessions.js";
 import { registerDeployTools } from "./deployTools.js";
 import { registerWriteTools } from "./writeTools.js";
 import { defaultGuideDir, loadGuide, type GuideDoc } from "./guide.js";
@@ -85,6 +87,10 @@ export function mcpRoutes(server: Server, internal: InternalFetch, guideDir: str
       return c.json({ error, error_description: description }, 401);
     }
 
+    // The call is one request of the key (its activity, shared/keyUsage.ts), a write if it changed
+    // something; the requests inside the server carry its client address (shared/clientAddress.ts)
+    const address = recordedAddress(c, server.trustProxy);
+    let wrote = false;
     const api: ResearcherApi = async <T>(path: string, init: ApiInit = {}) => {
       const request = new Request(new URL(`/api${path}`, c.req.url), {
         method: init.method ?? "GET",
@@ -94,7 +100,9 @@ export function mcpRoutes(server: Server, internal: InternalFetch, guideDir: str
         },
         ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
       });
-      const res = await internal(request, { ...(c.env as Record<string, unknown> | undefined), mcp: true });
+      const env = { ...(c.env as Record<string, unknown> | undefined), mcp: true, address };
+      const res = await internal(request, env);
+      if (res.ok && isActivity(request.method)) wrote = true;
       const body = (await res.json().catch(() => null)) as { error?: unknown; code?: unknown } | null;
       if (!res.ok)
         throw new ApiError(
@@ -119,7 +127,11 @@ export function mcpRoutes(server: Server, internal: InternalFetch, guideDir: str
       enableJsonResponse: true,
     });
     await mcp.connect(transport);
-    return transport.handleRequest(c.req.raw);
+    try {
+      return await transport.handleRequest(c.req.raw);
+    } finally {
+      await server.keyUsage.record(user.keyId, { write: wrote, address });
+    }
   });
 
   return app;

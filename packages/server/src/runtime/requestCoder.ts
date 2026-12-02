@@ -3,6 +3,7 @@ import { getCookie } from "hono/cookie";
 import { own, type SignIn } from "@annotinder/contracts";
 import type { Server } from "../context.js";
 import { SESSION_COOKIE } from "../researcher/login.js";
+import { recordedAddress } from "../shared/clientAddress.js";
 import { deviceDetails } from "../shared/devices.js";
 import { HttpError } from "../shared/http.js";
 import { crowdSignInAllowed } from "../shared/limits.js";
@@ -75,7 +76,8 @@ function loginOf(server: Server, c: Context): (() => Promise<{ email: string } |
 export function loginReader(server: Server, c: Context): (() => Promise<SessionUser | null>) | undefined {
   const cookie = getCookie(c, SESSION_COOKIE);
   if (!cookie) return undefined;
-  return () => sessionUser(server, cookie, { active: isActivity(c.req.method) });
+  const address = recordedAddress(c, server.trustProxy);
+  return () => sessionUser(server, cookie, { active: isActivity(c.req.method), address });
 }
 
 /**

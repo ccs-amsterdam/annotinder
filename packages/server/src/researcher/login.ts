@@ -17,6 +17,7 @@ import { sessionUser } from "../shared/sessionTokens.js";
 import { isSecure } from "../shared/cookies.js";
 import { deviceDescription } from "../shared/devices.js";
 import { securityLog } from "../shared/securityLog.js";
+import { recordedAddress } from "../shared/clientAddress.js";
 import { CLIENT_HEADER } from "../runtime/session.js";
 
 // Researcher login (oidc.ts): `/api/auth/login` sends the browser to the
@@ -212,6 +213,7 @@ export function login(server: Server): Hono<Env> {
     };
     // An address the provider didn't confirm: refused, unless AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION
     if (!result.emailVerified && !server.insecure.disableEmailVerification) return refuse("email_unverified");
+    const address = recordedAddress(c, server.trustProxy);
 
     if (state.linkUserId !== undefined) {
       // Account linking: this identity joins the user who was logged in. Not
@@ -223,25 +225,32 @@ export function login(server: Server): Hono<Env> {
         .where(and(eq(identities.iss, result.iss), eq(identities.sub, result.sub)));
       if (owner || (await hasIdentityAt(state.linkUserId, result.iss))) return refuse("link_failed");
       await server.db.insert(identities).values({ iss: result.iss, sub: result.sub, userId: state.linkUserId });
-      await securityLog(server.db, state.linkUserId, "identity_linked", { issuer: result.iss });
+      await securityLog(server.db, state.linkUserId, "identity_linked", { issuer: result.iss }, address);
     }
     const user = await loginUser(server.db, result, server.admins);
     if ((await server.db.$count(users, and(eq(users.id, user.id), isNotNull(users.blockedAt)))) > 0)
       return refuse("blocked");
     const login = { mfa: result.mfa, authTime: result.authTime, issuer: result.iss };
-    await securityLog(server.db, user.id, "login", {
-      issuer: result.iss,
-      mfa: result.mfa,
-      ...(result.emailVerified ? {} : { emailVerified: false }),
-      ...(state.stepUp ? { stepUp: true } : {}),
-    });
+    const device = deviceDescription(c.req.header("user-agent"));
+    await securityLog(
+      server.db,
+      user.id,
+      "login",
+      {
+        issuer: result.iss,
+        mfa: result.mfa,
+        ...(result.emailVerified ? {} : { emailVerified: false }),
+        ...(state.stepUp ? { stepUp: true } : {}),
+        ...(device ? { device } : {}),
+      },
+      address,
+    );
     // The session this login replaces ends now, not when it expires
     const replaced = getCookie(c, SESSION_COOKIE);
     const ended = [replaced ? await deleteSession(server.db, replaced) : null];
     ended.push(...(await deleteExpiredSessions(server.db, server.loginLimits)));
     void tokens.revoke(ended);
-    const device = deviceDescription(c.req.header("user-agent"));
-    const key = await createSession(server.db, user.id, { ...login, device }, tokens.seal(result));
+    const key = await createSession(server.db, user.id, { ...login, device, address }, tokens.seal(result));
     setSessionCookie(c, key, server.loginLimits.sessionMax);
     // A step-up login must bring a recent second factor (checked here, whatever the provider did with max_age)
     if (state.stepUp && !stepUpUntil({ ...login, stepUpAt: null }, server.loginLimits, requireMfa))

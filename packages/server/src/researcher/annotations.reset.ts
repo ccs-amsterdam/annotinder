@@ -9,6 +9,8 @@ import { annotationValues as a, deployments } from "../db/schema/index.js";
 import { parseJson } from "../shared/request.js";
 import { removeResultsExports } from "../shared/resultsExport.js";
 import { securityLog } from "../shared/securityLog.js";
+import { recordedAddress } from "../shared/clientAddress.js";
+import { noteChange } from "../shared/studyChanges.js";
 
 // Reset: retire the live values of these variables (e.g. a loop's
 // questions), so the units are coded again. Nothing is deleted.
@@ -24,7 +26,9 @@ export function annotationsReset(server: Server): Hono<Env> {
       const body = await parseJson(c, ResetAnnotationsSchema);
       const studyId = c.get("studyId");
       const retired = await db.transaction((tx) => retireAnnotations(tx, studyId, body));
-      await securityLog(db, c.get("researcher").userId, "answers_reset", { studyId, retired });
+      const address = recordedAddress(c, server.trustProxy);
+      await securityLog(db, c.get("researcher").userId, "answers_reset", { studyId, retired }, address);
+      noteChange(c, "answers_reset", { answers: retired, variables: body.variables.length });
       await server.deployments.bumpRevision(studyId);
       // A results export made before shows the reset answers as live
       await removeResultsExports(server.files, studyId);

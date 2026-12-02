@@ -35,6 +35,7 @@ import {
   links,
   roles,
   studies,
+  studyChanges,
   transfers,
   unitCodings,
   unitDraft,
@@ -78,6 +79,7 @@ const EXPORTED: { table: PgTable; coders?: true }[] = [
   { table: designVersions },
   { table: deployments },
   { table: deploymentVersions },
+  { table: studyChanges },
   { table: links },
   { table: unitFieldNames },
   { table: unitValues },
@@ -293,8 +295,9 @@ export async function exportStudy(
             // AI access to the data: an import starts without it (the keys' scopes go along)
             if (table === studies) row.owner_id = row.ai_results_consent_at = row.ai_results_consent_by = null;
             if (!signInRequired && table === coderSessions) row.email = null;
-            // Who deployed: this server's users and keys (how stays)
+            // Who deployed or changed what: this server's users and keys (how stays)
             if (table === deploymentVersions) row.deployed_by = row.api_key_id = null;
+            if (table === studyChanges) row.user_id = row.api_key_id = null;
             await file.write(JSON.stringify({ table: nameOf(table), row }));
           }
         }

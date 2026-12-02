@@ -18,6 +18,7 @@ import { HttpError } from "../shared/http.js";
 import { removeResultsExports } from "../shared/resultsExport.js";
 import { createCoders, listCoders, unassignedUnits, updateCoder } from "../shared/studyCoders.js";
 import { idParam, parseJson, parseQuery } from "../shared/request.js";
+import { noteChange } from "../shared/studyChanges.js";
 
 /**
  * Whether the request may see coders' personal data (their names, email
@@ -65,6 +66,7 @@ export function coders(server: Server): Hono<Env> {
       const body = await parseJson(c, CodersCreateSchema);
       const studyId = c.get("studyId");
       const ids = await db.transaction((tx) => createCoders(tx, studyId, body));
+      noteChange(c, "coders_added", { count: ids.length });
       const made = new Map(
         (await listCoders(db, studyId, { ids, details: maySeeCoderDetails(c) })).map((m) => [m.coder, m]),
       );
@@ -97,6 +99,9 @@ export function coders(server: Server): Hono<Env> {
       const body = await parseJson(c, DeleteCodersSchema);
       const studyId = c.get("studyId");
       const result = await deleteCoders(db, studyId, body, c.get("researcher").email);
+      // By their random ids only (never names or addresses)
+      const deleted = { count: result.coders.length, sessions: result.sessionIds.length, answers: result.answers };
+      noteChange(c, "coders_deleted", { ...deleted, coders: result.coders });
       // A results export made before holds their answers: its download link stops working
       await removeResultsExports(server.files, studyId);
       // A deleted coder's units left the deployed coder set: the runtimes read it again

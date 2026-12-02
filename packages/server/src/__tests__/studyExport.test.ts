@@ -223,7 +223,7 @@ describe("study exports", { timeout: 60_000 }, () => {
   it("an export from an earlier migration is migrated on import", async () => {
     const { manifest, rows } = unpacked(await exported(await exampleStudy()));
     // As if exported before coders had names and pseudonyms (0002): the migrations after it run on its rows
-    expect((manifest.migration as { idx: number }).idx).toBe(7);
+    expect((manifest.migration as { idx: number }).idx).toBe(8);
     const older = rows.map(({ table, row }, i) => {
       // Before keys had limits in a study (0007)
       if (table === "studies") {
@@ -231,6 +231,8 @@ describe("study exports", { timeout: 60_000 }, () => {
         void [key_scopes, ai_results_consent_at, ai_results_consent_by];
         return { table, row: rest };
       }
+      // Before the study had a history (0008)
+      if (table === "study_changes") return null;
       // Before who deployed was recorded (0005)
       if (table === "deployment_versions") {
         const { deployed_by, deployed_via, api_key_id, ...rest } = row;
@@ -243,11 +245,12 @@ describe("study exports", { timeout: 60_000 }, () => {
       void [pseudonym, participant_id, email_verified_at];
       return { table, row: { ...rest, id: i + 1, coder: name } };
     });
-    const sessions = older.filter((r) => r.table === "coder_sessions");
+    const kept = older.filter((r) => r !== null);
+    const sessions = kept.filter((r) => r.table === "coder_sessions");
     const names = new Map(rows.filter((r) => r.table === "coders").map((r) => [r.row.coder, r.row.name]));
     for (const s of sessions) s.row = { ...s.row, coder: names.get(s.row.coder) };
     const migration = { idx: 2, tag: "0002_session_login_details" };
-    const res = await imported(packed({ ...manifest, migration }, older));
+    const res = await imported(packed({ ...manifest, migration }, kept));
     expect(res.status, await res.clone().text()).toBe(201);
     // Their ids were their names; now those are their names too, and they have pseudonyms
     const { id } = StudyResponseSchema.parse(await res.json());
@@ -497,7 +500,9 @@ describe("study exports", { timeout: 60_000 }, () => {
     const exportStarted = Date.now();
     const again = unpacked(await exported(copy));
     const exportTook = Date.now() - exportStarted;
-    expect(again.rows.length).toBe(rows.length + added.length);
+    // And the import's own entry in the study's history
+    expect(again.rows.length).toBe(rows.length + added.length + 1);
+    expect(rowsOf(again.rows, "study_changes").map((r) => r.what)).toContain("study_imported");
     expect(rowsOf(again.rows, "unit_draft").length).toBe(rowsOf(rows, "unit_draft").length + UNITS);
     // Linear in the rows: seconds, where a quadratic import took most of a minute at this size. Timed only
     // when asked (ANNOTINDER_TIMING_TESTS=1): a loaded machine or CI runner would fail it for no reason.

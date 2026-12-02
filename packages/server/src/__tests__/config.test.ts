@@ -197,6 +197,19 @@ describe("the server's settings", () => {
     expect(readConfig({ ANNOTINDER_NEW_SESSIONS_PER_ADDRESS: "off" }).rateLimits).toEqual({ newSessions: Infinity });
     expect(readConfig({ ANNOTINDER_RATE_LIMITS: "off" }).rateLimits).toBeUndefined();
   });
+
+  it("how long the logs are kept: a year and two by default, a number of days, nothing else", () => {
+    expect(readConfig({}).retention).toEqual({ securityLogDays: 365, adminLogDays: 730 });
+    expect(readConfig({ ANNOTINDER_SECURITY_LOG_DAYS: "180", ANNOTINDER_ADMIN_LOG_DAYS: " 1000 " }).retention).toEqual({
+      securityLogDays: 180,
+      adminLogDays: 1000,
+    });
+    for (const value of ["0", "-5", "1.5", "a year"])
+      expect(() => readConfig({ ANNOTINDER_SECURITY_LOG_DAYS: value })).toThrow(
+        `ANNOTINDER_SECURITY_LOG_DAYS must be a number of days, not "${value}"`,
+      );
+    expect(() => readConfig({ ANNOTINDER_ADMIN_LOG_DAYS: "forever" })).toThrow("ANNOTINDER_ADMIN_LOG_DAYS");
+  });
 });
 
 describe("a server on Postgres, outside development mode", () => {
@@ -241,7 +254,8 @@ describe("what the server says of its settings at start-up", () => {
       "researcher login: https://auth.example.org/realms/idp (second factor: amr:mfa), callback https://annotinder.example.org/api/auth/callback",
       "admins: a@vu.nl",
       "client: not served here (ANNOTINDER_CLIENT_DIR; in development Vite serves it)",
-      "client addresses (rate limits): the last entry of X-Forwarded-For (one proxy in front)",
+      "client addresses (rate limits, logs): the last entry of X-Forwarded-For (one proxy in front)",
+      "logs kept: security log 365 days, admin log 730 days",
     ]);
     expect(warnings).toEqual([]);
     expect(JSON.stringify({ lines, warnings })).not.toContain("client-secret");
@@ -257,7 +271,9 @@ describe("what the server says of its settings at start-up", () => {
     });
     const { lines, warnings } = describeConfig(weaker);
     expect(lines).toContain("researcher login: not configured (OIDC_HOST)");
-    expect(lines).toContain("client addresses (rate limits): not used (ANNOTINDER_RATE_LIMITS=off)");
+    expect(lines).toContain(
+      "client addresses (rate limits, logs): the connection (no proxy in front); no rate limits (ANNOTINDER_RATE_LIMITS=off)",
+    );
     expect(lines).toContain(
       "development mode (AUTH_DEV_MODE=1): development auth headers accepted, listening on localhost only",
     );

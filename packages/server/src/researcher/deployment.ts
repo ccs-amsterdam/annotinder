@@ -1,5 +1,5 @@
-import { Hono } from "hono";
-import { DeploymentWriteSchema, deployIssuesText } from "@annotinder/contracts";
+import { Hono, type Context } from "hono";
+import { DeploymentWriteSchema, deployIssuesText, type DeploymentResponse } from "@annotinder/contracts";
 import type { Server, Env } from "../context.js";
 import { lockUnits } from "../db/locks.js";
 import { requireStudyUser } from "./auth.js";
@@ -8,6 +8,7 @@ import { confirms, planDeployment, publicPlan } from "../shared/deployPlan.js";
 import { HttpError } from "../shared/http.js";
 import { syncLinks } from "../shared/links.js";
 import { parseJson } from "../shared/request.js";
+import { noteChange } from "../shared/studyChanges.js";
 
 export function deployment(server: Server): Hono<Env> {
   const { db } = server;
@@ -34,6 +35,7 @@ export function deployment(server: Server): Hono<Env> {
     const body = await parseJson(c, DeploymentWriteSchema);
     const studyId = c.get("studyId");
     const researcher = c.get("researcher");
+    const before = await getDeployment(db, studyId);
     const result = await db.transaction(async (tx) => {
       // Planned and deployed with the units as they are: no upload in between
       await lockUnits(tx, studyId, "write");
@@ -71,8 +73,17 @@ export function deployment(server: Server): Hono<Env> {
       return { ...deployment, links: await syncLinks(tx, studyId), ...(warnings.length > 0 ? { warnings } : {}) };
     });
     await server.deployments.bumpRevision(studyId);
+    noteDeployment(c, before, result);
     return c.json(result);
   });
 
   return app;
+}
+
+/** What a deploy did, for the study's history: a new version, a pause, a resume, or other settings. */
+function noteDeployment(c: Context<Env>, before: DeploymentResponse | null, after: DeploymentResponse): void {
+  const details = { version: after.version, designVersionId: after.designVersionId };
+  if (!before || before.version !== after.version) noteChange(c, "deployed", details);
+  else if (before.active !== after.active) noteChange(c, after.active ? "resumed" : "paused", details);
+  else noteChange(c, "deployment_changed", details);
 }

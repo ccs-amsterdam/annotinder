@@ -12,8 +12,18 @@ import { IdSchema } from "./common.js";
  * - `links`: the coder links
  * - `deployment`: what is deployed, live or paused
  * - `results`: answers, coder sessions and their progress
+ * - `history`: the study's history (who changed what)
  */
-export const STUDY_TOPICS = ["study", "design", "units", "coders", "links", "deployment", "results"] as const;
+export const STUDY_TOPICS = [
+  "study",
+  "design",
+  "units",
+  "coders",
+  "links",
+  "deployment",
+  "results",
+  "history",
+] as const;
 export const StudyTopicSchema = z.enum(STUDY_TOPICS);
 export type StudyTopic = z.infer<typeof StudyTopicSchema>;
 

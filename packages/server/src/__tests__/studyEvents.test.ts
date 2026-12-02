@@ -64,7 +64,7 @@ describe("the study event bus", () => {
     // Presence has its own event
     expect(changedTopics("/presence")).toEqual([]);
     // Unknown: everything
-    expect(changedTopics("/something-new")).toHaveLength(7);
+    expect(changedTopics("/something-new")).toHaveLength(8);
   });
 });
 
@@ -110,7 +110,8 @@ describe("GET /study/:studyId/events", () => {
     await app.request(`/api/study/${id}`, { headers: dev });
     expect((await rename(id, "Mine 2")).status).toBe(200);
     expect(await stream.until((t) => events(t).length > 0)).toBe(true);
-    expect(events(stream.text)).toEqual([{ type: "changed", what: ["study"], by: { via: "web" } }]);
+    // Renaming is in the study's history too
+    expect(events(stream.text)).toEqual([{ type: "changed", what: ["study", "history"], by: { via: "web" } }]);
     // A refused write changes nothing
     expect((await app.request(`/api/study/${id}/design/999`, { method: "DELETE", headers: dev })).status).toBe(404);
     await app.request(`/api/study/${id}/links/1/revoke`, { method: "POST", headers: dev });

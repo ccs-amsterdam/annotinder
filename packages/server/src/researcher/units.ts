@@ -27,6 +27,7 @@ import {
   unitCount,
 } from "../shared/units.js";
 import { parseJson } from "../shared/request.js";
+import { noteChange } from "../shared/studyChanges.js";
 
 /**
  * The unit fields after an upload: the declared ones and the columns it
@@ -135,6 +136,7 @@ export function units(server: Server): Hono<Env> {
       const byId = new Map(rows.map((r) => [r.id, r]));
       return units.map((u) => toUnitResponse(byId.get(ids.get(u.externalId)!)!));
     });
+    noteChange(c, "units_uploaded", { units: units.length, replaced: existing.size });
     return c.json(created, 201);
   });
 

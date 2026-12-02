@@ -10,6 +10,8 @@ import { userForEmail } from "../shared/accounts.js";
 import { firstDuplicate } from "../shared/lists.js";
 import { parseJson } from "../shared/request.js";
 import { securityLog } from "../shared/securityLog.js";
+import { recordedAddress } from "../shared/clientAddress.js";
+import { noteChange, noteNoChange } from "../shared/studyChanges.js";
 
 // A study's users: roles in the study given to users (docs/accounts.md). An
 // email address without a user becomes an invitation (a shadow user), which
@@ -74,6 +76,7 @@ export function studyUsers(server: Server): Hono<Env> {
 
     const studyId = c.get("studyId");
     const researcher = c.get("researcher");
+    const address = recordedAddress(c, server.trustProxy);
     await db.transaction(async (tx) => {
       const before = await rolesOf(tx, studyId);
       const wanted = new Map<number, Role>();
@@ -122,11 +125,21 @@ export function studyUsers(server: Server): Hono<Env> {
         .map(([id, email]) => ({ email, from: roleBefore.get(id) ?? null, to: wanted.get(id) ?? null }))
         .filter((change) => change.from !== change.to);
       if (changes.length + restored.length > 0)
-        await securityLog(tx, researcher.userId, "study_users_changed", {
-          studyId,
-          changes,
-          ...(restored.length > 0 ? { restored: restored.map((id) => emailOf.get(id)) } : {}),
-        });
+        await securityLog(
+          tx,
+          researcher.userId,
+          "study_users_changed",
+          {
+            studyId,
+            changes,
+            ...(restored.length > 0 ? { restored: restored.map((id) => emailOf.get(id)) } : {}),
+          },
+          address,
+        );
+      // The history counts who changed, never names them
+      if (changes.length + restored.length > 0)
+        noteChange(c, "team_changed", { changed: changes.length, restored: restored.length });
+      else noteNoChange(c);
     });
     return c.body(null, 204);
   });

@@ -5,6 +5,8 @@ import { checkNewStudy } from "./study.js";
 import { toStudyResponse } from "../shared/studies.js";
 import { exportStudy, importStudy } from "../shared/studyExport.js";
 import { securityLog } from "../shared/securityLog.js";
+import { recordedAddress } from "../shared/clientAddress.js";
+import { noteChange } from "../shared/studyChanges.js";
 
 // Study exports (shared/studyExport.ts): the whole study, coders and answers
 // included, to restore it or move it to another server. Exporting is the
@@ -27,13 +29,15 @@ export function studyExports(server: Server): Hono<Env> {
         coders: c.req.query("coders") !== "false",
       }),
     );
+    noteChange(c, "study_imported", { coders: c.req.query("coders") !== "false" }, study.id);
     return c.json(toStudyResponse(study), 201);
   });
 
   app.get("/study/:studyId/export", requireStudyUser(server, "ADMIN"), requireSensitive(server), async (c) => {
     const studyId = c.get("studyId");
     const { name, bytes } = await exportStudy(db, studyId);
-    await securityLog(db, c.get("researcher").userId, "study_exported", { studyId });
+    const address = recordedAddress(c, server.trustProxy);
+    await securityLog(db, c.get("researcher").userId, "study_exported", { studyId }, address);
     const file = `${name.replace(/[^\w-]+/g, "_") || "study"}_${new Date().toISOString().slice(0, 10)}.annotinder.gz`;
     return c.body(new Uint8Array(bytes), 200, {
       "content-type": "application/gzip",
