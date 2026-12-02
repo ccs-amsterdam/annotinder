@@ -1,14 +1,19 @@
 import { useMemo } from "react";
 import {
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
   type InvalidateQueryFilters,
   type QueryClient,
+  type UseInfiniteQueryResult,
+  type InfiniteData,
   type UseMutationResult,
   type UseQueryResult,
 } from "@tanstack/react-query";
 import type {
+  AccountActivityPage,
+  StudyHistory,
   CoderUnits,
   ResultsAgreement,
   ResultsAnswers,
@@ -63,6 +68,8 @@ import { coderNames, type CoderNames } from "./coderNames";
 
 const keys = {
   loginSessions: ["admin", "me", "sessions"] as const,
+  accountActivity: ["admin", "me", "activity"] as const,
+  history: (studyId?: number) => ["admin", "study", studyId ?? "current", "history"] as const,
   studies: ["admin", "studies"] as const,
   examples: ["admin", "examples"] as const,
   study: (id?: number) => ["admin", "study", id ?? "current"] as const,
@@ -122,6 +129,7 @@ function topicQueries(studyId: number | undefined): Record<StudyTopic, Invalidat
       { queryKey: keys.links(studyId) },
       { queryKey: [...study, "results"], refetchType: "none" },
     ],
+    history: [{ queryKey: keys.history(studyId) }],
   };
 }
 
@@ -715,6 +723,33 @@ export function useLoginSessionsQuery(client: ResearcherApi): UseQueryResult<Log
   return useQuery({ queryKey: keys.loginSessions, queryFn: () => client.listLoginSessions() });
 }
 
+/** How many entries a page of account activity or a study's history has. */
+const LOG_PAGE = 20;
+
+/** The user's recent account activity, a page at a time (newest first). */
+export function useAccountActivityQuery(
+  client: ResearcherApi,
+): UseInfiniteQueryResult<InfiniteData<AccountActivityPage, number | undefined>> {
+  return useInfiniteQuery({
+    queryKey: keys.accountActivity,
+    queryFn: ({ pageParam }) => client.listAccountActivity({ before: pageParam, limit: LOG_PAGE }),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (page) => page.next,
+  });
+}
+
+/** The study's history, a page at a time (newest first). */
+export function useStudyHistoryQuery(
+  client: ResearcherApi,
+): UseInfiniteQueryResult<InfiniteData<StudyHistory, number | undefined>> {
+  return useInfiniteQuery({
+    queryKey: keys.history(client.studyId),
+    queryFn: ({ pageParam }) => client.getStudyHistory({ before: pageParam, limit: LOG_PAGE }),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (page) => page.next,
+  });
+}
+
 /** Ends one of the user's other sessions (`id`), or all of them (`"others"`). */
 export function useEndLoginSessionsMutation(
   client: ResearcherApi,
@@ -722,6 +757,10 @@ export function useEndLoginSessionsMutation(
   const queryClient = useQueryClient();
   return useMutation<unknown, Error, number | "others">({
     mutationFn: (which) => (which === "others" ? client.endOtherLoginSessions() : client.endLoginSession(which)),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.loginSessions }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.loginSessions }),
+        queryClient.invalidateQueries({ queryKey: keys.accountActivity }),
+      ]),
   });
 }

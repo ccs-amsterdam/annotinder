@@ -1,5 +1,9 @@
 import {
   researcherEndpoints,
+  type AccountActivityPage,
+  type ApiKeyListed,
+  type LogPageQuery,
+  type StudyHistory,
   type StudyWrite,
   type LogoutResponse,
   type ExampleSummary,
@@ -144,7 +148,10 @@ export interface ResearcherApi {
   endLoginSession(id: number): Promise<void>;
   /** Ends all the user's sessions but this one; returns how many. */
   endOtherLoginSessions(): Promise<number>;
-  listApiKeys(): Promise<ApiKeyResponse[]>;
+  /** The user's recent account activity (their security log), newest first; `before`: older than that entry. */
+  listAccountActivity(query?: LogPageQuery): Promise<AccountActivityPage>;
+  /** The user's keys, with their activity of the last days. */
+  listApiKeys(): Promise<ApiKeyListed[]>;
   /** A new API key: `key` is returned only this once. Sensitive. */
   createApiKey(body: ApiKeyWrite): Promise<ApiKeyCreated>;
   /** A key's scopes and studies; giving an API key more is sensitive, an MCP key only loses them. */
@@ -180,6 +187,8 @@ export interface ResearcherApi {
   putStudyUsers(id: number, users: StudyUser[]): Promise<void>;
   /** ADMIN: the active keys that reach the study (scripts, AI applications). */
   listStudyKeys(id: number): Promise<StudyKey[]>;
+  /** The study's history: who changed what, newest first; `before`: older than that entry. */
+  getStudyHistory(query?: LogPageQuery): Promise<StudyHistory>;
   /** ADMIN: what keys may do in the study, and whether MCP keys may read its data. */
   getStudyKeySettings(id: number): Promise<StudyKeySettings>;
   putStudyKeySettings(id: number, body: StudyKeySettingsWrite): Promise<StudyKeySettings>;
@@ -300,6 +309,14 @@ export interface HttpResearcherApiConfig {
 }
 
 /** Talks to a real server implementing the `@annotinder/contracts` admin endpoints over HTTP. */
+/** A page's query string (`before`, `limit`); "" without either. */
+function pageQuery({ before, limit }: LogPageQuery): string {
+  const params = new URLSearchParams();
+  if (before !== undefined) params.set("before", String(before));
+  if (limit !== undefined) params.set("limit", String(limit));
+  return params.size > 0 ? `?${params}` : "";
+}
+
 export class HttpResearcherApi implements ResearcherApi {
   constructor(
     private config: HttpResearcherApiConfig,
@@ -441,7 +458,11 @@ export class HttpResearcherApi implements ResearcherApi {
     return ended;
   }
 
-  async listApiKeys(): Promise<ApiKeyResponse[]> {
+  async listAccountActivity(query: LogPageQuery = {}): Promise<AccountActivityPage> {
+    return this.request(`${researcherEndpoints.listAccountActivity.path}${pageQuery(query)}`);
+  }
+
+  async listApiKeys(): Promise<ApiKeyListed[]> {
     return this.request(researcherEndpoints.listApiKeys.path);
   }
 
@@ -615,6 +636,11 @@ export class HttpResearcherApi implements ResearcherApi {
 
   async listStudyKeys(id: number): Promise<StudyKey[]> {
     return this.request(researcherEndpoints.listStudyKeys.path.replace(":id", String(id)));
+  }
+
+  async getStudyHistory(query: LogPageQuery = {}): Promise<StudyHistory> {
+    const path = researcherEndpoints.getStudyHistory.path.replace(":id", String(this.requireStudyId()));
+    return this.request(`${path}${pageQuery(query)}`);
   }
 
   async getStudyKeySettings(id: number): Promise<StudyKeySettings> {

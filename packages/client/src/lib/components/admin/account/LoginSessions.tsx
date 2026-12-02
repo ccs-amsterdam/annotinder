@@ -66,7 +66,8 @@ function SessionRow({ session, onEnd, ending }: { session: LoginSession; onEnd: 
           <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold">This browser</span>
         )}
         <span className="block text-muted-foreground">
-          logged in {formatWhen(session.created)} · last active {formatWhen(session.lastActive)}
+          logged in {formatWhen(session.created)}
+          {session.address && ` from ${session.address}`} · last active {formatWhen(session.lastActive)}
           {session.mfa && " · with second factor"}
         </span>
       </span>

@@ -3,6 +3,7 @@ import { ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { HelpButton } from "../../../help/HelpButton";
+import { AccountActivity } from "./AccountActivity";
 import { ApiKeysSection } from "./ApiKeysSection";
 import { LoginSessions } from "./LoginSessions";
 import { TwoFactorNote } from "./TwoFactorNote";
@@ -10,8 +11,9 @@ import { lacksSecondFactor, logIn } from "./login";
 
 /**
  * Sessions and API keys (`/research/sessions`, from the account menu): the
- * browsers the user is logged in on and their API keys, on one page, as the
- * lab's Authentication standard asks (docs/security.md "The sessions page").
+ * browsers the user is logged in on, their API keys and their recent
+ * account activity, on one page, as the lab's Authentication standard asks
+ * (docs/security.md "The sessions page").
  */
 export function SessionsPage({
   client,
@@ -38,6 +40,7 @@ export function SessionsPage({
       </div>
       <LoginSessions client={client} accountUrl={me?.accountUrl ?? null} />
       <ApiKeysSection client={client} secondFactorNote={secondFactorNote} />
+      <AccountActivity client={client} />
     </div>
   );
 }

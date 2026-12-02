@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { LoginSession, MeResponse } from "@annotinder/contracts";
+import type { AccountActivity, LoginSession, MeResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { SessionsPage } from "./SessionsPage";
 
@@ -33,8 +33,23 @@ const session = (id: number, changes: Partial<LoginSession> = {}): LoginSession 
   lastActive: new Date(),
   current: false,
   mfa: false,
+  address: null,
   ...changes,
 });
+
+const ACTIVITY: AccountActivity[] = [
+  { id: 3, at: new Date(), event: "study_exported", address: "145.1.2.3", device: null, details: { study: "Pilot X" } },
+  { id: 2, at: new Date(), event: "api_key_created", address: "145.1.2.3", device: null, details: { key: "laptop R" } },
+  {
+    id: 1,
+    at: new Date(),
+    event: "login",
+    address: "145.1.2.3",
+    device: "Firefox on Linux",
+    details: { provider: "login.uni.nl", mfa: true },
+  },
+  { id: 0, at: new Date(), event: "something_new", address: null, device: null, details: {} },
+];
 
 function renderPage(sessions: LoginSession[], { used = true } = {}) {
   let live = sessions;
@@ -50,6 +65,7 @@ function renderPage(sessions: LoginSession[], { used = true } = {}) {
     }),
     listApiKeys: async () => [],
     listStudies: async () => [],
+    listAccountActivity: vi.fn(async () => ({ events: ACTIVITY })),
   };
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -93,6 +109,21 @@ describe("the sessions page", () => {
     await waitFor(() => expect(sessions.getAllByRole("listitem")).toHaveLength(1));
     expect(client.endOtherLoginSessions).toHaveBeenCalled();
     expect(screen.getByText("This browser")).toBeTruthy();
+  });
+
+  it("shows where each session logged in from", async () => {
+    renderPage([session(1, { current: true, address: "145.1.2.3" })]);
+    expect(await screen.findByText(/logged in .* from 145\.1\.2\.3/)).toBeTruthy();
+  });
+
+  it("lists the recent account activity in plain words", async () => {
+    renderPage([session(1, { current: true })]);
+    const activity = within(await screen.findByRole("region", { name: "Recent account activity" }));
+    expect(await activity.findByText("Logged in · Firefox on Linux · with second factor · 145.1.2.3")).toBeTruthy();
+    expect(activity.getByText("API key 'laptop R' made · 145.1.2.3")).toBeTruthy();
+    expect(activity.getByText("Study 'Pilot X' exported · 145.1.2.3")).toBeTruthy();
+    // An event this client doesn't know: by its name
+    expect(activity.getByText("Something new")).toBeTruthy();
   });
 
   it("shows the API keys; making them needs a second factor", async () => {

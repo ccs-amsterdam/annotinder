@@ -1,13 +1,17 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { ApiKeyEdit, ApiKeyResponse, ApiKeyWrite } from "@annotinder/contracts";
+import type { ApiKeyEdit, ApiKeyListed, ApiKeyWrite } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { ApiKeysSection } from "./ApiKeysSection";
 
 afterEach(cleanup);
 
-const MCP_KEY: ApiKeyResponse = {
+/** The last 7 days, oldest first: requests per day. */
+const usage = (requests: number[]) =>
+  requests.map((n, i) => ({ day: `2026-11-2${i}`, requests: n, writes: Math.floor(n / 10) }));
+
+const MCP_KEY: ApiKeyListed = {
   id: 1,
   label: "Claude",
   prefix: "atk_abcdef",
@@ -18,8 +22,19 @@ const MCP_KEY: ApiKeyResponse = {
   created: new Date(),
   lastUsed: null,
   revokedAt: null,
+  usage: usage([0, 0, 0, 0, 0, 0, 0]),
+  lastAddress: null,
 };
-const API_KEY: ApiKeyResponse = { ...MCP_KEY, id: 2, label: "R scripts", client: null, studies: [7] };
+const API_KEY: ApiKeyListed = {
+  ...MCP_KEY,
+  id: 2,
+  label: "R scripts",
+  client: null,
+  studies: [7],
+  lastUsed: new Date(),
+  usage: usage([0, 1000, 0, 200, 0, 30, 10]),
+  lastAddress: "145.1.2.3",
+};
 
 function fakeClient() {
   const createApiKey = vi.fn(async (body: ApiKeyWrite) => ({
@@ -48,6 +63,16 @@ const box = (label: string, scope: HTMLElement = document.body) =>
   within(scope).getByText(label).closest("label")!.querySelector("input")!;
 
 describe("the API keys on the Sessions and API keys page", () => {
+  it("shows each key's activity of the last 7 days, and where it was last used from", async () => {
+    const { client } = fakeClient();
+    render(<ApiKeysSection client={client} secondFactorNote={null} />);
+    const rKey = within((await screen.findByText("R scripts")).closest("li")!);
+    expect(rKey.getByText(/Used on 4 of the last 7 days · 1,240 requests, 124 writes/)).toBeTruthy();
+    expect(rKey.getByText(/from 145\.1\.2\.3/)).toBeTruthy();
+    const mcpKey = within(screen.getAllByRole("listitem")[0]!);
+    expect(mcpKey.getByText(/Not used in the last 7 days/)).toBeTruthy();
+  });
+
   it("makes a key with the chosen scopes, studies and expiry, and shows it once", async () => {
     const { client, createApiKey } = fakeClient();
     render(<ApiKeysSection client={client} secondFactorNote={null} />);
@@ -93,7 +118,8 @@ describe("the API keys on the Sessions and API keys page", () => {
     expect(screen.getByText(/Read studies, Edit studies · API key/)).toBeTruthy();
     expect(screen.getByText("In all studies")).toBeTruthy();
     expect(await screen.findByText("In Pilot")).toBeTruthy();
-    expect(screen.getAllByText(/expires .* · last used never/)).toHaveLength(2);
+    expect(screen.getAllByText(/expires .* · last used never/)).toHaveLength(1);
+    expect(screen.getAllByText(/expires .* · last used .* from 145\.1\.2\.3/)).toHaveLength(1);
   });
 
   it("edits an API key's scopes and studies", async () => {

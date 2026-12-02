@@ -16,6 +16,7 @@ import { ActivityChart } from "./ActivityChart";
 import { TeamSettings } from "./TeamSettings";
 import { KeySettings } from "./KeySettings";
 import { ExampleNotice } from "./ExampleNotice";
+import { StudyHistory } from "./StudyHistory";
 
 type OverviewTarget = "Units" | "Links" | "Coders" | "Results";
 
@@ -29,8 +30,9 @@ interface StudyOverviewProps {
 /**
  * The study's front page (docs/client.md §7), kept simple: whether it's
  * live (and which design versions are live and in draft), the study in a
- * few facts (who codes, units, coded, last activity, links), and the
- * answers per day. The study's settings are on their own page (`StudySettingsPage`).
+ * few facts (who codes, units, coded, last activity, links), the answers
+ * per day, and its history (who changed what). The study's settings are on
+ * their own page (`StudySettingsPage`).
  */
 export function StudyOverview({ client, onNavigate, onOpenDesign }: StudyOverviewProps) {
   const overviewQuery = useOverviewQuery(client);
@@ -120,6 +122,10 @@ export function StudyOverview({ client, onNavigate, onOpenDesign }: StudyOvervie
 
       <Card title="Activity" subtitle="Answers per day, the last 30 days">
         {overview ? <ActivityChart activity={overview.activity} /> : <Loading />}
+      </Card>
+
+      <Card title="History" subtitle="Who changed what in the study, and how">
+        <StudyHistory client={client} />
       </Card>
     </div>
   );

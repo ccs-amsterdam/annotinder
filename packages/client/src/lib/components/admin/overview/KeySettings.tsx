@@ -6,6 +6,7 @@ import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useStudyKeySettingsMutation, useStudyKeySettingsQuery, useStudyKeysQuery } from "../../../admin/queries";
 import { SCOPE_TEXT, expiryText, keyClientText } from "../../../admin/apiScopes";
 import { ScopeChecks } from "../account/KeyFields";
+import { KeyUsage } from "../account/KeyUsage";
 
 /**
  * The study's "API and MCP keys" settings (ADMIN only, docs/security.md
@@ -124,6 +125,7 @@ function StudyKeys({ client }: { client: ResearcherApi }) {
                 {k.scopes.map((s) => SCOPE_TEXT[s].label).join(", ")} · {keyClientText(k)} · {expiryText(k)} · last used{" "}
                 {k.lastUsed ? new Date(k.lastUsed).toLocaleDateString() : "never"}
               </span>
+              <KeyUsage usage={k.usage} />
             </li>
           ))}
         </ul>

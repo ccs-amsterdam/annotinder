@@ -3,6 +3,7 @@ import {
   API_KEY_LIFETIMES,
   API_SCOPES,
   type ApiKeyCreated,
+  type ApiKeyListed,
   type ApiKeyResponse,
   type ApiKeyWrite,
   type ApiScope,
@@ -13,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { SCOPE_TEXT, expiryText, keyActive, keyClientText, keyStudiesText } from "../../../admin/apiScopes";
 import { selectClass } from "../server/shared";
 import { KeyEditor } from "./KeyEditor";
+import { KeyUsage } from "./KeyUsage";
 import { ScopeChecks, StudyPicker, type StudyChoice } from "./KeyFields";
 
 /**
@@ -24,7 +26,7 @@ import { ScopeChecks, StudyPicker, type StudyChoice } from "./KeyFields";
  * to get one.
  */
 export function ApiKeysSection({ client, secondFactorNote }: { client: ResearcherApi; secondFactorNote: ReactNode }) {
-  const [keys, setKeys] = useState<ApiKeyResponse[] | null>(null);
+  const [keys, setKeys] = useState<ApiKeyListed[] | null>(null);
   const [studies, setStudies] = useState<StudyChoice[]>([]);
   const [created, setCreated] = useState<ApiKeyCreated | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -163,7 +165,7 @@ function KeyList({
   onRevoke,
 }: {
   client: ResearcherApi;
-  keys: ApiKeyResponse[] | null;
+  keys: ApiKeyListed[] | null;
   studies: readonly StudyChoice[];
   off: boolean;
   onChanged: () => Promise<void>;
@@ -186,8 +188,9 @@ function KeyList({
               <span className="block text-muted-foreground">
                 {key.revokedAt
                   ? `revoked ${new Date(key.revokedAt).toLocaleDateString()}`
-                  : `${expiryText(key)} · last used ${key.lastUsed ? new Date(key.lastUsed).toLocaleDateString() : "never"}`}
+                  : `${expiryText(key)} · last used ${key.lastUsed ? new Date(key.lastUsed).toLocaleDateString() : "never"}${key.lastAddress ? ` from ${key.lastAddress}` : ""}`}
               </span>
+              {!key.revokedAt && <KeyUsage usage={key.usage} />}
             </span>
             <span className="flex shrink-0 gap-1">
               {keyActive(key) && (
