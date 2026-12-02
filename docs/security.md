@@ -98,8 +98,8 @@ logged at start and shown as hardening warnings.
 - an **MCP key** works only on the MCP endpoint (`/api/mcp`): made through
   OAuth when the researcher allows an AI assistant on the consent page
   (`api/mcp.md`), for the resource `<public URL>/api/mcp`. The REST API
-  answers it 403 `mcp_key`; the MCP endpoint answers an API key 401
-  (`api_key_not_for_mcp`). Keys made through OAuth before 0.10 are MCP keys.
+  answers it 403 `wrong_audience`; the MCP endpoint answers an API key 401
+  (`wrong_audience`). Keys made through OAuth before 0.10 are MCP keys.
 
 Both are made and revoked only in the web client with a fresh second
 factor (or through OAuth, after the same step-up on the consent page). A

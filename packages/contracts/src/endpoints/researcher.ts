@@ -154,7 +154,7 @@ export const researcherEndpoints = {
   /**
    * Web session only, the key's owner: its scopes and studies. Adding scopes
    * or studies is sensitive, as createApiKey, and only for an API key (an MCP
-   * key only loses them: 403 `mcp_key_widen`); 409 `key_inactive` for a
+   * key only loses them: 403 `oauth_key_widen`); 409 `key_inactive` for a
    * revoked or expired key.
    */
   editApiKey: { method: "PATCH", path: "/me/keys/:id", request: ApiKeyEditSchema, response: ApiKeyResponseSchema },

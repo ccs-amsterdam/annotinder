@@ -42,7 +42,7 @@ Deploying (if the key allows it): deploy_study makes the draft live for coders. 
 const UNAUTHORIZED = {
   invalid_request: "An MCP key is required: connect the assistant through OAuth",
   invalid_token: "The key is not valid: it expired or was revoked. Connect again",
-  api_key_not_for_mcp:
+  wrong_audience:
     "This is an API key: it works on the API, not here. Connect the assistant through OAuth for an MCP key",
 };
 
@@ -99,7 +99,7 @@ export function mcpRoutes(server: Server, internal: InternalFetch, guideDir: str
     const user = key ? await userForKey(server.db, key) : null;
     if (!key || !user) return unauthorized(c, key ? "invalid_token" : "invalid_request");
     // Only MCP keys: an API key (made by hand, or through OAuth for the API) is for the API
-    if (user.audience !== "mcp") return unauthorized(c, "api_key_not_for_mcp");
+    if (user.audience !== "mcp") return unauthorized(c, "wrong_audience");
 
     // The call is one request of the key (its activity, shared/keyUsage.ts), a write if it changed
     // something; the requests inside the server carry its client address (shared/clientAddress.ts)

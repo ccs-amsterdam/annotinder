@@ -11,7 +11,7 @@ researcher, in the studies they have a role in that its key reaches, with
 an **MCP key**: made on the consent page through OAuth, for the resource
 `<public URL>/api/mcp`, and working only here. API keys (made by hand, or
 through OAuth for `<public URL>/api`) work on the API, not here (401
-`api_key_not_for_mcp`, with where to get an MCP key). Scopes and study
+`wrong_audience`, with where to get an MCP key). Scopes and study
 limits as for any key ([researcher.md](researcher.md), "Scopes" and
 "Studies").
 
@@ -33,7 +33,7 @@ The key is in the researcher's list of API keys, with its scopes, studies,
 expiry and last use; revoking it ends the connection. The researcher can
 take scopes and studies away from it there, but not add them (that needs
 connecting again, 403 `oauth_key_widen`). It works only through
-`/api/mcp`: the REST API answers it 403 `mcp_key`.
+`/api/mcp`: the REST API answers it 403 `wrong_audience`.
 
 **In a study**, an MCP key does what its scopes allow, within the study's
 **AI policy**, within the researcher's role (`security.md` "Keys"). The

@@ -76,7 +76,7 @@ describe("connecting", () => {
     const apiKey = (await createApiKey(db, (await ensureUser(db, "jane@uni.nl")).id, { label: "R" })).key;
     const notHere = await rpc(apiKey, "ping");
     expect(notHere.status).toBe(401);
-    expect(JSON.parse(notHere.text)).toMatchObject({ code: "api_key_not_for_mcp" });
+    expect(JSON.parse(notHere.text)).toMatchObject({ code: "wrong_audience" });
   });
 
   it("initializes, and lists the tools the key's scopes allow and the resources", async () => {
@@ -539,7 +539,7 @@ describe("the deploy tools", () => {
       body: JSON.stringify({ designVersionId: versions.at(-1)!.id }),
     });
     expect(script.status).toBe(403);
-    expect(await script.json()).toMatchObject({ code: "mcp_key" });
+    expect(await script.json()).toMatchObject({ code: "wrong_audience" });
   });
 });
 

@@ -37,7 +37,7 @@ import { recordedAddress } from "../shared/clientAddress.js";
 // there (`requireStudyUser`, `requireResearcher`). A key's audience says
 // where it works: MCP keys (made through OAuth for an AI application) only
 // through the MCP endpoint (mcp/, `via: "mcp"`), which calls these routes
-// internally; on the REST API they get 403 `mcp_key`. API keys only here.
+// internally; on the REST API they get 403 `wrong_audience`. API keys only here.
 // - Development only (`devMode`, AUTH_DEV_MODE=1): plain
 //   `x-dev-role` / `x-dev-email` headers (a registered user with that email),
 //   checked against nothing but the study's roles, and `x-dev-account-role`
@@ -108,7 +108,7 @@ async function authenticate(c: Context, server: Server): Promise<Researcher | nu
     const via = (c.env as { mcp?: boolean } | undefined)?.mcp ? "mcp" : "key";
     // The MCP endpoint lets only MCP keys in (mcp/index.ts)
     if (user.audience === "mcp" && via !== "mcp")
-      throw new HttpError(403, "This is an MCP key (an AI application's): it works only through /api/mcp", "mcp_key");
+      throw new HttpError(403, "This is an MCP key (an AI application's): it works only through /api/mcp. Use an API key here", "wrong_audience");
     return {
       email: user.email,
       name: user.name,

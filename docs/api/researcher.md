@@ -48,7 +48,7 @@ its kind, within the user's role** (`security.md` "Keys").
 
 **Where a key works.** A key's `audience`: `api` (made by hand, or through
 OAuth for the resource `<public URL>/api`) works here; `mcp` (made through
-OAuth for an AI assistant) works only on `/api/mcp` (403 `mcp_key` here).
+OAuth for an AI assistant) works only on `/api/mcp` (403 `wrong_audience` here).
 
 **Studies.** A key may be limited to some studies (`studies`, ids):
 it then reaches only those (others answer 404, as for a stranger, and
@@ -84,7 +84,7 @@ user's keys and sessions, asking for an account role (web session only,
 403 `not_with_api_key`). A key is never an admin: an admin's key works as a
 researcher's (`GET /me` answers `role: "researcher"` for it). An MCP key
 (made through OAuth for an AI application) works only through `/api/mcp`
-([mcp.md](mcp.md)); here it gets 403 `mcp_key`.
+([mcp.md](mcp.md)); here it gets 403 `wrong_audience`.
 
 **Errors** are `{ error, code?, issues? }` ([README](README.md#errors); a 500
 also has `requestId`):
@@ -93,7 +93,7 @@ also has `requestId`):
 |---|---|
 | 400 | invalid body or parameter (`issues`: what the schema refused); `confirmation_mismatch` (a deletion's `confirm` isn't the name or address) |
 | 401 | not logged in, no valid API key |
-| 403 | a role in the study that is too low; `researcher_required` (the account role); `limit_reached` (the owner's limits); `study_suspended` (a server admin suspended the study: only reading, deleting coders' data and deleting the study still work); `step_up_required`, `not_with_api_key` (sensitive actions, managing access); `mcp_key` (an MCP key outside `/api/mcp`); `oauth_key_widen` (more scopes or studies for a key made through OAuth) |
+| 403 | a role in the study that is too low; `researcher_required` (the account role); `limit_reached` (the owner's limits); `study_suspended` (a server admin suspended the study: only reading, deleting coders' data and deleting the study still work); `step_up_required`, `not_with_api_key` (sensitive actions, managing access); `wrong_audience` (an MCP key outside `/api/mcp`); `oauth_key_widen` (more scopes or studies for a key made through OAuth) |
 | 404 | not found, or a study the user has no role in |
 | 409 | not allowed in this state (e.g. editing a deployed design version) |
 | 413 | too large (`request_too_large`, `unit_too_large`) |

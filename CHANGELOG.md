@@ -113,14 +113,13 @@ For API and script users:
   `not_with_api_key`.
 - **Keys have an audience.** An MCP key (made through OAuth for an AI
   assistant, for the resource `<public URL>/api/mcp`) works only through
-  `/api/mcp`: 403 `mcp_key` elsewhere (the code was `assistant_key` in
-  earlier builds of this release). An API key works only on the API: the
-  MCP endpoint answers it 401 `api_key_not_for_mcp`, so an assistant set up
+  `/api/mcp`: 403 `wrong_audience` elsewhere. An API key works only on the
+  API: the MCP endpoint answers it 401 `wrong_audience`, so an assistant set up
   with a key made by hand connects again through OAuth. Applications that
   connect through OAuth must name the resource (`resource`, RFC 8707; else
   `invalid_target`): `<public URL>/api` gets an API key (e.g. for an R
   package). A key made through OAuth only loses scopes and studies: 403
-  `oauth_key_widen` (`mcp_key_widen` in earlier builds).
+  `oauth_key_widen`.
 - **A key's scopes in a study are also the study's.** A study's ADMINs set
   which scopes API keys may use there, and its AI policy for MCP keys
   (`PUT /study/:id/key-settings`), so a key may get 403

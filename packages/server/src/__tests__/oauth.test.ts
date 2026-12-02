@@ -185,7 +185,7 @@ describe("the token endpoint", () => {
     const headers = { authorization: `Bearer ${key}` };
     const rest = await app.request(`/api/study/${studyId}/overview`, { headers });
     expect(rest.status).toBe(403);
-    expect(await rest.json()).toMatchObject({ code: "mcp_key" });
+    expect(await rest.json()).toMatchObject({ code: "wrong_audience" });
     // It is in the researcher's key list, with the assistant's name
     const keys = (await (await app.request("/api/me/keys", { headers: jane })).json()) as {
       label: string;
