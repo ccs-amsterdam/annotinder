@@ -9,6 +9,7 @@ import {
 } from "../../../api/httpResearcherApi";
 import { useReportActivity } from "../../../hooks/useReportActivity";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { LogIn, ShieldCheck } from "lucide-react";
 import { httpsUrl } from "../../../admin/format";
 
@@ -113,6 +114,19 @@ function SessionEndedBanner({ client }: { client: ResearcherApi }) {
   );
 }
 
+/** A sensitive action needs a recent login (`onStepUpRequired`): log in again, back to this page, then do it again. */
+function StepUpDialog({ client, onCancel }: { client: ResearcherApi; onCancel: () => void }) {
+  return (
+    <ConfirmDialog
+      title="Confirm it's you"
+      text="To do this, log in again (your login provider may ask for your second factor), then try once more."
+      confirmLabel="Log in"
+      onConfirm={() => window.location.assign(client.loginUrl(thisPage(), { stepUp: true }))}
+      onCancel={onCancel}
+    />
+  );
+}
+
 type State =
   | { status: "loading" }
   | { status: "in"; me: MeResponse; ended: boolean }
@@ -124,7 +138,8 @@ type State =
  * (docs/api/researcher.md). Logging in leaves the page for the login
  * provider and comes back to it. While logged in, the user's activity keeps
  * the session (`useReportActivity`); once it has ended, a banner asks them
- * to log in again.
+ * to log in again. A sensitive action that needs a recent login asks to
+ * log in again (step-up).
  */
 export function ResearcherGate({
   client,
@@ -140,6 +155,8 @@ export function ResearcherGate({
     useCallback(() => client.reportActivity(), [client]),
     loggedIn,
   );
+  const [stepUp, setStepUp] = useState(false);
+  useEffect(() => client.onStepUpRequired(() => setStepUp(true)), [client]);
   useEffect(
     () => client.onLoginEnded(() => setState((s) => (s.status === "in" ? { ...s, ended: true } : s))),
     [client],
@@ -170,6 +187,7 @@ export function ResearcherGate({
         {state.ended && <SessionEndedBanner client={client} />}
         {loginError && <LoginErrorBanner error={loginError} accountUrl={state.me.accountUrl} />}
         {state.me.linkNeeded && <LinkBanner client={client} />}
+        {stepUp && <StepUpDialog client={client} onCancel={() => setStepUp(false)} />}
         {children(state.me)}
       </>
     );

@@ -12,6 +12,7 @@ import type { TabId } from "../../admin/tabs";
 import { BackupBanner } from "./BackupBanner";
 import { StudyAdminView } from "./study/StudyAdminView";
 import type { AskFirst } from "./study/useSaveBeforeLeaving";
+import { useConfirm } from "../../hooks/useConfirm";
 
 /**
  * Where the researcher is (the app's URL, router.tsx): the studies, the server
@@ -100,6 +101,7 @@ function AdminAppInner({
   // Unsaved design edits from an earlier session (localBackup.ts), read once
   const [backup, setBackup] = useState(() => readBackup());
   const [restore, setRestore] = useState<DesignBackup | null>(null);
+  const confirm = useConfirm();
   // `askFirst`: continuing opens the editor anew, so unsaved edits in the open editor are asked about first
   const banner = (askFirst: AskFirst) =>
     backup && (
@@ -113,8 +115,13 @@ function AdminAppInner({
             setBackup(null);
           })
         }
-        onDiscard={() => {
-          if (!confirm("Throw away these unsaved design changes?")) return;
+        onDiscard={async () => {
+          const yes = await confirm({
+            title: "Throw away these unsaved design changes?",
+            confirmLabel: "Throw away",
+            destructive: true,
+          });
+          if (!yes) return;
           clearBackup(backup.studyId);
           setBackup(null);
         }}

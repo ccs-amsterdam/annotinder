@@ -30,7 +30,7 @@ interface DesignTreeViewProps {
   /** A branch's else items begin (with a first question). */
   onAddElse: (branchKey: string, type: ItemType) => void;
   /** Deletes items (asking first); returns whether they were deleted. */
-  onDelete: (keys: string[]) => boolean;
+  onDelete: (keys: string[]) => Promise<boolean>;
   onMove: (keys: string[], position: TreePosition) => void;
   validationIssues?: DesignIssue[];
   /** Keys of items with unsaved changes (marked in the tree). */
@@ -170,7 +170,7 @@ export function DesignTreeView({
                 size="sm"
                 variant="outline"
                 className="h-7 text-xs text-destructive hover:text-destructive"
-                onClick={() => onDelete(ticked) && clear()}
+                onClick={async () => (await onDelete(ticked)) && clear()}
               >
                 <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete
               </Button>

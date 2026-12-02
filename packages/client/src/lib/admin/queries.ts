@@ -60,6 +60,7 @@ import type {
 import { ResearcherApiError, type ResearcherApi } from "../api/httpResearcherApi";
 import { whoCodes, type WhoCodes } from "./whoCodes";
 import { coderNames, type CoderNames } from "./coderNames";
+import { useConfirm } from "../hooks/useConfirm";
 
 // TanStack Query hooks over `ResearcherApi` for the researcher UI
 // (docs/client.md §7). Each hook takes the API client as an argument, not
@@ -653,11 +654,13 @@ function useDeployMutation(client: ResearcherApi): UseMutationResult<DeploymentR
  */
 export function useConfirmedDeploy(client: ResearcherApi): (vars: DeployVars) => Promise<DeploymentResponse> {
   const deploy = useDeployMutation(client);
+  const confirm = useConfirm();
   return async (vars) => {
     try {
       return await deploy.mutateAsync(vars);
     } catch (err) {
-      if (!(err instanceof ResearcherApiError && err.code === "confirm_links") || !confirm(err.reason)) throw err;
+      if (!(err instanceof ResearcherApiError && err.code === "confirm_links")) throw err;
+      if (!(await confirm({ title: err.reason, confirmLabel: "Deploy" }))) throw err;
       return deploy.mutateAsync({ ...vars, confirmLinks: true });
     }
   };

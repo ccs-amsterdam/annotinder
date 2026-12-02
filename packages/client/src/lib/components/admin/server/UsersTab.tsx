@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { ServerApi } from "../../../api/serverApi";
+import { useConfirm } from "../../../hooks/useConfirm";
 import { formatWhen } from "../../../admin/format";
 import { CROWD_SIGN_IN, CROWD_SIGN_IN_ABOUT, LIMITS, limitText, selectClass, usePlans, useInvalidate } from "./shared";
 import { Table, ErrorLine } from "./ui";
@@ -162,23 +163,39 @@ function UserActions({
   onBlock: (blocked: boolean) => void;
   onDelete: () => void;
 }) {
+  const confirm = useConfirm();
   if (!user.registered)
     return (
       <Button
         size="xs"
         variant="ghost"
-        onClick={() => confirm(`Remove ${user.email}? They haven't logged in yet.`) && onWithdraw()}
+        onClick={async () => {
+          const yes = await confirm({
+            title: `Remove ${user.email}?`,
+            text: "They haven't logged in yet.",
+            confirmLabel: "Remove",
+            destructive: true,
+          });
+          if (yes) onWithdraw();
+        }}
       >
         <Trash2 className="h-3.5 w-3.5" /> Remove
       </Button>
     );
-  const blockWarning = `Block ${user.email}? They are logged out, and can't log in or use API keys until unblocked.`;
+  const block = {
+    title: `Block ${user.email}?`,
+    text: "They are logged out, and can't log in or use API keys until unblocked.",
+    confirmLabel: "Block",
+    destructive: true,
+  };
   return (
     <>
       <Button
         size="xs"
         variant={user.blockedAt ? "outline" : "ghost"}
-        onClick={() => (user.blockedAt || confirm(blockWarning)) && onBlock(!user.blockedAt)}
+        onClick={async () => {
+          if (user.blockedAt || (await confirm(block))) onBlock(!user.blockedAt);
+        }}
       >
         <Ban className="h-3.5 w-3.5" /> {user.blockedAt ? "Unblock" : "Block"}
       </Button>
@@ -196,6 +213,7 @@ function UserActions({
  * moving to another login provider, not linked yet.
  */
 function UserStatus({ user, migrating, onRestore }: { user: AdminUser; migrating: boolean; onRestore: () => void }) {
+  const confirm = useConfirm();
   const badge = "ml-1.5 rounded px-1 py-px text-[10px] font-medium";
   return (
     <>
@@ -244,11 +262,14 @@ function UserStatus({ user, migrating, onRestore }: { user: AdminUser; migrating
           type="button"
           className={`${badge} cursor-pointer bg-amber-500/15 text-amber-700 hover:underline`}
           title="The safeguards turned off roles of theirs (back after a year without a second factor, or an invitation claimed late). Click to restore them."
-          onClick={() =>
-            confirm(
-              `Restore ${user.rolesDisabled} role(s) of ${user.email}? Only if you're sure this is still the same person.`,
-            ) && onRestore()
-          }
+          onClick={async () => {
+            const yes = await confirm({
+              title: `Restore ${user.rolesDisabled} role(s) of ${user.email}?`,
+              text: "Only if you're sure this is still the same person.",
+              confirmLabel: "Restore",
+            });
+            if (yes) onRestore();
+          }}
         >
           <RotateCcw className="mr-0.5 inline h-2.5 w-2.5" />
           {user.rolesDisabled} role{user.rolesDisabled === 1 ? "" : "s"} off

@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { DeploymentResponse, DeploymentWrite, DesignVersion, TopLevelItem } from "@annotinder/contracts";
 import { ResearcherApiError, type ResearcherApi } from "../../api/httpResearcherApi";
 import { useConfirmedDeploy } from "../../admin/queries";
+import { ConfirmContext, type Confirm } from "../../hooks/useConfirm";
 import { DeployPanel } from "./DeployPanel";
 
 afterEach(() => {
@@ -207,8 +208,11 @@ describe("deploying with many links to confirm", () => {
   const tooMany = () =>
     new ResearcherApiError(409, "confirm", { error: "This makes 5,000 links. Go on?", code: "confirm_links" });
 
-  /** The deploy of a study whose server asks to confirm its links first; the deployments it was sent. */
-  function deployer(putDeployment: (write: DeploymentWrite) => Promise<DeploymentResponse>) {
+  /**
+   * The deploy of a study whose server asks to confirm its links first, the researcher answering
+   * with `confirm`; the deployments it was sent.
+   */
+  function deployer(putDeployment: (write: DeploymentWrite) => Promise<DeploymentResponse>, confirm: Confirm) {
     const sent: DeploymentWrite[] = [];
     const client = {
       studyId: 1,
@@ -220,7 +224,9 @@ describe("deploying with many links to confirm", () => {
     } as unknown as ResearcherApi;
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        <ConfirmContext.Provider value={confirm}>{children}</ConfirmContext.Provider>
+      </QueryClientProvider>
     );
     const { result } = renderHook(() => useConfirmedDeploy(client), { wrapper });
     const deploy = () => act(() => result.current({ designVersionId: 2, units: true }).catch((e: unknown) => e));
@@ -228,14 +234,13 @@ describe("deploying with many links to confirm", () => {
   }
 
   it("accepted: deploys again, confirmed, with the same choices", async () => {
-    const confirm = vi.fn(() => true);
-    vi.stubGlobal("confirm", confirm);
+    const confirm = vi.fn(async () => true);
     const { sent, deploy } = deployer(async (write) => {
       if (!write.confirmLinks) throw tooMany();
       return deployment;
-    });
+    }, confirm);
     expect(await deploy()).toBe(deployment);
-    expect(confirm).toHaveBeenCalledWith("This makes 5,000 links. Go on?");
+    expect(confirm).toHaveBeenCalledWith({ title: "This makes 5,000 links. Go on?", confirmLabel: "Deploy" });
     expect(sent).toEqual([
       { designVersionId: 2, units: true, active: false },
       { designVersionId: 2, units: true, active: false, confirmLinks: true },
@@ -243,28 +248,32 @@ describe("deploying with many links to confirm", () => {
   });
 
   it("declined: nothing more is sent, and the deploy fails with the server's question", async () => {
-    vi.stubGlobal("confirm", () => false);
-    const { sent, deploy } = deployer(async () => {
-      throw tooMany();
-    });
+    const { sent, deploy } = deployer(
+      async () => {
+        throw tooMany();
+      },
+      async () => false,
+    );
     const err = await deploy();
     expect(err).toBeInstanceOf(ResearcherApiError);
     expect(sent).toHaveLength(1);
   });
 
   it("another refusal is not asked about", async () => {
-    const confirm = vi.fn(() => true);
-    vi.stubGlobal("confirm", confirm);
+    const confirm = vi.fn(async () => true);
     const { sent, deploy } = deployer(async () => {
       throw new ResearcherApiError(400, "invalid", { error: "The design has errors", code: "invalid_design" });
-    });
+    }, confirm);
     expect(await deploy()).toBeInstanceOf(ResearcherApiError);
     expect(confirm).not.toHaveBeenCalled();
     expect(sent).toHaveLength(1);
   });
 
   it("keeps a paused study paused: the deploy asks the server whether it is live", async () => {
-    const { sent, deploy } = deployer(async () => deployment);
+    const { sent, deploy } = deployer(
+      async () => deployment,
+      async () => true,
+    );
     await deploy();
     expect(sent[0].active).toBe(false);
   });

@@ -17,6 +17,7 @@ import { UnsavedChangesDialog } from "./UnsavedChangesDialog";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { clearBackup, type DesignBackup } from "../../design/localBackup";
+import { useConfirm } from "../../hooks/useConfirm";
 
 interface DesignManagerProps {
   client: ResearcherApi;
@@ -109,6 +110,7 @@ export function DesignManager({
   const createDesignVersion = useCreateDesignVersionMutation(client);
   const updateDesignVersion = useUpdateDesignVersionMutation(client);
   const deleteDesignVersion = useDeleteDesignVersionMutation(client);
+  const confirm = useConfirm();
 
   // Unsaved changes tracking
   const saveRef = useRef<SaveFn | null>(null);
@@ -150,18 +152,24 @@ export function DesignManager({
   const liveNumber = versions.liveId === null ? null : versions.numberOf(versions.liveId);
   const draftNumber = versions.draftId === null ? null : versions.numberOf(versions.draftId);
 
+  /** Something that went wrong, shown until acknowledged. */
+  function tell(title: string, e: unknown) {
+    void confirm({ title, text: e instanceof Error ? e.message : String(e), confirmLabel: "OK", cancelLabel: null });
+  }
+
   function viewVersion(id: number) {
     requestNavigation(() => setChosenId(id === versions.currentId ? null : id));
   }
 
   /** Copies a version into the draft (replacing the draft's content, if there is one). */
-  function restoreVersion(id: number) {
+  async function restoreVersion(id: number) {
     // Asked first: cancelling it after unsaved edits were discarded would leave them untracked
-    if (
-      versions.draftId !== null &&
-      !confirm(`Replace the draft (v${draftNumber}) with the content of v${versions.numberOf(id)}?`)
-    )
-      return;
+    const replace = {
+      title: `Replace the draft (v${draftNumber}) with the content of v${versions.numberOf(id)}?`,
+      confirmLabel: "Replace",
+      destructive: true,
+    };
+    if (versions.draftId !== null && !(await confirm(replace))) return;
     requestNavigation(async () => {
       try {
         const source = await client.getDesignVersion(id);
@@ -176,7 +184,7 @@ export function DesignManager({
         setIsDirty(false);
         setEditorEpoch((n) => n + 1);
       } catch (e) {
-        alert(`Could not restore v${versions.numberOf(id)}: ${e instanceof Error ? e.message : String(e)}`);
+        tell(`Could not restore v${versions.numberOf(id)}`, e);
       }
     });
   }
@@ -184,15 +192,16 @@ export function DesignManager({
   /** Deletes the draft: its saved changes are gone, for everyone. Only from the versions dialog. */
   async function deleteDraft() {
     if (versions.draftId === null) return;
-    const message =
-      `Delete draft v${draftNumber}? Everything saved in it since v${liveNumber ?? draftNumber} is deleted, ` +
+    const text =
+      `Everything saved in it since v${liveNumber ?? draftNumber} is deleted, ` +
       `for everyone who edits this design. This can't be undone.` +
       (isDirty && openId === versions.draftId ? " Your unsaved changes are lost too." : "");
-    if (!confirm(message)) return;
+    if (!(await confirm({ title: `Delete draft v${draftNumber}?`, text, confirmLabel: "Delete", destructive: true })))
+      return;
     try {
       await deleteDesignVersion.mutateAsync(versions.draftId);
     } catch (e) {
-      alert(`Could not delete the draft: ${e instanceof Error ? e.message : String(e)}`);
+      tell("Could not delete the draft", e);
       return;
     }
     setVersionsDialogOpen(false);
@@ -249,7 +258,7 @@ export function DesignManager({
               openNumber={openNumber}
               liveNumber={liveNumber}
               draftNumber={draftNumber}
-              onRestore={openId !== null ? () => restoreVersion(openId) : undefined}
+              onRestore={openId !== null ? () => void restoreVersion(openId) : undefined}
               onBackToCurrent={() => viewVersion(versions.currentId ?? -1)}
               onOpenDeploy={onOpenDeploy}
             />
@@ -279,7 +288,7 @@ export function DesignManager({
         versions={versions}
         openId={openId}
         onView={viewVersion}
-        onRestore={restoreVersion}
+        onRestore={(id) => void restoreVersion(id)}
         onDeleteDraft={() => void deleteDraft()}
       />
 

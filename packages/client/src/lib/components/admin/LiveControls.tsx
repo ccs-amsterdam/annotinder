@@ -3,6 +3,7 @@ import type { DeploymentResponse } from "@annotinder/contracts";
 import { Button } from "@/components/ui/button";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
 import { useDeploymentActiveMutation } from "../../admin/queries";
+import { useConfirm } from "../../hooks/useConfirm";
 
 /**
  * Controls of the live study (docs/client.md §7, "Deploy"): pause it (coders
@@ -10,6 +11,7 @@ import { useDeploymentActiveMutation } from "../../admin/queries";
  */
 export function LiveControls({ client, deployment }: { client: ResearcherApi; deployment: DeploymentResponse }) {
   const setActive = useDeploymentActiveMutation(client);
+  const confirm = useConfirm();
   const error = setActive.error;
   return (
     <div className="flex flex-col items-start gap-1">
@@ -18,15 +20,14 @@ export function LiveControls({ client, deployment }: { client: ResearcherApi; de
           variant="outline"
           size="sm"
           disabled={setActive.isPending}
-          onClick={() => {
+          onClick={async () => {
             const pausing = deployment.active;
-            if (
-              pausing &&
-              !confirm(
-                "Pause the study? Coders get no new units until you resume it; units they have open can still be finished.",
-              )
-            )
-              return;
+            const ask = {
+              title: "Pause the study?",
+              text: "Coders get no new units until you resume it; units they have open can still be finished.",
+              confirmLabel: "Pause",
+            };
+            if (pausing && !(await confirm(ask))) return;
             setActive.mutate({ designVersionId: deployment.designVersionId, active: !pausing });
           }}
         >

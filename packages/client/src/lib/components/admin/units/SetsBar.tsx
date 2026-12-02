@@ -2,6 +2,7 @@ import { CODER_SET, TEST_SET, type RoleColumn, type SetGroupResponse, type TestS
 import { Sparkles, Trash2, Users } from "lucide-react";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useDeleteSetGroupMutation } from "../../../admin/queries";
+import { useConfirm } from "../../../hooks/useConfirm";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { ROLE_INFO, ROLE_LABELS, TEST_SET_INFO } from "../../../admin/setKinds";
@@ -39,6 +40,7 @@ export function SetsBar({
   onOpenCoders: () => void;
 }) {
   const deleteGroup = useDeleteSetGroupMutation(client);
+  const confirm = useConfirm();
   const chip = (active: boolean) =>
     `shrink-0 rounded-full border px-2.5 py-1 text-xs whitespace-nowrap transition-colors ${
       active ? "border-primary bg-primary/10 font-semibold text-foreground" : "border-border hover:border-primary/50"
@@ -90,8 +92,14 @@ export function SetsBar({
             title={`Delete ${g.name} (its units stay)`}
             aria-label={`Delete column ${g.name}`}
             disabled={deleteGroup.isPending}
-            onClick={() => {
-              if (!confirm(`Delete the ${ROLE_LABELS[g.name].toLowerCase()} (${g.name})? Its units stay.`)) return;
+            onClick={async () => {
+              const yes = await confirm({
+                title: `Delete the ${ROLE_LABELS[g.name].toLowerCase()} (${g.name})?`,
+                text: "Its units stay.",
+                confirmLabel: "Delete",
+                destructive: true,
+              });
+              if (!yes) return;
               deleteGroup.mutate(g.name, { onSuccess: () => current?.group === g.name && onSelect(null) });
             }}
           >

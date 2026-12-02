@@ -1,7 +1,11 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import type { ServerApi } from "../../../api/serverApi";
 import { formatWhen } from "../../../admin/format";
+import { useConfirm } from "../../../hooks/useConfirm";
 import { useInvalidate } from "./shared";
 import { Table, ErrorLine } from "./ui";
 
@@ -10,6 +14,8 @@ import { Table, ErrorLine } from "./ui";
 export function StudiesTab({ server }: { server: ServerApi }) {
   const studies = useQuery({ queryKey: ["admin", "server", "studies"], queryFn: () => server.listStudies() });
   const invalidate = useInvalidate();
+  const confirm = useConfirm();
+  const [moving, setMoving] = useState<{ id: number; owner: string } | null>(null);
   const update = useMutation({
     mutationFn: (v: { id: number; body: Parameters<ServerApi["updateStudy"]>[1] }) => server.updateStudy(v.id, v.body),
     onSuccess: invalidate,
@@ -34,10 +40,7 @@ export function StudiesTab({ server }: { server: ServerApi }) {
                 type="button"
                 className="cursor-pointer text-left underline decoration-dotted underline-offset-2"
                 title="Move to another researcher"
-                onClick={() => {
-                  const owner = prompt("New owner (a researcher's email):", j.owner ?? "");
-                  if (owner) update.mutate({ id: j.id, body: { owner } });
-                }}
+                onClick={() => setMoving({ id: j.id, owner: j.owner ?? "" })}
               >
                 {j.owner ?? "–"}
               </button>
@@ -50,13 +53,15 @@ export function StudiesTab({ server }: { server: ServerApi }) {
               <Button
                 size="xs"
                 variant={j.suspendedAt ? "outline" : "ghost"}
-                onClick={() => {
-                  if (
-                    j.suspendedAt ||
-                    confirm(`Suspend study #${j.id}? Coders are refused, and its researchers can't change it.`)
-                  ) {
+                onClick={async () => {
+                  const suspend = {
+                    title: `Suspend study #${j.id}?`,
+                    text: "Coders are refused, and its researchers can't change it.",
+                    confirmLabel: "Suspend",
+                    destructive: true,
+                  };
+                  if (j.suspendedAt || (await confirm(suspend)))
                     update.mutate({ id: j.id, body: { suspended: !j.suspendedAt } });
-                  }
                 }}
               >
                 {j.suspendedAt ? "Resume" : "Suspend"}
@@ -65,7 +70,59 @@ export function StudiesTab({ server }: { server: ServerApi }) {
           </tr>
         ))}
       </Table>
+      {moving && (
+        <OwnerDialog
+          owner={moving.owner}
+          onCancel={() => setMoving(null)}
+          onMove={(owner) => {
+            setMoving(null);
+            update.mutate({ id: moving.id, body: { owner } });
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+/** Asks for a study's new owner. */
+function OwnerDialog({
+  owner,
+  onCancel,
+  onMove,
+}: {
+  owner: string;
+  onCancel: () => void;
+  onMove: (owner: string) => void;
+}) {
+  const [email, setEmail] = useState(owner);
+  return (
+    <Dialog open onOpenChange={(open) => !open && onCancel()}>
+      <DialogContent showCloseButton={false} className="max-w-md" aria-describedby={undefined}>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (email.trim()) onMove(email.trim());
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Move to another researcher</DialogTitle>
+          </DialogHeader>
+          <label className="flex flex-col gap-1 text-sm">
+            New owner (a researcher&apos;s email):
+            <Input type="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
+          </label>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onCancel}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={!email.trim()}>
+              Move
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
