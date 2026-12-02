@@ -227,8 +227,7 @@ const isOAuthScope = (s: string): s is (typeof OAUTH_SCOPES)[number] => (OAUTH_S
 
 /** What exchanging a code gives: a new key, or why not. */
 type TokenResult =
-  | { error: string; code?: "invalid_target" }
-  | { key: ApiKeyCreated; lifetimeS: number; userId: number };
+  { error: string; code?: "invalid_target" } | { key: ApiKeyCreated; lifetimeS: number; userId: number };
 
 const EXPIRED = {
   error: "This request has expired: start connecting again from the assistant",

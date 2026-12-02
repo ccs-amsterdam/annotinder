@@ -5,6 +5,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { ServerApi } from "../../../api/serverApi";
+import { useConfirm } from "../../../hooks/useConfirm";
 import { CROWD_SIGN_IN, CROWD_SIGN_IN_ABOUT, LIMITS, selectClass, usePlans, useInvalidate } from "./shared";
 import { Table, ErrorLine } from "./ui";
 
@@ -65,6 +66,7 @@ function PlanRow({ server, plan, isDefault }: { server: ServerApi; plan: Plan; i
     onSuccess: invalidate,
   });
   const remove = useMutation({ mutationFn: () => server.deletePlan(plan.id), onSuccess: invalidate });
+  const confirm = useConfirm();
   return (
     <div className="flex flex-col gap-2 rounded-lg border p-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -78,7 +80,14 @@ function PlanRow({ server, plan, isDefault }: { server: ServerApi; plan: Plan; i
             size="xs"
             variant="ghost"
             aria-label={`Delete ${plan.name}`}
-            onClick={() => confirm(`Delete plan ${plan.name}?`) && remove.mutate()}
+            onClick={async () => {
+              const yes = await confirm({
+                title: `Delete plan ${plan.name}?`,
+                confirmLabel: "Delete",
+                destructive: true,
+              });
+              if (yes) remove.mutate();
+            }}
           >
             <Trash2 className="h-3.5 w-3.5" />
           </Button>

@@ -17,6 +17,15 @@ const named = (name: string) => capital(name.replace(/_/g, " "));
 /** A study as an entry names it. */
 const studyName = (study: string | null | undefined) => (study ? `study '${study}'` : "a deleted study");
 
+/** What an AI policy setting lets AI do (contracts aiPolicy.ts), after "AI may …". */
+const AI_SETTINGS: Record<string, string> = {
+  design: "design and manage",
+  deploy: "deploy and pause",
+  results: "read answers",
+  units: "read unit data",
+};
+const aiSetting = (level: unknown) => (typeof level === "string" && AI_SETTINGS[level]) || "act";
+
 /** What an entry of the user's account activity says: "Logged in", "API key 'laptop R' made". */
 export function activityText({ event, details }: AccountActivity): string {
   const key = details.key ? `API key '${details.key}'` : "An API key";
@@ -37,11 +46,11 @@ export function activityText({ event, details }: AccountActivity): string {
     case "api_key_revoked":
       return `${key} revoked`;
     case "study_key_scopes_changed":
-      return `What keys may do in ${study} changed`;
-    case "ai_results_allowed":
-      return `AI access to the data of ${study} allowed`;
-    case "ai_results_disallowed":
-      return `AI access to the data of ${study} withdrawn`;
+      return `What API keys may do in ${study} changed`;
+    case "ai_access_allowed":
+      return `AI allowed to ${aiSetting(details.level)} in ${study}`;
+    case "ai_access_disallowed":
+      return `AI no longer allowed to ${aiSetting(details.level)} in ${study}`;
     case "study_exported":
       return `${capital(study)} exported`;
     case "answers_reset":
@@ -76,11 +85,11 @@ export function changeText({ what, details }: StudyChange): string {
     case "team_changed":
       return "Changed who has access";
     case "key_scopes_changed":
-      return "Changed what keys may do";
+      return "Changed what API keys may do";
     case "ai_access_allowed":
-      return "Allowed AI access to the data";
+      return `Allowed AI to ${aiSetting(details.level)}`;
     case "ai_access_withdrawn":
-      return "Withdrew AI access to the data";
+      return `No longer allowed AI to ${aiSetting(details.level)}`;
     case "design_version_created":
       return "Started a new design version";
     case "design_saved":

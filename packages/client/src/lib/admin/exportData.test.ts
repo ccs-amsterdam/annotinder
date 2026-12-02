@@ -441,6 +441,15 @@ describe("data download", () => {
         ["8", "u1", "h2", at.toISOString(), "new"],
       ],
     });
+    // An export without the units' data (no units:read): the id columns only
+    const withoutData = versions.map(({ data, ...v }) => (void data, v));
+    expect(unitsTable(withoutData, answered)).toEqual({
+      headers: ["unit_version_id", "unit_id", "hash", "deployed"],
+      rows: [
+        ["7", "u1", "h1", at.toISOString()],
+        ["8", "u1", "h2", at.toISOString()],
+      ],
+    });
   });
 });
 

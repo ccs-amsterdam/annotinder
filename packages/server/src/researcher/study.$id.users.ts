@@ -6,7 +6,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizz
 import type { Db } from "../db/index.js";
 import { roles, users } from "../db/schema/index.js";
 import { roleApplies } from "../db/sql.js";
-import { userForEmail } from "../shared/accounts.js";
+import { roleTarget, userForEmail } from "../shared/accounts.js";
 import { firstDuplicate } from "../shared/lists.js";
 import { parseJson } from "../shared/request.js";
 import { securityLog } from "../shared/securityLog.js";
@@ -104,9 +104,7 @@ export function studyUsers(server: Server): Hono<Env> {
           .insert(roles)
           .values({ role, studyId, userId, grantedBy: researcher.email })
           .onConflictDoUpdate({
-            // A user's role on the study (the partial unique index roles_user_study)
-            target: [roles.studyId, roles.userId],
-            targetWhere: and(isNotNull(roles.studyId), isNotNull(roles.userId), isNull(roles.emailDomain)),
+            target: roleTarget,
             set: {
               role: sql`excluded.role`,
               grantedBy: sql`excluded.granted_by`,

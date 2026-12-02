@@ -293,11 +293,81 @@ describe("migrations", () => {
     ]);
     await db.close();
   }, 30_000);
+  it("one role per target: a user, a domain or everyone, on the server or on a study", async () => {
+    const db = await openPglite();
+    await query(db, "INSERT INTO studies (name, public_id) VALUES ('s', 'abcdefghijkl')");
+    await query(db, "INSERT INTO users (email) VALUES ('anna@uni.nl')");
+    const targets = [
+      "(NULL, 1, NULL, 'researcher')",
+      "(NULL, NULL, 'uni.nl', 'researcher')",
+      "(NULL, NULL, NULL, 'researcher')",
+      "(1, 1, NULL, 'READ')",
+      "(1, NULL, 'uni.nl', 'READ')",
+      "(1, NULL, NULL, 'READ')",
+    ];
+    const insert = (target: string) =>
+      query(db, `INSERT INTO roles (study_id, user_id, email_domain, role) VALUES ${target}`);
+    for (const target of targets) await insert(target);
+    for (const target of targets) await expect(insert(target.replace("READ", "WRITE")), target).rejects.toThrow();
+    // An upsert on the constraint changes the role
+    await query(
+      db,
+      `INSERT INTO roles (study_id, user_id, email_domain, role) VALUES (1, NULL, NULL, 'WRITE')
+       ON CONFLICT ON CONSTRAINT roles_one_per_target DO UPDATE SET role = excluded.role`,
+    );
+    expect(
+      await query(db, "SELECT role FROM roles WHERE study_id = 1 AND user_id IS NULL AND email_domain IS NULL"),
+    ).toEqual([{ role: "WRITE" }]);
+    await expect(insert("(1, NULL, 'Uni.nl', 'READ')")).rejects.toThrow();
+    await db.close();
+  }, 30_000);
 
-  it("0009 gives OAuth keys the MCP audience, units:read with results:read, and studies their AI policy", async () => {
+  it("0009 lowercases roles' domains and keeps the oldest of a target's roles", async () => {
+    const db = await PGlite.create();
+    for (const tag of ["0000_init", "0001_seed", "0002_session_login_details", "0003_coder_ids"])
+      await migrate(db, tag);
+    for (const tag of [
+      "0004_mcp_keys",
+      "0005_deployed_by",
+      "0006_coder_email_verified",
+      "0007_key_limits",
+      "0008_logging",
+    ])
+      await migrate(db, tag);
+    await db.exec(`
+      INSERT INTO studies (name, public_id) VALUES ('s', 'abcdefghijkl');
+      INSERT INTO users (email) VALUES ('anna@uni.nl');
+      INSERT INTO roles (study_id, user_id, email_domain, role, granted_at) VALUES
+        (1, NULL, 'uni.nl', 'WRITE', '2026-10-02'), (1, NULL, 'Uni.NL', 'READ', '2026-10-01'),
+        (1, NULL, NULL, 'WRITE', '2026-10-02'), (1, NULL, NULL, 'READ', '2026-10-01'), (1, NULL, NULL, 'READ', '2026-10-03'),
+        (1, 1, NULL, 'ADMIN', '2026-10-05'), (NULL, NULL, 'uni.nl', 'researcher', '2026-10-05');
+    `);
+    await migrate(db, "0009_roles_one_rule");
+    const rows = (
+      await db.query<{ target: string; role: string }>(
+        "SELECT concat_ws(' ', study_id, user_id, email_domain) AS target, role FROM roles ORDER BY id",
+      )
+    ).rows;
+    expect(rows).toEqual([
+      { target: "1 uni.nl", role: "READ" },
+      { target: "1", role: "READ" },
+      { target: "1 1", role: "ADMIN" },
+      { target: "uni.nl", role: "researcher" },
+    ]);
+    await db.close();
+  }, 30_000);
+
+  it("0010 gives OAuth keys the MCP audience, units:read with results:read, and studies their AI policy", async () => {
     const db = await PGlite.create();
     const tags = ["0000_init", "0001_seed", "0002_session_login_details", "0003_coder_ids", "0004_mcp_keys"];
-    for (const tag of [...tags, "0005_deployed_by", "0006_coder_email_verified", "0007_key_limits", "0008_logging"])
+    for (const tag of [
+      ...tags,
+      "0005_deployed_by",
+      "0006_coder_email_verified",
+      "0007_key_limits",
+      "0008_logging",
+      "0009_roles_one_rule",
+    ])
       await migrate(db, tag);
     await db.exec(`
       INSERT INTO users (email) VALUES ('jane@uni.nl');
@@ -310,14 +380,15 @@ describe("migrations", () => {
         ('plain', 'bbbbbbbbbbbb', DEFAULT, NULL, NULL),
         ('read only', 'cccccccccccc', ARRAY['studies:read', 'results:read'], '2026-11-01', 1);
     `);
-    await migrate(db, "0009_key_audience");
+    await migrate(db, "0010_key_audience");
     const keys = (await db.query("SELECT label, audience, scopes FROM api_keys ORDER BY id")).rows;
     expect(keys).toEqual([
       { label: "R", audience: "api", scopes: ["studies:read", "results:read", "units:read"] },
-      { label: "Claude", audience: "mcp", scopes: ["studies:read", "studies:write"] },
+      { label: "Claude", audience: "mcp", scopes: ["studies:read", "studies:write", "studies:create"] },
     ]);
-    const studies = (await db.query<{ name: string; ai_scopes: string[] }>("SELECT name, ai_scopes FROM studies ORDER BY id"))
-      .rows;
+    const studies = (
+      await db.query<{ name: string; ai_scopes: string[] }>("SELECT name, ai_scopes FROM studies ORDER BY id")
+    ).rows;
     // Deploying by AI isn't carried over: it needs its own statement now
     expect(studies.map((s) => [s.name, s.ai_scopes])).toEqual([
       ["consented", ["studies:read", "studies:write", "units:read", "results:read"]],

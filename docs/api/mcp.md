@@ -1,44 +1,51 @@
 # The MCP endpoint (AI assistants)
 
 Status: phases 1 to 3 of [#22](https://github.com/ccs-amsterdam/annotinder/issues/22):
-connecting, reading, creating and editing studies (as drafts), and
-deploying. An upload page for large files, and results tools, come later.
+connecting, reading, creating and editing studies (as drafts), deploying,
+and following coding (progress, answer counts, agreement). An upload page
+for large files comes later.
 
 Researchers use AnnoTinder from Claude (web, desktop) or another assistant
 through a remote MCP server at `/api/mcp`. The assistant acts for one
 researcher, in the studies they have a role in that its key reaches, with
-an **MCP key** (made on the consent page through OAuth, marked by the AI
-application it was made for, and working only here) or an **API key**
-(made by hand, as for R and Python). Both have the same scopes and study
-limits ([researcher.md](researcher.md), "Scopes" and "Studies").
+an **MCP key**: made on the consent page through OAuth, for the resource
+`<public URL>/api/mcp`, and working only here. API keys (made by hand, or
+through OAuth for `<public URL>/api`) work on the API, not here (401
+`api_key_not_for_mcp`, with where to get an MCP key). Scopes and study
+limits as for any key ([researcher.md](researcher.md), "Scopes" and
+"Studies").
 
 ## Connecting
 
-- **Clients that can set a header** (Claude Code, Claude's connectors with
-  request headers): a key made by hand (account menu, Sessions and API
-  keys), sent as `authorization: Bearer <key>`.
-- **Other clients** use OAuth: `/api/mcp` without a key answers 401 with
-  `WWW-Authenticate: Bearer resource_metadata="…"`, and the client finds
-  the rest from there. The researcher logs in, chooses on the consent page
-  (`/research/connect`) what the assistant may do, in which studies (all,
-  or a choice) and for how long (30 or 90 days), and the assistant gets an
-  MCP key. Deploying (`studies:deploy`) and reading data (`results:read`)
-  start unticked: the researcher chooses them. There are no refresh tokens: when
-  the key expires (401 `invalid_token`), the researcher connects again.
+Clients connect through OAuth: `/api/mcp` without an MCP key answers 401
+with `WWW-Authenticate: Bearer resource_metadata="…"`, and the client
+finds the rest from there. The researcher logs in (the consent page first
+asks for a recent login with a second factor, `/research/connect`),
+chooses what the assistant may do, in which studies (all, or a choice) and
+for how long (30 or 90 days), and the assistant gets an MCP key.
+Everything it asked for is ticked but creating studies
+(`studies:create`), which the researcher chooses; what it can do in a
+study is also limited by that study's AI policy. There are no refresh
+tokens: when the key expires (401 `invalid_token`), the researcher
+connects again.
 
-Either way the key is in the researcher's list of API keys, with its
-scopes, studies, expiry and last use; revoking it ends the connection. The
-researcher can take scopes and studies away from an MCP key there, but
-not add them (that needs connecting again). An MCP key works only through
+The key is in the researcher's list of API keys, with its scopes, studies,
+expiry and last use; revoking it ends the connection. The researcher can
+take scopes and studies away from it there, but not add them (that needs
+connecting again, 403 `oauth_key_widen`). It works only through
 `/api/mcp`: the REST API answers it 403 `mcp_key`.
 
-**In a study**, a key does what its scopes allow, within the scopes the
-study's ADMINs let keys use there, within the researcher's role
-(`security.md` "Keys"). Through `/api/mcp`, `results:read` works only in a
-study whose ADMIN allowed AI access to its data (study settings, "API and
-MCP keys": they confirm the data is suitable to be seen by an AI assistant
-and that this is allowed; who and when are recorded). Elsewhere the tools
-that need it refuse, saying so.
+**In a study**, an MCP key does what its scopes allow, within the study's
+**AI policy**, within the researcher's role (`security.md` "Keys"). The
+policy is set by the study's ADMINs (study settings, "API and MCP keys"):
+"No AI" (the assistant doesn't see the study), "AI can design and manage"
+(`studies:read`, `studies:write`; a new study's default, also one the
+assistant created) or "AI can also deploy and pause" (`studies:deploy`),
+and on their own "AI can read answers" (`results:read`) and "AI can read
+unit data" (`units:read`). Deploying and each kind of data need an ADMIN
+to confirm a statement, with a recent second factor; who and when are
+recorded. The tools that need what a study doesn't allow refuse there,
+saying so.
 
 ## Tools and resources
 
@@ -51,13 +58,16 @@ that need it refuse, saying so.
 | `get_units_summary` | `studies:read` | the number of units, the declared unit fields, set sizes |
 | `diff_draft_vs_live` | `studies:read` | what deploying would change: items added, removed, changed, moved or reordered; the Study entry, public info and unit fields; unit counts |
 | `validate_design` | `studies:write` | a design's errors and warnings, by path, without saving it |
-| `create_study` | `studies:write` | a new study (`from-recipe`) with a draft design, up to 200 units and sets; never coders or a deploy. Returns its id and the validation issues |
+| `create_study` | `studies:create` | a new study (`from-recipe`) with a draft design, up to 200 units and sets; never coders or a deploy (its AI policy is a new study's: design and manage). A key limited to studies reaches it. Returns its id and the validation issues |
 | `save_design_draft` | `studies:write` | saves the whole design as the draft (a new version if the latest is deployed). With a draft, the revision from `get_design` is required; saved since by someone else: refused, without saying by whom |
 | `add_units` | `studies:write` | up to 200 units into the draft (`overwrite`, `overwriteCoded` as the API); returns counts and the unit fields, never the units |
 | `set_sets` | `studies:write` | a role column's sets by the researcher's unit ids (mapped with `GET /units`); `coder_set` names coders by their coder id, coders added in the web client. Returns units per set |
 | `deploy_study` | `studies:deploy` | in two calls: a dry run ([checkDeployment](researcher.md#checkdeployment)) with what would happen, the warnings as texts and the coders they are about (coder ids), and a `confirm` token; then, with the token, the deploy. `design` and `units` (both default true) as the Deploy page's switches. Link counts, never links |
 | `pause_study` | `studies:deploy` | pauses or resumes a deployed study (`active`), without a dry run |
-| `list_coders` | `results:read` | the coders by coder id and pseudonym, with their kind, units and sessions (`listCoders` without details). Only in a study that allows AI access to its data |
+| `list_coders` | `studies:read` | the coders by coder id and pseudonym, with their kind, units and sessions (`listCoders` without details) |
+| `get_progress` | `studies:read` | per unit loop of the deployed study its units started and complete; per coder (id, pseudonym) units answered, median seconds per unit, practice tries |
+| `get_answer_counts` | `studies:read` | per question how often each option was chosen; values coders or units wrote (open answers, values from units) only where the study lets AI read answers |
+| `get_agreement` | `studies:read` | per question how much coders agree (Krippendorff's alpha, percent agreement), rounded |
 
 Everything the write tools change is a draft: coders get it when it is
 deployed. Coders are added in the web client.
@@ -90,9 +100,9 @@ assistant**: coders' names, email addresses and participant ids (also not
 with a key that has `coders:details`: through MCP no key sees them),
 `$session` values, link secrets, and who saved a design version. Unit
 texts, field values and answers: no tool returns them (the assistant may
-send units, from the researcher's chat); a results tool would, only with
-`results:read` in a study that allows AI access to its data. A test calls
-every read tool on an example study, with that access allowed, and checks
+send units, from the researcher's chat); answer counts include written
+values only where the study's AI policy lets AI read answers. A test calls
+every read tool on an example study, with the widest AI policy, and checks
 this; the write tools' tests check their answers too.
 
 **Live updates.** What the tools change reaches whoever has the study open
@@ -109,15 +119,18 @@ rate limits are the same as for scripts.
 
 ## OAuth
 
-AnnoTinder is a small OAuth 2.1 authorization server for its own MCP
-endpoint (`server/src/oauth.ts`).
+AnnoTinder is a small OAuth 2.1 authorization server for its own two
+resources (`server/src/oauth.ts`): the MCP endpoint `<base>/api/mcp` (MCP
+keys) and the researcher API `<base>/api` (API keys, e.g. for an R
+package). The authorization request must name one (`resource`, RFC 8707;
+else `invalid_target`): it decides the key's audience.
 
 | Endpoint | |
 | --- | --- |
-| `GET /.well-known/oauth-protected-resource/api/mcp` | the resource (RFC 9728) |
+| `GET /.well-known/oauth-protected-resource/api/mcp`, `.../api` | the resources (RFC 9728); without a path: the MCP endpoint |
 | `GET /.well-known/oauth-authorization-server` | the endpoints below (RFC 8414; also at `openid-configuration`) |
 | `POST /api/oauth/register` | dynamic client registration (RFC 7591): public clients only |
-| `GET /api/oauth/authorize` | PKCE (S256) required; scopes `studies:read`, `studies:write`, `studies:deploy`, `results:read`; to the consent page |
+| `GET /api/oauth/authorize` | PKCE (S256) and `resource` required; scopes `studies:read`, `studies:create`, `studies:write`, `studies:deploy`, `units:read`, `results:read`; to the consent page (the request waits 10 minutes, renewed each time the page loads it) |
 | `POST /api/oauth/token` | `authorization_code` only: the code, its `redirect_uri` (required, the same as in the authorization request) and the PKCE verifier (43 to 128 of `A-Z a-z 0-9 - . _ ~`) for a key (`access_token`, `expires_in`) |
 
 - **Clients**: registered dynamically, or a client ID metadata document

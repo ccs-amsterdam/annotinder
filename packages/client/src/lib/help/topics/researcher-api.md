@@ -24,9 +24,12 @@ and **Revoke** keys you no longer need. **Edit** changes what a key may do
 and where; giving it more asks you to log in again, as making one does. A
 key limited to some studies can't create studies.
 
-A study's admins can narrow what keys may do in their study (study
+A study's admins can narrow what API keys may do in their study (study
 **Settings** → **API and MCP keys**): a key then does what you ticked,
-within what the study allows, within your role there.
+within what the study allows, within your role there. **Read unit data**
+is the units' texts and fields, wherever they show; **Read answers** the
+answers without the units (the results download then has the units' ids,
+not their data).
 
 A key can't do everything you can. It never does the actions that ask you
 to log in again: making or revoking keys, deleting a study, your account or
@@ -36,8 +39,11 @@ users, list your keys or sessions, or ask to become a researcher. And it is
 never a server admin, also when you are one.
 
 When you connect an AI assistant (MCP), it gets an **MCP key**, listed with
-your API keys. It works only for that assistant, not for scripts; you can
-take scopes or studies away from it, but for more you connect it again.
+your API keys. It works only on the MCP endpoint, not for scripts, and in
+each study only as far as the study's AI policy allows. An application
+that connects through OAuth for the API (e.g. an R package) gets an **API
+key** the same way. Either way you can take scopes or studies away from a
+key made like that, but for more you connect it again.
 It reads a study's data (units, answers, coders by id and pseudonym) only
 if you allowed that when connecting and the study's admins allowed AI
 access to the study's data in its settings. It never sees coders' names,

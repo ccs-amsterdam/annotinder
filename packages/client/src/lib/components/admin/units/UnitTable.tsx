@@ -3,6 +3,7 @@ import { TEST_SET, type RoleColumn, type UnitField, type UnitResponse } from "@a
 import { FlaskConical, Lock, Tags, Trash2 } from "lucide-react";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useDeleteUnitMutation } from "../../../admin/queries";
+import { useConfirm } from "../../../hooks/useConfirm";
 import { cn } from "cn";
 import { ROLE_INFO, ROLE_LABELS } from "../../../admin/setKinds";
 import { unitFieldText } from "../../../admin/unitsTable";
@@ -34,6 +35,7 @@ export function UnitTable({
   loading: boolean;
 }) {
   const deleteUnit = useDeleteUnitMutation(client);
+  const confirm = useConfirm();
   const [shown, setShown] = useState<number | null>(null);
   const allOnPage = units.length > 0 && units.every((u) => selected.has(u.id));
 
@@ -130,7 +132,14 @@ export function UnitTable({
                     type="button"
                     title="Delete unit"
                     className="text-muted-foreground hover:text-destructive"
-                    onClick={() => confirm(`Delete unit "${unit.externalId}"?`) && deleteUnit.mutate(unit.id)}
+                    onClick={async () => {
+                      const ask = {
+                        title: `Delete unit "${unit.externalId}"?`,
+                        confirmLabel: "Delete",
+                        destructive: true,
+                      };
+                      if (await confirm(ask)) deleteUnit.mutate(unit.id);
+                    }}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

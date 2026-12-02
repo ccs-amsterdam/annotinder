@@ -156,11 +156,8 @@ export async function userForEmail(db: Db, email: string): Promise<{ id: number;
   return { id: made!.id, registered: false };
 }
 
-/** The conflict target of a user's server role (the partial unique index roles_user_server). */
-const userServerRole = {
-  target: roles.userId,
-  targetWhere: and(isNull(roles.studyId), isNotNull(roles.userId), isNull(roles.emailDomain)),
-};
+/** The conflict target of any role: the constraint roles_one_per_target. */
+export const roleTarget = [roles.studyId, roles.userId, roles.emailDomain];
 
 /** Gives a user an account role on the server (`user`: none of their own); `granted_at` stays for an unchanged role. */
 export async function setServerRole(
@@ -177,7 +174,7 @@ export async function setServerRole(
     .insert(roles)
     .values({ role, userId, grantedBy })
     .onConflictDoUpdate({
-      ...userServerRole,
+      target: roleTarget,
       set: {
         role: sql`excluded.role`,
         grantedBy: sql`excluded.granted_by`,

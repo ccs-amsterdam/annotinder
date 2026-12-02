@@ -51,6 +51,7 @@ import { defaultItemForType } from "../../../design/newItem";
 import { deletedLoopWarning, newLoopId, rememberLoopIds } from "../../../design/loops";
 import { withOptional } from "../../../design/itemSettings";
 import type { ItemType } from "../designTree/utils";
+import { useConfirm } from "../../../hooks/useConfirm";
 
 /** Unsaved edits are copied to the browser's storage this long after the last change. */
 const BACKUP_DELAY_MS = 1000;
@@ -93,6 +94,7 @@ export function useDesignDraft({
   deployedItems,
   loopProgress,
 }: UseDesignDraftOptions) {
+  const confirm = useConfirm();
   // The items, the items as last saved, the revision the edits are based on, undo steps (design/draft.ts)
   const [draft, setDraft] = useState(() => openDraft(startDraft(version, restore)));
   const { items, saved, revision, history, conflict, newer } = draft;
@@ -212,14 +214,20 @@ export function useDesignDraft({
   }
 
   /** Items (and what is inside them) deleted, after asking. */
-  function remove(requested: string[]): boolean {
+  async function remove(requested: string[]): Promise<boolean> {
     // The Study entry stays
     const keys = requested.filter((key) => findItem(items, key)?.type !== "session");
     if (keys.length === 0) return false;
     const what = keys.length === 1 ? "this item" : `these ${keys.length} items`;
     const next = deleteItems(items, keys);
     const warning = deletedLoopWarning(items, next, loopProgress);
-    if (!confirm(`Delete ${what} and everything inside?${warning ? `\n\n${warning}` : ""}`)) return false;
+    const yes = await confirm({
+      title: `Delete ${what} and everything inside?`,
+      text: warning,
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!yes) return false;
     rememberLoopIds(seenLoopIds.current, [items]);
     setItems(next);
     if (selected !== null && !findItem(next, selected)) setSelected(null);

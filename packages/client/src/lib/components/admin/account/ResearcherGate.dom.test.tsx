@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HttpResearcherApi } from "../../../api/httpResearcherApi";
 import { ResearcherGate } from "./ResearcherGate";
@@ -46,5 +46,30 @@ describe("ResearcherGate", () => {
     expect(await screen.findByText("studies")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toContain("with a second factor");
     window.history.replaceState(null, "", "/");
+  });
+  it("a sensitive action that needs a recent login asks to log in again, in the app's dialog", async () => {
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (url === "/api/auth/activity") return new Response(null, { status: 204 });
+      if (url === "/api/study/1/links")
+        return new Response(JSON.stringify({ error: "Log in again", code: "step_up_required" }), { status: 403 });
+      return new Response(JSON.stringify({ email: "jane@uni.nl", linkNeeded: false }), { status: 200 });
+    });
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign, href: "http://localhost/research/admin" });
+    const api = new HttpResearcherApi({ baseUrl: "/api" });
+    render(<ResearcherGate client={api}>{() => <p>studies</p>}</ResearcherGate>);
+    expect(await screen.findByText("studies")).toBeTruthy();
+
+    const refuse = () => act(() => expect(api.forStudy(1).listLinks()).rejects.toMatchObject({ status: 403 }));
+    await refuse();
+    let dialog = within(screen.getByRole("dialog", { name: "Confirm it's you" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(assign).not.toHaveBeenCalled();
+
+    await refuse();
+    dialog = within(screen.getByRole("dialog", { name: "Confirm it's you" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Log in" }));
+    expect(assign).toHaveBeenCalledWith("/api/auth/login?returnTo=%2Fresearch%2Fadmin&stepUp=1");
   });
 });

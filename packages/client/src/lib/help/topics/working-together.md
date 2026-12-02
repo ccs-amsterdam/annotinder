@@ -57,12 +57,21 @@ did it: those are this server's users).
 ## API and MCP keys
 
 Admins see the keys that reach the study under **Settings** → **API and
-MCP keys**, and choose what keys may do there at most (whatever a key
-itself allows). AI assistants (MCP keys) can't read the study's data
-(units, answers, coders by id and pseudonym) until an admin allows it
-there, by confirming that the data is suitable to be seen by an AI
-assistant and that this is allowed for it. The page shows who allowed it
-and when; **Turn off** takes it back. What an assistant reads goes to its
-AI provider. Each key shows how much it was used on each of the last 7
+MCP keys**, and choose what API keys (scripts) may do there at most
+(whatever a key itself allows).
+
+AI assistants (MCP keys) follow the study's **AI policy** instead, on the
+same page. One level: **No AI** (assistants don't see the study), **AI can
+design and manage** (the default for a new study: designs, units, sets,
+coders by id and pseudonym, and how coding goes), or **AI can also deploy
+and pause**. With any AI, two settings on their own: **AI can read
+answers** and **AI can read unit data**. Coders' personal data is never
+for AI. Deploying and each kind of data need an admin to confirm a
+statement (deploying changes what coders see; open answers can quote the
+units), and a recent login with a second factor. The page shows who
+allowed each and when; unticking takes it back at once. What an assistant
+reads goes to its AI provider.
+
+Each key shows how much it was used on each of the last 7
 days, so you see which scripts and assistants are at work; where a key was
 used from only its owner sees.

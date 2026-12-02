@@ -28,6 +28,7 @@ import { CodePage } from "./pages/CodePage";
 import { ConnectPage } from "./pages/ConnectPage";
 import { Logo, LogoSmoke } from "./components/Logo";
 import { Popover, PopoverContent, PopoverTrigger } from "./components/ui/popover";
+import { ConfirmProvider } from "./components/ui/confirm-dialog";
 
 // The app (docs/client.md): a welcome page, the researcher section
 // (/research), the coder section (/code) and what the server's operator
@@ -171,7 +172,11 @@ function WithHeader({ children }: { children: ReactNode }) {
 function Root() {
   // The researcher pages follow the theme too (the coding screen applies it itself).
   useTheme();
-  return <Outlet />;
+  return (
+    <ConfirmProvider>
+      <Outlet />
+    </ConfirmProvider>
+  );
 }
 
 /**

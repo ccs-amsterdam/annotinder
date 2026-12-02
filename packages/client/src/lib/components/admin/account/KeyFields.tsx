@@ -9,7 +9,7 @@ export interface StudyChoice {
 
 /**
  * The scopes of a key as checkboxes: `options` are those offered, `value`
- * those ticked (coders' personal data only with Read data).
+ * those ticked (coders' personal data only with Read answers).
  */
 export function ScopeChecks({
   options,

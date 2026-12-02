@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { Server, Env } from "../context.js";
 import { requireResearcher, requireSensitive, requireStudyUser } from "./auth.js";
-import { checkNewStudy } from "./study.js";
+import { addToKeyStudies, checkNewStudy } from "./study.js";
 import { toStudyResponse } from "../shared/studies.js";
 import { exportStudy, importStudy } from "../shared/studyExport.js";
 import { securityLog } from "../shared/securityLog.js";
@@ -16,7 +16,7 @@ export function studyExports(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
 
-  app.post("/study/import", requireResearcher(server, { role: "researcher", scope: "studies:write" }), async (c) => {
+  app.post("/study/import", requireResearcher(server, { role: "researcher", scope: "studies:create" }), async (c) => {
     const researcher = c.get("researcher");
     await checkNewStudy(db, researcher);
     const bytes = Buffer.from(await c.req.arrayBuffer());
@@ -29,6 +29,7 @@ export function studyExports(server: Server): Hono<Env> {
         coders: c.req.query("coders") !== "false",
       }),
     );
+    await addToKeyStudies(db, researcher, study.id);
     noteChange(c, "study_imported", { coders: c.req.query("coders") !== "false" }, study.id);
     return c.json(toStudyResponse(study), 201);
   });

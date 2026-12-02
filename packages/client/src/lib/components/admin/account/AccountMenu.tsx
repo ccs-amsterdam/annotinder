@@ -19,6 +19,7 @@ import { useTheme } from "../../../context/theme";
 import { httpsUrl } from "../../../admin/format";
 import { DeleteAccountDialog } from "./DeleteAccountDialog";
 import { TwoFactorNote } from "./TwoFactorNote";
+import { StepUpTimer } from "./StepUpTimer";
 import { lacksSecondFactor, logIn } from "./login";
 import { afterLogout } from "./afterLogout";
 
@@ -29,7 +30,8 @@ import { afterLogout } from "./afterLogout";
  * (`onOpenSessions`), light or dark mode, logging in or out, and deleting
  * the account. A login without a second factor shows an orange shield, and
  * the menu says what it is needed for and links to the login provider's
- * page to set one up (`TwoFactorNote`). `me` null: not logged in (`canLogIn`:
+ * page to set one up (`TwoFactorNote`). After a login that confirmed it's
+ * them, how long sensitive actions still work (`StepUpTimer`). `me` null: not logged in (`canLogIn`:
  * the server has a login). `dev`: a development server without login, where
  * everyone is the development user.
  */
@@ -78,6 +80,7 @@ export function AccountMenu({
                   {{ user: "User", researcher: "Researcher", admin: "Admin" }[me.role]}
                 </div>
                 {dev && <div className="text-muted-foreground">Development server: no login</div>}
+                {!dev && <StepUpTimer freshUntil={me.twoFactor.freshUntil} />}
               </>
             ) : (
               <div className="text-muted-foreground">Not logged in</div>

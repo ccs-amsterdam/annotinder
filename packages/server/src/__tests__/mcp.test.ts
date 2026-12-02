@@ -103,12 +103,14 @@ describe("connecting", () => {
       "list_studies",
     ];
     expect(tools.map((t) => t.name).sort()).toEqual(reading);
-    // With studies:write, the tools that change studies too
+    // With studies:write, the tools that change studies too; creating one only with studies:create
     const both = await keyFor("jane@uni.nl", ["studies:read", "studies:write"]);
     const all = (await rpc(both, "tools/list")).body.result!.tools as { name: string }[];
-    expect(all.map((t) => t.name).sort()).toEqual(
-      [...reading, "add_units", "create_study", "save_design_draft", "set_sets", "validate_design"].sort(),
-    );
+    const writing = ["add_units", "save_design_draft", "set_sets", "validate_design"];
+    expect(all.map((t) => t.name).sort()).toEqual([...reading, ...writing].sort());
+    const creator = await keyFor("jane@uni.nl", ["studies:read", "studies:create"]);
+    const creating = (await rpc(creator, "tools/list")).body.result!.tools as { name: string }[];
+    expect(creating.map((t) => t.name).sort()).toEqual([...reading, "create_study"].sort());
     // With studies:deploy, deploying and pausing
     const deployer = await keyFor("jane@uni.nl", ["studies:read", "studies:deploy"]);
     const deploying = (await rpc(deployer, "tools/list")).body.result!.tools as { name: string }[];
@@ -426,7 +428,7 @@ describe("live updates", () => {
 describe("the deploy tools", () => {
   it("deploy in two calls: a dry run, then the deploy with its token; pause and resume", async () => {
     const jane = await researcher(db, "jane@uni.nl");
-    const { key } = await connect(app, jane, ["studies:read", "studies:write", "studies:deploy"]);
+    const { key } = await connect(app, jane, ["studies:read", "studies:create", "studies:write", "studies:deploy"]);
     const { design } = await exampleStudy(jane, key);
     const text = (i: number) => `A secret unit text number ${i}`;
     const created = await call(key, "create_study", {
@@ -552,7 +554,7 @@ describe("in development mode", () => {
     });
     expect(made.status).toBe(201);
     // The consent page's key is dev@localhost's, who has no roles
-    const key = await keyFor("dev@localhost", ["studies:read", "studies:write"]);
+    const key = await keyFor("dev@localhost", ["studies:read", "studies:create", "studies:write"]);
     const studies = (await call(key, "list_studies")).structuredContent!;
     expect(studies).toEqual({ studies: [expect.objectContaining({ name: "Dev" })] });
     const created = await call(key, "create_study", { name: "From the chat", design: { items: [] } });

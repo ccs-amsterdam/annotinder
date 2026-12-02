@@ -3,7 +3,7 @@ import {
   AI_CONSENT_LEVELS,
   AI_CONSENT_STATEMENTS,
   AI_LEVELS,
-  API_SCOPES,
+  STUDY_KEY_SCOPES,
   StudyKeySettingsWriteSchema,
   aiPolicyOf,
   aiScopesOf,
@@ -103,7 +103,7 @@ export function studyKeys(server: Server): Hono<Env> {
     // Letting AI deploy or read data is sensitive (before anything changes)
     if (consented.length) await checkSensitive(server, c.get("researcher"));
 
-    const keyScopes = body.keyScopes && API_SCOPES.filter((s) => body.keyScopes!.includes(s));
+    const keyScopes = body.keyScopes && STUDY_KEY_SCOPES.filter((s) => body.keyScopes!.includes(s));
     if (keyScopes && keyScopes.join() !== before.keyScopes.join()) {
       await db.update(studies).set({ keyScopes }).where(eq(studies.id, studyId));
       await log(c, "study_key_scopes_changed", { keyScopes, before: before.keyScopes });

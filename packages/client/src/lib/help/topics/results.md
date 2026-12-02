@@ -163,6 +163,11 @@ A row per **unit version** that was coded: `unit_version_id`, `unit_id`,
 [Uploading units](uploading-units.md#replacing-units)) has a row per
 version: join on `unit_version_id` to know which text an answer is about.
 
+The units' fields come only with the units' data: in the web page always,
+through an API key only with **Read unit data** (`units:read`). Without
+it, `units.csv` has only the id columns (`unit_version_id`, `unit_id`,
+`hash`, `deployed`) and the role columns, so answers still join to their units.
+
 ## devices.csv and display_changes.csv
 
 `devices.csv`: `device_id`, `session_id`, `device_type` (phone, tablet,

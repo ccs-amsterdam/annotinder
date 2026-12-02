@@ -1,9 +1,9 @@
 import { Hono } from "hono";
 import { listPage } from "../shared/paging.js";
 import { StudyWriteSchema } from "@annotinder/contracts";
-import { and, asc, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { Db } from "../db/index.js";
-import { roles, studies as studiesTable } from "../db/schema/index.js";
+import { apiKeys, roles, studies as studiesTable } from "../db/schema/index.js";
 import { studyRole } from "../db/sql.js";
 import type { Server, Env } from "../context.js";
 import { requireResearcher, type Researcher } from "./auth.js";
@@ -40,7 +40,7 @@ export function studies(server: Server): Hono<Env> {
     return c.json(listPage(c, "studies", rows.map(toStudyResponse)));
   });
 
-  app.post("/study", requireResearcher(server, { role: "researcher", scope: "studies:write" }), async (c) => {
+  app.post("/study", requireResearcher(server, { role: "researcher", scope: "studies:create" }), async (c) => {
     const body = await parseJson(c, StudyWriteSchema);
 
     const researcher = c.get("researcher");
@@ -60,6 +60,7 @@ export function studies(server: Server): Hono<Env> {
       if (!researcher.devRole) await tx.insert(roles).values({ role: "ADMIN", studyId: study!.id, userId: ownerId });
       return study!;
     });
+    await addToKeyStudies(db, researcher, row.id);
     noteChange(c, "study_created", {}, row.id);
     return c.json(toStudyResponse(row), 201);
   });
@@ -68,12 +69,20 @@ export function studies(server: Server): Hono<Env> {
 }
 
 /**
- * Refuses a new study with a key limited to studies (it couldn't reach it),
- * and past the owner's limit on studies (docs/accounts.md).
+ * Refuses a new study past the owner's limit on studies (docs/accounts.md).
+ * The routes that create one need `studies:create` from a key; a key limited
+ * to studies may create too, and reaches the new one (`addToKeyStudies`).
  */
+/** A study a key made: a key limited to studies reaches it from now on. */
+export async function addToKeyStudies(db: Db, researcher: Researcher, studyId: number): Promise<void> {
+  if (!researcher.keyId || !researcher.studies) return;
+  await db
+    .update(apiKeys)
+    .set({ studyIds: sql`array_append(${apiKeys.studyIds}, ${studyId}::integer)` })
+    .where(eq(apiKeys.id, researcher.keyId));
+}
+
 export async function checkNewStudy(db: Db, researcher: Researcher): Promise<void> {
-  if (researcher.studies)
-    throw new HttpError(403, "This key is limited to some studies: it can't create studies", "key_limited_to_studies");
   const { studies: maxStudies } = await effectiveLimits(db, researcher.userId);
   if (maxStudies != null && (await usage(db, researcher.userId)).studies >= maxStudies) {
     throw new HttpError(

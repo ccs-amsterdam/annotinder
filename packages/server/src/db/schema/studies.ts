@@ -3,7 +3,7 @@ import { boolean, check, index, integer, jsonb, pgTable, primaryKey, text } from
 import { newPublicId } from "../publicId.js";
 import {
   AI_DEFAULT_POLICY,
-  API_SCOPES,
+  STUDY_KEY_SCOPES,
   DEFAULT_REOPEN_MINUTES,
   aiScopesOf,
   type AiConsentLevel,
@@ -43,12 +43,12 @@ export const studies = pgTable(
     redirectUrls: jsonb().$type<Record<string, string>>().notNull().default({}),
     created: timestamptz().notNull().defaultNow(),
     suspendedAt: timestamptz(),
-    /** The most keys may use in this study (contracts `API_SCOPES`), set by its ADMINs. */
+    /** The most API keys may use in this study (contracts `STUDY_KEY_SCOPES`), set by its ADMINs. */
     keyScopes: text()
       .array()
       .$type<ApiScope[]>()
       .notNull()
-      .default(sql.raw(`ARRAY[${API_SCOPES.map((s) => `'${s}'`).join(", ")}]::text[]`)),
+      .default(sql.raw(`ARRAY[${STUDY_KEY_SCOPES.map((s) => `'${s}'`).join(", ")}]::text[]`)),
     /**
      * The most MCP keys (AI applications) may use in this study: its AI
      * policy (contracts aiPolicy.ts), set by its ADMINs. Without
@@ -58,7 +58,13 @@ export const studies = pgTable(
       .array()
       .$type<ApiScope[]>()
       .notNull()
-      .default(sql.raw(`ARRAY[${aiScopesOf(AI_DEFAULT_POLICY).map((s) => `'${s}'`).join(", ")}]::text[]`)),
+      .default(
+        sql.raw(
+          `ARRAY[${aiScopesOf(AI_DEFAULT_POLICY)
+            .map((s) => `'${s}'`)
+            .join(", ")}]::text[]`,
+        ),
+      ),
   },
   (t) => [check("studies_coder_kind_check", sql`${t.coderKind} IN ('expert', 'crowd')`)],
 );

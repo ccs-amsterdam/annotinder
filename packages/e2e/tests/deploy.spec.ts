@@ -107,8 +107,8 @@ test("the design's unit fields: how the design uses each, removing an unused one
   await expect(row("text")).toContainText("shown");
   await expect(row("year")).toContainText("sent, not shown");
   await expect(row("note")).toContainText("not used");
-  page.once("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: "Remove field note" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click();
   await expect(row("note")).toHaveCount(0);
   expect((await api<{ name: string }[]>(request, "GET", `/study/${study.id}/units/fields`)).map((f) => f.name)).toEqual(
     ["text", "year"],

@@ -98,25 +98,55 @@ describe("editing a key", () => {
 });
 
 describe("a key limited to studies", () => {
-  it("reaches only its studies, as a stranger to the others, and creates none", async () => {
+  it("reaches only its studies, as a stranger to the others; with studies:create also the ones it creates", async () => {
     const jane = await researcher(db, "jane@uni.nl");
     const mine = await createStudy(app, jane, "Mine");
     const other = await createStudy(app, jane, "Other");
     const key = await apiKey("jane@uni.nl", ["studies:read", "studies:write"], [mine]);
     const headers = bearer(key.key);
-    const list = (await (await app.request("/api/study", { headers })).json()) as { studies: { id: number }[] };
-    expect(list.studies.map((s) => s.id)).toEqual([mine]);
+    const listed = async (h: Record<string, string>) =>
+      ((await (await app.request("/api/study", { headers: h })).json()) as { studies: { id: number }[] }).studies.map(
+        (s) => s.id,
+      );
+    expect(await listed(headers)).toEqual([mine]);
     expect((await app.request(`/api/study/${mine}`, { headers })).status).toBe(200);
     expect((await app.request(`/api/study/${other}`, { headers })).status).toBe(404);
     expect((await app.request(`/api/study/${other}/overview`, { headers })).status).toBe(404);
+    // Without studies:create: no new studies
+    const refused = await app.request("/api/study", json(headers, "POST", { name: "New" }));
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({ code: "insufficient_scope" });
+
+    // With it: new studies, which the key then reaches (and only those besides its own)
+    const creator = await apiKey("jane@uni.nl", ["studies:read", "studies:create", "studies:write"], [mine]);
+    const made: number[] = [];
     for (const [path, body] of [
       ["/api/study", { name: "New" }],
       ["/api/study/from-example", { example: "swipe-sentiment" }],
     ] as const) {
-      const made = await app.request(path, json(headers, "POST", body));
-      expect(made.status).toBe(403);
-      expect(await made.json()).toMatchObject({ code: "key_limited_to_studies" });
+      const res = await app.request(path, json(bearer(creator.key), "POST", body));
+      expect(res.status, await res.clone().text()).toBe(201);
+      made.push(((await res.json()) as { id: number }).id);
     }
+    expect(await listed(bearer(creator.key))).toEqual([mine, ...made]);
+    expect(await query(db, "SELECT study_ids FROM api_keys WHERE id = $1", [creator.id])).toEqual([
+      { study_ids: [mine, ...made] },
+    ]);
+    // A new study's AI policy, whoever made it: design and manage
+    const settings = await (await app.request(`/api/study/${made[0]}/key-settings`, { headers: jane })).json();
+    expect(settings).toMatchObject({ ai: { level: "design", data: [] }, aiConsents: [] });
+  });
+
+  it("creates a study from a recipe, deploying it only with studies:deploy", async () => {
+    await researcher(db, "jane@uni.nl");
+    const creator = bearer((await apiKey("jane@uni.nl", ["studies:read", "studies:create"])).key);
+    const recipe = { name: "R", design: { items: [] }, deploy: true };
+    const res = await app.request("/api/study/from-recipe", json(creator, "POST", recipe));
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({
+      code: "insufficient_scope",
+      error: expect.stringContaining("studies:deploy"),
+    });
   });
 
   it("is set when the key is made, only to studies the user has a role in", async () => {

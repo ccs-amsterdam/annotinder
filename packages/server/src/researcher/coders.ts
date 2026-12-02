@@ -60,33 +60,25 @@ export function coders(server: Server): Hono<Env> {
     return c.json({ ...page, unassigned: await unassignedUnits(db, studyId) });
   });
 
-  app.post(
-    "/study/:studyId/coders",
-    requireStudyUser(server, "WRITE", "studies:write"),
-    async (c) => {
-      const body = await parseJson(c, CodersCreateSchema);
-      const studyId = c.get("studyId");
-      const ids = await db.transaction((tx) => createCoders(tx, studyId, body));
-      noteChange(c, "coders_added", { count: ids.length });
-      const made = new Map(
-        (await listCoders(db, studyId, { ids, details: maySeeCoderDetails(c) })).map((m) => [m.coder, m]),
-      );
-      return c.json({ coders: ids.map((id) => made.get(id)!) }, 201);
-    },
-  );
+  app.post("/study/:studyId/coders", requireStudyUser(server, "WRITE", "studies:write"), async (c) => {
+    const body = await parseJson(c, CodersCreateSchema);
+    const studyId = c.get("studyId");
+    const ids = await db.transaction((tx) => createCoders(tx, studyId, body));
+    noteChange(c, "coders_added", { count: ids.length });
+    const made = new Map(
+      (await listCoders(db, studyId, { ids, details: maySeeCoderDetails(c) })).map((m) => [m.coder, m]),
+    );
+    return c.json({ coders: ids.map((id) => made.get(id)!) }, 201);
+  });
 
-  app.patch(
-    "/study/:studyId/coders/:coder",
-    requireStudyUser(server, "WRITE", "studies:write"),
-    async (c) => {
-      const patch = await parseJson(c, CoderPatchSchema);
-      const studyId = c.get("studyId");
-      const coder = c.req.param("coder")!;
-      await db.transaction((tx) => updateCoder(tx, studyId, coder, patch));
-      const [updated] = await listCoders(db, studyId, { ids: [coder], details: maySeeCoderDetails(c) });
-      return c.json(updated);
-    },
-  );
+  app.patch("/study/:studyId/coders/:coder", requireStudyUser(server, "WRITE", "studies:write"), async (c) => {
+    const patch = await parseJson(c, CoderPatchSchema);
+    const studyId = c.get("studyId");
+    const coder = c.req.param("coder")!;
+    await db.transaction((tx) => updateCoder(tx, studyId, coder, patch));
+    const [updated] = await listCoders(db, studyId, { ids: [coder], details: maySeeCoderDetails(c) });
+    return c.json(updated);
+  });
 
   app.get("/study/:studyId/coders/units", requireStudyUser(server, "READ", "studies:read"), async (c) =>
     c.json({ coders: await coderUnits(db, c.get("studyId")) }),

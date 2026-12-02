@@ -40,23 +40,30 @@ exist; 403 is for a role that is too low.
 **Scopes.** A key does at most what its scopes allow, on top of the
 user's roles (403 `insufficient_scope` otherwise; sessions have every
 scope). Keys made before scopes existed have all but `coders:details`: personal data only for a key it was chosen for.
-In a study, a key's scopes are also limited by the study: its ADMINs set
-which scopes keys may use there at most ([putStudyKeySettings](#putstudykeysettings)),
-and an MCP key gets `results:read` only in a study whose ADMIN allowed AI
-access to its data. So, per study: **the key's scopes, within the study's
-key scopes, within the user's role** (`security.md` "Keys").
+In a study, a key's scopes are also limited by the study
+([putStudyKeySettings](#putstudykeysettings)): an API key's by the scopes
+its ADMINs let API keys use there at most, an MCP key's by the study's AI
+policy. So, per study: **the key's scopes, within the study's limit for
+its kind, within the user's role** (`security.md` "Keys").
+
+**Where a key works.** A key's `audience`: `api` (made by hand, or through
+OAuth for the resource `<public URL>/api`) works here; `mcp` (made through
+OAuth for an AI assistant) works only on `/api/mcp` (403 `mcp_key` here).
 
 **Studies.** A key may be limited to some studies (`studies`, ids):
 it then reaches only those (others answer 404, as for a stranger, and
-are not in [listStudies](#liststudies)), and can't create studies (403
-`key_limited_to_studies`). Null: every study the user has a role in.
+are not in [listStudies](#liststudies)). With `studies:create` it may
+create studies, and each one it creates is added to its list. Null: every
+study the user has a role in.
 
 | Scope | Gives |
 | --- | --- |
-| `studies:read` | reading studies: list, overview, designs, unit fields, unit ids (`GET /units`: no data), deployment and pending changes, examples |
-| `studies:write` | creating studies (also from an example, a recipe or an export), saving designs, adding units and sets, study settings |
+| `studies:read` | reading studies: list, overview, designs, unit fields, unit ids (`GET /units`: no data), sets, deployment, its status and pending changes, examples; coders by coder id and pseudonym, their sessions; results metadata: agreement, progress per coder and per unit (`results/units`, `results/coders`), counts of answers per option (open values only with `results:read` too) |
+| `studies:create` | creating studies: [createStudy](#createstudy), from an example, a recipe (deploying it at once needs `studies:deploy` too) or an export |
+| `studies:write` | saving designs, adding units and sets, adding and changing coders, study settings |
 | `studies:deploy` | deploying, pausing and resuming ([putDeployment](#putdeployment)); setting a study's `redirectUrls` ([updateStudy](#updatestudy)) |
-| `results:read` | everything with unit texts, coders, links or answers: units with their data, sets, coders, sessions, devices, links, annotations, unit versions, results, deployment status, previews (`coder_set` names are coder ids); writes there need `studies:write` too |
+| `units:read` | unit content (texts, fields) wherever it appears: units with their data (`units/page`, `units/:id`), unit versions, previews, a unit with its answers (`results/units/:unitId`, with `results:read` too), the units' data in the results export |
+| `results:read` | the answers themselves: annotations, devices, links, the deletion log, counts of open values, the results export (its `units.jsonl` with `data` only with `units:read` too; else the ids and hashes, to join the answers); writes there need `studies:write` too |
 | `coders:details` | with `results:read` (a key with it and without `results:read` is a 400): coders' personal data, their names, email addresses and participant ids (`listCoders?details=true`, the results export with them, sessions' email addresses, the deletion log's participant ids and its search). Never for an MCP key (not an OAuth scope; through `/api/mcp` no key sees them) |
 
 **Second factor and sensitive actions.** Researchers work without a second
@@ -86,7 +93,7 @@ also has `requestId`):
 |---|---|
 | 400 | invalid body or parameter (`issues`: what the schema refused); `confirmation_mismatch` (a deletion's `confirm` isn't the name or address) |
 | 401 | not logged in, no valid API key |
-| 403 | a role in the study that is too low; `researcher_required` (the account role); `limit_reached` (the owner's limits); `study_suspended` (a server admin suspended the study: only reading, deleting coders' data and deleting the study still work); `step_up_required`, `not_with_api_key` (sensitive actions, managing access); `mcp_key` (an MCP key outside `/api/mcp`); `key_limited_to_studies` (creating a study with a key limited to studies); `mcp_key_widen` (more scopes or studies for an MCP key) |
+| 403 | a role in the study that is too low; `researcher_required` (the account role); `limit_reached` (the owner's limits); `study_suspended` (a server admin suspended the study: only reading, deleting coders' data and deleting the study still work); `step_up_required`, `not_with_api_key` (sensitive actions, managing access); `mcp_key` (an MCP key outside `/api/mcp`); `oauth_key_widen` (more scopes or studies for a key made through OAuth) |
 | 404 | not found, or a study the user has no role in |
 | 409 | not allowed in this state (e.g. editing a deployed design version) |
 | 413 | too large (`request_too_large`, `unit_too_large`) |
@@ -356,9 +363,9 @@ in `security_log` (`api_key_created`).
 left out: kept) → `ApiKeyResponseSchema`. Web session only, the key's
 owner (403 `not_with_api_key`; 404 for someone else's key). Taking scopes
 or studies away always works; giving an API key more (a scope, a study,
-or `studies: null` for every study) is sensitive, as createApiKey. An MCP
-key only loses scopes and studies: more is 403 `mcp_key_widen` (connect
-the application again). A revoked or expired key is 409 `key_inactive`.
+or `studies: null` for every study) is sensitive, as createApiKey. A key
+made through OAuth only loses scopes and studies: more is 403
+`oauth_key_widen` (connect the application again). A revoked or expired key is 409 `key_inactive`.
 Logged in `security_log` (`api_key_changed`, with what it was before).
 
 ### revokeApiKey
@@ -370,12 +377,14 @@ your keys. Sensitive, as `createApiKey`.
 ### getOAuthRequest
 
 `GET /oauth/requests/:id` → `OAuthRequestInfoSchema`: for the consent page
-(`/research/connect?request=<id>`), an AI application's request to connect:
-the client as it names itself, where the browser returns to, and the
-scopes it asks for (`studies:read`, `studies:write`, `studies:deploy`,
-`results:read`; the consent page leaves deploying and reading data
-unticked). 404
-`request_expired` after 10 minutes, or once answered. See [mcp.md](mcp.md).
+(`/research/connect?request=<id>`), an application's request to connect:
+the client as it names itself, where the browser returns to, the key's
+`audience` (`mcp` or `api`, from the resource it asked for) and the
+scopes it asks for (`studies:read`, `studies:create`, `studies:write`,
+`studies:deploy`, `units:read`, `results:read`; the consent page ticks
+all of them but `studies:create`). Each load renews the request's 10
+minutes (the page first asks for a step-up login when the last one isn't
+recent). 404 `request_expired` after 10 minutes, or once answered. See [mcp.md](mcp.md).
 
 ### approveOAuthRequest
 
@@ -404,7 +413,7 @@ development headers: all studies).
 
 `POST /study` → `StudyResponseSchema` (201). Needs the account role
 `researcher` (403 `researcher_required`), within their `studies` limit (403
-`limit_reached`), and not with a key limited to studies (403 `key_limited_to_studies`; also for the other ways of creating a study). The creator owns it and becomes its `ADMIN`. (With
+`limit_reached`); a key needs `studies:create` (also for the other ways of creating a study; a key limited to studies then reaches the new one). The creator owns it and becomes its `ADMIN`. A new study's AI policy is "AI can design and manage", also when an AI assistant created it. (With
 development headers the study has no study users, so any development role
 gets in.) The `name` is stored without spaces around it (`StudyNameSchema`:
 1 to 256 characters after trimming; also in `updateStudy`,
@@ -563,23 +572,30 @@ an entry, from the web client, a key or MCP alike; live updates send
 ### getStudyKeySettings
 
 `GET /study/:id/key-settings` (`ADMIN`) → `StudyKeySettingsSchema`:
-`keyScopes`, the scopes keys may use in this study at most (by default
-all), and `aiResults`, whether MCP keys may read the study's data
-(`results:read`): `{ at, by }` (who allowed it, their email address; null
-for a deleted account), or null (not allowed, the default).
+`keyScopes`, the scopes API keys may use in this study at most (by
+default all; `studies:create` is in no study), `ai`, the AI policy for
+MCP keys (contracts `aiPolicy.ts`): `{ level, data }`, `level` one of
+`none` (MCP keys don't see the study), `design` (`studies:read`,
+`studies:write`; the default) or `deploy` (`studies:deploy` too), `data`
+any of `results` (`results:read`) and `units` (`units:read`), and
+`aiConsents`: per setting allowed with a statement (`deploy`, `results`,
+`units`), `{ level, at, by }` (who, their email address; null for a
+deleted account).
 
 ### putStudyKeySettings
 
-`PUT /study/:id/key-settings` (`ADMIN`) with `{ keyScopes?, aiResults?, confirmed? }`
+`PUT /study/:id/key-settings` (`ADMIN`) with `{ keyScopes?, ai?, confirmed? }`
 → `StudyKeySettingsSchema`. Web session only (403 `not_with_api_key`).
-`aiResults: true` allows AI access to the study's data and needs
-`confirmed: true`: the ADMIN ticked the statement (contracts
-`AI_RESULTS_STATEMENT`) that the data is suitable to be seen by an AI
-assistant and that this is allowed for it (400 otherwise); who and when
-are recorded (a second `true` keeps the first record). `aiResults: false`
-clears it. Logged in `security_log` (`study_key_scopes_changed`,
-`ai_results_allowed` with the statement, `ai_results_disallowed`). A
-study export takes `keyScopes` along, but not the AI access.
+`ai` is the whole AI policy (`data` must be empty with `level: "none"`,
+400). Each setting it turns on that needs a statement (`deploy`,
+`results`, `units`) must be in `confirmed`: the ADMIN ticked its
+statement (contracts `AI_CONSENT_STATEMENTS`; 400 `statement_required`
+otherwise), and needs a recent second factor (403 `step_up_required`);
+who and when are recorded, and kept while it stays on. Turning a setting
+off needs neither and deletes its record. Logged in `security_log`
+(`study_key_scopes_changed`; `ai_access_allowed` per setting, with the
+statement; `ai_access_disallowed`). A study export takes `keyScopes`
+along, but not the AI policy: an import starts with a new study's.
 
 ### putStudyUsers
 
@@ -1198,7 +1214,7 @@ deployed.
 the latest design version (deployed or not), as deployment `<publicId>.preview`:
 the real units, but coders and answers kept in memory only. The token (an
 HMAC with the server's secret, valid 12 hours) is used like a link
-secret. It shows the units, so an API key needs `results:read` (and
+secret. It shows the units, so an API key needs `units:read` (and
 `studies:write`). A latest design version with validation issues can't be previewed: the
 preview's coder API answers 409 `design_invalid`.
 

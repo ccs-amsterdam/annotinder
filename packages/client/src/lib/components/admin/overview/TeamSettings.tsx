@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { InfoTip } from "@/components/ui/info-tip";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useStudyUsersMutation, useStudyUsersQuery } from "../../../admin/queries";
+import { useConfirm } from "../../../hooks/useConfirm";
 
 const ROLES: { value: Role; label: string; help: string }[] = [
   { value: "READ", label: "Read", help: "sees the study and downloads the results" },
@@ -21,6 +22,7 @@ const ROLES: { value: Role; label: string; help: string }[] = [
 export function TeamSettings({ client }: { client: ResearcherApi }) {
   const usersQuery = useStudyUsersQuery(client);
   const save = useStudyUsersMutation(client);
+  const confirm = useConfirm();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("WRITE");
 
@@ -77,9 +79,13 @@ export function TeamSettings({ client }: { client: ResearcherApi }) {
                   variant="outline"
                   size="xs"
                   disabled={save.isPending}
-                  onClick={() => {
-                    if (confirm(`Turn ${u.email}'s role on again? Only if you're sure this address is still theirs.`))
-                      update(users, u.email);
+                  onClick={async () => {
+                    const yes = await confirm({
+                      title: `Turn ${u.email}'s role on again?`,
+                      text: "Only if you're sure this address is still theirs.",
+                      confirmLabel: "Restore",
+                    });
+                    if (yes) update(users, u.email);
                   }}
                 >
                   <RotateCcw className="h-3 w-3" /> Restore
@@ -106,9 +112,13 @@ export function TeamSettings({ client }: { client: ResearcherApi }) {
                 size="icon-sm"
                 aria-label={`Remove ${u.email}`}
                 disabled={save.isPending || lastAdmin}
-                onClick={() => {
-                  if (confirm(`Remove ${u.email}'s access to this study?`))
-                    update(users.filter((x) => x.email !== u.email));
+                onClick={async () => {
+                  const yes = await confirm({
+                    title: `Remove ${u.email}'s access to this study?`,
+                    confirmLabel: "Remove",
+                    destructive: true,
+                  });
+                  if (yes) update(users.filter((x) => x.email !== u.email));
                 }}
               >
                 <Trash2 className="h-3.5 w-3.5" />

@@ -18,6 +18,7 @@ const MCP_KEY: ApiKeyListed = {
   scopes: ["studies:read", "studies:write"],
   studies: null,
   expiresAt: new Date("2099-01-01"),
+  audience: "mcp",
   client: "Claude",
   created: new Date(),
   lastUsed: null,
@@ -29,6 +30,7 @@ const API_KEY: ApiKeyListed = {
   ...MCP_KEY,
   id: 2,
   label: "R scripts",
+  audience: "api",
   client: null,
   studies: [7],
   lastUsed: new Date(),
@@ -79,11 +81,11 @@ describe("the API keys on the Sessions and API keys page", () => {
     await screen.findByText("R scripts");
     // Reading studies and their data, in every study, for 90 days, by default
     expect(box("Read studies").checked).toBe(true);
-    expect(box("Read data").checked).toBe(true);
+    expect(box("Read answers").checked).toBe(true);
     expect(box("Edit studies").checked).toBe(false);
     expect(box("Coders' personal data").checked).toBe(false);
     expect(box("every study you have a role in, also new ones").checked).toBe(true);
-    fireEvent.click(box("Read data"));
+    fireEvent.click(box("Read answers"));
     fireEvent.click(box("Edit studies"));
     fireEvent.click(box("only these studies (it can't create studies)"));
     fireEvent.click(await screen.findByLabelText("Main"));
@@ -101,13 +103,13 @@ describe("the API keys on the Sessions and API keys page", () => {
     expect(await screen.findByText("atk_new")).toBeTruthy();
   });
 
-  it("ticks Read data with coders' personal data, which needs it", async () => {
+  it("ticks Read answers with coders' personal data, which needs it", async () => {
     const { client } = fakeClient();
     render(<ApiKeysSection client={client} secondFactorNote={null} />);
-    fireEvent.click(box("Read data"));
+    fireEvent.click(box("Read answers"));
     fireEvent.click(box("Coders' personal data"));
-    expect(box("Read data").checked).toBe(true);
-    fireEvent.click(box("Read data"));
+    expect(box("Read answers").checked).toBe(true);
+    fireEvent.click(box("Read answers"));
     expect(box("Coders' personal data").checked).toBe(false);
   });
 

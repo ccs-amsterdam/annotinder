@@ -19,7 +19,11 @@ const openValues = ({ type }: Question) =>
  * only with `withOpen` (the request may read the answers, `results:read`);
  * an open answer's never (nearly every one differs; the download has them).
  */
-export async function answerCounts(db: Db, studyId: number, { withOpen }: { withOpen: boolean }): Promise<QuestionAnswers[]> {
+export async function answerCounts(
+  db: Db,
+  studyId: number,
+  { withOpen }: { withOpen: boolean },
+): Promise<QuestionAnswers[]> {
   const questions = await deployedQuestions(db, studyId);
   const totals = await rows<{ variable: string; answered: number; skipped: number }>(
     db,

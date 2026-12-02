@@ -129,9 +129,9 @@ describe("results", () => {
     ] satisfies ApiScope[][]) {
       const { key } = await createApiKey(db, user.id, { label: "R", scopes });
       const auth = { authorization: `Bearer ${key}` };
-      expect((await app.request(`/api/study/${study}/results/units/${units[0].unitId}`, { headers: auth })).status).toBe(
-        403,
-      );
+      expect(
+        (await app.request(`/api/study/${study}/results/units/${units[0].unitId}`, { headers: auth })).status,
+      ).toBe(403);
       expect((await app.request(`/api/study/${study}/results/units`, { headers: auth })).status).toBe(200);
     }
     const { key } = await createApiKey(db, user.id, {

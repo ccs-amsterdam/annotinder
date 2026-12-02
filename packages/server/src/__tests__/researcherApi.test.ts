@@ -216,7 +216,9 @@ describe("authentication", () => {
     expect((await call(reader, "listUnits", id)).status).toBe(200); // ids and hashes, no data
     // Coders by id and pseudonym, sets, and results metadata too
     for (const path of ["coders", "sets", "results/answers", "results/coders", "sessions"]) {
-      const res = await app.request(`/api/study/${study.id}/${path}`, { headers: { authorization: `Bearer ${reader}` } });
+      const res = await app.request(`/api/study/${study.id}/${path}`, {
+        headers: { authorization: `Bearer ${reader}` },
+      });
       expect([path, res.status]).toEqual([path, 200]);
     }
     // Not unit texts, links or answers
@@ -233,7 +235,7 @@ describe("authentication", () => {
     for (const path of ["units/page", "unit-versions"]) await lacks("GET", `${base}/${path}`, "units:read");
     for (const path of ["links", "annotations"]) await lacks("GET", `${base}/${path}`, "results:read");
     // Nor writing or deploying
-    await lacks("POST", "/study", "studies:write");
+    await lacks("POST", "/study", "studies:create");
     await lacks("PUT", `${base}/units/fields`, "studies:write");
     await lacks("PUT", `${base}/deployment`, "studies:deploy");
     // A key with every scope (as keys from before scopes) reads all of it

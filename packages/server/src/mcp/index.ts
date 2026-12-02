@@ -10,7 +10,7 @@ import { recordedAddress } from "../shared/clientAddress.js";
 import { isActivity } from "../shared/sessions.js";
 import { registerDeployTools } from "./deployTools.js";
 import { registerResultTools } from "./resultTools.js";
-import { registerWriteTools } from "./writeTools.js";
+import { registerCreateTool, registerWriteTools } from "./writeTools.js";
 import { defaultGuideDir, loadGuide, type GuideDoc } from "./guide.js";
 import { ApiError, registerTools, type ApiInit, type ResearcherApi } from "./tools.js";
 
@@ -135,6 +135,7 @@ export function mcpRoutes(server: Server, internal: InternalFetch, guideDir: str
     registerTools(mcp, api, user.scopes);
     if (user.scopes.includes("studies:read")) registerResultTools(mcp, api);
     if (user.scopes.includes("studies:write")) registerWriteTools(mcp, api);
+    if (user.scopes.includes("studies:create")) registerCreateTool(mcp, api);
     if (user.scopes.includes("studies:deploy")) registerDeployTools(mcp, api);
     registerResources(mcp, guide);
     const transport = new WebStandardStreamableHTTPServerTransport({

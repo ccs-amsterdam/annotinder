@@ -166,7 +166,9 @@ export type EndedSessions = z.infer<typeof EndedSessionsSchema>;
  * `studies:read`: studies, designs, overview, unit fields and counts, and
  * results metadata (agreement, progress per coder and per unit, counts of
  * closed answers), with coders by id and pseudonym only.
- * `studies:write`: create studies, save design drafts, add units and sets.
+ * `studies:create`: create studies (also from examples, recipes, imports);
+ * a key limited to studies reaches the ones it creates. `studies:write`:
+ * save design drafts, add units and sets, change a study's settings.
  * `studies:deploy`: deploy, pause, resume. `units:read`: unit content
  * (texts, fields) wherever it appears: units, unit versions, previews, a
  * unit with its answers, the units' data in the results export.
@@ -178,6 +180,7 @@ export type EndedSessions = z.infer<typeof EndedSessionsSchema>;
  */
 export const API_SCOPES = [
   "studies:read",
+  "studies:create",
   "studies:write",
   "studies:deploy",
   "units:read",
@@ -186,6 +189,9 @@ export const API_SCOPES = [
 ] as const;
 export const ApiScopeSchema = z.enum(API_SCOPES);
 export type ApiScope = z.infer<typeof ApiScopeSchema>;
+
+/** The scopes a study can limit (`StudyKeySettings.keyScopes`): all but creating studies, which is in none. */
+export const STUDY_KEY_SCOPES = API_SCOPES.filter((s) => s !== "studies:create");
 
 /** A key's scopes: at least one, and `coders:details` only with `results:read`. */
 export const KeyScopesSchema = z

@@ -9,6 +9,7 @@ import {
   type ApiScope,
 } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
+import { useConfirm } from "../../../hooks/useConfirm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SCOPE_TEXT, expiryText, keyActive, keyClientText, keyStudiesText } from "../../../admin/apiScopes";
@@ -27,6 +28,7 @@ import { ScopeChecks, StudyPicker, type StudyChoice } from "./KeyFields";
  */
 export function ApiKeysSection({ client, secondFactorNote }: { client: ResearcherApi; secondFactorNote: ReactNode }) {
   const [keys, setKeys] = useState<ApiKeyListed[] | null>(null);
+  const confirm = useConfirm();
   const [studies, setStudies] = useState<StudyChoice[]>([]);
   const [created, setCreated] = useState<ApiKeyCreated | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +65,7 @@ export function ApiKeysSection({ client, secondFactorNote }: { client: Researche
 
   async function revoke(key: ApiKeyResponse) {
     const who = key.client ? `${key.client} loses access.` : "Scripts using it stop working.";
-    if (!confirm(`Revoke this key? ${who}`)) return;
+    if (!(await confirm({ title: "Revoke this key?", text: who, confirmLabel: "Revoke", destructive: true }))) return;
     await client.revokeApiKey(key.id).catch((err: unknown) => setError(String(err)));
     await reload();
   }

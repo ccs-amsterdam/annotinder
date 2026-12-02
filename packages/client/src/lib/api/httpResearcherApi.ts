@@ -189,7 +189,7 @@ export interface ResearcherApi {
   listStudyKeys(id: number): Promise<StudyKey[]>;
   /** The study's history: who changed what, newest first; `before`: older than that entry. */
   getStudyHistory(query?: LogPageQuery): Promise<StudyHistory>;
-  /** ADMIN: what keys may do in the study, and whether MCP keys may read its data. */
+  /** ADMIN: what API keys may do in the study, and its AI policy for MCP keys. */
   getStudyKeySettings(id: number): Promise<StudyKeySettings>;
   putStudyKeySettings(id: number, body: StudyKeySettingsWrite): Promise<StudyKeySettings>;
 
@@ -317,11 +317,14 @@ function pageQuery({ before, limit }: LogPageQuery): string {
   return params.size > 0 ? `?${params}` : "";
 }
 
+/** Who is told when the login session ended, or a step-up is needed. */
+type Listeners = { loginEnded: Set<() => void>; stepUpRequired: Set<() => void> };
+
 export class HttpResearcherApi implements ResearcherApi {
   constructor(
     private config: HttpResearcherApiConfig,
-    /** Told when the login session ended: shared with the clients made from this one (`forStudy`). */
-    private loginEndedListeners = new Set<() => void>(),
+    /** Told when the login session ended, or a step-up is needed: shared with the clients made from this one (`forStudy`). */
+    private listeners: Listeners = { loginEnded: new Set(), stepUpRequired: new Set() },
   ) {}
 
   get studyId(): number | undefined {
@@ -329,7 +332,7 @@ export class HttpResearcherApi implements ResearcherApi {
   }
 
   forStudy(studyId: number): ResearcherApi {
-    return new HttpResearcherApi({ ...this.config, studyId }, this.loginEndedListeners);
+    return new HttpResearcherApi({ ...this.config, studyId }, this.listeners);
   }
 
   /**
@@ -337,8 +340,18 @@ export class HttpResearcherApi implements ResearcherApi {
    * cookie (401): the login session ended. Returns how to stop.
    */
   onLoginEnded(listener: () => void): () => void {
-    this.loginEndedListeners.add(listener);
-    return () => this.loginEndedListeners.delete(listener);
+    this.listeners.loginEnded.add(listener);
+    return () => this.listeners.loginEnded.delete(listener);
+  }
+
+  /**
+   * Calls `listener` whenever the server refuses a sensitive action for want
+   * of a recent login (`step_up_required`): the UI offers to log in again
+   * (`loginUrl` with `stepUp`). Returns how to stop.
+   */
+  onStepUpRequired(listener: () => void): () => void {
+    this.listeners.stepUpRequired.add(listener);
+    return () => this.listeners.stepUpRequired.delete(listener);
   }
 
   /** The user is at work in the client: their login session goes on (docs/security.md "The session"). */
@@ -407,19 +420,10 @@ export class HttpResearcherApi implements ResearcherApi {
       }
       const error = new ResearcherApiError(res.status, `Request to ${path} failed (${res.status}): ${body}`, parsed);
       if (res.status === 401 && !this.config.apiKey && !this.config.devRole)
-        for (const listener of this.loginEndedListeners) listener();
-      // A sensitive action needs a recent login (with a second factor, unless the server turned that off): log in again, back to this page (then do it again)
-      if (error.code === "step_up_required" && typeof window !== "undefined" && !this.config.devRole) {
-        if (
-          window.confirm(
-            "To do this, confirm it's you: log in again (your login provider may ask for your second factor), then try once more.",
-          )
-        ) {
-          window.location.assign(
-            this.loginUrl(window.location.pathname + window.location.search + window.location.hash, { stepUp: true }),
-          );
-        }
-      }
+        for (const listener of this.listeners.loginEnded) listener();
+      // A sensitive action needs a recent login (with a second factor, unless the server turned that off)
+      if (error.code === "step_up_required" && !this.config.devRole)
+        for (const listener of this.listeners.stepUpRequired) listener();
       throw error;
     }
     return res;

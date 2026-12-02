@@ -63,7 +63,7 @@ export async function authorize(app: App, clientId: string, challenge: string, e
     code_challenge: challenge,
     code_challenge_method: "S256",
     state: "xyz",
-    scope: "studies:read studies:write studies:deploy units:read results:read",
+    scope: "studies:read studies:create studies:write studies:deploy units:read results:read",
     resource: `${BASE}/api/mcp`,
     ...extra,
   });
@@ -105,7 +105,7 @@ export async function codeOf(approved: Response): Promise<string> {
 export async function connect(
   app: App,
   headers: Record<string, string>,
-  scopes = ["studies:read", "studies:write"],
+  scopes = ["studies:read", "studies:create", "studies:write"],
   studies?: number[],
 ) {
   const clientId = await register(app);

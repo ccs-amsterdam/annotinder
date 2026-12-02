@@ -15,10 +15,9 @@ import {
   type CoderProgress,
   type DisplayChange,
   type TopLevelItem,
-  type UnitVersion,
   type VariableValue,
 } from "@annotinder/contracts";
-import type { ExportedCoder } from "./rawExport";
+import type { ExportedCoder, ExportedUnitVersion } from "./rawExport";
 import type { CoderDetailChoices } from "./coderDetails";
 import { answerColumns, answerJson, answerText, cellOf, header, optionsOf, type Labels } from "./exportAnswers";
 
@@ -244,17 +243,18 @@ export function codersTable(
 
 /**
  * The unit versions answers were given on: a row per version (a unit
- * replaced after it was coded has several), with the fields as shown.
- * Join the annotations on `unit_version_id`.
+ * replaced after it was coded has several), with the fields as shown (none
+ * in an export made without the units' data). Join the annotations on
+ * `unit_version_id`.
  */
 export function unitsTable(
-  versions: UnitVersion[],
+  versions: ExportedUnitVersion[],
   annotations: AnnotationRow[],
   groups: SetGroupResponse[] = [],
 ): Table {
   const used = new Set(annotations.map((a) => a.unitVersionId));
   const coded = versions.filter((v) => used.has(v.id));
-  const fields = [...new Set(coded.flatMap((v) => Object.keys(v.data)))];
+  const fields = [...new Set(coded.flatMap((v) => Object.keys(v.data ?? {})))];
   // A column per set group: the unit's sets, as in a sets column of a CSV
   const cells = groups.map((g) => cellsFromSets(g.sets));
   return {
@@ -274,7 +274,7 @@ export function unitsTable(
       time(v.created),
       // A list as JSON (as uploaded), so it reads back the same
       ...fields.map((f) => {
-        const value = v.data[f];
+        const value = v.data?.[f];
         return value === null || value === undefined
           ? ""
           : typeof value === "object"

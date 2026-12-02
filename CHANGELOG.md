@@ -38,6 +38,10 @@ under one version.
    the details), the API, `$session.coder`, the MCP endpoint's
    `list_coders` and deploy issues. Coders made after the update get random
    ids (`docs/coder-identity.md` §2).
+6. **Tell researchers who use AI assistants**: an assistant set up with a
+   key made by hand connects again through OAuth (the MCP endpoint takes
+   only MCP keys now), and an assistant deploys a study only once one of
+   its admins allows that in the study's settings (AI policy).
 
 ### Breaking changes
 
@@ -91,24 +95,39 @@ For API and script users:
   coders and `coder_set` by name (`coders: [{ name, email? }]`).
 - **API keys have scopes and may expire.** `POST /me/keys` takes `{ label,
   scopes, expiresInDays }`; a key gets 403 `insufficient_scope` for what its
-  scopes don't allow (`studies:read`, `studies:write`, `studies:deploy`,
-  `results:read`, `coders:details`; `docs/api/researcher.md` "Scopes").
-  Coders' names, email addresses and participant ids need
-  `coders:details`, a preview `results:read`, and setting a study's
-  `redirectUrls` `studies:deploy`. Existing keys get every scope but
-  `coders:details`, and no expiry.
+  scopes don't allow (`studies:read`, `studies:create`, `studies:write`,
+  `studies:deploy`, `units:read`, `results:read`, `coders:details`;
+  `docs/api/researcher.md` "Scopes"). Creating a study (also from an
+  example, a recipe or an export) needs `studies:create`; unit texts and
+  fields wherever they appear (units, unit versions, previews, a unit with
+  its answers) `units:read`; the answers, links and the results export
+  `results:read` (its `units.jsonl` has the units' `data` only with
+  `units:read` too); coders' names, email addresses and participant ids
+  `coders:details`; setting a study's `redirectUrls` `studies:deploy`.
+  Coders by id and pseudonym, sets, progress, agreement and counts of
+  closed answers need only `studies:read`. Existing keys get every scope
+  but `coders:details`, and no expiry.
 - **Access is managed in the web client only**: changing a study's users
   (`PUT /study/:id/users`, also READ and WRITE), listing one's keys (`GET
   /me/keys`) and asking to become a researcher answer an API key 403
-  `not_with_api_key`. An MCP key (made through OAuth for an AI application)
-  works only through `/api/mcp`: 403 `mcp_key` elsewhere (the code was
-  `assistant_key` in earlier builds of this release).
+  `not_with_api_key`.
+- **Keys have an audience.** An MCP key (made through OAuth for an AI
+  assistant, for the resource `<public URL>/api/mcp`) works only through
+  `/api/mcp`: 403 `mcp_key` elsewhere (the code was `assistant_key` in
+  earlier builds of this release). An API key works only on the API: the
+  MCP endpoint answers it 401 `api_key_not_for_mcp`, so an assistant set up
+  with a key made by hand connects again through OAuth. Applications that
+  connect through OAuth must name the resource (`resource`, RFC 8707; else
+  `invalid_target`): `<public URL>/api` gets an API key (e.g. for an R
+  package). A key made through OAuth only loses scopes and studies: 403
+  `oauth_key_widen` (`mcp_key_widen` in earlier builds).
 - **A key's scopes in a study are also the study's.** A study's ADMINs set
-  which scopes keys may use there (`PUT /study/:id/key-settings`, default:
-  all), so a key may get 403 `insufficient_scope` in one study for what it
-  may do in another. A key limited to studies (`studies` on `POST
-  /me/keys`) gets 404 for other studies, and 403 `key_limited_to_studies`
-  when it creates a study.
+  which scopes API keys may use there, and its AI policy for MCP keys
+  (`PUT /study/:id/key-settings`), so a key may get 403
+  `insufficient_scope` in one study for what it may do in another. A key
+  limited to studies (`studies` on `POST /me/keys`) gets 404 for other
+  studies; with `studies:create` it may create studies, and reaches each
+  one it creates.
 - **Deploy checks are data.** A refused deploy answers 400 `deploy_invalid`
   with `deployIssues` (`{ code, severity, params, coders?, units? }`;
   coders by their coder id, never by name), and a deploy's `warnings` are
@@ -148,13 +167,15 @@ For design files and results:
   `<server>/api/mcp` (`docs/api/mcp.md`). It reads your studies, creates
   and edits them as drafts (designs, units, sets), and deploys or pauses
   them: deploying shows a dry run first, and happens only after you agree.
-  You choose on a consent page what it may do and for 30 or 90 days, after
-  logging in with a second factor; the page says who vouches for the
-  assistant, and you choose its studies (all, or some). It gets an MCP key
-  you can narrow or revoke. It never sees coders' names, email addresses or
-  participant ids: coders only by their coder id and pseudonym, and those
-  (Read data, an option on the consent page) only in studies whose admin
-  allowed AI access to their data.
+  It also follows coding: progress, how often each option was chosen, and
+  agreement. You choose on a consent page what it may do and for 30 or 90
+  days, after confirming it's you with a second factor (the page asks for
+  that first); the page says who vouches for the assistant, and you choose
+  its studies (all, or some). Everything it asks for is ticked but creating
+  studies; what it can do in a study is also limited by that study's AI
+  settings. It gets an MCP key you can narrow or revoke. It never sees
+  coders' names, email addresses or participant ids: coders only by their
+  coder id and pseudonym.
 - **Sessions and API keys**: a page (from the account menu) with the
   browsers you are logged in on (which browser, when you logged in and were
   last active), to end any of them or all others at once, and your API
@@ -166,12 +187,19 @@ For design files and results:
   says so and where to set one up, instead of sending you back to the login
   provider again and again. A step-up login that didn't work says why. A
   study's ADMINs see the keys that reach the study.
-- **API and MCP keys in study settings** (ADMIN): which scopes keys may use
-  in the study at most, and whether AI assistants (MCP keys) may read its
-  data: off until an admin confirms the data is suitable to be seen by an
-  AI assistant and that this is allowed; the page shows who allowed it and
-  when, and the security log records it. A study export doesn't take that
-  along.
+- **API and MCP keys in study settings** (ADMIN): which scopes API keys
+  may use in the study at most, and the study's **AI policy** for AI
+  assistants: **No AI**, **AI can design and manage** (the default, also
+  for a study an assistant creates) or **AI can also deploy and pause**,
+  and on their own **AI can read answers** and **AI can read unit data**.
+  Coders' personal data is never for AI. Deploying and each kind of data
+  need an admin to confirm a statement and to log in with a second factor
+  recently; the page shows who allowed each and when, and the security log
+  records it. A study export doesn't take the AI policy along.
+- **How long you stay confirmed**: after logging in to confirm it's you,
+  the account menu shows how many minutes sensitive actions (keys, deleting
+  data, letting AI deploy or read data) still work without logging in
+  again.
 - **Account settings**: the account menu shows your name (from the login
   provider) above your email address, and always links to the provider's
   account page (password, second factor, other devices). The admin's user
@@ -246,7 +274,7 @@ For design files and results:
   from.
 - **The study's history** on the Overview: who changed what, and how (the
   web, an API key, an AI assistant): designs saved, units uploaded, coders
-  added or deleted, deploys, pauses, who has access, AI access, and more;
+  added or deleted, deploys, pauses, who has access, the AI policy, and more;
   counts, never contents. Everyone with a role in the study sees it (`GET
   /study/:id/history`; live updates send `history`), and a study export takes
   it along without who did it.
@@ -260,7 +288,7 @@ For design files and results:
 
 ### For those who run a server
 
-- **Database migrations** `0002` to `0008`, applied at start: login
+- **Database migrations** `0002` to `0010`, applied at start: login
   sessions keep the provider's tokens (encrypted), the browser, the last
   activity and the step-up, and users get a name (`0002`); coders get
   random ids, pseudonyms, names and participant ids, and designs format 2
@@ -271,7 +299,14 @@ For design files and results:
   studies, and studies get the scopes keys may use there and who allowed
   AI access to their data (`0007`). And `0008`: the study's history
   (`study_changes`), keys' activity per day (`api_key_usage`), and client
-  addresses in the security log and with login sessions.
+  addresses in the security log and with login sessions. `0010`: keys get
+  an audience (keys made through OAuth so far become MCP keys), keys and
+  studies with `results:read` get `units:read`, keys with `studies:write`
+  not limited to studies get `studies:create`, and studies an AI policy
+  (`ai_scopes`, `study_ai_consents`): design and manage where keys could
+  read and write, with reading answers and unit data where AI access to
+  the data was allowed (with that record). Deploying by AI is off in every
+  study until an admin allows it.
 - **Logs are kept for a set time** (`docs/security.md` §7): the hourly
   sweep deletes the security log after `ANNOTINDER_SECURITY_LOG_DAYS`
   (default 365), the admin log after `ANNOTINDER_ADMIN_LOG_DAYS` (default

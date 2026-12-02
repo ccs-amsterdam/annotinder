@@ -72,6 +72,15 @@ describe("the account menu", () => {
     openMenu({ me: me({ twoFactor: { enabled: true, used: false, adminOff: false, freshUntil: null } }) });
     expect(screen.getByRole("link", { name: /Set one up/ }).getAttribute("href")).toBe(ACCOUNT_URL);
   });
+
+  it("shows how long sensitive actions work without logging in again, only while they do", () => {
+    const freshUntil = new Date(Date.now() + 12 * 60_000);
+    openMenu({ me: me({ twoFactor: { enabled: true, used: true, adminOff: false, freshUntil } }) });
+    expect(screen.getByText("Sensitive actions: 12 min left")).toBeTruthy();
+    cleanup();
+    openMenu({ me: me() });
+    expect(screen.queryByText(/Sensitive actions/)).toBeNull();
+  });
 });
 
 describe("a login refused for an unconfirmed email address", () => {

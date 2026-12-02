@@ -29,6 +29,7 @@ import { IssueList } from "./IssueList";
 import { HelpButton } from "../../help/HelpButton";
 import { CoderNamesContext } from "./coders/CoderNamesContext";
 import type { CoderNames } from "../../admin/coderNames";
+import { useConfirm } from "../../hooks/useConfirm";
 
 type Mode = "rules" | "script";
 
@@ -58,6 +59,7 @@ export function ConditionEditor({ condition, onChange, questions, loop, issues =
   }, [condition.script, targets]);
   const [mode, setMode] = useState<Mode>(rules ? "rules" : "script");
   const shown: Mode = rules ? mode : "script";
+  const confirm = useConfirm();
 
   return (
     <div className="flex flex-col gap-2">
@@ -66,9 +68,12 @@ export function ConditionEditor({ condition, onChange, questions, loop, issues =
           value={shown}
           onChange={(next) => {
             if (next === "rules" && !rules) {
-              window.alert(
-                'This script can\'t be shown as rules: rules are a list of comparisons joined by all "and" or all "or". Edit it as a script, or clear it to start over.',
-              );
+              void confirm({
+                title: "This script can't be shown as rules",
+                text: 'Rules are a list of comparisons joined by all "and" or all "or". Edit it as a script, or clear it to start over.',
+                confirmLabel: "OK",
+                cancelLabel: null,
+              });
               return;
             }
             setMode(next);

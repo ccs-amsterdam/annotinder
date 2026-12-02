@@ -7,6 +7,7 @@ import type { UnitField, UnitResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { Pager } from "../Pager";
 import { UnitTable } from "./UnitTable";
+import { ConfirmProvider } from "@/components/ui/confirm-dialog";
 
 afterEach(() => {
   cleanup();
@@ -53,7 +54,9 @@ function table(units: UnitResponse[], selectedBefore: number[] = []) {
   }
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <Table />
+      <ConfirmProvider>
+        <Table />
+      </ConfirmProvider>
     </QueryClientProvider>,
   );
   const row = (externalId: string) => within(screen.getByText(externalId).closest("tr")!);
@@ -97,16 +100,17 @@ describe("the units table", () => {
   });
 
   it("a coded unit can't be deleted; another is deleted after asking", async () => {
-    const confirm = vi.fn(() => false);
-    vi.stubGlobal("confirm", confirm);
     const { deleted, row } = table([unit(1, {}, true), unit(2)]);
     expect(row("u1").queryByTitle("Delete unit")).toBeNull();
     expect(row("u1").getByTitle(/^Coded: it can't be deleted/)).toBeTruthy();
     fireEvent.click(row("u2").getByTitle("Delete unit"));
-    expect(confirm).toHaveBeenCalledWith('Delete unit "u2"?');
+    let dialog = within(await screen.findByRole("dialog", { name: 'Delete unit "u2"?' }));
+    fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(deleted).toEqual([]);
-    confirm.mockReturnValue(true);
     fireEvent.click(row("u2").getByTitle("Delete unit"));
+    dialog = within(await screen.findByRole("dialog", { name: 'Delete unit "u2"?' }));
+    fireEvent.click(dialog.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(deleted).toEqual([2]));
   });
 

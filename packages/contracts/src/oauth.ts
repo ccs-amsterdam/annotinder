@@ -11,6 +11,7 @@ import { ApiScopeSchema, KeyAudienceSchema, KeyStudiesSchema, type ApiScope } fr
 /** The scopes a key made through OAuth can be given (never coders' personal data). */
 export const OAUTH_SCOPES = [
   "studies:read",
+  "studies:create",
   "studies:write",
   "studies:deploy",
   "units:read",
@@ -19,10 +20,10 @@ export const OAUTH_SCOPES = [
 
 /**
  * Scopes the consent page leaves unticked until the researcher chooses them:
- * deploying reaches coders; for an MCP key, reading units and answers works
- * only in studies with the AI consent for them.
+ * creating studies. The others asked for are ticked: in a study, an MCP key
+ * does at most what the study's AI policy allows (aiPolicy.ts).
  */
-export const OAUTH_OPT_IN_SCOPES: readonly ApiScope[] = ["studies:deploy", "units:read", "results:read"];
+export const OAUTH_OPT_IN_SCOPES: readonly ApiScope[] = ["studies:create"];
 
 /** How long a connection lasts, in days: then the researcher connects again (there are no refresh tokens). */
 export const OAUTH_LIFETIMES = [30, 90] as const;

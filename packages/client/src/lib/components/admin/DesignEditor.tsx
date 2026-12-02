@@ -31,6 +31,7 @@ import type { DesignEditorMode } from "../../design/versions";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useConfirm } from "../../hooks/useConfirm";
 import {
   Dialog,
   DialogContent,
@@ -126,6 +127,7 @@ export function DesignEditor({
   const loopProgress = useMemo(() => finishedPerLoop(coders ?? []), [coders]);
   // Conditions on $session.coder hold ids: the editor shows the coders' names
   const coderNames = useCoderNames(client);
+  const confirm = useConfirm();
   const draft = useDesignDraft({
     client,
     coderKind,
@@ -293,8 +295,13 @@ export function DesignEditor({
                   {onReload && (
                     <Button
                       variant="outline"
-                      onClick={() => {
-                        if (confirm("Throw away your unsaved changes and load the saved draft?")) onReload();
+                      onClick={async () => {
+                        const yes = await confirm({
+                          title: "Throw away your unsaved changes and load the saved draft?",
+                          confirmLabel: "Load the saved draft",
+                          destructive: true,
+                        });
+                        if (yes) onReload();
                       }}
                     >
                       Discard mine, load theirs

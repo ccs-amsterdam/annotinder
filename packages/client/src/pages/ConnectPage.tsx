@@ -7,7 +7,7 @@ import {
   type OAuthApprove,
   type OAuthRequestInfo,
 } from "@annotinder/contracts";
-import { Bot, ShieldCheck } from "lucide-react";
+import { Bot, Code, ShieldCheck } from "lucide-react";
 import { ResearcherApiError, type ResearcherApi } from "../lib/api/httpResearcherApi";
 import { SCOPE_TEXT } from "../lib/admin/apiScopes";
 import { StudyPicker, type StudyChoice } from "../lib/components/admin/account/KeyFields";
@@ -18,18 +18,26 @@ type OAuthScope = OAuthApprove["scopes"][number];
 const reason = (err: unknown) =>
   err instanceof ResearcherApiError ? err.reason : err instanceof Error ? err.message : String(err);
 
+/** This page, to come back to after logging in. */
+const thisPage = () => window.location.pathname + window.location.search;
+
 /**
- * The consent page (docs/api/mcp.md): an AI application asks to work in the
- * researcher's studies. The researcher, logged in, chooses what it may do
- * (at most what it asked for), in which studies and for how long, and
- * allows it (with a recent second factor: the API asks for a new login if
- * needed), or denies it. Either way the browser goes back to the
- * application. Allowing makes an MCP key for it, in the account menu's API keys.
+ * The consent page (docs/api/mcp.md): an application asks to work in the
+ * researcher's studies, with an MCP key (an AI assistant, for `/api/mcp`) or
+ * an API key (e.g. an R package, for the API): the request's `audience`.
+ * Allowing needs a recent login with a second factor, so the page asks for
+ * it first, before the researcher chooses (a login on the way keeps the
+ * request: loading it renews its time). The researcher then chooses what it
+ * may do (at most what it asked for), in which studies and for how long,
+ * and allows it, or denies it. Either way the browser goes back to the
+ * application. Allowing makes a key for it, in the account menu's API keys.
  */
 export function ConnectPage({ client, requestId }: { client: ResearcherApi; requestId: string }) {
   const [info, setInfo] = useState<OAuthRequestInfo | null>(null);
   const [failed, setError] = useState<string | null>(null);
-  const error = requestId ? failed : "This page opens when an AI assistant asks to connect: start from the assistant.";
+  const error = requestId ? failed : "This page opens when an application asks to connect: start from the application.";
+  // Whether sensitive actions work now without logging in again (null: not known yet)
+  const [fresh, setFresh] = useState<boolean | null>(null);
   const [scopes, setScopes] = useState<OAuthScope[]>([]);
   const [studies, setStudies] = useState<StudyChoice[]>([]);
   const [chosen, setChosen] = useState<number[] | null>(null);
@@ -42,7 +50,7 @@ export function ConnectPage({ client, requestId }: { client: ResearcherApi; requ
       .getOAuthRequest(requestId)
       .then((loaded) => {
         setInfo(loaded);
-        // Deploying and reading data are chosen, not given by default
+        // All it asked for but creating studies, which is chosen (a study limits an MCP key by its AI policy)
         setScopes(OAUTH_SCOPES.filter((s) => loaded.scopes.includes(s) && !OAUTH_OPT_IN_SCOPES.includes(s)));
       })
       .catch((err: unknown) => setError(reason(err)));
@@ -50,6 +58,14 @@ export function ConnectPage({ client, requestId }: { client: ResearcherApi; requ
       .listStudies()
       .then((list) => setStudies(list.map(({ id, name }) => ({ id, name }))))
       .catch(() => setStudies([]));
+    client
+      .getMe()
+      .then((me) => {
+        const until = me.twoFactor.freshUntil;
+        setFresh(until !== null && new Date(until) > new Date());
+      })
+      // Unknown: allowing asks for a login if needed (ResearcherGate)
+      .catch(() => setFresh(true));
   }, [client, requestId]);
 
   async function decide(allow: boolean) {
@@ -67,21 +83,42 @@ export function ConnectPage({ client, requestId }: { client: ResearcherApi; requ
   }
 
   const asked = OAUTH_SCOPES.filter((s) => info?.scopes.includes(s));
+  const mcp = info?.audience !== "api";
   return (
     <div className="mx-auto flex max-w-lg flex-col gap-5 p-6">
       <div className="flex items-center gap-3">
         <span className="flex h-10 w-10 items-center justify-center rounded-full bg-leaf/15 text-leaf-strong">
-          <Bot className="h-5 w-5" />
+          {mcp ? <Bot className="h-5 w-5" /> : <Code className="h-5 w-5" />}
         </span>
         <div>
-          <h1 className="font-heading text-xl font-bold">Connect an AI assistant</h1>
+          <h1 className="font-heading text-xl font-bold">
+            {mcp ? "Connect an AI assistant" : "Connect an application"}
+          </h1>
           {info && (
             <p className="text-sm text-muted-foreground">
-              <span className="font-medium text-foreground">{info.client.name}</span> wants to work in your studies.
+              <span className="font-medium text-foreground">{info.client.name}</span> wants to work in your studies,
+              with {mcp ? "an MCP key (for AI assistants)" : "an API key (for scripts and packages, like R)"}.
             </p>
           )}
         </div>
       </div>
+
+      {info && fresh === false && (
+        <div
+          role="status"
+          className="flex flex-col gap-2 rounded-lg border border-amber-500/50 bg-amber-500/10 p-4 text-sm"
+        >
+          <span>
+            Connecting it needs a recent login with your second factor. Confirm it&apos;s you first: you come back here
+            to choose what it may do.
+          </span>
+          <div>
+            <Button size="sm" onClick={() => window.location.assign(client.loginUrl(thisPage(), { stepUp: true }))}>
+              <ShieldCheck className="mr-2 h-4 w-4" /> Confirm it&apos;s you
+            </Button>
+          </div>
+        </div>
+      )}
 
       {info && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg border border-border bg-card p-4 text-sm">
@@ -122,17 +159,18 @@ export function ConnectPage({ client, requestId }: { client: ResearcherApi; requ
                 <span>
                   <span className="font-medium">{SCOPE_TEXT[scope].label}</span>
                   <span className="block text-muted-foreground">{SCOPE_TEXT[scope].description}</span>
-                  {scope === "results:read" && (
-                    <span className="block text-muted-foreground">
-                      Only in studies whose ADMIN allowed AI access to their data (in the study&apos;s settings).
-                    </span>
-                  )}
                 </span>
               </label>
             ))}
+            {mcp && (
+              <p className="mt-2 font-medium">
+                What this client can do in a study is also limited by that study&apos;s AI settings.
+              </p>
+            )}
             <p className="mt-2 text-muted-foreground">
               It never sees your coders&apos; names, email addresses or participant ids, and can&apos;t do more than
               your role in a study, or the study itself, allows.
+              {mcp ? " A study it creates starts with AI that can design and manage only." : ""}
             </p>
             <div className="mt-2">
               <StudyPicker studies={studies} value={chosen} onChange={setChosen} />
@@ -156,22 +194,33 @@ export function ConnectPage({ client, requestId }: { client: ResearcherApi; requ
 
           <p className="flex items-start gap-2 text-xs text-muted-foreground">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>
-              What the application reads (study names, designs, unit field names and counts, and with Read data what
-              studies allow) goes to its AI provider, under that provider's terms, not this server's (
-              <Link to="/about" className="underline">
-                about this server
-              </Link>
-              ). Only allow assistants you trust. You can revoke access at any time: it is a key under API keys in your
-              account menu.
-            </span>
+            {mcp ? (
+              <span>
+                What the assistant reads (study names, designs, unit field names and counts, and the data studies&apos;
+                AI policies allow) goes to its AI provider, under that provider&apos;s terms, not this server&apos;s (
+                <Link to="/about" className="underline">
+                  about this server
+                </Link>
+                ). Only allow assistants you trust. You can revoke access at any time: it is a key under API keys in
+                your account menu.
+              </span>
+            ) : (
+              <span>
+                The application gets what you allow, as a script with an API key would, and keeps it where it runs. Only
+                allow applications you trust. You can revoke access at any time: it is a key under API keys in your
+                account menu.
+              </span>
+            )}
           </p>
 
           <div className="flex justify-end gap-2">
             <Button variant="outline" disabled={busy} onClick={() => void decide(false)}>
               Deny
             </Button>
-            <Button disabled={busy || scopes.length === 0 || chosen?.length === 0} onClick={() => void decide(true)}>
+            <Button
+              disabled={busy || fresh === false || scopes.length === 0 || chosen?.length === 0}
+              onClick={() => void decide(true)}
+            >
               Allow
             </Button>
           </div>

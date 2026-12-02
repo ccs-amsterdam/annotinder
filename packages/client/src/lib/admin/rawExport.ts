@@ -34,11 +34,14 @@ export interface ExportedCoder {
   created: string;
 }
 
+/** A unit version in an export: without `data` when it was made without the units' data (no `units:read`). */
+export type ExportedUnitVersion = Omit<UnitVersion, "data"> & { data?: UnitVersion["data"] };
+
 export interface RawExport {
   manifest: ResultsExportManifest;
   /** Also reset answers (with `retiredAt`). */
   answers: AnnotationRow[];
-  units: UnitVersion[];
+  units: ExportedUnitVersion[];
   /** The coder sessions, with their progress. */
   sessions: CoderProgress[];
   /** The study's coders, also ones without a session. */

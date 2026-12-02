@@ -75,6 +75,8 @@ export const AccountActivitySchema = z.object({
     study: z.string().nullable().optional(),
     /** How many: sessions ended, answers reset, users changed. */
     count: z.number().int().optional(),
+    /** An AI policy setting allowed or withdrawn (contracts aiPolicy.ts): design, deploy, results, units. */
+    level: z.string().optional(),
   }),
 });
 export type AccountActivity = z.infer<typeof AccountActivitySchema>;

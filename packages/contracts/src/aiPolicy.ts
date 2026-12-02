@@ -64,14 +64,21 @@ export const consentsOf = (policy: AiPolicy): AiConsentLevel[] =>
 /** The scopes MCP keys may use with a policy, in `API_SCOPES` order (never `coders:details`). */
 export function aiScopesOf(policy: AiPolicy): ApiScope[] {
   if (policy.level === "none") return [];
-  const allowed = new Set<ApiScope>([...AI_LEVEL_INFO[policy.level].scopes, ...policy.data.map((d) => AI_DATA_INFO[d].scope)]);
+  const allowed = new Set<ApiScope>([
+    ...AI_LEVEL_INFO[policy.level].scopes,
+    ...policy.data.map((d) => AI_DATA_INFO[d].scope),
+  ]);
   return API_SCOPES.filter((s) => allowed.has(s));
 }
 
 /** The policy a study's AI scopes hold (a level counts when all its scopes are there). */
 export function aiPolicyOf(scopes: readonly ApiScope[]): AiPolicy {
   const has = (needed: ApiScope[]) => needed.every((s) => scopes.includes(s));
-  const level: AiLevel = has(AI_LEVEL_INFO.deploy.scopes) ? "deploy" : has(AI_LEVEL_INFO.design.scopes) ? "design" : "none";
+  const level: AiLevel = has(AI_LEVEL_INFO.deploy.scopes)
+    ? "deploy"
+    : has(AI_LEVEL_INFO.design.scopes)
+      ? "design"
+      : "none";
   return { level, data: level === "none" ? [] : AI_DATA.filter((d) => scopes.includes(AI_DATA_INFO[d].scope)) };
 }
 

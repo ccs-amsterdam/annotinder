@@ -199,56 +199,6 @@ export function registerWriteTools(server: McpServer, api: ResearcherApi): void 
   );
 
   server.registerTool(
-    "create_study",
-    {
-      title: "Create a study",
-      description:
-        "Creates a study owned by the researcher, with its design (a draft) and optionally its first units (at most 200; add more with add_units) and sets. Coders are added, and the study deployed, by the researcher in AnnoTinder. Returns the study's id and the design's validation errors and warnings.",
-      inputSchema: {
-        name: z.string().min(1).max(200).describe("The study's name"),
-        design,
-        units: units.optional(),
-        sets: z
-          .array(z.object({ column: z.enum(ROLE_COLUMNS), sets: setsInput }))
-          .optional()
-          .describe("Columns with a role and their sets, by the units' ids"),
-        note: z.string().max(1000).optional().describe("A note on the first design version"),
-      },
-      annotations: { destructiveHint: false, idempotentHint: false },
-    },
-    async ({ name, design: input, units: given, sets, note }) => {
-      try {
-        const study = await api<StudyResponse>("/study/from-recipe", {
-          method: "POST",
-          body: {
-            name,
-            units: given ?? [],
-            sets: sets ?? [],
-            // Never coders or a deploy from an assistant (docs/api/mcp.md)
-            coders: [],
-            deploy: false,
-            design: {
-              ...designBody(input),
-              public: input.public ?? undefined,
-              ...(note ? { note } : {}),
-            },
-          },
-        });
-        return result({
-          studyId: study.id,
-          name: study.name,
-          units: given?.length ?? 0,
-          version: 1,
-          status: "draft",
-          ...check(input, null),
-        });
-      } catch (err) {
-        return failure(err);
-      }
-    },
-  );
-
-  server.registerTool(
     "add_units",
     {
       title: "Add units",
@@ -313,6 +263,59 @@ export function registerWriteTools(server: McpServer, api: ResearcherApi): void 
           },
         });
         return result({ column, sets: stored.sets.map((s) => ({ name: s.name, units: s.unitIds.length })) });
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+}
+
+/** With studies:create: a new study, with its design and units (never coders, never deployed). */
+export function registerCreateTool(server: McpServer, api: ResearcherApi): void {
+  server.registerTool(
+    "create_study",
+    {
+      title: "Create a study",
+      description:
+        "Creates a study owned by the researcher, with its design (a draft) and optionally its first units (at most 200; add more with add_units) and sets. Coders are added, and the study deployed, by the researcher in AnnoTinder. Returns the study's id and the design's validation errors and warnings.",
+      inputSchema: {
+        name: z.string().min(1).max(200).describe("The study's name"),
+        design,
+        units: units.optional(),
+        sets: z
+          .array(z.object({ column: z.enum(ROLE_COLUMNS), sets: setsInput }))
+          .optional()
+          .describe("Columns with a role and their sets, by the units' ids"),
+        note: z.string().max(1000).optional().describe("A note on the first design version"),
+      },
+      annotations: { destructiveHint: false, idempotentHint: false },
+    },
+    async ({ name, design: input, units: given, sets, note }) => {
+      try {
+        const study = await api<StudyResponse>("/study/from-recipe", {
+          method: "POST",
+          body: {
+            name,
+            units: given ?? [],
+            sets: sets ?? [],
+            // Never coders or a deploy from an assistant (docs/api/mcp.md)
+            coders: [],
+            deploy: false,
+            design: {
+              ...designBody(input),
+              public: input.public ?? undefined,
+              ...(note ? { note } : {}),
+            },
+          },
+        });
+        return result({
+          studyId: study.id,
+          name: study.name,
+          units: given?.length ?? 0,
+          version: 1,
+          status: "draft",
+          ...check(input, null),
+        });
       } catch (err) {
         return failure(err);
       }
