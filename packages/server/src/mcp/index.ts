@@ -128,8 +128,15 @@ export function mcpRoutes(server: Server, internal: InternalFetch, guideDir: str
       return body as T;
     };
 
+    // The icon clients show for this server (client public/: the favicon, as PNG and SVG)
+    const base = baseUrl(server, c);
+    const icons = [
+      { src: `${base}/icon-192.png`, mimeType: "image/png", sizes: ["192x192"] },
+      { src: `${base}/icon-512.png`, mimeType: "image/png", sizes: ["512x512"] },
+      { src: `${base}/favicon.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
+    ];
     const mcp = new McpServer(
-      { name: "annotinder", title: "AnnoTinder", version: RELEASE },
+      { name: "annotinder", title: "AnnoTinder", version: RELEASE, icons },
       { instructions: INSTRUCTIONS },
     );
     registerTools(mcp, api, user.scopes);

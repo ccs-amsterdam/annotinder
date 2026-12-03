@@ -87,6 +87,9 @@ describe("connecting", () => {
       clientInfo: { name: "test", version: "1" },
     });
     expect(init.body.result).toMatchObject({ serverInfo: { name: "annotinder" } });
+    const icons = (init.body.result?.serverInfo as { icons?: { src: string; mimeType: string }[] }).icons;
+    expect(icons?.map((i) => i.mimeType)).toEqual(["image/png", "image/png", "image/svg+xml"]);
+    expect(icons?.every((i) => /^https?:\/\/[^/]+\/(icon-\d+\.png|favicon\.svg)$/.test(i.src))).toBe(true);
     expect(String(init.body.result?.instructions)).toContain("list_studies");
 
     const tools = (await rpc(key, "tools/list")).body.result!.tools as { name: string }[];
