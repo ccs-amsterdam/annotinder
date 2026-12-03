@@ -19,7 +19,8 @@ import { ApiError, failure, result, studyId, unitIds, type ResearcherApi } from 
 // route gives them (results:read, where the study's AI policy allows reading answers).
 // Compact: rounded numbers, no pairs of coders. With results:read (where the
 // study's AI policy lets AI read answers) also the answers on single units,
-// with the unit's data only where it may read unit data too (units:read).
+// never with the units' data (get_units, units:read): spans by offset and
+// length only.
 
 const round = (n: number | null) => (n === null ? null : Math.round(n * 1000) / 1000);
 
@@ -51,7 +52,7 @@ async function unitProgress(api: ResearcherApi, study: number) {
 /** At most this many units per get_unit_answers call. */
 const MAX_UNITS = 20;
 
-/** An answer as a model reads it: without the coder's client state (done, a false skip) and spans' empty texts. */
+/** An answer as a model reads it: without the coder's client state (done, a false skip), and spans without the text they mark (the unit's). */
 function compactAnswer(value: VariableValue) {
   if (value.skip) return { skipped: true };
   return {
@@ -62,7 +63,7 @@ function compactAnswer(value: VariableValue) {
             id: s.id,
             field: s.field,
             value: s.value,
-            slices: s.slices.map((sl) => (sl.text ? sl : { offset: sl.offset, length: sl.length })),
+            slices: s.slices.map((sl) => ({ offset: sl.offset, length: sl.length })),
             ...(s.comment ? { comment: s.comment } : {}),
           })),
         }
@@ -73,7 +74,7 @@ function compactAnswer(value: VariableValue) {
 }
 
 /** A unit's answers per coder session (coder id and pseudonym), each question's answer under its variable. */
-function unitAnswers(unit: ResultsUnit, names: Map<string, string>, withData: boolean) {
+function unitAnswers(unit: ResultsUnit, names: Map<string, string>) {
   const sessions = new Map<number, { coder: string | null; answers: Record<string, unknown> }>();
   for (const a of unit.answers) {
     const session = sessions.get(a.sessionId) ?? { coder: a.coder, answers: {} };
@@ -82,11 +83,6 @@ function unitAnswers(unit: ResultsUnit, names: Map<string, string>, withData: bo
   }
   return {
     unit: unit.externalId,
-    ...(withData
-      ? unit.versions.length === 1
-        ? { data: unit.versions[0]!.data }
-        : { versions: unit.versions.map((v) => v.data) }
-      : {}),
     coders: [...sessions.values()].map((s) => ({
       coder: s.coder,
       pseudonym: s.coder ? (names.get(s.coder) ?? null) : null,
@@ -210,7 +206,7 @@ export function registerResultTools(server: McpServer, api: ResearcherApi, scope
     "get_unit_answers",
     {
       title: "Answers on units",
-      description: `Every coder's answers on up to ${MAX_UNITS} units, by your unit ids: per coder (coder id and pseudonym, never who they are) each question's answer under its variable, as stored (option values, not labels; spans by offset and length). Only answers on units: not the questions coders answer outside unit loops. With the unit's data (as its coders saw it) only where the study's AI policy lets AI read unit data; spans then also have their text. Needs the study's AI policy to let AI read answers.`,
+      description: `Every coder's answers on up to ${MAX_UNITS} units, by your unit ids: per coder (coder id and pseudonym, never who they are) each question's answer under its variable, as stored (option values, not labels). Never the units themselves (get_units gives those, where allowed): spans by their offset and length in the unit's field only. Only answers on units: not the questions coders answer outside unit loops. Needs the study's AI policy to let AI read answers.`,
       inputSchema: {
         studyId,
         units: z.array(z.string()).min(1).max(MAX_UNITS).describe("Your unit ids (the units' id column)"),
@@ -223,16 +219,9 @@ export function registerResultTools(server: McpServer, api: ResearcherApi, scope
         const wanted = [...new Set(units)];
         const found = wanted.flatMap((u) => (ids.has(u) ? [ids.get(u)!] : []));
         const details = await Promise.all(found.map((id) => api<ResultsUnit>(`/study/${study}/results/units/${id}`)));
-        const withData = details.every((d) => d.unitData !== false);
         return result({
-          units: details.map((d) => unitAnswers(d, names, withData)),
+          units: details.map((d) => unitAnswers(d, names)),
           ...(found.length < wanted.length ? { notFound: wanted.filter((u) => !ids.has(u)) } : {}),
-          ...(withData
-            ? {}
-            : {
-                unitData:
-                  "Left out: this study's AI policy (or this key) doesn't let AI read unit data; spans have no text. A study ADMIN can allow it in the study's settings.",
-              }),
         });
       } catch (err) {
         return failure(err);

@@ -118,6 +118,10 @@ describe("connecting", () => {
     const reader = await keyFor("jane@uni.nl", ["studies:read", "results:read"]);
     const answering = (await rpc(reader, "tools/list")).body.result!.tools as { name: string }[];
     expect(answering.map((t) => t.name).sort()).toEqual([...reading, "get_unit_answers"].sort());
+    // With units:read, the units themselves
+    const unitReader = await keyFor("jane@uni.nl", ["studies:read", "units:read"]);
+    const unitTools = (await rpc(unitReader, "tools/list")).body.result!.tools as { name: string }[];
+    expect(unitTools.map((t) => t.name).sort()).toEqual([...reading, "get_units"].sort());
     // With studies:deploy, deploying and pausing
     const deployer = await keyFor("jane@uni.nl", ["studies:read", "studies:deploy"]);
     const deploying = (await rpc(deployer, "tools/list")).body.result!.tools as { name: string }[];
@@ -258,7 +262,7 @@ describe("the answer tools", () => {
     return ((await res.json()) as { id: number }).id;
   }
 
-  it("give the answers on units only where the study's AI policy lets AI read answers, the units' data only where it may read that too", async () => {
+  it("give the answers on units only where the study's AI policy lets AI read answers, never the units", async () => {
     const jane = await researcher(db, "jane@uni.nl");
     const studyId = await fromExample(jane, "swipe-sentiment");
     const { key } = await connect(app, jane, ["studies:read", "units:read", "results:read"]);
@@ -272,19 +276,15 @@ describe("the answer tools", () => {
     expect(refused.isError).toBe(true);
     expect(refused.content[0]!.text).toContain("AI policy");
 
-    await setAiPolicy(jane, studyId, { level: "design", data: ["results"] });
+    // Even with the units' data allowed too: the answers only
+    await setAiPolicy(jane, studyId, { level: "design", data: ["results", "units"] });
     const answers = (await call(key, "get_unit_answers", { studyId, units: [...wanted, "no-such-unit"] }))
       .structuredContent!;
-    type Unit = {
-      unit: string;
-      data?: Record<string, unknown>;
-      coders: { coder: string; pseudonym: string; answers: Record<string, unknown> }[];
-    };
+    type Unit = { unit: string; coders: { coder: string; pseudonym: string; answers: Record<string, unknown> }[] };
     const got = answers.units as Unit[];
     expect(got.map((u) => u.unit)).toEqual(wanted);
     expect(answers.notFound).toEqual(["no-such-unit"]);
-    expect(answers.unitData).toContain("AI policy");
-    expect(got.every((u) => u.data === undefined && u.coders.length === 3)).toBe(true);
+    expect(got.every((u) => Object.keys(u).sort().join() === "coders,unit" && u.coders.length === 3)).toBe(true);
     // Coders by coder id and pseudonym, never who they are
     const listed = (await call(key, "list_coders", { studyId })).structuredContent!.coders as {
       coder: string;
@@ -295,20 +295,55 @@ describe("the answer tools", () => {
     const text = JSON.stringify(answers);
     expect(text).not.toContain("Example coder");
     expect(text).not.toContain("@");
-    // The unit's text isn't there
     const unit = (await (
-      await app.request(`/api/study/${studyId}/results/units/${await unitIdOf(jane, studyId, wanted[0]!)}`, {
-        headers: jane,
-      })
-    ).json()) as { versions: { data: Record<string, string> }[] };
-    const headline = unit.versions[0]!.data.headline!;
-    expect(text).not.toContain(headline);
+      await app.request(`/api/study/${studyId}/units/${await unitIdOf(jane, studyId, wanted[0]!)}`, { headers: jane })
+    ).json()) as { data: Record<string, string> };
+    expect(text).not.toContain(unit.data.headline!);
+  });
 
-    // With unit data allowed too, the units as their coders saw them
+  it("give spans by offset and length, never the text they mark", async () => {
+    const jane = await researcher(db, "jane@uni.nl");
+    const studyId = await fromExample(jane, "actor-spans");
     await setAiPolicy(jane, studyId, { level: "design", data: ["results", "units"] });
-    const full = (await call(key, "get_unit_answers", { studyId, units: wanted })).structuredContent!;
-    expect(full.unitData).toBeUndefined();
-    expect((full.units as Unit[])[0]!.data).toMatchObject({ headline });
+    const { key } = await connect(app, jane, ["studies:read", "units:read", "results:read"]);
+    const { units } = (await (await app.request(`/api/study/${studyId}/results/units`, { headers: jane })).json()) as {
+      units: { externalId: string }[];
+    };
+    const got = (await call(key, "get_unit_answers", { studyId, units: [units[0]!.externalId] })).structuredContent!;
+    type Spans = { spans?: { slices: Record<string, unknown>[] }[] };
+    const slices = (got.units as { coders: { answers: Record<string, Spans> }[] }[])[0]!.coders.flatMap((c) =>
+      Object.values(c.answers).flatMap((a) => (a.spans ?? []).flatMap((s) => s.slices)),
+    );
+    expect(slices.length).toBeGreaterThan(0);
+    for (const sl of slices) expect(Object.keys(sl).sort()).toEqual(["length", "offset"]);
+  });
+
+  it("give the units' data only where the study's AI policy lets AI read it", async () => {
+    const jane = await researcher(db, "jane@uni.nl");
+    const studyId = await fromExample(jane, "swipe-sentiment");
+    const { key } = await connect(app, jane, ["studies:read", "units:read"]);
+    const { units } = (await (
+      await app.request(`/api/study/${studyId}/units?limit=10000`, { headers: jane })
+    ).json()) as {
+      units: { id: number; externalId: string }[];
+    };
+    const wanted = [units[0]!.externalId, units[1]!.externalId];
+    const refused = await call(key, "get_units", { studyId, units: wanted });
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0]!.text).toContain("AI policy");
+
+    await setAiPolicy(jane, studyId, { level: "design", data: ["units"] });
+    const got = (await call(key, "get_units", { studyId, units: [...wanted, "no-such-unit"] })).structuredContent!;
+    const unit = (await (
+      await app.request(`/api/study/${studyId}/units/${units[0]!.id}`, { headers: jane })
+    ).json()) as {
+      data: Record<string, unknown>;
+    };
+    expect(got.units).toEqual([
+      { unit: wanted[0], data: unit.data, coded: true },
+      expect.objectContaining({ unit: wanted[1] }),
+    ]);
+    expect(got.notFound).toEqual(["no-such-unit"]);
   });
 
   it("give only the answers on units, not the questions coders answer outside unit loops", async () => {

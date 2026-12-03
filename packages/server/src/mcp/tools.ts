@@ -12,6 +12,7 @@ import type {
   StudyResponse,
   UnitField,
   UnitMeta,
+  UnitResponse,
 } from "@annotinder/contracts";
 
 // The MCP tools (docs/api/mcp.md): thin handlers over the researcher API,
@@ -302,6 +303,41 @@ export function registerTools(server: McpServer, api: ResearcherApi, scopes: Api
   );
 
   registerCoderTools(server, api);
+  if (scopes.includes("units:read")) registerUnitTools(server, api);
+}
+
+/** At most this many units per get_units call. */
+const MAX_UNITS = 20;
+
+/** The units' data, with units:read (where the study's AI policy lets AI read unit data). */
+function registerUnitTools(server: McpServer, api: ResearcherApi): void {
+  server.registerTool(
+    "get_units",
+    {
+      title: "Get units",
+      description: `Up to ${MAX_UNITS} units by your unit ids, with their data as it is now (the draft: coders get it when it is deployed; what coders saw of a unit that was changed since is kept as its earlier versions) and whether a coder answered about it. Needs the study's AI policy to let AI read unit data.`,
+      inputSchema: {
+        studyId,
+        units: z.array(z.string()).min(1).max(MAX_UNITS).describe("Your unit ids (the units' id column)"),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ studyId: study, units }) => {
+      try {
+        const ids = await unitIds(api, study);
+        const wanted = [...new Set(units)];
+        const found = await Promise.all(
+          wanted.flatMap((u) => (ids.has(u) ? [api<UnitResponse>(`/study/${study}/units/${ids.get(u)}`)] : [])),
+        );
+        return result({
+          units: found.map((u) => ({ unit: u.externalId, data: u.data, coded: u.coded })),
+          ...(found.length < wanted.length ? { notFound: wanted.filter((u) => !ids.has(u)) } : {}),
+        });
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
 }
 
 /** The study's coders, by coder id and pseudonym (`listCoders` without details). */

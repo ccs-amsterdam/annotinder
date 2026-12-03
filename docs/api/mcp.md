@@ -3,7 +3,7 @@
 Status: phases 1 to 3 of [#22](https://github.com/ccs-amsterdam/annotinder/issues/22):
 connecting, reading, creating and editing studies (as drafts), deploying,
 and following coding (progress, answer counts, agreement); of version 2
-(results), the answers on units. An upload page for large files comes
+(results), the answers on units and the units themselves. An upload page for large files comes
 later.
 
 Researchers use AnnoTinder from Claude (web, desktop) or another assistant
@@ -69,7 +69,8 @@ saying so.
 | `get_progress` | `studies:read` | per unit loop of the deployed study its units started and complete; per coder (id, pseudonym) units answered, median seconds per unit, practice tries |
 | `get_answer_counts` | `studies:read` | per question how often each option was chosen; values coders or units wrote (open answers, values from units) only where the study lets AI read answers |
 | `get_agreement` | `studies:read` | per question how much coders agree (Krippendorff's alpha, percent agreement), rounded |
-| `get_unit_answers` | `results:read` | every coder's answers (coder id and pseudonym) on up to 20 units, by the researcher's unit ids ([getResultUnit](researcher.md#getresultunit)): only answers on units, not the questions outside unit loops. Only where the study's AI policy lets AI read answers; the units' data, and the text spans mark, only where it lets AI read unit data too |
+| `get_unit_answers` | `results:read` | every coder's answers (coder id and pseudonym) on up to 20 units, by the researcher's unit ids ([getResultUnit](researcher.md#getresultunit)): only answers on units, not the questions outside unit loops; never the units themselves (spans by offset and length, without their text). Only where the study's AI policy lets AI read answers |
+| `get_units` | `units:read` | up to 20 units by the researcher's unit ids, with their data as it is now (the draft) and whether a coder answered about them. Only where the study's AI policy lets AI read unit data |
 
 Everything the write tools change is a draft: coders get it when it is
 deployed. Coders are added in the web client.
@@ -104,14 +105,15 @@ pseudonym (`docs/coder-identity.md` §2). **What never goes to an
 assistant**: coders' names, email addresses and participant ids (also not
 with a key that has `coders:details`: through MCP no key sees them),
 `$session` values, link secrets, and who saved a design version. Unit
-texts, field values and answers only as the study's AI policy allows:
-answers (`get_unit_answers`, written values in answer counts) where it lets
-AI read answers, the units' data where it lets AI read unit data; no other
-tool returns them (the assistant may send units, from the researcher's
-chat). A test calls every other read tool on an example study, with the
-widest AI policy, and checks this; `get_unit_answers`' tests check what it
-leaves out without each data setting, and the write tools' tests their
-answers.
+texts, field values and answers only as the study's AI policy allows, each
+from its own tool: answers (`get_unit_answers`, and written values in answer
+counts) where it lets AI read answers, the units' data (`get_units`) where
+it lets AI read unit data. Answers never carry the unit: spans come without
+the text they mark. No other tool returns them (the assistant may send
+units, from the researcher's chat). A test calls every other read tool on an
+example study, with the widest AI policy, and checks this; the tests of
+`get_unit_answers` and `get_units` check what each gives and when, and the
+write tools' tests their answers.
 
 **Live updates.** What the tools change reaches whoever has the study open
 in the web client at once (`docs/api/researcher.md` "Live updates"), with

@@ -168,9 +168,9 @@ For design files and results:
   and edits them as drafts (designs, units, sets), and deploys or pauses
   them: deploying shows a dry run first, and happens only after you agree.
   It also follows coding: progress, how often each option was chosen, and
-  agreement; and, where the study's AI settings let it read answers, each
-  coder's answers on the units you name (with the units themselves only
-  where it may read unit data too). You choose on a consent page what it may do and for 30 or 90
+  agreement; where the study's AI settings let it read answers, each
+  coder's answers on the units you name, and where they let it read unit
+  data, the units themselves. You choose on a consent page what it may do and for 30 or 90
   days, after confirming it's you with a second factor (the page asks for
   that first); the page says who vouches for the assistant, and you choose
   its studies (all, or some). Everything it asks for is ticked but creating
