@@ -114,6 +114,10 @@ describe("connecting", () => {
     const creator = await keyFor("jane@uni.nl", ["studies:read", "studies:create"]);
     const creating = (await rpc(creator, "tools/list")).body.result!.tools as { name: string }[];
     expect(creating.map((t) => t.name).sort()).toEqual([...reading, "create_study"].sort());
+    // With results:read, the answers on units (within the study's AI policy)
+    const reader = await keyFor("jane@uni.nl", ["studies:read", "results:read"]);
+    const answering = (await rpc(reader, "tools/list")).body.result!.tools as { name: string }[];
+    expect(answering.map((t) => t.name).sort()).toEqual([...reading, "get_unit_answers"].sort());
     // With studies:deploy, deploying and pausing
     const deployer = await keyFor("jane@uni.nl", ["studies:read", "studies:deploy"]);
     const deploying = (await rpc(deployer, "tools/list")).body.result!.tools as { name: string }[];
@@ -241,6 +245,92 @@ describe("the read tools", () => {
     expect(text).not.toContain("@");
   });
 });
+
+describe("the answer tools", () => {
+  /** A study from an example, made in the web client by jane. */
+  async function fromExample(headers: Record<string, string>, example: string) {
+    const res = await app.request("/api/study/from-example", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ example }),
+    });
+    expect(res.status).toBe(201);
+    return ((await res.json()) as { id: number }).id;
+  }
+
+  it("give the answers on units only where the study's AI policy lets AI read answers, the units' data only where it may read that too", async () => {
+    const jane = await researcher(db, "jane@uni.nl");
+    const studyId = await fromExample(jane, "swipe-sentiment");
+    const { key } = await connect(app, jane, ["studies:read", "units:read", "results:read"]);
+    const { units } = (await (await app.request(`/api/study/${studyId}/results/units`, { headers: jane })).json()) as {
+      units: { externalId: string }[];
+    };
+    const wanted = [units[0]!.externalId, units[1]!.externalId];
+
+    // A new study's policy: design and manage, no data
+    const refused = await call(key, "get_unit_answers", { studyId, units: wanted });
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0]!.text).toContain("AI policy");
+
+    await setAiPolicy(jane, studyId, { level: "design", data: ["results"] });
+    const answers = (await call(key, "get_unit_answers", { studyId, units: [...wanted, "no-such-unit"] }))
+      .structuredContent!;
+    type Unit = {
+      unit: string;
+      data?: Record<string, unknown>;
+      coders: { coder: string; pseudonym: string; answers: Record<string, unknown> }[];
+    };
+    const got = answers.units as Unit[];
+    expect(got.map((u) => u.unit)).toEqual(wanted);
+    expect(answers.notFound).toEqual(["no-such-unit"]);
+    expect(answers.unitData).toContain("AI policy");
+    expect(got.every((u) => u.data === undefined && u.coders.length === 3)).toBe(true);
+    // Coders by coder id and pseudonym, never who they are
+    const listed = (await call(key, "list_coders", { studyId })).structuredContent!.coders as {
+      coder: string;
+      pseudonym: string;
+    }[];
+    const pseudonymOf = new Map(listed.map((c) => [c.coder, c.pseudonym]));
+    for (const c of got[0]!.coders) expect(c.pseudonym).toBe(pseudonymOf.get(c.coder));
+    const text = JSON.stringify(answers);
+    expect(text).not.toContain("Example coder");
+    expect(text).not.toContain("@");
+    // The unit's text isn't there
+    const unit = (await (
+      await app.request(`/api/study/${studyId}/results/units/${await unitIdOf(jane, studyId, wanted[0]!)}`, {
+        headers: jane,
+      })
+    ).json()) as { versions: { data: Record<string, string> }[] };
+    const headline = unit.versions[0]!.data.headline!;
+    expect(text).not.toContain(headline);
+
+    // With unit data allowed too, the units as their coders saw them
+    await setAiPolicy(jane, studyId, { level: "design", data: ["results", "units"] });
+    const full = (await call(key, "get_unit_answers", { studyId, units: wanted })).structuredContent!;
+    expect(full.unitData).toBeUndefined();
+    expect((full.units as Unit[])[0]!.data).toMatchObject({ headline });
+  });
+
+  it("give only the answers on units, not the questions coders answer outside unit loops", async () => {
+    const jane = await researcher(db, "jane@uni.nl");
+    const studyId = await fromExample(jane, "survey-annotations");
+    await setAiPolicy(jane, studyId, { level: "design", data: ["results"] });
+    const { key } = await connect(app, jane, ["studies:read", "results:read"]);
+    const got = (await call(key, "get_unit_answers", { studyId, units: ["headline-1"] })).structuredContent!;
+    const coders = (got.units as { coders: { answers: Record<string, unknown> }[] }[])[0]!.coders;
+    expect(coders.length).toBeGreaterThan(0);
+    for (const c of coders) expect(Object.keys(c.answers).sort()).toEqual(["relevance", "topic"]);
+    expect(JSON.stringify(got)).not.toMatch(/age_group|interest|30-49/);
+  });
+});
+
+/** A unit's id in AnnoTinder, by the researcher's unit id. */
+async function unitIdOf(headers: Record<string, string>, studyId: number, externalId: string): Promise<number> {
+  const { units } = (await (await app.request(`/api/study/${studyId}/units?limit=10000`, { headers })).json()) as {
+    units: { id: number; externalId: string }[];
+  };
+  return units.find((u) => u.externalId === externalId)!.id;
+}
 
 /** A study from an example, made in the web client, and its design as get_design gives it. */
 async function exampleStudy(headers: Record<string, string>, key: string) {

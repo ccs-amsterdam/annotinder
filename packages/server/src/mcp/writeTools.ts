@@ -13,10 +13,9 @@ import {
   type SetGroupResponse,
   type StudyResponse,
   type UnitField,
-  type UnitMeta,
   type UnitResponse,
 } from "@annotinder/contracts";
-import { ApiError, failure, result, studyId, versionsOf, type ResearcherApi } from "./tools.js";
+import { ApiError, failure, result, studyId, unitIds, versionsOf, type ResearcherApi } from "./tools.js";
 
 // The MCP tools that change studies (docs/api/mcp.md), for keys with
 // studies:write: creating a study, saving the design's draft, adding units
@@ -96,20 +95,6 @@ const designBody = (input: DesignInput) => ({
   ...(input.public !== undefined ? { public: input.public } : {}),
   ...(input.units ? { units: input.units } : {}),
 });
-
-/** All of a study's draft units' ids, by the researcher's unit id. */
-async function unitIds(api: ResearcherApi, study: number): Promise<Map<string, number>> {
-  const ids = new Map<string, number>();
-  let after: number | undefined;
-  do {
-    const page = await api<{ units: UnitMeta[]; next?: number }>(
-      `/study/${study}/units?limit=10000${after ? `&after=${after}` : ""}`,
-    );
-    for (const u of page.units) ids.set(u.externalId, u.id);
-    after = page.next;
-  } while (after);
-  return ids;
-}
 
 /** The unit fields, without descriptions: what a model needs to fit its next batch. */
 const fieldsOf = (fields: UnitField[]) => fields.map((f) => ({ name: f.name, type: f.type }));

@@ -62,8 +62,8 @@ study the user has a role in.
 | `studies:create` | creating studies: [createStudy](#createstudy), from an example, a recipe (deploying it at once needs `studies:deploy` too) or an export |
 | `studies:write` | saving designs, adding units and sets, adding and changing coders, study settings |
 | `studies:deploy` | deploying, pausing and resuming ([putDeployment](#putdeployment)); setting a study's `redirectUrls` ([updateStudy](#updatestudy)) |
-| `units:read` | unit content (texts, fields) wherever it appears: units with their data (`units/page`, `units/:id`), unit versions, previews, a unit with its answers (`results/units/:unitId`, with `results:read` too), the units' data in the results export |
-| `results:read` | the answers themselves: annotations, devices, links, the deletion log, counts of open values, the results export (its `units.jsonl` with `data` only with `units:read` too; else the ids and hashes, to join the answers); writes there need `studies:write` too |
+| `units:read` | unit content (texts, fields) wherever it appears: units with their data (`units/page`, `units/:id`), unit versions, previews, the unit with a unit's answers (`results/units/:unitId`: without it the answers only), the units' data in the results export |
+| `results:read` | the answers themselves: annotations, devices, links, a unit's answers (`results/units/:unitId`, the unit itself only with `units:read` too), the deletion log, counts of open values, the results export (its `units.jsonl` with `data` only with `units:read` too; else the ids and hashes, to join the answers); writes there need `studies:write` too |
 | `coders:details` | with `results:read` (a key with it and without `results:read` is a 400): coders' personal data, their names, email addresses and participant ids (`listCoders?details=true`, the results export with them, sessions' email addresses, the deletion log's participant ids and its search). Never for an MCP key (not an OAuth scope; through `/api/mcp` no key sees them) |
 
 **Second factor and sensitive actions.** Researchers work without a second
@@ -1314,7 +1314,10 @@ loop's questions. Most disagreement first.
 
 `GET /study/:studyId/results/units/:unitId` → `ResultsUnitSchema`: the unit
 versions its coders saw (the `data` shown), and every live answer to it,
-with the coder session and coder id.
+with the coder session and coder id. Needs `results:read`; without
+`units:read` (or, through MCP, where the study's AI policy doesn't let AI
+read unit data) the answers only: `unitData: false`, no versions, and spans
+with an empty `text` (they quote the unit).
 
 ### listResultCoders
 

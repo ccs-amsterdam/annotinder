@@ -11,6 +11,7 @@ import type {
   StudyOverview,
   StudyResponse,
   UnitField,
+  UnitMeta,
 } from "@annotinder/contracts";
 
 // The MCP tools (docs/api/mcp.md): thin handlers over the researcher API,
@@ -21,6 +22,20 @@ import type {
 // `$session` values and link secrets (the routes these tools call return
 // none of them). Coders are named by their coder id (random, it says
 // nothing about the person: docs/coder-identity.md) and pseudonym only.
+
+/** All of a study's draft units' ids, by the researcher's unit id. */
+export async function unitIds(api: ResearcherApi, study: number): Promise<Map<string, number>> {
+  const ids = new Map<string, number>();
+  let after: number | undefined;
+  do {
+    const page = await api<{ units: UnitMeta[]; next?: number }>(
+      `/study/${study}/units?limit=10000${after ? `&after=${after}` : ""}`,
+    );
+    for (const u of page.units) ids.set(u.externalId, u.id);
+    after = page.next;
+  } while (after);
+  return ids;
+}
 
 /** How to call a route: GET without a body by default. */
 export interface ApiInit {

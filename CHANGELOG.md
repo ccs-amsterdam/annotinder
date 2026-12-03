@@ -99,10 +99,11 @@ For API and script users:
   `studies:deploy`, `units:read`, `results:read`, `coders:details`;
   `docs/api/researcher.md` "Scopes"). Creating a study (also from an
   example, a recipe or an export) needs `studies:create`; unit texts and
-  fields wherever they appear (units, unit versions, previews, a unit with
-  its answers) `units:read`; the answers, links and the results export
+  fields wherever they appear (units, unit versions, previews, the unit with
+  a unit's answers) `units:read`; the answers, links and the results export
   `results:read` (its `units.jsonl` has the units' `data` only with
-  `units:read` too); coders' names, email addresses and participant ids
+  `units:read` too; a unit's answers come without the unit, and spans
+  without their text, without it); coders' names, email addresses and participant ids
   `coders:details`; setting a study's `redirectUrls` `studies:deploy`.
   Coders by id and pseudonym, sets, progress, agreement and counts of
   closed answers need only `studies:read`. Existing keys get every scope
@@ -167,7 +168,9 @@ For design files and results:
   and edits them as drafts (designs, units, sets), and deploys or pauses
   them: deploying shows a dry run first, and happens only after you agree.
   It also follows coding: progress, how often each option was chosen, and
-  agreement. You choose on a consent page what it may do and for 30 or 90
+  agreement; and, where the study's AI settings let it read answers, each
+  coder's answers on the units you name (with the units themselves only
+  where it may read unit data too). You choose on a consent page what it may do and for 30 or 90
   days, after confirming it's you with a second factor (the page asks for
   that first); the page says who vouches for the assistant, and you choose
   its studies (all, or some). Everything it asks for is ticked but creating

@@ -1,20 +1,25 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type {
+  ApiScope,
   CoderList,
   DeploymentStatus,
   ResultsAgreement,
   ResultsAnswers,
   ResultsCoders,
+  ResultsUnit,
+  VariableValue,
 } from "@annotinder/contracts";
-import { ApiError, failure, result, studyId, type ResearcherApi } from "./tools.js";
+import { ApiError, failure, result, studyId, unitIds, type ResearcherApi } from "./tools.js";
 
 // The MCP tools for following a study while coders work (docs/api/mcp.md),
 // with studies:read: progress, counts of the answers per option, agreement.
 // Metadata only: coders by coder id and pseudonym, never who they are; the
 // values coders typed (open answers, values from units) only where the
 // route gives them (results:read, where the study's AI policy allows reading answers).
-// Compact: rounded numbers, no pairs of coders.
+// Compact: rounded numbers, no pairs of coders. With results:read (where the
+// study's AI policy lets AI read answers) also the answers on single units,
+// with the unit's data only where it may read unit data too (units:read).
 
 const round = (n: number | null) => (n === null ? null : Math.round(n * 1000) / 1000);
 
@@ -43,7 +48,54 @@ async function unitProgress(api: ResearcherApi, study: number) {
   }
 }
 
-export function registerResultTools(server: McpServer, api: ResearcherApi): void {
+/** At most this many units per get_unit_answers call. */
+const MAX_UNITS = 20;
+
+/** An answer as a model reads it: without the coder's client state (done, a false skip) and spans' empty texts. */
+function compactAnswer(value: VariableValue) {
+  if (value.skip) return { skipped: true };
+  return {
+    ...(value.values ? { values: value.values } : {}),
+    ...(value.spans
+      ? {
+          spans: value.spans.map((s) => ({
+            id: s.id,
+            field: s.field,
+            value: s.value,
+            slices: s.slices.map((sl) => (sl.text ? sl : { offset: sl.offset, length: sl.length })),
+            ...(s.comment ? { comment: s.comment } : {}),
+          })),
+        }
+      : {}),
+    ...(value.relations ? { relations: value.relations } : {}),
+    ...(value.comment ? { comment: value.comment } : {}),
+  };
+}
+
+/** A unit's answers per coder session (coder id and pseudonym), each question's answer under its variable. */
+function unitAnswers(unit: ResultsUnit, names: Map<string, string>, withData: boolean) {
+  const sessions = new Map<number, { coder: string | null; answers: Record<string, unknown> }>();
+  for (const a of unit.answers) {
+    const session = sessions.get(a.sessionId) ?? { coder: a.coder, answers: {} };
+    session.answers[a.variable] = compactAnswer(a.value);
+    sessions.set(a.sessionId, session);
+  }
+  return {
+    unit: unit.externalId,
+    ...(withData
+      ? unit.versions.length === 1
+        ? { data: unit.versions[0]!.data }
+        : { versions: unit.versions.map((v) => v.data) }
+      : {}),
+    coders: [...sessions.values()].map((s) => ({
+      coder: s.coder,
+      pseudonym: s.coder ? (names.get(s.coder) ?? null) : null,
+      answers: s.answers,
+    })),
+  };
+}
+
+export function registerResultTools(server: McpServer, api: ResearcherApi, scopes: ApiScope[]): void {
   server.registerTool(
     "get_progress",
     {
@@ -146,6 +198,41 @@ export function registerResultTools(server: McpServer, api: ResearcherApi): void
                 }
               : {}),
           })),
+        });
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  if (!scopes.includes("results:read")) return;
+  server.registerTool(
+    "get_unit_answers",
+    {
+      title: "Answers on units",
+      description: `Every coder's answers on up to ${MAX_UNITS} units, by your unit ids: per coder (coder id and pseudonym, never who they are) each question's answer under its variable, as stored (option values, not labels; spans by offset and length). Only answers on units: not the questions coders answer outside unit loops. With the unit's data (as its coders saw it) only where the study's AI policy lets AI read unit data; spans then also have their text. Needs the study's AI policy to let AI read answers.`,
+      inputSchema: {
+        studyId,
+        units: z.array(z.string()).min(1).max(MAX_UNITS).describe("Your unit ids (the units' id column)"),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ studyId: study, units }) => {
+      try {
+        const [ids, names] = await Promise.all([unitIds(api, study), pseudonyms(api, study)]);
+        const wanted = [...new Set(units)];
+        const found = wanted.flatMap((u) => (ids.has(u) ? [ids.get(u)!] : []));
+        const details = await Promise.all(found.map((id) => api<ResultsUnit>(`/study/${study}/results/units/${id}`)));
+        const withData = details.every((d) => d.unitData !== false);
+        return result({
+          units: details.map((d) => unitAnswers(d, names, withData)),
+          ...(found.length < wanted.length ? { notFound: wanted.filter((u) => !ids.has(u)) } : {}),
+          ...(withData
+            ? {}
+            : {
+                unitData:
+                  "Left out: this study's AI policy (or this key) doesn't let AI read unit data; spans have no text. A study ADMIN can allow it in the study's settings.",
+              }),
         });
       } catch (err) {
         return failure(err);
