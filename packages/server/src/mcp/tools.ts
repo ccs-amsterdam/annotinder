@@ -12,7 +12,8 @@ import type {
   StudyResponse,
   UnitField,
   UnitMeta,
-  UnitResponse,
+  UnitPage,
+  UnitVersionPage,
 } from "@annotinder/contracts";
 
 // The MCP tools (docs/api/mcp.md): thin handlers over the researcher API,
@@ -36,6 +37,18 @@ export async function unitIds(api: ResearcherApi, study: number): Promise<Map<st
     after = page.next;
   } while (after);
   return ids;
+}
+
+/** A query string with the researcher's unit ids and unit version ids repeated per value (contracts `UnitFiltersSchema`), and other parameters. */
+export function unitsQuery(
+  { units = [], unitVersions = [] }: { units?: string[]; unitVersions?: number[] },
+  other: Record<string, string | number | undefined> = {},
+): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const u of units) params.append("units", u);
+  for (const v of unitVersions) params.append("unitVersions", String(v));
+  for (const [name, value] of Object.entries(other)) if (value !== undefined) params.set(name, String(value));
+  return params;
 }
 
 /** How to call a route: GET without a body by default. */
@@ -315,23 +328,53 @@ function registerUnitTools(server: McpServer, api: ResearcherApi): void {
     "get_units",
     {
       title: "Get units",
-      description: `Up to ${MAX_UNITS} units by your unit ids, with their data as it is now (the draft: coders get it when it is deployed; what coders saw of a unit that was changed since is kept as its earlier versions) and whether a coder answered about it. Needs the study's AI policy to let AI read unit data.`,
+      description: `Up to ${MAX_UNITS} units by your unit ids, with their data as it is now (the draft: coders get it when it is deployed) and whether a coder answered about it. Or, with versions (as get_unit_answers gives them), those versions of units as coders saw them: a unit changed after coders saw it keeps what they saw as its earlier versions. Needs the study's AI policy to let AI read unit data.`,
       inputSchema: {
         studyId,
-        units: z.array(z.string()).min(1).max(MAX_UNITS).describe("Your unit ids (the units' id column)"),
+        units: z
+          .array(z.string())
+          .max(MAX_UNITS)
+          .optional()
+          .describe("Your unit ids (the units' id column): the units as they are now"),
+        versions: z
+          .array(z.number().int().positive())
+          .max(MAX_UNITS)
+          .optional()
+          .describe("Unit versions, as get_unit_answers gives them: the units as those coders saw them"),
       },
       annotations: { readOnlyHint: true },
     },
-    async ({ studyId: study, units }) => {
+    async ({ studyId: study, units = [], versions = [] }) => {
       try {
-        const ids = await unitIds(api, study);
+        if (units.length === 0 && versions.length === 0)
+          return failure(new Error("Give units (your unit ids), versions, or both"));
         const wanted = [...new Set(units)];
-        const found = await Promise.all(
-          wanted.flatMap((u) => (ids.has(u) ? [api<UnitResponse>(`/study/${study}/units/${ids.get(u)}`)] : [])),
-        );
+        const [current, seen] = await Promise.all([
+          wanted.length
+            ? api<UnitPage>(`/study/${study}/units/page?${unitsQuery({ units: wanted }, { limit: MAX_UNITS })}`)
+            : null,
+          versions.length
+            ? api<UnitVersionPage>(`/study/${study}/unit-versions?${unitsQuery({ unitVersions: versions })}`)
+            : null,
+        ]);
+        const found = new Set(current?.units.map((u) => u.externalId));
+        const shown = new Set(seen?.versions.map((v) => v.id));
         return result({
-          units: found.map((u) => ({ unit: u.externalId, data: u.data, coded: u.coded })),
-          ...(found.length < wanted.length ? { notFound: wanted.filter((u) => !ids.has(u)) } : {}),
+          ...(current
+            ? { units: current.units.map((u) => ({ unit: u.externalId, data: u.data, coded: u.coded })) }
+            : {}),
+          ...(seen
+            ? {
+                versions: seen.versions.map((v) => ({
+                  version: v.id,
+                  unit: v.externalId,
+                  data: v.data,
+                  firstShown: v.created,
+                })),
+              }
+            : {}),
+          ...(found.size < wanted.length ? { notFound: wanted.filter((u) => !found.has(u)) } : {}),
+          ...(shown.size < versions.length ? { versionsNotFound: versions.filter((v) => !shown.has(v)) } : {}),
         });
       } catch (err) {
         return failure(err);

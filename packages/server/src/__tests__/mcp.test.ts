@@ -117,7 +117,7 @@ describe("connecting", () => {
     // With results:read, the answers on units (within the study's AI policy)
     const reader = await keyFor("jane@uni.nl", ["studies:read", "results:read"]);
     const answering = (await rpc(reader, "tools/list")).body.result!.tools as { name: string }[];
-    expect(answering.map((t) => t.name).sort()).toEqual([...reading, "get_unit_answers"].sort());
+    expect(answering.map((t) => t.name).sort()).toEqual([...reading, "get_unit_answers", "list_disagreements"].sort());
     // With units:read, the units themselves
     const unitReader = await keyFor("jane@uni.nl", ["studies:read", "units:read"]);
     const unitTools = (await rpc(unitReader, "tools/list")).body.result!.tools as { name: string }[];
@@ -283,8 +283,10 @@ describe("the answer tools", () => {
     type Unit = { unit: string; coders: { coder: string; pseudonym: string; answers: Record<string, unknown> }[] };
     const got = answers.units as Unit[];
     expect(got.map((u) => u.unit)).toEqual(wanted);
-    expect(answers.notFound).toEqual(["no-such-unit"]);
+    expect(answers.noAnswers).toEqual(["no-such-unit"]);
     expect(got.every((u) => Object.keys(u).sort().join() === "coders,unit" && u.coders.length === 3)).toBe(true);
+    // One version per unit: no version per coder
+    expect(got[0]!.coders.every((c) => !("version" in c))).toBe(true);
     // Coders by coder id and pseudonym, never who they are
     const listed = (await call(key, "list_coders", { studyId })).structuredContent!.coders as {
       coder: string;
@@ -318,10 +320,10 @@ describe("the answer tools", () => {
     for (const sl of slices) expect(Object.keys(sl).sort()).toEqual(["length", "offset"]);
   });
 
-  it("give the units' data only where the study's AI policy lets AI read it", async () => {
+  it("give the units' data only where the study's AI policy lets AI read it: as it is now, or as coders saw it", async () => {
     const jane = await researcher(db, "jane@uni.nl");
     const studyId = await fromExample(jane, "swipe-sentiment");
-    const { key } = await connect(app, jane, ["studies:read", "units:read"]);
+    const { key } = await connect(app, jane, ["studies:read", "units:read", "results:read"]);
     const { units } = (await (
       await app.request(`/api/study/${studyId}/units?limit=10000`, { headers: jane })
     ).json()) as {
@@ -332,7 +334,7 @@ describe("the answer tools", () => {
     expect(refused.isError).toBe(true);
     expect(refused.content[0]!.text).toContain("AI policy");
 
-    await setAiPolicy(jane, studyId, { level: "design", data: ["units"] });
+    await setAiPolicy(jane, studyId, { level: "design", data: ["results", "units"] });
     const got = (await call(key, "get_units", { studyId, units: [...wanted, "no-such-unit"] })).structuredContent!;
     const unit = (await (
       await app.request(`/api/study/${studyId}/units/${units[0]!.id}`, { headers: jane })
@@ -344,6 +346,60 @@ describe("the answer tools", () => {
       expect.objectContaining({ unit: wanted[1] }),
     ]);
     expect(got.notFound).toEqual(["no-such-unit"]);
+
+    // A coder who saw another version of the unit (as after it was replaced and deployed again)
+    const [old] = await query<{ id: number }>(
+      db,
+      "SELECT DISTINCT unit_version_id AS id FROM annotation_values WHERE unit_id = $1",
+      [units[0]!.id],
+    );
+    const [made] = await query<{ id: number }>(
+      db,
+      "INSERT INTO unit_versions (study_id, unit_id, from_deploy) SELECT study_id, unit_id, from_deploy FROM unit_versions WHERE id = $1 RETURNING id",
+      [old!.id],
+    );
+    await query(
+      db,
+      "INSERT INTO unit_version_fields (version_id, field_id, value_id) SELECT $1, field_id, value_id FROM unit_version_fields WHERE version_id = $2",
+      [made!.id, old!.id],
+    );
+    await query(
+      db,
+      "UPDATE annotation_values SET unit_version_id = $1 WHERE unit_id = $2 AND session_id = (SELECT min(session_id) FROM annotation_values WHERE unit_id = $2)",
+      [made!.id, units[0]!.id],
+    );
+    const answers = (await call(key, "get_unit_answers", { studyId, units: [wanted[0]] })).structuredContent!;
+    const coders = (answers.units as { coders: { version?: number }[] }[])[0]!.coders;
+    expect(coders.map((c) => c.version).sort()).toEqual([old!.id, old!.id, made!.id].sort());
+    const seen = (await call(key, "get_units", { studyId, versions: [made!.id, old!.id, 999999] })).structuredContent!;
+    expect(
+      (seen.versions as { version: number; unit: string; data: unknown }[]).map((v) => [v.version, v.unit]),
+    ).toEqual([
+      [old!.id, wanted[0]],
+      [made!.id, wanted[0]],
+    ]);
+    expect(seen.versionsNotFound).toEqual([999999]);
+    expect(seen.units).toBeUndefined();
+  });
+
+  it("list the units coders disagree on, most first, without what they answered, where AI may read answers", async () => {
+    const jane = await researcher(db, "jane@uni.nl");
+    const studyId = await fromExample(jane, "swipe-sentiment");
+    const { key } = await connect(app, jane, ["studies:read", "results:read"]);
+    // By the researcher's unit ids: only where the study's AI policy lets AI read answers
+    expect((await call(key, "list_disagreements", { studyId })).isError).toBe(true);
+    await setAiPolicy(jane, studyId, { level: "design", data: ["results"] });
+    const got = (await call(key, "list_disagreements", { studyId })).structuredContent!;
+    const units = got.units as { unit: string; loop: string; coders: number; disagreement: number }[];
+    expect(got.coded).toBe(5);
+    expect(units.length).toBe(got.disagreed);
+    expect(units.every((u) => u.disagreement > 0 && u.coders === 3)).toBe(true);
+    const sorted = [...units].sort((a, b) => b.disagreement - a.disagreement);
+    expect(units).toEqual(sorted);
+    const all = (await call(key, "list_disagreements", { studyId, all: true, top: 2 })).structuredContent!;
+    expect(all.units).toHaveLength(2);
+    expect(all.more).toBe(3);
+    expect(JSON.stringify(got)).not.toMatch(/positive|negative|neutral/);
   });
 
   it("give only the answers on units, not the questions coders answer outside unit loops", async () => {

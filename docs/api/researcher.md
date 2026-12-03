@@ -62,8 +62,8 @@ study the user has a role in.
 | `studies:create` | creating studies: [createStudy](#createstudy), from an example, a recipe (deploying it at once needs `studies:deploy` too) or an export |
 | `studies:write` | saving designs, adding units and sets, adding and changing coders, study settings |
 | `studies:deploy` | deploying, pausing and resuming ([putDeployment](#putdeployment)); setting a study's `redirectUrls` ([updateStudy](#updatestudy)) |
-| `units:read` | unit content (texts, fields) wherever it appears: units with their data (`units/page`, `units/:id`), unit versions, previews, the unit with a unit's answers (`results/units/:unitId`: without it the answers only), the units' data in the results export |
-| `results:read` | the answers themselves: annotations, devices, links, a unit's answers (`results/units/:unitId`, the unit itself only with `units:read` too), the deletion log, counts of open values, the results export (its `units.jsonl` with `data` only with `units:read` too; else the ids and hashes, to join the answers); writes there need `studies:write` too |
+| `units:read` | unit content (texts, fields) wherever it appears: units with their data (`units/page`, `units/:id`), unit versions, previews, a unit with its answers (`results/units/:unitId`, with `results:read` too), the units' data in the results export |
+| `results:read` | the answers themselves: annotations, devices, links, the deletion log, counts of open values, the results export (its `units.jsonl` with `data` only with `units:read` too; else the ids and hashes, to join the answers); writes there need `studies:write` too |
 | `coders:details` | with `results:read` (a key with it and without `results:read` is a 400): coders' personal data, their names, email addresses and participant ids (`listCoders?details=true`, the results export with them, sessions' email addresses, the deletion log's participant ids and its search). Never for an MCP key (not an OAuth scope; through `/api/mcp` no key sees them) |
 
 **Second factor and sensitive actions.** Researchers work without a second
@@ -810,9 +810,10 @@ design doesn't use (409 if it does): its values leave the draft units
 
 ### listUnitPage
 
-`GET /study/:studyId/units/page?offset=0&limit=50&column=&set=` → `UnitPageSchema`:
+`GET /study/:studyId/units/page?offset=0&limit=50&column=&set=&units=` → `UnitPageSchema`:
 a page of units with their data (`limit` at most 200) and the `total`. All
-units by id, or with `column` and `set` that set's units in the set's order
+units by id, the units with the [unit ids given](#filtering-by-unit)
+(`units`), or with `column` and `set` that set's units in the set's order
 (404 for an unknown set).
 
 ### getUnit
@@ -1238,7 +1239,7 @@ Implementation: [`researcher/annotations.ts`](../../packages/server/src/research
 
 ### listAnnotations
 
-`GET /study/:studyId/annotations?after=&limit=&retired=` → `AnnotationPageSchema`:
+`GET /study/:studyId/annotations?after=&limit=&retired=&units=&unitVersions=` → `AnnotationPageSchema`:
 one row per answer: unit, coder session (`sessionId`) and variable (`value` is a
 `VariableValue`), with the unit's `externalId`, the coder id
 (`coder`), the design version it was answered under, the unit
@@ -1261,10 +1262,27 @@ or balanced groups), marked `assigned`.
 - Coder-level values (rows without a unit) also come with the coders
   ([listSessions](#listsessions), `variables`). Resetting answers
   ([resetAnnotations](#resetannotations)) applies to unit answers only.
+- **Filters**: the answers on some units only, by the researcher's unit ids
+  (`units`) or the unit versions coders saw (`unitVersions`): see
+  [Filtering by unit](#filtering-by-unit).
+- **Spans' text** quotes the unit: a key without `units:read` (or, through
+  MCP, a study whose AI policy doesn't let AI read unit data) gets spans
+  with their `offset` and `length` and an empty `text`. The same holds in
+  the [results export](#exportresults).
+
+### Filtering by unit
+
+[listAnnotations](#listannotations), [listUnitVersions](#listunitversions)
+and [listUnitPage](#listunitpage) take the same filters, each repeated per
+value (a unit id may itself contain a comma): `units` the researcher's
+unit ids (`?units=news-02&units=news-05`), `unitVersions` unit version ids
+as answers give them (`unitVersionId`; not for listUnitPage, which has the
+draft). At most 200 values per filter (else 400); both given, a row must
+match both; unknown ids match nothing. Paging works as without them.
 
 ### listUnitVersions
 
-`GET /study/:studyId/unit-versions?after=&limit=` → `UnitVersionPageSchema`:
+`GET /study/:studyId/unit-versions?after=&limit=&units=&unitVersions=` → `UnitVersionPageSchema`:
 units as coders saw them (`architecture.md` §8.4), one row per version:
 the unit's id and `externalId`, a `hash`, the `data` shown (only the
 fields the design used), and when it was first shown. Paged like
@@ -1314,10 +1332,7 @@ loop's questions. Most disagreement first.
 
 `GET /study/:studyId/results/units/:unitId` → `ResultsUnitSchema`: the unit
 versions its coders saw (the `data` shown), and every live answer to it,
-with the coder session and coder id. Needs `results:read`; without
-`units:read` (or, through MCP, where the study's AI policy doesn't let AI
-read unit data) the answers only: `unitData: false`, no versions, and spans
-with an empty `text` (they quote the unit).
+with the coder session and coder id.
 
 ### listResultCoders
 

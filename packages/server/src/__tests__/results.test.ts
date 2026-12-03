@@ -121,48 +121,87 @@ describe("results", () => {
     expect(unit.versions[0].data).toHaveProperty("headline");
     const other = await example("actor-spans");
     expect((await app.request(`/api/study/${other}/results/units/${units[0].unitId}`, { headers })).status).toBe(404);
-    // A key needs the answers for it, and the units' data to get the unit too; the list needs neither
+    // A key needs both the units' data and the answers for it; the list needs neither
     const user = await ensureUser(db, "r@uni.nl");
-    const unitPath = `/api/study/${study}/results/units/${units[0].unitId}`;
-    const withKey = async (scopes: ApiScope[]) => {
+    for (const scopes of [
+      ["studies:read", "results:read"],
+      ["studies:read", "units:read"],
+    ] satisfies ApiScope[][]) {
       const { key } = await createApiKey(db, user.id, { label: "R", scopes });
-      return { authorization: `Bearer ${key}` };
-    };
-    const unitsOnly = await withKey(["studies:read", "units:read"]);
-    expect((await app.request(unitPath, { headers: unitsOnly })).status).toBe(403);
-    expect((await app.request(`/api/study/${study}/results/units`, { headers: unitsOnly })).status).toBe(200);
-    const answersOnly = ResultsUnitSchema.parse(
-      await (await app.request(unitPath, { headers: await withKey(["studies:read", "results:read"]) })).json(),
+      const auth = { authorization: `Bearer ${key}` };
+      expect(
+        (await app.request(`/api/study/${study}/results/units/${units[0].unitId}`, { headers: auth })).status,
+      ).toBe(403);
+      expect((await app.request(`/api/study/${study}/results/units`, { headers: auth })).status).toBe(200);
+    }
+    const { key } = await createApiKey(db, user.id, {
+      label: "R",
+      scopes: ["studies:read", "units:read", "results:read"],
+    });
+    const both = { authorization: `Bearer ${key}` };
+    expect((await app.request(`/api/study/${study}/results/units/${units[0].unitId}`, { headers: both })).status).toBe(
+      200,
     );
-    expect(answersOnly).toMatchObject({ unitData: false, versions: [] });
-    expect(answersOnly.answers).toEqual(unit.answers);
-    const both = ResultsUnitSchema.parse(
-      await (
-        await app.request(unitPath, { headers: await withKey(["studies:read", "units:read", "results:read"]) })
-      ).json(),
-    );
-    expect(both.unitData).toBeUndefined();
-    expect(both.versions).toEqual(unit.versions);
   });
 
-  it("without the units' data, spans keep where they are but not the text they mark", async () => {
-    const study = await example("actor-spans");
-    const { units } = await get(`/study/${study}/results/units`, ResultsUnitsSchema);
-    const unitPath = `/api/study/${study}/results/units/${units[0].unitId}`;
-    const full = await get(`/study/${study}/results/units/${units[0].unitId}`, ResultsUnitSchema);
-    const spans = full.answers.flatMap((a) => a.value.spans ?? []);
-    expect(spans.length).toBeGreaterThan(0);
-    expect(spans.every((s) => s.slices.every((sl) => sl.text.length > 0))).toBe(true);
-    const { key } = await createApiKey(db, (await ensureUser(db, "r@uni.nl")).id, {
-      label: "R",
-      scopes: ["studies:read", "results:read"],
-    });
-    const res = await app.request(unitPath, { headers: { authorization: `Bearer ${key}` } });
-    const stripped = ResultsUnitSchema.parse(await res.json()).answers.flatMap((a) => a.value.spans ?? []);
-    expect(stripped.map((s) => s.slices.map((sl) => [sl.offset, sl.length]))).toEqual(
-      spans.map((s) => s.slices.map((sl) => [sl.offset, sl.length])),
+  it("filter answers, unit versions and units by the researcher's unit ids and by unit version ids", async () => {
+    const study = await example("swipe-sentiment");
+    const list = async <T>(path: string, field: string) => {
+      const res = await app.request(`/api${path}`, { headers });
+      expect(res.status, await res.clone().text()).toBe(200);
+      return ((await res.json()) as Record<string, T[]>)[field]!;
+    };
+    type Row = { externalId: string | null; unitVersionId: number | null };
+    const all = await list<Row>(`/study/${study}/annotations?limit=10000`, "annotations");
+    const [a, b] = [...new Set(all.flatMap((r) => (r.externalId ? [r.externalId] : [])))];
+    const two = await list<Row>(`/study/${study}/annotations?units=${a}&units=${b}`, "annotations");
+    expect(two.length).toBe(all.filter((r) => r.externalId === a || r.externalId === b).length);
+    expect(new Set(two.map((r) => r.externalId))).toEqual(new Set([a, b]));
+    const version = two.find((r) => r.externalId === a)!.unitVersionId!;
+    const onVersion = await list<Row>(`/study/${study}/annotations?unitVersions=${version}`, "annotations");
+    expect(onVersion.length).toBeGreaterThan(0);
+    expect(onVersion.every((r) => r.unitVersionId === version)).toBe(true);
+    // Both: a row matches both; unknown ids match nothing
+    expect(await list(`/study/${study}/annotations?units=${b}&unitVersions=${version}`, "annotations")).toEqual([]);
+    expect(await list(`/study/${study}/annotations?units=no-such-unit`, "annotations")).toEqual([]);
+
+    const versions = await list<{ id: number; externalId: string }>(
+      `/study/${study}/unit-versions?units=${a}&units=${b}`,
+      "versions",
     );
-    expect(stripped.every((s) => s.slices.every((sl) => sl.text === ""))).toBe(true);
+    expect(new Set(versions.map((v) => v.externalId))).toEqual(new Set([a, b]));
+    expect(
+      (await list<{ id: number }>(`/study/${study}/unit-versions?unitVersions=${version}`, "versions")).map(
+        (v) => v.id,
+      ),
+    ).toEqual([version]);
+    const page = await app.request(`/api/study/${study}/units/page?units=${a}&units=no-such-unit`, { headers });
+    expect(await page.json()).toMatchObject({ total: 1, units: [{ externalId: a }] });
+
+    // At most 200 values per filter
+    const many = Array.from({ length: 201 }, (_, i) => `units=u${i}`).join("&");
+    expect((await app.request(`/api/study/${study}/annotations?${many}`, { headers })).status).toBe(400);
+  });
+
+  it("give answers' spans without their text, which quotes the unit, to a key without units:read", async () => {
+    const study = await example("actor-spans");
+    const user = await ensureUser(db, "r@uni.nl");
+    const slicesWith = async (scopes: ApiScope[]) => {
+      const { key } = await createApiKey(db, user.id, { label: "R", scopes });
+      const res = await app.request(`/api/study/${study}/annotations?limit=10000`, {
+        headers: { authorization: `Bearer ${key}` },
+      });
+      const { annotations } = (await res.json()) as {
+        annotations: { value: { spans?: { slices: { offset: number; length: number; text: string }[] }[] } }[];
+      };
+      return annotations.flatMap((r) => (r.value.spans ?? []).flatMap((s) => s.slices));
+    };
+    const withText = await slicesWith(["studies:read", "units:read", "results:read"]);
+    expect(withText.length).toBeGreaterThan(0);
+    expect(withText.every((sl) => sl.text.length > 0)).toBe(true);
+    const without = await slicesWith(["studies:read", "results:read"]);
+    expect(without.map((sl) => [sl.offset, sl.length])).toEqual(withText.map((sl) => [sl.offset, sl.length]));
+    expect(without.every((sl) => sl.text === "")).toBe(true);
   });
 
   it("per coder: units, median time per unit, practice tries", async () => {

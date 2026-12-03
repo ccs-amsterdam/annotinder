@@ -5,7 +5,7 @@ import { asc, eq, sql, type SQL } from "drizzle-orm";
 import { RELEASE } from "@annotinder/contracts";
 import { rows, withoutTimeLimits, type Db } from "../db/index.js";
 import { coders, designVersions, sessionDevices, studies } from "../db/schema/index.js";
-import { unitDataHash, unitVersionData } from "../db/sql.js";
+import { answerWithoutUnitText, unitDataHash, unitVersionData } from "../db/sql.js";
 import { listCoderDeletions } from "./coderDeletion.js";
 import { deploymentVersions } from "./deployments.js";
 import { toDesignVersion } from "./designVersions.js";
@@ -33,6 +33,9 @@ export interface ExportOptions {
   unitData?: boolean;
 }
 
+/** Raised when what an export of the same data holds changes, so exports kept from before are made again (2: spans without their text without `units:read`). */
+const EXPORT_REVISION = 2;
+
 /**
  * What an export of the study holds, as a short hash: it changes when
  * answers, unit versions, design versions, deployments, sessions (their
@@ -57,13 +60,17 @@ export async function exportStamp(db: Db, studyId: number): Promise<string> {
       (SELECT md5(string_agg(concat_ws('/', m.set_id, m.unit_id, m.position), ',' ORDER BY m.set_id, m.unit_id))
         FROM unit_set_members m JOIN unit_sets s ON s.id = m.set_id WHERE s.study_id = ${studyId}) AS sets`,
   );
-  return sha256Hex(JSON.stringify([RESULTS_EXPORT_FORMAT_VERSION, row])).slice(0, 16);
+  return sha256Hex(JSON.stringify([RESULTS_EXPORT_FORMAT_VERSION, EXPORT_REVISION, row])).slice(0, 16);
 }
 
-/** Answers in `AnnotationRow`'s shape (contracts annotations.ts), also reset ones, in the order written. */
-const answersQuery = (studyId: number): SQL => sql`
+/**
+ * Answers in `AnnotationRow`'s shape (contracts annotations.ts), also reset
+ * ones, in the order written; without `withUnitText`, spans without the text
+ * they mark (it quotes the unit).
+ */
+const answersQuery = (studyId: number, withUnitText: boolean): SQL => sql`
   SELECT a.id, a.unit_id AS "unitId", u.external_id AS "externalId", a.session_id AS "sessionId", s.coder,
-    a.variable, a.value, a.design_version_id AS "designVersionId", a.unit_version_id AS "unitVersionId",
+    a.variable, ${withUnitText ? sql`a.value` : answerWithoutUnitText(sql`a.value`)} AS value, a.design_version_id AS "designVersionId", a.unit_version_id AS "unitVersionId",
     a.device_id AS "deviceId", a.assigned, a.timing, v.first_served AS "servedAt", a.created, a.updated,
     a.retired_at AS "retiredAt"
   FROM annotation_values a
@@ -173,7 +180,7 @@ async function* exportZip(
     yield* take();
   }
 
-  yield* file("answers.jsonl", batches(tx, "export_answers", answersQuery(studyId), batch));
+  yield* file("answers.jsonl", batches(tx, "export_answers", answersQuery(studyId, unitData), batch));
   yield* file("units.jsonl", batches(tx, "export_units", unitsQuery(studyId, unitData), batch));
   yield* file("sessions.jsonl", await sessionRows(tx, studyId, details));
   yield* file("coders.jsonl", await coderRows(tx, studyId, details));

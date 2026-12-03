@@ -3,7 +3,7 @@
 Status: phases 1 to 3 of [#22](https://github.com/ccs-amsterdam/annotinder/issues/22):
 connecting, reading, creating and editing studies (as drafts), deploying,
 and following coding (progress, answer counts, agreement); of version 2
-(results), the answers on units and the units themselves. An upload page for large files comes
+(results), the units coders disagree on, the answers on units and the units themselves. An upload page for large files comes
 later.
 
 Researchers use AnnoTinder from Claude (web, desktop) or another assistant
@@ -69,8 +69,9 @@ saying so.
 | `get_progress` | `studies:read` | per unit loop of the deployed study its units started and complete; per coder (id, pseudonym) units answered, median seconds per unit, practice tries |
 | `get_answer_counts` | `studies:read` | per question how often each option was chosen; values coders or units wrote (open answers, values from units) only where the study lets AI read answers |
 | `get_agreement` | `studies:read` | per question how much coders agree (Krippendorff's alpha, percent agreement), rounded |
-| `get_unit_answers` | `results:read` | every coder's answers (coder id and pseudonym) on up to 20 units, by the researcher's unit ids ([getResultUnit](researcher.md#getresultunit)): only answers on units, not the questions outside unit loops; never the units themselves (spans by offset and length, without their text). Only where the study's AI policy lets AI read answers |
-| `get_units` | `units:read` | up to 20 units by the researcher's unit ids, with their data as it is now (the draft) and whether a coder answered about them. Only where the study's AI policy lets AI read unit data |
+| `list_disagreements` | `results:read` | the units two or more coders answered on which they disagree, most first (`all`: also those they agree on; `top`, default 50): the researcher's unit id, its loop, how many coders, the share of pairs of coders who answered differently. Not what they answered. Only where the study's AI policy lets AI read answers, as it names units by the researcher's unit ids |
+| `get_unit_answers` | `results:read` | every coder's answers (coder id and pseudonym) on up to 20 units, by the researcher's unit ids ([listAnnotations](researcher.md#listannotations) filtered by unit): only answers on units, not the questions outside unit loops; where a unit's coders saw different versions of it, the version each saw. Never the units themselves (spans by offset and length, without their text). Only where the study's AI policy lets AI read answers |
+| `get_units` | `units:read` | up to 20 units by the researcher's unit ids, with their data as it is now (the draft) and whether a coder answered about them; or, with `versions` (as `get_unit_answers` gives them), those versions as coders saw them. Only where the study's AI policy lets AI read unit data |
 
 Everything the write tools change is a draft: coders get it when it is
 deployed. Coders are added in the web client.

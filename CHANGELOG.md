@@ -99,11 +99,11 @@ For API and script users:
   `studies:deploy`, `units:read`, `results:read`, `coders:details`;
   `docs/api/researcher.md` "Scopes"). Creating a study (also from an
   example, a recipe or an export) needs `studies:create`; unit texts and
-  fields wherever they appear (units, unit versions, previews, the unit with
-  a unit's answers) `units:read`; the answers, links and the results export
+  fields wherever they appear (units, unit versions, previews, a unit with
+  its answers) `units:read`; the answers, links and the results export
   `results:read` (its `units.jsonl` has the units' `data` only with
-  `units:read` too; a unit's answers come without the unit, and spans
-  without their text, without it); coders' names, email addresses and participant ids
+  `units:read` too, and spans in the answers, here and in `GET
+  /annotations`, their text); coders' names, email addresses and participant ids
   `coders:details`; setting a study's `redirectUrls` `studies:deploy`.
   Coders by id and pseudonym, sets, progress, agreement and counts of
   closed answers need only `studies:read`. Existing keys get every scope
@@ -168,9 +168,10 @@ For design files and results:
   and edits them as drafts (designs, units, sets), and deploys or pauses
   them: deploying shows a dry run first, and happens only after you agree.
   It also follows coding: progress, how often each option was chosen, and
-  agreement; where the study's AI settings let it read answers, each
-  coder's answers on the units you name, and where they let it read unit
-  data, the units themselves. You choose on a consent page what it may do and for 30 or 90
+  agreement; where the study's AI settings let it read answers, the units
+  coders disagree on and each coder's answers on the units you name; where
+  they let it read unit data, the units themselves, also as coders saw
+  them. You choose on a consent page what it may do and for 30 or 90
   days, after confirming it's you with a second factor (the page asks for
   that first); the page says who vouches for the assistant, and you choose
   its studies (all, or some). Everything it asks for is ticked but creating
@@ -178,6 +179,11 @@ For design files and results:
   settings. It gets an MCP key you can narrow or revoke. It never sees
   coders' names, email addresses or participant ids: coders only by their
   coder id and pseudonym.
+- **Answers, units and unit versions by unit**: `GET /annotations`, `GET
+  /unit-versions` and `GET /units/page` take `units` (your unit ids) and
+  the first two `unitVersions` (as answers give them), each repeated per
+  value (`?units=news-02&units=news-05`), for the answers on or the text of
+  some units without reading them all.
 - **Sessions and API keys**: a page (from the account menu) with the
   browsers you are logged in on (which browser, when you logged in and were
   last active), to end any of them or all others at once, and your API

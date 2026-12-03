@@ -120,10 +120,10 @@ key has no second factor, so it can do less than its user:
   (drafts, units, sets, settings), `studies:deploy` (deploying, pausing,
   and a study's redirect URLs, which can pass coders' `$session` values to
   another site), `units:read` (unit content, wherever it appears: units,
-  unit versions, previews, the unit with a unit's answers, the units' data
-  in the results export), `results:read` (the answers themselves,
-  annotations, a unit's answers, links, the results export: with the units'
-  data only with `units:read`, and spans' text, which quotes the unit),
+  unit versions, previews, a unit with its answers, the units' data in the
+  results export), `results:read` (the answers themselves, annotations,
+  links, the results export: with the units' data only with `units:read`,
+  and spans' text, which quotes the unit, too),
   and `coders:details` (coders' names, email addresses and participant
   ids, only with `results:read`), which an MCP key never has: the MCP
   endpoint names coders only by their coder id and pseudonym;

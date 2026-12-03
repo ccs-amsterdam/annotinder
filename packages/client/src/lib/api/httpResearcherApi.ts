@@ -309,6 +309,15 @@ export interface HttpResearcherApiConfig {
 }
 
 /** Talks to a real server implementing the `@annotinder/contracts` admin endpoints over HTTP. */
+/** Query parameters from an object: a list as the parameter repeated (`?units=a&units=b`), undefined left out. */
+function queryParams(query: Record<string, unknown>): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(query))
+    if (Array.isArray(value)) for (const v of value) params.append(name, String(v));
+    else if (value !== undefined) params.set(name, String(value));
+  return params;
+}
+
 /** A page's query string (`before`, `limit`); "" without either. */
 function pageQuery({ before, limit }: LogPageQuery): string {
   const params = new URLSearchParams();
@@ -511,8 +520,7 @@ export class HttpResearcherApi implements ResearcherApi {
   }
 
   async listAnnotations(query: AnnotationsQuery = {}): Promise<AnnotationPage> {
-    const params = new URLSearchParams();
-    for (const [name, value] of Object.entries(query)) if (value !== undefined) params.set(name, String(value));
+    const params = queryParams(query);
     const path = researcherEndpoints.listAnnotations.path.replace(":studyId", String(this.requireStudyId()));
     return this.request(params.size ? `${path}?${params}` : path);
   }
@@ -557,8 +565,7 @@ export class HttpResearcherApi implements ResearcherApi {
   }
 
   async listUnitVersions(query: UnitVersionsQuery = {}): Promise<UnitVersionPage> {
-    const params = new URLSearchParams();
-    for (const [name, value] of Object.entries(query)) if (value !== undefined) params.set(name, String(value));
+    const params = queryParams(query);
     const path = researcherEndpoints.listUnitVersions.path.replace(":studyId", String(this.requireStudyId()));
     return this.request(params.size ? `${path}?${params}` : path);
   }

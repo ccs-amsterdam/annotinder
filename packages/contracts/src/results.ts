@@ -94,18 +94,10 @@ export type ResultUnit = z.infer<typeof ResultUnitSchema>;
 export const ResultsUnitsSchema = z.object({ units: z.array(ResultUnitSchema) });
 export type ResultsUnits = z.infer<typeof ResultsUnitsSchema>;
 
-/**
- * `GET /study/:studyId/results/units/:unitId`: the unit as its coders saw it,
- * and their answers (the unit's answers only, not the session's other
- * questions). A key without `units:read` (or, through MCP, a study whose AI
- * policy doesn't let AI read unit data) gets the answers without the unit's
- * data: `unitData` false, no versions, and spans without their text.
- */
+/** `GET /study/:studyId/results/units/:unitId`: the unit as its coders saw it, and their answers. */
 export const ResultsUnitSchema = z.object({
   unitId: IdSchema,
   externalId: z.string(),
-  /** False: the unit's data was left out (no `units:read`). */
-  unitData: z.boolean().optional(),
   /** The unit versions its coders saw (usually one). */
   versions: z.array(z.object({ id: IdSchema, data: z.record(z.string(), z.unknown()) })),
   answers: z.array(
