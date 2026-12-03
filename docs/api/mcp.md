@@ -80,7 +80,10 @@ deploying. That the researcher agreed rests on the instructions:
 `deploy_study`'s description, its dry run's answer and the server's
 instructions say to show the researcher what happens and every warning,
 with what it means for coders, and to deploy only after they explicitly
-agree. The first deploy fixes who codes for good; the dry run says so.
+agree to that plan, never in the same turn as the dry run: a request to
+deploy made before they saw it ("deploy as is") doesn't count. (In a test
+with Claude, it took such a request as agreement and deployed right after
+the dry run.) The first deploy fixes who codes for good; the dry run says so.
 `deploy_study` leaves the reopen time and the message for returning
 coders as they are (study settings; an expert-coders study keeps the
 default of a day, where the web client's first deploy suggests "stays
