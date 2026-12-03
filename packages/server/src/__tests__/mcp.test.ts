@@ -274,7 +274,7 @@ describe("the answer tools", () => {
     // A new study's policy: design and manage, no data
     const refused = await call(key, "get_unit_answers", { studyId, units: wanted });
     expect(refused.isError).toBe(true);
-    expect(refused.content[0]!.text).toContain("AI policy");
+    expect(refused.content[0]!.text).toContain(`AI policy doesn't include "AI can read answers"`);
 
     // Even with the units' data allowed too: the answers only
     await setAiPolicy(jane, studyId, { level: "design", data: ["results", "units"] });
@@ -332,7 +332,7 @@ describe("the answer tools", () => {
     const wanted = [units[0]!.externalId, units[1]!.externalId];
     const refused = await call(key, "get_units", { studyId, units: wanted });
     expect(refused.isError).toBe(true);
-    expect(refused.content[0]!.text).toContain("AI policy");
+    expect(refused.content[0]!.text).toContain(`AI policy doesn't include "AI can read unit data"`);
 
     await setAiPolicy(jane, studyId, { level: "design", data: ["results", "units"] });
     const got = (await call(key, "get_units", { studyId, units: [...wanted, "no-such-unit"] })).structuredContent!;
@@ -626,7 +626,14 @@ describe("the deploy tools", () => {
     // Deploying only once the study's ADMIN let AI deploy (a new study: AI can design and manage)
     const refused = await call(key, "deploy_study", { studyId, confirm: "a token" });
     expect(refused.isError).toBe(true);
-    expect(refused.content[0]!.text).toContain("AI policy doesn't let AI assistants use studies:deploy");
+    expect(refused.content[0]!.text).toBe(
+      `This study's AI policy doesn't include "AI can also deploy and pause": a study ADMIN can change that in the study's "API and MCP keys" settings`,
+    );
+    // "No AI": said as such, not as a missing scope (a model took that for an archived or deleted study)
+    await setAiPolicy(jane, studyId, { level: "none", data: [] });
+    const none = await call(key, "get_study_overview", { studyId });
+    expect(none.isError).toBe(true);
+    expect(none.content[0]!.text).toContain(`This study's AI policy is "No AI": AI assistants can't use it`);
     await setAiPolicy(jane, studyId, { level: "deploy", data: [] });
 
     // The dry run deploys nothing, and says what would happen
