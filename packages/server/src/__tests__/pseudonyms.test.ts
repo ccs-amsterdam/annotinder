@@ -46,7 +46,7 @@ describe("a pseudonym", () => {
   });
 
   it("the migration that gave existing coders pseudonyms has the same lists", () => {
-    const migration = readFileSync(join(migrationsFolder, "0003_coder_ids.sql"), "utf8");
+    const migration = readFileSync(join(migrationsFolder, "0002_release_0_10.sql"), "utf8");
     for (const words of [ADJECTIVES, COLOURS, ANIMALS])
       expect(migration.replace(/\s+/g, "")).toContain(words.map((w) => `'${w}'`).join(","));
   });

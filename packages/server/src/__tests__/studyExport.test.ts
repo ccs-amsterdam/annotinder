@@ -231,25 +231,25 @@ describe("study exports", { timeout: 60_000 }, () => {
 
   it("an export from an earlier migration is migrated on import", async () => {
     const { manifest, rows } = unpacked(await exported(await exampleStudy()));
-    // As if exported before coders had names and pseudonyms (0002): the migrations after it run on its rows
-    expect((manifest.migration as { idx: number }).idx).toBe(10);
+    // As if exported by 0.9.0 (its last migration, 0001): the migration to 0.10 runs on its rows
+    expect((manifest.migration as { idx: number }).idx).toBe(2);
     const older = rows.map(({ table, row }, i) => {
-      // Before keys had limits in a study (0007) and studies an AI policy (0010)
+      // Before keys had limits in a study and studies an AI policy
       if (table === "studies") {
         const { key_scopes, ai_scopes, ...rest } = row;
         void [key_scopes, ai_scopes];
         return { table, row: rest };
       }
-      // Before the study had a history (0008)
+      // Before the study had a history
       if (table === "study_changes") return null;
-      // Before who deployed was recorded (0005)
+      // Before who deployed was recorded
       if (table === "deployment_versions") {
         const { deployed_by, deployed_via, api_key_id, ...rest } = row;
         void [deployed_by, deployed_via, api_key_id];
         return { table, row: rest };
       }
       if (table !== "coders") return { table, row };
-      // Before coders' addresses were confirmed (0006)
+      // Before coders had names, pseudonyms and confirmed addresses
       const { pseudonym, name, participant_id, email_verified_at, ...rest } = row;
       void [pseudonym, participant_id, email_verified_at];
       return { table, row: { ...rest, id: i + 1, coder: name } };
@@ -258,7 +258,7 @@ describe("study exports", { timeout: 60_000 }, () => {
     const sessions = kept.filter((r) => r.table === "coder_sessions");
     const names = new Map(rows.filter((r) => r.table === "coders").map((r) => [r.row.coder, r.row.name]));
     for (const s of sessions) s.row = { ...s.row, coder: names.get(s.row.coder) };
-    const migration = { idx: 2, tag: "0002_session_login_details" };
+    const migration = { idx: 1, tag: "0001_seed" };
     const res = await imported(packed({ ...manifest, migration }, kept));
     expect(res.status, await res.clone().text()).toBe(201);
     // Their ids were their names; now those are their names too, and they have pseudonyms

@@ -100,7 +100,10 @@ a key.
   are `sql` templates.
 - [`migrations/`](migrations/): made by Drizzle from the schema, applied in
   order when the server starts. `0001_seed.sql` is hand-written: what the
-  schema can't say (`rate_limits` is unlogged) and the seed rows.
+  schema can't say (`rate_limits` is unlogged) and the seed rows. Those two
+  are 0.9.0's. `0002_release_0_10.sql` takes a 0.9.0 database to 0.10.0:
+  generated, with the conversion of existing data added by hand between its
+  statements (tested in `src/__tests__/migrations.test.ts`).
 
 Changing the schema: edit [`src/db/schema/`](src/db/schema/), then
 

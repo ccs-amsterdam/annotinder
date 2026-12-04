@@ -5,7 +5,7 @@ import { forEachItem } from "./walk.js";
 // Designs of an earlier format in the current one (`DESIGN_FORMAT_VERSION`),
 // wherever a design comes in from outside: a design file, a recipe, the
 // design API. The database's own designs were converted by its migrations
-// (server migrations/0003_coder_ids.sql does what `upgradeFormat1` does).
+// (server migrations/0002_release_0_10.sql does what `upgradeFormat1` does).
 //
 // Format 1 (AnnoTinder 0.9) to 2, when coders got random ids:
 // - the participant id's URL parameter is `participantParam` (was
