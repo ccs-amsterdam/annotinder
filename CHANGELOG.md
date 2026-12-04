@@ -4,7 +4,7 @@ What changed for the people who use AnnoTinder: researchers, coders and
 those who run a server. Server, client and contracts are released together
 under one version.
 
-## Unreleased
+## 0.10.0 (2026-12-04)
 
 **Licence: AGPL-3.0 (or later), was MIT.** A server running a changed version
 must offer its users that version's source: `ANNOTINDER_SOURCE_URL`, linked
@@ -63,6 +63,10 @@ from the About page (default: AnnoTinder's repository).
    AI policy is **AI can design and manage**; AI deploying and AI reading
    data (answers, unit data) are off until one of the study's admins turns
    them on (the study's **Settings** → **API and MCP keys**).
+10. **Replace `compose.yml`** with the one of `v0.10.0` (`docs/hosting.md`,
+    "The files"), in the same folder (the database volume is named after
+    it). It no longer needs a checkout of the code: the backup script is in
+    the file. It needs Docker Compose 2.23 or newer.
 
 ### Breaking changes
 

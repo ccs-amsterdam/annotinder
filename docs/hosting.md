@@ -72,11 +72,11 @@ first start) come next to them.
 
 ```bash
 mkdir -p /opt/annotinder && cd /opt/annotinder
-curl -fsSL -O https://raw.githubusercontent.com/ccs-amsterdam/annotinder/v0.9.0/compose.yml
-curl -fsSL -o .env https://raw.githubusercontent.com/ccs-amsterdam/annotinder/v0.9.0/.env.example
+curl -fsSL -O https://raw.githubusercontent.com/ccs-amsterdam/annotinder/v0.10.0/compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/ccs-amsterdam/annotinder/v0.10.0/.env.example
 ```
 
-Take both from the release you run (the tag in the address, e.g. `v0.9.0`),
+Take both from the release you run (the tag in the address, e.g. `v0.10.0`),
 so they match its image. Keep the folder readable by admins only, since
 `.env` holds the secrets. Docker Compose 2.23 or newer is needed (for the
 files `compose.yml` holds); amd64 and arm64 both work.
@@ -115,7 +115,7 @@ quoting).
 
 | Setting | Value | Why |
 | --- | --- | --- |
-| `ANNOTINDER_VERSION` | e.g. `0.9.0` | The release to run: `compose.yml` pulls `ghcr.io/ccs-amsterdam/annotinder:0.9.0` |
+| `ANNOTINDER_VERSION` | e.g. `0.10.0` | The release to run: `compose.yml` pulls `ghcr.io/ccs-amsterdam/annotinder:0.10.0` |
 | `ANNOTINDER_PUBLIC_URL` | `https://annotinder.example.org` | Where browsers reach the server: no path, no trailing slash. Must match the redirect URI above. `https://` turns on HSTS. **Required** |
 | `ANNOTINDER_SECRET` | `openssl rand -hex 32` | Signs login state, preview links and download links, and encrypts the login provider's tokens kept with sessions. **Required**, at least 32 characters |
 | `POSTGRES_PASSWORD` | `openssl rand -hex 32` | Letters and digits only (`compose.yml` builds `DATABASE_URL` from it). Set before the first start: Postgres keeps the first password |
