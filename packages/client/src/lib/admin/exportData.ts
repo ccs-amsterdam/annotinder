@@ -499,10 +499,10 @@ export function coderListTable(coders: ExportedCoder[], details: DetailsOut = NO
  * from earlier downloads too (by coder), and their participant ids as the
  * log kept them: the id as the download's choice says, else only its hash.
  */
-export function deletedCodersTable(deletions: CoderDeletion[], details: DetailsOut = NO_DETAILS): Table {
+export function deletedCodersTable(deletions: Omit<CoderDeletion, "id">[], details: DetailsOut = NO_DETAILS): Table {
   const { choices, hashes } = details;
-  const kept = (d: CoderDeletion) => (choices.participantId === "include" ? (d.participantId ?? "") : "");
-  const hashOf = (d: CoderDeletion) =>
+  const kept = (d: Omit<CoderDeletion, "id">) => (choices.participantId === "include" ? (d.participantId ?? "") : "");
+  const hashOf = (d: Omit<CoderDeletion, "id">) =>
     d.participantIdHash ??
     (d.participantId && choices.participantId === "hash" ? (hashes.get(d.participantId) ?? "") : "");
   return {

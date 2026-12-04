@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import { DEFAULT_LIST_LIMIT, ListQuerySchema } from "@annotinder/contracts";
-import { lt, type Column, type SQL } from "drizzle-orm";
+import { gt, lt, type Column, type SQL } from "drizzle-orm";
 import { HttpError } from "./http.js";
 import { parseQuery } from "./request.js";
 
@@ -52,3 +52,7 @@ export function pageOfRows<K extends string, T extends { id: number }>(
  */
 export const olderThan = (id: Column, after: number | undefined): SQL | undefined =>
   after === undefined ? undefined : lt(id, after);
+
+/** The rows of a list oldest first (by id) after the item `after`, as `olderThan`. */
+export const newerThan = (id: Column, after: number | undefined): SQL | undefined =>
+  after === undefined ? undefined : gt(id, after);

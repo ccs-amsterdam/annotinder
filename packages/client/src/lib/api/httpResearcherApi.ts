@@ -26,7 +26,10 @@ import {
   type SetGroupResponse,
   type SetGroupWrite,
   type CoderDeletion,
+  type CoderDeletionsQuery,
   type DeletionSearchResponse,
+  type SearchListQuery,
+  type SessionsQuery,
   type Device,
   type ResultsAgreement,
   type ResultsAnswers,
@@ -103,6 +106,17 @@ export class ResearcherApiError extends Error {
   }
 }
 
+/** A page of a list (contracts paging.ts): the items under `K`; `next` is the `after` of the next page. */
+export type ListPage<K extends string, T> = { [P in K]: T[] } & { next?: number };
+
+/** The query string of a list's page; what is left out or empty isn't sent. */
+export function queryString(query: object): string {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(query))
+    if (value !== undefined && value !== "") params.set(name, String(value));
+  return params.size > 0 ? `?${params}` : "";
+}
+
 /** An error as the user reads it: the server's message for a failed request. */
 export const errorText = (err: unknown): string =>
   err instanceof ResearcherApiError ? err.reason : err instanceof Error ? err.message : String(err);
@@ -171,7 +185,10 @@ export interface ResearcherApi {
   /** Deletes one's account for good and logs out; `confirm` is its email address. Sensitive. */
   deleteAccount(confirm: string): Promise<void>;
 
+  /** Every study the researcher reaches, newest first. */
   listStudies(): Promise<StudyResponse[]>;
+  /** A page of the studies `q` finds (by name, or a number by id), newest first. */
+  listStudyPage(query: SearchListQuery): Promise<ListPage<"studies", StudyResponse>>;
   getStudy(id?: number): Promise<StudyResponse | null>;
   createStudy(body: StudyWrite): Promise<StudyResponse>;
   /** The example studies AnnoTinder ships (docs/examples.md). */
@@ -229,14 +246,16 @@ export interface ResearcherApi {
   createCoders(body: CodersCreate): Promise<CodersCreated>;
   /** Changes a coder's name, email address or pseudonym, by id. */
   updateCoder(coder: string, body: CoderPatch): Promise<CoderResponse>;
-  /** The coder sessions with their progress. */
-  listSessions(): Promise<CoderProgress[]>;
+  /** A page of the coder sessions with their progress, newest first; `q` finds them by their coder (contracts `SessionsQuery`). */
+  listSessions(query?: SessionsQuery): Promise<ListPage<"sessions", CoderProgress>>;
+  /** Every session whose coder asks to delete their answers (also those to delete later). */
+  listDeletionRequests(): Promise<CoderProgress[]>;
   /** Deletes sessions and all their answers for good, by session id or coder id; by coder id the coder too (ADMIN). */
   deleteCoders(select: DeleteCoders): Promise<DeleteCodersResponse>;
   /** Deletes later: the coder's deletion request stays, but is no longer brought up (ADMIN). */
   postponeDeletion(sessionId: number): Promise<void>;
-  /** The study's deletion log, newest first. */
-  listCoderDeletions(): Promise<CoderDeletion[]>;
+  /** A page of the study's deletion log, newest first. */
+  listCoderDeletions(query?: CoderDeletionsQuery): Promise<ListPage<"deletions", CoderDeletion>>;
   /** Which of these participant ids the deletion log has (by the id kept, or its hash), and when. */
   searchCoderDeletions(participantIds: string[]): Promise<DeletionSearchResponse>;
   /** The links (made from the deployed design version), active ones first. */
@@ -393,8 +412,11 @@ export class HttpResearcherApi implements ResearcherApi {
    */
   private async listAll<T>(path: string, key: string): Promise<T[]> {
     const items: T[] = [];
+    const joiner = path.includes("?") ? "&" : "?";
     for (let after: number | undefined; ;) {
-      const page = await this.request<Record<string, unknown>>(after === undefined ? path : `${path}?after=${after}`);
+      const page = await this.request<Record<string, unknown>>(
+        after === undefined ? path : `${path}${joiner}after=${after}`,
+      );
       items.push(...((page[key] as T[] | undefined) ?? []));
       if (typeof page.next !== "number") return items;
       after = page.next;
@@ -569,6 +591,10 @@ export class HttpResearcherApi implements ResearcherApi {
 
   async listStudies(): Promise<StudyResponse[]> {
     return this.listAll(researcherEndpoints.listStudies.path, "studies");
+  }
+
+  async listStudyPage(query: SearchListQuery): Promise<ListPage<"studies", StudyResponse>> {
+    return this.request(`${researcherEndpoints.listStudies.path}${queryString(query)}`);
   }
 
   async getStudy(id?: number): Promise<StudyResponse | null> {
@@ -806,8 +832,12 @@ export class HttpResearcherApi implements ResearcherApi {
     );
   }
 
-  async listSessions(): Promise<CoderProgress[]> {
-    return this.listAll(this.studyPath(researcherEndpoints.listSessions.path), "sessions");
+  async listSessions(query: SessionsQuery = {}): Promise<ListPage<"sessions", CoderProgress>> {
+    return this.request(`${this.studyPath(researcherEndpoints.listSessions.path)}${queryString(query)}`);
+  }
+
+  async listDeletionRequests(): Promise<CoderProgress[]> {
+    return this.listAll(`${this.studyPath(researcherEndpoints.listSessions.path)}?requested=true`, "sessions");
   }
 
   async deleteCoders(select: DeleteCoders): Promise<DeleteCodersResponse> {
@@ -822,8 +852,8 @@ export class HttpResearcherApi implements ResearcherApi {
     await this.request(this.studyPath(researcherEndpoints.postponeDeletion.path, sessionId), { method: "POST" });
   }
 
-  async listCoderDeletions(): Promise<CoderDeletion[]> {
-    return this.request(this.studyPath(researcherEndpoints.listCoderDeletions.path));
+  async listCoderDeletions(query: CoderDeletionsQuery = {}): Promise<ListPage<"deletions", CoderDeletion>> {
+    return this.request(`${this.studyPath(researcherEndpoints.listCoderDeletions.path)}${queryString(query)}`);
   }
 
   async searchCoderDeletions(participantIds: string[]): Promise<DeletionSearchResponse> {

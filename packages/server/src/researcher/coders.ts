@@ -3,22 +3,31 @@ import { Hono } from "hono";
 import {
   CoderPatchSchema,
   CodersCreateSchema,
+  CoderDeletionsQuerySchema,
   CodersQuerySchema,
   DEFAULT_LIST_LIMIT,
+  SessionsQuerySchema,
   DeleteCodersSchema,
   DeletionSearchSchema,
   type CoderPatch,
   type CoderProgress,
   type CoderResponse,
 } from "@annotinder/contracts";
-import { listPage } from "../shared/paging.js";
+import { pageOfRows } from "../shared/paging.js";
 import type { Server, Env } from "../context.js";
 import { mayUse, requireSensitive, requireStudyUser } from "./auth.js";
-import { coderUnits, listCoderProgress } from "../shared/progress.js";
+import { coderUnits, listCoderProgress, sessionsWhere, showsSessionEmails } from "../shared/progress.js";
 import { deleteCoders, listCoderDeletions, postponeDeletion, searchDeletions } from "../shared/coderDeletion.js";
 import { HttpError } from "../shared/http.js";
 import { removeResultsExports } from "../shared/resultsExport.js";
-import { TakenByOtherCoders, createCoders, listCoders, unassignedUnits, updateCoder } from "../shared/studyCoders.js";
+import {
+  TakenByOtherCoders,
+  createCoders,
+  findCoder,
+  listCoders,
+  unassignedUnits,
+  updateCoder,
+} from "../shared/studyCoders.js";
 import { idParam, parseJson, parseQuery } from "../shared/request.js";
 import { noteChange } from "../shared/studyChanges.js";
 
@@ -73,15 +82,12 @@ function checkMayChangeDetails(c: Context<Env>, patch: CoderPatch): void {
 }
 
 /**
- * A page of the coders: the ones after the coder `after` (the list is in
- * the order they were made), at most `limit`; `next` when more follow.
+ * A page of the coders (the list is in the order they were made): `rows`
+ * are the first `limit + 1` after the coder `after`; `next` when more follow.
  */
-function coderPage(items: CoderResponse[], after: string | undefined, limit: number) {
-  const start = after === undefined ? 0 : items.findIndex((c) => c.coder === after) + 1;
-  if (start === 0 && after !== undefined)
-    throw new HttpError(400, `after: no coder ${after} in this list (start again without after)`);
-  const page = items.slice(start, start + limit);
-  const more = start + limit < items.length;
+function coderPage(rows: CoderResponse[], limit: number) {
+  const page = rows.slice(0, limit);
+  const more = rows.length > limit;
   return { coders: page, ...(more ? { next: page[page.length - 1]!.coder } : {}) };
 }
 
@@ -94,8 +100,10 @@ export function coders(server: Server): Hono<Env> {
     const studyId = c.get("studyId");
     const { kind, details = false, after, limit = DEFAULT_LIST_LIMIT } = parseQuery(c, CodersQuerySchema);
     if (details && !maySeeCoderDetails(c)) return c.json({ error: "You can't see coders' personal data" }, 403);
-    const page = coderPage(await listCoders(db, studyId, { kind, details }), after, limit);
-    return c.json({ ...page, unassigned: await unassignedUnits(db, studyId) });
+    if (after !== undefined && !(await findCoder(db, studyId, after)))
+      throw new HttpError(400, `after: no coder ${after} in this list (start again without after)`);
+    const rows = await listCoders(db, studyId, { kind, details, after, limit: limit + 1 });
+    return c.json({ ...coderPage(rows, limit), unassigned: await unassignedUnits(db, studyId) });
   });
 
   app.post("/study/:studyId/coders", requireStudyUser(server, "WRITE", "studies:write"), async (c) => {
@@ -143,8 +151,13 @@ export function coders(server: Server): Hono<Env> {
   );
 
   app.get("/study/:studyId/coders/deletions", requireStudyUser(server, "READ", "results:read"), async (c) => {
-    const deletions = await listCoderDeletions(db, c.get("studyId"));
-    return c.json(maySeeCoderDetails(c) ? deletions : deletions.map((d) => ({ ...d, participantId: null })));
+    const { after, limit = DEFAULT_LIST_LIMIT, kept } = parseQuery(c, CoderDeletionsQuerySchema);
+    const details = maySeeCoderDetails(c);
+    // Who may not see coders' details is never shown a participant id: none was kept, as far as they know
+    if (kept && !details) return c.json({ deletions: [] });
+    const rows = await listCoderDeletions(db, c.get("studyId"), { after, limit: limit + 1, kept });
+    const shown = details ? rows : rows.map((d) => ({ ...d, participantId: null }));
+    return c.json(pageOfRows("deletions", shown, limit));
   });
 
   app.post("/study/:studyId/coders/deletions/search", requireStudyUser(server, "READ", "results:read"), async (c) => {
@@ -154,10 +167,15 @@ export function coders(server: Server): Hono<Env> {
   });
 
   app.get("/study/:studyId/sessions", requireStudyUser(server, "READ", "studies:read"), async (c) => {
-    const sessions = await listCoderProgress(db, c.get("studyId"));
+    const studyId = c.get("studyId");
+    const query = parseQuery(c, SessionsQuerySchema);
+    const { after, limit = DEFAULT_LIST_LIMIT } = query;
+    const details = maySeeCoderDetails(c);
+    const where = sessionsWhere(query, { details, emails: details && (await showsSessionEmails(db, studyId)) });
+    const sessions = await listCoderProgress(db, studyId, { after, limit: limit + 1, where });
     const withAnswers = mayUse(c, "results:read") ? sessions : sessions.map(withoutValues);
-    const shown = maySeeCoderDetails(c) ? withAnswers : withAnswers.map((s) => ({ ...s, email: undefined }));
-    return c.json(listPage(c, "sessions", shown));
+    const shown = details ? withAnswers : withAnswers.map((s) => ({ ...s, email: undefined }));
+    return c.json(pageOfRows("sessions", shown, limit));
   });
 
   app.post(

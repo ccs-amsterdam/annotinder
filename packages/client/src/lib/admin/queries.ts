@@ -60,6 +60,7 @@ import type {
 import { ResearcherApiError, type ResearcherApi } from "../api/httpResearcherApi";
 import { whoCodes, type WhoCodes } from "./whoCodes";
 import { coderNames, type CoderNames } from "./coderNames";
+import { usePagedList } from "./usePagedList";
 import { useConfirm } from "../hooks/useConfirm";
 
 // TanStack Query hooks over `ResearcherApi` for the researcher UI
@@ -145,8 +146,19 @@ export async function invalidateStudyTopics(
   await Promise.all(topics.flatMap((topic) => queries[topic].map((filters) => queryClient.invalidateQueries(filters))));
 }
 
+/** Every study the researcher reaches (to pick one); the studies list reads them in pages (`useStudyPages`). */
 export function useStudiesQuery(client: ResearcherApi): UseQueryResult<StudyResponse[]> {
   return useQuery({ queryKey: keys.studies, queryFn: () => client.listStudies() });
+}
+
+/** Studies per page of the studies list. */
+const STUDIES_PAGE = 60;
+
+/** The studies `q` finds (by name, or a number by id), newest first, a page at a time. */
+export function useStudyPages(client: ResearcherApi, q: string) {
+  return usePagedList([...keys.studies, "pages", q], "studies", (after) =>
+    client.listStudyPage({ q, after, limit: STUDIES_PAGE }),
+  );
 }
 
 export function useStudyQuery(client: ResearcherApi, id?: number): UseQueryResult<StudyResponse | null> {
@@ -390,12 +402,25 @@ export function useDeleteSetGroupMutation(client: ResearcherApi): UseMutationRes
   return useSetGroupMutation(client, (group: string) => client.deleteSetGroup(group));
 }
 
-/** The coder sessions with their progress (kept up to date by live updates, admin/studyEvents.ts). */
-export function useSessionsQuery(
-  client: ResearcherApi,
-  { enabled = true }: { enabled?: boolean } = {},
-): UseQueryResult<CoderProgress[]> {
-  return useQuery({ queryKey: keys.sessions(client.studyId), queryFn: () => client.listSessions(), enabled });
+/** Sessions per page of the Sessions panel. */
+const SESSIONS_PAGE = 100;
+
+/**
+ * The coder sessions with their progress whose coder `q` finds, newest
+ * first, a page at a time (kept up to date by live updates, admin/studyEvents.ts).
+ */
+export function useSessionPages(client: ResearcherApi, q: string) {
+  return usePagedList([...keys.sessions(client.studyId), "pages", q], "sessions", (after) =>
+    client.listSessions({ q, after, limit: SESSIONS_PAGE }),
+  );
+}
+
+/** The sessions whose coder asks to delete their answers (also those to delete later). */
+export function useDeletionRequestsQuery(client: ResearcherApi): UseQueryResult<CoderProgress[]> {
+  return useQuery({
+    queryKey: [...keys.sessions(client.studyId), "requests"],
+    queryFn: () => client.listDeletionRequests(),
+  });
 }
 
 /**
@@ -439,9 +464,35 @@ export function useCoderMutations(client: ResearcherApi): {
   };
 }
 
-/** The study's deletion log: coders whose data was deleted. */
-export function useCoderDeletionsQuery(client: ResearcherApi): UseQueryResult<CoderDeletion[]> {
-  return useQuery({ queryKey: keys.coderDeletions(client.studyId), queryFn: () => client.listCoderDeletions() });
+/** Entries per page of the deletion log. */
+const DELETIONS_PAGE = 50;
+
+/** The study's deletion log (coders whose data was deleted), newest first, a page at a time. */
+export function useCoderDeletionPages(client: ResearcherApi) {
+  return usePagedList(keys.coderDeletions(client.studyId), "deletions", (after) =>
+    client.listCoderDeletions({ after, limit: DELETIONS_PAGE }),
+  );
+}
+
+/**
+ * What the download may hold of coders' details besides the coders' own
+ * (admin/coderDetails.ts `detailsOf`): a session that signed in with an
+ * email address, and an entry of the deletion log that kept a participant
+ * id; one of each at most.
+ */
+export function useOtherCoderDetails(client: ResearcherApi): {
+  sessions: CoderProgress[];
+  deletions: CoderDeletion[];
+} {
+  const sessions = useQuery({
+    queryKey: [...keys.sessions(client.studyId), "signedIn"],
+    queryFn: async () => (await client.listSessions({ signedIn: true, limit: 1 })).sessions,
+  });
+  const deletions = useQuery({
+    queryKey: [...keys.coderDeletions(client.studyId), "kept"],
+    queryFn: async () => (await client.listCoderDeletions({ kept: true, limit: 1 })).deletions,
+  });
+  return { sessions: sessions.data ?? [], deletions: deletions.data ?? [] };
 }
 
 /** Which of these participant ids were deleted (the deletion log's search). */
@@ -484,8 +535,11 @@ export function useRenewLinkSecretMutation(client: ResearcherApi) {
   return useLinkMutation(client, (id: number) => client.renewLinkSecret(id));
 }
 
-export function useOverviewQuery(client: ResearcherApi): UseQueryResult<StudyOverview> {
-  return useQuery({ queryKey: keys.overview(client.studyId), queryFn: () => client.getOverview() });
+export function useOverviewQuery(
+  client: ResearcherApi,
+  { enabled = true }: { enabled?: boolean } = {},
+): UseQueryResult<StudyOverview> {
+  return useQuery({ queryKey: keys.overview(client.studyId), queryFn: () => client.getOverview(), enabled });
 }
 
 /** What deploying the drafts would change (docs/architecture.md §8.4). */

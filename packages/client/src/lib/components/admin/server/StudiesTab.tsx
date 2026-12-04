@@ -7,7 +7,8 @@ import type { ServerApi } from "../../../api/serverApi";
 import { formatWhen } from "../../../admin/format";
 import { useConfirm } from "../../../hooks/useConfirm";
 import { useAdminList, useInvalidate } from "./shared";
-import { Table, ErrorLine, MoreButton, SearchBox } from "./ui";
+import { Table, ErrorLine } from "./ui";
+import { MoreButton, SearchBox } from "../listControls";
 
 // The server admin's Studies page: every study, newest first (suspend, owner).
 

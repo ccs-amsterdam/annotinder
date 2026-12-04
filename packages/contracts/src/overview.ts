@@ -27,6 +27,8 @@ export const StudyOverviewSchema = z.object({
    * Zero if nothing is deployed.
    */
   codings: z.number().int().nonnegative(),
+  /** `codings` per loop of the live design version (`title`: as the design names it); empty if nothing is deployed. */
+  loops: z.array(z.object({ loop: z.string(), title: z.string(), codings: z.number().int().nonnegative() })),
   lastActivity: z.coerce.date().nullable(),
   /** Per day (UTC, `YYYY-MM-DD`), the last 30 days, oldest first; days without answers included. */
   activity: z.array(

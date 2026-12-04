@@ -1,4 +1,4 @@
-import { RESULTS_EXPORT_FORMAT_VERSION } from "@annotinder/contracts";
+import { RESULTS_EXPORT_FORMAT_VERSION, type CoderDeletion } from "@annotinder/contracts";
 import { sha256Hex } from "./crypto.js";
 import { Zip, ZipDeflate, strToU8 } from "fflate";
 import { asc, eq, sql, type SQL } from "drizzle-orm";
@@ -119,10 +119,16 @@ async function sessionRows(tx: Db, studyId: number, details: boolean) {
   return details ? sessions : sessions.map((session) => ({ ...session, email: undefined }));
 }
 
-/** The deletion log; without `details`, not the participant ids kept in it (their hashes stay). */
+/** The deletion log, without the entries' own ids; without `details`, not the participant ids kept in it (their hashes stay). */
 async function deletionRows(tx: Db, studyId: number, details: boolean) {
-  const logged = await listCoderDeletions(tx, studyId);
+  const logged = (await listCoderDeletions(tx, studyId)).map(withoutId);
   return details ? logged : logged.map((d) => ({ ...d, participantId: null }));
+}
+
+function withoutId(entry: CoderDeletion): Omit<CoderDeletion, "id"> {
+  const { id, ...rest } = entry;
+  void id;
+  return rest;
 }
 
 /** A query's rows in batches, through a cursor (in the caller's transaction). */

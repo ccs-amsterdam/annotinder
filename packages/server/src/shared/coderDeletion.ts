@@ -1,4 +1,4 @@
-import { and, desc, eq, exists, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, exists, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm";
 import { sha256Hex } from "./crypto.js";
 import {
   CODER_SET,
@@ -200,10 +200,18 @@ export async function postponeDeletion(db: Db, studyId: number, sessionId: numbe
   return rows.length > 0;
 }
 
-/** The study's deletion log, newest first. */
-export async function listCoderDeletions(db: Db, studyId: number): Promise<CoderDeletion[]> {
-  return db
+/** Which entries of the deletion log a page has: at most `limit`, after the entry `after`; `kept`: only those that kept a participant id. */
+export interface DeletionsPage {
+  after?: number;
+  limit: number;
+  kept?: boolean;
+}
+
+/** The study's deletion log, newest first: all of it, or a page. */
+export async function listCoderDeletions(db: Db, studyId: number, page?: DeletionsPage): Promise<CoderDeletion[]> {
+  const query = db
     .select({
+      id: sessionDeletions.id,
       sessionId: sessionDeletions.sessionId,
       coder: sessionDeletions.coder,
       participantId: sessionDeletions.participantId,
@@ -214,8 +222,24 @@ export async function listCoderDeletions(db: Db, studyId: number): Promise<Coder
       answers: sessionDeletions.answers,
     })
     .from(sessionDeletions)
-    .where(eq(sessionDeletions.studyId, studyId))
-    .orderBy(desc(sessionDeletions.deletedAt), desc(sessionDeletions.id));
+    .where(
+      and(
+        eq(sessionDeletions.studyId, studyId),
+        deletionsAfter(db, page?.after),
+        page?.kept ? isNotNull(sessionDeletions.participantId) : undefined,
+      ),
+    )
+    .orderBy(desc(sessionDeletions.deletedAt), desc(sessionDeletions.id))
+    .$dynamic();
+  return page ? query.limit(page.limit) : query;
+}
+
+/** The log's entries after entry `after` in its order (newest first: by when, then by id). */
+function deletionsAfter(db: Db, after: number | undefined): SQL | undefined {
+  if (after === undefined) return undefined;
+  const d = sessionDeletions;
+  const cursor = db.select({ at: d.deletedAt, id: d.id }).from(d).where(eq(d.id, after));
+  return sql`(${d.deletedAt}, ${d.id}) < (${cursor})`;
 }
 
 /**

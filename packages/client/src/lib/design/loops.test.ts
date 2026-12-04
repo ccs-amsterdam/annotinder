@@ -25,14 +25,13 @@ describe("a new loop's id", () => {
 });
 
 describe("deleting a loop coders worked in", () => {
-  const finished = (first: number) => [
-    { loop: "loop_1", title: "News", units: first },
-    { loop: "loop_2", title: "loop_2", units: 0 },
-  ];
-  const progress = finishedPerLoop([{ finished: finished(2) }, { finished: finished(3) }]);
+  const progress = finishedPerLoop([
+    { loop: "loop_1", title: "News", codings: 5 },
+    { loop: "loop_2", title: "loop_2", codings: 0 },
+  ]);
   const design = [loop("loop_1", "News"), loop("loop_2")];
 
-  it("adds up the units coders finished per loop", () => {
+  it("has the units coders finished per loop", () => {
     expect([...progress]).toEqual([
       ["loop_1", 5],
       ["loop_2", 0],

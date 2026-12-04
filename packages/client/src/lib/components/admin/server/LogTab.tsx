@@ -2,7 +2,8 @@ import { useState } from "react";
 import type { ServerApi } from "../../../api/serverApi";
 import { formatWhen } from "../../../admin/format";
 import { useAdminList } from "./shared";
-import { MoreButton, SearchBox, Table } from "./ui";
+import { Table } from "./ui";
+import { MoreButton, SearchBox } from "../listControls";
 
 // The server admin's Log page: what admins did, newest first.
 

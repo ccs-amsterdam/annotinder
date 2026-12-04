@@ -197,7 +197,7 @@ also has `requestId`):
 | [deleteCoders](#deletecoders) | `POST /study/:studyId/coders/delete` | ADMIN | `DeleteCodersSchema` | `DeleteCodersResponseSchema` |
 | [listSessions](#listsessions) | `GET /study/:studyId/sessions` | READ | – | `{ sessions: CoderProgressSchema[], next? }` |
 | [postponeDeletion](#postponedeletion) | `POST /study/:studyId/sessions/:id/deletion-request/postpone` | ADMIN | – | – |
-| [listCoderDeletions](#listcoderdeletions) | `GET /study/:studyId/coders/deletions` | READ | – | `CoderDeletionSchema[]` |
+| [listCoderDeletions](#listcoderdeletions) | `GET /study/:studyId/coders/deletions` | READ | – | `{ deletions: CoderDeletionSchema[], next? }` |
 | [searchCoderDeletions](#searchcoderdeletions) | `POST /study/:studyId/coders/deletions/search` | READ | `DeletionSearchSchema` | `DeletionSearchResponseSchema` |
 | **Deploying** | | | | |
 | [getDeployment](#getdeployment) | `GET /study/:studyId/deployment` | READ | – | `DeploymentResponseSchema \| null` |
@@ -436,7 +436,10 @@ Implementation: [`researcher/study.ts`](../../packages/server/src/researcher/stu
 ### listStudies
 
 `GET /study` → `{ studies: StudyResponseSchema[], next? }` (a [list](README.md#lists)). The studies the user has a role in (a key: those it reaches, whose key scopes include `studies:read`; with
-development headers: all studies).
+development headers: all studies), newest first. `?q=` finds studies by
+name (as written, whatever its case), and a number (`12` or `#12`) by id.
+Read in pages in the database: an `after` that is no study (deleted since)
+continues with the studies older than it.
 
 ### createStudy
 
@@ -636,7 +639,8 @@ along, but not the AI policy: an import starts with a new study's.
 `GET /study/:studyId/overview` → `StudyOverviewSchema`. Counts for the overview
 page: units, role columns with their values' sizes (`groups: [{ name, sets:
 [{ name, units }] }]`), coders (total, started, active in the last
-24 hours), live answers, finished codings for the live design's loops, and
+24 hours), live answers, finished codings for the live design's loops
+(`codings`, and per loop `loops: [{ loop, title, codings }]`), and
 answers per day for the last 30 days. "Finished": every question of the
 loop has a live answer.
 
@@ -821,7 +825,9 @@ unit data: the client's CSV upload writes them with
 ### listUnits
 
 `GET /study/:studyId/units` → `{ units: UnitMetaSchema[], next? }` (a [list](README.md#lists)): id, external id and content
-hash of every unit, without data.
+hash of every unit, without data, in id order. Read in pages in the
+database: an `after` that is no unit (deleted since) continues with the
+units after it.
 
 ### getUnitFields
 
@@ -940,8 +946,8 @@ link"), and its `maxUses` (read-only) is the deployed design's One link limit
 
 ### listLinks
 
-`GET /study/:studyId/links` → `{ links: LinkResponseSchema[], next? }` (a [list](README.md#lists)), active links
-first, with `label`, `params` (`{ coder }` for a coder's link, else `{}`), `uses`, `maxUses`, `created`, `revokedAt` and
+`GET /study/:studyId/links` → `{ links: LinkResponseSchema[], next? }` (a [list](README.md#lists), read in pages in the database), active links
+first (then by id), with `label`, `params` (`{ coder }` for a coder's link, else `{}`), `uses`, `maxUses`, `created`, `revokedAt` and
 `retiredAt`. The address to send a coder is
 `<server>/code/<publicId>?link=<secret>`, with the study's `publicId` (from
 `GET /study/:id`), not its `id`.
@@ -1027,7 +1033,16 @@ the coder signs in with it where the study requires sign-in.
 
 ### listSessions
 
-`GET /study/:studyId/sessions` → `{ sessions: CoderProgressSchema[], next? }` (a [list](README.md#lists)): per coder session
+`GET /study/:studyId/sessions` → `{ sessions: CoderProgressSchema[], next? }` (a [list](README.md#lists), newest first, read in
+pages in the database; an `after` that is no session continues with the
+older ones). Query (`SessionsQuerySchema`): `q` finds sessions by their
+coder's pseudonym or coder id, and a number (`12` or `#12`) by session
+id; for who may see coders' details (`coders:details` and `results:read`
+for a key) also by the coder's name, email address or participant id, and
+by the address the session signed in with where the study shows it.
+`requested=true`: only sessions with a deletion request; `signedIn=true`:
+only sessions signed in with an email address the caller is shown. The
+progress below is counted for the sessions of the page. Per coder session
 (`id`) the link, the coder's id (`coder`), started, last active, live answers, `finished`: per
 loop of the live design version (in design order) `{ loop, title, units }` (the loop's id, its label or else its id, the units finished), `testUnits`: the deployed test units
 (`test_set`: `overlap`, `gold`, `practice`) they finished, of how many (for
@@ -1087,8 +1102,10 @@ UI then no longer brings up. The request stays until the coder is deleted.
 
 ### listCoderDeletions
 
-`GET /study/:studyId/coders/deletions` → `CoderDeletionSchema[]`, newest first:
-per deleted coder session `sessionId`, `coder` (the coder's id),
+`GET /study/:studyId/coders/deletions` → `{ deletions: CoderDeletionSchema[], next? }`
+(a [list](README.md#lists), newest first, read in pages in the database;
+until 0.10.0 a bare array): per deleted coder session `id` (the log
+entry's, a page's `next`), `sessionId`, `coder` (the coder's id),
 `participantId` or `participantIdHash` (as the researcher chose; null for
 a coder without one), `requestedAt` (if they asked), `deletedAt`,
 `deletedBy` and `answers` (rows deleted). Kept after the data is gone, with
@@ -1096,7 +1113,9 @@ the ids downloaded results use, so the coder can be deleted from those
 too, and the participant ids can be passed on to the panel. No units, no
 name, no email address (`docs/coder-identity.md` §8). Deletions logged
 before 0.10.0 keep a `coder` that looked like an email address as
-`sha256:<hex>`.
+`sha256:<hex>`. `?kept=true`: only the entries that kept a participant id
+as it is (none for who may not see coders' details, who is shown no
+participant ids).
 
 ### searchCoderDeletions
 

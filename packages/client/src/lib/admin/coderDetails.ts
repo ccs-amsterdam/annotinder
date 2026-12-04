@@ -37,7 +37,7 @@ const DETAILS: CoderDetail[] = ["name", "email", "participantId"];
  */
 export function detailsOf(
   coders: readonly Pick<ExportedCoder, CoderDetail>[],
-  deletions: readonly CoderDeletion[] = [],
+  deletions: readonly Omit<CoderDeletion, "id">[] = [],
   sessions: readonly { email?: string | null }[] = [],
 ): CoderDetail[] {
   const other: Record<CoderDetail, boolean> = {
@@ -61,7 +61,7 @@ export async function sha256Hex(text: string): Promise<string> {
 /** The hashes of the participant ids in the export (coders' and the deletion log's), by id. */
 export async function participantHashes(
   coders: readonly ExportedCoder[],
-  deletions: readonly CoderDeletion[],
+  deletions: readonly Omit<CoderDeletion, "id">[],
 ): Promise<Map<string, string>> {
   const ids = new Set([...coders, ...deletions].flatMap((c) => (c.participantId ? [c.participantId] : [])));
   return new Map(await Promise.all([...ids].map(async (id) => [id, await sha256Hex(id)] as const)));

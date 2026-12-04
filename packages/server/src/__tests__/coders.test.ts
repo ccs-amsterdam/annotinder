@@ -524,19 +524,22 @@ describe("deleting a coder", () => {
     expect(await query(db, "SELECT coder, email FROM coders")).toEqual([{ coder: ids.bob, email: null }]);
     expect(await query(db, "SELECT id FROM coder_sessions")).toEqual([]);
     expect(await query(db, "SELECT id FROM annotation_values")).toEqual([]);
-    const log = (await (await request("GET", "/coders/deletions")).json()) as Record<string, unknown>[];
-    expect(log).toEqual([
-      {
-        sessionId: Number(session!.id),
-        coder: ids.anna,
-        participantId: null,
-        participantIdHash: null,
-        requestedAt: null,
-        deletedAt: expect.any(String),
-        deletedBy: expect.any(String),
-        answers: 1,
-      },
-    ]);
+    const log = (await (await request("GET", "/coders/deletions")).json()) as { deletions: Record<string, unknown>[] };
+    expect(log).toEqual({
+      deletions: [
+        {
+          id: expect.any(Number),
+          sessionId: Number(session!.id),
+          coder: ids.anna,
+          participantId: null,
+          participantIdHash: null,
+          requestedAt: null,
+          deletedAt: expect.any(String),
+          deletedBy: expect.any(String),
+          answers: 1,
+        },
+      ],
+    });
     const logged = JSON.stringify(await query(db, "SELECT * FROM session_deletions"));
     expect(logged).not.toContain("anna@uni.nl");
     expect(logged).not.toContain('"anna"');

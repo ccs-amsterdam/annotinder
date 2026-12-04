@@ -2,7 +2,7 @@ import { z } from "zod";
 import { IdSchema } from "./common.js";
 import { deployIssue, type DeployIssue } from "./deployIssues.js";
 import { CoderKindSchema, isEmail, type Invite } from "./design/session.js";
-import { ListQuerySchema } from "./paging.js";
+import { ListQuerySchema, QueryFlagSchema, SearchListQuerySchema } from "./paging.js";
 import { DeletionRequestSchema, DisplayChangeSchema, SessionEndSchema } from "./session.js";
 import { VariableValueSchema } from "./variableValue.js";
 
@@ -55,6 +55,19 @@ export const CoderProgressSchema = z.object({
   display: z.array(DisplayChangeSchema),
 });
 export type CoderProgress = z.infer<typeof CoderProgressSchema>;
+
+/**
+ * The query of `GET /study/:studyId/sessions` (newest first): a page of the
+ * sessions whose coder `q` finds (by pseudonym or coder id, a number also by
+ * session id; for who may see coders' details also by name, email address
+ * or participant id), only those with a deletion request (`requested`), or
+ * only those signed in with an email address the caller is shown (`signedIn`).
+ */
+export const SessionsQuerySchema = SearchListQuerySchema.extend({
+  requested: QueryFlagSchema,
+  signedIn: QueryFlagSchema,
+});
+export type SessionsQuery = z.infer<typeof SessionsQuerySchema>;
 
 // The study's coders (docs/coder-identity.md §2): expert coders, made by the
 // researchers, and a crowd's coders, made when a session starts. A coder is
@@ -340,6 +353,8 @@ export type DeleteCodersResponse = z.infer<typeof DeleteCodersResponseSchema>;
  * id itself or only its hash, as the researcher chose when deleting.
  */
 export const CoderDeletionSchema = z.object({
+  /** The log entry's id (a page's `next`). */
+  id: IdSchema,
   sessionId: z.number().int().positive(),
   coder: z.string().nullable(),
   /** The coder's participant id, where the researcher kept it. */
@@ -355,6 +370,14 @@ export const CoderDeletionSchema = z.object({
   answers: z.number().int().nonnegative(),
 });
 export type CoderDeletion = z.infer<typeof CoderDeletionSchema>;
+
+/**
+ * The query of the deletion log (newest first): a page, of only the entries
+ * that kept a participant id as it is (`kept`; none for who may not see
+ * coders' details).
+ */
+export const CoderDeletionsQuerySchema = ListQuerySchema.extend({ kept: QueryFlagSchema });
+export type CoderDeletionsQuery = z.infer<typeof CoderDeletionsQuerySchema>;
 
 /** The most participant ids one search of the deletion log takes. */
 export const MAX_DELETION_SEARCH = 10_000;

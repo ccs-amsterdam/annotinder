@@ -25,7 +25,8 @@ import {
   usePlans,
   useInvalidate,
 } from "./shared";
-import { Table, ErrorLine, MoreButton, SearchBox } from "./ui";
+import { Table, ErrorLine } from "./ui";
+import { MoreButton, SearchBox } from "../listControls";
 import { DeleteAccountDialog } from "../account/DeleteAccountDialog";
 
 // The server admin's Users page: accounts, their roles and limits, and adding users.

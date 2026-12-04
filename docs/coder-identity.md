@@ -545,7 +545,8 @@ coder's browser later starts a new session from its link.
 
 **Deleting a coder** (the Coders page's row action; the same request by
 coder id; the Sessions panel sends an expert coder's sessions this way too,
-and "Delete a coder's data…" also finds expert coders without a session)
+and "Delete a coder's data…" every coder it finds, with all their sessions,
+also expert coders without a session)
 removes more than the sessions (`removeCoders`, `shared/coderDeletion.ts`):
 
 - the coder's row, with their name, email address and participant id;
