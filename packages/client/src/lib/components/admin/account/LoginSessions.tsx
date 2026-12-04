@@ -5,6 +5,7 @@ import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { formatWhen, httpsUrl } from "../../../admin/format";
 import { useEndLoginSessionsMutation, useLoginSessionsQuery } from "../../../admin/queries";
 
+import { panelClass } from "./panel";
 /**
  * The browsers the user is logged in on (docs/security.md "The sessions
  * page"): each but this one can be ended, or all of them at once; this one
@@ -17,7 +18,7 @@ export function LoginSessions({ client, accountUrl }: { client: ResearcherApi; a
   const others = sessions.data?.filter((s) => !s.current).length ?? 0;
   const settings = httpsUrl(accountUrl);
   return (
-    <section aria-labelledby="browser-sessions" className="flex flex-col gap-3">
+    <section aria-labelledby="browser-sessions" className={panelClass}>
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 id="browser-sessions" className="text-lg font-semibold">

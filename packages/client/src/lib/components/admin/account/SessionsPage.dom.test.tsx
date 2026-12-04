@@ -129,7 +129,7 @@ describe("the sessions page", () => {
   it("shows the API keys; making them needs a second factor", async () => {
     renderPage([session(1, { current: true })], { used: false });
     expect(await screen.findByText("No keys yet.")).toBeTruthy();
-    expect(screen.getByText(/Creating and revoking API keys needs a login with a second factor/)).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Create" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/Creating and revoking keys needs a login with a second factor/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "New API key" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
