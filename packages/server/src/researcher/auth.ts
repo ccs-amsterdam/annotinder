@@ -1,6 +1,8 @@
 import type { Context, Next } from "hono";
 import {
   accountRoleAtLeast,
+  AI_DATA_INFO,
+  AI_LEVEL_INFO,
   aiScopesOf,
   type AccountRole,
   type ApiScope,
@@ -285,10 +287,30 @@ function checkStudyScope(researcher: Researcher, study: StudyKeyLimits, need: Sc
   throw new HttpError(
     403,
     researcher.via === "mcp"
-      ? `This study's AI policy doesn't let AI assistants use ${missing.join(" and ")}: a study ADMIN can allow it in the study's settings`
+      ? aiPolicyRefusal(study, missing)
       : `This study doesn't let keys use ${missing.join(" and ")}`,
     "insufficient_scope",
   );
+}
+
+/** The AI policy setting (its label in the study's settings) that lets MCP keys use a scope. */
+function aiSettingFor(scope: ApiScope): string {
+  if (AI_LEVEL_INFO.design.scopes.includes(scope)) return AI_LEVEL_INFO.design.label;
+  if (AI_LEVEL_INFO.deploy.scopes.includes(scope)) return AI_LEVEL_INFO.deploy.label;
+  return Object.values(AI_DATA_INFO).find((d) => d.scope === scope)?.label ?? scope;
+}
+
+/**
+ * Why an MCP key is refused in a study, in the words of the study's
+ * settings, so the assistant can tell the researcher (not scope names,
+ * which models took for something else: an archived or deleted study).
+ */
+function aiPolicyRefusal(study: StudyKeyLimits, missing: ApiScope[]): string {
+  const where = `a study ADMIN can change that in the study's "API and MCP keys" settings`;
+  if (study.aiLevel === "none")
+    return `This study's AI policy is "${AI_LEVEL_INFO.none.label}": AI assistants can't use it; ${where}`;
+  const settings = [...new Set(missing.map(aiSettingFor))].map((s) => `"${s}"`);
+  return `This study's AI policy doesn't include ${settings.join(" and ")}: ${where}`;
 }
 
 /** Until when a researcher may do sensitive actions without logging in again; null: not now (docs/security.md "Step-up"). */

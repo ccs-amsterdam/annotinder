@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Db } from "../db/index.js";
 import { consentsOf, type AiPolicy, type StudyEvent } from "@annotinder/contracts";
 import { createApp, createServer } from "../app.js";
@@ -128,7 +130,13 @@ describe("connecting", () => {
     expect(deploying.map((t) => t.name).sort()).toEqual([...reading, "deploy_study", "pause_study"].sort());
     const resources = (await rpc(key, "resources/list")).body.result!.resources as { uri: string }[];
     expect(resources.map((r) => r.uri)).toEqual(
-      expect.arrayContaining(["annotinder://schema/design", "annotinder://glossary", "annotinder://help/unit-loops"]),
+      expect.arrayContaining([
+        "annotinder://schema/design",
+        "annotinder://glossary",
+        "annotinder://help/unit-loops",
+        // The server instructions send the assistant here for questions about its access
+        "annotinder://help/ai-assistant",
+      ]),
     );
     const schema = (await rpc(key, "resources/read", { uri: "annotinder://schema/design" })).body.result!.contents as {
       text: string;
@@ -144,6 +152,47 @@ describe("connecting", () => {
   it("refuses GET and DELETE: no sessions or streams", async () => {
     expect((await app.request("/api/mcp")).status).toBe(405);
     expect((await app.request("/api/mcp", { method: "DELETE" })).status).toBe(405);
+  });
+
+  it("works with the SDK's own client, as assistants connect", async () => {
+    // The tests above write JSON-RPC by hand; this checks that a real client
+    // (handshake, protocol version, transport) still gets along with the
+    // server, also after an SDK update
+    const jane = await researcher(db, "jane@uni.nl");
+    const studyId = await createStudy(app, jane, "Pilot");
+    const closed = await createStudy(app, jane, "Closed");
+    await setAiPolicy(jane, closed, { level: "none", data: [] });
+    const { key } = await connect(app, jane);
+    const clientFor = async (bearer: string) => {
+      const client = new Client({ name: "sdk-test", version: "1" });
+      const transport = new StreamableHTTPClientTransport(new URL(`${BASE}/api/mcp`), {
+        requestInit: { headers: { authorization: `Bearer ${bearer}` } },
+        fetch: async (url, init) => app.request(String(url), init),
+      });
+      await client.connect(transport);
+      return client;
+    };
+
+    const client = await clientFor(key);
+    expect(client.getServerVersion()).toMatchObject({ name: "annotinder" });
+    expect(client.getInstructions()).toContain("list_studies");
+    const tools = (await client.listTools()).tools.map((t) => t.name);
+    expect(tools).toEqual(expect.arrayContaining(["list_studies", "create_study", "save_design_draft"]));
+    const listed = await client.callTool({ name: "list_studies", arguments: {} });
+    expect(listed.structuredContent).toEqual({ studies: [expect.objectContaining({ id: studyId, name: "Pilot" })] });
+    const schema = await client.readResource({ uri: "annotinder://schema/design" });
+    expect(JSON.parse((schema.contents[0] as { text: string }).text)).toHaveProperty("properties.items");
+    // A refusal is a tool error the client can show, not a protocol error
+    const refused = await client.callTool({ name: "get_study_overview", arguments: { studyId: closed } });
+    expect(refused.isError).toBe(true);
+    await client.close();
+
+    // An expired key: the client can't connect (and would offer to sign in again)
+    await query(db, "UPDATE api_keys SET expires_at = now() - interval '1 second'");
+    await expect(clientFor(key)).rejects.toMatchObject({
+      code: 401,
+      message: expect.stringContaining("invalid_token"),
+    });
   });
 });
 
@@ -274,7 +323,7 @@ describe("the answer tools", () => {
     // A new study's policy: design and manage, no data
     const refused = await call(key, "get_unit_answers", { studyId, units: wanted });
     expect(refused.isError).toBe(true);
-    expect(refused.content[0]!.text).toContain("AI policy");
+    expect(refused.content[0]!.text).toContain(`AI policy doesn't include "AI can read answers"`);
 
     // Even with the units' data allowed too: the answers only
     await setAiPolicy(jane, studyId, { level: "design", data: ["results", "units"] });
@@ -332,7 +381,7 @@ describe("the answer tools", () => {
     const wanted = [units[0]!.externalId, units[1]!.externalId];
     const refused = await call(key, "get_units", { studyId, units: wanted });
     expect(refused.isError).toBe(true);
-    expect(refused.content[0]!.text).toContain("AI policy");
+    expect(refused.content[0]!.text).toContain(`AI policy doesn't include "AI can read unit data"`);
 
     await setAiPolicy(jane, studyId, { level: "design", data: ["results", "units"] });
     const got = (await call(key, "get_units", { studyId, units: [...wanted, "no-such-unit"] })).structuredContent!;
@@ -626,7 +675,14 @@ describe("the deploy tools", () => {
     // Deploying only once the study's ADMIN let AI deploy (a new study: AI can design and manage)
     const refused = await call(key, "deploy_study", { studyId, confirm: "a token" });
     expect(refused.isError).toBe(true);
-    expect(refused.content[0]!.text).toContain("AI policy doesn't let AI assistants use studies:deploy");
+    expect(refused.content[0]!.text).toBe(
+      `This study's AI policy doesn't include "AI can also deploy and pause": a study ADMIN can change that in the study's "API and MCP keys" settings`,
+    );
+    // "No AI": said as such, not as a missing scope (a model took that for an archived or deleted study)
+    await setAiPolicy(jane, studyId, { level: "none", data: [] });
+    const none = await call(key, "get_study_overview", { studyId });
+    expect(none.isError).toBe(true);
+    expect(none.content[0]!.text).toContain(`This study's AI policy is "No AI": AI assistants can't use it`);
     await setAiPolicy(jane, studyId, { level: "deploy", data: [] });
 
     // The dry run deploys nothing, and says what would happen
