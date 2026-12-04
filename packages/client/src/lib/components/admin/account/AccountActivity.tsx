@@ -4,6 +4,7 @@ import { formatWhen } from "../../../admin/format";
 import { activityLine } from "../../../admin/logText";
 import { useAccountActivityQuery } from "../../../admin/queries";
 
+import { panelClass } from "./panel";
 /**
  * Recent account activity (docs/security.md "Logs and retention"): the
  * user's security log of the last 90 days in plain words, newest first, so
@@ -13,7 +14,7 @@ export function AccountActivity({ client }: { client: ResearcherApi }) {
   const activity = useAccountActivityQuery(client);
   const entries = activity.data?.pages.flatMap((page) => page.events) ?? [];
   return (
-    <section aria-labelledby="account-activity" className="flex flex-col gap-3">
+    <section aria-labelledby="account-activity" className={panelClass}>
       <div>
         <h2 id="account-activity" className="text-lg font-semibold">
           Recent account activity

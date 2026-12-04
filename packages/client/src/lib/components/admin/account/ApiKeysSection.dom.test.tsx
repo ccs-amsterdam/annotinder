@@ -79,6 +79,7 @@ describe("the API keys on the Sessions and API keys page", () => {
     const { client, createApiKey } = fakeClient();
     render(<ApiKeysSection client={client} secondFactorNote={null} />);
     await screen.findByText("R scripts");
+    fireEvent.click(screen.getByText("New API key"));
     // Reading studies and their data, in every study, for 90 days, by default
     expect(box("Read studies").checked).toBe(true);
     expect(box("Read answers").checked).toBe(true);
@@ -91,7 +92,7 @@ describe("the API keys on the Sessions and API keys page", () => {
     fireEvent.click(await screen.findByLabelText("Main"));
     fireEvent.change(screen.getByLabelText("Label"), { target: { value: "laptop" } });
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "never" } });
-    fireEvent.click(screen.getByText("Create"));
+    fireEvent.click(screen.getByText("Create key"));
     await waitFor(() =>
       expect(createApiKey).toHaveBeenCalledWith({
         label: "laptop",
@@ -101,11 +102,15 @@ describe("the API keys on the Sessions and API keys page", () => {
       }),
     );
     expect(await screen.findByText("atk_new")).toBeTruthy();
+    expect(screen.getByText(/won't be shown again/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Done"));
+    await waitFor(() => expect(screen.queryByText("atk_new")).toBeNull());
   });
 
   it("ticks Read answers with coders' personal data, which needs it", async () => {
     const { client } = fakeClient();
     render(<ApiKeysSection client={client} secondFactorNote={null} />);
+    fireEvent.click(await screen.findByText("New API key"));
     fireEvent.click(box("Read answers"));
     fireEvent.click(box("Coders' personal data"));
     expect(box("Read answers").checked).toBe(true);
@@ -129,9 +134,10 @@ describe("the API keys on the Sessions and API keys page", () => {
     render(<ApiKeysSection client={client} secondFactorNote={null} />);
     const row = (await screen.findByText("R scripts")).closest("li")!;
     fireEvent.click(within(row).getByText("Edit"));
-    fireEvent.click(box("Deploy", row));
-    fireEvent.click(await within(row).findByLabelText("Main"));
-    fireEvent.click(within(row).getByText("Save"));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(box("Deploy", dialog));
+    fireEvent.click(await within(dialog).findByLabelText("Main"));
+    fireEvent.click(within(dialog).getByText("Save"));
     await waitFor(() =>
       expect(editApiKey).toHaveBeenCalledWith(2, {
         scopes: ["studies:read", "studies:write", "studies:deploy"],
@@ -145,10 +151,11 @@ describe("the API keys on the Sessions and API keys page", () => {
     render(<ApiKeysSection client={client} secondFactorNote={null} />);
     const row = (await screen.findByText("Claude", { selector: ".font-medium" })).closest("li")!;
     fireEvent.click(within(row).getByText("Edit"));
-    expect(within(row).getByText(/can only lose scopes and studies/)).toBeTruthy();
-    expect(within(row).queryByText("Deploy")).toBeNull();
-    fireEvent.click(box("Edit studies", row));
-    fireEvent.click(within(row).getByText("Save"));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/can only lose scopes and studies/)).toBeTruthy();
+    expect(within(dialog).queryByText("Deploy")).toBeNull();
+    fireEvent.click(box("Edit studies", dialog));
+    fireEvent.click(within(dialog).getByText("Save"));
     await waitFor(() => expect(editApiKey).toHaveBeenCalledWith(1, { scopes: ["studies:read"], studies: null }));
   });
 
@@ -156,7 +163,7 @@ describe("the API keys on the Sessions and API keys page", () => {
     const { client } = fakeClient();
     render(<ApiKeysSection client={client} secondFactorNote={<p>Set one up</p>} />);
     expect(await screen.findByText("Set one up")).toBeTruthy();
-    expect((screen.getByText("Create").closest("button") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByText("New API key").closest("button") as HTMLButtonElement).disabled).toBe(true);
     for (const revoke of screen.getAllByText("Revoke"))
       expect((revoke.closest("button") as HTMLButtonElement).disabled).toBe(true);
   });
