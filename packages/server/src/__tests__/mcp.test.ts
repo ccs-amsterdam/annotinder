@@ -128,7 +128,13 @@ describe("connecting", () => {
     expect(deploying.map((t) => t.name).sort()).toEqual([...reading, "deploy_study", "pause_study"].sort());
     const resources = (await rpc(key, "resources/list")).body.result!.resources as { uri: string }[];
     expect(resources.map((r) => r.uri)).toEqual(
-      expect.arrayContaining(["annotinder://schema/design", "annotinder://glossary", "annotinder://help/unit-loops"]),
+      expect.arrayContaining([
+        "annotinder://schema/design",
+        "annotinder://glossary",
+        "annotinder://help/unit-loops",
+        // The server instructions send the assistant here for questions about its access
+        "annotinder://help/ai-assistant",
+      ]),
     );
     const schema = (await rpc(key, "resources/read", { uri: "annotinder://schema/design" })).body.result!.contents as {
       text: string;

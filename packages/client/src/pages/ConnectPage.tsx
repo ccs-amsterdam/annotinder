@@ -15,6 +15,8 @@ import { StudyPicker, type StudyChoice } from "../lib/components/admin/account/K
 import { Button } from "@/components/ui/button";
 import { ClientFacts } from "./ConnectClient";
 import { ConfirmFirst } from "./ConnectConfirmation";
+import { HelpButton } from "../lib/help/HelpButton";
+import { HelpDialog } from "../lib/help/HelpDialog";
 
 /** The scopes a request asked for that its key can get, in their usual order. */
 const askedScopes = (info: OAuthRequestInfo): ApiScope[] =>
@@ -58,6 +60,7 @@ export function ConnectPage({ client, requestId }: { client: ResearcherApi; requ
           <ConsentForm client={client} requestId={requestId} info={info} studies={studies} fresh={fresh} />
         </ConfirmFirst>
       )}
+      <HelpDialog />
     </div>
   );
 }
@@ -253,7 +256,10 @@ function AccessLimits({ mcp, personalData }: { mcp: boolean; personalData: boole
     <>
       {mcp && (
         <p className="mt-2 font-medium">
-          What the assistant can do in a study is also limited by that study&apos;s AI settings.
+          What the assistant can do in a study is also limited by that study&apos;s AI settings.{" "}
+          <HelpButton topic="ai-assistant" className="inline-flex align-middle">
+            Working with an AI assistant
+          </HelpButton>
         </p>
       )}
       <p className="mt-2 text-muted-foreground">
