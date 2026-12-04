@@ -151,5 +151,42 @@ describe("the consent page", () => {
     expect(screen.getByText(/wants to work in your studies, with an API key/)).toBeTruthy();
     expect(screen.queryByText(/AI settings/)).toBeNull();
     expect(screen.queryByText(/AI provider/)).toBeNull();
+    expect(screen.queryByText(/Coders' personal data/)).toBeNull();
+    expect(screen.getByText(/It never sees your coders' names/)).toBeTruthy();
+  });
+
+  it("offers coders' personal data, unticked, only to an application that asked for it", async () => {
+    const approveOAuthRequest = vi.fn<(id: string, body: OAuthApprove) => Promise<OAuthRedirect>>(async () => ({
+      redirectTo: "https://r.example/cb?code=x",
+    }));
+    const asked = {
+      ...REQUEST,
+      audience: "api",
+      scopes: ["studies:read", "results:read", "coders:details"],
+    } as OAuthRequestInfo;
+    renderPage(clientFor(asked, approveOAuthRequest));
+    const label = await screen.findByText("Coders' personal data: names, email addresses, participant ids");
+    const box = label.closest("label")!.querySelector("input")!;
+    expect(box.checked).toBe(false);
+    expect(screen.getByText(/only if the application needs it/)).toBeTruthy();
+    // It comes only with Read answers: ticking it ticks that again
+    const answers = screen.getByText("Read answers").closest("label")!.querySelector("input")!;
+    fireEvent.click(answers);
+    fireEvent.click(box);
+    expect(answers.checked).toBe(true);
+    fireEvent.click(screen.getByText("Allow"));
+    await waitFor(() =>
+      expect(approveOAuthRequest).toHaveBeenCalledWith("r1", {
+        scopes: ["studies:read", "results:read", "coders:details"],
+        lifetimeDays: 30,
+      }),
+    );
+  });
+
+  it("never offers coders' personal data to an AI assistant", async () => {
+    const asked = { ...REQUEST, scopes: ["studies:read", "results:read", "coders:details"] } as OAuthRequestInfo;
+    renderPage(clientFor(asked));
+    expect(await screen.findByText("Read answers")).toBeTruthy();
+    expect(screen.queryByText(/Coders' personal data/)).toBeNull();
   });
 });

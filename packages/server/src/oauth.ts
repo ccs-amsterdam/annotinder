@@ -4,8 +4,10 @@ import { cors } from "hono/cors";
 import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import {
   KEY_AUDIENCES,
-  OAUTH_SCOPES,
   OAuthApproveSchema,
+  oauthDefaultScopes,
+  oauthScopesFor,
+  oauthScopesProblem,
   type ApiKeyCreated,
   type KeyAudience,
   type OAuthRedirect,
@@ -223,8 +225,6 @@ function withParams(redirectUri: string, params: Record<string, string | null | 
 /** The S256 PKCE challenge of a verifier. */
 const challengeOf = (verifier: string) => createHash("sha256").update(verifier).digest("base64url");
 
-const isOAuthScope = (s: string): s is (typeof OAUTH_SCOPES)[number] => (OAUTH_SCOPES as readonly string[]).includes(s);
-
 /** What exchanging a code gives: a new key, or why not. */
 type TokenResult =
   { error: string; code?: "invalid_target" } | { key: ApiKeyCreated; lifetimeS: number; userId: number };
@@ -245,7 +245,7 @@ export function oauthDiscovery(server: Server): Hono<Env> {
     return c.json({
       resource: resourceUrl(base, audience),
       authorization_servers: [base],
-      scopes_supported: [...OAUTH_SCOPES],
+      scopes_supported: oauthScopesFor(audience),
       bearer_methods_supported: ["header"],
       resource_name: audience === "mcp" ? "AnnoTinder (MCP)" : "AnnoTinder API",
       resource_documentation: `${base}/research`,
@@ -266,7 +266,8 @@ export function oauthDiscovery(server: Server): Hono<Env> {
       grant_types_supported: ["authorization_code"],
       code_challenge_methods_supported: ["S256"],
       token_endpoint_auth_methods_supported: ["none"],
-      scopes_supported: [...OAUTH_SCOPES],
+      // Of both resources: coders' personal data only for the API
+      scopes_supported: [...new Set(KEY_AUDIENCES.flatMap(oauthScopesFor))],
       client_id_metadata_document_supported: true,
       authorization_response_iss_parameter_supported: true,
     });
@@ -346,16 +347,17 @@ export function oauth(server: Server): Hono<Env> {
         "invalid_target",
         `resource: ${resourceUrl(base, "mcp")} (the MCP endpoint) or ${resourceUrl(base, "api")} (the API)`,
       );
-    const requested = (q.scope ?? OAUTH_SCOPES.join(" ")).split(" ").filter(Boolean);
-    if (requested.length === 0 || !requested.every(isOAuthScope))
-      return back("invalid_scope", `Scopes: ${OAUTH_SCOPES.join(", ")}`);
+    // Coders' personal data only when asked for, and only for the API
+    const requested = q.scope?.split(" ").filter(Boolean) ?? oauthDefaultScopes(audience);
+    const problem = oauthScopesProblem(audience, requested);
+    if (problem) return back("invalid_scope", problem);
     const id = randomToken();
     await db.insert(oauthRequests).values({
       id,
       clientId: client.clientId,
       redirectUri: q.redirect_uri,
       codeChallenge: q.code_challenge,
-      scopes: OAUTH_SCOPES.filter((s) => requested.includes(s)),
+      scopes: oauthScopesFor(audience).filter((s) => requested.includes(s)),
       state: q.state ?? null,
       resource: resourceUrl(base, audience),
       expires: sql`now() + make_interval(secs => ${REQUEST_TTL_S})`,
@@ -409,7 +411,9 @@ export function oauth(server: Server): Hono<Env> {
     const found = await pendingRequest(c.req.param("id") ?? "");
     if (!found) return c.json(EXPIRED, 404);
     const { request } = found;
-    // At most what the client asked for
+    const problem = oauthScopesProblem(requestAudience(request.resource), body.scopes);
+    if (problem) throw new HttpError(400, problem);
+    // At most what the client asked for (which keeps coders:details with results:read)
     const scopes = body.scopes.filter((s) => request.scopes.includes(s));
     if (scopes.length === 0) throw new HttpError(400, "Allow at least one of the scopes the assistant asked for");
     await checkKeyStudies(server, researcher, body.studies);

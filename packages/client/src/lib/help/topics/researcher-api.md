@@ -38,16 +38,26 @@ study's ADMIN. It doesn't manage access either: it can't change a study's
 users, list your keys or sessions, or ask to become a researcher. And it is
 never a server admin, also when you are one.
 
+## Connecting an application (OAuth)
+
+An application such as an R package can get its own key without you
+copying one: it opens AnnoTinder's **connect** page in your browser (OAuth,
+for the API). You confirm it's you with your second factor, tick what it
+may do, choose its studies and for how long (30 or 90 days), and click
+**Allow**; it then gets an **API key**, listed with your other keys.
+Coders' names, email addresses and participant ids
+(**Coders' personal data**) are offered only if the application asks for
+them (with **Read answers**), and are unticked: tick them only if your
+script needs them. You can take scopes or studies away from a key made
+like that, but for more you connect it again.
+
 When you connect an AI assistant (MCP), it gets an **MCP key**, listed with
 your API keys. It works only on the MCP endpoint, not for scripts, and in
-each study only as far as the study's AI policy allows. An application
-that connects through OAuth for the API (e.g. an R package) gets an **API
-key** the same way. Either way you can take scopes or studies away from a
-key made like that, but for more you connect it again.
-It reads a study's data (units, answers, coders by id and pseudonym) only
-if you allowed that when connecting and the study's admins allowed AI
-access to the study's data in its settings. It never sees coders' names,
-email addresses or participant ids.
+each study only as far as the study's AI policy allows. It reads a study's
+data (units, answers, coders by id and pseudonym) only if you allowed that
+when connecting and the study's admins allowed AI access to the study's
+data in its settings. It never sees coders' names, email addresses or
+participant ids.
 
 ## How requests work
 

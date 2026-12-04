@@ -118,7 +118,11 @@ For API and script users:
   with a key made by hand connects again through OAuth. Applications that
   connect through OAuth must name the resource (`resource`, RFC 8707; else
   `invalid_target`): `<public URL>/api` gets an API key (e.g. for an R
-  package). A key made through OAuth only loses scopes and studies: 403
+  package). Such an API key may get `coders:details` (with `results:read`),
+  only when the application asks for it and the researcher ticks it on the
+  consent page (unticked, with a warning; never asked for by default); an
+  MCP key never can (`invalid_scope`). Each resource's metadata lists its
+  scopes. A key made through OAuth only loses scopes and studies: 403
   `oauth_key_widen`.
 - **A key's scopes in a study are also the study's.** A study's ADMINs set
   which scopes API keys may use there, and its AI policy for MCP keys

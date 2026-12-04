@@ -64,7 +64,7 @@ study the user has a role in.
 | `studies:deploy` | deploying, pausing and resuming ([putDeployment](#putdeployment)); setting a study's `redirectUrls` ([updateStudy](#updatestudy)) |
 | `units:read` | unit content (texts, fields) wherever it appears: units with their data (`units/page`, `units/:id`), unit versions, previews, a unit with its answers (`results/units/:unitId`, with `results:read` too), the units' data in the results export |
 | `results:read` | the answers themselves: annotations, devices, links, the deletion log, counts of open values, the results export (its `units.jsonl` with `data` only with `units:read` too; else the ids and hashes, to join the answers); writes there need `studies:write` too |
-| `coders:details` | with `results:read` (a key with it and without `results:read` is a 400): coders' personal data, their names, email addresses and participant ids (`listCoders?details=true`, the results export with them, sessions' email addresses, the deletion log's participant ids and its search). Never for an MCP key (not an OAuth scope; through `/api/mcp` no key sees them) |
+| `coders:details` | with `results:read` (a key with it and without `results:read` is a 400): coders' personal data, their names, email addresses and participant ids (`listCoders?details=true`, the results export with them, sessions' email addresses, the deletion log's participant ids and its search). Through OAuth only for an API key (resource `<public URL>/api`), when the application asks for it with `results:read` and the researcher ticks it; never for an MCP key (through `/api/mcp` no key sees them) |
 
 **Second factor and sensitive actions.** Researchers work without a second
 factor; server admin access needs one (else 403 `mfa_required`;
@@ -381,8 +381,9 @@ your keys. Sensitive, as `createApiKey`.
 the client as it names itself, where the browser returns to, the key's
 `audience` (`mcp` or `api`, from the resource it asked for) and the
 scopes it asks for (`studies:read`, `studies:create`, `studies:write`,
-`studies:deploy`, `units:read`, `results:read`; the consent page ticks
-all of them but `studies:create`). Each load renews the request's 10
+`studies:deploy`, `units:read`, `results:read`, and for an API key
+`coders:details`; the consent page ticks all of them but `studies:create`
+and `coders:details`). Each load renews the request's 10
 minutes (the page first asks for a step-up login when the last one isn't
 recent). 404 `request_expired` after 10 minutes, or once answered. See [mcp.md](mcp.md).
 
@@ -390,8 +391,9 @@ recent). 404 `request_expired` after 10 minutes, or once answered. See [mcp.md](
 
 `POST /oauth/requests/:id/approve` with `{ scopes, studies?, lifetimeDays: 30 | 90 }`
 → `{ redirectTo }`: back to the application with a code, which its token
-request exchanges once for an MCP key with these scopes (at most what it
-asked for; 400 otherwise), studies (as in createApiKey; left out: every
+request exchanges once for a key of the request's audience with these
+scopes (at most what it asked for, `coders:details` only with
+`results:read` and never for an MCP key; 400 otherwise), studies (as in createApiKey; left out: every
 study) and lifetime. Sensitive, as `createApiKey`.
 
 ### denyOAuthRequest

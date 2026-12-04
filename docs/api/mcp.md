@@ -24,7 +24,9 @@ asks for a recent login with a second factor, `/research/connect`),
 chooses what the assistant may do, in which studies (all, or a choice) and
 for how long (30 or 90 days), and the assistant gets an MCP key.
 Everything it asked for is ticked but creating studies
-(`studies:create`), which the researcher chooses; what it can do in a
+(`studies:create`), which the researcher chooses. An MCP key never gets
+coders' personal data (`coders:details`): asking for it is
+`invalid_scope`. What it can do in a
 study is also limited by that study's AI policy. There are no refresh
 tokens: when the key expires (401 `invalid_token`), the researcher
 connects again.
@@ -127,10 +129,10 @@ else `invalid_target`): it decides the key's audience.
 
 | Endpoint | |
 | --- | --- |
-| `GET /.well-known/oauth-protected-resource/api/mcp`, `.../api` | the resources (RFC 9728); without a path: the MCP endpoint |
-| `GET /.well-known/oauth-authorization-server` | the endpoints below (RFC 8414; also at `openid-configuration`) |
+| `GET /.well-known/oauth-protected-resource/api/mcp`, `.../api` | the resources (RFC 9728), each with its scopes (`coders:details` only for the API); without a path: the MCP endpoint |
+| `GET /.well-known/oauth-authorization-server` | the endpoints below (RFC 8414; also at `openid-configuration`), with the scopes of both resources |
 | `POST /api/oauth/register` | dynamic client registration (RFC 7591): public clients only |
-| `GET /api/oauth/authorize` | PKCE (S256) and `resource` required; scopes `studies:read`, `studies:create`, `studies:write`, `studies:deploy`, `units:read`, `results:read`; to the consent page (the request waits 10 minutes, renewed each time the page loads it) |
+| `GET /api/oauth/authorize` | PKCE (S256) and `resource` required; scopes `studies:read`, `studies:create`, `studies:write`, `studies:deploy`, `units:read`, `results:read`, and for the API `coders:details` (with `results:read`); without `scope` all of the resource's but `coders:details`; else `invalid_scope`; to the consent page (the request waits 10 minutes, renewed each time the page loads it) |
 | `POST /api/oauth/token` | `authorization_code` only: the code, its `redirect_uri` (required, the same as in the authorization request) and the PKCE verifier (43 to 128 of `A-Z a-z 0-9 - . _ ~`) for a key (`access_token`, `expires_in`) |
 
 - **Clients**: registered dynamically, or a client ID metadata document
@@ -152,3 +154,8 @@ else `invalid_target`): it decides the key's audience.
   one used again revokes the key made from it.
 - **Consent** is sensitive, as making a key by hand: a recent second factor
   (step-up), never with an API key. It allows at most what the client asked for, in the studies the researcher chose (only studies they have a role in).
+- **Coders' personal data** (`coders:details`: names, email addresses,
+  participant ids) is never for an MCP key: an MCP client asking for it
+  gets `invalid_scope`, and allowing it is a 400. An application asking
+  for an API key may ask for it, with `results:read`; it is never asked
+  for by default, and the consent page shows it unticked, with a warning.

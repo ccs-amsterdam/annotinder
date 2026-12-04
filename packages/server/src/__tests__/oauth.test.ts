@@ -67,6 +67,84 @@ describe("discovery", () => {
       code_challenge_methods_supported: ["S256"],
       client_id_metadata_document_supported: true,
     });
+    expect(server.scopes_supported).toContain("coders:details");
+  });
+
+  it("lists coders' personal data for the API only", async () => {
+    const scopesOf = async (path: string) =>
+      ((await (await app.request(path)).json()) as { scopes_supported: string[] }).scopes_supported;
+    expect(await scopesOf("/.well-known/oauth-protected-resource/api")).toContain("coders:details");
+    expect(await scopesOf("/.well-known/oauth-protected-resource/api/mcp")).not.toContain("coders:details");
+    expect(await scopesOf("/.well-known/oauth-protected-resource")).not.toContain("coders:details");
+  });
+});
+
+describe("coders' personal data", () => {
+  const API = { resource: `${BASE}/api` };
+
+  it("goes to an API key that asked for it with results:read, when allowed", async () => {
+    const jane = await researcher(db, "jane@uni.nl");
+    const clientId = await register(app);
+    const { verifier, challenge } = pkce();
+    const { requestId } = await authorize(app, clientId, challenge, { ...API, scope: "results:read coders:details" });
+    const info = (await (await requestInfo(requestId!, jane)).json()) as { audience: string; scopes: string[] };
+    expect(info).toMatchObject({ audience: "api", scopes: ["results:read", "coders:details"] });
+    const body = { scopes: ["results:read", "coders:details"], lifetimeDays: 30 };
+    const code = await codeOf(await approve(app, requestId!, jane, body));
+    const fields = { grant_type: "authorization_code", client_id: clientId, redirect_uri: REDIRECT };
+    const tokens = await token(app, { ...fields, code, code_verifier: verifier });
+    expect(tokens.body.scope).toBe("results:read coders:details");
+  });
+
+  it("is refused without results:read, and always for an MCP key", async () => {
+    const clientId = await register(app);
+    const { challenge } = pkce();
+    const errorOf = async (extra: Record<string, string>) => {
+      const url = new URL((await authorize(app, clientId, challenge, extra)).location);
+      return [url.searchParams.get("error"), url.searchParams.get("error_description")];
+    };
+    expect(await errorOf({ ...API, scope: "studies:read coders:details" })).toEqual([
+      "invalid_scope",
+      "Coders' personal data (coders:details) needs results:read too",
+    ]);
+    expect(await errorOf({ scope: "results:read coders:details" })).toEqual([
+      "invalid_scope",
+      "An MCP key never gets coders' personal data (coders:details)",
+    ]);
+  });
+
+  it("is never asked for by default", async () => {
+    const jane = await researcher(db, "jane@uni.nl");
+    const clientId = await register(app);
+    for (const resource of [`${BASE}/api`, `${BASE}/api/mcp`]) {
+      const query = new URLSearchParams({
+        response_type: "code",
+        client_id: clientId,
+        redirect_uri: REDIRECT,
+        code_challenge: pkce().challenge,
+        code_challenge_method: "S256",
+        resource,
+      });
+      const location = (await app.request(`/api/oauth/authorize?${query}`)).headers.get("location") ?? "";
+      const requestId = decodeURIComponent(location.split("request=")[1]!);
+      const info = (await (await requestInfo(requestId, jane)).json()) as { scopes: string[] };
+      expect(info.scopes).toContain("results:read");
+      expect(info.scopes).not.toContain("coders:details");
+    }
+  });
+
+  it("can't be added when allowing an MCP key", async () => {
+    const jane = await researcher(db, "jane@uni.nl");
+    const clientId = await register(app);
+    const { requestId } = await authorize(app, clientId, pkce().challenge);
+    const res = await approve(app, requestId!, jane, { scopes: ["results:read", "coders:details"], lifetimeDays: 30 });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: "An MCP key never gets coders' personal data (coders:details)" });
+    // Nor without results:read for an API key
+    const api = await authorize(app, clientId, pkce().challenge, { ...API, scope: "results:read coders:details" });
+    expect((await approve(app, api.requestId!, jane, { scopes: ["coders:details"], lifetimeDays: 30 })).status).toBe(
+      400,
+    );
   });
 });
 
@@ -86,9 +164,9 @@ describe("authorizing", () => {
     expect(plain.origin + plain.pathname).toBe(REDIRECT);
     expect(plain.searchParams.get("error")).toBe("invalid_request");
     expect(plain.searchParams.get("state")).toBe("xyz");
-    // Coders' personal data is never for an AI application
+    // Coders' personal data is never for an AI assistant (an MCP key)
     const { challenge } = pkce();
-    for (const scope of ["coders:details", "studies:read nonsense"]) {
+    for (const scope of ["coders:details", "studies:read nonsense", ""]) {
       const res = new URL((await authorize(app, clientId, challenge, { scope })).location);
       expect(res.searchParams.get("error")).toBe("invalid_scope");
     }

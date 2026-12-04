@@ -3,17 +3,26 @@ import { Link } from "@tanstack/react-router";
 import {
   OAUTH_LIFETIMES,
   OAUTH_OPT_IN_SCOPES,
-  OAUTH_SCOPES,
+  oauthScopesFor,
+  type ApiScope,
   type OAuthApprove,
   type OAuthRequestInfo,
 } from "@annotinder/contracts";
-import { Bot, Code, ShieldCheck } from "lucide-react";
+import { Bot, Code, ShieldCheck, TriangleAlert } from "lucide-react";
 import { ResearcherApiError, type ResearcherApi } from "../lib/api/httpResearcherApi";
-import { SCOPE_TEXT } from "../lib/admin/apiScopes";
+import { SCOPE_TEXT, toggleScope } from "../lib/admin/apiScopes";
 import { StudyPicker, type StudyChoice } from "../lib/components/admin/account/KeyFields";
 import { Button } from "@/components/ui/button";
 
-type OAuthScope = OAuthApprove["scopes"][number];
+/** The scopes a request asked for that its key can get, in their usual order. */
+const askedScopes = (info: OAuthRequestInfo | null): ApiScope[] =>
+  info ? oauthScopesFor(info.audience).filter((s) => info.scopes.includes(s)) : [];
+
+/** How the page names a scope: coders' personal data spelled out. */
+const scopeLabel = (scope: ApiScope) =>
+  scope === "coders:details"
+    ? "Coders' personal data: names, email addresses, participant ids"
+    : SCOPE_TEXT[scope].label;
 
 const reason = (err: unknown) =>
   err instanceof ResearcherApiError ? err.reason : err instanceof Error ? err.message : String(err);
@@ -38,7 +47,7 @@ export function ConnectPage({ client, requestId }: { client: ResearcherApi; requ
   const error = requestId ? failed : "This page opens when an application asks to connect: start from the application.";
   // Whether sensitive actions work now without logging in again (null: not known yet)
   const [fresh, setFresh] = useState<boolean | null>(null);
-  const [scopes, setScopes] = useState<OAuthScope[]>([]);
+  const [scopes, setScopes] = useState<ApiScope[]>([]);
   const [studies, setStudies] = useState<StudyChoice[]>([]);
   const [chosen, setChosen] = useState<number[] | null>(null);
   const [lifetimeDays, setLifetimeDays] = useState<OAuthApprove["lifetimeDays"]>(30);
@@ -50,8 +59,9 @@ export function ConnectPage({ client, requestId }: { client: ResearcherApi; requ
       .getOAuthRequest(requestId)
       .then((loaded) => {
         setInfo(loaded);
-        // All it asked for but creating studies, which is chosen (a study limits an MCP key by its AI policy)
-        setScopes(OAUTH_SCOPES.filter((s) => loaded.scopes.includes(s) && !OAUTH_OPT_IN_SCOPES.includes(s)));
+        // All it asked for but creating studies and coders' personal data, which are chosen (a study
+        // limits an MCP key by its AI policy)
+        setScopes(askedScopes(loaded).filter((s) => !OAUTH_OPT_IN_SCOPES.includes(s)));
       })
       .catch((err: unknown) => setError(reason(err)));
     client
@@ -82,8 +92,9 @@ export function ConnectPage({ client, requestId }: { client: ResearcherApi; requ
     }
   }
 
-  const asked = OAUTH_SCOPES.filter((s) => info?.scopes.includes(s));
+  const asked = askedScopes(info);
   const mcp = info?.audience !== "api";
+  const personalData = asked.includes("coders:details");
   return (
     <div className="mx-auto flex max-w-lg flex-col gap-5 p-6">
       <div className="flex items-center gap-3">
@@ -152,24 +163,33 @@ export function ConnectPage({ client, requestId }: { client: ResearcherApi; requ
                   type="checkbox"
                   className="mt-1"
                   checked={scopes.includes(scope)}
-                  onChange={(e) =>
-                    setScopes((s) => OAUTH_SCOPES.filter((x) => (x === scope ? e.target.checked : s.includes(x))))
-                  }
+                  onChange={(e) => setScopes((s) => toggleScope(s, scope, e.target.checked))}
                 />
                 <span>
-                  <span className="font-medium">{SCOPE_TEXT[scope].label}</span>
+                  <span className="font-medium">{scopeLabel(scope)}</span>
                   <span className="block text-muted-foreground">{SCOPE_TEXT[scope].description}</span>
                 </span>
               </label>
             ))}
+            {personalData && (
+              <p className="mt-1 flex items-start gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-2 text-xs">
+                <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  Tick coders&apos; personal data only if the application needs it: it then downloads who your coders
+                  are and keeps that where it runs, outside this server. You are responsible for that data.
+                </span>
+              </p>
+            )}
             {mcp && (
               <p className="mt-2 font-medium">
                 What this client can do in a study is also limited by that study&apos;s AI settings.
               </p>
             )}
             <p className="mt-2 text-muted-foreground">
-              It never sees your coders&apos; names, email addresses or participant ids, and can&apos;t do more than
-              your role in a study, or the study itself, allows.
+              {personalData
+                ? "It sees your coders' names, email addresses and participant ids only if you tick that,"
+                : "It never sees your coders' names, email addresses or participant ids,"}{" "}
+              and can&apos;t do more than your role in a study, or the study itself, allows.
               {mcp ? " A study it creates starts with AI that can design and manage only." : ""}
             </p>
             <div className="mt-2">

@@ -125,7 +125,11 @@ key has no second factor, so it can do less than its user:
   links, the results export: with the units' data only with `units:read`),
   and `coders:details` (coders' names, email addresses and participant
   ids, only with `results:read`), which an MCP key never has: the MCP
-  endpoint names coders only by their coder id and pseudonym;
+  endpoint names coders only by their coder id and pseudonym. Through
+  OAuth, an API key gets it only when its application asks for it (never
+  by default) and the researcher ticks it on the consent page (unticked,
+  with a warning); an MCP client asking for it gets `invalid_scope`, and
+  the server refuses to allow it for an MCP key;
 - it may be **limited to studies**: then it reaches only those (others
   answer 404, as for a stranger, and aren't listed). With `studies:create`
   it may still create studies, and reaches each one it creates (it is added
