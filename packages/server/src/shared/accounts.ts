@@ -37,6 +37,7 @@ import {
   identities,
   oauthClients,
   plans,
+  researcherRequests,
   roles,
   serverSettings,
   sessions,
@@ -159,7 +160,10 @@ export async function userForEmail(db: Db, email: string): Promise<{ id: number;
 /** The conflict target of any role: the constraint roles_one_per_target. */
 export const roleTarget = [roles.studyId, roles.userId, roles.emailDomain];
 
-/** Gives a user an account role on the server (`user`: none of their own); `granted_at` stays for an unchanged role. */
+/**
+ * Gives a user an account role on the server (`user`: none of their own); `granted_at` stays for an
+ * unchanged role. A role above `user` answers their open request to become a researcher, if any.
+ */
 export async function setServerRole(
   db: Db,
   userId: number,
@@ -181,6 +185,10 @@ export async function setServerRole(
         grantedAt: sql`CASE WHEN ${roles.role} = excluded.role THEN ${roles.grantedAt} ELSE now() END`,
       },
     });
+  await db
+    .update(researcherRequests)
+    .set({ decidedAt: sql`now()`, decidedBy: grantedBy, approved: true })
+    .where(and(eq(researcherRequests.userId, userId), isNull(researcherRequests.decidedAt)));
 }
 
 /** Who someone is, as the provider says (oidc.ts). */

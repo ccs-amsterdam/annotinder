@@ -74,7 +74,7 @@ export function me(server: Server): Hono<Env> {
       role: researcher.accountRole,
       limits: await effectiveLimits(db, id),
       usage: await usage(db, id),
-      researcherRequest: request ? { at: request.at } : null,
+      researcherRequest: request && researcher.accountRole === "user" ? { at: request.at } : null,
       canRequestResearcher: (await getSettings(db)).registration.requests,
       twoFactor: {
         enabled: !server.insecure.disable2fa,

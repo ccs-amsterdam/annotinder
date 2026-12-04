@@ -9,7 +9,11 @@ import { accountRole } from "../db/sql.js";
 import { setServerRole } from "../shared/accounts.js";
 import { adminLogger } from "../shared/adminQueries.js";
 
-/** Users asking to become a researcher, and the admin's decision. */
+/**
+ * Users asking to become a researcher, and the admin's decision. A request is open while
+ * its user is still a `user`: one who became a researcher another way (e.g. by their email
+ * domain) is not listed.
+ */
 export function adminRequests(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
@@ -26,7 +30,7 @@ export function adminRequests(server: Server): Hono<Env> {
         })
         .from(researcherRequests)
         .innerJoin(users, eq(users.id, researcherRequests.userId))
-        .where(isNull(researcherRequests.decidedAt))
+        .where(and(isNull(researcherRequests.decidedAt), eq(accountRole(users.id), "user")))
         .orderBy(asc(researcherRequests.at)),
     ),
   );

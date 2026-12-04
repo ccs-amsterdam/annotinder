@@ -107,6 +107,17 @@ describe("account roles", () => {
     expect((await call(await sessionFor("other@gmail.com"), "requestResearcher", {}, {})).status).toBe(403);
   });
 
+  it("a request is answered when the user becomes a researcher another way", async () => {
+    const admin = await adminSession("boss@uni.nl");
+    await keyFor("student@gmail.com", "user");
+    const user = await sessionFor("student@gmail.com");
+    await call(user, "requestResearcher", {}, { message: "PhD at UvA" });
+    const [request] = (await call(admin, "listResearcherRequests")).data;
+    expect((await call(admin, "updateUser", { id: request.userId }, { role: "researcher" })).status).toBe(200);
+    expect((await call(admin, "listResearcherRequests")).data).toEqual([]);
+    expect((await call(user, "getMe")).data).toMatchObject({ role: "researcher", researcherRequest: null });
+  });
+
   it("invites by email: a shadow user until its first login, withdrawn while unclaimed", async () => {
     const admin = await adminSession("boss@uni.nl");
     const plan = (await call(admin, "createPlan", {}, { name: "Course", limits: { studies: 1 } })).data;
