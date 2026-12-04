@@ -177,6 +177,9 @@ For API and script users:
   of 204: where the browser goes to end the provider's session, or null.
 - **`GET /me`**: `twoFactor.setupUrl` is gone; use `accountUrl` (also in
   `GET /auth/options`).
+- **The deletion log**: `GET /study/:id/coders/deletions` answers
+  `{ deletions, next? }` instead of an array (entries have an `id`), read
+  in pages. `GET /study` and `GET /study/:id/sessions` come newest first.
 - **Admin lists**: `GET /admin/studies` and `GET /admin/log` answer
   `{ studies, next? }` and `{ entries, next? }` instead of arrays, read in
   pages with `q`, `limit` and `after`, as `GET /admin/users`
@@ -205,6 +208,10 @@ For design files and results:
   `sessions.jsonl` have no email addresses either.
 
 ### For researchers
+
+- **Long lists stay fast.** The studies list and the Sessions panel search
+  on the server and show more on request (newest first); units, links,
+  coders and the deletion log are read a page at a time.
 
 - **AI assistants (MCP)**: connect Claude or another assistant to
   `<server>/api/mcp` (`docs/api/mcp.md`). It reads your studies, creates

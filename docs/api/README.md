@@ -94,8 +94,10 @@ The lists that can grow with a study are objects, not bare arrays, so they
 can be read in pages: `{ <items>: [...], next? }`, e.g.
 `GET /study/:studyId/units` → `{ units: [...] }`. These are the studies
 (`studies`), a study's design versions (`versions`), units (`units`), links
-(`links`), coders (`coders`) and devices (`devices`), and the admin API's
-users (`users`), studies (`studies`) and log (`entries`).
+(`links`), coders (`coders`), sessions (`sessions`), devices (`devices`) and
+the deletion log (`deletions`), and the admin API's users (`users`), studies
+(`studies`) and log (`entries`). Studies, sessions and the logs come newest
+first; some lists take a search, `q` (`researcher.md`).
 
 - `limit` (query, optional): the most items to return, at most 10,000.
   Without it a list comes whole, up to 10,000 items (the admin's users and
@@ -103,8 +105,9 @@ users (`users`), studies (`studies`) and log (`entries`).
 - `next` (response): present when items are left: the id of the last item
   returned (coders: their coder id, a text; the others: a number).
 - `after` (query, optional): the `next` of the page before; the list
-  continues after that item. 400 if the item is no longer in the list:
-  start again.
+  continues after that item. If the item has gone since, the studies,
+  units, links, sessions and the deletion log continue past where it was;
+  design versions, devices and coders answer 400: start again.
 
 A script that wants everything reads until a response has no `next`:
 
