@@ -282,7 +282,8 @@ export function freshUntil(server: Server, researcher: Researcher): Date | null 
 /**
  * Checks a sensitive action (creating or revoking API keys, deleting
  * answers or coders' data, deleting a study, changing a study's team or who is an
- * admin, allowing AI access to a study's data):
+ * admin, allowing AI access to a study's data, letting API keys use more
+ * scopes in a study):
  * never with an API key (403 `not_with_api_key`), and only with a recent
  * login, with a second factor unless `AUTH_INSECURE_DISABLE_2FA` (403
  * `step_up_required`: the client logs in again with `?stepUp=1`). An

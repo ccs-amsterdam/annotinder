@@ -53,7 +53,8 @@ const WRITE_TOPICS: [prefix: string, topics: StudyTopic[]][] = [
   ["/presence", []],
   // Deploying: the design version becomes read only, links follow it, the first deploy fixes who codes
   ["/deployment", ["deployment", "design", "links", "units", "coders", "study"]],
-  ["/users", ["study"]],
+  // The keys that reach the study are those of its team
+  ["/users", ["study", "keys"]],
   ["/design", ["design"]],
   // Uploads and fields may make a new draft design version (its fields)
   ["/units", ["units", "design"]],
@@ -65,6 +66,8 @@ const WRITE_TOPICS: [prefix: string, topics: StudyTopic[]][] = [
   ["/sessions", ["coders", "results"]],
   ["/links", ["links"]],
   ["/annotations", ["results"]],
+  ["/key-settings", ["keys"]],
+  ["/keys", ["keys"]],
 ];
 
 /** The topics a write to `/study/:studyId<path>` changes. */

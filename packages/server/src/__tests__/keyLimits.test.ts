@@ -207,6 +207,18 @@ describe("a study's limit on keys", () => {
     expect(await events("study_key_scopes_changed")).toHaveLength(2);
   });
 
+  it("letting API keys do more needs a recent second factor; less does not", async () => {
+    const jane = await researcher(db, "jane@uni.nl");
+    const studyId = await createStudy(app, jane);
+    const stale = await researcher(db, "jane@uni.nl", { stale: true });
+    expect((await putKeySettings(stale, studyId, { keyScopes: ["studies:read"] })).status).toBe(200);
+    const more = await putKeySettings(stale, studyId, { keyScopes: ["studies:read", "results:read"] });
+    expect(more.status).toBe(403);
+    expect(await more.json()).toMatchObject({ code: "step_up_required" });
+    expect((await putKeySettings(jane, studyId, { keyScopes: ["studies:read", "results:read"] })).status).toBe(200);
+    expect(await events("study_key_scopes_changed")).toHaveLength(2);
+  });
+
   it("is set by the study's ADMINs, in a web session", async () => {
     const jane = await researcher(db, "jane@uni.nl");
     const studyId = await createStudy(app, jane);

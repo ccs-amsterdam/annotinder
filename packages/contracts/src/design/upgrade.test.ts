@@ -7,8 +7,7 @@ import { semanticIssues } from "./validation.js";
 import { designItems } from "./session.js";
 
 // Designs of format 1 (AnnoTinder 0.9) in format 2 (design/upgrade.ts):
-// `coderParam`, a crowd's `$session.coder`, and session names that became
-// built in.
+// `coderParam`, `$session.coder`, and session names that became built in.
 
 const confirm = (name: string, question: string) => ({
   type: "question",
@@ -38,12 +37,18 @@ describe("format 1 designs", () => {
     expect(upgradeDesign(crowd, DESIGN_FORMAT_VERSION)).toBe(crowd);
   });
 
-  it("keep $session.coder of expert coders: it was their id then too", () => {
+  it("make expert coders' $session.coder their name: the id the researcher gave them then", () => {
     const experts = {
       session: { invite: { mode: "coders", link: "per_coder" } },
-      items: [confirm("q", "$session.coder")],
+      items: [confirm("q", "Hi $session.coder, $session.coder_x")],
     };
-    expect(upgradeDesign(experts, 1)).toEqual(experts);
+    expect(upgradeDesign(experts, 1)).toEqual({
+      ...experts,
+      items: [confirm("q", "Hi $session.coder_name, $session.coder_x")],
+    });
+    // Without an invitation nobody knows who coded: it stays
+    const open = { items: [confirm("q", "$session.coder")] };
+    expect(upgradeDesign(open, 1)).toEqual(open);
   });
 
   it("rename URL parameters and experiments with names now built in, keeping their key in links", () => {

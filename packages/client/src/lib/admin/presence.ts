@@ -6,10 +6,14 @@ import { useOnActivity } from "../hooks/useReportActivity";
 // Presence (docs/client.md §7): who else is at work in the study, and on
 // which page. The study's event stream tells (`presence` events, kept here
 // per study by useStudyEvents); this researcher's own heartbeat goes on their
-// input, like the activity report, and ends when they leave.
+// input, like the activity report, and ends when they leave. Per browser tab:
+// closing one tab leaves the user present in another.
 
 /** A heartbeat at most this often while the user is at work (the server forgets them 90 s after the last). */
 export const PRESENCE_EVERY_MS = 45_000;
+
+/** This browser tab (this page load), as the server tells tabs apart. */
+const TAB = Math.random().toString(36).slice(2, 12);
 
 const NOBODY: Present[] = [];
 const present = new Map<number, Present[]>();
@@ -42,10 +46,10 @@ export function useStudyPresence(studyId: number | undefined): Present[] {
  */
 export function usePresenceHeartbeat(client: ResearcherApi, page: StudyPage): void {
   // Failures change nothing here (an ended session is the API client's to report)
-  const report = useCallback(() => void client.reportPresence(page).catch(() => {}), [client, page]);
+  const report = useCallback(() => void client.reportPresence(TAB, page).catch(() => {}), [client, page]);
   useOnActivity(report, PRESENCE_EVERY_MS, true);
   useEffect(() => {
-    const leave = () => void client.leavePresence().catch(() => {});
+    const leave = () => void client.leavePresence(TAB).catch(() => {});
     window.addEventListener("pagehide", leave);
     return () => {
       window.removeEventListener("pagehide", leave);

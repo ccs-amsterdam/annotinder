@@ -13,6 +13,7 @@ import { IdSchema } from "./common.js";
  * - `deployment`: what is deployed, live or paused
  * - `results`: answers, coder sessions and their progress
  * - `history`: the study's history (who changed what)
+ * - `keys`: the keys that reach the study, and its key settings (API keys' scopes, the AI policy)
  */
 export const STUDY_TOPICS = [
   "study",
@@ -23,6 +24,7 @@ export const STUDY_TOPICS = [
   "deployment",
   "results",
   "history",
+  "keys",
 ] as const;
 export const StudyTopicSchema = z.enum(STUDY_TOPICS);
 export type StudyTopic = z.infer<typeof StudyTopicSchema>;
@@ -46,9 +48,16 @@ export const STUDY_PAGE_IDS = [
 export const StudyPageSchema = z.enum(STUDY_PAGE_IDS);
 export type StudyPage = z.infer<typeof StudyPageSchema>;
 
-/** `POST /study/:studyId/presence`: the researcher is at work on this page of the study. */
-export const PresenceWriteSchema = z.object({ page: StudyPageSchema });
+/** A browser tab, by an id it makes up: presence is per tab (a user with two tabs leaves with the last). */
+const PresenceTabSchema = z.string().min(1).max(64);
+
+/** `POST /study/:studyId/presence`: the researcher is at work on this page of the study, in this tab. */
+export const PresenceWriteSchema = z.object({ tab: PresenceTabSchema, page: StudyPageSchema });
 export type PresenceWrite = z.infer<typeof PresenceWriteSchema>;
+
+/** `DELETE /study/:studyId/presence`: this tab left the study's pages. */
+export const PresenceLeaveSchema = z.object({ tab: PresenceTabSchema });
+export type PresenceLeave = z.infer<typeof PresenceLeaveSchema>;
 
 /** Someone at work in the study: their user id, name (else email), page, and since when on that page. */
 export const PresentSchema = z.object({

@@ -26,3 +26,20 @@ export function deletionTarget(select: DeleteCoders, coderIds: readonly string[]
     participantIds: coders.flatMap((c) => (c?.participantId ? [c.participantId] : [])),
   };
 }
+
+/**
+ * The deletion of these sessions' coders, and of `experts` (expert coders
+ * without sessions). An expert coder goes by coder id: they leave the coder
+ * set too, with all their sessions. A crowd's coder goes by session id.
+ */
+export function sessionsTarget(
+  sessions: readonly { id: number; coder: string }[],
+  names: CoderNames,
+  experts: readonly string[] = [],
+): DeletionTarget {
+  const isExpert = (id: string) => names.get(id)?.kind === "expert";
+  const coders = [...new Set([...sessions.map((s) => s.coder).filter(isExpert), ...experts])];
+  const sessionIds = sessions.filter((s) => !isExpert(s.coder)).map((s) => s.id);
+  const select = { ...(coders.length ? { coders } : {}), ...(sessionIds.length ? { sessionIds } : {}) };
+  return deletionTarget(select, [...sessions.map((s) => s.coder), ...experts], names);
+}

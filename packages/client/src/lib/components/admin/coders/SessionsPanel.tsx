@@ -13,7 +13,7 @@ import {
 import { InfoTip } from "@/components/ui/info-tip";
 import { ResetAnswersDialog, type ResetScope } from "../ResetAnswersDialog";
 import { ConfirmDeleteDialog, DeleteByIdDialog, DeletionLog } from "./CoderDeletion";
-import { deletionTarget, type DeletionTarget } from "./deletionTarget";
+import { sessionsTarget, type DeletionTarget } from "./deletionTarget";
 import { coderName } from "./coderName";
 import { SessionsTable } from "./SessionsTable";
 import type { CoderNames } from "../../../admin/coderNames";
@@ -36,14 +36,7 @@ export function SessionsPanel({ client }: { client: ResearcherApi }) {
   const [deleting, setDeleting] = useState<DeletionTarget | null>(null);
   const [byId, setById] = useState(false);
   const [resetting, setResetting] = useState<ResetScope | null>(null);
-  const deleteSessions = (sessions: CoderProgress[]) =>
-    setDeleting(
-      deletionTarget(
-        { sessionIds: sessions.map((c) => c.id) },
-        sessions.map((c) => c.coder),
-        names,
-      ),
-    );
+  const deleteSessions = (sessions: CoderProgress[]) => setDeleting(sessionsTarget(sessions, names));
   const deleteCoder = (c: CoderProgress) => deleteSessions([c]);
 
   return (

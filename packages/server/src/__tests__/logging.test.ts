@@ -10,7 +10,7 @@ import { z } from "zod";
 import type { Db } from "../db/index.js";
 import { createServer } from "../app.js";
 import { createApiKey, ensureUser } from "../shared/accounts.js";
-import { KEY_USAGE_WRITE_EVERY_MS } from "../shared/keyUsage.js";
+import { KEY_USAGE_WRITE_EVERY_MS, KeyUsage } from "../shared/keyUsage.js";
 import { DEFAULT_RETENTION, deleteOldLogs } from "../shared/retention.js";
 import { DEFAULT_LOGIN_LIMITS, sweepExpiredSessions } from "../shared/sessions.js";
 import { exportStudy } from "../shared/studyExport.js";
@@ -139,6 +139,19 @@ describe("retention", () => {
     await vi.waitFor(async () => expect(await counts()).toEqual({ security: 0, admin: 0, usage: 2 }));
     stop();
   });
+
+  it("runs every step of the sweep, also after one fails", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const done: string[] = [];
+    const stop = sweepExpiredSessions(db, DEFAULT_LOGIN_LIMITS, () => {}, 10, [
+      () => Promise.reject(new Error("failed")),
+      async () => done.push("next"),
+    ]);
+    await vi.waitFor(() => expect(done.length).toBeGreaterThan(0));
+    stop();
+    expect(logged).toHaveBeenCalledWith("The hourly sweep failed", new Error("failed"));
+    logged.mockRestore();
+  });
 });
 
 describe("a key's activity per day", () => {
@@ -147,6 +160,23 @@ describe("a key's activity per day", () => {
       db,
       "SELECT requests, writes, last_address AS address FROM api_key_usage ORDER BY day",
     );
+
+  it("keeps the counts when writing them fails, without failing the request", async () => {
+    const usage = new KeyUsage(db);
+    const { id } = await apiKey("jane@uni.nl");
+    const execute = vi.spyOn(db, "execute").mockRejectedValueOnce(new Error("database down"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    await usage.record(id, { write: true, address: "145.1.2.3" });
+    expect(logged).toHaveBeenCalledTimes(1);
+    execute.mockRestore();
+    logged.mockRestore();
+    await usage.record(id, { write: false, address: null });
+    // Only the listed keys are written
+    await usage.flush([id + 1]);
+    expect(await usageRows()).toEqual([]);
+    await usage.flush([id]);
+    expect(await usageRows()).toEqual([{ requests: 2, writes: 1, address: "145.1.2.3" }]);
+  });
 
   it("is counted in memory and written with last_used at most once a minute per key", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date() });

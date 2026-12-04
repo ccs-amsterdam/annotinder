@@ -8,14 +8,16 @@ import { apiKeyUsage } from "../db/schema/index.js";
 // requests it made, how many of them wrote (not GET), and the client
 // address it last came from. Counted in memory and written, with the key's
 // `last_used`, at most once a minute per key: a busy key costs no write per
-// request. What is still in memory is written before the counts are read,
-// at the hourly sweep and at shutdown. Requests through MCP count once per
+// request. What is still in memory is written before the counts are read
+// (only the listed keys'), at the hourly sweep and at shutdown. A write
+// that fails keeps its counts in memory for the next one. Requests through MCP count once per
 // MCP call (mcp/index.ts), not per request it makes inside the server.
 
 /** A key's counts are written once its last write is this old. */
 export const KEY_USAGE_WRITE_EVERY_MS = 60_000;
 
 interface Counts {
+  keyId: number;
   day: string;
   requests: number;
   writes: number;
@@ -27,49 +29,76 @@ interface Counts {
 export const utcDay = (at: Date) => at.toISOString().slice(0, 10);
 
 export class KeyUsage {
-  private counts = new Map<number, Counts>();
-  /** When each key's counts were last written (ms). */
+  /** The counts not written yet, per key and day (`<keyId> <day>`). */
+  private counts = new Map<string, Counts>();
+  /** When each key's counts were last written (ms); forgotten once that is a minute ago (`flush`). */
   private written = new Map<number, number>();
 
   constructor(private db: Db) {}
 
-  /** Counts a request of a key; writes its counts when they were last written a minute ago or more. */
+  /**
+   * Counts a request of a key; writes its counts when they were last
+   * written a minute ago or more. A write that fails is logged, not the
+   * request's error: its counts stay in memory for the next write.
+   */
   async record(keyId: number, request: { write: boolean; address: string | null }): Promise<void> {
     const now = new Date();
     const day = utcDay(now);
-    // A new day: the day before is written first
-    if (this.counts.get(keyId)?.day !== day) await this.write(keyId);
-    const counts = this.counts.get(keyId) ?? { day, requests: 0, writes: 0, address: null, lastUsed: now };
+    const at = `${keyId} ${day}`;
+    const counts = this.counts.get(at) ?? { keyId, day, requests: 0, writes: 0, address: null, lastUsed: now };
     counts.requests += 1;
     if (request.write) counts.writes += 1;
     counts.address = request.address ?? counts.address;
     counts.lastUsed = now;
-    this.counts.set(keyId, counts);
-    if (now.getTime() - (this.written.get(keyId) ?? 0) >= KEY_USAGE_WRITE_EVERY_MS) await this.write(keyId);
+    this.counts.set(at, counts);
+    if (now.getTime() - (this.written.get(keyId) ?? 0) < KEY_USAGE_WRITE_EVERY_MS) return;
+    await this.writeKeys([keyId]).catch((error: unknown) => console.error("Writing a key's activity failed", error));
   }
 
-  /** Writes every key's counts that are still in memory. */
-  async flush(): Promise<void> {
-    for (const keyId of [...this.counts.keys()]) await this.write(keyId);
+  /** Writes the counts still in memory: of these keys, or of every key. */
+  async flush(keyIds?: number[]): Promise<void> {
+    await this.writeKeys(keyIds ?? [...this.counts.values()].map((c) => c.keyId));
+    const old = Date.now() - KEY_USAGE_WRITE_EVERY_MS;
+    for (const [keyId, at] of this.written) if (at <= old) this.written.delete(keyId);
   }
 
-  private async write(keyId: number): Promise<void> {
-    const counts = this.counts.get(keyId);
-    if (!counts) return;
-    this.counts.delete(keyId);
-    this.written.set(keyId, Date.now());
-    // A key deleted meanwhile (with its account) has nothing to add to
-    await this.db.execute(sql`
-      WITH used AS (
-        UPDATE api_keys SET last_used = GREATEST(last_used, ${counts.lastUsed.toISOString()}::timestamptz)
-        WHERE id = ${keyId} RETURNING id
-      )
-      INSERT INTO api_key_usage (key_id, day, requests, writes, last_address)
-      SELECT id, ${counts.day}::date, ${counts.requests}, ${counts.writes}, ${counts.address} FROM used
-      ON CONFLICT (key_id, day) DO UPDATE SET
-        requests = api_key_usage.requests + excluded.requests,
-        writes = api_key_usage.writes + excluded.writes,
-        last_address = COALESCE(excluded.last_address, api_key_usage.last_address)`);
+  private async writeKeys(keyIds: number[]): Promise<void> {
+    const wanted = new Set(keyIds);
+    for (const [at, counts] of [...this.counts]) if (wanted.has(counts.keyId)) await this.write(at, counts);
+  }
+
+  private async write(at: string, counts: Counts): Promise<void> {
+    this.counts.delete(at);
+    this.written.set(counts.keyId, Date.now());
+    try {
+      // A key deleted meanwhile (with its account) has nothing to add to
+      await this.db.execute(sql`
+        WITH used AS (
+          UPDATE api_keys SET last_used = GREATEST(last_used, ${counts.lastUsed.toISOString()}::timestamptz)
+          WHERE id = ${counts.keyId} RETURNING id
+        )
+        INSERT INTO api_key_usage (key_id, day, requests, writes, last_address)
+        SELECT id, ${counts.day}::date, ${counts.requests}, ${counts.writes}, ${counts.address} FROM used
+        ON CONFLICT (key_id, day) DO UPDATE SET
+          requests = api_key_usage.requests + excluded.requests,
+          writes = api_key_usage.writes + excluded.writes,
+          last_address = COALESCE(excluded.last_address, api_key_usage.last_address)`);
+    } catch (error) {
+      this.putBack(at, counts);
+      throw error;
+    }
+  }
+
+  /** Counts whose write failed: back in memory, with what was counted meanwhile. */
+  private putBack(at: string, failed: Counts): void {
+    const since = this.counts.get(at);
+    if (!since) {
+      this.counts.set(at, failed);
+      return;
+    }
+    since.requests += failed.requests;
+    since.writes += failed.writes;
+    since.address ??= failed.address;
   }
 }
 

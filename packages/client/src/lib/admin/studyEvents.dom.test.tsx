@@ -67,6 +67,10 @@ describe("useStudyEvents", () => {
       ["admin", "studies"],
       ["admin", "study", 7, "users"],
     ]);
+    // Another ADMIN changed the key settings
+    first.send('event: changed\ndata: {"type":"changed","what":["keys"]}\n\n');
+    await waitFor(() => expect(keys()).toContainEqual(["admin", "study", 7, "key-settings"]));
+    expect(keys()).toContainEqual(["admin", "study", 7, "keys"]);
   });
 
   it("keeps who else is present, until the study's pages go", async () => {
