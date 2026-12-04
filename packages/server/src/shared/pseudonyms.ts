@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { CODER_ID_ALPHABET, CODER_ID_LENGTH } from "@annotinder/contracts";
 
 // Coders' random ids and pseudonyms (docs/coder-identity.md §2). An id is
@@ -26,15 +27,9 @@ export const ANIMALS: readonly string[] = (
 /** How many pseudonyms there are without a number. */
 const COMBINATIONS = ADJECTIVES.length * COLOURS.length * ANIMALS.length;
 
-/** A random whole number from 0 up to `n`. */
-function randomBelow(n: number): number {
-  return crypto.getRandomValues(new Uint32Array(1))[0]! % n;
-}
-
-/** A random coder id: `CODER_ID_LENGTH` characters of `CODER_ID_ALPHABET` (32 of them, so a byte's last 5 bits). */
+/** A random coder id: `CODER_ID_LENGTH` characters of `CODER_ID_ALPHABET`. */
 export function randomCoderId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(CODER_ID_LENGTH));
-  return [...bytes].map((b) => CODER_ID_ALPHABET[b % CODER_ID_ALPHABET.length]).join("");
+  return Array.from({ length: CODER_ID_LENGTH }, () => CODER_ID_ALPHABET[randomInt(CODER_ID_ALPHABET.length)]).join("");
 }
 
 /** `n` random coder ids, none twice. */
@@ -63,6 +58,6 @@ export const PLAIN_TRIES = 3;
  * each try.
  */
 export function randomPseudonym(taken = 0): string {
-  const name = pseudonymOf(randomBelow(COMBINATIONS));
-  return taken < PLAIN_TRIES ? name : `${name} ${2 + randomBelow(100 * 2 ** (taken - PLAIN_TRIES))}`;
+  const name = pseudonymOf(randomInt(COMBINATIONS));
+  return taken < PLAIN_TRIES ? name : `${name} ${2 + randomInt(100 * 2 ** (taken - PLAIN_TRIES))}`;
 }

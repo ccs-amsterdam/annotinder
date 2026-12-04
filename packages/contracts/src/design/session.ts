@@ -319,8 +319,12 @@ export function sessionNames(items: readonly unknown[]): string[] {
   return [...RESERVED_SESSION_NAMES, ...named.filter((n): n is string => typeof n === "string")];
 }
 
-/** A simple email address check. */
-export const isEmail = (value: string) => /^[^\s@;#]+@[^\s@;#]+\.[^\s@;#]+$/.test(value);
+/** A simple email address check: one `@`, a dot inside the domain, no spaces, `;` or `#`. */
+export function isEmail(value: string): boolean {
+  if (/[\s;#]/.test(value)) return false;
+  const [local, domain, ...rest] = value.split("@");
+  return rest.length === 0 && local!.length > 0 && domain !== undefined && domain.slice(1, -1).includes(".");
+}
 
 /** The most sessions a link takes: a crowd's limit. */
 export function linkMaxCoders(item: SessionItem | null | undefined): number | undefined {

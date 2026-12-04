@@ -286,6 +286,13 @@ export function seededShuffle<T>(array: T[], seed: number): T[] {
 /** The key the server and its tables use for a set: `column/set`. */
 export const setKey = (column: string, set: string) => `${column}/${set}`;
 
+/** A name's number at its end and what comes before it (`s12`: `s`, 12); null without one. */
+function trailingNumber(name: string): { prefix: string; number: number } | null {
+  let start = name.length;
+  while (start > 0 && name[start - 1]! >= "0" && name[start - 1]! <= "9") start--;
+  return start === name.length ? null : { prefix: name.slice(0, start), number: Number(name.slice(start)) };
+}
+
 /**
  * Adds new units to a column's sets, shuffled (seeded):
  * `distribute` spreads them over the existing sets, smallest first, so the
@@ -307,9 +314,9 @@ export function addToSets(sets: UnitSet[], unitIds: number[], mode: "distribute"
       : ids.length;
   const count = Math.max(1, Math.round(ids.length / average));
   // Names on from the highest `<prefix><n>` (default `s`)
-  const numbered = sets.map((s) => /^(.*?)(\d+)$/.exec(s.name)).filter((m): m is RegExpExecArray => m !== null);
-  const prefix = numbered[0]?.[1] ?? "s";
-  let n = Math.max(0, ...numbered.filter((m) => m[1] === prefix).map((m) => Number(m[2])));
+  const numbered = sets.map((s) => trailingNumber(s.name)).filter((m) => m !== null);
+  const prefix = numbered[0]?.prefix ?? "s";
+  let n = Math.max(0, ...numbered.filter((m) => m.prefix === prefix).map((m) => m.number));
   const names = new Set(sets.map((s) => s.name));
   const added: UnitSet[] = [];
   for (let i = 0; i < count; i++) {
