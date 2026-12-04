@@ -43,6 +43,19 @@ The APIs ([docs/api/](api/README.md)), all under `/api`:
   how many studies there are), or `<publicId>.preview` for a preview. No CORS: the session is an
   httpOnly cookie on the client's origin.
 - **Admin API** ([spec](api/admin.md)): `/admin/...`, server settings and accounts.
+- **MCP endpoint** ([spec](api/mcp.md)): `/mcp`, with OAuth at `/oauth/...`,
+  for AI assistants. Its tools call the researcher API inside the server
+  with the assistant's MCP key (`via: "mcp"`).
+
+**Keys in a study.** A key's scopes in a study are its own within the
+study's limit for its kind (`scopesInStudy` in `researcher/auth.ts`): for
+an API key the study's `key_scopes`, for an MCP key the study's **AI
+policy**. The policy is stored as it is set, `studies.ai_level` (`none`,
+`design`, `deploy`) and `studies.ai_data` (`results`, `units`), and
+`aiScopesOf` (contracts `aiPolicy.ts`) is the one place it becomes scopes
+(never `coders:details`). With `ai_level` `none` an MCP key doesn't see
+the study. Who allowed deploying and each kind of data, with the statement
+they confirmed, is in `study_ai_consents` (`security.md` "Keys").
 
 **The runtime** (`src/runtime/`) runs a deployed study. It resolves coder
 sessions, decides which units a coder gets next (following the coder

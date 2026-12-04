@@ -70,7 +70,7 @@ export function StudyPicker({
       </label>
       <label className="flex items-center gap-2">
         <input type="radio" checked={value !== null} onChange={() => onChange(value ?? [])} />
-        only these studies (it can't create studies)
+        only these studies (and ones it creates)
       </label>
       {value !== null && (
         <div className="ml-5 flex max-h-40 flex-col gap-0.5 overflow-y-auto">

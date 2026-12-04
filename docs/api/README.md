@@ -10,7 +10,7 @@ web app.
 | **researcher API** (`/study/...`, `/me`, `/auth/...`) | the researcher UI (`ResearcherApi`), scripts (R, Python), other systems (AmCAT) | studies, designs, units, links, deploying, results, the user's own account | `researcherEndpoints` | [researcher.md](researcher.md) |
 | **coder API** (`/d/<deploymentId>/...`) | the coding screen (`HttpCoderApi`, `StudyManager`) | the session, next units, saving answers | `coderEndpoints` | [coder.md](coder.md) |
 | **admin API** (`/admin/...`) | the server admin page (`ServerApi`) | roles, registration, plans and limits, blocking and deleting users, suspending studies | `adminEndpoints` | [admin.md](admin.md) |
-| **MCP endpoint** (`/mcp`, OAuth at `/oauth/...`) | AI assistants (Claude and others) | reading the researcher's studies (for now) | – | [mcp.md](mcp.md) |
+| **MCP endpoint** (`/api/mcp`, OAuth at `/api/oauth/...`) | AI assistants (Claude and others) | reading, creating and editing the researcher's studies (as drafts), deploying and pausing them, following coding (progress, answer counts, agreement) | – | [mcp.md](mcp.md) |
 
 The registries are in `packages/contracts/src/endpoints/`: one file per API,
 each entry `{ method, path, request, response }` with zod schemas. Server side:
@@ -31,9 +31,9 @@ contact, privacy statement and terms (null where not set), and the version.
 
 | API | How |
 |---|---|
-| researcher API | The session cookie from logging in (same origin, with `x-annotinder: 1`), or a personal API key (`authorization: Bearer <key>`, also cross-origin: CORS is allowed). Development servers (`AUTH_DEV_MODE=1`, localhost only) also accept `x-dev-role` / `x-dev-email`. See [researcher.md](researcher.md). |
+| researcher API | The session cookie from logging in (same origin, with `x-annotinder: 1`), or a personal API key (`authorization: Bearer <key>`, also cross-origin: CORS is allowed), made by hand or through OAuth (the R and Python packages: [researcher.md](researcher.md) "OAuth from R or Python"). An MCP key gets 403 `wrong_audience`. Development servers (`AUTH_DEV_MODE=1`, localhost only) also accept `x-dev-role` / `x-dev-email`. See [researcher.md](researcher.md). |
 | admin API | The session cookie of an admin whose login had a second factor. Not an API key: a key works as a researcher at most, also an admin's (403 `admin_required`). See [admin.md](admin.md). |
-| MCP endpoint | An API key (`authorization: Bearer <key>`), made by hand or through OAuth (the consent page). See [mcp.md](mcp.md). |
+| MCP endpoint | An MCP key (`authorization: Bearer <key>`), made only through OAuth (the consent page), working only on `/api/mcp`. An API key gets 401 `wrong_audience`. See [mcp.md](mcp.md). |
 | coder API | A device cookie the server sets (httpOnly, same origin), a session started from a link secret. No CORS. See [coder.md](coder.md#sessions-and-headers). |
 
 ## Stability
@@ -45,7 +45,12 @@ contact, privacy statement and terms (null where not set), and the version.
   `type`, a session's `outcome`, a warning's `code`, an agreement `metric`)
   as "something else", not as an error.
 - **Nothing is removed or renamed, and no field changes its meaning.** A
-  breaking change gets a new prefix (`/api/v2`), next to this one.
+  breaking change gets a new prefix (`/api/v2`), next to this one. Until
+  1.0 this has an exception: AnnoTinder runs only on pilot servers, and a
+  minor release may remove or rename fields without `/api/v2` (0.10.0 does,
+  e.g. a coder's `id` and `emails`, the 409 `coder_is_expert`, the deploy
+  code `assignment_invalid`, logout's 204 and the admin lists' shapes).
+  `CHANGELOG.md` lists each such change under "Breaking changes".
 - **Errors** have one shape, below.
 - **`PUT` replaces what is sent and keeps what is left out** (e.g.
   `PUT /study/:id` with only `name` keeps `archived`).

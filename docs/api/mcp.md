@@ -1,12 +1,9 @@
 # The MCP endpoint (AI assistants)
 
-Status: phases 1 to 3 of [#22](https://github.com/ccs-amsterdam/annotinder/issues/22):
-connecting, reading, creating and editing studies (as drafts), deploying,
-and following coding (progress, answer counts, agreement). An upload page
-for large files comes later.
-
 Researchers use AnnoTinder from Claude (web, desktop) or another assistant
-through a remote MCP server at `/api/mcp`. The assistant acts for one
+through a remote MCP server at `/api/mcp`: the assistant reads their
+studies, creates and edits them (as drafts), deploys and pauses them, and
+follows coding (progress, answer counts, agreement). The assistant acts for one
 researcher, in the studies they have a role in that its key reaches, with
 an **MCP key**: made on the consent page through OAuth, for the resource
 `<public URL>/api/mcp`, and working only here. API keys (made by hand, or
@@ -83,14 +80,12 @@ deploying. That the researcher agreed rests on the instructions:
 instructions say to show the researcher what happens and every warning,
 with what it means for coders, and to deploy only after they explicitly
 agree to that plan, never in the same turn as the dry run: a request to
-deploy made before they saw it ("deploy as is") doesn't count. (In a test
-with Claude, it took such a request as agreement and deployed right after
-the dry run.) The first deploy fixes who codes for good; the dry run says so.
+deploy made before they saw it ("deploy as is") doesn't count. The first deploy fixes who codes for good; the dry run says so.
 `deploy_study` leaves the reopen time and the message for returning
 coders as they are (study settings; an expert-coders study keeps the
 default of a day, where the web client's first deploy suggests "stays
 open"). The deploy history records the deploy as through MCP, with the
-MCP key's AI application.
+AI assistant the MCP key was made for.
 
 Resources: the design's JSON Schema (`annotinder://schema/design`), the
 help topics about designing (`annotinder://help/<topic>`) and the glossary

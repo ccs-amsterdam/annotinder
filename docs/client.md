@@ -13,6 +13,8 @@ How the web client (`packages/client`) works and why. Server side:
 | `/research`                        | The researcher UI: the studies                                                                                                                        |
 | `/research/studies/<id>/<page>`    | A study's page (`overview`, `design`, `units`, `deploy`, `links`, `results`, `settings`, `preview`); `design` takes `?version=<n>`                    |
 | `/research/admin`                  | The server admin page                                                                                                                                 |
+| `/research/sessions`               | Sessions and API keys (`account/SessionsPage.tsx`, §7)                                                                                               |
+| `/research/connect?request=<id>`   | The consent page for an OAuth client (`pages/ConnectPage.tsx`, §7)                                                                                   |
 | `/about`                           | About this server: who runs it, where it is hosted, contact, privacy statement, terms and version, as its operator set them (`pages/AboutPage.tsx`, `GET /api/info`); linked under the start page and the coder home |
 | `/code`                            | The coder home: studies on this device, and a logged-in coder's sessions on other devices (`pages/CodeHomePage.tsx`); those open with `?login=1` (`session/studies.ts`, `continueUrl`) |
 | `/code/<deployment>?link=<secret>` | Coding (`pages/CodePage.tsx`; `<deployment>` is the study's public id), plus the link's URL parameters; `?transfer=<token>` continues on another device; without either, this device's session. `?login=1`: the coder chose to code with their account; read once, then taken out of the URL, like `transfer` (`useLoginChoice`; the API then sends `x-use-login: 1`, `coder-identity.md` §5) |
@@ -787,6 +789,14 @@ three and "+n", with a tooltip "Anna Smith is active · Design, since
 10:42"; the editor's banner adds "Anna is also on the Design page". Wording:
 `admin/liveText.ts`.
 
+**Questions in the app's own dialog.** The client never uses the
+browser's `confirm()`, `alert()` or `prompt()`. `ConfirmProvider`
+(`components/ui/confirm-dialog.tsx`, around the routes in `App.tsx`) shows
+one `ConfirmDialog` at a time; a component asks with `useConfirm()`
+(`lib/hooks/useConfirm.ts`): `if (!(await confirm({ title, text,
+confirmLabel, destructive })) ) return;`. Closing the dialog cancels;
+`cancelLabel: null` makes it a message with one button.
+
 `ConfirmDeletionDialog.tsx` is the one dialog for deletions that can't be
 undone (a study, an account): it says what goes and asks to type its name or
 email address, which the request carries as `confirm` (`admin/confirmDeletion.ts`).
@@ -839,7 +849,27 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
 - **Accounts**: only researchers create studies; `account/ResearcherAccess.tsx`
   handles requests to become one. Admins get the server admin page
   (`server/ServerAdmin.tsx`, a tab per file in `server/`: warnings, users,
-  plans, registration, studies, log; `docs/accounts.md`).
+  plans, registration, studies, log; `docs/accounts.md`). The users,
+  studies and log are read a page at a time with a search box
+  (`useAdminList` in `server/shared.ts`: an infinite query per search,
+  `q` and `after`, keeping the items found before while a new search
+  loads; **Show more** reads the next page). **Add user** gives an email
+  address a role at its first login; no email is sent.
+- **The consent page** (`pages/ConnectPage.tsx`, `/research/connect?request=<id>`,
+  `docs/api/mcp.md`): an OAuth client (an AI assistant for an MCP key, the
+  R or Python package or another application for an API key) asks to work
+  in the researcher's studies. The page loads the request
+  (`getOAuthRequest`) and first asks for a login with a second factor when
+  sensitive actions don't work now (a step-up that comes back to this
+  page). `pages/ConnectClient.tsx` shows who the client is: its name (and
+  for a known client its logo and notice), who vouches for it ("Published
+  by" a metadata document's host, or "unverified (registered by itself)"),
+  where the browser goes back to, and for a client on the researcher's own
+  computer the notice to continue only when they started the login. The
+  researcher ticks the scopes (at most those asked for; `coders:details`
+  only for an API key that asked for it, unticked, with a warning), the
+  studies (all, or some) and the lifetime (30 or 90 days), and **Allow**s
+  or **Deny**s; either way the browser goes back to the client.
 - **From a file** (`ImportStudyDialog.tsx`): a study export (its manifest is
   read in the browser, then `POST /study/import`, with or without coders) or a
   design file (sent as a recipe, `docs/examples.md`). Export is in the study's
@@ -1126,7 +1156,14 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   that reaches the study with its activity of the last 7 days (counts only:
   where a key was used from is its owner's).
 - **Settings** (`StudySettingsPage` in `overview/StudyOverview.tsx`): the
-  team (`overview/TeamSettings.tsx`, at least one ADMIN) and
+  team (`overview/TeamSettings.tsx`, at least one ADMIN), **API and MCP
+  keys** (`overview/KeySettings.tsx`, ADMIN only: the scopes API keys may
+  use in the study at most; the AI policy as radio buttons for the level,
+  **No AI**, **AI can design and manage**, **AI can also deploy and
+  pause**, and checkboxes for **AI can read answers** and **AI can read
+  unit data**, with who allowed each and when; deploying and each kind of
+  data first show their statement to confirm, and widening asks for a
+  step-up; then the keys that reach the study with their activity) and
   `StudySettings.tsx`: rename, archive,
   when coders finish (the reopen time), panel return links, export, delete. Deleting (`studyList/DeleteStudyDialog.tsx`, also from the studies
   list) says what goes (design versions, units, coders and their answers,

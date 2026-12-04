@@ -26,7 +26,7 @@ import { noteChange, noteNoChange } from "../shared/studyChanges.js";
 
 // Keys in a study (docs/security.md "Keys"): the keys that reach it, and
 // what its ADMINs let keys do in it: the scopes API keys may use at most
-// (`key_scopes`), and the AI policy for MCP keys (AI applications): a level
+// (`key_scopes`), and the AI policy for MCP keys (AI assistants): a level
 // and data settings (contracts aiPolicy.ts, stored as `ai_level` and `ai_data`). A setting
 // that can affect coders or expose data (deploying, reading answers or unit
 // data) needs an ADMIN's statement (`AI_CONSENT_STATEMENTS`; who and when are
@@ -69,7 +69,7 @@ export function studyKeys(server: Server): Hono<Env> {
       recordedAddress(c, server.trustProxy),
     );
 
-  // The keys that reach this study (scripts, AI applications): who has them and what they allow
+  // The keys that reach this study (scripts, AI assistants): who has them and what they allow
   app.get("/study/:studyId/keys", requireStudyUser(server, "ADMIN"), async (c) =>
     c.json(await studyApiKeys(db, c.get("studyId"), server.keyUsage)),
   );

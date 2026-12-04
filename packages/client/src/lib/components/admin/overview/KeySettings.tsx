@@ -211,7 +211,7 @@ function StudyKeys({ client }: { client: ResearcherApi }) {
         Keys with access
         <InfoTip label="About keys">
           <p>
-            Scripts (R, Python) use API keys, AI applications MCP keys. A key acts as its owner, in the studies it
+            Scripts (R, Python) use API keys, AI assistants MCP keys. A key acts as its owner, in the studies it
             reaches, within its scopes and what this study allows. Its owner revokes it in their account menu (API
             keys); removing them from the study also takes its access here.
           </p>

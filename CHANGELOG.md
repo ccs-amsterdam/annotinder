@@ -27,14 +27,31 @@ from the About page (default: AnnoTinder's repository).
      default): users need that role.
 
    For a provider without `offline_access`, set `OIDC_SESSION_CHECK=false`.
-3. **`AUTH_STEP_UP_MAX_AGE`**: the 0.9.0 example set it to 600. Remove it
+3. **Check the proxy** (`docs/hosting.md`, "The HTTPS proxy"):
+   - it passes `/.well-known/oauth-*`, `/api/oauth/*` and `/api/mcp` to the
+     app (Caddy does). Cloudflare's Bot Fight Mode blocks them: AI
+     assistants and the R and Python packages can't connect;
+   - it doesn't buffer the live-updates stream (`/api/study/<id>/events`;
+     nginx: `proxy_buffering off`, or the `X-Accel-Buffering: no` the server
+     sends) and doesn't close it within a minute idle.
+4. **Check `ANNOTINDER_TRUST_PROXY`** and **update your privacy statement**:
+   the server now stores client IP addresses (in the security log, with
+   login sessions and with keys' activity per day). With a wrong
+   `ANNOTINDER_TRUST_PROXY` every record has the proxy's address.
+   `docs/legal/privacy-statement.md` has the text.
+5. **`.env.example` changed**: new optional settings, each with a default
+   (`AUTH_SESSION_IDLE`, `AUTH_SESSION_MAX`, `OIDC_SESSION_CHECK`,
+   `OIDC_SESSION_CHECK_INTERVAL`, `AUTH_STEP_UP_IDLE`,
+   `ANNOTINDER_SECURITY_LOG_DAYS`, `ANNOTINDER_ADMIN_LOG_DAYS`). The admin
+   log is no longer kept forever: by default entries go after 730 days, the
+   security log's after 365.
+6. **`AUTH_STEP_UP_MAX_AGE`**: the 0.9.0 example set it to 600. Remove it
    from `.env` for the new default (an hour), or keep it: an unset
    `AUTH_STEP_UP_IDLE` is then 600 too. An `AUTH_STEP_UP_IDLE` longer than
    `AUTH_STEP_UP_MAX_AGE` keeps the server from starting.
-4. **Tell researchers that logins are shorter**: a login now ends after 30
-   minutes without activity and 24 hours after it began (it was 14 days
-   after its last use), so everyone logs in again more often.
-5. **Coder ids of existing studies are personal data.** Coders keep their
+7. **Tell researchers that logins are shorter** (below, "Logins"): everyone
+   logs in again more often.
+8. **Coder ids of existing studies are personal data.** Coders keep their
    ids, so results from before and after the update match: an expert
    coder's id is their former name or email address, a crowd's coder's id
    their participant id. Such ids show wherever coder ids show: the
@@ -42,12 +59,17 @@ from the About page (default: AnnoTinder's repository).
    the details), the API, `$session.coder`, the MCP endpoint's
    `list_coders` and deploy issues. Coders made after the update get random
    ids (`docs/coder-identity.md` §2).
-6. **Tell researchers who use AI assistants**: an assistant set up with a
-   key made by hand connects again through OAuth (the MCP endpoint takes
-   only MCP keys now), and an assistant deploys a study only once one of
-   its admins allows that in the study's settings (AI policy).
+9. **Tell researchers about AI assistants**: after the update every study's
+   AI policy is **AI can design and manage**; AI deploying and AI reading
+   data (answers, unit data) are off until one of the study's admins turns
+   them on (the study's **Settings** → **API and MCP keys**).
 
 ### Breaking changes
+
+0.10 removes and renames some API fields (a coder's `id`, `emails`, the 409
+`coder_is_expert`, the deploy code `assignment_invalid`, logout's 204, the
+shapes of the admin's studies and log lists; all listed below) without an
+`/api/v2`: AnnoTinder is before 1.0 and runs only on pilot servers.
 
 Coders get random ids. A new coder's id (`coder`: the API, `$session.coder`,
 every file of the results) is 8 random characters, local to the study, e.g.
@@ -68,8 +90,12 @@ For those who run a server:
   (built in now) gets `_param` after its name (its key in links stays). A
   crowd's deletion log gets the deleted participant ids, and expert coders
   who signed in with their address where the study requires it have it
-  confirmed. Study exports from earlier releases are converted the same way
-  when imported.
+  confirmed. Study exports and design files from 0.9.0 are converted the
+  same way when imported; in an expert coders' design from 0.9.0,
+  `$session.coder` (the name the researcher gave) becomes
+  `$session.coder_name`.
+- **Roles**: email domains in roles are lowercase, and of two roles for the
+  same target (a domain or everyone, twice on a study) the oldest stays.
 - **Scripts that read the database directly**: `coders.id` is gone; `name`,
   `participant_id`, `pseudonym` and `email_verified_at` are new; a coder
   session always has a coder.
@@ -113,25 +139,27 @@ For API and script users:
   imported study comes paused without it. Coders by id and pseudonym,
   sets, progress, agreement and counts of closed answers need only
   `studies:read` (coders' sessions without their coder-level answers and
-  `$session` values, which need `results:read`). Existing keys get every scope
-  but `coders:details`, and no expiry.
+  `$session` values, which need `results:read`). Errors don't show what a
+  key may not see: a unit field's misfit value only with `units:read`,
+  another coder's name, address or participant id only with
+  `coders:details`. Existing keys get every scope but `coders:details`,
+  and no expiry.
 - **Access is managed in the web client only**: changing a study's users
   (`PUT /study/:id/users`, also READ and WRITE), listing one's keys (`GET
   /me/keys`) and asking to become a researcher answer an API key 403
   `not_with_api_key`.
-- **Keys have an audience.** An MCP key (made through OAuth for an AI
-  assistant, for the resource `<public URL>/api/mcp`) works only through
-  `/api/mcp`: 403 `wrong_audience` elsewhere. An API key works only on the
-  API: the MCP endpoint answers it 401 `wrong_audience`, so an assistant set up
-  with a key made by hand connects again through OAuth. Applications that
+- **Keys have an audience.** An API key works on the API. An MCP key (made
+  through OAuth for an AI assistant, for the resource `<public URL>/api/mcp`)
+  works only through `/api/mcp`: 403 `wrong_audience` elsewhere; the MCP
+  endpoint answers an API key 401 `wrong_audience`. Applications that
   connect through OAuth must name the resource (`resource`, RFC 8707; else
   `invalid_target`): `<public URL>/api` gets an API key (e.g. for an R
   package). Such an API key may get `coders:details` (with `results:read`),
   only when the application asks for it and the researcher ticks it on the
   consent page (unticked, with a warning; never asked for by default); an
   MCP key never can (`invalid_scope`). Each resource's metadata lists its
-  scopes. A key made through OAuth only loses scopes and studies: 403
-  `reconnect_required`.
+  scopes. A key made through OAuth can only lose scopes and studies when
+  edited: asking for more answers 403 `reconnect_required`.
 - **A key's scopes in a study are also the study's.** A study's ADMINs set
   which scopes API keys may use there, and its AI policy for MCP keys
   (`PUT /study/:id/key-settings`), so a key may get 403
@@ -149,6 +177,10 @@ For API and script users:
   of 204: where the browser goes to end the provider's session, or null.
 - **`GET /me`**: `twoFactor.setupUrl` is gone; use `accountUrl` (also in
   `GET /auth/options`).
+- **Admin lists**: `GET /admin/studies` and `GET /admin/log` answer
+  `{ studies, next? }` and `{ entries, next? }` instead of arrays, read in
+  pages with `q`, `limit` and `after`, as `GET /admin/users`
+  (`docs/api/admin.md`).
 
 For design files and results:
 
@@ -184,7 +216,7 @@ For design files and results:
   that first); the page says who vouches for the assistant, and you choose
   its studies (all, or some). Everything it asks for is ticked but creating
   studies; what it can do in a study is also limited by that study's AI
-  settings. It gets an MCP key you can narrow or revoke. It never sees
+  policy. It gets an MCP key you can narrow or revoke. It never sees
   coders' names, email addresses or participant ids: coders only by their
   coder id and pseudonym.
 - **The R and Python packages connect through OAuth** with client ids
@@ -192,42 +224,55 @@ For design files and results:
   only, sent back only to your own computer. The consent page shows the
   package's name and logo and asks you to continue only if you started
   the login yourself; any application on your computer gets that warning.
-- **Sessions and API keys**: a page (from the account menu) with the
-  browsers you are logged in on (which browser, when you logged in and were
-  last active), to end any of them or all others at once, and your API
-  keys, which were in a dialog before. Keys have scopes (what the key may
-  do), may be limited to some studies, have an expiry, and say which
-  assistant they were made for (MCP keys). **Edit** changes a key's scopes
-  and studies (an MCP key only loses them). Creating and
-  revoking keys needs a login with a second factor: without one, the page
-  says so and where to set one up, instead of sending you back to the login
-  provider again and again. A step-up login that didn't work says why. A
-  study's ADMINs see the keys that reach the study.
+- **Sessions and API keys**: a page (from the account menu) with
+  - the browsers you are logged in on (which browser, the address it
+    logged in from, when you logged in and were last active), to end any
+    of them or all others at once;
+  - your API and MCP keys, which were in a dialog before. Keys have scopes
+    (what the key may do), may be limited to some studies (a key limited
+    to studies also reaches the ones it creates), have an expiry, and say
+    which assistant they were made for (MCP keys). **Edit** changes a
+    key's scopes and studies (a key made through OAuth only loses them).
+    Each key shows how much it was used on each of the last 7 days
+    (requests, and how many changed something) and the address it was last
+    used from (`GET /me/keys`: `usage`, `lastAddress`);
+  - **Recent account activity**: your logins (browser, second factor,
+    address), keys made, changed and revoked, and sensitive actions of the
+    last 90 days, in plain words, so you notice what you didn't do (`GET
+    /me/activity`).
+
+  Creating and revoking keys needs a login with a second factor: without
+  one, the page says so and where to set one up, instead of sending you
+  back to the login provider again and again. A step-up login that didn't
+  work says why. A study's ADMINs see the keys that reach the study, with
+  their counts of use, not where they were used from.
 - **API and MCP keys in study settings** (ADMIN): which scopes API keys
   may use in the study at most, and the study's **AI policy** for AI
-  assistants: **No AI**, **AI can design and manage** (the default, also
-  for a study an assistant creates) or **AI can also deploy and pause**,
-  and on their own **AI can read answers** and **AI can read unit data**.
-  Coders' personal data is never for AI. Deploying and each kind of data
-  need an admin to confirm a statement and to log in with a second factor
-  recently; the page shows who allowed each and when, and the security log
-  records it. A study export doesn't take the AI policy along.
-- **How long you stay confirmed**: after logging in to confirm it's you,
-  the account menu shows how many minutes sensitive actions (keys, deleting
-  data, letting AI deploy or read data) still work without logging in
-  again.
+  assistants: **No AI** (assistants don't see the study), **AI can design
+  and manage** (the default, also for a study an assistant creates) or
+  **AI can also deploy and pause**, and on their own **AI can read
+  answers** and **AI can read unit data**. Coders' personal data is never
+  for AI. Deploying and each kind of data need an admin to confirm a
+  statement and to log in with a second factor recently, as does letting
+  API keys use more scopes; the page shows who allowed each and when, and
+  the security log records it. A study export doesn't take the AI policy
+  along.
+- **Logins**: a login ends after 30 minutes without activity and 24 hours
+  after it began, instead of 14 days after its last use. Typing, clicking
+  and changes count as activity; pages that refresh on their own don't.
+  When a login ends during work, the page stays and offers to log in
+  again; unsaved design edits are kept. Sensitive actions (API keys,
+  deleting data, admin changes, letting AI deploy or read data) work for
+  an hour after a login with a second factor, as long as at most 15
+  minutes passed since that login or the last sensitive action; the
+  account menu shows how many minutes are left. A step-up login always
+  asks the provider for a new login.
 - **Account settings**: the account menu shows your name (from the login
   provider) above your email address, and always links to the provider's
   account page (password, second factor, other devices). The admin's user
   list and a study's Team list show names too.
-- **Shorter logins**: a login ends after 30 minutes without activity and 24
-  hours after it began. Typing, clicking and changes count as activity;
-  pages that refresh on their own don't. When a login ends during work, the
-  page stays and offers to log in again; unsaved design edits are kept.
-  Sensitive actions (API keys, deleting data, admin changes) work for an
-  hour after a login with a second factor, as long as at most 15 minutes
-  passed since that login or the last sensitive action; a step-up login
-  always asks the provider for a new login.
+- **Questions in AnnoTinder's own dialogs**: confirming a deletion, a
+  revoke or another step opens a dialog in the app, not the browser's.
 - **Live updates**: a study's pages update by themselves when it changes
   elsewhere: a colleague in another browser, a script with an API key, an
   AI assistant, or coders answering (their progress, at most every 5
@@ -239,13 +284,19 @@ For design files and results:
   (`docs/api/researcher.md`).
 - **Who else is active**: the study's header shows who else is at work in
   the study and on which page ("Anna · Design"; the tooltip says since
-  when). Someone who stops typing and clicking for 90 seconds, or leaves,
-  is no longer shown.
+  when). Someone who stops typing and clicking for 90 seconds, or closes
+  their last tab of the study, is no longer shown.
 - **The design editor says when someone saved**: a colleague's newer save
   shows at the top of the editor right away. With unsaved changes: "Anna
   saved a newer version at 10:42. Your unsaved changes are kept; when you
   save you choose whose to keep." Without: "Updated with Anna's changes
   from 10:42". It also says who else is on the Design page.
+- **The study's history** on the Overview: who changed what, and how (the
+  web, an API key, an AI assistant): designs saved, units uploaded, coders
+  added or deleted, deploys, pauses, who has access, what keys may do, the
+  AI policy, and more; counts, never contents. Everyone with a role in the
+  study sees it (`GET /study/:id/history`; live updates send `history`),
+  and a study export takes it along without who did it.
 - **The deploy history** says who deployed each version, and how (the web,
   an API key, an AI assistant).
 - **Coders have names you can change** and a **pseudonym** ("fast blue
@@ -278,22 +329,6 @@ For design files and results:
   requires sign-in.
 - **Examples**: up-to-date texts; the list of examples shows one line each,
   and the chosen one with its description.
-- **Recent account activity** on the Sessions and API keys page: your
-  logins (browser, second factor, address), keys made, changed and revoked,
-  and sensitive actions of the last 90 days, in plain words, so you notice
-  what you didn't do (`GET /me/activity`). Each session also shows the
-  address it logged in from.
-- **Key activity**: each key shows how much it was used on each of the last
-  7 days (requests, and how many changed something) and the address it was
-  last used from (`GET /me/keys`: `usage`, `lastAddress`). A study's admins
-  see the counts of the keys that reach the study, not where they were used
-  from.
-- **The study's history** on the Overview: who changed what, and how (the
-  web, an API key, an AI assistant): designs saved, units uploaded, coders
-  added or deleted, deploys, pauses, who has access, the AI policy, and more;
-  counts, never contents. Everyone with a role in the study sees it (`GET
-  /study/:id/history`; live updates send `history`), and a study export takes
-  it along without who did it.
 
 ### For coders
 
@@ -304,28 +339,33 @@ For design files and results:
 
 ### For those who run a server
 
-- **One database migration** (`0002_release_0_10`), applied at start:
-  login sessions keep the provider's tokens (encrypted), the browser, the
-  client address, the last activity and the step-up, and users get a name;
-  coders get random ids, pseudonyms, names, participant ids and when their
-  email address was confirmed, and designs format 2 (converted as above);
-  API keys get scopes, an expiry, an audience, the assistant they were made
-  for and the studies they are limited to, with tables for OAuth clients and
-  requests; deploys record who deployed and how; studies get the scopes
-  keys may use there and an AI policy (`ai_level`, `ai_data`, `study_ai_consents`);
+- **One database migration** (`0002_release_0_10`), applied at start. A
+  0.9.0 database becomes:
+  - **API keys**: every scope but `coders:details` (`studies:read`,
+    `studies:create`, `studies:write`, `studies:deploy`, `units:read`,
+    `results:read`), the audience API, no expiry, no limit to studies;
+  - **studies**: API keys may use every scope there; the AI policy is
+    "AI can design and manage" (`ai_level` `design`, `ai_data` empty), so
+    AI deploying and reading data are off until an admin allows them;
+  - **coders and designs**: converted as under "Breaking changes" (coders
+    keep their ids and get names or participant ids and pseudonyms; crowd
+    sessions without a coder get one; designs become format 2);
+  - **roles**: email domains lowercase; of duplicate roles the oldest stays.
+
+  New in the schema: login sessions keep the provider's tokens
+  (encrypted), the browser, the client address, the last activity and the
+  step-up; users get a name; API keys get scopes, an expiry, an audience,
+  the client they were made for and the studies they are limited to, with
+  tables for OAuth clients and requests; deploys record who deployed and
+  how; studies get the scopes keys may use there and an AI policy
+  (`ai_level`, `ai_data`, and who allowed what in `study_ai_consents`);
   the study's history (`study_changes`), keys' activity per day
-  (`api_key_usage`) and client addresses in the security log; one role per
-  target (domains lowercase, of duplicate roles the oldest stays). Existing
-  keys keep all they could do, with `units:read` and `studies:create`, and
-  are API keys; existing studies let keys do all, with `units:read`, and
-  their AI policy is designing and managing: deploying and reading data by
-  AI are off until an admin allows them.
+  (`api_key_usage`) and client addresses in the security log.
 - **Logs are kept for a set time** (`docs/security.md` §7): the hourly
   sweep deletes the security log after `ANNOTINDER_SECURITY_LOG_DAYS`
   (default 365), the admin log after `ANNOTINDER_ADMIN_LOG_DAYS` (default
-  730; it was kept forever) and keys' activity after 90 days. A value that
-  isn't a positive number of days keeps the server from starting. On the
-  first start after the update, entries older than these go.
+  730) and keys' activity after 90 days. A value that isn't a positive
+  number of days keeps the server from starting.
 - **Client addresses are stored**: in the security log, with login sessions
   and as a key's last address per day, kept as long as those records, for
   the security of accounts. They come from `ANNOTINDER_TRUST_PROXY`, as
@@ -345,19 +385,20 @@ For design files and results:
   provider confirms it) and name are updated. When AnnoTinder's session
   ends, the token is revoked at the provider. Without `offline_access`:
   `OIDC_SESSION_CHECK=false` (a hardening warning says so). Changing
-  `ANNOTINDER_SECRET` now also logs researchers out. Sessions from before
-  the update log out at AnnoTinder only, aren't checked with the provider,
-  and show as "Unknown browser".
+  `ANNOTINDER_SECRET` now also logs researchers out. Sessions from 0.9.0
+  log out at AnnoTinder only, aren't checked with the provider, and show
+  as "Unknown browser".
 - **Logging out ends the login provider's session too** (OpenID Connect
   RP-Initiated Logout), when the provider publishes an
   `end_session_endpoint` (Keycloak does), so the next login asks again.
   This also logs the user out of other applications in that browser that
   share the provider's session.
-- **Login limits**: `AUTH_SESSION_IDLE` (default 1800) and
-  `AUTH_SESSION_MAX` (default 86400), in seconds; `AUTH_STEP_UP_MAX_AGE`
-  (default 3600, was 600) and the new `AUTH_STEP_UP_IDLE` (default 900, or
-  `AUTH_STEP_UP_MAX_AGE` if that is shorter). The session cookie is sent
-  once, at login. Coders sign in only with a confirmed address (unless
+- **Login limits** (the times under "For researchers", "Logins"):
+  `AUTH_SESSION_IDLE` (default 1800) and `AUTH_SESSION_MAX` (default
+  86400), in seconds; `AUTH_STEP_UP_MAX_AGE` (default 3600, was 600) and
+  the new `AUTH_STEP_UP_IDLE` (default 900, or `AUTH_STEP_UP_MAX_AGE` if
+  that is shorter). The session cookie is sent once, at login. Coders sign
+  in only with a confirmed address (unless
   `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION`).
 - **New endpoints** for the client: `POST /api/auth/activity` (the user is
   at work), and `GET /me/sessions`, `DELETE /me/sessions/:id` and `POST
@@ -383,11 +424,11 @@ For design files and results:
   releases are kept.
 - The smoke test also checks the OAuth metadata and that `/api/mcp` asks
   for a key.
-- **Server admin**: the Studies and Log pages read a page at a time and
-  have a search box, as the Users page (which now pages on too). In the
-  admin API, `GET /admin/studies` and `GET /admin/log` are lists
-  (`{ studies, next? }`, `{ entries, next? }`) with `q`, `limit` and
-  `after` (`docs/api/admin.md`); the open requests are the oldest 200.
+- **Server admin**: the Users, Studies and Log pages read a page at a time
+  and have a search box (the admin API: "Breaking changes"); the open
+  requests are the oldest 200. **Add user** (in 0.9.0: Invite) gives an
+  email address a role at its first login; no email is sent: tell them
+  yourself.
 
 ## 0.9.0 (2026-11-25)
 

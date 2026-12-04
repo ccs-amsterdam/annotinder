@@ -52,7 +52,7 @@ export const studies = pgTable(
       .default(sql.raw(`ARRAY[${STUDY_KEY_SCOPES.map((s) => `'${s}'`).join(", ")}]::text[]`)),
     /**
      * Its AI policy (contracts aiPolicy.ts), set by its ADMINs: what MCP keys
-     * (AI applications) may do in this study (contracts `aiScopesOf`). With
+     * (AI assistants) may do in this study (contracts `aiScopesOf`). With
      * level `none` MCP keys don't see it at all, and read no data.
      */
     aiLevel: text().$type<AiLevel>().notNull().default(AI_DEFAULT_POLICY.level),

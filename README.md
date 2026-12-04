@@ -8,6 +8,11 @@ with what each coder saw and how long they took.
 
 This repository holds the server, the web client and the shared API contract.
 
+Scripts use the researcher API with an API key, made by hand or through
+OAuth (the R and Python packages; [docs/api/researcher.md](docs/api/researcher.md)).
+AI assistants such as Claude connect to the MCP endpoint (`/api/mcp`) with
+an MCP key, made through OAuth ([docs/api/mcp.md](docs/api/mcp.md)).
+
 ## Getting started
 
 You need Node 22 or newer and pnpm (`corepack enable` gives you the version in

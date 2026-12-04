@@ -161,7 +161,7 @@ export interface ResearcherApi {
   /** A key's scopes and studies; giving an API key more is sensitive, an MCP key only loses them. */
   editApiKey(id: number, body: ApiKeyEdit): Promise<ApiKeyResponse>;
   revokeApiKey(id: number): Promise<ApiKeyResponse>;
-  /** The consent page: an AI application's authorization request (docs/api/mcp.md). */
+  /** The consent page: an OAuth client's authorization request: an AI assistant's or the R or Python package's (docs/api/mcp.md). */
   getOAuthRequest(id: string): Promise<OAuthRequestInfo>;
   /** Allows the application: it gets an MCP key with these scopes and studies. Sensitive. */
   approveOAuthRequest(id: string, body: OAuthApprove): Promise<OAuthRedirect>;
@@ -189,7 +189,7 @@ export interface ResearcherApi {
   deleteStudy(id: number, confirm: string): Promise<void>;
   getStudyUsers(id: number): Promise<StudyUserResponse[]>;
   putStudyUsers(id: number, users: StudyUser[]): Promise<void>;
-  /** ADMIN: the active keys that reach the study (scripts, AI applications). */
+  /** ADMIN: the active keys that reach the study (scripts, AI assistants). */
   listStudyKeys(id: number): Promise<StudyKey[]>;
   /** The study's history: who changed what, newest first; `before`: older than that entry. */
   getStudyHistory(query?: LogPageQuery): Promise<StudyHistory>;

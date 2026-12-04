@@ -87,7 +87,7 @@ describe("the API keys on the Sessions and API keys page", () => {
     expect(box("every study you have a role in, also new ones").checked).toBe(true);
     fireEvent.click(box("Read answers"));
     fireEvent.click(box("Edit studies"));
-    fireEvent.click(box("only these studies (it can't create studies)"));
+    fireEvent.click(box("only these studies (and ones it creates)"));
     fireEvent.click(await screen.findByLabelText("Main"));
     fireEvent.change(screen.getByLabelText("Label"), { target: { value: "laptop" } });
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "never" } });

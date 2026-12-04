@@ -163,7 +163,7 @@ export const researcherEndpoints = {
 
   /** The consent page (docs/api/mcp.md): an AI assistant's authorization request, 404 `request_expired` after 10 minutes. */
   getOAuthRequest: { method: "GET", path: "/oauth/requests/:id", request: z.void(), response: OAuthRequestInfoSchema },
-  /** Sensitive, as createApiKey: the AI application gets an MCP key with these scopes and studies, for this long. */
+  /** Sensitive, as createApiKey: the client gets a key (an AI assistant an MCP key) with these scopes and studies, for this long. */
   approveOAuthRequest: {
     method: "POST",
     path: "/oauth/requests/:id/approve",
