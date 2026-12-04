@@ -97,6 +97,16 @@ export const versionInfo = ({ meta, version, status }: Awaited<ReturnType<typeof
 export function registerTools(server: McpServer, api: ResearcherApi, scopes: ApiScope[]): void {
   if (!scopes.includes("studies:read")) return;
 
+  listStudiesTool(server, api);
+  getStudyOverviewTool(server, api);
+  listDesignVersionsTool(server, api);
+  getDesignTool(server, api);
+  getUnitsSummaryTool(server, api);
+  diffDraftVsLiveTool(server, api);
+  listCodersTool(server, api);
+}
+
+function listStudiesTool(server: McpServer, api: ResearcherApi): void {
   server.registerTool(
     "list_studies",
     {
@@ -127,7 +137,9 @@ export function registerTools(server: McpServer, api: ResearcherApi, scopes: Api
       }
     },
   );
+}
 
+function getStudyOverviewTool(server: McpServer, api: ResearcherApi): void {
   server.registerTool(
     "get_study_overview",
     {
@@ -172,7 +184,9 @@ export function registerTools(server: McpServer, api: ResearcherApi, scopes: Api
       }
     },
   );
+}
 
+function listDesignVersionsTool(server: McpServer, api: ResearcherApi): void {
   server.registerTool(
     "list_design_versions",
     {
@@ -190,7 +204,9 @@ export function registerTools(server: McpServer, api: ResearcherApi, scopes: Api
       }
     },
   );
+}
 
+function getDesignTool(server: McpServer, api: ResearcherApi): void {
   server.registerTool(
     "get_design",
     {
@@ -232,7 +248,9 @@ export function registerTools(server: McpServer, api: ResearcherApi, scopes: Api
       }
     },
   );
+}
 
+function getUnitsSummaryTool(server: McpServer, api: ResearcherApi): void {
   server.registerTool(
     "get_units_summary",
     {
@@ -254,7 +272,9 @@ export function registerTools(server: McpServer, api: ResearcherApi, scopes: Api
       }
     },
   );
+}
 
+function diffDraftVsLiveTool(server: McpServer, api: ResearcherApi): void {
   server.registerTool(
     "diff_draft_vs_live",
     {
@@ -285,12 +305,10 @@ export function registerTools(server: McpServer, api: ResearcherApi, scopes: Api
       }
     },
   );
-
-  registerCoderTools(server, api);
 }
 
 /** The study's coders, by coder id and pseudonym (`listCoders` without details). */
-function registerCoderTools(server: McpServer, api: ResearcherApi): void {
+function listCodersTool(server: McpServer, api: ResearcherApi): void {
   server.registerTool(
     "list_coders",
     {

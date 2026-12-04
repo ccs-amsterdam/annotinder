@@ -3,7 +3,7 @@ import type { ExampleSummary, StudyResponse } from "@annotinder/contracts";
 import { ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ResearcherApiError, type ResearcherApi } from "../../api/httpResearcherApi";
+import { errorText, type ResearcherApi } from "../../api/httpResearcherApi";
 import { useCreateStudyFromExampleMutation, useExamplesQuery } from "../../admin/queries";
 
 /**
@@ -85,11 +85,7 @@ export function ExamplesDialog({
               placeholder="Choose an example first"
             />
           </label>
-          {create.isError && (
-            <p className="text-xs text-destructive">
-              {create.error instanceof ResearcherApiError ? create.error.reason : create.error.message}
-            </p>
-          )}
+          {create.isError && <p className="text-xs text-destructive">{errorText(create.error)}</p>}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={onClose} disabled={create.isPending}>
               Cancel

@@ -3,6 +3,7 @@ import { LogoSmoke } from "@/components/Logo";
 import type { AuthOptions, LoginError, MeResponse } from "@annotinder/contracts";
 import {
   ResearcherApiError,
+  errorText,
   type HttpResearcherApi,
   type LoginUrlOptions,
   type ResearcherApi,
@@ -173,7 +174,7 @@ export function ResearcherGate({
           const options = await client.getAuthOptions().catch(() => null);
           if (!cancelled) setState({ status: "out", options });
         } else {
-          setState({ status: "error", message: err instanceof Error ? err.message : String(err) });
+          setState({ status: "error", message: errorText(err) });
         }
       });
     return () => {

@@ -73,9 +73,6 @@ export const resourceUrl = (base: string, audience: KeyAudience) => base + RESOU
 const audienceOf = (base: string, resource: string | undefined): KeyAudience | null =>
   KEY_AUDIENCES.find((audience) => resource === resourceUrl(base, audience)) ?? null;
 
-/** The audience of a key for a request's resource (one of this server's: checked when it was made). */
-const requestAudience = (resource: string): KeyAudience => (resource.endsWith(RESOURCE_PATHS.mcp) ? "mcp" : "api");
-
 /** A resource's protected resource metadata URL (RFC 9728, with the resource's path). */
 export const resourceMetadataUrl = (base: string, audience: KeyAudience) =>
   `${base}/.well-known/oauth-protected-resource${RESOURCE_PATHS[audience]}`;
@@ -273,266 +270,326 @@ export function oauthDiscovery(server: Server): Hono<Env> {
     });
   };
   app.get("/.well-known/oauth-authorization-server", serverMetadata);
-  // Some clients look for the OpenID name of the same document
+  // The MCP authorization spec has clients try OpenID Connect discovery too, so they find it here
   app.get("/.well-known/openid-configuration", serverMetadata);
   return app;
 }
 
 /** The OAuth endpoints and the consent page's API (under /api). */
 export function oauth(server: Server): Hono<Env> {
-  const { db } = server;
   const app = new Hono<Env>();
   // Clients call these from their own origins (no cookies)
   for (const path of ["/oauth/register", "/oauth/token"]) app.use(path, cors({ exposeHeaders: ["WWW-Authenticate"] }));
+  app.post("/oauth/register", (c) => registerClient(server, c));
+  app.get("/oauth/authorize", (c) => authorize(server, c));
+  app.get("/oauth/requests/:id", requireResearcher(server), (c) => showRequest(server, c));
+  app.post("/oauth/requests/:id/approve", requireResearcher(server), (c) => approveRequest(server, c));
+  app.post("/oauth/requests/:id/deny", requireResearcher(server), (c) => denyRequest(server, c));
+  app.post("/oauth/token", (c) => token(server, c));
+  return app;
+}
 
-  // Dynamic client registration (RFC 7591): public clients only.
-  app.post("/oauth/register", async (c) => {
-    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
-    if (!body) return oauthError(c, "invalid_client_metadata", "Expected a JSON body");
-    const redirectUris = Array.isArray(body.redirect_uris) ? body.redirect_uris : [];
-    if (redirectUris.length === 0 || redirectUris.length > 20 || !redirectUris.every(validRedirectUri))
-      return oauthError(
-        c,
-        "invalid_redirect_uri",
-        "redirect_uris: https, http on localhost, or an app's own scheme; no fragments",
-      );
-    if (body.token_endpoint_auth_method !== undefined && body.token_endpoint_auth_method !== "none")
-      return oauthError(
-        c,
-        "invalid_client_metadata",
-        "Only public clients (token_endpoint_auth_method none), with PKCE",
-      );
-    const name = clientName(body.client_name) ?? "An AI assistant";
-    const uri = clientUri(body.client_uri);
-    const clientId = `atclient_${randomBytes(16).toString("base64url")}`;
-    await db.insert(oauthClients).values({ clientId, kind: "registered", name, uri, redirectUris });
-    c.header("cache-control", "no-store");
-    return c.json(
-      {
-        client_id: clientId,
-        client_id_issued_at: Math.floor(Date.now() / 1000),
-        client_name: name,
-        ...(uri ? { client_uri: uri } : {}),
-        redirect_uris: redirectUris,
-        token_endpoint_auth_method: "none",
-        grant_types: ["authorization_code"],
-        response_types: ["code"],
-      },
-      201,
+/** Dynamic client registration (RFC 7591): public clients only. */
+async function registerClient(server: Server, c: Context<Env>) {
+  const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body) return oauthError(c, "invalid_client_metadata", "Expected a JSON body");
+  const redirectUris = Array.isArray(body.redirect_uris) ? body.redirect_uris : [];
+  if (redirectUris.length === 0 || redirectUris.length > 20 || !redirectUris.every(validRedirectUri))
+    return oauthError(
+      c,
+      "invalid_redirect_uri",
+      "redirect_uris: https, http on localhost, or an app's own scheme; no fragments",
     );
-  });
+  if (body.token_endpoint_auth_method !== undefined && body.token_endpoint_auth_method !== "none")
+    return oauthError(c, "invalid_client_metadata", "Only public clients (token_endpoint_auth_method none), with PKCE");
+  const name = clientName(body.client_name) ?? "An AI assistant";
+  const uri = clientUri(body.client_uri);
+  const clientId = `atclient_${randomBytes(16).toString("base64url")}`;
+  await server.db.insert(oauthClients).values({ clientId, kind: "registered", name, uri, redirectUris });
+  c.header("cache-control", "no-store");
+  return c.json(
+    {
+      client_id: clientId,
+      client_id_issued_at: Math.floor(Date.now() / 1000),
+      client_name: name,
+      ...(uri ? { client_uri: uri } : {}),
+      redirect_uris: redirectUris,
+      token_endpoint_auth_method: "none",
+      grant_types: ["authorization_code"],
+      response_types: ["code"],
+    },
+    201,
+  );
+}
 
-  // The authorization request: checked, kept, and the browser goes to the consent page.
-  app.get("/oauth/authorize", async (c) => {
-    const q = c.req.query();
-    const client = q.client_id ? await findClient(server, q.client_id) : null;
-    // Without a known client and an exact redirect URI, nothing may be sent back (no open redirects)
-    if (!client)
-      return c.text(
-        "Unknown client: its client_id is not registered here, and no metadata document could be read from it.",
-        400,
-      );
-    if (!q.redirect_uri || !redirectMatches(client.redirectUris, q.redirect_uri))
-      return c.text("This redirect_uri is not registered for the client.", 400);
-    const base = baseUrl(server, c);
-    const back = (error: string, description: string) =>
-      c.redirect(withParams(q.redirect_uri!, { error, error_description: description, state: q.state, iss: base }));
-    if (q.response_type !== "code") return back("unsupported_response_type", "Only response_type=code");
-    if (!q.code_challenge || q.code_challenge_method !== "S256" || !/^[A-Za-z0-9_-]{43}$/.test(q.code_challenge))
-      return back("invalid_request", "PKCE is required: code_challenge with code_challenge_method=S256");
-    // The resource decides where the key works (RFC 8707; required, as in the MCP spec)
-    const audience = audienceOf(base, q.resource);
-    if (!audience)
-      return back(
-        "invalid_target",
-        `resource: ${resourceUrl(base, "mcp")} (the MCP endpoint) or ${resourceUrl(base, "api")} (the API)`,
-      );
-    // Coders' personal data only when asked for, and only for the API
-    const requested = q.scope?.split(" ").filter(Boolean) ?? oauthDefaultScopes(audience);
-    const problem = oauthScopesProblem(audience, requested);
-    if (problem) return back("invalid_scope", problem);
-    const id = randomToken();
-    await db.insert(oauthRequests).values({
-      id,
+/** The authorization request: checked, kept, and the browser goes to the consent page. */
+async function authorize(server: Server, c: Context<Env>) {
+  const q = c.req.query();
+  const client = q.client_id ? await findClient(server, q.client_id) : null;
+  // Without a known client and an exact redirect URI, nothing may be sent back (no open redirects)
+  if (!client)
+    return c.text(
+      "Unknown client: its client_id is not registered here, and no metadata document could be read from it.",
+      400,
+    );
+  if (!q.redirect_uri || !redirectMatches(client.redirectUris, q.redirect_uri))
+    return c.text("This redirect_uri is not registered for the client.", 400);
+  const base = baseUrl(server, c);
+  const back = (error: string, description: string) =>
+    c.redirect(withParams(q.redirect_uri!, { error, error_description: description, state: q.state, iss: base }));
+  if (q.response_type !== "code") return back("unsupported_response_type", "Only response_type=code");
+  if (!q.code_challenge || q.code_challenge_method !== "S256" || !/^[A-Za-z0-9_-]{43}$/.test(q.code_challenge))
+    return back("invalid_request", "PKCE is required: code_challenge with code_challenge_method=S256");
+  // The resource decides where the key works (RFC 8707; required, as in the MCP spec)
+  const audience = audienceOf(base, q.resource);
+  if (!audience)
+    return back(
+      "invalid_target",
+      `resource: ${resourceUrl(base, "mcp")} (the MCP endpoint) or ${resourceUrl(base, "api")} (the API)`,
+    );
+  // Coders' personal data only when asked for, and only for the API
+  const requested = q.scope?.split(" ").filter(Boolean) ?? oauthDefaultScopes(audience);
+  const problem = oauthScopesProblem(audience, requested);
+  if (problem) return back("invalid_scope", problem);
+  const id = await saveRequest(server, {
+    clientId: client.clientId,
+    redirectUri: q.redirect_uri,
+    codeChallenge: q.code_challenge,
+    scopes: oauthScopesFor(audience).filter((s) => requested.includes(s)),
+    state: q.state ?? null,
+    resource: resourceUrl(base, audience),
+  });
+  return c.redirect(`/research/connect?request=${encodeURIComponent(id)}`);
+}
+
+type NewRequest = Pick<
+  typeof oauthRequests.$inferInsert,
+  "clientId" | "redirectUri" | "codeChallenge" | "scopes" | "state" | "resource"
+>;
+
+/** Keeps an authorization request for the consent page; its id. */
+async function saveRequest(server: Server, request: NewRequest): Promise<string> {
+  const { db } = server;
+  const id = randomToken();
+  await db.insert(oauthRequests).values({
+    id,
+    ...request,
+    expires: sql`now() + make_interval(secs => ${REQUEST_TTL_S})`,
+  });
+  // Requests that were never answered, and codes long used or expired
+  await db.delete(oauthRequests).where(lt(oauthRequests.expires, sql`now() - interval '1 day'`));
+  return id;
+}
+
+/** A request waiting for consent (not yet answered, not expired), with its client. */
+async function pendingRequest(server: Server, id: string) {
+  const [row] = await server.db
+    .select({ request: oauthRequests, client: oauthClients })
+    .from(oauthRequests)
+    .innerJoin(oauthClients, eq(oauthClients.clientId, oauthRequests.clientId))
+    .where(and(eq(oauthRequests.id, id), isNull(oauthRequests.userId), gt(oauthRequests.expires, sql`now()`)));
+  return row ?? null;
+}
+
+/** The audience of a kept request's key (its resource was checked to be one of this server's when it was made). */
+function requestAudience(base: string, resource: string): KeyAudience {
+  const audience = audienceOf(base, resource);
+  if (!audience) throw new HttpError(400, "This request is for a resource of another server");
+  return audience;
+}
+
+/**
+ * The consent page: what is asked, and by whom. Loading it renews the
+ * request's time (a step-up login on the way to it takes a while).
+ */
+async function showRequest(server: Server, c: Context<Env>) {
+  const found = await pendingRequest(server, c.req.param("id") ?? "");
+  if (!found) return c.json(EXPIRED, 404);
+  const { request, client } = found;
+  const [renewed] = await server.db
+    .update(oauthRequests)
+    .set({ expires: sql`now() + make_interval(secs => ${REQUEST_TTL_S})` })
+    .where(eq(oauthRequests.id, request.id))
+    .returning({ expires: oauthRequests.expires });
+  const info: OAuthRequestInfo = {
+    client: {
       clientId: client.clientId,
-      redirectUri: q.redirect_uri,
-      codeChallenge: q.code_challenge,
-      scopes: oauthScopesFor(audience).filter((s) => requested.includes(s)),
-      state: q.state ?? null,
-      resource: resourceUrl(base, audience),
-      expires: sql`now() + make_interval(secs => ${REQUEST_TTL_S})`,
-    });
-    // Requests that were never answered, and codes long used or expired
-    await db.delete(oauthRequests).where(lt(oauthRequests.expires, sql`now() - interval '1 day'`));
-    return c.redirect(`/research/connect?request=${encodeURIComponent(id)}`);
-  });
+      name: client.name,
+      // A home page the client states proves nothing; the host its metadata document is served from does
+      verifiedHost: client.kind === "metadata" ? new URL(client.clientId).host : null,
+      redirectHost: new URL(request.redirectUri).host || request.redirectUri,
+    },
+    audience: requestAudience(baseUrl(server, c), request.resource),
+    scopes: request.scopes,
+    expires: renewed?.expires ?? request.expires,
+  };
+  return c.json(info);
+}
 
-  /** A request waiting for consent (not yet answered, not expired), with its client. */
-  const pendingRequest = async (id: string) => {
-    const [row] = await db
-      .select({ request: oauthRequests, client: oauthClients })
+/** The researcher allows the request: it gets a code, and the browser goes back to the client with it. */
+async function approveRequest(server: Server, c: Context<Env>) {
+  const researcher = c.get("researcher");
+  // Allowing access is sensitive, as making a key by hand: never with an API key, and with a recent second factor
+  await checkSensitive(server, researcher);
+  const body = await parseJson(c, OAuthApproveSchema);
+  const found = await pendingRequest(server, c.req.param("id") ?? "");
+  if (!found) return c.json(EXPIRED, 404);
+  const { request } = found;
+  const base = baseUrl(server, c);
+  const problem = oauthScopesProblem(requestAudience(base, request.resource), body.scopes);
+  if (problem) throw new HttpError(400, problem);
+  // At most what the client asked for (which keeps coders:details with results:read)
+  const scopes = body.scopes.filter((s) => request.scopes.includes(s));
+  if (scopes.length === 0) throw new HttpError(400, "Allow at least one of the scopes the assistant asked for");
+  await checkKeyStudies(server, researcher, body.studies);
+  const code = CODE_PREFIX + randomToken();
+  // Answered once: the request now holds the code
+  const [approved] = await server.db
+    .update(oauthRequests)
+    .set({
+      userId: researcher.userId,
+      scopes,
+      lifetimeDays: body.lifetimeDays,
+      studyIds: body.studies?.length ? body.studies : null,
+      codeHash: sha256Hex(code),
+      codeExpires: sql`now() + make_interval(secs => ${CODE_TTL_S})`,
+    })
+    .where(and(eq(oauthRequests.id, request.id), isNull(oauthRequests.userId)))
+    .returning({ id: oauthRequests.id });
+  if (!approved) return c.json(EXPIRED, 404);
+  const redirect: OAuthRedirect = {
+    redirectTo: withParams(request.redirectUri, { code, state: request.state, iss: base }),
+  };
+  return c.json(redirect);
+}
+
+/** The researcher denies the request: it goes, and the browser goes back to the client with an error. */
+async function denyRequest(server: Server, c: Context<Env>) {
+  const found = await pendingRequest(server, c.req.param("id") ?? "");
+  if (!found) return c.json(EXPIRED, 404);
+  const { request } = found;
+  await server.db.delete(oauthRequests).where(eq(oauthRequests.id, request.id));
+  const redirect: OAuthRedirect = {
+    redirectTo: withParams(request.redirectUri, {
+      error: "access_denied",
+      error_description: "The researcher did not allow access",
+      state: request.state,
+      iss: baseUrl(server, c),
+    }),
+  };
+  return c.json(redirect);
+}
+
+/** What a token request holds to exchange a code. */
+interface TokenRequest {
+  code: string;
+  verifier: string;
+  clientId: string;
+  redirectUri: string;
+  /** The resource, if the client names it here too. */
+  resource: string | undefined;
+}
+
+/** A token request's fields, or an OAuth error response. */
+function readTokenRequest(c: Context<Env>, f: Record<string, string>, base: string): TokenRequest | Response {
+  if (f.grant_type !== "authorization_code") return oauthError(c, "unsupported_grant_type", "Only authorization_code");
+  if (f.resource && !audienceOf(base, f.resource))
+    return oauthError(c, "invalid_target", `resource: ${resourceUrl(base, "mcp")} or ${resourceUrl(base, "api")}`);
+  const { code, code_verifier: verifier, client_id: clientId, redirect_uri: redirectUri } = f;
+  if (!code || !verifier || !clientId || !redirectUri)
+    return oauthError(c, "invalid_request", "code, code_verifier, client_id and redirect_uri are required");
+  if (!PKCE_VERIFIER.test(verifier))
+    return oauthError(c, "invalid_request", "code_verifier: 43 to 128 of the characters A-Z, a-z, 0-9, -._~");
+  return { code, verifier, clientId, redirectUri, resource: f.resource || undefined };
+}
+
+/** The code (with the PKCE verifier) for a new key. */
+async function token(server: Server, c: Context<Env>) {
+  const base = baseUrl(server, c);
+  const tokenRequest = readTokenRequest(c, await formFields(c), base);
+  if (tokenRequest instanceof Response) return tokenRequest;
+  const result = await exchangeCode(server, base, tokenRequest);
+  if (!("key" in result)) return oauthError(c, result.code ?? "invalid_grant", result.error);
+
+  const { key, lifetimeS, userId } = result;
+  // The address the key went to: the application's
+  const address = recordedAddress(c, server.trustProxy);
+  const made = { keyId: key.id, label: key.label, scopes: key.scopes, studies: key.studies };
+  await securityLog(
+    server.db,
+    userId,
+    "api_key_created",
+    { ...made, expiresAt: key.expiresAt, audience: key.audience, via: "oauth", client: tokenRequest.clientId },
+    address,
+  );
+  c.header("cache-control", "no-store");
+  return c.json({
+    access_token: key.key,
+    token_type: "Bearer",
+    expires_in: lifetimeS,
+    scope: key.scopes.join(" "),
+  });
+}
+
+/**
+ * Exchanges a code for a new key. One transaction, holding the request's
+ * row: a code is spent by its first use, even a failed one, and a second use
+ * waits for the first and then revokes the key it made.
+ */
+function exchangeCode(server: Server, base: string, t: TokenRequest): Promise<TokenResult> {
+  return server.db.transaction(async (tx): Promise<TokenResult> => {
+    const [row] = await tx
+      .select({
+        request: oauthRequests,
+        clientName: oauthClients.name,
+        fresh: sql<boolean>`${oauthRequests.codeExpires} > now()`,
+      })
       .from(oauthRequests)
       .innerJoin(oauthClients, eq(oauthClients.clientId, oauthRequests.clientId))
-      .where(and(eq(oauthRequests.id, id), isNull(oauthRequests.userId), gt(oauthRequests.expires, sql`now()`)));
-    return row ?? null;
-  };
-
-  // The consent page: what is asked, and by whom. Loading it renews the request's time (a step-up
-  // login on the way to it takes a while)
-  app.get("/oauth/requests/:id", requireResearcher(server), async (c) => {
-    const found = await pendingRequest(c.req.param("id") ?? "");
-    if (!found) return c.json(EXPIRED, 404);
-    const { request, client } = found;
-    const [renewed] = await db
+      .where(eq(oauthRequests.codeHash, sha256Hex(t.code)))
+      .for("update", { of: oauthRequests });
+    if (!row) return { error: "Unknown code" };
+    const { request } = row;
+    if (request.usedAt) {
+      // A code coming back means someone else may have it: the key made from it goes
+      if (request.apiKeyId) await revokeApiKeyById(tx, request.apiKeyId);
+      return { error: "This code was already used" };
+    }
+    await tx
       .update(oauthRequests)
-      .set({ expires: sql`now() + make_interval(secs => ${REQUEST_TTL_S})` })
-      .where(eq(oauthRequests.id, request.id))
-      .returning({ expires: oauthRequests.expires });
-    const info: OAuthRequestInfo = {
-      client: {
-        clientId: client.clientId,
-        name: client.name,
-        // A home page the client states proves nothing; the host its metadata document is served from does
-        verifiedHost: client.kind === "metadata" ? new URL(client.clientId).host : null,
-        redirectHost: new URL(request.redirectUri).host || request.redirectUri,
-      },
-      audience: requestAudience(request.resource),
+      .set({ usedAt: sql`now()` })
+      .where(eq(oauthRequests.id, request.id));
+    const problem = codeProblem(row.fresh, request, t);
+    if (problem) return problem;
+    const audience = audienceOf(base, request.resource);
+    if (!audience) return { error: "This code is for a resource of another server", code: "invalid_target" };
+    const lifetimeS = request.lifetimeDays! * 24 * 60 * 60;
+    const key = await createApiKey(tx, request.userId!, {
+      label: row.clientName,
       scopes: request.scopes,
-      expires: renewed?.expires ?? request.expires,
-    };
-    return c.json(info);
-  });
-
-  app.post("/oauth/requests/:id/approve", requireResearcher(server), async (c) => {
-    const researcher = c.get("researcher");
-    // Allowing access is sensitive, as making a key by hand: never with an API key, and with a recent second factor
-    await checkSensitive(server, researcher);
-    const body = await parseJson(c, OAuthApproveSchema);
-    const found = await pendingRequest(c.req.param("id") ?? "");
-    if (!found) return c.json(EXPIRED, 404);
-    const { request } = found;
-    const problem = oauthScopesProblem(requestAudience(request.resource), body.scopes);
-    if (problem) throw new HttpError(400, problem);
-    // At most what the client asked for (which keeps coders:details with results:read)
-    const scopes = body.scopes.filter((s) => request.scopes.includes(s));
-    if (scopes.length === 0) throw new HttpError(400, "Allow at least one of the scopes the assistant asked for");
-    await checkKeyStudies(server, researcher, body.studies);
-    const code = CODE_PREFIX + randomToken();
-    // Answered once: the request now holds the code
-    const [approved] = await db
-      .update(oauthRequests)
-      .set({
-        userId: researcher.userId,
-        scopes,
-        lifetimeDays: body.lifetimeDays,
-        studyIds: body.studies?.length ? body.studies : null,
-        codeHash: sha256Hex(code),
-        codeExpires: sql`now() + make_interval(secs => ${CODE_TTL_S})`,
-      })
-      .where(and(eq(oauthRequests.id, request.id), isNull(oauthRequests.userId)))
-      .returning({ id: oauthRequests.id });
-    if (!approved) return c.json(EXPIRED, 404);
-    const redirect: OAuthRedirect = {
-      redirectTo: withParams(request.redirectUri, { code, state: request.state, iss: baseUrl(server, c) }),
-    };
-    return c.json(redirect);
-  });
-
-  app.post("/oauth/requests/:id/deny", requireResearcher(server), async (c) => {
-    const found = await pendingRequest(c.req.param("id") ?? "");
-    if (!found) return c.json(EXPIRED, 404);
-    const { request } = found;
-    await db.delete(oauthRequests).where(eq(oauthRequests.id, request.id));
-    const redirect: OAuthRedirect = {
-      redirectTo: withParams(request.redirectUri, {
-        error: "access_denied",
-        error_description: "The researcher did not allow access",
-        state: request.state,
-        iss: baseUrl(server, c),
-      }),
-    };
-    return c.json(redirect);
-  });
-
-  // The code (with the PKCE verifier) for a new API key
-  app.post("/oauth/token", async (c) => {
-    const f = await formFields(c);
-    const base = baseUrl(server, c);
-    if (f.grant_type !== "authorization_code")
-      return oauthError(c, "unsupported_grant_type", "Only authorization_code");
-    if (f.resource && !audienceOf(base, f.resource))
-      return oauthError(c, "invalid_target", `resource: ${resourceUrl(base, "mcp")} or ${resourceUrl(base, "api")}`);
-    const { code, code_verifier: verifier, client_id: clientId, redirect_uri: redirectUri } = f;
-    if (!code || !verifier || !clientId || !redirectUri)
-      return oauthError(c, "invalid_request", "code, code_verifier, client_id and redirect_uri are required");
-    if (!PKCE_VERIFIER.test(verifier))
-      return oauthError(c, "invalid_request", "code_verifier: 43 to 128 of the characters A-Z, a-z, 0-9, -._~");
-
-    // One transaction, holding the request's row: a code is spent by its first use, even a
-    // failed one, and a second use waits for the first and then revokes the key it made.
-    const result = await db.transaction(async (tx): Promise<TokenResult> => {
-      const [row] = await tx
-        .select({
-          request: oauthRequests,
-          clientName: oauthClients.name,
-          fresh: sql<boolean>`${oauthRequests.codeExpires} > now()`,
-        })
-        .from(oauthRequests)
-        .innerJoin(oauthClients, eq(oauthClients.clientId, oauthRequests.clientId))
-        .where(eq(oauthRequests.codeHash, sha256Hex(code)))
-        .for("update", { of: oauthRequests });
-      if (!row) return { error: "Unknown code" };
-      const { request } = row;
-      if (request.usedAt) {
-        // A code coming back means someone else may have it: the key made from it goes
-        if (request.apiKeyId) await revokeApiKeyById(tx, request.apiKeyId);
-        return { error: "This code was already used" };
-      }
-      await tx
-        .update(oauthRequests)
-        .set({ usedAt: sql`now()` })
-        .where(eq(oauthRequests.id, request.id));
-      if (!row.fresh) return { error: "This code has expired" };
-      if (request.clientId !== clientId) return { error: "This code is for another client" };
-      // The authorization request always has one (it is required there): the same one, exactly
-      if (redirectUri !== request.redirectUri) return { error: "redirect_uri does not match" };
-      if (challengeOf(verifier) !== request.codeChallenge) return { error: "code_verifier does not match" };
-      // A resource named here too must be the authorization request's
-      if (f.resource && f.resource !== request.resource)
-        return { error: "resource does not match the authorization request", code: "invalid_target" };
-      const lifetimeS = request.lifetimeDays! * 24 * 60 * 60;
-      const key = await createApiKey(tx, request.userId!, {
-        label: row.clientName,
-        scopes: request.scopes,
-        audience: requestAudience(request.resource),
-        studies: request.studyIds,
-        expiresAt: new Date(Date.now() + lifetimeS * 1000),
-        clientId: request.clientId,
-      });
-      await tx.update(oauthRequests).set({ apiKeyId: key.id }).where(eq(oauthRequests.id, request.id));
-      return { key, lifetimeS, userId: request.userId! };
+      audience,
+      studies: request.studyIds,
+      expiresAt: new Date(Date.now() + lifetimeS * 1000),
+      clientId: request.clientId,
     });
-    if (!("key" in result)) return oauthError(c, result.code ?? "invalid_grant", result.error);
-
-    const { key, lifetimeS, userId } = result;
-    // The address the key went to: the application's
-    const address = recordedAddress(c, server.trustProxy);
-    const made = { keyId: key.id, label: key.label, scopes: key.scopes, studies: key.studies };
-    await securityLog(
-      db,
-      userId,
-      "api_key_created",
-      { ...made, expiresAt: key.expiresAt, audience: key.audience, via: "oauth", client: clientId },
-      address,
-    );
-    c.header("cache-control", "no-store");
-    return c.json({
-      access_token: key.key,
-      token_type: "Bearer",
-      expires_in: lifetimeS,
-      scope: key.scopes.join(" "),
-    });
+    await tx.update(oauthRequests).set({ apiKeyId: key.id }).where(eq(oauthRequests.id, request.id));
+    return { key, lifetimeS, userId: request.userId! };
   });
+}
 
-  return app;
+/** Why an unused code may not be exchanged with this token request; null: it may. */
+function codeProblem(
+  fresh: boolean,
+  request: typeof oauthRequests.$inferSelect,
+  t: TokenRequest,
+): Extract<TokenResult, { error: string }> | null {
+  if (!fresh) return { error: "This code has expired" };
+  if (request.clientId !== t.clientId) return { error: "This code is for another client" };
+  // The authorization request always has one (it is required there): the same one, exactly
+  if (t.redirectUri !== request.redirectUri) return { error: "redirect_uri does not match" };
+  if (challengeOf(t.verifier) !== request.codeChallenge) return { error: "code_verifier does not match" };
+  // A resource named here too must be the authorization request's
+  if (t.resource && t.resource !== request.resource)
+    return { error: "resource does not match the authorization request", code: "invalid_target" };
+  return null;
 }

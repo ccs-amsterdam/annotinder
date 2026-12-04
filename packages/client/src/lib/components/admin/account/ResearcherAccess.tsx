@@ -3,7 +3,7 @@ import type { MeResponse } from "@annotinder/contracts";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { ServerApi } from "../../../api/serverApi";
-import { ResearcherApiError } from "../../../api/httpResearcherApi";
+import { errorText } from "../../../api/httpResearcherApi";
 import { formatWhen } from "../../../admin/format";
 import { HelpButton } from "../../../help/HelpButton";
 
@@ -69,9 +69,7 @@ export function ResearcherAccess({
               server
                 .requestResearcher(message)
                 .then(onMe)
-                .catch((err: unknown) =>
-                  setNotice({ ok: false, text: err instanceof ResearcherApiError ? err.reason : String(err) }),
-                )
+                .catch((err: unknown) => setNotice({ ok: false, text: errorText(err) }))
                 .finally(() => setBusy(false));
             }}
           >

@@ -115,6 +115,13 @@ async function unitIds(api: ResearcherApi, study: number): Promise<Map<string, n
 const fieldsOf = (fields: UnitField[]) => fields.map((f) => ({ name: f.name, type: f.type }));
 
 export function registerWriteTools(server: McpServer, api: ResearcherApi): void {
+  validateDesignTool(server, api);
+  saveDesignDraftTool(server, api);
+  addUnitsTool(server, api);
+  setSetsTool(server, api);
+}
+
+function validateDesignTool(server: McpServer, api: ResearcherApi): void {
   server.registerTool(
     "validate_design",
     {
@@ -133,7 +140,9 @@ export function registerWriteTools(server: McpServer, api: ResearcherApi): void 
       }
     },
   );
+}
 
+function saveDesignDraftTool(server: McpServer, api: ResearcherApi): void {
   server.registerTool(
     "save_design_draft",
     {
@@ -183,21 +192,23 @@ export function registerWriteTools(server: McpServer, api: ResearcherApi): void 
           ...check(input, coderKind),
         });
       } catch (err) {
-        // The route's message names who saved: not for an assistant
-        if (err instanceof ApiError && err.code === "design_conflict") {
-          const now = (err.body as { revision?: number } | undefined)?.revision;
-          return failure(
-            new ApiError(
-              409,
-              `The draft was saved by someone else since you read it${now ? ` (now revision ${now})` : ""}: call get_design, merge your changes into it, and save again`,
-            ),
-          );
-        }
-        return failure(err);
+        return failure(withoutWhoSaved(err));
       }
     },
   );
+}
 
+/** A design conflict without the route's message, which names who saved: not for an assistant. */
+function withoutWhoSaved(err: unknown): unknown {
+  if (!(err instanceof ApiError && err.code === "design_conflict")) return err;
+  const now = (err.body as { revision?: number } | undefined)?.revision;
+  return new ApiError(
+    409,
+    `The draft was saved by someone else since you read it${now ? ` (now revision ${now})` : ""}: call get_design, merge your changes into it, and save again`,
+  );
+}
+
+function addUnitsTool(server: McpServer, api: ResearcherApi): void {
   server.registerTool(
     "add_units",
     {
@@ -235,7 +246,9 @@ export function registerWriteTools(server: McpServer, api: ResearcherApi): void 
       }
     },
   );
+}
 
+function setSetsTool(server: McpServer, api: ResearcherApi): void {
   server.registerTool(
     "set_sets",
     {

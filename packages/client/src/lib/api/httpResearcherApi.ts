@@ -103,6 +103,10 @@ export class ResearcherApiError extends Error {
   }
 }
 
+/** An error as the user reads it: the server's message for a failed request. */
+export const errorText = (err: unknown): string =>
+  err instanceof ResearcherApiError ? err.reason : err instanceof Error ? err.message : String(err);
+
 export interface LoginUrlOptions {
   stepUp?: boolean;
   /** Log in at the provider again, whatever session the browser has there (after setting up a second factor). */

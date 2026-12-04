@@ -1,4 +1,4 @@
-import { ResearcherApiError } from "../api/httpResearcherApi";
+import { errorText } from "../api/httpResearcherApi";
 import {
   CODER_SET,
   addToSets,
@@ -198,7 +198,7 @@ export async function uploadUnits(
     return { uploaded, error: null };
   } catch (e) {
     // The server's own words where it gave them
-    return { uploaded, error: e instanceof ResearcherApiError ? e.reason : e instanceof Error ? e.message : String(e) };
+    return { uploaded, error: errorText(e) };
   }
 }
 
