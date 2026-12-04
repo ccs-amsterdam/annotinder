@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { IdSchema } from "./common.js";
 import { AccountRoleSchema, LimitsSchema } from "./account.js";
+import { ListQuerySchema } from "./paging.js";
 
 // The server admin's API (`/admin/...`, account role `admin`;
 // docs/accounts.md): registration, plans and limits, users (and inviting
@@ -55,6 +56,17 @@ export type DomainRuleWrite = z.infer<typeof DomainRuleWriteSchema>;
 
 export const DomainRuleSchema = DomainRuleWriteSchema.extend({ domain: z.string() });
 export type DomainRule = z.infer<typeof DomainRuleSchema>;
+
+/**
+ * The query of the admin's long lists (users, studies, the log): a page
+ * (`after`, `limit`: paging.ts) of the items that match `q` (left out or
+ * empty: all).
+ */
+export const AdminListQuerySchema = ListQuerySchema.extend({
+  /** Text to find, as written (`%` and `_` are ordinary characters), whatever its case. */
+  q: z.string().trim().max(200).optional(),
+});
+export type AdminListQuery = z.input<typeof AdminListQuerySchema>;
 
 /** A user as admins see them. */
 export const AdminUserSchema = z.object({
@@ -158,6 +170,7 @@ export type AdminStudyUpdate = z.infer<typeof AdminStudyUpdateSchema>;
 
 /** One admin action. */
 export const AdminLogEntrySchema = z.object({
+  id: IdSchema,
   at: z.coerce.date(),
   admin: z.string(),
   action: z.string(),

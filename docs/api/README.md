@@ -90,10 +90,11 @@ can be read in pages: `{ <items>: [...], next? }`, e.g.
 `GET /study/:studyId/units` → `{ units: [...] }`. These are the studies
 (`studies`), a study's design versions (`versions`), units (`units`), links
 (`links`), coders (`coders`) and devices (`devices`), and the admin API's
-users (`users`).
+users (`users`), studies (`studies`) and log (`entries`).
 
 - `limit` (query, optional): the most items to return, at most 10,000.
-  Without it a list comes whole, up to 10,000 items (the admin's users: 200).
+  Without it a list comes whole, up to 10,000 items (the admin's users and
+  studies: 200; its log: 100).
 - `next` (response): present when items are left: the id of the last item
   returned (coders: their coder id, a text; the others: a number).
 - `after` (query, optional): the `next` of the page before; the list

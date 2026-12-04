@@ -376,6 +376,11 @@ For design files and results:
   releases are kept.
 - The smoke test also checks the OAuth metadata and that `/api/mcp` asks
   for a key.
+- **Server admin**: the Studies and Log pages read a page at a time and
+  have a search box, as the Users page (which now pages on too). In the
+  admin API, `GET /admin/studies` and `GET /admin/log` are lists
+  (`{ studies, next? }`, `{ entries, next? }`) with `q`, `limit` and
+  `after` (`docs/api/admin.md`); the open requests are the oldest 200.
 
 ## 0.9.0 (2026-11-25)
 

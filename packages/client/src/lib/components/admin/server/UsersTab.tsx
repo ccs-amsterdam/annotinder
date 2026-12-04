@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import type { AccountRole, AdminUser, Limits, Plan } from "@annotinder/contracts";
 import { Ban, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,15 +15,24 @@ import {
 import type { ServerApi } from "../../../api/serverApi";
 import { useConfirm } from "../../../hooks/useConfirm";
 import { formatWhen } from "../../../admin/format";
-import { CROWD_SIGN_IN, CROWD_SIGN_IN_ABOUT, LIMITS, limitText, selectClass, usePlans, useInvalidate } from "./shared";
-import { Table, ErrorLine } from "./ui";
+import {
+  CROWD_SIGN_IN,
+  CROWD_SIGN_IN_ABOUT,
+  LIMITS,
+  limitText,
+  selectClass,
+  useAdminList,
+  usePlans,
+  useInvalidate,
+} from "./shared";
+import { Table, ErrorLine, MoreButton, SearchBox } from "./ui";
 import { DeleteAccountDialog } from "../account/DeleteAccountDialog";
 
 // The server admin's Users page: accounts, their roles and limits, and adding users.
 
 export function UsersTab({ server, migrating }: { server: ServerApi; migrating: boolean }) {
   const [q, setQ] = useState("");
-  const users = useQuery({ queryKey: ["admin", "server", "users", q], queryFn: () => server.listUsers(q) });
+  const users = useAdminList("users", q, "users", (query) => server.listUsers(query));
   const plans = usePlans(server);
   const invalidate = useInvalidate();
   const update = useMutation({
@@ -38,17 +47,12 @@ export function UsersTab({ server, migrating }: { server: ServerApi; migrating: 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Input
-          className="max-w-xs"
-          placeholder="Search by name or email"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
+        <SearchBox placeholder="Search by name or email" value={q} onChange={setQ} />
         <AddUser server={server} plans={plans.data ?? []} />
       </div>
       <ErrorLine error={update.error ?? withdraw.error} />
       <Table head={["User", "Role", "Plan", "Limits", "Studies", "Last login", ""]}>
-        {(users.data ?? []).map((u) => (
+        {users.items.map((u) => (
           <tr key={u.id} className={`border-b last:border-0 ${u.blockedAt ? "opacity-60" : ""}`}>
             <td className="p-2">
               {u.name ? (
@@ -125,6 +129,7 @@ export function UsersTab({ server, migrating }: { server: ServerApi; migrating: 
           </tr>
         ))}
       </Table>
+      <MoreButton list={users.list} />
       {deleting && (
         <DeleteAccountDialog
           whose="user"
