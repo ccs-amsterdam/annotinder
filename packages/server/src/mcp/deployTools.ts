@@ -64,7 +64,7 @@ const planReport = (plan: DeploymentPlan, live: boolean, version: number | null)
   next:
     plan.errors.length > 0
       ? "Fix the errors first; nothing was deployed."
-      : "Nothing was deployed yet. Show the researcher what happens and every warning, with what it means for coders, and call deploy_study again with confirm only after they explicitly agree.",
+      : "Nothing was deployed yet. Show the researcher what happens and every warning, with what it means for coders, and wait for their reply: call deploy_study again with confirm only after they explicitly agree to this plan. A request to deploy made before they saw it (also 'deploy as is') is not that agreement.",
 });
 
 export function registerDeployTools(server: McpServer, api: ResearcherApi): void {
@@ -73,7 +73,7 @@ export function registerDeployTools(server: McpServer, api: ResearcherApi): void
     {
       title: "Deploy a study",
       description:
-        "Makes the draft live for coders, in two calls. First without confirm: a dry run that deploys nothing and says what would happen (errors, warnings, unit changes, links, and on the first deploy who codes, fixed for good), with a confirm token. Show the researcher all of it, every warning with what it means for coders, and ask them. Only after they explicitly agree, call again with the same arguments and confirm. If something changed in between, nothing is deployed and you get the new plan: ask again.",
+        "Makes the draft live for coders, in two calls. First without confirm: a dry run that deploys nothing and says what would happen (errors, warnings, unit changes, links, and on the first deploy who codes, fixed for good), with a confirm token. Show the researcher all of it, every warning with what it means for coders, and ask them. Only after they explicitly agree to the plan they saw, call again with the same arguments and confirm: never in the same turn as the dry run, and a request to deploy made before the dry run doesn't count as agreeing. If something changed in between, nothing is deployed and you get the new plan: ask again.",
       inputSchema: {
         studyId,
         design: z.boolean().default(true).describe("Deploy the design's draft (false: keep the live design)"),
