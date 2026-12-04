@@ -133,7 +133,8 @@ For API and script users:
   fields wherever they appear (units, unit versions, previews, a unit with
   its answers) `units:read`; the answers, links and the results export
   `results:read` (its `units.jsonl` has the units' `data` only with
-  `units:read` too); coders' names, email addresses and participant ids
+  `units:read` too, and spans in the answers, here and in `GET
+  /annotations`, their text); coders' names, email addresses and participant ids
   `coders:details`, also to change an expert coder's name or email
   address; setting a study's `redirectUrls` `studies:deploy`, and an
   imported study comes paused without it. Coders by id and pseudonym,
@@ -218,7 +219,10 @@ For design files and results:
   and edits them as drafts (designs, units, sets), and deploys or pauses
   them: deploying shows a dry run first, and happens only after you agree.
   It also follows coding: progress, how often each option was chosen, and
-  agreement. You choose on a consent page what it may do and for 30 or 90
+  agreement; where the study's AI settings let it read answers, the units
+  coders disagree on and each coder's answers on the units you name; where
+  they let it read unit data, the units themselves, also as coders saw
+  them. You choose on a consent page what it may do and for 30 or 90
   days, after ticking that you started this connection yourself and
   confirming it's you with a second factor (the page asks for both
   first); the page says who vouches for the assistant, and you choose
@@ -235,6 +239,11 @@ For design files and results:
   shows the package's name and logo. Every other client gets that step by
   the name it states, and the server refuses to allow any client without
   the confirmation.
+- **Answers, units and unit versions by unit**: `GET /annotations`, `GET
+  /unit-versions` and `GET /units/page` take `units` (your unit ids) and
+  the first two `unitVersions` (as answers give them), each repeated per
+  value (`?units=news-02&units=news-05`), for the answers on or the text of
+  some units without reading them all.
 - **Sessions and API keys**: a page (from the account menu) with
   - the browsers you are logged in on (which browser, the address it
     logged in from, when you logged in and were last active), to end any

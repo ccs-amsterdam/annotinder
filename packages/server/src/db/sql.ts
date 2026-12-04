@@ -112,3 +112,22 @@ export function unitVersionData(versionId: SQLWrapper | number): SQL<UnitData> {
     WHERE ${unitVersionFields.versionId} = ${versionId}`;
   return sql<UnitData>`(${body})`;
 }
+
+/**
+ * A stored answer (`annotation_values.value`) without the unit's text: its
+ * spans keep where they are (offset and length) but their slices' `text`,
+ * which quotes the unit, is emptied. For whoever may read answers but not
+ * unit data (no `units:read`). Other answers as they are.
+ */
+export function answerWithoutUnitText(value: SQLWrapper): SQL<unknown> {
+  const body = sql`
+    CASE WHEN jsonb_typeof(${value}->'spans') = 'array' THEN jsonb_set(${value}, '{spans}', (
+      SELECT COALESCE(jsonb_agg(
+        CASE WHEN jsonb_typeof(span->'slices') = 'array' THEN jsonb_set(span, '{slices}', (
+          SELECT COALESCE(jsonb_agg(jsonb_set(slice, '{text}', '""'::jsonb) ORDER BY n), '[]'::jsonb)
+          FROM jsonb_array_elements(span->'slices') WITH ORDINALITY AS sl(slice, n)
+        )) ELSE span END ORDER BY m), '[]'::jsonb)
+      FROM jsonb_array_elements(${value}->'spans') WITH ORDINALITY AS sp(span, m)
+    )) ELSE ${value} END`;
+  return sql`(${body})`;
+}

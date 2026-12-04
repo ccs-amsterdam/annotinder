@@ -857,9 +857,10 @@ design doesn't use (409 if it does): its values leave the draft units
 
 ### listUnitPage
 
-`GET /study/:studyId/units/page?offset=0&limit=50&column=&set=` → `UnitPageSchema`:
+`GET /study/:studyId/units/page?offset=0&limit=50&column=&set=&units=` → `UnitPageSchema`:
 a page of units with their data (`limit` at most 200) and the `total`. All
-units by id, or with `column` and `set` that set's units in the set's order
+units by id, the units with the [unit ids given](#filtering-by-unit)
+(`units`), or with `column` and `set` that set's units in the set's order
 (404 for an unknown set).
 
 ### getUnit
@@ -1303,7 +1304,7 @@ Implementation: [`researcher/annotations.ts`](../../packages/server/src/research
 
 ### listAnnotations
 
-`GET /study/:studyId/annotations?after=&limit=&retired=` → `AnnotationPageSchema`:
+`GET /study/:studyId/annotations?after=&limit=&retired=&units=&unitVersions=` → `AnnotationPageSchema`:
 one row per answer: unit, coder session (`sessionId`) and variable (`value` is a
 `VariableValue`), with the unit's `externalId`, the coder id
 (`coder`), the design version it was answered under, the unit
@@ -1326,10 +1327,27 @@ or balanced groups), marked `assigned`.
 - Coder-level values (rows without a unit) also come with the coders
   ([listSessions](#listsessions), `variables`). Resetting answers
   ([resetAnnotations](#resetannotations)) applies to unit answers only.
+- **Filters**: the answers on some units only, by the researcher's unit ids
+  (`units`) or the unit versions coders saw (`unitVersions`): see
+  [Filtering by unit](#filtering-by-unit).
+- **Spans' text** quotes the unit: a key without `units:read` (or, through
+  MCP, a study whose AI policy doesn't let AI read unit data) gets spans
+  with their `offset` and `length` and an empty `text`. The same holds in
+  the [results export](#exportresults).
+
+### Filtering by unit
+
+[listAnnotations](#listannotations), [listUnitVersions](#listunitversions)
+and [listUnitPage](#listunitpage) take the same filters, each repeated per
+value (a unit id may itself contain a comma): `units` the researcher's
+unit ids (`?units=news-02&units=news-05`), `unitVersions` unit version ids
+as answers give them (`unitVersionId`; not for listUnitPage, which has the
+draft). At most 200 values per filter (else 400); both given, a row must
+match both; unknown ids match nothing. Paging works as without them.
 
 ### listUnitVersions
 
-`GET /study/:studyId/unit-versions?after=&limit=` → `UnitVersionPageSchema`:
+`GET /study/:studyId/unit-versions?after=&limit=&units=&unitVersions=` → `UnitVersionPageSchema`:
 units as coders saw them (`architecture.md` §8.4), one row per version:
 the unit's id and `externalId`, a `hash`, the `data` shown (only the
 fields the design used), and when it was first shown. Paged like

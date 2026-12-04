@@ -126,7 +126,8 @@ key has no second factor, so it can do less than its user:
   unit versions, previews, a unit with its answers, the units' data in the
   results export), `results:read` (the answers themselves, coders'
   coder-level answers and `$session` values, annotations, links, the
-  results export: with the units' data only with `units:read`), and
+  results export: with the units' data only with `units:read`, and
+  spans' text, which quotes the unit, too), and
   `coders:details` (coders' names, email addresses and participant ids,
   only with `results:read`; also needed to change an expert coder's name
   or email address, and to be told which one another coder has already),

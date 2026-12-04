@@ -11,6 +11,9 @@ import type {
   StudyOverview,
   StudyResponse,
   UnitField,
+  UnitMeta,
+  UnitPage,
+  UnitVersionPage,
 } from "@annotinder/contracts";
 
 // The MCP tools (docs/api/mcp.md): thin handlers over the researcher API,
@@ -21,6 +24,32 @@ import type {
 // `$session` values and link secrets (the routes these tools call return
 // none of them). Coders are named by their coder id (random, it says
 // nothing about the person: docs/coder-identity.md) and pseudonym only.
+
+/** All of a study's draft units' ids, by the researcher's unit id. */
+export async function unitIds(api: ResearcherApi, study: number): Promise<Map<string, number>> {
+  const ids = new Map<string, number>();
+  let after: number | undefined;
+  do {
+    const page = await api<{ units: UnitMeta[]; next?: number }>(
+      `/study/${study}/units?limit=10000${after ? `&after=${after}` : ""}`,
+    );
+    for (const u of page.units) ids.set(u.externalId, u.id);
+    after = page.next;
+  } while (after);
+  return ids;
+}
+
+/** A query string with the researcher's unit ids and unit version ids repeated per value (contracts `UnitFiltersSchema`), and other parameters. */
+export function unitsQuery(
+  { units = [], unitVersions = [] }: { units?: string[]; unitVersions?: number[] },
+  other: Record<string, string | number | undefined> = {},
+): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const u of units) params.append("units", u);
+  for (const v of unitVersions) params.append("unitVersions", String(v));
+  for (const [name, value] of Object.entries(other)) if (value !== undefined) params.set(name, String(value));
+  return params;
+}
 
 /** How to call a route: GET without a body by default. */
 export interface ApiInit {
@@ -104,6 +133,7 @@ export function registerTools(server: McpServer, api: ResearcherApi, scopes: Api
   getUnitsSummaryTool(server, api);
   diffDraftVsLiveTool(server, api);
   listCodersTool(server, api);
+  if (scopes.includes("units:read")) getUnitsTool(server, api);
 }
 
 function listStudiesTool(server: McpServer, api: ResearcherApi): void {
@@ -299,6 +329,70 @@ function diffDraftVsLiveTool(server: McpServer, api: ResearcherApi): void {
           draftVersion: draft?.version ?? null,
           design: draft ? diffDesigns(await designOf(live), await designOf(draft)) : "no changes",
           units: pending.units,
+        });
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+}
+
+/** At most this many units per get_units call. */
+const MAX_UNITS = 20;
+
+/** The units' data, with units:read (where the study's AI policy lets AI read unit data). */
+function getUnitsTool(server: McpServer, api: ResearcherApi): void {
+  server.registerTool(
+    "get_units",
+    {
+      title: "Get units",
+      description: `Up to ${MAX_UNITS} units by your unit ids, with their data as it is now (the draft: coders get it when it is deployed) and whether a coder answered about it. Or, with versions (as get_unit_answers gives them), those versions of units as coders saw them: a unit changed after coders saw it keeps what they saw as its earlier versions. Needs the study's AI policy to let AI read unit data.`,
+      inputSchema: {
+        studyId,
+        units: z
+          .array(z.string())
+          .max(MAX_UNITS)
+          .optional()
+          .describe("Your unit ids (the units' id column): the units as they are now"),
+        versions: z
+          .array(z.number().int().positive())
+          .max(MAX_UNITS)
+          .optional()
+          .describe("Unit versions, as get_unit_answers gives them: the units as those coders saw them"),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ studyId: study, units = [], versions = [] }) => {
+      try {
+        if (units.length === 0 && versions.length === 0)
+          return failure(new Error("Give units (your unit ids), versions, or both"));
+        const wanted = [...new Set(units)];
+        const [current, seen] = await Promise.all([
+          wanted.length
+            ? api<UnitPage>(`/study/${study}/units/page?${unitsQuery({ units: wanted }, { limit: MAX_UNITS })}`)
+            : null,
+          versions.length
+            ? api<UnitVersionPage>(`/study/${study}/unit-versions?${unitsQuery({ unitVersions: versions })}`)
+            : null,
+        ]);
+        const found = new Set(current?.units.map((u) => u.externalId));
+        const shown = new Set(seen?.versions.map((v) => v.id));
+        return result({
+          ...(current
+            ? { units: current.units.map((u) => ({ unit: u.externalId, data: u.data, coded: u.coded })) }
+            : {}),
+          ...(seen
+            ? {
+                versions: seen.versions.map((v) => ({
+                  version: v.id,
+                  unit: v.externalId,
+                  data: v.data,
+                  firstShown: v.created,
+                })),
+              }
+            : {}),
+          ...(found.size < wanted.length ? { notFound: wanted.filter((u) => !found.has(u)) } : {}),
+          ...(shown.size < versions.length ? { versionsNotFound: versions.filter((v) => !shown.has(v)) } : {}),
         });
       } catch (err) {
         return failure(err);

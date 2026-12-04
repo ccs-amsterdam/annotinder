@@ -230,6 +230,27 @@ describe("results export", () => {
     expect(res.status).toBe(403);
   });
 
+  it("has spans' text, which quotes the unit, only for a key with units:read", async () => {
+    const study = await example("actor-spans");
+    const spansWith = async (scopes: ApiScope[]) => {
+      const { key } = await createApiKey(db, (await ensureUser(db, "r@uni.nl")).id, { label: "R", scopes });
+      const res = await app.request(`/api/study/${study}/results/export`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${key}` },
+      });
+      const rows = (await download(ResultsExportSchema.parse(await res.json()).url)).lines("answers.jsonl") as {
+        value: { spans?: { slices: { offset: number; length: number; text: string }[] }[] };
+      }[];
+      return rows.flatMap((r) => (r.value.spans ?? []).flatMap((s) => s.slices));
+    };
+    const withText = await spansWith(["studies:read", "units:read", "results:read"]);
+    expect(withText.length).toBeGreaterThan(0);
+    expect(withText.every((sl) => sl.text.length > 0)).toBe(true);
+    const without = await spansWith(["studies:read", "results:read"]);
+    expect(without.map((sl) => [sl.offset, sl.length])).toEqual(withText.map((sl) => [sl.offset, sl.length]));
+    expect(without.every((sl) => sl.text === "")).toBe(true);
+  });
+
   it("has the address a session signed in with only with the details", async () => {
     const study = await example("swipe-sentiment");
     // The deployed design has its coders sign in
