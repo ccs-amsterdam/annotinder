@@ -235,7 +235,14 @@ describe("authorizing", () => {
     const info = (await (await requestInfo(requestId!, await researcher(db, "jane@uni.nl"))).json()) as {
       client: Record<string, unknown>;
     };
-    expect(info.client).toEqual({ clientId, name: "Claude", verifiedHost: null, redirectHost: "assistant.example" });
+    expect(info.client).toEqual({
+      clientId,
+      name: "Claude",
+      known: null,
+      verifiedHost: null,
+      redirectHost: "assistant.example",
+      loopback: false,
+    });
   });
 
   it("sends a denial back to the client", async () => {
@@ -370,5 +377,68 @@ describe("clients that registered themselves", () => {
     stop();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(await clients()).toEqual([fresh, used].sort());
+  });
+});
+
+describe("known clients", () => {
+  const R = { resource: `${BASE}/api`, redirect_uri: "http://127.0.0.1:53682/" };
+
+  it("connect the R package with its fixed id, on any loopback port, for an API key", async () => {
+    const jane = await researcher(db, "jane@uni.nl");
+    const { verifier, challenge } = pkce();
+    const { requestId } = await authorize(app, "annotinder-r", challenge, R);
+    expect(requestId).toBeTruthy();
+    const info = (await (await requestInfo(requestId!, jane)).json()) as { client: Record<string, unknown> };
+    expect(info.client).toMatchObject({
+      clientId: "annotinder-r",
+      name: "AnnoTinder R",
+      known: { name: "AnnoTinder R", icon: "r", url: null },
+      verifiedHost: null,
+      redirectHost: "127.0.0.1:53682",
+      loopback: true,
+    });
+    expect((info.client.known as { notice: string }).notice).toMatch(/official AnnoTinder R package/);
+    const code = await codeOf(await approve(app, requestId!, jane, { scopes: ["studies:read"], lifetimeDays: 30 }));
+    const fields = { grant_type: "authorization_code", client_id: "annotinder-r", redirect_uri: R.redirect_uri };
+    const tokens = await token(app, { ...fields, code, code_verifier: verifier });
+    expect(tokens.status).toBe(200);
+    // Other ports and loopback hosts work too
+    for (const redirect_uri of ["http://127.0.0.1:8000/", "http://localhost:1410/", "http://[::1]:9999/"])
+      expect((await authorize(app, "annotinder-python", challenge, { ...R, redirect_uri })).requestId).toBeTruthy();
+  });
+
+  it("refuse redirects off this computer, and the MCP endpoint", async () => {
+    const { challenge } = pkce();
+    for (const redirect_uri of [REDIRECT, "http://evil.example:8000/", "http://127.0.0.1:8000/other"]) {
+      const refused = await authorize(app, "annotinder-r", challenge, { ...R, redirect_uri });
+      expect(refused.res.status).toBe(400);
+      expect(refused.location).toBe("");
+    }
+    const mcp = await authorize(app, "annotinder-r", challenge, { ...R, resource: `${BASE}/api/mcp` });
+    const back = new URL(mcp.location);
+    expect(back.origin).toBe("http://127.0.0.1:53682");
+    expect(back.searchParams.get("error")).toBe("invalid_target");
+    expect(back.searchParams.get("error_description")).toMatch(/API keys only/);
+  });
+
+  it("are never deleted by the hourly sweep", async () => {
+    await authorize(app, "annotinder-r", pkce().challenge, R);
+    const unused = await register(app);
+    await query(db, "UPDATE oauth_clients SET created = now() - interval '8 days'");
+    const clients = async () =>
+      (await query<{ client_id: string }>(db, "SELECT client_id FROM oauth_clients")).map((c) => c.client_id);
+    const stop = sweepExpiredSessions(db, DEFAULT_LOGIN_LIMITS, () => {}, 10);
+    await vi.waitFor(async () => expect(await clients()).not.toContain(unused));
+    stop();
+    expect(await clients()).toEqual(["annotinder-r"]);
+  });
+
+  it("tell an application on this computer that registered itself", async () => {
+    const clientId = await register(app, ["http://127.0.0.1/"]);
+    const { requestId } = await authorize(app, clientId, pkce().challenge, R);
+    const info = (await (await requestInfo(requestId!, await researcher(db, "jane@uni.nl"))).json()) as {
+      client: Record<string, unknown>;
+    };
+    expect(info.client).toMatchObject({ known: null, verifiedHost: null, loopback: true });
   });
 });

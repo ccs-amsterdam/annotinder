@@ -10,8 +10,10 @@ const REQUEST: OAuthRequestInfo = {
   client: {
     clientId: "https://claude.ai/oauth/client.json",
     name: "Claude",
+    known: null,
     verifiedHost: "claude.ai",
     redirectHost: "claude.ai",
+    loopback: false,
   },
   audience: "mcp",
   scopes: ["studies:read"],
@@ -122,7 +124,14 @@ describe("the consent page", () => {
   it("shows who vouches for the assistant, never what it says about itself, and where the browser returns", async () => {
     const registered: OAuthRequestInfo = {
       ...REQUEST,
-      client: { clientId: "atclient_x", name: "Claude", verifiedHost: null, redirectHost: "evil.example" },
+      client: {
+        clientId: "atclient_x",
+        name: "Claude",
+        known: null,
+        verifiedHost: null,
+        redirectHost: "evil.example",
+        loopback: false,
+      },
     };
     renderPage(clientFor(registered));
     expect(await screen.findByText("unverified (registered by itself)")).toBeTruthy();
@@ -130,6 +139,39 @@ describe("the consent page", () => {
     cleanup();
     renderPage(clientFor(REQUEST));
     expect((await screen.findByText("Published by")).nextElementSibling?.textContent).toBe("claude.ai");
+    expect(screen.queryByRole("note")).toBeNull();
+  });
+
+  it("shows a known client by its name and logo, with its notice, and no publisher", async () => {
+    const notice = "AnnoTinder R is a public client that anyone can use. Only continue if you started it yourself.";
+    const known: OAuthRequestInfo = {
+      ...REQUEST,
+      audience: "api",
+      client: {
+        clientId: "annotinder-r",
+        name: "AnnoTinder R",
+        known: { name: "AnnoTinder R", icon: "r", notice, url: null },
+        verifiedHost: null,
+        redirectHost: "127.0.0.1:53682",
+        loopback: true,
+      },
+    };
+    renderPage(clientFor(known));
+    expect((await screen.findByRole("note")).textContent).toBe(notice);
+    expect(screen.getByRole("img", { name: "R" })).toBeTruthy();
+    expect(screen.getByText("Application").nextElementSibling?.textContent).toMatch(/AnnoTinder R$/);
+    expect(screen.queryByText("Published by")).toBeNull();
+    expect(screen.queryByText(/registered by itself/)).toBeNull();
+  });
+
+  it("warns about an application on this computer that registered itself", async () => {
+    const local: OAuthRequestInfo = {
+      ...REQUEST,
+      client: { ...REQUEST.client, verifiedHost: null, redirectHost: "127.0.0.1:8000", loopback: true },
+    };
+    renderPage(clientFor(local));
+    expect((await screen.findByRole("note")).textContent).toMatch(/runs on your own computer/);
+    expect(screen.getByText("unverified (registered by itself)")).toBeTruthy();
   });
 
   it("without a request, says to start from the application", async () => {

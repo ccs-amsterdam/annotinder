@@ -1,10 +1,11 @@
-import { and, eq, lt, notExists, sql } from "drizzle-orm";
+import { and, eq, lt, notExists, notInArray, sql } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { apiKeys, oauthClients } from "../db/schema/index.js";
+import { KNOWN_CLIENT_IDS } from "../knownClients.js";
 
 // AI assistants that registered themselves (oauth.ts, dynamic client
 // registration) and never got a key: anyone can register one, so they
-// don't stay.
+// don't stay. Known clients (knownClients.ts) always stay.
 
 /** How long a registered client without a key is kept. */
 const UNUSED_CLIENT_DAYS = 7;
@@ -16,6 +17,7 @@ export async function deleteUnusedOAuthClients(db: Db): Promise<number> {
     .where(
       and(
         eq(oauthClients.kind, "registered"),
+        notInArray(oauthClients.clientId, KNOWN_CLIENT_IDS),
         lt(oauthClients.created, sql`now() - make_interval(days => ${UNUSED_CLIENT_DAYS})`),
         notExists(
           db

@@ -183,6 +183,11 @@ For design files and results:
   settings. It gets an MCP key you can narrow or revoke. It never sees
   coders' names, email addresses or participant ids: coders only by their
   coder id and pseudonym.
+- **The R and Python packages connect through OAuth** with client ids
+  built into the server (`annotinder-r`, `annotinder-python`): API keys
+  only, sent back only to your own computer. The consent page shows the
+  package's name and logo and asks you to continue only if you started
+  the login yourself; any application on your computer gets that warning.
 - **Sessions and API keys**: a page (from the account menu) with the
   browsers you are logged in on (which browser, when you logged in and were
   last active), to end any of them or all others at once, and your API

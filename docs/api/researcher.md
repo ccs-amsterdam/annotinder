@@ -50,6 +50,33 @@ its kind, within the user's role** (`security.md` "Keys").
 OAuth for the resource `<public URL>/api`) works here; `mcp` (made through
 OAuth for an AI assistant) works only on `/api/mcp` (403 `wrong_audience` here).
 
+**OAuth from R or Python.** The official packages are known clients, built
+into the server with fixed client ids: `annotinder-r` (R) and
+`annotinder-python` (Python). They are public clients (no secret): the
+authorization request ([mcp.md](mcp.md) "OAuth") has PKCE (S256),
+`resource=<public URL>/api` (they get API keys only; the MCP endpoint is
+`invalid_target`) and a loopback redirect URI: `http://127.0.0.1:<port>/`,
+`http://localhost:<port>/` or `http://[::1]:<port>/`, any port, path `/`.
+No registration. The consent page names the package, with its logo and a
+notice to continue only when the researcher started the login. With httr2:
+
+```r
+base <- "https://annotinder.example"
+client <- httr2::oauth_client(id = "annotinder-r", token_url = paste0(base, "/api/oauth/token"))
+req <- httr2::request(paste0(base, "/api/study")) |>
+  httr2::req_oauth_auth_code(
+    client,
+    auth_url = paste0(base, "/api/oauth/authorize"),
+    redirect_uri = "http://127.0.0.1:1410/",
+    auth_params = list(resource = paste0(base, "/api"))
+  )
+```
+
+Known clients are listed in
+[`server/src/knownClients.ts`](../../packages/server/src/knownClients.ts):
+to add one, add an entry there (id, name, logo, notice, and optionally a
+link) and its logo in the client (`components/icons`).
+
 **Studies.** A key may be limited to some studies (`studies`, ids):
 it then reaches only those (others answer 404, as for a stranger, and
 are not in [listStudies](#liststudies)). With `studies:create` it may
