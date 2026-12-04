@@ -158,13 +158,19 @@ else `invalid_target`): it decides the key's audience.
   checkbox, which the consent page asks before anything else, the step-up
   login included (the tick is kept in the browser's session storage for
   that request). For a known client it names the official package (R
-  `annotinderr`, Python `annotinder`); for any other client, MCP or API:
-  "You are trying to connect to AnnoTinder using a new client, called
-  "<name>". It asks for an API key / an MCP key (for an AI assistant),
-  which will be sent to your own computer / "<the redirect's host>". You
-  should only continue if you yourself initiated this.",
-  with the checkbox "I started this connection myself" (the name as the
-  client states it; who vouches for it shows on the next step). Allowing
+  `annotinderr`, Python `annotinder`). Any other client, MCP or API, gets:
+
+  > You are trying to connect to AnnoTinder using a new client, called
+  > "Claude", published by claude.ai. It asks for an MCP key (for an AI
+  > assistant), which will be sent to "claude.ai". You should only continue
+  > if you yourself initiated this.
+
+  with the checkbox "I started this connection myself". The parts vary: a
+  client that registered itself is called "<name>" (a name it gave itself;
+  not verified), as its name is only its own say, while a metadata
+  document's host vouches for it ("published by"); "an API key" or "an MCP
+  key (for an AI assistant)"; and the key goes to "your own computer" (a
+  loopback redirect) or the redirect's host. Allowing
   needs `confirmed: true` (else 400 `confirmation_required`); denying
   doesn't.
 - **Redirect URIs**: https, http on loopback (any port), or an app's own

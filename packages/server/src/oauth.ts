@@ -231,17 +231,22 @@ async function findClient(server: Server, clientId: string): Promise<ClientRow |
  * researcher uses its official package; another by the name it states.
  */
 function confirmationFor(
-  client: Pick<ClientRow, "clientId" | "name">,
+  client: Pick<ClientRow, "clientId" | "name" | "kind">,
   audience: KeyAudience,
   redirect: URL,
 ): ConsentConfirmation {
   const known = knownClient(client.clientId);
   if (known) return knownClientConfirmation(known);
-  const name = client.name.trim() || client.clientId;
+  const name = `"${client.name.trim() || client.clientId}"`;
+  // A metadata document's host vouches for it; a name a client registered with is its own say
+  const called =
+    client.kind === "metadata"
+      ? `${name}, published by ${new URL(client.clientId).host}`
+      : `${name} (a name it gave itself; not verified)`;
   const key = audience === "mcp" ? "an MCP key (for an AI assistant)" : "an API key";
   const goesTo = isLoopbackRedirect(redirect) ? "your own computer" : `"${redirect.host || redirect.href}"`;
   return {
-    message: `You are trying to connect to AnnoTinder using a new client, called "${name}". It asks for ${key}, which will be sent to ${goesTo}. You should only continue if you yourself initiated this.`,
+    message: `You are trying to connect to AnnoTinder using a new client, called ${called}. It asks for ${key}, which will be sent to ${goesTo}. You should only continue if you yourself initiated this.`,
     checkbox: "I started this connection myself",
   };
 }

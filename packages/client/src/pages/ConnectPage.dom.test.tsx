@@ -7,9 +7,9 @@ import type { ResearcherApi } from "../lib/api/httpResearcherApi";
 import { ConnectPage } from "./ConnectPage";
 
 /** The confirmation of a client that isn't a known one. */
-function newClient(name: string, key = "an MCP key (for an AI assistant)", goesTo = '"claude.ai"') {
+function newClient(called: string, key = "an MCP key (for an AI assistant)", goesTo = '"claude.ai"') {
   return {
-    message: `You are trying to connect to AnnoTinder using a new client, called "${name}". It asks for ${key}, which will be sent to ${goesTo}. You should only continue if you yourself initiated this.`,
+    message: `You are trying to connect to AnnoTinder using a new client, called ${called}. It asks for ${key}, which will be sent to ${goesTo}. You should only continue if you yourself initiated this.`,
     checkbox: "I started this connection myself",
   };
 }
@@ -25,7 +25,7 @@ const REQUEST: OAuthRequestInfo = {
   },
   audience: "mcp",
   scopes: ["studies:read"],
-  confirmation: newClient("Claude"),
+  confirmation: newClient('"Claude", published by claude.ai'),
   expires: new Date(Date.now() + 600_000),
 };
 
@@ -188,7 +188,7 @@ describe("the consent page", () => {
 
   it("asks an AI assistant to be confirmed first, by the name it states", async () => {
     renderPage(clientFor(REQUEST));
-    expect(await screen.findByText(newClient("Claude").message)).toBeTruthy();
+    expect(await screen.findByText(newClient('"Claude", published by claude.ai').message)).toBeTruthy();
     expect(screen.queryByText("Allow")).toBeNull();
     expect(continueButton().disabled).toBe(true);
     fireEvent.click(screen.getByLabelText("I started this connection myself"));
@@ -248,10 +248,14 @@ describe("the consent page", () => {
         redirectHost: "127.0.0.1:8000",
         loopback: true,
       },
-      confirmation: newClient("My script", "an API key", "your own computer"),
+      confirmation: newClient('"My script" (a name it gave itself; not verified)', "an API key", "your own computer"),
     };
     renderPage(clientFor(local));
-    expect(await screen.findByText(newClient("My script", "an API key", "your own computer").message)).toBeTruthy();
+    expect(
+      await screen.findByText(
+        newClient('"My script" (a name it gave itself; not verified)', "an API key", "your own computer").message,
+      ),
+    ).toBeTruthy();
     fireEvent.click(screen.getByLabelText("I started this connection myself"));
     fireEvent.click(continueButton());
     expect(screen.getByText("unverified (registered by itself)")).toBeTruthy();
