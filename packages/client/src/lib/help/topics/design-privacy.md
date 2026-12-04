@@ -18,7 +18,7 @@ On the AnnoTinder server you use:
 | **Units**               | your upload, and each unit as coders saw it                                                                                         |
 | **Design versions**     | every saved and deployed version                                                                                                    |
 | **Links**               | label, the values it carries (a coder or set), uses                                                                                 |
-| **Coders**              | per session: link, coder id, answers outside loops, URL parameters the design reads, units given, start, how it ended               |
+| **Coders**              | a random coder id and a pseudonym each; an expert coder's name and email address, a crowd's participant id (personal data); per session: link, answers outside loops, URL parameters the design reads, units given, start, how it ended |
 | **Devices and display** | kind of device, browser, operating system; shortcut style, screen width, theme                                                      |
 | **Answers**             | per unit and question, with times, design version and unit version                                                                  |
 | **Response times**      | per question, measured in the browser; per unit, when the server handed it out. Always recorded: mention it to coders if it matters |
@@ -49,12 +49,17 @@ your data management plan. You can also run
 the same software on your institution's server, to keep sensitive data
 in-house.
 
-## Coder ids are labels
+## Coder ids and personal data
 
-A coder id (a name, a panel id) is stored with the session and shown on
-**Coders** and in the download. It is a label, not a password: it never
-unlocks earlier answers. Panel ids are pseudonymous personal data: remove
-them from published data.
+Every coder has a random **coder id** (`k7m2q9xt`) and a **pseudonym**:
+those name coders in sessions, links, results and the deletion log, and
+say nothing about the person (unless you make a pseudonym from a name or
+an address). Names, email addresses and panels' **participant ids** are
+personal data: you see them on **Coders**, and a download holds them only
+if you choose so, a participant id possibly as its hash. Participant ids
+are pseudonymous personal data, hashed or not: keep them out of published
+data. A participant id is a label, not a password: it never unlocks
+earlier answers.
 
 ## Sessions live in the coder's browser
 
@@ -65,8 +70,8 @@ year; even a copy of the database can't take over sessions.
   15 minutes).
 - **Cleared cookies or private windows** lose the session (answers so far
   stay on the server).
-- **Shared computers**: give each coder a coder id, or use private
-  windows.
+- **Shared computers**: give each coder a participant id in their link,
+  or use private windows.
 
 Where the invitation requires sign-in, the email address is stored and
 visible to you: say so in your consent text. For expert coders who sign
@@ -96,8 +101,10 @@ answers. Previews are not stored.
 - **Delete Study** (**Settings**) deletes everything: design versions,
   units, coders and their answers, and results downloads kept on the
   server. You type the study's name to confirm; it can't be undone.
-- **Deleting a coder's data** (**Coders**) deletes one coder, by coder id
-  or email; coders can ask for it (see
+- **Deleting a coder's data** (**Coders**) deletes one coder, found by
+  name, email address, participant id, pseudonym or coder id; the deletion
+  log keeps their participant id or only its hash, as you choose; coders
+  can ask for it (see
   [Deleting a coder's data](coders-and-progress.md#deleting-a-coders-data)).
 
 Download first, and delete studies you no longer need.

@@ -5,14 +5,14 @@ import { requireStudyUser } from "./auth.js";
 import { deleteSetGroup, groupInUse, listSetGroups, putSetGroup } from "../shared/sets.js";
 import { parseJson } from "../shared/request.js";
 
-// The columns with a role (docs/plans/unit-sets.md), stored as sets: the draft's.
+// The columns with a role (docs/architecture.md §6), stored as sets: the draft's.
 // Coders and links get them when they are deployed (docs/architecture.md §8.4).
 export function sets(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
 
   // ?live=true: the deployed sets (what links and coders get)
-  app.get("/study/:studyId/sets", requireStudyUser(server, "READ"), async (c) =>
+  app.get("/study/:studyId/sets", requireStudyUser(server, "READ", "studies:read"), async (c) =>
     c.json(await listSetGroups(db, c.get("studyId"), c.req.query("live") === "true")),
   );
 

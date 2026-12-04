@@ -4,17 +4,20 @@ import type { LoginError } from "@annotinder/contracts";
 import type { Server, Env } from "../context.js";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { identities, users } from "../db/schema/index.js";
-import type { LoginState } from "../oidc.js";
+import { sameIssuer, type LoginState } from "../oidc.js";
 import { loginUser } from "../shared/accounts.js";
 import {
   createSession,
   deleteExpiredSessions,
   deleteSession,
-  SESSION_TTL_MS,
-  userForSession,
+  type EndedSession,
+  type LoginLimits,
 } from "../shared/sessions.js";
+import { sessionUser } from "../shared/sessionTokens.js";
 import { isSecure } from "../shared/cookies.js";
+import { deviceDescription } from "../shared/devices.js";
 import { securityLog } from "../shared/securityLog.js";
+import { recordedAddress } from "../shared/clientAddress.js";
 import { CLIENT_HEADER } from "../runtime/session.js";
 
 // Researcher login (oidc.ts): `/api/auth/login` sends the browser to the
@@ -22,9 +25,11 @@ import { CLIENT_HEADER } from "../runtime/session.js";
 // httpOnly cookie for the whole origin. The client is served from this
 // server's origin (in development, Vite proxies to it). `?stepUp=1`: a login
 // for a sensitive action: the provider must authenticate the user again
-// unless it did so within `AUTH_STEP_UP_MAX_AGE` (`max_age`), and the server
-// checks the ID token's `auth_time` and second factor itself, because
-// providers don't always do what was asked.
+// (`max_age=0`, `prompt=login`), and the server checks the ID token's
+// `auth_time` and second factor itself, because providers don't always do
+// what was asked. While the user works in the client without making
+// requests, it reports their activity (`/api/auth/activity`), so the
+// session doesn't end while they are at work (shared/sessions.ts).
 //
 // Moving to another provider (docs/accounts.md "Changing providers"): with
 // `OIDC_PREVIOUS_*` set, `?provider=previous` logs in with the old one until
@@ -35,6 +40,15 @@ import { CLIENT_HEADER } from "../runtime/session.js";
 // server asks for one first), for a user without an identity at the current
 // provider, and the current provider must authenticate whoever links
 // (`prompt=login`).
+//
+// The session keeps the browser, coarsely ("Firefox on Linux"), for the
+// user's list of sessions, and the login's tokens, encrypted (shared/sessionTokens.ts):
+// with the refresh token (`offline_access`), the server checks the session
+// with the provider while it is used, and revokes it when the session ends.
+// Logout ends our session, revokes its refresh token and, when the provider
+// publishes an `end_session_endpoint`, tells the client to send the browser
+// there (OIDC RP-Initiated Logout, with the latest ID token), so the
+// provider's session ends too and the next login asks again.
 
 export const SESSION_COOKIE = "annotinder_session";
 const LOGIN_COOKIE = "annotinder_login";
@@ -50,9 +64,6 @@ function safeReturnTo(value: string | undefined): string {
   return value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : "/";
 }
 
-/** Issuers are compared without their trailing slashes (providers differ in how they write themselves). */
-const sameIssuer = (a: string, b: string) => a.replace(/\/+$/, "") === b.replace(/\/+$/, "");
-
 function parseLoginState(raw: string | false | undefined): LoginState | null {
   if (!raw) return null;
   try {
@@ -63,48 +74,52 @@ function parseLoginState(raw: string | false | undefined): LoginState | null {
 }
 
 /**
- * Gives the browser the session's key, for as long as the session lasts: at
- * login, and again whenever the server extends the session.
+ * Gives the browser the session's key at login, for as long as the session
+ * can last (`AUTH_SESSION_MAX`); the server ends it sooner without
+ * activity, so the cookie never needs to be sent again.
  */
-export function setSessionCookie(c: Context, key: string): void {
-  setCookie(c, SESSION_COOKIE, key, {
-    path: "/",
-    httpOnly: true,
-    sameSite: "Lax",
-    secure: isSecure(c),
-    maxAge: SESSION_TTL_MS / 1000,
-  });
+function setSessionCookie(c: Context, key: string, maxAge: number): void {
+  setCookie(c, SESSION_COOKIE, key, { path: "/", httpOnly: true, sameSite: "Lax", secure: isSecure(c), maxAge });
 }
 
 /** Clock difference with the provider we allow when checking `auth_time`. */
 const CLOCK_SKEW_MS = 60_000;
 
 /**
- * Whether a login is recent enough for sensitive actions (step-up), with a
- * second factor unless `requireMfa` is false (`AUTH_INSECURE_DISABLE_2FA`:
- * then only `auth_time` counts).
+ * Until when a login allows sensitive actions (step-up, docs/security.md):
+ * while its authentication is at most `stepUpMaxAge` old, and at most
+ * `stepUpIdle` has passed since then or since the last sensitive action
+ * (`stepUpAt`). It needs a second factor unless `requireMfa` is false
+ * (`AUTH_INSECURE_DISABLE_2FA`: then only `auth_time` counts). Null: not now.
  */
-export function isFresh(
-  login: { mfa: boolean; authTime: Date | null },
-  maxAgeSeconds: number,
+export function stepUpUntil(
+  login: { mfa: boolean; authTime: Date | null; stepUpAt: Date | null },
+  { stepUpMaxAge, stepUpIdle }: Pick<LoginLimits, "stepUpMaxAge" | "stepUpIdle">,
   { requireMfa = true, now = Date.now() }: { requireMfa?: boolean; now?: number } = {},
-): boolean {
-  if (requireMfa && !login.mfa) return false;
-  return login.authTime !== null && now - login.authTime.getTime() <= maxAgeSeconds * 1000 + CLOCK_SKEW_MS;
+): Date | null {
+  if ((requireMfa && !login.mfa) || !login.authTime) return null;
+  // auth_time is the provider's clock; the last sensitive action ours
+  const authenticated = login.authTime.getTime() + CLOCK_SKEW_MS;
+  const lastAction = Math.max(authenticated, login.stepUpAt?.getTime() ?? 0);
+  const until = Math.min(authenticated + stepUpMaxAge * 1000, lastAction + stepUpIdle * 1000);
+  return now <= until ? new Date(until) : null;
 }
 
 export function login(server: Server): Hono<Env> {
   const app = new Hono<Env>();
-  const { oidc, publicUrl, previous } = server.login ?? {};
+  const { oidc, publicUrl, previous, accountUrl, tokens } = server.login ?? {};
   /** The previous provider, while it is still accepted. */
   const previousOidc = () => (previous && Date.now() < previous.until.getTime() ? previous.oidc : null);
   const redirectUri = publicUrl ? `${publicUrl}/api/auth/callback` : "";
+  /** Whether step-up needs a second factor (not with `AUTH_INSECURE_DISABLE_2FA`). */
+  const requireMfa = { requireMfa: !server.insecure.disable2fa };
 
   app.get("/auth/options", (c) =>
     c.json({
       login: !!oidc,
       devMode: server.devMode,
       previous: previousOidc() && previous ? { until: previous.until } : null,
+      accountUrl: accountUrl ?? null,
     }),
   );
 
@@ -130,20 +145,12 @@ export function login(server: Server): Hono<Env> {
   async function linkingUser(c: Context): Promise<{ id: number; fresh: boolean } | null> {
     const old = previousOidc();
     const key = getCookie(c, SESSION_COOKIE);
-    const user = key ? await userForSession(server.db, key) : null;
+    const user = key ? await sessionUser(server, key, { active: false }) : null;
     // Only while moving providers, and only for someone who logged in with the previous one
     if (!oidc || !old || !user || !sameIssuer(user.issuer, old.issuer)) return null;
     // One identity per provider: a second one would be someone else's login
     if (await hasIdentityAt(user.id, oidc.issuer)) return null;
-    return { id: user.id, fresh: isFresh(user, server.stepUpMaxAge, { requireMfa: !server.insecure.disable2fa }) };
-  }
-
-  /** Whether the browser's current login lacks a second factor that this server asks for. */
-  async function loginWithoutMfa(c: Context): Promise<boolean> {
-    if (server.insecure.disable2fa) return false;
-    const key = getCookie(c, SESSION_COOKIE);
-    const user = key ? await userForSession(server.db, key) : null;
-    return user !== null && !user.mfa;
+    return { id: user.id, fresh: stepUpUntil(user, server.loginLimits, requireMfa) !== null };
   }
 
   app.get("/auth/login", async (c) => {
@@ -158,7 +165,7 @@ export function login(server: Server): Hono<Env> {
     const provider = usePrevious ? previousOidc() : oidc;
     if (!provider) return c.json({ error: "The previous login provider is no longer accepted" }, 404);
     const linkNow = linking && !stepUpToLink;
-    const freshLogin = linkNow || c.req.query("fresh") === "1" || (stepUp && (await loginWithoutMfa(c)));
+    const freshLogin = linkNow || stepUp || c.req.query("fresh") === "1";
     const { url, state } = await provider.start(
       redirectUri,
       {
@@ -168,9 +175,10 @@ export function login(server: Server): Hono<Env> {
         ...(stepUpToLink ? { thenLink: true } : {}),
         ...(linkNow ? { linkUserId: linking.id } : {}),
       },
-      // A login at the provider now, whatever session the browser has there: whoever links, and
-      // after setting up a second factor (the provider's session still holds the login without one)
-      { ...(stepUp ? { maxAge: server.stepUpMaxAge } : {}), ...(freshLogin ? { promptLogin: true } : {}) },
+      // A login at the provider now, whatever session the browser has there: for a sensitive action,
+      // whoever links, and after setting up a second factor (the provider's session still holds the
+      // login without one)
+      freshLogin ? { ...(stepUp ? { maxAge: 0 } : {}), promptLogin: true } : {},
     );
     await setSignedCookie(c, LOGIN_COOKIE, JSON.stringify(state), server.secret, {
       path: "/api/auth",
@@ -183,7 +191,7 @@ export function login(server: Server): Hono<Env> {
   });
 
   app.get("/auth/callback", async (c) => {
-    if (!oidc) return c.json({ error: "Login is not configured on this server" }, 404);
+    if (!oidc || !tokens) return c.json({ error: "Login is not configured on this server" }, 404);
     const raw = await getSignedCookie(c, server.secret, LOGIN_COOKIE);
     deleteCookie(c, LOGIN_COOKIE, { path: "/api/auth" });
     const state = parseLoginState(raw);
@@ -198,9 +206,14 @@ export function login(server: Server): Hono<Env> {
     if (!provider) return back(state.returnTo, "login_failed");
     const result = await provider.finish(callbackUrl, state);
     if ("error" in result) return back(state.returnTo, result.error);
+    /** A refused login: its offline session at the provider ends too. */
+    const refuse = (error: LoginError) => {
+      void tokens.revokeToken(result.iss, result.refreshToken);
+      return back(state.returnTo, error);
+    };
     // An address the provider didn't confirm: refused, unless AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION
-    if (!result.emailVerified && !server.insecure.disableEmailVerification)
-      return back(state.returnTo, "email_unverified");
+    if (!result.emailVerified && !server.insecure.disableEmailVerification) return refuse("email_unverified");
+    const address = recordedAddress(c, server.trustProxy);
 
     if (state.linkUserId !== undefined) {
       // Account linking: this identity joins the user who was logged in. Not
@@ -210,39 +223,78 @@ export function login(server: Server): Hono<Env> {
         .select({ userId: identities.userId })
         .from(identities)
         .where(and(eq(identities.iss, result.iss), eq(identities.sub, result.sub)));
-      if (owner || (await hasIdentityAt(state.linkUserId, result.iss))) return back(state.returnTo, "link_failed");
+      if (owner || (await hasIdentityAt(state.linkUserId, result.iss))) return refuse("link_failed");
       await server.db.insert(identities).values({ iss: result.iss, sub: result.sub, userId: state.linkUserId });
-      await securityLog(server.db, state.linkUserId, "identity_linked", { issuer: result.iss });
+      await securityLog(server.db, state.linkUserId, "identity_linked", { issuer: result.iss }, address);
     }
     const user = await loginUser(server.db, result, server.admins);
     if ((await server.db.$count(users, and(eq(users.id, user.id), isNotNull(users.blockedAt)))) > 0)
-      return back(state.returnTo, "blocked");
+      return refuse("blocked");
     const login = { mfa: result.mfa, authTime: result.authTime, issuer: result.iss };
-    await securityLog(server.db, user.id, "login", {
-      issuer: result.iss,
-      mfa: result.mfa,
-      ...(result.emailVerified ? {} : { emailVerified: false }),
-      ...(state.stepUp ? { stepUp: true } : {}),
-    });
+    const device = deviceDescription(c.req.header("user-agent"));
+    await securityLog(
+      server.db,
+      user.id,
+      "login",
+      {
+        issuer: result.iss,
+        mfa: result.mfa,
+        ...(result.emailVerified ? {} : { emailVerified: false }),
+        ...(state.stepUp ? { stepUp: true } : {}),
+        ...(device ? { device } : {}),
+      },
+      address,
+    );
     // The session this login replaces ends now, not when it expires
     const replaced = getCookie(c, SESSION_COOKIE);
-    if (replaced) await deleteSession(server.db, replaced);
-    await deleteExpiredSessions(server.db);
-    setSessionCookie(c, await createSession(server.db, user.id, login));
+    const ended = [replaced ? await deleteSession(server.db, replaced) : null];
+    ended.push(...(await deleteExpiredSessions(server.db, server.loginLimits)));
+    void tokens.revoke(ended);
+    const key = await createSession(server.db, user.id, { ...login, device, address }, tokens.seal(result));
+    setSessionCookie(c, key, server.loginLimits.sessionMax);
     // A step-up login must bring a recent second factor (checked here, whatever the provider did with max_age)
-    if (state.stepUp && !isFresh(login, server.stepUpMaxAge, { requireMfa: !server.insecure.disable2fa }))
+    if (state.stepUp && !stepUpUntil({ ...login, stepUpAt: null }, server.loginLimits, requireMfa))
       return back(state.returnTo, "step_up_failed");
     // The step-up was for linking: on to the current provider
     if (state.thenLink) return c.redirect(`/api/auth/login?link=1&returnTo=${encodeURIComponent(state.returnTo)}`);
     return back(state.returnTo);
   });
 
+  /**
+   * Where the browser ends an ended session's login at the provider as well
+   * (RP-Initiated Logout); null without an ID token (or one that can't be
+   * decrypted), a known provider, or an `end_session_endpoint` there.
+   */
+  async function providerLogoutUrl(ended: EndedSession | null): Promise<string | null> {
+    const provider = ended && tokens?.providerOf(ended.issuer);
+    const idToken = tokens?.open(ended?.idToken ?? null);
+    if (!provider || !idToken) return null;
+    try {
+      return (await provider.endSessionUrl(idToken, `${publicUrl}/`))?.href ?? null;
+    } catch (err) {
+      console.warn("Logout at the login provider skipped:", err instanceof Error ? err.message : err);
+      return null;
+    }
+  }
+
+  // The user works in the client (types, clicks) without making requests: their session goes on.
+  // 401 when it has ended.
+  app.post("/auth/activity", async (c) => {
+    if (c.req.header(CLIENT_HEADER) !== "1") return c.json({ error: `Missing ${CLIENT_HEADER} header` }, 403);
+    const key = getCookie(c, SESSION_COOKIE);
+    const user = key ? await sessionUser(server, key, { active: true }) : null;
+    if (!user) return c.json({ error: "Unauthorized" }, 401);
+    return c.body(null, 204);
+  });
+
+  // Ends our session; `redirect`: where the browser ends the provider's too (contracts `LogoutResponse`)
   app.post("/auth/logout", async (c) => {
     if (c.req.header(CLIENT_HEADER) !== "1") return c.json({ error: `Missing ${CLIENT_HEADER} header` }, 403);
     const key = getCookie(c, SESSION_COOKIE);
-    if (key) await deleteSession(server.db, key);
+    const ended = key ? await deleteSession(server.db, key) : null;
     deleteCookie(c, SESSION_COOKIE, { path: "/" });
-    return c.body(null, 204);
+    void tokens?.revoke([ended]);
+    return c.json({ redirect: await providerLogoutUrl(ended) });
   });
 
   return app;

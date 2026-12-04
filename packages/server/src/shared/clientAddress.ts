@@ -2,10 +2,12 @@ import { BlockList, isIP } from "node:net";
 import type { Context } from "hono";
 import { getConnInfo } from "@hono/node-server/conninfo";
 
-// The address a request comes from, for the rate limits (shared/rateLimit.ts).
+// The address a request comes from, for the rate limits (shared/rateLimit.ts),
+// and recorded in the security log, with login sessions and with a key's
+// activity (`recordedAddress`; docs/security.md "Logs and retention").
 // Headers that name it are believed only from the proxies the server admin
 // says are in front (`ANNOTINDER_TRUST_PROXY`, docs/hosting.md): anyone can
-// send them.
+// send them. A wrong setting records the proxy's address for everyone.
 
 /**
  * What is in front of the server:
@@ -57,6 +59,16 @@ export function clientAddress(c: Context, trust: TrustProxy): string {
     },
     trust,
   );
+}
+
+/**
+ * The address to record of the request `c`; null when it isn't known (no
+ * socket). The requests an MCP call makes inside the server carry the
+ * call's (`env.address`, set by mcp/index.ts: never by a request).
+ */
+export function recordedAddress(c: Context, trust: TrustProxy): string | null {
+  const address = (c.env as { address?: string } | undefined)?.address ?? clientAddress(c, trust);
+  return address === "unknown" ? null : address;
 }
 
 function connectionAddress(c: Context): string | undefined {

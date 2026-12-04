@@ -1,6 +1,11 @@
 import {
   researcherEndpoints,
+  type AccountActivityPage,
+  type ApiKeyListed,
+  type LogPageQuery,
+  type StudyHistory,
   type StudyWrite,
+  type LogoutResponse,
   type ExampleSummary,
   type StudyFromExample,
   type RecipeInput,
@@ -21,6 +26,10 @@ import {
   type SetGroupResponse,
   type SetGroupWrite,
   type CoderDeletion,
+  type CoderDeletionsQuery,
+  type DeletionSearchResponse,
+  type SearchListQuery,
+  type SessionsQuery,
   type Device,
   type ResultsAgreement,
   type ResultsAnswers,
@@ -47,12 +56,23 @@ import {
   type MeResponse,
   type ApiKeyResponse,
   type ApiKeyCreated,
+  type LoginSession,
+  type EndedSessions,
+  type ApiKeyWrite,
+  type ApiKeyEdit,
+  type StudyKeySettings,
+  type StudyKeySettingsWrite,
+  type OAuthApprove,
+  type OAuthRedirect,
+  type OAuthRequestInfo,
+  type StudyKey,
   type AnnotationPage,
   type UnitVersionPage,
   type UnitVersionsQuery,
   type AnnotationsQuery,
   type AuthOptions,
   type AccountDeletion,
+  type StudyPage,
 } from "@annotinder/contracts";
 
 /**
@@ -86,6 +106,21 @@ export class ResearcherApiError extends Error {
   }
 }
 
+/** A page of a list (contracts paging.ts): the items under `K`; `next` is the `after` of the next page. */
+export type ListPage<K extends string, T> = { [P in K]: T[] } & { next?: number };
+
+/** The query string of a list's page; what is left out or empty isn't sent. */
+export function queryString(query: object): string {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(query))
+    if (value !== undefined && value !== "") params.set(name, String(value));
+  return params.size > 0 ? `?${params}` : "";
+}
+
+/** An error as the user reads it: the server's message for a failed request. */
+export const errorText = (err: unknown): string =>
+  err instanceof ResearcherApiError ? err.reason : err instanceof Error ? err.message : String(err);
+
 export interface LoginUrlOptions {
   stepUp?: boolean;
   /** Log in at the provider again, whatever session the browser has there (after setting up a second factor). */
@@ -109,8 +144,11 @@ export interface ResearcherApi {
 
   /** How researchers can sign in on this server (no authentication needed). */
   getAuthOptions(): Promise<AuthOptions>;
-  /** Ends the login session (session cookie). */
-  logout(): Promise<void>;
+  /**
+   * Ends the login session (session cookie). Returns where the browser goes
+   * to end the login provider's session too, or null (contracts `LogoutResponse`).
+   */
+  logout(): Promise<string | null>;
   /**
    * Where the browser goes to log in; it comes back to `returnTo` (a path on
    * this origin). `stepUp`: a login for a sensitive action, with a fresh
@@ -122,16 +160,35 @@ export interface ResearcherApi {
   loginUrl(returnTo: string, options?: LoginUrlOptions): string;
   /** Who the client is authenticated as. */
   getMe(): Promise<MeResponse>;
-  listApiKeys(): Promise<ApiKeyResponse[]>;
-  /** A new API key: `key` is returned only this once. */
-  createApiKey(label: string): Promise<ApiKeyCreated>;
+  /** The browsers the user is logged in on (`current`: this one). */
+  listLoginSessions(): Promise<LoginSession[]>;
+  /** Ends another of the user's sessions, and its login at the provider. */
+  endLoginSession(id: number): Promise<void>;
+  /** Ends all the user's sessions but this one; returns how many. */
+  endOtherLoginSessions(): Promise<number>;
+  /** The user's recent account activity (their security log), newest first; `before`: older than that entry. */
+  listAccountActivity(query?: LogPageQuery): Promise<AccountActivityPage>;
+  /** The user's keys, with their activity of the last days. */
+  listApiKeys(): Promise<ApiKeyListed[]>;
+  /** A new API key: `key` is returned only this once. Sensitive. */
+  createApiKey(body: ApiKeyWrite): Promise<ApiKeyCreated>;
+  /** A key's scopes and studies; giving an API key more is sensitive, an MCP key only loses them. */
+  editApiKey(id: number, body: ApiKeyEdit): Promise<ApiKeyResponse>;
   revokeApiKey(id: number): Promise<ApiKeyResponse>;
+  /** The consent page: an OAuth client's authorization request: an AI assistant's or the R or Python package's (docs/api/mcp.md). */
+  getOAuthRequest(id: string): Promise<OAuthRequestInfo>;
+  /** Allows the application: it gets an MCP key with these scopes and studies. Sensitive. */
+  approveOAuthRequest(id: string, body: OAuthApprove): Promise<OAuthRedirect>;
+  denyOAuthRequest(id: string): Promise<OAuthRedirect>;
   /** What deleting one's account would delete, and what keeps it from being deleted. */
   getAccountDeletion(): Promise<AccountDeletion>;
   /** Deletes one's account for good and logs out; `confirm` is its email address. Sensitive. */
   deleteAccount(confirm: string): Promise<void>;
 
+  /** Every study the researcher reaches, newest first. */
   listStudies(): Promise<StudyResponse[]>;
+  /** A page of the studies `q` finds (by name, or a number by id), newest first. */
+  listStudyPage(query: SearchListQuery): Promise<ListPage<"studies", StudyResponse>>;
   getStudy(id?: number): Promise<StudyResponse | null>;
   createStudy(body: StudyWrite): Promise<StudyResponse>;
   /** The example studies AnnoTinder ships (docs/examples.md). */
@@ -149,6 +206,13 @@ export interface ResearcherApi {
   deleteStudy(id: number, confirm: string): Promise<void>;
   getStudyUsers(id: number): Promise<StudyUserResponse[]>;
   putStudyUsers(id: number, users: StudyUser[]): Promise<void>;
+  /** ADMIN: the active keys that reach the study (scripts, AI assistants). */
+  listStudyKeys(id: number): Promise<StudyKey[]>;
+  /** The study's history: who changed what, newest first; `before`: older than that entry. */
+  getStudyHistory(query?: LogPageQuery): Promise<StudyHistory>;
+  /** ADMIN: what API keys may do in the study, and its AI policy for MCP keys. */
+  getStudyKeySettings(id: number): Promise<StudyKeySettings>;
+  putStudyKeySettings(id: number, body: StudyKeySettingsWrite): Promise<StudyKeySettings>;
 
   listDesignVersions(): Promise<DesignVersionMeta[]>;
   getDesignVersion(id: number): Promise<DesignVersion>;
@@ -173,23 +237,30 @@ export interface ResearcherApi {
   /** Refused (409) while the design uses the column. */
   deleteSetGroup(group: string): Promise<void>;
 
-  /** The study's coders (expert and crowd) with their units, and the units no expert coder has. */
-  listCoders(): Promise<CoderList>;
-  /** Makes expert coders; refused as a whole when an id or address is taken. */
+  /**
+   * The study's coders (expert and crowd) by id, with their pseudonyms and units, and the units no expert
+   * coder has; `details`: also their names, email addresses and participant ids (403 for who may not see them).
+   */
+  listCoders(options?: { details?: boolean }): Promise<CoderList>;
+  /** Makes expert coders by name; refused as a whole when a name or address is taken. */
   createCoders(body: CodersCreate): Promise<CodersCreated>;
-  /** Sets or clears an expert coder's email address. */
+  /** Changes a coder's name, email address or pseudonym, by id. */
   updateCoder(coder: string, body: CoderPatch): Promise<CoderResponse>;
-  /** The coder sessions with their progress. */
-  listSessions(): Promise<CoderProgress[]>;
-  /** Deletes sessions and all their answers for good, by session id, coder id or email; by coder id the coder too (ADMIN). */
+  /** A page of the coder sessions with their progress, newest first; `q` finds them by their coder (contracts `SessionsQuery`). */
+  listSessions(query?: SessionsQuery): Promise<ListPage<"sessions", CoderProgress>>;
+  /** Every session whose coder asks to delete their answers (also those to delete later). */
+  listDeletionRequests(): Promise<CoderProgress[]>;
+  /** Deletes sessions and all their answers for good, by session id or coder id; by coder id the coder too (ADMIN). */
   deleteCoders(select: DeleteCoders): Promise<DeleteCodersResponse>;
   /** Deletes later: the coder's deletion request stays, but is no longer brought up (ADMIN). */
   postponeDeletion(sessionId: number): Promise<void>;
-  /** The study's deletion log, newest first. */
-  listCoderDeletions(): Promise<CoderDeletion[]>;
+  /** A page of the study's deletion log, newest first. */
+  listCoderDeletions(query?: CoderDeletionsQuery): Promise<ListPage<"deletions", CoderDeletion>>;
+  /** Which of these participant ids the deletion log has (by the id kept, or its hash), and when. */
+  searchCoderDeletions(participantIds: string[]): Promise<DeletionSearchResponse>;
   /** The links (made from the deployed design version), active ones first. */
   listLinks(): Promise<LinkResponse[]>;
-  /** A link's access settings: label, login, emails, max uses, coder id. */
+  /** A link's access settings: label, login, emails, max uses. */
   /** No new coders from this link; coders who started keep working. */
   revokeLink(id: number): Promise<LinkResponse>;
   /** A revoked link takes new coders again. */
@@ -199,6 +270,15 @@ export interface ResearcherApi {
 
   /** Counts and activity for the study's overview page. */
   getOverview(): Promise<StudyOverview>;
+  /**
+   * The study's live updates (`GET /study/:studyId/events`): the open
+   * Server-Sent Events stream, read until `signal` aborts (admin/studyEvents.ts).
+   */
+  openStudyEvents(signal: AbortSignal): Promise<Response>;
+  /** Presence: the researcher is at work on this page of the study, in this browser tab (admin/presence.ts). */
+  reportPresence(tab: string, page: StudyPage): Promise<void>;
+  /** Presence: the tab left the study's pages; sent with `keepalive`, so it also goes while the page closes. */
+  leavePresence(tab: string): Promise<void>;
 
   /** The live design version (what coders get); null if nothing was deployed yet. */
   getDeployment(): Promise<DeploymentResponse | null>;
@@ -252,15 +332,63 @@ export interface HttpResearcherApiConfig {
 }
 
 /** Talks to a real server implementing the `@annotinder/contracts` admin endpoints over HTTP. */
+/** Query parameters from an object: a list as the parameter repeated (`?units=a&units=b`), undefined left out. */
+function queryParams(query: Record<string, unknown>): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(query))
+    if (Array.isArray(value)) for (const v of value) params.append(name, String(v));
+    else if (value !== undefined) params.set(name, String(value));
+  return params;
+}
+
+/** A page's query string (`before`, `limit`); "" without either. */
+function pageQuery({ before, limit }: LogPageQuery): string {
+  const params = new URLSearchParams();
+  if (before !== undefined) params.set("before", String(before));
+  if (limit !== undefined) params.set("limit", String(limit));
+  return params.size > 0 ? `?${params}` : "";
+}
+
+/** Who is told when the login session ended, or a step-up is needed. */
+type Listeners = { loginEnded: Set<() => void>; stepUpRequired: Set<() => void> };
+
 export class HttpResearcherApi implements ResearcherApi {
-  constructor(private config: HttpResearcherApiConfig) {}
+  constructor(
+    private config: HttpResearcherApiConfig,
+    /** Told when the login session ended, or a step-up is needed: shared with the clients made from this one (`forStudy`). */
+    private listeners: Listeners = { loginEnded: new Set(), stepUpRequired: new Set() },
+  ) {}
 
   get studyId(): number | undefined {
     return this.config.studyId;
   }
 
   forStudy(studyId: number): ResearcherApi {
-    return new HttpResearcherApi({ ...this.config, studyId });
+    return new HttpResearcherApi({ ...this.config, studyId }, this.listeners);
+  }
+
+  /**
+   * Calls `listener` whenever the server refuses a request with the session
+   * cookie (401): the login session ended. Returns how to stop.
+   */
+  onLoginEnded(listener: () => void): () => void {
+    this.listeners.loginEnded.add(listener);
+    return () => this.listeners.loginEnded.delete(listener);
+  }
+
+  /**
+   * Calls `listener` whenever the server refuses a sensitive action for want
+   * of a recent login (`step_up_required`): the UI offers to log in again
+   * (`loginUrl` with `stepUp`). Returns how to stop.
+   */
+  onStepUpRequired(listener: () => void): () => void {
+    this.listeners.stepUpRequired.add(listener);
+    return () => this.listeners.stepUpRequired.delete(listener);
+  }
+
+  /** The user is at work in the client: their login session goes on (docs/security.md "The session"). */
+  async reportActivity(): Promise<void> {
+    await this.request(researcherEndpoints.reportActivity.path, { method: "POST" });
   }
 
   private requireStudyId(): number {
@@ -293,8 +421,11 @@ export class HttpResearcherApi implements ResearcherApi {
    */
   private async listAll<T>(path: string, key: string): Promise<T[]> {
     const items: T[] = [];
+    const joiner = path.includes("?") ? "&" : "?";
     for (let after: number | undefined; ;) {
-      const page = await this.request<Record<string, unknown>>(after === undefined ? path : `${path}?after=${after}`);
+      const page = await this.request<Record<string, unknown>>(
+        after === undefined ? path : `${path}${joiner}after=${after}`,
+      );
       items.push(...((page[key] as T[] | undefined) ?? []));
       if (typeof page.next !== "number") return items;
       after = page.next;
@@ -323,18 +454,11 @@ export class HttpResearcherApi implements ResearcherApi {
         parsed = undefined;
       }
       const error = new ResearcherApiError(res.status, `Request to ${path} failed (${res.status}): ${body}`, parsed);
-      // A sensitive action needs a recent login (with a second factor, unless the server turned that off): log in again, back to this page (then do it again)
-      if (error.code === "step_up_required" && typeof window !== "undefined" && !this.config.devRole) {
-        if (
-          window.confirm(
-            "To do this, confirm it's you: log in again (your login provider may ask for your second factor), then try once more.",
-          )
-        ) {
-          window.location.assign(
-            this.loginUrl(window.location.pathname + window.location.search + window.location.hash, { stepUp: true }),
-          );
-        }
-      }
+      if (res.status === 401 && !this.config.apiKey && !this.config.devRole)
+        for (const listener of this.listeners.loginEnded) listener();
+      // A sensitive action needs a recent login (with a second factor, unless the server turned that off)
+      if (error.code === "step_up_required" && !this.config.devRole)
+        for (const listener of this.listeners.stepUpRequired) listener();
       throw error;
     }
     return res;
@@ -344,8 +468,9 @@ export class HttpResearcherApi implements ResearcherApi {
     return this.request(researcherEndpoints.getAuthOptions.path);
   }
 
-  async logout(): Promise<void> {
-    await this.request(researcherEndpoints.logout.path, { method: "POST" });
+  async logout(): Promise<string | null> {
+    const { redirect } = await this.request<LogoutResponse>(researcherEndpoints.logout.path, { method: "POST" });
+    return redirect;
   }
 
   loginUrl(returnTo: string, options: LoginUrlOptions = {}): string {
@@ -357,16 +482,59 @@ export class HttpResearcherApi implements ResearcherApi {
     return this.request(researcherEndpoints.getMe.path);
   }
 
-  async listApiKeys(): Promise<ApiKeyResponse[]> {
+  async listLoginSessions(): Promise<LoginSession[]> {
+    return this.request(researcherEndpoints.listLoginSessions.path);
+  }
+
+  async endLoginSession(id: number): Promise<void> {
+    await this.request(researcherEndpoints.endLoginSession.path.replace(":id", String(id)), { method: "DELETE" });
+  }
+
+  async endOtherLoginSessions(): Promise<number> {
+    const { ended } = await this.request<EndedSessions>(researcherEndpoints.endOtherLoginSessions.path, {
+      method: "POST",
+    });
+    return ended;
+  }
+
+  async listAccountActivity(query: LogPageQuery = {}): Promise<AccountActivityPage> {
+    return this.request(`${researcherEndpoints.listAccountActivity.path}${pageQuery(query)}`);
+  }
+
+  async listApiKeys(): Promise<ApiKeyListed[]> {
     return this.request(researcherEndpoints.listApiKeys.path);
   }
 
-  async createApiKey(label: string): Promise<ApiKeyCreated> {
-    return this.request(researcherEndpoints.createApiKey.path, { method: "POST", body: JSON.stringify({ label }) });
+  async createApiKey(body: ApiKeyWrite): Promise<ApiKeyCreated> {
+    return this.request(researcherEndpoints.createApiKey.path, { method: "POST", body: JSON.stringify(body) });
+  }
+
+  async editApiKey(id: number, body: ApiKeyEdit): Promise<ApiKeyResponse> {
+    return this.request(researcherEndpoints.editApiKey.path.replace(":id", String(id)), {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    });
   }
 
   async revokeApiKey(id: number): Promise<ApiKeyResponse> {
     return this.request(researcherEndpoints.revokeApiKey.path.replace(":id", String(id)), { method: "POST" });
+  }
+
+  async getOAuthRequest(id: string): Promise<OAuthRequestInfo> {
+    return this.request(researcherEndpoints.getOAuthRequest.path.replace(":id", encodeURIComponent(id)));
+  }
+
+  async approveOAuthRequest(id: string, body: OAuthApprove): Promise<OAuthRedirect> {
+    return this.request(researcherEndpoints.approveOAuthRequest.path.replace(":id", encodeURIComponent(id)), {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  async denyOAuthRequest(id: string): Promise<OAuthRedirect> {
+    return this.request(researcherEndpoints.denyOAuthRequest.path.replace(":id", encodeURIComponent(id)), {
+      method: "POST",
+    });
   }
 
   async getAccountDeletion(): Promise<AccountDeletion> {
@@ -378,8 +546,7 @@ export class HttpResearcherApi implements ResearcherApi {
   }
 
   async listAnnotations(query: AnnotationsQuery = {}): Promise<AnnotationPage> {
-    const params = new URLSearchParams();
-    for (const [name, value] of Object.entries(query)) if (value !== undefined) params.set(name, String(value));
+    const params = queryParams(query);
     const path = researcherEndpoints.listAnnotations.path.replace(":studyId", String(this.requireStudyId()));
     return this.request(params.size ? `${path}?${params}` : path);
   }
@@ -424,14 +591,17 @@ export class HttpResearcherApi implements ResearcherApi {
   }
 
   async listUnitVersions(query: UnitVersionsQuery = {}): Promise<UnitVersionPage> {
-    const params = new URLSearchParams();
-    for (const [name, value] of Object.entries(query)) if (value !== undefined) params.set(name, String(value));
+    const params = queryParams(query);
     const path = researcherEndpoints.listUnitVersions.path.replace(":studyId", String(this.requireStudyId()));
     return this.request(params.size ? `${path}?${params}` : path);
   }
 
   async listStudies(): Promise<StudyResponse[]> {
     return this.listAll(researcherEndpoints.listStudies.path, "studies");
+  }
+
+  async listStudyPage(query: SearchListQuery): Promise<ListPage<"studies", StudyResponse>> {
+    return this.request(`${researcherEndpoints.listStudies.path}${queryString(query)}`);
   }
 
   async getStudy(id?: number): Promise<StudyResponse | null> {
@@ -503,6 +673,26 @@ export class HttpResearcherApi implements ResearcherApi {
 
   async getStudyUsers(id: number): Promise<StudyUserResponse[]> {
     return this.request(researcherEndpoints.getStudyUsers.path.replace(":id", String(id)));
+  }
+
+  async listStudyKeys(id: number): Promise<StudyKey[]> {
+    return this.request(researcherEndpoints.listStudyKeys.path.replace(":id", String(id)));
+  }
+
+  async getStudyHistory(query: LogPageQuery = {}): Promise<StudyHistory> {
+    const path = researcherEndpoints.getStudyHistory.path.replace(":id", String(this.requireStudyId()));
+    return this.request(`${path}${pageQuery(query)}`);
+  }
+
+  async getStudyKeySettings(id: number): Promise<StudyKeySettings> {
+    return this.request(researcherEndpoints.getStudyKeySettings.path.replace(":id", String(id)));
+  }
+
+  async putStudyKeySettings(id: number, body: StudyKeySettingsWrite): Promise<StudyKeySettings> {
+    return this.request(researcherEndpoints.putStudyKeySettings.path.replace(":id", String(id)), {
+      method: "PUT",
+      body: JSON.stringify(body),
+    });
   }
 
   async putStudyUsers(id: number, users: StudyUser[]): Promise<void> {
@@ -623,12 +813,12 @@ export class HttpResearcherApi implements ResearcherApi {
   }
 
   /** Every page of the coders; the units without a coder are the same on each, so the first page's. */
-  async listCoders(): Promise<CoderList> {
-    const path = this.studyPath(researcherEndpoints.listCoders.path);
+  async listCoders({ details = false }: { details?: boolean } = {}): Promise<CoderList> {
+    const path = `${this.studyPath(researcherEndpoints.listCoders.path)}?details=${details}`;
     const first = await this.request<CoderList>(path);
     const coders = [...first.coders];
     for (let next = first.next; next !== undefined;) {
-      const page = await this.request<CoderList>(`${path}?after=${next}`);
+      const page = await this.request<CoderList>(`${path}&after=${encodeURIComponent(next)}`);
       coders.push(...page.coders);
       next = page.next;
     }
@@ -649,8 +839,12 @@ export class HttpResearcherApi implements ResearcherApi {
     );
   }
 
-  async listSessions(): Promise<CoderProgress[]> {
-    return this.listAll(this.studyPath(researcherEndpoints.listSessions.path), "sessions");
+  async listSessions(query: SessionsQuery = {}): Promise<ListPage<"sessions", CoderProgress>> {
+    return this.request(`${this.studyPath(researcherEndpoints.listSessions.path)}${queryString(query)}`);
+  }
+
+  async listDeletionRequests(): Promise<CoderProgress[]> {
+    return this.listAll(`${this.studyPath(researcherEndpoints.listSessions.path)}?requested=true`, "sessions");
   }
 
   async deleteCoders(select: DeleteCoders): Promise<DeleteCodersResponse> {
@@ -665,8 +859,15 @@ export class HttpResearcherApi implements ResearcherApi {
     await this.request(this.studyPath(researcherEndpoints.postponeDeletion.path, sessionId), { method: "POST" });
   }
 
-  async listCoderDeletions(): Promise<CoderDeletion[]> {
-    return this.request(this.studyPath(researcherEndpoints.listCoderDeletions.path));
+  async listCoderDeletions(query: CoderDeletionsQuery = {}): Promise<ListPage<"deletions", CoderDeletion>> {
+    return this.request(`${this.studyPath(researcherEndpoints.listCoderDeletions.path)}${queryString(query)}`);
+  }
+
+  async searchCoderDeletions(participantIds: string[]): Promise<DeletionSearchResponse> {
+    return this.request(this.studyPath(researcherEndpoints.searchCoderDeletions.path), {
+      method: "POST",
+      body: JSON.stringify({ participantIds }),
+    });
   }
 
   private studyPath(path: string, id?: number): string {
@@ -692,6 +893,25 @@ export class HttpResearcherApi implements ResearcherApi {
 
   async getOverview(): Promise<StudyOverview> {
     return this.request(this.studyPath(researcherEndpoints.getOverview.path));
+  }
+
+  openStudyEvents(signal: AbortSignal): Promise<Response> {
+    return this.send(this.studyPath(researcherEndpoints.studyEvents.path), { signal });
+  }
+
+  async reportPresence(tab: string, page: StudyPage): Promise<void> {
+    await this.request(this.studyPath(researcherEndpoints.reportPresence.path), {
+      method: "POST",
+      body: JSON.stringify({ tab, page }),
+    });
+  }
+
+  async leavePresence(tab: string): Promise<void> {
+    await this.request(this.studyPath(researcherEndpoints.leavePresence.path), {
+      method: "DELETE",
+      body: JSON.stringify({ tab }),
+      keepalive: true,
+    });
   }
 
   async getDeploymentStatus(): Promise<DeploymentStatus> {

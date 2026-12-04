@@ -4,7 +4,7 @@ import type { StudyResponse } from "@annotinder/contracts";
 import { FileUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ResearcherApiError, type ResearcherApi } from "../../api/httpResearcherApi";
+import { errorText, type ResearcherApi } from "../../api/httpResearcherApi";
 import { useCreateStudyFromRecipeMutation } from "../../admin/queries";
 import { readDesignFile, readExportSummary, type DesignImport, type ExportSummary } from "../../admin/designImport";
 
@@ -70,7 +70,7 @@ export function ImportStudyDialog({
       void queryClient.invalidateQueries({ queryKey: ["admin", "studies"] });
       onCreated(study);
     } catch (e) {
-      setProblem(e instanceof ResearcherApiError ? e.reason : e instanceof Error ? e.message : String(e));
+      setProblem(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -160,11 +160,7 @@ export function ImportStudyDialog({
               placeholder="Choose a file first"
             />
           </label>
-          {fromDesign.isError && (
-            <p className="text-xs text-destructive">
-              {fromDesign.error instanceof ResearcherApiError ? fromDesign.error.reason : fromDesign.error.message}
-            </p>
-          )}
+          {fromDesign.isError && <p className="text-xs text-destructive">{errorText(fromDesign.error)}</p>}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
               Cancel

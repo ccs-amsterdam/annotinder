@@ -2,13 +2,14 @@ import type { Context } from "hono";
 import { getCookie } from "hono/cookie";
 import { own, type SignIn } from "@annotinder/contracts";
 import type { Server } from "../context.js";
-import { SESSION_COOKIE, setSessionCookie } from "../researcher/login.js";
+import { SESSION_COOKIE } from "../researcher/login.js";
+import { recordedAddress } from "../shared/clientAddress.js";
 import { deviceDetails } from "../shared/devices.js";
-import type { User } from "../shared/accounts.js";
 import { HttpError } from "../shared/http.js";
 import { crowdSignInAllowed } from "../shared/limits.js";
 import { linkInfo } from "../shared/links.js";
-import { userForSession } from "../shared/sessions.js";
+import { isActivity, type SessionUser } from "../shared/sessions.js";
+import { sessionUser } from "../shared/sessionTokens.js";
 import { isPreviewId, type Proof } from "./registry.js";
 import type { DeploymentRuntime } from "./runtime.js";
 import { coderKey, newDeviceId, possibleCoderKeys, readDevice, writeDevice } from "./session.js";
@@ -54,25 +55,38 @@ export async function proofOf(server: Server, c: Context): Promise<Proof> {
   };
 }
 
-/** Reads the request's login (the same as researchers', docs/coder-identity.md §5) when asked. Never in previews. */
+/**
+ * Reads the request's login (the same as researchers', docs/coder-identity.md
+ * §5) when asked, if its address is confirmed (`withVerifiedEmail`). Never
+ * in previews.
+ */
 function loginOf(server: Server, c: Context): (() => Promise<{ email: string } | null>) | undefined {
   if (isPreviewId(c.req.param("deployment")!)) return undefined;
-  return loginReader(server, c);
+  const read = loginReader(server, c);
+  return read && (async () => withVerifiedEmail(server, await read()));
 }
 
 /**
- * Reads the login of a coder's request, if it has a login cookie. Reading
- * extends the login session; the cookie is then sent again, so someone who
- * only codes stays logged in as long as a researcher (researcher/auth.ts).
+ * Reads the login of a coder's request, if it has a login cookie: the
+ * request is activity, as a researcher's (shared/sessions.ts), and the
+ * session is checked with the provider (shared/sessionTokens.ts). Coding
+ * doesn't need the login once the session is linked to its email: the
+ * device's session goes on when the login ends.
  */
-export function loginReader(server: Server, c: Context): (() => Promise<User | null>) | undefined {
+export function loginReader(server: Server, c: Context): (() => Promise<SessionUser | null>) | undefined {
   const cookie = getCookie(c, SESSION_COOKIE);
   if (!cookie) return undefined;
-  return async () => {
-    const user = await userForSession(server.db, cookie);
-    if (user?.extended) setSessionCookie(c, cookie);
-    return user;
-  };
+  const address = recordedAddress(c, server.trustProxy);
+  return () => sessionUser(server, cookie, { active: isActivity(c.req.method), address });
+}
+
+/**
+ * The login, if its email address may name a coder: one the provider
+ * confirmed (or `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION`). A login whose
+ * address the provider no longer confirms signs in as no one.
+ */
+export function withVerifiedEmail(server: Server, user: SessionUser | null): SessionUser | null {
+  return user && (user.emailVerified || server.insecure.disableEmailVerification) ? user : null;
 }
 
 /**
@@ -111,31 +125,32 @@ export interface SignInOffer {
  * `signInOffer`: what the session says about signing in, read when asked
  * (`GET /session`). A coder id that has a session elsewhere (409
  * `coder_has_session`) is told whether signing in here is offered
- * (`canLogIn`).
+ * (`canLogIn`). `newSession`: this request started the session.
  */
 export async function resolveRequestCoder(
   server: Server,
   c: Context,
   runtime: DeploymentRuntime,
-): Promise<ResolvedCoder & { signInOffer: () => Promise<SignInOffer> }> {
+): Promise<ResolvedCoder & { signInOffer: () => Promise<SignInOffer>; newSession: boolean }> {
   const deploymentId = c.req.param("deployment")!;
   const linkSecret = c.req.header("x-link-secret");
   const urlParams = urlParamsOf(c);
   const link = linkSecret ? await linkInfo(server.db, linkSecret) : null;
   const ownLink = link?.studyId === runtime.studyId;
   // The device's key is the hash of the device id, the deployment and the
-  // coder id the link carries (a device keeps a session per coder id).
+  // participant id the link carries (a device keeps a session per participant id).
   const existingDevice = readDevice(c);
   const device = existingDevice ?? newDeviceId();
-  const key = await coderKey(device, deploymentId, coderFromUrl(runtime, urlParams));
+  const key = await coderKey(device, deploymentId, participantFromUrl(runtime, urlParams));
   const signIn = optionalSignIn(server, runtime);
   // The coder chose to sign in: counts only where their study's coders may
   const useLogin = c.req.header("x-use-login") === "1" && (await signIn());
+  let newSession = false;
   const resolved = await resolve({
     coderKey: key,
     linkSecret,
     urlParams,
-    // The coder asked for a new session (a coder id that already has one elsewhere)
+    // The coder asked for a new session (a coder who already has one elsewhere)
     newSession: c.req.header("x-new-session") === "1",
     device: deviceDetails(c.req.header("user-agent")),
     // A login counts only where the study requires sign-in or the coder
@@ -143,14 +158,17 @@ export async function resolveRequestCoder(
     // session to its email once, or to find the email's session on a new device.
     login: loginOf(server, c),
     useLogin,
-    beforeNewSession: () => countNewSession(server, c),
+    beforeNewSession: () => {
+      newSession = true;
+      return countNewSession(server, c);
+    },
     // A login that counts links a session started on this study's link to its email, once.
     linkable: ownLink,
     pickedName: pickedName(c.req.header("x-coder-name")),
   });
   // Only once the coder was accepted (a link may be invalid or used up).
   if (device !== existingDevice) writeDevice(c, device);
-  return { ...resolved, signInOffer };
+  return { ...resolved, signInOffer, newSession };
 
   /** `canLogIn`: the request has the study's link, which offers a login the session hasn't used. */
   async function signInOffer(): Promise<SignInOffer> {
@@ -172,14 +190,14 @@ export async function resolveRequestCoder(
   }
 }
 
-/** The page's query parameters (`x-url-params`): the coder id and the design's URL parameters. */
+/** The page's query parameters (`x-url-params`): a crowd's participant id and the design's URL parameters. */
 export function urlParamsOf(c: Context): Record<string, string> {
   return Object.fromEntries(new URLSearchParams(c.req.header("x-url-params") ?? ""));
 }
 
-/** The coder id a crowd's URL parameter carries (`coderParam`), if any. */
-export function coderFromUrl(runtime: DeploymentRuntime, urlParams: Record<string, string>): string | undefined {
-  const param = runtime.coderParam;
+/** The participant id a crowd's URL parameter carries (`participantParam`), if any. */
+export function participantFromUrl(runtime: DeploymentRuntime, urlParams: Record<string, string>): string | undefined {
+  const param = runtime.participantParam;
   return param ? own(urlParams, param)?.trim() || undefined : undefined;
 }
 

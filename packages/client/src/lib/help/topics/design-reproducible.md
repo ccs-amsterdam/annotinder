@@ -22,7 +22,8 @@ and coders.
 
 The design may name a part (`post`) or conditions (`control`), and use
 the units' coder set or condition set, but never contains a unit id,
-coder id, email address or link. So the same design runs on next year's
+coder, email address or link (a condition on `$session.coder` would: use
+a unit's sets instead). So the same design runs on next year's
 news, a replication runs it with other coders, and a shared design reveals
 nothing about your coders.
 

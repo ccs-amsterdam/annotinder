@@ -8,3 +8,5 @@ packages/e2e/playwright-report/
 coverage/
 # Prose: wrapped by hand, and tables stay compact
 **/*.md
+# Worktrees
+.claude/

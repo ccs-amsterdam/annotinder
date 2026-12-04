@@ -4,6 +4,7 @@ import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ROLE_INFO, roleLabel } from "../../../admin/setKinds";
+import { useConfirm } from "../../../hooks/useConfirm";
 
 const USE_LABEL: Record<FieldUse | "none", { label: string; title: string; className: string }> = {
   shown: {
@@ -69,6 +70,7 @@ export function FieldRow({
   onRemove: () => void;
 }) {
   const usage = USE_LABEL[use ?? "none"];
+  const confirm = useConfirm();
   const describe = (text: string) => {
     const description = text.trim();
     if (description !== (field.description ?? "")) onChange({ ...field, description: description || undefined });
@@ -110,7 +112,14 @@ export function FieldRow({
             size="icon-sm"
             aria-label={`Remove field ${field.name}`}
             title="Remove the field and its values from the draft units (deployed units keep them until the next deploy)"
-            onClick={() => confirm(`Remove field ${field.name}, and its values from the units?`) && onRemove()}
+            onClick={async () => {
+              const ask = {
+                title: `Remove field ${field.name}, and its values from the units?`,
+                confirmLabel: "Remove",
+                destructive: true,
+              };
+              if (await confirm(ask)) onRemove();
+            }}
           >
             <Trash2 className="h-3.5 w-3.5" />
           </Button>

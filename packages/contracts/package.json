@@ -1,7 +1,7 @@
 {
   "name": "@annotinder/contracts",
-  "version": "0.9.0",
-  "license": "MIT",
+  "version": "0.10.0",
+  "license": "AGPL-3.0-or-later",
   "private": true,
   "type": "module",
   "files": [
@@ -26,7 +26,7 @@
   },
   "dependencies": {
     "re2js": "2.9.1",
-    "zod": "^4.6.5"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

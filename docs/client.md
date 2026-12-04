@@ -13,6 +13,8 @@ How the web client (`packages/client`) works and why. Server side:
 | `/research`                        | The researcher UI: the studies                                                                                                                        |
 | `/research/studies/<id>/<page>`    | A study's page (`overview`, `design`, `units`, `deploy`, `links`, `results`, `settings`, `preview`); `design` takes `?version=<n>`                    |
 | `/research/admin`                  | The server admin page                                                                                                                                 |
+| `/research/sessions`               | Sessions and API keys (`account/SessionsPage.tsx`, §7)                                                                                               |
+| `/research/connect?request=<id>`   | The consent page for an OAuth client (`pages/ConnectPage.tsx`, §7)                                                                                   |
 | `/about`                           | About this server: who runs it, where it is hosted, contact, privacy statement, terms and version, as its operator set them (`pages/AboutPage.tsx`, `GET /api/info`); linked under the start page and the coder home |
 | `/code`                            | The coder home: studies on this device, and a logged-in coder's sessions on other devices (`pages/CodeHomePage.tsx`); those open with `?login=1` (`session/studies.ts`, `continueUrl`) |
 | `/code/<deployment>?link=<secret>` | Coding (`pages/CodePage.tsx`; `<deployment>` is the study's public id), plus the link's URL parameters; `?transfer=<token>` continues on another device; without either, this device's session. `?login=1`: the coder chose to code with their account; read once, then taken out of the URL, like `transfer` (`useLoginChoice`; the API then sends `x-use-login: 1`, `coder-identity.md` §5) |
@@ -629,7 +631,7 @@ them by default (`GET /coders/units`, contracts `distributeUnits`).
 and the expert coders there are; the dialog opens on it while the study has
 none. No names are typed into the coder set: it names expert coders only.
 The One link form has
-the coder id URL parameter and "Max. nr of coders". **At the end**, a button below the tree, edits the normal end
+the participant id URL parameter ("Participant id from a URL parameter (e.g. `PROLIFIC_PID`)") and "Max. nr of coders". **At the end**, a button below the tree, edits the normal end
 (`session.end`).
 
 ## 5. Scripting sandbox: QuickJS
@@ -662,7 +664,7 @@ redirect links (`design/references.ts`).
 | `$var.<q>.items.<item>.value`, `.label` | one item                                                                           | scale                                             |
 | `$var.<q>.special`, `.items.<item>.special` | the special answer given (`dont_know`, `not_applicable`), else `null`; helpers also match it (`.is("dont_know")`) | questions with `specials` |
 | `$var.<q>.answered`                     | answered and not skipped                                                           | any                                               |
-| `$session.coder`, `.source`, `.<name>`  | the coder id, `?source=`, the declared URL parameters (strings; empty when absent) |                                                   |
+| `$session.coder`, `.coder_name`, `.participant_id`, `.email`, `.pseudonym`, `.source`, `.<name>`  | the coder's random id, their name, participant id, signed-in address and pseudonym, `?source=`, the declared URL parameters (strings; empty when absent) |                                                   |
 
 `.value` on a multiple-answer question (or `.values` on a single one) is a
 validation error. Every question is in `$var`, so scripts never throw on an
@@ -736,15 +738,64 @@ versions, the backup), each with its tests.
 
 | Folder under `components/admin/` | Holds |
 | --- | --- |
-| `study/` | A study's shell: `StudyAdminView.tsx` (loads the study; "doesn't exist, or no access" for a 404), `StudyHeader.tsx`, `StudyPage.tsx`, `useSaveBeforeLeaving.ts` |
+| `study/` | A study's shell: `StudyAdminView.tsx` (loads the study; "doesn't exist, or no access" for a 404), `StudyHeader.tsx`, `PresenceIndicator.tsx`, `StudyPage.tsx`, `useSaveBeforeLeaving.ts` |
 | `studyList/` | The studies list's cards, the create menu and dialog, `DeleteStudyDialog.tsx` |
 | `account/` | `ResearcherGate.tsx`, `AccountMenu.tsx`, `ResearcherAccess.tsx`, `DeleteAccountDialog.tsx` |
 | `server/` | The server admin page, a tab per file (`UsersTab.tsx`, `PlansTab.tsx`, `RequestsTab.tsx`, `StudiesTab.tsx`) |
-| `designEditor/` | The editor's parts: `useDesignDraft.ts` (the draft, saving, the backup), `EditorToolbar.tsx`, `TreePanel.tsx`, `ItemPanel.tsx`, `ItemPreview.tsx`, `ItemJsonEditor.tsx`, `SessionHeader.tsx` |
+| `designEditor/` | The editor's parts: `useDesignDraft.ts` (the draft, saving, the backup), `EditorToolbar.tsx`, `LiveUpdateBanner.tsx`, `TreePanel.tsx`, `ItemPanel.tsx`, `ItemPreview.tsx`, `ItemJsonEditor.tsx`, `SessionHeader.tsx` |
 | `designTree/`, `itemForm/`, `variableType/`, `unitLoop/`, `session/` | The tree's rows, and the forms of an item, a question type, a unit loop and the Study entry |
 | `jsonEditor/` | Monaco: the JSON and template editors and their setup |
 | `units/`, `units/upload/` | The Units page; the CSV upload (`UploadUnits.tsx`, `CsvUnitsForm.tsx`, `ColumnsTable.tsx`, `UploadChoices.tsx`, `useCsvMapping.ts`) |
 | `deploy/`, `links/`, `coders/`, `results/`, `overview/`, `preview/`, `guide/` | The parts of those pages |
+
+**Live updates** (`architecture.md` §8.5). `useStudyEvents` (`admin/studyEvents.ts`),
+used once by `StudyAdminView`, follows the study's event stream
+(`GET /study/:studyId/events`) and asks again, with `invalidateQueries`, for
+what each event says changed: `invalidateStudyTopics` in `admin/queries.ts`
+maps a topic to the query keys that show it, next to `keys`. The Results
+page's views are only marked stale (costly; its Refresh stays). After a
+reconnect it asks again for all of the study (events may have been missed).
+It reads the stream with `fetch` (`ResearcherApi.openStudyEvents`), not
+`EventSource`, so the request carries the client's headers: `x-annotinder`
+for the session cookie, and development mode's `x-dev-role`. It connects
+again after the server's `retry:` hint, doubling per failure up to a minute,
+and stops when the server refuses (no access, logged out). No page polls:
+the 10 s and 30 s refreshes of the sessions, coders, links and overview are
+gone. The design editor keeps its draft in its own state
+(`useDesignDraft`): a version saved elsewhere replaces what it shows only
+while it has no unsaved edits (`withNewer` in `design/draft.ts`); with edits,
+saving finds the conflict as before (409 `design_conflict`). Either way the
+draft's `newer` says so, and `designEditor/LiveUpdateBanner.tsx` shows it at
+the top of the editor at once: with edits "Anna saved a newer version at
+10:42. Your unsaved changes are kept; when you save you choose whose to
+keep." (until saved; undoing the edits takes the newer version), without
+"Updated with Anna's changes from 10:42" (dismissible). The name is the
+version's `updatedBy`, else "Someone". A version just like the draft (the
+editor's own save arriving first) is no news. Forms (Settings) start from
+what was loaded and keep what is typed.
+
+**Presence** (`architecture.md` §8.5; `admin/presence.ts`).
+`usePresenceHeartbeat`, in `StudyAdminView`, sends the open page (the
+`TabId`, contracts `STUDY_PAGE_IDS`) and the browser tab's id (random, per
+page load) with `reportPresence`: when the page
+opens or changes, and on the user's input (`useOnActivity` in
+`hooks/useReportActivity.ts`, the activity report's events) at most every
+45 s; reading without input for 90 s ends it. Leaving the study's pages, or
+`pagehide`, sends `leavePresence` (a `keepalive` fetch). `useStudyEvents`
+keeps the stream's `presence` events per study for `useStudyPresence`.
+`study/PresenceIndicator.tsx`, in the header next to the guide, shows the
+others (the server leaves yourself out) as "Anna · Design" chips, up to
+three and "+n", with a tooltip "Anna Smith is active · Design, since
+10:42"; the editor's banner adds "Anna is also on the Design page". Wording:
+`admin/liveText.ts`.
+
+**Questions in the app's own dialog.** The client never uses the
+browser's `confirm()`, `alert()` or `prompt()`. `ConfirmProvider`
+(`components/ui/confirm-dialog.tsx`, around the routes in `App.tsx`) shows
+one `ConfirmDialog` at a time; a component asks with `useConfirm()`
+(`lib/hooks/useConfirm.ts`): `if (!(await confirm({ title, text,
+confirmLabel, destructive })) ) return;`. Closing the dialog cancels;
+`cancelLabel: null` makes it a message with one button.
 
 `ConfirmDeletionDialog.tsx` is the one dialog for deletions that can't be
 undone (a study, an account): it says what goes and asks to type its name or
@@ -753,9 +804,36 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
 - **Login**: `account/ResearcherGate.tsx` shows a login screen unless logged
   in (with the previous provider while the server changes providers, and a
   banner asking to link the new login). `account/AccountMenu.tsx`: email (an
-  orange shield when the login had no second factor), API keys, theme,
-  **Delete account**, log out. On a development server, development headers
+  orange shield when the login had no second factor), **Account settings**
+  (the provider's account page), **Sessions and API keys**, theme,
+  **Delete account**, log out (then on to the login provider to end its
+  session too, when the server answers with where: `afterLogout.ts`). On a
+  development server, development headers
   replace the login.
+- **Sessions and API keys** (`account/SessionsPage.tsx`,
+  `/research/sessions`, a page of the researcher UI): the browsers the
+  user is logged in on (`account/LoginSessions.tsx`: the browser, the
+  address it logged in from, when it started and was last active, a second
+  factor, **This browser**), each with **End** but this one, **End all other
+  sessions**, and a link to the provider's account settings; then their API
+  keys (`account/ApiKeysSection.tsx`: creating and revoking need a login
+  with a second factor; each key's activity of the last 7 days as a bar per
+  day and in words, "Used on 5 of the last 7 days · 1,240 requests, 12
+  writes", `account/KeyUsage.tsx`, and the address it was last used from);
+  then **Recent account activity** (`account/AccountActivity.tsx`, `GET
+  /me/activity`): the security log of the last 90 days in plain words
+  ("Logged in · Firefox on Linux · with second factor · 145.1.2.3", "API key
+  'laptop R' made", "Study 'X' exported"; `admin/logText.ts`; an event the
+  client doesn't know by its name), 20 at a time with **Show more**.
+- **The login session** ends without activity (`security.md` §1, "The
+  session"). While logged in, `ResearcherGate` reports the user's typing,
+  clicks and scrolling to the server at most every 5 minutes
+  (`hooks/useReportActivity.ts`, `POST /auth/activity`). When a request
+  with the session cookie is refused (401), `HttpResearcherApi` tells its
+  listeners (`onLoginEnded`), and `ResearcherGate` shows a banner with
+  **Log in again** above the page, which stays as it is: unsaved design
+  edits stay in the editor and in their backup, which the researcher UI
+  offers after the login (below, "Backup, per study").
 - **Deleting an account** (`account/DeleteAccountDialog.tsx`,
   `docs/accounts.md` §5): asks the server what would go
   (`GET /me/deletion`), then either lists what keeps the account (a shared
@@ -771,7 +849,30 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
 - **Accounts**: only researchers create studies; `account/ResearcherAccess.tsx`
   handles requests to become one. Admins get the server admin page
   (`server/ServerAdmin.tsx`, a tab per file in `server/`: warnings, users,
-  plans, registration, studies, log; `docs/accounts.md`).
+  plans, registration, studies, log; `docs/accounts.md`). The users,
+  studies and log are read a page at a time with a search box
+  (`useAdminList` in `server/shared.ts`: an infinite query per search,
+  `q` and `after`, keeping the items found before while a new search
+  loads; **Show more** reads the next page). **Add user** gives an email
+  address a role at its first login; no email is sent.
+- **The consent page** (`pages/ConnectPage.tsx`, `/research/connect?request=<id>`,
+  `docs/api/mcp.md`): an OAuth client (an AI assistant for an MCP key, the
+  R or Python package or another application for an API key) asks to work
+  in the researcher's studies. The page loads the request
+  (`getOAuthRequest`). For every client it first shows the request's
+  `confirmation` (`pages/ConnectConfirmation.tsx`:
+  the server's message and checkbox; **Continue** once ticked; the tick is
+  kept in sessionStorage for that request, so it survives the step-up, and
+  **Allow** sends `confirmed`). Then it asks for a login with a second
+  factor when sensitive actions don't work now (a step-up that comes back
+  to this page). `pages/ConnectClient.tsx` shows who the client is: its
+  name (and for a known client its logo), who vouches for it ("Published
+  by" a metadata document's host, or "unverified (registered by itself)"),
+  and where the browser goes back to. The
+  researcher ticks the scopes (at most those asked for; `coders:details`
+  only for an API key that asked for it, unticked, with a warning), the
+  studies (all, or some) and the lifetime (30 or 90 days), and **Allow**s
+  or **Deny**s; either way the browser goes back to the client.
 - **From a file** (`ImportStudyDialog.tsx`): a study export (its manifest is
   read in the browser, then `POST /study/import`, with or without coders) or a
   design file (sent as a recipe, `docs/examples.md`). Export is in the study's
@@ -935,7 +1036,8 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
       when the draft is deleted. An open editor clears only a backup that is
       its own (one it wrote, or the one it started from, `backupKeeper`): an
       earlier session's backup that is still on offer stays.
-    - After the browser was closed, the researcher UI offers the latest
+    - After the browser was closed, or a new login (the session had ended,
+      or a step-up), the researcher UI offers the latest
       backup in a banner (`BackupBanner.tsx`: the study, and when):
       **Continue editing** opens that study's design with the edits,
       **Discard** throws them away after a confirm.
@@ -986,7 +1088,7 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   units and sets: it lists changes against the live version (`design/diff.ts`), takes a version note, and shows
   the server's errors and warnings (reopened units, removed option values,
   changed types). With expert coders it also says, before deploying, which
-  coders lack an email address where coders sign in and which ids look like
+  coders lack an email address where coders sign in and which names look like
   addresses where they pick a name (`coders/InviteChecks.tsx`), and how many
   units have no coder (`coders/UnassignedNotice.tsx`), with the way to the
   Coders page. Below, it lists every deploy with its design version's note
@@ -1017,9 +1119,15 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   it: the form says how many units not in the file lose their value. When
   the server refuses the upload (a column `answer_<x>` or `feedback_<x>`
   where `<x>` is no question of the design: the prefixes are reserved), its
-  message is shown as it is. A `coder_set` column that names a coder who
-  isn't an expert coder of the study isn't uploaded: the form says who
-  (`unknownFileCoders`), before anything is sent.
+  message is shown as it is. A `coder_set` column names coders as people
+  write them: each value is looked up as an expert coder's email address,
+  else a name (both ignoring case), else an exact coder id
+  (`CoderNames.idOf`, `admin/coderNames.ts`), and uploaded by id. One that
+  names nobody isn't uploaded: the form says who (`unknownFileCoders`),
+  before anything is sent, and offers to add them
+  (`upload/AddUnknownCoders.tsx`: by name, or "These are email addresses",
+  checked as Add coders checks them, `parseCoderNames`). The Units page
+  shows a coder set's coders by name (`roleCells`, `SetsBar`).
   A line says how many expert coders the study has, with the way to the
   Coders page (`units/CodersSummary.tsx`), and a notice how many units have
   no coder.
@@ -1039,18 +1147,32 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   the live and draft versions; the study in one card of facts (who codes:
   the expert coders and how many started, or the crowd coders who started;
   units; finished units and answers; last activity; active links), each
-  opening its page; and the answers per day. Example studies' answers are
+  opening its page; the answers per day; and the study's **History**
+  (`overview/StudyHistory.tsx`, `GET /study/:id/history`,
+  `architecture.md` §8.6): who changed what, and how, in plain words
+  ("Uploaded 200 units · Jane Doe with API key 'laptop R'", "Deployed
+  version 3 · Jane Doe via Claude"; `admin/logText.ts`), the latest 20 with
+  **Show more**, refreshed by the live updates' `history` topic. Example studies' answers are
   spread over the past two weeks (server `exampleTime`), so this looks like
   a running study. Pausing and resuming (`LiveControls.tsx`) is on the
-  Deploy page, the deploys' history too.
+  Deploy page, the deploys' history too. The study's settings show each key
+  that reaches the study with its activity of the last 7 days (counts only:
+  where a key was used from is its owner's).
 - **Settings** (`StudySettingsPage` in `overview/StudyOverview.tsx`): the
-  team (`overview/TeamSettings.tsx`, at least one ADMIN) and
+  team (`overview/TeamSettings.tsx`, at least one ADMIN), **API and MCP
+  keys** (`overview/KeySettings.tsx`, ADMIN only: the scopes API keys may
+  use in the study at most; the AI policy as radio buttons for the level,
+  **No AI**, **AI can design and manage**, **AI can also deploy and
+  pause**, and checkboxes for **AI can read answers** and **AI can read
+  unit data**, with who allowed each and when; deploying and each kind of
+  data first show their statement to confirm, and widening asks for a
+  step-up; then the keys that reach the study with their activity) and
   `StudySettings.tsx`: rename, archive,
   when coders finish (the reopen time), panel return links, export, delete. Deleting (`studyList/DeleteStudyDialog.tsx`, also from the studies
   list) says what goes (design versions, units, coders and their answers,
   sessions, results downloads) and asks to type the study's name.
 - **Links** (`LinksPanel.tsx`, `links/`): the links deploying made, with their
-  label, coder or set, uses (of the design's maximum), status and the URL
+  label (a link per coder: the coder's id and name, `CoderName`), uses (of the design's maximum), status and the URL
   parameters they take (copied with placeholders). Per link: revoke,
   reopen, new secret; no settings of their own.
   Retired links are listed apart. There is no "create": the Study entry
@@ -1063,26 +1185,40 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   design", **Delete them**), in a table
   (`coders/CodersTable.tsx`, its columns and order in
   `admin/codersTable.ts`) that sorts on every column, most left to do
-  first: coder, and for expert coders their email address and their units
-  as deployed and in the draft, with a marker where those differ (a click
-  says: "The draft assigns different units; deploy to apply."), done,
-  remaining, last active. A row's actions (`coders/CoderActions.tsx`): their
-  email address (`EditEmailDialog.tsx`), their own link (expert coders with
-  a link each: copy or open), moving the units they haven't coded to the
-  other coders of the draft (`useHandOver.ts`, `admin/moveUnits.ts`), and
-  deleting the coder (`coder-identity.md` §8). **Add coders**
-  (`AddCodersForm.tsx`, parsed by `admin/parseCoders.ts`): one text box, a
-  coder per line: an id, or an id and an email address with a comma,
-  semicolon or tab between them, an optional header line; with "The coder
-  id is the email address" each line is an address that is both. What was
-  read shows as a table, with what is wrong per line, before saving.
+  first: coder (`[id] name`, `coders/CoderName.tsx`: the first of name,
+  email address and participant id the researcher may see, else the
+  pseudonym), for expert coders their email address, the pseudonym, and
+  their units as deployed and in the draft, with a marker where those
+  differ (a click says: "The draft assigns different units; deploy to
+  apply."), done, remaining, last active. The coders come from one cached
+  query with their details (`useCodersQuery`, `listCoders` with `details`;
+  `useCoderNames` and `admin/coderNames.ts` join them to the ids wherever
+  coders are shown, and `CoderNamesContext` hands them to the Results views
+  and the editor). A row's actions (`coders/CoderActions.tsx`): changing
+  the coder (`EditCoderDialog.tsx`: an expert coder's name and email
+  address, any coder's pseudonym, which `PseudonymFrom.tsx` can make from
+  the name or address with the first and last characters and the domain:
+  `k***s@uni.nl`, saying it then holds a hint of who the coder is), their
+  own link (expert coders with a link each: copy or open), moving the units
+  they haven't coded to the other coders of the draft (`useHandOver.ts`,
+  `admin/moveUnits.ts`), and deleting the coder (`coder-identity.md` §8).
+  **Add coders** (`AddCodersForm.tsx`, parsed by `admin/parseCoders.ts`):
+  one text box, a coder per line: a name, or a name and an email address
+  with a comma, semicolon or tab between them, an optional header line;
+  with "These are email addresses" each line is an address, and a
+  shortened form of it the name (`k***@uni.nl`, numbered where two
+  collide). What was read shows as a table, with what is wrong per line,
+  before saving.
   **Make coder set** opens the coder set dialog (§4). A notice says how many
   units no coder has, deployed and in the draft (`UnassignedNotice.tsx`,
   also on Units and Deploy).
   Below, **Sessions** (`coders/SessionsPanel.tsx`, deletion in `coders/`): per coder session the link, started, last active, answers,
-  finished units per loop, and how it ended; also sessions without a coder
-  id. Deletion requests come first.
-  Reset or delete data per session, or by coder ids or emails
+  finished units per loop, and how it ended. Deletion requests come first
+  (**Delete all requests** for all at once). Reset or delete data per
+  session, or find coders by name, email address, participant id,
+  pseudonym or id. Deleting a crowd's coder asks what the deletion log keeps
+  of their participant ids (the ids or their hash), listing them to copy;
+  the log (**Deleted coders**) is searched by pasted participant ids
   (`coder-identity.md` §8).
 - **Results** (`results/`, opens on Questions; the open view in
   `results/resultsView.ts`): **Questions**, **Agreement** (per question
@@ -1105,7 +1241,8 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
     version), a column per question (scales a column per item);
   - `sessions.csv`: per coder session the coder-level answers, how it ended, units finished;
   - `coders.csv`: the study's coders, also ones who haven't started (coder id,
-    kind, and an expert coder's email address where coders sign in);
+    kind, pseudonym, and the details chosen: name, email address,
+    participant id or its hash, `participant_id_hash`);
   - `units.csv`: the unit versions answered (`architecture.md` §8.4);
   - `variables.csv`: labels per design version, question and option;
   - `devices.csv`, `timings.csv`, `deleted_coders.csv` (`coder-identity.md`
@@ -1116,6 +1253,16 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   (the label the coder saw). Several answers are joined with "; ", spans as
   "value: text", relations as "value: from → to". Answers that don't fit a
   cell also get a `.json` column. CSV is UTF-8, written as it is.
+
+  Every file names coders by id. **Coders' details** (`results/CoderDetailsChoice.tsx`,
+  `admin/coderDetails.ts`): for each detail the study's coders have, the
+  download asks, with no default: name (include / leave out), email address
+  (include / leave out), participant id (include / hash / leave out); the
+  Download button works once each is chosen, and the browser remembers the
+  choice per study (`localStorage`). The hash (`participant_id_hash`, in
+  `coders.csv` and `deleted_coders.csv`) is the SHA-256 of the id as stored,
+  hex, made in the browser (`crypto.subtle`); the README says how, with R
+  and Python.
 
 - **Preview** runs the latest design as deployment `<publicId>.preview`
   (`POST /study/:studyId/deployment/preview`); nothing is stored
@@ -1132,8 +1279,9 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
 
 ## 9. Known gaps
 
-- No notice that someone else is editing the same design (a conflict shows
-  only on save).
+- No notice of someone else's unsaved edits in the same design: presence
+  says who is on the Design page, and a save of theirs shows at once (§7),
+  but two people can still edit at the same time until one saves.
 - Spans: no image regions. Relations: no relations between relations; no
   agreement measure for them yet.
 - Swipe could become `layout: "swipe"` of `nominal`.

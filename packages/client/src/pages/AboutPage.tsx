@@ -48,6 +48,9 @@ export function ServerInfoList({ info }: { info: ServerInfo }) {
       <Row label="Version">
         AnnoTinder {info.version.release} (commit {info.version.commit})
       </Row>
+      <Row label="Source code">
+        <External url={info.sourceUrl} /> (AGPL-3.0)
+      </Row>
     </dl>
   );
 }

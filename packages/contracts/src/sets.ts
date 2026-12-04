@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { IdSchema } from "./common.js";
 
-// Unit columns with a role (docs/plans/unit-sets.md): a fixed name says
+// Unit columns with a role (docs/architecture.md §6): a fixed name says
 // what the column does. The set columns (`coder_set`, `condition_set`,
 // `part_set`) name per unit the sets it is in, e.g. `anna`, `anna;bob`, or
 // `pre#3;post#1` (positions); `test_set` says whether a unit is a test unit
@@ -195,7 +195,7 @@ export function splitIntoSets<T>(
 }
 
 /**
- * Divides units over named coders (`coder_set`, docs/plans/unit-sets.md):
+ * Divides units over named coders (`coder_set`, docs/architecture.md §6):
  * test units aside (`testUnits`, e.g. those of an existing `test_set`
  * column, and `newTestUnits`: this many units of each type, drawn now),
  * every other unit to `perUnit` coders, each unit to the coders with the
@@ -286,6 +286,13 @@ export function seededShuffle<T>(array: T[], seed: number): T[] {
 /** The key the server and its tables use for a set: `column/set`. */
 export const setKey = (column: string, set: string) => `${column}/${set}`;
 
+/** A name's number at its end and what comes before it (`s12`: `s`, 12); null without one. */
+function trailingNumber(name: string): { prefix: string; number: number } | null {
+  let start = name.length;
+  while (start > 0 && name[start - 1]! >= "0" && name[start - 1]! <= "9") start--;
+  return start === name.length ? null : { prefix: name.slice(0, start), number: Number(name.slice(start)) };
+}
+
 /**
  * Adds new units to a column's sets, shuffled (seeded):
  * `distribute` spreads them over the existing sets, smallest first, so the
@@ -307,9 +314,9 @@ export function addToSets(sets: UnitSet[], unitIds: number[], mode: "distribute"
       : ids.length;
   const count = Math.max(1, Math.round(ids.length / average));
   // Names on from the highest `<prefix><n>` (default `s`)
-  const numbered = sets.map((s) => /^(.*?)(\d+)$/.exec(s.name)).filter((m): m is RegExpExecArray => m !== null);
-  const prefix = numbered[0]?.[1] ?? "s";
-  let n = Math.max(0, ...numbered.filter((m) => m[1] === prefix).map((m) => Number(m[2])));
+  const numbered = sets.map((s) => trailingNumber(s.name)).filter((m) => m !== null);
+  const prefix = numbered[0]?.prefix ?? "s";
+  let n = Math.max(0, ...numbered.filter((m) => m.prefix === prefix).map((m) => m.number));
   const names = new Set(sets.map((s) => s.name));
   const added: UnitSet[] = [];
   for (let i = 0; i < count; i++) {

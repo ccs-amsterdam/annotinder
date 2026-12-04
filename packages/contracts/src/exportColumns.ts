@@ -5,7 +5,7 @@
 // use these lists, so the two can't drift apart.
 
 /** The version of the download's layout (file names and column names), written in its README. */
-export const EXPORT_FORMAT_VERSION = 1;
+export const EXPORT_FORMAT_VERSION = 2;
 
 /** annotations.csv: the columns before the questions' (a row per unit and coder). */
 export const ANNOTATION_COLUMNS = [

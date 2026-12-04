@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { InfoTip } from "@/components/ui/info-tip";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useStudyUsersMutation, useStudyUsersQuery } from "../../../admin/queries";
+import { useConfirm } from "../../../hooks/useConfirm";
 
 const ROLES: { value: Role; label: string; help: string }[] = [
   { value: "READ", label: "Read", help: "sees the study and downloads the results" },
@@ -21,6 +22,7 @@ const ROLES: { value: Role; label: string; help: string }[] = [
 export function TeamSettings({ client }: { client: ResearcherApi }) {
   const usersQuery = useStudyUsersQuery(client);
   const save = useStudyUsersMutation(client);
+  const confirm = useConfirm();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("WRITE");
 
@@ -44,13 +46,19 @@ export function TeamSettings({ client }: { client: ResearcherApi }) {
           return (
             <li key={u.email} className="flex items-center gap-2 px-3 py-2 text-sm">
               <span className="min-w-0 flex-1 truncate">
-                {u.email}
+                {u.name ? (
+                  <>
+                    {u.name} <span className="text-muted-foreground">{u.email}</span>
+                  </>
+                ) : (
+                  u.email
+                )}
                 {u.pending && !u.disabled && (
                   <span
                     className="ml-1.5 text-xs text-muted-foreground"
                     title="Not logged in yet: their first login with this email address gives them access"
                   >
-                    invited
+                    not logged in yet
                   </span>
                 )}
                 {u.disabled && (
@@ -58,11 +66,11 @@ export function TeamSettings({ client }: { client: ResearcherApi }) {
                     className="ml-1.5 text-xs text-amber-700"
                     title={
                       u.pending
-                        ? "Invited more than 3 months ago and never logged in: the invitation expired"
+                        ? "Added more than 3 months ago and never logged in: their access here lapsed"
                         : "Back after a year away without a second factor: their role here was turned off"
                     }
                   >
-                    {u.pending ? "invitation expired" : "role turned off"}
+                    {u.pending ? "not claimed in time" : "role turned off"}
                   </span>
                 )}
               </span>
@@ -71,9 +79,13 @@ export function TeamSettings({ client }: { client: ResearcherApi }) {
                   variant="outline"
                   size="xs"
                   disabled={save.isPending}
-                  onClick={() => {
-                    if (confirm(`Turn ${u.email}'s role on again? Only if you're sure this address is still theirs.`))
-                      update(users, u.email);
+                  onClick={async () => {
+                    const yes = await confirm({
+                      title: `Turn ${u.email}'s role on again?`,
+                      text: "Only if you're sure this address is still theirs.",
+                      confirmLabel: "Restore",
+                    });
+                    if (yes) update(users, u.email);
                   }}
                 >
                   <RotateCcw className="h-3 w-3" /> Restore
@@ -100,9 +112,13 @@ export function TeamSettings({ client }: { client: ResearcherApi }) {
                 size="icon-sm"
                 aria-label={`Remove ${u.email}`}
                 disabled={save.isPending || lastAdmin}
-                onClick={() => {
-                  if (confirm(`Remove ${u.email}'s access to this study?`))
-                    update(users.filter((x) => x.email !== u.email));
+                onClick={async () => {
+                  const yes = await confirm({
+                    title: `Remove ${u.email}'s access to this study?`,
+                    confirmLabel: "Remove",
+                    destructive: true,
+                  });
+                  if (yes) update(users.filter((x) => x.email !== u.email));
                 }}
               >
                 <Trash2 className="h-3.5 w-3.5" />

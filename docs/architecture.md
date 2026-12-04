@@ -43,6 +43,19 @@ The APIs ([docs/api/](api/README.md)), all under `/api`:
   how many studies there are), or `<publicId>.preview` for a preview. No CORS: the session is an
   httpOnly cookie on the client's origin.
 - **Admin API** ([spec](api/admin.md)): `/admin/...`, server settings and accounts.
+- **MCP endpoint** ([spec](api/mcp.md)): `/mcp`, with OAuth at `/oauth/...`,
+  for AI assistants. Its tools call the researcher API inside the server
+  with the assistant's MCP key (`via: "mcp"`).
+
+**Keys in a study.** A key's scopes in a study are its own within the
+study's limit for its kind (`scopesInStudy` in `researcher/auth.ts`): for
+an API key the study's `key_scopes`, for an MCP key the study's **AI
+policy**. The policy is stored as it is set, `studies.ai_level` (`none`,
+`design`, `deploy`) and `studies.ai_data` (`results`, `units`), and
+`aiScopesOf` (contracts `aiPolicy.ts`) is the one place it becomes scopes
+(never `coders:details`). With `ai_level` `none` an MCP key doesn't see
+the study. Who allowed deploying and each kind of data, with the statement
+they confirmed, is in `study_ai_consents` (`security.md` "Keys").
 
 **The runtime** (`src/runtime/`) runs a deployed study. It resolves coder
 sessions, decides which units a coder gets next (following the coder
@@ -84,8 +97,9 @@ and server share an origin; in development Vite proxies `/api`.
    (`Store.locked`, `pg_advisory_xact_lock`), so two coders never get the
    same slot. Starting a session does too: a lock per device key (of two
    first requests of one device at once, the second finds the session the
-   first made), per coder id (the count for the most sessions of a coder
-   id, `coder-identity.md` §4) and per picked name. The locks are in one
+   first made), per participant id (a crowd's coder is made once), per
+   coder (the count for the most sessions of a coder, `coder-identity.md`
+   §4) and per picked name. The locks are in one
    file, `db/locks.ts`: `advisoryLock` (a database lock on a text key, until
    the transaction ends), `lockUnits` (a study's unit writes and deploys
    against answer writes), `inTurn` (a line per key within one process, so
@@ -133,10 +147,10 @@ secret.
 **A coder session:**
 
 1. **First request.** The runtime finds the session by device key (a hash of
-   the device cookie's id, the deployment and a crowd's coder id:
+   the device cookie's id, the deployment and a crowd's participant id:
    `coder-identity.md` §4) or creates it from the link secret, storing its
-   coder and `$session` values (URL parameters, `source`, the coder; §6.1,
-   §7; `runtime/sessionValues.ts`).
+   coder and `$session` values (URL parameters, `source`, the coder's id;
+   §6.1, §7; `runtime/sessionValues.ts`).
 2. **`GET /session`** returns the coder codebook (the coders' view of the
    design), per-loop progress and the coder's variables (so client-side
    conditions can use drawn values).
@@ -175,12 +189,13 @@ never which unit ids or which people.
 | Role columns | the units' `coder_set`, `condition_set`, `part_set` and `test_set`: per value, its units in order | data |
 | Links | made from the who codes (one, or one per coder of `coder_set`), with their secrets and uses | no (server only) |
 
-**Role columns** (`docs/plans/unit-sets.md`, contracts `sets.ts`). Four unit
-columns have a fixed name and meaning; any other column is data:
+**Role columns** (contracts `sets.ts`). Four unit columns have a fixed name
+and meaning; any other column is data, and a column with one of these
+names is always that role's column (uploads, the Units page, validation):
 
 | Column | Values | Used by |
 | --- | --- | --- |
-| `coder_set` | the ids of the study's expert coders (`anna;bob`: several; `coder-identity.md` §2) | expert coders: who codes the unit |
+| `coder_set` | the study's expert coders, by their random id (stored), or as people write them in a CSV: an email address, a name or an id (`Anna;Bob`: several; `coder-identity.md` §2) | expert coders: who codes the unit |
 | `condition_set` | an experiment's conditions (several per unit) | the experiment that selects units |
 | `part_set` | parts of the study, e.g. `pre`, `post` (several per unit) | a loop shows one part |
 | `test_set` | one of `overlap`, `practice`, `gold`, or empty (a coding unit) | where loops place test units, and their checks |
@@ -221,7 +236,7 @@ deploy" and offers only that kind's options. Both kinds stay in the data
 model (`coders.kind`).
 
 Expert coders made before a first deploy as a crowd aren't used: that
-deploy deletes them (their rows with their email addresses, and their
+deploy deletes them (their rows with their names and email addresses, and their
 units in `coder_set`; they have no sessions yet). Before that they are
 never out of sight: the Coders page and the editor's Who codes say "N
 expert coders (with email addresses) aren't used by this design", with a
@@ -237,7 +252,7 @@ session:
 session:
   invite:
     mode: crowd                                   # "One link"; the default: { mode: crowd }
-    coderParam: { param: PROLIFIC_PID, pattern: "[0-9a-f]{24}" }   # optional: the coder id
+    participantParam: { param: PROLIFIC_PID, pattern: "[0-9a-f]{24}" }   # optional: the panel's participant id
     maxCoders: 200                                # optional: the link's sample size
 ```
 
@@ -249,24 +264,28 @@ saves, deploying can't.
 
 | `link` | How coders get in |
 | --- | --- |
-| `per_coder` | a link per coder; the link's coder (`links.params.coder`) is the session's. A link whose coder left `coder_set`: 403 `link_inactive` |
+| `per_coder` | a link per coder; the link's coder (`links.params.coder`, their id) is the session's. A link whose coder left `coder_set`: 403 `link_inactive` |
 | `login` | one link, sign-in required; the coder is the one whose email address (`coders.email`) the login has, their id is the session's coder (every coder with units needs an address; other logins get 403 `email_not_allowed`) |
-| `pick_name` | one link; coders pick their coder id (`GET /names`, then `x-coder-name`; 409 `name_required` until they do). `nameDevices: "first"` (default): a name belongs to the first device that picks it (others: 409 `name_taken`); `"any"`: picking a name continues its session. The ids are visible to anyone with the link (deploying warns about ids that look like email addresses) |
+| `pick_name` | one link; coders pick their name (`GET /names`: the names of the coders of `coder_set`, A to Z; then `x-coder-name`, found by name ignoring case; 409 `name_required` until they do). `nameDevices: "first"` (default): a name belongs to the first device that picks it (others: 409 `name_taken`); `"any"`: picking a name continues its session. The names are visible to anyone with the link (deploying warns about names that look like email addresses) |
 
 **Crowd (one link)** (`mode: "crowd"`, also for surveys and survey experiments): one
 link for everyone.
 
-- `coderParam`: the coder id from a URL parameter, required (400
-  `url_param_missing` / `url_param_invalid`) unless `optional: true`. A new
-  id becomes a coder of the study (kind `crowd`); an id of one of the
-  study's expert coders is refused (409 `coder_is_expert`).
+- `participantParam`: the panel's participant id from a URL parameter,
+  required (400 `url_param_missing` / `url_param_invalid`) unless
+  `optional: true`. It finds the coder with that participant id (ignoring
+  case); a new one becomes a coder of the study (kind `crowd`, with a
+  random id). Without one, every session gets a new coder.
 - `maxCoders`: the link starts at most this many sessions (contracts
   `linkMaxCoders`).
 - Whether units are divided among the coders is each loop's (`divide`,
   §6.2). Without it every coder codes all their units.
 
-**Who the coder is** (`$session.coder`): the expert coder's id, or a
-crowd's `coderParam` value (without one: nobody). A session with a coder id is of one of the study's coders (`coders`). A new
+**Who the coder is** (`$session.coder`): the coder's random id, an expert
+coder's or a crowd's (`coder-identity.md` §2); every session is of one of
+the study's coders (`coders`). `$session.coder_name`,
+`$session.participant_id`, `$session.email` and `$session.pseudonym` say
+more, for the coder's own session (read from the coder). A new
 device for a coder who already has a session is asked first (409
 `coder_has_session`, `coder-identity.md` §4).
 
@@ -420,12 +439,15 @@ anew), and divides the rest over the coders. The Units page's split tooling make
 
 **Deploy checks** (server `shared/deployChecks.ts`, `assignmentChecks`):
 
+Deploy issues (contracts `deployIssues.ts`): data with a code, coders by
+their coder id and units by database id, never names or unit data.
+
 - errors: expert coders without `coder_set` values; where coders sign in
-  (`link: "login"`), coders of `coder_set` without an email address, named
+  (`link: "login"`), coders of `coder_set` without an email address
   (contracts `coderInviteChecks`); an experiment
   that selects units without `condition_set`, or with listed conditions it
   has no units for;
-- warnings: where coders pick their name (`pick_name`), coder ids that look
+- warnings: where coders pick their name (`pick_name`), names that look
   like email addresses; conditions of `condition_set` the experiment doesn't list; a
   loop's part `part_set` doesn't have; a part no loop shows (when every loop
   has a part); units no coder gets (not test units, and without a coder, a
@@ -467,7 +489,7 @@ end and the display settings:
 
 ```yaml
 session:
-  invite: { mode: crowd, coderParam: { param: PROLIFIC_PID } }
+  invite: { mode: crowd, participantParam: { param: PROLIFIC_PID } }
   urlParams:
     - { name: study, param: STUDY_ID, pattern: "[0-9a-f]{24}" }
     - { name: wave, values: [{ value: "1" }, { value: "2" }], default: "1" }
@@ -491,11 +513,14 @@ session:
   `url_param_missing`; not fitting: 400 `url_param_invalid`.
 
 All are `$session.<name>`, stored on the session when it starts. Built in:
-`$session.source` (an optional `?source=` on any link) and
-`$session.coder`; `coder` and `source` are reserved names. Reserved as keys
+`$session.source` (an optional `?source=` on any link), `$session.coder`
+(the coder's id), and who the coder is (`$session.coder_name`,
+`$session.participant_id`, `$session.email`, `$session.pseudonym`; read
+from the coder, not stored with the session); `coder`, `coder_name`,
+`participant_id`, `email`, `pseudonym` and `source` are reserved names. Reserved as keys
 in the URL are `source` and the link's own query names `link`, `transfer`
 and `login` (contracts `RESERVED_URL_KEYS`): a URL parameter can't have one
-as its key (`param`, or its name without one), nor can `coderParam`. The
+as its key (`param`, or its name without one), nor can `participantParam`. The
 coding page keeps those three for itself and never sends them to the server
 as URL parameters. Experimental conditions come from experiments, never
 session values.
@@ -615,6 +640,98 @@ field the design uses exists.
   deploy; earlier answers keep theirs, so spans always match their text. A
   unit with versions or answers is never deleted, only taken out of the draft.
 
+### 8.5 Live updates
+
+A study's pages update by themselves when anything in the study changes,
+whoever changed it: a researcher in another browser, a script with an API
+key, an AI assistant over MCP, coders at work. Server-Sent Events per study
+(`GET /study/:studyId/events`, [api/researcher.md](api/researcher.md#studyevents)),
+and the client asks again for what changed (`docs/client.md` §7).
+
+- **Events** say only which topics changed (`study`, `design`, `units`,
+  `coders`, `links`, `deployment`, `results`, `history`, `keys`; contracts `studyEvents.ts`) and
+  how (`web`, `key`, `mcp`, `coder`): no content, no ids, so every page asks
+  with its own permissions. The message has a `type`: `changed`, or
+  `presence` (below).
+- **Presence**: who else is at work in the study, and on which page ("Anna
+  is active · Design"); no editing state, no locks. The web client sends
+  `POST /study/:studyId/presence { tab, page }` (a random id per browser
+  tab; a study page, contracts `STUDY_PAGE_IDS`) on the researcher's input,
+  at most every 45 s, and `DELETE { tab }` when the tab leaves (`pagehide`:
+  a `keepalive` fetch). READ is enough;
+  web sessions only (API keys and MCP get 403 `not_with_api_key`); allowed
+  in a suspended study; neither a `changed` event nor activity of the login
+  session (`researcher/auth.ts`: the client reports activity as before, and
+  sends presence only on input). `StudyPresence` (`shared/presence.ts`)
+  keeps per study and per user's tab the user's name (`users.name`, else
+  email), page and since when on it, in memory, and forgets a tab 90 s
+  after its last heartbeat (`presenceMs`). Each change of who or where, and an expiry, is
+  `{ type: "presence", who: [{ user, name, page, since }] }` to the study's
+  streams; a stream opens with the current one. Each stream leaves its own
+  user out. A user is one entry: two tabs on different pages show the one
+  that sent last, and closing one leaves the user present in the other.
+- **Publishing** happens in two places, not per route. Researcher writes: a
+  middleware on `/study/*` (`researcher/events.ts` `publishStudyChanges`)
+  publishes after a 2xx write, the topics from the path (`changedTopics` in
+  `shared/studyEvents.ts`: a table of path prefixes; an unknown path changes
+  everything), and `history` when the write got an entry in the study's
+  history (§8.6). Coders: the coder API's session middleware (`coder.ts`), after
+  a write or a new session, `results` at most once per 5 s per study,
+  and only while someone listens. A server admin's change of a study
+  publishes `study` (`admin.studies.ts`). New studies (created, imported,
+  from an example) have no one listening yet.
+- **In process.** `StudyEvents` (`shared/studyEvents.ts`) keeps the listeners
+  in memory: the server is one process (§11.1). With several, publishing
+  becomes a Postgres `NOTIFY` and each process `LISTEN`s and tells its own
+  listeners; nothing else changes. Presence is per process as well: a
+  restart forgets it until the next heartbeats.
+- **The stream** is one request (one count against the rate limits), not
+  activity of a login session, at most 10 per user. A comment every 25 s
+  keeps proxies from closing it; before each, the credentials are checked
+  again, so it ends with its login session, key or role.
+
+### 8.6 The study's history
+
+Who changed what in a study, and how: a row per change in `study_changes`
+(the study, when, the user, `via` (contracts `Via`: `web`, `key` or `mcp`,
+as a deploy's `deployed_via`), the API key, a stable action name in
+`what`, and `details`). It is part of the study, kept
+as long as the study, and read by everyone with a role in it (`GET
+/study/:id/history`, READ; a key needs `studies:read`), newest first, in
+pages; the Overview shows it. The other logs (security log, key activity,
+admin log) and their retention: `security.md` §7.
+
+- **One writer.** The middleware that publishes live updates
+  (`researcher/events.ts` `publishStudyChanges`) sees every researcher write
+  that succeeded, whoever made it: the web client, a key, an AI assistant
+  over MCP (its tools call the researcher API inside the server). After a
+  2xx write it records an entry (`shared/studyChanges.ts`
+  `recordStudyChanges`) named by the route: a table of method and path
+  pattern to action (`ROUTE_CHANGES`; ids from the path, such as the design
+  version, the set group or the coder id, go into `details`). A route
+  that changes nothing (presence, a deploy's dry run, a preview, a results
+  export, searching the deletion log) or deletes the study has none; an
+  unknown write is `changed`, with its method and path pattern.
+- **Handlers say more** (`noteChange`, `noteNoChange`): counts the route
+  can't know (units uploaded and replaced, coders added or deleted, answers
+  reset), what a request that may do several things did (key settings:
+  scopes, AI access allowed or withdrawn, or nothing), what a deploy did
+  (`deployed`, `paused`, `resumed`), and the new study of a request outside
+  `/study/:studyId` (created, imported).
+- **Never content**: no unit texts, no names or email addresses (coders by
+  their random id), no request bodies. Who made a change is shown by their
+  name, else their email address: researchers with a role in a study see
+  each other already.
+- **Deploys** are in both `deployment_versions` (what was deployed) and the
+  history (a pause or resume makes no new deployment version): one table
+  to read for the history, no join.
+- **Export and import**: the history goes along without this server's
+  users and keys (`user_id`, `api_key_id` cleared, as `deployed_by`); the
+  import adds `study_imported`. `design_versions.updated_by` stays as it was
+  (the last save's email address).
+- A write whose history entry can't be written is still answered as done
+  (the error is logged): the change was made.
+
 ## 9. The database
 
 Postgres through [Drizzle](https://orm.drizzle.team). One `Db` type is the
@@ -654,8 +771,10 @@ transaction.
 | `server/src/researcher/` | researcher API, one file per path; `auth.ts`, `login.ts`; the admin API in `admin.ts` with a file per section (`admin.*.ts`) |
 | `server/src/oidc.ts`, `shared/accounts.ts`, `shared/sessions.ts` | researcher login, users and API keys, sessions |
 | `server/src/shared/` | queries shared by the APIs; `results/` (the results summaries), `deployChecks.ts` (a design against the role columns) |
-| `server/src/shared/studyCoders.ts`, `coderDeletion.ts` | the study's coders (`coders`): making expert coders, a crowd's coder for a new session, the list with their units, the units without a coder; deleting coders and sessions |
+| `server/src/shared/studyCoders.ts`, `pseudonyms.ts`, `coderDeletion.ts` | the study's coders (`coders`): random ids and pseudonyms, making expert coders by name, a crowd's coder for a new session, the list with their units (and details), the units without a coder; deleting coders and sessions, the deletion log and its search |
 | `server/src/shared/request.ts`, `http.ts` | reading a request (`parseJson`, `parseQuery`, `idParam`) and the one error shape |
+| `server/src/shared/studyEvents.ts`, `researcher/events.ts` | live updates (§8.5): the event bus and what a write changes; the event stream and the middleware that publishes researcher writes |
+| `server/src/shared/presence.ts`, `researcher/presence.ts` | presence (§8.5): who is at work in a study and where, in memory; the heartbeat route |
 | `server/src/shared/bodyLimit.ts`, `rateLimit.ts`, `clientAddress.ts`, `requestLog.ts` | body sizes per route, rate limits, whose address a request is from, the request log and request ids |
 | `server/src/db/` | `schema/`, `index.ts` (open and migrate), `sql.ts`, `locks.ts` (every lock: `advisoryLock`, `lockUnits`, `inTurn`, the migration lock) |
 | `server/src/shared/annotations.ts` | writing a unit's answers with the codings they finish (`putAnnotation`); `insertCodings` (codings in batches) |
@@ -664,7 +783,7 @@ transaction.
 | `server/src/runtime/session.ts` | the device cookie, device keys, the CSRF header, the one 404 (`nothingHere`) |
 | `server/src/runtime/runtime.ts` | `DeploymentRuntime`, the facade: loading and refreshing the deployment, keeping codings in step, and one-line methods for what the modules below do |
 | `server/src/runtime/deployed.ts` | `Deployed`: the deployment as read (the spec and what is looked up in it per request); `RuntimeOptions` |
-| `server/src/runtime/startSession.ts`, `sessionValues.ts` | a device's session, or a new one from its link (login, pick a name, the link's uses, at most 5 sessions per coder id); a new session's `$session` values |
+| `server/src/runtime/startSession.ts`, `sessionValues.ts` | a device's session, or a new one from its link (login, pick a name, a crowd's coder by participant id, the link's uses, at most 5 sessions per coder); a new session's `$session` values |
 | `server/src/runtime/shares.ts` | which units are a coder's in a loop (`Share`, `Route`, `shareOf`): pure lookups in the sets |
 | `server/src/runtime/picking.ts` | a coder's next units; in a shared queue under its lock, for every request waiting |
 | `server/src/runtime/submit.ts` | answers coming in: validation, the unit version seen, gold checks; coder-level answers |
@@ -711,8 +830,9 @@ the contract schemas), `login.test.ts` login against a mock provider. The
    blanks a value everywhere.
 7. **History.** Unit versions and reset answers are kept; a coder's own edits
    update in place (no history).
-8. **Researcher sessions**: list active sessions, log out everywhere, log out
-   at the provider.
+8. **Waves**: a `wave` item (top level) with the number of waves and their
+   settings (open from, until), and a `wave_set` column; `part_set` stays
+   the split within a session.
 9. **Multimedia** should not flow through JSON: units reference media by id,
    the server returns short-lived signed URLs to a blob store.
 10. **Semantic validation.** Running conditions on the server to

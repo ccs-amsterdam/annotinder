@@ -20,11 +20,12 @@ Per account, most recent login first:
 - **Limits**: overrides for this user (a number, or _none_).
 - **Block**: logs them out and stops their logins and API keys; their
   studies stay.
-- Marks: _invited_, _invitation expired_, _no 2FA_, _email not verified_,
+- Marks: _not logged in yet_, _not claimed in time_, _no 2FA_, _email not verified_,
   _not linked_ (moving login provider), _roles off_.
 
-**Invite** an email address to give a role at the first login (within 3
-months); **Withdraw** an unused invitation.
+**Add user** with an email address gives a role at their first login with
+that address (within 3 months). No email is sent: tell them yourself.
+**Remove** takes back an account that hasn't logged in yet.
 
 **Delete** removes the account of someone who has logged in, as they could
 do themselves (see [Deleting your account](accounts.md#deleting-your-account)):
@@ -98,3 +99,6 @@ The top of the page lists what weakens security:
   provider and `OIDC_MFA_CLAIM`;
 - a **move to another login provider** (`OIDC_PREVIOUS_*`): users not yet
   linked, and when to remove the old settings.
+- **No session check** (`OIDC_SESSION_CHECK=false`): someone disabled at the
+  login provider stays logged in here until their session expires; block
+  them here to end it at once.

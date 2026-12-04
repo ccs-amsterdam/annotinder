@@ -23,9 +23,12 @@ import { useTheme } from "./lib/context/theme";
 import { AboutLink, AboutPage } from "./pages/AboutPage";
 import { WelcomePage } from "./pages/WelcomePage";
 import { CodeHomePage } from "./pages/CodeHomePage";
+import { continueAfterLogout } from "./lib/session/coderSession";
 import { CodePage } from "./pages/CodePage";
+import { ConnectPage } from "./pages/ConnectPage";
 import { Logo, LogoSmoke } from "./components/Logo";
 import { Popover, PopoverContent, PopoverTrigger } from "./components/ui/popover";
+import { ConfirmProvider } from "./components/ui/confirm-dialog";
 
 // The app (docs/client.md): a welcome page, the researcher section
 // (/research), the coder section (/code) and what the server's operator
@@ -65,7 +68,9 @@ function useResearcherState(): Researcher {
   const [state, setState] = useState<Researcher["state"]>(null);
   useEffect(() => {
     void (async () => {
-      const options = await sessionApi.getAuthOptions().catch(() => ({ login: false, devMode: false, previous: null }));
+      const options = await sessionApi
+        .getAuthOptions()
+        .catch(() => ({ login: false, devMode: false, previous: null, accountUrl: null }));
       const api = !options.login && options.devMode ? devApi : sessionApi;
       const me = await api.getMe().catch(() => null);
       setState({ options, me });
@@ -81,6 +86,7 @@ const useResearcher = () => useContext(ResearcherContext)!;
 /** The app's header (not on the coding screen): home, the two sections, the account. */
 function AppHeader() {
   const researcher = useResearcher();
+  const navigate = useNavigate();
   // The active section: the wood accent underneath (one of the few places wood is used)
   const nav =
     "rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
@@ -141,6 +147,7 @@ function AppHeader() {
               me={researcher.state.me}
               dev={researcher.dev}
               canLogIn={researcher.state.options.login}
+              onOpenSessions={() => void navigate({ to: "/research/sessions" })}
             />
           </Suspense>
         )}
@@ -165,7 +172,11 @@ function WithHeader({ children }: { children: ReactNode }) {
 function Root() {
   // The researcher pages follow the theme too (the coding screen applies it itself).
   useTheme();
-  return <Outlet />;
+  return (
+    <ConfirmProvider>
+      <Outlet />
+    </ConfirmProvider>
+  );
 }
 
 /**
@@ -212,6 +223,7 @@ function ResearchPage({ location }: { location: AdminLocation }) {
     const replace = options?.replace ?? false;
     if (to.page === "studies") void navigate({ to: "/research", replace });
     else if (to.page === "server") void navigate({ to: "/research/admin", replace });
+    else if (to.page === "sessions") void navigate({ to: "/research/sessions", replace });
     else
       void navigate({
         to: "/research/studies/$studyId/$tab",
@@ -254,8 +266,10 @@ function ResearchPage({ location }: { location: AdminLocation }) {
 function ResearchLayout() {
   const { pathname, search } = useLocation();
   const parts = pathname.replace(/\/+$/, "").split("/").slice(2);
+  if (parts[0] === "connect") return <ConnectRoute requestId={(search as StringSearch).request ?? ""} />;
   let location: AdminLocation = { page: "studies" };
   if (parts[0] === "admin") location = { page: "server" };
+  else if (parts[0] === "sessions") location = { page: "sessions" };
   else if (parts[0] === "studies" && Number(parts[1]) > 0) {
     const version = Number((search as StringSearch).version);
     location = {
@@ -266,6 +280,31 @@ function ResearchLayout() {
     };
   }
   return <ResearchPage location={location} />;
+}
+
+/** A client (an AI assistant, the R package…) asks to connect (oauth.ts sends the browser here): the consent page, after logging in. */
+function ConnectRoute({ requestId }: { requestId: string }) {
+  const researcher = useResearcher();
+  const loading = (
+    <div className="flex h-full min-h-[300px] items-center justify-center p-8">
+      <LogoSmoke label="Loading…" />
+    </div>
+  );
+  return (
+    <WithHeader>
+      <Suspense fallback={loading}>
+        {!researcher.state ? (
+          loading
+        ) : researcher.dev ? (
+          <ConnectPage client={devApi} requestId={requestId} />
+        ) : (
+          <ResearcherGate client={sessionApi}>
+            {() => <ConnectPage client={sessionApi} requestId={requestId} />}
+          </ResearcherGate>
+        )}
+      </Suspense>
+    </WithHeader>
+  );
 }
 
 /** Search parameters as plain strings (a coder id "007" stays "007"). */
@@ -299,6 +338,7 @@ const researcherPagesRoute = createRoute({
 const welcomeRoute = createRoute({
   getParentRoute: () => researcherPagesRoute,
   path: "/",
+  beforeLoad: continueAfterLogout,
   component: () => (
     <WithHeader>
       <WelcomePage />
@@ -321,6 +361,8 @@ const researchRoute = createRoute({
 });
 const researchIndexRoute = createRoute({ getParentRoute: () => researchRoute, path: "/" });
 const serverAdminRoute = createRoute({ getParentRoute: () => researchRoute, path: "/admin" });
+const sessionsRoute = createRoute({ getParentRoute: () => researchRoute, path: "/sessions" });
+const connectRoute = createRoute({ getParentRoute: () => researchRoute, path: "/connect" });
 const studyRoute = createRoute({
   getParentRoute: () => researchRoute,
   path: "/studies/$studyId",
@@ -381,7 +423,14 @@ const routeTree = rootRoute.addChildren([
   researcherPagesRoute.addChildren([
     welcomeRoute,
     aboutRoute,
-    researchRoute.addChildren([researchIndexRoute, serverAdminRoute, studyRoute, studyTabRoute]),
+    researchRoute.addChildren([
+      researchIndexRoute,
+      serverAdminRoute,
+      sessionsRoute,
+      connectRoute,
+      studyRoute,
+      studyTabRoute,
+    ]),
     codeHomeRoute,
   ]),
   codeRoute,

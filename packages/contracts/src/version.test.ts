@@ -21,7 +21,7 @@ describe("release and design files", () => {
     );
     expect(DesignFileSchema.parse(JSON.parse(JSON.stringify(file)))).toMatchObject({
       format: "annotinder-design",
-      formatVersion: 1,
+      formatVersion: 2,
       version: 1,
     });
   });

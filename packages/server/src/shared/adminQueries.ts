@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import type { AdminUser } from "@annotinder/contracts";
-import { and, eq, exists, isNotNull, isNull, not, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, exists, isNotNull, isNull, not, or, sql, type SQL } from "drizzle-orm";
 import type { Env } from "../context.js";
 import type { Db } from "../db/index.js";
 import {
@@ -14,6 +14,7 @@ import {
   users,
 } from "../db/schema/index.js";
 import { accountRole, roleApplies } from "../db/sql.js";
+import { holds, idIn } from "./search.js";
 
 // What the server admin's API (researcher/admin*.ts) reads: users with where
 // their role comes from, studies with how much they hold, and the log of what
@@ -97,8 +98,37 @@ export function selectStudies(db: Db) {
     .$dynamic();
 }
 
-/** Text to find as it is written in a LIKE pattern: `%` and `_` match themselves. */
-export const likeLiteral = (text: string) => text.replace(/[\\%_]/g, "\\$&");
+/** The users that `q` finds: by email address or name. */
+export function usersMatching(q: string): SQL | undefined {
+  if (q === "") return undefined;
+  return or(holds(users.email, q), holds(users.name, q));
+}
+
+/** When a user last logged in, for the users list's order: those who never did come last. */
+const lastActive = sql`COALESCE(${users.lastLoginAt}, '-infinity'::timestamptz)`;
+
+/** The users list's order: the most recently active first. */
+export const usersOrder = [desc(lastActive), desc(users.id)];
+
+/** The users after user `after` in the users list's order (`usersOrder`). */
+export function usersAfter(db: Db, after: number | undefined): SQL | undefined {
+  if (after === undefined) return undefined;
+  const cursor = db.select({ at: lastActive, id: users.id }).from(users).where(eq(users.id, after));
+  return sql`(${lastActive}, ${users.id}) < (${cursor})`;
+}
+
+/** The studies that `q` finds: by name, owner's email address, or id. */
+export function studiesMatching(q: string): SQL | undefined {
+  if (q === "") return undefined;
+  const id = idIn(q);
+  return or(holds(studies.name, q), holds(users.email, q), id === null ? undefined : eq(studies.id, id));
+}
+
+/** The admin log entries that `q` finds: by admin, action or target. */
+export function logMatching(q: string): SQL | undefined {
+  if (q === "") return undefined;
+  return or(holds(adminLog.admin, q), holds(adminLog.action, q), holds(adminLog.target, q));
+}
 
 /** Records what the admin behind a request did (`admin_log`). */
 export const adminLogger =

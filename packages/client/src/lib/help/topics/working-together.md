@@ -34,10 +34,45 @@ in through a [link](links.md).
 
 ## Editing together
 
-Everyone with **Write** edits the same draft. If two people save at once,
-the second chooses whose changes to keep (see
+Everyone with **Write** edits the same draft. The study's header shows
+who else is active in the study and on which page; a page updates by itself
+when someone changes something. If two people save at once, the second
+chooses whose changes to keep (see
 [Working with co-editors](design-editor.md#working-with-co-editors)).
 Agree who edits when, and leave deploying to one person.
 
 Scripts use an API key that acts as you, with your roles. See
 [Scripts and the researcher API](researcher-api.md).
+
+## The study's history
+
+The **Overview** ends with the study's **History**: who changed what, and
+how (in the web page, with an API key, or by an AI assistant), newest
+first: designs saved, units uploaded, coders added or deleted, deploys,
+pauses, who has access, and more. It names people and counts things, never
+the contents (no unit texts, no coders' names). Everyone with a role in the
+study sees it, and it goes along when the study is exported (without who
+did it: those are this server's users).
+
+## API and MCP keys
+
+Admins see the keys that reach the study under **Settings** → **API and
+MCP keys**, and choose what API keys (scripts) may do there at most
+(whatever a key itself allows). Allowing more asks you to log in again
+with your second factor.
+
+AI assistants (MCP keys) follow the study's **AI policy** instead, on the
+same page. One level: **No AI** (assistants don't see the study), **AI can
+design and manage** (the default for a new study: designs, units, sets,
+coders by id and pseudonym, and how coding goes), or **AI can also deploy
+and pause**. With any AI, two settings on their own: **AI can read
+answers** and **AI can read unit data**. Coders' personal data is never
+for AI. Deploying and each kind of data need an admin to confirm a
+statement (deploying changes what coders see; open answers can quote the
+units), and a recent login with a second factor. The page shows who
+allowed each and when; unticking takes it back at once. What an assistant
+reads goes to its AI provider.
+
+Each key shows how much it was used on each of the last 7
+days, so you see which scripts and assistants are at work; where a key was
+used from only its owner sees.

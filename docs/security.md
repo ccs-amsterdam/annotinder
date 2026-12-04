@@ -20,7 +20,8 @@ an httpOnly cookie. It checks each requirement itself:
 | --- | --- |
 | **Verified email** | `"email_verified": true` in the ID token, else the login is refused (unless `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION`) |
 | **A signalled second factor** | a claim saying 2FA was used: `OIDC_MFA_CLAIM`, `amr:mfa` (default) or `acr:<value>` (e.g. SURFconext's `acr:http://test.surfconext.nl/assurance/loa2`). Can be turned off (`AUTH_INSECURE_DISABLE_2FA`) |
-| **Step-up** | honours `max_age` and returns `auth_time`. Can't be turned off |
+| **Step-up** | honours `max_age=0` and `prompt=login`, and returns `auth_time`. Can't be turned off |
+| **Session check** (should) | issues a refresh token for the scope `offline_access`, and refuses it (`invalid_grant`) once the session was ended at the provider (by the user, an admin, or disabling the user). Without it: `OIDC_SESSION_CHECK=false` |
 
 **Who needs the second factor:**
 
@@ -36,11 +37,26 @@ an httpOnly cookie. It checks each requirement itself:
 Coding never needs a second factor or a login. Account recovery is the
 provider's job.
 
+**Account settings.** Users manage their account at the provider, never in
+AnnoTinder: their password, their second factor, their name and email
+address, and signing out other devices. While someone is logged in, the
+account menu has an **Account settings** link to `OIDC_ACCOUNT_URL` (`GET
+/me`: `accountUrl`; only an `https:` address), and so does the message for a
+login refused because the provider didn't confirm the email address (`GET
+/auth/options`: `accountUrl`). Without `OIDC_ACCOUNT_URL` (allowed with
+`AUTH_INSECURE_DISABLE_2FA`) there is no link.
+
 **Step-up for sensitive actions.** These need a web session whose login (with
 the second factor) is at most `AUTH_STEP_UP_MAX_AGE` seconds old (default
-600):
+3600, an hour), and at most `AUTH_STEP_UP_IDLE` seconds (default 900, 15
+minutes, or `AUTH_STEP_UP_MAX_AGE` if that is shorter) after that login or the
+last sensitive action: each sensitive action renews that time, as GitHub's sudo
+mode does. `GET /me` says until when they work (`twoFactor.freshUntil`). The
+sensitive actions:
 
-- creating or revoking API keys;
+- creating or revoking API keys, and giving an API key more scopes or studies;
+- letting API keys use more scopes in a study (`PUT /study/:id/key-settings`
+  `keyScopes`), and allowing AI to deploy or read data there (the AI policy, below);
 - resetting answers, deleting coders' data, exporting a study;
 - deleting a study, and deleting an account (one's own, or an admin deleting
   a registered user's). These also ask to type what goes: the study's name,
@@ -52,14 +68,13 @@ the second factor) is at most `AUTH_STEP_UP_MAX_AGE` seconds old (default
 - linking a new login to an account while changing providers (below).
 
 Otherwise: 403 `step_up_required`, and the client sends the researcher to log
-in again with `?stepUp=1`. The server asks the provider for `max_age` and
-checks the new token's 2FA claim and `auth_time` (`loginError=step_up_failed`
-if they don't hold). With `AUTH_INSECURE_DISABLE_2FA` only `auth_time` is
-checked. When the current login has no second factor, the step-up also asks
-for `prompt=login`: the provider's own session still holds that login, also
-after the user set up a second factor, and would hand it back unasked. The
-account menu's "log in again" after setting one up does the same
-(`?fresh=1`).
+in again with `?stepUp=1`. The server asks the provider for a new login
+(`max_age=0`, `prompt=login`: the provider's own session would otherwise hand
+back the login it has, also one without a second factor) and checks the new
+token's 2FA claim and `auth_time` (`loginError=step_up_failed` if they don't
+hold). With `AUTH_INSECURE_DISABLE_2FA` only `auth_time` is checked. The
+account menu's "log in again" after setting up a second factor asks for
+`prompt=login` too (`?fresh=1`).
 
 **Weaker security** (teaching, low-sensitivity servers). Two requirements can
 be turned off; never on a server with sensitive research data. Both are
@@ -77,14 +92,135 @@ logged at start and shown as hardening warnings.
   Domain roles and roles for everyone still need a verified address. Only for
   a provider that verifies but doesn't send the claim.
 
-**API keys** are for other clients (R, Python): made and revoked only in the
-web client with a fresh second factor. A key has no second factor and no
-expiry, so it can do less than its user:
+**Keys.** Other clients use keys. A key has an **audience**, where it works:
 
-- it never does sensitive actions (403 `not_with_api_key`);
+- an **API key** works on the researcher API (`/api`): made by hand for R,
+  Python and other scripts, or through OAuth by an application that asks
+  for the resource `<public URL>/api` (e.g. an R package);
+- an **MCP key** works only on the MCP endpoint (`/api/mcp`): made through
+  OAuth when the researcher allows an AI assistant on the consent page
+  (`api/mcp.md`), for the resource `<public URL>/api/mcp`. The REST API
+  answers it 403 `wrong_audience`; the MCP endpoint answers an API key 401
+  (`wrong_audience`).
+
+Both are made and revoked only in the web client with a fresh second
+factor (or through OAuth, after the same step-up on the consent page). A
+key has no second factor, so it can do less than its user:
+
+- it never does sensitive actions (403 `not_with_api_key`), nor manages
+  access: it can't change a study's users (`PUT /study/:id/users`, also
+  READ and WRITE), list its user's keys or sessions, or ask for an account
+  role (403 `not_with_api_key`, also through MCP);
 - it is **never an admin**: an admin's key works as a researcher's, and the
   admin API answers it 403 `admin_required`. Server admin work needs a web
-  session.
+  session;
+- it has **scopes** (`api/researcher.md` "Scopes"), checked on every route
+  (403 `insufficient_scope`): `studies:read` (studies, designs, unit
+  fields and counts, coders by id and pseudonym, and how coding goes:
+  progress, agreement, counts of closed answers), `studies:create` (new
+  studies, also from examples, recipes and imports; an import comes
+  paused without `studies:deploy`), `studies:write` (drafts, units, sets,
+  settings, adding coders), `studies:deploy` (deploying, pausing, and a
+  study's redirect URLs, which can pass coders' `$session` values to
+  another site), `units:read` (unit content, wherever it appears: units,
+  unit versions, previews, a unit with its answers, the units' data in the
+  results export), `results:read` (the answers themselves, coders'
+  coder-level answers and `$session` values, annotations, links, the
+  results export: with the units' data only with `units:read`, and
+  spans' text, which quotes the unit, too), and
+  `coders:details` (coders' names, email addresses and participant ids,
+  only with `results:read`; also needed to change an expert coder's name
+  or email address, and to be told which one another coder has already),
+  which an MCP key never has: the MCP endpoint names coders only by their coder id and pseudonym. Through
+  OAuth, an API key gets it only when its application asks for it (never
+  by default) and the researcher ticks it on the consent page (unticked,
+  with a warning); an MCP client asking for it gets `invalid_scope`, and
+  the server refuses to allow it for an MCP key;
+- it may be **limited to studies**: then it reaches only those (others
+  answer 404, as for a stranger, and aren't listed). With `studies:create`
+  it may still create studies, and reaches each one it creates (it is added
+  to its list); without, it can't create any. Without a list it reaches
+  every study its user has a role in;
+- **in a study**, its scopes are its own, within the study's limit for its
+  kind, within the user's role there: for an API key the scopes the
+  study's ADMINs let API keys use (`studies.key_scopes`, by default all);
+  for an MCP key what the study's **AI policy** allows (below,
+  `studies.ai_level` and `studies.ai_data`; contracts `aiScopesOf`);
+- it may **expire** (30, 90 or 365 days, or never for a key made by hand;
+  30 or 90 days for a key made through OAuth, whose application then
+  connects again: there are no refresh tokens). An expired key gets 401, as
+  a revoked one.
+
+Its owner can change a key's scopes and studies (Sessions and API keys,
+`PATCH /me/keys/:id`, web session only): taking away always works; giving
+a key made by hand more is sensitive, as making one; a key made through
+OAuth only loses them (more needs a new consent, 403 `reconnect_required`).
+Revoked and expired keys can't be changed.
+
+**Known public clients.** The official R and Python packages connect
+through OAuth with client ids built into the server (`annotinder-r`,
+`annotinder-python`; `server/src/knownClients.ts`). They have no secret,
+so anyone can use those ids, and the consent page can't tell the real
+package from another program using its id. What protects the researcher:
+these clients may only redirect to loopback (`http://127.0.0.1`,
+`localhost` or `[::1]`, any port, RFC 8252), so the code, and the key made
+from it with the PKCE verifier, only reach the computer that runs the
+login, and they get API keys only, never MCP keys. A link to a login
+someone else started sends the code to the researcher's own computer, not
+theirs; what remains is another program on that computer posing as the
+package. Hence the consent page's first step for each known client,
+before the step-up login and the scopes: it says which package
+(`annotinderr` for R, `annotinder` for Python) is connecting and to
+continue only if you started this yourself with the official package, and
+asks to tick "I am using the ... package". Every other client (MCP or
+API, a metadata document or one that registered itself) gets the same
+step by the name it states: a new client, called "<name>" (with "published
+by <host>" for a metadata document, or "a name it gave itself; not
+verified" for a client that registered itself), which kind of
+key it asks for (an API key, or an MCP key for an AI assistant) and where
+the key goes (your own computer, or the redirect's host); continue only if
+you started this yourself. The server computes these texts
+(`oauth.ts` `confirmationFor`) and refuses to allow any request without
+`confirmed: true` (400 `confirmation_required`), so it doesn't rest on the
+page alone.
+
+A study's ADMINs see the active keys that reach it (`GET /study/:id/keys`)
+and set what keys may do there (study settings, "API and MCP keys"; web
+session only): the scopes API keys may use at most, and the study's **AI
+policy** for MCP keys (contracts `aiPolicy.ts`):
+
+- one **level**: "No AI" (MCP keys don't see the study), "AI can design
+  and manage" (`studies:read`, `studies:write`; a new study's default, also
+  one an AI assistant creates or one imported), or "AI can also deploy and
+  pause" (`studies:deploy` too);
+- with any AI, two **data settings**, independent of the level and of each
+  other: "AI can read answers" (`results:read`) and "AI can read unit data"
+  (`units:read`). "No AI" turns them off. Coders' personal data is never
+  for AI.
+
+Wherever AI could directly affect coders or expose data (deploying, and
+each data setting), turning it on needs an ADMIN to confirm its statement
+(`AI_CONSENT_STATEMENTS`; 400 `statement_required` otherwise: deploying
+changes what coders see, open answers can quote the units) and is a
+sensitive action (a recent second factor). The study records who and when
+per setting (`study_ai_consents`, shown in the settings), the security log
+records it with the statement, and turning a setting off deletes its
+record. A study export takes the API key scopes along but not the AI
+policy: an import starts with a new study's, as those were decisions of
+this server's users.
+
+**Fetching from the internet.** The only thing the server fetches from an
+address someone else names is an AI assistant's client metadata document
+(the `client_id` URL, `api/mcp.md`): https only, no redirects, 5 seconds,
+64 KB (`shared/publicFetch.ts`). It must not be a way into the networks
+the server can reach, so every address the host resolves to must be public:
+not loopback, private, link-local (cloud metadata services), carrier-grade
+NAT, benchmarking, documentation, multicast or reserved networks, nor the
+IPv6 ones (`::1`, `fc00::/7`, `fe80::/10`, ...), nor an IPv4 address
+written in IPv6 forms (mapped `::ffff:7f00:1`, compatible, NAT64
+`64:ff9b::/96`, 6to4 `2002::/16`, Teredo). The check is in the connection's
+own address lookup, so the address checked is the one connected to: a host
+that changes its address in between (DNS rebinding) can't slip through.
 
 The operator can make a key on the command line
 (`packages/server/README.md`, "API keys"); the same holds for it.
@@ -106,6 +242,7 @@ it listens on localhost only. Never on a server others use.
 | Roles for unverified email addresses | users with roles whose address wasn't confirmed (marked in *Users*): check they are the right people |
 | No 2FA signal | admins logged in recently without the 2FA claim: if they did use one, check the provider and `OIDC_MFA_CLAIM` |
 | Migration not finished | `OIDC_PREVIOUS_*` is set: how many users haven't linked their new login; remove the settings after `OIDC_PREVIOUS_UNTIL` |
+| No session check | `OIDC_SESSION_CHECK=false`: a user who is disabled at the provider keeps their open sessions until these expire (at most `AUTH_SESSION_MAX`) |
 
 **Who someone is**: their login at the provider (`iss` + `sub`), not their
 address. Safeguards keep a later owner of an address from getting someone's
@@ -127,27 +264,143 @@ from then on, so the server allows it only:
 
 Anything else comes back with `loginError=link_failed`.
 
-**The session.** A random key in an httpOnly, `SameSite=Lax` cookie
-(`Secure` over HTTPS); the database has only its hash. It lasts 14 days from
-its last use: the server extends it at most once an hour, and sends the
-cookie again when it does. A new login ends the session it replaces (the
-one of the cookie the browser had); every login, and the server every
-hour, removes the sessions that have expired (`coder-identity.md` §7).
+**Two logins.** The server asks the provider for the scopes `openid email
+profile offline_access` (without `offline_access` when
+`OIDC_SESSION_CHECK=false`). From the ID token it takes who it is (`sub`),
+the email address, whether it is verified, the name (`name`, for display
+only), whether a second factor was used and `auth_time`. The provider's own
+session (single sign-on, per browser; on Keycloak until **SSO Session Idle**
+or **SSO Session Max**) is separate: it decides whether the next login needs
+a password, not how long AnnoTinder stays logged in (that is AnnoTinder's
+own session, below). A sign-out in another application ends the provider's
+session, not AnnoTinder's (no back-channel logout). But a session that is
+ended deliberately at the provider ends in AnnoTinder too, through the
+session check (below): a user disabled by an admin, a device signed out in
+the account settings (Keycloak: **Device activity**). A second factor set up
+at the provider counts from the next login; blocking a user in AnnoTinder
+(`users.blocked_at`) refuses their session at once.
 
-**The security log** (`security_log`, per user) records:
+**The session.** A random key in an httpOnly, `SameSite=Lax` cookie
+(`Secure` over HTTPS); the database has only its hash. It ends after
+`AUTH_SESSION_IDLE` seconds without activity (default 1800, 30 minutes), and
+`AUTH_SESSION_MAX` seconds after the login (default 86400, 24 hours); then
+the user logs in again. Activity is a request that changes something, or the
+client reporting that the user types, clicks or scrolls (`POST
+/auth/activity`, at most every 5 minutes while they do): reading, such as the
+pages the client refreshes on its own every few seconds, doesn't keep a
+session. The server writes the time of the last activity at most once a
+minute. The cookie is sent once, at login, and lasts `AUTH_SESSION_MAX`; the
+server ends the session sooner without activity. When a session ends while
+the researcher is at work, the client keeps the page as it is and asks them
+to log in again; unsaved design edits are kept in the browser and offered
+after the login (`client.md` §7). A new login ends the session it replaces
+(the one of the cookie the browser had); every login, and the server every
+hour, removes the sessions that have ended (`coder-identity.md` §7). Coders
+code without a session: a coder who logged in keeps coding on the device
+when the login ends (`coder-identity.md` §5).
+
+**The sessions page.** Researchers see their live sessions on **Sessions
+and API keys** (`/research/sessions`, from the account menu), with their API
+keys and their recent account activity (§7): for each session the browser
+at login, coarsely (browser and operating system, "Firefox on Linux", from
+the `User-Agent`; never the header itself or versions, `sessions.device`),
+the client address it logged in from (`sessions.address`), when it started
+and was last active, whether it had a second factor, and which one is this
+browser; for each key its activity of the last 7 days and the address it
+was last used from (§7). They
+end any other session, or all of them at once (`/me/sessions`,
+`api/researcher.md`); this one ends with Log out. Ending a session revokes
+its refresh token, so its offline session at the provider ends too
+(`security_log`: `session_ended_by_user`). It needs no step-up: it only
+takes access away. Web sessions only: an API key can't list or end
+sessions. The page links to the provider's account settings, where the
+user sees and ends their sessions there too (Keycloak: **Device
+activity**), which ends them here through the session check.
+
+**The session check.** With `offline_access`, the provider keeps an offline
+session for each login: a session of AnnoTinder alone, which outlives the
+provider's sign-in session and is listed with the user's sessions there.
+The server keeps its refresh token with AnnoTinder's session. While the
+session is used (any request that reads it, a researcher's or a coder's), and
+its last check is at least `OIDC_SESSION_CHECK_INTERVAL` seconds ago
+(default 300, 5 minutes), the server refreshes the token at the provider the
+session logged in with, and keeps the new one (providers may rotate it):
+
+- the provider refuses (`invalid_grant`): the session was ended there, and
+  AnnoTinder's session ends now (the request is answered as without a
+  login; `security_log`: `session_ended_at_provider`). So a session ended at
+  the provider ends here within 5 minutes of its next use;
+- the provider can't be reached or answers with another error: the session
+  goes on, the server logs a warning, and tries again an interval later (the
+  attempt counts as a check, so a provider that is down isn't asked at every
+  request);
+- the new ID token brings the current email address, whether it is verified,
+  and the name: these are updated in `users`. A new address replaces the
+  stored one (and claims its invitations, as at a login) only when the
+  provider confirms it (or with `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION`);
+  an unconfirmed new address leaves the stored address and its confirmation
+  as they were, so it never takes another's invitations or expert coder. The
+  stored address the provider no longer confirms doesn't end the session; it
+  stops the roles that need a verified address and signing in as a coder,
+  and the next login is refused (unless
+  `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION`). The session's login (the
+  second factor, `auth_time`) stays as it was: a refreshed ID token may not
+  say;
+- concurrent requests of one session share one check.
+
+When AnnoTinder's session ends (logout, the user ending it on the sessions
+page, a new login replacing it, its time
+limits at the hourly sweep or a login, account deletion, a user blocked),
+and when a login is refused (an unconfirmed address, a blocked user, a link
+that fails), the server revokes its refresh token at the provider (RFC 7009), so the
+provider's list of sessions stays right. Revoking happens in the
+background: a provider that can't be reached is logged, and stops nothing.
+
+**Tokens at rest.** The session keeps the provider's refresh token and its
+latest ID token (for logout, below), encrypted with AES-256-GCM: the key is
+derived from `ANNOTINDER_SECRET` (HKDF-SHA256, for this purpose only), with
+a random IV per value. They are never sent to the browser, never logged,
+and deleted with the session. A database backup holds them only encrypted.
+A token that can't be decrypted (`ANNOTINDER_SECRET` changed) ends its
+session at its next check: the user logs in again. Sessions from before the
+session check (AnnoTinder 0.9.0) have no refresh token: they aren't checked,
+and end by their time limits.
+
+**`OIDC_SESSION_CHECK=false`** turns the check off, for a provider without
+`offline_access`: the server doesn't ask for the scope, and sessions end
+only by their time limits or a logout here. A hardening warning says so.
+
+**Logout.** `POST /auth/logout` (with `x-annotinder: 1`) deletes the
+session and its cookie, and revokes the session's refresh token (its offline
+session at the provider). When the login's provider publishes an
+`end_session_endpoint`, the answer names where the browser goes next: that
+endpoint with `id_token_hint` (the session's latest ID token), `client_id` and `post_logout_redirect_uri` (`ANNOTINDER_PUBLIC_URL`
++ `/`), so the provider's session ends too (OpenID Connect RP-Initiated
+Logout) and the next login asks again. A session of the previous provider
+(`OIDC_PREVIOUS_*`) goes to that provider. Without the endpoint, an ID
+token or a reachable provider, logout ends AnnoTinder's session only.
+
+**The security log** (`security_log`, per user) records, each with the
+client address of the request that did it (`address`, §7):
 
 | Event | When | Details |
 | --- | --- | --- |
-| `login` | every login | the provider, whether a second factor was used, whether it was a step-up login, an unconfirmed address |
+| `login` | every login | the provider, whether a second factor was used, whether it was a step-up login, an unconfirmed address, the browser (as on the sessions page) |
 | `identity_linked` | a login was linked to the account | the provider |
-| `api_key_created`, `api_key_revoked` | | the key's id and label |
+| `session_ended_at_provider` | the session check ended a session the provider had ended (the address: of the request that found it) | the provider |
+| `session_ended_by_user` | the user ended other sessions on the sessions page | the session's id, or how many others ended |
+| `api_key_created`, `api_key_revoked` | | the key's id and label; made: its scopes, studies and expiry, for a key made through OAuth its audience and `client` (its client id; the address is the application's, which got the key) with `via: "web"` (allowed on the consent page) |
+| `api_key_changed` | a key's scopes or studies were changed | the key's id and label, its scopes and studies, and what they were before |
+| `key_scopes_changed` | a study's ADMIN changed the scopes API keys may use there | the study, the scopes, and what they were before |
+| `ai_access_allowed`, `ai_access_withdrawn` | a study's ADMIN turned a setting of its AI policy on or off | the study and the setting (`design`, `deploy`, `results`, `units`); on, for deploying and data: the statement they confirmed |
 | `study_exported` | a study export was downloaded | the study |
 | `answers_reset` | answers were reset (`POST /study/:studyId/annotations/reset`) | the study, and how many answers were retired |
 | `study_deleted` | | the study's id and name |
 | `study_users_changed` | a study's users were changed | who went from which role to which, roles restored |
 
-A user's log is deleted with their account. What admins do (also deleting a
-user) is in `admin_log`, with the admin's address.
+A user's log is deleted with their account, and entries older than
+`ANNOTINDER_SECURITY_LOG_DAYS` every hour (§7). What admins do (also
+deleting a user) is in `admin_log`, with the admin's email address.
 
 ## 2. Headers
 
@@ -190,9 +443,11 @@ counted per address or per user, in windows of a fixed length
 | New coder sessions: a device without a session in a study asking for one (also guessed links) | address | 10 minutes | 500 (`ANNOTINDER_NEW_SESSIONS_PER_ADDRESS`: a number, or `off`) |
 | Redeeming transfer tokens | address | 1 minute | 30 |
 | Logging in: starting a login and coming back from the provider | address | 1 minute | 60 |
-| Researcher API (`/study`, `/me`, `/admin`), before the request is authenticated | address | 1 minute | 6000 |
+| Researcher API (`/study`, `/me`, `/admin`; also a session's activity and logout, `/auth/activity`, `/auth/logout`), before the request is authenticated | address | 1 minute | 6000 |
 | Researcher API, once authenticated | user | 1 minute | 1200 |
 | All coder requests (`/d`, `/coder`; in memory, per process) | address | 1 minute | 10,000 |
+| AI assistants registering as OAuth clients (`/oauth/register`) | address | 1 minute | 10 |
+| AI assistants: the other OAuth endpoints and `/mcp` | address | 1 minute | 600 |
 
 - **Per researcher user**: one user's requests are one count, whatever
   address they come from and whether by session or by any of their API keys.
@@ -210,10 +465,10 @@ counted per address or per user, in windows of a fixed length
   - a request the server refuses before it loads the study, with 404
     `link_not_found` or a preview's 401 (`loadRuntime`): a guessed link
     secret, study id or preview token.
-- **Sessions per coder id.** A coder id has at most 5 sessions in a study
+- **Sessions per coder.** A coder has at most 5 sessions in a study
   (`MAX_SESSIONS_PER_CODER`; 403 `coder_session_limit`,
   `coder-identity.md` §4). Not a rate limit and not a setting: a new session
-  of a known coder id doesn't use up the link's `maxCoders`, so without it
+  of a known coder (a known participant id) doesn't use up the link's `maxCoders`, so without it
   one participant could fill a study with sessions.
 - Over a limit: 429 `rate_limited` with `Retry-After` (the seconds until the
   window ends); the coding client waits and retries.
@@ -232,7 +487,7 @@ server believes one only from what the operator says is in front of it,
 | `proxy` (`compose.yml` sets it) | one reverse proxy (Caddy, nginx), the only way in | the last entry of `X-Forwarded-For`, which that proxy wrote |
 | `cloudflare` | Cloudflare in front of that proxy | `CF-Connecting-IP`, for requests the proxy got from one of Cloudflare's addresses; for others as `proxy` |
 
-Any other value (also the earlier `1`) and the server doesn't start. It says
+Any other value and the server doesn't start. It says
 at start-up where it takes addresses from. With `proxy` behind Cloudflare,
 all visitors behind one Cloudflare address share a count: `hosting.md`, "The
 visitor's real address".
@@ -255,13 +510,23 @@ coders' answers; who can get them, and when they are removed:
 ## 5. Coders
 
 - **Sessions** are a device cookie (`coder-identity.md` §4): httpOnly, only a
-  hash stored. A coder id is a label: a link with a known coder id on a new
-  device doesn't continue that session.
+  hash stored. A participant id is a label: a link with a known participant
+  id on a new device doesn't continue that session.
+- **Coders' personal data** (names, email addresses, participant ids) is
+  kept apart from their random ids, which are all that sessions, links,
+  sets, results and the deletion log name; it is shown only to who has a
+  role in the study, to an API key only with the scope `coders:details`,
+  and never through MCP (`maySeeCoderDetails`, `coder-identity.md` §2).
 - **Expert coders' email addresses** (`coders.email`, entered by the
   researchers; `coder-identity.md` §2) say who may sign in as which coder.
   Everyone with a role in the study sees them (the Coders page); changing
-  them needs WRITE. They are in exports only where the deployed design has
-  coders sign in, and never in the deletion log.
+  them needs WRITE. They are in a results download only when the researcher
+  chooses, in study exports (the researchers' own data), and never in the
+  deletion log. The address a coder signed in with for themselves
+  (`coder_sessions.email`) is only shown and exported where the deployed
+  design requires sign-in, and goes into a results download (`sessions.csv`;
+  the raw export's `sessions.jsonl`) only as coders' details do: when the
+  researcher chooses to include email addresses.
 - **Logging in** on a link links the login's email to the session, but
   only where the study requires sign-in or the coder chose it
   (`x-use-login`, `coder-identity.md` §5): a login that is just there in the
@@ -282,16 +547,80 @@ coders' answers; who can get them, and when they are removed:
 | --- | --- |
 | `OIDC_HOST`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | the login provider (§1) |
 | `OIDC_MFA_CLAIM` | the second-factor claim: `amr:mfa` (default) or `acr:<value>` (§1) |
-| `OIDC_ACCOUNT_URL` | where users set up a second factor; required unless `AUTH_INSECURE_DISABLE_2FA` (§1) |
+| `OIDC_ACCOUNT_URL` | the provider's account page: the Account settings link, where users set up a second factor; required unless `AUTH_INSECURE_DISABLE_2FA` (§1) |
+| `OIDC_SESSION_CHECK` | `false`: no session check with the provider, and no `offline_access` (§1) |
+| `OIDC_SESSION_CHECK_INTERVAL` | seconds between session checks of a session in use (default 300) |
 | `OIDC_PREVIOUS_*`, `OIDC_PREVIOUS_UNTIL` | the previous provider while changing (`accounts.md`) |
-| `AUTH_STEP_UP_MAX_AGE` | seconds a login stays fresh for sensitive actions (default 600) |
+| `AUTH_SESSION_IDLE` | seconds a session lasts without activity (default 1800; at least 600) |
+| `AUTH_SESSION_MAX` | seconds a session lasts after the login (default 86400) |
+| `AUTH_STEP_UP_MAX_AGE` | seconds after a login with a second factor that sensitive actions work (default 3600) |
+| `AUTH_STEP_UP_IDLE` | seconds after that login or the last sensitive action that the next one works (default 900, or `AUTH_STEP_UP_MAX_AGE` if shorter) |
 | `AUTH_INSECURE_DISABLE_2FA` | `true`: no second factor required (§1) |
 | `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION` | `true`: unverified addresses can log in (§1) |
 | `AUTH_DEV_MODE` | `1`: development headers, localhost only |
 | `ANNOTINDER_PUBLIC_URL` | the public address; `https` turns on HSTS |
 | `ANNOTINDER_FRAME_ANCESTORS` | origins that may frame AnnoTinder (§2) |
-| `ANNOTINDER_TRUST_PROXY` | `none` (default), `proxy` or `cloudflare`: what is in front of the server (§3) |
+| `ANNOTINDER_TRUST_PROXY` | `none` (default), `proxy` or `cloudflare`: what is in front of the server, where the client addresses of rate limits and logs come from (§3, §7) |
+| `ANNOTINDER_SECURITY_LOG_DAYS` | days the security log is kept (default 365; §7) |
+| `ANNOTINDER_ADMIN_LOG_DAYS` | days the admin log is kept (default 730; §7) |
 | `ANNOTINDER_RATE_LIMITS` | `off`: no rate limits (§3) |
 | `ANNOTINDER_NEW_SESSIONS_PER_ADDRESS` | new coder sessions per address per 10 minutes (default 500), or `off` (§3) |
-| `ANNOTINDER_SECRET` | signs login state, preview links and download links; at least 32 characters, required with `DATABASE_URL` |
+| `ANNOTINDER_SECRET` | signs login state, preview links and download links, and encrypts the provider's tokens kept with sessions (changing it ends logged-in sessions at their next check); at least 32 characters, required with `DATABASE_URL` |
 | `ANNOTINDER_ADMINS` | addresses that get the admin role at login, if the provider confirmed the address |
+
+## 7. Logs and retention
+
+AnnoTinder records what is needed to answer three questions, and no more:
+who changed this study, and how; was my account used by someone else; and
+what did the server's admins do. Never the content of what was done (unit
+texts, answers and designs are in the study itself), no request bodies.
+Each kind of record has its purpose, its audience and its retention; the
+hourly sweep that removes ended login sessions also deletes what is older
+than it is kept (`shared/retention.ts`).
+
+| Kind | What | Who sees it | Kept |
+| --- | --- | --- | --- |
+| **The study's history** (`study_changes`) | who changed what in a study, and how (the web client, an API key, an AI assistant over MCP): settings, the team, key scopes, the AI policy, design versions, units, unit fields, sets, coders, links, deploys, pauses and resumes, answers reset. Counts and ids, never content, names or email addresses | everyone with a role in the study (`GET /study/:id/history`, the Overview) | with the study; in its export without this server's users and keys |
+| **The security log** (`security_log`, §1) | per user: logins (provider, second factor, step-up, browser), identities linked, sessions ended, keys made, changed and revoked, and sensitive actions (study exported, answers reset, study deleted, its users, key scopes and AI policy changed), each with the client address | the user (`GET /me/activity`: the last 90 days, "Recent account activity" on the Sessions and API keys page) | `ANNOTINDER_SECURITY_LOG_DAYS` (default 365), and deleted with the account |
+| **Key activity** (`api_key_usage`) | per key and day (UTC): how many requests, how many of them wrote (not GET), and the client address it last came from that day | the key's owner (`GET /me/keys`: the last 7 days and the last address); a study's ADMINs the counts of the keys that reach the study, never their addresses (`GET /study/:id/keys`) | 90 days, and deleted with the key's account |
+| **The admin log** (`admin_log`) | what server admins did, by the admin's email address (kept when the admin's account goes) | server admins (*Server admin › Log*) | `ANNOTINDER_ADMIN_LOG_DAYS` (default 730) |
+
+Besides these: deploys are also in `deployment_versions` (who, how, which
+key), the last save of a design version in `design_versions.updated_by`,
+coders' data deleted in `session_deletions`, a key's last use in
+`api_keys.last_used`, and the request log on stdout (`hosting.md`, "Logs":
+no query strings, bodies, headers or addresses). Coders' own activity is
+research data (sessions, answers, timings), not logged separately. Nothing
+in these records is shown to an AI assistant (MCP).
+
+**Why these periods.** A year of security log covers the period in which
+an incident is usually found (ISO 27001 and NIS2 practice ask for 6 to 12
+months), without keeping a history of someone's working days for longer.
+Admin actions are rare, and their history matters longer: two years. Key
+activity is for noticing a key in use that shouldn't be: 90 days.
+
+**Key activity is counted, not logged.** The server counts a key's
+requests in memory and writes them, with `api_keys.last_used`, at most once
+a minute per key (`shared/keyUsage.ts`), and before the counts are read, at
+the hourly sweep and at shutdown: no extra write per request. A call
+through the MCP endpoint counts once (a write if it changed something),
+however many requests it makes inside the server.
+
+**The study's history** is written in one place: the middleware that sees
+every study write that succeeded (`researcher/events.ts`), with the action
+named by the route; a handler that knows more adds counts
+(`shared/studyChanges.ts`, `architecture.md` "The study's history").
+
+**Client addresses.** The security log, login sessions
+(`sessions.address`, at login) and key activity (the last address of the
+day) keep the client address, for the user to recognize their own logins
+and keys and notice someone else's: security is a legitimate interest for
+them (GDPR recital 49). They are kept as long as the records they are in,
+and are personal data: the privacy statement says so. The address is the
+one the rate limits use (`shared/clientAddress.ts`, §3), so
+`ANNOTINDER_TRUST_PROXY` must say what is in front of the server: with
+`none` behind a proxy, every record has the proxy's address; with `proxy`
+on a server browsers reach directly, a header can make one up. Coders'
+addresses are never stored (only counted for the rate limits, for a
+minute). The proxy in front (Caddy, Cloudflare) may keep its own logs,
+under the operator's retention.

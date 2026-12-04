@@ -1,6 +1,18 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, index, integer, jsonb, pgTable, primaryKey, text, uniqueIndex } from "drizzle-orm/pg-core";
-import type { Limits, UserSettings } from "@annotinder/contracts";
+import {
+  boolean,
+  check,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  unique,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+import type { ApiScope, KeyAudience, Limits, UserSettings } from "@annotinder/contracts";
 import { timestamptz } from "./columns.js";
 import { studies } from "./studies.js";
 
@@ -26,6 +38,8 @@ export const users = pgTable(
   {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
     email: text().notNull(),
+    /** Their name at the provider (`name`), from the latest login or session check; for display only. */
+    name: text(),
     planId: integer().references(() => plans.id, { onDelete: "set null" }),
     limits: jsonb().$type<Limits>().notNull().default({}),
     created: timestamptz().notNull().defaultNow(),
@@ -68,7 +82,8 @@ export const identities = pgTable(
  * Roles: on the server (study_id NULL: researcher, admin) or on a study
  * (READ, WRITE, ADMIN), for a user, everyone with an email at a domain, or
  * everyone (require_email: with a non-empty email). Admin roles go to users
- * only. Which roles apply: `roleApplies` (src/db/sql.ts).
+ * only. One role per target (`roles_one_per_target`). Which roles apply:
+ * `roleApplies` (src/db/sql.ts).
  */
 export const roles = pgTable(
   "roles",
@@ -85,19 +100,10 @@ export const roles = pgTable(
   (t) => [
     index("roles_study").on(t.studyId),
     index("roles_user").on(t.userId),
-    // One role per user on the server and per user on a study; one per domain and one for everyone on the server.
-    uniqueIndex("roles_user_server")
-      .on(t.userId)
-      .where(sql`${t.studyId} IS NULL AND ${t.userId} IS NOT NULL AND ${t.emailDomain} IS NULL`),
-    uniqueIndex("roles_user_study")
-      .on(t.studyId, t.userId)
-      .where(sql`${t.studyId} IS NOT NULL AND ${t.userId} IS NOT NULL AND ${t.emailDomain} IS NULL`),
-    uniqueIndex("roles_domain_server")
-      .on(t.emailDomain)
-      .where(sql`${t.studyId} IS NULL AND ${t.userId} IS NULL AND ${t.emailDomain} IS NOT NULL`),
-    uniqueIndex("roles_everyone_server")
-      .on(t.role)
-      .where(sql`${t.studyId} IS NULL AND ${t.userId} IS NULL AND ${t.emailDomain} IS NULL`),
+    // One role per target: a user, a domain or everyone, on the server or on a study (NULLs count as equal)
+    unique("roles_one_per_target").on(t.studyId, t.userId, t.emailDomain).nullsNotDistinct(),
+    // Domains are compared as stored: always lowercase
+    check("roles_email_domain_lower_check", sql`${t.emailDomain} = lower(${t.emailDomain})`),
     check(
       "roles_role_fits_context",
       sql`(${t.studyId} IS NULL AND ${t.role} IN ('researcher', 'admin')) OR (${t.studyId} IS NOT NULL AND ${t.role} IN ('READ', 'WRITE', 'ADMIN'))`,
@@ -141,7 +147,20 @@ export const domainPlans = pgTable("domain_plans", {
   planId: integer().references(() => plans.id, { onDelete: "set null" }),
 });
 
-/** Login sessions (a cookie; key_hash: its hash). mfa: logged in with a second factor; issuer: the identity provider. */
+/**
+ * Login sessions (a cookie; key_hash: its hash). mfa: logged in with a
+ * second factor; auth_time: when the provider authenticated the user;
+ * issuer: the identity provider; last_active_at: the user's last activity
+ * (a session ends after `AUTH_SESSION_IDLE` without, or `AUTH_SESSION_MAX`
+ * after created); step_up_at: the last sensitive action (step-up);
+ * id_token: the latest ID token, to end the provider's session at logout;
+ * refresh_token: the provider's offline refresh token, for the session
+ * check; checked_at: the last session check, or attempt at one. Both
+ * tokens are encrypted (shared/sessionTokens.ts), never sent to clients,
+ * and deleted with the row. device: the browser at login, coarsely
+ * ("Firefox on Linux", shared/device.ts), and address: the client address
+ * at login (shared/clientAddress.ts), for the user's list of sessions.
+ */
 export const sessions = pgTable(
   "sessions",
   {
@@ -152,9 +171,15 @@ export const sessions = pgTable(
     keyHash: text().notNull().unique("sessions_key_hash_key"),
     mfa: boolean().notNull().default(false),
     created: timestamptz().notNull().defaultNow(),
-    expires: timestamptz().notNull(),
+    lastActiveAt: timestamptz().notNull().defaultNow(),
     authTime: timestamptz(),
+    stepUpAt: timestamptz(),
     issuer: text().notNull().default(""),
+    idToken: text(),
+    refreshToken: text(),
+    checkedAt: timestamptz().notNull().defaultNow(),
+    device: text(),
+    address: text(),
   },
   (t) => [index("sessions_user").on(t.userId)],
 );
@@ -170,9 +195,89 @@ export const apiKeys = pgTable(
     label: text().notNull(),
     keyHash: text().notNull().unique("api_keys_key_hash_key"),
     prefix: text().notNull(),
+    /** Contracts `API_SCOPES`; keys from before scopes have all but `coders:details` (personal data: only when chosen). */
+    scopes: text()
+      .array()
+      .$type<ApiScope[]>()
+      .notNull()
+      .default(sql`ARRAY['studies:read', 'studies:write', 'studies:deploy', 'results:read']::text[]`),
+    /** NULL: until revoked. */
+    expiresAt: timestamptz(),
+    /** Where it works (contracts `KEY_AUDIENCES`): the researcher API, or only the MCP endpoint. */
+    audience: text().$type<KeyAudience>().notNull().default("api"),
+    /** The application it was made for through OAuth; NULL for a key made by hand. */
+    clientId: text().references(() => oauthClients.clientId, { onDelete: "set null" }),
+    /** The studies it may reach (ids; a deleted study's stays, reaching nothing); NULL: every study the user has a role in. */
+    studyIds: integer().array(),
     created: timestamptz().notNull().defaultNow(),
     lastUsed: timestamptz(),
     revokedAt: timestamptz(),
   },
-  (t) => [index("api_keys_user").on(t.userId)],
+  (t) => [index("api_keys_user").on(t.userId), check("api_keys_audience_check", sql`${t.audience} IN ('api', 'mcp')`)],
 );
+
+/**
+ * A key's activity per day (UTC): its requests, of which writes (not GET;
+ * an MCP call counts once), and the client address it last came from that
+ * day. Counted in memory and written at most once a minute per key
+ * (shared/keyUsage.ts); deleted after 90 days (shared/retention.ts).
+ */
+export const apiKeyUsage = pgTable(
+  "api_key_usage",
+  {
+    keyId: integer()
+      .notNull()
+      .references(() => apiKeys.id, { onDelete: "cascade" }),
+    day: date({ mode: "string" }).notNull(),
+    requests: integer().notNull().default(0),
+    writes: integer().notNull().default(0),
+    lastAddress: text(),
+  },
+  (t) => [primaryKey({ name: "api_key_usage_pkey", columns: [t.keyId, t.day] }), index("api_key_usage_day").on(t.day)],
+);
+
+/**
+ * AI assistants (OAuth clients, docs/api/mcp.md): a client ID metadata
+ * document (`client_id` is its https URL, fetched and cached:
+ * `fetched_at`) or registered here (RFC 7591).
+ */
+export const oauthClients = pgTable(
+  "oauth_clients",
+  {
+    clientId: text().primaryKey(),
+    kind: text().$type<"metadata" | "registered">().notNull(),
+    name: text().notNull(),
+    uri: text(),
+    redirectUris: jsonb().$type<string[]>().notNull(),
+    created: timestamptz().notNull().defaultNow(),
+    fetchedAt: timestamptz(),
+  },
+  (t) => [check("oauth_clients_kind", sql`${t.kind} IN ('metadata', 'registered')`)],
+);
+
+/**
+ * An authorization request: waiting for the researcher's consent, then
+ * (`user_id` set) holding the code, which the token endpoint exchanges once
+ * for an API key (`api_key_id`). Codes are stored as hashes.
+ */
+export const oauthRequests = pgTable("oauth_requests", {
+  id: text().primaryKey(),
+  clientId: text()
+    .notNull()
+    .references(() => oauthClients.clientId, { onDelete: "cascade" }),
+  redirectUri: text().notNull(),
+  codeChallenge: text().notNull(),
+  /** Asked for; on approval, what the researcher allowed. */
+  scopes: text().array().$type<ApiScope[]>().notNull(),
+  /** On approval: the studies the key may reach; NULL: all. */
+  studyIds: integer().array(),
+  state: text(),
+  resource: text().notNull(),
+  expires: timestamptz().notNull(),
+  userId: integer().references(() => users.id, { onDelete: "cascade" }),
+  lifetimeDays: integer(),
+  codeHash: text().unique("oauth_requests_code_hash_key"),
+  codeExpires: timestamptz(),
+  usedAt: timestamptz(),
+  apiKeyId: integer().references(() => apiKeys.id, { onDelete: "set null" }),
+});

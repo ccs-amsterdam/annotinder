@@ -12,7 +12,9 @@ import {
   ResultsExportSchema,
   StudyResponseSchema,
   UnitVersionSchema,
+  type ApiScope,
 } from "@annotinder/contracts";
+import { createApiKey, ensureUser } from "../shared/accounts.js";
 import { rows, type Db } from "../db/index.js";
 import { createApp } from "../app.js";
 import { DiskFileStore, fileToken } from "../shared/files.js";
@@ -91,15 +93,22 @@ describe("results export", () => {
     for (const name of names.filter((n) => n.endsWith(".jsonl")))
       expect(lines(name)).toHaveLength(manifest.counts[name]);
     expect(manifest.counts["answers.jsonl"]).toBe(30);
-    expect(manifest).toMatchObject({ format: "annotinder-results-export", formatVersion: 1 });
+    expect(manifest).toMatchObject({ format: "annotinder-results-export", formatVersion: 2 });
     for (const row of lines("answers.jsonl")) AnnotationRowSchema.parse(row);
     for (const row of lines("units.jsonl")) UnitVersionSchema.parse(row);
     for (const row of lines("sessions.jsonl")) CoderProgressSchema.parse(row);
-    // The study's coders, also the ones who haven't started (anna, bob and carla)
-    expect(lines("coders.jsonl")).toEqual(
-      ["anna", "bob", "carla", "Example coder 1", "Example coder 2", "Example coder 3"].map((coder) => ({
-        coder,
+    // The study's coders by id with their pseudonyms, also the ones who haven't started (anna, bob and carla),
+    // and their details: the download asks which to include
+    const coders = lines("coders.jsonl") as { name: string }[];
+    expect([...coders].sort((a, b) => a.name.localeCompare(b.name))).toEqual(
+      ["anna", "bob", "carla", "Example coder 1", "Example coder 2", "Example coder 3"].map((name) => ({
+        coder: expect.stringMatching(/^[2-9a-z]{8}$/),
         kind: "expert",
+        pseudonym: expect.any(String),
+        name,
+        email: null,
+        emailVerifiedAt: null,
+        participantId: null,
         created: expect.any(String),
       })),
     );
@@ -167,47 +176,132 @@ describe("results export", () => {
     expect(await readdir(join(files.root, "exports"))).toEqual([]);
   });
 
-  it("the coders' email addresses are in it only where the deployed design has coders sign in", async () => {
+  it("has the coders' details for who may see them; a change of a name or an address makes a new file", async () => {
     const study = await example("swipe-sentiment");
-    await db.execute(sql`UPDATE coders SET email = 'anna@uni.nl' WHERE study_id = ${study} AND coder = 'anna'`);
     const emails = async () =>
       (await download((await exportOf(study)).url)).lines("coders.jsonl").map((c) => (c as { email?: string }).email);
-    expect((await emails()).every((email) => email === undefined)).toBe(true);
-    await db.execute(
-      sql`UPDATE design_versions SET updated = now(), session = jsonb_set(session, '{invite,link}', '"login"')
-          WHERE id = (SELECT design_version_id FROM deployments WHERE study_id = ${study})`,
-    );
-    // The address changed what the export holds: a new file, with it
+    expect((await emails()).filter(Boolean)).toEqual([]);
+    await db.execute(sql`UPDATE coders SET email = 'anna@uni.nl' WHERE study_id = ${study} AND name = 'anna'`);
     expect((await emails()).filter(Boolean)).toEqual(["anna@uni.nl"]);
+    // When it was confirmed goes along, and makes a new file
+    await db.execute(sql`UPDATE coders SET email_verified_at = now() WHERE study_id = ${study} AND name = 'anna'`);
+    const confirmed = (await download((await exportOf(study)).url)).lines("coders.jsonl") as {
+      emailVerifiedAt?: string | null;
+    }[];
+    expect(confirmed.filter((c) => c.emailVerifiedAt)).toHaveLength(1);
+    // Without details: an export of its own, by id and pseudonym only
+    const { key } = await ensureResultsExport(db, files, study, { details: false });
+    const res = await app.request(`/api/files/${fileToken(secret, key, "x.zip", Date.now() + 60_000)}`);
+    const zip = unzipSync(new Uint8Array(await res.arrayBuffer()));
+    const coders = strFromU8(zip["coders.jsonl"])
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l) as object);
+    for (const c of coders) expect(Object.keys(c).sort()).toEqual(["coder", "created", "kind", "pseudonym"]);
   });
 
-  it("the deletion log keeps a hash where the coder id is an email address", async () => {
+  it("has the units' data only for a key with units:read; without, their ids to join the answers", async () => {
+    const study = await example("swipe-sentiment");
+    const unitsWith = async (scopes: ApiScope[]) => {
+      const { key } = await createApiKey(db, (await ensureUser(db, "r@uni.nl")).id, { label: "R", scopes });
+      const res = await app.request(`/api/study/${study}/results/export`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${key}` },
+      });
+      expect(res.status, await res.clone().text()).toBe(200);
+      return (await download(ResultsExportSchema.parse(await res.json()).url)).lines("units.jsonl") as Record<
+        string,
+        unknown
+      >[];
+    };
+    const without = await unitsWith(["studies:read", "results:read"]);
+    expect(without.length).toBeGreaterThan(0);
+    for (const u of without) expect(Object.keys(u).sort()).toEqual(["created", "externalId", "hash", "id", "unitId"]);
+    const withData = await unitsWith(["studies:read", "units:read", "results:read"]);
+    expect(withData.map((u) => u.id)).toEqual(without.map((u) => u.id));
+    for (const u of withData) expect(u.data).toHaveProperty("headline");
+    // Answers only: no export
+    const res = await app.request(`/api/study/${study}/results/export`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${(await createApiKey(db, (await ensureUser(db, "r@uni.nl")).id, { label: "R", scopes: ["studies:read", "units:read"] })).key}`,
+      },
+    });
+    expect(res.status).toBe(403);
+  });
+
+  it("has spans' text, which quotes the unit, only for a key with units:read", async () => {
+    const study = await example("actor-spans");
+    const spansWith = async (scopes: ApiScope[]) => {
+      const { key } = await createApiKey(db, (await ensureUser(db, "r@uni.nl")).id, { label: "R", scopes });
+      const res = await app.request(`/api/study/${study}/results/export`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${key}` },
+      });
+      const rows = (await download(ResultsExportSchema.parse(await res.json()).url)).lines("answers.jsonl") as {
+        value: { spans?: { slices: { offset: number; length: number; text: string }[] }[] };
+      }[];
+      return rows.flatMap((r) => (r.value.spans ?? []).flatMap((s) => s.slices));
+    };
+    const withText = await spansWith(["studies:read", "units:read", "results:read"]);
+    expect(withText.length).toBeGreaterThan(0);
+    expect(withText.every((sl) => sl.text.length > 0)).toBe(true);
+    const without = await spansWith(["studies:read", "results:read"]);
+    expect(without.map((sl) => [sl.offset, sl.length])).toEqual(withText.map((sl) => [sl.offset, sl.length]));
+    expect(without.every((sl) => sl.text === "")).toBe(true);
+  });
+
+  it("has the address a session signed in with only with the details", async () => {
+    const study = await example("swipe-sentiment");
+    // The deployed design has its coders sign in
+    await db.execute(
+      sql`UPDATE design_versions SET session = jsonb_set(session, '{invite,link}', '"login"') WHERE study_id = ${study}`,
+    );
+    await db.execute(
+      sql`UPDATE coder_sessions SET email = 'anna@uni.nl' WHERE id = (SELECT min(id) FROM coder_sessions WHERE study_id = ${study})`,
+    );
+    const emails = (lines: unknown[]) => lines.map((s) => (s as { email?: string }).email).filter(Boolean);
+    expect(emails((await download((await exportOf(study)).url)).lines("sessions.jsonl"))).toEqual(["anna@uni.nl"]);
+    const { key } = await ensureResultsExport(db, files, study, { details: false });
+    const res = await app.request(`/api/files/${fileToken(secret, key, "x.zip", Date.now() + 60_000)}`);
+    const sessions = strFromU8(unzipSync(new Uint8Array(await res.arrayBuffer()))["sessions.jsonl"]);
+    expect(sessions).not.toContain("anna@uni.nl");
+    expect(sessions).not.toContain('"email"');
+  });
+
+  it("the deletion log keeps the coder's id, and their participant id or only its hash as chosen", async () => {
     const study = await example("swipe-sentiment");
     const sessions = await rows<{ id: number }>(
       db,
       sql`SELECT id FROM coder_sessions WHERE study_id = ${study} ORDER BY id LIMIT 2`,
     );
-    const [withAddress, withName] = sessions.map((s) => Number(s.id));
+    const [hashed, kept] = sessions.map((s) => Number(s.id));
     await db.execute(
-      sql`INSERT INTO coders (study_id, coder, kind) VALUES (${study}, 'Ann@Uni.nl', 'crowd'), (${study}, 'coder-7', 'crowd')`,
+      sql`INSERT INTO coders (study_id, coder, kind, pseudonym, participant_id)
+          VALUES (${study}, 'aaaa2222', 'crowd', 'p1', 'Ann@Uni.nl'), (${study}, 'bbbb3333', 'crowd', 'p2', 'P-7')`,
     );
-    await db.execute(sql`UPDATE coder_sessions SET coder = 'Ann@Uni.nl' WHERE id = ${withAddress}`);
-    await db.execute(sql`UPDATE coder_sessions SET coder = 'coder-7' WHERE id = ${withName}`);
-    const res = await app.request(`/api/study/${study}/coders/delete`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ sessionIds: [withAddress, withName] }),
-    });
-    expect(res.status).toBe(200);
+    await db.execute(sql`UPDATE coder_sessions SET coder = 'aaaa2222' WHERE id = ${hashed}`);
+    await db.execute(sql`UPDATE coder_sessions SET coder = 'bbbb3333' WHERE id = ${kept}`);
+    const remove = (sessionIds: number[], participantIds: string) =>
+      app.request(`/api/study/${study}/coders/delete`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ sessionIds, participantIds }),
+      });
+    expect((await remove([hashed!], "hash")).status).toBe(200);
+    expect((await remove([kept!], "keep")).status).toBe(200);
     const log = (await (await app.request(`/api/study/${study}/coders/deletions`, { headers })).json()) as {
-      sessionId: number;
-      coder: string;
-    }[];
-    const logged = new Map(log.map((d) => [d.sessionId, d.coder]));
-    expect(logged.get(withName!)).toBe("coder-7");
-    // The address in lower case, hashed: found again from results downloaded earlier, and names nobody
-    expect(logged.get(withAddress!)).toBe(`sha256:${createHash("sha256").update("ann@uni.nl").digest("hex")}`);
-    expect(JSON.stringify(await db.execute(sql`SELECT coder FROM session_deletions`))).not.toMatch(/uni\.nl/i);
+      deletions: { sessionId: number; coder: string; participantId: string | null; participantIdHash: string | null }[];
+    };
+    const logged = new Map(log.deletions.map((d) => [d.sessionId, d]));
+    expect(logged.get(kept!)).toMatchObject({ coder: "bbbb3333", participantId: "P-7", participantIdHash: null });
+    // The id exactly as stored, hashed: the panel's ids are found again, and the log names nobody
+    expect(logged.get(hashed!)).toMatchObject({
+      coder: "aaaa2222",
+      participantId: null,
+      participantIdHash: createHash("sha256").update("Ann@Uni.nl").digest("hex"),
+    });
+    expect(JSON.stringify(await db.execute(sql`SELECT * FROM session_deletions`))).not.toMatch(/ann@uni/i);
   });
 
   it("refuses expired, altered and unknown links, and studies the user can't read", async () => {

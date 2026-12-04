@@ -117,6 +117,8 @@ export type StudyUser = z.infer<typeof StudyUserSchema>;
  * save it with `restore` to turn it on again.
  */
 export const StudyUserResponseSchema = StudyUserSchema.omit({ restore: true }).extend({
+  /** Their name at the login provider (for display only); null: none, or not logged in yet. */
+  name: z.string().nullable(),
   pending: z.boolean(),
   disabled: z.boolean(),
 });

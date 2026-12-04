@@ -1,8 +1,14 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { CODER_SET, CONDITION_SET, PART_SET, TEST_SET, isSetType, type RoleColumn } from "@annotinder/contracts";
 import { Upload } from "lucide-react";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { useSetGroupsQuery, useUnitFieldsQuery, useUnitPageQuery, useUnitsQuery } from "../../../admin/queries";
+import {
+  useCoderNames,
+  useSetGroupsQuery,
+  useUnitFieldsQuery,
+  useUnitPageQuery,
+  useUnitsQuery,
+} from "../../../admin/queries";
 import { Button } from "@/components/ui/button";
 import { FieldsPanel } from "./FieldsPanel";
 import { UploadUnits } from "./upload/UploadUnits";
@@ -22,7 +28,7 @@ const PAGE_SIZE = 50;
 
 /**
  * Units and their columns with a role in one place (docs/client.md §7,
- * docs/plans/unit-sets.md): a table of units with a column per field and
+ * docs/architecture.md §6): a table of units with a column per field and
  * per role column (coder set, condition set, part set, test set; its cell
  * as in a CSV). Pick a value to see its units in its order; select units to
  * put them in a set, or create a role column ("Create special set": the
@@ -60,7 +66,10 @@ export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onO
   // The last page's units were deleted: show the page that is the last one now
   if (pageQuery.data && !pageQuery.isPlaceholderData && offset !== clampOffset(offset, total, PAGE_SIZE))
     setOffset(clampOffset(offset, total, PAGE_SIZE));
-  const cells = useMemo(() => roleCells(groups), [groups]);
+  // A coder set names coders by id: shown by name (or pseudonym)
+  const names = useCoderNames(client);
+  const setLabel = useCallback((group: string, set: string) => (group === CODER_SET ? names.label(set) : set), [names]);
+  const cells = useMemo(() => roleCells(groups, setLabel), [groups, setLabel]);
 
   function selectSet(next: ShownSet | null) {
     setShownSet(next);
@@ -109,6 +118,7 @@ export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onO
         groups={groups}
         allCount={unitsQuery.data?.length ?? 0}
         current={shownSet}
+        setLabel={setLabel}
         onSelect={selectSet}
         onCreate={setPanel}
         onOpenCoders={onOpenCoders}
@@ -118,7 +128,7 @@ export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onO
         <SplitIntoSets
           key={panel}
           client={client}
-          source={shownSet ? `${shownSet.set} (${shownSet.group})` : null}
+          source={shownSet ? `${setLabel(shownSet.group, shownSet.set)} (${shownSet.group})` : null}
           unitIds={currentSet ? currentSet.unitIds : (unitsQuery.data ?? []).map((u) => u.id)}
           groups={groups}
           column={panel satisfies SplitColumn}

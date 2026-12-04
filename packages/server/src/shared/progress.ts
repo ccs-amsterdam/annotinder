@@ -3,18 +3,35 @@ import {
   TEST_SET,
   TEST_SET_TYPES,
   type CoderProgress,
+  type SessionsQuery,
   type TestSetType,
   type StudyOverview,
   loginRequired,
   sessionItem,
 } from "@annotinder/contracts";
 import { designVersionItems } from "./designVersions.js";
-import { and, asc, count, countDistinct, eq, gte, inArray, isNotNull, isNull, max, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  countDistinct,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  max,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { rows, type Db } from "../db/index.js";
 import { anyOf } from "../db/sql.js";
 import {
   annotationValues as a,
   coderSessions,
+  coders,
   designVersions,
   links,
   unitCodings,
@@ -24,11 +41,18 @@ import {
 } from "../db/schema/index.js";
 import { getDeployment, loopQuestions } from "./deployments.js";
 import { coderValues } from "./coders.js";
+import { olderThan } from "./paging.js";
+import { holds, idIn } from "./search.js";
 
 const DAY_MS = 24 * 60 * 60_000;
 
 /** Live answers given by coders (not assigned by the server). */
 const given = (studyId: number) => and(eq(a.studyId, studyId), isNull(a.retiredAt), eq(a.assigned, false));
+
+/** Answers of these sessions; `undefined`: of every session. */
+const answersOf = (sessionIds: readonly number[] | undefined) =>
+  sessionIds === undefined ? undefined : anyOf(a.sessionId, sessionIds);
+
 const ACTIVITY_DAYS = 30;
 
 /** A loop of the live design version, with per session id the units finished in it. */
@@ -40,9 +64,9 @@ interface LoopFinished {
 
 /**
  * Units finished per coder, for each loop of the live design version: every question
- * of the loop has a live answer (the rule of `listFinished`).
+ * of the loop has a live answer (the rule of `listFinished`). Of these sessions only, if given.
  */
-async function finishedPerLoop(db: Db, studyId: number): Promise<LoopFinished[]> {
+async function finishedPerLoop(db: Db, studyId: number, sessionIds?: readonly number[]): Promise<LoopFinished[]> {
   const result: LoopFinished[] = [];
   const deployment = await getDeployment(db, studyId);
   if (!deployment) return result;
@@ -53,7 +77,15 @@ async function finishedPerLoop(db: Db, studyId: number): Promise<LoopFinished[]>
     const finished = db
       .select({ sessionId: a.sessionId })
       .from(a)
-      .where(and(eq(a.studyId, studyId), isNotNull(a.unitId), isNull(a.retiredAt), inArray(a.variable, variables)))
+      .where(
+        and(
+          eq(a.studyId, studyId),
+          isNotNull(a.unitId),
+          isNull(a.retiredAt),
+          inArray(a.variable, variables),
+          answersOf(sessionIds),
+        ),
+      )
       .groupBy(a.unitId, a.sessionId)
       .having(sql`count(DISTINCT ${a.variable}) = ${variables.length}`)
       .as("finished");
@@ -69,9 +101,9 @@ async function finishedPerLoop(db: Db, studyId: number): Promise<LoopFinished[]>
 /**
  * Per session, the deployed test units it finished, of how many (contracts
  * `CoderProgress.testUnits`; docs/architecture.md §6): those of `test_set`.
- * Counted for sessions that were routed in a loop.
+ * Counted for sessions that were routed in a loop; for these sessions only, if given.
  */
-async function testUnitProgress(db: Db, studyId: number, deployed: boolean) {
+async function testUnitProgress(db: Db, studyId: number, deployed: boolean, sessionIds?: readonly number[]) {
   const members = deployed
     ? await db
         .select({ name: sql<TestSetType>`${unitSets.name}`, unitId: unitSetMembers.unitId })
@@ -91,7 +123,11 @@ async function testUnitProgress(db: Db, studyId: number, deployed: boolean) {
         .selectDistinct({ sessionId: unitCodings.sessionId, unitId: unitCodings.unitId })
         .from(unitCodings)
         .where(
-          and(eq(unitCodings.studyId, studyId), anyOf(unitCodings.unitId, [...new Set(members.map((m) => m.unitId))])),
+          and(
+            eq(unitCodings.studyId, studyId),
+            anyOf(unitCodings.unitId, [...new Set(members.map((m) => m.unitId))]),
+            sessionIds === undefined ? undefined : anyOf(unitCodings.sessionId, sessionIds),
+          ),
         )
     : [];
   const done = new Map<number, Set<number>>();
@@ -108,25 +144,8 @@ async function testUnitProgress(db: Db, studyId: number, deployed: boolean) {
   };
 }
 
-/** `GET /coders`: every coder of the study with their link, activity and finished units. */
-export async function listCoderProgress(db: Db, studyId: number): Promise<CoderProgress[]> {
-  const coders = await db
-    .select({ coder: coderSessions, linkLabel: links.label })
-    .from(coderSessions)
-    .innerJoin(links, eq(links.id, coderSessions.linkId))
-    .where(eq(coderSessions.studyId, studyId))
-    .orderBy(asc(coderSessions.id));
-  const activity = new Map(
-    (
-      await db
-        .select({ sessionId: a.sessionId, answers: count(), lastActive: max(a.updated) })
-        .from(a)
-        .where(given(studyId))
-        .groupBy(a.sessionId)
-    ).map((r) => [r.sessionId, r]),
-  );
-  const finished = await finishedPerLoop(db, studyId);
-  const values = await coderValues(db, studyId);
+/** The live design version's items; null before the first deploy. */
+async function deployedItems(db: Db, studyId: number) {
   const deployment = await getDeployment(db, studyId);
   const [deployed] = deployment
     ? await db
@@ -134,15 +153,98 @@ export async function listCoderProgress(db: Db, studyId: number): Promise<CoderP
         .from(designVersions)
         .where(eq(designVersions.id, deployment.designVersionId))
     : [];
-  const deployedItems = deployed ? designVersionItems(deployed) : null;
-  // Coders' emails only where the study requires sign-in: elsewhere coders sign in for themselves (other devices)
-  const showEmails = deployedItems ? loginRequired(sessionItem(deployedItems)) : false;
-  const testUnits = await testUnitProgress(db, studyId, deployedItems !== null);
+  return deployed ? designVersionItems(deployed) : null;
+}
 
-  return coders.map(({ coder: c, linkLabel }) => ({
+/**
+ * Whether the sessions show the address their coder signed in with: only
+ * where the study requires sign-in (elsewhere coders sign in for
+ * themselves, to continue on other devices).
+ */
+export async function showsSessionEmails(db: Db, studyId: number): Promise<boolean> {
+  const items = await deployedItems(db, studyId);
+  return items ? loginRequired(sessionItem(items)) : false;
+}
+
+/** What the caller may find sessions by: coders' details, and the addresses sessions signed in with. */
+export interface SessionSearch {
+  details: boolean;
+  emails: boolean;
+}
+
+/**
+ * The sessions a query of `GET /sessions` selects (contracts
+ * `SessionsQuery`): `q` finds a session by its coder's pseudonym or id, a
+ * number by session id; with `details` also by the coder's name, email
+ * address or participant id, and with `emails` by the address it signed in with.
+ */
+export function sessionsWhere({ q = "", requested, signedIn }: SessionsQuery, may: SessionSearch): SQL | undefined {
+  return and(
+    q === "" ? undefined : sessionsMatching(q, may),
+    requested ? isNotNull(coderSessions.deletionRequest) : undefined,
+    signedIn ? (may.emails ? isNotNull(coderSessions.email) : sql`false`) : undefined,
+  );
+}
+
+function sessionsMatching(q: string, may: SessionSearch): SQL | undefined {
+  const id = idIn(q);
+  return or(
+    holds(coders.pseudonym, q),
+    holds(coders.coder, q),
+    id === null ? undefined : eq(coderSessions.id, id),
+    ...(may.details ? [holds(coders.name, q), holds(coders.email, q), holds(coders.participantId, q)] : []),
+    may.emails ? holds(coderSessions.email, q) : undefined,
+  );
+}
+
+/** A page of `GET /sessions`: at most `limit` sessions after the session `after` (newest first), of those `where` selects. */
+export interface SessionsPage {
+  after?: number;
+  limit: number;
+  where?: SQL;
+}
+
+/** The study's sessions with their link: all, oldest first; or a page, newest first. */
+function selectSessions(db: Db, studyId: number, page?: SessionsPage) {
+  const query = db
+    .select({ coder: coderSessions, linkLabel: links.label })
+    .from(coderSessions)
+    .innerJoin(links, eq(links.id, coderSessions.linkId))
+    .innerJoin(coders, and(eq(coders.studyId, coderSessions.studyId), eq(coders.coder, coderSessions.coder)))
+    .where(and(eq(coderSessions.studyId, studyId), page?.where, olderThan(coderSessions.id, page?.after)))
+    .orderBy(page ? desc(coderSessions.id) : asc(coderSessions.id))
+    .$dynamic();
+  return page ? query.limit(page.limit) : query;
+}
+
+/**
+ * `GET /sessions`: the study's coder sessions with their link, activity and
+ * finished units: all of them (oldest first), or a page (newest first). The
+ * progress is counted for the sessions listed only.
+ */
+export async function listCoderProgress(db: Db, studyId: number, page?: SessionsPage): Promise<CoderProgress[]> {
+  const sessions = await selectSessions(db, studyId, page);
+  // A page counts for its own sessions; the whole list for every session
+  const only = page ? sessions.map((s) => s.coder.id) : undefined;
+  const activity = new Map(
+    (
+      await db
+        .select({ sessionId: a.sessionId, answers: count(), lastActive: max(a.updated) })
+        .from(a)
+        .where(and(given(studyId), answersOf(only)))
+        .groupBy(a.sessionId)
+    ).map((r) => [r.sessionId, r]),
+  );
+  const finished = await finishedPerLoop(db, studyId, only);
+  const values = await coderValues(db, studyId, only);
+  const items = await deployedItems(db, studyId);
+  const showEmails = items ? loginRequired(sessionItem(items)) : false;
+  const testUnits = await testUnitProgress(db, studyId, items !== null, only);
+
+  return sessions.map(({ coder: c, linkLabel }) => ({
     id: c.id,
     ...(c.email && showEmails ? { email: c.email } : {}),
-    ...(c.coder ? { coder: c.coder } : {}),
+    coder: c.coder,
     linkId: c.linkId,
     linkLabel,
     started: c.created,
@@ -177,8 +279,11 @@ export async function studyOverview(db: Db, studyId: number, now = new Date()): 
     .from(a)
     .where(given(studyId));
 
-  let codings = 0;
-  for (const { perCoder } of await finishedPerLoop(db, studyId)) for (const n of perCoder.values()) codings += n;
+  const loops = (await finishedPerLoop(db, studyId)).map(({ loop, title, perCoder }) => ({
+    loop,
+    title,
+    codings: [...perCoder.values()].reduce((sum, n) => sum + n, 0),
+  }));
 
   return {
     units: await db.$count(units, and(eq(units.studyId, studyId), eq(units.inDraft, true))),
@@ -189,7 +294,8 @@ export async function studyOverview(db: Db, studyId: number, now = new Date()): 
       activeLastDay: answers!.activeLastDay,
     },
     answers: answers!.total,
-    codings,
+    codings: loops.reduce((sum, l) => sum + l.codings, 0),
+    loops,
     lastActivity: answers!.last,
     activity: await activityPerDay(db, studyId, now),
   };

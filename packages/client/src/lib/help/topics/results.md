@@ -11,18 +11,24 @@ click **Download**: everything answered so far, as a zip. Download as often
 as you like, also while coding runs. **Download settings** (folded) has the
 label columns, reset answers, and the raw export.
 
+The files name coders by their coder id and pseudonym. Where your coders
+have a **name**, **email address** or **participant id**, the download asks
+for each whether it goes along, and **Download** waits for your choice:
+_Include_ or _Leave out_, and for a participant id also _Hash_ (see
+[coders.csv](#coderscsv)). Your browser remembers the choice per study.
+
 | File                  | A row per                        | Holds                                                   |
 | --------------------- | -------------------------------- | ------------------------------------------------------- |
 | `annotations.csv`     | unit and coder                   | answers to loop questions                               |
 | `sessions.csv`        | coder session                    | who, how far, and answers outside loops                 |
-| `coders.csv`          | coder                            | the study's coders: id, expert or crowd, email          |
+| `coders.csv`          | coder                            | the study's coders: id, pseudonym, and what you chose   |
 | `units.csv`           | unit version                     | the units as coders saw them                            |
 | `variables.csv`       | design version, question, option | the codebook: values and labels                         |
 | `designs/v<n>.json`   | design version                   | the whole design, with the AnnoTinder release it ran on |
 | `devices.csv`         | device                           | kind, browser, operating system                         |
 | `display_changes.csv` | display change                   | shortcut style, screen width, theme                     |
 | `timings.csv`         | answer                           | time per question                                       |
-| `deleted_coders.csv`  | deleted session                  | to delete them from earlier downloads too               |
+| `deleted_coders.csv`  | deleted session                  | to delete them from earlier downloads too (by `coder`)  |
 | `reset_answers.csv`   | reset answer                     | only with **Include answers that were reset**           |
 | `README.txt`          |                                  | what the columns mean                                   |
 
@@ -112,7 +118,7 @@ has two):
 
 | Column                                                   | Meaning                                                                                                                      |
 | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `session_id`, `coder`, `email`, `link`                   | who (`email` only with required [sign-in](links.md#login))                                                                   |
+| `session_id`, `coder`, `email`, `link`                   | who (`email` only with required [sign-in](links.md#login), and if you chose to include email addresses)                      |
 | `started`, `last_active`                                 | start and last answer                                                                                                        |
 | `ended`, `ended_at`                                      | `complete`, `screenout` ([end items](end-items.md)) or `quit`                                                                |
 | `deletion_requested`                                     | when they asked for deletion (see [Deleting a coder's data](coders-and-progress.md#deleting-a-coders-data))                  |
@@ -127,14 +133,27 @@ has two):
 A row per **coder** of the study (see
 [The Coders page](coders-and-progress.md#the-coders-page)), also coders
 who haven't started; join `sessions.csv` and `annotations.csv` on `coder`.
-Sessions without a coder id have no row here.
 
-| Column    | Meaning                                                                              |
-| --------- | ------------------------------------------------------------------------------------ |
-| `coder`   | the coder id                                                                         |
-| `kind`    | `expert` (a coder you added) or `crowd` (made when they started with a coder id)     |
-| `email`   | an expert coder's email address, only where coders [sign in](links.md#login) with it |
-| `created` | when the coder was added, or first started                                           |
+| Column                | Meaning                                                                      |
+| --------------------- | ---------------------------------------------------------------------------- |
+| `coder`               | the coder id (random, the same in every download)                            |
+| `kind`                | `expert` (a coder you added) or `crowd` (made when they started)             |
+| `pseudonym`           | their pseudonym                                                              |
+| `name`                | an expert coder's name, if you chose to include it                           |
+| `email`               | an expert coder's email address, if you chose to include it                  |
+| `email_verified_at`   | with `email`: when the coder first signed in with it (required sign-in only) |
+| `participant_id`      | a crowd coder's participant id, if you chose to include it                   |
+| `participant_id_hash` | the SHA-256 of the participant id, if you chose to hash it                   |
+| `created`             | when the coder was added, or first started                                   |
+
+`participant_id_hash` is the SHA-256 of the participant id exactly as
+stored (as the panel spelled it), in hexadecimal: hash the panel's ids the
+same way to match them. In R:
+`digest::digest(participant_id, algo = "sha256", serialize = FALSE)`; in
+Python: `hashlib.sha256(participant_id.encode("utf-8")).hexdigest()`. It is
+pseudonymised, not anonymous: an id that can be guessed can be found. Names
+and email addresses have no hash: they are easy to guess, so a hash would
+only look safe.
 
 ## units.csv
 
@@ -143,6 +162,11 @@ A row per **unit version** that was coded: `unit_version_id`, `unit_id`,
 (`coder_set`, `condition_set`, `part_set`, `test_set`). A unit replaced after coding (see
 [Uploading units](uploading-units.md#replacing-units)) has a row per
 version: join on `unit_version_id` to know which text an answer is about.
+
+The units' fields come only with the units' data: in the web page always,
+through an API key only with **Read unit data** (`units:read`). Without
+it, `units.csv` has only the id columns (`unit_version_id`, `unit_id`,
+`hash`, `deployed`) and the role columns, so answers still join to their units.
 
 ## devices.csv and display_changes.csv
 
@@ -187,7 +211,7 @@ after it with a dot: `topic.label`, `topic.special`, `topic.comment`,
 `check.names = FALSE` (or readr) to keep the dots as they are; in Stata and
 SPSS the dots become underscores on import.
 
-`README.txt` starts with `export_format: 1`: the version of these file and
+`README.txt` starts with `export_format: 2`: the version of these file and
 column names.
 
 ## variables.csv

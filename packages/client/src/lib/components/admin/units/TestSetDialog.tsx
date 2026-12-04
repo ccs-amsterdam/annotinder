@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 /**
- * Makes the units' `test_set` (docs/plans/unit-sets.md): this many units of
+ * Makes the units' `test_set` (docs/architecture.md §6): this many units of
  * each type, drawn at random (seeded) from all units, as the coder set
  * dialog's "Redistribute test units" does; practice units in the order
  * drawn. An existing test set is overwritten, after asking.

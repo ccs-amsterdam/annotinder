@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { matchesUrlPattern, urlPatternError } from "./urlPattern.js";
-import { CoderParamSchema, UrlParamSchema } from "./session.js";
+import { ParticipantParamSchema, UrlParamSchema } from "./session.js";
 
 describe("URL parameter patterns", () => {
   it("match a value in full", () => {
@@ -37,11 +37,13 @@ describe("URL parameter patterns", () => {
   });
 
   it("are checked in a URL parameter and in the coder's parameter", () => {
-    const issues = (schema: typeof UrlParamSchema | typeof CoderParamSchema, value: object) =>
+    const issues = (schema: typeof UrlParamSchema | typeof ParticipantParamSchema, value: object) =>
       schema.safeParse(value).error?.issues.map((i) => i.message) ?? [];
     expect(issues(UrlParamSchema, { name: "panel", pattern: "(a)\\1" })).toEqual(["This pattern is not supported"]);
-    expect(issues(CoderParamSchema, { param: "PID", pattern: "a(?=b)" })).toEqual(["This pattern is not supported"]);
+    expect(issues(ParticipantParamSchema, { param: "PID", pattern: "a(?=b)" })).toEqual([
+      "This pattern is not supported",
+    ]);
     expect(issues(UrlParamSchema, { name: "panel", pattern: "a*a*a*a*a*a*b" })).toEqual([]);
-    expect(issues(CoderParamSchema, { param: "PID", pattern: "[0-9a-f]{24}" })).toEqual([]);
+    expect(issues(ParticipantParamSchema, { param: "PID", pattern: "[0-9a-f]{24}" })).toEqual([]);
   });
 });

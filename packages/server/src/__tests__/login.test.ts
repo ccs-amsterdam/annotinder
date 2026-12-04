@@ -1,10 +1,15 @@
+import { API_SCOPES } from "@annotinder/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "../db/index.js";
 import { createApp } from "../app.js";
 import type { MfaClaim } from "../oidc.js";
-import { sweepExpiredSessions } from "../shared/sessions.js";
+import { createSession, DEFAULT_LOGIN_LIMITS, sweepExpiredSessions, type LoginLimits } from "../shared/sessions.js";
+import { decrypt, deriveKey, encrypt } from "../shared/crypto.js";
 import { emptyDb, query } from "./testDb.js";
 import { CLIENT_ID, CLIENT_SECRET, ISSUER, mockIssuer } from "./mockIssuer.js";
+
+/** A key with every scope, until revoked (`POST /me/keys`). */
+const newKey = (label: string) => ({ label, scopes: [...API_SCOPES], expiresInDays: null });
 
 // Researcher login against a mock OpenID Connect provider: the test plays
 // the browser, following the redirects and keeping cookies.
@@ -19,9 +24,11 @@ function newApp(
   admins: string[] = [],
   mfaClaim?: MfaClaim,
   insecure?: { disable2fa?: boolean; disableEmailVerification?: boolean },
+  loginLimits?: Partial<LoginLimits>,
 ) {
   return createApp(db, {
     ...(insecure ? { insecure } : {}),
+    ...(loginLimits ? { loginLimits } : {}),
     secret: "test-secret",
     login: {
       oidc: {
@@ -83,6 +90,9 @@ function browser() {
 /** A login with a verified email and a second factor, just now (the provider's `auth_time`). */
 const verified = { email: "Jane@Uni.nl", email_verified: true, amr: ["pwd", "mfa"] };
 const secondsAgo = (s: number) => Math.floor(Date.now() / 1000) - s;
+/** Sets a time of every session to this many minutes ago. */
+const ago = (column: "created" | "last_active_at" | "auth_time" | "step_up_at", minutes: number) =>
+  query(db, `UPDATE sessions SET ${column} = now() - make_interval(mins => $1)`, [minutes]);
 
 describe("researcher login", () => {
   it("tells the client login is available", async () => {
@@ -90,11 +100,13 @@ describe("researcher login", () => {
       login: true,
       devMode: false,
       previous: null,
+      accountUrl: `${ISSUER}/account`,
     });
     expect(await (await createApp(db).request("/api/auth/options")).json()).toEqual({
       login: false,
       devMode: false,
       previous: null,
+      accountUrl: null,
     });
   });
 
@@ -104,7 +116,7 @@ describe("researcher login", () => {
     expect(url.origin + url.pathname).toBe(`${ISSUER}/authorize`);
     expect(url.searchParams.get("redirect_uri")).toBe(`${PUBLIC_URL}/api/auth/callback`);
     expect(url.searchParams.get("code_challenge_method")).toBe("S256");
-    expect(url.searchParams.get("scope")).toBe("openid email");
+    expect(url.searchParams.get("scope")).toBe("openid email profile offline_access");
     for (const p of ["state", "nonce", "code_challenge"]) expect(url.searchParams.get(p)).toBeTruthy();
   });
 
@@ -195,7 +207,7 @@ describe("researcher login", () => {
       twoFactor: { enabled: false, used: false, freshUntil: null },
     });
     expect((await b.api("/api/study", { method: "POST", body: JSON.stringify({ name: "x" }) })).status).toBe(201);
-    const key = await b.api("/api/me/keys", { method: "POST", body: JSON.stringify({ label: "R" }) });
+    const key = await b.api("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("R")) });
     expect(key.status).toBe(403);
     expect(await key.json()).toMatchObject({ code: "step_up_required" });
     // Step-up: a recent login is enough, without a second factor; an old one still fails
@@ -203,7 +215,7 @@ describe("researcher login", () => {
       "/x?loginError=step_up_failed",
     );
     expect(await b.logIn({ ...verified, amr: ["pwd"], auth_time: secondsAgo(5) }, "/x", true)).toBe("/x");
-    expect((await b.api("/api/me/keys", { method: "POST", body: JSON.stringify({ label: "R" }) })).status).toBe(201);
+    expect((await b.api("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("R")) })).status).toBe(201);
     // Whether logins use 2FA is still recorded
     expect((await query(db, "SELECT has_mfa FROM users WHERE email = 'jane@uni.nl'"))[0]).toEqual({ has_mfa: false });
     const warnings = ((await (await b.api("/api/admin/warnings")).json()) as { code: string }[]).map((w) => w.code);
@@ -219,12 +231,13 @@ describe("researcher login", () => {
     expect(await b.logIn({ ...verified, amr: ["pwd"] })).toBe("/studies?x=1");
     expect(await (await b.api("/api/me")).json()).toMatchObject({
       role: "researcher",
-      twoFactor: { enabled: true, used: false, setupUrl: `${ISSUER}/account`, adminOff: false, freshUntil: null },
+      accountUrl: `${ISSUER}/account`,
+      twoFactor: { enabled: true, used: false, adminOff: false, freshUntil: null },
     });
     expect((await b.api("/api/study", { method: "POST", body: JSON.stringify({ name: "x" }) })).status).toBe(201);
     // ... but sensitive actions need a login with one
     expect(
-      await (await b.api("/api/me/keys", { method: "POST", body: JSON.stringify({ label: "R" }) })).json(),
+      await (await b.api("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("R")) })).json(),
     ).toMatchObject({
       code: "step_up_required",
     });
@@ -259,20 +272,20 @@ describe("researcher login", () => {
     expect(await (await c.api("/api/me")).json()).toMatchObject({ role: "admin" });
   });
 
-  it("asks for a recent second factor for sensitive actions (step-up with max_age, auth_time checked here)", async () => {
+  it("asks for a new login with a second factor for sensitive actions (step-up, auth_time checked here)", async () => {
     app = newApp(["jane@uni.nl"]);
     const b = browser();
-    // Logged in with a second factor, but 20 minutes ago: normal work goes on, an API key needs a new login
+    // Logged in with a second factor, but 20 minutes ago (AUTH_STEP_UP_IDLE: 15): normal work goes on, an API key needs a new login
     await b.logIn({ ...verified, auth_time: secondsAgo(20 * 60) });
     expect(await (await b.api("/api/me")).json()).toMatchObject({ twoFactor: { used: true, freshUntil: null } });
     expect((await b.api("/api/study", { method: "POST", body: JSON.stringify({ name: "x" }) })).status).toBe(201);
-    const key = await b.api("/api/me/keys", { method: "POST", body: JSON.stringify({ label: "R" }) });
+    const key = await b.api("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("R")) });
     expect(key.status).toBe(403);
     expect(await key.json()).toMatchObject({ code: "step_up_required" });
 
-    // The step-up login asks the provider for a login of at most AUTH_STEP_UP_MAX_AGE seconds
-    const start = await b.request("/api/auth/login?returnTo=/x&stepUp=1");
-    expect(new URL(start.headers.get("location")!).searchParams.get("max_age")).toBe("600");
+    // The step-up login asks the provider for a new login, whatever session the browser has there
+    const start = new URL((await b.request("/api/auth/login?returnTo=/x&stepUp=1")).headers.get("location")!);
+    expect([start.searchParams.get("max_age"), start.searchParams.get("prompt")]).toEqual(["0", "login"]);
     // A provider that ignores max_age (an old auth_time) or a login without the second factor: refused here
     expect(await b.logIn({ ...verified, auth_time: secondsAgo(30 * 60) }, "/x", true)).toBe(
       "/x?loginError=step_up_failed",
@@ -283,8 +296,8 @@ describe("researcher login", () => {
     expect(await b.logIn({ ...verified, auth_time: secondsAgo(5) }, "/x", true)).toBe("/x");
     expect((await b.api("/api/me")).ok).toBe(true);
     const me = (await (await b.api("/api/me")).json()) as { twoFactor: { freshUntil: string } };
-    expect(new Date(me.twoFactor.freshUntil).getTime()).toBeGreaterThan(Date.now() + 9 * 60_000);
-    expect((await b.api("/api/me/keys", { method: "POST", body: JSON.stringify({ label: "R" }) })).status).toBe(201);
+    expect(new Date(me.twoFactor.freshUntil).getTime()).toBeGreaterThan(Date.now() + 14 * 60_000);
+    expect((await b.api("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("R")) })).status).toBe(201);
   });
 
   it("asks the provider for a new login after a second factor was set up (its session still holds the old login)", async () => {
@@ -294,14 +307,10 @@ describe("researcher login", () => {
       new URL((await b.request(`/api/auth/login?returnTo=/x${query}`)).headers.get("location")!).searchParams.get(
         "prompt",
       );
-    // Logged in without a second factor: "log in again" (fresh=1) and a step-up both need a new login there
+    // Logged in without a second factor: "log in again" (fresh=1) needs a new login there
     await b.logIn({ ...verified, amr: ["pwd"], auth_time: secondsAgo(5) });
     expect(await prompt("&fresh=1")).toBe("login");
-    expect(await prompt("&stepUp=1")).toBe("login");
     expect(await prompt("")).toBeNull();
-    // With a second factor, a step-up only asks for a recent login (max_age), not always a new one
-    await b.logIn({ ...verified, auth_time: secondsAgo(20 * 60) });
-    expect(await prompt("&stepUp=1")).toBeNull();
   });
 
   it("API keys never do sensitive actions: no new keys, no deleting answers or studies, no admin roles", async () => {
@@ -309,7 +318,7 @@ describe("researcher login", () => {
     const b = browser();
     await b.logIn({ ...verified, auth_time: secondsAgo(5) });
     const { key } = (await (
-      await b.api("/api/me/keys", { method: "POST", body: JSON.stringify({ label: "R" }) })
+      await b.api("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("R")) })
     ).json()) as { key: string };
     const asKey = (path: string, init: RequestInit = {}) =>
       app.request(path, { ...init, headers: { "content-type": "application/json", authorization: `Bearer ${key}` } });
@@ -321,7 +330,7 @@ describe("researcher login", () => {
       expect(res.status).toBe(403);
       expect(await res.json()).toMatchObject({ code: "not_with_api_key" });
     };
-    await refused(await asKey("/api/me/keys", { method: "POST", body: JSON.stringify({ label: "another" }) }));
+    await refused(await asKey("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("another")) }));
     await refused(await asKey("/api/me/keys/1/revoke", { method: "POST" }));
     await refused(
       await asKey(`/api/study/${study.id}/annotations/reset`, { method: "POST", body: JSON.stringify({}) }),
@@ -333,17 +342,15 @@ describe("researcher login", () => {
       }),
     );
     await refused(await asKey(`/api/study/${study.id}`, { method: "DELETE" }));
-    // Study roles: READ and WRITE can be given; the study's ADMINs can't be changed
+    // Study roles: not changed with a key at all, also not READ or WRITE
     const users = (list: { email: string; role: string }[]) =>
       asKey(`/api/study/${study.id}/users`, { method: "PUT", body: JSON.stringify({ users: list }) });
-    expect(
-      (
-        await users([
-          { email: "jane@uni.nl", role: "ADMIN" },
-          { email: "bob@uni.nl", role: "WRITE" },
-        ])
-      ).status,
-    ).toBe(204);
+    await refused(
+      await users([
+        { email: "jane@uni.nl", role: "ADMIN" },
+        { email: "bob@uni.nl", role: "WRITE" },
+      ]),
+    );
     await refused(
       await users([
         { email: "jane@uni.nl", role: "ADMIN" },
@@ -414,32 +421,116 @@ describe("researcher login", () => {
     ).toBe("/?loginError=link_failed");
   });
 
-  it("renews the cookie when it extends the session: a researcher who keeps working stays logged in", async () => {
+  it("gives the cookie as long as a session can last, once: the server ends the session sooner", async () => {
+    const b = browser();
+    const start = await b.request("/api/auth/login?returnTo=/");
+    const { code, state } = issuer.approve(start.headers.get("location")!, verified);
+    const done = await b.request(`/api/auth/callback?code=${code}&state=${state}`);
+    const cookie = done.headers.getSetCookie().find((c) => c.startsWith("annotinder_session="));
+    expect(cookie).toContain(`Max-Age=${DEFAULT_LOGIN_LIMITS.sessionMax}`);
+    expect(cookie).toContain("HttpOnly");
+    await ago("last_active_at", 10);
+    for (const res of [await b.api("/api/me"), await b.api("/api/auth/activity", { method: "POST" })])
+      expect(res.headers.getSetCookie()).toEqual([]);
+  });
+
+  it("ends a session after AUTH_SESSION_IDLE without activity, and AUTH_SESSION_MAX after the login", async () => {
     const b = browser();
     await b.logIn(verified);
-    const sessionCookie = (res: Response) =>
-      res.headers.getSetCookie().find((c) => c.startsWith("annotinder_session="));
-    // Just logged in: nothing to extend
-    expect(sessionCookie(await b.api("/api/me"))).toBeUndefined();
-    // Ten days on, the session and its cookie have four days left
-    await query(db, "UPDATE sessions SET expires = now() + interval '4 days'");
-    const renewed = sessionCookie(await b.api("/api/me"));
-    expect(renewed).toContain(`annotinder_session=${b.cookies.get("annotinder_session")}`);
-    expect(renewed).toContain("Max-Age=1209600");
-    expect(renewed).toContain("HttpOnly");
-    const [session] = await query<{ days: number }>(
-      db,
-      "SELECT round(extract(epoch FROM expires - now()) / 86400)::int AS days FROM sessions",
-    );
-    expect(session!.days).toBe(14);
-    expect(sessionCookie(await b.api("/api/me"))).toBeUndefined();
+    await ago("last_active_at", 29);
+    expect((await b.api("/api/me")).status).toBe(200);
+    await ago("last_active_at", 31);
+    expect((await b.api("/api/me")).status).toBe(401);
+    // However active, a day after the login
+    await b.logIn(verified);
+    await ago("created", 23 * 60);
+    expect((await b.api("/api/me")).status).toBe(200);
+    await ago("created", 24 * 60 + 1);
+    expect((await b.api("/api/me")).status).toBe(401);
+    // Other limits
+    app = newApp([], undefined, undefined, { sessionIdle: 3600, sessionMax: 7200 });
+    await ago("created", 60);
+    await ago("last_active_at", 59);
+    expect((await b.api("/api/me")).status).toBe(200);
+    await ago("created", 121);
+    expect((await b.api("/api/me")).status).toBe(401);
+  });
+
+  it("counts changes and reported activity as activity, not reading (the client refreshes pages), written once a minute", async () => {
+    app = newApp(["jane@uni.nl"]);
+    const b = browser();
+    await b.logIn(verified);
+    const lastActive = async () =>
+      (
+        await query<{ minutes: number }>(
+          db,
+          "SELECT round(extract(epoch FROM now() - last_active_at) / 60)::int AS minutes FROM sessions",
+        )
+      )[0]!.minutes;
+    await ago("last_active_at", 20);
+    expect((await b.api("/api/me")).status).toBe(200);
+    expect(await lastActive()).toBe(20);
+    expect((await b.api("/api/study", { method: "POST", body: JSON.stringify({ name: "x" }) })).status).toBe(201);
+    expect(await lastActive()).toBe(0);
+    // Not written again within the minute
+    await query(db, "UPDATE sessions SET last_active_at = now() - interval '30 seconds'");
+    const written = await query(db, "SELECT last_active_at FROM sessions");
+    await b.api("/api/study", { method: "POST", body: JSON.stringify({ name: "y" }) });
+    expect(await query(db, "SELECT last_active_at FROM sessions")).toEqual(written);
+    // The client reports activity: the user types or clicks without making requests
+    await ago("last_active_at", 20);
+    expect((await b.api("/api/auth/activity", { method: "POST" })).status).toBe(204);
+    expect(await lastActive()).toBe(0);
+  });
+
+  it("takes reported activity only from a live session, with the client header", async () => {
+    const b = browser();
+    expect((await b.api("/api/auth/activity", { method: "POST" })).status).toBe(401);
+    await b.logIn(verified);
+    expect((await b.request("/api/auth/activity", { method: "POST" })).status).toBe(403);
+    await ago("last_active_at", 31);
+    expect((await b.api("/api/auth/activity", { method: "POST" })).status).toBe(401);
+  });
+
+  it("allows sensitive actions for AUTH_STEP_UP_IDLE after the login or the last one, up to AUTH_STEP_UP_MAX_AGE after the login", async () => {
+    app = newApp(["jane@uni.nl"]);
+    const b = browser();
+    await b.logIn({ ...verified, auth_time: secondsAgo(5) });
+    const makeKey = async () =>
+      (await b.api("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("R")) })).status;
+    const freshUntil = async () =>
+      ((await (await b.api("/api/me")).json()) as { twoFactor: { freshUntil: string | null } }).twoFactor.freshUntil;
+    const minutesLeft = async () => Math.round((new Date((await freshUntil())!).getTime() - Date.now()) / 60_000);
+    // 10 minutes after the login: allowed, and the next one may come 15 minutes from now
+    await ago("auth_time", 10);
+    expect(await makeKey()).toBe(201);
+    expect(await minutesLeft()).toBe(15);
+    // 50 minutes after the login, 10 after the last sensitive action: allowed, renewed
+    await ago("auth_time", 50);
+    await ago("step_up_at", 10);
+    expect(await makeKey()).toBe(201);
+    expect(await minutesLeft()).toBe(11); // the login's hour ends first (plus a minute for the provider's clock)
+    // 16 minutes after the last one: a new login
+    await ago("step_up_at", 16);
+    expect(await freshUntil()).toBeNull();
+    expect(await makeKey()).toBe(403);
+    // Over an hour after the login, however recent the last one
+    await ago("auth_time", 62);
+    await ago("step_up_at", 1);
+    expect(await makeKey()).toBe(403);
+    // A step-up login starts over
+    expect(await b.logIn({ ...verified, auth_time: secondsAgo(5) }, "/x", true)).toBe("/x");
+    expect(await makeKey()).toBe(201);
   });
 
   it("a new login ends the session it replaces, and removes expired sessions", async () => {
     const b = browser();
     await b.logIn(verified);
     const first = b.cookies.get("annotinder_session")!;
-    await query(db, "INSERT INTO sessions (user_id, key_hash, expires) VALUES (1, 'old', now() - interval '1 minute')");
+    await query(
+      db,
+      "INSERT INTO sessions (user_id, key_hash, last_active_at) VALUES (1, 'old', now() - interval '1 hour')",
+    );
     await b.logIn(verified);
     expect(b.cookies.get("annotinder_session")).not.toBe(first);
     expect((await b.api("/api/me")).status).toBe(200);
@@ -452,10 +543,10 @@ describe("researcher login", () => {
     const b = browser();
     await b.logIn(verified);
     const expire = () =>
-      query(db, "INSERT INTO sessions (user_id, key_hash, expires) VALUES (1, 'old', now() - interval '1 minute')");
+      query(db, "INSERT INTO sessions (user_id, key_hash, created) VALUES (1, 'old', now() - interval '2 days')");
     const left = async () => (await query<{ n: number }>(db, "SELECT count(*)::int AS n FROM sessions"))[0]!.n;
     await expire();
-    const stop = sweepExpiredSessions(db, 10);
+    const stop = sweepExpiredSessions(db, DEFAULT_LOGIN_LIMITS, () => {}, 10);
     await vi.waitFor(async () => expect(await left()).toBe(1));
     stop();
     // A sweep that started before stop() may still be running: let it finish first
@@ -470,13 +561,94 @@ describe("researcher login", () => {
     await b.logIn(verified);
     const session = b.cookies.get("annotinder_session")!;
     expect((await b.request("/api/auth/logout", { method: "POST" })).status).toBe(403); // CSRF header
-    expect((await b.api("/api/auth/logout", { method: "POST" })).status).toBe(204);
+    expect((await b.api("/api/auth/logout", { method: "POST" })).status).toBe(200);
     expect(b.cookies.has("annotinder_session")).toBe(false);
     // The old cookie, replayed: gone on the server too.
     const res = await app.request("/api/me", {
       headers: { cookie: `annotinder_session=${session}`, "x-annotinder": "1" },
     });
     expect(res.status).toBe(401);
+  });
+});
+
+const storedTokens = () => query<{ id_token: string | null }>(db, "SELECT id_token FROM sessions");
+/** A token as the server stores it: encrypted with a key derived from its secret. */
+const tokensKey = deriveKey("test-secret", "annotinder session tokens");
+const logOut = async (b: ReturnType<typeof browser>) =>
+  (await (await b.api("/api/auth/logout", { method: "POST" })).json()) as { redirect: string | null };
+
+describe("logout at the login provider (RP-Initiated Logout)", () => {
+  it("keeps the login's ID token with the session, encrypted, and never sends it to the client", async () => {
+    const b = browser();
+    await b.logIn(verified);
+    const [stored] = await storedTokens();
+    expect(stored!.id_token).toMatch(/^v1\./);
+    const idToken = decrypt(tokensKey, stored!.id_token!)!;
+    const payload = JSON.parse(Buffer.from(idToken.split(".")[1]!, "base64url").toString());
+    expect(payload).toMatchObject({ iss: ISSUER, sub: "user-1" });
+    expect(await (await b.api("/api/me")).text()).not.toContain(idToken);
+  });
+
+  it("ends the session here, then sends the browser to the provider's end_session_endpoint", async () => {
+    const b = browser();
+    await b.logIn(verified);
+    const idToken = decrypt(tokensKey, (await storedTokens())[0]!.id_token!);
+    const { redirect } = await logOut(b);
+    const url = new URL(redirect!);
+    expect(url.origin + url.pathname).toBe(`${ISSUER}/logout`);
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      id_token_hint: idToken,
+      client_id: CLIENT_ID,
+      post_logout_redirect_uri: `${PUBLIC_URL}/`,
+    });
+    expect(await storedTokens()).toEqual([]);
+  });
+
+  it("logs out here only without an end_session_endpoint, an ID token, a session or a provider", async () => {
+    issuer = mockIssuer(ISSUER, { endSession: false });
+    app = newApp();
+    const b = browser();
+    await b.logIn(verified);
+    expect(await logOut(b)).toEqual({ redirect: null });
+    expect(await storedTokens()).toEqual([]);
+
+    issuer = mockIssuer();
+    app = newApp();
+    const [user] = await query<{ id: number }>(db, "SELECT id FROM users");
+    const key = await createSession(db, user!.id, { mfa: true, authTime: new Date(), issuer: ISSUER });
+    const noToken = browser();
+    noToken.cookies.set("annotinder_session", key);
+    expect(await logOut(noToken)).toEqual({ redirect: null });
+    expect(await logOut(browser())).toEqual({ redirect: null });
+    // Development mode, no provider
+    const dev = await createApp(db).request("/api/auth/logout", { method: "POST", headers: { "x-annotinder": "1" } });
+    expect(await dev.json()).toEqual({ redirect: null });
+  });
+
+  it("logs out here only when the provider can't be reached", async () => {
+    const OLD = "https://old-idp.test";
+    const down = (() => Promise.reject(new Error("provider down"))) as typeof fetch;
+    app = createApp(db, {
+      secret: "test-secret",
+      login: {
+        oidc: { issuer: ISSUER, clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, fetch: issuer.fetch },
+        publicUrl: PUBLIC_URL,
+        previous: {
+          oidc: { issuer: OLD, clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, fetch: down },
+          until: new Date(Date.now() + 86_400_000),
+        },
+      },
+    });
+    const [user] = await query<{ id: number }>(db, "INSERT INTO users (email) VALUES ('jane@uni.nl') RETURNING id");
+    const login = { mfa: true, authTime: new Date(), issuer: OLD };
+    const b = browser();
+    const tokens = { idToken: encrypt(tokensKey, "t"), refreshToken: null };
+    b.cookies.set("annotinder_session", await createSession(db, user!.id, login, tokens));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(await logOut(b)).toEqual({ redirect: null });
+    expect(warn).toHaveBeenCalledWith("Logout at the login provider skipped:", expect.anything());
+    warn.mockRestore();
+    expect(await storedTokens()).toEqual([]);
   });
 });
 
@@ -573,7 +745,7 @@ describe("changing providers (OIDC_PREVIOUS_*)", () => {
     const start = await b.request("/api/auth/login?returnTo=/account&link=1");
     const stepUp = new URL(start.headers.get("location")!);
     expect(stepUp.origin).toBe(OLD);
-    expect(stepUp.searchParams.get("max_age")).toBe("600");
+    expect(stepUp.searchParams.get("max_age")).toBe("0");
     // A provider that didn't ask again: no linking
     const stale = old.approve(stepUp.href, { ...verified, sub: "old-jane", auth_time: secondsAgo(20 * 60) });
     expect(
@@ -594,6 +766,15 @@ describe("changing providers (OIDC_PREVIOUS_*)", () => {
       (await b.request(`/api/auth/callback?code=${linked.code}&state=${linked.state}`)).headers.get("location"),
     ).toBe("/account");
     expect(await query(db, "SELECT sub FROM identities WHERE iss = $1", [ISSUER])).toEqual([{ sub: "new-jane" }]);
+  });
+
+  it("logs out at the provider the session's login came from", async () => {
+    const b = browser();
+    await logInAt(b, "provider=previous", old, { ...verified, sub: "old-jane" });
+    const { redirect } = await logOut(b);
+    expect(new URL(redirect!).origin + new URL(redirect!).pathname).toBe(`${OLD}/logout`);
+    await b.logIn(verified);
+    expect(new URL((await logOut(b)).redirect!).origin).toBe(ISSUER);
   });
 
   it("doesn't link a login that is someone else's account, nor without a session", async () => {

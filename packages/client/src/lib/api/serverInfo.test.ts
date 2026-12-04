@@ -9,6 +9,7 @@ const INFO = {
   contact: null,
   privacyUrl: null,
   termsUrl: null,
+  sourceUrl: "https://github.com/ccs-amsterdam/annotinder",
   version: { release: "0.9.0", commit: "abc1234" },
 };
 

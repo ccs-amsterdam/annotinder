@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { SetGroupResponse, SetGroupWrite, UnitCreate } from "@annotinder/contracts";
+import type { CoderResponse, SetGroupResponse, SetGroupWrite, UnitCreate } from "@annotinder/contracts";
+import { coderNames } from "./coderNames";
 import {
   UPLOAD_BATCH,
   csvUpload,
@@ -25,6 +26,7 @@ function plan(over: Partial<UnitsUpload>): UnitsUpload {
     join: [],
     addedIds: [],
     seed: 1,
+    coderIdOf: (value) => value,
     ...over,
   };
 }
@@ -81,6 +83,30 @@ describe("uploading units", () => {
     expect(groups.coder_set.sets.map((s) => [s.name, s.unitIds])).toEqual([
       ["anna", [1, 2]],
       ["bob", [2]],
+    ]);
+  });
+
+  it("translates a coder_set's values to coder ids before making sets: one coder, however written, is one set", async () => {
+    const { api, groups } = server();
+    const ids: Record<string, string> = { anna: "k7m2q9xt", "anna@uni.nl": "k7m2q9xt", bob: "b0b0b0b0" };
+    const cells = [
+      { externalId: "u1", cell: "Anna" },
+      { externalId: "u2", cell: "anna@uni.nl;bob" },
+      { externalId: "u3", cell: "anna;ANNA@uni.nl" },
+    ];
+    const outcome = await uploadUnits(
+      plan({
+        units: units(3),
+        setGroups: [{ group: "coder_set", cells }],
+        coderIdOf: (value) => ids[value.toLowerCase()],
+      }),
+      api,
+      () => {},
+    );
+    expect(outcome.error).toBeNull();
+    expect(groups.coder_set.sets.map((s) => [s.name, s.unitIds])).toEqual([
+      ["k7m2q9xt", [1, 2, 3]],
+      ["b0b0b0b0", [2]],
     ]);
   });
 
@@ -184,19 +210,43 @@ describe("a file's coder_set column", () => {
     { group: "coder_set" as const, cells: values.map((cell, i) => ({ externalId: `u${i}`, cell })) },
   ];
 
-  it("names expert coders of the study only: the others are found, each once, as written", () => {
-    expect(unknownFileCoders(cells("anna", "anna;bob", "carl#2;Anna", ""), ["anna", "carl"])).toEqual(["bob", "Anna"]);
-    expect(unknownFileCoders(cells("anna", "anna;carl"), ["anna", "carl"])).toEqual([]);
+  const coder = (c: string, name: string, email: string | null = null) =>
+    ({ coder: c, name, email, participantId: null, pseudonym: `p ${c}`, kind: "expert" }) as CoderResponse;
+  const experts = coderNames([coder("k7m2q9xt", "Anna", "anna@uni.nl"), coder("x3x3x3x3", "carl")]);
+
+  it("names expert coders by email address, name (ignoring case) or id: the others are found, each once", () => {
+    // Bob and bob are one coder to add
+    expect(unknownFileCoders(cells("anna", "ANNA@uni.nl;bob", "carl#2;x3x3x3x3", "Bob;", ""), experts.idOf)).toEqual([
+      "bob",
+    ]);
+    expect(unknownFileCoders(cells("k7m2q9xt", "anna;carl"), experts.idOf)).toEqual([]);
   });
 
   it("other role columns name no coders; a cell that can't be read has its own error", () => {
     const parts = [{ group: "part_set" as const, cells: [{ externalId: "u1", cell: "pre" }] }];
-    expect(unknownFileCoders(parts, [])).toEqual([]);
-    expect(unknownFileCoders(cells("anna#x"), [])).toEqual([]);
+    const none = () => undefined;
+    expect(unknownFileCoders(parts, none)).toEqual([]);
+    expect(unknownFileCoders(cells("anna#x"), none)).toEqual([]);
+  });
+
+  it("is uploaded by the coders' ids", async () => {
+    const { api, groups } = server();
+    const setGroups = [
+      { group: "coder_set" as const, cells: [{ externalId: "u1", cell: "anna@uni.nl;Carl" }] },
+      { group: "part_set" as const, cells: [{ externalId: "u1", cell: "anna" }] },
+    ];
+    const upload = plan({ units: units(1), setGroups, coderIdOf: experts.idOf });
+    expect((await uploadUnits(upload, api, () => {})).error).toBeNull();
+    expect(groups.coder_set!.sets.map((s) => s.name).sort()).toEqual(["k7m2q9xt", "x3x3x3x3"]);
+    expect(groups.part_set!.sets.map((s) => s.name)).toEqual(["anna"]);
   });
 
   it("says who to add first", () => {
-    expect(unknownCodersText(["bob"])).toContain("names a coder who isn't an expert coder of this study: bob.");
-    expect(unknownCodersText(["bob", "dora"])).toContain("coders who aren't an expert coder of this study: bob, dora.");
+    expect(unknownCodersText(["bob"])).toContain(
+      "names a coder who isn't an expert coder of this study (by email address, name or coder id): bob.",
+    );
+    expect(unknownCodersText(["bob", "dora"])).toContain(
+      "an expert coder of this study (by email address, name or coder id): bob, dora.",
+    );
   });
 });

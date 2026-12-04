@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import type { CoderKind, CoderResponse } from "@annotinder/contracts";
+import { coderLabel, type CoderKind, type CoderResponse } from "@annotinder/contracts";
 import {
   CODER_COLUMN_LABELS,
   coderColumns,
@@ -9,6 +9,7 @@ import {
   type CoderSort,
 } from "../../../admin/codersTable";
 import { formatWhen } from "../../../admin/format";
+import { CoderName } from "./CoderName";
 import { DraftMarker } from "./DraftMarker";
 import { usePage } from "../usePage";
 
@@ -52,7 +53,7 @@ export function CodersTable({
           </thead>
           <tbody>
             {pageRows.map((coder) => (
-              <tr key={coder.id} className="border-b last:border-0">
+              <tr key={coder.coder} className="border-b last:border-0">
                 {columns.map((column) => (
                   <td key={column} className={`p-2 ${align(column)}`}>
                     <CoderCell coder={coder} column={column} />
@@ -101,13 +102,43 @@ function ColumnHeader({
 
 /** A coder's value in a column, as the table shows it. */
 function CoderCell({ coder, column }: { coder: CoderResponse; column: CoderColumn }) {
-  if (column === "coder") return <span className="font-medium">{coder.coder}</span>;
-  if (column === "email") return <span className="text-muted-foreground">{coder.email ?? "–"}</span>;
+  if (column === "coder") return <CoderName id={coder.coder} label={coderLabel(coder)} />;
+  if (column === "email") return <EmailCell coder={coder} />;
+  if (column === "pseudonym") return <span className="text-muted-foreground">{coder.pseudonym}</span>;
   if (column === "lastActive") return <span className="whitespace-nowrap">{formatWhen(coder.lastActive)}</span>;
   return (
     <span className="tabular-nums">
       {coder[column] ?? "–"}
-      {column === "assignedDraft" && coder.draftDiffers && <DraftMarker coder={coder.coder} />}
+      {column === "assignedDraft" && coder.draftDiffers && <DraftMarker coder={coderLabel(coder)} />}
+    </span>
+  );
+}
+
+/**
+ * A coder's email address, and whether it is confirmed: the coder signed in
+ * with it where the study requires sign-in (when: on hover).
+ */
+function EmailCell({ coder }: { coder: CoderResponse }) {
+  if (!coder.email) return <span className="text-muted-foreground">–</span>;
+  const at = coder.emailVerifiedAt;
+  return (
+    <span className="text-muted-foreground">
+      {coder.email}
+      {at ? (
+        <span
+          className="ml-1.5 text-xs whitespace-nowrap text-emerald-700 dark:text-emerald-400"
+          title={`Signed in with this address on ${new Date(at).toLocaleString()}`}
+        >
+          confirmed
+        </span>
+      ) : (
+        <span
+          className="ml-1.5 text-xs whitespace-nowrap text-muted-foreground/70"
+          title="Not signed in with this address yet where the study requires sign-in"
+        >
+          not confirmed
+        </span>
+      )}
     </span>
   );
 }

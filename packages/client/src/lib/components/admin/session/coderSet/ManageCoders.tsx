@@ -1,4 +1,5 @@
-import type { CoderResponse } from "@annotinder/contracts";
+import { coderLabel, type CoderResponse } from "@annotinder/contracts";
+import { CoderName } from "../../coders/CoderName";
 import type { ResearcherApi } from "../../../../api/httpResearcherApi";
 import { AddCodersForm } from "../../coders/AddCodersForm";
 
@@ -12,7 +13,7 @@ export function ManageCoders({
   experts,
 }: {
   client: ResearcherApi;
-  /** Every coder of the study: their ids and addresses are taken. */
+  /** Every coder of the study: their names and addresses are taken. */
   all: readonly CoderResponse[];
   experts: readonly CoderResponse[];
 }) {
@@ -29,14 +30,14 @@ export function ManageCoders({
           <ul className="grid max-h-40 gap-x-4 gap-y-0.5 overflow-y-auto rounded-md border border-border p-2 text-xs sm:grid-cols-2">
             {experts.map((c) => (
               <li key={c.coder} className="truncate">
-                <span className="font-mono">{c.coder}</span>
-                {c.email && <span className="text-muted-foreground"> · {c.email}</span>}
+                <CoderName id={c.coder} label={coderLabel(c)} />
+                {c.email && c.name && <span className="text-muted-foreground"> · {c.email}</span>}
               </li>
             ))}
           </ul>
         )}
         <p className="text-[11px] text-muted-foreground">
-          To change an email address or delete a coder, use the Coders page.
+          To change a name, an email address or a pseudonym, or to delete a coder, use the Coders page.
         </p>
       </section>
     </div>

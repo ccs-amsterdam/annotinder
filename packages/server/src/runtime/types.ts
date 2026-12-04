@@ -69,7 +69,7 @@ export interface Coder {
   ended: SessionEnd | null;
   /** Set once the coder asked for their answers to be deleted (`Store.requestDeletion`). */
   deletionRequest: DeletionRequest | null;
-  /** `$session` values: `coder` (if any), `source`, the URL parameters and linked random conditions. Fixed once set. */
+  /** Stored `$session` values: `coder` (the coder's id), `source`, the URL parameters and linked random conditions. Fixed once set. */
   session: Record<string, string>;
   /** The link the coder joined with. */
   linkId: number | null;
@@ -87,12 +87,12 @@ export interface ResolveCoderRequest {
   device?: DeviceDetails;
   /** Required the first time a coder key is seen, to create the coder from a link. */
   linkSecret?: string;
-  /** The page's URL parameters: the coder id and the design's URL parameters (`sessionValues`). */
+  /** The page's URL parameters: a crowd's participant id and the design's URL parameters (`sessionValues`). */
   urlParams?: Record<string, string>;
   /** What the deployed design asks of a new session (its Study entry; set by the runtime). */
   sessionRules?: SessionRules;
   /**
-   * The coder confirmed starting a new session although their coder id
+   * The coder confirmed starting a new session although their coder
    * already has one (on another device). Without it: 409
    * `coder_has_session`. Also: a device that has a session starts
    * a fresh one (previews' "start over").
@@ -133,8 +133,8 @@ export interface ResolvedCoder {
 /** A "continue on another device" link (docs/coder-identity.md §4). */
 export interface Transfer {
   sessionId: number;
-  /** The session's coder id: the new device gets a key for a link that carries it too. */
-  coder: string | null;
+  /** The participant id of the session's coder: the new device gets a key for a link that carries it too. */
+  participantId: string | null;
   expires: Date;
 }
 

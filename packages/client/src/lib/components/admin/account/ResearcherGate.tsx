@@ -1,9 +1,18 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { LogoSmoke } from "@/components/Logo";
 import type { AuthOptions, LoginError, MeResponse } from "@annotinder/contracts";
-import { ResearcherApiError, type LoginUrlOptions, type ResearcherApi } from "../../../api/httpResearcherApi";
+import {
+  ResearcherApiError,
+  errorText,
+  type HttpResearcherApi,
+  type LoginUrlOptions,
+  type ResearcherApi,
+} from "../../../api/httpResearcherApi";
+import { useReportActivity } from "../../../hooks/useReportActivity";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { LogIn, ShieldCheck } from "lucide-react";
+import { httpsUrl } from "../../../admin/format";
 
 const LOGIN_ERRORS: Record<LoginError, string> = {
   email_unverified: "Your login provider did not confirm your email address. Verify it there and try again.",
@@ -16,6 +25,24 @@ const LOGIN_ERRORS: Record<LoginError, string> = {
   link_failed:
     "That login couldn't be linked to your account: it belongs to another account here, or you were no longer logged in.",
 };
+
+/**
+ * What went wrong with a login. An email address the provider didn't
+ * confirm links to the account settings there (`accountUrl`), if known.
+ */
+function LoginErrorText({ error, accountUrl }: { error: LoginError; accountUrl: string | null }) {
+  const settings = httpsUrl(accountUrl);
+  if (error !== "email_unverified" || !settings) return LOGIN_ERRORS[error];
+  return (
+    <>
+      Your login provider did not confirm your email address. Verify it in your{" "}
+      <a href={settings} target="_blank" rel="noreferrer" className="font-medium underline underline-offset-2">
+        account settings
+      </a>{" "}
+      there and try again.
+    </>
+  );
+}
 
 /** The `loginError` the server added to this page's URL after a refused login, if any. */
 function loginErrorFromUrl(): LoginError | null {
@@ -53,39 +80,101 @@ function LinkBanner({ client }: { client: ResearcherApi }) {
   );
 }
 
+/** A login refused while the researcher stays logged in (a step-up or a link that didn't work). */
+function LoginErrorBanner({ error, accountUrl }: { error: LoginError; accountUrl: string | null }) {
+  return (
+    <p
+      role="alert"
+      className="mx-auto mb-3 max-w-6xl rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive"
+    >
+      <LoginErrorText error={error} accountUrl={accountUrl} />
+    </p>
+  );
+}
+
+/**
+ * The login session ended while the researcher was at work (the server
+ * refused a request). The page stays as it is, unsaved edits too, until
+ * they log in again: unsaved design edits are kept in the browser
+ * (localBackup.ts) and offered after the login.
+ */
+function SessionEndedBanner({ client }: { client: ResearcherApi }) {
+  return (
+    <div
+      role="alert"
+      className="mx-auto mb-3 flex max-w-6xl flex-wrap items-center gap-3 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm"
+    >
+      <span className="flex-1">
+        Your login has ended, so changes can't be saved. Log in again to go on: unsaved design changes are kept in this
+        browser, and offered to continue with after logging in.
+      </span>
+      <Button size="sm" onClick={() => window.location.assign(client.loginUrl(thisPage()))}>
+        <LogIn className="mr-2 h-4 w-4" /> Log in again
+      </Button>
+    </div>
+  );
+}
+
+/** A sensitive action needs a recent login (`onStepUpRequired`): log in again, back to this page, then do it again. */
+function StepUpDialog({ client, onCancel }: { client: ResearcherApi; onCancel: () => void }) {
+  return (
+    <ConfirmDialog
+      title="Confirm it's you"
+      text="To do this, log in again (your login provider may ask for your second factor), then try once more."
+      confirmLabel="Log in"
+      onConfirm={() => window.location.assign(client.loginUrl(thisPage(), { stepUp: true }))}
+      onCancel={onCancel}
+    />
+  );
+}
+
 type State =
   | { status: "loading" }
-  | { status: "in"; me: MeResponse }
+  | { status: "in"; me: MeResponse; ended: boolean }
   | { status: "out"; options: AuthOptions | null }
   | { status: "error"; message: string };
 
 /**
  * Shows `children` to a logged-in researcher, and a login screen otherwise
  * (docs/api/researcher.md). Logging in leaves the page for the login
- * provider and comes back to it.
+ * provider and comes back to it. While logged in, the user's activity keeps
+ * the session (`useReportActivity`); once it has ended, a banner asks them
+ * to log in again. A sensitive action that needs a recent login asks to
+ * log in again (step-up).
  */
 export function ResearcherGate({
   client,
   children,
 }: {
-  client: ResearcherApi;
+  client: HttpResearcherApi;
   children: (me: MeResponse) => ReactNode;
 }) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [loginError] = useState(loginErrorFromUrl);
+  const loggedIn = state.status === "in" && !state.ended;
+  useReportActivity(
+    useCallback(() => client.reportActivity(), [client]),
+    loggedIn,
+  );
+  const [stepUp, setStepUp] = useState(false);
+  useEffect(() => client.onStepUpRequired(() => setStepUp(true)), [client]);
+  useEffect(
+    () => client.onLoginEnded(() => setState((s) => (s.status === "in" ? { ...s, ended: true } : s))),
+    [client],
+  );
 
   useEffect(() => {
     let cancelled = false;
     client
       .getMe()
-      .then((me) => !cancelled && setState({ status: "in", me }))
+      .then((me) => !cancelled && setState({ status: "in", me, ended: false }))
       .catch(async (err: unknown) => {
         if (cancelled) return;
         if (err instanceof ResearcherApiError && err.status === 401) {
           const options = await client.getAuthOptions().catch(() => null);
           if (!cancelled) setState({ status: "out", options });
         } else {
-          setState({ status: "error", message: err instanceof Error ? err.message : String(err) });
+          setState({ status: "error", message: errorText(err) });
         }
       });
     return () => {
@@ -96,7 +185,10 @@ export function ResearcherGate({
   if (state.status === "in")
     return (
       <>
+        {state.ended && <SessionEndedBanner client={client} />}
+        {loginError && <LoginErrorBanner error={loginError} accountUrl={state.me.accountUrl} />}
         {state.me.linkNeeded && <LinkBanner client={client} />}
+        {stepUp && <StepUpDialog client={client} onCancel={() => setStepUp(false)} />}
         {children(state.me)}
       </>
     );
@@ -118,7 +210,9 @@ export function ResearcherGate({
       <div className="flex w-full max-w-sm flex-col gap-4 rounded-2xl border border-border bg-card p-6 shadow-sm">
         <h1 className="font-heading text-lg font-bold">Log in to manage studies</h1>
         {loginError && (
-          <p className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{LOGIN_ERRORS[loginError]}</p>
+          <p className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+            <LoginErrorText error={loginError} accountUrl={state.options?.accountUrl ?? null} />
+          </p>
         )}
         {state.options?.login ? (
           <>

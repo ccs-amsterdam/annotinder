@@ -103,6 +103,15 @@ describe("rate limits on requests", () => {
     expect((await app.request("/api/auth/login")).status).toBe(429);
   });
 
+  it("a session's activity and logout count as the researcher API per address", async () => {
+    const app = createApp(db, { rateLimits: { researcherAddress: 2 } });
+    const post = (path: string) => app.request(path, { method: "POST", headers: { "x-annotinder": "1" } });
+    expect((await post("/api/auth/activity")).status).not.toBe(429);
+    expect((await post("/api/auth/logout")).status).not.toBe(429);
+    expect((await post("/api/auth/activity")).status).toBe(429);
+    expect((await post("/api/auth/logout")).status).toBe(429);
+  });
+
   it("all coder requests are limited per address, in memory", async () => {
     const app = createApp(db, { rateLimits: { coder: 2 } });
     const settings = () => app.request("/api/coder/settings", { headers: { "x-annotinder": "1" } });

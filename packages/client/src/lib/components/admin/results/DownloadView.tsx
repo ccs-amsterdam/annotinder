@@ -3,7 +3,22 @@ import { zipSync } from "fflate";
 import { readRawExport } from "../../../admin/rawExport";
 import { AlertTriangle, Download, FileArchive } from "lucide-react";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { useDeploymentQuery, useSessionsQuery, useStudyQuery } from "../../../admin/queries";
+import {
+  useCodersQuery,
+  useDeploymentQuery,
+  useOtherCoderDetails,
+  useOverviewQuery,
+  useStudyQuery,
+} from "../../../admin/queries";
+import {
+  allChosen,
+  detailsOf,
+  participantHashes,
+  rememberChoices,
+  rememberedChoices,
+  type CoderDetailChoices,
+} from "../../../admin/coderDetails";
+import { CoderDetailsChoice } from "./CoderDetailsChoice";
 import { CSV_FORMULA_ADVICE, CSV_FORMULA_WARNING } from "../../../admin/exportReadme";
 import { downloadFile } from "../../../admin/download";
 import { buildDownload, downloadName } from "../../../admin/buildDownload";
@@ -15,10 +30,11 @@ import { HelpButton } from "../../../help/HelpButton";
  * Downloading the study's data (docs/client.md §7, "Results"): one zip with
  * the annotations, coders, the unit versions coded and the design's
  * variables as CSV files, and a README, built in the browser from the
- * researcher API.
+ * researcher API. Coders' details go along as the researcher chooses, one
+ * by one (remembered per study in this browser).
  */
 export function DownloadView({ client }: { client: ResearcherApi }) {
-  const coders = useSessionsQuery(client);
+  const overview = useOverviewQuery(client).data;
   const study = useStudyQuery(client).data;
   const deployment = useDeploymentQuery(client).data;
   const [withLabels, setWithLabels] = useState(true);
@@ -26,8 +42,15 @@ export function DownloadView({ client }: { client: ResearcherApi }) {
   const [format, setFormat] = useState<Format>("csv");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const other = useOtherCoderDetails(client);
+  const details = detailsOf(useCodersQuery(client).data?.coders ?? [], other.deletions, other.sessions);
+  const [choices, setChoices] = useState<CoderDetailChoices>(() => rememberedChoices(client.studyId ?? 0));
+  const chosen = allChosen(details, choices);
+  const choose = (next: CoderDetailChoices) => {
+    setChoices(next);
+    rememberChoices(client.studyId ?? 0, next);
+  };
 
-  const finished = (coders.data ?? []).reduce((n, c) => n + c.finished.reduce((sum, loop) => sum + loop.units, 0), 0);
   const name = study?.name ?? `study ${client.studyId}`;
 
   /** The study's raw export, from the server (written now, or reused if nothing changed). */
@@ -44,6 +67,7 @@ export function DownloadView({ client }: { client: ResearcherApi }) {
       const raw = await rawExport();
       setBusy("Making the tables…");
       const now = new Date();
+      const hashes = await participantHashes(raw.coders, raw.deletions);
       const files = buildDownload(raw, {
         study: name,
         liveDesignVersionId: deployment?.designVersionId ?? null,
@@ -51,6 +75,7 @@ export function DownloadView({ client }: { client: ResearcherApi }) {
         withReset,
         format,
         now,
+        details: { choices, hashes },
       });
       downloadFile(zipSync(files) as BlobPart, downloadName(name, now), "application/zip");
     } catch (e) {
@@ -85,7 +110,7 @@ export function DownloadView({ client }: { client: ResearcherApi }) {
             Download data <HelpButton topic="results" label="Help: results" />
           </h2>
           <p className="text-sm text-muted-foreground">
-            {coders.data ? `${coders.data.length} coders, ${finished} units coded.` : "Loading…"}
+            {overview ? `${overview.coders.total} coders, ${overview.codings} units coded.` : "Loading…"}
           </p>
         </div>
 
@@ -95,11 +120,12 @@ export function DownloadView({ client }: { client: ResearcherApi }) {
             <ZipContents />
           </div>
           <div className="flex flex-wrap items-center gap-4">
-            <Button disabled={busy !== null} onClick={() => void download()}>
+            <Button disabled={busy !== null || !chosen} onClick={() => void download()}>
               <Download className="mr-1 h-4 w-4" /> Download
             </Button>
             <FormatChoice format={format} onChange={setFormat} />
           </div>
+          <CoderDetailsChoice details={details} choices={choices} onChange={choose} />
           {format === "csv" && (
             <p role="note" className="flex gap-2 rounded-md border border-amber-500/60 bg-amber-500/10 p-2.5 text-sm">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
@@ -155,7 +181,7 @@ function ZipContents() {
         </li>
         <li>
           <strong>coders.csv</strong>: the study&apos;s coders, also the ones who haven&apos;t started: coder id, expert
-          or crowd, and an expert coder&apos;s email address where coders sign in
+          or crowd, pseudonym, and the details you chose (name, email address, participant id or its hash)
         </li>
         <li>
           <strong>devices.csv</strong>: the devices coders used (phone, tablet or desktop, browser, operating system)

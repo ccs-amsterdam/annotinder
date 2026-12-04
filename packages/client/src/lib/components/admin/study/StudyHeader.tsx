@@ -1,4 +1,4 @@
-import type { StudyResponse } from "@annotinder/contracts";
+import type { Present, StudyResponse } from "@annotinder/contracts";
 import { Archive, ChevronLeft, CircleHelp, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -6,6 +6,7 @@ import type { TabId } from "../../../admin/tabs";
 import { CollapsibleHeader } from "../../../hooks/useCollapsingChrome";
 import { openHelp } from "../../../help/helpStore";
 import { GuideButton } from "../guide/GuideButton";
+import { PresenceIndicator } from "./PresenceIndicator";
 import { STUDY_PAGES } from "./studyPages";
 
 /** The help topic the Help button opens on each page. */
@@ -23,13 +24,14 @@ const TAB_HELP: Record<TabId, string> = {
 
 /**
  * The study's header: back to the studies, which study (and switching to
- * another), its pages, the guide, help and Preview. Hides while scrolling
+ * another), its pages, who else is active in it, the guide, help and Preview. Hides while scrolling
  * down (useCollapsingChrome).
  */
 export function StudyHeader({
   study,
   studies,
   tab,
+  present,
   onTabChange,
   onBackToStudies,
   onSwitchStudy,
@@ -38,6 +40,8 @@ export function StudyHeader({
   /** The researcher's studies, to switch to. */
   studies: StudyResponse[];
   tab: TabId;
+  /** Who else is at work in the study (presence). */
+  present: Present[];
   onTabChange: (tab: TabId) => void;
   onBackToStudies: () => void;
   onSwitchStudy: (studyId: number) => void;
@@ -74,6 +78,7 @@ export function StudyHeader({
           </nav>
 
           <div className="ml-auto flex items-center gap-1">
+            <PresenceIndicator who={present} />
             <GuideButton page={tab} />
             <IconButton icon={CircleHelp} label="Help" onClick={() => openHelp(TAB_HELP[tab])} />
             <Button

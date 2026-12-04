@@ -1,33 +1,45 @@
 import { useState } from "react";
 import { RotateCcw, UserX } from "lucide-react";
-import type { CoderProgress, DeleteCoders } from "@annotinder/contracts";
+import type { CoderProgress } from "@annotinder/contracts";
 import { Button } from "@/components/ui/button";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { useCoderDeletionMutations, useCoderDeletionsQuery, useSessionsQuery } from "../../../admin/queries";
+import {
+  useCoderDeletionMutations,
+  useCoderDeletionPages,
+  useCoderNames,
+  useDeletionRequestsQuery,
+  useDeletionSearch,
+  useSessionPages,
+} from "../../../admin/queries";
 import { InfoTip } from "@/components/ui/info-tip";
 import { ResetAnswersDialog, type ResetScope } from "../ResetAnswersDialog";
 import { ConfirmDeleteDialog, DeleteByIdDialog, DeletionLog } from "./CoderDeletion";
+import { sessionsTarget, type DeletionTarget } from "./deletionTarget";
 import { coderName } from "./coderName";
 import { SessionsTable } from "./SessionsTable";
+import type { CoderNames } from "../../../admin/coderNames";
 import { DeletionRequests } from "./DeletionRequests";
+import { MoreButton, SearchBox } from "../listControls";
 
 /**
  * The coder sessions, on the Coders page (docs/client.md §7): per session
  * the link, when it started and was last active, how it ended, and the units
- * finished per loop of the live design version; also sessions without a
- * coder id. Requests to delete answers come first (delete now, or later:
- * then they stay marked on the row). Any session's data can be deleted, or
- * its answers reset.
+ * finished per loop of the live design version; newest first, a page at a
+ * time, and found by their coder. Requests to delete answers come first
+ * (delete now, one or all, or later: then they stay marked on the row). Any
+ * session's data can be deleted, or its answers reset.
  */
 export function SessionsPanel({ client }: { client: ResearcherApi }) {
-  const codersQuery = useSessionsQuery(client);
-  const coders = sortByActivity(codersQuery.data ?? []);
-  const deletions = useCoderDeletionsQuery(client).data ?? [];
+  const [q, setQ] = useState("");
+  const sessions = useSessionPages(client, q);
+  const requests = useDeletionRequestsQuery(client).data ?? [];
+  const names = useCoderNames(client);
   const { remove, postpone } = useCoderDeletionMutations(client);
-  const [deleting, setDeleting] = useState<{ select: DeleteCoders; names: string[] } | null>(null);
+  const [deleting, setDeleting] = useState<DeletionTarget | null>(null);
   const [byId, setById] = useState(false);
   const [resetting, setResetting] = useState<ResetScope | null>(null);
-  const deleteCoder = (c: CoderProgress) => setDeleting({ select: { sessionIds: [c.id] }, names: [coderName(c)] });
+  const deleteSessions = (selected: CoderProgress[]) => setDeleting(sessionsTarget(selected, names));
+  const deleteCoder = (c: CoderProgress) => deleteSessions([c]);
 
   return (
     <div className="flex flex-col gap-2">
@@ -50,29 +62,36 @@ export function SessionsPanel({ client }: { client: ResearcherApi }) {
       </div>
 
       <DeletionRequests
-        coders={coders}
+        coders={requests}
+        names={names}
         postponing={postpone.isPending}
-        onDelete={deleteCoder}
+        onDelete={deleteSessions}
         onPostpone={(c) => postpone.mutate(c.id)}
       />
 
+      {(q !== "" || sessions.items.length > 0) && (
+        <SearchBox placeholder="Search sessions by coder" value={q} onChange={setQ} />
+      )}
       <CoderSessions
-        loading={codersQuery.isLoading}
-        coders={coders}
-        onReset={(c) => setResetting({ sessionIds: [c.id], label: coderName(c) })}
+        loading={sessions.list.isLoading}
+        searched={q !== ""}
+        coders={sessions.items}
+        names={names}
+        onReset={(c) => setResetting({ sessionIds: [c.id], label: coderName(c, names) })}
         onDelete={deleteCoder}
       />
+      <MoreButton list={sessions.list} />
 
-      {deletions.length > 0 && <DeletionLog deletions={deletions} />}
+      <DeletedCoders client={client} />
 
       <ResetAnswersDialog client={client} scope={resetting} onClose={() => setResetting(null)} />
       <DeleteByIdDialog
         open={byId}
-        coders={coders}
+        names={names}
         onClose={() => setById(false)}
-        onFound={(select, names) => {
+        onFound={(target) => {
           setById(false);
-          setDeleting({ select, names });
+          setDeleting(target);
         }}
       />
       <ConfirmDeleteDialog
@@ -83,7 +102,7 @@ export function SessionsPanel({ client }: { client: ResearcherApi }) {
           remove.reset();
           setDeleting(null);
         }}
-        onConfirm={() => remove.mutate(deleting!.select, { onSuccess: () => setDeleting(null) })}
+        onConfirm={(kept) => remove.mutate({ ...deleting!.select, ...kept }, { onSuccess: () => setDeleting(null) })}
       />
     </div>
   );
@@ -92,10 +111,14 @@ export function SessionsPanel({ client }: { client: ResearcherApi }) {
 /** The sessions as a table; while loading and without any, a line that says so. */
 function CoderSessions({
   loading,
+  searched,
   ...table
 }: {
   loading: boolean;
+  /** The sessions are the ones a search found. */
+  searched: boolean;
   coders: CoderProgress[];
+  names: CoderNames;
   onReset: (coder: CoderProgress) => void;
   onDelete: (coder: CoderProgress) => void;
 }) {
@@ -103,16 +126,18 @@ function CoderSessions({
   if (table.coders.length === 0)
     return (
       <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-        No sessions yet. They appear here once coders open a link.
+        {searched
+          ? "No session's coder matches this search."
+          : "No sessions yet. They appear here once coders open a link."}
       </p>
     );
   return <SessionsTable {...table} />;
 }
 
-/** Most recently active first; coders who never answered last, newest first. */
-function sortByActivity(coders: CoderProgress[]): CoderProgress[] {
-  const time = (d: Date | null) => (d ? new Date(d).getTime() : 0);
-  return [...coders].sort(
-    (a, b) => time(b.lastActive) - time(a.lastActive) || time(b.started) - time(a.started) || b.id - a.id,
-  );
+/** The deletion log, once a coder's data was deleted. */
+function DeletedCoders({ client }: { client: ResearcherApi }) {
+  const deletions = useCoderDeletionPages(client);
+  const search = useDeletionSearch(client);
+  if (deletions.items.length === 0) return null;
+  return <DeletionLog deletions={deletions.items} list={deletions.list} onSearch={(ids) => search.mutateAsync(ids)} />;
 }

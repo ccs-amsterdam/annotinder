@@ -1,12 +1,16 @@
 import { Hono } from "hono";
 import type { Server, Env } from "../context.js";
 import { HttpError } from "../shared/http.js";
-import { idParam, parseJson } from "../shared/request.js";
-import { AdminStudyUpdateSchema } from "@annotinder/contracts";
+import { idParam, parseJson, parseQuery } from "../shared/request.js";
+import { AdminListQuerySchema, AdminStudyUpdateSchema } from "@annotinder/contracts";
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { studies, users } from "../db/schema/index.js";
 import { accountRole } from "../db/sql.js";
-import { adminLogger, selectStudies } from "../shared/adminQueries.js";
+import { adminLogger, selectStudies, studiesMatching } from "../shared/adminQueries.js";
+import { pageOfRows, olderThan } from "../shared/paging.js";
+
+/** The studies list shows this many at once (the newest); searching finds the others. */
+const STUDIES_PAGE = 200;
 
 /** Every study on the server, with its owner and size: a new owner, suspending. Never its data. */
 export function adminStudies(server: Server): Hono<Env> {
@@ -14,7 +18,14 @@ export function adminStudies(server: Server): Hono<Env> {
   const app = new Hono<Env>();
   const log = adminLogger(db);
 
-  app.get("/admin/studies", async (c) => c.json(await selectStudies(db).orderBy(desc(studies.id))));
+  app.get("/admin/studies", async (c) => {
+    const { q = "", after, limit = STUDIES_PAGE } = parseQuery(c, AdminListQuerySchema);
+    const rows = await selectStudies(db)
+      .where(and(studiesMatching(q), olderThan(studies.id, after)))
+      .orderBy(desc(studies.id))
+      .limit(limit + 1);
+    return c.json(pageOfRows("studies", rows, limit));
+  });
 
   app.put("/admin/studies/:id", async (c) => {
     const id = idParam(c, "id");
@@ -46,6 +57,8 @@ export function adminStudies(server: Server): Hono<Env> {
       `#${id} ${study.name}`,
       update,
     );
+    // Its pages, open elsewhere, show the new owner or the suspension
+    server.studyEvents.publish(id, ["study"], "web");
     const [updated] = await selectStudies(db).where(eq(studies.id, id));
     return c.json(updated!);
   });

@@ -21,6 +21,7 @@ import { questionNames, questionsOf } from "./helpers";
 import { Section } from "./Section";
 import { HighlightsSection } from "./HighlightsSection";
 import { withHighlights, withSnippets } from "../../../design/itemSettings";
+import { useConfirm } from "../../../hooks/useConfirm";
 
 // A layout item's form: how a unit is shown from there on (template, snippets).
 
@@ -134,6 +135,7 @@ function ToSimpleButton({
   go: () => void;
   onTemplate: (template: string) => void;
 }) {
+  const confirm = useConfirm();
   const className = "cursor-pointer text-xs text-muted-foreground hover:text-foreground";
   if (fits)
     return (
@@ -145,8 +147,13 @@ function ToSimpleButton({
     <button
       type="button"
       title="Replaces this template with a title, byline and body chosen in a form"
-      onClick={() => {
-        if (!confirm("Replace this template with the simple form (title, byline, body)?")) return;
+      onClick={async () => {
+        const yes = await confirm({
+          title: "Replace this template with the simple form (title, byline, body)?",
+          confirmLabel: "Replace",
+          destructive: true,
+        });
+        if (!yes) return;
         // An empty sketch: the researcher places the fields
         onTemplate("");
         go();

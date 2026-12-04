@@ -32,11 +32,11 @@ const labelClass = "flex flex-col gap-1 text-xs font-semibold";
 
 /**
  * Who codes, and how they get in (the Study entry's `invite`,
- * docs/architecture.md §6, docs/plans/unit-sets.md): expert coders (the
+ * docs/architecture.md §6): expert coders (the
  * values of the units' `coder_set`, each with their own units; a link each,
  * one link where they pick their name, or one where they sign in with their
  * email address), or a crowd's one link (for anyone: a survey, an
- * experiment, or a crowd; an optional coder id from the URL, a maximum of
+ * experiment, or a crowd; an optional participant id from the URL, a maximum of
  * coders). Whether one link's coders divide the units is each unit loop's.
  * The kind is chosen here (two cards; a new design has none) and can be
  * changed until the study's first deploy, which fixes it: then only that
@@ -140,9 +140,7 @@ function FixedKind({
         <Icon className="h-4 w-4 text-primary" />
         {title}
       </span>
-      <span className="text-[11px] text-muted-foreground">
-        {short}. Fixed since the first deploy.
-      </span>
+      <span className="text-[11px] text-muted-foreground">{short}. Fixed since the first deploy.</span>
       {!fits && (
         <Button
           type="button"
@@ -227,7 +225,7 @@ function CodersForm({
             checked={invite.link === "pick_name"}
             onChange={() => onChange({ ...invite, link: "pick_name" })}
           />
-          One link: coders pick their coder id from the coder set
+          One link: coders pick their name from the coder set
         </label>
         {invite.link === "pick_name" && (
           <div className="flex flex-col gap-1 pl-6">
@@ -278,20 +276,20 @@ function CrowdForm({ invite, onChange }: { invite: CrowdInvite; onChange: (invit
         <label className="flex items-center gap-2 text-xs font-semibold">
           <input
             type="checkbox"
-            checked={invite.coderParam !== undefined}
-            onChange={(e) => set("coderParam", e.target.checked ? { param: "PROLIFIC_PID" } : undefined)}
+            checked={invite.participantParam !== undefined}
+            onChange={(e) => set("participantParam", e.target.checked ? { param: "PROLIFIC_PID" } : undefined)}
           />
-          Coder id from a URL parameter
+          Participant id from a URL parameter (e.g. PROLIFIC_PID)
           <HelpButton topic="online-panels" label="Help: online panels" />
         </label>
-        {invite.coderParam && (
+        {invite.participantParam && (
           <div className="flex flex-wrap items-end gap-3 pl-6">
             <label className={labelClass}>
               URL parameter
               <Input
                 className="h-8 w-44 font-mono text-xs font-normal"
-                value={invite.coderParam.param}
-                onChange={(e) => set("coderParam", { ...invite.coderParam!, param: e.target.value })}
+                value={invite.participantParam.param}
+                onChange={(e) => set("participantParam", { ...invite.participantParam!, param: e.target.value })}
               />
             </label>
             <label className={labelClass}>
@@ -299,27 +297,34 @@ function CrowdForm({ invite, onChange }: { invite: CrowdInvite; onChange: (invit
               <Input
                 className="h-8 w-44 font-mono text-xs font-normal"
                 placeholder="e.g. [0-9a-f]{24}"
-                value={invite.coderParam.pattern ?? ""}
+                value={invite.participantParam.pattern ?? ""}
                 onChange={(e) =>
-                  set("coderParam", withOptional(invite.coderParam!, "pattern", e.target.value || undefined))
+                  set(
+                    "participantParam",
+                    withOptional(invite.participantParam!, "pattern", e.target.value || undefined),
+                  )
                 }
               />
             </label>
             <label className="flex items-center gap-2 pb-2 text-xs">
               <input
                 type="checkbox"
-                checked={invite.coderParam.optional !== true}
+                checked={invite.participantParam.optional !== true}
                 onChange={(e) =>
-                  set("coderParam", { ...invite.coderParam!, optional: e.target.checked ? undefined : true })
+                  set("participantParam", {
+                    ...invite.participantParam!,
+                    optional: e.target.checked ? undefined : true,
+                  })
                 }
               />
               Required
             </label>
-            <InfoTip label="About coder ids">
-              The coder&apos;s id, e.g. from a panel: <span className="font-mono">$session.coder</span> (use it in a
-              panel&apos;s return link) and the <span className="font-mono">coder</span> column of the results.
-              Required: a link without it, or with a value not matching the pattern, doesn&apos;t start. Not required: a
-              link without it starts a session without an id.
+            <InfoTip label="About participant ids">
+              The panel&apos;s id of the participant: <span className="font-mono">$session.participant_id</span> (use it
+              in a panel&apos;s return link). It finds a returning coder; the coder has a random id of their own (the{" "}
+              <span className="font-mono">coder</span> column of the results), and the participant id is personal data,
+              in a download only if you choose so. Required: a link without it, or with a value not matching the
+              pattern, doesn&apos;t start. Not required: a link without it starts a new coder.
             </InfoTip>
           </div>
         )}

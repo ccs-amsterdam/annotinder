@@ -1,3 +1,5 @@
+import type { DeploymentVersion } from "@annotinder/contracts";
+
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ["day", 24 * 60 * 60_000],
   ["hour", 60 * 60_000],
@@ -21,4 +23,13 @@ export function formatWhen(date: Date | string | null, now = new Date()): string
 export function httpsUrl(url: string | null): string | null {
   if (url === null || !URL.canParse(url)) return null;
   return new URL(url).protocol === "https:" ? url : null;
+}
+
+/** Who deployed, and how: "by jane@uni.nl via Claude" (an API key: its assistant or label); "" when unknown. */
+export function deployedBy(v: Pick<DeploymentVersion, "deployedBy" | "deployedVia" | "keyName">): string {
+  const how =
+    v.deployedVia === "mcp" || v.deployedVia === "key"
+      ? `via ${v.keyName ?? (v.deployedVia === "mcp" ? "an assistant" : "the API")}`
+      : "";
+  return [v.deployedBy && `by ${v.deployedBy}`, how].filter(Boolean).join(" ");
 }

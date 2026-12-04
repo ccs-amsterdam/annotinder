@@ -1,4 +1,4 @@
-import { loopIds, loopTitle, nextLoopId, unitLoops, type CoderProgress } from "@annotinder/contracts";
+import { loopIds, loopTitle, nextLoopId, unitLoops, type StudyOverview } from "@annotinder/contracts";
 
 // Unit loops in the editor: the id a new loop gets, and what deleting a
 // loop that coders worked in means. A loop's id (loop_1, loop_2, …) is how
@@ -23,13 +23,9 @@ export function newLoopId(seen: Set<string>, designs: readonly (readonly unknown
   return id;
 }
 
-/** Unit loop id -> the units coders finished in it, all coders together. */
-export function finishedPerLoop(coders: readonly Pick<CoderProgress, "finished">[]): Map<string, number> {
-  const total = new Map<string, number>();
-  for (const coder of coders) {
-    for (const { loop, units } of coder.finished) total.set(loop, (total.get(loop) ?? 0) + units);
-  }
-  return total;
+/** Unit loop id -> the units coders finished in it, all coders together (the overview's `loops`). */
+export function finishedPerLoop(loops: StudyOverview["loops"]): Map<string, number> {
+  return new Map(loops.map(({ loop, codings }) => [loop, codings]));
 }
 
 /**

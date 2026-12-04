@@ -2,6 +2,7 @@ import { z } from "zod";
 import { listResponse } from "../paging.js";
 import { AccountDeletionSchema, ConfirmDeletionSchema } from "../account.js";
 import {
+  AdminListQuerySchema,
   AdminStudySchema,
   AdminStudyUpdateSchema,
   AdminLogEntrySchema,
@@ -47,11 +48,12 @@ export const adminEndpoints = {
   },
   deleteDomain: { method: "DELETE", path: "/admin/domains/:domain", request: z.void(), response: z.void() },
 
-  /** `?q=` filters by email; at most 200, most recent logins first. */
+  /** Most recent logins first, 200 a page; `q` finds users by email address or name. */
   listUsers: {
     method: "GET",
     path: "/admin/users",
     request: z.void(),
+    query: AdminListQuerySchema,
     response: listResponse("users", AdminUserSchema),
   },
   /** Invites by email (or changes the role of a user with that email). With role `admin`: sensitive. */
@@ -74,6 +76,7 @@ export const adminEndpoints = {
   /** Giving or taking the admin role is sensitive: a web session with a recent second factor, never an API key. */
   updateUser: { method: "PUT", path: "/admin/users/:id", request: AdminUserUpdateSchema, response: AdminUserSchema },
 
+  /** The open requests, oldest first: at most 200. */
   listResearcherRequests: {
     method: "GET",
     path: "/admin/requests",
@@ -87,7 +90,14 @@ export const adminEndpoints = {
     response: z.void(),
   },
 
-  listAdminStudies: { method: "GET", path: "/admin/studies", request: z.void(), response: z.array(AdminStudySchema) },
+  /** Newest first, 200 a page; `q` finds studies by name, owner's email address, or id (a number). */
+  listAdminStudies: {
+    method: "GET",
+    path: "/admin/studies",
+    request: z.void(),
+    query: AdminListQuerySchema,
+    response: listResponse("studies", AdminStudySchema),
+  },
   updateAdminStudy: {
     method: "PUT",
     path: "/admin/studies/:id",
@@ -95,6 +105,12 @@ export const adminEndpoints = {
     response: AdminStudySchema,
   },
 
-  /** Newest first, at most 500. */
-  listAdminLog: { method: "GET", path: "/admin/log", request: z.void(), response: z.array(AdminLogEntrySchema) },
+  /** Newest first, 100 a page; `q` finds entries by admin, action or target. */
+  listAdminLog: {
+    method: "GET",
+    path: "/admin/log",
+    request: z.void(),
+    query: AdminListQuerySchema,
+    response: listResponse("entries", AdminLogEntrySchema),
+  },
 } as const;

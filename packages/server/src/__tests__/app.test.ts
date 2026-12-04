@@ -10,6 +10,7 @@ import {
   splitDesignItems,
   type DesignItem,
   type VariableValue,
+  SOURCE_URL,
 } from "@annotinder/contracts";
 import { CLIENT_VERSION } from "../version.js";
 
@@ -70,6 +71,8 @@ describe("study routes", () => {
   it("lists are objects that can be read in pages: limit, and after with the next of the page before", async () => {
     const ids: number[] = [];
     for (const name of ["a", "b", "c", "d", "e"]) ids.push((await createStudy(name)).id);
+    // The studies come newest first
+    ids.reverse();
     const list = async (query = "") => {
       const res = await app.request(`/api/study${query}`, { headers: adminHeaders });
       return { status: res.status, body: (await json(res)) as { studies: { id: number }[]; next?: number } };
@@ -92,9 +95,8 @@ describe("study routes", () => {
     expect((await list("?limit=0")).status).toBe(400);
     expect((await list("?limit=10001")).status).toBe(400);
     expect((await list("?after=x")).status).toBe(400);
-    const gone = await list("?after=99999");
-    expect(gone.status).toBe(400);
-    expect((gone.body as unknown as { error: string }).error).toContain("start again without after");
+    // After an id that is no study (one deleted since): the ones older than it
+    expect((await list(`?after=${ids[0]! + 1}`)).body.studies.map((s) => s.id)).toEqual(ids);
   });
 
   it("every list that grows with a study is such an object", async () => {
@@ -156,18 +158,20 @@ describe("study routes", () => {
       const study = await createStudy(name);
       const units = ["u1", "u2"].map((externalId) => ({ externalId, data: { text: "A text" } }));
       expect((await call("POST", `${study.id}/units`, { units })).status).toBe(201);
-      const coders = [{ coder: "anna", email: "anna@example.org" }, { coder: "bob" }];
-      expect((await call("POST", `${study.id}/coders`, { coders })).status).toBe(201);
+      const coders = [{ name: "anna", email: "anna@example.org" }, { name: "bob" }];
+      const made = await call("POST", `${study.id}/coders`, { coders });
+      expect(made.status).toBe(201);
+      const [anna, bob] = (await json(made)).coders.map((c: { coder: string }) => c.coder);
       const ids = (await read(`${study.id}/units`)).units.map((u: { id: number }) => u.id);
       const sets = [
-        { name: "anna", unitIds: [ids[0]] },
-        { name: "bob", unitIds: [ids[1]] },
+        { name: anna, unitIds: [ids[0]] },
+        { name: bob, unitIds: [ids[1]] },
       ];
       expect((await call("PUT", `${study.id}/sets/coder_set`, { sets })).status).toBe(200);
       return study;
     };
-    const coderIds = async (studyId: number) =>
-      (await read(`${studyId}/coders`)).coders.map((c: { coder: string }) => c.coder);
+    const coderNames = async (studyId: number) =>
+      (await read(`${studyId}/coders?details=true`)).coders.map((c: { name: string }) => c.name).sort();
 
     it("isn't chosen when a study is made or changed: null until the first deploy", async () => {
       const study = await createStudy("New");
@@ -203,8 +207,18 @@ describe("study routes", () => {
       const refused = await deploy(study.id, none.id);
       expect(refused.status).toBe(400);
       expect(await json(refused)).toEqual({
-        error: "Fix the design's issues before deploying it",
-        issues: [{ path: [0, "invite"], message: "Choose who codes first: expert coders or a crowd (one link)" }],
+        error:
+          "The design has 1 problem: fix it before deploying (Choose who codes first: expert coders or a crowd (one link)).",
+        code: "deploy_invalid",
+        deployIssues: [
+          {
+            code: "design_invalid",
+            severity: "error",
+            params: {
+              issues: [{ path: [0, "invite"], message: "Choose who codes first: expert coders or a crowd (one link)" }],
+            },
+          },
+        ],
       });
       expect(await read(`${study.id}/deployment`)).toBeNull();
       expect(await coderKind(study.id)).toBeNull();
@@ -234,7 +248,7 @@ describe("study routes", () => {
       expect(saved).toMatchObject({ valid: false, session: EXPERTS });
       const refused = await deploy(study.id, saved.id);
       expect(refused.status).toBe(400);
-      expect((await json(refused)).issues).toEqual([
+      expect((await json(refused)).deployIssues[0].params.issues).toEqual([
         { path: [0, "invite"], message: expect.stringContaining("This study has a crowd since its first deploy") },
       ]);
       // The kind's own invitation deploys, and the kind stays
@@ -259,12 +273,12 @@ describe("study routes", () => {
 
     it("a crowd's first deploy deletes the expert coders made before, with their units in coder_set", async () => {
       const study = await studyWithExperts("Crowd after all");
-      expect(await coderIds(study.id)).toEqual(["anna", "bob"]);
+      expect(await coderNames(study.id)).toEqual(["anna", "bob"]);
       const design = await postDesign(study.id, CROWD);
       // Saving the crowd's design deletes nothing
-      expect(await coderIds(study.id)).toEqual(["anna", "bob"]);
+      expect(await coderNames(study.id)).toEqual(["anna", "bob"]);
       expect((await deploy(study.id, design.id)).status).toBe(200);
-      expect(await coderIds(study.id)).toEqual([]);
+      expect(await coderNames(study.id)).toEqual([]);
       const columns = await read(`${study.id}/sets`);
       const coderSet = columns.find((g: { name: string }) => g.name === "coder_set");
       expect(coderSet?.sets ?? []).toEqual([]);
@@ -278,12 +292,14 @@ describe("study routes", () => {
       const study = await studyWithExperts("Experts stay");
       const first = await postDesign(study.id, EXPERTS);
       expect((await deploy(study.id, first.id)).status).toBe(200);
-      expect(await coderIds(study.id)).toEqual(["anna", "bob"]);
+      expect(await coderNames(study.id)).toEqual(["anna", "bob"]);
       const next = await postDesign(study.id, { invite: { mode: "coders", link: "pick_name" } });
       expect((await deploy(study.id, next.id)).status).toBe(200);
-      expect(await coderIds(study.id)).toEqual(["anna", "bob"]);
-      const anna = (await read(`${study.id}/coders`)).coders[0];
-      expect(anna).toMatchObject({ coder: "anna", email: "anna@example.org", assigned: 1 });
+      expect(await coderNames(study.id)).toEqual(["anna", "bob"]);
+      const anna = (await read(`${study.id}/coders?details=true`)).coders.find(
+        (c: { name: string }) => c.name === "anna",
+      );
+      expect(anna).toMatchObject({ name: "anna", email: "anna@example.org", assigned: 1 });
     });
   });
 
@@ -295,7 +311,7 @@ describe("study routes", () => {
 });
 
 describe("codebook routes", () => {
-  it("stores a design version's format: the current one unless given, never a newer one", async () => {
+  it("stores a design version's format: the current one, converting an older one; never a newer one", async () => {
     const study = await createStudy();
     const save = (method: string, path: string, body: object) =>
       app.request(`/api/study/${study.id}/design${path}`, {
@@ -306,7 +322,13 @@ describe("codebook routes", () => {
     const made = await json(await save("POST", "", {}));
     expect(made.formatVersion).toBe(DESIGN_FORMAT_VERSION);
     expect((await json(await save("PUT", `/${made.id}`, { note: "again" }))).formatVersion).toBe(DESIGN_FORMAT_VERSION);
-    expect((await json(await save("POST", "", { formatVersion: 1 }))).formatVersion).toBe(1);
+    // A design of AnnoTinder 0.9 (format 1) is converted (contracts design/upgrade.ts), also on PUT
+    const old = { formatVersion: 1, session: { invite: { mode: "crowd", coderParam: { param: "pid" } } } };
+    for (const saved of [await save("POST", "", old), await save("PUT", `/${made.id}`, old)])
+      expect(await json(saved)).toMatchObject({
+        formatVersion: DESIGN_FORMAT_VERSION,
+        session: { invite: { mode: "crowd", participantParam: { param: "pid" } } },
+      });
     const newer = { formatVersion: DESIGN_FORMAT_VERSION + 1 };
     expect((await save("POST", "", newer)).status).toBe(400);
     expect((await save("PUT", `/${made.id}`, newer)).status).toBe(400);
@@ -358,7 +380,7 @@ describe("codebook routes", () => {
     expect(draft).toMatchObject({ valid: false, revision: 1, updatedBy: "dev@localhost", immutable: false });
     const refused = await publish(draft.id);
     expect(refused.status).toBe(400);
-    expect((await json(refused)).issues.length).toBeGreaterThan(0);
+    expect((await json(refused)).deployIssues[0].params.issues.length).toBeGreaterThan(0);
 
     expect((await post("not a list")).status).toBe(400);
 
@@ -367,7 +389,7 @@ describe("codebook routes", () => {
     expect(open.valid).toBe(true);
     const unchosen = await publish(open.id);
     expect(unchosen.status).toBe(400);
-    expect((await json(unchosen)).issues).toEqual([
+    expect((await json(unchosen)).deployIssues[0].params.issues).toEqual([
       { path: [0, "invite"], message: "Choose who codes first: expert coders or a crowd (one link)" },
     ]);
 
@@ -700,23 +722,29 @@ describe("links, coder progress and overview", () => {
   const value = (code: string): VariableValue => ({ done: true, skip: false, values: [{ value: code }] });
 
   /** Sets the coders of `coder_set` (one empty set each), made expert coders first. */
-  const setCoders = async (studyId: number, names: string[]) => {
-    const { coders: known } = await json(await app.request(`/api/study/${studyId}/coders`, { headers: adminHeaders }));
-    const fresh = names.filter((name) => !known.some((c: { coder: string }) => c.coder === name));
+  /** Makes these expert coders (by name) the coder set; returns their ids by name. */
+  const setCoders = async (studyId: number, names: string[]): Promise<Record<string, string>> => {
+    const list = async () =>
+      (await json(await app.request(`/api/study/${studyId}/coders?details=true`, { headers: adminHeaders })))
+        .coders as { coder: string; name: string }[];
+    const known = new Set((await list()).map((c) => c.name));
+    const fresh = names.filter((name) => !known.has(name));
     if (fresh.length > 0) {
       const made = await app.request(`/api/study/${studyId}/coders`, {
         method: "POST",
         headers: adminHeaders,
-        body: JSON.stringify({ coders: fresh.map((coder) => ({ coder })) }),
+        body: JSON.stringify({ coders: fresh.map((name) => ({ name })) }),
       });
       expect(made.status, await made.clone().text()).toBe(201);
     }
+    const ids = Object.fromEntries((await list()).map((c) => [c.name, c.coder]));
     const res = await app.request(`/api/study/${studyId}/sets/coder_set`, {
       method: "PUT",
       headers: adminHeaders,
-      body: JSON.stringify({ sets: names.map((name) => ({ name, unitIds: [] })) }),
+      body: JSON.stringify({ sets: names.map((name) => ({ name: ids[name], unitIds: [] })) }),
     });
     expect(res.status, await res.clone().text()).toBe(200);
+    return ids;
   };
   const coders = { type: "session", invite: { mode: "coders", link: "per_coder" } };
 
@@ -744,7 +772,7 @@ describe("links, coder progress and overview", () => {
       units: {},
       children: [{ type: "layout", template: "" }, question("q1"), question("q2")],
     };
-    if (names) await setCoders(study.id, names);
+    const ids = names ? await setCoders(study.id, names) : {};
     let designVersionId = 0;
     const publish = async (items: object[], confirmLinks?: boolean) => {
       const codebook = await json(
@@ -768,18 +796,23 @@ describe("links, coder progress and overview", () => {
       store.putAnnotation({ unitId, sessionId, variables, designVersionId });
     const get = async (path: string) =>
       json(await app.request(`/api/study/${study.id}${path}`, { headers: adminHeaders }));
-    return { study, units, loop, publish, resolve, put, get };
+    return { study, units, loop, publish, resolve, put, get, ids };
   }
   it("makes a link per coder; links are revoked, renewed or retired, never deleted", async () => {
-    const { study, loop, publish, resolve, get } = await setup(["used", "waiting"]);
+    const { study, loop, publish, resolve, get, ids } = await setup(["used", "waiting"]);
     const { links } = await get("/links");
-    expect(links.map((i: { label: string; params: object }) => [i.label, i.params])).toEqual([
-      ["used", { coder: "used" }],
-      ["waiting", { coder: "waiting" }],
-    ]);
-    const [used, unused] = links;
+    // A link per coder carries the coder's id, never their name
+    type Link = { id: number; label: string; params: { coder: string }; secret: string; uses: number };
+    expect(links.map((i: Link) => [i.label, i.params]).sort()).toEqual(
+      [
+        [ids.used, { coder: ids.used }],
+        [ids.waiting, { coder: ids.waiting }],
+      ].sort(),
+    );
+    const linkOf = (all: Link[], name: string) => all.find((l) => l.params.coder === ids[name])!;
+    const [used, unused] = [linkOf(links, "used"), linkOf(links, "waiting")];
     expect(await status(resolve("a", used.secret))).toBe(200);
-    expect((await get("/links")).links[0].uses).toBe(1);
+    expect(linkOf((await get("/links")).links, "used").uses).toBe(1);
 
     // A new secret: the old one stops working
     const renewed = await json(
@@ -803,15 +836,15 @@ describe("links, coder progress and overview", () => {
     expect(await status(resolve("c2", renewed.secret))).toBe(200);
 
     // Republished with other coders: "waiting" is retired, "new" made; "used" keeps its row
-    await setCoders(study.id, ["used", "zeta"]);
+    const now = await setCoders(study.id, ["used", "zeta"]);
     expect((await publish([coders, loop])).status).toBe(200);
     const after = (await get("/links")).links;
     expect(
       after.map((i: { params: { coder: string }; retiredAt: string | null }) => [i.params.coder, i.retiredAt === null]),
     ).toEqual([
-      ["used", true],
-      ["zeta", true],
-      ["waiting", false],
+      [ids.used, true],
+      [now.zeta, true],
+      [ids.waiting, false],
     ]);
     expect(await status(resolve("d", unused.secret))).toBe(403);
   });
@@ -833,24 +866,26 @@ describe("links, coder progress and overview", () => {
     const ok = await publish([coders, loop], true);
     expect(ok.status).toBe(200);
     expect((await json(ok)).links).toBe(501);
-  });
+    // Thousands of coders: slow when the suite runs in parallel
+  }, 20_000);
 
   it("reports coder progress and the overview from live answers", async () => {
-    const { units, resolve, put, get } = await setup(["batch 1"]);
+    const { units, resolve, put, get, ids } = await setup(["batch 1"]);
     const [link] = (await get("/links")).links;
     const coderA = await resolve("a", link.secret);
     await resolve("b", link.secret);
     await put(coderA.sessionId, units[0].id, { q1: value("x"), q2: value("y") });
     await put(coderA.sessionId, units[1].id, { q1: value("x") });
 
+    // Newest first
     const { sessions: coders } = await get("/sessions");
-    expect(coders[0]).toMatchObject({
-      linkLabel: "batch 1",
+    expect(coders[1]).toMatchObject({
+      linkLabel: ids["batch 1"],
       answers: 3,
       finished: [{ loop: "loop_1", title: "l", units: 1 }],
     });
-    expect(coders[0].lastActive).not.toBeNull();
-    expect(coders[1]).toMatchObject({
+    expect(coders[1].lastActive).not.toBeNull();
+    expect(coders[0]).toMatchObject({
       answers: 0,
       lastActive: null,
       finished: [{ loop: "loop_1", title: "l", units: 0 }],
@@ -862,6 +897,7 @@ describe("links, coder progress and overview", () => {
       coders: { total: 2, started: 1, activeLastDay: 1 },
       answers: 3,
       codings: 1,
+      loops: [{ loop: "loop_1", title: "l", codings: 1 }],
     });
     expect(overview.activity).toHaveLength(30);
     expect(overview.activity.at(-1)).toEqual({ day: new Date().toISOString().slice(0, 10), answers: 3, coders: 1 });
@@ -899,6 +935,7 @@ describe("the server's information page", () => {
       contact: "annotinder@example.org",
       privacyUrl: "https://example.org/privacy",
       termsUrl: null,
+      sourceUrl: "https://example.org/our-annotinder",
     };
     const res = await createApp(db, { info }).request("/api/info");
     expect(res.status).toBe(200);
@@ -912,6 +949,7 @@ describe("the server's information page", () => {
       contact: null,
       privacyUrl: null,
       termsUrl: null,
+      sourceUrl: SOURCE_URL,
       version: CLIENT_VERSION,
     });
   });

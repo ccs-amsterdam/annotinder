@@ -2,6 +2,7 @@ import { useState } from "react";
 import { designItems, sessionItem } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
 import {
+  useCoderNames,
   useDesignVersionQuery,
   useDesignVersionsQuery,
   useDeploymentQuery,
@@ -32,6 +33,7 @@ interface StudyPreviewProps {
  */
 export function StudyPreview({ client, coderApiUrl = "" }: StudyPreviewProps) {
   const designVersionsQuery = useDesignVersionsQuery(client);
+  const names = useCoderNames(client);
   const deploymentQuery = useDeploymentQuery(client);
   const unitsQuery = useUnitsQuery(client);
   const [view, setView] = useState(INITIAL_VIEW);
@@ -70,6 +72,7 @@ export function StudyPreview({ client, coderApiUrl = "" }: StudyPreviewProps) {
         <PreviewAs
           session={latestVersion ? sessionItem(designItems(latestVersion)) : null}
           groups={groups}
+          coderLabel={names.label}
           value={session.as}
           onChange={session.previewAs}
         />

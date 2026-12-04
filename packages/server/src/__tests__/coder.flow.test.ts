@@ -215,7 +215,7 @@ describe("sessions", () => {
     expect(b.sessionId).toBe(a.sessionId);
     expect(bare.sessionId).toBe(a.sessionId);
 
-    await redeploy({}, [crowd(undefined, { coderParam: { param: "participant" } })]);
+    await redeploy({}, [crowd(undefined, { participantParam: { param: "participant" } })]);
     const panel = "demo-secret";
     const p1 = (await (
       await send("shared", "/session", {}, { "x-link-secret": panel, "x-url-params": "participant=P1" })
@@ -248,7 +248,7 @@ describe("URL parameters", () => {
   it("start only with them (fitting their values), and keep them as $session values", async () => {
     await redeploy({}, [
       sessionItem({
-        invite: { mode: "crowd", coderParam: { param: "PROLIFIC_PID", pattern: "[0-9a-f]{4}" } },
+        invite: { mode: "crowd", participantParam: { param: "PROLIFIC_PID", pattern: "[0-9a-f]{4}" } },
         urlParams: [
           { name: "study", param: "STUDY_ID" },
           { name: "src", values: [{ value: "panel" }, { value: "mail" }] },
@@ -278,19 +278,28 @@ describe("URL parameters", () => {
     const okRes = await start("u4", "PROLIFIC_PID=ab12&STUDY_ID=s1&src=mail&source=newsletter&other=x");
     const ok = (await okRes.json()) as SessionResponse;
     expect(okRes.status, JSON.stringify(ok)).toBe(200);
-    expect(ok.session).toEqual({ coder: "ab12", study: "s1", src: "mail", wave: "1", source: "newsletter" });
+    expect(ok.session).toEqual({
+      coder: expect.stringMatching(/^[2-9a-z]{8}$/),
+      participant_id: "ab12",
+      pseudonym: expect.any(String),
+      study: "s1",
+      src: "mail",
+      wave: "1",
+      source: "newsletter",
+    });
     // The same link again (the client sends the page's parameters with every request): the same session
     const again = (await (await start("u4", "PROLIFIC_PID=ab12&STUDY_ID=s1&src=mail")).json()) as SessionResponse;
     expect(again.sessionId).toBe(ok.sessionId);
-    // Kept without the other parameters, also after a restart (the coder id is part of the device's session key)
+    // Kept without the other parameters, also after a restart (the participant id is part of the device's session key)
     useServer(restart());
     expect(
       ((await (await send("u4", "/session", {}, { "x-url-params": "PROLIFIC_PID=ab12" })).json()) as SessionResponse)
         .session,
     ).toEqual(ok.session);
+    // The researchers' list has what is stored: who the coder is only by id
     const coders = (await listOf("sessions")) as CoderProgress[];
-    expect(coders.find((c) => c.coder === "ab12")?.session, JSON.stringify(coders)).toEqual({
-      coder: "ab12",
+    expect(coders.find((c) => c.coder === ok.session.coder)?.session, JSON.stringify(coders)).toEqual({
+      coder: ok.session.coder,
       study: "s1",
       src: "mail",
       wave: "1",
@@ -317,17 +326,22 @@ describe("the coder's display", () => {
   });
 });
 
-describe("the coder's id from the URL", () => {
-  it("is $session.coder; optional: a link without it starts without one", async () => {
-    await redeploy({}, [crowd(undefined, { coderParam: { param: "PID", optional: true } })]);
+describe("the participant id from the URL", () => {
+  it("is $session.participant_id of a coder with a random id; optional: a link without it starts without one", async () => {
+    await redeploy({}, [crowd(undefined, { participantParam: { param: "PID", optional: true } })]);
     const start = (device: string, params: string) =>
       send(device, "/session", {}, { "x-link-secret": "demo-secret", "x-url-params": params });
-    expect(((await (await start("o1", "PID=abc")).json()) as SessionResponse).session).toEqual({ coder: "abc" });
+    const coder = expect.stringMatching(/^[2-9a-z]{8}$/);
+    expect(((await (await start("o1", "PID=abc")).json()) as SessionResponse).session).toEqual({
+      coder,
+      participant_id: "abc",
+      pseudonym: expect.any(String),
+    });
     const without = await start("o2", "");
     expect(without.status).toBe(200);
-    expect(((await without.json()) as SessionResponse).session).toEqual({});
+    expect(((await without.json()) as SessionResponse).session).toEqual({ coder, pseudonym: expect.any(String) });
     // Required (the default): refused without it
-    await redeploy({}, [crowd(undefined, { coderParam: { param: "PID" } })]);
+    await redeploy({}, [crowd(undefined, { participantParam: { param: "PID" } })]);
     expect(await (await start("o3", "")).json()).toMatchObject({ code: "url_param_missing" });
   });
 });
@@ -461,7 +475,7 @@ describe("names that every object has (constructor, toString)", () => {
   it("as URL parameters are missing until the link carries them", async () => {
     await redeploy({}, [
       sessionItem({
-        invite: { mode: "crowd", coderParam: { param: "constructor" } },
+        invite: { mode: "crowd", participantParam: { param: "constructor" } },
         urlParams: [{ name: "wave", param: "__proto__" }],
       }),
     ]);
@@ -470,7 +484,7 @@ describe("names that every object has (constructor, toString)", () => {
     expect(await without.json()).toMatchObject({ code: "url_param_missing" });
     const res = await start("n2", "constructor=ab12&__proto__=2");
     expect(res.status).toBe(200);
-    expect(((await res.json()) as SessionResponse).session).toEqual({ coder: "ab12", wave: "2" });
+    expect(((await res.json()) as SessionResponse).session).toMatchObject({ participant_id: "ab12", wave: "2" });
   });
 
   it("as a question: a unit isn't finished without its answer", async () => {
@@ -524,7 +538,7 @@ describe("names that every object has (constructor, toString)", () => {
   it("as a deployment setting of an end item: still warned about while it has no URL", async () => {
     const end = { type: "end", name: "done", outcome: "complete", redirectSetting: "toString" };
     const deployed = await redeploy({}, [end]);
-    expect(deployed.warnings?.join(" ")).toContain("'toString'");
+    expect(deployed.warnings).toContainEqual(expect.objectContaining({ params: { setting: "toString" } }));
   });
 });
 
@@ -771,7 +785,10 @@ describe("unit fields in the design", () => {
       body: JSON.stringify({ designVersionId: id }),
     });
     expect(deploy.status).toBe(400);
-    expect(await deploy.json()).toMatchObject({ code: "undeclared_fields" });
+    expect(await deploy.json()).toMatchObject({
+      code: "deploy_invalid",
+      deployIssues: [expect.objectContaining({ code: "undeclared_fields" })],
+    });
 
     // Declared on the Units page (PUT /units/fields): then it deploys. Removing an unused field drops it from the draft units.
     const putFields = (fields: object[]) =>

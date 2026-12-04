@@ -9,7 +9,26 @@ import { AnswerTimingSchema, VariableValueSchema } from "./variableValue.js";
 // coders (`GET /study/:studyId/coders`, `variables`).
 
 /** Query of `GET /study/:studyId/annotations`. */
-export const AnnotationsQuerySchema = z.object({
+/** At most this many values in a filter of a list (`?units=`, `?unitVersions=`), so the address stays short enough. */
+export const MAX_FILTER_VALUES = 200;
+
+/** A query parameter that may be given more than once (`?units=a&units=b`): its values as a list. */
+const queryList = <T extends z.ZodType>(item: T) =>
+  z.preprocess((v) => (Array.isArray(v) ? v : [v]), z.array(item).min(1).max(MAX_FILTER_VALUES)).optional();
+
+/**
+ * Filters for the routes that list units, their versions or the answers on
+ * them: by the researcher's unit ids (`units`), by unit version ids
+ * (`unitVersions`, as answers give them). Each repeated per value; both
+ * given, a row must match both. Unknown ids match nothing.
+ */
+export const UnitFiltersSchema = z.object({
+  units: queryList(z.string().min(1)),
+  unitVersions: queryList(z.coerce.number().int().positive()),
+});
+export type UnitFilters = z.input<typeof UnitFiltersSchema>;
+
+export const AnnotationsQuerySchema = UnitFiltersSchema.extend({
   /** `next` of the previous page; omit for the first page. */
   after: z.coerce.number().int().nonnegative().optional(),
   /** Rows per page (default 1000, at most 10000). */
@@ -78,7 +97,7 @@ export const UnitVersionSchema = z.object({
 export type UnitVersion = z.infer<typeof UnitVersionSchema>;
 
 /** Query of `GET /study/:studyId/unit-versions`: pages, like annotations. */
-export const UnitVersionsQuerySchema = z.object({
+export const UnitVersionsQuerySchema = UnitFiltersSchema.extend({
   after: z.coerce.number().int().nonnegative().optional(),
   limit: z.coerce.number().int().min(1).max(10000).default(1000),
 });

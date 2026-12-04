@@ -1,19 +1,43 @@
-import { and, asc, count, desc, eq, exists, gt, inArray, isNotNull, isNull, lt, ne, not, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  getTableColumns,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  ne,
+  not,
+  or,
+  sql,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type {
   AccountDeletion,
   AccountRole,
   ApiKeyCreated,
+  ApiKeyListed,
   ApiKeyResponse,
+  ApiScope,
+  KeyAudience,
   Limits,
+  StudyKey,
   ServerSettings,
 } from "@annotinder/contracts";
+import { API_SCOPES, StudyKeySchema } from "@annotinder/contracts";
 import type { Db } from "../db/index.js";
 import {
   apiKeys,
   domainPlans,
   identities,
+  oauthClients,
   plans,
+  researcherRequests,
   roles,
   serverSettings,
   sessions,
@@ -21,9 +45,11 @@ import {
   units,
   users,
 } from "../db/schema/index.js";
-import { accountRole } from "../db/sql.js";
+import { accountRole, studyRole } from "../db/sql.js";
 import { randomToken, sha256Hex } from "./crypto.js";
 import { HttpError } from "./http.js";
+import { keyLastAddresses, keyUsageDays, type KeyUsage } from "./keyUsage.js";
+import { endedSession, type EndedSession } from "./sessions.js";
 
 // Users, their identities and roles, limits, and API keys (contracts
 // account.ts, docs/accounts.md). A user is who logs in with an identity (the
@@ -35,24 +61,34 @@ import { HttpError } from "./http.js";
 export interface User {
   id: number;
   email: string;
+  /** Their name at the provider, for display only; null: none (show the email address). */
+  name: string | null;
   role: AccountRole;
 }
 
 const KEY_PREFIX = "atk_";
 
-function toApiKeyResponse(row: typeof apiKeys.$inferSelect): ApiKeyResponse {
+/** A key's row with the name of the assistant it was made for. */
+type ApiKeyRow = typeof apiKeys.$inferSelect & { client: string | null };
+
+function toApiKeyResponse(row: ApiKeyRow): ApiKeyResponse {
   return {
     id: row.id,
     label: row.label,
     prefix: row.prefix,
+    scopes: row.scopes,
+    studies: row.studyIds,
+    expiresAt: row.expiresAt,
+    audience: row.audience,
+    client: row.client,
     created: row.created,
     lastUsed: row.lastUsed,
     revokedAt: row.revokedAt,
   };
 }
 
-/** A user's id, email and account role, to select. */
-const userFields = { id: users.id, email: users.email, role: accountRole(users.id) };
+/** A user's id, email, name and account role, to select. */
+const userFields = { id: users.id, email: users.email, name: users.name, role: accountRole(users.id) };
 
 /** Registered users first, then the most recently active. */
 const mostRecentlyActive = [sql`${users.lastLoginAt} DESC NULLS LAST`, desc(users.id)];
@@ -121,13 +157,13 @@ export async function userForEmail(db: Db, email: string): Promise<{ id: number;
   return { id: made!.id, registered: false };
 }
 
-/** The conflict target of a user's server role (the partial unique index roles_user_server). */
-const userServerRole = {
-  target: roles.userId,
-  targetWhere: and(isNull(roles.studyId), isNotNull(roles.userId), isNull(roles.emailDomain)),
-};
+/** The conflict target of any role: the constraint roles_one_per_target. */
+export const roleTarget = [roles.studyId, roles.userId, roles.emailDomain];
 
-/** Gives a user an account role on the server (`user`: none of their own); `granted_at` stays for an unchanged role. */
+/**
+ * Gives a user an account role on the server (`user`: none of their own); `granted_at` stays for an
+ * unchanged role. A role above `user` answers their open request to become a researcher, if any.
+ */
 export async function setServerRole(
   db: Db,
   userId: number,
@@ -142,22 +178,32 @@ export async function setServerRole(
     .insert(roles)
     .values({ role, userId, grantedBy })
     .onConflictDoUpdate({
-      ...userServerRole,
+      target: roleTarget,
       set: {
         role: sql`excluded.role`,
         grantedBy: sql`excluded.granted_by`,
         grantedAt: sql`CASE WHEN ${roles.role} = excluded.role THEN ${roles.grantedAt} ELSE now() END`,
       },
     });
+  await db
+    .update(researcherRequests)
+    .set({ decidedAt: sql`now()`, decidedBy: grantedBy, approved: true })
+    .where(and(eq(researcherRequests.userId, userId), isNull(researcherRequests.decidedAt)));
 }
 
-/** A login, as the provider says (oidc.ts). */
-export interface LoginIdentity {
-  iss: string;
-  sub: string;
+/** Who someone is, as the provider says (oidc.ts). */
+export interface Profile {
   email: string;
   /** The provider confirmed the address (`email_verified: true`). */
   emailVerified: boolean;
+  /** For display only. */
+  name: string | null;
+}
+
+/** A login, as the provider says (oidc.ts). */
+export interface LoginIdentity extends Profile {
+  iss: string;
+  sub: string;
   mfa: boolean;
 }
 
@@ -192,6 +238,7 @@ export async function loginUser(db: Db, login: LoginIdentity, admins: readonly s
       .set({
         email,
         emailVerified: login.emailVerified,
+        name: login.name,
         hasMfa: login.mfa,
         registeredAt: sql`COALESCE(${users.registeredAt}, now())`,
         reactivatedAt: sql`CASE WHEN ${users.lastLoginAt} < now() - interval '1 year' THEN now() ELSE ${users.reactivatedAt} END`,
@@ -205,6 +252,35 @@ export async function loginUser(db: Db, login: LoginIdentity, admins: readonly s
     // An address the provider didn't confirm names no admin, whatever AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION lets log in
     if (login.emailVerified && admins.includes(email)) await setServerRole(tx, userId, "admin", "ANNOTINDER_ADMINS");
     return (await userById(tx, userId))!;
+  });
+}
+
+/**
+ * What the session check heard from the provider (shared/sessionTokens.ts):
+ * the user's current email address, whether it confirmed it, and their
+ * name. A new address replaces the stored one and claims its shadow user
+ * as at a login only when it may (`claim`: confirmed, or
+ * `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION`); an unconfirmed new address
+ * leaves the stored one and its confirmation as they were. The stored
+ * address the provider no longer confirms doesn't end the session; it
+ * stops roles that need a verified address, and the next login.
+ */
+export async function updateProfile(
+  db: Db,
+  userId: number,
+  profile: Profile,
+  { claim }: { claim: boolean },
+): Promise<void> {
+  const email = profile.email.trim().toLowerCase();
+  await db.transaction(async (tx) => {
+    if (claim) await claimShadowUser(tx, userId, email);
+    const address = claim
+      ? { email, emailVerified: profile.emailVerified }
+      : { emailVerified: sql<boolean>`${users.emailVerified} AND ${users.email} <> ${email}` };
+    await tx
+      .update(users)
+      .set({ ...address, name: profile.name })
+      .where(eq(users.id, userId));
   });
 }
 
@@ -292,23 +368,109 @@ export async function resetIdentities(db: Db): Promise<{ users: number; unclaima
 }
 
 /**
- * A new key for a user: returned this once, stored as a hash. Made only in
- * a web session with a recent second factor (or by the server's operator),
+ * A new key for a user (all scopes unless given; an MCP key never has
+ * `coders:details`), for the researcher API unless `audience` says the MCP
+ * endpoint: returned this once, stored as a hash. Made only in a web session
+ * with a recent second factor, through OAuth, or by the server's operator,
  * and never allowed sensitive actions (researcher/auth.ts).
  */
-export async function createApiKey(db: Db, userId: number, label: string): Promise<ApiKeyCreated> {
-  const key = KEY_PREFIX + randomToken();
+export async function createApiKey(
+  db: Db,
+  userId: number,
+  key: {
+    label: string;
+    scopes?: ApiScope[];
+    audience?: KeyAudience;
+    expiresAt?: Date | null;
+    clientId?: string | null;
+    studies?: number[] | null;
+  },
+): Promise<ApiKeyCreated> {
+  const secret = KEY_PREFIX + randomToken();
+  const audience = key.audience ?? "api";
+  const scopes = key.scopes ?? [...API_SCOPES];
   const [row] = await db
     .insert(apiKeys)
-    .values({ userId, label, keyHash: sha256Hex(key), prefix: key.slice(0, KEY_PREFIX.length + 6) })
+    .values({
+      userId,
+      label: key.label,
+      keyHash: sha256Hex(secret),
+      prefix: secret.slice(0, KEY_PREFIX.length + 6),
+      scopes: audience === "mcp" ? scopes.filter((s) => s !== "coders:details") : scopes,
+      audience,
+      expiresAt: key.expiresAt ?? null,
+      clientId: key.clientId ?? null,
+      studyIds: keyStudies(key.studies),
+    })
     .returning();
-  return { ...toApiKeyResponse(row!), key };
+  const client = key.clientId ? await clientName(db, key.clientId) : null;
+  return { ...toApiKeyResponse({ ...row!, client }), key: secret };
 }
 
-export async function listApiKeys(db: Db, userId: number): Promise<ApiKeyResponse[]> {
-  return (await db.select().from(apiKeys).where(eq(apiKeys.userId, userId)).orderBy(asc(apiKeys.id))).map(
-    toApiKeyResponse,
-  );
+const clientName = async (db: Db, clientId: string) =>
+  (await db.select({ name: oauthClients.name }).from(oauthClients).where(eq(oauthClients.clientId, clientId)))[0]
+    ?.name ?? null;
+
+/** A key's columns with its assistant's name (left join on `oauth_clients`). */
+const apiKeyFields = { ...getTableColumns(apiKeys), client: oauthClients.name };
+
+/**
+ * The user's keys, with their activity per day and the address each last
+ * came from (shared/keyUsage.ts; `pending`: what is still counted in memory,
+ * written first).
+ */
+export async function listApiKeys(db: Db, userId: number, pending?: KeyUsage): Promise<ApiKeyListed[]> {
+  const rows = await db
+    .select(apiKeyFields)
+    .from(apiKeys)
+    .leftJoin(oauthClients, eq(oauthClients.clientId, apiKeys.clientId))
+    .where(eq(apiKeys.userId, userId))
+    .orderBy(asc(apiKeys.id));
+  const ids = rows.map((row) => row.id);
+  await pending?.flush(ids);
+  const [usage, addresses] = await Promise.all([keyUsageDays(db, ids), keyLastAddresses(db, ids)]);
+  return rows.map((row) => ({
+    ...toApiKeyResponse(row),
+    usage: usage.get(row.id)!,
+    lastAddress: addresses.get(row.id) ?? null,
+  }));
+}
+
+/** A key that works: not revoked, not expired. */
+const activeKey = and(isNull(apiKeys.revokedAt), or(isNull(apiKeys.expiresAt), gt(apiKeys.expiresAt, sql`now()`)));
+
+/** The studies a key may reach, as stored: none chosen (or none left) is every study. */
+const keyStudies = (studies: number[] | null | undefined) => (studies?.length ? [...new Set(studies)] : null);
+
+/**
+ * The active keys that reach a study: of users with a role in it, and not
+ * limited to other studies. With their activity per day (`pending`: what
+ * is still counted in memory, written first), not their addresses (those
+ * are their owners').
+ */
+export async function studyApiKeys(db: Db, studyId: number, pending?: KeyUsage): Promise<StudyKey[]> {
+  const rows = await db
+    .select({ ...apiKeyFields, email: users.email })
+    .from(apiKeys)
+    .innerJoin(users, eq(users.id, apiKeys.userId))
+    .leftJoin(oauthClients, eq(oauthClients.clientId, apiKeys.clientId))
+    .where(
+      and(
+        activeKey,
+        isNotNull(studyRole(studyId, apiKeys.userId)),
+        or(isNull(apiKeys.studyIds), sql`${studyId} = ANY(${apiKeys.studyIds})`),
+      ),
+    )
+    .orderBy(asc(users.email), asc(apiKeys.id));
+  const ids = rows.map((row) => row.id);
+  await pending?.flush(ids);
+  const usage = await keyUsageDays(db, ids);
+  // Active keys only: no `revokedAt`
+  return rows.map(({ email, ...row }) => ({
+    ...StudyKeySchema.omit({ email: true, usage: true }).parse(toApiKeyResponse(row)),
+    email,
+    usage: usage.get(row.id)!,
+  }));
 }
 
 /** Revokes one of the user's keys; null if they have no such key. */
@@ -318,26 +480,110 @@ export async function revokeApiKey(db: Db, userId: number, id: number): Promise<
     .set({ revokedAt: sql`COALESCE(${apiKeys.revokedAt}, now())` })
     .where(and(eq(apiKeys.userId, userId), eq(apiKeys.id, id)))
     .returning();
-  return row ? toApiKeyResponse(row) : null;
+  return row ? toApiKeyResponse({ ...row, client: row.clientId ? await clientName(db, row.clientId) : null }) : null;
 }
 
-/** The user an API key belongs to, if the key is valid (and not revoked) and the user isn't blocked. Records its use. */
-export async function userForKey(db: Db, key: string): Promise<User | null> {
+/** One of the user's keys, whether it still works, and whether it was made through OAuth; null if they have no such key. */
+export async function apiKeyOf(
+  db: Db,
+  userId: number,
+  id: number,
+): Promise<{ key: ApiKeyResponse; active: boolean; oauth: boolean } | null> {
+  const [row] = await db
+    .select({ ...apiKeyFields, active: sql<boolean>`${activeKey}` })
+    .from(apiKeys)
+    .leftJoin(oauthClients, eq(oauthClients.clientId, apiKeys.clientId))
+    .where(and(eq(apiKeys.userId, userId), eq(apiKeys.id, id)));
+  return row ? { key: toApiKeyResponse(row), active: row.active, oauth: row.clientId !== null } : null;
+}
+
+/** A key's scopes and studies after an edit (contracts `ApiKeyEdit`), and whether that gives it more. */
+export function editedKey(
+  key: Pick<ApiKeyResponse, "scopes" | "studies">,
+  edit: { scopes?: ApiScope[]; studies?: number[] | null },
+): { scopes: ApiScope[]; studies: number[] | null; widens: boolean } {
+  const scopes = edit.scopes ? API_SCOPES.filter((s) => edit.scopes!.includes(s)) : key.scopes;
+  const studies = edit.studies === undefined ? key.studies : keyStudies(edit.studies);
+  const moreStudies = key.studies !== null && (studies === null || studies.some((id) => !key.studies!.includes(id)));
+  return { scopes, studies, widens: moreStudies || scopes.some((s) => !key.scopes.includes(s)) };
+}
+
+/** Sets a key's scopes and studies. */
+export async function updateApiKey(
+  db: Db,
+  id: number,
+  change: { scopes: ApiScope[]; studies: number[] | null },
+): Promise<ApiKeyResponse> {
+  await db.update(apiKeys).set({ scopes: change.scopes, studyIds: change.studies }).where(eq(apiKeys.id, id));
+  const [row] = await db
+    .select(apiKeyFields)
+    .from(apiKeys)
+    .leftJoin(oauthClients, eq(oauthClients.clientId, apiKeys.clientId))
+    .where(eq(apiKeys.id, id));
+  return toApiKeyResponse(row!);
+}
+
+/**
+ * Of these study ids, those the user can't limit a key to: studies that
+ * don't exist or they have no role in (`anyStudy`: development headers,
+ * every study).
+ */
+export async function studiesOutOfReach(
+  db: Db,
+  userId: number,
+  ids: number[],
+  { anyStudy = false } = {},
+): Promise<number[]> {
+  if (ids.length === 0) return [];
+  const reached = await db
+    .select({ id: studies.id })
+    .from(studies)
+    .where(and(inArray(studies.id, ids), anyStudy ? undefined : isNotNull(studyRole(studies.id, userId))));
+  return ids.filter((id) => !reached.some((r) => r.id === id));
+}
+
+/** Who uses a key: its user, what the key allows and where, and the application it was made for. */
+export interface KeyUser extends User {
+  keyId: number;
+  scopes: ApiScope[];
+  /** The studies it may reach; null: every study the user has a role in. */
+  studies: number[] | null;
+  /** Where it works: the researcher API, or only the MCP endpoint. */
+  audience: KeyAudience;
+  /** The application it was made for through OAuth. */
+  client: string | null;
+}
+
+/**
+ * The user an API key belongs to, if the key is valid (not revoked or
+ * expired) and the user isn't blocked. Its use is the caller's to count
+ * (`KeyUsage`, shared/keyUsage.ts).
+ */
+export async function userForKey(db: Db, key: string): Promise<KeyUser | null> {
   if (!key.startsWith(KEY_PREFIX)) return null;
   const [row] = await db
+    .select({
+      ...userFields,
+      keyId: apiKeys.id,
+      scopes: apiKeys.scopes,
+      studies: apiKeys.studyIds,
+      audience: apiKeys.audience,
+      clientId: apiKeys.clientId,
+    })
+    .from(apiKeys)
+    .innerJoin(users, eq(users.id, apiKeys.userId))
+    .where(and(eq(apiKeys.keyHash, sha256Hex(key)), activeKey, isNull(users.blockedAt)));
+  if (!row) return null;
+  const { clientId, ...user } = row;
+  return { ...user, client: clientId ? await clientName(db, clientId) : null };
+}
+
+/** Revokes a key whatever its user (a reused OAuth code, oauth.ts). */
+export async function revokeApiKeyById(db: Db, id: number): Promise<void> {
+  await db
     .update(apiKeys)
-    .set({ lastUsed: sql`now()` })
-    .from(users)
-    .where(
-      and(
-        eq(apiKeys.keyHash, sha256Hex(key)),
-        isNull(apiKeys.revokedAt),
-        eq(users.id, apiKeys.userId),
-        isNull(users.blockedAt),
-      ),
-    )
-    .returning(userFields);
-  return row ?? null;
+    .set({ revokedAt: sql`COALESCE(${apiKeys.revokedAt}, now())` })
+    .where(eq(apiKeys.id, id));
 }
 
 // ---- deleting an account -----------------------------------------------------
@@ -402,13 +648,14 @@ export async function accountDeletion(db: Db, userId: number): Promise<AccountDe
  * the user with their logins, sessions, roles, API keys and security log,
  * and the studies only they have a role in, with all their data. Refused
  * (409) while `accountDeletion` says something keeps the account. Returns
- * what went; the caller drops the deleted studies' runtimes.
+ * what went; the caller drops the deleted studies' runtimes and revokes the
+ * ended sessions' tokens.
  */
 export async function deleteAccount(
   db: Db,
   userId: number,
   confirm: string,
-): Promise<{ email: string; studies: { id: number; name: string }[] }> {
+): Promise<{ email: string; studies: { id: number; name: string }[]; sessions: EndedSession[] }> {
   return db.transaction(async (tx) => {
     const deletion = await accountDeletion(tx, userId);
     if (!deletion) throw new HttpError(404, "User not found");
@@ -426,8 +673,9 @@ export async function deleteAccount(
       throw new HttpError(409, "This is the server's only admin: make another user admin first", "last_admin");
     const studyIds = deletion.studies.map((study) => study.id);
     if (studyIds.length > 0) await tx.delete(studies).where(inArray(studies.id, studyIds));
+    const ended = await tx.delete(sessions).where(eq(sessions.userId, userId)).returning(endedSession);
     await tx.delete(users).where(eq(users.id, userId));
-    return { email: deletion.email, studies: deletion.studies };
+    return { email: deletion.email, studies: deletion.studies, sessions: ended };
   });
 }
 

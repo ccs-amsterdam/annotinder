@@ -7,6 +7,7 @@ import { StringDecoder } from "node:string_decoder";
 import { createGunzip, createGzip } from "node:zlib";
 import { PGlite } from "@electric-sql/pglite";
 import {
+  AI_DEFAULT_POLICY,
   DesignWriteSchema,
   loginRequired,
   STUDY_EXPORT_FORMAT_VERSION,
@@ -35,6 +36,8 @@ import {
   links,
   roles,
   studies,
+  studyAiConsents,
+  studyChanges,
   transfers,
   unitCodings,
   unitDraft,
@@ -78,6 +81,7 @@ const EXPORTED: { table: PgTable; coders?: true }[] = [
   { table: designVersions },
   { table: deployments },
   { table: deploymentVersions },
+  { table: studyChanges },
   { table: links },
   { table: unitFieldNames },
   { table: unitValues },
@@ -102,13 +106,20 @@ const EXPORTED: { table: PgTable; coders?: true }[] = [
  * `deployments.codings_basis` cleared). A test checks every table that
  * refers to a study is in one of these lists.
  */
-export const NOT_EXPORTED: readonly PgTable[] = [roles, unitLeases, transfers, unitCodings];
+export const NOT_EXPORTED: readonly PgTable[] = [roles, unitLeases, transfers, unitCodings, studyAiConsents];
 export const EXPORTED_TABLES: readonly PgTable[] = EXPORTED.map((e) => e.table);
 
 /** A row as the database gives it (`to_jsonb`): column -> value. */
 type Row = Record<string, unknown>;
 /** Rows per table name. */
 type Rows = Map<string, Row[]>;
+
+/**
+ * A study's AI policy, back to a new study's: the settings with a consent were
+ * given by a user of the server it came from (docs/security.md "Keys"), whose
+ * consents (`study_ai_consents`) stay behind.
+ */
+const NO_AI_CONSENT = { ai_level: AI_DEFAULT_POLICY.level, ai_data: AI_DEFAULT_POLICY.data };
 
 /** How many rows the export reads from the database at a time. */
 const EXPORT_PAGE_ROWS = 2000;
@@ -282,16 +293,20 @@ export async function exportStudy(
         study: { name: study!.name },
         tables,
       };
-      // A coder's email address goes along only where coders sign in with it (the deployed design requires it)
-      const withEmail = loginRequired(await deployedSession(tx, studyId));
+      // The addresses coders signed in with for themselves go along only where the deployed design requires it
+      const signInRequired = loginRequired(await deployedSession(tx, studyId));
       const file = gzippedLines();
       await file.write(JSON.stringify(manifest));
       for (const { table } of EXPORTED) {
         for await (const page of pagesOf(tx, table, studyId, pageRows)) {
           for (const row of page) {
-            // The owner is this server's user: the importer becomes the owner
-            if (table === studies) row.owner_id = null;
-            if ((table === coderSessions || table === coders) && !withEmail) row.email = null;
+            // The owner is this server's user: the importer becomes the owner. So is who allowed
+            // AI more than designing: an import starts with a new study's AI policy (API keys' scopes go along)
+            if (table === studies) Object.assign(row, { owner_id: null, ...NO_AI_CONSENT });
+            if (!signInRequired && table === coderSessions) row.email = null;
+            // Who deployed or changed what: this server's users and keys (how stays)
+            if (table === deploymentVersions) row.deployed_by = row.api_key_id = null;
+            if (table === studyChanges) row.user_id = row.api_key_id = null;
             await file.write(JSON.stringify({ table: nameOf(table), row }));
           }
         }
@@ -461,6 +476,8 @@ export interface ImportOptions {
   name?: string;
   /** With coders and their answers (default yes). */
   coders?: boolean;
+  /** The deployment comes paused, whatever the export says (the importer may not deploy). */
+  paused?: boolean;
 }
 
 /**
@@ -680,13 +697,15 @@ function transform(
         public_id: newPublicId(),
         name: options.name ?? r.name,
         suspended_at: null,
+        // Given by a user of the server it came from
+        ...NO_AI_CONSENT,
       };
     case "links":
       // Links are this server's: new secrets (and no coders yet, without them)
       return { ...r, secret: randomBytes(16).toString("hex"), ...(withCoders ? {} : { uses: 0 }) };
     case "deployments":
       // The codings are derived from the answers again
-      return { ...r, codings_basis: null };
+      return { ...r, codings_basis: null, ...(options.paused ? { active: false } : {}) };
     case "session_devices":
       // A device's key is a hash of its cookie: the browsers are on the old server
       return { ...r, key_hash: sha256Hex(randomToken()) };

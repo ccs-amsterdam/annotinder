@@ -1,9 +1,10 @@
-import type {
-  DesignVersion,
-  DesignVersionMeta,
-  SetGroupResponse,
-  StudyResponse,
-  UnitPage,
+import {
+  DESIGN_FORMAT_VERSION,
+  type DesignVersion,
+  type DesignVersionMeta,
+  type SetGroupResponse,
+  type StudyResponse,
+  type UnitPage,
 } from "@annotinder/contracts";
 import { expect, test } from "./fixtures";
 import { answers, api, coders, fromExample, list } from "./helpers";
@@ -37,7 +38,7 @@ test("a design file makes a study with that design and no units; other files are
   const design = await api<DesignVersion>(request, "GET", `/study/${study.id}/design/${versions.at(-1)!.id}`);
   const file = {
     format: "annotinder-design",
-    formatVersion: 1,
+    formatVersion: DESIGN_FORMAT_VERSION,
     client: { release: "0.1.0", commit: "unknown" },
     exportedAt: new Date().toISOString(),
     name: "Swiping",

@@ -8,7 +8,13 @@ import {
   type TopLevelItem,
 } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
-import { useDesignVersionQuery, useDeploymentQuery, useLinksQuery, useStudyQuery } from "../../admin/queries";
+import {
+  useCoderNames,
+  useDesignVersionQuery,
+  useDeploymentQuery,
+  useLinksQuery,
+  useStudyQuery,
+} from "../../admin/queries";
 import { HelpButton } from "../../help/HelpButton";
 import { InfoTip } from "@/components/ui/info-tip";
 import { codeLinkUrl } from "../../session/coderSession";
@@ -21,8 +27,9 @@ interface LinksPanelProps {
 
 /**
  * The Links page (docs/architecture.md §7): the links deploying made from
- * the design's who codes, one or one per coder. Here their access
- * settings (label, coder id, max uses), and revoking or renewing a link.
+ * the design's who codes, one or one per coder (by the coder's id, shown
+ * with their name). Here their access settings (label, max uses), and
+ * revoking or renewing a link.
  * Links the design no longer makes are retired, never deleted: coders and
  * their answers refer to the link they came from.
  */
@@ -39,8 +46,8 @@ export function LinksPanel({ client }: LinksPanelProps) {
 
   // The URL parameters a link takes, with placeholders the panel (or the researcher) fills in.
   const urlParams = [
-    ...(invite?.mode === "crowd" && invite.coderParam && !invite.coderParam.optional
-      ? [`${invite.coderParam.param}=<coder id>`]
+    ...(invite?.mode === "crowd" && invite.participantParam && !invite.participantParam.optional
+      ? [`${invite.participantParam.param}=<participant id>`]
       : []),
     ...(session?.urlParams ?? []).filter((p) => p.default === undefined).map((p) => `${urlParamKey(p)}=<${p.name}>`),
   ];
@@ -51,7 +58,9 @@ export function LinksPanel({ client }: LinksPanelProps) {
   // Expert coders who sign in: one link, and only the coders' addresses may code
   const emailCoders = invite?.mode === "coders" && invite.link === "login";
 
-  const links = linksQuery.data ?? [];
+  // A link per coder holds only the coder's id: shown with their name, so you know which link to send
+  const names = useCoderNames(client);
+  const links = (linksQuery.data ?? []).map((l) => (l.params.coder ? { ...l, label: names.label(l.params.coder) } : l));
   const active = links.filter((l) => !l.retiredAt);
   const retired = links.filter((l) => l.retiredAt);
 

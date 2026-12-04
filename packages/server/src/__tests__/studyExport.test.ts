@@ -146,6 +146,13 @@ async function contents(studyId: number) {
 describe("study exports", { timeout: 60_000 }, () => {
   it("an export imports as a new study: units, sets, design versions, deployment, links, coders and answers", async () => {
     const original = await exampleStudy();
+    // A coder's address, confirmed by their sign-in
+    await query(
+      db,
+      `UPDATE coders SET email = 'anna@uni.nl', email_verified_at = '2026-11-03T09:00:00Z'
+       WHERE coder = (SELECT min(coder) FROM coders WHERE study_id = $1 AND kind = 'expert')`,
+      [original],
+    );
     const bytes = await exported(original);
     const res = await imported(bytes, "?name=Moved");
     expect(res.status, await res.clone().text()).toBe(201);
@@ -157,6 +164,10 @@ describe("study exports", { timeout: 60_000 }, () => {
     const after = await contents(copy.id);
     expect(after.answers.length).toBeGreaterThan(0);
     expect({ ...after, study: { ...after.study, name: before.study.name } }).toEqual(before);
+    const addresses = (id: number) =>
+      query(db, "SELECT coder, email, email_verified_at FROM coders WHERE study_id = $1 ORDER BY coder", [id]);
+    expect(await addresses(copy.id)).toEqual(await addresses(original));
+    expect((await addresses(copy.id)).filter((c) => c.email_verified_at !== null)).toHaveLength(1);
     // Links are this server's: new secrets
     const secrets = async (id: number) =>
       (await json<{ links: { secret: string }[] }>(`/api/study/${id}/links`)).links.map((l) => l.secret);
@@ -194,15 +205,71 @@ describe("study exports", { timeout: 60_000 }, () => {
     expect(copy.links.map((l) => l.uses)).toEqual(before.links.map(() => 0));
   });
 
+  it("takes the scopes API keys may use along, but not the AI policy users here allowed", async () => {
+    const studyId = await exampleStudy();
+    const settings = {
+      keyScopes: ["studies:read", "results:read"],
+      ai: { level: "deploy", data: ["results"] },
+      confirmed: ["deploy", "results"],
+    };
+    const put = await call(`/api/study/${studyId}/key-settings`, { method: "PUT", body: JSON.stringify(settings) });
+    expect((await put.json()) as object).toMatchObject({ aiConsents: [{ by: "r@uni.nl" }, { by: "r@uni.nl" }] });
+    const bytes = await exported(studyId);
+    const { rows } = unpacked(bytes);
+    const [study] = rowsOf(rows, "studies");
+    expect(study).toMatchObject({ key_scopes: settings.keyScopes, ai_level: "design", ai_data: [] });
+    expect(rows.some((r) => r.table === "study_ai_consents")).toBe(false);
+    const res = await imported(bytes);
+    expect(res.status, await res.clone().text()).toBe(201);
+    const { id } = StudyResponseSchema.parse(await res.json());
+    expect(await json(`/api/study/${id}/key-settings`)).toEqual({
+      keyScopes: settings.keyScopes,
+      ai: { level: "design", data: [] },
+      aiConsents: [],
+    });
+  });
+
   it("an export from an earlier migration is migrated on import", async () => {
-    const bytes = await exported(await exampleStudy());
-    // As if exported before the last migration (the seed): that migration runs on the export's rows
-    const [first, ...rest] = gunzipSync(bytes).toString("utf8").trim().split("\n");
-    const manifest = JSON.parse(first!) as { migration: { idx: number; tag: string } };
-    expect(manifest.migration.idx).toBeGreaterThan(0);
-    manifest.migration = { idx: 0, tag: "0000_init" };
-    const older = gzipSync(Buffer.from([JSON.stringify(manifest), ...rest].join("\n")));
-    expect((await imported(older)).status).toBe(201);
+    const { manifest, rows } = unpacked(await exported(await exampleStudy()));
+    // As if exported by 0.9.0 (its last migration, 0001): the migration to 0.10 runs on its rows
+    expect((manifest.migration as { idx: number }).idx).toBe(2);
+    const older = rows.map(({ table, row }, i) => {
+      // Before keys had limits in a study and studies an AI policy
+      if (table === "studies") {
+        const { key_scopes, ai_level, ai_data, ...rest } = row;
+        void [key_scopes, ai_level, ai_data];
+        return { table, row: rest };
+      }
+      // Before the study had a history
+      if (table === "study_changes") return null;
+      // Before who deployed was recorded
+      if (table === "deployment_versions") {
+        const { deployed_by, deployed_via, api_key_id, ...rest } = row;
+        void [deployed_by, deployed_via, api_key_id];
+        return { table, row: rest };
+      }
+      if (table !== "coders") return { table, row };
+      // Before coders had names, pseudonyms and confirmed addresses
+      const { pseudonym, name, participant_id, email_verified_at, ...rest } = row;
+      void [pseudonym, participant_id, email_verified_at];
+      return { table, row: { ...rest, id: i + 1, coder: name } };
+    });
+    const kept = older.filter((r) => r !== null);
+    const sessions = kept.filter((r) => r.table === "coder_sessions");
+    const names = new Map(rows.filter((r) => r.table === "coders").map((r) => [r.row.coder, r.row.name]));
+    for (const s of sessions) s.row = { ...s.row, coder: names.get(s.row.coder) };
+    const migration = { idx: 1, tag: "0001_seed" };
+    const res = await imported(packed({ ...manifest, migration }, kept));
+    expect(res.status, await res.clone().text()).toBe(201);
+    // Their ids were their names; now those are their names too, and they have pseudonyms
+    const { id } = StudyResponseSchema.parse(await res.json());
+    const coders = await query<{ coder: string; name: string; pseudonym: string }>(
+      db,
+      "SELECT coder, name, pseudonym FROM coders WHERE study_id = $1",
+      [id],
+    );
+    expect(coders.map((c) => c.coder).sort()).toEqual([...names.values()].sort());
+    for (const c of coders) expect([c.name, c.pseudonym]).toEqual([c.coder, expect.any(String)]);
   });
 
   it("refuses what isn't an export, or comes from a newer or unknown database", async () => {
@@ -362,7 +429,8 @@ describe("study exports", { timeout: 60_000 }, () => {
 
   it("refuses an export whose session has a coder the export doesn't have", async () => {
     const { manifest, rows } = unpacked(await exported(await exampleStudy()));
-    const without = rows.filter((r) => !(r.table === "coders" && r.row.coder === "Example coder 1"));
+    const coded = rowsOf(rows, "coder_sessions")[0]!.coder;
+    const without = rows.filter((r) => !(r.table === "coders" && r.row.coder === coded));
     const tables = (manifest.tables as { name: string; rows: number }[]).map((t) =>
       t.name === "coders" ? { ...t, rows: t.rows - 1 } : t,
     );
@@ -374,23 +442,26 @@ describe("study exports", { timeout: 60_000 }, () => {
     });
   });
 
-  it("leaves coders' email addresses out, unless the deployed design has coders sign in", async () => {
+  it("keeps the coders as they are; the addresses coders signed in with only where the design requires sign-in", async () => {
     const study = await exampleStudy();
     await query(db, "UPDATE coder_sessions SET email = 'coder' || id || '@uni.nl' WHERE study_id = $1", [study]);
-    await query(db, "UPDATE coders SET email = 'coder' || id || '@uni.nl' WHERE study_id = $1", [study]);
-    const emails = async () => {
-      const { rows } = unpacked(await exported(study));
-      return [...rowsOf(rows, "coder_sessions"), ...rowsOf(rows, "coders")].map((s) => s.email);
-    };
-    expect((await emails()).length).toBeGreaterThan(0);
-    expect((await emails()).every((email) => email === null)).toBe(true);
+    await query(db, "UPDATE coders SET email = 'coder' || coder || '@uni.nl' WHERE study_id = $1", [study]);
+    const rowsOfTable = async (table: string) => rowsOf(unpacked(await exported(study)).rows, table);
+    // The researchers' coders go along whole: names, the addresses they gave, pseudonyms
+    const coders = await rowsOfTable("coders");
+    expect(coders.length).toBeGreaterThan(0);
+    for (const c of coders) expect(String(c.email)).toMatch(/^coder\w+@uni\.nl$/);
+    expect(coders.map((c) => c.name)).toContain("anna");
+    // A session's address (a coder signing in for themselves) stays out
+    expect((await rowsOfTable("coder_sessions")).every((s) => s.email === null)).toBe(true);
     await query(
       db,
       `UPDATE design_versions SET session = jsonb_set(session, '{invite}', '{"mode": "coders", "link": "login"}')
        WHERE id = (SELECT design_version_id FROM deployments WHERE study_id = $1)`,
       [study],
     );
-    expect((await emails()).every((email) => /^coder\d+@uni\.nl$/.test(String(email)))).toBe(true);
+    const sessions = await rowsOfTable("coder_sessions");
+    expect(sessions.every((s) => /^coder\d+@uni\.nl$/.test(String(s.email)))).toBe(true);
   });
 
   it.each(listExamples().map((e) => e.id))("the %s example is exported and imported as the same study", async (id) => {
@@ -438,7 +509,9 @@ describe("study exports", { timeout: 60_000 }, () => {
     const exportStarted = Date.now();
     const again = unpacked(await exported(copy));
     const exportTook = Date.now() - exportStarted;
-    expect(again.rows.length).toBe(rows.length + added.length);
+    // And the import's own entry in the study's history
+    expect(again.rows.length).toBe(rows.length + added.length + 1);
+    expect(rowsOf(again.rows, "study_changes").map((r) => r.what)).toContain("study_imported");
     expect(rowsOf(again.rows, "unit_draft").length).toBe(rowsOf(rows, "unit_draft").length + UNITS);
     // Linear in the rows: seconds, where a quadratic import took most of a minute at this size. Timed only
     // when asked (ANNOTINDER_TIMING_TESTS=1): a loaded machine or CI runner would fail it for no reason.
@@ -456,7 +529,7 @@ describe("study exports", { timeout: 60_000 }, () => {
     const user = await ensureUser(db, "key@uni.nl");
     await setServerRole(db, user.id, "researcher");
     await query(db, "INSERT INTO roles (role, study_id, user_id) VALUES ('ADMIN', $1, $2)", [study, user.id]);
-    const { key } = await createApiKey(db, user.id, "script");
+    const { key } = await createApiKey(db, user.id, { label: "script" });
     const res = await app.request(`/api/study/${study}/export`, { headers: { authorization: `Bearer ${key}` } });
     expect(res.status).toBe(403);
     expect(await res.json()).toMatchObject({ code: "not_with_api_key" });

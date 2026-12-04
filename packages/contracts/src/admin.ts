@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { IdSchema } from "./common.js";
 import { AccountRoleSchema, LimitsSchema } from "./account.js";
+import { SearchListQuerySchema } from "./paging.js";
 
 // The server admin's API (`/admin/...`, account role `admin`;
 // docs/accounts.md): registration, plans and limits, users (and inviting
@@ -56,10 +57,20 @@ export type DomainRuleWrite = z.infer<typeof DomainRuleWriteSchema>;
 export const DomainRuleSchema = DomainRuleWriteSchema.extend({ domain: z.string() });
 export type DomainRule = z.infer<typeof DomainRuleSchema>;
 
+/**
+ * The query of the admin's long lists (users, studies, the log): a page
+ * (`after`, `limit`: paging.ts) of the items that match `q` (left out or
+ * empty: all).
+ */
+export const AdminListQuerySchema = SearchListQuerySchema;
+export type AdminListQuery = z.input<typeof AdminListQuerySchema>;
+
 /** A user as admins see them. */
 export const AdminUserSchema = z.object({
   id: IdSchema,
   email: z.string(),
+  /** Their name at the login provider (for display only); null: none, or not logged in yet. */
+  name: z.string().nullable(),
   /** Their account role (from their own role, their email domain, or open registration). */
   role: AccountRoleSchema,
   /** Where `role` comes from: their own (`user`), their email `domain`, or `everyone` (open registration); null: no role. */
@@ -156,6 +167,7 @@ export type AdminStudyUpdate = z.infer<typeof AdminStudyUpdateSchema>;
 
 /** One admin action. */
 export const AdminLogEntrySchema = z.object({
+  id: IdSchema,
   at: z.coerce.date(),
   admin: z.string(),
   action: z.string(),
@@ -175,7 +187,9 @@ export type AdminLogEntry = z.infer<typeof AdminLogEntrySchema>;
  * signal (`OIDC_MFA_CLAIM`), so they can't do anything but log out (not
  * with `AUTH_INSECURE_DISABLE_2FA`);
  * `migration_not_finished`: the previous provider is still configured after
- * `OIDC_PREVIOUS_UNTIL`.
+ * `OIDC_PREVIOUS_UNTIL`;
+ * `no_session_check`: `OIDC_SESSION_CHECK=false`: sessions ended at the
+ * provider go on here until they expire.
  */
 export const ServerWarningSchema = z.object({
   code: z.enum([
@@ -184,6 +198,7 @@ export const ServerWarningSchema = z.object({
     "unverified_roles",
     "no_2fa_signal",
     "migration_not_finished",
+    "no_session_check",
   ]),
   message: z.string(),
 });

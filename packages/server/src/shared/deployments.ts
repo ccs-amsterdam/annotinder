@@ -7,9 +7,12 @@ import {
   type DesignItem,
   DEFAULT_NEW_UNITS_MESSAGE,
   DEFAULT_REOPEN_MINUTES,
+  deployIssue,
+  type DeployIssue,
   type DeploymentChanges,
   type DeploymentResponse,
   type DeploymentVersion,
+  type Via,
   type DeploymentWrite,
   type PendingChanges,
 } from "@annotinder/contracts";
@@ -22,6 +25,9 @@ import {
   unitCodings,
   designVersions,
   studies,
+  users,
+  apiKeys,
+  oauthClients,
 } from "../db/schema/index.js";
 import { designVersionItems, itemsValid, toDesignVersion, type DesignVersionRow } from "./designVersions.js";
 import { HttpError } from "./http.js";
@@ -33,7 +39,7 @@ import { anyUnitChanges, deployDraftUnits, unitChanges } from "./units.js";
 import { recordCoderKind, studyCoderKind } from "./coderKind.js";
 
 /** A study's deployment row, if it is deployed. */
-async function deploymentRow(db: Db, studyId: number) {
+export async function deploymentRow(db: Db, studyId: number) {
   const [row] = await db.select().from(deployments).where(eq(deployments.studyId, studyId));
   return row;
 }
@@ -66,17 +72,25 @@ async function designVersion(db: Db, studyId: number, id?: number) {
  * Deploys: a design version, with the draft units and sets (`units`, always on
  * the first deploy, which also fixes who codes: `recordCoderKind`) or the deployed ones. A new deployment version when the design version
  * or the units change (docs/architecture.md §8.4), recorded with what
- * changed. Freezes the design version. Warns when a loop gains questions while
- * coders already finished units in it (those units count as unfinished
- * again, docs/architecture.md §8.2), and when a loop coders worked in is gone.
+ * changed. Freezes the design version. What it warns about is planned
+ * before (shared/deployPlan.ts).
  */
-export async function putDeployment(db: Db, studyId: number, body: DeploymentWrite): Promise<DeploymentResponse> {
+/** Who deploys, and how (recorded with each deployment version). */
+export interface Deployer {
+  userId: number | null;
+  via: Via | null;
+  keyId: number | null;
+}
+
+export async function putDeployment(
+  db: Db,
+  studyId: number,
+  body: DeploymentWrite,
+  who: Deployer,
+): Promise<DeploymentResponse> {
   const previous = await deploymentRow(db, studyId);
   // The first deploy fixes who codes, before the units are deployed: a crowd's leftover expert coders go
   if (!previous) await recordFirstDeploy(db, studyId, body.designVersionId);
-  const warnings = previous
-    ? await designChangeWarnings(db, studyId, previous.designVersionId, body.designVersionId)
-    : [];
   const units = !previous || body.units ? await unitChanges(db, studyId) : null;
   const newUnits = units !== null && (!previous || anyUnitChanges(units));
   const changes: DeploymentChanges = {
@@ -112,13 +126,16 @@ export async function putDeployment(db: Db, studyId: number, body: DeploymentWri
       changes,
       clientRelease: CLIENT_VERSION.release,
       clientCommit: CLIENT_VERSION.commit,
+      deployedBy: who.userId,
+      deployedVia: who.via,
+      apiKeyId: who.keyId,
     });
   }
   await db
     .update(designVersions)
     .set({ immutable: true })
     .where(and(eq(designVersions.studyId, studyId), eq(designVersions.id, body.designVersionId)));
-  return { ...(await getDeployment(db, studyId))!, ...(warnings.length > 0 ? { warnings } : {}) };
+  return (await getDeployment(db, studyId))!;
 }
 
 /** The first deploy records the kind of coders its design invites (`recordCoderKind`). */
@@ -138,18 +155,29 @@ export async function pendingChanges(db: Db, studyId: number): Promise<PendingCh
   };
 }
 
-/** The deployed versions, newest first. */
+/** The deployed versions, newest first, with who deployed them (an API key: its assistant, else its label). */
 export async function deploymentVersions(db: Db, studyId: number): Promise<DeploymentVersion[]> {
   const rows = await db
-    .select()
+    .select({
+      row: deploymentVersionsTable,
+      email: users.email,
+      assistant: oauthClients.name,
+      keyLabel: apiKeys.label,
+    })
     .from(deploymentVersionsTable)
+    .leftJoin(users, eq(users.id, deploymentVersionsTable.deployedBy))
+    .leftJoin(apiKeys, eq(apiKeys.id, deploymentVersionsTable.apiKeyId))
+    .leftJoin(oauthClients, eq(oauthClients.clientId, apiKeys.clientId))
     .where(eq(deploymentVersionsTable.studyId, studyId))
     .orderBy(desc(deploymentVersionsTable.version));
-  return rows.map((r) => ({
+  return rows.map(({ row: r, email, assistant, keyLabel }) => ({
     version: r.version,
     designVersionId: r.designVersionId,
     changes: r.changes,
     client: { release: r.clientRelease, commit: r.clientCommit },
+    deployedBy: email,
+    deployedVia: r.deployedVia,
+    keyName: assistant ?? keyLabel,
     created: r.created,
   }));
 }
@@ -181,12 +209,12 @@ export async function loopQuestions(db: Db, studyId: number, designVersionId: nu
  * that gained questions (finished units reopen), and a loop that is gone
  * while coders worked in it.
  */
-async function designChangeWarnings(
+export async function designChangeWarnings(
   db: Db,
   studyId: number,
   previousDesignVersionId: number,
   designVersionId: number,
-): Promise<string[]> {
+): Promise<DeployIssue[]> {
   if (previousDesignVersionId === designVersionId) return [];
   const before = await loopQuestions(db, studyId, previousDesignVersionId);
   const after = await loopQuestions(db, studyId, designVersionId);
@@ -202,8 +230,8 @@ async function removedLoopWarnings(
   studyId: number,
   before: LoopQuestions[],
   after: LoopQuestions[],
-): Promise<string[]> {
-  const warnings: string[] = [];
+): Promise<DeployIssue[]> {
+  const warnings: DeployIssue[] = [];
   for (const removed of before.filter((b) => !after.some((a) => a.loop === b.loop))) {
     const [worked] = await db
       .select({
@@ -218,15 +246,16 @@ async function removedLoopWarnings(
     );
     if (reached === 0 && !worked?.units) continue;
     warnings.push(
-      `Loop '${removed.title}' (${removed.loop}) is no longer in the design: ${plural(reached, "coder")} reached it ` +
-        `(${plural(worked?.units ?? 0, "finished unit coding")}). Their answers are kept, but coders no longer get ` +
-        `this loop. To continue it, put the loop back with its id.`,
+      deployIssue("loop_removed", {
+        loop: removed.title,
+        id: removed.loop,
+        coders: reached,
+        codings: worked?.units ?? 0,
+      }),
     );
   }
   return warnings;
 }
-
-const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
 /** For each loop that gained questions while coders had finished units in it: a warning (those units reopen). */
 async function reopenWarnings(
@@ -234,8 +263,8 @@ async function reopenWarnings(
   studyId: number,
   before: LoopQuestions[],
   after: LoopQuestions[],
-): Promise<string[]> {
-  const warnings: string[] = [];
+): Promise<DeployIssue[]> {
+  const warnings: DeployIssue[] = [];
   for (const { loop, title, variables } of after) {
     const previous = before.find((b) => b.loop === loop)?.variables;
     if (!previous) continue;
@@ -243,12 +272,8 @@ async function reopenWarnings(
     if (added.length === 0) continue;
     const finished = (await listFinished(db, studyId, { loops: [{ level: "unit", loop, variables: previous }] }))
       .length;
-    if (finished > 0) {
-      warnings.push(
-        `Loop '${title}' gained questions (${added.join(", ")}): ${finished} finished unit codings ` +
-          `will be unfinished again, and coders get these units back to answer the new questions.`,
-      );
-    }
+    if (finished > 0)
+      warnings.push(deployIssue("loop_reopens", { loop: title, id: loop, questions: added, codings: finished }));
   }
   return warnings;
 }

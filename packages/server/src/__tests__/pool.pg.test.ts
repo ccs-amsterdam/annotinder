@@ -26,7 +26,8 @@ async function openScratch(): Promise<Database> {
   return openPostgres(own.toString(), { statementMs: 300, idleInTransactionMs: 300 });
 }
 
-describe.skipIf(!url)("the connection pool", () => {
+// Each test makes a database and runs every migration first: more than the default 5 seconds
+describe.skipIf(!url)("the connection pool", { timeout: 30_000 }, () => {
   let db: Database | undefined;
   afterEach(async () => {
     vi.restoreAllMocks();

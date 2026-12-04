@@ -82,7 +82,14 @@ describe("resuming and codebook updates", () => {
 describe("finished units follow the current codebook", () => {
   it("stores rederived codings a few thousand per statement", async () => {
     await query(db, "INSERT INTO units (study_id, external_id) SELECT 1, 'bulk-' || n FROM generate_series(1, 200) n");
-    await query(db, "INSERT INTO coder_sessions (study_id, link_id) SELECT 1, 1 FROM generate_series(1, 100)");
+    await query(
+      db,
+      "INSERT INTO coders (study_id, coder, kind, pseudonym) SELECT 1, 'c' || n, 'crowd', 'p' || n FROM generate_series(1, 100) n",
+    );
+    await query(
+      db,
+      "INSERT INTO coder_sessions (study_id, link_id, coder) SELECT 1, 1, 'c' || n FROM generate_series(1, 100) n",
+    );
     const unitIds = (await query<{ id: number }>(db, "SELECT id FROM units WHERE external_id LIKE 'bulk-%'")).map(
       (u) => u.id,
     );
@@ -124,7 +131,9 @@ describe("finished units follow the current codebook", () => {
     expect((await c.session()).progress[0].doneUnitIds).toEqual([unit!.id]);
 
     const deployed = await redeploy({ ...fixedMain, children: [sentimentQuestion, relevance] });
-    expect(deployed.warnings).toEqual([expect.stringContaining("relevance")]);
+    expect(deployed.warnings).toEqual([
+      expect.objectContaining({ code: "loop_reopens", params: expect.objectContaining({ questions: ["relevance"] }) }),
+    ]);
 
     // the unit is unfinished again: served first, with the earlier answer
     expect((await c.session()).progress[0].doneUnitIds).toEqual([]);
@@ -184,7 +193,9 @@ describe("deployment settings", () => {
   it("fill in end items' panel return links, and the design's sample size per link limits its sessions", async () => {
     const end = { type: "end", name: "done", outcome: "complete", redirectSetting: "panel_done" };
     const deployed = await redeploy({}, [crowd(undefined, { maxCoders: 1 }), end]);
-    expect(deployed.warnings).toContainEqual(expect.stringContaining("'panel_done', which has no URL yet"));
+    expect(deployed.warnings).toContainEqual(
+      expect.objectContaining({ code: "redirect_unset", params: { setting: "panel_done" } }),
+    );
     expect(JSON.stringify((await coder("first").session()).codebook.items)).not.toContain("redirectUrl");
     // The URL is a setting of the study: coders get it without a new version
     const put = await server.request("/api/study/1", {

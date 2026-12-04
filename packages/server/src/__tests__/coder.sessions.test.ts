@@ -33,7 +33,7 @@ import {
 
 describe("quitting and deleting a coder's data", () => {
   it("lets a coder quit and ask for deletion; the researcher deletes later, then now, and the deletion is logged", async () => {
-    await redeploy({}, [crowd(undefined, { coderParam: { param: "participant" } })]);
+    await redeploy({}, [crowd(undefined, { participantParam: { param: "participant" } })]);
     const link = { "x-link-secret": "demo-secret", "x-url-params": "participant=P77" };
     const unit = (
       (await (await send("quitter", "/loop/loop_1/next", {}, link)).json()) as { units: CoderUnitResponse[] }
@@ -56,12 +56,13 @@ describe("quitting and deleting a coder's data", () => {
       link,
     );
     expect(quit.status).toBe(204);
-    const session = (await (await send("quitter", "/session", {}, link)).json()) as SessionResponse;
-    expect(session.ended).toMatchObject({ outcome: "quit" });
-    expect(session.deletionRequest).toMatchObject({ at: expect.any(String) });
+    const ended = (await (await send("quitter", "/session", {}, link)).json()) as SessionResponse;
+    const session = { coder: ended.session.coder };
+    expect(ended.ended).toMatchObject({ outcome: "quit" });
+    expect(ended.deletionRequest).toMatchObject({ at: expect.any(String) });
     expect((await send("quitter", "/loop/loop_1/next", {}, link)).status).toBe(409);
 
-    const listed = async () => ((await listOf("sessions")) as CoderProgress[]).find((c) => c.coder === "P77");
+    const listed = async () => ((await listOf("sessions")) as CoderProgress[]).find((c) => c.coder === session.coder);
     const before = (await listed())!;
     expect(before.deletionRequest).toMatchObject({ at: expect.any(String) });
     expect(
@@ -77,15 +78,19 @@ describe("quitting and deleting a coder's data", () => {
     const del = await server.request("/api/study/1/coders/delete", {
       method: "POST",
       headers: adminHeaders,
-      body: JSON.stringify({ coders: ["P77"] }),
+      body: JSON.stringify({ coders: [session.coder], participantIds: "hash" }),
     });
-    expect(await del.json()).toEqual({ sessionIds: [before.id], answers: 1, coders: ["P77"] });
+    expect(await del.json()).toEqual({ sessionIds: [before.id], answers: 1, coders: [session.coder] });
     expect(await listed()).toBeUndefined();
-    const log = await (await server.request("/api/study/1/coders/deletions", { headers: adminHeaders })).json();
-    expect(log).toEqual([
+    const log = (await (await server.request("/api/study/1/coders/deletions", { headers: adminHeaders })).json()) as {
+      deletions: unknown[];
+    };
+    expect(log.deletions).toEqual([
       expect.objectContaining({
         sessionId: before.id,
-        coder: "P77",
+        coder: session.coder,
+        participantId: null,
+        participantIdHash: expect.stringMatching(/^[0-9a-f]{64}$/),
         requestedAt: expect.any(String),
         deletedAt: expect.any(String),
         answers: 1,
@@ -96,7 +101,7 @@ describe("quitting and deleting a coder's data", () => {
     const none = await server.request("/api/study/1/coders/delete", {
       method: "POST",
       headers: adminHeaders,
-      body: JSON.stringify({ emails: ["x@y.z"] }),
+      body: JSON.stringify({ coders: ["nobody12"] }),
     });
     expect(await none.json()).toEqual({ sessionIds: [], answers: 0, coders: [] });
   });
@@ -120,7 +125,7 @@ describe("coder login", () => {
 
   /** Expert coders who sign in: anna, with the address a@example.org and a unit. */
   async function expertsSignIn() {
-    await addCoders([{ coder: "anna", email: "a@example.org" }]);
+    await addCoders([{ name: "anna", email: "a@example.org" }]);
     await createSet("anna", ["unit-1"], "coder_set");
     await redeploy({}, [codersInvite("login")]);
   }
@@ -209,23 +214,22 @@ describe("coder login", () => {
     expect(await query(db, "SELECT uses FROM links WHERE secret = $1", [secret])).toEqual([{ uses: 2 }]);
   });
 
-  it("sends the login cookie again when a coder's request extended the login session", async () => {
-    await ownedBy("owner@example.org", { crowdSignIn: true });
+  it("reads a coder's login as a researcher's: changes are activity, reading isn't, and it ends without", async () => {
     const user = await ensureUser(db, "e@example.org");
     const cookie = await createSession(db, user.id, CODER_LOGIN);
-    const home = () =>
-      server.request("/api/coder/sessions", {
-        headers: { "x-annotinder": "1", cookie: `${SESSION_COOKIE}=${cookie}` },
-      });
-    const renewed = (res: Response) => res.headers.getSetCookie().some((c) => c.startsWith(`${SESSION_COOKIE}=`));
-    // Just logged in: nothing to extend
-    expect(renewed(await home())).toBe(false);
-    await query(db, "UPDATE sessions SET expires = now() + interval '4 days'");
-    expect(renewed(await home())).toBe(true);
-    // On a study's routes too, where the login counts
-    await query(db, "UPDATE sessions SET expires = now() + interval '4 days'");
-    devices.set("tablet", { cookies: new Map([[SESSION_COOKIE, cookie]]), linkSecret: null });
-    expect(renewed(await send("tablet", "/session", {}, { "x-link-secret": "demo-secret", ...SIGN_IN }))).toBe(true);
+    const headers = { "content-type": "application/json", "x-annotinder": "1", cookie: `${SESSION_COOKIE}=${cookie}` };
+    const home = async () => (await server.request("/api/coder/sessions", { headers })).status;
+    const idle = (minutes: number) =>
+      query(db, "UPDATE sessions SET last_active_at = now() - make_interval(mins => $1)", [minutes]);
+    await idle(20);
+    expect(await home()).toBe(200);
+    // Saving settings is activity: 20 minutes later the login is still there (40 without)
+    const settings = await server.request("/api/coder/settings", { method: "PUT", headers, body: "{}" });
+    expect(settings.status).toBe(200);
+    await query(db, "UPDATE sessions SET last_active_at = last_active_at - interval '20 minutes'");
+    expect(await home()).toBe(200);
+    await idle(31);
+    expect(await home()).toBe(401);
   });
 });
 
@@ -254,7 +258,7 @@ describe("a login in the browser that the coder didn't choose to use", () => {
   });
 
   it("doesn't join a second panel link's session to the first", async () => {
-    await redeploy({}, [crowd(undefined, { coderParam: { param: "PID" } })]);
+    await redeploy({}, [crowd(undefined, { participantParam: { param: "PID" } })]);
     await researcherBrowser("shared");
     const open = async (pid: string) =>
       (await (
@@ -263,7 +267,7 @@ describe("a login in the browser that the coder didn't choose to use", () => {
     const one = await open("p1");
     const two = await open("p2");
     expect(two.sessionId).not.toBe(one.sessionId);
-    expect([one.session.coder, two.session.coder]).toEqual(["p1", "p2"]);
+    expect([one.session.participant_id, two.session.participant_id]).toEqual(["p1", "p2"]);
     expect((await open("p1")).sessionId).toBe(one.sessionId);
     expect(await emails()).toEqual([null, null]);
   });
@@ -304,7 +308,7 @@ describe("sessions across devices", () => {
   });
 
   it("never resumes a participant's session from a link alone", async () => {
-    await redeploy({}, [crowd(undefined, { coderParam: { param: "participant" } })]);
+    await redeploy({}, [crowd(undefined, { participantParam: { param: "participant" } })]);
     const secret = "demo-secret";
     const link = { "x-link-secret": secret, "x-url-params": "participant=P123" };
 
@@ -322,7 +326,10 @@ describe("sessions across devices", () => {
     expect(confirmed.status).toBe(200);
     const secondCoder = ((await confirmed.json()) as SessionResponse).sessionId;
     expect(secondCoder).not.toBe(firstCoder);
-    const rows = await query(db, "SELECT coder FROM coder_sessions WHERE coder = 'P123'");
+    const rows = await query(
+      db,
+      "SELECT s.id FROM coder_sessions s JOIN coders c ON c.study_id = s.study_id AND c.coder = s.coder WHERE c.participant_id = 'P123'",
+    );
     expect(rows).toHaveLength(2);
 
     // and that device keeps its new session
@@ -359,7 +366,7 @@ describe("sessions across devices", () => {
   });
 
   it("gives one coder id at most five sessions, however many are asked for", async () => {
-    await redeploy({}, [crowd(undefined, { coderParam: { param: "participant" } })]);
+    await redeploy({}, [crowd(undefined, { participantParam: { param: "participant" } })]);
     const start = (device: string, participant = "P123") =>
       send(
         device,
@@ -373,7 +380,12 @@ describe("sessions across devices", () => {
     expect(await sixth.json()).toMatchObject({ code: "coder_session_limit" });
     // Also not on a device that has one of the five
     expect((await start("device-1")).status).toBe(403);
-    expect(await query(db, "SELECT id FROM coder_sessions WHERE coder = 'P123'")).toHaveLength(5);
+    expect(
+      await query(
+        db,
+        "SELECT s.id FROM coder_sessions s JOIN coders c ON c.study_id = s.study_id AND c.coder = s.coder WHERE c.participant_id = 'P123'",
+      ),
+    ).toHaveLength(5);
     // Their sessions go on, and other coders start as before
     expect((await send("device-1", "/session", {}, { "x-url-params": "participant=P123" })).status).toBe(200);
     expect((await start("device-6", "P456")).status).toBe(200);
@@ -407,7 +419,7 @@ describe("sessions across devices", () => {
   });
 
   it("refuses sessions without a login when the invitation requires sign-in", async () => {
-    await addCoders([{ coder: "anna", email: "a@example.org" }]);
+    await addCoders([{ name: "anna", email: "a@example.org" }]);
     await createSet("anna", ["unit-1"], "coder_set");
     await redeploy({}, [codersInvite("login")]);
     const res = await send("login", "/session", {}, { "x-link-secret": "demo-secret" });

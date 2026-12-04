@@ -18,7 +18,7 @@ import { and, eq } from "drizzle-orm";
 import { sessionDevices, coderSessions } from "./db/schema/index.js";
 import { coderKey, newDeviceId, nothingHere, readDevice, requireClientHeader, writeDevice } from "./runtime/session.js";
 import {
-  coderFromUrl,
+  participantFromUrl,
   loadRuntime,
   proofOf,
   resolveRequestCoder,
@@ -79,7 +79,7 @@ export function coderApi(server: Server): Hono {
     const device = readDevice(c);
     if (!device || isPreviewId(deploymentId)) throw nothingHere();
     const runtime = await server.deployments.admit(deploymentId, await proofOf(server, c));
-    const key = await coderKey(device, deploymentId, coderFromUrl(runtime, urlParamsOf(c)));
+    const key = await coderKey(device, deploymentId, participantFromUrl(runtime, urlParamsOf(c)));
     const [study] = await coderStudies(
       server.db,
       and(
@@ -116,12 +116,16 @@ export function coderApi(server: Server): Hono {
     requireClientHeader(c);
     const runtime = await loadRuntime(server, c, await proofOf(server, c));
     versionGuard(c, runtime);
-    const { coder, deviceId, signInOffer } = await resolveRequestCoder(server, c, runtime);
+    const { coder, deviceId, signInOffer, newSession } = await resolveRequestCoder(server, c, runtime);
     c.set("runtime", runtime);
     c.set("coder", coder);
     c.set("deviceId", deviceId);
     c.set("signInOffer", signInOffer);
     await next();
+    // Answers, a new or ended session: the study's pages update (throttled, shared/studyEvents.ts)
+    const changed = newSession || c.req.method !== "GET";
+    if (changed && c.res.ok && !isPreviewId(c.req.param("deployment")!))
+      server.studyEvents.coderActivity(runtime.studyId);
   });
 
   session.post("/transfer", async (c) => c.json(await c.get("runtime").createTransfer(c.get("coder"))));

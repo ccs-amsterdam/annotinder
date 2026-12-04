@@ -2,7 +2,7 @@ import { expect, test } from "./fixtures";
 import type { StudyResponse, SetGroupResponse } from "@annotinder/contracts";
 import { addCoders, answers, api, createStudy, list, question } from "./helpers";
 
-// Sets and links (docs/architecture.md §6, docs/plans/unit-sets.md): columns
+// Sets and links (docs/architecture.md §6): columns
 // of the CSV named like a role column (coder_set, test_set) are that
 // column; with expert coders each coder_set value gets a link, and a coder
 // gets their units, with the overlap units (test_set).
@@ -23,7 +23,11 @@ test("a coder_set column makes the coder set; a link per coder; a coder codes th
   await expect(page.getByRole("button", { name: "Overview" })).toBeVisible();
   const study = (await list<StudyResponse>(request, "/study")).find((j) => j.name === "Expert coders")!;
   // The coders the file's coder_set column names
-  await addCoders(request, study.id, ["s1", "s2"]);
+  const ids = await addCoders(request, study.id, ["s1", "s2"]);
+  // The coder set holds the coders' ids; the page shows their names
+  const names: Record<string, string> = { [ids.s1!]: "s1", [ids.s2!]: "s2" };
+  const named = (rows: (string | number)[][] | undefined) =>
+    (rows ?? []).map(([id, n]) => [names[String(id)] ?? id, n]);
 
   // Units, with role columns: their names say what they are
   await page.getByRole("button", { name: "Units", exact: true }).click();
@@ -35,9 +39,11 @@ test("a coder_set column makes the coder set; a link per coder; a coder codes th
   });
   await page.getByRole("button", { name: /Use column names/ }).click();
   await page.getByRole("button", { name: /Upload 3 units/ }).click();
+  // Done once the form closes: the units first, then each role column (s2's count can show before the test_set is in)
+  await expect(page.getByRole("button", { name: /^(Upload 3 units|Uploading)/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^s2 1$/ })).toBeVisible();
   const groups = await api<Groups>(request, "GET", `/study/${study.id}/sets`);
-  expect(counts(groups, "coder_set")).toEqual([
+  expect(named(counts(groups, "coder_set")).sort()).toEqual([
     ["s1", 1],
     ["s2", 1],
   ]);
@@ -67,10 +73,10 @@ test("a coder_set column makes the coder set; a link per coder; a coder codes th
   // The Links page lists a link per coder
   await page.getByRole("navigation", { name: "Study" }).getByRole("button", { name: "Deploy", exact: true }).click();
   await page.getByRole("button", { name: "Links", exact: true }).click();
-  await expect(page.getByRole("cell", { name: "coder s1" })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "coder s2" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: `${ids.s1} s1` })).toBeVisible();
+  await expect(page.getByRole("cell", { name: `${ids.s2} s2` })).toBeVisible();
   const links = await list<{ secret: string; params: Record<string, string> }>(request, `/study/${study.id}/links`);
-  const s2 = links.find((l) => l.params.coder === "s2")!;
+  const s2 = links.find((l) => l.params.coder === ids.s2)!;
 
   // A coder with the s2 link: the overlap unit, then their own
   const coder = await (await browser.newContext()).newPage();
@@ -97,7 +103,7 @@ test("a coder_set column makes the coder set; a link per coder; a coder codes th
   await expect
     .poll(async () => {
       const after = await api<Groups>(request, "GET", `/study/${study.id}/sets`);
-      return [counts(after, "coder_set"), counts(after, "test_set")];
+      return [named(counts(after, "coder_set")).sort(), counts(after, "test_set")];
     })
     .toEqual([
       [

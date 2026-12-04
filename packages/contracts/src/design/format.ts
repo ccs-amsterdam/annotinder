@@ -6,9 +6,11 @@ import { z } from "zod";
 /**
  * The design file's format (`formatVersion`): bumped on a breaking change to
  * the design schema, so a viewer knows whether it can read a file. Older
- * files open in the viewer of the release they name.
+ * files open in the viewer of the release they name; a design of an older
+ * format that comes in (a design file, a recipe, the design API) is
+ * converted (upgrade.ts). 2: coders' random ids (AnnoTinder 0.10).
  */
-export const DESIGN_FORMAT_VERSION = 1;
+export const DESIGN_FORMAT_VERSION = 2;
 
 /**
  * The format of a design someone sends (a design version, a recipe): left

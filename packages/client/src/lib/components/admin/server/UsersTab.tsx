@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import type { AccountRole, AdminUser, Limits, Plan } from "@annotinder/contracts";
 import { Ban, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,16 +13,27 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { ServerApi } from "../../../api/serverApi";
+import { useConfirm } from "../../../hooks/useConfirm";
 import { formatWhen } from "../../../admin/format";
-import { CROWD_SIGN_IN, CROWD_SIGN_IN_ABOUT, LIMITS, limitText, selectClass, usePlans, useInvalidate } from "./shared";
+import {
+  CROWD_SIGN_IN,
+  CROWD_SIGN_IN_ABOUT,
+  LIMITS,
+  limitText,
+  selectClass,
+  useAdminList,
+  usePlans,
+  useInvalidate,
+} from "./shared";
 import { Table, ErrorLine } from "./ui";
+import { MoreButton, SearchBox } from "../listControls";
 import { DeleteAccountDialog } from "../account/DeleteAccountDialog";
 
 // The server admin's Users page: accounts, their roles and limits, and adding users.
 
 export function UsersTab({ server, migrating }: { server: ServerApi; migrating: boolean }) {
   const [q, setQ] = useState("");
-  const users = useQuery({ queryKey: ["admin", "server", "users", q], queryFn: () => server.listUsers(q) });
+  const users = useAdminList("users", q, "users", (query) => server.listUsers(query));
   const plans = usePlans(server);
   const invalidate = useInvalidate();
   const update = useMutation({
@@ -37,15 +48,21 @@ export function UsersTab({ server, migrating }: { server: ServerApi; migrating: 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Input className="max-w-xs" placeholder="Search by email" value={q} onChange={(e) => setQ(e.target.value)} />
+        <SearchBox placeholder="Search by name or email" value={q} onChange={setQ} />
         <AddUser server={server} plans={plans.data ?? []} />
       </div>
       <ErrorLine error={update.error ?? withdraw.error} />
-      <Table head={["Email", "Role", "Plan", "Limits", "Studies", "Last login", ""]}>
-        {(users.data ?? []).map((u) => (
+      <Table head={["User", "Role", "Plan", "Limits", "Studies", "Last login", ""]}>
+        {users.items.map((u) => (
           <tr key={u.id} className={`border-b last:border-0 ${u.blockedAt ? "opacity-60" : ""}`}>
             <td className="p-2">
-              {u.email}
+              {u.name ? (
+                <>
+                  {u.name} <span className="text-muted-foreground">{u.email}</span>
+                </>
+              ) : (
+                u.email
+              )}
               {u.blockedAt && <span className="ml-1.5 text-xs text-destructive">blocked</span>}
               <UserStatus
                 user={u}
@@ -113,6 +130,7 @@ export function UsersTab({ server, migrating }: { server: ServerApi; migrating: 
           </tr>
         ))}
       </Table>
+      <MoreButton list={users.list} />
       {deleting && (
         <DeleteAccountDialog
           whose="user"
@@ -151,23 +169,39 @@ function UserActions({
   onBlock: (blocked: boolean) => void;
   onDelete: () => void;
 }) {
+  const confirm = useConfirm();
   if (!user.registered)
     return (
       <Button
         size="xs"
         variant="ghost"
-        onClick={() => confirm(`Withdraw the invitation of ${user.email}?`) && onWithdraw()}
+        onClick={async () => {
+          const yes = await confirm({
+            title: `Remove ${user.email}?`,
+            text: "They haven't logged in yet.",
+            confirmLabel: "Remove",
+            destructive: true,
+          });
+          if (yes) onWithdraw();
+        }}
       >
-        <Trash2 className="h-3.5 w-3.5" /> Withdraw
+        <Trash2 className="h-3.5 w-3.5" /> Remove
       </Button>
     );
-  const blockWarning = `Block ${user.email}? They are logged out, and can't log in or use API keys until unblocked.`;
+  const block = {
+    title: `Block ${user.email}?`,
+    text: "They are logged out, and can't log in or use API keys until unblocked.",
+    confirmLabel: "Block",
+    destructive: true,
+  };
   return (
     <>
       <Button
         size="xs"
         variant={user.blockedAt ? "outline" : "ghost"}
-        onClick={() => (user.blockedAt || confirm(blockWarning)) && onBlock(!user.blockedAt)}
+        onClick={async () => {
+          if (user.blockedAt || (await confirm(block))) onBlock(!user.blockedAt);
+        }}
       >
         <Ban className="h-3.5 w-3.5" /> {user.blockedAt ? "Unblock" : "Block"}
       </Button>
@@ -179,12 +213,13 @@ function UserActions({
 }
 
 /**
- * Where a user's account stands (docs/accounts.md): invited and not logged
- * in yet (or too late: the invitation expired), roles the safeguards turned
+ * Where a user's account stands (docs/accounts.md): added and not logged
+ * in yet (or too late: not claimed within 3 months), roles the safeguards turned
  * off (restorable), no second factor at their latest login, and, while
  * moving to another login provider, not linked yet.
  */
 function UserStatus({ user, migrating, onRestore }: { user: AdminUser; migrating: boolean; onRestore: () => void }) {
+  const confirm = useConfirm();
   const badge = "ml-1.5 rounded px-1 py-px text-[10px] font-medium";
   return (
     <>
@@ -192,16 +227,16 @@ function UserStatus({ user, migrating, onRestore }: { user: AdminUser; migrating
         (user.invitationExpired ? (
           <span
             className={`${badge} bg-destructive/10 text-destructive`}
-            title="Not claimed within 3 months: their roles won't apply at login, until restored"
+            title="Not logged in within 3 months of being added: their roles won't apply at login, until restored"
           >
-            invitation expired
+            not claimed in time
           </span>
         ) : (
           <span
             className={`${badge} bg-muted text-muted-foreground`}
-            title="Their first login with this (verified) email address claims the account"
+            title="Added, not logged in yet: their first login with this (verified) email address claims the account"
           >
-            invited
+            not logged in yet
           </span>
         ))}
       {migrating && user.registered && !user.linked && (
@@ -233,11 +268,14 @@ function UserStatus({ user, migrating, onRestore }: { user: AdminUser; migrating
           type="button"
           className={`${badge} cursor-pointer bg-amber-500/15 text-amber-700 hover:underline`}
           title="The safeguards turned off roles of theirs (back after a year without a second factor, or an invitation claimed late). Click to restore them."
-          onClick={() =>
-            confirm(
-              `Restore ${user.rolesDisabled} role(s) of ${user.email}? Only if you're sure this is still the same person.`,
-            ) && onRestore()
-          }
+          onClick={async () => {
+            const yes = await confirm({
+              title: `Restore ${user.rolesDisabled} role(s) of ${user.email}?`,
+              text: "Only if you're sure this is still the same person.",
+              confirmLabel: "Restore",
+            });
+            if (yes) onRestore();
+          }}
         >
           <RotateCcw className="mr-0.5 inline h-2.5 w-2.5" />
           {user.rolesDisabled} role{user.rolesDisabled === 1 ? "" : "s"} off
@@ -267,7 +305,7 @@ function AddUser({ server, plans }: { server: ServerApi; plans: Plan[] }) {
       <Input
         className="h-8 w-56 text-xs"
         type="email"
-        placeholder="Invite by email"
+        placeholder="Email address"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
       />
@@ -289,7 +327,7 @@ function AddUser({ server, plans }: { server: ServerApi; plans: Plan[] }) {
         ))}
       </select>
       <Button size="sm" type="submit" disabled={!email || add.isPending}>
-        <Plus className="h-3.5 w-3.5" /> Invite
+        <Plus className="h-3.5 w-3.5" /> Add user
       </Button>
       <ErrorLine error={add.error} />
     </form>

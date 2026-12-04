@@ -1,4 +1,5 @@
 import {
+  DESIGN_FORMAT_VERSION,
   firstInvite,
   type DesignVersion,
   type SetGroupResponse,
@@ -8,7 +9,7 @@ import {
   type UnitResponse,
 } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { SAMPLE_CODERS } from "./sampleData";
+import { SAMPLE_CODER_IDS, SAMPLE_CODERS } from "./sampleData";
 
 // The guide's sample study: a small job drawn with the real pages, read
 // only, from memory. Two questions about the coder, then a unit loop: each
@@ -134,7 +135,7 @@ export function sampleDesign(): DesignVersion {
   return {
     id: DESIGN_ID,
     studyId: STUDY_ID,
-    formatVersion: 1,
+    formatVersion: DESIGN_FORMAT_VERSION,
     note: null,
     created: now,
     updated: now,
@@ -166,8 +167,8 @@ const groups: SetGroupResponse[] = [
   {
     name: "coder_set",
     sets: [
-      { name: "anna", unitIds: [1, 2], ordered: false },
-      { name: "bob", unitIds: [2, 3], ordered: false },
+      { name: SAMPLE_CODER_IDS.anna, unitIds: [1, 2], ordered: false },
+      { name: SAMPLE_CODER_IDS.bob, unitIds: [2, 3], ordered: false },
     ],
   },
 ];

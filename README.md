@@ -8,6 +8,11 @@ with what each coder saw and how long they took.
 
 This repository holds the server, the web client and the shared API contract.
 
+Scripts use the researcher API with an API key, made by hand or through
+OAuth (the R and Python packages; [docs/api/researcher.md](docs/api/researcher.md)).
+AI assistants such as Claude connect to the MCP endpoint (`/api/mcp`) with
+an MCP key, made through OAuth ([docs/api/mcp.md](docs/api/mcp.md)).
+
 ## Getting started
 
 You need Node 22 or newer and pnpm (`corepack enable` gives you the version in
@@ -57,9 +62,9 @@ the same release; no checkout and no build:
 
 ```bash
 mkdir -p /opt/annotinder && cd /opt/annotinder
-curl -fsSLO https://raw.githubusercontent.com/ccs-amsterdam/annotinder/v0.9.0/compose.yml
-curl -fsSL -o .env https://raw.githubusercontent.com/ccs-amsterdam/annotinder/v0.9.0/.env.example
-# fill in .env (ANNOTINDER_VERSION=0.9.0 and the required settings)
+curl -fsSLO https://raw.githubusercontent.com/ccs-amsterdam/annotinder/v0.10.0/compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/ccs-amsterdam/annotinder/v0.10.0/.env.example
+# fill in .env (ANNOTINDER_VERSION=0.10.0 and the required settings)
 docker compose pull && docker compose up -d
 ```
 
@@ -100,3 +105,12 @@ server to say: the software and these docs make no statement about it.
 - [docs/plans/](docs/plans/README.md): features not built yet.
 
 Help for researchers is in the app (`packages/client/src/lib/help/topics`).
+
+## Licence
+
+Copyright (c) 2026 Kasper Welbers and Wouter van Atteveldt.
+
+AnnoTinder is free software under the [GNU Affero General Public License,
+version 3](LICENSE) or later. A server that runs a changed version must offer
+its users that version's source code: set `ANNOTINDER_SOURCE_URL`, which the
+"About this server" page links to ([hosting](docs/hosting.md)).

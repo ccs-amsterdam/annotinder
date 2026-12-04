@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { ClientVersionSchema } from "./version.js";
 import { IdSchema } from "./common.js";
+import { DeployIssueSchema } from "./deployIssues.js";
+import { CoderKindSchema } from "./design/session.js";
+import { ViaSchema } from "./logs.js";
 
 // Deploying a study (researcher API): which design version coders get, its status,
 // and previews. The coder side is the coder API (endpoints/coder.ts).
@@ -30,8 +33,13 @@ export const DeploymentVersionSchema = z.object({
   version: z.number().int().positive(),
   designVersionId: IdSchema,
   changes: DeploymentChangesSchema,
-  /** The client this deployment ran on (release and commit). */
+  /** The client this deployment ran on (release and commit), for reproducibility. */
   client: ClientVersionSchema,
+  /** Who deployed it (their email address), and how (`Via`); null: unknown (older deploys, deleted accounts). */
+  deployedBy: z.string().nullable(),
+  deployedVia: ViaSchema.nullable(),
+  /** The key's name to show: its assistant (OAuth) or else its label, for `key` and `mcp`. */
+  keyName: z.string().nullable(),
   created: z.coerce.date(),
 });
 export type DeploymentVersion = z.infer<typeof DeploymentVersionSchema>;
@@ -71,10 +79,48 @@ export const DeploymentWriteSchema = z.object({
    * `CONFIRM_LINKS` links (409 `confirm_links` otherwise). At most `MAX_LINKS`.
    */
   confirmLinks: z.boolean().optional(),
+  /**
+   * The `token` of a dry run (`POST /study/:studyId/deployment/check`) with
+   * the same body: deploy only what it showed (409 `deploy_changed`
+   * otherwise, with the new plan). It confirms many links too. Required
+   * through MCP, except to pause or resume.
+   */
+  confirm: z.string().max(200).optional(),
 });
 export type DeploymentWrite = z.infer<typeof DeploymentWriteSchema>;
 
-export const DeploymentResponseSchema = DeploymentWriteSchema.omit({ units: true }).extend({
+/**
+ * `POST /study/:studyId/deployment/check`: what a deploy with this body
+ * would do, without doing it. `token`: confirms deploying exactly this
+ * (`DeploymentWrite.confirm`), for `DEPLOY_TOKEN_MINUTES`; null with errors.
+ */
+export const DeploymentPlanSchema = z.object({
+  designVersionId: IdSchema,
+  /** What keeps it from being deployed. */
+  errors: z.array(DeployIssueSchema),
+  /** What the researcher should know before deploying (and agree to). */
+  warnings: z.array(DeployIssueSchema),
+  /** How many active links it makes. */
+  links: z.number().int().nonnegative(),
+  /**
+   * The first deploy: it fixes who codes for good, and a crowd's deletes the
+   * expert coders made before (how many). null after the first deploy.
+   */
+  firstDeploy: z.object({ coderKind: CoderKindSchema, expertCodersDeleted: z.number().int().nonnegative() }).nullable(),
+  /** What it changes: the design version, and the units (null: kept). */
+  changes: DeploymentChangesSchema,
+  /** The study's reopen time in effect (null: stays open); changed in its Settings. */
+  reopenMinutes: z.number().int().nullable(),
+  /** What returning coders who get new units are told. */
+  newUnitsMessage: z.string().nullable(),
+  token: z.string().nullable(),
+});
+export type DeploymentPlan = z.infer<typeof DeploymentPlanSchema>;
+
+/** How long a dry run's token confirms a deploy. */
+export const DEPLOY_TOKEN_MINUTES = 15;
+
+export const DeploymentResponseSchema = DeploymentWriteSchema.omit({ units: true, confirm: true }).extend({
   newUnitsMessage: z.string().nullable(),
   studyId: IdSchema,
   /** Bumped on every change. */
@@ -84,7 +130,7 @@ export const DeploymentResponseSchema = DeploymentWriteSchema.omit({ units: true
    * Things the researcher should know about this deploy, e.g. that a loop
    * gained questions, which reopens units coders already finished.
    */
-  warnings: z.array(z.string()).optional(),
+  warnings: z.array(DeployIssueSchema).optional(),
   /** How many active links the design's who codes makes. */
   links: z.number().int().nonnegative().optional(),
 });

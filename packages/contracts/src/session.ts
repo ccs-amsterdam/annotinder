@@ -181,8 +181,6 @@ export const CoderErrorCodeSchema = z.enum([
   "coder_has_session",
   /** The coder id has as many sessions in the study as one coder can have (5): no new one, also with `x-new-session` (403). */
   "coder_session_limit",
-  /** A crowd's coder id is one of the study's expert coders (the study had expert coders before): no session (409). */
-  "coder_is_expert",
   /** A link where coders pick their name: pick one (`GET /names`), and send it as `x-coder-name` (409). */
   "name_required",
   /** The picked name is another device's (a name is the first device's that picks it): pick another (409). */

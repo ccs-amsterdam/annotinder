@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { errorText } from "./shared";
+import { errorText } from "../../../api/httpResearcherApi";
 
 /** A table with a header row. */
 export function Table({ head, children }: { head: string[]; children: ReactNode }) {

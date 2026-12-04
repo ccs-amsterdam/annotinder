@@ -24,6 +24,7 @@ import {
 } from "../db/schema/index.js";
 import { anyOf, unitDataHash, unitDraftData, unitValueHash, unitVersionData } from "../db/sql.js";
 import { designVersionUnits, type DesignVersionRow } from "./designVersions.js";
+import { newerThan } from "./paging.js";
 
 // Units (docs/architecture.md §8.4): field values stored once per study
 // (unit_values). `unit_draft` is each unit's working copy; deploys make
@@ -132,10 +133,15 @@ export function toUnitResponse(row: UnitRow): UnitResponse {
 /**
  * A study's draft units without their data, in id order: what a client
  * compares with its own copy (`hash`). The hash is made in the database, so
- * no unit's data comes to the server for it.
+ * no unit's data comes to the server for it. `page`: at most `limit` of
+ * them, after the unit `after`.
  */
-export async function draftUnitMetas(db: Db, studyId: number): Promise<UnitMeta[]> {
-  return db
+export async function draftUnitMetas(
+  db: Db,
+  studyId: number,
+  page?: { after?: number; limit: number },
+): Promise<UnitMeta[]> {
+  const query = db
     .select({
       id: units.id,
       externalId: units.externalId,
@@ -143,8 +149,10 @@ export async function draftUnitMetas(db: Db, studyId: number): Promise<UnitMeta[
       coded: units.coded,
     })
     .from(units)
-    .where(and(eq(units.studyId, studyId), eq(units.inDraft, true)))
-    .orderBy(asc(units.id));
+    .where(and(eq(units.studyId, studyId), eq(units.inDraft, true), newerThan(units.id, page?.after)))
+    .orderBy(asc(units.id))
+    .$dynamic();
+  return page ? query.limit(page.limit) : query;
 }
 
 /**
@@ -318,6 +326,22 @@ export async function unitChanges(db: Db, studyId: number): Promise<UnitChanges>
         OR EXISTS (SELECT * FROM live_sets EXCEPT SELECT * FROM draft_sets) AS sets`,
   );
   return changes!;
+}
+
+/**
+ * A digest of the draft units' content and the draft's sets: it changes
+ * whenever a unit or a set does (a deploy's confirmation token covers it,
+ * shared/deployPlan.ts). Made in the database, without the units' data.
+ */
+export async function draftFingerprint(db: Db, studyId: number): Promise<string> {
+  const found = await row<{ units: string | null; sets: string | null }>(
+    db,
+    sql`WITH ${content(studyId)}, ${setRows(studyId)}
+    SELECT
+      (SELECT md5(string_agg(d.unit_id || '=' || d.content::text, ',' ORDER BY d.unit_id)) FROM draft d) AS units,
+      (SELECT md5(string_agg(concat_ws('|', s.grp, s.name, s.unit_id, s.position), ',' ORDER BY s.grp, s.name, s.position, s.unit_id)) FROM draft_sets s) AS sets`,
+  );
+  return `${found?.units ?? ""}:${found?.sets ?? ""}`;
 }
 
 /** Whether a change summary changes anything. */

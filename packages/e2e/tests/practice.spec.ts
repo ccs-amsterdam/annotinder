@@ -17,7 +17,7 @@ test("a practice question gives feedback when wrong, answered again until right;
   await createStudy(page, "Checked coders");
   await expect(page.getByRole("button", { name: "Overview" })).toBeVisible();
   const study = (await list<StudyResponse>(request, "/study")).find((j) => j.name === "Checked coders")!;
-  await addCoders(request, study.id, ["s1"]);
+  const ids = await addCoders(request, study.id, ["s1"]);
 
   // The design first: answer_ and feedback_ columns are for its questions
   const codebook = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
@@ -60,11 +60,13 @@ test("a practice question gives feedback when wrong, answered again until right;
   });
   await page.getByRole("button", { name: /Use column names/ }).click();
   await page.getByRole("button", { name: /Upload 4 units/ }).click();
+  // Done once the form closes: the units first, then each role column (s1's count can show before the test_set is in)
+  await expect(page.getByRole("button", { name: /^(Upload 4 units|Uploading)/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^s1 1$/ })).toBeVisible();
 
   await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: codebook.id });
   const links = await list<{ secret: string; params: Record<string, string> }>(request, `/study/${study.id}/links`);
-  const s1 = links.find((l) => l.params.coder === "s1")!;
+  const s1 = links.find((l) => l.params.coder === ids.s1)!;
 
   const coder = await (await browser.newContext()).newPage();
   await coder.goto(`/code/${study.publicId}?link=${s1.secret}`);

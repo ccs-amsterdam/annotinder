@@ -20,7 +20,7 @@ import { checkCoderSet } from "./studyCoders.js";
 import { getUnitFields, setUnitFields, unitIds } from "./units.js";
 import { lockUnits } from "../db/locks.js";
 
-// The columns with a role (docs/plans/unit-sets.md: `coder_set`,
+// The columns with a role (docs/architecture.md §6: `coder_set`,
 // `condition_set`, `part_set`, `test_set`), stored as sets
 // (`unit_sets`: column (`grp`), value (`name`)) and their units
 // (`unit_set_members`), with an optional position. A set is in position

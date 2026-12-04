@@ -83,7 +83,7 @@ export interface CoderApi {
 export interface HttpCoderApiConfig {
   /** Base URL of the coder API including the deployment, e.g. "/d/k3v9x2m4q7ta" (same origin as the client). */
   baseUrl: string;
-  /** The link: creates the coder on first use (and says which URL parameter is the coder id). */
+  /** The link: creates the coder's session on first use. */
   linkSecret?: string;
   /**
    * The page's other query parameters: the coder id and the design's URL

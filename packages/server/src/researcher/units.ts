@@ -1,6 +1,8 @@
 import { Hono } from "hono";
-import { listPage } from "../shared/paging.js";
+import { pageOfRows } from "../shared/paging.js";
 import {
+  DEFAULT_LIST_LIMIT,
+  ListQuerySchema,
   UnitsCreateBodySchema,
   addedFields,
   checkUnitData,
@@ -26,7 +28,8 @@ import {
   toUnitResponse,
   unitCount,
 } from "../shared/units.js";
-import { parseJson } from "../shared/request.js";
+import { parseJson, parseQuery } from "../shared/request.js";
+import { noteChange } from "../shared/studyChanges.js";
 
 /**
  * The unit fields after an upload: the declared ones and the columns it
@@ -69,8 +72,11 @@ export function units(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
 
-  app.get("/study/:studyId/units", requireStudyUser(server, "READ"), async (c) => {
-    return c.json(listPage(c, "units", await draftUnitMetas(db, c.get("studyId"))));
+  // Ids, data hashes and whether coded; never data or coders: studies:read
+  // (MCP's set_sets maps the researcher's unit ids to these ids with it)
+  app.get("/study/:studyId/units", requireStudyUser(server, "READ", "studies:read"), async (c) => {
+    const { after, limit = DEFAULT_LIST_LIMIT } = parseQuery(c, ListQuerySchema);
+    return c.json(pageOfRows("units", await draftUnitMetas(db, c.get("studyId"), { after, limit: limit + 1 }), limit));
   });
 
   // Into the draft (docs/architecture.md §8.4): coders get the units when they
@@ -133,6 +139,7 @@ export function units(server: Server): Hono<Env> {
       const byId = new Map(rows.map((r) => [r.id, r]));
       return units.map((u) => toUnitResponse(byId.get(ids.get(u.externalId)!)!));
     });
+    noteChange(c, "units_uploaded", { units: units.length, replaced: existing.size });
     return c.json(created, 201);
   });
 

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { StudyResponse } from "@annotinder/contracts";
-import { ResearcherApiError, type ResearcherApi } from "../../../api/httpResearcherApi";
+import { errorText, type ResearcherApi } from "../../../api/httpResearcherApi";
 import { useCreateStudyMutation } from "../../../admin/queries";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,11 +42,7 @@ export function CreateStudyDialog({
             />
           </div>
 
-          {error && (
-            <p className="text-xs text-destructive">
-              {error instanceof ResearcherApiError ? error.reason : error.message}
-            </p>
-          )}
+          {error && <p className="text-xs text-destructive">{errorText(error)}</p>}
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="ghost" onClick={onClose} disabled={createStudy.isPending}>

@@ -33,36 +33,51 @@ describe("lists of the researcher API", () => {
     expect(asked).toEqual(["/api/study/7/units", "/api/study/7/units?after=2", "/api/study/7/units?after=3"]);
   });
 
-  it("the coders come with the units no coder has: every page's coders, and that count once", async () => {
+  it("the coders come with the units no coder has: every page's coders (after the last one's id), and that count once", async () => {
     const unassigned = { live: 2, draft: 0 };
     const asked = server({
-      "/api/study/7/coders": { coders: [{ id: 1, coder: "anna" }], next: 1, unassigned },
-      "/api/study/7/coders?after=1": { coders: [{ id: 2, coder: "bob" }], unassigned },
+      "/api/study/7/coders?details=true": { coders: [{ coder: "k7m2q9xt" }], next: "k7m2q9xt", unassigned },
+      "/api/study/7/coders?details=true&after=k7m2q9xt": { coders: [{ coder: "x3x3x3x3" }], unassigned },
     });
-    expect(await api.listCoders()).toEqual({
-      coders: [
-        { id: 1, coder: "anna" },
-        { id: 2, coder: "bob" },
-      ],
+    expect(await api.listCoders({ details: true })).toEqual({
+      coders: [{ coder: "k7m2q9xt" }, { coder: "x3x3x3x3" }],
       unassigned,
     });
-    expect(asked).toEqual(["/api/study/7/coders", "/api/study/7/coders?after=1"]);
+    expect(asked).toEqual(["/api/study/7/coders?details=true", "/api/study/7/coders?details=true&after=k7m2q9xt"]);
   });
 
-  it("the coder sessions are a list of their own", async () => {
-    server({ "/api/study/7/sessions": { sessions: [{ id: 5 }] } });
-    expect(await api.listSessions()).toEqual([{ id: 5 }]);
+  it("the coder sessions come a page at a time, with the query asked; the deletion requests all at once", async () => {
+    const asked = server({
+      "/api/study/7/sessions?q=anna&limit=2": { sessions: [{ id: 5 }], next: 5 },
+      "/api/study/7/sessions?requested=true": { sessions: [{ id: 9 }], next: 9 },
+      "/api/study/7/sessions?requested=true&after=9": { sessions: [{ id: 8 }] },
+    });
+    expect(await api.listSessions({ q: "anna", limit: 2 })).toEqual({ sessions: [{ id: 5 }], next: 5 });
+    expect(await api.listDeletionRequests()).toEqual([{ id: 9 }, { id: 8 }]);
+    expect(asked.slice(1)).toEqual([
+      "/api/study/7/sessions?requested=true",
+      "/api/study/7/sessions?requested=true&after=9",
+    ]);
   });
 
-  it("a coder's email address is set by their coder id, whatever characters it has", async () => {
+  it("the studies list reads a page of what a search finds; the deletion log a page", async () => {
+    server({
+      "/api/study?q=clim&limit=60": { studies: [{ id: 3 }] },
+      "/api/study/7/coders/deletions?after=4": { deletions: [{ id: 2 }] },
+    });
+    expect(await api.listStudyPage({ q: "clim", limit: 60 })).toEqual({ studies: [{ id: 3 }] });
+    expect(await api.listCoderDeletions({ after: 4 })).toEqual({ deletions: [{ id: 2 }] });
+  });
+
+  it("a coder is changed by their id", async () => {
     const requests: { url: string; method?: string; body?: unknown }[] = [];
     vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
       requests.push({ url, method: init?.method, body: JSON.parse(String(init?.body)) });
-      return new Response(JSON.stringify({ coder: "Anna de Vries" }), { status: 200 });
+      return new Response(JSON.stringify({ coder: "k7m2q9xt" }), { status: 200 });
     });
-    await api.updateCoder("Anna de Vries", { email: null });
+    await api.updateCoder("k7m2q9xt", { name: "Anna de Vries", email: null });
     expect(requests).toEqual([
-      { url: "/api/study/7/coders/Anna%20de%20Vries", method: "PATCH", body: { email: null } },
+      { url: "/api/study/7/coders/k7m2q9xt", method: "PATCH", body: { name: "Anna de Vries", email: null } },
     ]);
   });
 });
@@ -95,5 +110,36 @@ describe("a study the researcher has no role in", () => {
   it("is answered 404, like one that doesn't exist: no study", async () => {
     server({});
     expect(await new HttpResearcherApi({ baseUrl: "/api" }).getStudy(7)).toBeNull();
+  });
+});
+
+describe("the login session", () => {
+  const refused = () => new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
+
+  it("is reported ended when the server refuses a request with the session cookie, from any study's client", async () => {
+    vi.stubGlobal("fetch", async (url: string) =>
+      url === "/api/auth/activity" ? new Response(null, { status: 204 }) : refused(),
+    );
+    const api = new HttpResearcherApi({ baseUrl: "/api" });
+    const ended = vi.fn();
+    const stop = api.onLoginEnded(ended);
+    await api.reportActivity();
+    expect(ended).not.toHaveBeenCalled();
+    await expect(api.forStudy(7).listLinks()).rejects.toMatchObject({ status: 401 });
+    expect(ended).toHaveBeenCalledTimes(1);
+    stop();
+    await expect(api.listStudies()).rejects.toMatchObject({ status: 401 });
+    expect(ended).toHaveBeenCalledTimes(1);
+  });
+
+  it("isn't there with an API key or development headers: their 401 is no ended login", async () => {
+    vi.stubGlobal("fetch", async () => refused());
+    for (const config of [{ apiKey: "k" }, { devRole: "ADMIN" as const }]) {
+      const api = new HttpResearcherApi({ baseUrl: "/api", ...config });
+      const ended = vi.fn();
+      api.onLoginEnded(ended);
+      await expect(api.listStudies()).rejects.toMatchObject({ status: 401 });
+      expect(ended).not.toHaveBeenCalled();
+    }
   });
 });

@@ -1,8 +1,8 @@
 {
   "name": "annotinder",
   "private": true,
-  "version": "0.9.0",
-  "license": "MIT",
+  "version": "0.10.0",
+  "license": "AGPL-3.0-or-later",
   "packageManager": "pnpm@11.3.0",
   "engines": {
     "node": ">=22"

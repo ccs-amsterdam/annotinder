@@ -12,11 +12,12 @@ for reliability.
 
 1. **A design with expert coders**: in the design, **Who codes** →
    **Expert coders** (until the study's first deploy, which fixes it).
-2. **Your coders**: on **Coders**, **Add coders**: a coder id per line
-   (`anna`, `bob`), optionally with their email address (see
+2. **Your coders**: on **Coders**, **Add coders**: a name per line
+   (`anna`, `bob`), optionally with their email address; each gets a
+   random coder id (see
    [The Coders page](coders-and-progress.md#the-coders-page)).
 3. **The coder set**: the units' `coder_set` column names the coder(s) of
-   each unit, by their coder id. From your CSV (a column named
+   each unit. From your CSV (a column named
    `coder_set`, see [Uploading units](uploading-units.md)), or **Make
    coder set** (on **Coders**; **Create coder set…** in **Who codes** and
    on **Units** is the same dialog). Under **Select coders**, tick who
@@ -32,28 +33,30 @@ for reliability.
 5. **Links** lists a link per coder, and so does each coder's row on
    **Coders**: send each coder theirs.
 
-The coder set names **your coders only**: a coder set (or an upload) with
-a name that isn't one of them is refused, and says which. Add the coder
-first, with the same spelling.
+The coder set names **your coders only**: in a CSV by email address, name
+or coder id; a value that names none of them is refused, and says which.
+Add the coder first. AnnoTinder keeps the coder set by coder id, so
+renaming a coder changes nothing; the **Units** page shows names.
 
 The loops then give each coder their own units; nothing to set on the
-loop. In the design the coder is `$session.coder`.
+loop. In the design the coder is `$session.coder` (their id; their name is
+`$session.coder_name`).
 
 ## How coders get in
 
 How coders get in is available once there is a coder set.
 
 - **A link per coder**: deploying makes them; send each coder theirs.
-- **One link: coders pick their coder id from the coder set**. Choose
+- **One link: coders pick their name from the coder set**. Choose
   whether a name stays on the first device that picks it, or any device
   continues it (a team sharing devices). Anyone with the link sees the
-  coder ids and can pick any: don't use email addresses as ids here
+  names and can pick any: don't use email addresses as names here
   (deploying warns if they look like addresses).
 - **One link: coders sign in with their email address**: every coder with
   units needs an email address (on **Coders**; deploying says who has
   none). Coders sign in on any device and get their own units; other
   addresses can't code. In your results they are their **coder id**, not
-  their address. If a coder's address changes, change it on **Coders**:
+  their address (unless you choose to include it when you download). If a coder's address changes, change it on **Coders**:
   they continue where they were.
 
 With a link each, coders can still sign in to keep their work across

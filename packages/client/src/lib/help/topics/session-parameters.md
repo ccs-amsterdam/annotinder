@@ -29,7 +29,7 @@ link, and `source`, which every link accepts already (see
 [Built-in values](#built-in-values)). The editor says so, e.g. _"'login'
 is part of every study link (link, transfer, login): use another key"_.
 The same goes for the URL parameter of a
-[coder id](links.md#coder-ids).
+[participant id](links.md#coder-ids).
 
 ## Required parameters
 
@@ -48,7 +48,11 @@ value filled in.
 | Value             | What it is                                                          |
 | ----------------- | ------------------------------------------------------------------- |
 | `$session.source` | the `?source=` of any link: where a coder came from; never required |
-| `$session.coder`  | the coder id (see [Links](links.md#coder-ids))                      |
+| `$session.coder`  | the coder's id: random (see [Links](links.md#coder-ids))            |
+| `$session.coder_name` | an expert coder's name                                          |
+| `$session.participant_id` | a crowd coder's participant id from the link                |
+| `$session.email`  | the address the session signed in with, if any                      |
+| `$session.pseudonym` | the coder's pseudonym                                            |
 
 ## Public title
 

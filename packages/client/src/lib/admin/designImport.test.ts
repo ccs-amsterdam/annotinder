@@ -34,6 +34,25 @@ describe("a new study from a design file", () => {
     expect(RecipeSchema.safeParse(read.recipe).success).toBe(true);
   });
 
+  it("a file of AnnoTinder 0.9 (design format 1) in this release's format", () => {
+    const old = {
+      ...designFile(design, { name: "Panel", version: 1, client: { release: "0.9.0", commit: "x" } }),
+      formatVersion: 1,
+    };
+    old.design.session = {
+      invite: { mode: "crowd", coderParam: { param: "PID" } },
+      urlParams: [{ name: "email" }],
+      end: { redirectUrl: "https://p.example/?id=$session.coder&m=$session.email" },
+    } as never;
+    const { recipe } = readDesignFile(bytes(old));
+    expect(recipe.design.session).toEqual({
+      invite: { mode: "crowd", participantParam: { param: "PID" } },
+      urlParams: [{ name: "email_param", param: "email" }],
+      end: { redirectUrl: "https://p.example/?id=$session.participant_id&m=$session.email_param" },
+    });
+    expect(RecipeSchema.safeParse(recipe).success).toBe(true);
+  });
+
   it("says what is wrong with other files", () => {
     expect(() => readDesignFile(bytes("not json"))).toThrow(/can't be read as JSON/);
     expect(() => readDesignFile(bytes({ hello: 1 }))).toThrow(/isn't an AnnoTinder design file/);

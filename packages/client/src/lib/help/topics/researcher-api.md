@@ -13,18 +13,52 @@ a web API before.
 
 ## API keys
 
-1. Click your account (top right) → **API keys**.
-2. Describe the key (_laptop R scripts_) and click **Create**.
+1. Click your account (top right) → **Sessions and API keys**.
+2. Describe the key (_laptop R scripts_), tick what it may do, choose the
+   studies (every study, or only some) and click **Create**.
 3. Copy the key (`atk_...`); it is shown only once.
 
-A key acts as you in every study you have a role in. Keep it out of shared
-scripts (use an environment variable, e.g. in `.Renviron`) and **Revoke**
-keys you no longer need.
+A key acts as you in the studies it reaches, with what you ticked. Keep it
+out of shared scripts (use an environment variable, e.g. in `.Renviron`)
+and **Revoke** keys you no longer need. **Edit** changes what a key may do
+and where; giving it more asks you to log in again, as making one does. A
+key limited to some studies that may create studies also reaches the
+studies it creates.
+
+A study's admins can narrow what API keys may do in their study (study
+**Settings** → **API and MCP keys**): a key then does what you ticked,
+within what the study allows, within your role there. **Read unit data**
+is the units' texts and fields, wherever they show; **Read answers** the
+answers without the units (the results download then has the units' ids,
+not their data).
 
 A key can't do everything you can. It never does the actions that ask you
 to log in again: making or revoking keys, deleting a study, your account or
 coders' data, resetting answers, exporting a study, changing who is a
-study's ADMIN. And it is never a server admin, also when you are one.
+study's ADMIN. It doesn't manage access either: it can't change a study's
+users, list your keys or sessions, or ask to become a researcher. And it is
+never a server admin, also when you are one.
+
+## Connecting an application (OAuth)
+
+An application such as an R package can get its own key without you
+copying one: it opens AnnoTinder's **connect** page in your browser (OAuth,
+for the API). You confirm it's you with your second factor, tick what it
+may do, choose its studies and for how long (30 or 90 days), and click
+**Allow**; it then gets an **API key**, listed with your other keys.
+Coders' names, email addresses and participant ids
+(**Coders' personal data**) are offered only if the application asks for
+them (with **Read answers**), and are unticked: tick them only if your
+script needs them. You can take scopes or studies away from a key made
+like that, but for more you connect it again.
+
+When you connect an AI assistant (MCP), it gets an **MCP key**, listed with
+your API keys. It works only on the MCP endpoint, not for scripts, and in
+each study only as far as the study's AI policy allows. It reads a study's
+data (units, answers, coders by id and pseudonym) only if you allowed that
+when connecting and the study's admins allowed AI access to the study's
+data in its settings. It never sees coders' names, email addresses or
+participant ids.
 
 ## How requests work
 
@@ -61,9 +95,10 @@ curl -H "Authorization: Bearer $ANNOTINDER_KEY" https://annotinder.example.org/a
 | Save a design version                 | `POST /study/<id>/design` with `{ "items": [...], "note": ... }`              |
 | Deploy (makes the links)              | `PUT /study/<id>/deployment` with `{ "designVersionId": ..., "units": true }` |
 | What deploying would change; versions | `GET /study/<id>/deployment/pending`, `.../deployment/versions`               |
+| Dry run of a deploy (its warnings)    | `POST /study/<id>/deployment/check`, same body as the deploy                  |
 | List links, change one                | `GET /study/<id>/links`; `PUT /study/<id>/links/<link id>`                    |
 | A coder's address                     | `<server>/code/<publicId>?link=<secret>`: the study's `publicId`, not `<id>`  |
-| Coders: list, add, set an address     | `GET`, `POST /study/<id>/coders`; `PATCH /study/<id>/coders/<coder id>`       |
+| Coders: list, add, change             | `GET` (`?details=true`: names, addresses, participant ids), `POST /study/<id>/coders`; `PATCH /study/<id>/coders/<coder id>` |
 | Sessions, with answers outside loops  | `GET /study/<id>/sessions`                                                    |
 | Answers, a page at a time             | `GET /study/<id>/annotations`                                                 |
 | Units as coders saw them              | `GET /study/<id>/unit-versions`                                               |
@@ -121,8 +156,11 @@ name with AnnoTinder's unit ids (`id` from
 `GET /study/<id>/units`); `"ordered": true` keeps that order. A
 `coder_set`'s names are the coder ids of your expert coders: add them first
 with `POST /study/<id>/coders` and
-`{ "coders": [{ "coder": "anna", "email": "anna@uni.nl" }, { "coder": "bob" }] }`
-(the address is optional); a coder set that names anyone else is refused.
+`{ "coders": [{ "name": "anna", "email": "anna@uni.nl" }, { "name": "bob" }] }`
+(the address is optional), which returns each coder with their new random
+`coder` id; a coder set that names anyone else is refused. Every other
+endpoint names coders by that id too: `GET /study/<id>/coders?details=true`
+gives their names (and addresses and participant ids) to join on.
 
 ```r
 # A list is an object with its items (and `next` if there are more than 10,000: see docs/api/README.md)

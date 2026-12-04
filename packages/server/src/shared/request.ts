@@ -18,7 +18,9 @@ export async function parseJson<S extends z.ZodType>(c: Context, schema: S): Pro
 
 /** The request's query parameters, as `schema` reads them. 400 (with `issues`) if it refuses them. */
 export function parseQuery<S extends z.ZodType>(c: Context, schema: S): z.output<S> {
-  return parsed(schema, c.req.query(), "Invalid query parameters");
+  // A parameter given more than once (`?units=a&units=b`) as a list: values may contain commas
+  const query = Object.fromEntries(Object.entries(c.req.queries()).map(([k, v]) => [k, v.length === 1 ? v[0] : v]));
+  return parsed(schema, query, "Invalid query parameters");
 }
 
 function parsed<S extends z.ZodType>(schema: S, value: unknown, refused: string): z.output<S> {

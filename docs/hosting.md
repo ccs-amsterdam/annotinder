@@ -72,11 +72,11 @@ first start) come next to them.
 
 ```bash
 mkdir -p /opt/annotinder && cd /opt/annotinder
-curl -fsSL -O https://raw.githubusercontent.com/ccs-amsterdam/annotinder/v0.9.0/compose.yml
-curl -fsSL -o .env https://raw.githubusercontent.com/ccs-amsterdam/annotinder/v0.9.0/.env.example
+curl -fsSL -O https://raw.githubusercontent.com/ccs-amsterdam/annotinder/v0.10.0/compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/ccs-amsterdam/annotinder/v0.10.0/.env.example
 ```
 
-Take both from the release you run (the tag in the address, e.g. `v0.9.0`),
+Take both from the release you run (the tag in the address, e.g. `v0.10.0`),
 so they match its image. Keep the folder readable by admins only, since
 `.env` holds the secrets. Docker Compose 2.23 or newer is needed (for the
 files `compose.yml` holds); amd64 and arm64 both work.
@@ -90,12 +90,19 @@ flow with PKCE S256) with the redirect URI
 https://annotinder.example.org/api/auth/callback
 ```
 
-exactly: no trailing slash, no wildcard. AnnoTinder asks for the scopes
-`openid email` and logs out locally only (give the provider a post-logout
-redirect URI only if it insists on one). Copy the client ID and secret.
+exactly: no trailing slash, no wildcard, and the post-logout redirect URI
+(Keycloak: **Valid post logout redirect URIs**)
+
+```
+https://annotinder.example.org/
+```
+
+with its trailing slash. AnnoTinder asks for the scopes `openid email
+profile offline_access`. Copy the client ID and secret.
 What the provider must send is in [Login provider](#login-provider): a
-verified email address, a second factor signalled in the ID token, and
-`auth_time` for step-up.
+verified email address, a second factor signalled in the ID token,
+`auth_time` for step-up, and a refresh token for `offline_access` (the
+session check).
 
 ### 3. Settings and secrets
 
@@ -108,13 +115,13 @@ quoting).
 
 | Setting | Value | Why |
 | --- | --- | --- |
-| `ANNOTINDER_VERSION` | e.g. `0.9.0` | The release to run: `compose.yml` pulls `ghcr.io/ccs-amsterdam/annotinder:0.9.0` |
+| `ANNOTINDER_VERSION` | e.g. `0.10.0` | The release to run: `compose.yml` pulls `ghcr.io/ccs-amsterdam/annotinder:0.10.0` |
 | `ANNOTINDER_PUBLIC_URL` | `https://annotinder.example.org` | Where browsers reach the server: no path, no trailing slash. Must match the redirect URI above. `https://` turns on HSTS. **Required** |
-| `ANNOTINDER_SECRET` | `openssl rand -hex 32` | Signs login state, preview links and download links. **Required**, at least 32 characters |
+| `ANNOTINDER_SECRET` | `openssl rand -hex 32` | Signs login state, preview links and download links, and encrypts the login provider's tokens kept with sessions. **Required**, at least 32 characters |
 | `POSTGRES_PASSWORD` | `openssl rand -hex 32` | Letters and digits only (`compose.yml` builds `DATABASE_URL` from it). Set before the first start: Postgres keeps the first password |
 | `OIDC_HOST` | the provider's issuer URL | The server must reach it |
 | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | from step 2 | |
-| `OIDC_ACCOUNT_URL` | the provider's account page | Where users set up a second factor (Keycloak: `<OIDC_HOST>/account`). Required unless `AUTH_INSECURE_DISABLE_2FA` |
+| `OIDC_ACCOUNT_URL` | the provider's account page | The **Account settings** link: where users change their password and set up a second factor (Keycloak: `<OIDC_HOST>/account`). Required unless `AUTH_INSECURE_DISABLE_2FA` |
 | `ANNOTINDER_ADMINS` | `a@example.org,b@example.org` | The first admins: these verified addresses get the admin role at login |
 
 Also fill in what the server's "About this server" page (`/about`) tells
@@ -135,8 +142,10 @@ and `OIDC_CLIENT_SECRET`. Keep a copy of all three in the password manager:
 a restored server needs the same `.env`.
 
 - **Losing or changing `ANNOTINDER_SECRET`** is not a disaster: logins in
-  progress, preview links and download links stop working. Sessions of
-  researchers and coders are in the database and go on.
+  progress, preview links and download links stop working, and logged-in
+  researchers log in again (their sessions end at their next session check:
+  the provider's tokens kept with them can't be decrypted any more). Coders'
+  sessions are in the database and go on.
 - **Changing `POSTGRES_PASSWORD`** in `.env` alone breaks the app: Postgres
   keeps the password it was created with. Change it in the database first
   (`ALTER USER annotinder PASSWORD '...'`), then in `.env`.
@@ -187,12 +196,27 @@ What AnnoTinder needs from any proxy:
 - **`X-Forwarded-Proto: https`**: the session cookies are marked `Secure`
   only when the request came over https.
 - **The `Host` header** as sent by the browser.
+- **Every path to the app**, not only `/api`: AI assistants find the MCP
+  endpoint's login at `/.well-known/oauth-authorization-server` and
+  `/.well-known/oauth-protected-resource/...`, and then use `/api/oauth/*`
+  and `/api/mcp` ([api/mcp.md](api/mcp.md)). Caddy's `reverse_proxy` above
+  passes everything. The MCP endpoint has no setting to turn it off: an
+  assistant can do only what a key of a logged-in researcher may, and
+  only after that researcher allowed it with a second factor.
 - **No body size limit below 256 MB** (units uploads and study imports) and
   no timeout that cuts off exports. Caddy has neither; nginx needs
   `client_max_body_size 256m` and longer `proxy_read_timeout`.
 - **No access log with query strings**: coder links carry their secret in
   `?link=...`, next to panel ids. Caddy writes no access log unless you ask
   for one.
+- **Streams passed on as they come**: a study's pages keep a request open
+  for live updates (`GET /api/study/<id>/events`, Server-Sent Events), with
+  a keep-alive comment every 25 seconds. The proxy must not buffer it nor
+  close it sooner than after a minute idle. Caddy streams it as is; nginx
+  holds answers back unless told not to (the server sends
+  `X-Accel-Buffering: no`, which nginx follows; or set `proxy_buffering
+  off`) and closes after `proxy_read_timeout` (60 s by default: enough).
+  Without it the pages still work; they only update when reloaded.
 
 Caddy sets the first three by itself; other proxies need them spelled out.
 
@@ -229,8 +253,10 @@ Needs only bash and curl; exits with 1 if a check fails. It checks
 `/api/health`, the app with its security headers (and HSTS over HTTPS), that
 login is configured and not in development mode, that `/api/auth/login`
 redirects to the provider (printing client, scope, PKCE and redirect URI),
-that `/api/me` refuses anonymous requests, the coder home, and JSON 404s for
-unknown `/api` paths. With an API key (step 7) it also checks `GET /api/me`;
+that `/api/me` refuses anonymous requests, the coder home, JSON 404s for
+unknown `/api` paths, and, for AI assistants, that
+`/.well-known/oauth-authorization-server` answers and `/api/mcp` asks for a
+key (401). With an API key (step 7) it also checks `GET /api/me`;
 pass the key in `ANNOTINDER_API_KEY` to keep it out of the shell history:
 
 ```bash
@@ -251,9 +277,9 @@ verified address; the role only works on a login with a second factor
    consent screen if the provider shows one.
 3. **Check the admin role**: the user menu says "Admin" and the study list
    has a **Server admin** button. If not: [Login troubleshooting](#login-troubleshooting).
-4. **Make an API key** (user menu → **API keys**) and run the smoke test with
-   it. A sensitive action: a second factor older than 10 minutes means one
-   more login.
+4. **Make an API key** (user menu → **Sessions and API keys**) and run the smoke test with
+   it. A sensitive action: more than 15 minutes after the login (or the last
+   sensitive action) means one more login.
 5. **One full study**: **Create new study** → **Start from an example**,
    **Deploy**, open its link in a private window, code a few units, check the
    results, then archive the study (**Settings**).
@@ -277,9 +303,12 @@ lower it for accounts you don't know ([accounts](accounts.md) §3).
 | "Logging in didn't work"; the log has `Login failed: invalid_client` (or `unauthorized_client`) | Wrong client secret or ID. |
 | "Logging in didn't work" every time | The site was opened at another address than `ANNOTINDER_PUBLIC_URL` (`http://`, the IP address): the login's cookie is on the other address. |
 | "Your login provider did not confirm your email address" | `email_verified` isn't `true`: the user hasn't verified it, or the client lacks the `email` scope. |
+| "Logging in didn't work"; the log has `Login failed:` and `invalid_scope` (or the provider says the scope isn't allowed) | The client lacks the `profile` or `offline_access` scope (Keycloak: **Client scopes**), or the user lacks the `offline_access` role. Or set `OIDC_SESSION_CHECK=false` for a provider without `offline_access`. |
+| Researchers are logged out after a few minutes, though active; the log shows no warnings | The provider ends its offline sessions sooner than AnnoTinder's own: on Keycloak, raise the client's **Client Offline Session Idle** (at least 30 minutes, `AUTH_SESSION_IDLE`) and **Max** (at least 24 hours, `AUTH_SESSION_MAX`), or the realm's **Offline Session Idle**. |
+| The log has `Session check at the login provider failed, the session goes on:` | The server couldn't reach the provider for a session check: sessions go on, and are checked again 5 minutes later. |
 | No admin role, orange shield ("Add a second factor") | The ID token has no second-factor signal (`OIDC_MFA_CLAIM`, default `amr` containing `mfa`): no second factor at the provider, or it was set up during this login (log out and in again), or the provider doesn't send the claim. |
 | No admin role, no shield | The address isn't in `ANNOTINDER_ADMINS` (the startup log lists them) or isn't verified. The role is given at login: log in again after recreating the app. |
-| "That login didn't confirm it's you" after a sensitive action | The step-up login had no second factor from the last `AUTH_STEP_UP_MAX_AGE` seconds. Also check the server's clock. |
+| "That login didn't confirm it's you" after a sensitive action | The step-up login had no second factor, or its `auth_time` wasn't recent: the provider doesn't honour `max_age=0` / `prompt=login`. Also check the server's clock. |
 
 ## Updating
 
@@ -297,6 +326,15 @@ Read the release's entry in `CHANGELOG.md` first: a new minor version
 (it prints the new commit). The server is away for some seconds while its
 container is replaced: update at a quiet hour.
 
+- **From 0.9.0 to 0.10.0**: do the steps under "Before updating a 0.9.0
+  server" in `CHANGELOG.md` first: a dump you keep (going back needs it),
+  and changes to the client at the login provider. The update converts
+  every study's coders and designs (migration `0002_release_0_10`).
+  Coders of studies from before the update keep their ids, which are
+  their names, email addresses or participant ids: such ids are personal
+  data and show wherever coder ids show ([coder-identity](coder-identity.md)
+  §2); new coders get random ids. Logins now end after 30 minutes without activity
+  and 24 hours after the login: researchers log in again more often.
 - **A server installed before 0.9.0 can't be updated.** Until 0.9.0 the
   first migration was regenerated in place when the schema changed, and the
   server skips a migration it has already applied without noticing that the
@@ -536,6 +574,11 @@ Not built: an error tracker, and metrics.
   finds the error (`Error in request <id>`) and the request's own line. Of a
   failed query the log has its text and the database's message, never its
   parameters.
+- In the database, not on stdout: each user's security log (with client
+  addresses), the admin log, keys' activity per day and each study's
+  history, deleted after their periods by the hourly sweep
+  ([security](security.md) §7, `ANNOTINDER_SECURITY_LOG_DAYS`,
+  `ANNOTINDER_ADMIN_LOG_DAYS`).
 - `docker compose logs db db-backup` for the database and the dumps. Docker
   never trims logs itself, so `compose.yml` caps each service at 3 files of
   10 MB.
@@ -711,7 +754,7 @@ The app's pages only allow scripts from its own address ([security](security.md)
 | **Rocket Loader** (*Speed*) | Rewrites the page's scripts: the security policy blocks that, and the app does not start |
 | **Web Analytics / RUM** (often on by default on new Free zones), Zaraz, anything that "adds a snippet" | Adds a script: blocked by the security policy, and the privacy statement says there are no analytics |
 | **Email Address Obfuscation** (*Scrape Shield*) | Rewrites pages that contain addresses; nothing to gain here |
-| **Bot Fight Mode** (*Security › Bots*) | Challenges programs: R and Python clients, the smoke test and uptime checks get a challenge page instead of JSON. On the Free plan no rule can exempt them |
+| **Bot Fight Mode** (*Security › Bots*) | Challenges programs: R and Python clients, AI assistants connecting to the MCP endpoint (`/.well-known/oauth-*`, `/api/oauth/*`, `/api/mcp`), the smoke test and uptime checks get a challenge page instead of JSON. On the Free plan no rule can exempt them |
 | **Under Attack mode** | Only during an attack: every visitor waits at a check, and API clients fail |
 
 Leave on: the default DDoS protection, the free managed WAF rules (but see
@@ -724,6 +767,7 @@ Leave on: the default DDoS protection, the free managed WAF rules (but see
 | Size of one request | **100 MB** (Business: 200 MB) | 256 MB for a units upload, a study import and a study from a recipe; 4 MB for the rest of the researcher API, 2 MB for coders, 1 MB for admin, 64 KB for everything else (`shared/bodyLimit.ts`) | An upload or study import between 100 and 256 MB works without Cloudflare and fails behind it (413). Split the upload |
 | Time until the server starts answering | **100 to 120 seconds** (only Enterprise can raise it), then error 524 | None | Affected: making the results download, exporting or importing a study, a very large upload or deploy (the exports are built completely before the answer starts). Fine for ordinary studies; measure with your largest one |
 | Size of a download | No limit for answers that aren't cached | None | Results downloads of any size pass |
+| An open connection without data | **100 seconds**, then closed | A keep-alive comment every 25 seconds on the live updates' stream | Live updates pass. Cloudflare doesn't buffer `text/event-stream` |
 
 ### 8. Attacks, WAF and rate limiting
 
@@ -758,7 +802,12 @@ What to get right on any server ([security](security.md) has the reasoning):
   browsers connect directly), `proxy` (one reverse proxy that is the only
   way in; `compose.yml` sets it) or `cloudflare`. Set it to what is true:
   with a wrong value, rate limits are counted under the wrong address or
-  can be dodged with a header.
+  can be dodged with a header, and the security log, login sessions and
+  keys' activity record the proxy's address instead of the user's (or one
+  a header made up).
+- **How long logs are kept**: `ANNOTINDER_SECURITY_LOG_DAYS` (default 365)
+  and `ANNOTINDER_ADMIN_LOG_DAYS` (default 730); say the same in your
+  privacy statement ([security](security.md), "Logs and retention").
 - **Second factor**: leave `AUTH_INSECURE_DISABLE_2FA` and
   `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION` unset on any server with
   research data. They are for teaching servers; the server warns at every
@@ -786,16 +835,23 @@ those for `compose.yml`.
 | --- | --- |
 | `ANNOTINDER_VERSION` | Compose only: the release to run (the image tag) |
 | `ANNOTINDER_PUBLIC_URL` | Where browsers reach AnnoTinder, no path or trailing slash. The login callback is `<ANNOTINDER_PUBLIC_URL>/api/auth/callback`; `https://` turns on HSTS. Required with `DATABASE_URL` (the server doesn't start without it, except in development mode) |
-| `ANNOTINDER_SECRET` | Signs login state, preview links and download links (`openssl rand -hex 32`); at least 32 characters. Required with `DATABASE_URL`; without it (development) these end at every restart |
+| `ANNOTINDER_SECRET` | Signs login state, preview links and download links, and encrypts the login provider's tokens kept with sessions (`openssl rand -hex 32`); at least 32 characters. Changing it ends logged-in sessions at their next session check. Required with `DATABASE_URL`; without it (development) these end at every restart |
 | `DATABASE_URL` | Postgres, e.g. `postgres://user:pass@host:5432/annotinder` (compose sets it). Without it: PGlite in `PGLITE_DIR` (development) |
 | `OIDC_HOST`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | The login provider's issuer and client. Without them nobody can log in |
 | `OIDC_MFA_CLAIM` | Which ID token claim is a second factor: `amr:mfa` (default) or `acr:<value>` ([security](security.md) §1) |
-| `OIDC_ACCOUNT_URL` | The provider's account page for setting up a second factor; required unless `AUTH_INSECURE_DISABLE_2FA` |
+| `OIDC_ACCOUNT_URL` | The provider's account page: the **Account settings** link, where users set up a second factor; required unless `AUTH_INSECURE_DISABLE_2FA` |
+| `OIDC_SESSION_CHECK` | `false`: no session check with the provider (for a provider without `offline_access`); default `true`. A hardening warning says so ([security](security.md) §1) |
+| `OIDC_SESSION_CHECK_INTERVAL` | Seconds between session checks of a session in use; default 300 (5 minutes) |
 | `OIDC_PREVIOUS_HOST`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_MFA_CLAIM`, `OIDC_PREVIOUS_UNTIL` | The previous provider while changing providers, until a date ([accounts](accounts.md), "Changing providers") |
-| `AUTH_STEP_UP_MAX_AGE` | Seconds a second factor stays fresh for sensitive actions (default 600) |
+| `AUTH_SESSION_IDLE` | Seconds a login session lasts without activity (default 1800; at least 600) |
+| `AUTH_SESSION_MAX` | Seconds a login session lasts in total (default 86400) |
+| `AUTH_STEP_UP_MAX_AGE` | Seconds after a login with a second factor that sensitive actions work (default 3600) |
+| `AUTH_STEP_UP_IDLE` | Seconds after that login or the last sensitive action that the next one works (default 900, or `AUTH_STEP_UP_MAX_AGE` if shorter) |
 | `AUTH_INSECURE_DISABLE_2FA`, `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION` | `true`: weaker security, for teaching and servers without sensitive data ([security](security.md) §1) |
 | `ANNOTINDER_ADMINS` | Comma-separated addresses that get the admin role at login |
-| `ANNOTINDER_TRUST_PROXY` | What is in front of the server, which says where the client's address (for rate limits) comes from. `none`: the connection. `proxy`: the last entry of `X-Forwarded-For`; only when the server is reachable only through one proxy (`compose.yml` sets it as its default). `cloudflare`: `CF-Connecting-IP` for requests that reached your proxy from Cloudflare ([The visitor's real address](#4-the-visitors-real-address)). Any other value: the server doesn't start. Outside compose the default is `none` |
+| `ANNOTINDER_TRUST_PROXY` | What is in front of the server, which says where the client's address comes from (for rate limits, and recorded in the security log, with login sessions and with keys' activity: [security](security.md), "Logs and retention"). `none`: the connection. `proxy`: the last entry of `X-Forwarded-For`; only when the server is reachable only through one proxy (`compose.yml` sets it as its default). `cloudflare`: `CF-Connecting-IP` for requests that reached your proxy from Cloudflare ([The visitor's real address](#4-the-visitors-real-address)). A wrong value records the proxy's address. Any other value: the server doesn't start. Outside compose the default is `none` |
+| `ANNOTINDER_SECURITY_LOG_DAYS` | Days the security log (users' logins, keys and sensitive actions, with addresses) is kept; older entries are deleted every hour. Default 365; a positive number of days, else the server doesn't start |
+| `ANNOTINDER_ADMIN_LOG_DAYS` | Days the admin log is kept, as the security log. Default 730 |
 | `ANNOTINDER_RATE_LIMITS` | `off`: no rate limits (e.g. a load test from one machine) |
 | `ANNOTINDER_NEW_SESSIONS_PER_ADDRESS` | How many new coder sessions one address may ask for per 10 minutes (default 500: a brake only, since a whole class can share one address), or `off` |
 | `ANNOTINDER_FRAME_ANCESTORS` | Origins (space or comma separated) that may frame AnnoTinder, e.g. `https://amcat.example.org` |
@@ -803,6 +859,7 @@ those for `compose.yml`.
 | `ANNOTINDER_HOSTING` | Where the server is hosted, in your own words, for every part: the VM, the database, the backups and a proxy in front |
 | `ANNOTINDER_CONTACT` | How to reach whoever runs the server: an email address (shown as a link) or other text |
 | `ANNOTINDER_PRIVACY_URL`, `ANNOTINDER_TERMS_URL` | The web addresses (`https://...`) of this server's privacy statement and terms of use. Anything else: the server doesn't start |
+| `ANNOTINDER_SOURCE_URL` | Where the source code this server runs is (the About page links to it). Default: AnnoTinder's repository. A server running a changed version sets it to that version's source: the licence (AGPL-3.0) asks for that |
 | `ANNOTINDER_COMMIT` | The commit recorded with each deployment and shown on the "About this server" page; a build argument of the image (the published image has it) |
 | `POSTGRES_PASSWORD` | Compose only: the database password |
 | `PORT` | Default 8787 |
@@ -810,6 +867,7 @@ those for `compose.yml`.
 | `PGPOOL_MAX` | Database connections per server process (default 20) |
 | `PGLITE_DIR` | Without `DATABASE_URL`: the PGlite folder (default `packages/server/.pglite`) |
 | `ANNOTINDER_CLIENT_DIR` | The built client (the image sets it) |
+| `ANNOTINDER_GUIDE_DIR` | The help topics and glossary AI assistants can read (`api/mcp.md`; the image sets it) |
 | `ANNOTINDER_FILES_DIR` | Where results downloads are kept (default: a folder in the temp folder; in the image that is inside the container, so it is emptied when the container is replaced). A cache: losing it only means the next download is written again. One file per study, replaced by the next download; it holds coders' answers, so it is removed when the study is deleted, a coder's data is deleted or answers are reset |
 | `ANNOTINDER_DEMO` | `1`: an empty database gets the demo study. Development only |
 | `AUTH_DEV_MODE` | `1`: development auth headers instead of a login; the server only starts if it listens on localhost. **Never on a server others use** |
@@ -849,19 +907,60 @@ passwords (AnnoTinder sends none), and someone must help people who lost a
 second factor.
 
 - Register a confidential web client with redirect URI
-  `<ANNOTINDER_PUBLIC_URL>/api/auth/callback` and PKCE S256. The server asks
-  for `openid email` and logs out locally only.
+  `<ANNOTINDER_PUBLIC_URL>/api/auth/callback`, PKCE S256, and post-logout
+  redirect URI `<ANNOTINDER_PUBLIC_URL>/` (with the trailing slash; Keycloak:
+  **Valid post logout redirect URIs**). The server asks for `openid email
+  profile offline_access` (without `offline_access` when
+  `OIDC_SESSION_CHECK=false`).
+- **Two logins, with their own lifetimes.** AnnoTinder has its own session
+  (it ends after 30 minutes without activity, `AUTH_SESSION_IDLE`, and 24
+  hours after the login, `AUTH_SESSION_MAX`). The provider's session
+  (single sign-on, per browser) is what lets the next login through without
+  a password; on Keycloak it ends after **SSO Session Idle** (default 30
+  minutes) or **SSO Session Max** (default 10 hours). A sign-out in another
+  application ends the provider's session, not AnnoTinder's (no back-channel
+  logout).
+- **The session check.** With `offline_access` the provider keeps an
+  offline session for each login, and AnnoTinder keeps its refresh token
+  (encrypted). While a session is used, AnnoTinder refreshes it every 5
+  minutes (`OIDC_SESSION_CHECK_INTERVAL`): when the provider refuses, the
+  session was ended there (a user disabled by an admin, a device signed out
+  in the account settings), and AnnoTinder's ends too. The new ID token
+  brings the user's current address and name. When AnnoTinder's session
+  ends, it revokes the token. A second factor set up at the provider counts
+  from the next login. Details: [security](security.md) §1, "The session
+  check".
+- **Logging out ends the provider's session too** (OpenID Connect
+  RP-Initiated Logout), when the provider publishes an
+  `end_session_endpoint` (Keycloak does): after AnnoTinder's session ends,
+  the browser goes to the provider with the session's ID token and comes back
+  to the home page, so the next login asks again. Other applications in that
+  browser keep their own sessions, but can't log in through the provider
+  without a password any more; on Keycloak, their (online) refresh tokens
+  belong to that session and stop working, offline tokens don't. Other
+  browsers and devices are not affected. Without an `end_session_endpoint`
+  logout is AnnoTinder's only, and the next login can be instant while the
+  provider's session lasts.
 - The ID token must carry the **verified email address** (`email_verified:
   true`; else the login is refused) and **a second factor signal**
   (`OIDC_MFA_CLAIM`: `amr` containing `mfa` by default, or an `acr` value).
-  The provider must honour **step-up** (`max_age`) and return `auth_time`,
+  The provider must honour **step-up** (`max_age=0`, `prompt=login`) and return `auth_time`,
   and have an account page where users set up a second factor
   (`OIDC_ACCOUNT_URL`; OpenID Connect has no standard way to find it).
   Details: [security](security.md) §1.
 - On Keycloak that means a confidential client with standard flow only, PKCE
-  S256 (**Advanced** tab), the `email` and `amr` scopes as default, and for
-  `amr` the AMR mapper with reference values (`pwd`, `mfa`), so the ID token
-  has `"amr": ["pwd", "mfa"]`.
+  S256 (**Advanced** tab), the `email`, `profile` and `amr` scopes as
+  default and `offline_access` as default or optional (**Client scopes**),
+  and for `amr` the AMR mapper with reference values (`pwd`, `mfa`), so the
+  ID token has `"amr": ["pwd", "mfa"]`. For the session check: the client's
+  **Client Offline Session Idle** at least 30 minutes and **Client Offline
+  Session Max** at least 24 hours (**Advanced** tab; at least
+  `AUTH_SESSION_IDLE` and `AUTH_SESSION_MAX`), or Keycloak ends sessions
+  that are still valid here; and users need the `offline_access` role (in
+  the realm's default roles, as it is by default).
+- **A provider without `offline_access`:** set `OIDC_SESSION_CHECK=false`.
+  Sessions then end only by their time limits or a logout in AnnoTinder,
+  also for a user disabled at the provider; a hardening warning says so.
 - **For teaching or a low-sensitivity server** with a provider lacking these
   (e.g. a free Auth0 tenant): `AUTH_INSECURE_DISABLE_2FA=true` or
   `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION=true`. Never with sensitive
@@ -882,9 +981,10 @@ coders' data.
 
 - **Format** (`StudyExportManifestSchema`): gzipped JSON lines, a manifest
   (release, last migration), then each row as stored.
-- **Coders' email addresses** (the ones sessions signed in with, and the
-  ones researchers gave their expert coders) are in the file only if the
-  deployed design asks coders to sign in.
+- **Coders** go along as they are: names, the email addresses researchers
+  gave their expert coders, participant ids, pseudonyms. The address a
+  session signed in with is in the file only if the deployed design asks
+  coders to sign in (otherwise it was the coder's own choice).
 - **Import** loads the rows into an empty in-memory database at that
   migration, applies newer migrations, and copies the result in one
   transaction. Exports from older releases open on newer ones; from a newer
@@ -925,8 +1025,8 @@ starts it against Postgres (it must answer `/api/ready`), and publishes it as
 `ghcr.io/ccs-amsterdam/annotinder`:
 
 - every push to a branch: tagged with the branch (`main`; a `/` in its name
-  becomes `-`) and the commit (8 characters, e.g. `1a2b3c4d`), so a branch
-  can be tried on a test server before it is merged;
+  becomes `-`), so a branch can be tried on a test server before it is
+  merged;
 - a tag `v<release>` (e.g. `v0.9.0`): also `0.9.0`, `0.9` and `latest`. The
   release is `RELEASE` in `packages/contracts/src/version.ts`; CI refuses a
   tag that doesn't match it.
@@ -936,6 +1036,12 @@ server, never a branch, so it doesn't change under you on the next pull. The
 first time CI publishes the image, GitHub makes the package private: make it
 public once (the package's **Package settings**), so servers pull it without
 logging in.
+
+Each push to a branch moves its tag to the new image and leaves the previous
+image untagged. A weekly job (`.github/workflows/image-cleanup.yml`) deletes
+untagged images older than 30 days; releases and branch tags stay. A server
+that already runs a deleted image keeps running it, but can't pull it again:
+another reason to run a release.
 
 ### Building the image yourself
 

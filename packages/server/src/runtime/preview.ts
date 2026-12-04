@@ -65,6 +65,9 @@ export class PreviewStore implements Store {
 
   getDeployment: Store["getDeployment"] = () => this.db.getDeployment();
   getUnits: Store["getUnits"] = (ids, live) => this.db.getUnits(ids, live);
+  /** An expert coder previewed is one of the study's: who they are comes from the database (a crowd's preview has no coder). */
+  sessionIdentity: Store["sessionIdentity"] = (coder) => this.db.sessionIdentity(coder);
+  coderNames: Store["coderNames"] = (ids) => this.db.coderNames(ids);
 
   async listCoders(): Promise<StoredCoder[]> {
     return [...this.coders.values()];

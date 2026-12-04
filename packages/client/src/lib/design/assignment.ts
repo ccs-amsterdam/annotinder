@@ -1,6 +1,6 @@
 import { CODER_SET, CONDITION_SET, type Invite, type RoleColumn, type SetGroupResponse } from "@annotinder/contracts";
 
-// Who gets which units (docs/architecture.md §6, docs/plans/unit-sets.md),
+// Who gets which units (docs/architecture.md §6),
 // as the editor shows it: expert coders by the units' `coder_set`, and the
 // experiment that selects units by `condition_set`, checked against the
 // draft units' columns with a role.

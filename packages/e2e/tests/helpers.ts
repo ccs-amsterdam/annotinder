@@ -72,9 +72,32 @@ export async function coders(request: APIRequestContext, studyId: number): Promi
   return list<CoderProgress>(request, `/study/${studyId}/sessions`);
 }
 
-/** Makes expert coders of a study, by their ids: what a coder set (`coder_set`) may name. */
-export async function addCoders(request: APIRequestContext, studyId: number, ids: string[]): Promise<void> {
-  await api(request, "POST", `/study/${studyId}/coders`, { coders: ids.map((coder) => ({ coder })) });
+/**
+ * Makes expert coders of a study by name. Returns their ids (random) by
+ * name: what a coder set (`coder_set`) holds.
+ */
+export async function addCoders(
+  request: APIRequestContext,
+  studyId: number,
+  names: string[],
+): Promise<Record<string, string>> {
+  const made = await api<{ coders: { coder: string; name?: string | null }[] }>(
+    request,
+    "POST",
+    `/study/${studyId}/coders`,
+    { coders: names.map((name) => ({ name })) },
+  );
+  return Object.fromEntries(made.coders.map((c) => [c.name!, c.coder]));
+}
+
+/** A study's expert coders' ids, by name. */
+export async function coderIds(request: APIRequestContext, studyId: number): Promise<Record<string, string>> {
+  const { coders } = await api<{ coders: { coder: string; name?: string | null }[] }>(
+    request,
+    "GET",
+    `/study/${studyId}/coders?details=true`,
+  );
+  return Object.fromEntries(coders.flatMap((c) => (c.name ? [[c.name, c.coder]] : [])));
 }
 
 /** Waits until the coding screen shows this question. */

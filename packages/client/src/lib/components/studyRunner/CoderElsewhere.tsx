@@ -4,7 +4,7 @@ import { logInWithAccount } from "../../session/coderSession";
 import { SessionNotice } from "./SessionNotice";
 
 /**
- * A coder id that already has a session on another device or browser
+ * A coder (by the participant id of the link, or their own link) who already has a session on another device or browser
  * (docs/coder-identity.md §4). Normally the coder continues there, or here
  * with a transfer link or the account they logged in with there; a new
  * session is only for a coder who can't get back to the earlier one (a lost

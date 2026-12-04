@@ -150,8 +150,14 @@ net, not a replacement for saving.
 ## Working with co-editors
 
 Everyone with access (see [Working together](working-together.md)) edits
-the same draft; your unsaved changes are yours alone. If someone saved
-while you were editing, your save stops and asks:
+the same draft; your unsaved changes are yours alone. The study's header
+shows who else is active and on which page ("Anna · Design"), and the
+editor says when someone is also on the **Design** page.
+
+When someone saves while you have the design open, the editor shows it at
+once. Without unsaved changes of yours it takes their version ("Updated
+with Anna's changes"). With unsaved changes it keeps yours, says who saved
+and when, and your save then stops and asks:
 
 - **Save mine over theirs**: their saved changes are lost;
 - **Discard mine, load theirs**.

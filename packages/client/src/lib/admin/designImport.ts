@@ -2,6 +2,7 @@ import {
   DESIGN_FORMAT_VERSION,
   STUDY_EXPORT_FORMAT_VERSION,
   StudyExportManifestSchema,
+  upgradeDesign,
   type RecipeInput,
 } from "@annotinder/contracts";
 import { Gunzip } from "fflate";
@@ -43,8 +44,10 @@ export function readDesignFile(bytes: Uint8Array): DesignImport {
   const release = typeof file.client?.release === "string" ? file.client.release : "unknown";
   if (typeof file.formatVersion === "number" && file.formatVersion > DESIGN_FORMAT_VERSION)
     throw new Error(`This file was made with a newer AnnoTinder (${release}): update this server to import it.`);
-  const design = file.design;
-  if (!design || !Array.isArray(design.items)) throw new Error("This design file has no design.");
+  if (!file.design || !Array.isArray(file.design.items)) throw new Error("This design file has no design.");
+  // A file of an earlier release: in this release's design format (left out: the current one)
+  const format = typeof file.formatVersion === "number" ? file.formatVersion : DESIGN_FORMAT_VERSION;
+  const design = upgradeDesign({ ...file.design, items: file.design.items }, format);
   const recipe = {
     name: typeof file.name === "string" && file.name.trim() ? file.name : "Imported design",
     design: {

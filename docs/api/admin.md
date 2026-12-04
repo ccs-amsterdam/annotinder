@@ -34,23 +34,24 @@ account role `admin` (`docs/accounts.md`). Called by the server admin page
 | listDomains | `GET /admin/domains` | – | `DomainRuleSchema[]` |
 | putDomain | `PUT /admin/domains/:domain` | `DomainRuleWriteSchema` | `DomainRuleSchema` |
 | deleteDomain | `DELETE /admin/domains/:domain` | – | – |
-| listUsers | `GET /admin/users?q=` | – | `{ users: AdminUserSchema[], next? }` (a [list](README.md#lists); 200 at a time unless `limit` says otherwise) |
+| listUsers | `GET /admin/users?q=` | – | `{ users: AdminUserSchema[], next? }` (a [list](README.md#lists); 200 a page) |
 | createUser | `POST /admin/users` | `AdminUserCreateSchema` | `AdminUserSchema` (201) |
 | updateUser | `PUT /admin/users/:id` | `AdminUserUpdateSchema` | `AdminUserSchema` |
 | deleteInvitation | `DELETE /admin/users/:id` | – | – (a user who hasn't logged in yet) |
 | getUserDeletion | `GET /admin/users/:id/deletion` | – | `AccountDeletionSchema` |
 | deleteUser | `DELETE /admin/users/:id` | `ConfirmDeletionSchema` | – (a registered user) |
-| listResearcherRequests | `GET /admin/requests` | – | `ResearcherRequestSchema[]` |
+| listResearcherRequests | `GET /admin/requests` | – | `ResearcherRequestSchema[]` (the oldest 200 open ones) |
 | decideResearcherRequest | `POST /admin/requests/:userId` | `{ approve }` | – |
-| listAdminStudies | `GET /admin/studies` | – | `AdminStudySchema[]` |
+| listAdminStudies | `GET /admin/studies?q=` | – | `{ studies: AdminStudySchema[], next? }` (a [list](README.md#lists); newest first, 200 a page) |
 | updateAdminStudy | `PUT /admin/studies/:id` | `AdminStudyUpdateSchema` | `AdminStudySchema` |
-| listAdminLog | `GET /admin/log` | – | `AdminLogEntrySchema[]` (newest 500) |
+| listAdminLog | `GET /admin/log?q=` | – | `{ entries: AdminLogEntrySchema[], next? }` (a [list](README.md#lists); newest first, 100 a page) |
 
 Notes:
 
 - **warnings**: what makes the server less secure (`2fa_not_required`,
   `email_verification_not_required`, `unverified_roles`, `no_2fa_signal`,
-  `migration_not_finished`; `security.md` §1 "Hardening warnings").
+  `migration_not_finished`, `no_session_check`; `security.md` §1
+  "Hardening warnings").
 - **settings**: `registration` (`open`: every user with an email address
   is a researcher, a role row for everyone; `requests`: users can ask), `defaultPlanId`, and the largest
   unit (`unitBytes`) and answer (`answerBytes`), in bytes of JSON.
@@ -70,7 +71,8 @@ Notes:
   of who is an admin is sensitive (403 `step_up_required` without a recent
   login): giving or taking the `admin` role, and blocking, unblocking or
   restoring the roles of a user who holds it.
-- **listUsers**: per user also where their account role comes from
+- **listUsers**: `q` finds users by email address or name. Per user also
+  their `name` at the login provider (for display), where their account role comes from
   (`roleVia`: their own role, their `domain`, or `everyone`), whether they
   logged in yet (`registered`; else an invitation, `invitationExpired`
   after 3 months), roles the safeguards turned off (`rolesDisabled`),
@@ -101,8 +103,14 @@ Notes:
   account; 409 for your own account (delete that with the researcher API's
   `deleteAccount`). Always sensitive. The admin log gets the address and the
   studies that went.
-- **listUsers** `q`: finds the text anywhere in the email address, as
-  written (`%` and `_` are ordinary characters).
+- **The long lists** (`listUsers`, `listAdminStudies`, `listAdminLog`;
+  `AdminListQuerySchema`): pages as the [lists](README.md#lists) (`limit`,
+  `after`, `next`), of what matches `q`. `q` finds the text anywhere, as
+  written (`%` and `_` are ordinary characters), whatever its case: users by
+  email address or name, most recent logins first; studies by name, owner's
+  email address, or id (`12` or `#12`), newest first; log entries by admin,
+  action or target, newest first. The studies and the log read on from
+  `after` even when that item was deleted since.
 - **updateAdminStudy**: `suspended` (the runtime is dropped, coders get 403
   `study_suspended`, and so do the study's researchers for every change;
   they can still read, delete coders' data and delete the study), `owner`

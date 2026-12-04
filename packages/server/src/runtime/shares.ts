@@ -17,7 +17,7 @@ import { type Deployed } from "./deployed.js";
 
 /**
  * A coder's units in a loop (docs/architecture.md §6,
- * docs/plans/unit-sets.md): those whose cells hold the session's values in
+ * docs/architecture.md §6): those whose cells hold the session's values in
  * every set column a value is linked to (the coder's `coder_set`, the
  * condition's `condition_set`), within the loop's part (`part_set`); or for
  * a loop taking an earlier loop's units, the units the coder finished

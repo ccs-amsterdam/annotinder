@@ -1,12 +1,19 @@
+import { useMemo } from "react";
 import {
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
+  type InvalidateQueryFilters,
   type QueryClient,
+  type UseInfiniteQueryResult,
+  type InfiniteData,
   type UseMutationResult,
   type UseQueryResult,
 } from "@tanstack/react-query";
 import type {
+  AccountActivityPage,
+  StudyHistory,
   CoderUnits,
   ResultsAgreement,
   ResultsAnswers,
@@ -28,6 +35,9 @@ import type {
   CodersCreated,
   DeleteCoders,
   StudyUser,
+  StudyKey,
+  StudyKeySettings,
+  StudyKeySettingsWrite,
   StudyUserResponse,
   ResetAnnotations,
   UnitResponse,
@@ -44,9 +54,14 @@ import type {
   UnitsCreateBody,
   SetGroupResponse,
   SetGroupWrite,
+  LoginSession,
+  StudyTopic,
 } from "@annotinder/contracts";
 import { ResearcherApiError, type ResearcherApi } from "../api/httpResearcherApi";
 import { whoCodes, type WhoCodes } from "./whoCodes";
+import { coderNames, type CoderNames } from "./coderNames";
+import { usePagedList } from "./usePagedList";
+import { useConfirm } from "../hooks/useConfirm";
 
 // TanStack Query hooks over `ResearcherApi` for the researcher UI
 // (docs/client.md §7). Each hook takes the API client as an argument, not
@@ -54,10 +69,15 @@ import { whoCodes, type WhoCodes } from "./whoCodes";
 // Query keys share prefixes, so invalidating a study's key refreshes all of it.
 
 const keys = {
+  loginSessions: ["admin", "me", "sessions"] as const,
+  accountActivity: ["admin", "me", "activity"] as const,
+  history: (studyId?: number) => ["admin", "study", studyId ?? "current", "history"] as const,
   studies: ["admin", "studies"] as const,
   examples: ["admin", "examples"] as const,
   study: (id?: number) => ["admin", "study", id ?? "current"] as const,
   studyUsers: (id: number) => ["admin", "study", id, "users"] as const,
+  studyKeys: (id?: number) => ["admin", "study", id ?? "current", "keys"] as const,
+  studyKeySettings: (id?: number) => ["admin", "study", id ?? "current", "key-settings"] as const,
   designVersions: (studyId?: number) => ["admin", "study", studyId ?? "current", "designVersions"] as const,
   designVersion: (studyId: number | undefined, id: number) =>
     ["admin", "study", studyId ?? "current", "designVersion", id] as const,
@@ -78,8 +98,67 @@ const keys = {
     ["admin", "study", studyId ?? "current", "results", view] as const,
 };
 
+/**
+ * What each live update's topic (contracts `StudyTopic`, admin/studyEvents.ts)
+ * refreshes: the queries that show it. The Results page's views are only
+ * marked stale (its Refresh asks again; they are costly to compute).
+ */
+function topicQueries(studyId: number | undefined): Record<StudyTopic, InvalidateQueryFilters[]> {
+  const study = keys.study(studyId);
+  const sessions = [{ queryKey: keys.sessions(studyId) }, { queryKey: keys.overview(studyId) }];
+  return {
+    study: [{ queryKey: study, exact: true }, { queryKey: keys.studies }, { queryKey: [...study, "users"] }],
+    design: [
+      { queryKey: keys.designVersions(studyId) },
+      { queryKey: [...study, "designVersion"] },
+      { queryKey: keys.pending(studyId) },
+      { queryKey: keys.unitFields(studyId) },
+    ],
+    units: [
+      { queryKey: keys.units(studyId) },
+      { queryKey: keys.sets(studyId) },
+      { queryKey: keys.coders(studyId) },
+      { queryKey: keys.pending(studyId) },
+      { queryKey: keys.overview(studyId) },
+    ],
+    coders: [{ queryKey: keys.coders(studyId) }, ...sessions],
+    links: [{ queryKey: keys.links(studyId) }],
+    deployment: [{ queryKey: keys.deployment(studyId) }, { queryKey: keys.overview(studyId) }],
+    // Coders at work: their progress, the links' uses, the counts
+    results: [
+      ...sessions,
+      { queryKey: keys.coders(studyId) },
+      { queryKey: keys.links(studyId) },
+      { queryKey: [...study, "results"], refetchType: "none" },
+    ],
+    history: [{ queryKey: keys.history(studyId) }],
+    keys: [{ queryKey: keys.studyKeys(studyId) }, { queryKey: keys.studyKeySettings(studyId) }],
+  };
+}
+
+/** Refreshes what shows these topics of the study (a live update). */
+export async function invalidateStudyTopics(
+  queryClient: QueryClient,
+  studyId: number | undefined,
+  topics: readonly StudyTopic[],
+): Promise<void> {
+  const queries = topicQueries(studyId);
+  await Promise.all(topics.flatMap((topic) => queries[topic].map((filters) => queryClient.invalidateQueries(filters))));
+}
+
+/** Every study the researcher reaches (to pick one); the studies list reads them in pages (`useStudyPages`). */
 export function useStudiesQuery(client: ResearcherApi): UseQueryResult<StudyResponse[]> {
   return useQuery({ queryKey: keys.studies, queryFn: () => client.listStudies() });
+}
+
+/** Studies per page of the studies list. */
+const STUDIES_PAGE = 60;
+
+/** The studies `q` finds (by name, or a number by id), newest first, a page at a time. */
+export function useStudyPages(client: ResearcherApi, q: string) {
+  return usePagedList([...keys.studies, "pages", q], "studies", (after) =>
+    client.listStudyPage({ q, after, limit: STUDIES_PAGE }),
+  );
 }
 
 export function useStudyQuery(client: ResearcherApi, id?: number): UseQueryResult<StudyResponse | null> {
@@ -323,32 +402,53 @@ export function useDeleteSetGroupMutation(client: ResearcherApi): UseMutationRes
   return useSetGroupMutation(client, (group: string) => client.deleteSetGroup(group));
 }
 
-/** The coder sessions with their progress; kept up to date (every 10 seconds) unless `poll` is false. */
-export function useSessionsQuery(
-  client: ResearcherApi,
-  { enabled = true, poll = true }: { enabled?: boolean; poll?: boolean } = {},
-): UseQueryResult<CoderProgress[]> {
+/** Sessions per page of the Sessions panel. */
+const SESSIONS_PAGE = 100;
+
+/**
+ * The coder sessions with their progress whose coder `q` finds, newest
+ * first, a page at a time (kept up to date by live updates, admin/studyEvents.ts).
+ */
+export function useSessionPages(client: ResearcherApi, q: string) {
+  return usePagedList([...keys.sessions(client.studyId), "pages", q], "sessions", (after) =>
+    client.listSessions({ q, after, limit: SESSIONS_PAGE }),
+  );
+}
+
+/** The sessions whose coder asks to delete their answers (also those to delete later). */
+export function useDeletionRequestsQuery(client: ResearcherApi): UseQueryResult<CoderProgress[]> {
   return useQuery({
-    queryKey: keys.sessions(client.studyId),
-    queryFn: () => client.listSessions(),
-    refetchInterval: poll ? 10_000 : false,
-    enabled,
+    queryKey: [...keys.sessions(client.studyId), "requests"],
+    queryFn: () => client.listDeletionRequests(),
   });
 }
 
-/** The study's coders with their units, and the units no expert coder has; `poll`: kept up to date (every 10 seconds). */
-export function useCodersQuery(
-  client: ResearcherApi,
-  { poll = false }: { poll?: boolean } = {},
-): UseQueryResult<CoderList> {
-  return useQuery({
-    queryKey: keys.coders(client.studyId),
-    queryFn: () => client.listCoders(),
-    refetchInterval: poll ? 10_000 : false,
-  });
+/**
+ * The study's coders with their units, and the units no expert coder has:
+ * with their names, email addresses and participant ids where the
+ * researcher may see them, else by id and pseudonym.
+ */
+export function useCodersQuery(client: ResearcherApi): UseQueryResult<CoderList> {
+  return useQuery({ queryKey: keys.coders(client.studyId), queryFn: () => codersWithDetails(client) });
 }
 
-/** Making expert coders and changing a coder's email address; both refresh the coders. */
+/** The coders with their details, or without them for who may not see them (403). */
+async function codersWithDetails(client: ResearcherApi): Promise<CoderList> {
+  try {
+    return await client.listCoders({ details: true });
+  } catch (e) {
+    if (e instanceof ResearcherApiError && e.status === 403) return client.listCoders();
+    throw e;
+  }
+}
+
+/** The study's coders by id, to show them by name (or pseudonym) and look them up (admin/coderNames.ts). */
+export function useCoderNames(client: ResearcherApi): CoderNames {
+  const coders = useCodersQuery(client).data?.coders;
+  return useMemo(() => coderNames(coders ?? []), [coders]);
+}
+
+/** Making expert coders and changing a coder's name, email address or pseudonym; both refresh the coders. */
 export function useCoderMutations(client: ResearcherApi): {
   create: UseMutationResult<CodersCreated, Error, CodersCreate>;
   update: UseMutationResult<CoderResponse, Error, { coder: string; body: CoderPatch }>;
@@ -364,9 +464,40 @@ export function useCoderMutations(client: ResearcherApi): {
   };
 }
 
-/** The study's deletion log: coders whose data was deleted. */
-export function useCoderDeletionsQuery(client: ResearcherApi): UseQueryResult<CoderDeletion[]> {
-  return useQuery({ queryKey: keys.coderDeletions(client.studyId), queryFn: () => client.listCoderDeletions() });
+/** Entries per page of the deletion log. */
+const DELETIONS_PAGE = 50;
+
+/** The study's deletion log (coders whose data was deleted), newest first, a page at a time. */
+export function useCoderDeletionPages(client: ResearcherApi) {
+  return usePagedList(keys.coderDeletions(client.studyId), "deletions", (after) =>
+    client.listCoderDeletions({ after, limit: DELETIONS_PAGE }),
+  );
+}
+
+/**
+ * What the download may hold of coders' details besides the coders' own
+ * (admin/coderDetails.ts `detailsOf`): a session that signed in with an
+ * email address, and an entry of the deletion log that kept a participant
+ * id; one of each at most.
+ */
+export function useOtherCoderDetails(client: ResearcherApi): {
+  sessions: CoderProgress[];
+  deletions: CoderDeletion[];
+} {
+  const sessions = useQuery({
+    queryKey: [...keys.sessions(client.studyId), "signedIn"],
+    queryFn: async () => (await client.listSessions({ signedIn: true, limit: 1 })).sessions,
+  });
+  const deletions = useQuery({
+    queryKey: [...keys.coderDeletions(client.studyId), "kept"],
+    queryFn: async () => (await client.listCoderDeletions({ kept: true, limit: 1 })).deletions,
+  });
+  return { sessions: sessions.data ?? [], deletions: deletions.data ?? [] };
+}
+
+/** Which of these participant ids were deleted (the deletion log's search). */
+export function useDeletionSearch(client: ResearcherApi) {
+  return useMutation({ mutationFn: (participantIds: string[]) => client.searchCoderDeletions(participantIds) });
 }
 
 /** Delete coders' data, now or later (a deletion request); both refresh the coder list (and the counts on the overview). */
@@ -380,7 +511,7 @@ export function useCoderDeletionMutations(client: ResearcherApi) {
 }
 
 export function useLinksQuery(client: ResearcherApi): UseQueryResult<LinkResponse[]> {
-  return useQuery({ queryKey: keys.links(client.studyId), queryFn: () => client.listLinks(), refetchInterval: 30_000 });
+  return useQuery({ queryKey: keys.links(client.studyId), queryFn: () => client.listLinks() });
 }
 
 /** Change, revoke or renew a link; each refreshes the link list. */
@@ -404,12 +535,11 @@ export function useRenewLinkSecretMutation(client: ResearcherApi) {
   return useLinkMutation(client, (id: number) => client.renewLinkSecret(id));
 }
 
-export function useOverviewQuery(client: ResearcherApi): UseQueryResult<StudyOverview> {
-  return useQuery({
-    queryKey: keys.overview(client.studyId),
-    queryFn: () => client.getOverview(),
-    refetchInterval: 30_000,
-  });
+export function useOverviewQuery(
+  client: ResearcherApi,
+  { enabled = true }: { enabled?: boolean } = {},
+): UseQueryResult<StudyOverview> {
+  return useQuery({ queryKey: keys.overview(client.studyId), queryFn: () => client.getOverview(), enabled });
 }
 
 /** What deploying the drafts would change (docs/architecture.md §8.4). */
@@ -435,6 +565,34 @@ export function useDeploymentQuery(client: ResearcherApi): UseQueryResult<Deploy
 export function useStudyUsersQuery(client: ResearcherApi): UseQueryResult<StudyUserResponse[]> {
   const studyId = client.studyId!;
   return useQuery({ queryKey: keys.studyUsers(studyId), queryFn: () => client.getStudyUsers(studyId), retry: false });
+}
+
+/** ADMIN: the active API keys that reach the study (scripts, AI assistants). */
+export function useStudyKeysQuery(client: ResearcherApi): UseQueryResult<StudyKey[]> {
+  const studyId = client.studyId!;
+  return useQuery({ queryKey: keys.studyKeys(studyId), queryFn: () => client.listStudyKeys(studyId), retry: false });
+}
+
+/** ADMIN: what API keys may do in the study, and its AI policy for MCP keys. */
+export function useStudyKeySettingsQuery(client: ResearcherApi): UseQueryResult<StudyKeySettings> {
+  const studyId = client.studyId!;
+  return useQuery({
+    queryKey: keys.studyKeySettings(studyId),
+    queryFn: () => client.getStudyKeySettings(studyId),
+    retry: false,
+  });
+}
+
+/** Changes what keys may do in the study (web session, ADMIN). */
+export function useStudyKeySettingsMutation(
+  client: ResearcherApi,
+): UseMutationResult<StudyKeySettings, Error, StudyKeySettingsWrite> {
+  const queryClient = useQueryClient();
+  const studyId = client.studyId!;
+  return useMutation({
+    mutationFn: (body: StudyKeySettingsWrite) => client.putStudyKeySettings(studyId, body),
+    onSuccess: (settings) => queryClient.setQueryData(keys.studyKeySettings(studyId), settings),
+  });
 }
 
 /** Replaces the study's users (the whole list). */
@@ -551,11 +709,13 @@ function useDeployMutation(client: ResearcherApi): UseMutationResult<DeploymentR
  */
 export function useConfirmedDeploy(client: ResearcherApi): (vars: DeployVars) => Promise<DeploymentResponse> {
   const deploy = useDeployMutation(client);
+  const confirm = useConfirm();
   return async (vars) => {
     try {
       return await deploy.mutateAsync(vars);
     } catch (err) {
-      if (!(err instanceof ResearcherApiError && err.code === "confirm_links") || !confirm(err.reason)) throw err;
+      if (!(err instanceof ResearcherApiError && err.code === "confirm_links")) throw err;
+      if (!(await confirm({ title: err.reason, confirmLabel: "Deploy" }))) throw err;
       return deploy.mutateAsync({ ...vars, confirmLinks: true });
     }
   };
@@ -613,5 +773,52 @@ export function useCoderUnitsQuery(client: ResearcherApi, enabled = true): UseQu
     queryKey: [...keys.coders(client.studyId), "units"],
     queryFn: () => client.listCoderUnits(),
     enabled,
+  });
+}
+
+/** The browsers the user is logged in on. */
+export function useLoginSessionsQuery(client: ResearcherApi): UseQueryResult<LoginSession[]> {
+  return useQuery({ queryKey: keys.loginSessions, queryFn: () => client.listLoginSessions() });
+}
+
+/** How many entries a page of account activity or a study's history has. */
+const LOG_PAGE = 20;
+
+/** The user's recent account activity, a page at a time (newest first). */
+export function useAccountActivityQuery(
+  client: ResearcherApi,
+): UseInfiniteQueryResult<InfiniteData<AccountActivityPage, number | undefined>> {
+  return useInfiniteQuery({
+    queryKey: keys.accountActivity,
+    queryFn: ({ pageParam }) => client.listAccountActivity({ before: pageParam, limit: LOG_PAGE }),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (page) => page.next,
+  });
+}
+
+/** The study's history, a page at a time (newest first). */
+export function useStudyHistoryQuery(
+  client: ResearcherApi,
+): UseInfiniteQueryResult<InfiniteData<StudyHistory, number | undefined>> {
+  return useInfiniteQuery({
+    queryKey: keys.history(client.studyId),
+    queryFn: ({ pageParam }) => client.getStudyHistory({ before: pageParam, limit: LOG_PAGE }),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (page) => page.next,
+  });
+}
+
+/** Ends one of the user's other sessions (`id`), or all of them (`"others"`). */
+export function useEndLoginSessionsMutation(
+  client: ResearcherApi,
+): UseMutationResult<unknown, Error, number | "others"> {
+  const queryClient = useQueryClient();
+  return useMutation<unknown, Error, number | "others">({
+    mutationFn: (which) => (which === "others" ? client.endOtherLoginSessions() : client.endLoginSession(which)),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.loginSessions }),
+        queryClient.invalidateQueries({ queryKey: keys.accountActivity }),
+      ]),
   });
 }

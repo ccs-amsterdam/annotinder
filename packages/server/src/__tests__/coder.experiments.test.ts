@@ -121,11 +121,11 @@ describe("conditions from a URL parameter", () => {
         headers: adminHeaders,
         body: JSON.stringify({ designVersionId: id, units: true }),
       });
-      return { status: res.status, body: (await res.json()) as { error?: string; warnings?: string[] } };
+      return { status: res.status, body: (await res.json()) as { error?: string; warnings?: unknown[] } };
     };
     const designed = await deploy([study, experiment({ options: [{ value: "a" }, { value: "c" }] })]);
     expect(designed.status).toBe(400);
-    expect(designed.body.error).toContain("issues");
+    expect(designed.body.error).toContain("The design has 1 problem");
     // condition_set lacks b, one of the parameter's values
     await createSet("a", ["unit-1"], "condition_set");
     const deployed = await deploy([study, experiment({ selectsUnits: true })]);

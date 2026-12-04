@@ -1,20 +1,23 @@
 import { Hono } from "hono";
 import { StudyUsersWriteSchema, type Role, type StudyUserResponse } from "@annotinder/contracts";
 import type { Server, Env } from "../context.js";
-import { checkSensitive, requireStudyUser } from "./auth.js";
+import { checkSensitive, requireStudyUser, webOnly } from "./auth.js";
 import { and, asc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { roles, users } from "../db/schema/index.js";
 import { roleApplies } from "../db/sql.js";
-import { userForEmail } from "../shared/accounts.js";
+import { roleTarget, userForEmail } from "../shared/accounts.js";
 import { firstDuplicate } from "../shared/lists.js";
 import { parseJson } from "../shared/request.js";
 import { securityLog } from "../shared/securityLog.js";
+import { recordedAddress } from "../shared/clientAddress.js";
+import { noteChange, noteNoChange } from "../shared/studyChanges.js";
 
 // A study's users: roles in the study given to users (docs/accounts.md). An
 // email address without a user becomes an invitation (a shadow user), which
-// its owner's first login claims. Giving or taking the ADMIN role is
-// sensitive (researcher/auth.ts). A role the safeguards turned off is
+// its owner's first login claims. Changing them is for web sessions only
+// (`webOnly`: never an API key, also not through MCP), and giving or taking
+// the ADMIN role is sensitive (researcher/auth.ts). A role the safeguards turned off is
 // turned on again only when asked (`restore`).
 
 const THREE_MONTHS_MS = 91 * 24 * 60 * 60_000;
@@ -33,6 +36,7 @@ const rolesOf = (db: Db, studyId: number) =>
     .select({
       userId: users.id,
       email: users.email,
+      name: users.name,
       role: sql<Role>`${roles.role}`,
       grantedAt: roles.grantedAt,
       registered: sql<boolean>`${users.registeredAt} IS NOT NULL`,
@@ -52,6 +56,7 @@ export function studyUsers(server: Server): Hono<Env> {
     return c.json(
       rows.map((r): StudyUserResponse => ({
         email: r.email,
+        name: r.name,
         role: r.role,
         pending: !r.registered,
         disabled: isDisabled(r),
@@ -59,7 +64,7 @@ export function studyUsers(server: Server): Hono<Env> {
     );
   });
 
-  app.put("/study/:studyId/users", requireStudyUser(server, "ADMIN"), async (c) => {
+  app.put("/study/:studyId/users", requireStudyUser(server, "ADMIN"), webOnly, async (c) => {
     const body = await parseJson(c, StudyUsersWriteSchema);
     // The list replaces the study's users: it must keep someone who can manage them.
     if (!body.users.some((u) => u.role === "ADMIN")) return c.json({ error: "A study needs at least one ADMIN" }, 400);
@@ -71,6 +76,7 @@ export function studyUsers(server: Server): Hono<Env> {
 
     const studyId = c.get("studyId");
     const researcher = c.get("researcher");
+    const address = recordedAddress(c, server.trustProxy);
     await db.transaction(async (tx) => {
       const before = await rolesOf(tx, studyId);
       const wanted = new Map<number, Role>();
@@ -82,11 +88,14 @@ export function studyUsers(server: Server): Hono<Env> {
         emailOf.set(id, user.email);
         if (user.restore) restore.add(id);
       }
-      // Giving or taking the study's ADMIN role is sensitive: not with an API key, and with a recent second factor
-      const adminSet = (ids: number[]) => ids.sort((a, b) => a - b).join(",");
-      const adminsBefore = adminSet(before.filter((r) => r.role === "ADMIN").map((r) => r.userId));
-      const adminsAfter = adminSet([...wanted].filter(([, role]) => role === "ADMIN").map(([id]) => id));
-      if (adminsBefore !== adminsAfter) checkSensitive(server, researcher);
+      const roleBefore = new Map(before.map((r) => [r.userId, r.role]));
+      const changes = [...emailOf]
+        .map(([id, email]) => ({ email, from: roleBefore.get(id) ?? null, to: wanted.get(id) ?? null }))
+        .filter((change) => change.from !== change.to);
+      // Restored: a role the safeguards turned off applies again (its date counts from now)
+      const restored = before.filter((r) => restore.has(r.userId) && isDisabled(r)).map((r) => r.userId);
+      // Every change of the study's team is sensitive: not with an API key, and with a recent second factor
+      if (changes.length + restored.length > 0) await checkSensitive(server, researcher, tx);
 
       await tx.delete(roles).where(and(userRolesOf(studyId), notInArray(roles.userId, [...wanted.keys()])));
       // A role given again or changed counts from now (granted_at); an unchanged one keeps its date
@@ -95,9 +104,7 @@ export function studyUsers(server: Server): Hono<Env> {
           .insert(roles)
           .values({ role, studyId, userId, grantedBy: researcher.email })
           .onConflictDoUpdate({
-            // A user's role on the study (the partial unique index roles_user_study)
-            target: [roles.studyId, roles.userId],
-            targetWhere: and(isNotNull(roles.studyId), isNotNull(roles.userId), isNull(roles.emailDomain)),
+            target: roleTarget,
             set: {
               role: sql`excluded.role`,
               grantedBy: sql`excluded.granted_by`,
@@ -105,8 +112,6 @@ export function studyUsers(server: Server): Hono<Env> {
             },
           });
       }
-      // Restored: a role the safeguards turned off applies again (its date counts from now)
-      const restored = before.filter((r) => restore.has(r.userId) && isDisabled(r)).map((r) => r.userId);
       if (restored.length > 0) {
         await tx
           .update(roles)
@@ -114,16 +119,22 @@ export function studyUsers(server: Server): Hono<Env> {
           .where(and(userRolesOf(studyId), inArray(roles.userId, restored)));
       }
 
-      const roleBefore = new Map(before.map((r) => [r.userId, r.role]));
-      const changes = [...emailOf]
-        .map(([id, email]) => ({ email, from: roleBefore.get(id) ?? null, to: wanted.get(id) ?? null }))
-        .filter((change) => change.from !== change.to);
       if (changes.length + restored.length > 0)
-        await securityLog(tx, researcher.userId, "study_users_changed", {
-          studyId,
-          changes,
-          ...(restored.length > 0 ? { restored: restored.map((id) => emailOf.get(id)) } : {}),
-        });
+        await securityLog(
+          tx,
+          researcher.userId,
+          "study_users_changed",
+          {
+            studyId,
+            changes,
+            ...(restored.length > 0 ? { restored: restored.map((id) => emailOf.get(id)) } : {}),
+          },
+          address,
+        );
+      // The history counts who changed, never names them
+      if (changes.length + restored.length > 0)
+        noteChange(c, "team_changed", { changed: changes.length, restored: restored.length });
+      else noteNoChange(c);
     });
     return c.body(null, 204);
   });

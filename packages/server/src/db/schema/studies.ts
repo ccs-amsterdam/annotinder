@@ -1,8 +1,19 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, index, integer, jsonb, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
 import { newPublicId } from "../publicId.js";
-import { DEFAULT_REOPEN_MINUTES, type CoderKind, type DeploymentChanges } from "@annotinder/contracts";
-import { users } from "./accounts.js";
+import {
+  AI_DEFAULT_POLICY,
+  STUDY_KEY_SCOPES,
+  DEFAULT_REOPEN_MINUTES,
+  type AiConsentSetting,
+  type AiData,
+  type AiLevel,
+  type ApiScope,
+  type CoderKind,
+  type DeploymentChanges,
+  type Via,
+} from "@annotinder/contracts";
+import { apiKeys, users } from "./accounts.js";
 import { bigId, timestamptz } from "./columns.js";
 
 // Studies: the design, its deployments, links. Almost everything belongs to
@@ -14,7 +25,9 @@ import { bigId, timestamptz } from "./columns.js";
  * `expert` coders or a `crowd` (null until the first deploy, which records
  * the deployed design's kind and fixes it); reopen_minutes: how long coders can go
  * back after finishing (null: always, the session stays open); redirect_urls: panel return links by
- * setting name; suspended_at: blocked by an admin.
+ * setting name; suspended_at: blocked by an admin; key_scopes: what API
+ * keys may do in it, ai_level and ai_data: what MCP keys may (its AI policy;
+ * docs/security.md "Keys").
  */
 export const studies = pgTable(
   "studies",
@@ -31,8 +44,54 @@ export const studies = pgTable(
     redirectUrls: jsonb().$type<Record<string, string>>().notNull().default({}),
     created: timestamptz().notNull().defaultNow(),
     suspendedAt: timestamptz(),
+    /** The most API keys may use in this study (contracts `STUDY_KEY_SCOPES`), set by its ADMINs. */
+    keyScopes: text()
+      .array()
+      .$type<ApiScope[]>()
+      .notNull()
+      .default(sql.raw(`ARRAY[${STUDY_KEY_SCOPES.map((s) => `'${s}'`).join(", ")}]::text[]`)),
+    /**
+     * Its AI policy (contracts aiPolicy.ts), set by its ADMINs: what MCP keys
+     * (AI assistants) may do in this study (contracts `aiScopesOf`). With
+     * level `none` MCP keys don't see it at all, and read no data.
+     */
+    aiLevel: text().$type<AiLevel>().notNull().default(AI_DEFAULT_POLICY.level),
+    aiData: text()
+      .array()
+      .$type<AiData[]>()
+      .notNull()
+      .default(sql`'{}'::text[]`),
   },
-  (t) => [check("studies_coder_kind_check", sql`${t.coderKind} IN ('expert', 'crowd')`)],
+  (t) => [
+    check("studies_coder_kind_check", sql`${t.coderKind} IN ('expert', 'crowd')`),
+    check("studies_ai_level_check", sql`${t.aiLevel} IN ('none', 'design', 'deploy')`),
+    check(
+      "studies_ai_data_check",
+      sql`${t.aiData} <@ ARRAY['results', 'units']::text[] AND (${t.aiLevel} <> 'none' OR ${t.aiData} = '{}')`,
+    ),
+  ],
+);
+
+/**
+ * A study's AI consents (contracts `AI_CONSENT_STATEMENTS`): an ADMIN
+ * confirmed a setting's statement to let MCP keys deploy, read the units or
+ * read the answers; who and when. A setting turned off loses its consent.
+ */
+export const studyAiConsents = pgTable(
+  "study_ai_consents",
+  {
+    studyId: integer()
+      .notNull()
+      .references(() => studies.id, { onDelete: "cascade" }),
+    setting: text().$type<AiConsentSetting>().notNull(),
+    at: timestamptz().notNull().defaultNow(),
+    /** Who confirmed it; NULL: a deleted account. */
+    userId: integer().references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.studyId, t.setting] }),
+    check("study_ai_consents_setting_check", sql`${t.setting} IN ('deploy', 'units', 'results')`),
+  ],
 );
 
 /**
@@ -50,7 +109,7 @@ export const designVersions = pgTable(
       .references(() => studies.id, { onDelete: "cascade" }),
     note: text(),
     // The design format the items are in (contracts DESIGN_FORMAT_VERSION)
-    formatVersion: integer().notNull().default(1),
+    formatVersion: integer().notNull().default(2),
     // As stored; read through shared/designVersions.ts
     items: jsonb().$type<unknown>().notNull(),
     session: jsonb().$type<unknown>().notNull().default({}),
@@ -103,9 +162,47 @@ export const deploymentVersions = pgTable(
     changes: jsonb().$type<DeploymentChanges>().notNull(),
     clientRelease: text().notNull(),
     clientCommit: text().notNull(),
+    /** Who deployed it, and how (contracts `Via`); null: unknown (before this was recorded, or a deleted account or key). */
+    deployedBy: integer().references(() => users.id, { onDelete: "set null" }),
+    deployedVia: text().$type<Via>(),
+    /** The API key it was deployed with (`key`, `mcp`): which assistant or script. */
+    apiKeyId: integer().references(() => apiKeys.id, { onDelete: "set null" }),
     created: timestamptz().notNull().defaultNow(),
   },
-  (t) => [primaryKey({ name: "deployment_versions_pkey", columns: [t.studyId, t.version] })],
+  (t) => [
+    primaryKey({ name: "deployment_versions_pkey", columns: [t.studyId, t.version] }),
+    check("deployment_versions_deployed_via_check", sql`${t.deployedVia} IN ('web', 'key', 'mcp')`),
+  ],
+);
+
+/**
+ * The study's history (docs/architecture.md "The study's history"): who
+ * changed what, and how (contracts `Via`: the web client, an API key, an AI
+ * assistant over MCP).
+ * `what`: a stable action name (shared/studyChanges.ts); details: counts
+ * and ids, never content (unit texts, names, email addresses). Written by
+ * the middleware that sees every study write (researcher/events.ts).
+ */
+export const studyChanges = pgTable(
+  "study_changes",
+  {
+    id: bigId().primaryKey().generatedAlwaysAsIdentity(),
+    studyId: integer()
+      .notNull()
+      .references(() => studies.id, { onDelete: "cascade" }),
+    at: timestamptz().notNull().defaultNow(),
+    /** Who; null: a deleted account, or an imported study's (another server's user). */
+    userId: integer().references(() => users.id, { onDelete: "set null" }),
+    via: text().$type<Via>().notNull(),
+    /** The API key (`key`, `mcp`): which script or assistant. */
+    apiKeyId: integer().references(() => apiKeys.id, { onDelete: "set null" }),
+    what: text().notNull(),
+    details: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+  },
+  (t) => [
+    index("study_changes_study").on(t.studyId, t.at, t.id),
+    check("study_changes_via_check", sql`${t.via} IN ('web', 'key', 'mcp')`),
+  ],
 );
 
 /**

@@ -7,7 +7,8 @@ import { HelpButton } from "../../../help/HelpButton";
 import { UsersTab } from "./UsersTab";
 import { RequestsTab } from "./RequestsTab";
 import { PlansTab, RegistrationTab } from "./PlansTab";
-import { StudiesTab, LogTab } from "./StudiesTab";
+import { StudiesTab } from "./StudiesTab";
+import { LogTab } from "./LogTab";
 
 const TABS = ["Users", "Requests", "Plans", "Registration", "Studies", "Log"] as const;
 type Tab = (typeof TABS)[number];

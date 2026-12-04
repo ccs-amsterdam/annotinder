@@ -5,6 +5,7 @@ import { PublicInfoSchema, SessionSpecSchema, type PublicInfo, type SessionSpec 
 import { TopLevelItemSchema, type TopLevelItem } from "./item.js";
 import { semanticIssues } from "./validation.js";
 import { WrittenDesignFormatSchema } from "./format.js";
+import { upgradeWrittenDesign } from "./upgrade.js";
 
 /** A design's items. */
 export const DesignItemsSchema = z
@@ -26,9 +27,11 @@ export const DraftItemsSchema = z.array(z.unknown()).max(10_000);
 
 /**
  * Body for `POST /design` and `PUT /design/:id` -- always the full document.
- * Versions are identified by their order of creation, not by name.
+ * Versions are identified by their order of creation, not by name. A design
+ * of an older `formatVersion` is converted to the current one first
+ * (upgrade.ts).
  */
-export const DesignWriteSchema = z.object({
+const DesignWriteObjectSchema = z.object({
   /** The design format the items are in (version.ts `DESIGN_FORMAT_VERSION`). Left out: the current one (`PUT`: kept). */
   formatVersion: WrittenDesignFormatSchema,
   /** What changed in this version, e.g. "Added a sentiment question". */
@@ -61,7 +64,11 @@ export const DesignWriteSchema = z.object({
    */
   revision: z.number().int().positive().optional(),
 });
-export type DesignWrite = z.input<typeof DesignWriteSchema>;
+export const DesignWriteSchema = z.preprocess<unknown, typeof DesignWriteObjectSchema, DesignWrite>(
+  upgradeWrittenDesign,
+  DesignWriteObjectSchema,
+);
+export type DesignWrite = z.input<typeof DesignWriteObjectSchema>;
 
 /** A design version's metadata, e.g. for `GET /design`. */
 export const DesignVersionMetaSchema = z.object({

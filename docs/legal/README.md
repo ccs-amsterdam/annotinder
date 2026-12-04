@@ -15,7 +15,7 @@ organisation or the server that the drafts don't know and must not guess.
 | [`privacy-statement.md`](privacy-statement.md) | What a server stores about researchers and coders, why, for how long, who else handles it, and how to get data deleted. Includes the section on cookies and browser storage | Everyone who uses the server; ethics committees; privacy officers |
 | [`terms-of-use.md`](terms-of-use.md) | The rules for researchers who use a server someone else runs: what is allowed, what the researcher is responsible for, and what the operator does and doesn't promise | Researchers on the public server |
 | [`data-processing-agreement-outline.md`](data-processing-agreement-outline.md) | What a data processing agreement (DPA, in Dutch *verwerkersovereenkomst*) must contain, and the facts about AnnoTinder that go into one. An outline, not an agreement | The owner, the privacy officer, institutions that ask for a DPA |
-| [`../../LICENSE`](../../LICENSE) | The software's licence (MIT). About the code, not about any server | Anyone who uses or changes the code |
+| [`../../LICENSE`](../../LICENSE) | The software's licence (AGPL-3.0 or later). About the code, not about any server | Anyone who uses or changes the code |
 
 ## The idea behind the roles
 
@@ -90,13 +90,31 @@ Each of these is also in the checklists of
    for the service as such, but that is the privacy officer's call, and
    individual studies with sensitive data may need one. Ask.
 
-## The licence: MIT, and what to check
+## The licence: AGPL-3.0, and what to check
 
-`LICENSE` at the top of the repository is the MIT licence, with the line
-"Copyright (c) 2026 Kasper Welbers and Wouter van Atteveldt". More names
-can be added later (the line is just text); contributors keep the
-copyright on what they contribute, under the same licence, whether or not
-they are named.
+`LICENSE` at the top of the repository is the GNU Affero General Public
+License, version 3; the `package.json` files say `AGPL-3.0-or-later`, and
+the README has the line "Copyright (c) 2026 Kasper Welbers and Wouter van
+Atteveldt". More names can be added later (the line is just text);
+contributors keep the copyright on what they contribute, under the same
+licence, whether or not they are named.
+
+What it means:
+
+- Anyone may use, change and share the code, also commercially, with no
+  warranty.
+- Whoever changes it and lets others use the changed version over a network
+  (runs a server with it) must offer those users the changed source code,
+  under the same licence. AnnoTinder makes that easy: the "About this
+  server" page links to `ANNOTINDER_SOURCE_URL` (default: AnnoTinder's
+  repository), which a changed server points at its own source. Running an
+  unchanged version asks nothing extra.
+- Software that only talks to a server over its API (the R and Python
+  packages, AmCAT, scripts) is not covered: those can have their own licence.
+  Copying AnnoTinder's code into another project makes that project
+  AGPL-3.0 too.
+- Versions released under MIT (0.9.0) stay available under MIT: a licence
+  given can't be taken back. 0.10.0 and later are AGPL-3.0.
 
 **Check before the release:**
 
@@ -113,28 +131,8 @@ they are named.
   repository's licence if that is stated (a line in the README or a
   `CONTRIBUTING` file is the usual way).
 - **Dependencies.** The packages AnnoTinder uses must have licences that
-  fit (permissive ones do). Run a licence check on the dependencies once
-  before the release.
-- The `package.json` files have no `license` field yet, and there is no
-  `SECURITY.md` (release plan, B7-06).
-
-**MIT or AGPL-3.0?**
-
-| | MIT | AGPL-3.0 |
-| --- | --- | --- |
-| In one sentence | Do what you like, keep the copyright notice, no warranty | Do what you like, but if you change it and let others use it over a network, you must publish your changes under the same licence |
-| A company hosts a changed, closed version as a paid service | Allowed | Not allowed without publishing the changes |
-| Universities and others self-hosting | No questions asked | Usually fine, but some legal offices and many companies avoid AGPL software on principle |
-| Reuse of parts (the R and Python packages, the design viewer, embedding in AmCAT or other tools) | Unrestricted | The other project must be compatible with the AGPL, which rules out permissively licensed projects taking the code |
-| Changing your mind later | Easy: new versions can move to another licence | Hard: going to a more permissive licence needs every copyright holder's consent |
-
-**The developers' recommendation: MIT.** AnnoTinder's aim is that
-researchers use it, cite it and build on it, including from R and Python
-and inside other tools. The risk the AGPL protects against (someone
-selling a closed, improved AnnoTinder) is small for academic software,
-and the AGPL's cost (institutions that won't touch it, friction for the
-packages) is real. If that risk ever becomes real, later versions can
-still move to the AGPL; the other direction is much harder.
+  fit the AGPL (permissive ones such as MIT, BSD and Apache-2.0 do). Run a
+  licence check on the dependencies once before the release.
 
 The licence covers the code only. Running a server brings the
 responsibilities in the other documents, whatever the licence.

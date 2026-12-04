@@ -11,6 +11,7 @@ import {
   unitsTable,
   variablesTable,
 } from "./exportData";
+import type { ExportedCoder } from "./rawExport";
 
 const at = new Date("2026-11-01T10:00:00Z");
 const row = (
@@ -38,6 +39,7 @@ const row = (
 });
 const coder = (id: number, extra: Partial<CoderProgress> = {}): CoderProgress => ({
   id,
+  coder: `c${id}`,
   display: [],
   linkId: 1,
   linkLabel: "Open link",
@@ -185,7 +187,6 @@ describe("data download", () => {
     expect(table.headers).toEqual([
       "session_id",
       "coder",
-      "email",
       "link",
       "started",
       "last_active",
@@ -199,7 +200,6 @@ describe("data download", () => {
     expect(table.rows[0]).toEqual([
       "1",
       "p1",
-      "",
       "Open link",
       at.toISOString(),
       at.toISOString(),
@@ -210,6 +210,21 @@ describe("data download", () => {
       "1",
       "42",
     ]);
+  });
+
+  it("has the address a coder signed in with only when the researcher includes email addresses", () => {
+    const signedIn = [coder(1, { coder: "p1", email: "anna@uni.nl" })];
+    const left = codersTable(signedIn, [], undefined, undefined, undefined, {
+      choices: { email: "leave" },
+      hashes: new Map(),
+    });
+    expect(left.headers).not.toContain("email");
+    expect(left.rows[0]).not.toContain("anna@uni.nl");
+    const included = codersTable(signedIn, [], undefined, undefined, undefined, {
+      choices: { email: "include" },
+      hashes: new Map(),
+    });
+    expect(included.rows[0]![included.headers.indexOf("email")]).toBe("anna@uni.nl");
   });
 
   it("lists every change of a coder's display, to join answers by time", async () => {
@@ -426,6 +441,15 @@ describe("data download", () => {
         ["8", "u1", "h2", at.toISOString(), "new"],
       ],
     });
+    // An export without the units' data (no units:read): the id columns only
+    const withoutData = versions.map(({ data, ...v }) => (void data, v));
+    expect(unitsTable(withoutData, answered)).toEqual({
+      headers: ["unit_version_id", "unit_id", "hash", "deployed"],
+      rows: [
+        ["7", "u1", "h1", at.toISOString()],
+        ["8", "u1", "h2", at.toISOString()],
+      ],
+    });
   });
 });
 
@@ -535,15 +559,60 @@ describe("the coders table's finished columns", () => {
 });
 
 describe("the coders table of the download", () => {
-  it("is a row per coder of the study: id, kind, and an email address where the export has one", () => {
-    const table = coderListTable([
-      { coder: "anna", kind: "expert", email: "anna@uni.nl", created: "2026-11-01T10:00:00.000Z" },
-      { coder: "P77", kind: "crowd", created: "2026-11-02T10:00:00.000Z" },
-    ]);
-    expect(table.headers).toEqual(["coder", "kind", "email", "created"]);
+  const coders: ExportedCoder[] = [
+    {
+      coder: "k7m2q9xt",
+      kind: "expert",
+      pseudonym: "fast blue heron",
+      name: "Anna",
+      email: "anna@uni.nl",
+      emailVerifiedAt: "2026-11-03T09:00:00.000Z",
+      participantId: null,
+      created: "2026-11-01T10:00:00.000Z",
+    },
+    {
+      coder: "x3x3x3x3",
+      kind: "crowd",
+      pseudonym: "old red fox",
+      name: null,
+      email: null,
+      participantId: "P77",
+      created: "2026-11-02T10:00:00.000Z",
+    },
+  ];
+
+  it("is a row per coder of the study: id, kind and pseudonym, without details unless chosen", () => {
+    const table = coderListTable(coders);
+    expect(table.headers).toEqual(["coder", "kind", "pseudonym", "created"]);
     expect(table.rows).toEqual([
-      ["anna", "expert", "anna@uni.nl", "2026-11-01T10:00:00.000Z"],
-      ["P77", "crowd", "", "2026-11-02T10:00:00.000Z"],
+      ["k7m2q9xt", "expert", "fast blue heron", "2026-11-01T10:00:00.000Z"],
+      ["x3x3x3x3", "crowd", "old red fox", "2026-11-02T10:00:00.000Z"],
     ]);
+  });
+
+  it("has the details chosen: a name, an address (with when it was confirmed), a participant id or its hash", () => {
+    const hashes = new Map([["P77", "abc123"]]);
+    const all = coderListTable(coders, {
+      choices: { name: "include", email: "include", participantId: "include" },
+      hashes,
+    });
+    expect(all.headers).toEqual([
+      "coder",
+      "kind",
+      "pseudonym",
+      "name",
+      "email",
+      "email_verified_at",
+      "participant_id",
+      "created",
+    ]);
+    expect(all.rows[0]!.slice(3, 7)).toEqual(["Anna", "anna@uni.nl", "2026-11-03T09:00:00.000Z", ""]);
+    expect(all.rows[1]!.slice(3, 7)).toEqual(["", "", "", "P77"]);
+    const hashed = coderListTable(coders, {
+      choices: { name: "leave", email: "leave", participantId: "hash" },
+      hashes,
+    });
+    expect(hashed.headers).toEqual(["coder", "kind", "pseudonym", "participant_id_hash", "created"]);
+    expect(hashed.rows.map((r) => r[3])).toEqual(["", "abc123"]);
   });
 });

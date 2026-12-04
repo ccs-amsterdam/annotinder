@@ -3,9 +3,11 @@ import { Ban, Check, Copy, KeyRound, RotateCcw } from "lucide-react";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useRenewLinkSecretMutation, useRevokeLinkMutation, useReopenLinkMutation } from "../../../admin/queries";
 import { formatWhen } from "../../../admin/format";
+import { useConfirm } from "../../../hooks/useConfirm";
 import { IconButton } from "@/components/ui/icon-button";
 import { useCopied } from "./useCopied";
 import { usePage } from "../usePage";
+import { CoderName } from "../coders/CoderName";
 
 /** The links, a row each. */
 export function LinkTable({
@@ -66,6 +68,7 @@ function LinkRow({ client, link, url }: { client: ResearcherApi; link: LinkRespo
   const revoke = useRevokeLinkMutation(client);
   const reopen = useReopenLinkMutation(client);
   const renew = useRenewLinkSecretMutation(client);
+  const confirm = useConfirm();
   const status = statusOf(link);
   // The values the link carries, e.g. its coder (a link per coder)
   const carried = Object.entries(link.params);
@@ -74,7 +77,9 @@ function LinkRow({ client, link, url }: { client: ResearcherApi; link: LinkRespo
   return (
     <>
       <tr className="border-b align-top last:border-0">
-        <td className="p-2 font-medium">{link.label}</td>
+        <td className="p-2 font-medium">
+          {link.params.coder ? <CoderName id={link.params.coder} label={link.label} /> : link.label}
+        </td>
         <td className="p-2">
           {carried.length > 0 ? (
             <div className="flex flex-wrap gap-1">
@@ -106,9 +111,15 @@ function LinkRow({ client, link, url }: { client: ResearcherApi; link: LinkRespo
               iconClassName="h-3.5 w-3.5"
               label="New link (the old one stops working; coders who started keep working)"
               disabled={renew.isPending || status === "retired"}
-              onClick={() =>
-                confirm(`Make a new link for "${link.label}"? The current link stops working.`) && renew.mutate(link.id)
-              }
+              onClick={async () => {
+                const ask = {
+                  title: `Make a new link for "${link.label}"?`,
+                  text: "The current link stops working.",
+                  confirmLabel: "Make a new link",
+                  destructive: true,
+                };
+                if (await confirm(ask)) renew.mutate(link.id);
+              }}
             />
             {status !== "revoked" && status !== "retired" && (
               <IconButton
@@ -117,10 +128,15 @@ function LinkRow({ client, link, url }: { client: ResearcherApi; link: LinkRespo
                 label="Revoke: stop new coders from joining with this link"
                 className="hover:text-destructive"
                 disabled={revoke.isPending}
-                onClick={() =>
-                  confirm(`Revoke "${link.label}"? New coders can't join with it; started coders keep working.`) &&
-                  revoke.mutate(link.id)
-                }
+                onClick={async () => {
+                  const ask = {
+                    title: `Revoke "${link.label}"?`,
+                    text: "New coders can't join with it; started coders keep working.",
+                    confirmLabel: "Revoke",
+                    destructive: true,
+                  };
+                  if (await confirm(ask)) revoke.mutate(link.id);
+                }}
               />
             )}
             {status === "revoked" && (

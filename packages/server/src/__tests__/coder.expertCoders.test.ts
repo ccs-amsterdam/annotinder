@@ -25,6 +25,8 @@ import {
   draftUnit,
   createSet,
   addCoders,
+  coderId,
+  linksByName,
   listOf,
   links,
   reach,
@@ -54,12 +56,12 @@ describe("coders", () => {
     await createSet("overlap", ["unit-3"], "test_set");
     const deployed = await redeploy({ units: { overlap: "before" } }, [coders]);
     expect(deployed.links).toBe(2);
-    const byCoder = Object.fromEntries(
-      (await links()).filter((l) => !l.retiredAt).map((l) => [l.params.coder, l.secret]),
-    );
+    const byCoder = await linksByName();
     expect(Object.keys(byCoder).sort()).toEqual(["anna", "bob"]);
     const anna = coder("anna", byCoder.anna);
-    expect((await anna.session()).session).toEqual({ coder: "anna" });
+    // Who the coder is: their id, and for their own session their name and pseudonym
+    const { session } = await anna.session();
+    expect(session).toEqual({ coder: await coderId("anna"), coder_name: "anna", pseudonym: expect.any(String) });
     expect(await order(anna)).toEqual(["unit-3", "unit-1"]);
     expect(await order(coder("bob", byCoder.bob))).toEqual(["unit-3", "unit-1", "unit-2"]);
     // The link's coder is the session's coder: anna's link on another device asks first, then anna's units again
@@ -77,8 +79,8 @@ describe("coders", () => {
       headers: adminHeaders,
       body: JSON.stringify({
         sets: [
-          { name: "anna", unitIds: await ids(["unit-1"]) },
-          { name: "carol", unitIds: await ids(["unit-3"]) },
+          { name: await coderId("anna"), unitIds: await ids(["unit-1"]) },
+          { name: await coderId("carol"), unitIds: await ids(["unit-3"]) },
         ],
       }),
     });
@@ -96,8 +98,8 @@ describe("coders", () => {
 
   it("by email address: one link, coders sign in, only the coders' addresses; the coder is their id", async () => {
     await addCoders([
-      { coder: "anna", email: "a@example.org" },
-      { coder: "bob", email: "b@example.org" },
+      { name: "anna", email: "a@example.org" },
+      { name: "bob", email: "b@example.org" },
     ]);
     await createSet("anna", ["unit-1"], "coder_set");
     await createSet("bob", ["unit-2"], "coder_set");
@@ -119,11 +121,11 @@ describe("coders", () => {
     });
     await login("b", "B@example.org");
     const b = coder("b", secret);
-    expect((await b.session()).session).toEqual({ coder: "bob" });
+    expect((await b.session()).session).toMatchObject({ coder: await coderId("bob"), email: "b@example.org" });
     expect(await order(b)).toEqual(["unit-2"]);
     // The session keeps the address it was started with, in lower case
-    expect(await query(db, "SELECT coder, email FROM coder_sessions WHERE coder IS NOT NULL")).toEqual([
-      { coder: "bob", email: "b@example.org" },
+    expect(await query(db, "SELECT coder, email FROM coder_sessions")).toEqual([
+      { coder: await coderId("bob"), email: "b@example.org" },
     ]);
   });
 
@@ -146,8 +148,11 @@ describe("coders", () => {
       send(device, "/session", {}, { "x-link-secret": secret, ...(name ? { "x-coder-name": name } : {}) });
     expect(await (await start("p1")).json()).toMatchObject({ code: "name_required" });
     expect(await (await start("p1", "carol")).json()).toMatchObject({ code: "name_required" });
+    // A name is found ignoring case; another device then can't pick it
+    expect(((await (await start("p0", "ANNA")).json()) as SessionResponse).session.coder_name).toBe("anna");
+    await query(db, "DELETE FROM coder_sessions");
     const anna = (await (await start("p1", "anna")).json()) as SessionResponse;
-    expect(anna.session).toEqual({ coder: "anna" });
+    expect(anna.session).toMatchObject({ coder: await coderId("anna"), coder_name: "anna" });
     expect(await order(coder("p1", secret))).toEqual(["unit-1"]);
     expect((await names()).names).toContainEqual({ name: "anna", taken: true });
     // Another device can't pick anna; the first device keeps its session
@@ -177,7 +182,7 @@ describe("coders", () => {
   });
 
   it("signing in needs an email address for every coder with units; expert coders need coder_set", async () => {
-    await addCoders(["anna", { coder: "bob", email: "b@example.org" }, "carl"]);
+    await addCoders(["anna", { name: "bob", email: "b@example.org" }, "carl"]);
     await createSet("anna", ["unit-1"], "coder_set");
     await createSet("bob", ["unit-2"], "coder_set");
     await setCoderKind("expert");
@@ -204,8 +209,9 @@ describe("coders", () => {
     });
     expect(deploy.status).toBe(400);
     expect(await deploy.json()).toMatchObject({
-      code: "assignment_invalid",
-      error: expect.stringContaining("this coder has none: anna."),
+      code: "deploy_invalid",
+      error: expect.stringContaining("1 coder has none."),
+      deployIssues: [expect.objectContaining({ code: "coders_without_email" })],
     });
     // A text field isn't a column with a role
     expect(
@@ -244,7 +250,7 @@ describe("coders", () => {
       body: JSON.stringify({ designVersionId: id, units: true }),
     });
     expect(await deploy.json()).toMatchObject({
-      code: "assignment_invalid",
+      code: "deploy_invalid",
       error: expect.stringContaining("the units have no coder_set column yet"),
     });
   });
@@ -482,9 +488,7 @@ describe("assignment edge cases (review of the unit assignment)", () => {
     await createSet("anna", ["unit-1"], "coder_set");
     await createSet("bob", ["unit-2"], "coder_set");
     await redeploy({}, [codersInvite()]);
-    const byCoder = Object.fromEntries(
-      (await links()).filter((l) => !l.retiredAt).map((l) => [l.params.coder, l.secret]),
-    );
+    const byCoder = await linksByName();
     const anna = coder("anna", byCoder.anna);
     const unit1 = await anna.next();
     expect((await anna.submit(unit1!.id, sentiment("positive"))).status).toBe(200);
@@ -502,7 +506,7 @@ describe("assignment edge cases (review of the unit assignment)", () => {
   });
 
   it("an email coder asking for a new session continues their own", async () => {
-    await addCoders([{ coder: "anna", email: "a@example.org" }]);
+    await addCoders([{ name: "anna", email: "a@example.org" }]);
     await createSet("anna", ["unit-1"], "coder_set");
     await redeploy({}, [codersInvite("login")]);
     const [{ secret }] = (await links()).filter((l) => !l.retiredAt);
@@ -514,14 +518,12 @@ describe("assignment edge cases (review of the unit assignment)", () => {
     expect(again.sessionId).toBe(first.sessionId);
   });
 
-  it("a session without a coder value is told it has no units yet", async () => {
+  it("a session whose coder isn't in coder_set has no units", async () => {
     const early = coder("early");
     await early.session();
     await createSet("anna", ["unit-1"], "coder_set");
     await redeploy({}, [codersInvite()]);
-    const res = await early.call("/loop/loop_1/next");
-    expect(res.status).toBe(409);
-    expect(await res.json()).toMatchObject({ code: "not_assigned" });
+    expect(await early.next()).toBeNull();
   });
 });
 

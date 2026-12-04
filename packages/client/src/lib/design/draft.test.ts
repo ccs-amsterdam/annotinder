@@ -10,6 +10,8 @@ import {
   startDraft,
   withConflict,
   withEdit,
+  withNewer,
+  withoutNewer,
   withRedo,
   withSaved,
   withUndo,
@@ -233,5 +235,51 @@ describe("a draft while it is edited", () => {
   it("takes other failures of a save for what they are", () => {
     expect(conflictOf(new ResearcherApiError(400, "Invalid", { error: "Invalid" }))).toBeNull();
     expect(conflictOf(new Error("offline"))).toBeNull();
+  });
+});
+
+describe("a version saved elsewhere meanwhile (a live update)", () => {
+  const saved = version(3, false, [question("a"), question("b")], 2);
+  const newer = version(3, false, [question("a", "Reworded?"), question("b")], 3);
+
+  it("is taken over by an editor without unsaved edits, keeping its items' keys", () => {
+    const draft = openDraft(startDraft(saved));
+    const next = withNewer(draft, newer);
+    expect(next.revision).toBe(3);
+    expect(stripKeys(next.items)).toEqual(stripKeys(startDraft(newer).items));
+    expect(isDirty(next)).toBe(false);
+    expect(next.items.map((i) => keyOf(i))).toEqual(draft.items.map((i) => keyOf(i)));
+    // The editor says so, until dismissed
+    expect(next.newer).toEqual({ by: "ann@example.org", at: new Date(1000), revision: 3, kept: false });
+    expect(withoutNewer(next).newer).toBeNull();
+  });
+
+  /** The draft of `saved` with the question `b` reworded, unsaved. */
+  function edited(): DraftState {
+    const draft = openDraft(startDraft(saved));
+    const b = draft.items[2]!;
+    return withEdit(draft, updateItem(draft.items, keyOf(b)!, { ...b, ...question("b", "Mine?") }), 0);
+  }
+
+  it("keeps unsaved edits, and says a newer version is kept out until saving", () => {
+    const draft = edited();
+    const next = withNewer(draft, newer);
+    expect(next.items).toBe(draft.items);
+    expect(next.revision).toBe(2);
+    expect(next.newer).toEqual({ by: "ann@example.org", at: new Date(1000), revision: 3, kept: true });
+    // The same version again: nothing new
+    expect(withNewer(next, newer)).toBe(next);
+    // Saving (over theirs, after the conflict) ends it
+    expect(withSaved(next, next.items, { revision: 4 }).newer).toBeNull();
+  });
+
+  it("leaves the same or an older revision alone, and a version just like the draft is no news", () => {
+    const draft = openDraft(startDraft(saved));
+    expect(withNewer(draft, saved)).toBe(draft);
+    // E.g. this editor's own save, arriving before the save's answer
+    const mine = edited();
+    const same = withNewer(mine, version(3, false, [question("a"), question("b", "Mine?")], 3));
+    expect(same).toMatchObject({ items: mine.items, saved: mine.items, revision: 3, newer: null });
+    expect(isDirty(same)).toBe(false);
   });
 });

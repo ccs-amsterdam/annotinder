@@ -10,7 +10,6 @@ import {
 } from "../../../../admin/queries";
 import {
   unitsLosingRole,
-  unknownCodersText,
   unknownFileCoders,
   uploadFailureText,
   uploadUnits,
@@ -20,6 +19,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { HelpButton } from "../../../../help/HelpButton";
 import { codersOfKind } from "../../../../admin/codersTable";
+import { coderNames } from "../../../../admin/coderNames";
+import { AddUnknownCoders } from "./AddUnknownCoders";
 import { CsvUnitsForm } from "./CsvUnitsForm";
 import { JoinSets, LosingRoles, ReplaceExisting } from "./UploadChoices";
 
@@ -30,7 +31,8 @@ import { JoinSets, LosingRoles, ReplaceExisting } from "./UploadChoices";
  * type); "Use column names" gives every other column its own (valid) name.
  * Values are checked against the types before anything is uploaded, and a
  * coder_set column against the study's expert coders: a file that names
- * another coder isn't uploaded.
+ * another coder isn't uploaded until those coders are added (here, or on
+ * the Coders page).
  */
 export function UploadUnits({
   client,
@@ -67,8 +69,8 @@ export function UploadUnits({
 
   const losing = result ? unitsLosingRole(result.setGroups, groups, existingUnits) : [];
   // Coders the file's coder_set names that the study doesn't have (unknown until the coders are read)
-  const experts = codersOfKind(coders ?? [], "expert").map((c) => c.coder);
-  const unknown = result && coders ? unknownFileCoders(result.setGroups, experts) : [];
+  const experts = coderNames(codersOfKind(coders ?? [], "expert"));
+  const unknown = result && coders ? unknownFileCoders(result.setGroups, experts.idOf) : [];
 
   async function upload() {
     if (!result) return;
@@ -85,6 +87,7 @@ export function UploadUnits({
         }),
         addedIds: added.map((u) => u.externalId),
         seed,
+        coderIdOf: experts.idOf,
       },
       {
         createUnits: (body) => createUnits.mutateAsync(body),
@@ -117,7 +120,7 @@ export function UploadUnits({
           <LosingRoles losing={losing} />
         </>
       )}
-      {unknown.length > 0 && <p className="text-sm text-destructive">{unknownCodersText(unknown)}</p>}
+      {unknown.length > 0 && <AddUnknownCoders client={client} unknown={unknown} existing={coders ?? []} />}
       {result && (
         <div className="flex items-center gap-3">
           <Button

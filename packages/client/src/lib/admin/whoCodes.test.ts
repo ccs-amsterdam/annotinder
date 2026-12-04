@@ -7,9 +7,10 @@ const EXPERTS: Invite = { mode: "coders", link: "per_coder" };
 const CROWD: Invite = { mode: "crowd" };
 
 const coder = (coder: string, kind: CoderResponse["kind"], email: string | null = null): CoderResponse => ({
-  id: 1,
   coder,
   kind,
+  pseudonym: `p ${coder}`,
+  name: kind === "expert" ? coder : null,
   email,
   created: new Date(0),
   assigned: null,

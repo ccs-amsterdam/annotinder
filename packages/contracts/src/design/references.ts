@@ -14,7 +14,8 @@ import { own } from "../common.js";
 //   $var.<q>.special                    the special answer given (dont_know, not_applicable), else null
 //   $var.<q>.answered                   true if answered and not skipped
 //   $var.<q>.is("x"), .gte(3), ...      helper methods (HELPER_METHODS)
-//   $session.<name>                     the coder id (`coder`), `source` and the
+//   $session.<name>                     who the coder is (`coder`, `coder_name`,
+//                                       `participant_id`, `email`, `pseudonym`), `source`, the
 //                                       URL parameters the design declares
 //
 // Names are always literal, so what a design refers to (and where) can be
@@ -761,7 +762,7 @@ export interface VarScopeEntry {
 export interface ReferenceScope {
   $unit: Record<string, unknown>;
   $var: Record<string, VarScopeEntry>;
-  /** The session's values (`$session.<name>`): the coder id, `source` and the URL parameters. */
+  /** The session's values (`$session.<name>`): who the coder is, `source` and the URL parameters. */
   $session?: Record<string, string>;
 }
 

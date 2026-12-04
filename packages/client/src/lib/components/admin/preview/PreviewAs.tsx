@@ -3,17 +3,21 @@ import { columnValues } from "../../../design/assignment";
 
 /**
  * Who the preview runs as (the server's preview session values): with
- * expert coders, one of them (else the first); a URL parameter with a
- * list of values, one of them (else its default, or the first).
+ * expert coders, one of them by id, shown by name (else the first); a URL
+ * parameter with a list of values, one of them (else its default, or the
+ * first).
  */
 export function PreviewAs({
   session,
   groups,
+  coderLabel,
   value,
   onChange,
 }: {
   session: SessionItem | null;
   groups: Parameters<typeof columnValues>[0];
+  /** How a coder (by id) is shown. */
+  coderLabel: (id: string) => string;
   value: Record<string, string>;
   onChange: (key: string, value: string) => void;
 }) {
@@ -34,7 +38,7 @@ export function PreviewAs({
         >
           {coders.map((c) => (
             <option key={c} value={c}>
-              {c}
+              {coderLabel(c)}
             </option>
           ))}
         </select>

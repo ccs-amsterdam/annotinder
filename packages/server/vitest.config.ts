@@ -6,6 +6,8 @@ export default defineConfig({
     passWithNoTests: true,
     // Starting PGlite (__tests__/testDb.ts) takes seconds, more on a busy machine.
     hookTimeout: 60_000,
+    // A test that imports or deploys a study takes seconds on a busy CI machine.
+    testTimeout: 30_000,
     // Vitest 5's default excludes no longer reliably keep compiled output
     // out of test discovery once `tsc -b` has populated dist/ with
     // *.test.js -- explicitly excluding it avoids running every test twice

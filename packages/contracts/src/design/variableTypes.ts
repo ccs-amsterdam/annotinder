@@ -217,7 +217,7 @@ export const ExperimentVariableSchema = z
       .min(1, "List at least one value")
       .optional(),
     /**
-     * Each condition gets its own units (docs/plans/unit-sets.md): those
+     * Each condition gets its own units (docs/architecture.md §6): those
      * with the condition in the units' `condition_set`, in the loops after
      * this item. At most one experiment selects units.
      */

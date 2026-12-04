@@ -27,6 +27,13 @@ export async function serverWarnings(server: Server): Promise<ServerWarning[]> {
         "Email verification not required (AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION): users whose login provider didn't confirm their email address can log in and claim invitations to it. Not for sensitive research data.",
     });
   }
+  if (server.login && server.login.tokens.checkEvery === null) {
+    warnings.push({
+      code: "no_session_check",
+      message:
+        "No session check (OIDC_SESSION_CHECK=false): a user who is disabled or signed out at the login provider keeps their open sessions here until these expire (at most AUTH_SESSION_MAX).",
+    });
+  }
   // Users with roles of their own whose provider didn't confirm their address: check that they are the right people
   const unverified = await server.db.$count(
     users,

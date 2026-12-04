@@ -133,7 +133,7 @@ matters: the first block takes the longest and blocks the rest.
   ([outline](../legal/data-processing-agreement-outline.md)), and the
   operator's own agreements with each supplier.
 - [ ] **The licence checked** with the university: copyright holder line,
-  open-source policy ([licence](../legal/README.md#the-licence-mit-and-what-to-check)).
+  open-source policy ([licence](../legal/README.md#the-licence-agpl-30-and-what-to-check)).
 - [ ] **Registration policy** for the public (C5), and the default limits.
 - [ ] **Retention**: how long unused accounts and studies stay, how far
   backups go back (C7). Put the numbers in the privacy statement.
@@ -318,9 +318,9 @@ researchers what it is.
 ["Dumps or continuous archiving?"](../hosting.md#dumps-or-continuous-archiving).
 
 **C11. Which licence?**
-MIT is in the repository and is the developers' recommendation. The
-university may own the copyright and have a say.
-→ [`../legal/README.md`](../legal/README.md#the-licence-mit-and-what-to-check).
+AGPL-3.0 (or later) is in the repository. The university may own the
+copyright and have a say.
+→ [`../legal/README.md`](../legal/README.md#the-licence-agpl-30-and-what-to-check).
 
 **C12. Sensitive data on the public server?**
 The simplest rule is "no: use your own institution's server for that".
@@ -353,7 +353,7 @@ cover some of them; those numbers are no longer used.
 | P-03 deleting a researcher account | **P-A2** | **Built** (`65d6387`, `4f7b3f3`). `GET /me/deletion` and `DELETE /me` with `{ confirm: <email> }` and a fresh login; **Delete account** in the account menu. An admin deletes a registered user the same way (`DELETE /admin/users/:id`; the admin log keeps the address and the studies that went). Studies only the user has a role in go with the account; it is refused (409) while they own a study others have a role in, are a study's only ADMIN, or are the server's only admin: `../accounts.md` §5 |
 | P-04 typing the name to delete a study | **P-A1** | **Built** (`65d6387`, `4f7b3f3`). `DELETE /study/:studyId` needs the study's ADMIN, a fresh second factor and `{ confirm: <the study's name> }`; one dialog, from the studies page and from a study's settings, says what goes and asks to type the name. It does not say how many coders and answers go |
 | Web basics (robots.txt, page metadata) | **P-A4** | Done: `packages/client/public/robots.txt` (the welcome page may be visited; `/code`, `/research` and `/api/` not) and, in `packages/client/index.html`, a description, theme colours and neutral social tags. No web app manifest: AnnoTinder is not installed as an app. Open in P-A4: the privacy officer's confirmation that no cookie banner is needed (C13) |
-| The hosting guide, the legal drafts, this file | **P-A5** | Done as drafts: `../hosting.md`, `../legal/`, `LICENSE` (MIT). The Redis question is answered in the introduction of [hosting](../hosting.md): Postgres only. Open: everything marked untested in the guide, and the owner's and the university's review of the legal texts |
+| The hosting guide, the legal drafts, this file | **P-A5** | Done as drafts: `../hosting.md`, `../legal/`, `LICENSE` (AGPL-3.0). The Redis question is answered in the introduction of [hosting](../hosting.md): Postgres only. Open: everything marked untested in the guide, and the owner's and the university's review of the legal texts |
 | P-14 licence metadata | **B7-06** | `LICENSE` exists. Open: `"license": "MIT"` in the `package.json` files (none has it), `SECURITY.md`, a line on contributions in the README, a check of the dependencies' licences |
 | Backups off the machine, restore drill, monitoring, Cloudflare limits in the guide | **B7-07** | Written in `../hosting.md`. Open: the restore drill itself (B7-09), and hourly dumps in `scripts/db-backup.sh` (now a crontab line in the guide; see P-09) |
 
@@ -371,7 +371,7 @@ None is needed for the lab pilot.
 | **P-08** | **Previews in the database** (marked as preview data, deleted when they expire), instead of in one process's memory (`runtime/preview.ts`) | One of the two things that stop several app servers from working without session affinity; previews also end at every restart | With a second app server |
 | **P-09** | **`compose.yml` for an external database**: `DATABASE_URL` from `.env` when set, the `db` and `db-backup` services optional (a compose profile), TLS to the database documented and tested. And a `BACKUP_INTERVAL` for hourly dumps in `db-backup.sh` (it writes one file per day now) | A managed Postgres, and dumps more often than daily, now need hand edits | With a managed database; the interval before public |
 | **P-10** | **Upload size behind a proxy.** A setting for the largest upload that the client shows and checks before sending, or uploads split into parts by the client | Cloudflare's Free and Pro plans refuse requests over 100 MB; the server accepts 256 MB on `/api/study/*`. Today a larger upload fails with Cloudflare's error page | Before public (the setting), later (splitting) |
-| **P-11** | **Retention tooling.** In *Server admin*: when each account and study was last used, a filter for "not used for N months", and deleting from there. A scheduled clean-up of what nothing removes today: `security_log` and `admin_log` older than a set period, shadow users whose invitation expired. (Expired rows in `sessions` are removed at every login since `4b408b6`, and every hour: `sweepExpiredSessions`.) Later: warnings by email. (The release plan defers "cleanup jobs for logs" to after the release; this is that, with the admin's view added) | The app deletes almost nothing by itself; the privacy statement must state a period | Soon after public |
+| **P-11** | **Retention tooling.** In *Server admin*: when each account and study was last used, a filter for "not used for N months", and deleting from there. A scheduled clean-up of shadow users whose invitation expired. (**Built**: `security_log`, `admin_log` and key activity older than their periods go in the hourly sweep, `ANNOTINDER_SECURITY_LOG_DAYS`, `ANNOTINDER_ADMIN_LOG_DAYS`; `security.md` §7.) (Expired rows in `sessions` are removed at every login since `4b408b6`, and every hour: `sweepExpiredSessions`.) Later: warnings by email. (The release plan defers "cleanup jobs for logs" to after the release; this is that, with the admin's view added) | The app deletes almost nothing by itself; the privacy statement must state a period | Soon after public |
 | **P-12** | **Accepting the terms.** At the first login as a researcher, and again when the terms' version changes: show the terms and the data processing terms, and record who accepted which version and when | A standard data processing agreement as part of the terms only works if acceptance is recorded | Before public |
 | **P-13** | **Slow actions behind a proxy.** Measure, on a large study through Cloudflare: making the results download (`POST …/results/export` answers when the whole zip is written), the study export (built in memory before the first byte is sent), the study import, and a deploy. Whatever doesn't start answering within about 100 seconds must stream its answer or run in the background | Cloudflare cuts off answers that take longer to start (error 524) | Before public (measuring) |
 | **P-15** | **Results files follow the data.** The results download of a study is kept as a file (`ANNOTINDER_FILES_DIR`, `shared/resultsExport.ts`) until the next download replaces it. **The removal is built** (`7e7c9d4`, `65d6387`): the file goes when the study is deleted (also with its owner's account), when a coder's data is deleted and when answers are reset, and a download link handed out before stops working. Open: a shared store (S3, `exports-and-files.md`) for several app servers, where a download link made on one server now fails on another | The privacy statement says deleting is immediate | The removal: built; the store: with a second app server |

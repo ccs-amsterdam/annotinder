@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { IdSchema } from "./common.js";
+import { KeyUsageDaySchema } from "./logs.js";
 
 // Researchers and their API keys (researcher API, docs/api/researcher.md).
 // A researcher is a user, identified by their verified email; what they may
@@ -52,6 +53,14 @@ export type Usage = z.infer<typeof UsageSchema>;
 /** `GET /me`: who the request is authenticated as. */
 export const MeResponseSchema = z.object({
   email: z.string(),
+  /** Their name at the login provider, for display only; null: none (show the email address). */
+  name: z.string().nullable(),
+  /**
+   * The login provider's account page (`OIDC_ACCOUNT_URL`), where users
+   * change their password, set up a second factor and sign out other
+   * devices; null: none set (or development mode).
+   */
+  accountUrl: z.string().nullable(),
   role: AccountRoleSchema,
   /** Their limits (plan, domain and personal overrides together), and what they use. */
   limits: LimitsSchema,
@@ -66,17 +75,16 @@ export const MeResponseSchema = z.object({
    * answers, coders' data or a study, admin roles) and server admin access
    * need a login with one.
    * - `enabled`: the server asks for it (false with `AUTH_INSECURE_DISABLE_2FA`);
-   * - `used`: this login used one;
-   * - `setupUrl`: where to set one up (the provider's account page, `OIDC_ACCOUNT_URL`);
+   * - `used`: this login used one (they set one up at `accountUrl`);
    * - `adminOff`: a server admin whose login had none: admin access is off
    *   until they log in with one;
    * - `freshUntil`: until when sensitive actions work without logging in
-   *   again (step-up); null: they need a new login now.
+   *   again (step-up); each one moves it on, up to an hour (by default)
+   *   after the login; null: they need a new login now.
    */
   twoFactor: z.object({
     enabled: z.boolean(),
     used: z.boolean(),
-    setupUrl: z.string().nullable(),
     adminOff: z.boolean(),
     freshUntil: z.coerce.date().nullable(),
   }),
@@ -128,24 +136,156 @@ export type AccountDeletion = z.infer<typeof AccountDeletionSchema>;
 export const ResearcherRequestWriteSchema = z.object({ message: z.string().max(2000).default("") });
 export type ResearcherRequestWrite = z.infer<typeof ResearcherRequestWriteSchema>;
 
-/** `POST /me/keys`. */
+/**
+ * `GET /me/sessions`: one of the user's live login sessions (browsers they
+ * are logged in on), to see and end (docs/security.md "The session").
+ */
+export const LoginSessionSchema = z.object({
+  id: IdSchema,
+  /** The browser at login, coarsely: "Firefox on Linux", "Safari on iPhone"; null: not recognized. */
+  device: z.string().nullable(),
+  created: z.coerce.date(),
+  /** The user's last activity in it (written at most once a minute). */
+  lastActive: z.coerce.date(),
+  /** The session of this request: ended with Log out, not here. */
+  current: z.boolean(),
+  /** The login used a second factor. */
+  mfa: z.boolean(),
+  /** The client address at login (docs/security.md "Logs and retention"); null: not known. */
+  address: z.string().nullable(),
+});
+export type LoginSession = z.infer<typeof LoginSessionSchema>;
+
+/** `POST /me/sessions/end-others`: how many sessions ended. */
+export const EndedSessionsSchema = z.object({ ended: z.number().int() });
+export type EndedSessions = z.infer<typeof EndedSessionsSchema>;
+
+/**
+ * What a key may do (docs/security.md "Keys"), on top of the user's role in
+ * each study and the study's own limit (`StudyKeySettings`), in tiers:
+ * `studies:read`: studies, designs, overview, unit fields and counts, and
+ * results metadata (agreement, progress per coder and per unit, counts of
+ * closed answers), with coders by id and pseudonym only.
+ * `studies:create`: create studies (also from examples, recipes, imports);
+ * a key limited to studies reaches the ones it creates. `studies:write`:
+ * save design drafts, add units and sets, change a study's settings.
+ * `studies:deploy`: deploy, pause, resume. `units:read`: unit content
+ * (texts, fields) wherever it appears: units, unit versions, previews, a
+ * unit with its answers, the units' data in the results export.
+ * `results:read`: the answers themselves (open text too), annotations,
+ * links, the results export (with unit data only with `units:read`).
+ * `coders:details`: coders' personal data (names, email addresses,
+ * participant ids), with `results:read`; never for an MCP key. In a study,
+ * an MCP key uses at most what the study's AI policy allows (aiPolicy.ts).
+ */
+export const API_SCOPES = [
+  "studies:read",
+  "studies:create",
+  "studies:write",
+  "studies:deploy",
+  "units:read",
+  "results:read",
+  "coders:details",
+] as const;
+export const ApiScopeSchema = z.enum(API_SCOPES);
+export type ApiScope = z.infer<typeof ApiScopeSchema>;
+
+/** The scopes a study can limit (`StudyKeySettings.keyScopes`): all but creating studies, which is in none. */
+export const STUDY_KEY_SCOPES = API_SCOPES.filter((s) => s !== "studies:create");
+
+/** A key's scopes: at least one, and `coders:details` only with `results:read`. */
+export const KeyScopesSchema = z
+  .array(ApiScopeSchema)
+  .min(1)
+  .refine((scopes) => !scopes.includes("coders:details") || scopes.includes("results:read"), {
+    message: "Coders' personal data (coders:details) needs results:read too",
+  });
+
+/**
+ * Where a key works: `api`, the researcher API (made by hand, or through
+ * OAuth for the resource `<public URL>/api`); `mcp`, only the MCP endpoint
+ * `/api/mcp` (made through OAuth for the resource `<public URL>/api/mcp`).
+ */
+export const KEY_AUDIENCES = ["api", "mcp"] as const;
+export const KeyAudienceSchema = z.enum(KEY_AUDIENCES);
+export type KeyAudience = z.infer<typeof KeyAudienceSchema>;
+
+/**
+ * The studies a key may reach: their ids (at most these, and only while the
+ * user has a role in them); null (or empty): every study the user has a role
+ * in. A key limited to studies that creates a study (`studies:create`)
+ * reaches the new one too: it is added to its list.
+ */
+export const KeyStudiesSchema = z.array(IdSchema).max(1000).nullable();
+
+/** How long a key made by hand lasts, in days (null: until revoked). */
+export const API_KEY_LIFETIMES = [30, 90, 365] as const;
+
+/** `POST /me/keys`: an API key (for R, Python and other clients). */
 export const ApiKeyWriteSchema = z.object({
   /** What the key is for, e.g. "laptop R scripts". */
   label: z.string().min(1).max(128),
+  scopes: KeyScopesSchema,
+  expiresInDays: z.union([z.literal(30), z.literal(90), z.literal(365)]).nullable(),
+  /** Left out: every study. */
+  studies: KeyStudiesSchema.optional(),
 });
 export type ApiKeyWrite = z.infer<typeof ApiKeyWriteSchema>;
 
-/** An API key as listed: never the key itself (the server stores only a hash). */
+/**
+ * `PATCH /me/keys/:id`: a key's scopes and studies (left out: kept). A key
+ * made through OAuth can only shrink (more needs a new consent, 403
+ * `reconnect_required`); revoked and expired keys can't be changed (409
+ * `key_inactive`).
+ */
+export const ApiKeyEditSchema = z.object({
+  scopes: KeyScopesSchema.optional(),
+  studies: KeyStudiesSchema.optional(),
+});
+export type ApiKeyEdit = z.infer<typeof ApiKeyEditSchema>;
+
+/** A key as listed: never the key itself (the server stores only a hash). */
 export const ApiKeyResponseSchema = z.object({
   id: IdSchema,
   label: z.string(),
   /** The key's first characters, to recognize it. */
   prefix: z.string(),
+  scopes: z.array(ApiScopeSchema),
+  /** The studies it may reach; null: every study its user has a role in. */
+  studies: z.array(IdSchema).nullable(),
+  /** Null: until revoked. */
+  expiresAt: z.coerce.date().nullable(),
+  /** Where it works: the researcher API, or only the MCP endpoint. */
+  audience: KeyAudienceSchema,
+  /** The application it was made for through OAuth; null for a key made by hand. */
+  client: z.string().nullable(),
   created: z.coerce.date(),
   lastUsed: z.coerce.date().nullable(),
   revokedAt: z.coerce.date().nullable(),
 });
 export type ApiKeyResponse = z.infer<typeof ApiKeyResponseSchema>;
+
+/**
+ * `GET /me/keys`: a key with its activity of the last `KEY_USAGE_DAYS` days
+ * (oldest first, a day without requests too), and the client address it
+ * last came from (null: none in the last 90 days).
+ */
+export const ApiKeyListedSchema = ApiKeyResponseSchema.extend({
+  usage: z.array(KeyUsageDaySchema),
+  lastAddress: z.string().nullable(),
+});
+export type ApiKeyListed = z.infer<typeof ApiKeyListedSchema>;
+
+/**
+ * `GET /study/:id/keys` (ADMIN): an active key of a user with a role in the
+ * study that reaches it, with its activity as `ApiKeyListed` (in all the
+ * studies it reaches) but not its addresses: those are its owner's.
+ */
+export const StudyKeySchema = ApiKeyResponseSchema.omit({ revokedAt: true }).extend({
+  email: z.string(),
+  usage: z.array(KeyUsageDaySchema),
+});
+export type StudyKey = z.infer<typeof StudyKeySchema>;
 
 /** `POST /me/keys` response: the key, shown this once. */
 export const ApiKeyCreatedSchema = ApiKeyResponseSchema.extend({
@@ -168,8 +308,20 @@ export const AuthOptionsSchema = z.object({
    * (docs/accounts.md "Changing providers"). Null otherwise.
    */
   previous: z.object({ until: z.coerce.date() }).nullable(),
+  /** The login provider's account page (`OIDC_ACCOUNT_URL`), e.g. to confirm an email address; null: none set. */
+  accountUrl: z.string().nullable(),
 });
 export type AuthOptions = z.infer<typeof AuthOptionsSchema>;
+
+/**
+ * `POST /auth/logout`: AnnoTinder's session has ended. `redirect`: where the
+ * browser goes to end the login provider's session too (its
+ * `end_session_endpoint`, OIDC RP-Initiated Logout), which then sends it
+ * back to the server's home page; null when there is nothing to end there
+ * (no such endpoint, no login with an ID token, no provider).
+ */
+export const LogoutResponseSchema = z.object({ redirect: z.string().nullable() });
+export type LogoutResponse = z.infer<typeof LogoutResponseSchema>;
 
 /** Why a login was refused, as `?loginError=` on the page the researcher returns to. */
 export const LoginErrorSchema = z.enum([

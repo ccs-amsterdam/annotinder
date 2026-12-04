@@ -2,6 +2,7 @@ import { CODER_SET, TEST_SET, type RoleColumn, type SetGroupResponse, type TestS
 import { Sparkles, Trash2, Users } from "lucide-react";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useDeleteSetGroupMutation } from "../../../admin/queries";
+import { useConfirm } from "../../../hooks/useConfirm";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { ROLE_INFO, ROLE_LABELS, TEST_SET_INFO } from "../../../admin/setKinds";
@@ -22,6 +23,7 @@ export function SetsBar({
   groups,
   allCount,
   current,
+  setLabel,
   onSelect,
   onCreate,
   onOpenCoders,
@@ -30,12 +32,15 @@ export function SetsBar({
   groups: SetGroupResponse[];
   allCount: number;
   current: ShownSet | null;
+  /** How a set is shown (a coder set's coders by name). */
+  setLabel: (group: string, set: string) => string;
   onSelect: (set: ShownSet | null) => void;
   onCreate: (column: RoleColumn) => void;
   /** Opens the Coders page (the coders, their units and progress). */
   onOpenCoders: () => void;
 }) {
   const deleteGroup = useDeleteSetGroupMutation(client);
+  const confirm = useConfirm();
   const chip = (active: boolean) =>
     `shrink-0 rounded-full border px-2.5 py-1 text-xs whitespace-nowrap transition-colors ${
       active ? "border-primary bg-primary/10 font-semibold text-foreground" : "border-border hover:border-primary/50"
@@ -76,7 +81,7 @@ export function SetsBar({
                 onClick={() => onSelect({ group: g.name, set: set.name })}
               >
                 {g.name === TEST_SET && <Sparkles className="mr-0.5 inline h-3 w-3 text-ember" aria-hidden="true" />}
-                <span className="font-mono">{set.name}</span>{" "}
+                <span className="font-mono">{setLabel(g.name, set.name)}</span>{" "}
                 <span className="text-muted-foreground">{set.unitIds.length}</span>
               </button>
             ))}
@@ -87,8 +92,14 @@ export function SetsBar({
             title={`Delete ${g.name} (its units stay)`}
             aria-label={`Delete column ${g.name}`}
             disabled={deleteGroup.isPending}
-            onClick={() => {
-              if (!confirm(`Delete the ${ROLE_LABELS[g.name].toLowerCase()} (${g.name})? Its units stay.`)) return;
+            onClick={async () => {
+              const yes = await confirm({
+                title: `Delete the ${ROLE_LABELS[g.name].toLowerCase()} (${g.name})?`,
+                text: "Its units stay.",
+                confirmLabel: "Delete",
+                destructive: true,
+              });
+              if (!yes) return;
               deleteGroup.mutate(g.name, { onSuccess: () => current?.group === g.name && onSelect(null) });
             }}
           >

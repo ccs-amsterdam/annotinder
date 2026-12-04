@@ -40,7 +40,8 @@ export async function sessionResponse(d: Deployed, coder: Coder): Promise<Sessio
     endValues: endScreen,
     reopen: reopen(d, coder),
     deletionRequest: coder.deletionRequest,
-    session: coder.session,
+    // Who the coder is, for their own session: read from the coder, not stored with the session
+    session: { ...coder.session, ...(await d.store.sessionIdentity(coder)) },
     login: coder.email,
     newUnits,
   };

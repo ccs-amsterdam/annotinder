@@ -8,13 +8,15 @@ import {
   StudyFromExampleSchema,
 } from "../study.js";
 import { RecipeSchema } from "../recipe.js";
-import { listResponse } from "../paging.js";
+import { listResponse, SearchListQuerySchema } from "../paging.js";
 import { DesignWriteSchema, DesignVersionSchema, DesignVersionMetaSchema } from "../design/designVersion.js";
 import { UnitsCreateBodySchema, UnitMetaSchema, UnitPageSchema, UnitResponseSchema } from "../unit.js";
 import { UnitFieldSchema, UnitsSpecSchema } from "../unitFields.js";
 import { SetGroupResponseSchema, SetGroupWriteSchema } from "../sets.js";
 import {
   CoderProgressSchema,
+  CoderDeletionsQuerySchema,
+  SessionsQuerySchema,
   CoderListSchema,
   CoderPatchSchema,
   CoderResponseSchema,
@@ -25,8 +27,14 @@ import {
   DeleteCodersSchema,
   DeleteCodersResponseSchema,
   CoderUnitsSchema,
+  DeletionSearchSchema,
+  DeletionSearchResponseSchema,
 } from "../coder.js";
 import { StudyOverviewSchema } from "../overview.js";
+import { PresenceLeaveSchema, PresenceWriteSchema, StudyEventSchema } from "../studyEvents.js";
+import { AccountActivityPageSchema, LogPageQuerySchema, StudyHistorySchema } from "../logs.js";
+import { OAuthApproveSchema, OAuthRedirectSchema, OAuthRequestInfoSchema } from "../oauth.js";
+import { StudyKeySettingsSchema, StudyKeySettingsWriteSchema } from "../aiPolicy.js";
 import {
   ResultsAgreementSchema,
   ResultsAnswersSchema,
@@ -38,10 +46,16 @@ import {
 import {
   AccountDeletionSchema,
   ApiKeyCreatedSchema,
+  ApiKeyListedSchema,
   ApiKeyResponseSchema,
+  StudyKeySchema,
   ApiKeyWriteSchema,
+  ApiKeyEditSchema,
   AuthOptionsSchema,
   ConfirmDeletionSchema,
+  EndedSessionsSchema,
+  LoginSessionSchema,
+  LogoutResponseSchema,
   MeResponseSchema,
   ResearcherRequestWriteSchema,
 } from "../account.js";
@@ -54,6 +68,7 @@ import {
 } from "../annotations.js";
 import {
   DeploymentWriteSchema,
+  DeploymentPlanSchema,
   DeploymentResponseSchema,
   DeploymentStatusSchema,
   DeploymentVersionSchema,
@@ -79,7 +94,13 @@ import {
  */
 export const researcherEndpoints = {
   getAuthOptions: { method: "GET", path: "/auth/options", request: z.void(), response: AuthOptionsSchema },
-  logout: { method: "POST", path: "/auth/logout", request: z.void(), response: z.void() },
+  logout: { method: "POST", path: "/auth/logout", request: z.void(), response: LogoutResponseSchema },
+  /**
+   * The user is at work in the client (types, clicks) without making
+   * requests: their session goes on (docs/security.md "The session"). 204;
+   * 401 when the session has ended. Session cookie only.
+   */
+  reportActivity: { method: "POST", path: "/auth/activity", request: z.void(), response: z.void() },
   getMe: { method: "GET", path: "/me", request: z.void(), response: MeResponseSchema },
   /** What deleting the user's account would delete, and what keeps it from being deleted. */
   getAccountDeletion: { method: "GET", path: "/me/deletion", request: z.void(), response: AccountDeletionSchema },
@@ -90,23 +111,79 @@ export const researcherEndpoints = {
    * `account_has_studies` or `last_admin` while something keeps it.
    */
   deleteAccount: { method: "DELETE", path: "/me", request: ConfirmDeletionSchema, response: z.void() },
-  /** Ask an admin to become a researcher (when the server takes requests). */
+  /** Ask an admin to become a researcher (when the server takes requests). Web session only (403 `not_with_api_key`). */
   requestResearcher: {
     method: "POST",
     path: "/me/researcher-request",
     request: ResearcherRequestWriteSchema,
     response: MeResponseSchema,
   },
-  listApiKeys: { method: "GET", path: "/me/keys", request: z.void(), response: z.array(ApiKeyResponseSchema) },
+  /**
+   * The user's live login sessions (browsers), the latest activity first;
+   * `current`: this one. Web session only: an API key gets 403
+   * `not_with_api_key` here and in the two below.
+   */
+  listLoginSessions: { method: "GET", path: "/me/sessions", request: z.void(), response: z.array(LoginSessionSchema) },
+  /**
+   * Ends one of the user's other sessions, and its login at the provider
+   * (its refresh token is revoked). 404 for none of theirs; 409
+   * `current_session` for this one (log out instead).
+   */
+  endLoginSession: { method: "DELETE", path: "/me/sessions/:id", request: z.void(), response: z.void() },
+  /** Ends all the user's sessions but this one, as endLoginSession. */
+  endOtherLoginSessions: {
+    method: "POST",
+    path: "/me/sessions/end-others",
+    request: z.void(),
+    response: EndedSessionsSchema,
+  },
+  /**
+   * The user's recent account activity: their security log of the last
+   * `ACCOUNT_ACTIVITY_DAYS` days, newest first, in pages. Web session only
+   * (403 `not_with_api_key`), as the login sessions.
+   */
+  listAccountActivity: {
+    method: "GET",
+    path: "/me/activity",
+    request: z.void(),
+    query: LogPageQuerySchema,
+    response: AccountActivityPageSchema,
+  },
+  /** Web session only (403 `not_with_api_key`), as the login sessions. With each key's activity per day. */
+  listApiKeys: { method: "GET", path: "/me/keys", request: z.void(), response: z.array(ApiKeyListedSchema) },
   /** Sensitive (like deleting answers or admin roles): a web session with a recent second factor (step-up, 403 `step_up_required`), never an API key (403 `not_with_api_key`). */
   createApiKey: { method: "POST", path: "/me/keys", request: ApiKeyWriteSchema, response: ApiKeyCreatedSchema },
+  /**
+   * Web session only, the key's owner: its scopes and studies. Adding scopes
+   * or studies is sensitive, as createApiKey, and only for an API key (an MCP
+   * key only loses them: 403 `reconnect_required`); 409 `key_inactive` for a
+   * revoked or expired key.
+   */
+  editApiKey: { method: "PATCH", path: "/me/keys/:id", request: ApiKeyEditSchema, response: ApiKeyResponseSchema },
   /** Sensitive, as createApiKey. */
   revokeApiKey: { method: "POST", path: "/me/keys/:id/revoke", request: z.void(), response: ApiKeyResponseSchema },
 
-  /** Query: `after`, `limit` (paging.ts). */
+  /** The consent page (docs/api/mcp.md): an AI assistant's authorization request, 404 `request_expired` after 10 minutes. */
+  getOAuthRequest: { method: "GET", path: "/oauth/requests/:id", request: z.void(), response: OAuthRequestInfoSchema },
+  /** Sensitive, as createApiKey: the client gets a key (an AI assistant an MCP key) with these scopes and studies, for this long. */
+  approveOAuthRequest: {
+    method: "POST",
+    path: "/oauth/requests/:id/approve",
+    request: OAuthApproveSchema,
+    response: OAuthRedirectSchema,
+  },
+  denyOAuthRequest: {
+    method: "POST",
+    path: "/oauth/requests/:id/deny",
+    request: z.void(),
+    response: OAuthRedirectSchema,
+  },
+
+  /** The studies the caller reaches, newest first; `q` finds them by name, or a number by id. */
   listStudies: {
     method: "GET",
     path: "/study",
+    query: SearchListQuerySchema,
     request: z.void(),
     response: listResponse("studies", StudyResponseSchema),
   },
@@ -152,7 +229,32 @@ export const researcherEndpoints = {
     request: z.void(),
     response: z.array(StudyUserResponseSchema),
   },
+  /** Web session only (403 `not_with_api_key`); giving or taking ADMIN is sensitive (step-up). */
   putStudyUsers: { method: "PUT", path: "/study/:id/users", request: StudyUsersWriteSchema, response: z.void() },
+  /** ADMIN: the active API keys (scripts, AI assistants) of the study's users: they reach this study. Never the keys themselves. */
+  listStudyKeys: { method: "GET", path: "/study/:id/keys", request: z.void(), response: z.array(StudyKeySchema) },
+  /** The study's history (who changed what, and how), newest first, in pages. READ; a key needs `studies:read`. */
+  getStudyHistory: {
+    method: "GET",
+    path: "/study/:id/history",
+    request: z.void(),
+    query: LogPageQuerySchema,
+    response: StudyHistorySchema,
+  },
+  /** ADMIN: what keys may do in the study, and whether MCP keys may read its data. */
+  getStudyKeySettings: {
+    method: "GET",
+    path: "/study/:id/key-settings",
+    request: z.void(),
+    response: StudyKeySettingsSchema,
+  },
+  /** ADMIN, web session only (403 `not_with_api_key`). */
+  putStudyKeySettings: {
+    method: "PUT",
+    path: "/study/:id/key-settings",
+    request: StudyKeySettingsWriteSchema,
+    response: StudyKeySettingsSchema,
+  },
 
   listDesignVersions: {
     method: "GET",
@@ -235,31 +337,36 @@ export const researcherEndpoints = {
   },
   deleteSetGroup: { method: "DELETE", path: "/study/:studyId/sets/:group", request: z.void(), response: z.void() },
 
-  /** The study's coders (expert and crowd) with their units; `?kind=expert|crowd` for one kind. */
+  /**
+   * The study's coders (expert and crowd) by id, with their pseudonyms and units; `?kind=expert|crowd` for one
+   * kind; `?details=true` also their names, email addresses and participant ids (personal data: 403 for who
+   * may not see it).
+   */
   listCoders: {
     method: "GET",
     path: "/study/:studyId/coders",
     request: z.void(),
     response: CoderListSchema,
   },
-  /** Creates expert coders, each with an email address or without (WRITE). */
+  /** Creates expert coders by name, each with an email address or without (WRITE); returns them with their new ids. */
   createCoders: {
     method: "POST",
     path: "/study/:studyId/coders",
     request: CodersCreateSchema,
     response: CodersCreatedSchema,
   },
-  /** Sets or clears a coder's email address (WRITE); the id never changes. */
+  /** Changes a coder's name, email address or pseudonym, by their id (WRITE); the id never changes. */
   updateCoder: {
     method: "PATCH",
     path: "/study/:studyId/coders/:coder",
     request: CoderPatchSchema,
     response: CoderResponseSchema,
   },
-  /** The coder sessions with their progress. */
+  /** The coder sessions with their progress, newest first. */
   listSessions: {
     method: "GET",
     path: "/study/:studyId/sessions",
+    query: SessionsQuerySchema,
     request: z.void(),
     response: listResponse("sessions", CoderProgressSchema),
   },
@@ -270,7 +377,10 @@ export const researcherEndpoints = {
     request: z.void(),
     response: CoderUnitsSchema,
   },
-  /** Deletes sessions and all their answers for good (e.g. a coder withdrew), by session id, coder id or email; by coder id the coder too (ADMIN). */
+  /**
+   * Deletes sessions and all their answers for good (e.g. a coder withdrew), by session id or coder id; by
+   * coder id the coder too (ADMIN). `participantIds`: what the deletion log keeps of their participant ids.
+   */
   deleteCoders: {
     method: "POST",
     path: "/study/:studyId/coders/delete",
@@ -288,8 +398,16 @@ export const researcherEndpoints = {
   listCoderDeletions: {
     method: "GET",
     path: "/study/:studyId/coders/deletions",
+    query: CoderDeletionsQuerySchema,
     request: z.void(),
-    response: z.array(CoderDeletionSchema),
+    response: listResponse("deletions", CoderDeletionSchema),
+  },
+  /** Which of these participant ids were deleted, and when: found by the id kept in the log, or by its hash. */
+  searchCoderDeletions: {
+    method: "POST",
+    path: "/study/:studyId/coders/deletions/search",
+    request: DeletionSearchSchema,
+    response: DeletionSearchResponseSchema,
   },
   listLinks: {
     method: "GET",
@@ -319,6 +437,30 @@ export const researcherEndpoints = {
     response: LinkResponseSchema,
   },
   getOverview: { method: "GET", path: "/study/:studyId/overview", request: z.void(), response: StudyOverviewSchema },
+  /**
+   * Live updates (Server-Sent Events, `text/event-stream`): an event
+   * `changed` (`response`, as its data) whenever something in the study
+   * changes, whoever changed it. Not JSON: read as a stream.
+   */
+  studyEvents: { method: "GET", path: "/study/:studyId/events", request: z.void(), response: StudyEventSchema },
+  /**
+   * Presence: the researcher is at work on this page of the study (web
+   * sessions only; the client sends it on their input, at most every 45 s).
+   * The study's streams get a `presence` event when who or where changes.
+   */
+  reportPresence: {
+    method: "POST",
+    path: "/study/:studyId/presence",
+    request: PresenceWriteSchema,
+    response: z.void(),
+  },
+  /** Presence: the researcher's tab left the study's pages. */
+  leavePresence: {
+    method: "DELETE",
+    path: "/study/:studyId/presence",
+    request: PresenceLeaveSchema,
+    response: z.void(),
+  },
 
   // Deploying a study: which design version coders get (docs/architecture.md).
   getDeployment: {
@@ -332,6 +474,13 @@ export const researcherEndpoints = {
     path: "/study/:studyId/deployment",
     request: DeploymentWriteSchema,
     response: DeploymentResponseSchema,
+  },
+  /** A dry run of putDeployment: its errors, warnings and changes, and a token that confirms it. */
+  checkDeployment: {
+    method: "POST",
+    path: "/study/:studyId/deployment/check",
+    request: DeploymentWriteSchema,
+    response: DeploymentPlanSchema,
   },
   /** What deploying the drafts would change (docs/architecture.md §8.4). */
   getPendingChanges: {
@@ -353,6 +502,7 @@ export const researcherEndpoints = {
     request: z.void(),
     response: DeploymentStatusSchema,
   },
+  /** A preview of the latest design with the study's units: an API key needs `units:read` too. */
   createPreview: {
     method: "POST",
     path: "/study/:studyId/deployment/preview",

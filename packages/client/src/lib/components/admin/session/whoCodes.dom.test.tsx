@@ -31,9 +31,10 @@ const CROWD_OPTION = /Max. nr of coders/;
 const STUDY = ["admin", "study", 1];
 
 const expert = (coder: string, email: string | null = null): CoderResponse => ({
-  id: 1,
   coder,
   kind: "expert",
+  pseudonym: `p ${coder}`,
+  name: coder,
   email,
   created: new Date(0),
   assigned: null,

@@ -1,6 +1,8 @@
 // Coarse device details from a browser's user agent (docs/coder-identity.md
 // §4): the kind of device, browser and operating system, as survey tools
-// report them. Not the user agent itself: that is close to a fingerprint.
+// report them; and the browser of a researcher's login session
+// (`deviceDescription`). Not the user agent itself: that is close to a
+// fingerprint.
 
 export interface DeviceDetails {
   type: "phone" | "tablet" | "desktop" | null;
@@ -42,4 +44,17 @@ export function deviceDetails(userAgent: string | undefined): DeviceDetails {
               ? "Linux"
               : "other";
   return { type, browser, os };
+}
+
+/**
+ * The browser of a login session, for the user's list of sessions
+ * ("Firefox on Linux", "Safari on iPhone"): the browser and operating system
+ * only, no versions. Null without a user agent, or one we don't recognize.
+ */
+export function deviceDescription(userAgent: string | undefined): string | null {
+  const { type, browser, os } = deviceDetails(userAgent);
+  if (!browser || (browser === "other" && os === "other")) return null;
+  const name = browser === "other" ? "A browser" : browser;
+  if (os === "other") return name;
+  return `${name} on ${os === "iOS" ? (type === "tablet" ? "iPad" : "iPhone") : os}`;
 }

@@ -100,7 +100,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("at the same time", () => {
   });
 
   it("new sessions asked for one coder id stop at the most a coder has", async () => {
-    await deploy({ mode: "crowd", coderParam: { param: "PID" } });
+    await deploy({ mode: "crowd", participantParam: { param: "PID" } });
     const statuses = await Promise.all(
       devices(12).map(
         async (d) => (await request(d, "/session", {}, { "x-url-params": "PID=p1", "x-new-session": "1" })).status,

@@ -34,7 +34,7 @@ only.
 ## API keys
 
 Scripts authenticate with personal API keys. Logged-in researchers make
-them in the researcher UI (account menu, "API keys"). On a server without
+them in the researcher UI (account menu, "Sessions and API keys"). On a server without
 login, keys are made on the server's machine, with the same database
 settings as the server (stop the server first when it runs on PGlite: only
 one process can open it):
@@ -48,6 +48,9 @@ pnpm --filter @annotinder/server keys revoke --email a@uni.nl --id 3
 The key is printed once. `--role` sets the **user's** account role (`user`,
 `researcher` or `admin`), not the key's: only a researcher can create studies
 (and becomes their ADMIN), and an admin also manages the server.
+`--scopes` limits what the key may do (comma-separated, e.g.
+`studies:read,results:read`; default: all but `coders:details`, which is given only when named, [docs/api/researcher.md](../../docs/api/researcher.md)
+"Scopes"), and `--expires-days` when it stops working (default: never).
 
 What the key itself can do ([docs/security.md](../../docs/security.md) §1):
 
@@ -97,7 +100,10 @@ a key.
   are `sql` templates.
 - [`migrations/`](migrations/): made by Drizzle from the schema, applied in
   order when the server starts. `0001_seed.sql` is hand-written: what the
-  schema can't say (`rate_limits` is unlogged) and the seed rows.
+  schema can't say (`rate_limits` is unlogged) and the seed rows. Those two
+  are 0.9.0's. `0002_release_0_10.sql` takes a 0.9.0 database to 0.10.0:
+  generated, with the conversion of existing data added by hand between its
+  statements (tested in `src/__tests__/migrations.test.ts`).
 
 Changing the schema: edit [`src/db/schema/`](src/db/schema/), then
 

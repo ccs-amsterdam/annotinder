@@ -9,7 +9,7 @@ import { EMPTY_SESSION, PublicInfoSchema, SessionSpecSchema } from "./design/ses
  * together). Bumped for each release, with the packages' versions
  * (docs/release-checklist.md); a test checks they agree.
  */
-export const RELEASE = "0.9.0";
+export const RELEASE = "0.10.0";
 
 /**
  * The client a study ran on (docs/plans/design-viewer.md §1): the release,
@@ -20,7 +20,7 @@ export const ClientVersionSchema = z.object({ release: z.string().min(1).max(64)
 export type ClientVersion = z.infer<typeof ClientVersionSchema>;
 
 /** The results export's format (its manifest's `formatVersion`): bumped when its files or their rows change. */
-export const RESULTS_EXPORT_FORMAT_VERSION = 1;
+export const RESULTS_EXPORT_FORMAT_VERSION = 2;
 
 /**
  * A design file (`design.json`, docs/plans/design-viewer.md §1): a whole

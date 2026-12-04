@@ -1,4 +1,4 @@
-import { DESIGN_FORMAT_VERSION } from "@annotinder/contracts";
+import { CODER_SET, DESIGN_FORMAT_VERSION } from "@annotinder/contracts";
 import {
   DesignItemsSchema,
   EMPTY_SESSION,
@@ -13,6 +13,8 @@ import {
   isSetType,
   roleColumnType,
   type DesignItem,
+  deployIssuesText,
+  splitIssues,
   type Recipe,
   type UnitData,
   type UnitField,
@@ -54,6 +56,8 @@ export interface MadeStudy {
   designVersionId: number;
   /** Database ids of the recipe's units, by their ids in the recipe. */
   unitIds: Map<string, number>;
+  /** The expert coders' ids, by their names in the recipe. */
+  coderIds: Map<string, string>;
   /** The first link's id, if deployed. */
   firstLink: number | null;
 }
@@ -109,7 +113,12 @@ async function saveRecipeSets(
   declared: UnitField[],
   dataFields: UnitField[],
   unitIds: Map<string, number>,
+  /** The coders' ids by their names in lower case. */
+  coderIds: Map<string, string>,
 ): Promise<UnitField[]> {
+  // A coder set names coders by name (ignoring case, as everywhere): the study knows them by id
+  const setName = (column: string, name: string) =>
+    column === CODER_SET ? (coderIds.get(name.toLowerCase()) ?? name) : name;
   const unitId = (id: string) => {
     const found = unitIds.get(id);
     if (found === undefined) throw invalid(`No unit '${id}'`);
@@ -125,7 +134,11 @@ async function saveRecipeSets(
       tx,
       studyId,
       group.column,
-      group.sets.map((set) => ({ name: set.name, unitIds: set.units.map(unitId), ordered: set.ordered })),
+      group.sets.map((set) => ({
+        name: setName(group.column, set.name),
+        unitIds: set.units.map(unitId),
+        ordered: set.ordered,
+      })),
       { declare: false },
     );
   }
@@ -170,8 +183,9 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
   const declaredTwice = firstDuplicate(names);
   if (declaredTwice !== undefined) throw invalid(`Unit field '${declaredTwice}' is declared twice`);
   const { dataFields, unitIds } = await saveRecipeUnits(tx, study.id, recipe, declared);
-  if (recipe.coders.length > 0) await createCoders(tx, study.id, { coders: recipe.coders });
-  const setFields = await saveRecipeSets(tx, study.id, recipe, declared, dataFields, unitIds);
+  const ids = recipe.coders.length > 0 ? await createCoders(tx, study.id, { coders: recipe.coders }) : [];
+  const coderIds = new Map(recipe.coders.map((c, i) => [c.name.toLowerCase(), ids[i]!]));
+  const setFields = await saveRecipeSets(tx, study.id, recipe, declared, dataFields, unitIds, coderIds);
   // Declared fields in their order, the others after them (a stable sort)
   const place = (name: string) => (names.includes(name) ? names.indexOf(name) : names.length);
   const fields = [...dataFields, ...setFields].sort((a, b) => place(a.name) - place(b.name));
@@ -192,9 +206,18 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
   const designVersionId = designVersion!.id;
   let firstLink: number | null = null;
   if (recipe.deploy) {
-    await putDeployment(tx, study.id, { designVersionId, active: true, units: true });
-    const checks = await assignmentChecks(tx, study.id, designItems(recipe.design) as DesignItem[], true);
-    if (checks.errors.length > 0) throw invalid(checks.errors.join(" "));
+    await putDeployment(
+      tx,
+      study.id,
+      { designVersionId, active: true, units: true },
+      // Its creator; how isn't known here
+      { userId: options.ownerId, via: null, keyId: null },
+    );
+    const { errors } = splitIssues(
+      await assignmentChecks(tx, study.id, designItems(recipe.design) as DesignItem[], true),
+    );
+    if (errors.length > 0)
+      throw new HttpError(400, deployIssuesText(errors), "recipe_invalid", undefined, { deployIssues: errors });
     await checkLinkCount(tx, study.id, designItems(recipe.design) as DesignItem[], true, true);
     await syncLinks(tx, study.id, { secrets: options.secrets });
     const [first] = await tx
@@ -207,5 +230,5 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
     // Deploying recorded the study's kind of coders
     [study] = (await tx.select().from(studies).where(eq(studies.id, study.id))) as [typeof study];
   }
-  return { study, designVersionId, unitIds, firstLink };
+  return { study, designVersionId, unitIds, coderIds, firstLink };
 }

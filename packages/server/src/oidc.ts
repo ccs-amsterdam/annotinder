@@ -6,8 +6,14 @@ import * as client from "openid-client";
 // (`OIDC_MFA_CLAIM`), and supports step-up (`max_age`, `auth_time`); the
 // first two can be turned off (`AUTH_INSECURE_*`, researcher/login.ts). The
 // provider only proves who someone is; the session is ours
-// (shared/sessions.ts). The identity is the provider (`iss`) and the user
-// there (`sub`); the email address is how people find each other.
+// (shared/sessions.ts), which the provider can end: with `offline_access`
+// the login comes with a refresh token, refreshed while the session is used
+// (the session check, shared/sessionTokens.ts) and revoked when our session
+// ends. The identity is the provider (`iss`) and the user there (`sub`); the
+// email address is how people find each other.
+
+/** Issuers are compared without their trailing slashes (providers differ in how they write themselves). */
+export const sameIssuer = (a: string, b: string) => a.replace(/\/+$/, "") === b.replace(/\/+$/, "");
 
 /**
  * Which claim counts as a second factor (`OIDC_MFA_CLAIM`): `amr:<value>`,
@@ -31,6 +37,8 @@ export interface OidcOptions {
   clientSecret: string;
   /** Default `amr:mfa`. */
   mfaClaim?: MfaClaim;
+  /** Ask for a refresh token (`offline_access`), for the session check (`OIDC_SESSION_CHECK`). Default true. */
+  offlineAccess?: boolean;
   /** Tests: how to reach the provider; also allows plain http. */
   fetch?: typeof fetch;
 }
@@ -43,7 +51,7 @@ export interface LoginState {
   returnTo: string;
   /** Which provider: the current one, or the previous one during a migration. */
   provider: "current" | "previous";
-  /** A login for a sensitive action: it must come with a fresh second factor (`max_age`). */
+  /** A login for a sensitive action: it must come with a fresh second factor (`max_age=0`, `prompt=login`). */
   stepUp?: boolean;
   /** A step-up login at the previous provider that linking asked for: after it, linking goes on. */
   thenLink?: boolean;
@@ -51,15 +59,52 @@ export interface LoginState {
   linkUserId?: number;
 }
 
+/** Who the provider says someone is now: their email, whether it confirmed it (only `email_verified: true` counts), their name (null without one). */
+export interface ProviderProfile {
+  iss: string;
+  sub: string;
+  email: string;
+  emailVerified: boolean;
+  name: string | null;
+}
+
 /**
- * A login: who (`iss` + `sub`), their email and whether the provider
- * confirmed it (`emailVerified`: only `email_verified: true` counts), whether
- * it used a second factor (`mfa`, per `OIDC_MFA_CLAIM`), and when they
- * authenticated (`authTime`; null if the provider doesn't say).
+ * A login: who, whether it used a second factor (`mfa`, per
+ * `OIDC_MFA_CLAIM`), and when they authenticated (`authTime`; null if the
+ * provider doesn't say). `idToken`: the raw ID token, kept with our session
+ * to end the provider's at logout (`endSessionUrl`); `refreshToken`: for the
+ * session check (`refresh`), null without `offline_access`.
  */
 export type LoginResult =
-  | { iss: string; sub: string; email: string; emailVerified: boolean; mfa: boolean; authTime: Date | null }
+  | (ProviderProfile & {
+      mfa: boolean;
+      authTime: Date | null;
+      idToken: string;
+      refreshToken: string | null;
+    })
   | { error: "email_missing" | "login_failed" };
+
+/**
+ * A session check (`refresh`): the new tokens (the provider may rotate the
+ * refresh token), and the profile from the new ID token, if it sent one
+ * with an email address. `ended`: the provider refused (`invalid_grant`):
+ * the session was ended there.
+ */
+export type RefreshResult =
+  { refreshToken: string; idToken: string | null; profile: ProviderProfile | null } | { ended: true };
+
+/** The profile in an ID token's claims; null without an email address. */
+function profileOf(claims: client.IDToken): ProviderProfile | null {
+  if (typeof claims.email !== "string" || !claims.email.trim()) return null;
+  const name = typeof claims.name === "string" ? claims.name.trim() : "";
+  return {
+    iss: claims.iss,
+    sub: claims.sub,
+    email: claims.email.trim().toLowerCase(),
+    emailVerified: claims.email_verified === true,
+    name: name || null,
+  };
+}
 
 export class Oidc {
   private config: Promise<client.Configuration> | null = null;
@@ -106,7 +151,7 @@ export class Oidc {
     const state: LoginState = { ...login, state: client.randomState(), nonce: client.randomNonce(), verifier };
     const url = client.buildAuthorizationUrl(await this.configuration(), {
       redirect_uri: redirectUri,
-      scope: "openid email",
+      scope: this.options.offlineAccess === false ? "openid email profile" : "openid email profile offline_access",
       code_challenge: await client.calculatePKCECodeChallenge(verifier),
       code_challenge_method: "S256",
       state: state.state,
@@ -120,6 +165,8 @@ export class Oidc {
   /** Exchanges the code at the provider and checks the ID token. `callbackUrl`: the full URL the provider redirected to. */
   async finish(callbackUrl: URL, login: LoginState): Promise<LoginResult> {
     let claims: client.IDToken | undefined;
+    let idToken: string | undefined;
+    let refreshToken: string | undefined;
     try {
       const tokens = await client.authorizationCodeGrant(await this.configuration(), callbackUrl, {
         pkceCodeVerifier: login.verifier,
@@ -128,22 +175,64 @@ export class Oidc {
         idTokenExpected: true,
       });
       claims = tokens.claims();
+      idToken = tokens.id_token;
+      refreshToken = tokens.refresh_token;
     } catch (err) {
       console.warn("Login failed:", err instanceof Error ? err.message : err);
       return { error: "login_failed" };
     }
-    if (!claims || typeof claims.email !== "string" || !claims.email.trim()) return { error: "email_missing" };
+    const profile = claims ? profileOf(claims) : null;
+    if (!claims || !profile) return { error: "email_missing" };
     const { claim, value } = this.mfaClaim;
     const mfa =
       claim === "amr" ? Array.isArray(claims.amr) && claims.amr.map(String).includes(value) : claims.acr === value;
     const authTime = typeof claims.auth_time === "number" ? new Date(claims.auth_time * 1000) : null;
-    return {
-      iss: claims.iss,
-      sub: claims.sub,
-      email: claims.email.trim().toLowerCase(),
-      emailVerified: claims.email_verified === true,
-      mfa,
-      authTime,
-    };
+    return { ...profile, mfa, authTime, idToken: idToken ?? "", refreshToken: refreshToken ?? null };
+  }
+
+  /**
+   * The session check: refreshes the login's refresh token. `ended` when
+   * the provider refuses it (`invalid_grant`); throws when it can't be
+   * reached or answers with another error.
+   */
+  async refresh(refreshToken: string): Promise<RefreshResult> {
+    try {
+      const tokens = await client.refreshTokenGrant(await this.configuration(), refreshToken);
+      const claims = tokens.claims();
+      return {
+        refreshToken: tokens.refresh_token ?? refreshToken,
+        idToken: tokens.id_token ?? null,
+        profile: claims ? profileOf(claims) : null,
+      };
+    } catch (err) {
+      if (err instanceof client.ResponseBodyError && err.error === "invalid_grant") return { ended: true };
+      throw err;
+    }
+  }
+
+  /**
+   * Revokes a refresh token at the provider (RFC 7009), so its offline
+   * session ends there too. Nothing when the provider has no
+   * `revocation_endpoint`; throws when it can't be reached.
+   */
+  async revoke(refreshToken: string): Promise<void> {
+    const config = await this.configuration();
+    if (!config.serverMetadata().revocation_endpoint) return;
+    await client.tokenRevocation(config, refreshToken, { token_type_hint: "refresh_token" });
+  }
+
+  /**
+   * Where the browser goes to end its session at the provider as well
+   * (RP-Initiated Logout): the provider's `end_session_endpoint` with the
+   * login's ID token, our client id and where to come back to. Null when
+   * the provider publishes no such endpoint.
+   */
+  async endSessionUrl(idToken: string, postLogoutRedirectUri: string): Promise<URL | null> {
+    const config = await this.configuration();
+    if (!config.serverMetadata().end_session_endpoint) return null;
+    return client.buildEndSessionUrl(config, {
+      id_token_hint: idToken,
+      post_logout_redirect_uri: postLogoutRedirectUri,
+    });
   }
 }

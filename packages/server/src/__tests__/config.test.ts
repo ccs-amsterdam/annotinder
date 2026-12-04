@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { describeConfig, readConfig, type Environment } from "../config.js";
+import { SOURCE_URL } from "@annotinder/contracts";
 
 /** A server with a login provider, as docs/hosting.md sets one up. */
 const LOGIN: Environment = {
@@ -21,7 +22,7 @@ describe("the server's settings", () => {
       devMode: false,
       secret: undefined,
       login: undefined,
-      stepUpMaxAge: 600,
+      loginLimits: { sessionIdle: 1800, sessionMax: 86400, stepUpMaxAge: 3600, stepUpIdle: 900 },
       insecure: { disable2fa: false, disableEmailVerification: false },
       frameAncestors: [],
       https: false,
@@ -38,7 +39,7 @@ describe("the server's settings", () => {
       ANNOTINDER_ADMINS: "a@vu.nl,b@vu.nl",
       ANNOTINDER_FRAME_ANCESTORS: "https://amcat.example.org, https://other.example.org",
       ANNOTINDER_TRUST_PROXY: "cloudflare",
-      AUTH_STEP_UP_MAX_AGE: "300",
+      AUTH_STEP_UP_MAX_AGE: "7200",
     });
     expect(config.port).toBe(9000);
     expect(config.login).toEqual({
@@ -50,12 +51,13 @@ describe("the server's settings", () => {
       },
       publicUrl: "https://annotinder.example.org",
       accountUrl: "https://auth.example.org/realms/idp/account",
+      sessionCheck: 300,
     });
     expect(config.https).toBe(true);
     expect(config.admins).toEqual(["a@vu.nl", "b@vu.nl"]);
     expect(config.frameAncestors).toEqual(["https://amcat.example.org", "https://other.example.org"]);
     expect(config.trustProxy).toBe("cloudflare");
-    expect(config.stepUpMaxAge).toBe(300);
+    expect(config.loginLimits.stepUpMaxAge).toBe(7200);
   });
 
   it("an empty value counts as unset", () => {
@@ -64,7 +66,14 @@ describe("the server's settings", () => {
   });
 
   it("read what the operator says about the server: nothing by default, links only as web addresses", () => {
-    const nothing = { operator: null, hosting: null, contact: null, privacyUrl: null, termsUrl: null };
+    const nothing = {
+      operator: null,
+      hosting: null,
+      contact: null,
+      privacyUrl: null,
+      termsUrl: null,
+      sourceUrl: SOURCE_URL,
+    };
     expect(readConfig({}).info).toEqual(nothing);
     expect(readConfig({ ANNOTINDER_OPERATOR: " ", ANNOTINDER_PRIVACY_URL: "" }).info).toEqual(nothing);
     const info = readConfig({
@@ -73,6 +82,7 @@ describe("the server's settings", () => {
       ANNOTINDER_CONTACT: "annotinder@example.org",
       ANNOTINDER_PRIVACY_URL: "https://example.org/privacy",
       ANNOTINDER_TERMS_URL: "https://example.org/terms",
+      ANNOTINDER_SOURCE_URL: "https://example.org/our-annotinder",
     }).info;
     expect(info).toEqual({
       operator: "The Example Lab, Example University",
@@ -80,6 +90,7 @@ describe("the server's settings", () => {
       contact: "annotinder@example.org",
       privacyUrl: "https://example.org/privacy",
       termsUrl: "https://example.org/terms",
+      sourceUrl: "https://example.org/our-annotinder",
     });
     expect(() => readConfig({ ANNOTINDER_PRIVACY_URL: "javascript:alert(1)" })).toThrow(
       'ANNOTINDER_PRIVACY_URL must be a web address, not "javascript:alert(1)"',
@@ -106,11 +117,57 @@ describe("the server's settings", () => {
     expect(weaker.login).not.toHaveProperty("accountUrl");
   });
 
-  it("refuses values it can't read", () => {
-    expect(() => readConfig({ AUTH_STEP_UP_MAX_AGE: "ten minutes" })).toThrow(
-      "AUTH_STEP_UP_MAX_AGE must be a number of seconds",
+  it("login and step-up limits: seconds, idle times within the maximum, a session idle time of 10 minutes or more", () => {
+    expect(
+      readConfig({
+        AUTH_SESSION_IDLE: "3600",
+        AUTH_SESSION_MAX: "28800",
+        AUTH_STEP_UP_MAX_AGE: "1800",
+        AUTH_STEP_UP_IDLE: "300",
+      }).loginLimits,
+    ).toEqual({ sessionIdle: 3600, sessionMax: 28800, stepUpMaxAge: 1800, stepUpIdle: 300 });
+    expect(readConfig({ AUTH_SESSION_IDLE: "", AUTH_STEP_UP_IDLE: " " }).loginLimits).toEqual(
+      readConfig({}).loginLimits,
     );
-    expect(() => readConfig({ AUTH_STEP_UP_MAX_AGE: "0" })).toThrow("AUTH_STEP_UP_MAX_AGE");
+    for (const name of ["AUTH_SESSION_IDLE", "AUTH_SESSION_MAX", "AUTH_STEP_UP_MAX_AGE", "AUTH_STEP_UP_IDLE"]) {
+      expect(() => readConfig({ [name]: "ten minutes" })).toThrow(`${name} must be a number of seconds`);
+      expect(() => readConfig({ [name]: "0" })).toThrow(name);
+      expect(() => readConfig({ [name]: "600.5" })).toThrow(name);
+    }
+    expect(() => readConfig({ AUTH_SESSION_IDLE: "300" })).toThrow("AUTH_SESSION_IDLE must be at least 600 seconds");
+    expect(() => readConfig({ AUTH_SESSION_IDLE: "7200", AUTH_SESSION_MAX: "3600" })).toThrow(
+      "AUTH_SESSION_IDLE can't be longer than AUTH_SESSION_MAX",
+    );
+    expect(() => readConfig({ AUTH_STEP_UP_MAX_AGE: "600", AUTH_STEP_UP_IDLE: "900" })).toThrow(
+      "AUTH_STEP_UP_IDLE can't be longer than AUTH_STEP_UP_MAX_AGE",
+    );
+    // A 0.9.0 .env had AUTH_STEP_UP_MAX_AGE=600: unset, the idle time is at most the maximum
+    expect(readConfig({ AUTH_STEP_UP_MAX_AGE: "600" }).loginLimits).toMatchObject({
+      stepUpMaxAge: 600,
+      stepUpIdle: 600,
+    });
+    expect(readConfig({}).loginLimits).toMatchObject({ stepUpMaxAge: 3600, stepUpIdle: 900 });
+  });
+
+  it("the session check: on by default, every OIDC_SESSION_CHECK_INTERVAL seconds, or off", () => {
+    expect(readConfig({ ...LOGIN, OIDC_SESSION_CHECK_INTERVAL: "60" }).login?.sessionCheck).toBe(60);
+    expect(readConfig({ ...LOGIN, OIDC_SESSION_CHECK: "true", OIDC_SESSION_CHECK_INTERVAL: " " }).login).toMatchObject({
+      sessionCheck: 300,
+    });
+    expect(readConfig({ ...LOGIN, OIDC_SESSION_CHECK: "false" }).login?.sessionCheck).toBe(false);
+    expect(() => readConfig({ ...LOGIN, OIDC_SESSION_CHECK: "off" })).toThrow(
+      "OIDC_SESSION_CHECK must be true or false",
+    );
+    for (const interval of ["0", "-5", "5 minutes", "1.5"])
+      expect(() => readConfig({ ...LOGIN, OIDC_SESSION_CHECK_INTERVAL: interval })).toThrow(
+        "OIDC_SESSION_CHECK_INTERVAL must be a number of seconds",
+      );
+    expect(describeConfig(readConfig({ ...LOGIN, OIDC_SESSION_CHECK: "false" })).warnings).toEqual([
+      "OIDC_SESSION_CHECK=false: sessions ended at the login provider (a user disabled or signed out there) go on here until they expire.",
+    ]);
+  });
+
+  it("refuses values it can't read", () => {
     expect(() => readConfig({ AUTH_INSECURE_DISABLE_2FA: "1" })).toThrow(
       'AUTH_INSECURE_DISABLE_2FA must be true or false, not "1"',
     );
@@ -149,6 +206,19 @@ describe("the server's settings", () => {
     expect(readConfig({ ANNOTINDER_NEW_SESSIONS_PER_ADDRESS: "2000" }).rateLimits).toEqual({ newSessions: 2000 });
     expect(readConfig({ ANNOTINDER_NEW_SESSIONS_PER_ADDRESS: "off" }).rateLimits).toEqual({ newSessions: Infinity });
     expect(readConfig({ ANNOTINDER_RATE_LIMITS: "off" }).rateLimits).toBeUndefined();
+  });
+
+  it("how long the logs are kept: a year and two by default, a number of days, nothing else", () => {
+    expect(readConfig({}).retention).toEqual({ securityLogDays: 365, adminLogDays: 730 });
+    expect(readConfig({ ANNOTINDER_SECURITY_LOG_DAYS: "180", ANNOTINDER_ADMIN_LOG_DAYS: " 1000 " }).retention).toEqual({
+      securityLogDays: 180,
+      adminLogDays: 1000,
+    });
+    for (const value of ["0", "-5", "1.5", "a year"])
+      expect(() => readConfig({ ANNOTINDER_SECURITY_LOG_DAYS: value })).toThrow(
+        `ANNOTINDER_SECURITY_LOG_DAYS must be a number of days, not "${value}"`,
+      );
+    expect(() => readConfig({ ANNOTINDER_ADMIN_LOG_DAYS: "forever" })).toThrow("ANNOTINDER_ADMIN_LOG_DAYS");
   });
 });
 
@@ -194,7 +264,8 @@ describe("what the server says of its settings at start-up", () => {
       "researcher login: https://auth.example.org/realms/idp (second factor: amr:mfa), callback https://annotinder.example.org/api/auth/callback",
       "admins: a@vu.nl",
       "client: not served here (ANNOTINDER_CLIENT_DIR; in development Vite serves it)",
-      "client addresses (rate limits): the last entry of X-Forwarded-For (one proxy in front)",
+      "client addresses (rate limits, logs): the last entry of X-Forwarded-For (one proxy in front)",
+      "logs kept: security log 365 days, admin log 730 days",
     ]);
     expect(warnings).toEqual([]);
     expect(JSON.stringify({ lines, warnings })).not.toContain("client-secret");
@@ -210,7 +281,9 @@ describe("what the server says of its settings at start-up", () => {
     });
     const { lines, warnings } = describeConfig(weaker);
     expect(lines).toContain("researcher login: not configured (OIDC_HOST)");
-    expect(lines).toContain("client addresses (rate limits): not used (ANNOTINDER_RATE_LIMITS=off)");
+    expect(lines).toContain(
+      "client addresses (rate limits, logs): the connection (no proxy in front); no rate limits (ANNOTINDER_RATE_LIMITS=off)",
+    );
     expect(lines).toContain(
       "development mode (AUTH_DEV_MODE=1): development auth headers accepted, listening on localhost only",
     );

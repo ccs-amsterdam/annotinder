@@ -1,6 +1,25 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
-import { openPglite } from "../db/index.js";
+import { migrationsFolder, openPglite } from "../db/index.js";
 import { query } from "./testDb.js";
+
+/** Runs a migration's statements (`migrations/<tag>.sql`). */
+async function migrate(db: PGlite, tag: string): Promise<void> {
+  const text = readFileSync(join(migrationsFolder, `${tag}.sql`), "utf8");
+  for (const statement of text.split("--> statement-breakpoint")) if (statement.trim()) await db.exec(statement);
+}
+
+/** A database as 0.9.0 left it (its migrations `0000` and `0001`). */
+async function at090(): Promise<PGlite> {
+  const db = await PGlite.create();
+  for (const tag of ["0000_init", "0001_seed"]) await migrate(db, tag);
+  return db;
+}
+
+/** The migration from 0.9.0 to 0.10.0. */
+const TO_0_10 = "0002_release_0_10";
 
 describe("migrations", () => {
   it("apply to an empty database, once, with the seed rows", async () => {
@@ -10,7 +29,7 @@ describe("migrations", () => {
       "SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
     );
     expect(tables.map((t) => t.name)).toContain("annotation_values");
-    expect(tables.length).toBe(34);
+    expect(tables.length).toBe(39);
     expect(await query(db, "SELECT relpersistence FROM pg_class WHERE relname = 'rate_limits'")).toEqual([
       { relpersistence: "u" },
     ]);
@@ -100,7 +119,8 @@ describe("migrations", () => {
     await query(db, "INSERT INTO studies (name, public_id) VALUES ('s', 'abcdefghijkl')");
     await query(db, "INSERT INTO design_versions (study_id, items) VALUES (1, '[]')");
     await query(db, "INSERT INTO links (study_id, label, secret) VALUES (1, 'l', 'x')");
-    await query(db, "INSERT INTO coder_sessions (study_id, link_id) VALUES (1, 1)");
+    await query(db, "INSERT INTO coders (study_id, coder, kind, pseudonym) VALUES (1, 'c', 'crowd', 'p')");
+    await query(db, "INSERT INTO coder_sessions (study_id, link_id, coder) VALUES (1, 1, 'c')");
     await query(db, "INSERT INTO units (study_id, external_id) VALUES (1, 'u')");
     await query(db, "INSERT INTO unit_versions (study_id, unit_id, from_deploy) VALUES (1, 1, 1)");
     const insert = (unit: string, version: string) =>
@@ -112,6 +132,252 @@ describe("migrations", () => {
     await expect(insert("1", "NULL")).rejects.toThrow();
     await insert("1", "1");
     await insert("NULL", "NULL");
+    await db.close();
+  }, 30_000);
+
+  it("0.10 gives 0.9.0's coders random ids, pseudonyms, names and participant ids; designs get participantParam", async () => {
+    const db = await at090();
+    const session = {
+      invite: { mode: "crowd", coderParam: { param: "PID" } },
+      end: { redirectUrl: "https://p.example/?id=$session.coder" },
+    };
+    const items = [
+      { type: "question", name: "q", variable: { type: "confirm", question: "Hi $session.coder_x $session.coder" } },
+    ];
+    await db.exec(`
+      INSERT INTO studies (name, public_id, coder_kind, redirect_urls) VALUES ('experts', 'aaaaaaaaaaaa', 'expert', '{}'),
+        ('crowd', 'bbbbbbbbbbbb', 'crowd', '{"done": "https://p.example/?id=$session.coder"}');
+      INSERT INTO design_versions (study_id, items, session) VALUES (1, '[]', '{"invite": {"mode": "coders", "link": "per_coder"}}'),
+        (2, '${JSON.stringify(items)}', '${JSON.stringify(session)}');
+      INSERT INTO links (study_id, label, secret) VALUES (1, 'l', 'x'), (2, 'l', 'y');
+      INSERT INTO coders (study_id, coder, kind, email) VALUES (1, 'Anna', 'expert', 'anna@uni.nl'), (1, 'bob', 'expert', NULL);
+      INSERT INTO coders (study_id, coder, kind) VALUES (2, 'P1', 'crowd');
+      INSERT INTO coder_sessions (study_id, link_id, coder, session) VALUES (1, 1, 'Anna', '{"coder": "Anna"}'),
+        (2, 2, 'P1', '{"coder": "P1"}'), (2, 2, NULL, '{}'), (2, 2, NULL, '{"source": "mail"}');
+    `);
+    await migrate(db, TO_0_10);
+    const coders = (
+      await db.query<Record<string, string | null>>(
+        "SELECT study_id, coder, kind, name, email, participant_id, pseudonym FROM coders ORDER BY study_id, coder IN ('Anna', 'bob', 'P1') DESC, coder",
+      )
+    ).rows;
+    expect(coders.slice(0, 3).map((c) => ({ ...c, pseudonym: undefined }))).toEqual([
+      { study_id: 1, coder: "Anna", kind: "expert", name: "Anna", email: "anna@uni.nl", participant_id: null },
+      { study_id: 1, coder: "bob", kind: "expert", name: "bob", email: null, participant_id: null },
+      { study_id: 2, coder: "P1", kind: "crowd", name: null, email: null, participant_id: "P1" },
+    ]);
+    // The sessions without a coder have one each now: a new crowd coder with a random id, without a participant id
+    const made = coders.slice(3);
+    expect(made).toHaveLength(2);
+    for (const c of made) {
+      expect(c.coder).toMatch(/^[2-9a-km-np-z]{8}$/);
+      expect([c.kind, c.participant_id]).toEqual(["crowd", null]);
+    }
+    for (const c of coders) expect(c.pseudonym).toMatch(/^[a-z]+ [a-z]+ [a-z]+$/);
+    expect(new Set(coders.map((c) => `${c.study_id} ${c.pseudonym}`)).size).toBe(coders.length);
+    const sessions = (
+      await db.query<{ coder: string; session: Record<string, string> }>(
+        "SELECT coder, session FROM coder_sessions WHERE study_id = 2 ORDER BY id",
+      )
+    ).rows;
+    expect(sessions.map((s) => s.session.coder)).toEqual(sessions.map((s) => s.coder));
+    expect(sessions[2]!.session.source).toBe("mail");
+    // A crowd's design: participantParam, and $session.coder (the id from the link) is $session.participant_id
+    const [design] = (
+      await db.query<{ items: unknown; session: unknown }>(
+        "SELECT items, session FROM design_versions WHERE study_id = 2",
+      )
+    ).rows;
+    expect(design!.session).toEqual({
+      invite: { mode: "crowd", participantParam: { param: "PID" } },
+      end: { redirectUrl: "https://p.example/?id=$session.participant_id" },
+    });
+    expect(JSON.stringify(design!.items)).toContain("Hi $session.coder_x $session.participant_id");
+    const [study] = (await db.query<{ redirect_urls: unknown }>("SELECT redirect_urls FROM studies WHERE id = 2")).rows;
+    expect(study!.redirect_urls).toEqual({ done: "https://p.example/?id=$session.participant_id" });
+    // An expert coder has a name and no participant id; a crowd's coder no name and no email address
+    await expect(
+      db.exec("INSERT INTO coders (study_id, coder, kind, pseudonym) VALUES (1, 'x', 'expert', 'p')"),
+    ).rejects.toThrow();
+    await expect(
+      db.exec("INSERT INTO coders (study_id, coder, kind, pseudonym, name) VALUES (2, 'x', 'crowd', 'p', 'n')"),
+    ).rejects.toThrow();
+    await db.close();
+  }, 30_000);
+
+  it("0.10 renames URL parameters now built in, logs crowds' deleted participant ids, and marks designs format 2", async () => {
+    const db = await at090();
+    const session = {
+      invite: { mode: "crowd" },
+      urlParams: [{ name: "email" }, { name: "pseudonym", param: "nick" }, { name: "channel" }],
+      end: { redirectUrl: "https://p.example/?m=$session.email&c=$session.coder" },
+    };
+    const items = [
+      { type: "question", name: "q", variable: { type: "confirm", question: "$session.email $session.emails" } },
+      { type: "experiment", name: "arm", variable: { type: "experiment", draw: "url_param", param: "email" } },
+    ];
+    await db.exec(`
+      INSERT INTO studies (name, public_id, coder_kind, redirect_urls) VALUES
+        ('crowd', 'aaaaaaaaaaaa', 'crowd', '{"done": "https://p.example/?m=$session.email"}'),
+        ('experts', 'bbbbbbbbbbbb', 'expert', '{}');
+      INSERT INTO design_versions (study_id, items, session) VALUES (1, '${JSON.stringify(items)}', '${JSON.stringify(session)}'),
+        (2, '[]', '{"invite": {"mode": "coders", "link": "per_coder"}}');
+      INSERT INTO links (study_id, label, secret) VALUES (1, 'l', 'x');
+      INSERT INTO coder_sessions (study_id, link_id, coder, session) VALUES
+        (1, 1, NULL, '{"email": "a@b.nl", "pseudonym": "Al", "channel": "mail"}');
+      INSERT INTO session_deletions (study_id, session_id, coder, answers) VALUES
+        (1, 10, 'P-7', 1), (1, 11, 'sha256:abc', 1), (1, 12, NULL, 1), (2, 13, 'anna', 1);
+    `);
+    await migrate(db, TO_0_10);
+    const [design] = (
+      await db.query<{ items: unknown; session: unknown; format_version: number }>(
+        "SELECT items, session, format_version FROM design_versions WHERE study_id = 1",
+      )
+    ).rows;
+    expect(design!.session).toEqual({
+      invite: { mode: "crowd" },
+      urlParams: [
+        { name: "email_param", param: "email" },
+        { name: "pseudonym_param", param: "nick" },
+        { name: "channel" },
+      ],
+      end: { redirectUrl: "https://p.example/?m=$session.email_param&c=$session.participant_id" },
+    });
+    expect(design!.items).toEqual([
+      {
+        type: "question",
+        name: "q",
+        variable: { type: "confirm", question: "$session.email_param $session.emails" },
+      },
+      { type: "experiment", name: "arm", variable: { type: "experiment", draw: "url_param", param: "email_param" } },
+    ]);
+    expect(design!.format_version).toBe(2);
+    const [study] = (await db.query<{ redirect_urls: unknown }>("SELECT redirect_urls FROM studies WHERE id = 1")).rows;
+    expect(study!.redirect_urls).toEqual({ done: "https://p.example/?m=$session.email_param" });
+    const [values] = (
+      await db.query<{ session: Record<string, string> }>("SELECT session FROM coder_sessions WHERE study_id = 1")
+    ).rows;
+    expect(values!.session).toMatchObject({ email_param: "a@b.nl", pseudonym_param: "Al", channel: "mail" });
+    expect(values!.session).not.toHaveProperty("email");
+    // A crowd's deletion log: the coder was its participant id (not one kept as a hash); experts' are names
+    const deletions = (
+      await db.query<{ coder: string | null; participant_id: string | null }>(
+        "SELECT coder, participant_id FROM session_deletions ORDER BY session_id",
+      )
+    ).rows;
+    expect(deletions.map((d) => d.participant_id)).toEqual(["P-7", null, null, null]);
+    await db.close();
+  }, 30_000);
+
+  it("0.10 marks expert coders' addresses confirmed where they signed in with them and the study requires it", async () => {
+    const db = await at090();
+    const login = '{"invite": {"mode": "coders", "link": "login"}}';
+    const perCoder = '{"invite": {"mode": "coders", "link": "per_coder"}}';
+    await db.exec(`
+      INSERT INTO studies (name, public_id, coder_kind) VALUES ('login', 'aaaaaaaaaaaa', 'expert'), ('links', 'bbbbbbbbbbbb', 'expert');
+      INSERT INTO design_versions (study_id, items, session) VALUES (1, '[]', '${login}'), (2, '[]', '${perCoder}');
+      INSERT INTO deployments (study_id, design_version_id, version, updated) VALUES (1, 1, 1, now()), (2, 2, 1, now());
+      INSERT INTO links (study_id, label, secret) VALUES (1, 'l', 'x'), (2, 'l', 'y');
+      INSERT INTO coders (study_id, coder, kind, email) VALUES
+        (1, 'Anna', 'expert', 'anna@uni.nl'), (1, 'Bob', 'expert', 'bob@uni.nl'), (2, 'Cleo', 'expert', 'cleo@uni.nl');
+      INSERT INTO coder_sessions (study_id, link_id, coder, email, created) VALUES
+        (1, 1, 'Anna', 'Anna@Uni.nl', '2026-10-02'), (1, 1, 'Anna', 'anna@uni.nl', '2026-10-01'),
+        (1, 1, 'Bob', 'other@uni.nl', '2026-10-01'), (2, 2, 'Cleo', 'cleo@uni.nl', '2026-10-01');
+    `);
+    await migrate(db, TO_0_10);
+    const confirmed = (
+      await db.query<{ coder: string; at: Date | null }>(
+        "SELECT coder, email_verified_at AS at FROM coders ORDER BY coder",
+      )
+    ).rows;
+    expect(confirmed.map((c) => [c.coder, c.at && c.at.toISOString().slice(0, 10)])).toEqual([
+      ["Anna", "2026-10-01"],
+      ["Bob", null],
+      ["Cleo", null],
+    ]);
+    await db.close();
+  }, 30_000);
+  it("one role per target: a user, a domain or everyone, on the server or on a study", async () => {
+    const db = await openPglite();
+    await query(db, "INSERT INTO studies (name, public_id) VALUES ('s', 'abcdefghijkl')");
+    await query(db, "INSERT INTO users (email) VALUES ('anna@uni.nl')");
+    const targets = [
+      "(NULL, 1, NULL, 'researcher')",
+      "(NULL, NULL, 'uni.nl', 'researcher')",
+      "(NULL, NULL, NULL, 'researcher')",
+      "(1, 1, NULL, 'READ')",
+      "(1, NULL, 'uni.nl', 'READ')",
+      "(1, NULL, NULL, 'READ')",
+    ];
+    const insert = (target: string) =>
+      query(db, `INSERT INTO roles (study_id, user_id, email_domain, role) VALUES ${target}`);
+    for (const target of targets) await insert(target);
+    for (const target of targets) await expect(insert(target.replace("READ", "WRITE")), target).rejects.toThrow();
+    // An upsert on the constraint changes the role
+    await query(
+      db,
+      `INSERT INTO roles (study_id, user_id, email_domain, role) VALUES (1, NULL, NULL, 'WRITE')
+       ON CONFLICT ON CONSTRAINT roles_one_per_target DO UPDATE SET role = excluded.role`,
+    );
+    expect(
+      await query(db, "SELECT role FROM roles WHERE study_id = 1 AND user_id IS NULL AND email_domain IS NULL"),
+    ).toEqual([{ role: "WRITE" }]);
+    await expect(insert("(1, NULL, 'Uni.nl', 'READ')")).rejects.toThrow();
+    await db.close();
+  }, 30_000);
+
+  it("0.10 lowercases roles' domains and keeps the oldest of a target's roles", async () => {
+    const db = await at090();
+    await db.exec(`
+      INSERT INTO studies (name, public_id) VALUES ('s', 'abcdefghijkl');
+      INSERT INTO users (email) VALUES ('anna@uni.nl');
+      INSERT INTO roles (study_id, user_id, email_domain, role, granted_at) VALUES
+        (1, NULL, 'uni.nl', 'WRITE', '2026-10-02'), (1, NULL, 'Uni.NL', 'READ', '2026-10-01'),
+        (1, NULL, NULL, 'WRITE', '2026-10-02'), (1, NULL, NULL, 'READ', '2026-10-01'), (1, NULL, NULL, 'READ', '2026-10-03'),
+        (1, 1, NULL, 'ADMIN', '2026-10-05'), (NULL, NULL, 'uni.nl', 'researcher', '2026-10-05');
+    `);
+    await migrate(db, TO_0_10);
+    const rows = (
+      await db.query<{ target: string; role: string }>(
+        "SELECT concat_ws(' ', study_id, user_id, email_domain) AS target, role FROM roles ORDER BY id",
+      )
+    ).rows;
+    expect(rows).toEqual([
+      { target: "1 uni.nl", role: "READ" },
+      { target: "1", role: "READ" },
+      { target: "1 1", role: "ADMIN" },
+      { target: "uni.nl", role: "researcher" },
+    ]);
+    await db.close();
+  }, 30_000);
+
+  it("0.10 gives 0.9.0's keys the API audience and their scopes, and studies their key scopes and AI policy", async () => {
+    const db = await at090();
+    await db.exec(`
+      INSERT INTO users (email) VALUES ('jane@uni.nl');
+      INSERT INTO api_keys (user_id, label, key_hash, prefix) VALUES (1, 'R', 'h1', 'p');
+      INSERT INTO studies (name, public_id) VALUES ('s', 'aaaaaaaaaaaa');
+    `);
+    await migrate(db, TO_0_10);
+    // A key could do all there was: so it still can, with unit texts (results:read covered them) and making studies
+    // (studies:write covered it); no key came through OAuth
+    expect((await db.query("SELECT label, audience, scopes, study_ids FROM api_keys")).rows).toEqual([
+      {
+        label: "R",
+        audience: "api",
+        scopes: ["studies:read", "studies:write", "studies:deploy", "results:read", "units:read", "studies:create"],
+        study_ids: null,
+      },
+    ]);
+    // A study let keys do all; its AI policy is designing and managing, without consents (there were none)
+    expect((await db.query("SELECT key_scopes, ai_level, ai_data FROM studies")).rows).toEqual([
+      {
+        key_scopes: ["studies:read", "studies:write", "studies:deploy", "results:read", "coders:details", "units:read"],
+        ai_level: "design",
+        ai_data: [],
+      },
+    ]);
+    expect((await db.query("SELECT * FROM study_ai_consents")).rows).toEqual([]);
     await db.close();
   }, 30_000);
 });

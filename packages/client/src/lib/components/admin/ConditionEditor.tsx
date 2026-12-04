@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { Code2, ListFilter, Plus } from "lucide-react";
 import {
   KIND_METHODS,
@@ -27,6 +27,9 @@ import { RuleRowEditor } from "./conditionEditor/RuleRowEditor";
 import { SegmentedToggle } from "./designEditor/SegmentedToggle";
 import { IssueList } from "./IssueList";
 import { HelpButton } from "../../help/HelpButton";
+import { CoderNamesContext } from "./coders/CoderNamesContext";
+import type { CoderNames } from "../../admin/coderNames";
+import { useConfirm } from "../../hooks/useConfirm";
 
 type Mode = "rules" | "script";
 
@@ -56,6 +59,7 @@ export function ConditionEditor({ condition, onChange, questions, loop, issues =
   }, [condition.script, targets]);
   const [mode, setMode] = useState<Mode>(rules ? "rules" : "script");
   const shown: Mode = rules ? mode : "script";
+  const confirm = useConfirm();
 
   return (
     <div className="flex flex-col gap-2">
@@ -64,9 +68,12 @@ export function ConditionEditor({ condition, onChange, questions, loop, issues =
           value={shown}
           onChange={(next) => {
             if (next === "rules" && !rules) {
-              window.alert(
-                'This script can\'t be shown as rules: rules are a list of comparisons joined by all "and" or all "or". Edit it as a script, or clear it to start over.',
-              );
+              void confirm({
+                title: "This script can't be shown as rules",
+                text: 'Rules are a list of comparisons joined by all "and" or all "or". Edit it as a script, or clear it to start over.',
+                confirmLabel: "OK",
+                cancelLabel: null,
+              });
               return;
             }
             setMode(next);
@@ -177,6 +184,8 @@ function ScriptEditor({
     );
   });
   const insert = (text: string) => onChange(script.trim() ? `${script} ${text}` : text);
+  const names = useContext(CoderNamesContext);
+  const experts = expertCoders(names);
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -189,6 +198,7 @@ function ScriptEditor({
         className={`font-mono text-xs ${syntaxError ? "border-destructive" : ""}`}
       />
       {syntaxError && <p className="text-xs text-destructive">Syntax error: {syntaxError}</p>}
+      <CodersInScript script={script} names={names} />
       <details className="text-[11px] text-muted-foreground">
         <summary className="cursor-pointer select-none">References and helpers you can use here</summary>
         <div className="mt-1 flex flex-wrap gap-1">
@@ -203,6 +213,17 @@ function ScriptEditor({
             </button>
           ))}
           {loop && <code className="rounded bg-muted px-1.5 py-0.5">$unit.&lt;field&gt;</code>}
+          {experts.map((c) => (
+            <button
+              key={c.coder}
+              type="button"
+              className="rounded bg-muted px-1.5 py-0.5 font-mono hover:bg-muted/70"
+              title={`$session.coder === "${c.coder}"`}
+              onClick={() => insert(`$session.coder === "${c.coder}"`)}
+            >
+              $session.coder is {names.label(c.coder)}
+            </button>
+          ))}
         </div>
         <p className="mt-1">
           A JavaScript expression; the condition holds if it is truthy. Unanswered questions are <code>null</code>{" "}
@@ -216,6 +237,35 @@ function ScriptEditor({
     </div>
   );
 }
+
+/**
+ * The coders a script names by id (`$session.coder === "k7m2q9xt"`), by
+ * name: the script holds ids, people read names. A quoted name of a coder
+ * instead of their id is pointed out: `$session.coder` is the id.
+ */
+function CodersInScript({ script, names }: { script: string; names: CoderNames }) {
+  const quoted = [...new Set([...script.matchAll(/["']([^"'\n]{1,64})["']/g)].map((m) => m[1]!))];
+  const named = quoted.filter((q) => names.get(q));
+  const byName = quoted.filter(
+    (q) => !names.get(q) && names.idOf(q) !== undefined && script.includes("$session.coder"),
+  );
+  if (named.length === 0 && byName.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-0.5 text-[11px]">
+      {named.length > 0 && (
+        <p className="text-muted-foreground">{named.map((id) => `"${id}" is ${names.label(id)}`).join("; ")}</p>
+      )}
+      {byName.map((name) => (
+        <p key={name} className="text-amber-700 dark:text-amber-400">
+          $session.coder is the coder&apos;s id: use &quot;{names.idOf(name)}&quot; for {name}.
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/** The study's expert coders, to compare `$session.coder` with. */
+const expertCoders = (names: CoderNames) => names.all().filter((c) => c.kind === "expert");
 
 /** QuickJS syntax check of a script, debounced. */
 function useSyntaxError(script: string): string | null {

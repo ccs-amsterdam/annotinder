@@ -1,8 +1,11 @@
-import type { ServerOperatorInfo } from "@annotinder/contracts";
+import { SOURCE_URL, type ServerOperatorInfo } from "@annotinder/contracts";
 import type { AppOptions } from "./app.js";
 import { parseMfaClaim, type OidcOptions } from "./oidc.js";
 import { TRUST_PROXY, TRUST_PROXY_SOURCE, type TrustProxy } from "./shared/clientAddress.js";
 import type { RateLimits } from "./shared/rateLimit.js";
+import { DEFAULT_RETENTION, type Retention } from "./shared/retention.js";
+import { DEFAULT_LOGIN_LIMITS, type LoginLimits } from "./shared/sessions.js";
+import { DEFAULT_SESSION_CHECK } from "./shared/sessionTokens.js";
 
 // The server's settings, from environment variables (docs/hosting.md
 // "Settings" has the full list). An empty value counts as unset.
@@ -19,8 +22,14 @@ import type { RateLimits } from "./shared/rateLimit.js";
 // OIDC_HOST (the provider's issuer), OIDC_CLIENT_ID, OIDC_CLIENT_SECRET,
 // OIDC_MFA_CLAIM (amr:mfa, default, or acr:<value>), OIDC_ACCOUNT_URL (the
 // provider's account page, where users set up a second factor: required
-// unless AUTH_INSECURE_DISABLE_2FA), AUTH_STEP_UP_MAX_AGE
-// (seconds, default 600), and during a move to another provider
+// unless AUTH_INSECURE_DISABLE_2FA), AUTH_SESSION_IDLE and AUTH_SESSION_MAX
+// (how long a login lasts without activity and in total: seconds, default
+// 1800 and 86400), AUTH_STEP_UP_MAX_AGE and AUTH_STEP_UP_IDLE (how old the
+// login with a second factor may be for a sensitive action, and how long
+// after it or the last sensitive action: seconds, default 3600 and 900),
+// OIDC_SESSION_CHECK=false (no session check with the provider: without
+// `offline_access`) and OIDC_SESSION_CHECK_INTERVAL (seconds between checks
+// of a session in use, default 300), and during a move to another provider
 // OIDC_PREVIOUS_HOST, OIDC_PREVIOUS_CLIENT_ID, OIDC_PREVIOUS_CLIENT_SECRET,
 // OIDC_PREVIOUS_MFA_CLAIM, OIDC_PREVIOUS_UNTIL; AUTH_DEV_MODE=1 (development
 // headers instead of a login: refused unless the server listens on localhost
@@ -32,12 +41,15 @@ import type { RateLimits } from "./shared/rateLimit.js";
 // ANNOTINDER_TRUST_PROXY=proxy or cloudflare (what is in front: where client addresses come from);
 // ANNOTINDER_RATE_LIMITS=off (no rate limits; docs/security.md); ANNOTINDER_NEW_SESSIONS_PER_ADDRESS
 // (new coder sessions per address per 10 minutes: default 500, or off); ANNOTINDER_FILES_DIR
-// (where exports are kept; default a temp folder: they are a cache).
+// (where exports are kept; default a temp folder: they are a cache);
+// ANNOTINDER_SECURITY_LOG_DAYS and ANNOTINDER_ADMIN_LOG_DAYS (days the security
+// log and the admin log are kept: default 365 and 730; shared/retention.ts).
 //
 // The "About this server" page (all optional): ANNOTINDER_OPERATOR (who runs
 // the server), ANNOTINDER_HOSTING (where it is hosted), ANNOTINDER_CONTACT
 // (an email address or other text), ANNOTINDER_PRIVACY_URL and
-// ANNOTINDER_TERMS_URL (web addresses).
+// ANNOTINDER_TERMS_URL (web addresses), ANNOTINDER_SOURCE_URL (where to get the
+// source code this server runs; default AnnoTinder's repository).
 
 /** Environment variables, as `process.env` has them. */
 export type Environment = Record<string, string | undefined>;
@@ -57,9 +69,11 @@ export interface Config {
   secret: string | undefined;
   login: Login | undefined;
   admins: string[];
-  stepUpMaxAge: number;
+  loginLimits: LoginLimits;
   insecure: { disable2fa: boolean; disableEmailVerification: boolean };
   clientDir: string | undefined;
+  /** The help topics and glossary for AI assistants (mcp/guide.ts); undefined: the checkout's. */
+  guideDir: string | undefined;
   frameAncestors: string[];
   https: boolean;
   /** Undefined: no rate limits. */
@@ -67,6 +81,8 @@ export interface Config {
   trustProxy: TrustProxy;
   /** What the "About this server" page says (null: not set). */
   info: ServerOperatorInfo;
+  /** How long the logs are kept (the hourly sweep, index.ts). */
+  retention: Retention;
 }
 
 /** Development mode only on this machine: never on a server other people reach. */
@@ -97,14 +113,16 @@ export function readConfig(env: Environment): Config {
     secret: env.ANNOTINDER_SECRET || undefined,
     login: readLogin(env, port, insecure),
     admins: (env.ANNOTINDER_ADMINS ?? "").split(","),
-    stepUpMaxAge: readStepUpMaxAge(env),
+    loginLimits: readLoginLimits(env),
     insecure,
     clientDir: env.ANNOTINDER_CLIENT_DIR || undefined,
+    guideDir: env.ANNOTINDER_GUIDE_DIR || undefined,
     frameAncestors: (env.ANNOTINDER_FRAME_ANCESTORS ?? "").split(/[\s,]+/).filter(Boolean),
     https: env.ANNOTINDER_PUBLIC_URL?.startsWith("https://") ?? false,
     rateLimits: readRateLimits(env),
     trustProxy: readTrustProxy(env),
     info: readInfo(env),
+    retention: readRetention(env),
   };
 }
 
@@ -145,11 +163,48 @@ function insecureFlag(env: Environment, name: string): boolean {
   throw new Error(`${name} must be true or false, not "${env[name]}"`);
 }
 
-function readStepUpMaxAge(env: Environment): number {
-  const stepUpMaxAge = Number(env.AUTH_STEP_UP_MAX_AGE ?? 600);
-  if (!Number.isInteger(stepUpMaxAge) || stepUpMaxAge <= 0)
-    throw new Error("AUTH_STEP_UP_MAX_AGE must be a number of seconds");
-  return stepUpMaxAge;
+/** A positive whole number of `unit` (seconds, days), or `fallback` when unset. */
+function readPositive(env: Environment, name: string, fallback: number, unit: string): number {
+  const value = env[name]?.trim();
+  if (!value) return fallback;
+  if (!/^[1-9][0-9]*$/.test(value)) throw new Error(`${name} must be a number of ${unit}, not "${value}"`);
+  return Number(value);
+}
+
+/** A number of seconds, or `fallback` when unset. */
+const readSeconds = (env: Environment, name: string, fallback: number) => readPositive(env, name, fallback, "seconds");
+
+/** How long the security log and the admin log are kept (docs/security.md "Logs and retention"). */
+function readRetention(env: Environment): Retention {
+  return {
+    securityLogDays: readPositive(env, "ANNOTINDER_SECURITY_LOG_DAYS", DEFAULT_RETENTION.securityLogDays, "days"),
+    adminLogDays: readPositive(env, "ANNOTINDER_ADMIN_LOG_DAYS", DEFAULT_RETENTION.adminLogDays, "days"),
+  };
+}
+
+/**
+ * The client reports a user's activity at most every 5 minutes
+ * (useReportActivity.ts): a shorter idle time would log out users at work.
+ */
+const MIN_SESSION_IDLE = 10 * 60;
+
+/** How long logins and step-ups last (docs/security.md "The session", "Step-up"). */
+function readLoginLimits(env: Environment): LoginLimits {
+  const stepUpMaxAge = readSeconds(env, "AUTH_STEP_UP_MAX_AGE", DEFAULT_LOGIN_LIMITS.stepUpMaxAge);
+  const limits: LoginLimits = {
+    sessionIdle: readSeconds(env, "AUTH_SESSION_IDLE", DEFAULT_LOGIN_LIMITS.sessionIdle),
+    sessionMax: readSeconds(env, "AUTH_SESSION_MAX", DEFAULT_LOGIN_LIMITS.sessionMax),
+    stepUpMaxAge,
+    // Unset, the idle time fits a shorter maximum (the 0.9.0 example set AUTH_STEP_UP_MAX_AGE=600)
+    stepUpIdle: readSeconds(env, "AUTH_STEP_UP_IDLE", Math.min(DEFAULT_LOGIN_LIMITS.stepUpIdle, stepUpMaxAge)),
+  };
+  if (limits.sessionIdle < MIN_SESSION_IDLE)
+    throw new Error(`AUTH_SESSION_IDLE must be at least ${MIN_SESSION_IDLE} seconds, not ${limits.sessionIdle}`);
+  if (limits.sessionIdle > limits.sessionMax)
+    throw new Error("AUTH_SESSION_IDLE can't be longer than AUTH_SESSION_MAX");
+  if (limits.stepUpIdle > limits.stepUpMaxAge)
+    throw new Error("AUTH_STEP_UP_IDLE can't be longer than AUTH_STEP_UP_MAX_AGE");
+  return limits;
 }
 
 /** The login provider, if one is configured. */
@@ -175,9 +230,23 @@ function readLogin(env: Environment, port: number, insecure: Config["insecure"])
       mfaClaim: parseMfaClaim(env.OIDC_MFA_CLAIM),
     },
     publicUrl: env.ANNOTINDER_PUBLIC_URL || `http://localhost:${port}`,
+    sessionCheck: readSessionCheck(env),
     ...(accountUrl ? { accountUrl } : {}),
     ...(previous ? { previous } : {}),
   };
+}
+
+/**
+ * The session check with the provider (docs/security.md "The session"):
+ * seconds between checks of a session in use, or false when
+ * OIDC_SESSION_CHECK=false (a provider without `offline_access`).
+ */
+function readSessionCheck(env: Environment): number | false {
+  const value = env.OIDC_SESSION_CHECK?.trim().toLowerCase();
+  if (value === "false") return false;
+  if (value && value !== "true")
+    throw new Error(`OIDC_SESSION_CHECK must be true or false, not "${env.OIDC_SESSION_CHECK}"`);
+  return readSeconds(env, "OIDC_SESSION_CHECK_INTERVAL", DEFAULT_SESSION_CHECK);
 }
 
 /** Moving to another provider: the previous one, accepted until OIDC_PREVIOUS_UNTIL (docs/accounts.md "Changing providers"). */
@@ -231,6 +300,7 @@ function readInfo(env: Environment): ServerOperatorInfo {
     contact: text("ANNOTINDER_CONTACT"),
     privacyUrl: url("ANNOTINDER_PRIVACY_URL"),
     termsUrl: url("ANNOTINDER_TERMS_URL"),
+    sourceUrl: url("ANNOTINDER_SOURCE_URL") ?? SOURCE_URL,
   };
 }
 
@@ -247,7 +317,8 @@ export function describeConfig(config: Config): { lines: string[]; warnings: str
     config.clientDir
       ? `client: ${config.clientDir}`
       : "client: not served here (ANNOTINDER_CLIENT_DIR; in development Vite serves it)",
-    `client addresses (rate limits): ${config.rateLimits ? TRUST_PROXY_SOURCE[config.trustProxy] : "not used (ANNOTINDER_RATE_LIMITS=off)"}`,
+    `client addresses (rate limits, logs): ${TRUST_PROXY_SOURCE[config.trustProxy]}${config.rateLimits ? "" : "; no rate limits (ANNOTINDER_RATE_LIMITS=off)"}`,
+    `logs kept: security log ${config.retention.securityLogDays} days, admin log ${config.retention.adminLogDays} days`,
   ];
   if (config.devMode)
     lines.push(
@@ -263,6 +334,12 @@ export function describeConfig(config: Config): { lines: string[]; warnings: str
       "AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION: unverified email addresses can log in and claim invitations. Not for sensitive research data.",
     );
   if (login && !config.secret)
-    warnings.push("ANNOTINDER_SECRET is not set: logins in progress and previews end with a restart");
+    warnings.push(
+      "ANNOTINDER_SECRET is not set: logins in progress, previews and (with the session check) sessions end with a restart",
+    );
+  if (login?.sessionCheck === false)
+    warnings.push(
+      "OIDC_SESSION_CHECK=false: sessions ended at the login provider (a user disabled or signed out there) go on here until they expire.",
+    );
   return { lines, warnings };
 }

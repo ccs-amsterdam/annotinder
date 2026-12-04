@@ -39,9 +39,38 @@ Set up a second factor (authenticator app, passkey) at your login
 provider. Without one, an orange shield by your account menu links to the
 setup page; log in twice afterwards.
 
-Some actions ask you to log in again (step-up): API keys, deleting
-answers, coders' data, a study or your account, exporting a study, and
-giving or taking admin roles. API keys can't do these.
+Some actions ask you to log in again (step-up) unless you logged in with
+your second factor in the last 15 minutes, or did one of them in the last
+15 minutes (up to an hour after logging in): API keys, deleting answers,
+coders' data, a study or your account, exporting a study, and giving or
+taking admin roles. API keys can't do these.
+
+Your login ends after 30 minutes without activity, and 24 hours after
+logging in (the server's operator can change these). Unsaved design changes
+are kept in your browser: log in again and continue with them.
+
+## Sessions and API keys
+
+Click your account (top right) → **Sessions and API keys** to see the
+browsers you are logged in on: which browser, from which address, when you
+logged in and were last active. **End** one you don't recognize or no
+longer use, or **End all other sessions**; this browser logs out with **Log
+out**. Your login provider's account settings list your sessions too (on
+Keycloak: **Device activity**); ending one there ends it here within
+minutes. The same page lists your [API keys](researcher-api.md#api-keys),
+each with how much it was used on each of the last 7 days and the address
+it was last used from: a key that is busy while you aren't deserves a look.
+
+## Recent account activity
+
+At the bottom of **Sessions and API keys**, **Recent account activity**
+lists what happened to your account in the last 90 days: your logins (with
+the browser, whether you used a second factor, and the address), keys
+made, changed and revoked, and sensitive actions such as exporting or
+deleting a study, resetting answers, or changing who has access. If you see
+something you didn't do, end your other sessions, revoke your keys, change
+your password at your login provider, and tell the server's admins. The
+server keeps this log for a year (its admins may choose another period).
 
 ## Deleting your account
 

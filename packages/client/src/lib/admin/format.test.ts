@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatWhen, httpsUrl } from "./format";
+import { deployedBy, formatWhen, httpsUrl } from "./format";
 
 describe("formatWhen", () => {
   const now = new Date("2026-10-19T12:00:00Z");
@@ -20,5 +20,16 @@ describe("httpsUrl", () => {
     expect(httpsUrl("http://login.example.org")).toBeNull();
     expect(httpsUrl("not a link")).toBeNull();
     expect(httpsUrl(null)).toBeNull();
+  });
+});
+
+describe("deployedBy", () => {
+  it("says who deployed and through what, nothing when unknown", () => {
+    expect(deployedBy({ deployedBy: "jane@uni.nl", deployedVia: "mcp", keyName: "Claude" })).toBe(
+      "by jane@uni.nl via Claude",
+    );
+    expect(deployedBy({ deployedBy: "jane@uni.nl", deployedVia: "web", keyName: null })).toBe("by jane@uni.nl");
+    expect(deployedBy({ deployedBy: null, deployedVia: "key", keyName: null })).toBe("via the API");
+    expect(deployedBy({ deployedBy: null, deployedVia: null, keyName: null })).toBe("");
   });
 });

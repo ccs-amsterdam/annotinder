@@ -22,12 +22,19 @@ export interface RateLimits {
   transfer: number;
   /** Researcher login: starting it and coming back (per IP). */
   login: number;
-  /** The researcher API per IP, whoever the request says it is from: counted before authentication. */
+  /**
+   * The researcher API per IP, whoever the request says it is from: counted
+   * before authentication. Also a session's activity and logout (`/auth/activity`, `/auth/logout`).
+   */
   researcherAddress: number;
   /** The researcher API per user: counted once the request is authenticated (researcher/auth.ts). */
   researcher: number;
   /** All coder requests (per IP): only against floods; counted in memory, per process. */
   coder: number;
+  /** AI assistants registering as OAuth clients (per IP, oauth.ts). */
+  oauthRegister: number;
+  /** AI assistants: the other OAuth endpoints and the MCP endpoint (per IP). */
+  oauth: number;
 }
 
 export type RateLimitKind = keyof RateLimits;
@@ -43,6 +50,8 @@ export const DEFAULT_RATE_LIMITS: RateLimits = {
   researcherAddress: 6000,
   researcher: 1200,
   coder: 10_000,
+  oauthRegister: 10,
+  oauth: 600,
 };
 
 /** How long a kind is counted before its count starts again. */
@@ -53,6 +62,8 @@ const WINDOW_MINUTES: Record<RateLimitKind, number> = {
   researcherAddress: 1,
   researcher: 1,
   coder: 1,
+  oauthRegister: 1,
+  oauth: 1,
 };
 
 /** Counts older than the longest window are deleted. */

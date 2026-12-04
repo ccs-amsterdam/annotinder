@@ -28,41 +28,54 @@ import { units, unitVersions } from "./units.js";
 // Coders and their answers.
 
 /**
- * The study's coders (docs/coder-identity.md §2), by their coder id: per
- * study, never changed, and one coder whatever its case. kind: `expert`
- * (made by the researchers; the values of the units' `coder_set`) or
- * `crowd` (made when a session with a new coder id starts). email: the
- * address an expert coder signs in with, one coder's per study. id: a
- * number for lists' pages.
+ * The study's coders (docs/coder-identity.md §2), by their id (`coder`):
+ * random, per study, never changed, and saying nothing about the person.
+ * kind: `expert` (made by the researchers; the values of the units'
+ * `coder_set`) or `crowd` (made when a session starts). pseudonym: a
+ * readable id, changeable, unique per study. Personal data: name (an
+ * expert coder's, required, unique per study), email (the address an
+ * expert coder signs in with, one coder's per study) and participant_id (a
+ * crowd's id from the link, unique per study). email_verified_at: when the
+ * coder first signed in with that address where the study requires sign-in
+ * (cleared when the researchers change it). Lists go by created, then
+ * coder.
  */
 export const coders = pgTable(
   "coders",
   {
-    id: bigId().notNull().generatedAlwaysAsIdentity().unique("coders_id_key"),
     studyId: integer()
       .notNull()
       .references(() => studies.id, { onDelete: "cascade" }),
     coder: text().notNull(),
     kind: text().$type<CoderKind>().notNull(),
+    pseudonym: text().notNull(),
+    name: text(),
     email: text(),
+    emailVerifiedAt: timestamptz(),
+    participantId: text(),
     created: timestamptz().notNull().defaultNow(),
   },
   (t) => [
     primaryKey({ name: "coders_pkey", columns: [t.studyId, t.coder] }),
-    uniqueIndex("coders_coder_lower").on(t.studyId, sql`lower(${t.coder})`),
+    uniqueIndex("coders_name_lower").on(t.studyId, sql`lower(${t.name})`),
     uniqueIndex("coders_email_lower").on(t.studyId, sql`lower(${t.email})`),
+    uniqueIndex("coders_participant_id_lower").on(t.studyId, sql`lower(${t.participantId})`),
+    uniqueIndex("coders_pseudonym_lower").on(t.studyId, sql`lower(${t.pseudonym})`),
+    index("coders_created").on(t.studyId, t.created, t.coder),
     check("coders_kind_check", sql`${t.kind} IN ('expert', 'crowd')`),
+    // An expert coder has a name and no participant id; a crowd's coder no name and no email address
+    check("coders_expert_check", sql`${t.kind} <> 'expert' OR (${t.name} IS NOT NULL AND ${t.participantId} IS NULL)`),
+    check("coders_crowd_check", sql`${t.kind} <> 'crowd' OR (${t.name} IS NULL AND ${t.email} IS NULL)`),
   ],
 );
 
 /**
  * Coder sessions: one coder's run through a study (docs/coder-identity.md).
- * link_id: the link they came with; coder: the coder id
- * (`$session.coder`), one of the study's coders (none: an anonymous
- * session); session: its `$session` values (URL parameters,
- * linked random conditions); assignments: the loops they reached; ended:
- * how the session ended; deletion_request: they asked for their answers to
- * be deleted.
+ * link_id: the link they came with; coder: the coder's id
+ * (`$session.coder`), one of the study's coders; session: its stored
+ * `$session` values (the coder's id, URL parameters, linked random
+ * conditions); assignments: the loops they reached; ended: how the session
+ * ended; deletion_request: they asked for their answers to be deleted.
  */
 export const coderSessions = pgTable(
   "coder_sessions",
@@ -75,7 +88,7 @@ export const coderSessions = pgTable(
       .notNull()
       .references(() => links.id),
     email: text(),
-    coder: text(),
+    coder: text().notNull(),
     session: jsonb().$type<Record<string, string>>().notNull().default({}),
     assignments: jsonb().$type<CoderAssignments>().notNull().default({}),
     created: timestamptz().notNull().defaultNow(),
@@ -120,9 +133,12 @@ export const sessionDevices = pgTable(
 );
 
 /**
- * Sessions whose data was deleted: the ids downloaded results use, and when
- * (no foreign key to the session: it is gone). Not their email address: a
- * deletion leaves nothing that identifies the person.
+ * Sessions whose data was deleted: the ids downloaded results use (the
+ * session's and the coder's), and when (no foreign key to the session: it
+ * is gone). Of a crowd's participant id what the researcher chose to keep,
+ * to pass on to the panel: the id (participant_id) or its hash
+ * (participant_id_hash: SHA-256 of the id as stored, hex). Nothing else
+ * that identifies the person: no email address, no name.
  */
 export const sessionDeletions = pgTable(
   "session_deletions",
@@ -133,6 +149,8 @@ export const sessionDeletions = pgTable(
       .references(() => studies.id, { onDelete: "cascade" }),
     sessionId: bigId().notNull(),
     coder: text(),
+    participantId: text(),
+    participantIdHash: text(),
     requestedAt: timestamptz(),
     deletedAt: timestamptz().notNull().defaultNow(),
     deletedBy: text(),
@@ -141,7 +159,11 @@ export const sessionDeletions = pgTable(
   (t) => [index("session_deletions_study").on(t.studyId, t.deletedAt)],
 );
 
-/** Continuing a session on another device: a short-lived token (stored as a hash). */
+/**
+ * Continuing a session on another device: a short-lived token (stored as a
+ * hash); participant_id: the participant id the session's link carried, for
+ * the new device's keys.
+ */
 export const transfers = pgTable("transfers", {
   tokenHash: text().primaryKey(),
   studyId: integer()
@@ -150,7 +172,7 @@ export const transfers = pgTable("transfers", {
   sessionId: bigId()
     .notNull()
     .references(() => coderSessions.id, { onDelete: "cascade" }),
-  coder: text(),
+  participantId: text(),
   expires: timestamptz().notNull(),
 });
 

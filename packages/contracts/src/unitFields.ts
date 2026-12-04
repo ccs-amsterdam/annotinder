@@ -10,7 +10,7 @@ import { TEST_SET, isRoleColumn } from "./sets.js";
  * so `{{$unit.count > 40}}` compares numbers. `null` is an empty value of
  * any type.
  *
- * The columns with a role (sets.ts, docs/plans/unit-sets.md) have a type
+ * The columns with a role (sets.ts, docs/architecture.md §6) have a type
  * of their own: `set` for `coder_set`, `condition_set` and `part_set`
  * (cells name the sets a unit is in: `anna`, `anna;bob`), `test_set` for
  * `test_set` (`overlap`, `practice` or `gold`, or empty). Their cells are
@@ -83,6 +83,15 @@ export function unitFieldNameError(name: string): string | null {
   return fieldNameProblem(name) ?? (isRoleColumn(name) ? "a column with a role: its cells are uploaded as sets" : null);
 }
 
+/** Without `_` at the start and end (a loop: a regular expression for it is slow on many `_`). */
+function trimUnderscores(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && text[start] === "_") start++;
+  while (end > start && text[end - 1] === "_") end--;
+  return text.slice(start, end);
+}
+
 /**
  * A valid field name for a column header: other characters become `_`
  * (accents dropped), lowercase; `field` if nothing is left, `field_` in
@@ -93,9 +102,8 @@ export function toUnitFieldName(header: string, taken: ReadonlySet<string> = new
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9_]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .slice(0, 60);
+    .replace(/[^a-z0-9_]+/g, "_");
+  name = trimUnderscores(name).slice(0, 60);
   if (name === "") name = "field";
   if (/^[0-9]/.test(name)) name = `field_${name}`;
   let unique = name;
@@ -208,7 +216,7 @@ export function checkUnitData(data: UnitData, fields: UnitField[]): string | nul
   return missing ? `Missing field '${missing.name}'` : null;
 }
 
-const NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
+const NUMBER = /^[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?$/;
 const BOOLEAN = /^(true|false)$/i;
 
 /**

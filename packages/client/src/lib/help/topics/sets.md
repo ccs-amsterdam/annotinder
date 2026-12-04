@@ -10,7 +10,7 @@ is data (text to show, metadata).
 
 | Column          | Label         | Says                                                   | Used by                                                                                                 |
 | --------------- | ------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| `coder_set`     | Coder set     | who codes the unit, by coder id: `anna`, `anna;bob`    | **Expert coders** (see [Giving each coder their own units](own-units.md))                               |
+| `coder_set`     | Coder set     | who codes the unit, by name: `anna`, `anna;bob`        | **Expert coders** (see [Giving each coder their own units](own-units.md))                               |
 | `condition_set` | Condition set | the experiment's conditions the unit is for            | an [experiment](experimental-conditions.md) that gives each condition its own units                     |
 | `part_set`      | Part set      | the part of the study, e.g. `pre`, `post`              | a unit loop shows one part (see [Handing out units](unit-distribution.md))                              |
 | `test_set`      | Test set      | `overlap`, `practice` or `gold` (empty: a coding unit) | where loops put test units, and their checks (see [Overlap, gold and practice units](special-units.md)) |
@@ -33,9 +33,11 @@ Name a column like the role and it is that column (see
 `test_set` takes one of `overlap`, `practice` or `gold` per unit. Values
 can't contain `;` or `#`. Uploading a role column again replaces it.
 
-`coder_set` takes the **coder ids of your expert coders** only (the
-**Coders** page, **Add coders**): a name that isn't one of them, also one
-that differs in capitals, is refused, and the message lists them.
+`coder_set` names **your expert coders** only (the **Coders** page, **Add
+coders**): each value is looked up as an email address, then a name (both
+ignoring capitals), then a coder id (as in a downloaded file); a value that
+names none of them is refused, and the message lists them. AnnoTinder keeps
+the coders by id.
 
 ## Seeing them
 

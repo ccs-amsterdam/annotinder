@@ -10,7 +10,7 @@ import {
 import { assignWithoutValue, testSetsOf, unitsWithoutValue } from "./setKinds";
 
 // Making the units' coder set from the coder set dialog's choices
-// (docs/plans/unit-sets.md): the selected expert coders get the units,
+// (docs/architecture.md §6): the selected expert coders get the units,
 // anew or only the units without a coder.
 
 /** What the dialog works with: the units, the draft's role columns, and what coders already coded. */

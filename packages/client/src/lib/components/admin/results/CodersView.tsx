@@ -1,6 +1,7 @@
 import type { QuestionAgreement, ResultCoder } from "@annotinder/contracts";
 import { cn } from "cn";
 import { usePage } from "../usePage";
+import { useCoderLabel } from "../coders/CoderNamesContext";
 
 /** A coder whose median time per unit is under this share of the coders' typical median is marked as fast. */
 const FAST = 1 / 3;
@@ -11,6 +12,7 @@ const FAST = 1 / 3;
  * first: who to look at.
  */
 export function CodersView({ coders, agreement }: { coders: ResultCoder[]; agreement: QuestionAgreement[] }) {
+  const label = useCoderLabel();
   // Kappa over all questions, weighing each question by the units the coder shares in it
   const kappa = new Map<number, { sum: number; weight: number }>();
   for (const question of agreement)
@@ -68,7 +70,7 @@ export function CodersView({ coders, agreement }: { coders: ResultCoder[]; agree
               const k = kappaOf(c.sessionId);
               return (
                 <tr key={c.sessionId} className="border-b border-border last:border-0">
-                  <td className="px-3 py-1.5">{c.coder ?? `Session ${c.sessionId}`}</td>
+                  <td className="px-3 py-1.5">{c.coder ? label(c.coder) : `Session ${c.sessionId}`}</td>
                   <td className="px-3 py-1.5 text-right tabular-nums">{c.units}</td>
                   <td className="px-3 py-1.5 text-right tabular-nums">
                     {c.medianUnitSeconds === null ? "–" : Math.round(c.medianUnitSeconds)}

@@ -7,6 +7,10 @@ import { query } from "./testDb.js";
 import {
   CODER_LOGIN,
   addCoders,
+  adminHeaders,
+  coderId,
+  linksByName,
+  coder,
   codersInvite,
   createSet,
   crowd,
@@ -17,6 +21,8 @@ import {
   restart,
   restartWithLogin,
   send,
+  sentiment,
+  server,
   useServer,
 } from "./coderHarness.js";
 
@@ -48,6 +54,18 @@ async function logIn(device: string, email: string) {
 const emails = async () =>
   (await query<{ email: string | null }>(db, "SELECT email FROM coder_sessions ORDER BY id")).map((s) => s.email);
 
+/** When anna's email address was confirmed (`coders.email_verified_at`). */
+const confirmedAt = async () =>
+  (await query<{ at: Date | null }>(db, "SELECT email_verified_at AS at FROM coders WHERE name = 'anna'"))[0]!.at;
+
+/** The researchers change anna's email address. */
+const changeEmail = async (email: string | null) =>
+  server.request(`/api/study/1/coders/${await coderId("anna")}`, {
+    method: "PATCH",
+    headers: adminHeaders,
+    body: JSON.stringify({ email }),
+  });
+
 beforeEach(() => useServer(restartWithLogin()));
 
 describe("a crowd's coders, where the owner's plan doesn't let them sign in", () => {
@@ -71,7 +89,7 @@ describe("a crowd's coders, where the owner's plan doesn't let them sign in", ()
   });
 
   it("a coder id that started elsewhere isn't offered to log in here", async () => {
-    await redeploy({}, [crowd(undefined, { coderParam: { param: "pid" } })]);
+    await redeploy({}, [crowd(undefined, { participantParam: { param: "pid" } })]);
     expect((await session("first", { params: "pid=P1" })).status).toBe(200);
     const elsewhere = await session("second", { params: "pid=P1" });
     expect(elsewhere).toMatchObject({ status: 409, body: { code: "coder_has_session", canLogIn: false } });
@@ -112,7 +130,7 @@ describe("a crowd's coders, where the owner's plan lets them sign in", () => {
 
   it("a coder id that started elsewhere is offered to log in here", async () => {
     await ownedBy("owner@example.org", { crowdSignIn: true });
-    await redeploy({}, [crowd(undefined, { coderParam: { param: "pid" } })]);
+    await redeploy({}, [crowd(undefined, { participantParam: { param: "pid" } })]);
     await session("first", { params: "pid=P1" });
     const elsewhere = await session("second", { params: "pid=P1" });
     expect(elsewhere).toMatchObject({ status: 409, body: { code: "coder_has_session", canLogIn: true } });
@@ -174,16 +192,10 @@ describe("a crowd's coders, where the owner's plan lets them sign in", () => {
 
 describe("expert coders", () => {
   beforeEach(async () => {
-    await addCoders([{ coder: "anna", email: "anna@uni.nl" }]);
+    await addCoders([{ name: "anna", email: "anna@uni.nl" }]);
     await createSet("anna", ["unit-1"], "coder_set");
   });
-  const annaLink = async () =>
-    (
-      await query<{ secret: string }>(
-        db,
-        "SELECT secret FROM links WHERE retired_at IS NULL AND params->>'coder' = 'anna'",
-      )
-    )[0]!.secret;
+  const annaLink = async () => (await linksByName()).anna!;
   const onLink = async (device: string, secret: string, signIn = false) => {
     const headers = { "x-link-secret": secret, ...(signIn ? { "x-use-login": "1" } : {}) };
     return (await (await send(device, "/session", {}, headers)).json()) as Session;
@@ -212,9 +224,73 @@ describe("expert coders", () => {
     expect((await session("laptop")).body).toMatchObject({ login: "anna@uni.nl", canLogIn: false, signIn: "required" });
   });
 
+  it("who must sign in confirm their address the first time; changing it makes it unconfirmed", async () => {
+    await redeploy({}, [codersInvite("login")]);
+    expect(await confirmedAt()).toBeNull();
+    await logIn("laptop", "Anna@uni.nl");
+    await session("laptop");
+    const first = await confirmedAt();
+    expect(first).not.toBeNull();
+    // Signing in again on another device keeps the first time
+    await logIn("phone", "anna@uni.nl");
+    await session("phone");
+    expect(await confirmedAt()).toEqual(first);
+    // The same address (in other case) stays confirmed; another one isn't, until the coder signs in with it
+    expect((await changeEmail("ANNA@uni.nl")).status).toBe(200);
+    expect(await confirmedAt()).toEqual(first);
+    await changeEmail("anna@other.nl");
+    expect(await confirmedAt()).toBeNull();
+    await logIn("tablet", "anna@other.nl");
+    await session("tablet");
+    expect(await confirmedAt()).not.toBeNull();
+    await changeEmail(null);
+    expect(await confirmedAt()).toBeNull();
+  });
+
+  it("don't sign in with a login whose address the provider doesn't confirm", async () => {
+    await redeploy({}, [codersInvite("login")]);
+    await logIn("laptop", "anna@uni.nl");
+    await query(db, "UPDATE users SET email_verified = false");
+    expect(await session("laptop")).toMatchObject({ status: 401, body: { code: "auth_required" } });
+    expect(await confirmedAt()).toBeNull();
+    expect(await emails()).toEqual([]);
+  });
+
+  it("who choose to sign in, with the address the researchers gave, don't confirm it", async () => {
+    await redeploy({}, [codersInvite("per_coder")]);
+    const secret = await annaLink();
+    await onLink("laptop", secret);
+    await logIn("laptop", "anna@uni.nl");
+    expect(await onLink("laptop", secret, true)).toMatchObject({ login: "anna@uni.nl" });
+    expect(await confirmedAt()).toBeNull();
+  });
+
   it("on a server without a login: no signing in", async () => {
     await redeploy({}, [codersInvite("per_coder")]);
     useServer(restart());
     expect(await onLink("laptop", await annaLink())).toMatchObject({ canLogIn: false, signIn: "none" });
+  });
+});
+
+describe("a coder whose login ends while coding", () => {
+  beforeEach(async () => {
+    await addCoders([{ name: "anna", email: "anna@uni.nl" }]);
+    await createSet("anna", ["unit-1"], "coder_set");
+  });
+
+  it("goes on coding on the device: its session is linked to the email, and no longer needs the login", async () => {
+    await redeploy({}, [codersInvite("login")]);
+    await logIn("laptop", "anna@uni.nl");
+    const laptop = coder("laptop", LINK);
+    const started = await laptop.session();
+    expect(started.login).toBe("anna@uni.nl");
+    // Past AUTH_SESSION_IDLE and AUTH_SESSION_MAX
+    await query(
+      db,
+      "UPDATE sessions SET last_active_at = now() - interval '2 days', created = now() - interval '2 days'",
+    );
+    expect(await laptop.session()).toMatchObject({ sessionId: started.sessionId, login: "anna@uni.nl" });
+    const unit = await laptop.next();
+    expect((await laptop.submit(unit!.id, sentiment("positive"))).status).toBe(200);
   });
 });

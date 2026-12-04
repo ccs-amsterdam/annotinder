@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { API_SCOPES, KeyScopesSchema } from "@annotinder/contracts";
 import { describeDatabase, openDatabase } from "./database.js";
 import { createApiKey, ensureUser, listApiKeys, revokeApiKey, setServerRole } from "./shared/accounts.js";
 
@@ -6,6 +7,7 @@ import { createApiKey, ensureUser, listApiKeys, revokeApiKey, setServerRole } fr
 // for a researcher's scripts:
 //
 //   pnpm --filter @annotinder/server keys create --email a@uni.nl --label "R scripts" --role researcher
+//   pnpm --filter @annotinder/server keys create --email a@uni.nl --scopes studies:read,units:read,results:read --expires-days 90
 //   pnpm --filter @annotinder/server keys list --email a@uni.nl
 //   pnpm --filter @annotinder/server keys revoke --email a@uni.nl --id 3
 //
@@ -14,12 +16,20 @@ import { createApiKey, ensureUser, listApiKeys, revokeApiKey, setServerRole } fr
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
-  options: { email: { type: "string" }, label: { type: "string" }, id: { type: "string" }, role: { type: "string" } },
+  options: {
+    email: { type: "string" },
+    label: { type: "string" },
+    id: { type: "string" },
+    role: { type: "string" },
+    scopes: { type: "string" },
+    "expires-days": { type: "string" },
+  },
 });
 const command = positionals[0];
 if (!["create", "list", "revoke"].includes(command ?? "") || !values.email) {
   console.error(
-    "Usage: keys create|list|revoke --email <email> [--label <label>] [--id <key id>] [--role user|researcher|admin]",
+    "Usage: keys create|list|revoke --email <email> [--label <label>] [--id <key id>] [--role user|researcher|admin]\n" +
+      `  create: [--scopes <${API_SCOPES.join(",")}> (default: all but coders:details)] [--expires-days <days> (default: never)]`,
   );
   process.exit(1);
 }
@@ -36,7 +46,14 @@ try {
   console.error(`${describeDatabase()}, user ${user.email}`);
   if (command === "create") {
     // Made on the server by its operator; like any key, it never does sensitive actions (researcher/auth.ts)
-    const key = await createApiKey(db, user.id, values.label ?? "API key");
+    const scopes = values.scopes
+      ? KeyScopesSchema.parse(values.scopes.split(",").map((s) => s.trim()))
+      : API_SCOPES.filter((s) => s !== "coders:details");
+    const days = values["expires-days"] ? Number(values["expires-days"]) : null;
+    if (days !== null && !(Number.isInteger(days) && days > 0))
+      throw new Error("--expires-days is a whole number of days");
+    const expiresAt = days ? new Date(Date.now() + days * 86_400_000) : null;
+    const key = await createApiKey(db, user.id, { label: values.label ?? "API key", scopes, expiresAt });
     console.error(`Created key ${key.id} (${key.label}). It is shown only now:`);
     console.log(key.key);
   } else if (command === "list") {
@@ -44,7 +61,8 @@ try {
       const state = key.revokedAt
         ? `revoked ${key.revokedAt.toISOString()}`
         : `last used ${key.lastUsed?.toISOString() ?? "never"}`;
-      console.log(`${key.id}\t${key.prefix}…\t${key.label}\t${state}`);
+      const expires = key.expiresAt ? `expires ${key.expiresAt.toISOString()}` : "no expiry";
+      console.log(`${key.id}\t${key.prefix}…\t${key.label}\t${key.scopes.join(",")}\t${expires}\t${state}`);
     }
   } else {
     const key = values.id ? await revokeApiKey(db, user.id, Number(values.id)) : null;

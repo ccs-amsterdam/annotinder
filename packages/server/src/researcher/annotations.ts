@@ -7,7 +7,7 @@ import {
   type UnitVersion,
 } from "@annotinder/contracts";
 import type { Server, Env } from "../context.js";
-import { and, asc, eq, gt, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, type SQL } from "drizzle-orm";
 import {
   annotationValues as a,
   sessionDevices,
@@ -16,9 +16,20 @@ import {
   unitServes,
   unitVersions,
 } from "../db/schema/index.js";
-import { unitDataHash, unitVersionData } from "../db/sql.js";
-import { requireStudyUser } from "./auth.js";
+import { answerWithoutUnitText, anyOf, unitDataHash, unitVersionData } from "../db/sql.js";
+import { mayUse, requireStudyUser } from "./auth.js";
 import { parseQuery } from "../shared/request.js";
+
+/** The filters by the researcher's unit ids and by unit version ids (contracts `UnitFiltersSchema`), on a query joined with `units`. */
+function unitFilters(
+  { units: externalIds, unitVersions: versionIds }: { units?: string[]; unitVersions?: number[] },
+  versionColumn: typeof a.unitVersionId | typeof unitVersions.id,
+): (SQL | undefined)[] {
+  return [
+    externalIds ? anyOf(units.externalId, externalIds) : undefined,
+    versionIds ? anyOf(versionColumn, versionIds) : undefined,
+  ];
+}
 
 /**
  * Annotations, one row per unit, coder and variable, a page at a time in
@@ -29,8 +40,9 @@ export function annotations(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
 
-  app.get("/study/:studyId/annotations", requireStudyUser(server, "READ"), async (c) => {
-    const { after, limit, retired } = parseQuery(c, AnnotationsQuerySchema);
+  // Spans' text quotes the unit: only with units:read too
+  app.get("/study/:studyId/annotations", requireStudyUser(server, "READ", "results:read"), async (c) => {
+    const { after, limit, retired, ...filters } = parseQuery(c, AnnotationsQuerySchema);
     const rows = await db
       .select({
         id: a.id,
@@ -39,7 +51,7 @@ export function annotations(server: Server): Hono<Env> {
         sessionId: a.sessionId,
         coder: coderSessions.coder,
         variable: a.variable,
-        value: a.value,
+        value: mayUse(c, "units:read") ? a.value : answerWithoutUnitText(a.value),
         designVersionId: a.designVersionId,
         unitVersionId: a.unitVersionId,
         deviceId: a.deviceId,
@@ -54,7 +66,14 @@ export function annotations(server: Server): Hono<Env> {
       .leftJoin(units, eq(units.id, a.unitId))
       .leftJoin(coderSessions, eq(coderSessions.id, a.sessionId))
       .leftJoin(unitServes, and(eq(unitServes.sessionId, a.sessionId), eq(unitServes.unitId, a.unitId)))
-      .where(and(eq(a.studyId, c.get("studyId")), gt(a.id, after ?? 0), retired ? undefined : isNull(a.retiredAt)))
+      .where(
+        and(
+          eq(a.studyId, c.get("studyId")),
+          gt(a.id, after ?? 0),
+          retired ? undefined : isNull(a.retiredAt),
+          ...unitFilters(filters, a.unitVersionId),
+        ),
+      )
       .orderBy(asc(a.id))
       .limit(limit + 1);
     const page = rows.slice(0, limit).map((row) => {
@@ -65,7 +84,7 @@ export function annotations(server: Server): Hono<Env> {
     return c.json({ annotations: page, next: rows.length > limit ? page[page.length - 1].id : null });
   });
 
-  app.get("/study/:studyId/devices", requireStudyUser(server, "READ"), async (c) =>
+  app.get("/study/:studyId/devices", requireStudyUser(server, "READ", "results:read"), async (c) =>
     c.json(
       listPage(
         c,
@@ -88,8 +107,8 @@ export function annotations(server: Server): Hono<Env> {
 
   // Unit versions (contracts UnitVersionSchema), oldest first: every answer
   // points to the version deployed when it was given (docs/architecture.md §8.4).
-  app.get("/study/:studyId/unit-versions", requireStudyUser(server, "READ"), async (c) => {
-    const { after, limit } = parseQuery(c, UnitVersionsQuerySchema);
+  app.get("/study/:studyId/unit-versions", requireStudyUser(server, "READ", "units:read"), async (c) => {
+    const { after, limit, ...filters } = parseQuery(c, UnitVersionsQuerySchema);
     const versions = db
       .select({
         id: unitVersions.id,
@@ -100,7 +119,13 @@ export function annotations(server: Server): Hono<Env> {
       })
       .from(unitVersions)
       .innerJoin(units, eq(units.id, unitVersions.unitId))
-      .where(and(eq(unitVersions.studyId, c.get("studyId")), gt(unitVersions.id, after ?? 0)))
+      .where(
+        and(
+          eq(unitVersions.studyId, c.get("studyId")),
+          gt(unitVersions.id, after ?? 0),
+          ...unitFilters(filters, unitVersions.id),
+        ),
+      )
       .orderBy(asc(unitVersions.id))
       .limit(limit + 1)
       .as("v");

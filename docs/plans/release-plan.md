@@ -571,7 +571,7 @@ Moves only. Per group in this order; stop where the night ends.
 - Verify: `VL`.
 
 **B4-05 · Docs: remove what is done or private** · S · `docs` · D25 for `notes.md` and `philosophy.md`
-- Delete `docs/plans/unit-sets.md` and `results-viewer.md` (built; move the "Later: waves" note to `architecture.md` §11 and the "not yet" list to `client.md` §9); fold the built part of `exports-and-files.md` into a short "Exports and files" section of `architecture.md`, keep a stub for S3; trim `design-viewer.md` to the unbuilt viewer; rewrite `docs/plans/README.md`; fix names in `final-answers.md`, `question-loops.md`, `encryption.md`. `security.md` §6 becomes a link to `hosting.md` "Settings" (the settings are listed in four places). Rewrite the design section of `packages/contracts/CONTRACTS.md` from the glossary, or delete the file and point there.
+- Delete `docs/plans/unit-sets.md` (done: deleted in 0.10.0, its waves note in `architecture.md` §11) and `results-viewer.md` (built; move the "Later: waves" note to `architecture.md` §11 and the "not yet" list to `client.md` §9); fold the built part of `exports-and-files.md` into a short "Exports and files" section of `architecture.md`, keep a stub for S3; trim `design-viewer.md` to the unbuilt viewer; rewrite `docs/plans/README.md`; fix names in `final-answers.md`, `question-loops.md`, `encryption.md`. `security.md` §6 becomes a link to `hosting.md` "Settings" (the settings are listed in four places). Rewrite the design section of `packages/contracts/CONTRACTS.md` from the glossary, or delete the file and point there.
 - Verify: `VL` (the help test checks links); grep for links to deleted files.
 
 **B4-06 · Docs: false and stale statements** · M · `docs` · D22 for the hosting claim's replacement text

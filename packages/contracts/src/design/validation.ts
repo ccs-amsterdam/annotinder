@@ -680,7 +680,7 @@ export function semanticIssues(items: unknown[]): DesignIssue[] {
     });
     const invite = session.invite;
     const keys = params.map((p) => p?.param ?? p?.name);
-    if (invite?.mode === "crowd" && invite.coderParam) keys.push(invite.coderParam.param);
+    if (invite?.mode === "crowd" && invite.participantParam) keys.push(invite.participantParam.param);
     keys.forEach((key, i) => {
       if (keys.indexOf(key) !== i) issue([...itemPath, "urlParams"], `Two URL parameters use the key '${key}'`);
       if (key === "source")

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import {
+  useCoderNames,
   useResultCodersQuery,
   useResultUnitsQuery,
   useResultsAgreementQuery,
@@ -17,6 +18,7 @@ import { CodersView } from "./CodersView";
 import { useQueryClient } from "@tanstack/react-query";
 import { useDesignLabels, type DesignLabels } from "./designLabels";
 import { RESULTS_VIEWS, useResultsView, type ResultsView } from "./resultsView";
+import { CoderNamesContext } from "../coders/CoderNamesContext";
 
 /**
  * The Results page (docs/client.md §7, "Results"): the answers so far (per
@@ -26,6 +28,7 @@ import { RESULTS_VIEWS, useResultsView, type ResultsView } from "./resultsView";
  */
 export function ResultsPanel({ client }: { client: ResearcherApi }) {
   const [view, setView] = useResultsView();
+  const names = useCoderNames(client);
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
       <div role="tablist" aria-label="Results" className="flex gap-1 border-b border-border">
@@ -47,7 +50,9 @@ export function ResultsPanel({ client }: { client: ResearcherApi }) {
           </button>
         ))}
       </div>
-      {view === "Download" ? <DownloadView client={client} /> : <Summary client={client} view={view} />}
+      <CoderNamesContext.Provider value={names}>
+        {view === "Download" ? <DownloadView client={client} /> : <Summary client={client} view={view} />}
+      </CoderNamesContext.Provider>
     </div>
   );
 }

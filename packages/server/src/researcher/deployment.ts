@@ -1,15 +1,14 @@
-import { Hono } from "hono";
-import { DeploymentWriteSchema, deployErrors, own, redirectSettings, undeclaredFields } from "@annotinder/contracts";
-import { designVersionItems, designVersionUnits, itemsValid } from "../shared/designVersions.js";
-import { and, eq } from "drizzle-orm";
-import { deployments, designVersions, studies } from "../db/schema/index.js";
+import { Hono, type Context } from "hono";
+import { DeploymentWriteSchema, deployIssuesText, type DeploymentResponse } from "@annotinder/contracts";
 import type { Server, Env } from "../context.js";
+import { lockUnits } from "../db/locks.js";
 import { requireStudyUser } from "./auth.js";
 import { deploymentVersions, getDeployment, pendingChanges, putDeployment } from "../shared/deployments.js";
-import { checkLinkCount, syncLinks } from "../shared/links.js";
-import { assignmentChecks } from "../shared/deployChecks.js";
+import { confirms, planDeployment, publicPlan } from "../shared/deployPlan.js";
+import { HttpError } from "../shared/http.js";
+import { syncLinks } from "../shared/links.js";
 import { parseJson } from "../shared/request.js";
-import { studyCoderKind } from "../shared/coderKind.js";
+import { noteChange } from "../shared/studyChanges.js";
 
 export function deployment(server: Server): Hono<Env> {
   const { db } = server;
@@ -25,64 +24,66 @@ export function deployment(server: Server): Hono<Env> {
     c.json(await deploymentVersions(db, c.get("studyId"))),
   );
 
-  app.put("/study/:studyId/deployment", requireStudyUser(server, "ADMIN"), async (c) => {
+  // A dry run: what deploying this would do, with a token that confirms it (issue #22)
+  app.post("/study/:studyId/deployment/check", requireStudyUser(server, "READ", "studies:read"), async (c) => {
     const body = await parseJson(c, DeploymentWriteSchema);
-
     const studyId = c.get("studyId");
-    const [version] = await db
-      .select()
-      .from(designVersions)
-      .where(and(eq(designVersions.studyId, studyId), eq(designVersions.id, body.designVersionId)));
-    if (!version) return c.json({ error: "Design version not found" }, 404);
-    const items = designVersionItems(version);
-    const fields = designVersionUnits(version).fields;
-    // Drafts may be saved with issues; coders only ever get a valid design version, with who codes chosen:
-    // for the study's kind of coders, once its first deploy fixed it.
-    const coderKind = await studyCoderKind(db, studyId);
-    const errors = deployErrors(items, coderKind);
-    if (errors.length > 0 || !itemsValid(items, coderKind)) {
-      return c.json({ error: "Fix the design's issues before deploying it", issues: errors }, 400);
-    }
-    // The unit fields it uses must be declared (docs/architecture.md §8.4)
-    const undeclared = undeclaredFields(items, fields);
-    if (undeclared.length > 0) {
-      return c.json(
-        {
-          error: `The design uses unit fields it doesn't declare: ${undeclared.join(", ")}`,
-          code: "undeclared_fields",
-        },
-        400,
-      );
-    }
-    // The units it runs: the drafts (`units`, and always the first time), or the deployed ones.
-    const deployed = (await db.$count(deployments, eq(deployments.studyId, studyId))) > 0;
-    const live = !body.units && deployed;
-    // Who gets which units: the columns with a role (docs/plans/unit-sets.md)
-    const checks = await assignmentChecks(db, studyId, items, live);
-    if (checks.errors.length > 0) return c.json({ error: checks.errors.join(" "), code: "assignment_invalid" }, 400);
-    // Links follow the design's coder unit assignment (docs/architecture.md §7).
-    await checkLinkCount(db, studyId, items, body.confirmLinks ?? false, live);
+    return c.json(publicPlan(server.secret, studyId, await planDeployment(db, studyId, body)));
+  });
+
+  app.put("/study/:studyId/deployment", requireStudyUser(server, "ADMIN", "studies:deploy"), async (c) => {
+    const body = await parseJson(c, DeploymentWriteSchema);
+    const studyId = c.get("studyId");
+    const researcher = c.get("researcher");
+    const before = await getDeployment(db, studyId);
     const result = await db.transaction(async (tx) => {
-      const deployment = await putDeployment(tx, studyId, body);
-      const [study] = await tx
-        .select({ redirectUrls: studies.redirectUrls })
-        .from(studies)
-        .where(eq(studies.id, studyId));
-      // Panel return links are deployment settings: say which ones are missing
-      const unset = redirectSettings(items).filter((name) => !own(study?.redirectUrls, name));
-      const warnings = [
-        ...(deployment.warnings ?? []),
-        ...checks.warnings,
-        ...unset.map(
-          (name) =>
-            `End items send coders on with the setting '${name}', which has no URL yet: set it in the study's Settings.`,
-        ),
-      ];
+      // Planned and deployed with the units as they are: no upload in between
+      await lockUnits(tx, studyId, "write");
+      const plan = await planDeployment(tx, studyId, body);
+      if (plan.errors.length > 0)
+        throw new HttpError(400, deployIssuesText(plan.errors), "deploy_invalid", undefined, {
+          deployIssues: plan.errors,
+        });
+      if (body.confirm !== undefined) {
+        // Deploy what the dry run showed, or say what it would do now
+        if (!confirms(server.secret, studyId, plan, body.confirm))
+          throw new HttpError(
+            409,
+            "What this deploy does changed since the dry run (or its token expired): check the new plan and confirm again",
+            "deploy_changed",
+            undefined,
+            { plan: publicPlan(server.secret, studyId, plan) },
+          );
+      } else if (researcher.via === "mcp" && !plan.onlyActive) {
+        // An assistant deploys what the researcher saw: a dry run first
+        throw new HttpError(
+          400,
+          "Deploying through MCP needs a dry run's token (confirm): run the dry run, show the researcher what it does, and deploy with its token once they agree",
+          "confirm_required",
+        );
+      } else if (plan.warnings.some((w) => w.code === "many_links") && !body.confirmLinks) {
+        throw new HttpError(409, `This design makes ${plan.links} links. Deploy anyway?`, "confirm_links");
+      }
+      const deployment = await putDeployment(tx, studyId, body, {
+        userId: researcher.userId,
+        via: researcher.via,
+        keyId: researcher.keyId ?? null,
+      });
+      const warnings = plan.warnings.filter((w) => w.code !== "many_links");
       return { ...deployment, links: await syncLinks(tx, studyId), ...(warnings.length > 0 ? { warnings } : {}) };
     });
     await server.deployments.bumpRevision(studyId);
+    noteDeployment(c, before, result);
     return c.json(result);
   });
 
   return app;
+}
+
+/** What a deploy did, for the study's history: a new version, a pause, a resume, or other settings. */
+function noteDeployment(c: Context<Env>, before: DeploymentResponse | null, after: DeploymentResponse): void {
+  const details = { version: after.version, designVersionId: after.designVersionId };
+  if (!before || before.version !== after.version) noteChange(c, "deployed", details);
+  else if (before.active !== after.active) noteChange(c, after.active ? "resumed" : "paused", details);
+  else noteChange(c, "deployment_changed", details);
 }

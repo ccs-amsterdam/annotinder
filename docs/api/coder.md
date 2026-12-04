@@ -44,8 +44,8 @@ Request headers:
 |---|---|---|
 | `x-annotinder: 1` | always | CSRF: cross-site forms can't send it |
 | `x-link-secret` | from the URL (`/code/<deployment>?link=<secret>`) | starts a session on first use. Without a link or with an unknown one: 404 `link_not_found` ([below](#requests-that-dont-belong-to-the-study)); revoked: 403 `link_revoked`; at its maximum: 403 `link_used_up`; retired (its coder left `coder_set`): 403 `link_inactive`. Started sessions go on |
-| `x-url-params` | the page's other query parameters | the declared URL parameters (`urlParams`), a crowd's coder id parameter (`coderParam`) and `source`, stored as `$session` values (at most 256 characters; missing or invalid: 400 `url_param_missing` / `url_param_invalid`). The crowd's coder id is part of the device key, so a device keeps a session per coder id |
-| `x-new-session: 1` | first request only | start another session for a coder id that already has one (after 409 `coder_has_session`). A coder id has at most 5 sessions in a study (`MAX_SESSIONS_PER_CODER`, `runtime/startSession.ts`): asking for a sixth with this header gets 403 `coder_session_limit` (without it, 409 `coder_has_session` as before) |
+| `x-url-params` | the page's other query parameters | the declared URL parameters (`urlParams`), a crowd's participant id parameter (`participantParam`) and `source`, stored as `$session` values (at most 256 characters; missing or invalid: 400 `url_param_missing` / `url_param_invalid`). The participant id is part of the device key, so a device keeps a session per participant id |
+| `x-new-session: 1` | first request only | start another session for a coder who already has one (after 409 `coder_has_session`). A coder has at most 5 sessions in a study (`MAX_SESSIONS_PER_CODER`, `runtime/startSession.ts`): asking for a sixth with this header gets 403 `coder_session_limit` (without it, 409 `coder_has_session` as before) |
 | `x-use-login: 1` | the coder chose to code with their account | the login cookie counts for this request ([below](#login)). Not needed where the invitation requires sign-in. Ignored in a crowd's study whose owner's plan doesn't have crowd sign-in on |
 | `x-coder-name` | `pick_name` links | the picked name, URL-encoded ([getNames](#getnames)) |
 | `x-annotinder-version` | after `GET /session` | the loaded session's `version` (below) |
@@ -69,10 +69,11 @@ whose email address the login has (`coder-identity.md` §2, §5); a login
 that isn't the address of a coder in the coder set gets 403
 `email_not_allowed`.
 
-A crowd's coder id (`coderParam`) that is new makes a coder of the study;
-one that is an expert coder of the study gets 409 `coder_is_expert`.
+A crowd's session is of the coder with the link's participant id
+(`participantParam`, ignoring case), made the first time; without one, of a
+new coder. Either way the coder has a random id (`$session.coder`).
 
-A coder id that already has a session on another device gets 409
+A coder who already has a session on another device gets 409
 `coder_has_session` (`{ error, code, canLogIn }`): `canLogIn` says whether
 logging in is offered here, as in [getSession](#getsession) (the server has
 a login, and the study's coders may sign in).
@@ -171,7 +172,7 @@ never the study's name, which is private), when it
 started and was last active, how it ended (`ended`: `complete`,
 `screenout`, `quit`; null while it goes on) and the units answered. 404
 `link_not_found` without a session; never starts one. The device's key includes the
-crowd's coder id from the URL, so `x-url-params` with it finds the session of a link
+crowd's participant id from the URL, so `x-url-params` with it finds the session of a link
 that carries one. The server can't list a device's studies (its keys are
 per study, §4 of coder-identity.md): the browser remembers which it
 opened (`client/src/lib/session/studies.ts`) and asks each.
