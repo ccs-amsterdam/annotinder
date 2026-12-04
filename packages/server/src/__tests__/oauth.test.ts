@@ -283,7 +283,7 @@ describe("the token endpoint", () => {
     ]);
     expect(new Date(keys[0]!.expiresAt).getTime()).toBeGreaterThan(Date.now() + 29 * 24 * 60 * 60 * 1000);
     expect(await query(db, "SELECT event, details->>'via' AS via FROM security_log")).toEqual([
-      { event: "api_key_created", via: "oauth" },
+      { event: "api_key_created", via: "web" },
     ]);
   });
 

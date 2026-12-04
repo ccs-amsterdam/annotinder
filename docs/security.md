@@ -377,7 +377,7 @@ client address of the request that did it (`address`, §7):
 | `identity_linked` | a login was linked to the account | the provider |
 | `session_ended_at_provider` | the session check ended a session the provider had ended (the address: of the request that found it) | the provider |
 | `session_ended_by_user` | the user ended other sessions on the sessions page | the session's id, or how many others ended |
-| `api_key_created`, `api_key_revoked` | | the key's id and label; made: its scopes, studies and expiry, for a key made through OAuth `via: "oauth"`, its audience and its client id (the address: the AI application's, which got the key) |
+| `api_key_created`, `api_key_revoked` | | the key's id and label; made: its scopes, studies and expiry, for a key made through OAuth its audience and `client` (its client id; the address is the application's, which got the key) with `via: "web"` (allowed on the consent page) |
 | `api_key_changed` | a key's scopes or studies were changed | the key's id and label, its scopes and studies, and what they were before |
 | `key_scopes_changed` | a study's ADMIN changed the scopes API keys may use there | the study, the scopes, and what they were before |
 | `ai_access_allowed`, `ai_access_withdrawn` | a study's ADMIN turned a setting of its AI policy on or off | the study and the setting (`design`, `deploy`, `results`, `units`); on, for deploying and data: the statement they confirmed |

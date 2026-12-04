@@ -547,7 +547,7 @@ async function token(server: Server, c: Context<Env>) {
     server.db,
     userId,
     "api_key_created",
-    { ...made, expiresAt: key.expiresAt, audience: key.audience, via: "oauth", client: tokenRequest.clientId },
+    { ...made, expiresAt: key.expiresAt, audience: key.audience, via: "web", client: tokenRequest.clientId },
     address,
   );
   c.header("cache-control", "no-store");
