@@ -85,7 +85,7 @@ describe("the consent page", () => {
     const boxes = (await screen.findAllByRole("checkbox")).slice(0, 5) as HTMLInputElement[];
     expect(boxes.map((b) => b.checked)).toEqual([true, false, true, true, true]);
     expect(
-      screen.getByText("What this client can do in a study is also limited by that study's AI settings."),
+      screen.getByText("What the assistant can do in a study is also limited by that study's AI settings."),
     ).toBeTruthy();
     fireEvent.click(boxes[1]!);
     fireEvent.click(screen.getByText("Allow"));

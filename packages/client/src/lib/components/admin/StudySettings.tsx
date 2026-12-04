@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { designItems, redirectSettings, type StudyResponse } from "@annotinder/contracts";
-import { ResearcherApiError, type ResearcherApi } from "../../api/httpResearcherApi";
+import { ResearcherApiError, errorText, type ResearcherApi } from "../../api/httpResearcherApi";
 import {
   useDesignVersionQuery,
   useDesignVersionsQuery,
@@ -199,8 +199,7 @@ function StudyExport({ client }: { client: ResearcherApi }) {
       downloadFile(bytes, file);
     } catch (e) {
       // A step-up login was offered (the client asks); other errors show
-      if (!(e instanceof ResearcherApiError && e.code === "step_up_required"))
-        setError(e instanceof ResearcherApiError ? e.reason : e instanceof Error ? e.message : String(e));
+      if (!(e instanceof ResearcherApiError && e.code === "step_up_required")) setError(errorText(e));
     } finally {
       setBusy(false);
     }

@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Limits } from "@annotinder/contracts";
 import type { ServerApi } from "../../../api/serverApi";
-import { ResearcherApiError } from "../../../api/httpResearcherApi";
 
 // Shared by the server admin's pages (ServerAdmin.tsx).
 
@@ -19,8 +18,6 @@ export const LIMITS: { key: CountLimit; label: string }[] = [
   { key: "answersPerStudy", label: "Answers per study" },
 ];
 
-export const errorText = (e: unknown) =>
-  e instanceof ResearcherApiError ? e.reason : e instanceof Error ? e.message : String(e);
 /** Crowd sign-in (`Limits.crowdSignIn`), as the forms call it. */
 export const CROWD_SIGN_IN = "Crowd coders can sign in";
 export const CROWD_SIGN_IN_ABOUT =
