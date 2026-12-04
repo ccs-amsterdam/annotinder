@@ -1,3 +1,4 @@
+import { HelpButton } from "../../../help/HelpButton";
 import { useState } from "react";
 import {
   AI_CONSENT_STATEMENTS,
@@ -103,6 +104,7 @@ function AiPolicyCard({
     <section className="flex flex-col gap-2 text-xs">
       <h3 className="flex items-center gap-1.5 text-sm font-medium">
         AI assistants (MCP keys)
+        <HelpButton topic="ai-assistant#what-it-may-do-in-a-study" label="Help: AI assistants" />
         <InfoTip label="About AI in this study">
           <p>
             What AI assistants connected by your team may do here, whatever their keys allow. What they read goes to

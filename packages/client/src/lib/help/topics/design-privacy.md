@@ -96,6 +96,11 @@ another group's texts. Which units a coder gets is decided on the server.
 Everyone with access to the study sees its units, design, coders and
 answers. Previews are not stored.
 
+An AI assistant connected by someone on the team sees only what the
+study's AI policy allows, and sends what it reads to its AI provider (see
+[Working with an AI assistant](ai-assistant.md#what-goes-to-the-ai-provider)).
+It never sees coders' names, email addresses or participant ids.
+
 ## Removing data
 
 - **Delete Study** (**Settings**) deletes everything: design versions,
