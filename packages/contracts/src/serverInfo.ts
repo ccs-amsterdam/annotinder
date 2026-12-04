@@ -16,6 +16,12 @@ export const ServerInfoSchema = z.object({
   /** The server's privacy statement and terms of use (`ANNOTINDER_PRIVACY_URL`, `ANNOTINDER_TERMS_URL`): http(s) addresses. */
   privacyUrl: z.string().nullable(),
   termsUrl: z.string().nullable(),
+  /**
+   * Where to get this server's source code (`ANNOTINDER_SOURCE_URL`; default:
+   * AnnoTinder's repository). The licence (AGPL-3.0) asks a server running a
+   * changed version to offer its users that version's source.
+   */
+  sourceUrl: z.string(),
   version: ClientVersionSchema,
 });
 export type ServerInfo = z.infer<typeof ServerInfoSchema>;
@@ -24,3 +30,6 @@ export type ServerInfo = z.infer<typeof ServerInfoSchema>;
 export type ServerOperatorInfo = Omit<ServerInfo, "version">;
 
 export const SERVER_INFO_PATH = "/info";
+
+/** AnnoTinder's source code. */
+export const SOURCE_URL = "https://github.com/ccs-amsterdam/annotinder";

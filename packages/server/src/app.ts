@@ -2,7 +2,7 @@ import { Readable } from "node:stream";
 import { join } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono, type Context } from "hono";
-import { SERVER_INFO_PATH, type ServerInfo, type ServerOperatorInfo } from "@annotinder/contracts";
+import { SERVER_INFO_PATH, SOURCE_URL, type ServerInfo, type ServerOperatorInfo } from "@annotinder/contracts";
 import { compress } from "hono/compress";
 import { cors } from "hono/cors";
 import type { Env, Server } from "./context.js";
@@ -258,6 +258,7 @@ const NOTHING_SET: ServerOperatorInfo = {
   contact: null,
   privacyUrl: null,
   termsUrl: null,
+  sourceUrl: SOURCE_URL,
 };
 
 /** The "About this server" page's content: what the operator set, and the version. No authentication. */

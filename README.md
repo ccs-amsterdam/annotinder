@@ -100,3 +100,12 @@ server to say: the software and these docs make no statement about it.
 - [docs/plans/](docs/plans/README.md): features not built yet.
 
 Help for researchers is in the app (`packages/client/src/lib/help/topics`).
+
+## Licence
+
+Copyright (c) 2026 Kasper Welbers and Wouter van Atteveldt.
+
+AnnoTinder is free software under the [GNU Affero General Public License,
+version 3](LICENSE) or later. A server that runs a changed version must offer
+its users that version's source code: set `ANNOTINDER_SOURCE_URL`, which the
+"About this server" page links to ([hosting](docs/hosting.md)).

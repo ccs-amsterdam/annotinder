@@ -133,7 +133,7 @@ matters: the first block takes the longest and blocks the rest.
   ([outline](../legal/data-processing-agreement-outline.md)), and the
   operator's own agreements with each supplier.
 - [ ] **The licence checked** with the university: copyright holder line,
-  open-source policy ([licence](../legal/README.md#the-licence-mit-and-what-to-check)).
+  open-source policy ([licence](../legal/README.md#the-licence-agpl-30-and-what-to-check)).
 - [ ] **Registration policy** for the public (C5), and the default limits.
 - [ ] **Retention**: how long unused accounts and studies stay, how far
   backups go back (C7). Put the numbers in the privacy statement.
@@ -318,9 +318,9 @@ researchers what it is.
 ["Dumps or continuous archiving?"](../hosting.md#dumps-or-continuous-archiving).
 
 **C11. Which licence?**
-MIT is in the repository and is the developers' recommendation. The
-university may own the copyright and have a say.
-→ [`../legal/README.md`](../legal/README.md#the-licence-mit-and-what-to-check).
+AGPL-3.0 (or later) is in the repository. The university may own the
+copyright and have a say.
+→ [`../legal/README.md`](../legal/README.md#the-licence-agpl-30-and-what-to-check).
 
 **C12. Sensitive data on the public server?**
 The simplest rule is "no: use your own institution's server for that".
@@ -353,7 +353,7 @@ cover some of them; those numbers are no longer used.
 | P-03 deleting a researcher account | **P-A2** | **Built** (`65d6387`, `4f7b3f3`). `GET /me/deletion` and `DELETE /me` with `{ confirm: <email> }` and a fresh login; **Delete account** in the account menu. An admin deletes a registered user the same way (`DELETE /admin/users/:id`; the admin log keeps the address and the studies that went). Studies only the user has a role in go with the account; it is refused (409) while they own a study others have a role in, are a study's only ADMIN, or are the server's only admin: `../accounts.md` §5 |
 | P-04 typing the name to delete a study | **P-A1** | **Built** (`65d6387`, `4f7b3f3`). `DELETE /study/:studyId` needs the study's ADMIN, a fresh second factor and `{ confirm: <the study's name> }`; one dialog, from the studies page and from a study's settings, says what goes and asks to type the name. It does not say how many coders and answers go |
 | Web basics (robots.txt, page metadata) | **P-A4** | Done: `packages/client/public/robots.txt` (the welcome page may be visited; `/code`, `/research` and `/api/` not) and, in `packages/client/index.html`, a description, theme colours and neutral social tags. No web app manifest: AnnoTinder is not installed as an app. Open in P-A4: the privacy officer's confirmation that no cookie banner is needed (C13) |
-| The hosting guide, the legal drafts, this file | **P-A5** | Done as drafts: `../hosting.md`, `../legal/`, `LICENSE` (MIT). The Redis question is answered in the introduction of [hosting](../hosting.md): Postgres only. Open: everything marked untested in the guide, and the owner's and the university's review of the legal texts |
+| The hosting guide, the legal drafts, this file | **P-A5** | Done as drafts: `../hosting.md`, `../legal/`, `LICENSE` (AGPL-3.0). The Redis question is answered in the introduction of [hosting](../hosting.md): Postgres only. Open: everything marked untested in the guide, and the owner's and the university's review of the legal texts |
 | P-14 licence metadata | **B7-06** | `LICENSE` exists. Open: `"license": "MIT"` in the `package.json` files (none has it), `SECURITY.md`, a line on contributions in the README, a check of the dependencies' licences |
 | Backups off the machine, restore drill, monitoring, Cloudflare limits in the guide | **B7-07** | Written in `../hosting.md`. Open: the restore drill itself (B7-09), and hourly dumps in `scripts/db-backup.sh` (now a crontab line in the guide; see P-09) |
 

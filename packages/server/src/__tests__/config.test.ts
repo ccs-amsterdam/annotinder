@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { describeConfig, readConfig, type Environment } from "../config.js";
+import { SOURCE_URL } from "@annotinder/contracts";
 
 /** A server with a login provider, as docs/hosting.md sets one up. */
 const LOGIN: Environment = {
@@ -65,7 +66,14 @@ describe("the server's settings", () => {
   });
 
   it("read what the operator says about the server: nothing by default, links only as web addresses", () => {
-    const nothing = { operator: null, hosting: null, contact: null, privacyUrl: null, termsUrl: null };
+    const nothing = {
+      operator: null,
+      hosting: null,
+      contact: null,
+      privacyUrl: null,
+      termsUrl: null,
+      sourceUrl: SOURCE_URL,
+    };
     expect(readConfig({}).info).toEqual(nothing);
     expect(readConfig({ ANNOTINDER_OPERATOR: " ", ANNOTINDER_PRIVACY_URL: "" }).info).toEqual(nothing);
     const info = readConfig({
@@ -74,6 +82,7 @@ describe("the server's settings", () => {
       ANNOTINDER_CONTACT: "annotinder@example.org",
       ANNOTINDER_PRIVACY_URL: "https://example.org/privacy",
       ANNOTINDER_TERMS_URL: "https://example.org/terms",
+      ANNOTINDER_SOURCE_URL: "https://example.org/our-annotinder",
     }).info;
     expect(info).toEqual({
       operator: "The Example Lab, Example University",
@@ -81,6 +90,7 @@ describe("the server's settings", () => {
       contact: "annotinder@example.org",
       privacyUrl: "https://example.org/privacy",
       termsUrl: "https://example.org/terms",
+      sourceUrl: "https://example.org/our-annotinder",
     });
     expect(() => readConfig({ ANNOTINDER_PRIVACY_URL: "javascript:alert(1)" })).toThrow(
       'ANNOTINDER_PRIVACY_URL must be a web address, not "javascript:alert(1)"',

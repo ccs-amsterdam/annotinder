@@ -859,6 +859,7 @@ those for `compose.yml`.
 | `ANNOTINDER_HOSTING` | Where the server is hosted, in your own words, for every part: the VM, the database, the backups and a proxy in front |
 | `ANNOTINDER_CONTACT` | How to reach whoever runs the server: an email address (shown as a link) or other text |
 | `ANNOTINDER_PRIVACY_URL`, `ANNOTINDER_TERMS_URL` | The web addresses (`https://...`) of this server's privacy statement and terms of use. Anything else: the server doesn't start |
+| `ANNOTINDER_SOURCE_URL` | Where the source code this server runs is (the About page links to it). Default: AnnoTinder's repository. A server running a changed version sets it to that version's source: the licence (AGPL-3.0) asks for that |
 | `ANNOTINDER_COMMIT` | The commit recorded with each deployment and shown on the "About this server" page; a build argument of the image (the published image has it) |
 | `POSTGRES_PASSWORD` | Compose only: the database password |
 | `PORT` | Default 8787 |

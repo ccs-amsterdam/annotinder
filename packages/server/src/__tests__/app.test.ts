@@ -10,6 +10,7 @@ import {
   splitDesignItems,
   type DesignItem,
   type VariableValue,
+  SOURCE_URL,
 } from "@annotinder/contracts";
 import { CLIENT_VERSION } from "../version.js";
 
@@ -931,6 +932,7 @@ describe("the server's information page", () => {
       contact: "annotinder@example.org",
       privacyUrl: "https://example.org/privacy",
       termsUrl: null,
+      sourceUrl: "https://example.org/our-annotinder",
     };
     const res = await createApp(db, { info }).request("/api/info");
     expect(res.status).toBe(200);
@@ -944,6 +946,7 @@ describe("the server's information page", () => {
       contact: null,
       privacyUrl: null,
       termsUrl: null,
+      sourceUrl: SOURCE_URL,
       version: CLIENT_VERSION,
     });
   });

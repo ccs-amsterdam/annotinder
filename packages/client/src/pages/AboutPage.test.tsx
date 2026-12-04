@@ -9,6 +9,7 @@ const NOTHING_SET: ServerInfo = {
   contact: null,
   privacyUrl: null,
   termsUrl: null,
+  sourceUrl: "https://github.com/ccs-amsterdam/annotinder",
   version: { release: "0.9.0", commit: "abc1234" },
 };
 
@@ -37,6 +38,7 @@ describe("About this server", () => {
       "Privacy statement: https://example.org/privacy",
       "Terms of use: https://example.org/terms",
       "Version: AnnoTinder 0.9.0 (commit abc1234)",
+      "Source code: https://github.com/ccs-amsterdam/annotinder (AGPL-3.0)",
     ]);
     const html = renderToStaticMarkup(<ServerInfoList info={info} />);
     expect(html).toContain('href="mailto:annotinder@example.org"');
@@ -52,6 +54,7 @@ describe("About this server", () => {
       "Privacy statement: Not stated",
       "Terms of use: Not stated",
       "Version: AnnoTinder 0.9.0 (commit abc1234)",
+      "Source code: https://github.com/ccs-amsterdam/annotinder (AGPL-3.0)",
     ]);
   });
 

@@ -6,6 +6,10 @@ under one version.
 
 ## Unreleased
 
+**Licence: AGPL-3.0 (or later), was MIT.** A server running a changed version
+must offer its users that version's source: `ANNOTINDER_SOURCE_URL`, linked
+from the About page (default: AnnoTinder's repository).
+
 ### Before updating a 0.9.0 server
 
 1. **Take a database dump and keep it** (`docs/hosting.md`, "Backups"). The

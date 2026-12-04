@@ -1,4 +1,4 @@
-import type { ServerOperatorInfo } from "@annotinder/contracts";
+import { SOURCE_URL, type ServerOperatorInfo } from "@annotinder/contracts";
 import type { AppOptions } from "./app.js";
 import { parseMfaClaim, type OidcOptions } from "./oidc.js";
 import { TRUST_PROXY, TRUST_PROXY_SOURCE, type TrustProxy } from "./shared/clientAddress.js";
@@ -48,7 +48,8 @@ import { DEFAULT_SESSION_CHECK } from "./shared/sessionTokens.js";
 // The "About this server" page (all optional): ANNOTINDER_OPERATOR (who runs
 // the server), ANNOTINDER_HOSTING (where it is hosted), ANNOTINDER_CONTACT
 // (an email address or other text), ANNOTINDER_PRIVACY_URL and
-// ANNOTINDER_TERMS_URL (web addresses).
+// ANNOTINDER_TERMS_URL (web addresses), ANNOTINDER_SOURCE_URL (where to get the
+// source code this server runs; default AnnoTinder's repository).
 
 /** Environment variables, as `process.env` has them. */
 export type Environment = Record<string, string | undefined>;
@@ -299,6 +300,7 @@ function readInfo(env: Environment): ServerOperatorInfo {
     contact: text("ANNOTINDER_CONTACT"),
     privacyUrl: url("ANNOTINDER_PRIVACY_URL"),
     termsUrl: url("ANNOTINDER_TERMS_URL"),
+    sourceUrl: url("ANNOTINDER_SOURCE_URL") ?? SOURCE_URL,
   };
 }
 
