@@ -277,7 +277,7 @@ describe("the consent page", () => {
     const asked = { ...REQUEST, audience: "api", scopes: ["studies:read", "results:read"] } as OAuthRequestInfo;
     await renderConfirmed(clientFor(asked));
     expect(await screen.findByText("Connect an application")).toBeTruthy();
-    expect(screen.getByText(/wants to work in your studies, with an API key/)).toBeTruthy();
+    expect(screen.getByText(/asks for an API key to work in your studies/)).toBeTruthy();
     expect(screen.queryByText(/AI settings/)).toBeNull();
     expect(screen.queryByText(/AI provider/)).toBeNull();
     expect(screen.queryByText(/Coders' personal data/)).toBeNull();

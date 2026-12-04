@@ -103,8 +103,8 @@ function ConsentHeader({ info }: { info: OAuthRequestInfo | null }) {
         <h1 className="font-heading text-xl font-bold">{mcp ? "Connect an AI assistant" : "Connect an application"}</h1>
         {info && (
           <p className="text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">{info.client.name}</span> wants to work in your studies, with{" "}
-            {mcp ? "an MCP key (for AI assistants)" : "an API key (for scripts and packages, like R)"}.
+            <span className="font-medium text-foreground">{info.client.name}</span> asks for{" "}
+            {mcp ? "an MCP key" : "an API key"} to work in your studies.
           </p>
         )}
       </div>
