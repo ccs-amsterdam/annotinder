@@ -1,9 +1,92 @@
 {
-  "id": "1173739f-d955-4d0b-9215-fe7aebf714a7",
+  "id": "5e738f59-8eed-44b1-a902-41fa680c97c5",
   "prevId": "5229d76f-2387-4b5c-af34-023149f91145",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
+    "public.api_key_usage": {
+      "name": "api_key_usage",
+      "schema": "",
+      "columns": {
+        "key_id": {
+          "name": "key_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requests": {
+          "name": "requests",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "writes": {
+          "name": "writes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "last_address": {
+          "name": "last_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "api_key_usage_day": {
+          "name": "api_key_usage_day",
+          "columns": [
+            {
+              "expression": "day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "api_key_usage_key_id_api_keys_id_fk": {
+          "name": "api_key_usage_key_id_api_keys_id_fk",
+          "tableFrom": "api_key_usage",
+          "tableTo": "api_keys",
+          "columnsFrom": [
+            "key_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "api_key_usage_pkey": {
+          "name": "api_key_usage_pkey",
+          "columns": [
+            "key_id",
+            "day"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.api_keys": {
       "name": "api_keys",
       "schema": "",
@@ -48,6 +131,38 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "scopes": {
+          "name": "scopes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "ARRAY['studies:read', 'studies:write', 'studies:deploy', 'results:read']::text[]"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "audience": {
+          "name": "audience",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'api'"
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "study_ids": {
+          "name": "study_ids",
+          "type": "integer[]",
+          "primaryKey": false,
+          "notNull": false
         },
         "created": {
           "name": "created",
@@ -99,6 +214,19 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "api_keys_client_id_oauth_clients_client_id_fk": {
+          "name": "api_keys_client_id_oauth_clients_client_id_fk",
+          "tableFrom": "api_keys",
+          "tableTo": "oauth_clients",
+          "columnsFrom": [
+            "client_id"
+          ],
+          "columnsTo": [
+            "client_id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -112,7 +240,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "api_keys_audience_check": {
+          "name": "api_keys_audience_check",
+          "value": "\"api_keys\".\"audience\" IN ('api', 'mcp')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.domain_plans": {
@@ -232,6 +365,218 @@
         }
       },
       "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.oauth_clients": {
+      "name": "oauth_clients",
+      "schema": "",
+      "columns": {
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "uri": {
+          "name": "uri",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "redirect_uris": {
+          "name": "redirect_uris",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created": {
+          "name": "created",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "fetched_at": {
+          "name": "fetched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "oauth_clients_kind": {
+          "name": "oauth_clients_kind",
+          "value": "\"oauth_clients\".\"kind\" IN ('metadata', 'registered')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.oauth_requests": {
+      "name": "oauth_requests",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "redirect_uri": {
+          "name": "redirect_uri",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code_challenge": {
+          "name": "code_challenge",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scopes": {
+          "name": "scopes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "study_ids": {
+          "name": "study_ids",
+          "type": "integer[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resource": {
+          "name": "resource",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires": {
+          "name": "expires",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lifetime_days": {
+          "name": "lifetime_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "code_hash": {
+          "name": "code_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "code_expires": {
+          "name": "code_expires",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "used_at": {
+          "name": "used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "api_key_id": {
+          "name": "api_key_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "oauth_requests_client_id_oauth_clients_client_id_fk": {
+          "name": "oauth_requests_client_id_oauth_clients_client_id_fk",
+          "tableFrom": "oauth_requests",
+          "tableTo": "oauth_clients",
+          "columnsFrom": [
+            "client_id"
+          ],
+          "columnsTo": [
+            "client_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "oauth_requests_user_id_users_id_fk": {
+          "name": "oauth_requests_user_id_users_id_fk",
+          "tableFrom": "oauth_requests",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "oauth_requests_api_key_id_api_keys_id_fk": {
+          "name": "oauth_requests_api_key_id_api_keys_id_fk",
+          "tableFrom": "oauth_requests",
+          "tableTo": "api_keys",
+          "columnsFrom": [
+            "api_key_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "oauth_requests_code_hash_key": {
+          "name": "oauth_requests_code_hash_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "code_hash"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -448,76 +793,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "roles_user_server": {
-          "name": "roles_user_server",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"roles\".\"study_id\" IS NULL AND \"roles\".\"user_id\" IS NOT NULL AND \"roles\".\"email_domain\" IS NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "roles_user_study": {
-          "name": "roles_user_study",
-          "columns": [
-            {
-              "expression": "study_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"roles\".\"study_id\" IS NOT NULL AND \"roles\".\"user_id\" IS NOT NULL AND \"roles\".\"email_domain\" IS NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "roles_domain_server": {
-          "name": "roles_domain_server",
-          "columns": [
-            {
-              "expression": "email_domain",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"roles\".\"study_id\" IS NULL AND \"roles\".\"user_id\" IS NULL AND \"roles\".\"email_domain\" IS NOT NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "roles_everyone_server": {
-          "name": "roles_everyone_server",
-          "columns": [
-            {
-              "expression": "role",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"roles\".\"study_id\" IS NULL AND \"roles\".\"user_id\" IS NULL AND \"roles\".\"email_domain\" IS NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -549,9 +824,23 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "roles_one_per_target": {
+          "name": "roles_one_per_target",
+          "nullsNotDistinct": true,
+          "columns": [
+            "study_id",
+            "user_id",
+            "email_domain"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
+        "roles_email_domain_lower_check": {
+          "name": "roles_email_domain_lower_check",
+          "value": "\"roles\".\"email_domain\" = lower(\"roles\".\"email_domain\")"
+        },
         "roles_role_fits_context": {
           "name": "roles_role_fits_context",
           "value": "(\"roles\".\"study_id\" IS NULL AND \"roles\".\"role\" IN ('researcher', 'admin')) OR (\"roles\".\"study_id\" IS NOT NULL AND \"roles\".\"role\" IN ('READ', 'WRITE', 'ADMIN'))"
@@ -723,6 +1012,12 @@
         },
         "device": {
           "name": "device",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "address": {
+          "name": "address",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -971,6 +1266,24 @@
           "primaryKey": false,
           "notNull": true
         },
+        "deployed_by": {
+          "name": "deployed_by",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deployed_via": {
+          "name": "deployed_via",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "api_key_id": {
+          "name": "api_key_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created": {
           "name": "created",
           "type": "timestamp with time zone",
@@ -1006,6 +1319,32 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "deployment_versions_deployed_by_users_id_fk": {
+          "name": "deployment_versions_deployed_by_users_id_fk",
+          "tableFrom": "deployment_versions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "deployed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "deployment_versions_api_key_id_api_keys_id_fk": {
+          "name": "deployment_versions_api_key_id_api_keys_id_fk",
+          "tableFrom": "deployment_versions",
+          "tableTo": "api_keys",
+          "columnsFrom": [
+            "api_key_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1019,7 +1358,12 @@
       },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "deployment_versions_deployed_via_check": {
+          "name": "deployment_versions_deployed_via_check",
+          "value": "\"deployment_versions\".\"deployed_via\" IN ('session', 'key', 'mcp', 'dev')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.deployments": {
@@ -1157,7 +1501,7 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
-          "default": 1
+          "default": 2
         },
         "items": {
           "name": "items",
@@ -1474,6 +1818,20 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "key_scopes": {
+          "name": "key_scopes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "ARRAY['studies:read', 'studies:write', 'studies:deploy', 'units:read', 'results:read', 'coders:details']::text[]"
+        },
+        "ai_scopes": {
+          "name": "ai_scopes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "ARRAY['studies:read', 'studies:write']::text[]"
         }
       },
       "indexes": {},
@@ -1507,6 +1865,231 @@
         "studies_coder_kind_check": {
           "name": "studies_coder_kind_check",
           "value": "\"studies\".\"coder_kind\" IN ('expert', 'crowd')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.study_ai_consents": {
+      "name": "study_ai_consents",
+      "schema": "",
+      "columns": {
+        "study_id": {
+          "name": "study_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level": {
+          "name": "level",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "at": {
+          "name": "at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "study_ai_consents_study_id_studies_id_fk": {
+          "name": "study_ai_consents_study_id_studies_id_fk",
+          "tableFrom": "study_ai_consents",
+          "tableTo": "studies",
+          "columnsFrom": [
+            "study_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "study_ai_consents_user_id_users_id_fk": {
+          "name": "study_ai_consents_user_id_users_id_fk",
+          "tableFrom": "study_ai_consents",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "study_ai_consents_study_id_level_pk": {
+          "name": "study_ai_consents_study_id_level_pk",
+          "columns": [
+            "study_id",
+            "level"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "study_ai_consents_level_check": {
+          "name": "study_ai_consents_level_check",
+          "value": "\"study_ai_consents\".\"level\" IN ('deploy', 'units', 'results')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.study_changes": {
+      "name": "study_changes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "study_changes_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "study_id": {
+          "name": "study_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "at": {
+          "name": "at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "via": {
+          "name": "via",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "api_key_id": {
+          "name": "api_key_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "what": {
+          "name": "what",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "details": {
+          "name": "details",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        }
+      },
+      "indexes": {
+        "study_changes_study": {
+          "name": "study_changes_study",
+          "columns": [
+            {
+              "expression": "study_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "study_changes_study_id_studies_id_fk": {
+          "name": "study_changes_study_id_studies_id_fk",
+          "tableFrom": "study_changes",
+          "tableTo": "studies",
+          "columnsFrom": [
+            "study_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "study_changes_user_id_users_id_fk": {
+          "name": "study_changes_user_id_users_id_fk",
+          "tableFrom": "study_changes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "study_changes_api_key_id_api_keys_id_fk": {
+          "name": "study_changes_api_key_id_api_keys_id_fk",
+          "tableFrom": "study_changes",
+          "tableTo": "api_keys",
+          "columnsFrom": [
+            "api_key_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "study_changes_via_check": {
+          "name": "study_changes_via_check",
+          "value": "\"study_changes\".\"via\" IN ('web', 'key', 'mcp')"
         }
       },
       "isRLSEnabled": false
@@ -2627,7 +3210,7 @@
           "name": "coder",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "session": {
           "name": "session",
@@ -2788,23 +3371,6 @@
       "name": "coders",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "coders_id_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "cache": "1",
-            "cycle": false
-          }
-        },
         "study_id": {
           "name": "study_id",
           "type": "integer",
@@ -2823,8 +3389,32 @@
           "primaryKey": false,
           "notNull": true
         },
+        "pseudonym": {
+          "name": "pseudonym",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "email": {
           "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email_verified_at": {
+          "name": "email_verified_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "participant_id": {
+          "name": "participant_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -2838,8 +3428,8 @@
         }
       },
       "indexes": {
-        "coders_coder_lower": {
-          "name": "coders_coder_lower",
+        "coders_name_lower": {
+          "name": "coders_name_lower",
           "columns": [
             {
               "expression": "study_id",
@@ -2848,7 +3438,7 @@
               "nulls": "last"
             },
             {
-              "expression": "lower(\"coder\")",
+              "expression": "lower(\"name\")",
               "asc": true,
               "isExpression": true,
               "nulls": "last"
@@ -2879,6 +3469,75 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "coders_participant_id_lower": {
+          "name": "coders_participant_id_lower",
+          "columns": [
+            {
+              "expression": "study_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"participant_id\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "coders_pseudonym_lower": {
+          "name": "coders_pseudonym_lower",
+          "columns": [
+            {
+              "expression": "study_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"pseudonym\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "coders_created": {
+          "name": "coders_created",
+          "columns": [
+            {
+              "expression": "study_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "coder",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -2905,20 +3564,20 @@
           ]
         }
       },
-      "uniqueConstraints": {
-        "coders_id_key": {
-          "name": "coders_id_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
         "coders_kind_check": {
           "name": "coders_kind_check",
           "value": "\"coders\".\"kind\" IN ('expert', 'crowd')"
+        },
+        "coders_expert_check": {
+          "name": "coders_expert_check",
+          "value": "\"coders\".\"kind\" <> 'expert' OR (\"coders\".\"name\" IS NOT NULL AND \"coders\".\"participant_id\" IS NULL)"
+        },
+        "coders_crowd_check": {
+          "name": "coders_crowd_check",
+          "value": "\"coders\".\"kind\" <> 'crowd' OR (\"coders\".\"name\" IS NULL AND \"coders\".\"email\" IS NULL)"
         }
       },
       "isRLSEnabled": false
@@ -2958,6 +3617,18 @@
         },
         "coder": {
           "name": "coder",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "participant_id": {
+          "name": "participant_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "participant_id_hash": {
+          "name": "participant_id_hash",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -3178,8 +3849,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "coder": {
-          "name": "coder",
+        "participant_id": {
+          "name": "participant_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -3698,7 +4369,23 @@
           "default": "'{}'::jsonb"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "admin_log_at": {
+          "name": "admin_log_at",
+          "columns": [
+            {
+              "expression": "at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
@@ -3792,6 +4479,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::jsonb"
+        },
+        "address": {
+          "name": "address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -3804,6 +4497,21 @@
               "asc": true,
               "nulls": "last"
             },
+            {
+              "expression": "at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "security_log_at": {
+          "name": "security_log_at",
+          "columns": [
             {
               "expression": "at",
               "isExpression": false,

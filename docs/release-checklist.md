@@ -74,7 +74,7 @@ To do on the server (the guide's steps):
 ## 2. Decisions
 
 1. **Decided: the MCP endpoint** (0.10.0, `api/mcp.md`). Its tables came
-   with the Drizzle schema (migrations `0004_mcp_keys`, `0005_deployed_by`).
+   with the Drizzle schema (migration `0002_release_0_10`).
    An assistant gets an API key, not tokens: 30 or 90 days, chosen on the
    consent page, no refresh tokens. Rate limits as in `security.md` §3
    (client registration 10 per minute, the other OAuth endpoints and

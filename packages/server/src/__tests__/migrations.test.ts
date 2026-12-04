@@ -11,6 +11,16 @@ async function migrate(db: PGlite, tag: string): Promise<void> {
   for (const statement of text.split("--> statement-breakpoint")) if (statement.trim()) await db.exec(statement);
 }
 
+/** A database as 0.9.0 left it (its migrations `0000` and `0001`). */
+async function at090(): Promise<PGlite> {
+  const db = await PGlite.create();
+  for (const tag of ["0000_init", "0001_seed"]) await migrate(db, tag);
+  return db;
+}
+
+/** The migration from 0.9.0 to 0.10.0. */
+const TO_0_10 = "0002_release_0_10";
+
 describe("migrations", () => {
   it("apply to an empty database, once, with the seed rows", async () => {
     const db = await openPglite();
@@ -125,9 +135,8 @@ describe("migrations", () => {
     await db.close();
   }, 30_000);
 
-  it("0003 gives coders random ids, pseudonyms, names and participant ids; designs get participantParam", async () => {
-    const db = await PGlite.create();
-    for (const tag of ["0000_init", "0001_seed", "0002_session_login_details"]) await migrate(db, tag);
+  it("0.10 gives 0.9.0's coders random ids, pseudonyms, names and participant ids; designs get participantParam", async () => {
+    const db = await at090();
     const session = {
       invite: { mode: "crowd", coderParam: { param: "PID" } },
       end: { redirectUrl: "https://p.example/?id=$session.coder" },
@@ -146,7 +155,7 @@ describe("migrations", () => {
       INSERT INTO coder_sessions (study_id, link_id, coder, session) VALUES (1, 1, 'Anna', '{"coder": "Anna"}'),
         (2, 2, 'P1', '{"coder": "P1"}'), (2, 2, NULL, '{}'), (2, 2, NULL, '{"source": "mail"}');
     `);
-    await migrate(db, "0003_coder_ids");
+    await migrate(db, TO_0_10);
     const coders = (
       await db.query<Record<string, string | null>>(
         "SELECT study_id, coder, kind, name, email, participant_id, pseudonym FROM coders ORDER BY study_id, coder IN ('Anna', 'bob', 'P1') DESC, coder",
@@ -196,9 +205,8 @@ describe("migrations", () => {
     await db.close();
   }, 30_000);
 
-  it("0003 renames URL parameters now built in, logs crowds' deleted participant ids, and marks designs format 2", async () => {
-    const db = await PGlite.create();
-    for (const tag of ["0000_init", "0001_seed", "0002_session_login_details"]) await migrate(db, tag);
+  it("0.10 renames URL parameters now built in, logs crowds' deleted participant ids, and marks designs format 2", async () => {
+    const db = await at090();
     const session = {
       invite: { mode: "crowd" },
       urlParams: [{ name: "email" }, { name: "pseudonym", param: "nick" }, { name: "channel" }],
@@ -220,7 +228,7 @@ describe("migrations", () => {
       INSERT INTO session_deletions (study_id, session_id, coder, answers) VALUES
         (1, 10, 'P-7', 1), (1, 11, 'sha256:abc', 1), (1, 12, NULL, 1), (2, 13, 'anna', 1);
     `);
-    await migrate(db, "0003_coder_ids");
+    await migrate(db, TO_0_10);
     const [design] = (
       await db.query<{ items: unknown; session: unknown; format_version: number }>(
         "SELECT items, session, format_version FROM design_versions WHERE study_id = 1",
@@ -261,11 +269,8 @@ describe("migrations", () => {
     await db.close();
   }, 30_000);
 
-  it("0006 marks expert coders' addresses confirmed where they signed in with them and the study requires it", async () => {
-    const db = await PGlite.create();
-    for (const tag of ["0000_init", "0001_seed", "0002_session_login_details", "0003_coder_ids"])
-      await migrate(db, tag);
-    for (const tag of ["0004_mcp_keys", "0005_deployed_by"]) await migrate(db, tag);
+  it("0.10 marks expert coders' addresses confirmed where they signed in with them and the study requires it", async () => {
+    const db = await at090();
     const login = '{"invite": {"mode": "coders", "link": "login"}}';
     const perCoder = '{"invite": {"mode": "coders", "link": "per_coder"}}';
     await db.exec(`
@@ -273,23 +278,22 @@ describe("migrations", () => {
       INSERT INTO design_versions (study_id, items, session) VALUES (1, '[]', '${login}'), (2, '[]', '${perCoder}');
       INSERT INTO deployments (study_id, design_version_id, version, updated) VALUES (1, 1, 1, now()), (2, 2, 1, now());
       INSERT INTO links (study_id, label, secret) VALUES (1, 'l', 'x'), (2, 'l', 'y');
-      INSERT INTO coders (study_id, coder, kind, name, email, pseudonym) VALUES
-        (1, 'anna0001', 'expert', 'Anna', 'anna@uni.nl', 'p1'), (1, 'bob00001', 'expert', 'Bob', 'bob@uni.nl', 'p2'),
-        (2, 'cleo0001', 'expert', 'Cleo', 'cleo@uni.nl', 'p3');
+      INSERT INTO coders (study_id, coder, kind, email) VALUES
+        (1, 'Anna', 'expert', 'anna@uni.nl'), (1, 'Bob', 'expert', 'bob@uni.nl'), (2, 'Cleo', 'expert', 'cleo@uni.nl');
       INSERT INTO coder_sessions (study_id, link_id, coder, email, created) VALUES
-        (1, 1, 'anna0001', 'Anna@Uni.nl', '2026-10-02'), (1, 1, 'anna0001', 'anna@uni.nl', '2026-10-01'),
-        (1, 1, 'bob00001', 'other@uni.nl', '2026-10-01'), (2, 2, 'cleo0001', 'cleo@uni.nl', '2026-10-01');
+        (1, 1, 'Anna', 'Anna@Uni.nl', '2026-10-02'), (1, 1, 'Anna', 'anna@uni.nl', '2026-10-01'),
+        (1, 1, 'Bob', 'other@uni.nl', '2026-10-01'), (2, 2, 'Cleo', 'cleo@uni.nl', '2026-10-01');
     `);
-    await migrate(db, "0006_coder_email_verified");
+    await migrate(db, TO_0_10);
     const confirmed = (
       await db.query<{ coder: string; at: Date | null }>(
         "SELECT coder, email_verified_at AS at FROM coders ORDER BY coder",
       )
     ).rows;
     expect(confirmed.map((c) => [c.coder, c.at && c.at.toISOString().slice(0, 10)])).toEqual([
-      ["anna0001", "2026-10-01"],
-      ["bob00001", null],
-      ["cleo0001", null],
+      ["Anna", "2026-10-01"],
+      ["Bob", null],
+      ["Cleo", null],
     ]);
     await db.close();
   }, 30_000);
@@ -322,18 +326,8 @@ describe("migrations", () => {
     await db.close();
   }, 30_000);
 
-  it("0009 lowercases roles' domains and keeps the oldest of a target's roles", async () => {
-    const db = await PGlite.create();
-    for (const tag of ["0000_init", "0001_seed", "0002_session_login_details", "0003_coder_ids"])
-      await migrate(db, tag);
-    for (const tag of [
-      "0004_mcp_keys",
-      "0005_deployed_by",
-      "0006_coder_email_verified",
-      "0007_key_limits",
-      "0008_logging",
-    ])
-      await migrate(db, tag);
+  it("0.10 lowercases roles' domains and keeps the oldest of a target's roles", async () => {
+    const db = await at090();
     await db.exec(`
       INSERT INTO studies (name, public_id) VALUES ('s', 'abcdefghijkl');
       INSERT INTO users (email) VALUES ('anna@uni.nl');
@@ -342,7 +336,7 @@ describe("migrations", () => {
         (1, NULL, NULL, 'WRITE', '2026-10-02'), (1, NULL, NULL, 'READ', '2026-10-01'), (1, NULL, NULL, 'READ', '2026-10-03'),
         (1, 1, NULL, 'ADMIN', '2026-10-05'), (NULL, NULL, 'uni.nl', 'researcher', '2026-10-05');
     `);
-    await migrate(db, "0009_roles_one_rule");
+    await migrate(db, TO_0_10);
     const rows = (
       await db.query<{ target: string; role: string }>(
         "SELECT concat_ws(' ', study_id, user_id, email_domain) AS target, role FROM roles ORDER BY id",
@@ -357,49 +351,32 @@ describe("migrations", () => {
     await db.close();
   }, 30_000);
 
-  it("0010 gives OAuth keys the MCP audience, units:read with results:read, and studies their AI policy", async () => {
-    const db = await PGlite.create();
-    const tags = ["0000_init", "0001_seed", "0002_session_login_details", "0003_coder_ids", "0004_mcp_keys"];
-    for (const tag of [
-      ...tags,
-      "0005_deployed_by",
-      "0006_coder_email_verified",
-      "0007_key_limits",
-      "0008_logging",
-      "0009_roles_one_rule",
-    ])
-      await migrate(db, tag);
+  it("0.10 gives 0.9.0's keys the API audience and their scopes, and studies their key scopes and AI policy", async () => {
+    const db = await at090();
     await db.exec(`
       INSERT INTO users (email) VALUES ('jane@uni.nl');
-      INSERT INTO oauth_clients (client_id, kind, name, redirect_uris) VALUES ('c1', 'registered', 'Claude', '[]');
-      INSERT INTO api_keys (user_id, label, key_hash, prefix, scopes, client_id) VALUES
-        (1, 'R', 'h1', 'p', ARRAY['studies:read', 'results:read'], NULL),
-        (1, 'Claude', 'h2', 'p', ARRAY['studies:read', 'studies:write'], 'c1');
-      INSERT INTO studies (name, public_id, key_scopes, ai_results_consent_at, ai_results_consent_by) VALUES
-        ('consented', 'aaaaaaaaaaaa', DEFAULT, '2026-11-01', 1),
-        ('plain', 'bbbbbbbbbbbb', DEFAULT, NULL, NULL),
-        ('read only', 'cccccccccccc', ARRAY['studies:read', 'results:read'], '2026-11-01', 1);
+      INSERT INTO api_keys (user_id, label, key_hash, prefix) VALUES (1, 'R', 'h1', 'p');
+      INSERT INTO studies (name, public_id) VALUES ('s', 'aaaaaaaaaaaa');
     `);
-    await migrate(db, "0010_key_audience");
-    const keys = (await db.query("SELECT label, audience, scopes FROM api_keys ORDER BY id")).rows;
-    expect(keys).toEqual([
-      { label: "R", audience: "api", scopes: ["studies:read", "results:read", "units:read"] },
-      { label: "Claude", audience: "mcp", scopes: ["studies:read", "studies:write", "studies:create"] },
+    await migrate(db, TO_0_10);
+    // A key could do all there was: so it still can, with unit texts (results:read covered them) and making studies
+    // (studies:write covered it); no key came through OAuth
+    expect((await db.query("SELECT label, audience, scopes, study_ids FROM api_keys")).rows).toEqual([
+      {
+        label: "R",
+        audience: "api",
+        scopes: ["studies:read", "studies:write", "studies:deploy", "results:read", "units:read", "studies:create"],
+        study_ids: null,
+      },
     ]);
-    const studies = (
-      await db.query<{ name: string; ai_scopes: string[] }>("SELECT name, ai_scopes FROM studies ORDER BY id")
-    ).rows;
-    // Deploying by AI isn't carried over: it needs its own statement now
-    expect(studies.map((s) => [s.name, s.ai_scopes])).toEqual([
-      ["consented", ["studies:read", "studies:write", "units:read", "results:read"]],
-      ["plain", ["studies:read", "studies:write"]],
-      ["read only", []],
+    // A study let keys do all; its AI policy is designing and managing, without consents (there were none)
+    expect((await db.query("SELECT key_scopes, ai_scopes FROM studies")).rows).toEqual([
+      {
+        key_scopes: ["studies:read", "studies:write", "studies:deploy", "results:read", "coders:details", "units:read"],
+        ai_scopes: ["studies:read", "studies:write"],
+      },
     ]);
-    const consents = (await db.query("SELECT study_id, level, user_id FROM study_ai_consents ORDER BY level")).rows;
-    expect(consents).toEqual([
-      { study_id: 1, level: "results", user_id: 1 },
-      { study_id: 1, level: "units", user_id: 1 },
-    ]);
+    expect((await db.query("SELECT * FROM study_ai_consents")).rows).toEqual([]);
     await db.close();
   }, 30_000);
 });

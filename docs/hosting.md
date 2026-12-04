@@ -329,11 +329,11 @@ container is replaced: update at a quiet hour.
 - **From 0.9.0 to 0.10.0**: do the steps under "Before updating a 0.9.0
   server" in `CHANGELOG.md` first: a dump you keep (going back needs it),
   and changes to the client at the login provider. The update converts
-  every study's coders and designs (migrations `0002` to `0006`). Coders of
-  studies from before the update keep their ids, which are their names,
-  email addresses or participant ids: such ids are personal data and show
-  wherever coder ids show ([coder-identity](coder-identity.md) §2); new
-  coders get random ids. Logins now end after 30 minutes without activity
+  every study's coders and designs (migration `0002_release_0_10`).
+  Coders of studies from before the update keep their ids, which are
+  their names, email addresses or participant ids: such ids are personal
+  data and show wherever coder ids show ([coder-identity](coder-identity.md)
+  §2); new coders get random ids. Logins now end after 30 minutes without activity
   and 24 hours after the login: researchers log in again more often.
 - **A server installed before 0.9.0 can't be updated.** Until 0.9.0 the
   first migration was regenerated in place when the schema changed, and the

@@ -5,7 +5,7 @@ import { CODER_ID_ALPHABET, CODER_ID_LENGTH } from "@annotinder/contracts";
 // short words, an adjective, a colour and an animal, e.g. "fast blue
 // heron": common, neutral words (none that read as a judgement of the
 // person). The migration that gave existing coders pseudonyms
-// (0003_coder_ids.sql) has a copy of these lists.
+// (0002_release_0_10.sql) has a copy of these lists.
 
 export const ADJECTIVES: readonly string[] = (
   "bold brave bright busy calm cool crisp eager early fair fast fresh gentle glad grand happy jolly " +

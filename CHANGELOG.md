@@ -9,8 +9,8 @@ under one version.
 ### Before updating a 0.9.0 server
 
 1. **Take a database dump and keep it** (`docs/hosting.md`, "Backups"). The
-   update rewrites every study's coders and designs (migrations `0002` to
-   `0007`): going back to 0.9.0 needs that dump.
+   update rewrites every study's coders and designs (migration
+   `0002_release_0_10`): going back to 0.9.0 needs that dump.
 2. **Change the client at the login provider first** (`docs/hosting.md`,
    "Login provider"). On Keycloak:
    - add `<ANNOTINDER_PUBLIC_URL>/` (with the trailing slash) to **Valid
@@ -54,8 +54,9 @@ to who may see them (`docs/coder-identity.md` §2).
 For those who run a server:
 
 - **Existing studies are converted when the server starts** (migration
-  `0003`): coders keep their ids (see above), which also become an expert
-  coder's name or a crowd's coder's participant id, and get a pseudonym;
+  `0002_release_0_10`): coders keep their ids (see above), which also
+  become an expert coder's name or a crowd's coder's participant id, and
+  get a pseudonym;
   crowd sessions without a coder get one; designs' `coderParam` becomes
   `participantParam`, and in a crowd's designs (and the study's redirect
   settings) `$session.coder` becomes `$session.participant_id`. A URL
@@ -294,25 +295,22 @@ For design files and results:
 
 ### For those who run a server
 
-- **Database migrations** `0002` to `0010`, applied at start: login
-  sessions keep the provider's tokens (encrypted), the browser, the last
-  activity and the step-up, and users get a name (`0002`); coders get
-  random ids, pseudonyms, names and participant ids, and designs format 2
-  (`0003`); API keys get scopes, an expiry and the assistant they were made
-  for, with tables for OAuth clients and requests (`0004`); deploys record
-  who deployed and how (`0005`); coders' email addresses record when they
-  were confirmed (`0006`, `email_verified_at`); keys may be limited to
-  studies, and studies get the scopes keys may use there and who allowed
-  AI access to their data (`0007`). And `0008`: the study's history
-  (`study_changes`), keys' activity per day (`api_key_usage`), and client
-  addresses in the security log and with login sessions. `0010`: keys get
-  an audience (keys made through OAuth so far become MCP keys), keys and
-  studies with `results:read` get `units:read`, keys with `studies:write`
-  not limited to studies get `studies:create`, and studies an AI policy
-  (`ai_scopes`, `study_ai_consents`): design and manage where keys could
-  read and write, with reading answers and unit data where AI access to
-  the data was allowed (with that record). Deploying by AI is off in every
-  study until an admin allows it.
+- **One database migration** (`0002_release_0_10`), applied at start:
+  login sessions keep the provider's tokens (encrypted), the browser, the
+  client address, the last activity and the step-up, and users get a name;
+  coders get random ids, pseudonyms, names, participant ids and when their
+  email address was confirmed, and designs format 2 (converted as above);
+  API keys get scopes, an expiry, an audience, the assistant they were made
+  for and the studies they are limited to, with tables for OAuth clients and
+  requests; deploys record who deployed and how; studies get the scopes
+  keys may use there and an AI policy (`ai_scopes`, `study_ai_consents`);
+  the study's history (`study_changes`), keys' activity per day
+  (`api_key_usage`) and client addresses in the security log; one role per
+  target (domains lowercase, of duplicate roles the oldest stays). Existing
+  keys keep all they could do, with `units:read` and `studies:create`, and
+  are API keys; existing studies let keys do all, with `units:read`, and
+  their AI policy is designing and managing: deploying and reading data by
+  AI are off until an admin allows them.
 - **Logs are kept for a set time** (`docs/security.md` §7): the hourly
   sweep deletes the security log after `ANNOTINDER_SECURITY_LOG_DAYS`
   (default 365), the admin log after `ANNOTINDER_ADMIN_LOG_DAYS` (default

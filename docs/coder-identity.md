@@ -36,7 +36,7 @@ The system never merges sessions. Researchers who want to merge sessions of
 one person group them by coder id in analysis.
 
 **Studies from before 0.10.0 keep readable coder ids.** The migration that
-brought random ids (`0003_coder_ids`) kept every existing coder's id, so
+brought random ids (`0002_release_0_10`) kept every existing coder's id, so
 results from before and after the update match: an expert coder's id is
 what it was, their name or email address, and a crowd's coder's id is
 their participant id (the migration also copied it to `name` or
@@ -109,7 +109,7 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   coder is tried again with another; after 3 taken ones, with a number
   ("fast blue heron 2", from a range that grows with each try), as in a
   study that uses most combinations. (The migration that gave existing
-  coders pseudonyms, `0003_coder_ids.sql`, numbered them in order.) The
+  coders pseudonyms, `0002_release_0_10.sql`, numbered them in order.) The
   researchers can change a pseudonym, and the Coders page can make it from
   the name or the email address: the first and last characters (1 and 1 by
   default) with `***` between, and whether an address's domain stays
@@ -153,7 +153,7 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   confirms nothing, also with the same address. Changing or removing the
   address (updateCoder) clears it. The Coders page shows "confirmed" (when:
   on hover) or "not confirmed" next to an address. Coders from before
-  0.10.0 had it set by the migration (`0006_coder_email_verified.sql`): the
+  0.10.0 had it set by the migration (`0002_release_0_10.sql`): the
   first session of the coder that signed in with that address (ignoring
   case), where the study's deployed design requires sign-in.
 - **What researchers see**: `[id] [name | email | participant id |
