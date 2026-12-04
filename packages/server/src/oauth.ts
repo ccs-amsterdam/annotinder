@@ -230,12 +230,18 @@ async function findClient(server: Server, clientId: string): Promise<ClientRow |
  * What the consent page asks first, for every client: a known one, that the
  * researcher uses its official package; another by the name it states.
  */
-function confirmationFor(client: Pick<ClientRow, "clientId" | "name">): ConsentConfirmation {
+function confirmationFor(
+  client: Pick<ClientRow, "clientId" | "name">,
+  audience: KeyAudience,
+  redirect: URL,
+): ConsentConfirmation {
   const known = knownClient(client.clientId);
   if (known) return knownClientConfirmation(known);
   const name = client.name.trim() || client.clientId;
+  const key = audience === "mcp" ? "an MCP key (for an AI assistant)" : "an API key";
+  const goesTo = isLoopbackRedirect(redirect) ? "your own computer" : `"${redirect.host || redirect.href}"`;
   return {
-    message: `You are trying to connect to AnnoTinder using a new client, called "${name}". You should only continue if you yourself initiated this.`,
+    message: `You are trying to connect to AnnoTinder using a new client, called "${name}". It asks for ${key}, which will be sent to ${goesTo}. You should only continue if you yourself initiated this.`,
     checkbox: "I started this connection myself",
   };
 }
@@ -462,6 +468,7 @@ async function showRequest(server: Server, c: Context<Env>) {
     .returning({ expires: oauthRequests.expires });
   const known = knownClient(client.clientId);
   const redirect = new URL(request.redirectUri);
+  const audience = requestAudience(baseUrl(server, c), request.resource);
   const info: OAuthRequestInfo = {
     client: {
       clientId: client.clientId,
@@ -472,9 +479,9 @@ async function showRequest(server: Server, c: Context<Env>) {
       redirectHost: redirect.host || request.redirectUri,
       loopback: isLoopbackRedirect(redirect),
     },
-    audience: requestAudience(baseUrl(server, c), request.resource),
+    audience,
     scopes: request.scopes,
-    confirmation: confirmationFor(client),
+    confirmation: confirmationFor(client, audience, redirect),
     expires: renewed?.expires ?? request.expires,
   };
   return c.json(info);

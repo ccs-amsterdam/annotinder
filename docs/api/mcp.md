@@ -160,7 +160,9 @@ else `invalid_target`): it decides the key's audience.
   that request). For a known client it names the official package (R
   `annotinderr`, Python `annotinder`); for any other client, MCP or API:
   "You are trying to connect to AnnoTinder using a new client, called
-  "<name>". You should only continue if you yourself initiated this.",
+  "<name>". It asks for an API key / an MCP key (for an AI assistant),
+  which will be sent to your own computer / "<the redirect's host>". You
+  should only continue if you yourself initiated this.",
   with the checkbox "I started this connection myself" (the name as the
   client states it; who vouches for it shows on the next step). Allowing
   needs `confirmed: true` (else 400 `confirmation_required`); denying

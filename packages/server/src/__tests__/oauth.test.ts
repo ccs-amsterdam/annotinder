@@ -453,8 +453,8 @@ describe("known clients", () => {
 
 describe("confirming first", () => {
   const UNCONFIRMED = { scopes: ["studies:read"], lifetimeDays: 30, confirmed: undefined };
-  const newClient = (name: string) => ({
-    message: `You are trying to connect to AnnoTinder using a new client, called "${name}". You should only continue if you yourself initiated this.`,
+  const newClient = (name: string, key: string, goesTo: string) => ({
+    message: `You are trying to connect to AnnoTinder using a new client, called "${name}". It asks for ${key}, which will be sent to ${goesTo}. You should only continue if you yourself initiated this.`,
     checkbox: "I started this connection myself",
   });
 
@@ -481,21 +481,25 @@ describe("confirming first", () => {
 
   it("is asked for an AI assistant that registered itself, by the name it states", async () => {
     const { requestId } = await authorize(app, await register(app), pkce().challenge);
-    expect(await confirmationOf(requestId!)).toEqual(newClient("Test assistant"));
+    expect(await confirmationOf(requestId!)).toEqual(
+      newClient("Test assistant", "an MCP key (for an AI assistant)", '"assistant.example"'),
+    );
   });
 
   it("is asked for an application on this computer that registered itself, for an API key", async () => {
     const clientId = await register(app, ["http://127.0.0.1/"]);
     const api = { resource: `${BASE}/api`, redirect_uri: "http://127.0.0.1:8000/" };
     const { requestId } = await authorize(app, clientId, pkce().challenge, api);
-    expect(await confirmationOf(requestId!)).toEqual(newClient("Test assistant"));
+    expect(await confirmationOf(requestId!)).toEqual(newClient("Test assistant", "an API key", "your own computer"));
   });
 
   it("is asked for a client metadata document, by its name", async () => {
     const clientId = "https://assistant.example/client.json";
     documents.set(clientId, { client_id: clientId, client_name: "Claude", redirect_uris: [REDIRECT] });
     const { requestId } = await authorize(app, clientId, pkce().challenge);
-    expect(await confirmationOf(requestId!)).toEqual(newClient("Claude"));
+    expect(await confirmationOf(requestId!)).toEqual(
+      newClient("Claude", "an MCP key (for an AI assistant)", '"assistant.example"'),
+    );
   });
 
   it("is not needed to deny", async () => {

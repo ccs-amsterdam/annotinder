@@ -173,8 +173,10 @@ before the step-up login and the scopes: it says which package
 continue only if you started this yourself with the official package, and
 asks to tick "I am using the ... package". Every other client (MCP or
 API, a metadata document or one that registered itself) gets the same
-step by the name it states: a new client, called "<name>"; continue only
-if you started this yourself. The server computes these texts
+step by the name it states: a new client, called "<name>", which kind of
+key it asks for (an API key, or an MCP key for an AI assistant) and where
+the key goes (your own computer, or the redirect's host); continue only if
+you started this yourself. The server computes these texts
 (`oauth.ts` `confirmationFor`) and refuses to allow any request without
 `confirmed: true` (400 `confirmation_required`), so it doesn't rest on the
 page alone.

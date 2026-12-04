@@ -7,9 +7,9 @@ import type { ResearcherApi } from "../lib/api/httpResearcherApi";
 import { ConnectPage } from "./ConnectPage";
 
 /** The confirmation of a client that isn't a known one. */
-function newClient(name: string) {
+function newClient(name: string, key = "an MCP key (for an AI assistant)", goesTo = '"claude.ai"') {
   return {
-    message: `You are trying to connect to AnnoTinder using a new client, called "${name}". You should only continue if you yourself initiated this.`,
+    message: `You are trying to connect to AnnoTinder using a new client, called "${name}". It asks for ${key}, which will be sent to ${goesTo}. You should only continue if you yourself initiated this.`,
     checkbox: "I started this connection myself",
   };
 }
@@ -248,10 +248,10 @@ describe("the consent page", () => {
         redirectHost: "127.0.0.1:8000",
         loopback: true,
       },
-      confirmation: newClient("My script"),
+      confirmation: newClient("My script", "an API key", "your own computer"),
     };
     renderPage(clientFor(local));
-    expect(await screen.findByText(newClient("My script").message)).toBeTruthy();
+    expect(await screen.findByText(newClient("My script", "an API key", "your own computer").message)).toBeTruthy();
     fireEvent.click(screen.getByLabelText("I started this connection myself"));
     fireEvent.click(continueButton());
     expect(screen.getByText("unverified (registered by itself)")).toBeTruthy();
