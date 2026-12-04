@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { API_SCOPES, researcherEndpoints, type ResearcherEndpointName } from "@annotinder/contracts";
+import {
+  API_SCOPES,
+  researcherEndpoints,
+  type ApiScope,
+  type CoderProgress,
+  type ResearcherEndpointName,
+} from "@annotinder/contracts";
 import type { z } from "zod";
 import type { Db } from "../db/index.js";
 import { createApp } from "../app.js";
@@ -352,6 +358,114 @@ describe("authentication", () => {
     expect((await call(key, "getMe")).status).toBe(200);
     await query(db, "UPDATE api_keys SET expires_at = now() - interval '1 second' WHERE id = $1", [id]);
     expect((await call(key, "getMe")).status).toBe(401);
+  });
+});
+
+describe("what a key's scopes keep from it", () => {
+  /** Another key of r@uni.nl, with these scopes. */
+  const scoped = async (scopes: ApiScope[]) =>
+    (await createApiKey(db, (await ensureUser(db, "r@uni.nl")).id, { label: "scoped", scopes })).key;
+  const as = (key: string, path: string, init: RequestInit = {}) =>
+    app.request(`/api${path}`, {
+      ...init,
+      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    });
+  const sent = (method: string, body: unknown) => ({ method, body: JSON.stringify(body) });
+
+  it("a coder's answers and session values only with results:read", async () => {
+    const owner = await keyFor("r@uni.nl");
+    const study = (await call(owner, "createStudy", {}, { name: "Panel" })).data;
+    const design = {
+      session: { invite: { mode: "crowd" }, urlParams: [{ name: "wave" }] },
+      items: [question("q")],
+    };
+    const version = (await call(owner, "createDesignVersion", { studyId: study.id }, design)).data;
+    await call(owner, "putDeployment", { studyId: study.id }, { designVersionId: version.id });
+    const [link] = (await call(owner, "listLinks", { studyId: study.id })).data.links;
+    const answer = await app.request(`/api/d/${study.publicId}/variables/coder`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-annotinder": "1",
+        "x-link-secret": link.secret,
+        "x-url-params": "wave=2",
+      },
+      body: JSON.stringify({ variables: { q: { done: true, values: [{ value: "yes" }] } } }),
+    });
+    expect(answer.status).toBe(204);
+    const sessions = async (key: string) =>
+      ((await (await as(key, `/study/${study.id}/sessions`)).json()) as { sessions: CoderProgress[] }).sessions;
+    const [full] = await sessions(owner);
+    expect(full).toMatchObject({ variables: { q: expect.anything() }, session: { wave: "2" } });
+    const [plain] = await sessions(await scoped(["studies:read"]));
+    expect(plain).toMatchObject({ coder: full!.coder, answers: full!.answers, variables: {}, session: {} });
+  });
+
+  it("an import deploys only with studies:deploy: else its deployment comes paused", async () => {
+    const owner = await keyFor("r@uni.nl");
+    const { studyId } = await setUpStudy(owner);
+    const session = await sessionFor("r@uni.nl");
+    const exported = await app.request(`/api/study/${studyId}/export`, {
+      headers: { cookie: `annotinder_session=${session.slice(8)}`, "x-annotinder": "1" },
+    });
+    expect(exported.status).toBe(200);
+    const bytes = new Uint8Array(await exported.arrayBuffer());
+    const active = async (key: string) => {
+      const res = await app.request("/api/study/import", {
+        method: "POST",
+        headers: { authorization: `Bearer ${key}`, "content-type": "application/octet-stream" },
+        body: bytes,
+      });
+      expect(res.status).toBe(201);
+      const { id } = (await res.json()) as { id: number };
+      const [deployment] = await query<{ active: boolean }>(db, "SELECT active FROM deployments WHERE study_id = $1", [
+        id,
+      ]);
+      return deployment!.active;
+    };
+    expect(await active(await scoped(["studies:create"]))).toBe(false);
+    expect(await active(await scoped(["studies:create", "studies:deploy"]))).toBe(true);
+  });
+
+  it("a misfit unit field's value only with units:read", async () => {
+    const owner = await keyFor("r@uni.nl");
+    const { studyId } = await setUpStudy(owner);
+    const retyped = sent("PUT", { fields: [{ name: "text", type: "number" }] });
+    const writer = await scoped(["studies:read", "studies:write"]);
+    const refused = (await (await as(writer, `/study/${studyId}/units/fields`, retyped)).json()) as { error: string };
+    expect(refused.error).toBe("Unit 'a': its text isn't number");
+    const shown = (await (await as(owner, `/study/${studyId}/units/fields`, retyped)).json()) as { error: string };
+    expect(shown.error).toBe(`Unit 'a': its text ("one") isn't number`);
+  });
+
+  it("coders' names and email addresses: a taken one named, and changed, only with coders:details", async () => {
+    const owner = await keyFor("r@uni.nl");
+    const study = (await call(owner, "createStudy", {}, { name: "Experts" })).data;
+    const coders = `/study/${study.id}/coders`;
+    const anna = { coders: [{ name: "anna", email: "anna@uni.nl" }] };
+    const made = (await (await as(owner, coders, sent("POST", anna))).json()) as { coders: { coder: string }[] };
+    const id = made.coders[0]!.coder;
+    const writer = await scoped(["studies:read", "studies:write"]);
+
+    const taken = { coders: [{ name: "bob", email: "anna@uni.nl" }] };
+    const generic = await as(writer, coders, sent("POST", taken));
+    expect(generic.status).toBe(409);
+    const refusal = (await generic.json()) as { code: string; error: string };
+    expect(refusal).toMatchObject({ code: "coder_exists" });
+    expect(refusal.error).not.toContain("anna");
+    expect(((await (await as(owner, coders, sent("POST", taken))).json()) as { error: string }).error).toContain(
+      "anna@uni.nl",
+    );
+    // A new coder with an address is made; an existing one's address or name changes only with details
+    const bob = { coders: [{ name: "bob", email: "bob@uni.nl" }] };
+    expect((await as(writer, coders, sent("POST", bob))).status).toBe(201);
+    for (const patch of [{ email: "mallory@evil.example" }, { name: "anne" }]) {
+      const changed = await as(writer, `${coders}/${id}`, sent("PATCH", patch));
+      expect(changed.status).toBe(403);
+      expect(await changed.json()).toMatchObject({ code: "insufficient_scope" });
+    }
+    expect((await as(writer, `${coders}/${id}`, sent("PATCH", { pseudonym: "a. nonymous" }))).status).toBe(200);
+    expect((await as(owner, `${coders}/${id}`, sent("PATCH", { email: "anna@vu.nl" }))).status).toBe(200);
   });
 });
 

@@ -7,7 +7,7 @@ import {
   type UnitDataValue,
 } from "@annotinder/contracts";
 import type { Server, Env } from "../context.js";
-import { requireStudyUser } from "./auth.js";
+import { mayUse, requireStudyUser } from "./auth.js";
 import { designVersionItems } from "../shared/designVersions.js";
 import {
   draftFieldValues,
@@ -60,11 +60,11 @@ export function unitsFields(server: Server): Hono<Env> {
         const type = typeOfValue(r.value as UnitDataValue);
         return type !== null && type !== f.type;
       });
-      if (misfit)
-        return c.json(
-          { error: `Unit '${misfit.externalId}': its ${f.name} (${JSON.stringify(misfit.value)}) isn't ${f.type}` },
-          400,
-        );
+      if (misfit) {
+        // The value is unit content: only for who may read it
+        const value = mayUse(c, "units:read") ? ` (${JSON.stringify(misfit.value)})` : "";
+        return c.json({ error: `Unit '${misfit.externalId}': its ${f.name}${value} isn't ${f.type}` }, 400);
+      }
     }
 
     await db.transaction(async (tx) => {

@@ -477,6 +477,8 @@ export interface ImportOptions {
   name?: string;
   /** With coders and their answers (default yes). */
   coders?: boolean;
+  /** The deployment comes paused, whatever the export says (the importer may not deploy). */
+  paused?: boolean;
 }
 
 /**
@@ -704,7 +706,7 @@ function transform(
       return { ...r, secret: randomBytes(16).toString("hex"), ...(withCoders ? {} : { uses: 0 }) };
     case "deployments":
       // The codings are derived from the answers again
-      return { ...r, codings_basis: null };
+      return { ...r, codings_basis: null, ...(options.paused ? { active: false } : {}) };
     case "session_devices":
       // A device's key is a hash of its cookie: the browsers are on the old server
       return { ...r, key_hash: sha256Hex(randomToken()) };

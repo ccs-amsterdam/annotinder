@@ -116,16 +116,19 @@ key has no second factor, so it can do less than its user:
   (403 `insufficient_scope`): `studies:read` (studies, designs, unit
   fields and counts, coders by id and pseudonym, and how coding goes:
   progress, agreement, counts of closed answers), `studies:create` (new
-  studies, also from examples, recipes and imports), `studies:write`
-  (drafts, units, sets, settings), `studies:deploy` (deploying, pausing,
-  and a study's redirect URLs, which can pass coders' `$session` values to
+  studies, also from examples, recipes and imports; an import comes
+  paused without `studies:deploy`), `studies:write` (drafts, units, sets,
+  settings, adding coders), `studies:deploy` (deploying, pausing, and a
+  study's redirect URLs, which can pass coders' `$session` values to
   another site), `units:read` (unit content, wherever it appears: units,
   unit versions, previews, a unit with its answers, the units' data in the
-  results export), `results:read` (the answers themselves, annotations,
-  links, the results export: with the units' data only with `units:read`),
-  and `coders:details` (coders' names, email addresses and participant
-  ids, only with `results:read`), which an MCP key never has: the MCP
-  endpoint names coders only by their coder id and pseudonym. Through
+  results export), `results:read` (the answers themselves, coders'
+  coder-level answers and `$session` values, annotations, links, the
+  results export: with the units' data only with `units:read`), and
+  `coders:details` (coders' names, email addresses and participant ids,
+  only with `results:read`; also needed to change an expert coder's name
+  or email address, and to be told which one another coder has already),
+  which an MCP key never has: the MCP endpoint names coders only by their coder id and pseudonym. Through
   OAuth, an API key gets it only when its application asks for it (never
   by default) and the researcher ticks it on the consent page (unticked,
   with a warning); an MCP client asking for it gets `invalid_scope`, and

@@ -7,16 +7,18 @@ import {
   DEFAULT_LIST_LIMIT,
   DeleteCodersSchema,
   DeletionSearchSchema,
+  type CoderPatch,
+  type CoderProgress,
   type CoderResponse,
 } from "@annotinder/contracts";
 import { listPage } from "../shared/paging.js";
 import type { Server, Env } from "../context.js";
-import { requireSensitive, requireStudyUser } from "./auth.js";
+import { mayUse, requireSensitive, requireStudyUser } from "./auth.js";
 import { coderUnits, listCoderProgress } from "../shared/progress.js";
 import { deleteCoders, listCoderDeletions, postponeDeletion, searchDeletions } from "../shared/coderDeletion.js";
 import { HttpError } from "../shared/http.js";
 import { removeResultsExports } from "../shared/resultsExport.js";
-import { createCoders, listCoders, unassignedUnits, updateCoder } from "../shared/studyCoders.js";
+import { TakenByOtherCoders, createCoders, listCoders, unassignedUnits, updateCoder } from "../shared/studyCoders.js";
 import { idParam, parseJson, parseQuery } from "../shared/request.js";
 import { noteChange } from "../shared/studyChanges.js";
 
@@ -32,6 +34,42 @@ export function maySeeCoderDetails(c: Context<Env>): boolean {
   const { scopes, via } = c.get("researcher");
   if (via === "mcp") return false;
   return scopes === null || (scopes.includes("coders:details") && scopes.includes("results:read"));
+}
+
+/**
+ * A session without what its coder answered or brought along: their
+ * coder-level answers and the session's values (URL parameters can say who
+ * they are). For a key without `results:read`.
+ */
+const withoutValues = (session: CoderProgress): CoderProgress => ({ ...session, variables: {}, session: {} });
+
+/**
+ * Runs `work`. A refusal for a name, email address or participant id
+ * another coder has already names it only to who may see coders' details:
+ * to others it would tell that someone is a coder.
+ */
+async function namingTakenWithDetails<T>(c: Context<Env>, work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (e) {
+    if (!(e instanceof TakenByOtherCoders) || maySeeCoderDetails(c)) throw e;
+    throw new HttpError(409, "Another coder of this study has this name, email address or participant id", e.code);
+  }
+}
+
+/**
+ * Changing a coder's name or email address (personal data, and what an
+ * expert coder signs in with) needs coders' details (403
+ * `insufficient_scope`); a pseudonym only `studies:write`.
+ */
+function checkMayChangeDetails(c: Context<Env>, patch: CoderPatch): void {
+  if (patch.name === undefined && patch.email === undefined) return;
+  if (maySeeCoderDetails(c)) return;
+  throw new HttpError(
+    403,
+    "Changing a coder's name or email address needs the scopes coders:details and results:read",
+    "insufficient_scope",
+  );
 }
 
 /**
@@ -63,7 +101,7 @@ export function coders(server: Server): Hono<Env> {
   app.post("/study/:studyId/coders", requireStudyUser(server, "WRITE", "studies:write"), async (c) => {
     const body = await parseJson(c, CodersCreateSchema);
     const studyId = c.get("studyId");
-    const ids = await db.transaction((tx) => createCoders(tx, studyId, body));
+    const ids = await namingTakenWithDetails(c, () => db.transaction((tx) => createCoders(tx, studyId, body)));
     noteChange(c, "coders_added", { count: ids.length });
     const made = new Map(
       (await listCoders(db, studyId, { ids, details: maySeeCoderDetails(c) })).map((m) => [m.coder, m]),
@@ -75,7 +113,8 @@ export function coders(server: Server): Hono<Env> {
     const patch = await parseJson(c, CoderPatchSchema);
     const studyId = c.get("studyId");
     const coder = c.req.param("coder")!;
-    await db.transaction((tx) => updateCoder(tx, studyId, coder, patch));
+    checkMayChangeDetails(c, patch);
+    await namingTakenWithDetails(c, () => db.transaction((tx) => updateCoder(tx, studyId, coder, patch)));
     const [updated] = await listCoders(db, studyId, { ids: [coder], details: maySeeCoderDetails(c) });
     return c.json(updated);
   });
@@ -116,7 +155,8 @@ export function coders(server: Server): Hono<Env> {
 
   app.get("/study/:studyId/sessions", requireStudyUser(server, "READ", "studies:read"), async (c) => {
     const sessions = await listCoderProgress(db, c.get("studyId"));
-    const shown = maySeeCoderDetails(c) ? sessions : sessions.map((s) => ({ ...s, email: undefined }));
+    const withAnswers = mayUse(c, "results:read") ? sessions : sessions.map(withoutValues);
+    const shown = maySeeCoderDetails(c) ? withAnswers : withAnswers.map((s) => ({ ...s, email: undefined }));
     return c.json(listPage(c, "sessions", shown));
   });
 

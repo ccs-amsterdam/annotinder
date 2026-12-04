@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { Server, Env } from "../context.js";
-import { requireResearcher, requireSensitive, requireStudyUser } from "./auth.js";
+import { mayUse, requireResearcher, requireSensitive, requireStudyUser } from "./auth.js";
 import { addToKeyStudies, checkNewStudy } from "./study.js";
 import { toStudyResponse } from "../shared/studies.js";
 import { exportStudy, importStudy } from "../shared/studyExport.js";
@@ -11,7 +11,8 @@ import { noteChange } from "../shared/studyChanges.js";
 // Study exports (shared/studyExport.ts): the whole study, coders and answers
 // included, to restore it or move it to another server. Exporting is the
 // study ADMIN's, and sensitive (it holds coders' data); importing makes a new
-// study, owned by the importer.
+// study, owned by the importer, its deployment paused for a key without
+// `studies:deploy`.
 export function studyExports(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
@@ -27,6 +28,8 @@ export function studyExports(server: Server): Hono<Env> {
         ownerIsAdmin: !researcher.devRole,
         name: c.req.query("name"),
         coders: c.req.query("coders") !== "false",
+        // Coders get it only from who may deploy
+        paused: !mayUse(c, "studies:deploy"),
       }),
     );
     await addToKeyStudies(db, researcher, study.id);

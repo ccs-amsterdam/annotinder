@@ -213,7 +213,8 @@ export type KeyAudience = z.infer<typeof KeyAudienceSchema>;
 /**
  * The studies a key may reach: their ids (at most these, and only while the
  * user has a role in them); null (or empty): every study the user has a role
- * in. A key limited to studies can't create studies.
+ * in. A key limited to studies that creates a study (`studies:create`)
+ * reaches the new one too: it is added to its list.
  */
 export const KeyStudiesSchema = z.array(IdSchema).max(1000).nullable();
 

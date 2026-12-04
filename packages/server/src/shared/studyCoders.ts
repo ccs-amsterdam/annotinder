@@ -130,7 +130,7 @@ async function refuseTakenDetails(db: Db, studyId: number, rows: NewCoder[]): Pr
   const theirs = new Set(
     found.flatMap((c) => [c.name, c.email, c.participantId]).flatMap((v) => (v ? [lower(v)] : [])),
   );
-  refuseDuplicates("names, email addresses or participant ids of other coders already", [
+  refuseTakenByOthers("names, email addresses or participant ids of other coders already", [
     ...new Set(given.filter((v) => theirs.has(lower(v)))),
   ]);
 }
@@ -149,9 +149,9 @@ export async function createCoders(db: Db, studyId: number, body: CodersCreate):
   const names = body.coders.map((c) => c.name);
   const emails = body.coders.flatMap((c) => (c.email ? [c.email] : []));
   refuseDuplicates("names given twice", duplicateCoders(names));
-  refuseDuplicates("names of other coders already", duplicateCoders(names, present(existing.map((c) => c.name))));
+  refuseTakenByOthers("names of other coders already", duplicateCoders(names, present(existing.map((c) => c.name))));
   refuseDuplicates("email addresses given twice", duplicateCoders(emails));
-  refuseDuplicates(
+  refuseTakenByOthers(
     "email addresses of other coders already",
     duplicateCoders(emails, present(existing.map((c) => c.email))),
   );
@@ -165,8 +165,25 @@ export async function createCoders(db: Db, studyId: number, body: CodersCreate):
 
 const present = (values: (string | null)[]) => values.filter((v): v is string => v !== null);
 
+/**
+ * 409 `coder_exists` for a name, email address or participant id another
+ * coder has already. Its message names them: the route shows it only to who
+ * may see coders' details (it tells who is a coder).
+ */
+export class TakenByOtherCoders extends HttpError {
+  constructor(message: string) {
+    super(409, message, "coder_exists");
+  }
+}
+
+const listing = (what: string, found: string[]) => `${capitalised(what)}: ${listedCoders(found)}`;
+
 function refuseDuplicates(what: string, found: string[]): void {
-  if (found.length > 0) throw new HttpError(409, `${capitalised(what)}: ${listedCoders(found)}`, "coder_exists");
+  if (found.length > 0) throw new HttpError(409, listing(what, found), "coder_exists");
+}
+
+function refuseTakenByOthers(what: string, found: string[]): void {
+  if (found.length > 0) throw new TakenByOtherCoders(listing(what, found));
 }
 
 const capitalised = (text: string) => text[0]!.toUpperCase() + text.slice(1);
@@ -222,7 +239,10 @@ async function refuseTaken(
     coders,
     and(eq(coders.studyId, studyId), sql`lower(${column}) = ${lower(value)}`, sql`${coders.coder} <> ${coder}`),
   );
-  if (taken > 0) throw new HttpError(409, `${value} is another coder's ${what}`, "coder_exists");
+  if (taken === 0) return;
+  const message = `${value} is another coder's ${what}`;
+  // A pseudonym is no personal data: whoever sees the coders sees it
+  throw what === "pseudonym" ? new HttpError(409, message, "coder_exists") : new TakenByOtherCoders(message);
 }
 
 /** Refuses ids in the units' `coder_set` that aren't expert coders of the study (400, naming them). */

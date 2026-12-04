@@ -103,9 +103,12 @@ For API and script users:
   its answers) `units:read`; the answers, links and the results export
   `results:read` (its `units.jsonl` has the units' `data` only with
   `units:read` too); coders' names, email addresses and participant ids
-  `coders:details`; setting a study's `redirectUrls` `studies:deploy`.
-  Coders by id and pseudonym, sets, progress, agreement and counts of
-  closed answers need only `studies:read`. Existing keys get every scope
+  `coders:details`, also to change an expert coder's name or email
+  address; setting a study's `redirectUrls` `studies:deploy`, and an
+  imported study comes paused without it. Coders by id and pseudonym,
+  sets, progress, agreement and counts of closed answers need only
+  `studies:read` (coders' sessions without their coder-level answers and
+  `$session` values, which need `results:read`). Existing keys get every scope
   but `coders:details`, and no expiry.
 - **Access is managed in the web client only**: changing a study's users
   (`PUT /study/:id/users`, also READ and WRITE), listing one's keys (`GET

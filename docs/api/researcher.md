@@ -58,13 +58,13 @@ study the user has a role in.
 
 | Scope | Gives |
 | --- | --- |
-| `studies:read` | reading studies: list, overview, designs, unit fields, unit ids (`GET /units`: no data), sets, deployment, its status and pending changes, examples; coders by coder id and pseudonym, their sessions; results metadata: agreement, progress per coder and per unit (`results/units`, `results/coders`), counts of answers per option (open values only with `results:read` too) |
-| `studies:create` | creating studies: [createStudy](#createstudy), from an example, a recipe (deploying it at once needs `studies:deploy` too) or an export |
-| `studies:write` | saving designs, adding units and sets, adding and changing coders, study settings |
+| `studies:read` | reading studies: list, overview, designs, unit fields, unit ids (`GET /units`: no data), sets, deployment, its status and pending changes, examples; coders by coder id and pseudonym, their sessions (their coder-level answers and `$session` values only with `results:read`); results metadata: agreement, progress per coder and per unit (`results/units`, `results/coders`), counts of answers per option (open values only with `results:read` too) |
+| `studies:create` | creating studies: [createStudy](#createstudy), from an example, a recipe (deploying it at once needs `studies:deploy` too) or an export (its deployment comes paused without `studies:deploy`) |
+| `studies:write` | saving designs, adding units and sets, adding coders and changing their pseudonyms, study settings |
 | `studies:deploy` | deploying, pausing and resuming ([putDeployment](#putdeployment)); setting a study's `redirectUrls` ([updateStudy](#updatestudy)) |
 | `units:read` | unit content (texts, fields) wherever it appears: units with their data (`units/page`, `units/:id`), unit versions, previews, a unit with its answers (`results/units/:unitId`, with `results:read` too), the units' data in the results export |
 | `results:read` | the answers themselves: annotations, devices, links, the deletion log, counts of open values, the results export (its `units.jsonl` with `data` only with `units:read` too; else the ids and hashes, to join the answers); writes there need `studies:write` too |
-| `coders:details` | with `results:read` (a key with it and without `results:read` is a 400): coders' personal data, their names, email addresses and participant ids (`listCoders?details=true`, the results export with them, sessions' email addresses, the deletion log's participant ids and its search). Through OAuth only for an API key (resource `<public URL>/api`), when the application asks for it with `results:read` and the researcher ticks it; never for an MCP key (through `/api/mcp` no key sees them) |
+| `coders:details` | with `results:read` (a key with it and without `results:read` is a 400): coders' personal data, their names, email addresses and participant ids (`listCoders?details=true`, the results export with them, sessions' email addresses, the deletion log's participant ids and its search); with `studies:write`, changing an expert coder's name or email address ([updateCoder](#updatecoder)), and refusals that name another coder's name, address or participant id. Through OAuth only for an API key (resource `<public URL>/api`), when the application asks for it with `results:read` and the researcher ticks it; never for an MCP key (through `/api/mcp` no key sees them) |
 
 **Second factor and sensitive actions.** Researchers work without a second
 factor; server admin access needs one (else 403 `mfa_required`;
@@ -523,7 +523,8 @@ left out unless the deployed design requires sign-in. See
 their limits). Query: `name` (else the exported one), `coders=false`
 (without coders' sessions, devices and answers, and without a crowd's
 coders; the expert coders come along, since the units' `coder_set` names
-them; links' uses start at 0). The
+them; links' uses start at 0). Without `studies:deploy` (a key) the
+deployment comes paused; else as exported. The
 export's rows are migrated to this release first; every id is new and
 links get new secrets. 400 `export_invalid` for a file that isn't an
 export, comes from a newer release or from a database this release doesn't
@@ -806,7 +807,8 @@ keeps the fields; deploying a design version that uses an undeclared field is 40
 
 `PUT /study/:studyId/units/fields` (`{ fields }`) → `UnitFieldSchema[]`: replaces
 the draft design's fields. Declare a field the design uses, retype one
-(400 if a unit's value doesn't fit), describe one, or remove one the
+(400 if a unit's value doesn't fit, naming the unit, and the value only
+with `units:read`), describe one, or remove one the
 design doesn't use (409 if it does): its values leave the draft units
 (deployed units keep them until the next deploy).
 
@@ -971,7 +973,8 @@ Makes expert coders, each with a random id and a pseudonym. A name is 1
 to 64 characters, without spaces at its ends, control characters, `;` or
 `#` (400). All or nothing: a name or an email address that is given twice,
 or that a coder of the study has already (ignoring case), refuses the
-request with 409 `coder_exists`, naming them. Email addresses are stored in
+request with 409 `coder_exists`, naming them (another coder's only to who
+may see coders' details, see [Scopes](#scopes)). Email addresses are stored in
 lower case.
 
 ### updateCoder
@@ -981,7 +984,10 @@ least one; `email: null` for none) → `CoderResponseSchema`. WRITE. Changes
 a coder, by id: an expert coder's name and email address, any coder's
 pseudonym; the id never changes. 404 for an unknown coder, 400 for a
 crowd's coder's name or address, 409 `coder_exists` for another coder's
-name, address or pseudonym (ignoring case). Signing in uses the new
+name, address or pseudonym (ignoring case; the name or address named only
+to who may see coders' details). A key changes a name or an address only
+with `coders:details` (403 `insufficient_scope`); a pseudonym with
+`studies:write`. Signing in uses the new
 address from then on; a session keeps the address it started with. A
 changed or removed address isn't confirmed (`emailVerifiedAt: null`) until
 the coder signs in with it where the study requires sign-in.
@@ -994,7 +1000,8 @@ loop of the live design version (in design order) `{ loop, title, units }` (the 
 (`test_set`: `overlap`, `gold`, `practice`) they finished, of how many (for
 the kinds the study has), `variables`: their coder-level values
 (answers outside unit loops, and experiments' conditions), `session`: their
-stored `$session` values (URL parameters, `source`, the coder's id), `email` only where
+stored `$session` values (URL parameters, `source`, the coder's id); both
+empty for a key without `results:read`; `email` only where
 the who codes requires sign-in, `ended`: how the
 session ended (at an `end` item: item, outcome `screenout` or `complete`;
 or outcome `quit`; and the time), or null, and `deletionRequest`: the

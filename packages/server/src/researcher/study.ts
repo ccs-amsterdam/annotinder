@@ -68,11 +68,6 @@ export function studies(server: Server): Hono<Env> {
   return app;
 }
 
-/**
- * Refuses a new study past the owner's limit on studies (docs/accounts.md).
- * The routes that create one need `studies:create` from a key; a key limited
- * to studies may create too, and reaches the new one (`addToKeyStudies`).
- */
 /** A study a key made: a key limited to studies reaches it from now on. */
 export async function addToKeyStudies(db: Db, researcher: Researcher, studyId: number): Promise<void> {
   if (!researcher.keyId || !researcher.studies) return;
@@ -82,6 +77,11 @@ export async function addToKeyStudies(db: Db, researcher: Researcher, studyId: n
     .where(eq(apiKeys.id, researcher.keyId));
 }
 
+/**
+ * Refuses a new study past the owner's limit on studies (docs/accounts.md).
+ * The routes that create one need `studies:create` from a key; a key limited
+ * to studies may create too, and reaches the new one (`addToKeyStudies`).
+ */
 export async function checkNewStudy(db: Db, researcher: Researcher): Promise<void> {
   const { studies: maxStudies } = await effectiveLimits(db, researcher.userId);
   if (maxStudies != null && (await usage(db, researcher.userId)).studies >= maxStudies) {
