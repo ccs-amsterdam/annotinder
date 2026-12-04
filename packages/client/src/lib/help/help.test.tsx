@@ -31,7 +31,8 @@ const sources = import.meta.glob(["../**/*.{ts,tsx}", "!../**/*.test.*", "!./**"
   eager: true,
 }) as Record<string, string>;
 
-describe("help topics", () => {
+// Parses every topic: slow on a busy machine
+describe("help topics", { timeout: 30_000 }, () => {
   it("each have a title, a known section and a summary", () => {
     expect(HELP_TOPICS.length).toBeGreaterThan(0);
     for (const t of HELP_TOPICS) {
