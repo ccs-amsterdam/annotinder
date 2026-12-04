@@ -22,6 +22,7 @@ import { HttpError } from "./shared/http.js";
 import { parseJson } from "./shared/request.js";
 import { securityLog } from "./shared/securityLog.js";
 import { recordedAddress } from "./shared/clientAddress.js";
+import { KNOWN_CLIENT_REDIRECTS, knownClient, knownClientInfo, type KnownClientConfig } from "./knownClients.js";
 
 // Applications that connect through OAuth (docs/api/mcp.md). AnnoTinder is a
 // small OAuth 2.1 authorization server for its own two resources, following
@@ -34,8 +35,10 @@ import { recordedAddress } from "./shared/clientAddress.js";
 // - Discovery: `/.well-known/oauth-protected-resource/api/mcp` and
 //   `.../api` (RFC 9728) name this server as their authorization server;
 //   `/.well-known/oauth-authorization-server` (RFC 8414) its endpoints.
-// - Clients: a client ID metadata document (the `client_id` is an https URL
-//   we fetch), or dynamic client registration (RFC 7591, `/api/oauth/register`).
+// - Clients: a known client (knownClients.ts: the official packages, with
+//   fixed ids, for API keys, loopback redirects only), a client ID metadata
+//   document (the `client_id` is an https URL we fetch), or dynamic client
+//   registration (RFC 7591, `/api/oauth/register`).
 //   All clients are public: PKCE (S256) is required, no client secrets.
 // - `/api/oauth/authorize` checks the request and sends the browser to the
 //   consent page (`/research/connect`): the researcher logs in as usual and
@@ -83,6 +86,8 @@ type ClientRow = typeof oauthClients.$inferSelect;
 
 const BAD_SCHEMES = new Set(["javascript:", "data:", "file:", "vbscript:", "blob:", "about:"]);
 const isLoopback = (url: URL) => ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+/** An http redirect to this computer: the client runs on it (RFC 8252 §7.3). */
+const isLoopbackRedirect = (url: URL) => url.protocol === "http:" && isLoopback(url);
 
 /**
  * Whether a redirect URI may be registered: https, http on this machine
@@ -112,7 +117,7 @@ function redirectMatches(registered: string[], given: string): boolean {
   } catch {
     return false;
   }
-  if (url.protocol !== "http:" || !isLoopback(url)) return false;
+  if (!isLoopbackRedirect(url)) return false;
   return registered.some((r) => {
     try {
       const reg = new URL(r);
@@ -175,8 +180,24 @@ const isMetadataClientId = (clientId: string) => {
   }
 };
 
-/** The client with this id: registered here, or its metadata document (fetched, and again after an hour). */
+/**
+ * A known client's row, as its config says (api_keys and oauth_requests
+ * refer to it). Saved as `registered`; the hourly sweep never deletes it.
+ */
+async function saveKnownClient(server: Server, known: KnownClientConfig): Promise<ClientRow> {
+  const values = { name: known.name, uri: known.url ?? null, redirectUris: KNOWN_CLIENT_REDIRECTS };
+  const [saved] = await server.db
+    .insert(oauthClients)
+    .values({ clientId: known.id, kind: "registered", ...values })
+    .onConflictDoUpdate({ target: oauthClients.clientId, set: values })
+    .returning();
+  return saved!;
+}
+
+/** The client with this id: a known one, registered here, or its metadata document (fetched, and again after an hour). */
 async function findClient(server: Server, clientId: string): Promise<ClientRow | null> {
+  const known = knownClient(clientId);
+  if (known) return saveKnownClient(server, known);
   const { db } = server;
   const [row] = await db.select().from(oauthClients).where(eq(oauthClients.clientId, clientId));
   if (row?.kind === "registered") return row;
@@ -347,6 +368,9 @@ async function authorize(server: Server, c: Context<Env>) {
       "invalid_target",
       `resource: ${resourceUrl(base, "mcp")} (the MCP endpoint) or ${resourceUrl(base, "api")} (the API)`,
     );
+  // The official packages get API keys only
+  if (knownClient(client.clientId) && audience !== "api")
+    return back("invalid_target", `${client.name} gets API keys only: resource ${resourceUrl(base, "api")}`);
   // Coders' personal data only when asked for, and only for the API
   const requested = q.scope?.split(" ").filter(Boolean) ?? oauthDefaultScopes(audience);
   const problem = oauthScopesProblem(audience, requested);
@@ -411,13 +435,17 @@ async function showRequest(server: Server, c: Context<Env>) {
     .set({ expires: sql`now() + make_interval(secs => ${REQUEST_TTL_S})` })
     .where(eq(oauthRequests.id, request.id))
     .returning({ expires: oauthRequests.expires });
+  const known = knownClient(client.clientId);
+  const redirect = new URL(request.redirectUri);
   const info: OAuthRequestInfo = {
     client: {
       clientId: client.clientId,
       name: client.name,
+      known: known ? knownClientInfo(known) : null,
       // A home page the client states proves nothing; the host its metadata document is served from does
       verifiedHost: client.kind === "metadata" ? new URL(client.clientId).host : null,
-      redirectHost: new URL(request.redirectUri).host || request.redirectUri,
+      redirectHost: redirect.host || request.redirectUri,
+      loopback: isLoopbackRedirect(redirect),
     },
     audience: requestAudience(baseUrl(server, c), request.resource),
     scopes: request.scopes,

@@ -153,6 +153,22 @@ a key made by hand more is sensitive, as making one; a key made through
 OAuth only loses them (more needs a new consent, 403 `oauth_key_widen`).
 Revoked and expired keys can't be changed.
 
+**Known public clients.** The official R and Python packages connect
+through OAuth with client ids built into the server (`annotinder-r`,
+`annotinder-python`; `server/src/knownClients.ts`). They have no secret,
+so anyone can use those ids, and the consent page can't tell the real
+package from another program using its id. What protects the researcher:
+these clients may only redirect to loopback (`http://127.0.0.1`,
+`localhost` or `[::1]`, any port, RFC 8252), so the code, and the key made
+from it with the PKCE verifier, only reach the computer that runs the
+login, and they get API keys only, never MCP keys. A link to a login
+someone else started sends the code to the researcher's own computer, not
+theirs; what remains is another program on that computer posing as the
+package. Hence the notice the consent page shows prominently for each
+known client: continue only if you started this login yourself with the
+official package. An application that registered itself
+with a loopback redirect gets the same warning in general terms.
+
 A study's ADMINs see the active keys that reach it (`GET /study/:id/keys`)
 and set what keys may do there (study settings, "API and MCP keys"; web
 session only): the scopes API keys may use at most, and the study's **AI

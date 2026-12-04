@@ -138,6 +138,13 @@ else `invalid_target`): it decides the key's audience.
 | `GET /api/oauth/authorize` | PKCE (S256) and `resource` required; scopes `studies:read`, `studies:create`, `studies:write`, `studies:deploy`, `units:read`, `results:read`, and for the API `coders:details` (with `results:read`); without `scope` all of the resource's but `coders:details`; else `invalid_scope`; to the consent page (the request waits 10 minutes, renewed each time the page loads it) |
 | `POST /api/oauth/token` | `authorization_code` only: the code, its `redirect_uri` (required, the same as in the authorization request) and the PKCE verifier (43 to 128 of `A-Z a-z 0-9 - . _ ~`) for a key (`access_token`, `expires_in`) |
 
+- **Known clients**: the official R and Python packages, built into the
+  server with fixed ids (`annotinder-r`, `annotinder-python`;
+  `server/src/knownClients.ts`): loopback redirect URIs only (any port,
+  path `/`), and API keys only (the resource `<base>/api`; the MCP
+  endpoint is `invalid_target`). The consent page shows their name and
+  logo and their notice, not a publisher. See
+  [researcher.md](researcher.md) "OAuth from R or Python".
 - **Clients**: registered dynamically, or a client ID metadata document
   (the `client_id` is an https URL the server fetches: public addresses
   only, 5 seconds, 64 KB, no redirects; cached for an hour;
@@ -149,7 +156,9 @@ else `invalid_target`): it decides the key's audience.
   `client_id` ("Published by"), for a client that registered itself
   "unverified (registered by itself)"; a home page it states
   (`client_uri`) isn't shown. And where the browser goes back to (the
-  redirect URI's host), prominently.
+  redirect URI's host), prominently. For a client on the researcher's
+  computer (a loopback redirect URI) a notice: continue only when you
+  started the login yourself.
 - **Redirect URIs**: https, http on loopback (any port), or an app's own
   scheme; matched exactly. An unknown client or redirect URI gets a 400
   without a redirect.

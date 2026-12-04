@@ -54,18 +54,39 @@ export const OAUTH_OPT_IN_SCOPES: readonly ApiScope[] = ["studies:create", "code
 /** How long a connection lasts, in days: then the researcher connects again (there are no refresh tokens). */
 export const OAUTH_LIFETIMES = [30, 90] as const;
 
+/** The logos the consent page has for known clients. */
+export const KNOWN_CLIENT_ICONS = ["r", "python"] as const;
+export type KnownClientIcon = (typeof KNOWN_CLIENT_ICONS)[number];
+
+/**
+ * A known client: one built into the server (the official AnnoTinder
+ * packages), with a fixed client id. Anyone can use that id, so the consent
+ * page shows its `notice` prominently; `url`, if set, links to it.
+ */
+export const KnownClientSchema = z.object({
+  name: z.string(),
+  icon: z.enum(KNOWN_CLIENT_ICONS),
+  notice: z.string(),
+  url: z.string().nullable(),
+});
+export type KnownClient = z.infer<typeof KnownClientSchema>;
+
 /**
  * A client as the consent page shows it. Its name is as it states it, so
- * what tells who it is: `verifiedHost`, the host of its client id (a client
- * metadata document, served from that host); null for a client that
- * registered itself (dynamic registration), which is unverified.
+ * what tells who it is: `known`, a client built into the server; else
+ * `verifiedHost`, the host of its client id (a client metadata document,
+ * served from that host); null for a client that registered itself
+ * (dynamic registration), which is unverified.
  */
 export const OAuthClientInfoSchema = z.object({
   clientId: z.string(),
   name: z.string(),
+  known: KnownClientSchema.nullable(),
   verifiedHost: z.string().nullable(),
   /** Where the browser goes back to afterwards (its host, to show). */
   redirectHost: z.string(),
+  /** Whether it goes back to this computer (http on loopback): an application running on it. */
+  loopback: z.boolean(),
 });
 export type OAuthClientInfo = z.infer<typeof OAuthClientInfoSchema>;
 

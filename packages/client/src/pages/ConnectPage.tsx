@@ -13,6 +13,7 @@ import { errorText, type ResearcherApi } from "../lib/api/httpResearcherApi";
 import { SCOPE_TEXT, toggleScope } from "../lib/admin/apiScopes";
 import { StudyPicker, type StudyChoice } from "../lib/components/admin/account/KeyFields";
 import { Button } from "@/components/ui/button";
+import { ClientFacts, ClientNotice } from "./ConnectClient";
 
 /** The scopes a request asked for that its key can get, in their usual order. */
 const askedScopes = (info: OAuthRequestInfo): ApiScope[] =>
@@ -163,6 +164,7 @@ function ConsentForm({ client, requestId, info, studies, fresh }: ConsentFormPro
         <LifetimeChoice value={lifetimeDays} onChange={setLifetimeDays} />
       </fieldset>
       <DataDisclosure mcp={mcp} />
+      <ClientNotice info={info} />
       <div className="flex justify-end gap-2">
         <Button variant="outline" disabled={busy} onClick={() => void decide(false)}>
           Deny
@@ -195,23 +197,6 @@ function StepUpNotice({ onConfirm }: { onConfirm: () => void }) {
         </Button>
       </div>
     </div>
-  );
-}
-
-/** Who the client is, as far as the server knows, and where the browser goes back to. */
-function ClientFacts({ info }: { info: OAuthRequestInfo }) {
-  const who = info.audience === "api" ? "application" : "assistant";
-  return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg border border-border bg-card p-4 text-sm">
-      <dt className="text-muted-foreground">Published by</dt>
-      <dd className="font-medium">{info.client.verifiedHost ?? "unverified (registered by itself)"}</dd>
-      <dt className="text-muted-foreground">Returns to</dt>
-      <dd className="font-medium">{info.client.redirectHost}</dd>
-      <dd className="col-span-2 mt-1 text-xs text-muted-foreground">
-        The name is as the {who} states it. Allow it only if you started connecting it here, and it returns to the {who}{" "}
-        you use.
-      </dd>
-    </dl>
   );
 }
 
