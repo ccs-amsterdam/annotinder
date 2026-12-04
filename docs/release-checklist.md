@@ -57,8 +57,9 @@ To do on the server (the guide's steps):
      at the next click); (d) disabling the user in Keycloak, and blocking
      them in AnnoTinder's server admin, end their sessions.
    - **The MCP consent flow** (`api/mcp.md`): the assistant finds the
-     login; the consent page asks for a step-up first and comes back to
-     `/research/connect`; **Deny** returns to the client; the MCP key shows
+     login; the consent page first asks to tick that you started this
+     connection (a new client, by its name), then for a step-up, and
+     comes back to `/research/connect` with the tick kept; **Deny** returns to the client; the MCP key shows
      on the Sessions and API keys page, and revoking it ends the
      connection; a study set to **No AI** doesn't show to the assistant;
      `deploy_study` is refused until the study's AI policy is **AI can
@@ -67,8 +68,10 @@ To do on the server (the guide's steps):
      (through Cloudflare, if used) and lists the researcher's studies.
    - **The R OAuth flow** (`api/researcher.md`, "OAuth from R or Python"):
      client id `annotinder-r` with `resource=https://<host>/api` gets an
-     API key (audience API, works on `/api`); the consent page shows
-     AnnoTinder R with its notice; `coders:details` shows only when the
+     API key (audience API, works on `/api`); the consent page first asks
+     to confirm the "annotinderr" R package (Continue only once ticked;
+     the tick survives the step-up login), then shows AnnoTinder R with
+     its logo; `coders:details` shows only when the
      package asks for it, and the key gets it only when ticked.
    - **Live updates behind the proxy** (and Cloudflare, if used): who else
      is active shows in the study's header; a colleague's design save

@@ -859,13 +859,16 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   `docs/api/mcp.md`): an OAuth client (an AI assistant for an MCP key, the
   R or Python package or another application for an API key) asks to work
   in the researcher's studies. The page loads the request
-  (`getOAuthRequest`) and first asks for a login with a second factor when
-  sensitive actions don't work now (a step-up that comes back to this
-  page). `pages/ConnectClient.tsx` shows who the client is: its name (and
-  for a known client its logo and notice), who vouches for it ("Published
+  (`getOAuthRequest`). For every client it first shows the request's
+  `confirmation` (`pages/ConnectConfirmation.tsx`:
+  the server's message and checkbox; **Continue** once ticked; the tick is
+  kept in sessionStorage for that request, so it survives the step-up, and
+  **Allow** sends `confirmed`). Then it asks for a login with a second
+  factor when sensitive actions don't work now (a step-up that comes back
+  to this page). `pages/ConnectClient.tsx` shows who the client is: its
+  name (and for a known client its logo), who vouches for it ("Published
   by" a metadata document's host, or "unverified (registered by itself)"),
-  where the browser goes back to, and for a client on the researcher's own
-  computer the notice to continue only when they started the login. The
+  and where the browser goes back to. The
   researcher ticks the scopes (at most those asked for; `coders:details`
   only for an API key that asked for it, unticked, with a warning), the
   studies (all, or some) and the lifetime (30 or 90 days), and **Allow**s

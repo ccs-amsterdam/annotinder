@@ -219,8 +219,9 @@ For design files and results:
   them: deploying shows a dry run first, and happens only after you agree.
   It also follows coding: progress, how often each option was chosen, and
   agreement. You choose on a consent page what it may do and for 30 or 90
-  days, after confirming it's you with a second factor (the page asks for
-  that first); the page says who vouches for the assistant, and you choose
+  days, after ticking that you started this connection yourself and
+  confirming it's you with a second factor (the page asks for both
+  first); the page says who vouches for the assistant, and you choose
   its studies (all, or some). Everything it asks for is ticked but creating
   studies; what it can do in a study is also limited by that study's AI
   policy. It gets an MCP key you can narrow or revoke. It never sees
@@ -228,9 +229,12 @@ For design files and results:
   coder id and pseudonym.
 - **The R and Python packages connect through OAuth** with client ids
   built into the server (`annotinder-r`, `annotinder-python`): API keys
-  only, sent back only to your own computer. The consent page shows the
-  package's name and logo and asks you to continue only if you started
-  the login yourself; any application on your computer gets that warning.
+  only, sent back only to your own computer. The consent page first asks
+  you to confirm, with a checkbox, that you started this yourself with the
+  official package (`annotinderr` for R, `annotinder` for Python), then
+  shows the package's name and logo. Every other client gets that step by
+  the name it states, and the server refuses to allow any client without
+  the confirmation.
 - **Sessions and API keys**: a page (from the account menu) with
   - the browsers you are logged in on (which browser, the address it
     logged in from, when you logged in and were last active), to end any

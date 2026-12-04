@@ -13,7 +13,8 @@ import { errorText, type ResearcherApi } from "../lib/api/httpResearcherApi";
 import { SCOPE_TEXT, toggleScope } from "../lib/admin/apiScopes";
 import { StudyPicker, type StudyChoice } from "../lib/components/admin/account/KeyFields";
 import { Button } from "@/components/ui/button";
-import { ClientFacts, ClientNotice } from "./ConnectClient";
+import { ClientFacts } from "./ConnectClient";
+import { ConfirmFirst } from "./ConnectConfirmation";
 
 /** The scopes a request asked for that its key can get, in their usual order. */
 const askedScopes = (info: OAuthRequestInfo): ApiScope[] =>
@@ -34,8 +35,10 @@ type Lifetime = OAuthApprove["lifetimeDays"];
  * The consent page (docs/api/mcp.md): an application asks to work in the
  * researcher's studies, with an MCP key (an AI assistant, for `/api/mcp`) or
  * an API key (e.g. an R package, for the API): the request's `audience`.
- * Allowing needs a recent login with a second factor, so the page asks for
- * it first, before the researcher chooses (a login on the way keeps the
+ * Before anything else the researcher confirms they started this: the
+ * server's message, and a checkbox to tick (ConnectConfirmation). Allowing
+ * needs a recent login with a second factor, so the page then asks for it,
+ * before the researcher chooses (a login on the way keeps the
  * request: loading it renews its time). The researcher then chooses what it
  * may do (at most what it asked for), in which studies and for how long,
  * and allows it, or denies it. Either way the browser goes back to the
@@ -50,7 +53,11 @@ export function ConnectPage({ client, requestId }: { client: ResearcherApi; requ
     <div className="mx-auto flex max-w-lg flex-col gap-5 p-6">
       <ConsentHeader info={info} />
       {error && <ErrorAlert text={error} />}
-      {info && <ConsentForm client={client} requestId={requestId} info={info} studies={studies} fresh={fresh} />}
+      {info && (
+        <ConfirmFirst requestId={requestId} confirmation={info.confirmation}>
+          <ConsentForm client={client} requestId={requestId} info={info} studies={studies} fresh={fresh} />
+        </ConfirmFirst>
+      )}
     </div>
   );
 }
@@ -136,9 +143,11 @@ function ConsentForm({ client, requestId, info, studies, fresh }: ConsentFormPro
   async function decide(allow: boolean) {
     setBusy(true);
     setError(null);
+    // The form shows only once the researcher ticked the confirmation
+    const approval: OAuthApprove = { scopes, lifetimeDays, ...(chosen ? { studies: chosen } : {}), confirmed: true };
     try {
       const { redirectTo } = allow
-        ? await client.approveOAuthRequest(requestId, { scopes, lifetimeDays, ...(chosen ? { studies: chosen } : {}) })
+        ? await client.approveOAuthRequest(requestId, approval)
         : await client.denyOAuthRequest(requestId);
       window.location.assign(redirectTo);
     } catch (err) {
@@ -164,7 +173,6 @@ function ConsentForm({ client, requestId, info, studies, fresh }: ConsentFormPro
         <LifetimeChoice value={lifetimeDays} onChange={setLifetimeDays} />
       </fieldset>
       <DataDisclosure mcp={mcp} />
-      <ClientNotice info={info} />
       <div className="flex justify-end gap-2">
         <Button variant="outline" disabled={busy} onClick={() => void decide(false)}>
           Deny

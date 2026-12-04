@@ -167,10 +167,17 @@ from it with the PKCE verifier, only reach the computer that runs the
 login, and they get API keys only, never MCP keys. A link to a login
 someone else started sends the code to the researcher's own computer, not
 theirs; what remains is another program on that computer posing as the
-package. Hence the notice the consent page shows prominently for each
-known client: continue only if you started this login yourself with the
-official package. An application that registered itself
-with a loopback redirect gets the same warning in general terms.
+package. Hence the consent page's first step for each known client,
+before the step-up login and the scopes: it says which package
+(`annotinderr` for R, `annotinder` for Python) is connecting and to
+continue only if you started this yourself with the official package, and
+asks to tick "I am using the ... package". Every other client (MCP or
+API, a metadata document or one that registered itself) gets the same
+step by the name it states: a new client, called "<name>"; continue only
+if you started this yourself. The server computes these texts
+(`oauth.ts` `confirmationFor`) and refuses to allow any request without
+`confirmed: true` (400 `confirmation_required`), so it doesn't rest on the
+page alone.
 
 A study's ADMINs see the active keys that reach it (`GET /study/:id/keys`)
 and set what keys may do there (study settings, "API and MCP keys"; web

@@ -382,13 +382,22 @@ describe("clients that registered themselves", () => {
 
 describe("known clients", () => {
   const R = { resource: `${BASE}/api`, redirect_uri: "http://127.0.0.1:53682/" };
+  const R_CONFIRMATION = {
+    message:
+      'You are about to connect R to your AnnoTinder account using the "annotinderr" R package. You should only continue if you yourself initiated this using the official "annotinderr" R package.',
+    checkbox: 'I am using the "annotinderr" R package',
+  };
 
   it("connect the R package with its fixed id, on any loopback port, for an API key", async () => {
     const jane = await researcher(db, "jane@uni.nl");
     const { verifier, challenge } = pkce();
     const { requestId } = await authorize(app, "annotinder-r", challenge, R);
     expect(requestId).toBeTruthy();
-    const info = (await (await requestInfo(requestId!, jane)).json()) as { client: Record<string, unknown> };
+    const info = (await (await requestInfo(requestId!, jane)).json()) as {
+      client: Record<string, unknown>;
+      confirmation: unknown;
+    };
+    expect(info.confirmation).toEqual(R_CONFIRMATION);
     expect(info.client).toMatchObject({
       clientId: "annotinder-r",
       name: "AnnoTinder R",
@@ -397,7 +406,6 @@ describe("known clients", () => {
       redirectHost: "127.0.0.1:53682",
       loopback: true,
     });
-    expect((info.client.known as { notice: string }).notice).toMatch(/official AnnoTinder R package/);
     const code = await codeOf(await approve(app, requestId!, jane, { scopes: ["studies:read"], lifetimeDays: 30 }));
     const fields = { grant_type: "authorization_code", client_id: "annotinder-r", redirect_uri: R.redirect_uri };
     const tokens = await token(app, { ...fields, code, code_verifier: verifier });
@@ -440,5 +448,60 @@ describe("known clients", () => {
       client: Record<string, unknown>;
     };
     expect(info.client).toMatchObject({ known: null, verifiedHost: null, loopback: true });
+  });
+});
+
+describe("confirming first", () => {
+  const UNCONFIRMED = { scopes: ["studies:read"], lifetimeDays: 30, confirmed: undefined };
+  const newClient = (name: string) => ({
+    message: `You are trying to connect to AnnoTinder using a new client, called "${name}". You should only continue if you yourself initiated this.`,
+    checkbox: "I started this connection myself",
+  });
+
+  /** The request's confirmation; allowing it without one is refused, with one allowed. */
+  async function confirmationOf(requestId: string) {
+    const jane = await researcher(db, "jane@uni.nl");
+    const { confirmation } = (await (await requestInfo(requestId, jane)).json()) as { confirmation: unknown };
+    const refused = await approve(app, requestId, jane, UNCONFIRMED);
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ code: "confirmation_required" });
+    expect((await approve(app, requestId, jane, { scopes: ["studies:read"], lifetimeDays: 30 })).status).toBe(200);
+    return confirmation;
+  }
+
+  it("is asked for a known client, in its package's words", async () => {
+    const R = { resource: `${BASE}/api`, redirect_uri: "http://127.0.0.1:53682/" };
+    const { requestId } = await authorize(app, "annotinder-python", pkce().challenge, R);
+    expect(await confirmationOf(requestId!)).toEqual({
+      message:
+        'You are about to connect Python to your AnnoTinder account using the "annotinder" Python package. You should only continue if you yourself initiated this using the official "annotinder" Python package.',
+      checkbox: 'I am using the "annotinder" Python package',
+    });
+  });
+
+  it("is asked for an AI assistant that registered itself, by the name it states", async () => {
+    const { requestId } = await authorize(app, await register(app), pkce().challenge);
+    expect(await confirmationOf(requestId!)).toEqual(newClient("Test assistant"));
+  });
+
+  it("is asked for an application on this computer that registered itself, for an API key", async () => {
+    const clientId = await register(app, ["http://127.0.0.1/"]);
+    const api = { resource: `${BASE}/api`, redirect_uri: "http://127.0.0.1:8000/" };
+    const { requestId } = await authorize(app, clientId, pkce().challenge, api);
+    expect(await confirmationOf(requestId!)).toEqual(newClient("Test assistant"));
+  });
+
+  it("is asked for a client metadata document, by its name", async () => {
+    const clientId = "https://assistant.example/client.json";
+    documents.set(clientId, { client_id: clientId, client_name: "Claude", redirect_uris: [REDIRECT] });
+    const { requestId } = await authorize(app, clientId, pkce().challenge);
+    expect(await confirmationOf(requestId!)).toEqual(newClient("Claude"));
+  });
+
+  it("is not needed to deny", async () => {
+    const { requestId } = await authorize(app, await register(app), pkce().challenge);
+    const jane = await researcher(db, "jane@uni.nl");
+    const denied = await app.request(`/api/oauth/requests/${requestId}/deny`, { method: "POST", headers: jane });
+    expect(denied.status).toBe(200);
   });
 });

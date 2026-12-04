@@ -73,16 +73,17 @@ export async function authorize(app: App, clientId: string, challenge: string, e
   return { res, location, requestId: match ? decodeURIComponent(match[1]!) : null };
 }
 
+/** The researcher allows a request, having ticked its confirmation (unless `body` sets `confirmed: undefined`). */
 export function approve(
   app: App,
   requestId: string,
   headers: Record<string, string>,
-  body: unknown = { scopes: ["studies:read", "studies:write"], lifetimeDays: 30 },
+  body: Record<string, unknown> = { scopes: ["studies:read", "studies:write"], lifetimeDays: 30 },
 ) {
   return app.request(`/api/oauth/requests/${requestId}/approve`, {
     method: "POST",
     headers,
-    body: JSON.stringify(body),
+    body: JSON.stringify({ confirmed: true, ...body }),
   });
 }
 

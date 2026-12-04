@@ -57,8 +57,11 @@ authorization request ([mcp.md](mcp.md) "OAuth") has PKCE (S256),
 `resource=<public URL>/api` (they get API keys only; the MCP endpoint is
 `invalid_target`) and a loopback redirect URI: `http://127.0.0.1:<port>/`,
 `http://localhost:<port>/` or `http://[::1]:<port>/`, any port, path `/`.
-No registration. The consent page names the package, with its logo and a
-notice to continue only when the researcher started the login. With httr2:
+No registration. The consent page names the package, with its logo, and
+first asks the researcher to confirm, with a checkbox, that they started
+this with the official package (`annotinderr` for R, `annotinder` for
+Python); allowing without that is refused (400 `confirmation_required`).
+With httr2:
 
 ```r
 base <- "https://annotinder.example"
@@ -74,8 +77,9 @@ req <- httr2::request(paste0(base, "/api/study")) |>
 
 Known clients are listed in
 [`server/src/knownClients.ts`](../../packages/server/src/knownClients.ts):
-to add one, add an entry there (id, name, logo, notice, and optionally a
-link) and its logo in the client (`components/icons`).
+to add one, add an entry there (id, name, logo, language and package name,
+which the confirmation names, and optionally a link) and its logo in the
+client (`components/icons`).
 
 **Studies.** A key may be limited to some studies (`studies`, ids):
 it then reaches only those (others answer 404, as for a stranger, and
@@ -118,7 +122,7 @@ also has `requestId`):
 
 | Status | Meaning |
 |---|---|
-| 400 | invalid body or parameter (`issues`: what the schema refused); `confirmation_mismatch` (a deletion's `confirm` isn't the name or address) |
+| 400 | invalid body or parameter (`issues`: what the schema refused); `confirmation_mismatch` (a deletion's `confirm` isn't the name or address); `confirmation_required` (allowing an OAuth client without `confirmed`) |
 | 401 | not logged in, no valid API key |
 | 403 | a role in the study that is too low; `researcher_required` (the account role); `limit_reached` (the owner's limits); `study_suspended` (a server admin suspended the study: only reading, deleting coders' data and deleting the study still work); `step_up_required`, `not_with_api_key` (sensitive actions, managing access); `wrong_audience` (an MCP key outside `/api/mcp`); `reconnect_required` (more scopes or studies for a key made through OAuth) |
 | 404 | not found, or a study the user has no role in |

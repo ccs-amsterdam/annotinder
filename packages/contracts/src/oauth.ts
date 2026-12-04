@@ -60,13 +60,12 @@ export type KnownClientIcon = (typeof KNOWN_CLIENT_ICONS)[number];
 
 /**
  * A known client: one built into the server (the official AnnoTinder
- * packages), with a fixed client id. Anyone can use that id, so the consent
- * page shows its `notice` prominently; `url`, if set, links to it.
+ * packages), with a fixed client id. The consent page shows its name and
+ * logo; `url`, if set, links to it.
  */
 export const KnownClientSchema = z.object({
   name: z.string(),
   icon: z.enum(KNOWN_CLIENT_ICONS),
-  notice: z.string(),
   url: z.string().nullable(),
 });
 export type KnownClient = z.infer<typeof KnownClientSchema>;
@@ -91,6 +90,16 @@ export const OAuthClientInfoSchema = z.object({
 export type OAuthClientInfo = z.infer<typeof OAuthClientInfoSchema>;
 
 /**
+ * What the consent page asks first, for every client: a message, and a
+ * checkbox to tick before going on. Anyone can use a known client's id, and
+ * any program can register itself under any name, so the researcher
+ * confirms they started it: for a known client, with its official package;
+ * for another, by the name it states.
+ */
+export const ConsentConfirmationSchema = z.object({ message: z.string(), checkbox: z.string() });
+export type ConsentConfirmation = z.infer<typeof ConsentConfirmationSchema>;
+
+/**
  * `GET /oauth/requests/:id`: an authorization request waiting for consent.
  * Each load renews its time (`expires`, 10 minutes from then), so a step-up
  * login on the way doesn't make it expire.
@@ -101,6 +110,8 @@ export const OAuthRequestInfoSchema = z.object({
   audience: KeyAudienceSchema,
   /** What the client asked for (the researcher may allow less). */
   scopes: z.array(ApiScopeSchema),
+  /** Asked before anything else. */
+  confirmation: ConsentConfirmationSchema,
   expires: z.coerce.date(),
 });
 export type OAuthRequestInfo = z.infer<typeof OAuthRequestInfoSchema>;
@@ -108,12 +119,15 @@ export type OAuthRequestInfo = z.infer<typeof OAuthRequestInfoSchema>;
 /**
  * `POST /oauth/requests/:id/approve`: allow the client, with these scopes (at
  * most those it asked for; `coders:details` only with `results:read`), in
- * these studies (left out: all), for this long.
+ * these studies (left out: all), for this long. `confirmed`: the researcher
+ * ticked the request's `confirmation`; required (else 400
+ * `confirmation_required`).
  */
 export const OAuthApproveSchema = z.object({
   scopes: KeyScopesSchema,
   studies: KeyStudiesSchema.optional(),
   lifetimeDays: z.union([z.literal(30), z.literal(90)]),
+  confirmed: z.literal(true).optional(),
 });
 export type OAuthApprove = z.infer<typeof OAuthApproveSchema>;
 

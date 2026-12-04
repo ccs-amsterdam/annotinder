@@ -9,6 +9,7 @@ import {
   oauthScopesFor,
   oauthScopesProblem,
   type ApiKeyCreated,
+  type ConsentConfirmation,
   type KeyAudience,
   type OAuthRedirect,
   type OAuthRequestInfo,
@@ -22,7 +23,13 @@ import { HttpError } from "./shared/http.js";
 import { parseJson } from "./shared/request.js";
 import { securityLog } from "./shared/securityLog.js";
 import { recordedAddress } from "./shared/clientAddress.js";
-import { KNOWN_CLIENT_REDIRECTS, knownClient, knownClientInfo, type KnownClientConfig } from "./knownClients.js";
+import {
+  KNOWN_CLIENT_REDIRECTS,
+  knownClient,
+  knownClientConfirmation,
+  knownClientInfo,
+  type KnownClientConfig,
+} from "./knownClients.js";
 
 // Applications that connect through OAuth (docs/api/mcp.md). AnnoTinder is a
 // small OAuth 2.1 authorization server for its own two resources, following
@@ -46,6 +53,9 @@ import { KNOWN_CLIENT_REDIRECTS, knownClient, knownClientInfo, type KnownClientC
 //   making a key by hand: a recent second factor, step-up). The browser then
 //   goes back to the client with a code. The request waits 10 minutes, renewed
 //   each time the consent page loads it (after a step-up login, say).
+//   Every client is first confirmed: the page asks the researcher to tick
+//   that they started this themselves (`confirmationFor`), and allowing
+//   without `confirmed` is refused.
 // - `/api/oauth/token`: the code (with the PKCE verifier) for a new key,
 //   returned as the access token with its `expires_in`. No refresh tokens:
 //   when the key expires, the researcher connects again. A code works once;
@@ -214,6 +224,20 @@ async function findClient(server: Server, clientId: string): Promise<ClientRow |
     })
     .returning();
   return saved!;
+}
+
+/**
+ * What the consent page asks first, for every client: a known one, that the
+ * researcher uses its official package; another by the name it states.
+ */
+function confirmationFor(client: Pick<ClientRow, "clientId" | "name">): ConsentConfirmation {
+  const known = knownClient(client.clientId);
+  if (known) return knownClientConfirmation(known);
+  const name = client.name.trim() || client.clientId;
+  return {
+    message: `You are trying to connect to AnnoTinder using a new client, called "${name}". You should only continue if you yourself initiated this.`,
+    checkbox: "I started this connection myself",
+  };
 }
 
 // ---- helpers -----------------------------------------------------------------
@@ -449,6 +473,7 @@ async function showRequest(server: Server, c: Context<Env>) {
     },
     audience: requestAudience(baseUrl(server, c), request.resource),
     scopes: request.scopes,
+    confirmation: confirmationFor(client),
     expires: renewed?.expires ?? request.expires,
   };
   return c.json(info);
@@ -463,6 +488,9 @@ async function approveRequest(server: Server, c: Context<Env>) {
   const found = await pendingRequest(server, c.req.param("id") ?? "");
   if (!found) return c.json(EXPIRED, 404);
   const { request } = found;
+  // Not only the page: a client is allowed only once confirmed
+  if (!body.confirmed)
+    throw new HttpError(400, "Confirm first that you started this connection yourself", "confirmation_required");
   const base = baseUrl(server, c);
   const problem = oauthScopesProblem(requestAudience(base, request.resource), body.scopes);
   if (problem) throw new HttpError(400, problem);

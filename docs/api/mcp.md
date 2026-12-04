@@ -16,8 +16,9 @@ limits as for any key ([researcher.md](researcher.md), "Scopes" and
 
 Clients connect through OAuth: `/api/mcp` without an MCP key answers 401
 with `WWW-Authenticate: Bearer resource_metadata="…"`, and the client
-finds the rest from there. The researcher logs in (the consent page first
-asks for a recent login with a second factor, `/research/connect`),
+finds the rest from there. The researcher logs in, ticks that they started
+this connection themselves (the consent page, `/research/connect`, asks
+that first), confirms it's them with a second factor (a recent login),
 chooses what the assistant may do, in which studies (all, or a choice) and
 for how long (30 or 90 days), and the assistant gets an MCP key.
 Everything it asked for is ticked but creating studies
@@ -138,7 +139,7 @@ else `invalid_target`): it decides the key's audience.
   `server/src/knownClients.ts`): loopback redirect URIs only (any port,
   path `/`), and API keys only (the resource `<base>/api`; the MCP
   endpoint is `invalid_target`). The consent page shows their name and
-  logo and their notice, not a publisher. See
+  logo, not a publisher. See
   [researcher.md](researcher.md) "OAuth from R or Python".
 - **Clients**: registered dynamically, or a client ID metadata document
   (the `client_id` is an https URL the server fetches: public addresses
@@ -151,15 +152,25 @@ else `invalid_target`): it decides the key's audience.
   `client_id` ("Published by"), for a client that registered itself
   "unverified (registered by itself)"; a home page it states
   (`client_uri`) isn't shown. And where the browser goes back to (the
-  redirect URI's host), prominently. For a client on the researcher's
-  computer (a loopback redirect URI) a notice: continue only when you
-  started the login yourself.
+  redirect URI's host), prominently.
+- **Every client is confirmed first**: the request (`GET
+  /api/oauth/requests/:id`) has a `confirmation`, a message and a
+  checkbox, which the consent page asks before anything else, the step-up
+  login included (the tick is kept in the browser's session storage for
+  that request). For a known client it names the official package (R
+  `annotinderr`, Python `annotinder`); for any other client, MCP or API:
+  "You are trying to connect to AnnoTinder using a new client, called
+  "<name>". You should only continue if you yourself initiated this.",
+  with the checkbox "I started this connection myself" (the name as the
+  client states it; who vouches for it shows on the next step). Allowing
+  needs `confirmed: true` (else 400 `confirmation_required`); denying
+  doesn't.
 - **Redirect URIs**: https, http on loopback (any port), or an app's own
   scheme; matched exactly. An unknown client or redirect URI gets a 400
   without a redirect.
 - **Codes** last 5 minutes and work once: a failed attempt spends one, and
   one used again revokes the key made from it.
-- **Consent** is sensitive, as making a key by hand: a recent second factor
+- **Consent** is sensitive, as making a key by hand: the confirmation, a recent second factor
   (step-up), never with an API key. It allows at most what the client asked for, in the studies the researcher chose (only studies they have a role in).
 - **Coders' personal data** (`coders:details`: names, email addresses,
   participant ids) is never for an MCP key: an MCP client asking for it

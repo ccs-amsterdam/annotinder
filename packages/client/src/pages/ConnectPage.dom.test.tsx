@@ -6,6 +6,14 @@ import { RouterProvider, createMemoryHistory, createRootRoute, createRouter } fr
 import type { ResearcherApi } from "../lib/api/httpResearcherApi";
 import { ConnectPage } from "./ConnectPage";
 
+/** The confirmation of a client that isn't a known one. */
+function newClient(name: string) {
+  return {
+    message: `You are trying to connect to AnnoTinder using a new client, called "${name}". You should only continue if you yourself initiated this.`,
+    checkbox: "I started this connection myself",
+  };
+}
+
 const REQUEST: OAuthRequestInfo = {
   client: {
     clientId: "https://claude.ai/oauth/client.json",
@@ -17,8 +25,32 @@ const REQUEST: OAuthRequestInfo = {
   },
   audience: "mcp",
   scopes: ["studies:read"],
+  confirmation: newClient("Claude"),
   expires: new Date(Date.now() + 600_000),
 };
+
+const R_CONFIRMATION = {
+  message:
+    'You are about to connect R to your AnnoTinder account using the "annotinderr" R package. You should only continue if you yourself initiated this using the official "annotinderr" R package.',
+  checkbox: 'I am using the "annotinderr" R package',
+};
+
+/** The R package asking for an API key. */
+const R_REQUEST: OAuthRequestInfo = {
+  ...REQUEST,
+  audience: "api",
+  client: {
+    clientId: "annotinder-r",
+    name: "AnnoTinder R",
+    known: { name: "AnnoTinder R", icon: "r", url: null },
+    verifiedHost: null,
+    redirectHost: "127.0.0.1:53682",
+    loopback: true,
+  },
+  confirmation: R_CONFIRMATION,
+};
+
+const continueButton = () => screen.getByText("Continue").closest("button") as HTMLButtonElement;
 
 let assign: ReturnType<typeof vi.fn<(url: string | URL) => void>>;
 beforeEach(() => {
@@ -28,6 +60,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  sessionStorage.clear();
 });
 
 const STUDIES = [
@@ -57,13 +90,19 @@ function renderPage(client: ResearcherApi, requestId = "r1") {
   return render(<RouterProvider router={router} />);
 }
 
+/** The page, with its confirmation ticked: the form. */
+async function renderConfirmed(client: ResearcherApi) {
+  renderPage(client);
+  fireEvent.click(await screen.findByLabelText(/^I (started|am using)/));
+  fireEvent.click(continueButton());
+}
+
 describe("the consent page", () => {
   it("offers what the assistant asked for, and sends the browser back with the researcher's choice", async () => {
     const approveOAuthRequest = vi.fn<(id: string, body: OAuthApprove) => Promise<OAuthRedirect>>(async () => ({
       redirectTo: "https://claude.ai/cb?code=x",
     }));
-    const client = clientFor(REQUEST, approveOAuthRequest);
-    renderPage(client);
+    await renderConfirmed(clientFor(REQUEST, approveOAuthRequest));
     expect(await screen.findByText("Read studies")).toBeTruthy();
     // Writing wasn't asked for: not offered
     expect(screen.queryByText("Edit studies")).toBeNull();
@@ -71,7 +110,11 @@ describe("the consent page", () => {
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "90" } });
     fireEvent.click(screen.getByText("Allow"));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("https://claude.ai/cb?code=x"));
-    expect(approveOAuthRequest).toHaveBeenCalledWith("r1", { scopes: ["studies:read"], lifetimeDays: 90 });
+    expect(approveOAuthRequest).toHaveBeenCalledWith("r1", {
+      scopes: ["studies:read"],
+      lifetimeDays: 90,
+      confirmed: true,
+    });
   });
 
   it("ticks all it asked for but creating studies, which the researcher chooses", async () => {
@@ -82,8 +125,7 @@ describe("the consent page", () => {
       ...REQUEST,
       scopes: ["studies:read", "studies:create", "studies:deploy", "units:read", "results:read"],
     } as OAuthRequestInfo;
-    const client = clientFor(asked, approveOAuthRequest);
-    renderPage(client);
+    await renderConfirmed(clientFor(asked, approveOAuthRequest));
     const boxes = (await screen.findAllByRole("checkbox")).slice(0, 5) as HTMLInputElement[];
     expect(boxes.map((b) => b.checked)).toEqual([true, false, true, true, true]);
     expect(
@@ -95,6 +137,7 @@ describe("the consent page", () => {
       expect(approveOAuthRequest).toHaveBeenCalledWith("r1", {
         scopes: ["studies:read", "studies:create", "studies:deploy", "units:read", "results:read"],
         lifetimeDays: 30,
+        confirmed: true,
       }),
     );
   });
@@ -104,7 +147,7 @@ describe("the consent page", () => {
       redirectTo: "https://claude.ai/cb?code=x",
     }));
     const asked = { ...REQUEST, scopes: ["studies:read", "results:read"] } as OAuthRequestInfo;
-    renderPage(clientFor(asked, approveOAuthRequest));
+    await renderConfirmed(clientFor(asked, approveOAuthRequest));
     const data = (await screen.findByText("Read answers")).closest("label")!.querySelector("input")!;
     expect(data.checked).toBe(true);
     fireEvent.click(screen.getByLabelText(/only these studies/));
@@ -117,6 +160,7 @@ describe("the consent page", () => {
         scopes: ["studies:read", "results:read"],
         studies: [7],
         lifetimeDays: 30,
+        confirmed: true,
       }),
     );
   });
@@ -133,44 +177,83 @@ describe("the consent page", () => {
         loopback: false,
       },
     };
-    renderPage(clientFor(registered));
+    await renderConfirmed(clientFor(registered));
     expect(await screen.findByText("unverified (registered by itself)")).toBeTruthy();
     expect(screen.getByText("evil.example")).toBeTruthy();
     cleanup();
-    renderPage(clientFor(REQUEST));
+    sessionStorage.clear();
+    await renderConfirmed(clientFor(REQUEST));
     expect((await screen.findByText("Published by")).nextElementSibling?.textContent).toBe("claude.ai");
-    expect(screen.queryByRole("note")).toBeNull();
   });
 
-  it("shows a known client by its name and logo, with its notice, and no publisher", async () => {
-    const notice = "AnnoTinder R is a public client that anyone can use. Only continue if you started it yourself.";
-    const known: OAuthRequestInfo = {
-      ...REQUEST,
-      audience: "api",
-      client: {
-        clientId: "annotinder-r",
-        name: "AnnoTinder R",
-        known: { name: "AnnoTinder R", icon: "r", notice, url: null },
-        verifiedHost: null,
-        redirectHost: "127.0.0.1:53682",
-        loopback: true,
-      },
-    };
-    renderPage(clientFor(known));
-    expect((await screen.findByRole("note")).textContent).toBe(notice);
+  it("asks an AI assistant to be confirmed first, by the name it states", async () => {
+    renderPage(clientFor(REQUEST));
+    expect(await screen.findByText(newClient("Claude").message)).toBeTruthy();
+    expect(screen.queryByText("Allow")).toBeNull();
+    expect(continueButton().disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText("I started this connection myself"));
+    fireEvent.click(continueButton());
+    expect(screen.getByText("Allow")).toBeTruthy();
+  });
+
+  it("asks the R package to be confirmed first, then shows the form, and sends the confirmation", async () => {
+    const approveOAuthRequest = vi.fn<(id: string, body: OAuthApprove) => Promise<OAuthRedirect>>(async () => ({
+      redirectTo: "http://127.0.0.1:53682/?code=x",
+    }));
+    renderPage(clientFor(R_REQUEST, approveOAuthRequest));
+    expect(await screen.findByText(R_CONFIRMATION.message)).toBeTruthy();
+    expect(screen.queryByText("Allow")).toBeNull();
+    expect(continueButton().disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText(R_CONFIRMATION.checkbox));
+    expect(continueButton().disabled).toBe(false);
+    fireEvent.click(continueButton());
+    // The form: the known client by its name and logo, no publisher, the message not again
     expect(screen.getByRole("img", { name: "R" })).toBeTruthy();
     expect(screen.getByText("Application").nextElementSibling?.textContent).toMatch(/AnnoTinder R$/);
     expect(screen.queryByText("Published by")).toBeNull();
-    expect(screen.queryByText(/registered by itself/)).toBeNull();
+    expect(screen.queryByText(R_CONFIRMATION.message)).toBeNull();
+    fireEvent.click(screen.getByText("Allow"));
+    await waitFor(() =>
+      expect(approveOAuthRequest).toHaveBeenCalledWith("r1", {
+        scopes: ["studies:read"],
+        lifetimeDays: 30,
+        confirmed: true,
+      }),
+    );
   });
 
-  it("warns about an application on this computer that registered itself", async () => {
+  it("keeps the confirmation when the page loads again (after a step-up login), for that request only", async () => {
+    renderPage(clientFor(R_REQUEST, undefined, { fresh: false }));
+    fireEvent.click(await screen.findByLabelText(R_CONFIRMATION.checkbox));
+    fireEvent.click(continueButton());
+    // Then the step-up, which leaves the page
+    expect(screen.getByText("Confirm it's you")).toBeTruthy();
+    cleanup();
+    renderPage(clientFor(R_REQUEST));
+    expect(await screen.findByText("Allow")).toBeTruthy();
+    expect(screen.queryByText(R_CONFIRMATION.message)).toBeNull();
+    cleanup();
+    renderPage(clientFor(R_REQUEST), "r2");
+    expect(await screen.findByText(R_CONFIRMATION.message)).toBeTruthy();
+  });
+
+  it("asks an application that registered itself for an API key to be confirmed, by the name it states", async () => {
     const local: OAuthRequestInfo = {
       ...REQUEST,
-      client: { ...REQUEST.client, verifiedHost: null, redirectHost: "127.0.0.1:8000", loopback: true },
+      audience: "api",
+      client: {
+        ...REQUEST.client,
+        name: "My script",
+        verifiedHost: null,
+        redirectHost: "127.0.0.1:8000",
+        loopback: true,
+      },
+      confirmation: newClient("My script"),
     };
     renderPage(clientFor(local));
-    expect((await screen.findByRole("note")).textContent).toMatch(/runs on your own computer/);
+    expect(await screen.findByText(newClient("My script").message)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("I started this connection myself"));
+    fireEvent.click(continueButton());
     expect(screen.getByText("unverified (registered by itself)")).toBeTruthy();
   });
 
@@ -179,8 +262,8 @@ describe("the consent page", () => {
     expect(await screen.findByText(/start from the application/)).toBeTruthy();
   });
 
-  it("asks to confirm it's you first, without a recent login with a second factor", async () => {
-    renderPage(clientFor(REQUEST, undefined, { fresh: false }));
+  it("asks to confirm it's you after the confirmation, without a recent login with a second factor", async () => {
+    await renderConfirmed(clientFor(REQUEST, undefined, { fresh: false }));
     fireEvent.click(await screen.findByText("Confirm it's you"));
     expect(assign).toHaveBeenCalledWith(expect.stringMatching(/^\/login\?returnTo=.*&stepUp=true$/));
     expect((screen.getByText("Allow").closest("button") as HTMLButtonElement).disabled).toBe(true);
@@ -188,7 +271,7 @@ describe("the consent page", () => {
 
   it("says when the application gets an API key, without the AI policy's notes", async () => {
     const asked = { ...REQUEST, audience: "api", scopes: ["studies:read", "results:read"] } as OAuthRequestInfo;
-    renderPage(clientFor(asked));
+    await renderConfirmed(clientFor(asked));
     expect(await screen.findByText("Connect an application")).toBeTruthy();
     expect(screen.getByText(/wants to work in your studies, with an API key/)).toBeTruthy();
     expect(screen.queryByText(/AI settings/)).toBeNull();
@@ -206,7 +289,7 @@ describe("the consent page", () => {
       audience: "api",
       scopes: ["studies:read", "results:read", "coders:details"],
     } as OAuthRequestInfo;
-    renderPage(clientFor(asked, approveOAuthRequest));
+    await renderConfirmed(clientFor(asked, approveOAuthRequest));
     const label = await screen.findByText("Coders' personal data: names, email addresses, participant ids");
     const box = label.closest("label")!.querySelector("input")!;
     expect(box.checked).toBe(false);
@@ -221,13 +304,14 @@ describe("the consent page", () => {
       expect(approveOAuthRequest).toHaveBeenCalledWith("r1", {
         scopes: ["studies:read", "results:read", "coders:details"],
         lifetimeDays: 30,
+        confirmed: true,
       }),
     );
   });
 
   it("never offers coders' personal data to an AI assistant", async () => {
     const asked = { ...REQUEST, scopes: ["studies:read", "results:read", "coders:details"] } as OAuthRequestInfo;
-    renderPage(clientFor(asked));
+    await renderConfirmed(clientFor(asked));
     expect(await screen.findByText("Read answers")).toBeTruthy();
     expect(screen.queryByText(/Coders' personal data/)).toBeNull();
   });

@@ -1,9 +1,10 @@
-import type { KnownClient } from "@annotinder/contracts";
+import type { ConsentConfirmation, KnownClient } from "@annotinder/contracts";
 
 // Known clients: the official AnnoTinder packages, built into the server
 // with fixed client ids (oauth.ts, docs/api/researcher.md "OAuth"). They are
-// public clients: anyone can use their id, so the consent page shows their
-// notice prominently.
+// public clients: anyone can use their id, so the consent page first asks the
+// researcher to confirm they use the official package
+// (`knownClientConfirmation`).
 //
 // The rules for every known client:
 // - redirect URIs: only this computer (loopback, RFC 8252 §7.3): `http://`
@@ -13,8 +14,9 @@ import type { KnownClient } from "@annotinder/contracts";
 // - API keys only: the resource is `<base>/api`; asking for the MCP endpoint
 //   is `invalid_target`.
 //
-// To add one: add an entry below with a new `id` (plain, not a URL), and a
-// logo for its `icon` (contracts KNOWN_CLIENT_ICONS, and the client's
+// To add one: add an entry below with a new `id` (plain, not a URL), the
+// language it is for and its package's name (the confirmation names both),
+// and a logo for its `icon` (contracts KNOWN_CLIENT_ICONS, and the client's
 // components/icons). `url` (optional): a page about it, linked on the
 // consent page.
 
@@ -22,7 +24,10 @@ export interface KnownClientConfig {
   id: string;
   name: string;
   icon: KnownClient["icon"];
-  notice: string;
+  /** The language, as the confirmation names it: "connect R to your AnnoTinder account". */
+  language: string;
+  /** The official package's name. */
+  packageName: string;
   url?: string;
 }
 
@@ -31,15 +36,15 @@ export const KNOWN_CLIENTS: readonly KnownClientConfig[] = [
     id: "annotinder-r",
     name: "AnnoTinder R",
     icon: "r",
-    notice:
-      "AnnoTinder R is a public client that anyone can use. Only continue if you initiated this login yourself using the official AnnoTinder R package.",
+    language: "R",
+    packageName: "annotinderr",
   },
   {
     id: "annotinder-python",
     name: "AnnoTinder Python",
     icon: "python",
-    notice:
-      "AnnoTinder Python is a public client that anyone can use. Only continue if you initiated this login yourself using the official AnnoTinder Python package.",
+    language: "Python",
+    packageName: "annotinder",
   },
 ];
 
@@ -52,9 +57,19 @@ export const KNOWN_CLIENT_IDS = KNOWN_CLIENTS.map((client) => client.id);
 export const knownClient = (clientId: string) => KNOWN_CLIENTS.find((client) => client.id === clientId);
 
 /** A known client as the consent page shows it. */
-export const knownClientInfo = ({ name, icon, notice, url }: KnownClientConfig): KnownClient => ({
+export const knownClientInfo = ({ name, icon, url }: KnownClientConfig): KnownClient => ({
   name,
   icon,
-  notice,
   url: url ?? null,
 });
+
+/** What the consent page asks first for a known client: that the researcher uses its official package. */
+export function knownClientConfirmation({ language, packageName }: KnownClientConfig): ConsentConfirmation {
+  const usingPackage = `using the "${packageName}" ${language} package`;
+  return {
+    message:
+      `You are about to connect ${language} to your AnnoTinder account ${usingPackage}. ` +
+      `You should only continue if you yourself initiated this using the official "${packageName}" ${language} package.`,
+    checkbox: `I am ${usingPackage}`,
+  };
+}
