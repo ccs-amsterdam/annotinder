@@ -25,7 +25,7 @@ carry one of:
   `atk_`). Made in the UI ([createApiKey](#createapikey)) or, without
   login, with the server's `keys` command (`packages/server/README.md`).
   A key has **scopes**, may be limited to some studies, and may expire;
-  see below. (An **MCP key**, made when an AI application connects,
+  see below. (An **MCP key**, made when an AI assistant connects,
   works only through `/api/mcp`: [mcp.md](mcp.md).)
 - development only (`AUTH_DEV_MODE=1`, as `pnpm dev` sets; localhost only):
   `x-dev-role` / `x-dev-email` (and `x-dev-account-role`, default `admin`).
@@ -39,7 +39,7 @@ exist; 403 is for a role that is too low.
 
 **Scopes.** A key does at most what its scopes allow, on top of the
 user's roles (403 `insufficient_scope` otherwise; sessions have every
-scope). Keys made before scopes existed have all but `coders:details`: personal data only for a key it was chosen for.
+scope). Keys from 0.9.0 have every scope but `coders:details`: personal data only for a key it was chosen for.
 In a study, a key's scopes are also limited by the study
 ([putStudyKeySettings](#putstudykeysettings)): an API key's by the scopes
 its ADMINs let API keys use there at most, an MCP key's by the study's AI
@@ -110,7 +110,7 @@ managing access: a study's users ([putStudyUsers](#putstudyusers)), the
 user's keys and sessions, asking for an account role (web session only,
 403 `not_with_api_key`). A key is never an admin: an admin's key works as a
 researcher's (`GET /me` answers `role: "researcher"` for it). An MCP key
-(made through OAuth for an AI application) works only through `/api/mcp`
+(made through OAuth for an AI assistant) works only through `/api/mcp`
 ([mcp.md](mcp.md)); here it gets 403 `wrong_audience`.
 
 **Errors** are `{ error, code?, issues? }` ([README](README.md#errors); a 500
@@ -398,7 +398,7 @@ Logged in `security_log` (`api_key_changed`, with what it was before).
 ### revokeApiKey
 
 `POST /me/keys/:id/revoke` → `ApiKeyResponseSchema`. The key stops working
-at once (for an MCP key: the AI application is disconnected). 404 if it isn't one of
+at once (for an MCP key: the AI assistant is disconnected). 404 if it isn't one of
 your keys. Sensitive, as `createApiKey`.
 
 ### getOAuthRequest
@@ -573,8 +573,8 @@ after a year without a second factor; `docs/accounts.md` §2).
 
 `GET /study/:id/keys` (`ADMIN`) → `StudyKeySchema[]`: the active keys
 that reach the study (of users with a role in it, not limited to other
-studies): owner email, label, prefix, scopes, studies, AI application
-(MCP keys), expiry, last use, and `usage` as in
+studies): owner email, label, prefix, scopes, studies, the client
+it was made for through OAuth (an AI assistant, the R package), expiry, last use, and `usage` as in
 [listApiKeys](#listapikeys) (its requests in all the studies it reaches),
 but not its addresses: those are its owner's. Never the keys themselves. A key is
 revoked or limited by its owner, or loses this study when its owner's
@@ -592,7 +592,7 @@ older entries. Each change: `id`, `at`, `what` (an action, contracts
 `paused`, `coders_deleted`, `ai_access_allowed`; a newer server may add
 others), `by` (the user's name, else their email address; null for a
 deleted account or before an import), `via` (`web`, `key`, `mcp`),
-`keyName` (the key's AI application or else its label; null without one)
+`keyName` (the client the key was made for through OAuth, or else its label; null without one)
 and `details`: counts and ids, never content (e.g. `{ units: 200,
 replaced: 0 }`, `{ version: 3, designVersionId: 12 }`, `{ count: 2,
 coders: ["k7m2q9xt", ...] }`). Every successful write to the study makes
@@ -1238,7 +1238,7 @@ newest first: each deployed version with its design version and what it changed
 client it ran on (`client: { release, commit }`; null for deployments
 before this was recorded), who deployed it (`deployedBy`: their email
 address; `deployedVia`: `web`, `key` or `mcp`; `keyName`: the
-MCP key's AI application, or else its label; null when unknown: deploys before this
+client the key was made for through OAuth (an AI assistant), or else its label; null when unknown: deploys before this
 was recorded, deleted accounts or keys, a study's first deploy from a
 recipe says only who). Study exports leave who out. A design version as a file (`design.json`,
 contracts `DesignFileSchema`) is built from `getDesignVersion` and this.

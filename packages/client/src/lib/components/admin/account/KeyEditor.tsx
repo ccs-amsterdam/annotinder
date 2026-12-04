@@ -6,8 +6,8 @@ import { ScopeChecks, StudyPicker, type StudyChoice } from "./KeyFields";
 
 /**
  * Changes a key's scopes and studies. An API key may get more (with a
- * recent second factor, which the API asks for) or less; an MCP key only
- * less: more needs connecting the AI application again. `onDone(true)`:
+ * recent second factor, which the API asks for) or less; a key made
+ * through OAuth only less: more needs connecting its client again. `onDone(true)`:
  * saved.
  */
 export function KeyEditor({
@@ -44,7 +44,7 @@ export function KeyEditor({
     <div className="mt-2 flex flex-col gap-2 rounded-md border border-border p-3">
       {mcp && (
         <p className="text-muted-foreground">
-          An MCP key can only lose scopes and studies: for more, connect {apiKey.client} again.
+          A key made through OAuth can only lose scopes and studies: for more, connect {apiKey.client} again.
         </p>
       )}
       <ScopeChecks options={mcp ? apiKey.scopes : API_SCOPES} value={scopes} onChange={setScopes} />

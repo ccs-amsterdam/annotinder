@@ -2,7 +2,7 @@ import { z } from "zod";
 import { API_SCOPES, ApiScopeSchema, type ApiScope } from "./account.js";
 
 // A study's AI policy (docs/security.md "Keys"): what MCP keys (AI
-// applications, any use of `/api/mcp`) may do in the study. One level (no AI,
+// assistants, any use of `/api/mcp`) may do in the study. One level (no AI,
 // design and manage, also deploy and pause) and, with any AI, data settings
 // independent of the level and of each other: reading answers, reading unit
 // data. Wherever AI actions can directly affect coders or expose data, an

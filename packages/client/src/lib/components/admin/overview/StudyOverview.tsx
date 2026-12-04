@@ -155,7 +155,7 @@ export function StudySettingsPage({ client, onDeleted }: { client: ResearcherApi
       <Card title="Who has access" subtitle="People who can see and work on this study">
         <TeamSettings client={client} />
       </Card>
-      <Card title="API and MCP keys" subtitle="What scripts and AI applications may do in this study">
+      <Card title="API and MCP keys" subtitle="What scripts and AI assistants may do in this study">
         <KeySettings client={client} />
       </Card>
       <Card title="Settings">

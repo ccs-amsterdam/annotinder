@@ -101,7 +101,7 @@ logged at start and shown as hardening warnings.
   OAuth when the researcher allows an AI assistant on the consent page
   (`api/mcp.md`), for the resource `<public URL>/api/mcp`. The REST API
   answers it 403 `wrong_audience`; the MCP endpoint answers an API key 401
-  (`wrong_audience`). Keys made through OAuth before 0.10 are MCP keys.
+  (`wrong_audience`).
 
 Both are made and revoked only in the web client with a fresh second
 factor (or through OAuth, after the same step-up on the consent page). A
@@ -475,7 +475,7 @@ server believes one only from what the operator says is in front of it,
 | `proxy` (`compose.yml` sets it) | one reverse proxy (Caddy, nginx), the only way in | the last entry of `X-Forwarded-For`, which that proxy wrote |
 | `cloudflare` | Cloudflare in front of that proxy | `CF-Connecting-IP`, for requests the proxy got from one of Cloudflare's addresses; for others as `proxy` |
 
-Any other value (also the earlier `1`) and the server doesn't start. It says
+Any other value and the server doesn't start. It says
 at start-up where it takes addresses from. With `proxy` behind Cloudflare,
 all visitors behind one Cloudflare address share a count: `hosting.md`, "The
 visitor's real address".

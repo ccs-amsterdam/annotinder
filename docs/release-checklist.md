@@ -41,23 +41,41 @@ To do on the server (the guide's steps):
    - a researcher without a second factor (the orange shield, its link to
      `OIDC_ACCOUNT_URL`) and an admin with one (`OIDC_MFA_CLAIM`);
    - a step-up for a sensitive action (an API key);
-   - logging out (also at the provider: its offline session is gone from the
-     user's Device activity);
-   - the session check: sign out AnnoTinder's session in the provider's
-     account settings (Keycloak: Device activity), and see AnnoTinder ask
-     for a login within 5 minutes of the next click;
    - a coder signing in on a link whose invitation requires sign-in;
    - logging out in one browser leaves another logged in: log in on two
      browsers, log out on one, and the other is still logged in after 5
      minutes (some Keycloak versions end all of a user's offline sessions
-     for the client at a logout);
-   - an AI assistant connecting through OAuth (`api/mcp.md`): it finds the
-     login, the researcher logs in with a second factor, chooses on
-     `/research/connect`, the key shows on the Sessions and API keys page,
-     and the assistant lists the researcher's studies;
-   - live updates through the real proxy (and Cloudflare, if used): a
-     second browser on the study's Results page sees a new answer within
-     seconds, without reloading.
+     for the client at a logout).
+
+   For 0.10.0, also check on the real server:
+
+   - **Keycloak revocation**: (a) logging out removes the offline session
+     from the user's Device activity in Keycloak; (b) ending one session,
+     and **End all other sessions**, on the Sessions and API keys page
+     removes theirs; (c) signing out a device in Keycloak's account settings ends
+     the AnnoTinder session within 5 minutes (AnnoTinder asks for a login
+     at the next click); (d) disabling the user in Keycloak, and blocking
+     them in AnnoTinder's server admin, end their sessions.
+   - **The MCP consent flow** (`api/mcp.md`): the assistant finds the
+     login; the consent page asks for a step-up first and comes back to
+     `/research/connect`; **Deny** returns to the client; the MCP key shows
+     on the Sessions and API keys page, and revoking it ends the
+     connection; a study set to **No AI** doesn't show to the assistant;
+     `deploy_study` is refused until the study's AI policy is **AI can
+     also deploy and pause**, and then shows a dry run before it deploys.
+   - **A claude.ai custom connector** reaches `https://<host>/api/mcp`
+     (through Cloudflare, if used) and lists the researcher's studies.
+   - **The R OAuth flow** (`api/researcher.md`, "OAuth from R or Python"):
+     client id `annotinder-r` with `resource=https://<host>/api` gets an
+     API key (audience API, works on `/api`); the consent page shows
+     AnnoTinder R with its notice; `coders:details` shows only when the
+     package asks for it, and the key gets it only when ticked.
+   - **Live updates behind the proxy** (and Cloudflare, if used): who else
+     is active shows in the study's header; a colleague's design save
+     shows in the open editor; a second browser on the Results page sees a
+     new answer within seconds, without reloading.
+   - **Server admin lists**: the Users, Studies and Log pages search, and
+     **Show more** reads the next page.
 6. **The smoke test with an API key**, and one full study (steps 6 and 7).
 7. **Backups:** copy the dumps off the machine, and run the restore test once
    (`hosting.md`, "Backups").
@@ -73,14 +91,17 @@ To do on the server (the guide's steps):
 
 ## 2. Decisions
 
-1. **Decided: the MCP endpoint** (0.10.0, `api/mcp.md`). Its tables came
-   with the Drizzle schema (migration `0002_release_0_10`).
-   An assistant gets an API key, not tokens: 30 or 90 days, chosen on the
-   consent page, no refresh tokens. Rate limits as in `security.md` §3
+1. **Decided: the MCP endpoint** (0.10.0, `api/mcp.md`). An assistant
+   gets an **MCP key**, not tokens: 30 or 90 days, chosen on the consent
+   page, no refresh tokens; the researcher sees, narrows and revokes it on
+   the Sessions and API keys page. Rate limits as in `security.md` §3
    (client registration 10 per minute, the other OAuth endpoints and
-   `/mcp` 600). A study's ADMINs see its users' keys, assistants' keys
-   included (Team). A connection works with its user's role in each study,
-   as any key does: no extra requirement for READ.
+   `/api/mcp` 600). A connection works with its user's role in each study,
+   as any key does, within the study's **AI policy**, which its ADMINs set
+   (study **Settings** → **API and MCP keys**): no AI, design and manage
+   (the default), or also deploy and pause, and on their own reading
+   answers and unit data. A study's ADMINs see the keys that reach it, MCP
+   keys included.
 2. **Texts**: the README, the welcome page and the "About AnnoTinder"
    help topic from `philosophy.md` (pending the maintainer).
 
@@ -152,8 +173,7 @@ Known limitations, documented rather than fixed:
    where client addresses come from (`ANNOTINDER_TRUST_PROXY`). The server
    doesn't start on Postgres without `ANNOTINDER_SECRET` (32 characters or
    more) and `ANNOTINDER_PUBLIC_URL`, or with a `ANNOTINDER_TRUST_PROXY`
-   other than `none`, `proxy` or `cloudflare` (the earlier `1` is refused:
-   remove it from `.env`, `compose.yml` sets `proxy`).
+   other than `none`, `proxy` or `cloudflare`.
 6. A security read of what changed: authorization and study scoping of
    every new route and id (a study without a role answers 404), CSRF
    (`x-annotinder`), cookies, redirect URLs, markdown and `::html`

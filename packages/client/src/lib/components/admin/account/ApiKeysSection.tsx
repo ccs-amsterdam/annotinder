@@ -21,7 +21,7 @@ import { ScopeChecks, StudyPicker, type StudyChoice } from "./KeyFields";
 /**
  * Lists, creates, edits and revokes the researcher's keys on the Sessions
  * and API keys page: API keys (made here, for R, Python and other clients)
- * and MCP keys (made by connecting an AI application), with their scopes,
+ * and MCP keys (made by connecting an AI assistant), with their scopes,
  * studies and expiry. `secondFactorNote`: the login has no second factor,
  * which creating and revoking need, so these are off and the note says how
  * to get one.
@@ -77,7 +77,7 @@ export function ApiKeysSection({ client, secondFactorNote }: { client: Researche
           API keys
         </h2>
         <p className="text-sm text-muted-foreground">
-          API keys are for scripts (R, Python) and other systems; MCP keys are made when you connect an AI application.
+          API keys are for scripts (R, Python) and other systems; MCP keys are made when you connect an AI assistant.
           Both act as you, in the studies they reach, within their scopes and what each study allows.
         </p>
       </div>

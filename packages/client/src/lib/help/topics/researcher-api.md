@@ -22,7 +22,8 @@ A key acts as you in the studies it reaches, with what you ticked. Keep it
 out of shared scripts (use an environment variable, e.g. in `.Renviron`)
 and **Revoke** keys you no longer need. **Edit** changes what a key may do
 and where; giving it more asks you to log in again, as making one does. A
-key limited to some studies can't create studies.
+key limited to some studies that may create studies also reaches the
+studies it creates.
 
 A study's admins can narrow what API keys may do in their study (study
 **Settings** → **API and MCP keys**): a key then does what you ticked,

@@ -165,7 +165,7 @@ describe("a key limited to studies", () => {
     expect(reaching).toEqual([expect.objectContaining({ label: "R", studies: [mine] })]);
   });
 
-  it("an AI application gets one on the consent page", async () => {
+  it("an AI assistant gets one on the consent page", async () => {
     const jane = await researcher(db, "jane@uni.nl");
     const mine = await createStudy(app, jane, "Mine");
     await createStudy(app, jane, "Other");
