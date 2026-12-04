@@ -13,9 +13,10 @@ a web API before.
 
 ## API keys
 
-1. Click your account (top right) → **Sessions and API keys**.
+1. Click your account (top right) → **Sessions and API keys** → **New API
+   key**.
 2. Describe the key (_laptop R scripts_), tick what it may do, choose the
-   studies (every study, or only some) and click **Create**.
+   studies (every study, or only some) and click **Create key**.
 3. Copy the key (`atk_...`); it is shown only once.
 
 A key acts as you in the studies it reaches, with what you ticked. Keep it

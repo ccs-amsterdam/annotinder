@@ -41,7 +41,7 @@ export function KeyEditor({
   }
 
   return (
-    <div className="mt-2 flex flex-col gap-2 rounded-md border border-border p-3">
+    <div className="flex flex-col gap-3">
       {mcp && (
         <p className="text-muted-foreground">
           A key made through OAuth can only lose scopes and studies: for more, connect {apiKey.client} again.
