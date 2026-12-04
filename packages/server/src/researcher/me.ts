@@ -186,7 +186,7 @@ export function me(server: Server): Hono<Env> {
       throw new HttpError(
         403,
         "A key made through OAuth can only lose scopes and studies: connect the application again for more",
-        "oauth_key_widen",
+        "reconnect_required",
       );
     if (change.widens) await checkSensitive(server, c.get("researcher"));
     await checkKeyStudies(server, c.get("researcher"), edit.studies);

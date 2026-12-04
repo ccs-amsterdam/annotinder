@@ -365,7 +365,7 @@ describe("the study's history", () => {
     expect(saved.status).toBe(200);
 
     const { changes } = await history(jane, studyId);
-    expect(changes.map((c) => [c.what, c.via, c.by, c.apiKey])).toEqual([
+    expect(changes.map((c) => [c.what, c.via, c.by, c.keyName])).toEqual([
       ["design_saved", "mcp", "Jane Doe", "Test assistant"],
       ["design_version_created", "key", "Jane Doe", "laptop R"],
       ["ai_access_allowed", "web", "Jane Doe", null],

@@ -1,5 +1,12 @@
 import type { Context, Next } from "hono";
-import { accountRoleAtLeast, type AccountRole, type ApiScope, type Role } from "@annotinder/contracts";
+import {
+  accountRoleAtLeast,
+  aiScopesOf,
+  type AccountRole,
+  type ApiScope,
+  type Role,
+  type Via,
+} from "@annotinder/contracts";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { roles, studies } from "../db/schema/index.js";
 import { studyRole } from "../db/sql.js";
@@ -70,8 +77,8 @@ export interface Researcher {
   userId: number;
   /** What they may do on this server. */
   accountRole: AccountRole;
-  /** How the request authenticated: a web session, an API key (`mcp`: through the MCP endpoint), or development headers. */
-  via: "session" | "key" | "mcp" | "dev";
+  /** How the request came in: the web client (a session, or development headers), an API key, or an MCP key through the MCP endpoint. */
+  via: Via;
   /**
    * What a key allows (contracts `API_SCOPES`); in a study (`requireStudyUser`),
    * what it allows there (`scopesInStudy`). Null: everything the user's roles
@@ -84,15 +91,21 @@ export interface Researcher {
   client?: string;
   /** The API key the request came with (`key`, `mcp`). */
   keyId?: number;
-  /** The login used a second factor (API keys: counted as yes; they are never admins, see above). */
+  /**
+   * The login used a second factor. Keys and development headers: true, as
+   * nothing they may do needs one (keys are never admins and do no
+   * sensitive actions, see above).
+   */
   mfa: boolean;
   /** Sessions: when the provider authenticated the user, and the last sensitive action (step-up). */
   authTime: Date | null;
   stepUpAt: Date | null;
   /** Sessions: which one. */
   sessionId?: number;
-  /** Development headers only: the role the request claims. */
+  /** Development: the role the request claims (development headers), or that a key gets. */
   devRole?: Role;
+  /** Development headers: no login or key behind the request. */
+  devHeaders?: true;
   /** A server admin whose login had no second factor: they work as a researcher until they log in with one. */
   adminOff?: boolean;
 }
@@ -144,7 +157,7 @@ async function authenticate(c: Context, server: Server): Promise<Researcher | nu
         name: user.name,
         userId: user.id,
         accountRole: adminOff ? "researcher" : user.role,
-        via: "session",
+        via: "web",
         scopes: null,
         studies: null,
         mfa: user.mfa,
@@ -165,7 +178,8 @@ async function authenticate(c: Context, server: Server): Promise<Researcher | nu
       userId: user.id,
       devRole,
       accountRole,
-      via: "dev",
+      via: "web",
+      devHeaders: true,
       scopes: null,
       studies: null,
       mfa: true,
@@ -208,7 +222,7 @@ async function roleIn(server: Server, researcher: Researcher, studyId: number): 
       ? null
       : researcher.devRole;
   // A key (development) has the role it was given
-  if (researcher.via !== "dev") return row.role;
+  if (!researcher.devHeaders) return row.role;
   return ROLE_RANK[row.role] < ROLE_RANK[researcher.devRole] ? null : researcher.devRole;
 }
 
@@ -228,12 +242,17 @@ export async function stillStudyUser(server: Server, c: Context, studyId: number
 }
 
 /** What a study lets keys do (docs/security.md "Keys"): API keys' scopes at most, and MCP keys' (its AI policy). */
-type StudyKeyLimits = Pick<typeof studies.$inferSelect, "keyScopes" | "aiScopes">;
+type StudyKeyLimits = Pick<typeof studies.$inferSelect, "keyScopes" | "aiLevel" | "aiData">;
 
 /** A study's suspension and key limits; undefined if there is no such study. */
 async function studyKeyLimits(server: Server, studyId: number) {
   const [study] = await server.db
-    .select({ suspendedAt: studies.suspendedAt, keyScopes: studies.keyScopes, aiScopes: studies.aiScopes })
+    .select({
+      suspendedAt: studies.suspendedAt,
+      keyScopes: studies.keyScopes,
+      aiLevel: studies.aiLevel,
+      aiData: studies.aiData,
+    })
     .from(studies)
     .where(eq(studies.id, studyId));
   return study;
@@ -243,9 +262,9 @@ async function studyKeyLimits(server: Server, studyId: number) {
 const reachesStudy = (researcher: Researcher, studyId: number) =>
   !researcher.studies || researcher.studies.includes(studyId);
 
-/** The most a key may use in a study: through MCP the study's AI policy (`ai_scopes`), else its `key_scopes`. */
+/** The most a key may use in a study: through MCP what the study's AI policy allows, else its `key_scopes`. */
 const studyLimit = (researcher: Researcher, study: StudyKeyLimits) =>
-  researcher.via === "mcp" ? study.aiScopes : study.keyScopes;
+  researcher.via === "mcp" ? aiScopesOf({ level: study.aiLevel, data: study.aiData }) : study.keyScopes;
 
 /**
  * A key's scopes in a study (docs/security.md "Keys"): its own, within the
@@ -274,8 +293,8 @@ function checkStudyScope(researcher: Researcher, study: StudyKeyLimits, need: Sc
 
 /** Until when a researcher may do sensitive actions without logging in again; null: not now (docs/security.md "Step-up"). */
 export function freshUntil(server: Server, researcher: Researcher): Date | null {
-  if (researcher.via === "dev") return new Date(Date.now() + server.loginLimits.stepUpIdle * 1000);
-  if (researcher.via !== "session") return null;
+  if (researcher.devHeaders) return new Date(Date.now() + server.loginLimits.stepUpIdle * 1000);
+  if (researcher.via !== "web") return null;
   return stepUpUntil(researcher, server.loginLimits, { requireMfa: !server.insecure.disable2fa });
 }
 
@@ -338,7 +357,7 @@ export function checkScope(researcher: Researcher, need: ScopeNeed): void {
  * authentication middleware.
  */
 export async function webOnly(c: Context<Env>, next: Next) {
-  if (!["session", "dev"].includes(c.get("researcher").via))
+  if (c.get("researcher").via !== "web")
     throw new HttpError(403, "This can't be done with an API key: use the web client", "not_with_api_key");
   await next();
 }

@@ -484,8 +484,8 @@ describe("the deploy tools", () => {
     // The history says who, and through which assistant
     const versions = (await (
       await app.request(`/api/study/${studyId}/deployment/versions`, { headers: jane })
-    ).json()) as { deployedBy: string; deployedVia: string; apiKey: string }[];
-    expect(versions[0]).toMatchObject({ deployedBy: "jane@uni.nl", deployedVia: "mcp", apiKey: expect.any(String) });
+    ).json()) as { deployedBy: string; deployedVia: string; keyName: string }[];
+    expect(versions[0]).toMatchObject({ deployedBy: "jane@uni.nl", deployedVia: "mcp", keyName: expect.any(String) });
 
     // Pausing and resuming: no dry run, no new deployment version
     expect((await call(key, "pause_study", { studyId, paused: true })).structuredContent).toEqual({

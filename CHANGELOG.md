@@ -127,7 +127,7 @@ For API and script users:
   consent page (unticked, with a warning; never asked for by default); an
   MCP key never can (`invalid_scope`). Each resource's metadata lists its
   scopes. A key made through OAuth only loses scopes and studies: 403
-  `oauth_key_widen`.
+  `reconnect_required`.
 - **A key's scopes in a study are also the study's.** A study's ADMINs set
   which scopes API keys may use there, and its AI policy for MCP keys
   (`PUT /study/:id/key-settings`), so a key may get 403
@@ -303,7 +303,7 @@ For design files and results:
   API keys get scopes, an expiry, an audience, the assistant they were made
   for and the studies they are limited to, with tables for OAuth clients and
   requests; deploys record who deployed and how; studies get the scopes
-  keys may use there and an AI policy (`ai_scopes`, `study_ai_consents`);
+  keys may use there and an AI policy (`ai_level`, `ai_data`, `study_ai_consents`);
   the study's history (`study_changes`), keys' activity per day
   (`api_key_usage`) and client addresses in the security log; one role per
   target (domains lowercase, of duplicate roles the oldest stays). Existing

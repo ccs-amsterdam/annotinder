@@ -142,8 +142,8 @@ describe("the deploy history", () => {
     expect(versions[0]).toMatchObject({
       designVersionId: id,
       deployedBy: "jane@uni.nl",
-      deployedVia: "dev",
-      apiKey: null,
+      deployedVia: "web",
+      keyName: null,
     });
     // Deploys from before this was recorded: unknown
     expect(versions.at(-1)).toMatchObject({ deployedBy: null, deployedVia: null });

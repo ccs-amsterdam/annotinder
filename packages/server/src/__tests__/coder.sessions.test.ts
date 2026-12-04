@@ -218,13 +218,13 @@ describe("coder login", () => {
     const headers = { "content-type": "application/json", "x-annotinder": "1", cookie: `${SESSION_COOKIE}=${cookie}` };
     const home = async () => (await server.request("/api/coder/sessions", { headers })).status;
     const idle = (minutes: number) =>
-      query(db, "UPDATE sessions SET last_active = now() - make_interval(mins => $1)", [minutes]);
+      query(db, "UPDATE sessions SET last_active_at = now() - make_interval(mins => $1)", [minutes]);
     await idle(20);
     expect(await home()).toBe(200);
     // Saving settings is activity: 20 minutes later the login is still there (40 without)
     const settings = await server.request("/api/coder/settings", { method: "PUT", headers, body: "{}" });
     expect(settings.status).toBe(200);
-    await query(db, "UPDATE sessions SET last_active = last_active - interval '20 minutes'");
+    await query(db, "UPDATE sessions SET last_active_at = last_active_at - interval '20 minutes'");
     expect(await home()).toBe(200);
     await idle(31);
     expect(await home()).toBe(401);

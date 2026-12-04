@@ -29,8 +29,12 @@ function renderSettings(settings: StudyKeySettings) {
       keyScopes: body.keyScopes ?? current.keyScopes,
       ai,
       aiConsents: consents.map(
-        (level) =>
-          current.aiConsents.find((c) => c.level === level) ?? { level, at: new Date("2026-11-30"), by: "jane@uni.nl" },
+        (setting) =>
+          current.aiConsents.find((c) => c.setting === setting) ?? {
+            setting,
+            at: new Date("2026-11-30"),
+            by: "jane@uni.nl",
+          },
       ),
     };
     return current;
@@ -85,7 +89,7 @@ describe("a study's key settings", () => {
     const { putStudyKeySettings } = renderSettings({
       ...NEW_STUDY,
       ai: { level: "design", data: ["units"] },
-      aiConsents: [{ level: "units", at: new Date("2026-11-01"), by: "bob@uni.nl" }],
+      aiConsents: [{ setting: "units", at: new Date("2026-11-01"), by: "bob@uni.nl" }],
     });
     fireEvent.click(await screen.findByText("AI can also deploy and pause"));
     expect(screen.getByText(AI_CONSENT_STATEMENTS.deploy)).toBeTruthy();

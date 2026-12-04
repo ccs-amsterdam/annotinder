@@ -5,9 +5,14 @@ import { IdSchema } from "./common.js";
 // retention"): a user's recent account activity (their security log), a
 // key's activity per day, and a study's history (who changed what).
 
-/** How a study was changed: in the web client, with an API key, or by an AI assistant over MCP. */
-export const ChangeViaSchema = z.enum(["web", "key", "mcp"]);
-export type ChangeVia = z.infer<typeof ChangeViaSchema>;
+/**
+ * How a researcher's request came in: the web client (`web`; development
+ * headers count as it), an API key (`key`), or an AI assistant over MCP with
+ * an MCP key (`mcp`). Recorded with each study change and deploy.
+ */
+export const VIA = ["web", "key", "mcp"] as const;
+export const ViaSchema = z.enum(VIA);
+export type Via = z.infer<typeof ViaSchema>;
 
 /** How many days of a key's activity a key list shows (today included). */
 export const KEY_USAGE_DAYS = 7;
@@ -36,9 +41,9 @@ export const SECURITY_EVENTS = [
   "api_key_created",
   "api_key_changed",
   "api_key_revoked",
-  "study_key_scopes_changed",
+  "key_scopes_changed",
   "ai_access_allowed",
-  "ai_access_disallowed",
+  "ai_access_withdrawn",
   "study_exported",
   "answers_reset",
   "study_deleted",
@@ -76,7 +81,7 @@ export const AccountActivitySchema = z.object({
     /** How many: sessions ended, answers reset, users changed. */
     count: z.number().int().optional(),
     /** An AI policy setting allowed or withdrawn (contracts aiPolicy.ts): design, deploy, results, units. */
-    level: z.string().optional(),
+    setting: z.string().optional(),
   }),
 });
 export type AccountActivity = z.infer<typeof AccountActivitySchema>;
@@ -144,9 +149,9 @@ export const StudyChangeSchema = z.object({
   what: z.string(),
   /** Their name, else their email address; null: a deleted account, or before an import. */
   by: z.string().nullable(),
-  via: ChangeViaSchema,
-  /** The key's assistant (MCP) or else its label, for `key` and `mcp`; null: none, or deleted. */
-  apiKey: z.string().nullable(),
+  via: ViaSchema,
+  /** The key's name to show: its assistant (MCP) or else its label, for `key` and `mcp`; null: none, or deleted. */
+  keyName: z.string().nullable(),
   details: z.record(z.string(), z.unknown()),
 });
 export type StudyChange = z.infer<typeof StudyChangeSchema>;

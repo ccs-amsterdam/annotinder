@@ -965,8 +965,8 @@
           "notNull": true,
           "default": "now()"
         },
-        "last_active": {
-          "name": "last_active",
+        "last_active_at": {
+          "name": "last_active_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
@@ -1361,7 +1361,7 @@
       "checkConstraints": {
         "deployment_versions_deployed_via_check": {
           "name": "deployment_versions_deployed_via_check",
-          "value": "\"deployment_versions\".\"deployed_via\" IN ('session', 'key', 'mcp', 'dev')"
+          "value": "\"deployment_versions\".\"deployed_via\" IN ('web', 'key', 'mcp')"
         }
       },
       "isRLSEnabled": false
@@ -1826,12 +1826,19 @@
           "notNull": true,
           "default": "ARRAY['studies:read', 'studies:write', 'studies:deploy', 'units:read', 'results:read', 'coders:details']::text[]"
         },
-        "ai_scopes": {
-          "name": "ai_scopes",
+        "ai_level": {
+          "name": "ai_level",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'design'"
+        },
+        "ai_data": {
+          "name": "ai_data",
           "type": "text[]",
           "primaryKey": false,
           "notNull": true,
-          "default": "ARRAY['studies:read', 'studies:write']::text[]"
+          "default": "'{}'::text[]"
         }
       },
       "indexes": {},
@@ -1865,6 +1872,14 @@
         "studies_coder_kind_check": {
           "name": "studies_coder_kind_check",
           "value": "\"studies\".\"coder_kind\" IN ('expert', 'crowd')"
+        },
+        "studies_ai_level_check": {
+          "name": "studies_ai_level_check",
+          "value": "\"studies\".\"ai_level\" IN ('none', 'design', 'deploy')"
+        },
+        "studies_ai_data_check": {
+          "name": "studies_ai_data_check",
+          "value": "\"studies\".\"ai_data\" <@ ARRAY['results', 'units']::text[] AND (\"studies\".\"ai_level\" <> 'none' OR \"studies\".\"ai_data\" = '{}')"
         }
       },
       "isRLSEnabled": false
@@ -1879,8 +1894,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "level": {
-          "name": "level",
+        "setting": {
+          "name": "setting",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -1929,20 +1944,20 @@
         }
       },
       "compositePrimaryKeys": {
-        "study_ai_consents_study_id_level_pk": {
-          "name": "study_ai_consents_study_id_level_pk",
+        "study_ai_consents_study_id_setting_pk": {
+          "name": "study_ai_consents_study_id_setting_pk",
           "columns": [
             "study_id",
-            "level"
+            "setting"
           ]
         }
       },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "study_ai_consents_level_check": {
-          "name": "study_ai_consents_level_check",
-          "value": "\"study_ai_consents\".\"level\" IN ('deploy', 'units', 'results')"
+        "study_ai_consents_setting_check": {
+          "name": "study_ai_consents_setting_check",
+          "value": "\"study_ai_consents\".\"setting\" IN ('deploy', 'units', 'results')"
         }
       },
       "isRLSEnabled": false

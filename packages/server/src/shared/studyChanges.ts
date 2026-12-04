@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import { and, desc, eq, lt, or, sql } from "drizzle-orm";
-import type { ChangeVia, StudyChangeWhat, StudyHistory } from "@annotinder/contracts";
+import type { StudyChangeWhat, StudyHistory } from "@annotinder/contracts";
 import type { Env } from "../context.js";
 import type { Db } from "../db/index.js";
 import { apiKeys, oauthClients, studyChanges, users } from "../db/schema/index.js";
@@ -85,9 +85,6 @@ function routeChange(method: string, path: string): StudyChangeNote | null {
   return { what: "changed", details: { request: `${method} ${path.replace(/\/\d+(?=\/|$)/g, "/:id")}` } };
 }
 
-/** How a researcher's request came: development headers count as the web client. */
-export const changeVia = (via: string | undefined): ChangeVia => (via === "key" || via === "mcp" ? via : "web");
-
 /**
  * Records what a write that succeeded changed in the study of its path
  * (`studyId`, `path`: under `/study/:studyId`; none: a request outside, such
@@ -112,7 +109,7 @@ export async function recordStudyChanges(
           {
             studyId,
             userId: researcher.userId,
-            via: changeVia(researcher.via),
+            via: researcher.via,
             apiKeyId: researcher.keyId ?? null,
             what: note.what,
             details: note.details ?? {},
@@ -142,7 +139,7 @@ export async function studyHistory(
       what: studyChanges.what,
       by: sql<string | null>`COALESCE(${users.name}, ${users.email})`,
       via: studyChanges.via,
-      apiKey: sql<string | null>`COALESCE(${oauthClients.name}, ${apiKeys.label})`,
+      keyName: sql<string | null>`COALESCE(${oauthClients.name}, ${apiKeys.label})`,
       details: studyChanges.details,
     })
     .from(studyChanges)

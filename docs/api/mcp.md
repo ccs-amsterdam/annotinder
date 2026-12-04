@@ -34,7 +34,7 @@ connects again.
 The key is in the researcher's list of API keys, with its scopes, studies,
 expiry and last use; revoking it ends the connection. The researcher can
 take scopes and studies away from it there, but not add them (that needs
-connecting again, 403 `oauth_key_widen`). It works only through
+connecting again, 403 `reconnect_required`). It works only through
 `/api/mcp`: the REST API answers it 403 `wrong_audience`.
 
 **In a study**, an MCP key does what its scopes allow, within the study's

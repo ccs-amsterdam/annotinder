@@ -217,7 +217,7 @@ describe("study exports", { timeout: 60_000 }, () => {
     const bytes = await exported(studyId);
     const { rows } = unpacked(bytes);
     const [study] = rowsOf(rows, "studies");
-    expect(study).toMatchObject({ key_scopes: settings.keyScopes, ai_scopes: ["studies:read", "studies:write"] });
+    expect(study).toMatchObject({ key_scopes: settings.keyScopes, ai_level: "design", ai_data: [] });
     expect(rows.some((r) => r.table === "study_ai_consents")).toBe(false);
     const res = await imported(bytes);
     expect(res.status, await res.clone().text()).toBe(201);
@@ -236,8 +236,8 @@ describe("study exports", { timeout: 60_000 }, () => {
     const older = rows.map(({ table, row }, i) => {
       // Before keys had limits in a study and studies an AI policy
       if (table === "studies") {
-        const { key_scopes, ai_scopes, ...rest } = row;
-        void [key_scopes, ai_scopes];
+        const { key_scopes, ai_level, ai_data, ...rest } = row;
+        void [key_scopes, ai_level, ai_data];
         return { table, row: rest };
       }
       // Before the study had a history

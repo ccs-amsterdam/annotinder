@@ -26,10 +26,10 @@ export function httpsUrl(url: string | null): string | null {
 }
 
 /** Who deployed, and how: "by jane@uni.nl via Claude" (an API key: its assistant or label); "" when unknown. */
-export function deployedBy(v: Pick<DeploymentVersion, "deployedBy" | "deployedVia" | "apiKey">): string {
+export function deployedBy(v: Pick<DeploymentVersion, "deployedBy" | "deployedVia" | "keyName">): string {
   const how =
     v.deployedVia === "mcp" || v.deployedVia === "key"
-      ? `via ${v.apiKey ?? (v.deployedVia === "mcp" ? "an assistant" : "the API")}`
+      ? `via ${v.keyName ?? (v.deployedVia === "mcp" ? "an assistant" : "the API")}`
       : "";
   return [v.deployedBy && `by ${v.deployedBy}`, how].filter(Boolean).join(" ");
 }

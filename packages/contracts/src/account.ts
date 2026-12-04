@@ -235,7 +235,7 @@ export type ApiKeyWrite = z.infer<typeof ApiKeyWriteSchema>;
 /**
  * `PATCH /me/keys/:id`: a key's scopes and studies (left out: kept). A key
  * made through OAuth can only shrink (more needs a new consent, 403
- * `oauth_key_widen`); revoked and expired keys can't be changed (409
+ * `reconnect_required`); revoked and expired keys can't be changed (409
  * `key_inactive`).
  */
 export const ApiKeyEditSchema = z.object({

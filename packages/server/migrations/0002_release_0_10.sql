@@ -45,11 +45,11 @@ CREATE TABLE "oauth_requests" (
 --> statement-breakpoint
 CREATE TABLE "study_ai_consents" (
 	"study_id" integer NOT NULL,
-	"level" text NOT NULL,
+	"setting" text NOT NULL,
 	"at" timestamp with time zone DEFAULT now() NOT NULL,
 	"user_id" integer,
-	CONSTRAINT "study_ai_consents_study_id_level_pk" PRIMARY KEY("study_id","level"),
-	CONSTRAINT "study_ai_consents_level_check" CHECK ("study_ai_consents"."level" IN ('deploy', 'units', 'results'))
+	CONSTRAINT "study_ai_consents_study_id_setting_pk" PRIMARY KEY("study_id","setting"),
+	CONSTRAINT "study_ai_consents_setting_check" CHECK ("study_ai_consents"."setting" IN ('deploy', 'units', 'results'))
 );
 --> statement-breakpoint
 CREATE TABLE "study_changes" (
@@ -64,7 +64,7 @@ CREATE TABLE "study_changes" (
 	CONSTRAINT "study_changes_via_check" CHECK ("study_changes"."via" IN ('web', 'key', 'mcp'))
 );
 --> statement-breakpoint
-ALTER TABLE "sessions" ADD COLUMN "last_active" timestamp with time zone DEFAULT now() NOT NULL;--> statement-breakpoint
+ALTER TABLE "sessions" ADD COLUMN "last_active_at" timestamp with time zone DEFAULT now() NOT NULL;--> statement-breakpoint
 ALTER TABLE "sessions" ADD COLUMN "step_up_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "sessions" ADD COLUMN "id_token" text;--> statement-breakpoint
 ALTER TABLE "sessions" ADD COLUMN "refresh_token" text;--> statement-breakpoint
@@ -83,7 +83,8 @@ ALTER TABLE "api_keys" ADD COLUMN "client_id" text;--> statement-breakpoint
 ALTER TABLE "api_keys" ADD COLUMN "study_ids" integer[];--> statement-breakpoint
 ALTER TABLE "api_keys" ADD COLUMN "audience" text DEFAULT 'api' NOT NULL;--> statement-breakpoint
 ALTER TABLE "studies" ADD COLUMN "key_scopes" text[] DEFAULT ARRAY['studies:read', 'studies:write', 'studies:deploy', 'units:read', 'results:read', 'coders:details']::text[] NOT NULL;--> statement-breakpoint
-ALTER TABLE "studies" ADD COLUMN "ai_scopes" text[] DEFAULT ARRAY['studies:read', 'studies:write']::text[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "studies" ADD COLUMN "ai_level" text DEFAULT 'design' NOT NULL;--> statement-breakpoint
+ALTER TABLE "studies" ADD COLUMN "ai_data" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
 -- Coders get random ids, pseudonyms, and their names, email addresses and
 -- participant ids as columns of their own (docs/coder-identity.md §2).
 -- Existing coders keep their id; it becomes an expert coder's name, a
@@ -255,7 +256,8 @@ ALTER TABLE "design_versions" ALTER COLUMN "format_version" SET DEFAULT 2;--> st
 -- (which studies:write covered). None came through OAuth: their audience is the API
 UPDATE "api_keys" SET "scopes" = ARRAY['studies:read', 'studies:write', 'studies:deploy', 'results:read', 'units:read', 'studies:create'];--> statement-breakpoint
 -- Studies let keys do all there was, and read unit texts. Their AI policy is
--- the default (designing and managing): no study had an AI consent yet
+-- the default (AI can design and manage, read no data: `ai_level` 'design',
+-- `ai_data` empty): no study had an AI consent yet
 UPDATE "studies" SET "key_scopes" = ARRAY['studies:read', 'studies:write', 'studies:deploy', 'results:read', 'coders:details', 'units:read'];--> statement-breakpoint
 -- One role per target (study or server; user, domain or everyone): domains lowercase, and of rows for the same target
 -- (only possible for a domain or everyone on a study) the oldest stays
@@ -282,7 +284,9 @@ ALTER TABLE "study_changes" ADD CONSTRAINT "study_changes_user_id_users_id_fk" F
 ALTER TABLE "study_changes" ADD CONSTRAINT "study_changes_api_key_id_api_keys_id_fk" FOREIGN KEY ("api_key_id") REFERENCES "public"."api_keys"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "deployment_versions" ADD CONSTRAINT "deployment_versions_deployed_by_users_id_fk" FOREIGN KEY ("deployed_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "deployment_versions" ADD CONSTRAINT "deployment_versions_api_key_id_api_keys_id_fk" FOREIGN KEY ("api_key_id") REFERENCES "public"."api_keys"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "deployment_versions" ADD CONSTRAINT "deployment_versions_deployed_via_check" CHECK ("deployment_versions"."deployed_via" IN ('session', 'key', 'mcp', 'dev'));--> statement-breakpoint
+ALTER TABLE "deployment_versions" ADD CONSTRAINT "deployment_versions_deployed_via_check" CHECK ("deployment_versions"."deployed_via" IN ('web', 'key', 'mcp'));--> statement-breakpoint
+ALTER TABLE "studies" ADD CONSTRAINT "studies_ai_level_check" CHECK ("studies"."ai_level" IN ('none', 'design', 'deploy'));--> statement-breakpoint
+ALTER TABLE "studies" ADD CONSTRAINT "studies_ai_data_check" CHECK ("studies"."ai_data" <@ ARRAY['results', 'units']::text[] AND ("studies"."ai_level" <> 'none' OR "studies"."ai_data" = '{}'));--> statement-breakpoint
 ALTER TABLE "coders" ADD CONSTRAINT "coders_expert_check" CHECK ("coders"."kind" <> 'expert' OR ("coders"."name" IS NOT NULL AND "coders"."participant_id" IS NULL));--> statement-breakpoint
 ALTER TABLE "coders" ADD CONSTRAINT "coders_crowd_check" CHECK ("coders"."kind" <> 'crowd' OR ("coders"."name" IS NULL AND "coders"."email" IS NULL));--> statement-breakpoint
 CREATE INDEX "api_key_usage_day" ON "api_key_usage" USING btree ("day");--> statement-breakpoint

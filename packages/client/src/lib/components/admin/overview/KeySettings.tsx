@@ -7,7 +7,7 @@ import {
   AI_LEVEL_INFO,
   STUDY_KEY_SCOPES,
   consentsOf,
-  type AiConsentLevel,
+  type AiConsentSetting,
   type AiPolicy,
   type StudyKeySettings,
   type StudyKeySettingsWrite,
@@ -50,7 +50,7 @@ export function KeySettings({ client }: { client: ResearcherApi }) {
   );
 }
 
-const CONSENT_LABELS: Record<AiConsentLevel, string> = {
+const CONSENT_LABELS: Record<AiConsentSetting, string> = {
   deploy: AI_LEVEL_INFO.deploy.label,
   results: AI_DATA_INFO.results.label,
   units: AI_DATA_INFO.units.label,
@@ -74,7 +74,7 @@ function AiPolicyCard({
 }) {
   // A choice waiting for its statements to be confirmed
   const [wanted, setWanted] = useState<AiPolicy | null>(null);
-  const [ticked, setTicked] = useState<AiConsentLevel[]>([]);
+  const [ticked, setTicked] = useState<AiConsentSetting[]>([]);
   const shown = wanted ?? settings.ai;
   const given = consentsOf(settings.ai);
   const toConfirm = wanted ? consentsOf(wanted).filter((c) => !given.includes(c)) : [];
@@ -90,9 +90,9 @@ function AiPolicyCard({
     }
   }
 
-  const allowedBy = (level: AiConsentLevel) => {
-    const consent = settings.aiConsents.find((c) => c.level === level);
-    return consent && given.includes(level) ? (
+  const allowedBy = (setting: AiConsentSetting) => {
+    const consent = settings.aiConsents.find((c) => c.setting === setting);
+    return consent && given.includes(setting) ? (
       <span className="block text-muted-foreground">
         Allowed by {consent.by ?? "a deleted account"} on {new Date(consent.at).toLocaleDateString()}
       </span>
@@ -161,16 +161,18 @@ function AiPolicyCard({
       </fieldset>
       {wanted && (
         <div className="flex flex-col gap-2 rounded-md border border-border bg-muted/40 p-2.5">
-          {toConfirm.map((level) => (
-            <label key={level} className="flex items-start gap-2">
+          {toConfirm.map((setting) => (
+            <label key={setting} className="flex items-start gap-2">
               <input
                 type="checkbox"
                 className="mt-0.5"
-                aria-label={`I confirm: ${CONSENT_LABELS[level]}`}
-                checked={ticked.includes(level)}
-                onChange={(e) => setTicked((t) => (e.target.checked ? [...t, level] : t.filter((x) => x !== level)))}
+                aria-label={`I confirm: ${CONSENT_LABELS[setting]}`}
+                checked={ticked.includes(setting)}
+                onChange={(e) =>
+                  setTicked((t) => (e.target.checked ? [...t, setting] : t.filter((x) => x !== setting)))
+                }
               />
-              <span>{AI_CONSENT_STATEMENTS[level]}</span>
+              <span>{AI_CONSENT_STATEMENTS[setting]}</span>
             </label>
           ))}
           <div className="flex gap-2">
