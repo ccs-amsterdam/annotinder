@@ -282,7 +282,7 @@ function ResearchLayout() {
   return <ResearchPage location={location} />;
 }
 
-/** An AI assistant asks to connect (oauth.ts sends the browser here): the consent page, after logging in. */
+/** A client (an AI assistant, the R package…) asks to connect (oauth.ts sends the browser here): the consent page, after logging in. */
 function ConnectRoute({ requestId }: { requestId: string }) {
   const researcher = useResearcher();
   const loading = (

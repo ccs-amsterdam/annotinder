@@ -347,9 +347,10 @@ async function registerClient(server: Server, c: Context<Env>) {
     );
   if (body.token_endpoint_auth_method !== undefined && body.token_endpoint_auth_method !== "none")
     return oauthError(c, "invalid_client_metadata", "Only public clients (token_endpoint_auth_method none), with PKCE");
-  const name = clientName(body.client_name) ?? "An AI assistant";
-  const uri = clientUri(body.client_uri);
   const clientId = `atclient_${randomBytes(16).toString("base64url")}`;
+  // Without a name of its own, the client is shown by its id
+  const name = clientName(body.client_name) ?? clientId;
+  const uri = clientUri(body.client_uri);
   await server.db.insert(oauthClients).values({ clientId, kind: "registered", name, uri, redirectUris });
   c.header("cache-control", "no-store");
   return c.json(
