@@ -44,6 +44,12 @@ async function unitProgress(api: ResearcherApi, study: number) {
 }
 
 export function registerResultTools(server: McpServer, api: ResearcherApi): void {
+  getProgressTool(server, api);
+  getAnswerCountsTool(server, api);
+  getAgreementTool(server, api);
+}
+
+function getProgressTool(server: McpServer, api: ResearcherApi): void {
   server.registerTool(
     "get_progress",
     {
@@ -76,7 +82,9 @@ export function registerResultTools(server: McpServer, api: ResearcherApi): void
       }
     },
   );
+}
 
+function getAnswerCountsTool(server: McpServer, api: ResearcherApi): void {
   server.registerTool(
     "get_answer_counts",
     {
@@ -109,7 +117,9 @@ export function registerResultTools(server: McpServer, api: ResearcherApi): void
       }
     },
   );
+}
 
+function getAgreementTool(server: McpServer, api: ResearcherApi): void {
   server.registerTool(
     "get_agreement",
     {

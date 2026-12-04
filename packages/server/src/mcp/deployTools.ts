@@ -68,6 +68,11 @@ const planReport = (plan: DeploymentPlan, live: boolean, version: number | null)
 });
 
 export function registerDeployTools(server: McpServer, api: ResearcherApi): void {
+  deployStudyTool(server, api);
+  pauseStudyTool(server, api);
+}
+
+function deployStudyTool(server: McpServer, api: ResearcherApi): void {
   server.registerTool(
     "deploy_study",
     {
@@ -106,37 +111,47 @@ export function registerDeployTools(server: McpServer, api: ResearcherApi): void
           const plan = await api<DeploymentPlan>(`/study/${study}/deployment/check`, { method: "POST", body });
           return result({ dryRun: true, ...planReport(plan, !!live, chosen.version) });
         }
-        try {
-          const done = await api<DeploymentResponse>(`/study/${study}/deployment`, {
-            method: "PUT",
-            body: { ...body, confirm },
-          });
-          return result({
-            deployed: true,
-            liveVersion: chosen.version,
-            active: done.active,
-            links: done.links ?? null,
-            warnings: (done.warnings ?? []).map(issueFor),
-            note: "Tell the researcher what was deployed, and the warnings again.",
-          });
-        } catch (err) {
-          if (err instanceof ApiError && err.code === "deploy_changed") {
-            const plan = (err.body as { plan: DeploymentPlan }).plan;
-            return result({
-              deployed: false,
-              changed:
-                "What this deploy does changed since the dry run (e.g. units saved in AnnoTinder), or its token expired: nothing was deployed.",
-              ...planReport(plan, !!live, chosen.version),
-            });
-          }
-          throw err;
-        }
+        return await deploy(api, study, { ...body, confirm }, !!live, chosen.version);
       } catch (err) {
         return failure(err);
       }
     },
   );
+}
 
+/** The deploy, with the dry run's token: what was deployed, or the new plan if it changed since. */
+async function deploy(
+  api: ResearcherApi,
+  study: number,
+  body: DeploymentWrite & { confirm: string },
+  live: boolean,
+  version: number,
+) {
+  try {
+    const done = await api<DeploymentResponse>(`/study/${study}/deployment`, { method: "PUT", body });
+    return result({
+      deployed: true,
+      liveVersion: version,
+      active: done.active,
+      links: done.links ?? null,
+      warnings: (done.warnings ?? []).map(issueFor),
+      note: "Tell the researcher what was deployed, and the warnings again.",
+    });
+  } catch (err) {
+    if (err instanceof ApiError && err.code === "deploy_changed") {
+      const plan = (err.body as { plan: DeploymentPlan }).plan;
+      return result({
+        deployed: false,
+        changed:
+          "What this deploy does changed since the dry run (e.g. units saved in AnnoTinder), or its token expired: nothing was deployed.",
+        ...planReport(plan, live, version),
+      });
+    }
+    throw err;
+  }
+}
+
+function pauseStudyTool(server: McpServer, api: ResearcherApi): void {
   server.registerTool(
     "pause_study",
     {
