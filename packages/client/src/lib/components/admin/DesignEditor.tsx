@@ -12,7 +12,7 @@ import type { ResearcherApi } from "../../api/httpResearcherApi";
 import { finishedPerLoop } from "../../design/loops";
 import {
   useCoderNames,
-  useSessionsQuery,
+  useOverviewQuery,
   useDeploymentQuery,
   useDesignVersionQuery,
   useStudyQuery,
@@ -123,8 +123,8 @@ export function DesignEditor({
   const deployedItems = useMemo(() => (deployed ? designItems(deployed) : null), [deployed]);
   const deployedValues = useMemo(() => deployedOptionValues(deployedItems), [deployedItems]);
   // The units coders finished per loop: deleting a loop they worked in asks first
-  const coders = useSessionsQuery(client, { enabled: deployment !== null && !readOnly }).data;
-  const loopProgress = useMemo(() => finishedPerLoop(coders ?? []), [coders]);
+  const overview = useOverviewQuery(client, { enabled: deployment !== null && !readOnly }).data;
+  const loopProgress = useMemo(() => finishedPerLoop(overview?.loops ?? []), [overview]);
   // Conditions on $session.coder hold ids: the editor shows the coders' names
   const coderNames = useCoderNames(client);
   const confirm = useConfirm();

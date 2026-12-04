@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Copy } from "lucide-react";
-import type { CoderDeletion, CoderProgress, ParticipantIdsKept } from "@annotinder/contracts";
+import type { CoderDeletion, ParticipantIdsKept } from "@annotinder/contracts";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -12,9 +12,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { CoderNames } from "../../../admin/coderNames";
-import { sessionsTarget, type DeletionTarget } from "./deletionTarget";
+import { deletionTarget, type DeletionTarget } from "./deletionTarget";
 import { formatWhen } from "../../../admin/format";
-import { coderName } from "./coderName";
+import { MoreButton } from "../listControls";
 
 // Deleting coders' data (docs/coder-identity.md §8), from the Coders page:
 // finding coders, confirming (and choosing what the deletion log keeps of
@@ -24,13 +24,16 @@ import { coderName } from "./coderName";
  * Coders whose data was deleted: kept with the ids downloaded results use,
  * so they can be deleted there too (also in the download,
  * deleted_coders.csv), and the participant ids (or their hashes) to pass on
- * to the panel. Searched by pasted participant ids.
+ * to the panel. Newest first, a page at a time (`list` reads the next);
+ * searched by pasted participant ids.
  */
 export function DeletionLog({
   deletions,
+  list,
   onSearch,
 }: {
   deletions: CoderDeletion[];
+  list: Parameters<typeof MoreButton>[0]["list"];
   onSearch: (
     participantIds: string[],
   ) => Promise<{ found: { participantId: string; deletedAt: Date }[]; notFound: string[] }>;
@@ -38,7 +41,8 @@ export function DeletionLog({
   return (
     <details className="mt-2 rounded-lg border p-3 text-sm">
       <summary className="cursor-pointer font-medium">
-        Deleted coders ({deletions.length})
+        Deleted coders ({deletions.length}
+        {list.hasNextPage ? "+" : ""})
         <span className="ml-2 text-xs font-normal text-muted-foreground">
           delete them from data you downloaded earlier too
         </span>
@@ -57,7 +61,7 @@ export function DeletionLog({
         </thead>
         <tbody>
           {deletions.map((d) => (
-            <tr key={`${d.sessionId}-${String(d.deletedAt)}`} className="border-b last:border-0">
+            <tr key={d.id} className="border-b last:border-0">
               <td className="p-1.5">#{d.sessionId}</td>
               <td className="p-1.5 font-mono text-xs">{d.coder ?? "–"}</td>
               <td className="p-1.5 font-mono text-xs" title={d.participantIdHash ?? undefined}>
@@ -73,6 +77,7 @@ export function DeletionLog({
           ))}
         </tbody>
       </table>
+      <MoreButton list={list} />
       <DeletionSearch onSearch={onSearch} />
     </details>
   );
@@ -120,16 +125,18 @@ const splitIds = (text: string) =>
     .map((t) => t.trim())
     .filter(Boolean);
 
-/** Finds coders by name, email address, participant id, pseudonym or coder id (one per line), for deleting their data. */
+/**
+ * Finds coders by name, email address, participant id, pseudonym or coder
+ * id (one per line), for deleting their data: each coder with all their
+ * sessions (also an expert coder without any).
+ */
 export function DeleteByIdDialog({
   open,
-  coders,
   names,
   onClose,
   onFound,
 }: {
   open: boolean;
-  coders: CoderProgress[];
   names: CoderNames;
   onClose: () => void;
   onFound: (target: DeletionTarget) => void;
@@ -137,18 +144,12 @@ export function DeleteByIdDialog({
   const [text, setText] = useState("");
   const wanted = splitIds(text).map((w) => w.toLowerCase());
   const isWanted = (known: (string | null | undefined)[]) => known.some((k) => k && wanted.includes(k.toLowerCase()));
-  const matches = coders.filter((c) => {
-    const who = names.get(c.coder);
-    return isWanted([c.coder, who?.name, who?.email, who?.participantId, who?.pseudonym, c.email]);
-  });
-  // Expert coders who never opened their link have no session, but can be deleted
-  const withSessions = new Set(coders.map((c) => c.coder));
-  const experts = names
+  const matches = names
     .all()
-    .filter((c) => c.kind === "expert" && !withSessions.has(c.coder))
-    .filter((c) => isWanted([c.coder, c.name, c.email, c.pseudonym]))
+    .filter((c) => isWanted([c.coder, c.name, c.email, c.participantId, c.pseudonym]))
     .map((c) => c.coder);
-  const found = [...matches.map((c) => coderName(c, names)), ...experts.map((id) => names.label(id))];
+  const sessions = matches.reduce((n, id) => n + (names.get(id)?.sessions ?? 0), 0);
+  const found = matches.map((id) => names.label(id));
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md">
@@ -171,7 +172,7 @@ export function DeleteByIdDialog({
             ? "A coder can have several sessions (e.g. on two devices): all are found."
             : found.length === 0
               ? "No coder of this study is found by these."
-              : `Found: ${found.join(", ")} (${matches.length} session${matches.length === 1 ? "" : "s"})`}
+              : `Found: ${found.join(", ")} (${sessions} session${sessions === 1 ? "" : "s"})`}
         </p>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
@@ -181,7 +182,7 @@ export function DeleteByIdDialog({
             variant="destructive"
             disabled={found.length === 0}
             onClick={() => {
-              onFound(sessionsTarget(matches, names, experts));
+              onFound(deletionTarget({ coders: matches }, matches, names));
               setText("");
             }}
           >

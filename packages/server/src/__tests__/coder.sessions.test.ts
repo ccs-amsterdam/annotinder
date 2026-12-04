@@ -82,8 +82,10 @@ describe("quitting and deleting a coder's data", () => {
     });
     expect(await del.json()).toEqual({ sessionIds: [before.id], answers: 1, coders: [session.coder] });
     expect(await listed()).toBeUndefined();
-    const log = await (await server.request("/api/study/1/coders/deletions", { headers: adminHeaders })).json();
-    expect(log).toEqual([
+    const log = (await (await server.request("/api/study/1/coders/deletions", { headers: adminHeaders })).json()) as {
+      deletions: unknown[];
+    };
+    expect(log.deletions).toEqual([
       expect.objectContaining({
         sessionId: before.id,
         coder: session.coder,

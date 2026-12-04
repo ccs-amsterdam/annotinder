@@ -128,7 +128,8 @@ describe("a key limited to studies", () => {
       expect(res.status, await res.clone().text()).toBe(201);
       made.push(((await res.json()) as { id: number }).id);
     }
-    expect(await listed(bearer(creator.key))).toEqual([mine, ...made]);
+    // Newest first
+    expect(await listed(bearer(creator.key))).toEqual([mine, ...made].reverse());
     expect(await query(db, "SELECT study_ids FROM api_keys WHERE id = $1", [creator.id])).toEqual([
       { study_ids: [mine, ...made] },
     ]);

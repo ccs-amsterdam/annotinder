@@ -70,6 +70,8 @@ describe("study routes", () => {
   it("lists are objects that can be read in pages: limit, and after with the next of the page before", async () => {
     const ids: number[] = [];
     for (const name of ["a", "b", "c", "d", "e"]) ids.push((await createStudy(name)).id);
+    // The studies come newest first
+    ids.reverse();
     const list = async (query = "") => {
       const res = await app.request(`/api/study${query}`, { headers: adminHeaders });
       return { status: res.status, body: (await json(res)) as { studies: { id: number }[]; next?: number } };
@@ -92,9 +94,8 @@ describe("study routes", () => {
     expect((await list("?limit=0")).status).toBe(400);
     expect((await list("?limit=10001")).status).toBe(400);
     expect((await list("?after=x")).status).toBe(400);
-    const gone = await list("?after=99999");
-    expect(gone.status).toBe(400);
-    expect((gone.body as unknown as { error: string }).error).toContain("start again without after");
+    // After an id that is no study (one deleted since): the ones older than it
+    expect((await list(`?after=${ids[0]! + 1}`)).body.studies.map((s) => s.id)).toEqual(ids);
   });
 
   it("every list that grows with a study is such an object", async () => {
@@ -875,14 +876,15 @@ describe("links, coder progress and overview", () => {
     await put(coderA.sessionId, units[0].id, { q1: value("x"), q2: value("y") });
     await put(coderA.sessionId, units[1].id, { q1: value("x") });
 
+    // Newest first
     const { sessions: coders } = await get("/sessions");
-    expect(coders[0]).toMatchObject({
+    expect(coders[1]).toMatchObject({
       linkLabel: ids["batch 1"],
       answers: 3,
       finished: [{ loop: "loop_1", title: "l", units: 1 }],
     });
-    expect(coders[0].lastActive).not.toBeNull();
-    expect(coders[1]).toMatchObject({
+    expect(coders[1].lastActive).not.toBeNull();
+    expect(coders[0]).toMatchObject({
       answers: 0,
       lastActive: null,
       finished: [{ loop: "loop_1", title: "l", units: 0 }],
@@ -894,6 +896,7 @@ describe("links, coder progress and overview", () => {
       coders: { total: 2, started: 1, activeLastDay: 1 },
       answers: 3,
       codings: 1,
+      loops: [{ loop: "loop_1", title: "l", codings: 1 }],
     });
     expect(overview.activity).toHaveLength(30);
     expect(overview.activity.at(-1)).toEqual({ day: new Date().toISOString().slice(0, 10), answers: 3, coders: 1 });

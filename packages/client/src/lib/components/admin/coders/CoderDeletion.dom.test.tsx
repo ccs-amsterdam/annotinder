@@ -9,8 +9,15 @@ import { deletionTarget, sessionsTarget, type DeletionTarget } from "./deletionT
 afterEach(cleanup);
 
 const names = coderNames([
-  { coder: "k7m2q9xt", kind: "crowd", pseudonym: "fast blue heron", participantId: "P77" } as CoderResponse,
-  { coder: "b3n8q4wz", kind: "expert", pseudonym: "old red fox", name: "Anna" } as CoderResponse,
+  {
+    coder: "k7m2q9xt",
+    kind: "crowd",
+    pseudonym: "fast blue heron",
+    participantId: "P77",
+    sessions: 1,
+  } as CoderResponse,
+  { coder: "b3n8q4wz", kind: "expert", pseudonym: "old red fox", name: "Anna", sessions: 2 } as CoderResponse,
+  { coder: "x3x3x3x3", kind: "expert", pseudonym: "calm green owl", name: "Bob", sessions: 0 } as CoderResponse,
 ]);
 
 /** The dialog for deleting these coders; returns what was confirmed. */
@@ -56,21 +63,28 @@ describe("finding coders to delete", () => {
   ] as CoderProgress[];
 
   /** The dialog that finds coders by what is typed; returns what it found. */
-  function find(typed: string, coders: CoderProgress[] = sessions) {
+  function find(typed: string) {
     const found: DeletionTarget[] = [];
-    render(<DeleteByIdDialog open coders={coders} names={names} onClose={() => {}} onFound={(t) => found.push(t)} />);
+    render(<DeleteByIdDialog open names={names} onClose={() => {}} onFound={(t) => found.push(t)} />);
     fireEvent.change(screen.getByRole("textbox"), { target: { value: typed } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     return found;
   }
 
-  it("deletes an expert coder by id (they leave the coder set), a crowd's coder by session", () => {
-    expect(find("anna\nP77").map((t) => t.select)).toEqual([{ coders: ["b3n8q4wz"], sessionIds: [1] }]);
+  it("says whom it found, with how many sessions", () => {
+    render(<DeleteByIdDialog open names={names} onClose={() => {}} onFound={() => {}} />);
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "anna\nP77" } });
+    expect(screen.getByText("Found: P77, Anna (3 sessions)")).toBeTruthy();
+  });
+
+  it("deletes each coder found by id, with all their sessions", () => {
+    const [target] = find("anna\nP77");
+    expect(target).toMatchObject({ select: { coders: ["k7m2q9xt", "b3n8q4wz"] }, expert: true, crowd: true });
   });
 
   it("finds an expert coder without sessions", () => {
-    const [target] = find("Anna", []);
-    expect(target).toMatchObject({ select: { coders: ["b3n8q4wz"] }, names: ["Anna"], expert: true });
+    const [target] = find("Bob");
+    expect(target).toMatchObject({ select: { coders: ["x3x3x3x3"] }, names: ["Bob"], expert: true });
   });
 
   it("deletes a row's expert coder, not only that session", () => {

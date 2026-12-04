@@ -46,9 +46,27 @@ describe("lists of the researcher API", () => {
     expect(asked).toEqual(["/api/study/7/coders?details=true", "/api/study/7/coders?details=true&after=k7m2q9xt"]);
   });
 
-  it("the coder sessions are a list of their own", async () => {
-    server({ "/api/study/7/sessions": { sessions: [{ id: 5 }] } });
-    expect(await api.listSessions()).toEqual([{ id: 5 }]);
+  it("the coder sessions come a page at a time, with the query asked; the deletion requests all at once", async () => {
+    const asked = server({
+      "/api/study/7/sessions?q=anna&limit=2": { sessions: [{ id: 5 }], next: 5 },
+      "/api/study/7/sessions?requested=true": { sessions: [{ id: 9 }], next: 9 },
+      "/api/study/7/sessions?requested=true&after=9": { sessions: [{ id: 8 }] },
+    });
+    expect(await api.listSessions({ q: "anna", limit: 2 })).toEqual({ sessions: [{ id: 5 }], next: 5 });
+    expect(await api.listDeletionRequests()).toEqual([{ id: 9 }, { id: 8 }]);
+    expect(asked.slice(1)).toEqual([
+      "/api/study/7/sessions?requested=true",
+      "/api/study/7/sessions?requested=true&after=9",
+    ]);
+  });
+
+  it("the studies list reads a page of what a search finds; the deletion log a page", async () => {
+    server({
+      "/api/study?q=clim&limit=60": { studies: [{ id: 3 }] },
+      "/api/study/7/coders/deletions?after=4": { deletions: [{ id: 2 }] },
+    });
+    expect(await api.listStudyPage({ q: "clim", limit: 60 })).toEqual({ studies: [{ id: 3 }] });
+    expect(await api.listCoderDeletions({ after: 4 })).toEqual({ deletions: [{ id: 2 }] });
   });
 
   it("a coder is changed by their id", async () => {

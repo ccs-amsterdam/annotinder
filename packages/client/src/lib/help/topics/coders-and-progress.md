@@ -157,7 +157,10 @@ units they answered and when they were last active.
 ## Sessions
 
 Below the coders, a row per **session**: one coder's run through the study
-on a device. A coder who restarted on another device has two.
+on a device. A coder who restarted on another device has two. The newest
+come first, a hundred at a time (**Show more** for the next); the search
+box finds sessions by their coder: pseudonym or coder id, and name, email
+address or participant id where you may see them.
 
 | Column            | Shows                                        |
 | ----------------- | -------------------------------------------- |
@@ -195,9 +198,9 @@ name, email address, participant id, pseudonym or coder id.
 ### Deleting a session yourself
 
 Under **Sessions**: the bin icon in a row, or **Delete a coder's data…** to
-find sessions by name, email address, participant id, pseudonym or coder
-id (one per line). This deletes for good the session and all its answers
-(also reset ones). Your own downloads aren't affected: **Deleted coders**
+find coders by name, email address, participant id, pseudonym or coder
+id (one per line), with all their sessions. This deletes for good the
+sessions and all their answers (also reset ones). Your own downloads aren't affected: **Deleted coders**
 below the table (and `deleted_coders.csv`) lists what was deleted (the
 session and the coder id, never the units, a name or an email address), so
 you can delete copies too.

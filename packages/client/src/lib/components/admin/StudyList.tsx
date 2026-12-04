@@ -3,7 +3,7 @@ import type { StudyResponse, MeResponse } from "@annotinder/contracts";
 import type { ServerApi } from "../../api/serverApi";
 import { ResearcherAccess } from "./account/ResearcherAccess";
 import { type ResearcherApi } from "../../api/httpResearcherApi";
-import { useStudiesQuery } from "../../admin/queries";
+import { useStudyPages } from "../../admin/queries";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +16,7 @@ import { CreateStudyDialog } from "./studyList/CreateStudyDialog";
 import { CreateStudyMenu } from "./studyList/CreateStudyMenu";
 import { DeleteStudyDialog } from "./studyList/DeleteStudyDialog";
 import { StudyCard } from "./studyList/StudyCard";
+import { MoreButton } from "./listControls";
 
 interface StudyListProps {
   client: ResearcherApi;
@@ -28,11 +29,14 @@ interface StudyListProps {
   onOpenServerAdmin?: () => void;
 }
 
-/** The researcher's studies: search, open, delete, and (for researchers) create one: empty, from an example or from a file. */
+/**
+ * The researcher's studies, newest first, a page at a time: search, open,
+ * delete, and (for researchers) create one: empty, from an example or from a file.
+ */
 export function StudyList({ client, onSelectStudy, me = null, server, onMe, onOpenServerAdmin }: StudyListProps) {
   const canCreate = me?.role !== "user";
-  const studiesQuery = useStudiesQuery(client);
   const [search, setSearch] = useState("");
+  const { items: studies, list: studiesQuery } = useStudyPages(client, search.trim());
   // The open dialog: a way to create a study
   const [creating, setCreating] = useState<"empty" | "example" | "file" | null>(null);
   const [studyToDelete, setStudyToDelete] = useState<StudyResponse | null>(null);
@@ -57,12 +61,12 @@ export function StudyList({ client, onSelectStudy, me = null, server, onMe, onOp
     );
   }
 
-  const studies = studiesQuery.data ?? [];
-  const filteredStudies = studies.filter((j) => j.name.toLowerCase().includes(search.toLowerCase()));
+  // No studies at all: the list is empty without a search
+  const none = studies.length === 0 && search.trim() === "";
   // A new study opens; the researcher's first one asks whether to take the guide
   const openNew = (study: StudyResponse, open?: "design") => {
     setCreating(null);
-    if (studies.length === 0) requestGuidePrompt();
+    if (none) requestGuidePrompt();
     onSelectStudy(study.id, open);
   };
 
@@ -73,7 +77,7 @@ export function StudyList({ client, onSelectStudy, me = null, server, onMe, onOp
           <h1 className="text-2xl font-bold tracking-tight text-foreground">Studies</h1>
           <HelpButton topic="overview" label="Help: getting started" className="align-middle" />
         </div>
-        {studies.length > 0 && (
+        {!none && (
           <div className="relative w-full max-w-xs sm:ml-4">
             <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -107,16 +111,16 @@ export function StudyList({ client, onSelectStudy, me = null, server, onMe, onOp
 
       {me && server && onMe && <ResearcherAccess server={server} me={me} onMe={onMe} />}
 
-      {filteredStudies.length === 0 ? (
+      {studies.length === 0 ? (
         <NoStudies
-          search={studies.length === 0 ? null : search}
+          search={none ? null : search}
           canCreate={canCreate}
           onEmpty={() => setCreating("empty")}
           onExample={() => setCreating("example")}
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredStudies.map((study) => (
+          {studies.map((study) => (
             <StudyCard
               key={study.id}
               study={study}
@@ -126,6 +130,7 @@ export function StudyList({ client, onSelectStudy, me = null, server, onMe, onOp
           ))}
         </div>
       )}
+      <MoreButton list={studiesQuery} />
 
       {creating === "example" && (
         <ExamplesDialog client={client} onClose={() => setCreating(null)} onCreated={(study) => openNew(study)} />

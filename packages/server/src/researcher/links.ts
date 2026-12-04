@@ -1,12 +1,14 @@
 import { randomBytes } from "node:crypto";
-import { listPage } from "../shared/paging.js";
+import { pageOfRows } from "../shared/paging.js";
 import { Hono } from "hono";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { DEFAULT_LIST_LIMIT, ListQuerySchema } from "@annotinder/contracts";
+import { and, asc, eq, sql, type SQL } from "drizzle-orm";
+import type { Db } from "../db/index.js";
 import { links as linksTable } from "../db/schema/index.js";
 import type { Server, Env } from "../context.js";
 import { requireStudyUser } from "./auth.js";
 import { deployedSession, forgetLink, toLinkResponse, type LinkRow } from "../shared/links.js";
-import { idParam } from "../shared/request.js";
+import { idParam, parseQuery } from "../shared/request.js";
 
 // Links (docs/architecture.md §7): made from the deployed design version
 // (shared/links.ts `syncLinks`), with the design's settings; here only
@@ -15,23 +17,35 @@ import { idParam } from "../shared/request.js";
 /** A study's link, by id (from the path). */
 const linkWhere = (studyId: number, id: number) => and(eq(linksTable.studyId, studyId), eq(linksTable.id, id));
 
+/** Whether a link is retired: the list shows those last. */
+const retired = sql<boolean>`${linksTable.retiredAt} IS NOT NULL`;
+
+/** The links after link `after` in the list's order (active ones first, then by id). */
+function linksAfter(db: Db, after: number | undefined): SQL | undefined {
+  if (after === undefined) return undefined;
+  const cursor = db.select({ retired, id: linksTable.id }).from(linksTable).where(eq(linksTable.id, after));
+  return sql`(${retired}, ${linksTable.id}) > (${cursor})`;
+}
+
 export function links(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
   const respond = async (row: LinkRow) => Response.json(toLinkResponse(row, await deployedSession(db, row.studyId)));
 
   app.get("/study/:studyId/links", requireStudyUser(server, "WRITE", "results:read"), async (c) => {
+    const { after, limit = DEFAULT_LIST_LIMIT } = parseQuery(c, ListQuerySchema);
     const rows = await db
       .select()
       .from(linksTable)
-      .where(eq(linksTable.studyId, c.get("studyId")))
-      .orderBy(sql`${linksTable.retiredAt} IS NOT NULL`, asc(linksTable.id));
+      .where(and(eq(linksTable.studyId, c.get("studyId")), linksAfter(db, after)))
+      .orderBy(retired, asc(linksTable.id))
+      .limit(limit + 1);
     const session = await deployedSession(db, c.get("studyId"));
     return c.json(
-      listPage(
-        c,
+      pageOfRows(
         "links",
         rows.map((row) => toLinkResponse(row, session)),
+        limit,
       ),
     );
   });

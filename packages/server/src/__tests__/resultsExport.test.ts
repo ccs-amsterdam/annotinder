@@ -270,12 +270,9 @@ describe("results export", () => {
     expect((await remove([hashed!], "hash")).status).toBe(200);
     expect((await remove([kept!], "keep")).status).toBe(200);
     const log = (await (await app.request(`/api/study/${study}/coders/deletions`, { headers })).json()) as {
-      sessionId: number;
-      coder: string;
-      participantId: string | null;
-      participantIdHash: string | null;
-    }[];
-    const logged = new Map(log.map((d) => [d.sessionId, d]));
+      deletions: { sessionId: number; coder: string; participantId: string | null; participantIdHash: string | null }[];
+    };
+    const logged = new Map(log.deletions.map((d) => [d.sessionId, d]));
     expect(logged.get(kept!)).toMatchObject({ coder: "bbbb3333", participantId: "P-7", participantIdHash: null });
     // The id exactly as stored, hashed: the panel's ids are found again, and the log names nobody
     expect(logged.get(hashed!)).toMatchObject({

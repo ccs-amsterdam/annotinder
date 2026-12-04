@@ -23,6 +23,22 @@ export const ListQuerySchema = z.object({
 export type ListQuery = z.infer<typeof ListQuerySchema>;
 
 /**
+ * The query of a list that can be searched: a page (`after`, `limit`) of
+ * the items that match `q` (left out or empty: all).
+ */
+export const SearchListQuerySchema = ListQuerySchema.extend({
+  /** Text to find, as written (`%` and `_` are ordinary characters), whatever its case. */
+  q: z.string().trim().max(200).optional(),
+});
+export type SearchListQuery = z.infer<typeof SearchListQuerySchema>;
+
+/** A yes-or-no filter of a list's query: `true` or `false`; left out: no filter. */
+export const QueryFlagSchema = z
+  .enum(["true", "false"])
+  .transform((v) => v === "true")
+  .optional();
+
+/**
  * A list response: the items under `key`, and `next` when the list goes on
  * (the id to give as `after`).
  */

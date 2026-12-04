@@ -2,6 +2,7 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { own, type VariableValue } from "@annotinder/contracts";
 import type { Coder, CoderValue, CoderValuesWrite } from "../runtime/types.js";
 import type { Db } from "../db/index.js";
+import { anyOf } from "../db/sql.js";
 import { annotationValues as a, coderSessions } from "../db/schema/index.js";
 
 /** A row of `coder_sessions`: one coder's session in a study. */
@@ -24,16 +25,22 @@ export function toCoder(row: CoderRow): Coder {
 /** A coder's live coder-level answers: without a unit, not retired. */
 const liveCoderLevel = (studyId: number) => and(eq(a.studyId, studyId), isNull(a.unitId), isNull(a.retiredAt));
 
+/** Answers of a session, or of these sessions; `undefined`: of every session. */
+function ofSessions(sessions: number | readonly number[] | undefined) {
+  if (sessions === undefined) return undefined;
+  return typeof sessions === "number" ? eq(a.sessionId, sessions) : anyOf(a.sessionId, sessions);
+}
+
 /** Coder-level values (answers outside unit loops, and assigned values): the live answer rows without a unit, per coder. */
 export async function coderValues(
   db: Db,
   studyId: number,
-  sessionId?: number,
+  sessions?: number | readonly number[],
 ): Promise<Map<number, Record<string, VariableValue>>> {
   const rows = await db
     .select({ sessionId: a.sessionId, variable: a.variable, value: a.value })
     .from(a)
-    .where(and(liveCoderLevel(studyId), sessionId === undefined ? undefined : eq(a.sessionId, sessionId)))
+    .where(and(liveCoderLevel(studyId), ofSessions(sessions)))
     .orderBy(asc(a.id));
   const byCoder = new Map<number, Record<string, VariableValue>>();
   for (const row of rows) {

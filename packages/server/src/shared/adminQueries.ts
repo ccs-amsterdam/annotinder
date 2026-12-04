@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import type { AdminUser } from "@annotinder/contracts";
-import { and, desc, eq, exists, ilike, isNotNull, isNull, not, or, sql, type Column, type SQL } from "drizzle-orm";
+import { and, desc, eq, exists, isNotNull, isNull, not, or, sql, type SQL } from "drizzle-orm";
 import type { Env } from "../context.js";
 import type { Db } from "../db/index.js";
 import {
@@ -14,6 +14,7 @@ import {
   users,
 } from "../db/schema/index.js";
 import { accountRole, roleApplies } from "../db/sql.js";
+import { holds, idIn } from "./search.js";
 
 // What the server admin's API (researcher/admin*.ts) reads: users with where
 // their role comes from, studies with how much they hold, and the log of what
@@ -97,18 +98,6 @@ export function selectStudies(db: Db) {
     .$dynamic();
 }
 
-/** Text to find as it is written in a LIKE pattern: `%` and `_` match themselves. */
-export const likeLiteral = (text: string) => text.replace(/[\\%_]/g, "\\$&");
-
-/** `column` holds `text` somewhere, as written, whatever its case. */
-export const holds = (column: Column, text: string) => ilike(column, `%${likeLiteral(text)}%`);
-
-/** A study's id as an admin may search for it: `12` or `#12`; else null. */
-export function studyIdIn(text: string): number | null {
-  const digits = /^#?(\d{1,15})$/.exec(text)?.[1];
-  return digits === undefined ? null : Number(digits);
-}
-
 /** The users that `q` finds: by email address or name. */
 export function usersMatching(q: string): SQL | undefined {
   if (q === "") return undefined;
@@ -131,7 +120,7 @@ export function usersAfter(db: Db, after: number | undefined): SQL | undefined {
 /** The studies that `q` finds: by name, owner's email address, or id. */
 export function studiesMatching(q: string): SQL | undefined {
   if (q === "") return undefined;
-  const id = studyIdIn(q);
+  const id = idIn(q);
   return or(holds(studies.name, q), holds(users.email, q), id === null ? undefined : eq(studies.id, id));
 }
 

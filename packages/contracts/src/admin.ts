@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { IdSchema } from "./common.js";
 import { AccountRoleSchema, LimitsSchema } from "./account.js";
-import { ListQuerySchema } from "./paging.js";
+import { SearchListQuerySchema } from "./paging.js";
 
 // The server admin's API (`/admin/...`, account role `admin`;
 // docs/accounts.md): registration, plans and limits, users (and inviting
@@ -62,10 +62,7 @@ export type DomainRule = z.infer<typeof DomainRuleSchema>;
  * (`after`, `limit`: paging.ts) of the items that match `q` (left out or
  * empty: all).
  */
-export const AdminListQuerySchema = ListQuerySchema.extend({
-  /** Text to find, as written (`%` and `_` are ordinary characters), whatever its case. */
-  q: z.string().trim().max(200).optional(),
-});
+export const AdminListQuerySchema = SearchListQuerySchema;
 export type AdminListQuery = z.input<typeof AdminListQuerySchema>;
 
 /** A user as admins see them. */

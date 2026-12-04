@@ -10,7 +10,7 @@ import {
   type CodersCreate,
   type UnassignedUnits,
 } from "@annotinder/contracts";
-import { and, asc, eq, inArray, isNull, notExists, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, notExists, or, sql, type SQL } from "drizzle-orm";
 import { row, rows, type Db } from "../db/index.js";
 import { advisoryLock } from "../db/locks.js";
 import { anyOf } from "../db/sql.js";
@@ -364,29 +364,39 @@ interface CoderListRow {
   lastActive: Date | null;
 }
 
-/** Which coders `listCoders` gives, and whether with their personal data (`details`). */
+/**
+ * Which coders `listCoders` gives, and whether with their personal data
+ * (`details`): one `kind`, or the coders with these `ids`; at most `limit`,
+ * after the coder `after`.
+ */
 export interface CoderListOptions {
   kind?: CoderKind;
   ids?: string[];
   details?: boolean;
+  after?: string;
+  limit?: number;
 }
 
 /**
  * The study's coders in the order they were made (`created`, then id), with
- * their units (contracts `CoderResponse`): one `kind`, or the coders with
- * these ids. Names, email addresses and participant ids only with `details`.
+ * their units (contracts `CoderResponse`), as `only` chooses them. Names,
+ * email addresses and participant ids only with `details`. Their units and
+ * sessions are counted for the coders chosen only.
  */
 export async function listCoders(db: Db, studyId: number, only: CoderListOptions = {}): Promise<CoderResponse[]> {
   const members = (live: boolean) => sql`
     SELECT s.name AS coder, m.unit_id FROM unit_sets s JOIN unit_set_members m ON m.set_id = s.id
-    WHERE s.study_id = ${studyId} AND s.live = ${live} AND s.grp = ${CODER_SET}`;
+    WHERE s.study_id = ${studyId} AND s.live = ${live} AND s.grp = ${CODER_SET}
+      AND s.name IN (SELECT coder FROM chosen)`;
   const found = await rows<CoderListRow>(
     db,
     sql`
-    WITH live AS (${members(true)}), draft AS (${members(false)}),
+    WITH chosen AS (${chosenCoders(studyId, only)}),
+    live AS (${members(true)}), draft AS (${members(false)}),
     coded AS (
       SELECT DISTINCT s.coder, a.unit_id FROM annotation_values a JOIN coder_sessions s ON s.id = a.session_id
       WHERE a.study_id = ${studyId} AND a.unit_id IS NOT NULL AND a.retired_at IS NULL
+        AND s.study_id = ${studyId} AND s.coder IN (SELECT coder FROM chosen)
     ),
     assigned AS (
       SELECT coalesce(l.coder, d.coder) AS coder, count(l.unit_id)::int AS live, count(d.unit_id)::int AS draft,
@@ -401,11 +411,13 @@ export async function listCoders(db: Db, studyId: number, only: CoderListOptions
     ),
     done AS (SELECT coder, count(*)::int AS n FROM coded GROUP BY coder),
     started AS (
-      SELECT coder, count(*)::int AS n FROM coder_sessions WHERE study_id = ${studyId} GROUP BY coder
+      SELECT coder, count(*)::int AS n FROM coder_sessions
+      WHERE study_id = ${studyId} AND coder IN (SELECT coder FROM chosen) GROUP BY coder
     ),
     active AS (
       SELECT s.coder, max(a.updated) AS at FROM annotation_values a JOIN coder_sessions s ON s.id = a.session_id
       WHERE a.study_id = ${studyId} AND a.retired_at IS NULL AND NOT a.assigned
+        AND s.study_id = ${studyId} AND s.coder IN (SELECT coder FROM chosen)
       GROUP BY s.coder
     )
     SELECT c.coder, c.kind, c.pseudonym, c.name, c.email, c.email_verified_at AS "emailVerifiedAt",
@@ -417,13 +429,27 @@ export async function listCoders(db: Db, studyId: number, only: CoderListOptions
     LEFT JOIN done d ON d.coder = c.coder
     LEFT JOIN started s ON s.coder = c.coder
     LEFT JOIN active v ON v.coder = c.coder
-    WHERE c.study_id = ${studyId}
-      ${only.kind ? sql`AND c.kind = ${only.kind}` : sql``}
-      ${only.ids ? sql`AND ${anyOf(sql`c.coder`, only.ids)}` : sql``}
+    WHERE c.study_id = ${studyId} AND c.coder IN (SELECT coder FROM chosen)
     ORDER BY c.created, c.coder`,
   );
   return found.map((c) => toCoderResponse(c, only.details ?? false));
 }
+
+/** The ids of the coders `listCoders` gives, in its order. */
+function chosenCoders(studyId: number, only: CoderListOptions): SQL {
+  return sql`
+    SELECT c.coder FROM coders c
+    WHERE c.study_id = ${studyId}
+      ${only.kind ? sql`AND c.kind = ${only.kind}` : sql``}
+      ${only.ids ? sql`AND ${anyOf(sql`c.coder`, only.ids)}` : sql``}
+      ${only.after !== undefined ? sql`AND (c.created, c.coder) > (${coderAt(studyId, only.after)})` : sql``}
+    ORDER BY c.created, c.coder
+    ${only.limit !== undefined ? sql`LIMIT ${only.limit}` : sql``}`;
+}
+
+/** Where a coder is in the list's order. */
+const coderAt = (studyId: number, coder: string) =>
+  sql`SELECT created, coder FROM coders WHERE study_id = ${studyId} AND coder = ${coder}`;
 
 /** A coder of the list: only expert coders have units of their own; personal data only with `details`. */
 function toCoderResponse(c: CoderListRow, details: boolean): CoderResponse {

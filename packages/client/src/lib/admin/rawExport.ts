@@ -51,7 +51,8 @@ export interface RawExport {
   deployments: DeploymentVersion[];
   sets: SetGroupResponse[];
   devices: Device[];
-  deletions: CoderDeletion[];
+  /** The deletion log, without its entries' own ids. */
+  deletions: Omit<CoderDeletion, "id">[];
 }
 
 /** Reads an export; refuses one that is incomplete (rows that don't match the manifest's counts). */

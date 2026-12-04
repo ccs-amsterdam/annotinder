@@ -8,13 +8,15 @@ import {
   StudyFromExampleSchema,
 } from "../study.js";
 import { RecipeSchema } from "../recipe.js";
-import { listResponse } from "../paging.js";
+import { listResponse, SearchListQuerySchema } from "../paging.js";
 import { DesignWriteSchema, DesignVersionSchema, DesignVersionMetaSchema } from "../design/designVersion.js";
 import { UnitsCreateBodySchema, UnitMetaSchema, UnitPageSchema, UnitResponseSchema } from "../unit.js";
 import { UnitFieldSchema, UnitsSpecSchema } from "../unitFields.js";
 import { SetGroupResponseSchema, SetGroupWriteSchema } from "../sets.js";
 import {
   CoderProgressSchema,
+  CoderDeletionsQuerySchema,
+  SessionsQuerySchema,
   CoderListSchema,
   CoderPatchSchema,
   CoderResponseSchema,
@@ -177,10 +179,11 @@ export const researcherEndpoints = {
     response: OAuthRedirectSchema,
   },
 
-  /** Query: `after`, `limit` (paging.ts). */
+  /** The studies the caller reaches, newest first; `q` finds them by name, or a number by id. */
   listStudies: {
     method: "GET",
     path: "/study",
+    query: SearchListQuerySchema,
     request: z.void(),
     response: listResponse("studies", StudyResponseSchema),
   },
@@ -359,10 +362,11 @@ export const researcherEndpoints = {
     request: CoderPatchSchema,
     response: CoderResponseSchema,
   },
-  /** The coder sessions with their progress. */
+  /** The coder sessions with their progress, newest first. */
   listSessions: {
     method: "GET",
     path: "/study/:studyId/sessions",
+    query: SessionsQuerySchema,
     request: z.void(),
     response: listResponse("sessions", CoderProgressSchema),
   },
@@ -394,8 +398,9 @@ export const researcherEndpoints = {
   listCoderDeletions: {
     method: "GET",
     path: "/study/:studyId/coders/deletions",
+    query: CoderDeletionsQuerySchema,
     request: z.void(),
-    response: z.array(CoderDeletionSchema),
+    response: listResponse("deletions", CoderDeletionSchema),
   },
   /** Which of these participant ids were deleted, and when: found by the id kept in the log, or by its hash. */
   searchCoderDeletions: {

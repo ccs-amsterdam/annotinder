@@ -4,10 +4,10 @@ import { readRawExport } from "../../../admin/rawExport";
 import { AlertTriangle, Download, FileArchive } from "lucide-react";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import {
-  useCoderDeletionsQuery,
   useCodersQuery,
   useDeploymentQuery,
-  useSessionsQuery,
+  useOtherCoderDetails,
+  useOverviewQuery,
   useStudyQuery,
 } from "../../../admin/queries";
 import {
@@ -34,7 +34,7 @@ import { HelpButton } from "../../../help/HelpButton";
  * by one (remembered per study in this browser).
  */
 export function DownloadView({ client }: { client: ResearcherApi }) {
-  const coders = useSessionsQuery(client);
+  const overview = useOverviewQuery(client).data;
   const study = useStudyQuery(client).data;
   const deployment = useDeploymentQuery(client).data;
   const [withLabels, setWithLabels] = useState(true);
@@ -42,11 +42,8 @@ export function DownloadView({ client }: { client: ResearcherApi }) {
   const [format, setFormat] = useState<Format>("csv");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const details = detailsOf(
-    useCodersQuery(client).data?.coders ?? [],
-    useCoderDeletionsQuery(client).data ?? [],
-    coders.data ?? [],
-  );
+  const other = useOtherCoderDetails(client);
+  const details = detailsOf(useCodersQuery(client).data?.coders ?? [], other.deletions, other.sessions);
   const [choices, setChoices] = useState<CoderDetailChoices>(() => rememberedChoices(client.studyId ?? 0));
   const chosen = allChosen(details, choices);
   const choose = (next: CoderDetailChoices) => {
@@ -54,7 +51,6 @@ export function DownloadView({ client }: { client: ResearcherApi }) {
     rememberChoices(client.studyId ?? 0, next);
   };
 
-  const finished = (coders.data ?? []).reduce((n, c) => n + c.finished.reduce((sum, loop) => sum + loop.units, 0), 0);
   const name = study?.name ?? `study ${client.studyId}`;
 
   /** The study's raw export, from the server (written now, or reused if nothing changed). */
@@ -114,7 +110,7 @@ export function DownloadView({ client }: { client: ResearcherApi }) {
             Download data <HelpButton topic="results" label="Help: results" />
           </h2>
           <p className="text-sm text-muted-foreground">
-            {coders.data ? `${coders.data.length} coders, ${finished} units coded.` : "Loading…"}
+            {overview ? `${overview.coders.total} coders, ${overview.codings} units coded.` : "Loading…"}
           </p>
         </div>
 
