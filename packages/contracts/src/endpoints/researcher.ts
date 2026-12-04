@@ -29,7 +29,7 @@ import {
   DeletionSearchResponseSchema,
 } from "../coder.js";
 import { StudyOverviewSchema } from "../overview.js";
-import { PresenceWriteSchema, StudyEventSchema } from "../studyEvents.js";
+import { PresenceLeaveSchema, PresenceWriteSchema, StudyEventSchema } from "../studyEvents.js";
 import { AccountActivityPageSchema, LogPageQuerySchema, StudyHistorySchema } from "../logs.js";
 import { OAuthApproveSchema, OAuthRedirectSchema, OAuthRequestInfoSchema } from "../oauth.js";
 import { StudyKeySettingsSchema, StudyKeySettingsWriteSchema } from "../aiPolicy.js";
@@ -449,8 +449,13 @@ export const researcherEndpoints = {
     request: PresenceWriteSchema,
     response: z.void(),
   },
-  /** Presence: the researcher left the study's pages. */
-  leavePresence: { method: "DELETE", path: "/study/:studyId/presence", request: z.void(), response: z.void() },
+  /** Presence: the researcher's tab left the study's pages. */
+  leavePresence: {
+    method: "DELETE",
+    path: "/study/:studyId/presence",
+    request: PresenceLeaveSchema,
+    response: z.void(),
+  },
 
   // Deploying a study: which design version coders get (docs/architecture.md).
   getDeployment: {

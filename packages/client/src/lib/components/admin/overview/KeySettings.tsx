@@ -40,6 +40,9 @@ export function KeySettings({ client }: { client: ResearcherApi }) {
         value={settings.keyScopes}
         onChange={(keyScopes) => save.mutate({ keyScopes })}
       />
+      <p className="-mt-2 text-xs text-muted-foreground">
+        Allowing more needs a recent login with a second factor (you are asked to log in again).
+      </p>
       <AiPolicyCard settings={settings} pending={save.isPending} onSave={(body) => save.mutate(body)} />
       {save.isError && <p className="text-sm text-destructive">{save.error.message}</p>}
       <StudyKeys client={client} />

@@ -256,10 +256,10 @@ export interface ResearcherApi {
    * Server-Sent Events stream, read until `signal` aborts (admin/studyEvents.ts).
    */
   openStudyEvents(signal: AbortSignal): Promise<Response>;
-  /** Presence: the researcher is at work on this page of the study (admin/presence.ts). */
-  reportPresence(page: StudyPage): Promise<void>;
-  /** Presence: the researcher left the study's pages; sent with `keepalive`, so it also goes while the page closes. */
-  leavePresence(): Promise<void>;
+  /** Presence: the researcher is at work on this page of the study, in this browser tab (admin/presence.ts). */
+  reportPresence(tab: string, page: StudyPage): Promise<void>;
+  /** Presence: the tab left the study's pages; sent with `keepalive`, so it also goes while the page closes. */
+  leavePresence(tab: string): Promise<void>;
 
   /** The live design version (what coders get); null if nothing was deployed yet. */
   getDeployment(): Promise<DeploymentResponse | null>;
@@ -862,15 +862,19 @@ export class HttpResearcherApi implements ResearcherApi {
     return this.send(this.studyPath(researcherEndpoints.studyEvents.path), { signal });
   }
 
-  async reportPresence(page: StudyPage): Promise<void> {
+  async reportPresence(tab: string, page: StudyPage): Promise<void> {
     await this.request(this.studyPath(researcherEndpoints.reportPresence.path), {
       method: "POST",
-      body: JSON.stringify({ page }),
+      body: JSON.stringify({ tab, page }),
     });
   }
 
-  async leavePresence(): Promise<void> {
-    await this.request(this.studyPath(researcherEndpoints.leavePresence.path), { method: "DELETE", keepalive: true });
+  async leavePresence(tab: string): Promise<void> {
+    await this.request(this.studyPath(researcherEndpoints.leavePresence.path), {
+      method: "DELETE",
+      body: JSON.stringify({ tab }),
+      keepalive: true,
+    });
   }
 
   async getDeploymentStatus(): Promise<DeploymentStatus> {

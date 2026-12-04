@@ -628,7 +628,8 @@ data: {"type":"changed","what":["design"],"by":{"via":"key"}}
 `what`: the topics that changed (`StudyTopicSchema`): `study` (name,
 settings, team and roles), `design`, `units` (units, unit fields, sets),
 `coders`, `links`, `deployment`, `results` (answers, coder sessions and their
-progress), `history` (the study's history, [getStudyHistory](#getstudyhistory)).
+progress), `history` (the study's history, [getStudyHistory](#getstudyhistory)),
+`keys` (the keys that reach the study and its key settings, ADMIN only).
 `by.via`: `web`, `key`, `mcp` or `coder`. No content and no other
 ids: ask again for what changed. Right after the `retry:` hint, and whenever
 it changes, the stream also sends who else is at work in the study
@@ -660,10 +661,12 @@ a session cookie it gets a 401.
 
 ### reportPresence
 
-`POST /study/:studyId/presence` with `{ "page": "Design" }`
-(`PresenceWriteSchema`; a page of the web client: `Overview`, `Design`,
-`Units`, `Coders`, `Deploy`, `Links`, `Results`, `Settings`, `Preview`) →
-204: the researcher is at work on that page of the study. Web sessions only
+`POST /study/:studyId/presence` with `{ "tab": "k3x9q2", "page": "Design" }`
+(`PresenceWriteSchema`; `tab` an id the browser tab makes up, up to 64
+characters; `page` a page of the web client: `Overview`, `Design`, `Units`,
+`Coders`, `Deploy`, `Links`, `Results`, `Settings`, `Preview`) → 204: the
+researcher is at work on that page of the study, in that tab. A user with
+several tabs is present once, on the page of the tab that sent last. Web sessions only
 (API keys, also through MCP: 403 `not_with_api_key`); READ is enough, also in
 a suspended study. The web client sends it on the user's input, at most every
 45 seconds; 90 seconds after the last one they are no longer present. A new
@@ -675,9 +678,10 @@ in the server's memory: a restart forgets it until the next heartbeats.
 
 ### leavePresence
 
-`DELETE /study/:studyId/presence` → 204: the researcher left the study's
-pages (the web client sends it with `keepalive` when the page closes). A
-`presence` event if they were present. The same access as
+`DELETE /study/:studyId/presence` with `{ "tab": "k3x9q2" }`
+(`PresenceLeaveSchema`) → 204: the researcher's tab left the study's pages
+(the web client sends it with `keepalive` when the page closes); in another
+tab they are still present. A `presence` event if who or where changed. The same access as
 [reportPresence](#reportpresence).
 
 ## Designs
@@ -712,9 +716,11 @@ deploying and previewing require. Versions also have `updated`,
 design is in (left out: the current one; a newer one is refused). A design
 of format 1 (AnnoTinder 0.9: design files, recipes, scripts) is converted
 first (`contracts/src/design/upgrade.ts`), as the database migration
-converted stored designs: `coderParam` becomes `participantParam`; in a
-crowd's design `$session.coder` becomes `$session.participant_id`
-(`$session.coder` is now the coder's random id); and a URL parameter, or an
+converted stored designs (where expert coders kept their id, the name):
+`coderParam` becomes `participantParam`;
+`$session.coder` is now the coder's random id, so in a crowd's design it
+becomes `$session.participant_id` and in expert coders' (`mode: "coders"`)
+`$session.coder_name` (the name: it was the id the researcher gave); and a URL parameter, or an
 experiment that selects units, named `coder_name`, `participant_id`,
 `email` or `pseudonym` (built-in session values now) gets `_param` after
 its name, keeping its key in links (`param`), with the references to it.

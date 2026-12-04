@@ -151,10 +151,7 @@ export function me(server: Server): Hono<Env> {
 
   // The user's keys, with their activity (what is still counted in memory first): in a web
   // session only, as their sessions
-  app.get("/me/keys", signedIn, webOnly, async (c) => {
-    await server.keyUsage.flush();
-    return c.json(await listApiKeys(db, userId(c)));
-  });
+  app.get("/me/keys", signedIn, webOnly, async (c) => c.json(await listApiKeys(db, userId(c), server.keyUsage)));
 
   // Sensitive: only in a web session with a recent second factor (step-up), never with an API key
   app.post("/me/keys", signedIn, requireSensitive(server), async (c) => {

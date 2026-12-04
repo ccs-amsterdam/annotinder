@@ -178,7 +178,11 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   (the session's verified address, where it has one) and
   `$session.pseudonym` are read from the coder for their own session
   (`GET /session`), never stored with the session (`coder_sessions.session`
-  keeps only the id): the researchers' session list has the id only.
+  keeps only the id): the researchers' session list has the id only. A
+  design of format 1 (AnnoTinder 0.9, contracts `design/upgrade.ts`) is
+  upgraded when it comes in: its `$session.coder` was the participant id
+  in a crowd's design and the researcher-given id (a name) in expert
+  coders', so it becomes `$session.participant_id` or `$session.coder_name`.
 
 ### Results and downloads
 
@@ -540,8 +544,9 @@ versions stay. It is a sensitive action (`security.md` §1). A deleted
 coder's browser later starts a new session from its link.
 
 **Deleting a coder** (the Coders page's row action; the same request by
-coder id) removes more than the sessions (`removeCoders`,
-`shared/coderDeletion.ts`):
+coder id; the Sessions panel sends an expert coder's sessions this way too,
+and "Delete a coder's data…" also finds expert coders without a session)
+removes more than the sessions (`removeCoders`, `shared/coderDeletion.ts`):
 
 - the coder's row, with their name, email address and participant id;
 - every session of theirs and its answers, as above;

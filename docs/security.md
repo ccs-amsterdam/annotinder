@@ -55,6 +55,8 @@ mode does. `GET /me` says until when they work (`twoFactor.freshUntil`). The
 sensitive actions:
 
 - creating or revoking API keys, and giving an API key more scopes or studies;
+- letting API keys use more scopes in a study (`PUT /study/:id/key-settings`
+  `keyScopes`), and allowing AI to deploy or read data there (the AI policy, below);
 - resetting answers, deleting coders' data, exporting a study;
 - deleting a study, and deleting an account (one's own, or an admin deleting
   a registered user's). These also ask to type what goes: the study's name,

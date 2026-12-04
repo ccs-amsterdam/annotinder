@@ -75,8 +75,8 @@ const keys = {
   examples: ["admin", "examples"] as const,
   study: (id?: number) => ["admin", "study", id ?? "current"] as const,
   studyUsers: (id: number) => ["admin", "study", id, "users"] as const,
-  studyKeys: (id: number) => ["admin", "study", id, "keys"] as const,
-  studyKeySettings: (id: number) => ["admin", "study", id, "key-settings"] as const,
+  studyKeys: (id?: number) => ["admin", "study", id ?? "current", "keys"] as const,
+  studyKeySettings: (id?: number) => ["admin", "study", id ?? "current", "key-settings"] as const,
   designVersions: (studyId?: number) => ["admin", "study", studyId ?? "current", "designVersions"] as const,
   designVersion: (studyId: number | undefined, id: number) =>
     ["admin", "study", studyId ?? "current", "designVersion", id] as const,
@@ -131,6 +131,7 @@ function topicQueries(studyId: number | undefined): Record<StudyTopic, Invalidat
       { queryKey: [...study, "results"], refetchType: "none" },
     ],
     history: [{ queryKey: keys.history(studyId) }],
+    keys: [{ queryKey: keys.studyKeys(studyId) }, { queryKey: keys.studyKeySettings(studyId) }],
   };
 }
 

@@ -31,8 +31,9 @@ import { noteChange, noteNoChange } from "../shared/studyChanges.js";
 // and data settings (contracts aiPolicy.ts, stored as `ai_scopes`). A setting
 // that can affect coders or expose data (deploying, reading answers or unit
 // data) needs an ADMIN's statement (`AI_CONSENT_STATEMENTS`; who and when are
-// recorded in `study_ai_consents`) and is a sensitive action (step-up).
-// Changing them is for web sessions only.
+// recorded in `study_ai_consents`) and is a sensitive action (step-up), as
+// is letting API keys use more scopes; narrowing is not. Changing them is
+// for web sessions only.
 
 /** A study's key settings, with who gave its AI consents. */
 async function keySettings(db: Db, studyId: number): Promise<StudyKeySettings> {
@@ -68,10 +69,9 @@ export function studyKeys(server: Server): Hono<Env> {
     );
 
   // The keys that reach this study (scripts, AI applications): who has them and what they allow
-  app.get("/study/:studyId/keys", requireStudyUser(server, "ADMIN"), async (c) => {
-    await server.keyUsage.flush();
-    return c.json(await studyApiKeys(db, c.get("studyId")));
-  });
+  app.get("/study/:studyId/keys", requireStudyUser(server, "ADMIN"), async (c) =>
+    c.json(await studyApiKeys(db, c.get("studyId"), server.keyUsage)),
+  );
 
   app.get("/study/:studyId/key-settings", requireStudyUser(server, "ADMIN"), async (c) =>
     c.json(await keySettings(db, c.get("studyId"))),
@@ -100,10 +100,11 @@ export function studyKeys(server: Server): Hono<Env> {
         `Allowing this needs its statement confirmed: ${unconfirmed.join(", ")}`,
         "statement_required",
       );
-    // Letting AI deploy or read data is sensitive (before anything changes)
-    if (consented.length) await checkSensitive(server, c.get("researcher"));
-
+    // Letting AI deploy or read data, and letting API keys do more, are sensitive (before anything changes)
     const keyScopes = body.keyScopes && STUDY_KEY_SCOPES.filter((s) => body.keyScopes!.includes(s));
+    const widened = keyScopes?.some((s) => !before.keyScopes.includes(s)) ?? false;
+    if (consented.length || widened) await checkSensitive(server, c.get("researcher"));
+
     if (keyScopes && keyScopes.join() !== before.keyScopes.join()) {
       await db.update(studies).set({ keyScopes }).where(eq(studies.id, studyId));
       await log(c, "study_key_scopes_changed", { keyScopes, before: before.keyScopes });

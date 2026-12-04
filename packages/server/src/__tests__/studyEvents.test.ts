@@ -49,7 +49,7 @@ describe("the study event bus", () => {
 
   it("knows what a write changes from its path", () => {
     expect(changedTopics("")).toEqual(["study"]);
-    expect(changedTopics("/users")).toEqual(["study"]);
+    expect(changedTopics("/users")).toEqual(["study", "keys"]);
     expect(changedTopics("/design/4")).toEqual(["design"]);
     expect(changedTopics("/units/fields")).toEqual(["units", "design"]);
     expect(changedTopics("/links/3/revoke")).toEqual(["links"]);
@@ -64,7 +64,8 @@ describe("the study event bus", () => {
     // Presence has its own event
     expect(changedTopics("/presence")).toEqual([]);
     // Unknown: everything
-    expect(changedTopics("/something-new")).toHaveLength(8);
+    expect(changedTopics("/key-settings")).toEqual(["keys"]);
+    expect(changedTopics("/something-new")).toHaveLength(9);
   });
 });
 
@@ -162,10 +163,31 @@ describe("GET /study/:studyId/events", () => {
 
 describe("presence", () => {
   const anna = { ...dev, "x-dev-email": "anna@uni.nl" };
-  const here = (id: number, page: string, headers: Record<string, string> = anna) =>
-    app.request(`/api/study/${id}/presence`, { method: "POST", headers, body: JSON.stringify({ page }) });
-  const gone = (id: number, headers: Record<string, string> = anna) =>
-    app.request(`/api/study/${id}/presence`, { method: "DELETE", headers });
+  const here = (id: number, page: string, headers: Record<string, string> = anna, tab = "tab1") =>
+    app.request(`/api/study/${id}/presence`, { method: "POST", headers, body: JSON.stringify({ tab, page }) });
+  const gone = (id: number, headers: Record<string, string> = anna, tab = "tab1") =>
+    app.request(`/api/study/${id}/presence`, { method: "DELETE", headers, body: JSON.stringify({ tab }) });
+
+  it("is per tab: a user is shown once, by the tab that sent last, until their last tab leaves", async () => {
+    const id = await newStudy("Mine");
+    const mine = await follow(id);
+    expect(await mine.until((t) => presences(t).length === 1)).toBe(true);
+    await here(id, "Design");
+    await here(id, "Units", anna, "tab2");
+    expect(await mine.until((t) => presences(t).length === 3)).toBe(true);
+    expect(presences(mine.text)[2]).toEqual(["anna@uni.nl Units"]);
+    // Closing one tab: still there, in the other
+    expect((await gone(id, anna, "tab2")).status).toBe(204);
+    expect(await mine.until((t) => presences(t).length === 4)).toBe(true);
+    expect(presences(mine.text)[3]).toEqual(["anna@uni.nl Design"]);
+    // Another user can't end Anna's tab
+    expect((await gone(id, dev, "tab1")).status).toBe(204);
+    expect(await mine.until((t) => presences(t).length > 4, 200)).toBe(false);
+    await gone(id);
+    expect(await mine.until((t) => presences(t).length === 5)).toBe(true);
+    expect(presences(mine.text)[4]).toEqual([]);
+    await mine.close();
+  });
 
   it("tells the study's streams who else is at work and where, not other studies' streams", async () => {
     const id = await newStudy("Mine");

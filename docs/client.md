@@ -774,7 +774,8 @@ what was loaded and keep what is typed.
 
 **Presence** (`architecture.md` §8.5; `admin/presence.ts`).
 `usePresenceHeartbeat`, in `StudyAdminView`, sends the open page (the
-`TabId`, contracts `STUDY_PAGE_IDS`) with `reportPresence`: when the page
+`TabId`, contracts `STUDY_PAGE_IDS`) and the browser tab's id (random, per
+page load) with `reportPresence`: when the page
 opens or changes, and on the user's input (`useOnActivity` in
 `hooks/useReportActivity.ts`, the activity report's events) at most every
 45 s; reading without input for 90 s ends it. Leaving the study's pages, or

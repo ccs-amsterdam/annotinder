@@ -58,7 +58,8 @@ did it: those are this server's users).
 
 Admins see the keys that reach the study under **Settings** → **API and
 MCP keys**, and choose what API keys (scripts) may do there at most
-(whatever a key itself allows).
+(whatever a key itself allows). Allowing more asks you to log in again
+with your second factor.
 
 AI assistants (MCP keys) follow the study's **AI policy** instead, on the
 same page. One level: **No AI** (assistants don't see the study), **AI can

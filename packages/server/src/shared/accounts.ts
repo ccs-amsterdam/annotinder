@@ -48,7 +48,7 @@ import {
 import { accountRole, studyRole } from "../db/sql.js";
 import { randomToken, sha256Hex } from "./crypto.js";
 import { HttpError } from "./http.js";
-import { keyLastAddresses, keyUsageDays } from "./keyUsage.js";
+import { keyLastAddresses, keyUsageDays, type KeyUsage } from "./keyUsage.js";
 import { endedSession, type EndedSession } from "./sessions.js";
 
 // Users, their identities and roles, limits, and API keys (contracts
@@ -414,8 +414,12 @@ const clientName = async (db: Db, clientId: string) =>
 /** A key's columns with its assistant's name (left join on `oauth_clients`). */
 const apiKeyFields = { ...getTableColumns(apiKeys), client: oauthClients.name };
 
-/** The user's keys, with their activity per day and the address each last came from (shared/keyUsage.ts). */
-export async function listApiKeys(db: Db, userId: number): Promise<ApiKeyListed[]> {
+/**
+ * The user's keys, with their activity per day and the address each last
+ * came from (shared/keyUsage.ts; `pending`: what is still counted in memory,
+ * written first).
+ */
+export async function listApiKeys(db: Db, userId: number, pending?: KeyUsage): Promise<ApiKeyListed[]> {
   const rows = await db
     .select(apiKeyFields)
     .from(apiKeys)
@@ -423,6 +427,7 @@ export async function listApiKeys(db: Db, userId: number): Promise<ApiKeyListed[
     .where(eq(apiKeys.userId, userId))
     .orderBy(asc(apiKeys.id));
   const ids = rows.map((row) => row.id);
+  await pending?.flush(ids);
   const [usage, addresses] = await Promise.all([keyUsageDays(db, ids), keyLastAddresses(db, ids)]);
   return rows.map((row) => ({
     ...toApiKeyResponse(row),
@@ -439,10 +444,11 @@ const keyStudies = (studies: number[] | null | undefined) => (studies?.length ? 
 
 /**
  * The active keys that reach a study: of users with a role in it, and not
- * limited to other studies. With their activity per day, not their
- * addresses (those are their owners').
+ * limited to other studies. With their activity per day (`pending`: what
+ * is still counted in memory, written first), not their addresses (those
+ * are their owners').
  */
-export async function studyApiKeys(db: Db, studyId: number): Promise<StudyKey[]> {
+export async function studyApiKeys(db: Db, studyId: number, pending?: KeyUsage): Promise<StudyKey[]> {
   const rows = await db
     .select({ ...apiKeyFields, email: users.email })
     .from(apiKeys)
@@ -456,10 +462,9 @@ export async function studyApiKeys(db: Db, studyId: number): Promise<StudyKey[]>
       ),
     )
     .orderBy(asc(users.email), asc(apiKeys.id));
-  const usage = await keyUsageDays(
-    db,
-    rows.map((row) => row.id),
-  );
+  const ids = rows.map((row) => row.id);
+  await pending?.flush(ids);
+  const usage = await keyUsageDays(db, ids);
   // Active keys only: no `revokedAt`
   return rows.map(({ email, ...row }) => ({
     ...StudyKeySchema.omit({ email: true, usage: true }).parse(toApiKeyResponse(row)),

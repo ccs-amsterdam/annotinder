@@ -39,16 +39,19 @@ const stopSweeping = sweepExpiredSessions(
   [() => deleteOldLogs(db, retention), () => appServer.keyUsage.flush()],
 );
 
+// No new connections; keys' activity still in memory is written; then the open
+// connections end (event streams never end by themselves), and the database
 const shutdown = () => {
   stopSweeping();
-  server.close(
-    () =>
-      void appServer.keyUsage
-        .flush()
-        .catch((error) => console.error("Writing keys' activity failed", error))
-        .then(() => db.close())
-        .finally(() => process.exit(0)),
-  );
+  server.close();
+  void appServer.keyUsage
+    .flush()
+    .catch((error) => console.error("Writing keys' activity failed", error))
+    .then(() => {
+      if ("closeAllConnections" in server) server.closeAllConnections();
+      return db.close();
+    })
+    .finally(() => process.exit(0));
   setTimeout(() => process.exit(0), 2000).unref();
 };
 process.on("SIGINT", shutdown);

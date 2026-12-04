@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { CoderNames } from "../../../admin/coderNames";
-import { deletionTarget, type DeletionTarget } from "./deletionTarget";
+import { sessionsTarget, type DeletionTarget } from "./deletionTarget";
 import { formatWhen } from "../../../admin/format";
 import { coderName } from "./coderName";
 
@@ -136,11 +136,19 @@ export function DeleteByIdDialog({
 }) {
   const [text, setText] = useState("");
   const wanted = splitIds(text).map((w) => w.toLowerCase());
+  const isWanted = (known: (string | null | undefined)[]) => known.some((k) => k && wanted.includes(k.toLowerCase()));
   const matches = coders.filter((c) => {
     const who = names.get(c.coder);
-    const known = [c.coder, who?.name, who?.email, who?.participantId, who?.pseudonym, c.email];
-    return known.some((k) => k && wanted.includes(k.toLowerCase()));
+    return isWanted([c.coder, who?.name, who?.email, who?.participantId, who?.pseudonym, c.email]);
   });
+  // Expert coders who never opened their link have no session, but can be deleted
+  const withSessions = new Set(coders.map((c) => c.coder));
+  const experts = names
+    .all()
+    .filter((c) => c.kind === "expert" && !withSessions.has(c.coder))
+    .filter((c) => isWanted([c.coder, c.name, c.email, c.pseudonym]))
+    .map((c) => c.coder);
+  const found = [...matches.map((c) => coderName(c, names)), ...experts.map((id) => names.label(id))];
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md">
@@ -161,9 +169,9 @@ export function DeleteByIdDialog({
         <p className="text-xs text-muted-foreground">
           {wanted.length === 0
             ? "A coder can have several sessions (e.g. on two devices): all are found."
-            : matches.length === 0
+            : found.length === 0
               ? "No coder of this study is found by these."
-              : `Found: ${matches.map((c) => coderName(c, names)).join(", ")} (${matches.length} session${matches.length === 1 ? "" : "s"})`}
+              : `Found: ${found.join(", ")} (${matches.length} session${matches.length === 1 ? "" : "s"})`}
         </p>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
@@ -171,16 +179,9 @@ export function DeleteByIdDialog({
           </Button>
           <Button
             variant="destructive"
-            disabled={matches.length === 0}
+            disabled={found.length === 0}
             onClick={() => {
-              const select = { sessionIds: matches.map((c) => c.id) };
-              onFound(
-                deletionTarget(
-                  select,
-                  matches.map((c) => c.coder),
-                  names,
-                ),
-              );
+              onFound(sessionsTarget(matches, names, experts));
               setText("");
             }}
           >

@@ -5,13 +5,16 @@ import { forEachItem } from "./walk.js";
 // Designs of an earlier format in the current one (`DESIGN_FORMAT_VERSION`),
 // wherever a design comes in from outside: a design file, a recipe, the
 // design API. The database's own designs were converted by its migrations
-// (server migrations/0002_release_0_10.sql does what `upgradeFormat1` does).
+// (server migrations/0002_release_0_10.sql does what `upgradeFormat1` does,
+// but for expert coders' `$session.coder`: their stored coders kept their
+// id, the name).
 //
 // Format 1 (AnnoTinder 0.9) to 2, when coders got random ids:
 // - the participant id's URL parameter is `participantParam` (was
-//   `coderParam`); in a crowd's design `$session.coder` (then the id from
-//   the link) is `$session.participant_id`: `$session.coder` is now the
-//   coder's random id;
+//   `coderParam`); `$session.coder` is now the coder's random id: in a
+//   crowd's design it (then the id from the link) becomes
+//   `$session.participant_id`, in expert coders' (`mode: "coders"`; then
+//   the id the researcher gave, usually a name) `$session.coder_name`;
 // - `coder_name`, `participant_id`, `email` and `pseudonym` are built-in
 //   session values now: a URL parameter, or an experiment that selects
 //   units (its condition is a session value), with such a name gets
@@ -44,6 +47,9 @@ export function upgradeWrittenDesign(raw: unknown): unknown {
   return { ...upgradeDesign(written as WrittenDesign, written.formatVersion), formatVersion: DESIGN_FORMAT_VERSION };
 }
 
+/** What format 1's `$session.coder` is now, by who codes: a crowd's participant id, an expert coder's name. */
+const CODER_NOW: Record<string, string> = { crowd: "participant_id", coders: "coder_name" };
+
 type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json => !!value && typeof value === "object" && !Array.isArray(value);
 
@@ -58,15 +64,15 @@ function upgradeFormat1<T extends WrittenDesign>(design: T): T {
   const sessionRenames = renameUrlParams(session);
   const experimentRenames = renameExperiments(copy.items, sessionRenames);
   for (const [from, to] of experimentRenames) sessionRenames.set(from, to);
-  const crowd = invite?.mode === "crowd";
+  const coder = CODER_NOW[String(invite?.mode)];
   const rewrite = (value: unknown) =>
     JSON.parse(
       JSON.stringify(value)
         .replace(/\$session\.([A-Za-z0-9_]+)/g, (ref, name: string) =>
           sessionRenames.has(name)
             ? `$session.${sessionRenames.get(name)}`
-            : crowd && name === "coder"
-              ? "$session.participant_id"
+            : coder && name === "coder"
+              ? `$session.${coder}`
               : ref,
         )
         .replace(/\$var\.([A-Za-z0-9_]+)/g, (ref, name: string) =>

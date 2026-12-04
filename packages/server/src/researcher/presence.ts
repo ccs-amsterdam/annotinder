@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { PresenceWriteSchema } from "@annotinder/contracts";
+import { PresenceLeaveSchema, PresenceWriteSchema } from "@annotinder/contracts";
 import type { Env, Server } from "../context.js";
 import { parseJson } from "../shared/request.js";
 import { requireStudyUser, webOnly } from "./auth.js";
@@ -15,14 +15,15 @@ export function presence(server: Server): Hono<Env> {
   const reader = requireStudyUser(server, "READ", []);
 
   app.post("/study/:studyId/presence", reader, webOnly, async (c) => {
-    const { page } = await parseJson(c, PresenceWriteSchema);
+    const { tab, page } = await parseJson(c, PresenceWriteSchema);
     const { userId, name, email } = c.get("researcher");
-    server.presence.here(c.get("studyId"), { id: userId, name: name ?? email }, page);
+    server.presence.here(c.get("studyId"), { id: userId, name: name ?? email }, tab, page);
     return c.body(null, 204);
   });
 
-  app.delete("/study/:studyId/presence", reader, webOnly, (c) => {
-    server.presence.left(c.get("studyId"), c.get("researcher").userId);
+  app.delete("/study/:studyId/presence", reader, webOnly, async (c) => {
+    const { tab } = await parseJson(c, PresenceLeaveSchema);
+    server.presence.left(c.get("studyId"), c.get("researcher").userId, tab);
     return c.body(null, 204);
   });
 

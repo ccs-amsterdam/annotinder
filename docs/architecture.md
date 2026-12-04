@@ -636,26 +636,27 @@ key, an AI assistant over MCP, coders at work. Server-Sent Events per study
 and the client asks again for what changed (`docs/client.md` §7).
 
 - **Events** say only which topics changed (`study`, `design`, `units`,
-  `coders`, `links`, `deployment`, `results`, `history`; contracts `studyEvents.ts`) and
+  `coders`, `links`, `deployment`, `results`, `history`, `keys`; contracts `studyEvents.ts`) and
   how (`web`, `key`, `mcp`, `coder`): no content, no ids, so every page asks
   with its own permissions. The message has a `type`: `changed`, or
   `presence` (below).
 - **Presence**: who else is at work in the study, and on which page ("Anna
   is active · Design"); no editing state, no locks. The web client sends
-  `POST /study/:studyId/presence { page }` (a study page, contracts
-  `STUDY_PAGE_IDS`) on the researcher's input, at most every 45 s, and
-  `DELETE` when they leave (`pagehide`: a `keepalive` fetch). READ is enough;
+  `POST /study/:studyId/presence { tab, page }` (a random id per browser
+  tab; a study page, contracts `STUDY_PAGE_IDS`) on the researcher's input,
+  at most every 45 s, and `DELETE { tab }` when the tab leaves (`pagehide`:
+  a `keepalive` fetch). READ is enough;
   web sessions only (API keys and MCP get 403 `not_with_api_key`); allowed
   in a suspended study; neither a `changed` event nor activity of the login
   session (`researcher/auth.ts`: the client reports activity as before, and
   sends presence only on input). `StudyPresence` (`shared/presence.ts`)
-  keeps per study each user's name (`users.name`, else email), page and
-  since when on it, in memory, and forgets them 90 s after their last
-  heartbeat (`presenceMs`). Each change of who or where, and an expiry, is
+  keeps per study and per user's tab the user's name (`users.name`, else
+  email), page and since when on it, in memory, and forgets a tab 90 s
+  after its last heartbeat (`presenceMs`). Each change of who or where, and an expiry, is
   `{ type: "presence", who: [{ user, name, page, since }] }` to the study's
   streams; a stream opens with the current one. Each stream leaves its own
   user out. A user is one entry: two tabs on different pages show the one
-  that sent last.
+  that sent last, and closing one leaves the user present in the other.
 - **Publishing** happens in two places, not per route. Researcher writes: a
   middleware on `/study/*` (`researcher/events.ts` `publishStudyChanges`)
   publishes after a 2xx write, the topics from the path (`changedTopics` in

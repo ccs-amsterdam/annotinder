@@ -17,7 +17,10 @@ afterEach(() => {
 const press = () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
 
 function client() {
-  return { reportPresence: vi.fn(async () => {}), leavePresence: vi.fn(async () => {}) };
+  return {
+    reportPresence: vi.fn<(tab: string, page: StudyPage) => Promise<void>>(async () => {}),
+    leavePresence: vi.fn<(tab: string) => Promise<void>>(async () => {}),
+  };
 }
 
 describe("usePresenceHeartbeat", () => {
@@ -26,7 +29,7 @@ describe("usePresenceHeartbeat", () => {
     const { rerender } = renderHook(({ page }) => usePresenceHeartbeat(api as unknown as ResearcherApi, page), {
       initialProps: { page: "Design" as StudyPage },
     });
-    expect(api.reportPresence.mock.calls).toEqual([["Design"]]);
+    expect(api.reportPresence.mock.calls).toEqual([[expect.any(String), "Design"]]);
     vi.advanceTimersByTime(PRESENCE_EVERY_MS - 1000);
     press();
     expect(api.reportPresence).toHaveBeenCalledTimes(1);
@@ -36,7 +39,7 @@ describe("usePresenceHeartbeat", () => {
     press();
     expect(api.reportPresence).toHaveBeenCalledTimes(2);
     rerender({ page: "Units" });
-    expect(api.reportPresence.mock.calls.at(-1)).toEqual(["Units"]);
+    expect(api.reportPresence.mock.calls.at(-1)).toEqual([expect.any(String), "Units"]);
     expect(api.leavePresence).not.toHaveBeenCalled();
   });
 
@@ -45,6 +48,8 @@ describe("usePresenceHeartbeat", () => {
     const { unmount } = renderHook(() => usePresenceHeartbeat(api as unknown as ResearcherApi, "Overview"));
     window.dispatchEvent(new Event("pagehide"));
     expect(api.leavePresence).toHaveBeenCalledTimes(1);
+    // The tab that reported leaves
+    expect(api.leavePresence.mock.calls[0]).toEqual([api.reportPresence.mock.calls[0]![0]]);
     unmount();
     expect(api.leavePresence).toHaveBeenCalledTimes(2);
     press();
