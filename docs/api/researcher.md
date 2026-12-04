@@ -120,7 +120,7 @@ also has `requestId`):
 |---|---|
 | 400 | invalid body or parameter (`issues`: what the schema refused); `confirmation_mismatch` (a deletion's `confirm` isn't the name or address) |
 | 401 | not logged in, no valid API key |
-| 403 | a role in the study that is too low; `researcher_required` (the account role); `limit_reached` (the owner's limits); `study_suspended` (a server admin suspended the study: only reading, deleting coders' data and deleting the study still work); `step_up_required`, `not_with_api_key` (sensitive actions, managing access); `wrong_audience` (an MCP key outside `/api/mcp`); `oauth_key_widen` (more scopes or studies for a key made through OAuth) |
+| 403 | a role in the study that is too low; `researcher_required` (the account role); `limit_reached` (the owner's limits); `study_suspended` (a server admin suspended the study: only reading, deleting coders' data and deleting the study still work); `step_up_required`, `not_with_api_key` (sensitive actions, managing access); `wrong_audience` (an MCP key outside `/api/mcp`); `reconnect_required` (more scopes or studies for a key made through OAuth) |
 | 404 | not found, or a study the user has no role in |
 | 409 | not allowed in this state (e.g. editing a deployed design version) |
 | 413 | too large (`request_too_large`, `unit_too_large`) |
@@ -392,7 +392,7 @@ owner (403 `not_with_api_key`; 404 for someone else's key). Taking scopes
 or studies away always works; giving an API key more (a scope, a study,
 or `studies: null` for every study) is sensitive, as createApiKey. A key
 made through OAuth only loses scopes and studies: more is 403
-`oauth_key_widen` (connect the application again). A revoked or expired key is 409 `key_inactive`.
+`reconnect_required` (connect the application again). A revoked or expired key is 409 `key_inactive`.
 Logged in `security_log` (`api_key_changed`, with what it was before).
 
 ### revokeApiKey
@@ -592,7 +592,7 @@ older entries. Each change: `id`, `at`, `what` (an action, contracts
 `paused`, `coders_deleted`, `ai_access_allowed`; a newer server may add
 others), `by` (the user's name, else their email address; null for a
 deleted account or before an import), `via` (`web`, `key`, `mcp`),
-`apiKey` (the key's AI application or else its label; null without one)
+`keyName` (the key's AI application or else its label; null without one)
 and `details`: counts and ids, never content (e.g. `{ units: 200,
 replaced: 0 }`, `{ version: 3, designVersionId: 12 }`, `{ count: 2,
 coders: ["k7m2q9xt", ...] }`). Every successful write to the study makes
@@ -609,7 +609,7 @@ MCP keys (contracts `aiPolicy.ts`): `{ level, data }`, `level` one of
 `studies:write`; the default) or `deploy` (`studies:deploy` too), `data`
 any of `results` (`results:read`) and `units` (`units:read`), and
 `aiConsents`: per setting allowed with a statement (`deploy`, `results`,
-`units`), `{ level, at, by }` (who, their email address; null for a
+`units`), `{ setting, at, by }` (who, their email address; null for a
 deleted account).
 
 ### putStudyKeySettings
@@ -623,8 +623,8 @@ statement (contracts `AI_CONSENT_STATEMENTS`; 400 `statement_required`
 otherwise), and needs a recent second factor (403 `step_up_required`);
 who and when are recorded, and kept while it stays on. Turning a setting
 off needs neither and deletes its record. Logged in `security_log`
-(`study_key_scopes_changed`; `ai_access_allowed` per setting, with the
-statement; `ai_access_disallowed`). A study export takes `keyScopes`
+(`key_scopes_changed`; `ai_access_allowed` per setting, with the
+statement; `ai_access_withdrawn`). A study export takes `keyScopes`
 along, but not the AI policy: an import starts with a new study's.
 
 ### putStudyUsers
@@ -1237,7 +1237,7 @@ newest first: each deployed version with its design version and what it changed
 (`changes.design`, `changes.units`: null when the units stayed), and the
 client it ran on (`client: { release, commit }`; null for deployments
 before this was recorded), who deployed it (`deployedBy`: their email
-address; `deployedVia`: `session`, `key`, `mcp` or `dev`; `apiKey`: the
+address; `deployedVia`: `web`, `key` or `mcp`; `keyName`: the
 MCP key's AI application, or else its label; null when unknown: deploys before this
 was recorded, deleted accounts or keys, a study's first deploy from a
 recipe says only who). Study exports leave who out. A design version as a file (`design.json`,

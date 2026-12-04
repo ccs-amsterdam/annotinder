@@ -5,7 +5,7 @@ import { streamSSE, type SSEStreamingApi } from "hono/streaming";
 import type { Server, Env } from "../context.js";
 import { HttpError } from "../shared/http.js";
 import { changedTopics } from "../shared/studyEvents.js";
-import { changeVia, recordStudyChanges } from "../shared/studyChanges.js";
+import { recordStudyChanges } from "../shared/studyChanges.js";
 import { requireStudyUser, stillStudyUser } from "./auth.js";
 
 // Live updates (docs/api/researcher.md "Live updates"): Server-Sent Events of
@@ -108,6 +108,6 @@ export function publishStudyChanges(server: Server): MiddlewareHandler<Env> {
     if (!at) return;
     const topics = changedTopics(at.path);
     const history = recorded.includes(at.studyId) && !topics.includes("history") ? ["history" as const] : [];
-    server.studyEvents.publish(at.studyId, [...topics, ...history], changeVia(c.get("researcher")?.via));
+    server.studyEvents.publish(at.studyId, [...topics, ...history], c.get("researcher")?.via);
   };
 }

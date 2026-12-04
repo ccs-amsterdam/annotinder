@@ -253,10 +253,10 @@ describe("presence", () => {
     const key = await createSession(db, user.id, { mfa: true, authTime: new Date(), issuer: "https://idp.test" });
     const web = { "content-type": "application/json", "x-annotinder": "1", cookie: `${SESSION_COOKIE}=${key}` };
     const id = await newStudy("Mine", web);
-    await query(db, "UPDATE sessions SET last_active = now() - interval '5 minutes'");
+    await query(db, "UPDATE sessions SET last_active_at = now() - interval '5 minutes'");
     const idle = async () =>
       Number(
-        (await query<{ s: string }>(db, "SELECT extract(epoch FROM now() - last_active) AS s FROM sessions"))[0]!.s,
+        (await query<{ s: string }>(db, "SELECT extract(epoch FROM now() - last_active_at) AS s FROM sessions"))[0]!.s,
       );
     const before = await idle();
     expect((await here(id, "Overview", web)).status).toBe(204);

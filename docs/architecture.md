@@ -680,8 +680,9 @@ and the client asks again for what changed (`docs/client.md` §7).
 ### 8.6 The study's history
 
 Who changed what in a study, and how: a row per change in `study_changes`
-(the study, when, the user, `via` `web`, `key` or `mcp`, the API key, a
-stable action name in `what`, and `details`). It is part of the study, kept
+(the study, when, the user, `via` (contracts `Via`: `web`, `key` or `mcp`,
+as a deploy's `deployed_via`), the API key, a stable action name in
+`what`, and `details`). It is part of the study, kept
 as long as the study, and read by everyone with a role in it (`GET
 /study/:id/history`, READ; a key needs `studies:read`), newest first, in
 pages; the Overview shows it. The other logs (security log, key activity,

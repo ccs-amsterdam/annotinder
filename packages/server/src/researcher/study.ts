@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { listPage } from "../shared/paging.js";
 import { StudyWriteSchema } from "@annotinder/contracts";
-import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { apiKeys, roles, studies as studiesTable } from "../db/schema/index.js";
 import { studyRole } from "../db/sql.js";
@@ -29,10 +29,12 @@ export function studies(server: Server): Hono<Env> {
       .where(
         and(
           researcher.devRole ? undefined : isNotNull(studyRole(studiesTable.id, researcher.userId)),
-          // A key: the studies it may reach, that let keys read them (an MCP key: whose AI policy does)
+          // A key: the studies it may reach, that let keys read them (an MCP key: whose AI policy allows AI)
           researcher.studies ? inArray(studiesTable.id, researcher.studies) : undefined,
           researcher.scopes
-            ? sql`'studies:read' = ANY(${researcher.via === "mcp" ? studiesTable.aiScopes : studiesTable.keyScopes})`
+            ? researcher.via === "mcp"
+              ? ne(studiesTable.aiLevel, "none")
+              : sql`'studies:read' = ANY(${studiesTable.keyScopes})`
             : undefined,
         ),
       )

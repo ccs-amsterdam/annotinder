@@ -92,7 +92,7 @@ describe("editing a key", () => {
     for (const widen of [{ scopes: ["studies:read", "studies:write"] }, { studies: null }]) {
       const refused = await editKey(jane, id!, widen);
       expect(refused.status).toBe(403);
-      expect(await refused.json()).toMatchObject({ code: "oauth_key_widen" });
+      expect(await refused.json()).toMatchObject({ code: "reconnect_required" });
     }
   });
 });
@@ -204,7 +204,7 @@ describe("a study's limit on keys", () => {
     expect(await (await app.request("/api/study", { headers })).json()).toMatchObject({ studies: [] });
     // The web session isn't limited
     expect((await app.request(`/api/study/${studyId}/annotations`, { headers: jane })).status).toBe(200);
-    expect(await events("study_key_scopes_changed")).toHaveLength(2);
+    expect(await events("key_scopes_changed")).toHaveLength(2);
   });
 
   it("letting API keys do more needs a recent second factor; less does not", async () => {
@@ -216,7 +216,7 @@ describe("a study's limit on keys", () => {
     expect(more.status).toBe(403);
     expect(await more.json()).toMatchObject({ code: "step_up_required" });
     expect((await putKeySettings(jane, studyId, { keyScopes: ["studies:read", "results:read"] })).status).toBe(200);
-    expect(await events("study_key_scopes_changed")).toHaveLength(2);
+    expect(await events("key_scopes_changed")).toHaveLength(2);
   });
 
   it("is set by the study's ADMINs, in a web session", async () => {
@@ -262,10 +262,10 @@ describe("a study's AI policy", () => {
     expect(allowed.status, await allowed.clone().text()).toBe(200);
     expect(await allowed.json()).toMatchObject({
       ai: { level: "design", data: ["results"] },
-      aiConsents: [{ level: "results", by: "jane@uni.nl", at: expect.any(String) }],
+      aiConsents: [{ setting: "results", by: "jane@uni.nl", at: expect.any(String) }],
     });
     expect(await events("ai_access_allowed")).toEqual([
-      { details: { studyId, level: "results", statement: expect.stringContaining("Open-text answers can quote") } },
+      { details: { studyId, setting: "results", statement: expect.stringContaining("Open-text answers can quote") } },
     ]);
 
     // The data settings are independent: unit data without answers, deploying without either
@@ -276,12 +276,12 @@ describe("a study's AI policy", () => {
     expect(await units.json()).toMatchObject({
       ai: { level: "deploy", data: ["units"] },
       aiConsents: [
-        { level: "deploy", by: "jane@uni.nl" },
-        { level: "units", by: "jane@uni.nl" },
+        { setting: "deploy", by: "jane@uni.nl" },
+        { setting: "units", by: "jane@uni.nl" },
       ],
     });
-    expect(await query(db, "SELECT ai_scopes FROM studies")).toEqual([
-      { ai_scopes: ["studies:read", "studies:write", "studies:deploy", "units:read"] },
+    expect(await query(db, "SELECT ai_level, ai_data FROM studies")).toEqual([
+      { ai_level: "deploy", ai_data: ["units"] },
     ]);
     // Turning a setting off needs no statement or second factor
     expect((await putKeySettings(stale, studyId, { ai: { level: "deploy", data: [] } })).status).toBe(200);
@@ -291,7 +291,7 @@ describe("a study's AI policy", () => {
     const none = await putKeySettings(jane, studyId, { ai: { level: "none", data: [] } });
     expect(await none.json()).toMatchObject({ ai: { level: "none", data: [] }, aiConsents: [] });
     expect(await query(db, "SELECT count(*)::int AS n FROM study_ai_consents")).toEqual([{ n: 0 }]);
-    expect((await events("ai_access_disallowed")).map((e) => e.details.level)).toEqual([
+    expect((await events("ai_access_withdrawn")).map((e) => e.details.setting)).toEqual([
       "results",
       "units",
       "deploy",

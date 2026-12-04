@@ -12,7 +12,7 @@ import {
   type DeploymentChanges,
   type DeploymentResponse,
   type DeploymentVersion,
-  type DeployedVia,
+  type Via,
   type DeploymentWrite,
   type PendingChanges,
 } from "@annotinder/contracts";
@@ -78,7 +78,7 @@ async function designVersion(db: Db, studyId: number, id?: number) {
 /** Who deploys, and how (recorded with each deployment version). */
 export interface Deployer {
   userId: number | null;
-  via: DeployedVia | null;
+  via: Via | null;
   keyId: number | null;
 }
 
@@ -177,7 +177,7 @@ export async function deploymentVersions(db: Db, studyId: number): Promise<Deplo
     client: { release: r.clientRelease, commit: r.clientCommit },
     deployedBy: email,
     deployedVia: r.deployedVia,
-    apiKey: assistant ?? keyLabel,
+    keyName: assistant ?? keyLabel,
     created: r.created,
   }));
 }

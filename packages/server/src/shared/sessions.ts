@@ -96,7 +96,7 @@ export async function createSession(
 /** The sessions that haven't ended. */
 const live = ({ sessionIdle, sessionMax }: LoginLimits) =>
   and(
-    gt(sessions.lastActive, sql`now() - make_interval(secs => ${sessionIdle})`),
+    gt(sessions.lastActiveAt, sql`now() - make_interval(secs => ${sessionIdle})`),
     gt(sessions.created, sql`now() - make_interval(secs => ${sessionMax})`),
   );
 
@@ -140,7 +140,7 @@ export async function userForSession(
       issuer: sessions.issuer,
       checkedAt: sessions.checkedAt,
       checkable: sql<boolean>`${sessions.refreshToken} IS NOT NULL`,
-      written: sql<boolean>`${sessions.lastActive} > now() - ${ACTIVITY_WRITE_EVERY}`,
+      written: sql<boolean>`${sessions.lastActiveAt} > now() - ${ACTIVITY_WRITE_EVERY}`,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
@@ -150,7 +150,7 @@ export async function userForSession(
   if (active && !written)
     await db
       .update(sessions)
-      .set({ lastActive: sql`now()` })
+      .set({ lastActiveAt: sql`now()` })
       .where(eq(sessions.id, row.sessionId));
   return user;
 }
@@ -186,13 +186,13 @@ export async function listUserSessions(db: Db, userId: number, limits: LoginLimi
       id: sessions.id,
       device: sessions.device,
       created: sessions.created,
-      lastActive: sessions.lastActive,
+      lastActive: sessions.lastActiveAt,
       mfa: sessions.mfa,
       address: sessions.address,
     })
     .from(sessions)
     .where(and(eq(sessions.userId, userId), live(limits)))
-    .orderBy(desc(sessions.lastActive), desc(sessions.id));
+    .orderBy(desc(sessions.lastActiveAt), desc(sessions.id));
 }
 
 /** Ends one of a user's sessions; null if they have no such session. */

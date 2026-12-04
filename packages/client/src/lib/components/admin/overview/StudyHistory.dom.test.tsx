@@ -17,15 +17,15 @@ const change = (id: number, what: string, changes: Partial<StudyChange> = {}): S
   what,
   by: "Jane Doe",
   via: "web",
-  apiKey: null,
+  keyName: null,
   details: {},
   ...changes,
 });
 
 const FIRST = [
   change(5, "deployed", { details: { version: 3 } }),
-  change(4, "units_uploaded", { via: "key", apiKey: "laptop R", details: { units: 200, replaced: 20 } }),
-  change(3, "design_saved", { via: "mcp", apiKey: "Claude" }),
+  change(4, "units_uploaded", { via: "key", keyName: "laptop R", details: { units: 200, replaced: 20 } }),
+  change(3, "design_saved", { via: "mcp", keyName: "Claude" }),
 ];
 const MORE = [change(2, "coders_deleted", { by: null, details: { count: 2 } }), change(1, "study_created")];
 

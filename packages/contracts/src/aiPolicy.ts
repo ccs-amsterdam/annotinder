@@ -50,18 +50,23 @@ export const AI_CONSENT_STATEMENTS = {
     "I confirm the coders' answers in this study are suitable for an AI assistant to see, and that this is allowed. Open-text answers can quote parts of the units.",
   units: "I confirm the units' data of this study is suitable for an AI assistant to see, and that this is allowed.",
 } as const;
-export const AI_CONSENT_LEVELS = ["deploy", "results", "units"] as const;
-export const AiConsentLevelSchema = z.enum(AI_CONSENT_LEVELS);
-export type AiConsentLevel = z.infer<typeof AiConsentLevelSchema>;
+/** The settings that need a statement: deploying, and each data setting. */
+export const AI_CONSENT_SETTINGS = ["deploy", "results", "units"] as const;
+export const AiConsentSettingSchema = z.enum(AI_CONSENT_SETTINGS);
+export type AiConsentSetting = z.infer<typeof AiConsentSettingSchema>;
 
 /** A new study's AI policy: AI can design and manage, no data. */
 export const AI_DEFAULT_POLICY: AiPolicy = { level: "design", data: [] };
 
 /** The settings of a policy that need a consent. */
-export const consentsOf = (policy: AiPolicy): AiConsentLevel[] =>
-  AI_CONSENT_LEVELS.filter((c) => (c === "deploy" ? policy.level === "deploy" : policy.data.includes(c)));
+export const consentsOf = (policy: AiPolicy): AiConsentSetting[] =>
+  AI_CONSENT_SETTINGS.filter((c) => (c === "deploy" ? policy.level === "deploy" : policy.data.includes(c)));
 
-/** The scopes MCP keys may use with a policy, in `API_SCOPES` order (never `coders:details`). */
+/**
+ * The scopes MCP keys may use with a policy, in `API_SCOPES` order (never
+ * `coders:details`): the one place a policy becomes scopes. A study stores
+ * its policy (`studies.ai_level`, `studies.ai_data`).
+ */
 export function aiScopesOf(policy: AiPolicy): ApiScope[] {
   if (policy.level === "none") return [];
   const allowed = new Set<ApiScope>([
@@ -71,20 +76,9 @@ export function aiScopesOf(policy: AiPolicy): ApiScope[] {
   return API_SCOPES.filter((s) => allowed.has(s));
 }
 
-/** The policy a study's AI scopes hold (a level counts when all its scopes are there). */
-export function aiPolicyOf(scopes: readonly ApiScope[]): AiPolicy {
-  const has = (needed: ApiScope[]) => needed.every((s) => scopes.includes(s));
-  const level: AiLevel = has(AI_LEVEL_INFO.deploy.scopes)
-    ? "deploy"
-    : has(AI_LEVEL_INFO.design.scopes)
-      ? "design"
-      : "none";
-  return { level, data: level === "none" ? [] : AI_DATA.filter((d) => scopes.includes(AI_DATA_INFO[d].scope)) };
-}
-
 /** Who allowed a setting and when (`by`: their email address; null: a deleted account). */
 export const AiConsentSchema = z.object({
-  level: AiConsentLevelSchema,
+  setting: AiConsentSettingSchema,
   at: z.coerce.date(),
   by: z.string().nullable(),
 });
@@ -114,6 +108,6 @@ export type StudyKeySettings = z.infer<typeof StudyKeySettingsSchema>;
 export const StudyKeySettingsWriteSchema = z.object({
   keyScopes: z.array(ApiScopeSchema).optional(),
   ai: AiPolicySchema.optional(),
-  confirmed: z.array(AiConsentLevelSchema).optional(),
+  confirmed: z.array(AiConsentSettingSchema).optional(),
 });
 export type StudyKeySettingsWrite = z.infer<typeof StudyKeySettingsWriteSchema>;

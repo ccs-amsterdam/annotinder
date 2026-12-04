@@ -5,13 +5,13 @@ import {
   AI_DEFAULT_POLICY,
   STUDY_KEY_SCOPES,
   DEFAULT_REOPEN_MINUTES,
-  aiScopesOf,
-  type AiConsentLevel,
+  type AiConsentSetting,
+  type AiData,
+  type AiLevel,
   type ApiScope,
-  type ChangeVia,
   type CoderKind,
-  type DeployedVia,
   type DeploymentChanges,
+  type Via,
 } from "@annotinder/contracts";
 import { apiKeys, users } from "./accounts.js";
 import { bigId, timestamptz } from "./columns.js";
@@ -25,8 +25,9 @@ import { bigId, timestamptz } from "./columns.js";
  * `expert` coders or a `crowd` (null until the first deploy, which records
  * the deployed design's kind and fixes it); reopen_minutes: how long coders can go
  * back after finishing (null: always, the session stays open); redirect_urls: panel return links by
- * setting name; suspended_at: blocked by an admin; key_scopes and
- * ai_scopes: what API keys and MCP keys may do in it (docs/security.md "Keys").
+ * setting name; suspended_at: blocked by an admin; key_scopes: what API
+ * keys may do in it, ai_level and ai_data: what MCP keys may (its AI policy;
+ * docs/security.md "Keys").
  */
 export const studies = pgTable(
   "studies",
@@ -50,29 +51,31 @@ export const studies = pgTable(
       .notNull()
       .default(sql.raw(`ARRAY[${STUDY_KEY_SCOPES.map((s) => `'${s}'`).join(", ")}]::text[]`)),
     /**
-     * The most MCP keys (AI applications) may use in this study: its AI
-     * policy (contracts aiPolicy.ts), set by its ADMINs. Without
-     * `studies:read` MCP keys don't see it at all.
+     * Its AI policy (contracts aiPolicy.ts), set by its ADMINs: what MCP keys
+     * (AI applications) may do in this study (contracts `aiScopesOf`). With
+     * level `none` MCP keys don't see it at all, and read no data.
      */
-    aiScopes: text()
+    aiLevel: text().$type<AiLevel>().notNull().default(AI_DEFAULT_POLICY.level),
+    aiData: text()
       .array()
-      .$type<ApiScope[]>()
+      .$type<AiData[]>()
       .notNull()
-      .default(
-        sql.raw(
-          `ARRAY[${aiScopesOf(AI_DEFAULT_POLICY)
-            .map((s) => `'${s}'`)
-            .join(", ")}]::text[]`,
-        ),
-      ),
+      .default(sql`'{}'::text[]`),
   },
-  (t) => [check("studies_coder_kind_check", sql`${t.coderKind} IN ('expert', 'crowd')`)],
+  (t) => [
+    check("studies_coder_kind_check", sql`${t.coderKind} IN ('expert', 'crowd')`),
+    check("studies_ai_level_check", sql`${t.aiLevel} IN ('none', 'design', 'deploy')`),
+    check(
+      "studies_ai_data_check",
+      sql`${t.aiData} <@ ARRAY['results', 'units']::text[] AND (${t.aiLevel} <> 'none' OR ${t.aiData} = '{}')`,
+    ),
+  ],
 );
 
 /**
  * A study's AI consents (contracts `AI_CONSENT_STATEMENTS`): an ADMIN
- * confirmed a level's statement to let MCP keys deploy, read the units or
- * read the answers; who and when. A level turned off loses its consent.
+ * confirmed a setting's statement to let MCP keys deploy, read the units or
+ * read the answers; who and when. A setting turned off loses its consent.
  */
 export const studyAiConsents = pgTable(
   "study_ai_consents",
@@ -80,14 +83,14 @@ export const studyAiConsents = pgTable(
     studyId: integer()
       .notNull()
       .references(() => studies.id, { onDelete: "cascade" }),
-    level: text().$type<AiConsentLevel>().notNull(),
+    setting: text().$type<AiConsentSetting>().notNull(),
     at: timestamptz().notNull().defaultNow(),
     /** Who confirmed it; NULL: a deleted account. */
     userId: integer().references(() => users.id, { onDelete: "set null" }),
   },
   (t) => [
-    primaryKey({ columns: [t.studyId, t.level] }),
-    check("study_ai_consents_level_check", sql`${t.level} IN ('deploy', 'units', 'results')`),
+    primaryKey({ columns: [t.studyId, t.setting] }),
+    check("study_ai_consents_setting_check", sql`${t.setting} IN ('deploy', 'units', 'results')`),
   ],
 );
 
@@ -159,22 +162,23 @@ export const deploymentVersions = pgTable(
     changes: jsonb().$type<DeploymentChanges>().notNull(),
     clientRelease: text().notNull(),
     clientCommit: text().notNull(),
-    /** Who deployed it, and how (contracts `DeployedVia`); null: unknown (before this was recorded, or a deleted account or key). */
+    /** Who deployed it, and how (contracts `Via`); null: unknown (before this was recorded, or a deleted account or key). */
     deployedBy: integer().references(() => users.id, { onDelete: "set null" }),
-    deployedVia: text().$type<DeployedVia>(),
+    deployedVia: text().$type<Via>(),
     /** The API key it was deployed with (`key`, `mcp`): which assistant or script. */
     apiKeyId: integer().references(() => apiKeys.id, { onDelete: "set null" }),
     created: timestamptz().notNull().defaultNow(),
   },
   (t) => [
     primaryKey({ name: "deployment_versions_pkey", columns: [t.studyId, t.version] }),
-    check("deployment_versions_deployed_via_check", sql`${t.deployedVia} IN ('session', 'key', 'mcp', 'dev')`),
+    check("deployment_versions_deployed_via_check", sql`${t.deployedVia} IN ('web', 'key', 'mcp')`),
   ],
 );
 
 /**
  * The study's history (docs/architecture.md "The study's history"): who
- * changed what, and how (`web`, an API key, an AI assistant over MCP).
+ * changed what, and how (contracts `Via`: the web client, an API key, an AI
+ * assistant over MCP).
  * `what`: a stable action name (shared/studyChanges.ts); details: counts
  * and ids, never content (unit texts, names, email addresses). Written by
  * the middleware that sees every study write (researcher/events.ts).
@@ -189,7 +193,7 @@ export const studyChanges = pgTable(
     at: timestamptz().notNull().defaultNow(),
     /** Who; null: a deleted account, or an imported study's (another server's user). */
     userId: integer().references(() => users.id, { onDelete: "set null" }),
-    via: text().$type<ChangeVia>().notNull(),
+    via: text().$type<Via>().notNull(),
     /** The API key (`key`, `mcp`): which script or assistant. */
     apiKeyId: integer().references(() => apiKeys.id, { onDelete: "set null" }),
     what: text().notNull(),

@@ -370,10 +370,11 @@ describe("migrations", () => {
       },
     ]);
     // A study let keys do all; its AI policy is designing and managing, without consents (there were none)
-    expect((await db.query("SELECT key_scopes, ai_scopes FROM studies")).rows).toEqual([
+    expect((await db.query("SELECT key_scopes, ai_level, ai_data FROM studies")).rows).toEqual([
       {
         key_scopes: ["studies:read", "studies:write", "studies:deploy", "results:read", "coders:details", "units:read"],
-        ai_scopes: ["studies:read", "studies:write"],
+        ai_level: "design",
+        ai_data: [],
       },
     ]);
     expect((await db.query("SELECT * FROM study_ai_consents")).rows).toEqual([]);

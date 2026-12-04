@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { IdSchema } from "./common.js";
+import { VIA } from "./logs.js";
 
 /**
  * What changed in a study, coarsely: each topic is a group of the
@@ -30,7 +31,7 @@ export const StudyTopicSchema = z.enum(STUDY_TOPICS);
 export type StudyTopic = z.infer<typeof StudyTopicSchema>;
 
 /** Who made a change: a researcher in the web client, a script with an API key, an AI assistant over MCP, or coders at work. */
-export const ChangedViaSchema = z.enum(["web", "key", "mcp", "coder"]);
+export const ChangedViaSchema = z.enum([...VIA, "coder"]);
 export type ChangedVia = z.infer<typeof ChangedViaSchema>;
 
 /** A study's pages in the web client: where a researcher is (`presence`). */

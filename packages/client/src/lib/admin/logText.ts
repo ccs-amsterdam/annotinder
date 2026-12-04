@@ -45,12 +45,12 @@ export function activityText({ event, details }: AccountActivity): string {
       return `${key} changed`;
     case "api_key_revoked":
       return `${key} revoked`;
-    case "study_key_scopes_changed":
+    case "key_scopes_changed":
       return `What API keys may do in ${study} changed`;
     case "ai_access_allowed":
-      return `AI allowed to ${aiSetting(details.level)} in ${study}`;
-    case "ai_access_disallowed":
-      return `AI no longer allowed to ${aiSetting(details.level)} in ${study}`;
+      return `AI allowed to ${aiSetting(details.setting)} in ${study}`;
+    case "ai_access_withdrawn":
+      return `AI no longer allowed to ${aiSetting(details.setting)} in ${study}`;
     case "study_exported":
       return `${capital(study)} exported`;
     case "answers_reset":
@@ -87,9 +87,9 @@ export function changeText({ what, details }: StudyChange): string {
     case "key_scopes_changed":
       return "Changed what API keys may do";
     case "ai_access_allowed":
-      return `Allowed AI to ${aiSetting(details.level)}`;
+      return `Allowed AI to ${aiSetting(details.setting)}`;
     case "ai_access_withdrawn":
-      return `No longer allowed AI to ${aiSetting(details.level)}`;
+      return `No longer allowed AI to ${aiSetting(details.setting)}`;
     case "design_version_created":
       return "Started a new design version";
     case "design_saved":
@@ -138,10 +138,10 @@ export function changeText({ what, details }: StudyChange): string {
 }
 
 /** Who made a change, and how: "Jane Doe", "Jane Doe with API key 'laptop R'", "Jane Doe via Claude". */
-export function changeBy({ by, via, apiKey }: StudyChange): string {
+export function changeBy({ by, via, keyName }: StudyChange): string {
   const who = by ?? "Someone";
-  if (via === "key") return `${who} with ${apiKey ? `API key '${apiKey}'` : "an API key"}`;
-  if (via === "mcp") return `${who} via ${apiKey ?? "an AI assistant"}`;
+  if (via === "key") return `${who} with ${keyName ? `API key '${keyName}'` : "an API key"}`;
+  if (via === "mcp") return `${who} via ${keyName ?? "an AI assistant"}`;
   return who;
 }
 

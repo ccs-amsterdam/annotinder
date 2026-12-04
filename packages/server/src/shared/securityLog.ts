@@ -55,7 +55,7 @@ function shownDetails(details: Record<string, unknown>, studyName: string | null
       ? { study: studyName ?? (typeof details.name === "string" ? details.name : null) }
       : {}),
     ...(count !== undefined ? { count } : {}),
-    ...(typeof details.level === "string" ? { level: details.level } : {}),
+    ...(typeof details.setting === "string" ? { setting: details.setting } : {}),
   };
 }
 

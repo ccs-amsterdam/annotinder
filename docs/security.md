@@ -143,7 +143,8 @@ key has no second factor, so it can do less than its user:
 - **in a study**, its scopes are its own, within the study's limit for its
   kind, within the user's role there: for an API key the scopes the
   study's ADMINs let API keys use (`studies.key_scopes`, by default all);
-  for an MCP key the study's **AI policy** (below, `studies.ai_scopes`);
+  for an MCP key what the study's **AI policy** allows (below,
+  `studies.ai_level` and `studies.ai_data`; contracts `aiScopesOf`);
 - it may **expire** (30, 90 or 365 days, or never for a key made by hand;
   30 or 90 days for a key made through OAuth, whose application then
   connects again: there are no refresh tokens). An expired key gets 401, as
@@ -152,7 +153,7 @@ key has no second factor, so it can do less than its user:
 Its owner can change a key's scopes and studies (Sessions and API keys,
 `PATCH /me/keys/:id`, web session only): taking away always works; giving
 a key made by hand more is sensitive, as making one; a key made through
-OAuth only loses them (more needs a new consent, 403 `oauth_key_widen`).
+OAuth only loses them (more needs a new consent, 403 `reconnect_required`).
 Revoked and expired keys can't be changed.
 
 **Known public clients.** The official R and Python packages connect
@@ -378,8 +379,8 @@ client address of the request that did it (`address`, §7):
 | `session_ended_by_user` | the user ended other sessions on the sessions page | the session's id, or how many others ended |
 | `api_key_created`, `api_key_revoked` | | the key's id and label; made: its scopes, studies and expiry, for a key made through OAuth `via: "oauth"`, its audience and its client id (the address: the AI application's, which got the key) |
 | `api_key_changed` | a key's scopes or studies were changed | the key's id and label, its scopes and studies, and what they were before |
-| `study_key_scopes_changed` | a study's ADMIN changed the scopes API keys may use there | the study, the scopes, and what they were before |
-| `ai_access_allowed`, `ai_access_disallowed` | a study's ADMIN turned a setting of its AI policy on or off | the study and the setting (`design`, `deploy`, `results`, `units`); on, for deploying and data: the statement they confirmed |
+| `key_scopes_changed` | a study's ADMIN changed the scopes API keys may use there | the study, the scopes, and what they were before |
+| `ai_access_allowed`, `ai_access_withdrawn` | a study's ADMIN turned a setting of its AI policy on or off | the study and the setting (`design`, `deploy`, `results`, `units`); on, for deploying and data: the statement they confirmed |
 | `study_exported` | a study export was downloaded | the study |
 | `answers_reset` | answers were reset (`POST /study/:studyId/annotations/reset`) | the study, and how many answers were retired |
 | `study_deleted` | | the study's id and name |

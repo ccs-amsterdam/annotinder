@@ -9,7 +9,6 @@ import { PGlite } from "@electric-sql/pglite";
 import {
   AI_DEFAULT_POLICY,
   DesignWriteSchema,
-  aiScopesOf,
   loginRequired,
   STUDY_EXPORT_FORMAT_VERSION,
   StudyExportManifestSchema,
@@ -116,11 +115,11 @@ type Row = Record<string, unknown>;
 type Rows = Map<string, Row[]>;
 
 /**
- * A study's AI policy, back to a new study's: the levels with a consent were
+ * A study's AI policy, back to a new study's: the settings with a consent were
  * given by a user of the server it came from (docs/security.md "Keys"), whose
  * consents (`study_ai_consents`) stay behind.
  */
-const NO_AI_CONSENT = { ai_scopes: aiScopesOf(AI_DEFAULT_POLICY) };
+const NO_AI_CONSENT = { ai_level: AI_DEFAULT_POLICY.level, ai_data: AI_DEFAULT_POLICY.data };
 
 /** How many rows the export reads from the database at a time. */
 const EXPORT_PAGE_ROWS = 2000;

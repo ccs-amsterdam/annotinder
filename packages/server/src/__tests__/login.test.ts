@@ -91,7 +91,7 @@ function browser() {
 const verified = { email: "Jane@Uni.nl", email_verified: true, amr: ["pwd", "mfa"] };
 const secondsAgo = (s: number) => Math.floor(Date.now() / 1000) - s;
 /** Sets a time of every session to this many minutes ago. */
-const ago = (column: "created" | "last_active" | "auth_time" | "step_up_at", minutes: number) =>
+const ago = (column: "created" | "last_active_at" | "auth_time" | "step_up_at", minutes: number) =>
   query(db, `UPDATE sessions SET ${column} = now() - make_interval(mins => $1)`, [minutes]);
 
 describe("researcher login", () => {
@@ -429,7 +429,7 @@ describe("researcher login", () => {
     const cookie = done.headers.getSetCookie().find((c) => c.startsWith("annotinder_session="));
     expect(cookie).toContain(`Max-Age=${DEFAULT_LOGIN_LIMITS.sessionMax}`);
     expect(cookie).toContain("HttpOnly");
-    await ago("last_active", 10);
+    await ago("last_active_at", 10);
     for (const res of [await b.api("/api/me"), await b.api("/api/auth/activity", { method: "POST" })])
       expect(res.headers.getSetCookie()).toEqual([]);
   });
@@ -437,9 +437,9 @@ describe("researcher login", () => {
   it("ends a session after AUTH_SESSION_IDLE without activity, and AUTH_SESSION_MAX after the login", async () => {
     const b = browser();
     await b.logIn(verified);
-    await ago("last_active", 29);
+    await ago("last_active_at", 29);
     expect((await b.api("/api/me")).status).toBe(200);
-    await ago("last_active", 31);
+    await ago("last_active_at", 31);
     expect((await b.api("/api/me")).status).toBe(401);
     // However active, a day after the login
     await b.logIn(verified);
@@ -450,7 +450,7 @@ describe("researcher login", () => {
     // Other limits
     app = newApp([], undefined, undefined, { sessionIdle: 3600, sessionMax: 7200 });
     await ago("created", 60);
-    await ago("last_active", 59);
+    await ago("last_active_at", 59);
     expect((await b.api("/api/me")).status).toBe(200);
     await ago("created", 121);
     expect((await b.api("/api/me")).status).toBe(401);
@@ -464,21 +464,21 @@ describe("researcher login", () => {
       (
         await query<{ minutes: number }>(
           db,
-          "SELECT round(extract(epoch FROM now() - last_active) / 60)::int AS minutes FROM sessions",
+          "SELECT round(extract(epoch FROM now() - last_active_at) / 60)::int AS minutes FROM sessions",
         )
       )[0]!.minutes;
-    await ago("last_active", 20);
+    await ago("last_active_at", 20);
     expect((await b.api("/api/me")).status).toBe(200);
     expect(await lastActive()).toBe(20);
     expect((await b.api("/api/study", { method: "POST", body: JSON.stringify({ name: "x" }) })).status).toBe(201);
     expect(await lastActive()).toBe(0);
     // Not written again within the minute
-    await query(db, "UPDATE sessions SET last_active = now() - interval '30 seconds'");
-    const written = await query(db, "SELECT last_active FROM sessions");
+    await query(db, "UPDATE sessions SET last_active_at = now() - interval '30 seconds'");
+    const written = await query(db, "SELECT last_active_at FROM sessions");
     await b.api("/api/study", { method: "POST", body: JSON.stringify({ name: "y" }) });
-    expect(await query(db, "SELECT last_active FROM sessions")).toEqual(written);
+    expect(await query(db, "SELECT last_active_at FROM sessions")).toEqual(written);
     // The client reports activity: the user types or clicks without making requests
-    await ago("last_active", 20);
+    await ago("last_active_at", 20);
     expect((await b.api("/api/auth/activity", { method: "POST" })).status).toBe(204);
     expect(await lastActive()).toBe(0);
   });
@@ -488,7 +488,7 @@ describe("researcher login", () => {
     expect((await b.api("/api/auth/activity", { method: "POST" })).status).toBe(401);
     await b.logIn(verified);
     expect((await b.request("/api/auth/activity", { method: "POST" })).status).toBe(403);
-    await ago("last_active", 31);
+    await ago("last_active_at", 31);
     expect((await b.api("/api/auth/activity", { method: "POST" })).status).toBe(401);
   });
 
@@ -529,7 +529,7 @@ describe("researcher login", () => {
     const first = b.cookies.get("annotinder_session")!;
     await query(
       db,
-      "INSERT INTO sessions (user_id, key_hash, last_active) VALUES (1, 'old', now() - interval '1 hour')",
+      "INSERT INTO sessions (user_id, key_hash, last_active_at) VALUES (1, 'old', now() - interval '1 hour')",
     );
     await b.logIn(verified);
     expect(b.cookies.get("annotinder_session")).not.toBe(first);

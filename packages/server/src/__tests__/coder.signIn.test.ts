@@ -285,7 +285,10 @@ describe("a coder whose login ends while coding", () => {
     const started = await laptop.session();
     expect(started.login).toBe("anna@uni.nl");
     // Past AUTH_SESSION_IDLE and AUTH_SESSION_MAX
-    await query(db, "UPDATE sessions SET last_active = now() - interval '2 days', created = now() - interval '2 days'");
+    await query(
+      db,
+      "UPDATE sessions SET last_active_at = now() - interval '2 days', created = now() - interval '2 days'",
+    );
     expect(await laptop.session()).toMatchObject({ sessionId: started.sessionId, login: "anna@uni.nl" });
     const unit = await laptop.next();
     expect((await laptop.submit(unit!.id, sentiment("positive"))).status).toBe(200);
