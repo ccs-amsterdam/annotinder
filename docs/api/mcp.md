@@ -97,6 +97,12 @@ help topics about designing (`annotinder://help/<topic>`) and the glossary
 topics and `docs/glossary.md`; the Docker image copies them
 (`ANNOTINDER_GUIDE_DIR`).
 
+For researchers, the help topic "Working with an AI assistant"
+(`ai-assistant.md`) explains connecting, the AI policy, what to ask, and
+ending access (disconnecting in the assistant doesn't revoke the key). The
+server's instructions send assistants to it (`annotinder://help/ai-assistant`)
+for questions about their access.
+
 **Coders** are known to an assistant only by their coder id (random, it
 says nothing about the person; the values of `coder_set`) and their
 pseudonym (`docs/coder-identity.md` §2). **What never goes to an
