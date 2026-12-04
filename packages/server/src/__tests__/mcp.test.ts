@@ -167,7 +167,7 @@ describe("connecting", () => {
       const client = new Client({ name: "sdk-test", version: "1" });
       const transport = new StreamableHTTPClientTransport(new URL(`${BASE}/api/mcp`), {
         requestInit: { headers: { authorization: `Bearer ${bearer}` } },
-        fetch: (url, init) => app.request(String(url), init),
+        fetch: async (url, init) => app.request(String(url), init),
       });
       await client.connect(transport);
       return client;
