@@ -1,15 +1,16 @@
 import { Hono, type Context } from "hono";
 import type { Server, Env } from "../context.js";
 import { HttpError } from "../shared/http.js";
-import { idParam, parseJson } from "../shared/request.js";
+import { idParam, parseJson, parseQuery } from "../shared/request.js";
 import {
+  AdminListQuerySchema,
   AdminUserCreateSchema,
   AdminUserUpdateSchema,
   ConfirmDeletionSchema,
   type AccountRole,
   type AdminUser,
 } from "@annotinder/contracts";
-import { and, desc, eq, ilike, isNull, like, or, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { roles, sessions, users } from "../db/schema/index.js";
 import {
@@ -22,8 +23,15 @@ import {
   userForEmail,
   type LimitRules,
 } from "../shared/accounts.js";
-import { adminLogger, likeLiteral, selectUsers, type UserRow } from "../shared/adminQueries.js";
-import { listPage } from "../shared/paging.js";
+import {
+  adminLogger,
+  selectUsers,
+  usersAfter,
+  usersMatching,
+  usersOrder,
+  type UserRow,
+} from "../shared/adminQueries.js";
+import { pageOfRows } from "../shared/paging.js";
 import { forgetDeletedStudy } from "../shared/studies.js";
 import { endedSession } from "../shared/sessions.js";
 import { checkSensitive } from "./auth.js";
@@ -83,23 +91,27 @@ export function adminUsers(server: Server): Hono<Env> {
   }
 
   app.get("/admin/users", async (c) => {
-    const q = (c.req.query("q") ?? "").trim().toLowerCase();
+    const { q = "", after, limit = USERS_PAGE } = parseQuery(c, AdminListQuerySchema);
+    if (after !== undefined && !(await userExists(after)))
+      throw new HttpError(400, `after: no user ${after} (start again without after)`);
     const rows = await selectUsers(db, issuer())
-      .where(
-        q === "" ? undefined : or(like(users.email, `%${likeLiteral(q)}%`), ilike(users.name, `%${likeLiteral(q)}%`)),
-      )
-      .orderBy(sql`${users.lastLoginAt} DESC NULLS LAST`, desc(users.id));
-    // A page of the most recently active: the admin searches for the others (or pages on)
-    const page = listPage(
-      c,
+      .where(and(usersMatching(q), usersAfter(db, after)))
+      .orderBy(...usersOrder)
+      .limit(limit + 1);
+    const page = pageOfRows(
       "users",
       rows.map((row) => ({ id: row.user.id, row })),
-      USERS_PAGE,
+      limit,
     );
     // Plans, domain rules and the default plan are read once for the whole page
     const limitRules = await loadLimitRules(db);
     return c.json({ ...page, users: page.users.map(({ row }) => toAdminUser(row, limitRules)) });
   });
+
+  async function userExists(id: number) {
+    const [row] = await db.select({ id: users.id }).from(users).where(eq(users.id, id));
+    return row !== undefined;
+  }
 
   const adminUser = async (id: number) => {
     const [row] = await selectUsers(db, issuer()).where(eq(users.id, id));

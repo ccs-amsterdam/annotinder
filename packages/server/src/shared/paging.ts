@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import { DEFAULT_LIST_LIMIT, ListQuerySchema } from "@annotinder/contracts";
+import { lt, type Column, type SQL } from "drizzle-orm";
 import { HttpError } from "./http.js";
 import { parseQuery } from "./request.js";
 
@@ -27,3 +28,27 @@ export function listPage<K extends string, T extends { id: number }>(
   const more = start + limit < items.length;
   return { [key]: page, ...(more ? { next: page[page.length - 1]!.id } : {}) } as { [P in K]: T[] } & { next?: number };
 }
+
+/**
+ * A page of a list the database reads in pages, as the API returns it:
+ * `rows` are the first `limit + 1` that come after the request's `after`
+ * in the list's order (e.g. `olderThan`); the row past `limit` only says
+ * that the list goes on.
+ */
+export function pageOfRows<K extends string, T extends { id: number }>(
+  key: K,
+  rows: T[],
+  limit: number,
+): { [P in K]: T[] } & { next?: number } {
+  const page = rows.slice(0, limit);
+  const more = rows.length > limit;
+  return { [key]: page, ...(more ? { next: page[page.length - 1]!.id } : {}) } as { [P in K]: T[] } & { next?: number };
+}
+
+/**
+ * The rows of a list newest first (by id) after the item `after` (the
+ * `next` of the page before). Unlike `listPage`, an `after` deleted since
+ * is no error.
+ */
+export const olderThan = (id: Column, after: number | undefined): SQL | undefined =>
+  after === undefined ? undefined : lt(id, after);

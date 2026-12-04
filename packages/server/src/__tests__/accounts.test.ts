@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { adminEndpoints, researcherEndpoints, type AccountRole } from "@annotinder/contracts";
+import type { z } from "zod";
 import type { Db } from "../db/index.js";
 import { createApp } from "../app.js";
 import {
@@ -494,7 +495,7 @@ describe("admin", () => {
     const admin = await adminSession("boss@uni.nl");
     const r = await keyFor("r@uni.nl", "researcher");
     const study = (await call(r, "createStudy", {}, { name: "spam" })).data;
-    expect((await call(admin, "listAdminStudies")).data).toEqual([
+    expect((await call(admin, "listAdminStudies")).data.studies).toEqual([
       expect.objectContaining({ id: study.id, owner: "r@uni.nl", units: 0 }),
     ]);
     expect(
@@ -518,8 +519,97 @@ describe("admin", () => {
       { event: "study_deleted", details: { studyId: study.id, name: "spam" } },
     ]);
 
-    const log = (await call(admin, "listAdminLog")).data as { action: string }[];
+    const log = (await call(admin, "listAdminLog")).data.entries as { action: string }[];
     expect(log.map((e) => e.action)).toContain("suspend study");
+  });
+});
+
+describe("the admin's long lists: in pages, searchable", () => {
+  /** What an admin's list holds for this query, checked against the contract. */
+  async function list<N extends "listUsers" | "listAdminStudies" | "listAdminLog">(
+    admin: string,
+    name: N,
+    query: Record<string, string>,
+  ): Promise<z.infer<(typeof adminEndpoints)[N]["response"]>> {
+    const res = await app.request(`/api${adminEndpoints[name].path}?${new URLSearchParams(query)}`, {
+      headers: { cookie: `annotinder_session=${admin.slice(8)}`, "x-annotinder": "1" },
+    });
+    expect(res.status).toBe(200);
+    return adminEndpoints[name].response.parse(await res.json()) as z.infer<(typeof adminEndpoints)[N]["response"]>;
+  }
+
+  it("users: the most recently active first, a page at a time; those who never logged in last", async () => {
+    const admin = await adminSession("boss@uni.nl");
+    for (const email of ["a@uni.nl", "b@uni.nl", "c@uni.nl", "d@uni.nl"]) await ensureUser(db, email);
+    await query(db, "UPDATE users SET last_login_at = NULL");
+    await query(
+      db,
+      "UPDATE users SET last_login_at = now() - interval '1 day' WHERE email IN ('b@uni.nl', 'd@uni.nl')",
+    );
+    await query(db, "UPDATE users SET last_login_at = now() WHERE email = 'c@uni.nl'");
+    const emails: string[] = [];
+    let after: number | undefined;
+    do {
+      const page = await list(admin, "listUsers", { limit: "2", ...(after ? { after: String(after) } : {}) });
+      emails.push(...page.users.map((u) => u.email));
+      after = page.next;
+    } while (after !== undefined);
+    expect(emails).toEqual(["c@uni.nl", "d@uni.nl", "b@uni.nl", "a@uni.nl", "boss@uni.nl"]);
+
+    const res = await app.request("/api/admin/users?after=999999", {
+      headers: { cookie: `annotinder_session=${admin.slice(8)}`, "x-annotinder": "1" },
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it("studies: newest first, a page at a time; found by name, owner or id", async () => {
+    const admin = await adminSession("boss@uni.nl");
+    const ids: number[] = [];
+    for (const [email, name] of [
+      ["ann@uni.nl", "Climate news"],
+      ["bob@uni.nl", "Tweets 100%"],
+      ["ann@uni.nl", "Speeches"],
+    ]) {
+      ids.push((await call(await keyFor(email!, "researcher"), "createStudy", {}, { name })).data.id);
+    }
+    const newest = [...ids].reverse();
+    const names = async (q: string) => (await list(admin, "listAdminStudies", { q })).studies.map((s) => s.name).sort();
+
+    const first = await list(admin, "listAdminStudies", { limit: "2" });
+    expect(first.studies.map((s) => s.id)).toEqual(newest.slice(0, 2));
+    expect(first.next).toBe(newest[1]);
+    const rest = await list(admin, "listAdminStudies", { limit: "2", after: String(first.next) });
+    expect(rest).toEqual({ studies: [expect.objectContaining({ id: newest[2] })] });
+
+    expect(await names("CLIMATE")).toEqual(["Climate news"]);
+    expect(await names("ann@")).toEqual(["Climate news", "Speeches"]);
+    expect(await names("%")).toEqual(["Tweets 100%"]);
+    expect(await names(`#${ids[2]}`)).toEqual(["Speeches"]);
+    expect(await names(String(ids[0]))).toContain("Climate news");
+    expect(await names("nothing like it")).toEqual([]);
+  });
+
+  it("the log: newest first, a page at a time; found by admin, action or target", async () => {
+    const admin = await adminSession("boss@uni.nl");
+    for (const [who, action, target] of [
+      ["boss@uni.nl", "add user", "jane@uni.nl"],
+      ["other@uni.nl", "suspend study", "#4 Spam"],
+      ["boss@uni.nl", "update plan", "Students"],
+    ]) {
+      await query(db, "INSERT INTO admin_log (admin, action, target) VALUES ($1, $2, $3)", [who, action, target]);
+    }
+    const actions = async (q: string) => (await list(admin, "listAdminLog", { q })).entries.map((e) => e.action);
+
+    const first = await list(admin, "listAdminLog", { limit: "2" });
+    expect(first.entries.map((e) => e.action)).toEqual(["update plan", "suspend study"]);
+    const rest = await list(admin, "listAdminLog", { limit: "2", after: String(first.next) });
+    expect(rest.entries.map((e) => e.action)).toEqual(["add user"]);
+    expect(rest.next).toBeUndefined();
+
+    expect(await actions("OTHER@")).toEqual(["suspend study"]);
+    expect(await actions("plan")).toEqual(["update plan"]);
+    expect(await actions("jane")).toEqual(["add user"]);
+    expect(await actions("boss")).toEqual(["update plan", "add user"]);
   });
 });
 
@@ -637,7 +727,7 @@ describe("deleting an account", () => {
     expect((await call(admin, "deleteUser", { id }, { confirm: "jane@uni.nl" })).status).toBe(204);
     expect(await query(db, "SELECT email FROM users")).toEqual([{ email: "boss@uni.nl" }]);
     expect(await count("studies")).toBe(0);
-    expect((await call(admin, "listAdminLog")).data[0]).toMatchObject({
+    expect((await call(admin, "listAdminLog")).data.entries[0]).toMatchObject({
       action: "delete user",
       target: "jane@uni.nl",
       details: { studies: [`#${study} Hers`] },

@@ -9,6 +9,9 @@ import { accountRole } from "../db/sql.js";
 import { setServerRole } from "../shared/accounts.js";
 import { adminLogger } from "../shared/adminQueries.js";
 
+/** The most open requests listed (the oldest): the next show as these are decided. */
+const REQUESTS_SHOWN = 200;
+
 /**
  * Users asking to become a researcher, and the admin's decision. A request is open while
  * its user is still a `user`: one who became a researcher another way (e.g. by their email
@@ -31,7 +34,8 @@ export function adminRequests(server: Server): Hono<Env> {
         .from(researcherRequests)
         .innerJoin(users, eq(users.id, researcherRequests.userId))
         .where(and(isNull(researcherRequests.decidedAt), eq(accountRole(users.id), "user")))
-        .orderBy(asc(researcherRequests.at)),
+        .orderBy(asc(researcherRequests.at))
+        .limit(REQUESTS_SHOWN),
     ),
   );
 

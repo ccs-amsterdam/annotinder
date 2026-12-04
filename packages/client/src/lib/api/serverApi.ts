@@ -1,6 +1,7 @@
 import {
   adminEndpoints,
   researcherEndpoints,
+  type AdminListQuery,
   type AdminStudy,
   type AdminStudyUpdate,
   type AccountDeletion,
@@ -18,6 +19,17 @@ import {
   type ServerWarning,
 } from "@annotinder/contracts";
 import type { HttpResearcherApi } from "./httpResearcherApi";
+
+/** A page of one of the admin's long lists (users, studies, the log): `next` is the `after` of the next page. */
+export type AdminPage<K extends string, T> = { [P in K]: T[] } & { next?: number };
+
+/** The query string of an admin list's page; what is left out or empty isn't sent. */
+function listQuery(query: AdminListQuery): string {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(query))
+    if (value !== undefined && value !== "") params.set(name, String(value));
+  return params.size > 0 ? `?${params}` : "";
+}
 
 /**
  * The account and server-admin parts of the API (contracts account.ts and
@@ -64,13 +76,9 @@ export class ServerApi {
   deleteDomain(domain: string): Promise<void> {
     return this.api.call("DELETE", this.path(adminEndpoints.deleteDomain.path, { domain }));
   }
-  /** The users matching `q`, most recently active first: the first page (searching narrows it down). */
-  async listUsers(q = ""): Promise<AdminUser[]> {
-    const page = await this.api.call<{ users: AdminUser[] }>(
-      "GET",
-      `${adminEndpoints.listUsers.path}${q ? `?q=${encodeURIComponent(q)}` : ""}`,
-    );
-    return page.users;
+  /** A page of the users matching `q`, most recently active first. */
+  listUsers(query: AdminListQuery = {}): Promise<AdminPage<"users", AdminUser>> {
+    return this.api.call("GET", `${adminEndpoints.listUsers.path}${listQuery(query)}`);
   }
   createUser(user: AdminUserCreate): Promise<AdminUser> {
     return this.api.call("POST", adminEndpoints.createUser.path, user);
@@ -99,13 +107,15 @@ export class ServerApi {
   decideRequest(userId: number, approve: boolean): Promise<void> {
     return this.api.call("POST", this.path(adminEndpoints.decideResearcherRequest.path, { userId }), { approve });
   }
-  listStudies(): Promise<AdminStudy[]> {
-    return this.api.call("GET", adminEndpoints.listAdminStudies.path);
+  /** A page of the studies matching `q`, newest first. */
+  listStudies(query: AdminListQuery = {}): Promise<AdminPage<"studies", AdminStudy>> {
+    return this.api.call("GET", `${adminEndpoints.listAdminStudies.path}${listQuery(query)}`);
   }
   updateStudy(id: number, update: AdminStudyUpdate): Promise<AdminStudy> {
     return this.api.call("PUT", this.path(adminEndpoints.updateAdminStudy.path, { id }), update);
   }
-  listLog(): Promise<AdminLogEntry[]> {
-    return this.api.call("GET", adminEndpoints.listAdminLog.path);
+  /** A page of the admin log's entries matching `q`, newest first. */
+  listLog(query: AdminListQuery = {}): Promise<AdminPage<"entries", AdminLogEntry>> {
+    return this.api.call("GET", `${adminEndpoints.listAdminLog.path}${listQuery(query)}`);
   }
 }
