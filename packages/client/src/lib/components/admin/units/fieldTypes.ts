@@ -13,3 +13,11 @@ export const FIELD_TYPE_ICON: Record<UnitFieldType, typeof Type> = {
   set: Tags,
   test_set: FlaskConical,
 };
+
+/**
+ * A field type as the interface names it: image, audio and video fields
+ * hold links (`audio URL`), not files.
+ */
+export function fieldTypeLabel(type: UnitFieldType): string {
+  return type === "image" || type === "audio" || type === "video" ? `${type} URL` : type;
+}

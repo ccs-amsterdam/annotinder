@@ -11,6 +11,7 @@ import type { ColumnMapping } from "../../../../admin/csv";
 import { Input } from "@/components/ui/input";
 import { ROLE_LABELS } from "../../../../admin/setKinds";
 import type { CsvMapping } from "./useCsvMapping";
+import { fieldTypeLabel } from "../fieldTypes";
 
 export const selectClass = "h-8 rounded-md border border-input bg-background px-2 text-xs";
 
@@ -133,7 +134,7 @@ function ColumnType({ header, mapping, existing, isId, role, onChange, onId, onR
         className="inline-flex h-8 items-center gap-1 text-muted-foreground"
         title="A field of this study keeps its type"
       >
-        {existing.type} <span className="text-[10px]">(existing field)</span>
+        {fieldTypeLabel(existing.type)} <span className="text-[10px]">(existing field)</span>
       </span>
     );
   const choose = (value: string) => {
@@ -157,7 +158,7 @@ function ColumnType({ header, mapping, existing, isId, role, onChange, onId, onR
       <option value="sets">column with a role</option>
       {DATA_FIELD_TYPES.map((t) => (
         <option key={t} value={t}>
-          {t}
+          {fieldTypeLabel(t)}
         </option>
       ))}
     </select>

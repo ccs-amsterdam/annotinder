@@ -44,7 +44,7 @@ describe("LayoutDesigner", () => {
       />,
     );
     expect(html).toContain('aria-label="Body: clip"');
-    expect(html).toContain("(audio)");
+    expect(html).toContain("(audio URL)");
     expect(html).toContain('aria-label="Add photo to the body"');
   });
 
