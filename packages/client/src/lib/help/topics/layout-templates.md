@@ -138,10 +138,10 @@ $unit.clip::audio
 ```
 
 AnnoTinder doesn't store media: put the files on a web server or in
-cloud storage, and put each file's URL in a unit field. Give that field the
-type `audio` or `video` (it is suggested when the links end in `.mp3`,
-`.mp4` and the like): the upload then checks every link, and the simple
-layout shows the field as a player.
+cloud storage, and put each file's URL in a unit field. Give that field
+the type **audio URL** or **video URL** (it is suggested when the links end
+in `.mp3`, `.mp4` and the like): the upload then checks every link, and the
+simple layout shows the field as a player.
 
 - The link must point to the **file itself** (`.mp3`, `.m4a`, `.ogg`,
   `.wav`; `.mp4`, `.webm`). A YouTube or Vimeo page is no file: it won't play.
