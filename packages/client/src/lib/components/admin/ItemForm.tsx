@@ -1,5 +1,12 @@
 import type { ResearcherApi } from "../../api/httpResearcherApi";
-import type { AnyVariableType, DesignItem, SetGroupResponse, DesignIssue, UrlParam } from "@annotinder/contracts";
+import type {
+  AnyVariableType,
+  DesignItem,
+  SetGroupResponse,
+  DesignIssue,
+  UnitFieldType,
+  UrlParam,
+} from "@annotinder/contracts";
 import { UnitLoopForm } from "./UnitLoopForm";
 import { LayoutForm } from "./unitLoop/LayoutForm";
 import { SessionItemForm } from "./SessionItemForm";
@@ -27,6 +34,8 @@ interface ItemFormProps {
   loopItems?: DesignItem[];
   /** The study's unit fields (completions in a layout's template). */
   unitFields?: string[];
+  /** Their types (a layout shows image, audio and video fields as such). */
+  unitFieldTypes?: Partial<Record<string, UnitFieldType>>;
   /** The unit fields of type list (a question can take its options from one). */
   listFields?: string[];
   /** For a question in a loop: what the layouts before it show ("Show field"), and what span questions can select in. */
@@ -69,6 +78,7 @@ function ItemFields({
   inLoop = false,
   loopItems = [],
   unitFields = [],
+  unitFieldTypes,
   listFields = [],
   loopNames,
   readOnly = false,
@@ -130,6 +140,7 @@ function ItemFields({
             layout={item}
             loopItems={loopItems}
             unitFields={unitFields}
+            unitFieldTypes={unitFieldTypes}
             coderQuestions={availableQuestions}
             issues={validationIssues}
             readOnly={readOnly}

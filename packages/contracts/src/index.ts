@@ -36,6 +36,7 @@ export * from "./design/jsonSchema.js";
 
 export * from "./unit.js";
 export * from "./unitFields.js";
+export * from "./media.js";
 export * from "./sets.js";
 export * from "./paging.js";
 export * from "./exportColumns.js";

@@ -813,15 +813,20 @@ Schemas: [`contracts/src/unit.ts`](../../packages/contracts/src/unit.ts), [`unit
 Implementation: [`researcher/units*.ts`](../../packages/server/src/researcher/), [`sets.ts`](../../packages/server/src/researcher/sets.ts).
 
 **Unit fields.** All units of a study have the same fields, each `text`,
-`number` or `boolean`; values are stored typed (`42`, not `"42"`), and `null`
-is an empty value of any type. The first upload sets the fields
+`number`, `boolean`, `list`, or `image`, `audio` or `video`; values are
+stored typed (`42`, not `"42"`), and `null` is an empty value of any type.
+An `image`, `audio` or `video` value is text: an `https://` link to such a
+file (or a `data:` URL of that kind; `mediaUrl` in `media.ts`), checked on
+upload and when retyped. The first upload sets the fields
 (`fieldsOfUnits` in `unitFields.ts`). A later upload must give every
 existing field a fitting value (`checkUnitData`; `null` for empty) and may
 add fields (`addedFields`): they are appended, and units already stored
 have no value for them. New field names are letters, digits and `_`, not
 starting with a digit (`UNIT_FIELD_NAME`), so designs can refer to them
 as `$unit.<name>`. Deleting all units resets the fields. Clients infer the
-types of CSV columns (`inferFieldType`) and send typed values. The role
+types of CSV columns (`inferFieldType`; a column of https links to image,
+audio or video files by their extension) and send typed values, with the
+types of new link columns in `fields`. The role
 columns (`coder_set`, `condition_set`, `part_set`, `test_set`) aren't
 unit data: the client's CSV upload writes them with
 [putSetGroup](#putsetgroup).
@@ -872,7 +877,11 @@ units by id, the units with the [unit ids given](#filtering-by-unit)
 `POST /study/:studyId/units` → `UnitResponseSchema[]` (201). Up to 200 per
 call, all or nothing. Every unit's data must fit the study's fields (400 with
 the first problem, e.g. `Unit 'u3': Field 'n' is number, got text`); the
-first upload sets them, later ones may add fields. An existing external id is a 409, unless
+first upload sets them, later ones may add fields. A new field's type comes
+from its values; `fields` (`UnitFieldSchema[]`, optional) can give a new
+column of text as `image`, `audio` or `video` (every value must then be a
+link: `Field 'clip' is audio: "a.mp3" isn't an https:// link`). Other types
+given there are ignored. An existing external id is a 409, unless
 `overwrite: true`; a unit that was coded (`coded`) also needs
 `overwriteCoded: true`. Its answers keep the unit version their coder saw
 ([listUnitVersions](#listunitversions)); spans may no longer fit the new

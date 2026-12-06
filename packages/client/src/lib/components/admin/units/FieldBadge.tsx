@@ -1,19 +1,10 @@
-import type { UnitField, UnitFieldType } from "@annotinder/contracts";
-import { FlaskConical, Hash, Tags, ToggleLeft, Type, List } from "lucide-react";
+import type { UnitField } from "@annotinder/contracts";
+import { FIELD_TYPE_ICON } from "./fieldTypeIcons";
 import { roleLabel } from "../../../admin/setKinds";
-
-const ICON: Record<UnitFieldType, typeof Type> = {
-  text: Type,
-  number: Hash,
-  boolean: ToggleLeft,
-  list: List,
-  set: Tags,
-  test_set: FlaskConical,
-};
 
 /** A unit field's name with an icon for its type (a column with a role: its role). */
 export function FieldBadge({ field }: { field: UnitField }) {
-  const Icon = ICON[field.type];
+  const Icon = FIELD_TYPE_ICON[field.type];
   const role = roleLabel(field.name);
   return (
     <span

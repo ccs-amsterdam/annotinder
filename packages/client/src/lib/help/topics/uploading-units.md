@@ -69,10 +69,21 @@ Field names: letters, digits and `_`, not starting with a digit, at most
 | `number`  | numbers (`.` decimal) | `128`, `-3.5`                 |
 | `boolean` | `true` or `false`     | whether a post was deleted    |
 | `list`    | a list per unit       | `EU; NATO`, `["EU", "NATO"]`  |
+| `image`   | an `https://` link    | a photo to show               |
+| `audio`   | an `https://` link    | a clip to play                |
+| `video`   | an `https://` link    | a clip to play                |
 
 The type is suggested from the values. Values that don't fit block the
 upload (_3 values aren't numbers ('n/a', '3,5')_). Use `number` to
 calculate or compare; ids with leading zeros (`007`) should be `text`.
+
+`image`, `audio` and `video` are text that must be a link to such a file,
+starting with `https://`. The type is suggested for a column of links ending
+in `.jpg`, `.png`, `.mp3`, `.mp4` and the like; choose it yourself for links
+without such an ending. The simple layout shows these fields as a picture or
+a player ([Audio and video](layout-templates.md#audio-and-video)). A field
+can change between `text` and these types on the **Units** page, keeping its
+values, if every value is such a link.
 
 A `list` is for things that differ per unit, such as the topics or
 people a question offers for this unit
