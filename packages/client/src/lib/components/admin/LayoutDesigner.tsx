@@ -4,7 +4,7 @@ import { ChevronDown, ChevronUp, Plus, X } from "lucide-react";
 import { cn } from "cn";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { placeField, placedFields, removeField, type LayoutSlot, type SimpleLayout } from "../../design/simpleLayout";
-import { FIELD_TYPE_ICON } from "./units/fieldTypeIcons";
+import { FIELD_TYPE_ICON, fieldTypeLabel } from "./units/fieldTypes";
 
 // A unit's layout as a sketch of a document (design/simpleLayout.ts): an
 // empty title, byline and body, and the unit fields not shown yet. Click a
@@ -202,7 +202,7 @@ function BodyField({ field, as }: { field: string; as?: "image" | "audio" | "vid
         <Icon className="h-4 w-4 text-muted-foreground" />
       </span>
       <span className="font-mono">{field}</span>
-      <span className="text-xs text-muted-foreground">({as})</span>
+      <span className="text-xs text-muted-foreground">({fieldTypeLabel(as)})</span>
     </span>
   );
 }
@@ -343,7 +343,7 @@ export function LayoutDesigner({
                   onDragStart={dragField(f)}
                   onClick={() => place(f, "body")}
                   aria-label={`Add ${f} to the body`}
-                  title={type ? `${f} (${type})` : f}
+                  title={type ? `${f} (${fieldTypeLabel(type)})` : f}
                   className="flex cursor-grab items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 font-mono text-xs hover:border-primary/60 hover:bg-primary/5 active:cursor-grabbing"
                 >
                   {Icon && <Icon className="h-3 w-3 text-muted-foreground" aria-hidden />}

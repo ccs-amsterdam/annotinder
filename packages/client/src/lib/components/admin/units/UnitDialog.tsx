@@ -3,6 +3,7 @@ import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useUnitQuery } from "../../../admin/queries";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { unitFieldText } from "../../../admin/unitsTable";
+import { fieldTypeLabel } from "./fieldTypes";
 
 /** One unit with all its fields in full. */
 export function UnitDialog({
@@ -33,7 +34,7 @@ export function UnitDialog({
             {fields.map((f) => (
               <div key={f.name}>
                 <dt className="font-mono text-xs text-muted-foreground">
-                  {f.name} <span className="opacity-70">({f.type})</span>
+                  {f.name} <span className="opacity-70">({fieldTypeLabel(f.type)})</span>
                 </dt>
                 <dd className="break-words whitespace-pre-wrap">{unitFieldText(unit.data[f.name]) || "–"}</dd>
               </div>

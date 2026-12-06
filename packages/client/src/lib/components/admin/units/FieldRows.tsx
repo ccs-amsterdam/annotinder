@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ROLE_INFO, roleLabel } from "../../../admin/setKinds";
 import { useConfirm } from "../../../hooks/useConfirm";
+import { fieldTypeLabel } from "./fieldTypes";
 
 const USE_LABEL: Record<FieldUse | "none", { label: string; title: string; className: string }> = {
   shown: {
@@ -55,7 +56,9 @@ function TypeSelect({
       onChange={(e) => onChange(e.target.value as UnitFieldType)}
     >
       {DATA_FIELD_TYPES.map((t) => (
-        <option key={t}>{t}</option>
+        <option key={t} value={t}>
+          {fieldTypeLabel(t)}
+        </option>
       ))}
     </select>
   );
