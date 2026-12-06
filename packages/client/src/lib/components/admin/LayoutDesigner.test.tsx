@@ -34,6 +34,20 @@ describe("LayoutDesigner", () => {
     expect(html).toContain('aria-label="Body: add a field"');
   });
 
+  it("offers image, audio and video fields for the body only, and shows them there as such", () => {
+    const html = renderToStaticMarkup(
+      <LayoutDesigner
+        layout={{ body: ["clip"] }}
+        fields={["headline", "clip", "photo"]}
+        types={{ headline: "text", clip: "audio", photo: "image" }}
+        onChange={() => {}}
+      />,
+    );
+    expect(html).toContain('aria-label="Body: clip"');
+    expect(html).toContain("(audio)");
+    expect(html).toContain('aria-label="Add photo to the body"');
+  });
+
   it("says when every field is shown", () => {
     const html = renderToStaticMarkup(
       <LayoutDesigner

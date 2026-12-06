@@ -220,6 +220,7 @@ function ItemEditForm({
         inLoop={!!loop}
         loopItems={(saved?.children ?? []) as DesignItem[]}
         unitFields={(unitFieldsQuery.data ?? []).map((f) => f.name)}
+        unitFieldTypes={Object.fromEntries((unitFieldsQuery.data ?? []).map((f) => [f.name, f.type]))}
         listFields={(unitFieldsQuery.data ?? []).filter((f) => f.type === "list").map((f) => f.name)}
         loopNames={saved && name ? shownByLayouts(saved, name) : undefined}
         readOnly={readOnly}

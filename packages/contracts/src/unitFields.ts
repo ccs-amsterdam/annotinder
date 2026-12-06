@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ListItemSchema, isReservedName, type ListItem, type UnitData, type UnitDataValue } from "./common.js";
 import { TEST_SET, isRoleColumn } from "./sets.js";
+import { MEDIA_KINDS, isMediaKind, mediaKindOfUrl, mediaUrl } from "./media.js";
 
 /**
  * A study's unit fields (docs/client.md §7, "Units"): every unit has the
@@ -21,9 +22,23 @@ import { TEST_SET, isRoleColumn } from "./sets.js";
  * coded with, which a question can take as options (`optionsFrom`). In a CSV
  * a cell is a JSON list (`["EU", "NATO"]`, `[{"label": "EU", "color":
  * "blue"}]`) or, in a column uploaded as a list, words with `;` between them.
+ *
+ * An `image`, `audio` or `video` field is text that is a link to such a
+ * file (media.ts: `https:`, or a `data:` URL of that kind), checked at
+ * upload; a simple layout shows it as one (`::image`, `::audio`, `::video`).
+ * Retyping between text and these keeps the values (if they fit).
  */
-export const UnitFieldTypeSchema = z.enum(["text", "number", "boolean", "list", "set", "test_set"]);
+export const UnitFieldTypeSchema = z.enum(["text", "number", "boolean", "list", ...MEDIA_KINDS, "set", "test_set"]);
 export type UnitFieldType = z.infer<typeof UnitFieldTypeSchema>;
+
+/** The types a data column can be given (not the role columns' `set` and `test_set`). */
+export const DATA_FIELD_TYPES = [
+  "text",
+  "number",
+  "boolean",
+  "list",
+  ...MEDIA_KINDS,
+] as const satisfies readonly UnitFieldType[];
 
 export const UnitFieldSchema = z.object({
   name: z.string().superRefine((name, ctx) => {
@@ -198,6 +213,22 @@ export const roleColumnType = (name: string): UnitFieldType => (name === TEST_SE
 /** The role columns among the unit fields (stored as sets, not data). */
 export const setColumns = (fields: readonly UnitField[]) => fields.filter((f) => isSetType(f.type)).map((f) => f.name);
 
+/**
+ * Why a stored value doesn't fit a field's type, said after the field's
+ * name (`is number, got text ("n/a")`), or null if it fits. Empty (null)
+ * fits every type; an image, audio or video field's text must be a link
+ * to that kind of file (`mediaUrl`).
+ */
+export function valueMisfit(value: UnitDataValue, type: UnitFieldType): string | null {
+  const actual = typeOfValue(value);
+  if (actual === null || actual === type) return null;
+  if (actual === "text" && isMediaKind(type)) {
+    if (mediaUrl(value as string, type) !== null) return null;
+    return `is ${type}: ${JSON.stringify(value)} isn't an https:// link`;
+  }
+  return `is ${type}, got ${actual} (${JSON.stringify(value)})`;
+}
+
 /** Why a unit's data doesn't fit the study's fields, or null if it does: the same fields (role columns aside), with fitting values. */
 export function checkUnitData(data: UnitData, fields: UnitField[]): string | null {
   const known = new Map(fields.map((f) => [f.name, f.type]));
@@ -208,9 +239,8 @@ export function checkUnitData(data: UnitData, fields: UnitField[]): string | nul
       if (value !== null) return `Field '${name}' is a column with a role: its cells are uploaded as sets`;
       continue;
     }
-    const actual = typeOfValue(value);
-    if (actual !== null && actual !== type && !isAnswerColumn(name))
-      return `Field '${name}' is ${type}, got ${actual} (${JSON.stringify(value)})`;
+    const misfit = isAnswerColumn(name) ? null : valueMisfit(value, type);
+    if (misfit) return `Field '${name}' ${misfit}`;
   }
   const missing = fields.find((f) => !isSetType(f.type) && !(f.name in data));
   return missing ? `Missing field '${missing.name}'` : null;
@@ -232,7 +262,8 @@ function readsBackAsNumber(text: string): boolean {
 /**
  * The type of a text column (e.g. from a CSV): number if every non-empty
  * value is a number that reads back as written, boolean if every one is
- * true/false, list if every one is a JSON list, else text.
+ * true/false, list if every one is a JSON list, image, audio or video if
+ * every one is an https link to such a file (by its extension), else text.
  */
 export function inferFieldType(values: string[]): UnitFieldType {
   const filled = values.map((v) => v.trim()).filter((v) => v !== "");
@@ -240,6 +271,8 @@ export function inferFieldType(values: string[]): UnitFieldType {
   if (filled.every(readsBackAsNumber)) return "number";
   if (filled.every((v) => BOOLEAN.test(v))) return "boolean";
   if (filled.every((v) => v.startsWith("[") && parseList(v) !== undefined)) return "list";
+  const kind = mediaKindOfUrl(filled[0]);
+  if (kind && filled.every((v) => mediaKindOfUrl(v) === kind)) return kind;
   return "text";
 }
 
@@ -262,12 +295,14 @@ export function parseList(raw: string): ListItem[] | undefined {
 
 /**
  * A text value (e.g. a CSV cell) as a value of this type: a number or
- * boolean, or null if empty. Text stays as is. Undefined if it doesn't parse.
+ * boolean, or null if empty. Text stays as is; a link (image, audio,
+ * video) is trimmed. Undefined if it doesn't parse.
  */
 export function parseFieldValue(raw: string, type: UnitFieldType): UnitDataValue | undefined {
   if (type === "text" || isSetType(type)) return raw;
   const value = raw.trim();
   if (value === "") return null;
+  if (isMediaKind(type)) return mediaUrl(value, type) ?? undefined;
   if (type === "list") return parseList(value);
   if (type === "number") return NUMBER.test(value) ? Number(value) : undefined;
   return BOOLEAN.test(value) ? value.toLowerCase() === "true" : undefined;

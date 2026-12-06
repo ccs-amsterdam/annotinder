@@ -1,4 +1,11 @@
-import { ROLE_COLUMNS, isRoleColumn, type RoleColumn, type UnitField, type UnitFieldType } from "@annotinder/contracts";
+import {
+  DATA_FIELD_TYPES,
+  ROLE_COLUMNS,
+  isRoleColumn,
+  type RoleColumn,
+  type UnitField,
+  type UnitFieldType,
+} from "@annotinder/contracts";
 import { AlertCircle, Check } from "lucide-react";
 import type { ColumnMapping } from "../../../../admin/csv";
 import { Input } from "@/components/ui/input";
@@ -6,8 +13,6 @@ import { ROLE_LABELS } from "../../../../admin/setKinds";
 import type { CsvMapping } from "./useCsvMapping";
 
 export const selectClass = "h-8 rounded-md border border-input bg-background px-2 text-xs";
-
-const TYPES: UnitFieldType[] = ["text", "number", "boolean", "list"];
 
 /** The file's columns: per column a few values, as which field it is uploaded, and its type (or: the id, a role column). */
 export function ColumnsTable({ csv, studyFields }: { csv: CsvMapping; studyFields: UnitField[] }) {
@@ -150,7 +155,7 @@ function ColumnType({ header, mapping, existing, isId, role, onChange, onId, onR
     >
       <option value="id">unit id</option>
       <option value="sets">column with a role</option>
-      {TYPES.map((t) => (
+      {DATA_FIELD_TYPES.map((t) => (
         <option key={t} value={t}>
           {t}
         </option>

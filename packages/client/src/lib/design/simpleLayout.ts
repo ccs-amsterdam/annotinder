@@ -3,6 +3,8 @@
 // a template is shown as the form only if it has exactly that shape, so
 // nothing written in the template editor is lost.
 
+import { isMediaKind, type MediaKind, type UnitFieldType } from "@annotinder/contracts";
+
 export interface SimpleLayout {
   /** A field shown as the heading. */
   title?: string;
@@ -10,21 +12,31 @@ export interface SimpleLayout {
   byline?: string;
   /** Fields shown as the text, in order. */
   body: string[];
+  /** Body fields the template shows as an image, audio or video (`$unit.clip::audio`). */
+  shownAs?: Partial<Record<string, MediaKind>>;
 }
 
-/** The template for a simple layout. */
-export function simpleTemplate(layout: SimpleLayout): string {
+/**
+ * The template for a simple layout. A body field is shown as the template
+ * had it (`shownAs`), else as its type says: an image, audio or video
+ * field as one (`::image`, `::audio`, `::video`), others as text.
+ */
+export function simpleTemplate(layout: SimpleLayout, types: Partial<Record<string, UnitFieldType>> = {}): string {
   const blocks: string[] = [];
   if (layout.title) blocks.push(`# $unit.${layout.title}`);
   if (layout.byline) blocks.push(`*$unit.${layout.byline}*`);
-  for (const field of layout.body) blocks.push(`$unit.${field}`);
+  for (const field of layout.body) {
+    const type = types[field];
+    const as = layout.shownAs?.[field] ?? (type && isMediaKind(type) ? type : undefined);
+    blocks.push(as ? `$unit.${field}::${as}` : `$unit.${field}`);
+  }
   return blocks.join("\n\n");
 }
 
 const FIELD = "([A-Za-z_][A-Za-z0-9_]*)";
 const TITLE = new RegExp(`^# \\$unit\\.${FIELD}$`);
 const BYLINE = new RegExp(`^\\*\\$unit\\.${FIELD}\\*$`);
-const BODY = new RegExp(`^\\$unit\\.${FIELD}$`);
+const BODY = new RegExp(`^\\$unit\\.${FIELD}(?:::(image|audio|video))?$`);
 
 /** The simple layout a template is, or null if it is more than the form can show. */
 export function parseSimpleLayout(template: string): SimpleLayout | null {
@@ -49,6 +61,7 @@ export function parseSimpleLayout(template: string): SimpleLayout | null {
     const body = blocks[i].match(BODY);
     if (!body) return null;
     layout.body.push(body[1]);
+    if (body[2]) layout.shownAs = { ...layout.shownAs, [body[1]]: body[2] as MediaKind };
   }
   return layout;
 }
@@ -64,6 +77,11 @@ export function placedFields(layout: SimpleLayout): string[] {
 /** The layout without `field`, wherever it was. */
 export function removeField(layout: SimpleLayout, field: string): SimpleLayout {
   const next: SimpleLayout = { ...layout, body: layout.body.filter((f) => f !== field) };
+  if (layout.shownAs?.[field]) {
+    const shownAs = Object.fromEntries(Object.entries(layout.shownAs).filter(([f]) => f !== field));
+    if (Object.keys(shownAs).length > 0) next.shownAs = shownAs;
+    else delete next.shownAs;
+  }
   if (next.title === field) delete next.title;
   if (next.byline === field) delete next.byline;
   return next;
@@ -82,5 +100,8 @@ export function placeField(layout: SimpleLayout, field: string, slot: LayoutSlot
   let index = at ?? next.body.length;
   if (from >= 0 && at !== undefined && from < at) index -= 1;
   index = Math.max(0, Math.min(index, next.body.length));
-  return { ...next, body: [...next.body.slice(0, index), field, ...next.body.slice(index)] };
+  const body = [...next.body.slice(0, index), field, ...next.body.slice(index)];
+  // Moved within the body: shown as before
+  const as = layout.shownAs?.[field];
+  return as ? { ...next, body, shownAs: { ...next.shownAs, [field]: as } } : { ...next, body };
 }

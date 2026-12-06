@@ -1,9 +1,10 @@
 import { useState, type DragEvent, type ReactNode } from "react";
-import type { UnitFieldType } from "@annotinder/contracts";
-import { ChevronDown, ChevronUp, FlaskConical, Hash, Plus, Tags, ToggleLeft, Type, X, List } from "lucide-react";
+import { isMediaKind, type UnitFieldType } from "@annotinder/contracts";
+import { ChevronDown, ChevronUp, Plus, X } from "lucide-react";
 import { cn } from "cn";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { placeField, placedFields, removeField, type LayoutSlot, type SimpleLayout } from "../../design/simpleLayout";
+import { FIELD_TYPE_ICON } from "./units/fieldTypeIcons";
 
 // A unit's layout as a sketch of a document (design/simpleLayout.ts): an
 // empty title, byline and body, and the unit fields not shown yet. Click a
@@ -15,15 +16,6 @@ import { placeField, placedFields, removeField, type LayoutSlot, type SimpleLayo
 
 /** Drag data: a field's name. */
 const DRAG_TYPE = "application/x-annotinder-field";
-
-const TYPE_ICON: Record<UnitFieldType, typeof Type> = {
-  text: Type,
-  number: Hash,
-  boolean: ToggleLeft,
-  list: List,
-  set: Tags,
-  test_set: FlaskConical,
-};
 
 /** Drop handlers for a place: highlights while a field is over it. */
 function useDrop(onDrop: (field: string) => void) {
@@ -194,6 +186,27 @@ const Lines = ({ n, faint }: { n: number; faint?: boolean }) => (
   </span>
 );
 
+/** A field in the body: its name, and lines for text, or what it is shown as (an image, audio, video). */
+function BodyField({ field, as }: { field: string; as?: "image" | "audio" | "video" }) {
+  if (!as)
+    return (
+      <span className="block text-sm text-foreground">
+        <span className="font-mono">{field}</span>
+        <Lines n={3} />
+      </span>
+    );
+  const Icon = FIELD_TYPE_ICON[as];
+  return (
+    <span className="flex items-center gap-2 text-sm text-foreground">
+      <span className="flex h-8 w-12 shrink-0 items-center justify-center rounded bg-muted-foreground/15" aria-hidden>
+        <Icon className="h-4 w-4 text-muted-foreground" />
+      </span>
+      <span className="font-mono">{field}</span>
+      <span className="text-xs text-muted-foreground">({as})</span>
+    </span>
+  );
+}
+
 /** A placeholder's name, faint, as in an empty document. */
 const PlaceholderText = ({ children, className }: { children: ReactNode; className?: string }) => (
   <span className={cn("block text-muted-foreground/60", className)}>{children}</span>
@@ -216,6 +229,16 @@ export function LayoutDesigner({
   const placed = placedFields(layout);
   const fields = [...new Set([...unitFields, ...placed])];
   const unplaced = fields.filter((f) => !placed.includes(f));
+  // An image, audio or video field is shown in the body, as one (simpleTemplate)
+  const media = (f: string) => {
+    const type = types[f];
+    return type !== undefined && isMediaKind(type);
+  };
+  const shownAs = (f: string) => {
+    const type = types[f];
+    return layout.shownAs?.[f] ?? (type && isMediaKind(type) ? type : undefined);
+  };
+  const forHeading = unplaced.filter((f) => !media(f));
   const place = (field: string, slot: LayoutSlot, at?: number) => onChange(placeField(layout, field, slot, at));
   const remove = (field: string) => onChange(removeField(layout, field));
   const bodyDrop = useDrop((f) => place(f, "body"));
@@ -230,9 +253,10 @@ export function LayoutDesigner({
           <Slot
             label="Title"
             field={layout.title}
-            choices={unplaced}
+            choices={forHeading}
             dragSource
             onPlace={(f) => place(f, "title")}
+            onDrop={(f) => !media(f) && place(f, "title")}
             onRemove={layout.title ? () => remove(layout.title!) : undefined}
             placeholder={<PlaceholderText className="text-lg leading-tight font-bold">Title</PlaceholderText>}
           >
@@ -241,9 +265,10 @@ export function LayoutDesigner({
           <Slot
             label="Byline"
             field={layout.byline}
-            choices={unplaced}
+            choices={forHeading}
             dragSource
             onPlace={(f) => place(f, "byline")}
+            onDrop={(f) => !media(f) && place(f, "byline")}
             onRemove={layout.byline ? () => remove(layout.byline!) : undefined}
             placeholder={<PlaceholderText className="text-xs italic">Byline</PlaceholderText>}
           >
@@ -287,10 +312,7 @@ export function LayoutDesigner({
                 }
                 placeholder={null}
               >
-                <span className="block text-sm text-foreground">
-                  <span className="font-mono">{field}</span>
-                  <Lines n={3} />
-                </span>
+                <BodyField field={field} as={shownAs(field)} />
               </Slot>
             ))}
             <AddToBody
@@ -312,7 +334,7 @@ export function LayoutDesigner({
           <div className="flex flex-wrap gap-1.5">
             {unplaced.map((f) => {
               const type = types[f];
-              const Icon = type ? TYPE_ICON[type] : null;
+              const Icon = type ? FIELD_TYPE_ICON[type] : null;
               return (
                 <button
                   key={f}
