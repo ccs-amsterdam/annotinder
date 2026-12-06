@@ -47,6 +47,8 @@ const SUFFIXES = [
   ["text", "literal text (default)"],
   ["markdown", "the value as markdown"],
   ["image", "the value is an image URL"],
+  ["audio", "the value is the URL of an audio file (https), with a player"],
+  ["video", "the value is the URL of a video file (https), with a player"],
   ["html", "the value as HTML, in a sandbox (no scripts, nothing loaded from elsewhere)"],
 ] as const;
 
@@ -59,12 +61,12 @@ monaco.languages.setMonarchTokensProvider(LANGUAGE, {
   tokenizer: {
     root: [
       // Block fences (`::: if ...`); the rest of the line is highlighted as usual.
-      [/^\s{0,3}:{3,}\s*(else\s+if|if|else|from|style|text|markdown|html|image)?/, "keyword.fence"],
+      [/^\s{0,3}:{3,}\s*(else\s+if|if|else|from|style|text|markdown|html|image|audio|video)?/, "keyword.fence"],
       [/\[\[\w+\]\]/, "snippet"],
       [/\\\$/, ""],
       [/\{\{/, { token: "delimiter.expression", next: "@expression" }],
       [/\$(unit|var|session)(\.\w+)*/, "variable.reference"],
-      [/::(text|markdown|image|html)\b/, "keyword.suffix"],
+      [/::(text|markdown|image|audio|video|html)\b/, "keyword.suffix"],
       [/^#{1,6}\s.*$/, "keyword.heading"],
       [/\*\*[^*]+\*\*/, "strong"],
       [/[^\\${:#*[]+/, ""],
@@ -90,6 +92,8 @@ const FENCES = [
   ["markdown ", "this part, values put in as they are, as markdown (optionally with a name)"],
   ["html ", "this part as HTML, in a sandbox (optionally with a name)"],
   ["image ", "this part is an image address (optionally with a name)"],
+  ["audio ", "this part is the https address of an audio file, with a player (optionally with a name)"],
+  ["video ", "this part is the https address of a video file, with a player (optionally with a name)"],
 ] as const;
 
 // Completions: after `$` the kinds of references, after `$unit.` or

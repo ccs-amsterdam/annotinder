@@ -2,11 +2,11 @@
 title: Typed blocks and names
 section: Unit layouts
 order: 5
-summary: Show a larger piece of a layout as markdown, plain text, HTML or an image, and name it so questions can point at it.
+summary: Show a larger piece of a layout as markdown, plain text, HTML, an image, audio or video, and name it so questions can point at it.
 ---
 
 A [suffix](layout-templates.md#suffixes-showing-a-value-as-something-else)
-shows one value as markdown, an image or HTML. A **typed block** does this
+shows one value as markdown, an image, audio, video or HTML. A **typed block** does this
 for a larger piece, with your own text and several values: the content is
 put together first, then shown as one thing. A block can also get a
 **name**, so questions can point at it.
@@ -17,7 +17,7 @@ put together first, then shown as one thing. A block can also get a
 :::
 ```
 
-## The four types
+## The types
 
 | Block          | Shows its content as                                   |
 | -------------- | ------------------------------------------------------ |
@@ -25,6 +25,8 @@ put together first, then shown as one thing. A block can also get a
 | `::: markdown` | markdown, also markdown inside the values              |
 | `::: html`     | HTML in a safe frame (see [HTML in a layout](html.md)) |
 | `::: image`    | an image; the content is its URL                       |
+| `::: audio`    | an audio player; the content is the file's URL         |
+| `::: video`    | a video player; the content is the file's URL          |
 
 `$unit.body::markdown` is short for a markdown block around `$unit.body`.
 
@@ -81,6 +83,20 @@ unit:
 https://upload.wikimedia.org/wikipedia/commons/thumb/$unit.file
 :::
 ```
+
+### Audio and video blocks
+
+Like image blocks, they build the URL of a file from parts, and a name marks
+the player, so a question can point at it:
+
+```template
+::: video interview
+https://media.example.org/interviews/$unit.file_id.mp4
+:::
+```
+
+See [Audio and video](layout-templates.md#audio-and-video) for which links
+play.
 
 ### Rules
 

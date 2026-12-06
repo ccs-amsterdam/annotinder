@@ -255,6 +255,8 @@ after the slot, never inside `{{ }}`:
 | `::text` (default) | literal text, never parsed as markdown (`**x**` stays `**x**`) |
 | `::markdown`       | rendered markdown (no blocks or values inside)                 |
 | `::image`          | an image from the URL                                          |
+| `::audio`          | an `<audio controls>` player for an `https:` (or `data:audio/`) URL |
+| `::video`          | a `<video controls playsinline>` player for an `https:` (or `data:video/`) URL |
 | `::html`           | HTML in a sandboxed iframe (below)                             |
 
 `$unit.text` equals `{{$unit.text}}`. `\$` is a literal `$`; references in
@@ -271,7 +273,7 @@ but ours, which reports the content height. A default style copied from the
 app (colours, font size, light or dark) makes plain HTML fit in; the HTML's
 own CSS overrides it.
 
-**Typed blocks**: `::: text|markdown|html|image [name]` … `:::` show their
+**Typed blocks**: `::: text|markdown|html|image|audio|video [name]` … `:::` show their
 content (values inserted as they are) as one thing of that kind. A suffix is
 the short form of a typed block. Typed blocks don't nest.
 
@@ -310,7 +312,7 @@ Pandoc's fenced divs.
   only.
 - `style <css>`: the content in a `<div>` with inline CSS (per property;
   `position: fixed/sticky` refused).
-- `text|markdown|html|image [name]`: typed blocks (above).
+- `text|markdown|html|image|audio|video [name]`: typed blocks (above).
 - A bare `:::` closes the innermost block and needs as many colons as its
   opening fence, so outer blocks use more colons.
 

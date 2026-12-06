@@ -20,7 +20,8 @@ export interface SwipeState {
 
 /**
  * Whether a press may start a swipe: not on a part of the surface with a
- * drag of its own (`data-no-swipe`: the answer pane's resize handle).
+ * drag of its own (`data-no-swipe`: the answer pane's resize handle, an
+ * audio or video player's controls).
  */
 export function startsSwipe(target: EventTarget | null): boolean {
   const element = target as Partial<Pick<Element, "closest">> | null;

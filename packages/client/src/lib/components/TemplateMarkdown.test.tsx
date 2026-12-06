@@ -61,4 +61,29 @@ describe("TemplateMarkdown blocks", () => {
     expect(html).toContain("ABOUT CLIMATE");
     expect(rendered.values.at(-1)).toEqual({ suffix: "text", text: "about", block: true, field: "summary" });
   });
+
+  it("plays ::audio and ::video values and blocks with controls, no autoplay, and no swipe from their controls", async () => {
+    const s: ReferenceScope = {
+      $unit: { clip: "https://example.org/clip.mp3", film: "https://example.org/film.mp4" },
+      $var: {},
+    };
+    const rendered = await renderTemplate("$unit.clip::audio\n\n::: video film\n$unit.film\n:::", s);
+    const html = renderToStaticMarkup(<TemplateMarkdown rendered={rendered} />);
+    expect(html).toContain(
+      '<div data-no-swipe="" data-field="unit.clip"><audio controls="" preload="metadata" src="https://example.org/clip.mp3" class="w-full"></audio></div>',
+    );
+    expect(html).toContain(
+      '<div data-no-swipe="" data-field="film"><video controls="" playsInline="" preload="metadata" src="https://example.org/film.mp4"',
+    );
+    expect(html).not.toContain("autoplay");
+  });
+
+  it("says when it can't play a clip's link, and shows nothing for an empty one", async () => {
+    const s: ReferenceScope = { $unit: { a: "javascript:alert(1)", b: "http://example.org/b.mp4", c: "" }, $var: {} };
+    const html = renderToStaticMarkup(
+      <TemplateMarkdown rendered={await renderTemplate("$unit.a::audio\n\n$unit.b::video\n\n$unit.c::audio", s)} />,
+    );
+    expect(html).not.toMatch(/<audio|<video|javascript:|http:/);
+    expect(html.match(/its link must start with https:\/\//g)).toHaveLength(2);
+  });
 });
