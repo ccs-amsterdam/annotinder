@@ -461,6 +461,56 @@ describe("units: fields and pages", () => {
     });
   }
 
+  it("takes a new column of links as image, audio or video when the upload says so, and checks every link", async () => {
+    const study = await createStudy();
+    const post = (body: object) =>
+      app.request(`/api/study/${study.id}/units`, {
+        method: "POST",
+        headers: adminHeaders,
+        body: JSON.stringify(body),
+      });
+    const fieldsGiven = [
+      { name: "clip", type: "audio" },
+      { name: "n", type: "video" }, // not text: its values decide
+    ];
+    const bad = await post({
+      units: [{ externalId: "u1", data: { clip: "http://x.org/a.mp3", n: 1 } }],
+      fields: fieldsGiven,
+    });
+    expect(bad.status).toBe(400);
+    expect((await json(bad)).error).toBe(
+      `Unit 'u1': Field 'clip' is audio: "http://x.org/a.mp3" isn't an https:// link`,
+    );
+    const good = await post({
+      units: [{ externalId: "u1", data: { clip: "https://x.org/a.mp3", n: 1 } }],
+      fields: fieldsGiven,
+    });
+    expect(good.status).toBe(201);
+    const fields = await json(await app.request(`/api/study/${study.id}/units/fields`, { headers: adminHeaders }));
+    expect(fields).toEqual([
+      { name: "clip", type: "audio" },
+      { name: "n", type: "number" },
+    ]);
+    // Retyped to text and back: the values stay; to video, a link fits too
+    const retype = (type: string) =>
+      app.request(`/api/study/${study.id}/units/fields`, {
+        method: "PUT",
+        headers: adminHeaders,
+        body: JSON.stringify({
+          fields: [
+            { name: "clip", type },
+            { name: "n", type: "number" },
+          ],
+        }),
+      });
+    expect((await retype("text")).status).toBe(200);
+    expect((await retype("video")).status).toBe(200);
+    expect((await retype("number")).status).toBe(400);
+    await post({ units: [{ externalId: "u2", data: { clip: null, n: 2 } }] });
+    const text = await post({ units: [{ externalId: "u3", data: { clip: "a.mp4", n: 3 } }] });
+    expect((await json(text)).error).toMatch(/'clip' is video: "a.mp4" isn't an https:\/\/ link/);
+  });
+
   it("takes the fields from the first upload and checks later ones against them", async () => {
     const study = await createStudy();
     expect((await upload(study.id, [{ externalId: "u1", data: { n: 1, t: "a" } }])).status).toBe(201);

@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { mediaUrl } from "@annotinder/contracts";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { RenderedTemplate, TemplateValue } from "../codebook/renderTemplate";
@@ -6,7 +7,6 @@ import { remarkTemplateValues } from "../codebook/templateValues";
 import { SelectableText } from "./SelectableText";
 import { SandboxedHtml } from "./SandboxedHtml";
 import { markBackground, markedPieces, type Mark, type Marks } from "../codebook/highlights";
-import { mediaUrl } from "../codebook/mediaUrl";
 
 /**
  * Renders a template (docs/client.md §3): the unit layout, or a question or

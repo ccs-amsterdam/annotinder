@@ -146,6 +146,8 @@ export type JoinMode = "distribute" | "new";
 
 export interface UnitsUpload {
   units: UnitCreate[];
+  /** The types of new link columns (image, audio, video), which their values can't tell the server. */
+  fields?: UnitField[];
   overwrite: boolean;
   overwriteCoded: boolean;
   /** The file's role columns: each replaces what the column had. */
@@ -162,7 +164,12 @@ export interface UnitsUpload {
 
 /** The server calls an upload makes. */
 export interface UploadApi {
-  createUnits(body: { units: UnitCreate[]; overwrite: boolean; overwriteCoded: boolean }): Promise<unknown>;
+  createUnits(body: {
+    units: UnitCreate[];
+    overwrite: boolean;
+    overwriteCoded: boolean;
+    fields?: UnitField[];
+  }): Promise<unknown>;
   listUnits(): Promise<{ id: number; externalId: string }[]>;
   putSetGroup(group: string, body: SetGroupWrite): Promise<unknown>;
 }
@@ -191,6 +198,7 @@ export async function uploadUnits(
         overwrite: upload.overwrite,
         overwriteCoded: upload.overwrite && upload.overwriteCoded,
         units: upload.units.slice(uploaded, uploaded + UPLOAD_BATCH),
+        ...(upload.fields?.length ? { fields: upload.fields } : {}),
       });
     }
     uploaded = upload.units.length;

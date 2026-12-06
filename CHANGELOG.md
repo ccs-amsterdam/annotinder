@@ -11,6 +11,12 @@ under one version.
   for the media file at an `https://` URL in the unit. Nothing is uploaded:
   the files are hosted elsewhere. Clips don't autoplay, and their controls
   don't swipe the card.
+- **Unit fields of type `image`, `audio` and `video`**: links to such files.
+  A CSV column of https links ending in `.jpg`, `.mp3`, `.mp4` and the like
+  is suggested as one; the upload checks that every value is an `https://`
+  link. The simple layout puts these fields in the body as a picture or a
+  player. API: `POST /units` takes `fields` with the types of new link
+  columns.
 
 ## 0.10.0 (2026-12-04)
 
