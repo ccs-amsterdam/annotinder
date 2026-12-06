@@ -25,8 +25,14 @@ import { own } from "../common.js";
 export type ReferenceNamespace = "unit" | "var" | "session";
 
 /** How a template value is output (`$ref::markdown`); `text` is the default. */
-export const OUTPUT_SUFFIXES = ["text", "markdown", "image", "html"] as const;
+export const OUTPUT_SUFFIXES = ["text", "markdown", "image", "audio", "video", "html"] as const;
 export type OutputSuffix = (typeof OUTPUT_SUFFIXES)[number];
+
+/** The suffixes for an error message: "::text, ::markdown, ... or ::html". */
+const SUFFIX_LIST =
+  OUTPUT_SUFFIXES.slice(0, -1)
+    .map((s) => `::${s}`)
+    .join(", ") + ` or ::${OUTPUT_SUFFIXES[OUTPUT_SUFFIXES.length - 1]}`;
 
 /** `$var.<q>` properties. */
 export const VAR_PROPERTIES = ["value", "label", "values", "labels", "texts", "special", "answered", "items"] as const;
@@ -170,7 +176,7 @@ function readReference(
       pos += 2 + name.length;
     } else if (name) {
       pos += 2 + name.length;
-      return fail(`Unknown output '::${name}' (use ::text, ::markdown, ::image or ::html)`);
+      return fail(`Unknown output '::${name}' (use ${SUFFIX_LIST})`);
     }
   }
   return { ref: { ns, path, ...(call ? { call } : {}), suffix, start: at, end: pos }, end: pos };
@@ -269,9 +275,9 @@ export interface ParsedTemplate {
   errors: ReferenceError[];
 }
 
-/** The kinds of block fence lines: `::: if <script>`, `::: else if <script>`, `::: else`, `::: from <question>`, `::: style <css>`, `::: text|markdown|html|image [name]`, `:::` (closes). */
+/** The kinds of block fence lines: `::: if <script>`, `::: else if <script>`, `::: else`, `::: from <question>`, `::: style <css>`, `::: text|markdown|html|image|audio|video [name]`, `:::` (closes). */
 export type FenceKeyword =
-  "if" | "else if" | "else" | "from" | "style" | "text" | "markdown" | "html" | "image" | "close";
+  "if" | "else if" | "else" | "from" | "style" | "text" | "markdown" | "html" | "image" | "audio" | "video" | "close";
 
 /** A block fence line in a template (docs/client.md §3, "Blocks"). */
 export interface TemplateFence {
@@ -299,7 +305,7 @@ function trimSpaceTab(text: string): string {
   while (end > start && (text[end - 1] === " " || text[end - 1] === "\t")) end--;
   return text.slice(start, end);
 }
-const FENCE_KEYWORD = /^(else\s+if|if|else|from|style|text|markdown|html|image)\b\s*/;
+const FENCE_KEYWORD = /^(else\s+if|if|else|from|style|text|markdown|html|image|audio|video)\b\s*/;
 
 /** The block fence lines of a template: lines starting with `:::` (outside code). */
 export function templateFences(source: string): TemplateFence[] {
@@ -335,7 +341,7 @@ export function templateFences(source: string): TemplateFence[] {
  * Splits a template (the unit layout, a question or instruction text, a
  * set name) into literal text and expressions. Syntax: `$unit.x`,
  * `$var.q.value` or `{{ js }}`, each with an optional
- * `::text|markdown|image|html` suffix. `\$` is a literal `$`; references
+ * `::text|markdown|image|audio|video|html` suffix. `\$` is a literal `$`; references
  * inside markdown code spans and fences stay literal. Block fence lines
  * (`::: if ...`) are left out: `parseTemplateBlocks` reads them.
  */
@@ -381,7 +387,7 @@ export function parseTemplate(source: string): ParsedTemplate {
         if ((OUTPUT_SUFFIXES as readonly string[]).includes(match[1])) suffix = match[1] as OutputSuffix;
         else
           errors.push({
-            message: `Unknown output '::${match[1]}' (use ::text, ::markdown, ::image or ::html)`,
+            message: `Unknown output '::${match[1]}' (use ${SUFFIX_LIST})`,
             start: end,
             end: end + match[0].length,
           });

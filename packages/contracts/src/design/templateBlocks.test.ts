@@ -84,6 +84,21 @@ describe("template blocks", () => {
     ]);
   });
 
+  it("parses audio and video blocks, which can't hold styles or other blocks", () => {
+    const { nodes, errors } = parseTemplateBlocks("::: audio clip\n$unit.clip\n:::\n::: video\n$unit.film\n:::");
+    expect(errors).toEqual([]);
+    expect(nodes.filter((n) => n.type === "display").map((n) => n.type === "display" && [n.kind, n.name])).toEqual([
+      ["audio", "clip"],
+      ["video", undefined],
+    ]);
+    expect(parseTemplateBlocks("::: video\n::: style color: red\nx\n:::\n:::").errors.map((e) => e.message)).toEqual([
+      expect.stringContaining("A ::: style block can't be inside a ::: video block"),
+    ]);
+    expect(parseTemplateBlocks("::: audio\n::: text\nx\n:::\n:::").errors.map((e) => e.message)).toEqual([
+      expect.stringContaining("A ::: text block can't be inside a ::: audio block"),
+    ]);
+  });
+
   it("names unit fields, answers and named blocks; selectable: unit fields shown as plain text", () => {
     const names = templateNames(
       "# $unit.headline\n\n$unit.text::markdown\n\n$var.q.label\n\n{{ $unit.n * 2 }}\n\n::: text summary\n$unit.inner\n:::\n::: html scores\nx\n:::",

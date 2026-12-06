@@ -6,13 +6,14 @@ import { remarkTemplateValues } from "../codebook/templateValues";
 import { SelectableText } from "./SelectableText";
 import { SandboxedHtml } from "./SandboxedHtml";
 import { markBackground, markedPieces, type Mark, type Marks } from "../codebook/highlights";
+import { mediaUrl } from "../codebook/mediaUrl";
 
 /**
  * Renders a template (docs/client.md §3): the unit layout, or a question or
  * instruction text. The markdown is rendered with `react-markdown` (no raw
  * HTML), and each value by its suffix: `text` as a React text node (never
  * parsed as markdown), `markdown` as nested markdown, `image` as an image,
- * `html` in a sandboxed iframe; a unit field span questions select in as
+ * `audio` and `video` as a player, `html` in a sandboxed iframe; a unit field span questions select in as
  * selectable text.
  */
 export function TemplateMarkdown({
@@ -71,6 +72,32 @@ function styleComponents(styles: Record<string, string>[] | undefined): Componen
   } as Components;
 }
 
+/**
+ * An `::audio` or `::video` value: a player for the file at its URL, with its
+ * own controls (no autoplay). Scrubbing or setting the volume is no swipe
+ * (`data-no-swipe`). A URL it can't play says so, for the researcher.
+ */
+function MediaPlayer({ kind, text, field }: { kind: "audio" | "video"; text: string; field?: string }) {
+  if (!text.trim()) return null;
+  const src = mediaUrl(text, kind);
+  const marked = field ? { "data-field": field } : {};
+  if (!src)
+    return (
+      <div className="text-sm text-muted-foreground" {...marked}>
+        Can't play this {kind}: its link must start with https://
+      </div>
+    );
+  return (
+    <div data-no-swipe="" {...marked}>
+      {kind === "audio" ? (
+        <audio controls preload="metadata" src={src} className="w-full" />
+      ) : (
+        <video controls playsInline preload="metadata" src={src} className="h-auto max-h-[60vh] max-w-full" />
+      )}
+    </div>
+  );
+}
+
 function TemplateValueView({
   value,
   block,
@@ -98,6 +125,9 @@ function TemplateValueView({
   switch (value.suffix) {
     case "image":
       return value.text ? <img src={value.text} alt={value.field ?? ""} className="max-w-full" {...field} /> : null;
+    case "audio":
+    case "video":
+      return <MediaPlayer kind={value.suffix} text={value.text} field={value.field} />;
     case "html":
       // Researchers' or units' own HTML, in a sandbox (SandboxedHtml.tsx)
       return value.text ? (
