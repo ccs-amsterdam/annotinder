@@ -4,6 +4,14 @@ What changed for the people who use AnnoTinder: researchers, coders and
 those who run a server. Server, client and contracts are released together
 under one version.
 
+## Unreleased
+
+- **Audio and video in unit layouts.** `$unit.clip::audio` and
+  `$unit.clip::video` (or a `::: audio` / `::: video` block) show a player
+  for the media file at an `https://` URL in the unit. Nothing is uploaded:
+  the files are hosted elsewhere. Clips don't autoplay, and their controls
+  don't swipe the card.
+
 ## 0.10.0 (2026-12-04)
 
 **Licence: AGPL-3.0 (or later), was MIT.** A server running a changed version
