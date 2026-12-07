@@ -62,9 +62,9 @@ the same release; no checkout and no build:
 
 ```bash
 mkdir -p /opt/annotinder && cd /opt/annotinder
-curl -fsSLO https://raw.githubusercontent.com/ccs-amsterdam/annotinder/v0.10.0/compose.yml
-curl -fsSL -o .env https://raw.githubusercontent.com/ccs-amsterdam/annotinder/v0.10.0/.env.example
-# fill in .env (ANNOTINDER_VERSION=0.10.0 and the required settings)
+curl -fsSLO https://raw.githubusercontent.com/ccs-amsterdam/annotinder/v0.10.1/compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/ccs-amsterdam/annotinder/v0.10.1/.env.example
+# fill in .env (ANNOTINDER_VERSION=0.10.1 and the required settings)
 docker compose pull && docker compose up -d
 ```
 

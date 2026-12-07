@@ -4,7 +4,21 @@ What changed for the people who use AnnoTinder: researchers, coders and
 those who run a server. Server, client and contracts are released together
 under one version.
 
-## Unreleased
+## 0.10.1 (2026-12-07)
+
+### Updating a 0.10.0 server
+
+No migration and no new settings: change `ANNOTINDER_VERSION` to `0.10.1`
+and pull (`docs/hosting.md`, "Updating"). Going back to 0.10.0 is possible
+as long as no study uses a unit field of type `image`, `audio` or `video`:
+0.10.0 doesn't know these types and reads such a study as having no unit
+fields at all.
+
+A coder's browser loads images, audio and video from the host in the link,
+so that host sees the coder's IP address (as with images before). Mention
+this in your privacy statement if studies link to media elsewhere.
+
+### Changes
 
 - **Audio and video in unit layouts.** `$unit.clip::audio` and
   `$unit.clip::video` (or a `::: audio` / `::: video` block) show a player
@@ -17,6 +31,12 @@ under one version.
   link. The simple layout puts these fields in the body as a picture or a
   player. API: `POST /units` takes `fields` with the types of new link
   columns.
+- **AI assistants**: a help topic, "Working with an AI assistant" (also
+  for the assistant, as `annotinder://help/ai-assistant`), linked from the
+  keys, the AI policy and the consent page. When a study's AI policy
+  refuses a request, the message names the setting that would allow it.
+  The Sessions and API keys page shows its sections as cards and makes a
+  new API key in a dialog.
 
 ## 0.10.0 (2026-12-04)
 
