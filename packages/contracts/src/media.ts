@@ -46,9 +46,13 @@ export function mediaKindOfUrl(text: string): MediaKind | null {
   }
   if (!HTTPS.test(value)) return null;
   // The path: after the host, before a query or fragment
-  const path = value.slice("https://".length).replace(/[?#].*$/, "");
+  // (string search, not a regex: a regex here can be slow on links full of `#` or `.`)
+  const rest = value.slice("https://".length);
+  const end = rest.search(/[?#]/);
+  const path = end < 0 ? rest : rest.slice(0, end);
   if (!path.includes("/")) return null;
-  const extension = /\.([A-Za-z0-9]+)$/.exec(path)?.[1].toLowerCase();
-  if (!extension) return null;
+  const dot = path.lastIndexOf(".");
+  const extension = dot < 0 ? "" : path.slice(dot + 1).toLowerCase();
+  if (!/^[a-z0-9]+$/.test(extension)) return null;
   return MEDIA_KINDS.find((kind) => EXTENSIONS[kind].includes(extension)) ?? null;
 }

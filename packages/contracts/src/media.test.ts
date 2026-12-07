@@ -51,4 +51,12 @@ describe("mediaKindOfUrl", () => {
     ])
       expect(mediaKindOfUrl(url)).toBeNull();
   });
+
+  it("is quick on long links full of # or .", () => {
+    const start = Date.now();
+    expect(mediaKindOfUrl(`https://example.org/${"#".repeat(100_000)}`)).toBeNull();
+    expect(mediaKindOfUrl(`https://example.org/a${".a".repeat(100_000)}/`)).toBeNull();
+    expect(mediaKindOfUrl(`https://example.org/${"?".repeat(100_000)}.mp3`)).toBeNull();
+    expect(Date.now() - start).toBeLessThan(500);
+  });
 });
