@@ -180,9 +180,37 @@ History: a crowd column, with a link per set and `groupMaxCoders`, existed
 before and was removed in favour of experiments that select units, to keep
 one mechanism. The difference now: one link (assignment, not a link per
 set), and the choice sits with the other ways of distributing units, where
-researchers look for it. Experiments that select units remain for real
-conditions (a condition that also changes questions or is analysed as a
-treatment). Open: whether groups replace `selectsUnits` altogether later.
+researchers look for it.
+
+**Groups and experiments each have their purpose.** Groups divide units;
+an experiment that selects units is for experimentation: a control and a
+treatment group that see other units, with conditions drawn at random or
+balanced (also stratified on earlier answers, e.g. demographics). Both
+stay.
+
+**Making the sets** is the same dialog for both kinds (most of it exists for
+the coder set and the split into sets):
+
+- the sets: for a crowd, a number of groups (`group1` … `groupN`); for
+  experts, their addresses;
+- **each unit in how many sets** (`perUnit`): 1 is no overlap; 2 or more
+  gives a chain of partial overlap (each set shares units with the next,
+  like units 1–10 and 5–15), shuffled and balanced;
+- test units aside (`overlap`, `practice` and `gold` go to everyone);
+- **keep what has been coded** when redistributing;
+- any other pattern: upload the column in a CSV (`group1;group2` in a cell).
+
+**Switching the kind of coder** is only possible until someone started
+coding (§3), so it is about preparation:
+
+- **crowd → experts**: group names aren't addresses. The Coders page says
+  expert coders need an address per set, with a dialog to give each group
+  one (`group3` → `anna@uni.nl`: the set values are renamed, the units
+  stay). Deploying is refused until every value is an address (as now for
+  expert coders).
+- **experts → crowd**: the addresses would become group names, and so end
+  up in `$session.group` and the results; the switch renames them to
+  `group1` … `groupN` (the default, which can be unticked).
 
 ## 5. Later
 
@@ -224,13 +252,14 @@ Each step can be released on its own.
 
 ## 8. Open questions
 
+Decided: groups for a crowd live in `coder_set` (one column, its meaning
+by the kind of coder), and experiments that select units stay (§4.4).
+
+
 - §2.2: how long the continue link lives: the reopen window, or until the
   study closes?
 - §3: one kind per study for good, or mixing later?
 - §4.3: is losing different sharing numbers per loop acceptable?
-- §4.4: groups for a crowd in `coder_set` (one column, meaning by kind), or
-  a column of their own?
-- §4.4: do groups replace experiments that select units, later?
 
 ## 9. Other topics
 
