@@ -10,6 +10,7 @@ the public server, the open questions, and the code items they lead to).
 
 | Plan | What |
 | --- | --- |
+| [coders-and-distribution.md](coders-and-distribution.md) | Expert coders always signed in by email, one link, jobs on the coders page; a crowd without sign-in, with a lasting continue link; who codes out of the design; unit distribution the same for both kinds (all, own set, shared), groups for a crowd |
 | [design-viewer.md](design-viewer.md) | Reproducibility: a browser-only viewer to go through a design file as coders did (placeholder units, the export's units, a coder's answers), versioned per release; importing a design file into a new study |
 | [question-loops.md](question-loops.md) | The same questions once per value of a list (per span, per answer value); value loops and value branches; loop settings that depend on a condition |
 | [results-viewer.md](results-viewer.md) | Looking at the answers in the app: answers per question, agreement, a unit with every coder's answers, a coder's answers and times |
