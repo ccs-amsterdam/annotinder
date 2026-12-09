@@ -1,7 +1,14 @@
 import { and, desc, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import type { CoderStudy } from "@annotinder/contracts";
 import { rows, type Db } from "../db/index.js";
-import { annotationValues as a, coderSessions, deployments, designVersions, studies } from "../db/schema/index.js";
+import {
+  annotationValues as a,
+  coderSessions,
+  coders,
+  deployments,
+  designVersions,
+  studies,
+} from "../db/schema/index.js";
 
 /**
  * Coders' sessions as studies for the coder home (contracts
@@ -23,6 +30,16 @@ export async function coderStudies(db: Db, where: SQL | undefined): Promise<Code
       units: r.units,
     };
   });
+}
+
+/** The sessions of an expert coder who signed in with this address: a crowd's sessions are never found by a login. */
+export function expertSessionsOf(email: string): SQL {
+  const expert = and(
+    eq(coders.studyId, coderSessions.studyId),
+    eq(coders.coder, coderSessions.coder),
+    eq(coders.kind, "expert"),
+  );
+  return sql`lower(${coderSessions.email}) = lower(${email}) AND EXISTS (SELECT 1 FROM ${coders} WHERE ${expert})`;
 }
 
 /** The query of `coderStudies`. Its subqueries name the study too: the index `annotation_values_coder` starts with it. */

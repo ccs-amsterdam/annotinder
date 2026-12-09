@@ -55,14 +55,13 @@ function initialShowShortcuts(saved: string | null): boolean {
 /**
  * The settings of a logged-in coder's account (`accountUrl`: the API, `GET`
  * / `PUT /coder/settings`): `onLoaded` gets them once, and `save` saves
- * later changes there too (no login: 401, the browser's only). `loggedIn`:
- * whether the server knew a login (null until it answered).
+ * later changes there too (no login: 401, the browser's only).
  */
 function useAccountSettings(
   accountUrl: string | undefined,
   onLoaded: (saved: UserSettings) => void,
-): { loggedIn: boolean | null; save: (settings: UserSettings) => void } {
-  const [account, setAccount] = useState<boolean | null>(null);
+): { save: (settings: UserSettings) => void } {
+  const [account, setAccount] = useState(false);
   useEffect(() => {
     if (!accountUrl) return;
     let live = true;
@@ -70,7 +69,6 @@ function useAccountSettings(
       .then(async (res) => {
         const parsed = res.ok ? UserSettingsSchema.safeParse(await res.json()) : null;
         if (!live) return;
-        if (res.status === 401) setAccount(false);
         if (!parsed?.success) return;
         onLoaded(parsed.data);
         setAccount(true);
@@ -91,7 +89,7 @@ function useAccountSettings(
       body: JSON.stringify(settings),
     }).catch(() => {});
   };
-  return { loggedIn: account, save };
+  return { save };
 }
 
 /**
@@ -115,7 +113,7 @@ export function CoderSettingsProvider({ children, accountUrl }: { children: Reac
   // Answer shortcuts: off until the coder turns them on (stray keys don't answer)
   const answerKeys = usePersistedSetting(STORAGE_KEYS.answerKeys, (saved) => saved === "true");
 
-  const { loggedIn, save: saveToAccount } = useAccountSettings(accountUrl, (saved) => {
+  const { save: saveToAccount } = useAccountSettings(accountUrl, (saved) => {
     if (saved.theme) setTheme(saved.theme);
     if (saved.answerKeys !== undefined) answerKeys.set(saved.answerKeys);
     if (saved.keyMapping) keyMapping.set(saved.keyMapping);
@@ -155,7 +153,6 @@ export function CoderSettingsProvider({ children, accountUrl }: { children: Reac
           keyMapping.store(id);
           save({ keyMapping: id as UserSettings["keyMapping"] });
         },
-        loggedIn,
       }}
     >
       {children}

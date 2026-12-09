@@ -1,4 +1,3 @@
-import type { SignIn } from "@annotinder/contracts";
 import { CLIENT_HEADERS, HttpCoderApi } from "../api/httpCoderApi";
 
 // Device-side half of docs/coder-identity.md §4. The device id lives in one
@@ -49,14 +48,15 @@ export function defaultTransferUrl(token: string): string {
 }
 
 // Coder login (docs/coder-identity.md §5): the same login as researchers',
-// on this origin. A logged-in coder continues on another device by logging
-// in there, without a transfer link.
+// on this origin. Expert coders sign in, and continue on another device by
+// signing in there, without a transfer link. A crowd never signs in.
 
 /**
- * A study page's address (path and query) with the coder's choice to code
- * with their account: `login=1`. The page reads it once, sends
- * `x-use-login` from then on, and takes it out of the address (CodePage),
- * so a copied link never carries the choice to someone else.
+ * A study page's address (path and query) that follows the login: `login=1`
+ * (an expert coder's study from the coder home, or signing in with another
+ * account). The page reads it once, sends `x-use-login` from then on, and
+ * takes it out of the address (CodePage), so a copied link never carries it
+ * to someone else.
  */
 export function withLoginChoice(address: string): string {
   const [path, query = ""] = address.split("?");
@@ -67,30 +67,11 @@ export function withLoginChoice(address: string): string {
 
 /**
  * Where the browser goes to log in; it comes back to this page.
- * `useLogin`: the coder chose to sign in where the study doesn't require
- * it, so the page they come back to codes with their account.
+ * `useLogin`: the page they come back to follows the login (`withLoginChoice`).
  */
 export function coderLoginUrl({ useLogin = false }: { useLogin?: boolean } = {}): string {
   const page = window.location.pathname + window.location.search;
   return `/api/auth/login?returnTo=${encodeURIComponent(useLogin ? withLoginChoice(page) : page)}`;
-}
-
-/**
- * The coder chose to code with their account: logs in and comes back to
- * this page, which then continues the account's session in this study.
- */
-export function logInWithAccount(): void {
-  window.location.assign(coderLoginUrl({ useLogin: true }));
-}
-
-/**
- * Whether a coding screen says "Sign in here too" (`SignInHereLine`): its
- * device joined the session by a transfer link, signing in is possible in
- * the study, and the browser isn't logged in (`loggedIn` null: not known
- * yet).
- */
-export function offersSignInHere(joinedByTransfer: boolean, signIn: SignIn, loggedIn: boolean | null): boolean {
-  return joinedByTransfer && signIn !== "none" && loggedIn === false;
 }
 
 /** Whether this server offers login at all. */

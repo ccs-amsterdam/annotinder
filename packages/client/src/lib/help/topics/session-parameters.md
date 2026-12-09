@@ -51,7 +51,7 @@ value filled in.
 | `$session.coder`  | the coder's id: random (see [Links](links.md#coder-ids))            |
 | `$session.coder_name` | an expert coder's name                                          |
 | `$session.participant_id` | a crowd coder's participant id from the link                |
-| `$session.email`  | the address the session signed in with, if any                      |
+| `$session.email`  | the address an expert coder signed in with                          |
 | `$session.pseudonym` | the coder's pseudonym                                            |
 
 ## Public title

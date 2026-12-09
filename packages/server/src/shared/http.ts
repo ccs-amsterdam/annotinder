@@ -10,7 +10,7 @@ export interface RequestIssue {
  * An error that maps directly onto an HTTP response, in the API's one error
  * shape: `{ error: string, code?, issues? }` (`issues`: what a schema
  * refused in the request, shared/request.ts), with what else a code's
- * response says (`details`, e.g. `canLogIn` of `coder_has_session`).
+ * response says (`details`, e.g. the `plan` of `deploy_changed`).
  */
 export class HttpError extends Error {
   constructor(

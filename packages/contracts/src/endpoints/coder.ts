@@ -115,8 +115,8 @@ export const coderEndpoints = {
 export type CoderEndpointName = keyof typeof coderEndpoints;
 
 /**
- * Outside a deployment (`/api/coder/...`): a logged-in coder's studies on
- * any device, by their login's email (401 without a login).
+ * Outside a deployment (`/api/coder/...`): a logged-in expert coder's
+ * studies on any device, by their login's email (401 without a login).
  */
 export const coderAccountEndpoints = {
   listSessions: { method: "GET", path: "/coder/sessions", request: z.void(), response: z.array(CoderStudySchema) },

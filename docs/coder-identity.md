@@ -29,7 +29,7 @@ sessions (§9) and response times (§10). Complements `architecture.md`.
 | **Coder's email address** | The address an expert coder signs in with. Given by the researchers, who can change it. Personal data | `coders.email` |
 | **Confirmed address** | When the expert coder first signed in with that address (§5); none until then, and again after the researchers change it | `coders.email_verified_at` |
 | **Participant id** | A crowd's id from the link's URL parameter (`participantParam`, e.g. `PROLIFIC_PID`): how a returning coder is found and how the panel pays. Personal data; never changes. A label, never a credential | `coders.participant_id` |
-| **Linked email** | A verified address from a login (§5), linked to the session once, to continue on other devices | `coder_sessions.email` |
+| **Session's email** | The verified address an expert coder's session started with (§5); a crowd's session has none | `coder_sessions.email` |
 | **Transfer link** | A one-time link (15 minutes) that adds another device to the session | `transfers` (token hash only) |
 
 The system never merges sessions. Researchers who want to merge sessions of
@@ -138,8 +138,8 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   case; kept as first written), made the first time it starts a session;
   without one, a new coder of its own, without a participant id. A
   returning coder on the same device still finds their session by the
-  device key (§4). A crowd's coder goes with their last session: when the
-  researchers delete it (§8), and when it is removed unused (§5).
+  device key (§4). A crowd's coder goes with their last session, when the
+  researchers delete it (§8).
 - **The id never changes; the name, email address and pseudonym can.**
   `PATCH /study/:studyId/coders/:coder { name?, email?, pseudonym? }` (a
   crowd's coder: only the pseudonym). Signing in uses the address as it is
@@ -148,8 +148,7 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   an address is unconfirmed until the coder signs in with it where the
   study requires sign-in (expert coders, §5): then `email_verified_at` is when they first
   did (`confirmCoderEmail`, called from `findOrCreateCoder`,
-  `runtime/startSession.ts`); later sign-ins keep it. Optional sign-in
-  confirms nothing, also with the same address. Changing or removing the
+  `runtime/startSession.ts`); later sign-ins keep it. Changing or removing the
   address (updateCoder) clears it. The Coders page shows "confirmed" (when:
   on hover) or "not confirmed" next to an address. Coders from before
   0.10.0 had it set by the migration (`0002_release_0_10.sql`): the
@@ -172,7 +171,7 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   the privacy statement says (`legal/privacy-statement.md`).
 - **`$session`**: `$session.coder` is the coder's id; `$session.coder_name`
   (an expert coder's name), `$session.participant_id`, `$session.email`
-  (the session's verified address, where it has one) and
+  (an expert coder's session's verified address; a crowd has none) and
   `$session.pseudonym` are read from the coder for their own session
   (`GET /session`), never stored with the session (`coder_sessions.session`
   keeps only the id): the researchers' session list has the id only. A
@@ -207,11 +206,10 @@ The coders go along as they are (ids, pseudonyms, names, the email
 addresses the researchers gave and when they were confirmed, participant
 ids), so results from before
 and after an import match by coder; so does the deletion log, with what was
-chosen at each deletion (participant ids or their hashes). Only the address
-a session signed in with (`coder_sessions.email`) goes along just where the
-deployed design requires sign-in: elsewhere it is a coder's own login, for
-their own sessions and settings, and not the researchers' data
-(`shared/studyExport.ts`).
+chosen at each deletion (participant ids or their hashes). The address a
+session signed in with (`coder_sessions.email`) goes along where the
+deployed design requires sign-in (expert coders); a crowd's sessions have
+none (`shared/studyExport.ts`).
 
 ## 3. Links
 
@@ -225,10 +223,9 @@ the study's kind of coders), decides how a session starts:
 | Invitation | Sign-in | The coder (`$session.coder`) |
 | --- | --- | --- |
 | expert coders | required (401 `auth_required`); only the email addresses of coders in the coder set (403 `email_not_allowed`) | the coder with the login's address (`coders.email`) |
-| one link (crowd) | never required; the coder's choice only where the study's owner's plan has crowd sign-in on (§5) | the coder with the participant id of `participantParam` (`?<param>=…`, required unless `optional: true`), else a new coder |
+| one link (crowd) | never: a login in the browser has no effect (§5) | the coder with the participant id of `participantParam` (`?<param>=…`, required unless `optional: true`), else a new coder |
 
-Where a crowd's coder chooses to sign in, researchers don't see the email
-(contracts `loginRequired`). Expert coders can't use transfer links (403
+Expert coders can't use transfer links (403
 `transfer_not_allowed`): they sign in on each device. One link's `maxCoders` caps its
 sessions (403 `link_used_up`; the link's `maxUses`).
 
@@ -286,10 +283,7 @@ sessions in a study (§4).
   1. The server refuses to create a second session silently:
      `409 { code: "coder_has_session" }`.
   2. The client says: continue on the original device, or make a transfer
-     link there. A coder who logged in there can **Log in** here: the
-     notice has the button where the 409 says `canLogIn` (the server has a
-     login, and the study's coders may sign in: §5), and the page they come
-     back to continues the account's session.
+     link there.
   3. Only for a coder who can't get back (lost device, cleared browser):
      **I can't get back to my earlier session…** asks to confirm, then **Start
      a new session** retries with `x-new-session: 1` (first request only). The
@@ -311,48 +305,48 @@ sessions in a study (§4).
   new coder per session, so no such cap applies: those are bounded by the
   link's `maxCoders` and the limit on new sessions per address
   (`security.md` §3).
-- **Links without a participant id on a new device** simply start a new session (and coder). A coder
-  who then logs in to continue their account's session leaves it; unused,
-  it is removed (§5).
+- **Links without a participant id on a new device** simply start a new session (and coder).
 - **The coder home** (`/code`) lists this browser's studies: the browser
   remembers the studies it opened (deployment and URL parameters, never a
   link secret) and asks each (`GET /d/<id>/summary`), since the server can't
-  list a device's sessions. A logged-in coder also sees sessions linked to
-  their email (`GET /coder/sessions`); one that isn't on this device opens
-  with `?login=1`, so the login counts there (§5). An expert coder also
-  sees the studies they have units in and haven't opened ("Not started
-  yet"), with **Start**, which opens the study's link. Without a login, the
-  home offers one (**Log in**, where the server has a login) and comes
-  back to the home. It shows each study's public title, never the
+  list a device's sessions. A logged-in expert coder also sees the sessions
+  they signed in to (`GET /coder/sessions`, `expertSessionsOf`); one that
+  isn't on this device opens with `?login=1`, so the device follows the
+  login there (§5). A crowd's sessions are listed by device only, never
+  through a login. An expert coder also sees the studies they have units in
+  and haven't opened ("Not started yet"), with **Start**, which opens the
+  study's link. Without a login, the home offers one (**Log in**, where the
+  server has a login) and comes back to the home. It shows each study's public title, never the
   (private) study name.
 - **Not built:** offering a longer-lived "continue later" link at the start
   of long studies (no PINs or passwords: easily forgotten, little gain).
 
 ## 5. Coder login
 
-The researcher login (§7), with the same login cookie (`annotinder_session`).
-A login doesn't replace the session: it **links an email to the session,
-once**. After that the device key is the session as for anyone, and logging
-out doesn't affect coding. Code: `runtime/requestCoder.ts`,
-`DeploymentRuntime.resolveCoder`, `runtime/dbStore.ts` (`resolveCoder`),
-`runtime/startSession.ts`; client `pages/CodePage.tsx`,
-`session/coderSession.ts`.
+Expert coders sign in; a crowd never does. The researcher login (§7), with
+the same login cookie (`annotinder_session`). A login doesn't replace the
+session: the session is started with the login's address, and after that
+the device key is the session as for anyone, so logging out doesn't affect
+coding. Code: `runtime/requestCoder.ts`, `DeploymentRuntime.resolveCoder`,
+`runtime/dbStore.ts` (`resolveCoder`), `runtime/startSession.ts`; client
+`pages/CodePage.tsx`, `session/coderSession.ts`.
 
-- **Who must, and who may.** Sign-in is required for expert coders; only
-  there do researchers see the email a session signed in with (Coders ›
-  Sessions, export). A crowd's coders may choose to sign in (optional
-  sign-in) only where the study's owner's limits have `crowdSignIn` on
-  (`accounts.md` §3): a plan's setting, off unless set, so off on a fresh
-  server's default plan. It is read from the owner (`studies.owner_id`; a
-  study without one: off) when a session asks (`crowdSignInAllowed`,
-  `shared/limits.ts`), so a change of plan applies at once. Where it is
-  off, the server ignores a crowd coder's choice (`x-use-login`): no login
-  is read, linked or looked up.
+- **Who signs in.** Expert coders, always; only there do researchers see the
+  email a session signed in with (Coders › Sessions, export).
+- **A crowd never signs in.** A login in the browser has no effect on a
+  crowd's study: its requests never read the login (`resolveRequestCoder`,
+  and `DeploymentRuntime.resolveCoder` passes it on only where sign-in is
+  required), a crowd's session has no email, a login never finds a crowd's
+  session on another device or loads the study for a request
+  (`loginHasExpertSession`), and the coder home lists a crowd's sessions by
+  device only. A researcher who opens a crowd link, or a coder who logged
+  in for another study, gets a session without an email, and a second link
+  in that browser (another panel id) starts its own session. A crowd's
+  session from before that has an email is read as having none
+  (`sessionResponse`, the sessions list, the study export).
 - **What a session says** (`GET /session`): `signIn`, how signing in stands
-  in the study (`required`: expert coders; `optional`: the server has a
-  login and a crowd's coders may sign in; `none`, also in previews), and `canLogIn`:
-  optional, the request has this study's link, and the session has no email
-  yet.
+  in the study: `required` (expert coders), else `none` (a crowd, and
+  previews); and `login`, the address the session signed in with.
 - **Expert coders who sign in** are the coder whose email address
   (`coders.email`) the login has, ignoring case; `$session.coder` is that
   coder's id, never the address. The coder must be in the deployed coder
@@ -372,68 +366,39 @@ out doesn't affect coding. Code: `runtime/requestCoder.ts`,
   computer. That login returns with `login=1`, so the client sends
   `x-use-login: 1` once, and a device with a session of another address
   moves to the new login's session (`followLogin`,
-  `runtime/requestCoder.ts`; `runtime/dbStore.ts` `resolveCoder`).
-- **When a login counts**: only where the deployed design requires sign-in,
-  or the coder chose to code with their account (the request has
-  `x-use-login: 1`), and only with an address the provider confirms
+  `runtime/requestCoder.ts`; `runtime/dbStore.ts` `resolveCoder`). A study
+  of the login on another device in the coder home's list opens with
+  `login=1` too (`continueUrl`). The page reads `login=1` once, takes it out
+  of the address (a copied link never carries it to someone else), and
+  sends `x-use-login: 1` while it stays open. In a crowd's study the server
+  ignores it. `login` is one of the link's own query names, with `link` and
+  `transfer`: a design can't use them as the key of a URL parameter or as
+  `participantParam` (contracts `RESERVED_URL_KEYS`; "'login' is part of
+  every study link (link, transfer, login): use another key").
+- **Only a confirmed address counts**: one the provider confirms
   (`withVerifiedEmail`, `runtime/requestCoder.ts`; or
   `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION`): a login whose address the
   session check found no longer confirmed signs in as no one, and **Your
-  studies** lists nothing for it. A login that is just there in the browser is left out:
-  a researcher who opens a coder link, or a coder who logged in for another
-  study, gets a session without an email, and a second link in that browser
-  (another panel id) starts its own session.
-- **How a coder chooses.** Three places send the browser to the study's
-  page with `login=1` in the address: **Log in** under "Continue on another
-  device" (shown with `canLogIn`: "Sign in to continue from any device. The
-  researchers don't see your email address.") and on the notice "You
-  already started on another device" (the
-  login's return address, `logInWithAccount`: `coderLoginUrl({ useLogin:
-  true })`), and a study of the login on another device in the coder
-  home's list (`continueUrl`). The page reads `login=1` once, takes it out of the
-  address (a copied link never carries the choice to someone else), and
-  sends `x-use-login: 1` while it stays open. After that the session has
-  its email and the device its session, so nothing needs the header.
-  `login` is one of the link's own query names, with `link` and `transfer`:
-  a design can't use them as the key of a URL parameter or as `participantParam`
-  (contracts `RESERVED_URL_KEYS`; "'login' is part of every study link
-  (link, transfer, login): use another key").
-- **When a login is read**, where it counts: only while the session has no
-  email and the request has a link of this study, or on a device without a
-  session in this study. Never while coding, never in previews. Another
-  study's link doesn't link a session here.
+  studies** lists nothing for it.
+- **When a login is read**: on a device without a session in this study
+  (to find the coder's session or start it), and with `x-use-login: 1`.
+  Never while coding, never in previews.
 - **Required**: without a login 401 `auth_required`; the client offers the
   login and comes back to the same page. An address that isn't a coder's in
-  the coder set gets 403 `email_not_allowed`. "Continue on another device"
-  says to sign in on the other device, with the session's address.
-- **Optional**: logging in from the offer (`canLogIn`) links the email.
-- **A device that joined by a transfer link** has no link of the study, so
-  its login can't be linked to the session; what logging in there brings is
-  the coder's own settings (theme, keys: `GET /coder/settings`). While its
-  browser isn't logged in, and signing in is possible in the study (`signIn`
-  not `none`), the coding screen shows one line: "Sign in here too to use
-  your saved settings", with **Log in** (a plain login that comes back to
-  the page; `SignInHereLine`).
-- **Another device**: on a device without a session in this study, a login
-  that counts finds the email's session and adds the device, also without
-  the link. A login whose email has a session in the study is also enough
+  the coder set gets 403 `email_not_allowed`.
+- **Another device**: on a device without a session in this study, the
+  login finds the coder's session and adds the device, also without the
+  link. A login with an expert coder's session in the study is also enough
   for the server to load the study for the request (`Deployments.admit`,
-  `api/coder.md`), e.g. after a restart; so is a login whose address is now
-  that of an expert coder who has a session (the researchers changed the
-  coder's address since the session started, which keeps the old one).
-- **One session per email per study**: a device that started its own session
-  and then logs in continues the email's session instead. Nobody can get
-  back to the session it left (no device, no email). If the coder answered
-  nothing in it (what a second device starts on an anonymous link, before
-  the coder can log in) it is removed, and its link gets its place back
-  (`maxCoders`); with answers it stays, for the researcher
-  (`removeIfUnused`, `runtime/startSession.ts`). A crowd's coder whose only
-  session that was is removed with it (`forgetCrowdCoders`).
+  `loginHasExpertSession`, `api/coder.md`), e.g. after a restart: the
+  address a session started with, or the one its coder has now (the
+  researchers changed the coder's address since the session started, which
+  keeps the old one).
 - **When the login ends** (§7: after 30 minutes without activity, 24 hours
-  after the login), the coder goes on coding on the device: the session has
-  its email, and the device key is the session. Logging in again is needed
-  only for what reads the login: another device, the coder home's studies
-  on other devices, and their own settings. Where the login is read
+  after the login), the coder goes on coding on the device: the device key
+  is the session. Logging in again is needed only for what reads the login:
+  another device, the coder home's studies on other devices, and their own
+  settings (theme, keys: `GET /coder/settings`). Where the login is read
   (`loginReader`, `runtime/requestCoder.ts`), a request that changes
   something is activity for it, as for researchers, and the login is
   checked with the provider (§7, the session check).

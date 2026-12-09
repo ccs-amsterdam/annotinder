@@ -294,7 +294,7 @@ export async function exportStudy(
         study: { name: study!.name },
         tables,
       };
-      // The addresses coders signed in with for themselves go along only where the deployed design requires it
+      // Only expert coders sign in: a crowd's sessions have no address (one from before isn't read)
       const signInRequired = loginRequired(await deployedSession(tx, studyId));
       const file = gzippedLines();
       await file.write(JSON.stringify(manifest));

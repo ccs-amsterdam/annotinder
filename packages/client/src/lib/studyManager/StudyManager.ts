@@ -205,7 +205,6 @@ export class StudyManager {
       title: session.codebook.title ?? null,
       display: session.codebook.display ?? {},
       login: session.login ?? null,
-      canLogIn: session.canLogIn ?? false,
       signIn: session.signIn ?? "none",
       ...(session.deletionRequest ? { deletionRequested: true } : {}),
       // Told once (the server doesn't repeat it): kept until dismissed

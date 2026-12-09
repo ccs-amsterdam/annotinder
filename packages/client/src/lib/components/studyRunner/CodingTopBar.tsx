@@ -47,15 +47,7 @@ export function CodingTopBar({
       />
       <div className="flex shrink-0 items-center gap-1">
         {snapshot.retrying && <UnsavedNotice unsavedUnits={snapshot.unsavedUnits} />}
-        {transfers && (
-          <TransferMenu
-            coderApi={coderApi}
-            transferUrl={transferUrl}
-            login={snapshot.login}
-            canLogIn={snapshot.canLogIn}
-            signIn={snapshot.signIn}
-          />
-        )}
+        {transfers && <TransferMenu coderApi={coderApi} transferUrl={transferUrl} />}
         <KeyboardMenu />
         <CoderSettingsMenu />
         <QuitMenu

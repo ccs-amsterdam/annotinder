@@ -1,18 +1,15 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { logInWithAccount } from "../../session/coderSession";
 import { SessionNotice } from "./SessionNotice";
 
 /**
- * A coder (by the participant id of the link, or their own link) who already has a session on another device or browser
- * (docs/coder-identity.md §4). Normally the coder continues there, or here
- * with a transfer link or the account they logged in with there; a new
+ * A crowd's coder (by the participant id of the link) who already has a
+ * session on another device or browser (docs/coder-identity.md §4).
+ * Normally the coder continues there, or here with a transfer link; a new
  * session is only for a coder who can't get back to the earlier one (a lost
- * device, cleared browser data), after confirming that. `canLogIn`: logging
- * in is offered (the server has a login, and this study's coders may sign
- * in: not a crowd's, unless the study's owner's plan allows).
+ * device, cleared browser data), after confirming that.
  */
-export function CoderElsewhere({ onStartNewSession, canLogIn }: { onStartNewSession: () => void; canLogIn: boolean }) {
+export function CoderElsewhere({ onStartNewSession }: { onStartNewSession: () => void }) {
   const [cantReturn, setCantReturn] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   return (
@@ -27,15 +24,7 @@ export function CoderElsewhere({ onStartNewSession, canLogIn }: { onStartNewSess
           To continue <em>here</em>: on that device, open &quot;Continue on another device&quot; (top right) and open
           the link or scan the code it shows here.
         </li>
-        {canLogIn && (
-          <li>If you logged in on that device (also under &quot;Continue on another device&quot;), log in here too.</li>
-        )}
       </ul>
-      {canLogIn && (
-        <Button type="button" variant="outline" onClick={logInWithAccount}>
-          Log in
-        </Button>
-      )}
       {!cantReturn ? (
         <Button type="button" variant="ghost" className="mt-2 self-start" onClick={() => setCantReturn(true)}>
           I can&apos;t get back to my earlier session…

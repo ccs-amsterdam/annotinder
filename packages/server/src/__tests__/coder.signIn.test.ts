@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { Limits, SessionResponse } from "@annotinder/contracts";
-import { ensureUser, getSettings } from "../shared/accounts.js";
+import type { SessionResponse } from "@annotinder/contracts";
+import { ensureUser } from "../shared/accounts.js";
 import { createSession } from "../shared/sessions.js";
 import { SESSION_COOKIE } from "../researcher/login.js";
 import { query } from "./testDb.js";
@@ -16,7 +16,6 @@ import {
   crowd,
   db,
   devices,
-  ownedBy,
   redeploy,
   restart,
   restartWithLogin,
@@ -26,15 +25,13 @@ import {
   useServer,
 } from "./coderHarness.js";
 
-// Optional sign-in (docs/coder-identity.md §5): a coder who doesn't have to
-// sign in chooses to, to continue on other devices. Expert coders always
-// may; a crowd's coders only where the study's owner's plan has it on
-// (`crowdSignIn`, docs/accounts.md §3), which is off unless set.
+// Signing in (docs/coder-identity.md §5): expert coders always sign in; a
+// crowd never does, and a login in the browser has no effect on it.
 
 const LINK = "demo-secret";
 type Session = SessionResponse & { code?: string };
 
-/** A device's session on the study's link; `signIn`: the coder chose to sign in (`x-use-login`). */
+/** A device's session on the study's link; `signIn`: sent as "Sign in with another account" (`x-use-login`). */
 async function session(device: string, { signIn = false, params = "" } = {}) {
   const headers: Record<string, string> = { "x-link-secret": LINK };
   if (signIn) headers["x-use-login"] = "1";
@@ -49,6 +46,12 @@ async function logIn(device: string, email: string) {
   const cookie = await createSession(db, user.id, CODER_LOGIN);
   if (!devices.has(device)) devices.set(device, { cookies: new Map(), linkSecret: null });
   devices.get(device)!.cookies.set(SESSION_COOKIE, cookie);
+}
+
+/** The coder home of a device's login: the studies it lists. */
+async function home(device: string) {
+  const cookie = [...devices.get(device)!.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
+  return (await server.request("/api/coder/sessions", { headers: { "x-annotinder": "1", cookie } })).json();
 }
 
 const emails = async () =>
@@ -68,125 +71,47 @@ const changeEmail = async (email: string | null) =>
 
 beforeEach(() => useServer(restartWithLogin()));
 
-describe("a crowd's coders, where the owner's plan doesn't let them sign in", () => {
-  it("aren't offered to sign in: also in a study without an owner, or whose owner has no plan", async () => {
-    expect((await session("nobody's")).body).toMatchObject({ canLogIn: false, signIn: "none" });
-    await ownedBy("owner@example.org");
-    expect((await session("no plan")).body).toMatchObject({ canLogIn: false, signIn: "none" });
+describe("a crowd's coders never sign in", () => {
+  it("aren't offered to sign in", async () => {
+    expect((await session("phone")).body).toMatchObject({ login: null, signIn: "none" });
   });
 
-  it("the server ignores their choice to sign in: the login isn't linked, and finds no session elsewhere", async () => {
-    await ownedBy("owner@example.org");
-    const before = await session("phone");
+  it("a signed-in browser gets a session without an email, which another signed-in device doesn't find", async () => {
     await logIn("phone", "c@example.org");
-    const after = await session("phone", { signIn: true });
-    expect(after.body).toMatchObject({ sessionId: before.body.sessionId, login: null, canLogIn: false });
-    // Another device with the same login: its own session
+    const phone = await session("phone", { signIn: true });
+    expect(phone.body).toMatchObject({ login: null, signIn: "none" });
+    expect(phone.body.session.email).toBeUndefined();
     await logIn("laptop", "c@example.org");
     const laptop = await session("laptop", { signIn: true });
-    expect(laptop.body.sessionId).not.toBe(before.body.sessionId);
+    expect(laptop.body.sessionId).not.toBe(phone.body.sessionId);
     expect(await emails()).toEqual([null, null]);
+    // Nor does the coder home, nor a signed-in device without the link
+    expect(await home("laptop")).toEqual([]);
+    await logIn("tablet", "c@example.org");
+    expect((await send("tablet", "/session")).status).toBe(404);
   });
 
-  it("a coder id that started elsewhere isn't offered to log in here", async () => {
+  it("a session with an email from before isn't read: the login finds it nowhere, the session shows none", async () => {
+    const before = await session("phone");
+    await query(db, "UPDATE coder_sessions SET email = 'c@example.org'");
+    expect((await session("phone")).body).toMatchObject({ sessionId: before.body.sessionId, login: null });
+    await logIn("laptop", "c@example.org");
+    expect((await session("laptop")).body.sessionId).not.toBe(before.body.sessionId);
+    expect(await home("laptop")).toEqual([]);
+    await logIn("tablet", "c@example.org");
+    expect((await send("tablet", "/session")).status).toBe(404);
+  });
+
+  it("a coder id that started elsewhere, signed in or not, can only start another session", async () => {
     await redeploy({}, [crowd(undefined, { participantParam: { param: "pid" } })]);
     expect((await session("first", { params: "pid=P1" })).status).toBe(200);
+    await logIn("second", "c@example.org");
     const elsewhere = await session("second", { params: "pid=P1" });
-    expect(elsewhere).toMatchObject({ status: 409, body: { code: "coder_has_session", canLogIn: false } });
-  });
-});
-
-describe("a crowd's coders, where the owner's plan lets them sign in", () => {
-  it("are offered to sign in, until their session has an email", async () => {
-    await ownedBy("owner@example.org", { crowdSignIn: true });
-    const before = await session("phone");
-    expect(before.body).toMatchObject({ login: null, canLogIn: true, signIn: "optional" });
-    await logIn("phone", "c@example.org");
-    // A login in the browser alone doesn't count: the coder chooses
-    expect((await session("phone")).body).toMatchObject({ login: null, canLogIn: true });
-    const after = await session("phone", { signIn: true });
-    expect(after.body).toMatchObject({
-      sessionId: before.body.sessionId,
-      login: "c@example.org",
-      canLogIn: false,
-      signIn: "optional",
-    });
-  });
-
-  it("a device that joined by a transfer link has no link: signing in is possible, linking the session isn't", async () => {
-    await ownedBy("owner@example.org", { crowdSignIn: true });
-    await session("phone");
-    const { token } = (await (
-      await send("phone", "/transfer", { method: "POST" }, { "x-link-secret": LINK })
-    ).json()) as {
-      token: string;
-    };
-    expect((await send("laptop", "/transfer/redeem", { method: "POST", body: JSON.stringify({ token }) })).status).toBe(
-      200,
-    );
-    const joined = (await (await send("laptop", "/session")).json()) as Session;
-    expect(joined).toMatchObject({ signIn: "optional", canLogIn: false });
-  });
-
-  it("a coder id that started elsewhere is offered to log in here", async () => {
-    await ownedBy("owner@example.org", { crowdSignIn: true });
-    await redeploy({}, [crowd(undefined, { participantParam: { param: "pid" } })]);
-    await session("first", { params: "pid=P1" });
-    const elsewhere = await session("second", { params: "pid=P1" });
-    expect(elsewhere).toMatchObject({ status: 409, body: { code: "coder_has_session", canLogIn: true } });
-  });
-
-  it("not on a server without a login", async () => {
-    await ownedBy("owner@example.org", { crowdSignIn: true });
-    useServer(restart());
-    expect((await session("phone")).body).toMatchObject({ canLogIn: false, signIn: "none" });
-  });
-
-  describe("the owner's limits: their plan, else their email domain's, else the default plan; their own on top", () => {
-    const plan = async (name: string, limits: Limits) =>
-      (
-        await query<{ id: number }>(db, "INSERT INTO plans (name, limits) VALUES ($1, $2) RETURNING id", [name, limits])
-      )[0]!.id;
-    let n = 0;
-    const offered = async () => (await session(`device ${++n}`)).body.canLogIn;
-
-    it("the owner's own plan", async () => {
-      const owner = await ownedBy("owner@uni.nl");
-      expect(await offered()).toBe(false);
-      await query(db, "UPDATE users SET plan_id = $1 WHERE id = $2", [
-        await plan("Panels", { crowdSignIn: true }),
-        owner,
-      ]);
-      expect(await offered()).toBe(true);
-    });
-
-    it("a plan of the owner's email domain: on in any of them", async () => {
-      await ownedBy("owner@dept.uni.nl");
-      const off = await plan("Off", { crowdSignIn: false });
-      await query(db, "INSERT INTO domain_plans (domain, plan_id) VALUES ('dept.uni.nl', $1)", [off]);
-      expect(await offered()).toBe(false);
-      const on = await plan("On", { crowdSignIn: true });
-      await query(db, "INSERT INTO domain_plans (domain, plan_id) VALUES ('*.uni.nl', $1)", [on]);
-      expect(await offered()).toBe(true);
-    });
-
-    it("the default plan, and the owner's own setting over any plan", async () => {
-      const owner = await ownedBy("owner@example.org");
-      const standard = await plan("Default", { crowdSignIn: true });
-      await getSettings(db);
-      await query(db, "UPDATE server_settings SET default_plan_id = $1", [standard]);
-      expect(await offered()).toBe(true);
-      await query(db, `UPDATE users SET limits = '{"crowdSignIn": false}' WHERE id = $1`, [owner]);
-      expect(await offered()).toBe(false);
-    });
-
-    it("another researcher's plan doesn't count: the study's owner's does", async () => {
-      await ownedBy("owner@example.org");
-      const other = await ensureUser(db, "colleague@example.org");
-      await query(db, `UPDATE users SET limits = '{"crowdSignIn": true}' WHERE id = $1`, [other.id]);
-      await query(db, "INSERT INTO roles (role, study_id, user_id) VALUES ('ADMIN', 1, $1)", [other.id]);
-      expect(await offered()).toBe(false);
-    });
+    expect(elsewhere).toEqual({ status: 409, body: { error: expect.any(String), code: "coder_has_session" } });
+    const headers = { "x-link-secret": LINK, "x-url-params": "pid=P1", "x-new-session": "1" };
+    const another = (await (await send("second", "/session", {}, headers)).json()) as Session;
+    expect(another).toMatchObject({ login: null, signIn: "none" });
+    expect(await emails()).toEqual([null, null]);
   });
 });
 
@@ -199,7 +124,7 @@ describe("expert coders", () => {
   it("who must sign in: the session says so, and has nothing more to offer", async () => {
     await redeploy({}, [codersInvite()]);
     await logIn("laptop", "anna@uni.nl");
-    expect((await session("laptop")).body).toMatchObject({ login: "anna@uni.nl", canLogIn: false, signIn: "required" });
+    expect((await session("laptop")).body).toMatchObject({ login: "anna@uni.nl", signIn: "required" });
   });
 
   it("who must sign in confirm their address the first time; changing it makes it unconfirmed", async () => {

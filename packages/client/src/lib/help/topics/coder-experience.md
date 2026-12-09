@@ -85,9 +85,7 @@ are held for a coder for 15 minutes.)
 Another browser, a private window or cleared data means a new session,
 unless the coder moves it (below). When AnnoTinder knows who the coder is
 (a participant id), it says **You already
-started on another device** and offers to continue there, to **Log in**
-(for a coder who logged in on that device; only where they
-[may sign in](links.md#login)) or to **Start a new session**
+started on another device** and offers to continue there or to **Start a new session**
 (empty). A coder can do that a few times only: with 5 sessions
 of one coder in a study, the next try says **You can't start another
 session** (see [Coder ids](links.md#coder-ids)).
@@ -96,28 +94,16 @@ session** (see [Coder ids](links.md#coder-ids)).
 
 - **Code** (`/code`) lists the studies started in this browser (by
   their public title), to continue without the link. **Log in** there adds
-  the studies kept with the coder's account on other devices. An expert
-  coder also sees the studies they have units in and haven't opened yet
-  (_"Not started yet"_, with **Start**).
+  an expert coder's studies on other devices, and the studies they have
+  units in and haven't opened yet (_"Not started yet"_, with **Start**).
 - **Continue on another device** (top bar; not for expert coders, who sign
   in instead) shows a QR code and a link that
   moves the session; it works once, for 15 minutes. Coders shouldn't share
-  it. A device that joined this way, in a browser that isn't logged in,
-  shows one line where signing in is possible: _"Sign in here too to use
-  your saved settings"_ (their theme and keys), with **Log in**.
-- Coders with an account: expert coders open the link on the other device
-  and sign in. Where signing in was a crowd coder's own choice (**Log in**
-  under **Continue on another device**: _"Sign in to continue from any
-  device. The researchers don't see your email address."_; only where your
-  plan on the server allows), they make the same choice on the other
-  device: open the
-  study's link there and choose **Log in**, under **Continue on another
-  device** or on the notice **You already started on another device**. Or
-  they open **Code** (`/code`) and log in: the study is listed there as "on
-  another device", and **Continue** opens it with their account. Opening
-  the study's link without that choice doesn't use the account. The
-  session a device started before its coder logged in is removed if
-  nothing was answered in it, so it doesn't count as a coder of the link.
+  it.
+- Expert coders open the link on the other device and sign in. Or they
+  open **Code** (`/code`) and log in: the study is listed there as "on
+  another device", and **Continue** opens it with their account. A crowd
+  never signs in: being logged in has no effect on a crowd's study.
 - A login ends after 30 minutes without use, and 24 hours after logging in.
   Coding doesn't need it: the device continues its session.
 

@@ -15,16 +15,7 @@ import {
 import type { ServerApi } from "../../../api/serverApi";
 import { useConfirm } from "../../../hooks/useConfirm";
 import { formatWhen } from "../../../admin/format";
-import {
-  CROWD_SIGN_IN,
-  CROWD_SIGN_IN_ABOUT,
-  LIMITS,
-  limitText,
-  selectClass,
-  useAdminList,
-  usePlans,
-  useInvalidate,
-} from "./shared";
+import { LIMITS, limitText, selectClass, useAdminList, usePlans, useInvalidate } from "./shared";
 import { Table, ErrorLine } from "./ui";
 import { MoreButton, SearchBox } from "../listControls";
 import { DeleteAccountDialog } from "../account/DeleteAccountDialog";
@@ -354,10 +345,6 @@ export function LimitsDialog({
       ]),
     ),
   );
-  // Crowd sign-in: the plan's (""), or this user's own ("on" / "off")
-  const [crowdSignIn, setCrowdSignIn] = useState(
-    user.limits.crowdSignIn === undefined ? "" : user.limits.crowdSignIn ? "on" : "off",
-  );
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-md">
@@ -379,18 +366,6 @@ export function LimitsDialog({
               <span className="text-xs text-muted-foreground">now {limitText(user.effectiveLimits[key])}</span>
             </div>
           ))}
-          <span title={CROWD_SIGN_IN_ABOUT}>{CROWD_SIGN_IN}</span>
-          <select
-            aria-label={CROWD_SIGN_IN}
-            className={selectClass}
-            value={crowdSignIn}
-            onChange={(e) => setCrowdSignIn(e.target.value)}
-          >
-            <option value="">The plan&apos;s</option>
-            <option value="on">Yes</option>
-            <option value="off">No</option>
-          </select>
-          <span className="text-xs text-muted-foreground">now {user.effectiveLimits.crowdSignIn ? "yes" : "no"}</span>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
@@ -404,7 +379,6 @@ export function LimitsDialog({
                 if (v === "") continue;
                 limits[key] = v === "none" ? null : Math.max(0, Math.floor(Number(v)) || 0);
               }
-              if (crowdSignIn !== "") limits.crowdSignIn = crowdSignIn === "on";
               onSave(limits);
             }}
           >

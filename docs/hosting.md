@@ -290,8 +290,7 @@ email domains, and decide whether people may send a request. Invite
 researchers by address in *Server admin › Users*. **AnnoTinder sends no
 email**: tell them yourself. An invitation is good for 3 months. The default
 plan (*Plans*) starts at 20 studies, 50,000 units per study, 200,000 units in
-total, 5,000 coders and 2,000,000 answers per study, and crowd sign-in off:
-lower it for accounts you don't know ([accounts](accounts.md) §3).
+total, 5,000 coders and 2,000,000 answers per study: lower it for accounts you don't know ([accounts](accounts.md) §3).
 
 ### Login troubleshooting
 
@@ -984,7 +983,7 @@ coders' data.
 - **Coders** go along as they are: names, the email addresses researchers
   gave their expert coders, participant ids, pseudonyms. The address a
   session signed in with is in the file only if the deployed design asks
-  coders to sign in (otherwise it was the coder's own choice).
+  coders to sign in (a crowd never signs in).
 - **Import** loads the rows into an empty in-memory database at that
   migration, applies newer migrations, and copies the result in one
   transaction. Exports from older releases open on newer ones; from a newer

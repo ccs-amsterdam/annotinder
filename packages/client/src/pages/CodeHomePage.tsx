@@ -17,10 +17,10 @@ function when(date: Date): string {
 
 /**
  * The coder section's home (`/code`): the studies this browser (or the
- * logged-in coder, on any device) takes part in, to continue them, and
- * those an expert coder has units in but hasn't opened, to start; how
+ * logged-in expert coder, on any device) takes part in, to continue them,
+ * and those an expert coder has units in but hasn't opened, to start; how
  * to start one: from the link a researcher gives you; and logging in, for
- * the studies of the account on other devices.
+ * an expert coder's studies.
  */
 export function CodeHomePage({
   apiUrl,
@@ -89,12 +89,12 @@ export function CodeHomePage({
   );
 }
 
-/** For a coder who logged in on another device: logs in and comes back here, where the account's studies are listed. */
+/** For an expert coder: logs in and comes back here, where their studies are listed. */
 function LogInCard() {
   return (
     <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
       <p className="text-sm text-muted-foreground">
-        Started on another device and logged in there? Log in to continue the studies kept with your account.
+        Coding for researchers who invited you by email address? Log in to see your studies.
       </p>
       <Button type="button" variant="outline" onClick={() => window.location.assign(coderLoginUrl())}>
         Log in

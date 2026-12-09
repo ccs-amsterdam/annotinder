@@ -187,13 +187,12 @@ export class DeploymentRuntime {
    * Read from the database on every request: one indexed query.
    */
   resolveCoder(request: ResolveCoderRequest): Promise<ResolvedCoder> {
-    const rules = this.sessionRules;
-    const loginWanted = request.useLogin || loginRequired(rules.item);
     return this.store.resolveCoder({
       ...request,
-      login: loginWanted ? request.login : undefined,
+      // Only expert coders sign in: a crowd's session never reads the login
+      login: this.loginRequired ? request.login : undefined,
       paused: !this.deployed.spec.active,
-      sessionRules: rules,
+      sessionRules: this.sessionRules,
     });
   }
 

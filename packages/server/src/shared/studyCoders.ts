@@ -338,11 +338,25 @@ export async function forgetCrowdCoders(db: Db, studyId: number, ids: readonly s
   return removed.map((c) => c.coder);
 }
 
-/** Whether a login's address is an expert coder's now, and that coder has a session in the study. */
-export async function expertOfEmailHasSession(db: Db, studyId: number, email: string): Promise<boolean> {
-  const coder = await coderOfEmail(db, studyId, email);
-  if (coder === null) return false;
-  return (await db.$count(coderSessions, and(eq(coderSessions.studyId, studyId), eq(coderSessions.coder, coder)))) > 0;
+/**
+ * Whether a login's address has an expert coder's session in the study: the
+ * address the session started with, or the coder's address now (the
+ * researchers changed it since). A crowd's sessions are never found by a login.
+ */
+export async function loginHasExpertSession(db: Db, studyId: number, email: string): Promise<boolean> {
+  const found = await db
+    .select({ id: coderSessions.id })
+    .from(coderSessions)
+    .innerJoin(coders, and(eq(coders.studyId, coderSessions.studyId), eq(coders.coder, coderSessions.coder)))
+    .where(
+      and(
+        eq(coderSessions.studyId, studyId),
+        eq(coders.kind, "expert"),
+        or(sql`lower(${coderSessions.email}) = ${lower(email)}`, sql`lower(${coders.email}) = ${lower(email)}`),
+      ),
+    )
+    .limit(1);
+  return found.length > 0;
 }
 
 /** What the list's query gives per coder; counts are missing where there is nothing to count. */

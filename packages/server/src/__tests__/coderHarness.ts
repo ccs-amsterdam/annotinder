@@ -97,7 +97,7 @@ export function restartWithLogin() {
 
 /**
  * Gives study 1 an owner (it is seeded without one), with these limits of
- * their own: `{ crowdSignIn: true }` lets the study's crowd sign in.
+ * their own.
  */
 export async function ownedBy(email: string, limits: Limits = {}): Promise<number> {
   const owner = await ensureUser(db, email);

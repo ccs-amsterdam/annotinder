@@ -20,7 +20,6 @@ import {
   studyLink,
   expert,
   signIn,
-  ownedBy,
   redeploy,
   restart,
   send,
@@ -52,12 +51,6 @@ const panel = () => redeploy({}, [crowd(undefined, { participantParam: { param: 
 /** A session from the demo link with these URL parameters. */
 const start = (device: string, params = "", headers: Record<string, string> = {}) =>
   send(device, "/session", {}, { "x-link-secret": "demo-secret", "x-url-params": params, ...headers });
-
-/** Logs a device's browser in, keeping the sessions it has. */
-async function logIn(device: string, email: string) {
-  const user = await ensureUser(db, email);
-  devices.get(device)!.cookies.set("annotinder_session", await createSession(db, user.id, CODER_LOGIN));
-}
 
 /** A new device, logged in as this address. */
 async function loggedIn(device: string, email: string) {
@@ -650,41 +643,5 @@ describe("deleting a coder", () => {
       ["panel-1", p1.session.coder],
     ]);
     expect(found.notFound).toEqual(["P9"]);
-  });
-
-  it("a crowd's coder goes with a session that is removed unused: its device moved to its login's session", async () => {
-    await ownedBy("owner@example.org", { crowdSignIn: true });
-    await panel();
-    const signIn = { "x-use-login": "1" };
-    // P1 signs in on their phone
-    const phone = (await (await start("phone", "pid=P1")).json()) as SessionResponse;
-    await logIn("phone", "p@example.org");
-    expect(((await (await start("phone", "pid=P1", signIn)).json()) as SessionResponse).login).toBe("p@example.org");
-    // On a laptop the same person starts as P2, then signs in: the laptop continues the phone's session
-    const laptop = (await (await start("laptop", "pid=P2")).json()) as SessionResponse;
-    expect(laptop.sessionId).not.toBe(phone.sessionId);
-    expect([...(await byName()).keys()]).toEqual(["P1", "P2"]);
-    await logIn("laptop", "p@example.org");
-    const moved = (await (await start("laptop", "pid=P2", signIn)).json()) as SessionResponse;
-    expect(moved.sessionId).toBe(phone.sessionId);
-    // P2's only session was unused and is gone, and so is P2
-    expect(await query(db, "SELECT coder FROM coder_sessions")).toEqual([{ coder: phone.session.coder }]);
-    expect([...(await byName()).keys()]).toEqual(["P1"]);
-  });
-
-  it("a crowd's coder stays when the session a device left had answers, or they have another session", async () => {
-    await ownedBy("owner@example.org", { crowdSignIn: true });
-    await panel();
-    const signIn = { "x-use-login": "1" };
-    await start("phone", "pid=P1");
-    await logIn("phone", "p@example.org");
-    await start("phone", "pid=P1", signIn);
-    // P2 has two sessions: the unused one a device leaves is removed, P2 stays for the other
-    await start("tablet", "pid=P2");
-    await start("laptop", "pid=P2", { "x-new-session": "1" });
-    await logIn("laptop", "p@example.org");
-    await start("laptop", "pid=P2", signIn);
-    expect(await query(db, "SELECT count(*)::int AS n FROM coder_sessions")).toEqual([{ n: 2 }]);
-    expect([...(await byName()).keys()]).toEqual(["P1", "P2"]);
   });
 });

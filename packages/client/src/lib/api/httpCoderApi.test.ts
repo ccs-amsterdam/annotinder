@@ -46,7 +46,7 @@ describe("the headers of a coder API request", () => {
     expect(requests[0].credentials).toBe("same-origin");
   });
 
-  it("the link's secret, and the choice to code with the account until a request succeeded", async () => {
+  it("the link's secret, and signing in with another account until a request succeeded", async () => {
     const requests = server();
     const coder = api({ linkSecret: "s3cret", useLogin: true });
     await coder.getSession();
@@ -98,17 +98,6 @@ describe("a failed coder API request", () => {
     expect(err.message).toBe("The design changed");
     expect(err.status).toBe(409);
     expect(err.code).toBe("design_changed");
-  });
-
-  it("says whether a coder who started elsewhere is offered to log in, where the server says so", async () => {
-    const elsewhere = (extra: object) => () =>
-      Response.json({ error: "Started elsewhere", code: "coder_has_session", ...extra }, { status: 409 });
-    server(elsewhere({ canLogIn: true }));
-    expect((await failure(api().getSession())).canLogIn).toBe(true);
-    server(elsewhere({ canLogIn: false }));
-    expect((await failure(api().getSession())).canLogIn).toBe(false);
-    server(elsewhere({}));
-    expect((await failure(api().getSession())).canLogIn).toBeUndefined();
   });
 
   it("has no code when the server gives none, or one that is no text", async () => {

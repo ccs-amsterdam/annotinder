@@ -8,6 +8,7 @@ import {
   PostCoderVariablesSchema,
   PostUnitVariablesSchema,
   RedeemTransferSchema,
+  type SignIn,
 } from "@annotinder/contracts";
 import type { Server } from "./context.js";
 import { deviceDetails } from "./shared/devices.js";
@@ -22,18 +23,17 @@ import {
   resolveRequestCoder,
   urlParamsOf,
   versionGuard,
-  type SignInOffer,
 } from "./runtime/requestCoder.js";
 import type { Coder, DeploymentRuntime } from "./runtime/runtime.js";
 import { idParam, parseJson } from "./shared/request.js";
 
 interface Env {
-  /** `deviceId`: the device's row (`session_devices`; null in previews). `signInOffer`: what the session says about signing in. */
+  /** `deviceId`: the device's row (`session_devices`; null in previews). `signIn`: how signing in stands in the session. */
   Variables: {
     runtime: DeploymentRuntime;
     coder: Coder;
     deviceId: number | null;
-    signInOffer: () => Promise<SignInOffer>;
+    signIn: SignIn;
   };
 }
 
@@ -100,11 +100,11 @@ export function coderApi(server: Server): Hono {
     requireClientHeader(c);
     const runtime = await loadRuntime(server, c, await proofOf(server, c));
     versionGuard(c, runtime);
-    const { coder, deviceId, signInOffer, newSession } = await resolveRequestCoder(server, c, runtime);
+    const { coder, deviceId, signIn, newSession } = await resolveRequestCoder(server, c, runtime);
     c.set("runtime", runtime);
     c.set("coder", coder);
     c.set("deviceId", deviceId);
-    c.set("signInOffer", signInOffer);
+    c.set("signIn", signIn);
     await next();
     // Answers, a new or ended session: the study's pages update (throttled, shared/studyEvents.ts)
     const changed = newSession || c.req.method !== "GET";
@@ -115,7 +115,7 @@ export function coderApi(server: Server): Hono {
   session.post("/transfer", async (c) => c.json(await c.get("runtime").createTransfer(c.get("coder"))));
 
   session.get("/session", async (c) =>
-    c.json({ ...(await c.get("runtime").session(c.get("coder"))), ...(await c.get("signInOffer")()) }),
+    c.json({ ...(await c.get("runtime").session(c.get("coder"))), signIn: c.get("signIn") }),
   );
 
   session.get("/loop/:loop/next", async (c) => {

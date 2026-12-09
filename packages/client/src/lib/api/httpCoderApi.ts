@@ -15,15 +15,13 @@ import {
 
 /**
  * A failed server request, with the server's machine-readable `code` if any
- * (contracts `CoderErrorCode`). `canLogIn`: with `coder_has_session`,
- * whether signing in here is offered.
+ * (contracts `CoderErrorCode`).
  */
 export class CoderApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
     readonly code?: string,
-    readonly canLogIn?: boolean,
   ) {
     super(message);
   }
@@ -32,10 +30,10 @@ export class CoderApiError extends Error {
 async function toError(res: Response, path: string): Promise<CoderApiError> {
   const text = await res.text();
   try {
-    const body = JSON.parse(text) as { error?: unknown; code?: unknown; canLogIn?: unknown };
+    const body = JSON.parse(text) as { error?: unknown; code?: unknown };
     const message = typeof body.error === "string" ? body.error : text;
     const code = typeof body.code === "string" ? body.code : undefined;
-    return new CoderApiError(message, res.status, code, typeof body.canLogIn === "boolean" ? body.canLogIn : undefined);
+    return new CoderApiError(message, res.status, code);
   } catch {
     return new CoderApiError(`Request to ${path} failed (${res.status}): ${text}`, res.status);
   }
@@ -95,9 +93,9 @@ export interface HttpCoderApiConfig {
    */
   newSession?: boolean;
   /**
-   * The coder chose to code with their account (sent as `x-use-login`
-   * until a request succeeded): without it the server leaves a login in the
-   * browser out of the session, unless the study requires sign-in.
+   * An expert coder signed in with another account (sent as `x-use-login`
+   * until a request succeeded): the device follows the login to its
+   * session. A crowd's session never reads the login.
    */
   useLogin?: boolean;
 }
@@ -115,7 +113,7 @@ function scopeHeaders(scope: { linkSecret?: string }): Record<string, string> {
 export class HttpCoderApi implements CoderApi {
   /** Still to be sent: cleared once a request succeeded, so only one new session is made. */
   private newSession: boolean;
-  /** Still to be sent, as `newSession`: the login matters for the request that finds or links the session. */
+  /** Still to be sent, as `newSession`: the login matters for the request that finds the session. */
   private useLogin: boolean;
   /** The deployment version of the loaded session, sent with every request (`design_changed` after a deploy). */
   private version: number | null = null;

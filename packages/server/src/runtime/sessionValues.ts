@@ -34,16 +34,11 @@ export interface SessionRules {
   coders: readonly string[];
 }
 
-/** A login as a new session reads it: its verified address, and the expert coder who signs in with it (`coderOfEmail`), if any. */
+/** An expert coder's login as a new session reads it: its verified address, and the expert coder with that address (`coderOfEmail`), if any. */
 export interface SessionLogin {
   email: string;
   coder?: string | null;
 }
-
-/** Expert coders who sign in: their units are those of the coder with their address. */
-export const emailCoders = (rules: SessionRules) => {
-  return runtimeInvite(rules.item).mode === "coders";
-};
 
 /** Whether a value fits a pattern (in full). */
 const fits = (value: string, pattern?: string) => !pattern || matchesUrlPattern(value, pattern);

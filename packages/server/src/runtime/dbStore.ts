@@ -120,26 +120,23 @@ export class DbStore implements Store {
 
   async resolveCoder(request: ResolveCoderRequest): Promise<ResolvedCoder> {
     // The common case, a device that has a session here: one query.
-    let known = request.newSession ? null : await knownCoder(this.db, this.studyId, request.coderKey);
-    const linkable = !!known && request.linkable && known.coder.email === null;
-    if (known && !linkable && !request.followLogin) return { coder: toCoder(known.coder), deviceId: known.deviceId };
+    const known = request.newSession ? null : await knownCoder(this.db, this.studyId, request.coderKey);
+    if (known && !request.followLogin) return { coder: toCoder(known.coder), deviceId: known.deviceId };
     // The login only where it matters (read before the transaction: it is another query).
     const login = (await request.login?.()) ?? null;
-    if (known && !login) return { coder: toCoder(known.coder), deviceId: known.deviceId };
-    // Following the login: a session of another address is left for the login's
-    if (known && login && request.followLogin && !linkable) {
-      if (known.coder.email?.toLowerCase() === login.email.toLowerCase())
-        return { coder: toCoder(known.coder), deviceId: known.deviceId };
-      known = null;
+    if (known) {
+      // Following the login: a session of another address is left for the login's
+      const same = login && known.coder.email?.toLowerCase() === login.email.toLowerCase();
+      if (!login || same) return { coder: toCoder(known.coder), deviceId: known.deviceId };
       request = { ...request, newSession: true };
     }
-    if (!known) await request.beforeNewSession?.();
+    await request.beforeNewSession?.();
     const { row: coder, deviceId } = await this.db.transaction(async (tx) => {
       // One at a time per device: of two first requests at once, the second finds the session the first made
       await advisoryLock(tx, `device:${request.coderKey}`);
-      const started = known || request.newSession ? null : await knownCoder(tx, this.studyId, request.coderKey);
+      const started = request.newSession ? null : await knownCoder(tx, this.studyId, request.coderKey);
       if (started) return { row: started.coder, deviceId: started.deviceId };
-      return findOrCreateCoder(tx, this.studyId, request, known, login);
+      return findOrCreateCoder(tx, this.studyId, request, login);
     });
     return { coder: toCoder(coder), deviceId };
   }

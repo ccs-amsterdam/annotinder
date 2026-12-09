@@ -45,51 +45,39 @@ Request headers:
 | `x-link-secret` | from the URL (`/code/<deployment>?link=<secret>`) | starts a session on first use. Without a link or with an unknown one: 404 `link_not_found` ([below](#requests-that-dont-belong-to-the-study)); revoked: 403 `link_revoked`; at its maximum: 403 `link_used_up`; retired: 403 `link_inactive`. Started sessions go on |
 | `x-url-params` | the page's other query parameters | the declared URL parameters (`urlParams`), a crowd's participant id parameter (`participantParam`) and `source`, stored as `$session` values (at most 256 characters; missing or invalid: 400 `url_param_missing` / `url_param_invalid`). The participant id is part of the device key, so a device keeps a session per participant id |
 | `x-new-session: 1` | first request only | start another session for a coder who already has one (after 409 `coder_has_session`). A coder has at most 5 sessions in a study (`MAX_SESSIONS_PER_CODER`, `runtime/startSession.ts`): asking for a sixth with this header gets 403 `coder_session_limit` (without it, 409 `coder_has_session` as before) |
-| `x-use-login: 1` | the coder chose to code with their account | the login cookie counts for this request ([below](#login)). Where expert coders sign in, the device moves to the login's session (after **Sign in with another account**). Ignored in a crowd's study whose owner's plan doesn't have crowd sign-in on |
+| `x-use-login: 1` | an expert coder's page that follows the login | the device moves to the login's session (after **Sign in with another account**, or a study opened from the coder home; [below](#login)). Ignored in a crowd's study |
 | `x-annotinder-version` | after `GET /session` | the loaded session's `version` (below) |
 
 ### Login
 
-The login cookie (`annotinder_session`) counts only where the deployed
-design requires sign-in (expert coders), or on a
-request with `x-use-login: 1` where a crowd's coders may choose to sign
-in: only where the study's owner's
-limits have `crowdSignIn` on (`docs/accounts.md` §3; off unless set).
-Otherwise the server leaves it out of the session: a browser that happens to
-be logged in (a researcher's, say) gets a session without an email, like any
-other. Where it counts, it is read only to link the session to its email
-once (on a request with this study's link, while the session has no email),
-or to find the email's session on a device without a session here
-(`coder-identity.md` §5). Never in previews. Where the invitation requires
-sign-in, a new session without a login gets 401 `auth_required` (401 means
-nothing else). Where expert coders sign in, the session's coder is the one
-whose email address the login has (`coder-identity.md` §2, §5); a login
-that isn't the address of a coder in the coder set gets 403
-`email_not_allowed`.
+Only expert coders sign in. The login cookie (`annotinder_session`) counts
+only where the deployed design requires sign-in (expert coders); in a
+crowd's study the server never reads it: a browser that happens to be
+logged in (a researcher's, say) gets a session without an email, like any
+other, and a login never finds a crowd's session. Where it counts, it is
+read only on a device without a session here, to find the coder's session
+or start it, and with `x-use-login: 1` (`coder-identity.md` §5). Never in
+previews. A new session without a login gets 401 `auth_required` (401
+means nothing else). The session's coder is the one whose email address
+the login has (`coder-identity.md` §2, §5); a login that isn't the address
+of a coder in the coder set gets 403 `email_not_allowed`.
 
 A crowd's session is of the coder with the link's participant id
 (`participantParam`, ignoring case), made the first time; without one, of a
-new coder. Either way the coder has a random id (`$session.coder`).
-
-A coder who already has a session on another device gets 409
-`coder_has_session` (`{ error, code, canLogIn }`): `canLogIn` says whether
-logging in is offered here, as in [getSession](#getsession) (the server has
-a login, and the study's coders may sign in).
-
-The client sends `x-use-login: 1` after the coder clicked **Log in** on the
-coding screen, and for a study opened from the coder home's list of the
-login's sessions on other devices. Both come to the study's page with
-`?login=1`, which the page reads once and takes out of the address
-(`pages/CodePage.tsx`); it sends the header until the page is closed or
-loaded again. By then the session has its email and the device its session,
-so the header isn't needed any more.
+new coder. Either way the coder has a random id (`$session.coder`). A
+crowd's coder who already has a session on another device gets 409
+`coder_has_session` (`{ error, code }`); with `x-new-session: 1` they
+start another session.
 
 Expert coders always sign in. The start screen shows "Signed in as X (N
 units)" with **Sign in with another account**, which returns with
-`?login=1`. The client then sends `x-use-login: 1` once, and a device that
-has a session of another address moves to the new login's session
-(`followLogin`, `runtime/requestCoder.ts`): on a shared device each coder
-codes their own units.
+`?login=1`; so does a study opened from the coder home's list of the
+login's sessions on other devices. The page reads it once and takes it out
+of the address (`pages/CodePage.tsx`), and sends `x-use-login: 1` until the
+page is closed or loaded again. A device that has a session of another
+address then moves to the new login's session (`followLogin`,
+`runtime/requestCoder.ts`): on a shared device each coder codes their own
+units.
 
 ### Requests that don't belong to the study
 
@@ -99,11 +87,11 @@ Before a study is loaded, a request must show that it belongs there
 - the secret of one of the study's links (`x-link-secret`);
 - a device cookie that has a session in the study;
 - a transfer token of the study ([redeemTransfer](#redeemtransfer));
-- a login whose email has a session in the study, or is now the address of
-  an expert coder who has one (the researchers changed the coder's address
-  since). This only loads the study (e.g. after the server restarted): the
-  session itself is found by the login as described above (sign-in
-  required, or `x-use-login: 1`).
+- a login with an expert coder's session in the study: the address the
+  session started with, or the coder's address now (the researchers changed
+  it since; `loginHasExpertSession`). This only loads the study (e.g. after
+  the server restarted): the session itself is found by the login as
+  described above. A login never shows a crowd's study.
 
 Anything else gets one answer, the same whether the study exists, is
 deployed or is suspended, and for a deployment id that isn't one. Status
@@ -157,14 +145,9 @@ checks); no Study entry, no researcher notes, and experiments only with
 their options (an invisible step: the client asks `assignCondition`). Creates
 the session on first use, with its `$session` values: the coder
 (`coder`: who the coder is, `coder-identity.md` §2), the URL parameters and `source`.
-`login`: the email of the login the session belongs to, or null.
-`signIn`: how signing in stands in the study: `required` (expert coders who
-sign in), `optional` (the server has a login and a crowd's coders may
-choose to sign in, by the owner's plan), or
-`none` (also in previews). `canLogIn`: optional, and this session can still
-be linked to a login: the request has the study's link and the session has
-no email (a device that joined by a transfer link has no link: `false`).
-The client offers **Log in** with `canLogIn`. `frozen`: the
+`login`: the address an expert coder's session signed in with; null for a
+crowd. `signIn`: how signing in stands in the study: `required` (expert
+coders) or `none` (a crowd, and previews). `frozen`: the
 coder-level answers that can't change any more, because the coder coded
 units in a loop that depends on them (contracts `loopDependencies`).
 
@@ -185,14 +168,15 @@ opened (`client/src/lib/session/studies.ts`) and asks each.
 ### listSessions (outside deployments)
 
 `GET /api/coder/sessions` → `CoderStudySchema[]` (contracts
-`coderAccountEndpoints`): a logged-in coder's studies, on any device: the
-sessions their login's email is linked to, then the studies where the
+`coderAccountEndpoints`): a logged-in expert coder's studies, on any
+device: the sessions they signed in to (`expertSessionsOf`; never a
+crowd's, which the coder home finds by device only), then the studies where the
 address is an expert coder's with units and no session yet (`started` and
 `lastActive` null, `link`: the secret of the study's link, to start there;
 `unopenedStudies`, `shared/coderStudies.ts`). 401 `auth_required` without a
 login. To continue one on a device that has no session in that study, the
 client opens the study's page with `?login=1` and so sends `x-use-login: 1`:
-the server adds the device to the email's session, without a link
+the server adds the device to the coder's session, without a link
 (`coder-identity.md` §5).
 
 ### getNextUnits

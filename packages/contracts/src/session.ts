@@ -89,8 +89,8 @@ export type Reopen = z.infer<typeof ReopenSchema>;
 export const EndSessionResponseSchema = z.object({ reopen: ReopenSchema });
 export type EndSessionResponse = z.infer<typeof EndSessionResponseSchema>;
 
-/** How signing in stands in a study (`SessionResponse.signIn`). */
-export const SignInSchema = z.enum(["required", "optional", "none"]);
+/** How signing in stands in a study (`SessionResponse.signIn`): `required` for expert coders, else `none`. */
+export const SignInSchema = z.enum(["required", "none"]);
 export type SignIn = z.infer<typeof SignInSchema>;
 
 /**
@@ -137,20 +137,11 @@ export const SessionResponseSchema = z.object({
   deletionRequest: DeletionRequestSchema.nullable().optional(),
   /** `$session` values: the URL parameters, `coder` and `source` when the session has them. */
   session: z.record(z.string(), z.string()).default({}),
-  /** The email of the login this session belongs to (docs/coder-identity.md §5); null without. Logged-in coders continue on any device by logging in there. */
+  /** The address the coder signed in with (expert coders, docs/coder-identity.md §5); null for a crowd. Signed-in coders continue on any device by signing in there. */
   login: z.string().nullable().optional(),
   /**
-   * This coder may sign in and hasn't: offer it, to continue on other
-   * devices. The server has a login, the request has the study's link, and
-   * the study's coders may sign in: expert coders always, a crowd where the
-   * study's owner's plan has it on (`Limits.crowdSignIn`).
-   */
-  canLogIn: z.boolean().optional(),
-  /**
-   * Signing in, in this study: `required` to start (expert coders who sign
-   * in); `optional`, the coder may (the server has a login, and the study's
-   * coders may sign in: `canLogIn` says whether this session still can);
-   * `none`, there is no signing in here (also in previews). Absent: none.
+   * Signing in, in this study: `required` to start (expert coders); `none`,
+   * there is no signing in here (a crowd, and previews). Absent: none.
    */
   signIn: SignInSchema.optional(),
   /** With `ended`: what its end screen shows. */
@@ -172,11 +163,7 @@ export type SessionResponse = z.infer<typeof SessionResponseSchema>;
  * client handles specially (docs/coder-identity.md).
  */
 export const CoderErrorCodeSchema = z.enum([
-  /**
-   * The coder id already has a session; retry with `x-new-session: 1` to
-   * start another. The response also says `canLogIn`: whether signing in
-   * here is offered (as `SessionResponse.canLogIn`).
-   */
+  /** The coder id already has a session; retry with `x-new-session: 1` to start another. */
   "coder_has_session",
   /** The coder id has as many sessions in the study as one coder can have (5): no new one, also with `x-new-session` (403). */
   "coder_session_limit",
@@ -246,9 +233,8 @@ export const RedeemTransferResponseSchema = z.object({});
 /**
  * A study the coder takes part in, for the coder home (`/code`):
  * this device's session in a deployment (`GET /d/<id>/summary`), or a
- * logged-in coder's studies on any device (`GET /coder/sessions`): their
- * sessions, and the studies they are an expert coder with units in but
- * haven't opened yet (`link`: its secret, to start there; `started` and
+ * logged-in expert coder's studies on any device (`GET /coder/sessions`):
+ * their sessions, and the studies they have units in but haven't opened yet (`link`: its secret, to start there; `started` and
  * `lastActive` null). `ended`: how it ended (null: still going); `units`:
  * units finished.
  */

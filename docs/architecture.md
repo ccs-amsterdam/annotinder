@@ -306,9 +306,8 @@ units), plus the test units: test units are everyone's, not selected by
 `coder_set` or `condition_set`. Without either: all units.
 
 Expert coders must sign in (contracts `loginRequired`); only there do
-researchers see the email. A crowd's coders can choose to sign in, to keep
-their session across devices, where the study's owner's plan has it on
-(`crowdSignIn`, `accounts.md` §3; `coder-identity.md` §5).
+researchers see the email. A crowd never signs in: a login in the browser
+has no effect on its study (`coder-identity.md` §5).
 
 ### 6.2 Unit loops
 
@@ -535,8 +534,7 @@ revoked link stays revoked through a redeploy until reopened. A link has no
 settings of its own: its `maxUses` is the deployed design's crowd limit. The researcher can only revoke,
 reopen or renew its secret.
 
-**Sign-in** is required for expert coders. Elsewhere
-it is the coder's choice, where the owner's plan lets a crowd sign in, and researchers don't see the email.
+**Sign-in** is required for expert coders; a crowd never signs in.
 Details: `coder-identity.md` §5.
 
 ## 8. Resuming, and design updates

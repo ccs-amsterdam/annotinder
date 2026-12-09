@@ -52,7 +52,7 @@ describe("researcher preview", () => {
     const previewed = (await (await call("/session")).json()) as SessionResponse;
     expect(label(previewed)).toBe("draft 1");
     // There is no signing in in a preview
-    expect(previewed).toMatchObject({ signIn: "none", canLogIn: false });
+    expect(previewed).toMatchObject({ signIn: "none" });
     // the real deployment is untouched
     expect(label(await coder("real").session())).not.toBe("draft 1");
 

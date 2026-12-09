@@ -7,8 +7,7 @@ import { linkInfo } from "../shared/links.js";
 import { DeploymentRuntime, DEFAULT_RUNTIME_OPTIONS, type RuntimeOptions } from "./runtime.js";
 import { nothingHere, sha256 } from "./session.js";
 import { DbStore } from "./dbStore.js";
-import { sessionOfEmail } from "./startSession.js";
-import { expertOfEmailHasSession } from "../shared/studyCoders.js";
+import { loginHasExpertSession } from "../shared/studyCoders.js";
 import type { Store } from "./store.js";
 import { PreviewStore, previewToken, verifyPreviewToken } from "./preview.js";
 
@@ -22,16 +21,15 @@ export const isPreviewId = (deploymentId: string) => deploymentId.endsWith(".pre
  * What a coder request shows to belong to a deployment (`Deployments.admit`):
  * a link's secret (or a preview token), the keys its device may have a
  * session under (session.ts `possibleCoderKeys`), a transfer token, or a
- * login (a coder opening their study on a new device, without the link).
+ * login (an expert coder opening their study on a new device, without the link).
  */
 export interface Proof {
   linkSecret?: string;
   deviceKeys?: string[];
   transferToken?: string;
   /**
-   * The request's login, read only when nothing else shows it belongs: its
-   * email has a session in the study, or is now the address of an expert
-   * coder who has one (the researchers changed it since the session started).
+   * The request's login, read only when nothing else shows it belongs: an
+   * expert coder's address with a session in the study (`loginHasExpertSession`).
    */
   login?: () => Promise<{ email: string } | null>;
 }
@@ -107,9 +105,7 @@ export class Deployments {
     }
     const login = await proof.login?.();
     if (!login) return false;
-    // The address a session signed in with, or the one an expert coder with a session has now
-    if ((await sessionOfEmail(this.db, studyId, login.email)) !== undefined) return true;
-    return expertOfEmailHasSession(this.db, studyId, login.email);
+    return loginHasExpertSession(this.db, studyId, login.email);
   }
 
   private async studyId(publicId: string): Promise<number | null> {

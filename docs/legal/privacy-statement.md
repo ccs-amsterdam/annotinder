@@ -65,7 +65,7 @@ You don't need an account. Per study, the server stores:
 | A participant id | If the researcher's link carries one (for example the id a panel company gave you) |
 | Other link details | Only the ones the study is set up to keep (for example a condition, or a panel's session id) |
 | Your email address, entered by the researcher | In a study with named coders (people the researcher asked to code), the researcher can enter your name and email address, so that you can log in for the study. It is then stored before you ever log in; when you first log in with it where the study requires that, we note when (so the researcher knows the address is right). The researcher can change or remove it, and it is deleted when the researcher deletes you from the study. The researcher should have told you so `[SEE REVIEWER NOTE 9]` |
-| Your email address, from logging in | Only if you log in for the study. Some studies require that; in others it is your own choice (to continue on another device). Being logged in on this server for something else doesn't count: your address is stored with a study only when the study requires login or you chose "Log in" there. The researcher sees it in the results only where the study requires login `[SEE REVIEWER NOTE 8]` |
+| Your email address, from logging in | Only in a study with named coders, which requires you to log in; the researcher sees it in the results. In other studies you don't log in: being logged in on this server (for something else) doesn't count, and your address is not stored with the study `[SEE REVIEWER NOTE 8]` |
 | A request to delete | If you quit and ask for your answers to be deleted (§8) |
 
 If you log in, you also get an account like a researcher's (below), without
@@ -311,9 +311,8 @@ email.
    with an item in the release plan; all three are built now, so check the
    text above against them once more. (a) Built (D15, B2-04; `972692e`,
    `d6d0eb9`): an email address is linked to a coder session only where the
-   study requires sign-in or the coder chose "Log in" on the coding screen
-   (or opened the study from their own list of studies on another device);
-   a browser that is merely logged in gets a session without an email
+   study requires sign-in (named coders); a crowd never signs in, and a
+   browser that is merely logged in gets a session without an email
    (`docs/coder-identity.md` §5). §4 above says so. (b) Built (0.10.0): a
    coder is known by a random id that says nothing about them; their name,
    email address and participant id are kept apart, shown only to who has
@@ -323,9 +322,10 @@ email.
    id, or only its hash (`shared/coderDeletion.ts`); never a name or an
    email address. The export of a whole study (for the study's admins)
    holds the coders as they are: names, the email addresses researchers
-   gave expert coders, participant ids and pseudonyms. Only the address a
-   coder signed in with for themselves (`coder_sessions.email`) is left out
-   unless the deployed design requires sign-in (`shared/studyExport.ts`).
+   gave expert coders, participant ids and pseudonyms. The address a
+   session signed in with (`coder_sessions.email`) goes along only where the
+   deployed design requires sign-in: a crowd never signs in
+   (`shared/studyExport.ts`).
    (c) Built (`docs/plans/go-live.md`, P-15):
    the results download is kept as a file on the server until the next
    download of that study is made, and is removed when a coder's data or

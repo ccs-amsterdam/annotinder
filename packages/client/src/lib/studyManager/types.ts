@@ -102,15 +102,9 @@ export interface StudyManagerSnapshot {
   quit: boolean;
   /** The coder asked for their answers to be deleted (`quit(true)`, also after the session ended). */
   deletionRequested: boolean;
-  /** The email the coder is logged in with (their session is found by it on any device); null without. */
+  /** The address an expert coder signed in with (their session is found by it on any device); null for a crowd. */
   login: string | null;
-  /**
-   * The coder is offered to log in (the server has a login, and their
-   * study's coders may sign in), and they haven't. With phase `error` and
-   * `coder_has_session`: to continue the session they started elsewhere.
-   */
-  canLogIn: boolean;
-  /** How signing in stands in the study (contracts `SessionResponse.signIn`): required, optional, or none. */
+  /** How signing in stands in the study (contracts `SessionResponse.signIn`): required (expert coders) or none. */
   signIn: SignIn;
   /** With phase `finished`: whether the coder can go back (`reopen()`); `until` null: always. */
   reopen: Reopen;

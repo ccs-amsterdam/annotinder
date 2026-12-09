@@ -3,28 +3,16 @@ import { renderSVG } from "uqr";
 import { Check, Copy, Loader2, MonitorSmartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import type { SignIn } from "@annotinder/contracts";
 import type { CoderApi } from "../../api/httpCoderApi";
 import { useMenuKeys } from "../../keyboard/hooks";
-import { SignInNotes } from "./SignInNotes";
 
-/**
- * "Continue on another device": a one-time link + QR code for this session.
- * A coder whose session has a login can also sign in on the other device,
- * and one who may sign in and hasn't is offered to (`SignInNotes`).
- */
+/** "Continue on another device": a one-time link + QR code for this session. */
 export function TransferMenu({
   coderApi,
   transferUrl,
-  login,
-  canLogIn,
-  signIn,
 }: {
   coderApi: CoderApi;
   transferUrl: (token: string) => string;
-  login: string | null;
-  canLogIn: boolean;
-  signIn: SignIn;
 }) {
   const [link, setLink] = useState<{ url: string; expiresAt: Date } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -95,7 +83,6 @@ export function TransferMenu({
             </p>
           </>
         )}
-        <SignInNotes login={login} canLogIn={canLogIn} signIn={signIn} />
       </PopoverContent>
     </Popover>
   );

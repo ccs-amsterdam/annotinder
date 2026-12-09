@@ -22,7 +22,6 @@ import {
   redeploy,
   listOf,
   crowd,
-  ownedBy,
   codersInvite,
   addCoders,
   createSet,
@@ -120,9 +119,6 @@ describe("coder login", () => {
     const res = await send(device, "/session", {}, { ...(secret ? { "x-link-secret": secret } : {}), ...headers });
     return { status: res.status, body: (await res.json()) as SessionResponse & { code?: string } };
   };
-  /** The coder chose to sign in. */
-  const SIGN_IN = { "x-use-login": "1" };
-
   /** Expert coders who sign in: anna, with the address a@example.org and a unit. */
   async function expertsSignIn() {
     await addCoders([{ name: "anna", email: "a@example.org" }]);
@@ -137,7 +133,7 @@ describe("coder login", () => {
 
     await loggedIn("phone", "a@example.org");
     const phone = await session("phone", secret);
-    expect(phone).toMatchObject({ status: 200, body: { login: "a@example.org", canLogIn: false } });
+    expect(phone).toMatchObject({ status: 200, body: { login: "a@example.org" } });
     expect(devices.get("phone")!.cookies.has("annotinder_device")).toBe(true);
     // After that the device cookie alone is the session: logging out doesn't matter
     devices.get("phone")!.cookies.delete("annotinder_session");
@@ -163,57 +159,6 @@ describe("coder login", () => {
     expect(coders.find((c) => c.id === phone.body.sessionId)?.email).toBe("a@example.org");
   });
 
-  it("a crowd's coders may sign in where the study's owner's plan allows: links the email to the session started on the device, not shown to researchers", async () => {
-    await ownedBy("owner@example.org", { crowdSignIn: true });
-    const secret = "demo-secret";
-    const before = await session("tablet", secret);
-    expect(before.body.login).toBeNull();
-    const user = await ensureUser(db, "c@example.org");
-    devices.get("tablet")!.cookies.set("annotinder_session", await createSession(db, user.id, CODER_LOGIN));
-    const after = await session("tablet", secret, SIGN_IN);
-    expect(after.body).toMatchObject({ sessionId: before.body.sessionId, login: "c@example.org" });
-    await loggedIn("desktop", "c@example.org");
-    expect((await session("desktop", secret, SIGN_IN)).body.sessionId).toBe(before.body.sessionId);
-    // From the coder home on a new device, without the link, also when the study isn't in memory
-    useServer(restart());
-    await loggedIn("laptop", "c@example.org");
-    expect((await session("laptop", null, SIGN_IN)).body.sessionId).toBe(before.body.sessionId);
-
-    // One session per email in a study: a device that started its own, then logs in, continues the email's session
-    const own = await session("phone", secret);
-    expect(own.body.sessionId).not.toBe(before.body.sessionId);
-    const phoneUser = await ensureUser(db, "c@example.org");
-    devices.get("phone")!.cookies.set("annotinder_session", await createSession(db, phoneUser.id, CODER_LOGIN));
-    expect((await session("phone", secret, SIGN_IN)).body.sessionId).toBe(before.body.sessionId);
-    // The session the phone started is gone (nobody can get back to it), and the link has its place back
-    expect(await query(db, "SELECT id FROM coder_sessions WHERE id = $1", [own.body.sessionId])).toEqual([]);
-    expect(await query(db, "SELECT uses FROM links WHERE secret = $1", [secret])).toEqual([{ uses: 1 }]);
-
-    // The researcher sees no email where the invitation doesn't require sign-in
-    const coders = (await listOf("sessions")) as CoderProgress[];
-    expect(coders.find((c) => c.id === before.body.sessionId)).toMatchObject({ id: before.body.sessionId });
-    expect(coders.find((c) => c.id === before.body.sessionId)!.email).toBeUndefined();
-  });
-
-  it("keeps a session with answers when its device logs in and moves to the email's session", async () => {
-    await ownedBy("owner@example.org", { crowdSignIn: true });
-    const secret = "demo-secret";
-    const first = await session("laptop", secret);
-    const user = await ensureUser(db, "d@example.org");
-    const logIn = async (device: string) =>
-      devices.get(device)!.cookies.set(SESSION_COOKIE, await createSession(db, user.id, CODER_LOGIN));
-    await logIn("laptop");
-    await session("laptop", secret, SIGN_IN);
-
-    const phone = coder("phone", secret);
-    const own = await phone.session();
-    expect((await phone.submit((await phone.next())!.id, demo("positive"))).status).toBe(200);
-    await logIn("phone");
-    expect((await session("phone", secret, SIGN_IN)).body.sessionId).toBe(first.body.sessionId);
-    expect(await query(db, "SELECT id FROM coder_sessions WHERE id = $1", [own.sessionId])).toHaveLength(1);
-    expect(await query(db, "SELECT uses FROM links WHERE secret = $1", [secret])).toEqual([{ uses: 2 }]);
-  });
-
   it("reads a coder's login as a researcher's: changes are activity, reading isn't, and it ends without", async () => {
     const user = await ensureUser(db, "e@example.org");
     const cookie = await createSession(db, user.id, CODER_LOGIN);
@@ -233,7 +178,7 @@ describe("coder login", () => {
   });
 });
 
-describe("a login in the browser that the coder didn't choose to use", () => {
+describe("a login in the browser, on a crowd's link", () => {
   /** A browser logged in as a researcher. */
   async function researcherBrowser(device: string) {
     const user = await ensureUser(db, "researcher@example.org");
@@ -245,7 +190,7 @@ describe("a login in the browser that the coder didn't choose to use", () => {
   const emails = async () =>
     (await query<{ email: string | null }>(db, "SELECT email FROM coder_sessions ORDER BY id")).map((s) => s.email);
 
-  it("isn't stored on a session of a link that doesn't require sign-in", async () => {
+  it("isn't stored on the session", async () => {
     await researcherBrowser("office");
     const opened = coder("office");
     const first = await opened.session();
@@ -454,11 +399,16 @@ describe("the coder home", () => {
     expect(await (await send("elsewhere", "/summary")).json()).toMatchObject({ units: 0 });
   });
 
-  it("lists a logged-in coder's sessions, by their login's email, on any device", async () => {
-    const c = coder("laptop");
-    await c.session();
+  it("lists a logged-in expert coder's sessions, by their login's email, on any device", async () => {
+    await addCoders([{ name: "anna", email: "coder@uni.nl" }]);
+    await createSet("anna", ["unit-1"], "coder_set");
+    await redeploy({}, [codersInvite()]);
     const user = await ensureUser(db, "coder@uni.nl");
-    await query(db, "UPDATE coder_sessions SET email = 'coder@uni.nl' WHERE id = (SELECT max(id) FROM coder_sessions)");
+    devices.set("laptop", {
+      cookies: new Map([[SESSION_COOKIE, await createSession(db, user.id, CODER_LOGIN)]]),
+      linkSecret: null,
+    });
+    expect((await coder("laptop").call("/session")).status).toBe(200);
     const sessions = (cookie?: string) =>
       server.request("/api/coder/sessions", {
         headers: { "x-annotinder": "1", ...(cookie ? { cookie: `${SESSION_COOKIE}=${cookie}` } : {}) },

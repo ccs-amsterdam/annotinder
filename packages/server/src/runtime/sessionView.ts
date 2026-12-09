@@ -1,4 +1,4 @@
-import { ALL_UNITS_SET, type SessionResponse } from "@annotinder/contracts";
+import { ALL_UNITS_SET, loginRequired, sessionItem, type SessionResponse } from "@annotinder/contracts";
 import type { Coder } from "./types.js";
 import { plainValues, type Deployed } from "./deployed.js";
 import { expectedUnits, routeOf, routeUnits } from "./shares.js";
@@ -8,6 +8,8 @@ import { closed, endValues, reopen } from "./sessionEnd.js";
 
 /** The session for the client. */
 export async function sessionResponse(d: Deployed, coder: Coder): Promise<SessionResponse> {
+  // Only expert coders sign in: a crowd's session has no address
+  const login = loginRequired(sessionItem(d.spec.design.items)) ? coder.email : null;
   const newUnits = await noticeNewUnits(d, coder);
   const values = await d.store.coderValues(coder.sessionId);
   const [endScreen, codings] = await Promise.all([
@@ -41,8 +43,8 @@ export async function sessionResponse(d: Deployed, coder: Coder): Promise<Sessio
     reopen: reopen(d, coder),
     deletionRequest: coder.deletionRequest,
     // Who the coder is, for their own session: read from the coder, not stored with the session
-    session: { ...coder.session, ...(await d.store.sessionIdentity(coder)) },
-    login: coder.email,
+    session: { ...coder.session, ...(await d.store.sessionIdentity({ ...coder, email: login })) },
+    login,
     newUnits,
   };
 }

@@ -8,8 +8,8 @@ import { codeLinkUrl, withLoginChoice } from "./coderSession";
 // §4: it can't list them), so the browser remembers which studies it opened,
 // and asks each for its session's summary. Only the deployment and the URL
 // parameters (e.g. a coder id: it is part of the session's key), never
-// a link's secret: the device's cookie continues the session. With a login,
-// the server adds the account's studies (a study not opened yet with its link).
+// a link's secret: the device's cookie continues the session. With an expert
+// coder's login, the server adds their studies (a study not opened yet with its link).
 
 const STORAGE_KEY = "annotinder:studies";
 const MAX_STUDIES = 50;

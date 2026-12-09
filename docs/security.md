@@ -524,15 +524,15 @@ coders' answers; who can get them, and when they are removed:
   Everyone with a role in the study sees them (the Coders page); changing
   them needs WRITE. They are in a results download only when the researcher
   chooses, in study exports (the researchers' own data), and never in the
-  deletion log. The address a coder signed in with for themselves
-  (`coder_sessions.email`) is only shown and exported where the deployed
-  design requires sign-in, and goes into a results download (`sessions.csv`;
+  deletion log. The address an expert coder's session signed in with
+  (`coder_sessions.email`; a crowd's session has none) is only shown and
+  exported where the deployed design requires sign-in, and goes into a results download (`sessions.csv`;
   the raw export's `sessions.jsonl`) only as coders' details do: when the
   researcher chooses to include email addresses.
-- **Logging in** on a link links the login's email to the session, but
-  only where the study requires sign-in or the coder chose it
-  (`x-use-login`, `coder-identity.md` §5): a login that is just there in the
-  browser never ends up on a session.
+- **Logging in** on a link starts the session with the login's email only
+  where the study requires sign-in (expert coders, `coder-identity.md` §5).
+  A crowd's requests never read the login: a login that is just there in the
+  browser never ends up on a crowd's session, and never finds one.
 - **Requests that show nothing of a study** (no link, device, transfer token
   or login of it) get one 404, the same whether the study exists, is
   deployed or is suspended, and the study isn't loaded for them

@@ -73,7 +73,7 @@ export interface Coder {
   session: Record<string, string>;
   /** The link the coder joined with. */
   linkId: number | null;
-  /** The email the session is linked to (the coder logged in once, docs/coder-identity.md §5); null without. */
+  /** The address the coder signed in with (expert coders, docs/coder-identity.md §5); null for a crowd. */
   email: string | null;
   /** How many units the coder had in the loops they reached when they last loaded the session (null: not yet). */
   knownUnits: number | null;
@@ -99,23 +99,17 @@ export interface ResolveCoderRequest {
    */
   newSession?: boolean;
   /**
-   * Reads the verified email of the device's login, if any. Used only where
-   * the design requires sign-in or the coder asked for it (`useLogin`): a
-   * login in the browser alone (a researcher's, say) never ends up on a
-   * session. And asked only when it matters, so coding needs no login
-   * lookups: to link a session to its email, once (`linkable`); and on a
-   * device without a session here, to find the email's session in this
-   * study (docs/coder-identity.md §5).
+   * Reads the verified email of the device's login, if any: only where
+   * coders sign in (expert coders, docs/coder-identity.md §5), so a login in
+   * the browser alone (a researcher's, say) never ends up on a crowd's
+   * session. Asked only when it matters, so coding needs no login lookups:
+   * on a device without a session here, to find the coder's session in this
+   * study or start it; and to follow the login (`followLogin`).
    */
   login?: () => Promise<{ email: string } | null>;
-  /** The coder chose to sign in (`x-use-login`): their session is their account's. */
-  useLogin?: boolean;
-  /** The request has a link of this study: a session without an email gets linked to the login. */
-  linkable?: boolean;
   /**
-   * The login decides the session (expert coders who chose to sign in,
-   * e.g. with another account): a device whose session has another
-   * address moves to the login's session.
+   * The login decides the session ("Sign in with another account"): a
+   * device whose session has another address moves to the login's session.
    */
   followLogin?: boolean;
   /**

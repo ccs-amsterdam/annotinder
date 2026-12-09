@@ -131,26 +131,21 @@ widely; coders who started keep working.
 
 ## Login
 
-Coders sign in with the server's login. Who **must**, who **may**, and
-whether you see their address:
+Expert coders sign in with the server's login; a crowd never does:
 
 - **Expert coders** must. Their address must be the email address of a
   coder with units (others see _"This email address has no access to this
   study"_). You enter the addresses on **Coders**; deploying is refused
   while a coder with units has none. They continue on another device by
   signing in there, not with a transfer link;
-- **A crowd's coders** never have to sign in. Whether they may is not a
-  setting of your study but of your **plan** on this server, and off
-  unless the server's admins turned it on: ask them. Where it is off,
-  crowd coders aren't offered **Log in**, and continue on another device
+- **A crowd's coders** never sign in. They continue on another device
   with the QR code or link under **Continue on another device**.
 
 Where sign-in is required, the address a coder signed in with is stored
 (`email` in the results) and you can delete a coder's data by email.
 
 Being logged in on the server is not the same as signing in to your
-study. Where signing in is the coder's choice, their account is used only
-after they chose **Log in** in your study. Someone who opens your link while
-logged in for something else (another study, or you testing your own
-link as a researcher) codes without an account: no address is stored, and
-a second link in the same browser starts its own session.
+study. Someone who opens a crowd's link while logged in (for another study,
+or you testing your own link as a researcher) codes without an account: no
+address is stored, and a second link in the same browser starts its own
+session.

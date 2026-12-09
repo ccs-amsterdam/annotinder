@@ -1,12 +1,12 @@
 import type { DeviceDetails } from "../shared/devices.js";
 import { linkMaxCoders } from "@annotinder/contracts";
-import { and, eq, gt, lt, sql } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 import { type Db } from "../db/index.js";
-import { annotationValues, sessionDevices, coderSessions, links } from "../db/schema/index.js";
+import { sessionDevices, coderSessions, links } from "../db/schema/index.js";
 import { type CoderRow } from "../shared/coders.js";
 import { HttpError } from "../shared/http.js";
-import { emailCoders, sessionValues, type SessionCoder, type SessionLogin } from "./sessionValues.js";
-import { coderOfEmail, confirmCoderEmail, crowdCoder, forgetCrowdCoders } from "../shared/studyCoders.js";
+import { sessionValues, type SessionCoder } from "./sessionValues.js";
+import { coderOfEmail, confirmCoderEmail, crowdCoder } from "../shared/studyCoders.js";
 import { nothingHere } from "./session.js";
 import { checkNewCoder } from "../shared/limits.js";
 import type { ResolveCoderRequest } from "./types.js";
@@ -56,35 +56,23 @@ export async function addDevice(
   return added!.id;
 }
 
-/** The latest session in this study linked to an email (one per email: docs/coder-identity.md §5). */
-export async function sessionOfEmail(db: Db, studyId: number, email: string): Promise<CoderRow | undefined> {
-  const [found] = await db
-    .select()
-    .from(coderSessions)
-    .where(and(eq(coderSessions.studyId, studyId), sql`lower(${coderSessions.email}) = lower(${email})`))
-    .orderBy(sql`${coderSessions.id} DESC`)
-    .limit(1);
-  return found;
-}
-
 type Started = { row: CoderRow; deviceId: number };
 
 /**
- * A device's session to link to a login (`known`, without an email yet), or
- * a new device's: found by the login, or created from the link.
+ * A new device's session: an expert coder's, found by their login (one
+ * session each, also when a new one is asked for), or one created from the link.
  */
 export async function findOrCreateCoder(
   db: Db,
   studyId: number,
   request: ResolveCoderRequest,
-  known: KnownCoder | null,
   login: { email: string } | null,
 ): Promise<Started> {
   const { coderKey, device } = request;
-  if (known && login) return linkLogin(db, studyId, request, known, login);
-  const signedIn = login ? await sessionLogin(db, studyId, request, login) : null;
+  // A login is an expert coder's: the coder with its address (which the login confirms)
+  const signedIn = login && { email: login.email, coder: await coderOfEmail(db, studyId, login.email) };
   if (signedIn?.coder) await confirmCoderEmail(db, studyId, signedIn.coder, signedIn.email);
-  const mine = signedIn ? await sessionOfLogin(db, studyId, request, signedIn) : undefined;
+  const mine = signedIn?.coder ? await sessionOfCoder(db, studyId, signedIn.coder) : undefined;
   if (mine) return { row: mine, deviceId: await addDevice(db, studyId, mine.id, coderKey, device) };
   const link = await openLink(db, studyId, request);
   // A participant id is a label, never a credential: a new device for a
@@ -99,24 +87,10 @@ export async function findOrCreateCoder(
   if (!coderHasSession) await countLinkUse(db, link.id, request);
   const [created] = await db
     .insert(coderSessions)
-    .values({ studyId, email: login?.email.toLowerCase() ?? null, coder, linkId: link.id, session })
+    .values({ studyId, email: signedIn?.email.toLowerCase() ?? null, coder, linkId: link.id, session })
     .returning();
   // A new session on a device that had one (`newSession`): the device moves to the new one.
   return { row: created!, deviceId: await addDevice(db, studyId, created!.id, coderKey, device) };
-}
-
-/**
- * A login for a new session: where expert coders sign in, with the coder
- * whose email address it has (which the login confirms: `confirmCoderEmail`).
- */
-async function sessionLogin(
-  db: Db,
-  studyId: number,
-  request: ResolveCoderRequest,
-  login: { email: string },
-): Promise<SessionLogin> {
-  const signIn = request.sessionRules && emailCoders(request.sessionRules);
-  return { email: login.email, coder: signIn ? await coderOfEmail(db, studyId, login.email) : null };
 }
 
 /**
@@ -144,78 +118,6 @@ async function sessionOfCoder(db: Db, studyId: number, coder: string): Promise<C
     .orderBy(sql`${coderSessions.id} DESC`)
     .limit(1);
   return found;
-}
-
-/**
- * A login links its email to the device's session, once. If the email already
- * has a session in this study, this device continues that one instead.
- */
-async function linkLogin(
-  db: Db,
-  studyId: number,
-  request: ResolveCoderRequest,
-  known: KnownCoder,
-  login: { email: string },
-): Promise<Started> {
-  const other = await sessionOfEmail(db, studyId, login.email);
-  if (other) {
-    const deviceId = await addDevice(db, studyId, other.id, request.coderKey, request.device);
-    await removeIfUnused(db, studyId, known.coder);
-    return { row: other, deviceId };
-  }
-  const [linked] = await db
-    .update(coderSessions)
-    .set({ email: login.email.toLowerCase() })
-    .where(eq(coderSessions.id, known.coder.id))
-    .returning();
-  return { row: linked!, deviceId: known.deviceId };
-}
-
-/**
- * Removes a session its device just left for its email's session, if nobody
- * can get back to it (no device, no email) and the coder answered nothing in
- * it: the session a second device starts before the coder logs in. A session
- * with answers stays, for the researcher. A crowd's coder whose only session
- * it was goes with it.
- */
-async function removeIfUnused(db: Db, studyId: number, left: CoderRow): Promise<void> {
-  const a = annotationValues;
-  const devices = await db.$count(sessionDevices, eq(sessionDevices.sessionId, left.id));
-  const answers = await db.$count(a, and(eq(a.studyId, studyId), eq(a.sessionId, left.id), eq(a.assigned, false)));
-  if (devices > 0 || answers > 0 || left.ended !== null) return;
-  await db.delete(coderSessions).where(eq(coderSessions.id, left.id));
-  await returnLinkUse(db, studyId, left);
-  await forgetCrowdCoders(db, studyId, [left.coder]);
-}
-
-/** Gives a removed session's place on its link back, unless it didn't take one (a known coder's further session). */
-async function returnLinkUse(db: Db, studyId: number, removed: CoderRow): Promise<void> {
-  const { linkId, coder } = removed;
-  const others = and(eq(coderSessions.studyId, studyId), eq(coderSessions.coder, coder));
-  const knownCoder = (await db.$count(coderSessions, others)) > 0;
-  if (linkId === null || knownCoder) return;
-  await db
-    .update(links)
-    .set({ uses: sql`${links.uses} - 1` })
-    .where(and(eq(links.id, linkId), gt(links.uses, 0)));
-}
-
-/**
- * The session a login has in this study, for a new device of it. Expert
- * coders who sign in have one session each, their coder's: found by the
- * coder whose email address the login has now (the session keeps the address
- * it was started with), also when a new session is asked for. Anyone else:
- * the session linked to the login's address, unless a new one is asked for.
- */
-async function sessionOfLogin(
-  db: Db,
-  studyId: number,
-  request: ResolveCoderRequest,
-  login: SessionLogin,
-): Promise<CoderRow | undefined> {
-  if (login.coder) return sessionOfCoder(db, studyId, login.coder);
-  const oneEach = request.sessionRules && emailCoders(request.sessionRules);
-  return !request.newSession && !oneEach ? sessionOfEmail(db, studyId, login.email) : undefined;
 }
 
 /**
