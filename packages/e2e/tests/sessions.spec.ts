@@ -36,7 +36,7 @@ test("a coder quits and asks for their answers to be deleted; the researcher see
   ).toHaveLength(1);
 });
 
-test("a crowd coder continues on another device with the transfer link", async ({ page, request, browser }) => {
+test("a crowd coder continues on another device with the continue link", async ({ page, request, browser }) => {
   const { study, link } = await crowdSwipe(request);
   const examples = (await coders(request, study.id)).map((c) => c.id);
   await page.goto(link);
@@ -44,15 +44,18 @@ test("a crowd coder continues on another device with the transfer link", async (
   await page.keyboard.press("ArrowRight");
   await question(page, SWIPE_QUESTION);
   await page.getByRole("button", { name: "Continue on another device" }).click();
-  const transferLink = await page.locator("input[readonly]").inputValue();
-  expect(transferLink).toContain("transfer=");
-  expect(transferLink).not.toContain("link=");
+  const continueLink = await page.getByLabel("Continue link").inputValue();
+  expect(continueLink).toContain("continue=");
+  expect(continueLink).not.toContain("link=");
 
   const phone = await (await browser.newContext()).newPage();
-  await phone.goto(transferLink);
+  await phone.goto(continueLink);
   await question(phone, SWIPE_QUESTION);
+  await expect(phone).not.toHaveURL(/continue=/);
   await phone.keyboard.press("ArrowRight");
   await question(phone, SWIPE_QUESTION);
+  await phone.getByRole("button", { name: "Continue on another device" }).click();
+  await expect(phone.getByText("This study is open on 2 devices")).toBeVisible();
   await expect
     .poll(async () => (await coders(request, study.id)).filter((c) => !examples.includes(c.id)).length)
     .toBe(1);

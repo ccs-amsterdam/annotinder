@@ -5,7 +5,7 @@ import { SessionNotice } from "./SessionNotice";
 /**
  * A crowd's coder (by the participant id of the link) who already has a
  * session on another device or browser (docs/coder-identity.md §4).
- * Normally the coder continues there, or here with a transfer link; a new
+ * Normally the coder continues there, or here with the continue link; a new
  * session is only for a coder who can't get back to the earlier one (a lost
  * device, cleared browser data), after confirming that.
  */

@@ -33,7 +33,6 @@ interface QuestionScreenProps {
   unitSlide: ReturnType<typeof useUnitSlide>;
   /** Flash "Correct" now (`usePracticeFlash`). */
   correctFlash: boolean;
-  transferUrl: (token: string) => string;
   preview?: boolean;
 }
 
@@ -52,7 +51,6 @@ export function QuestionScreen({
   navDirection,
   unitSlide,
   correctFlash,
-  transferUrl,
   preview,
 }: QuestionScreenProps) {
   const slideClass = navDirection === "next" ? "animate-slide-in-right" : "animate-slide-in-left";
@@ -70,7 +68,6 @@ export function QuestionScreen({
           snapshot={snapshot}
           manager={manager}
           coderApi={coderApi}
-          transferUrl={transferUrl}
           preview={preview}
           onBack={moves.back}
           onForward={moves.forward}

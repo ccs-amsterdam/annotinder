@@ -17,7 +17,7 @@ How the web client (`packages/client`) works and why. Server side:
 | `/research/connect?request=<id>`   | The consent page for an OAuth client (`pages/ConnectPage.tsx`, §7)                                                                                   |
 | `/about`                           | About this server: who runs it, where it is hosted, contact, privacy statement, terms and version, as its operator set them (`pages/AboutPage.tsx`, `GET /api/info`); linked under the start page and the coder home |
 | `/code`                            | The coder home: studies on this device, and a logged-in coder's sessions on other devices (`pages/CodeHomePage.tsx`); those open with `?login=1` (`session/studies.ts`, `continueUrl`). An expert coder's studies they haven't opened show "Not started yet" with **Start**, which opens the study's link |
-| `/code/<deployment>?link=<secret>` | Coding (`pages/CodePage.tsx`; `<deployment>` is the study's public id), plus the link's URL parameters; `?transfer=<token>` continues on another device; without either, this device's session. `?login=1`: the coder chose to code with their account; read once, then taken out of the URL, like `transfer` (`useLoginChoice`; the API then sends `x-use-login: 1`, `coder-identity.md` §5) |
+| `/code/<deployment>?link=<secret>` | Coding (`pages/CodePage.tsx`; `<deployment>` is the study's public id), plus the link's URL parameters; `?continue=<token>` (a continue link) adds this device to the session first; without either, this device's session. `?login=1`: the coder chose to code with their account; read once, then taken out of the URL, like `continue` (`useLoginChoice`; the API then sends `x-use-login: 1`, `coder-identity.md` §5) |
 
 - A reload stays where it was. The researcher section is one `AdminApp`
   whose place comes from the URL (`AdminLocation`). Leaving the editor with
@@ -68,12 +68,12 @@ coder's settings, the keyboard) around `CoderSessionGate`. Its parts are in
 
 | File | What |
 | --- | --- |
-| `CoderSessionGate.tsx` | Before coding: redeems a transfer link, starts a new session on request |
+| `CoderSessionGate.tsx` | Before coding: redeems a continue link, starts a new session on request |
 | `CodingScreen.tsx` | One session: hooks, then a switch on the snapshot's phase: loading, error, finished, or the question |
 | `QuestionScreen.tsx` | The top bar, the connection notice, the new-units banner, and the question: `UnitQuestionLayout` in a unit loop, `CoderQuestionCard` outside one |
 | `UnitQuestionLayout.tsx` | The unit scrolling above, the question docked below. `UnitAnnotations` (spans and relations) is mounted once per unit, so the unit stays as it is (its frames, how far it is scrolled) from question to question |
 | `AnsweredQuestion.tsx`, `QuestionPanel.tsx`, `SwipeArea.tsx` | The question with the coder's earlier answer, practice feedback or a frozen answer's Continue, and the swipe |
-| `CodingTopBar.tsx`, `KeyboardMenu.tsx`, `CoderSettingsMenu.tsx`, `TransferMenu.tsx` | The top bar and its menus (no transfer menu where sign-in is required: expert coders sign in on the other device) |
+| `CodingTopBar.tsx`, `KeyboardMenu.tsx`, `CoderSettingsMenu.tsx`, `ContinueMenu.tsx` (`ContinueLinkPanel.tsx`, `DeviceList.tsx`) | The top bar and its menus. "Continue on another device": the continue link (QR code, Copy, Email it to yourself, New continue link) and the session's devices with Remove; not where sign-in is required (expert coders sign in on the other device) nor in previews |
 | `SignedInAsLine.tsx` | The line an expert coder sees (`signIn: "required"`; `coder-identity.md` §5): "Signed in as X (N units)" with **Sign in with another account**, for a shared computer |
 | `ConnectionNotices.tsx`, `NewUnitsBanner.tsx`, `PracticeCorrectFlash.tsx` | What shows over or under the top bar |
 | `SessionNotices.tsx`, `SessionNotice.tsx`, `CoderElsewhere.tsx` | What shows instead of a question: a notice per server error code, else the message with Retry. "You already started on another device" (409 `coder_has_session`, a crowd's participant id) offers starting a new session |

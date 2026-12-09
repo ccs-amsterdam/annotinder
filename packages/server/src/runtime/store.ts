@@ -1,5 +1,11 @@
 import type { DeviceDetails } from "../shared/devices.js";
-import { type DeletionRequest, type DisplayEntry, type SessionEnd, type VariableValue } from "@annotinder/contracts";
+import {
+  type DeletionRequest,
+  type DisplayEntry,
+  type SessionDevice,
+  type SessionEnd,
+  type VariableValue,
+} from "@annotinder/contracts";
 import type {
   AnnotationWrite,
   Coder,
@@ -13,7 +19,7 @@ import type {
   ResolveCoderRequest,
   Lease,
   ResolvedCoder,
-  Transfer,
+  ContinuedSession,
   Unit,
 } from "./types.js";
 
@@ -46,8 +52,15 @@ export interface Store {
   coderNames(ids: readonly string[]): Promise<Map<string, string>>;
   /** The coder for a coder key, created from a link on first use (docs/coder-identity.md). */
   resolveCoder(request: ResolveCoderRequest): Promise<ResolvedCoder>;
-  /** Adds a device to a session (a transfer link): its key now finds this coder. Returns the device's row. */
-  addDevice(sessionId: number, coderKey: string, device: DeviceDetails): Promise<number | null>;
+  /**
+   * Adds a device to a session (a continue link), with its keys: they now
+   * find this coder. Returns the device's row (its first key's).
+   */
+  addDevice(sessionId: number, coderKeys: string[], device: DeviceDetails): Promise<number | null>;
+  /** The session's devices (a device once, by its first row), the oldest first; `current`: the one with row `currentRow`. */
+  listDevices(sessionId: number, currentRow: number | null): Promise<SessionDevice[]>;
+  /** Removes a device (by its first row) from the session: its keys no longer find it. */
+  removeDevice(sessionId: number, deviceId: number): Promise<void>;
   /** Marks that the coder reached a loop (`CoderAssignments`, by loop key), next to the others. */
   routeCoder(sessionId: number, loop: string, assignment: CoderAssignments[string]): Promise<void>;
   /**
@@ -60,10 +73,12 @@ export interface Store {
   setEnded(sessionId: number, ended: SessionEnd | null): Promise<void>;
   /** Stores how many units the coder has in the loops they reached (`Coder.knownUnits`). */
   setKnownUnits(sessionId: number, count: number): Promise<void>;
-  /** A "continue on another device" link (only its hash is stored). */
-  createTransfer(tokenHash: string, transfer: Transfer): Promise<void>;
-  /** Uses up a transfer link: what it was for, if it exists and hasn't expired. */
-  redeemTransfer(tokenHash: string, now: Date): Promise<Transfer | null>;
+  /** The session's continue key (docs/coder-identity.md §4): `made` becomes it if it has none. */
+  continueKey(sessionId: number, made: string): Promise<string>;
+  /** Gives the session a new continue key: the old one stops working. */
+  replaceContinueKey(sessionId: number, key: string): Promise<void>;
+  /** The session a continue key is of, if any. */
+  continuedSession(key: string): Promise<ContinuedSession | null>;
   /** Writes coder-level values (answers outside unit loops, assigned values): answer rows without a unit. Assigned and frozen ones stay. */
   putCoderValues(write: CoderValuesWrite): Promise<void>;
   /** The coder's live coder-level answers, by variable. */

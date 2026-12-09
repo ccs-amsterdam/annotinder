@@ -11,4 +11,11 @@ DROP INDEX "links_study_key";--> statement-breakpoint
 CREATE INDEX "links_study" ON "links" USING btree ("study_id");--> statement-breakpoint
 ALTER TABLE "links" DROP COLUMN "params";--> statement-breakpoint
 ALTER TABLE "links" DROP COLUMN "link_key";--> statement-breakpoint
-CREATE INDEX "coders_email" ON "coders" USING btree (lower("email")) WHERE "coders"."email" IS NOT NULL;
+CREATE INDEX "coders_email" ON "coders" USING btree (lower("email")) WHERE "coders"."email" IS NOT NULL;--> statement-breakpoint
+DROP TABLE "transfers" CASCADE;--> statement-breakpoint
+ALTER TABLE "session_devices" ALTER COLUMN "key_hash" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "coder_sessions" ADD COLUMN "continue_key" text;--> statement-breakpoint
+ALTER TABLE "session_devices" ADD COLUMN "same_device_as" bigint;--> statement-breakpoint
+ALTER TABLE "session_devices" ADD CONSTRAINT "session_devices_same_device_as_fkey" FOREIGN KEY ("same_device_as") REFERENCES "public"."session_devices"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "session_devices_same_device_as" ON "session_devices" USING btree ("same_device_as") WHERE "session_devices"."same_device_as" IS NOT NULL;--> statement-breakpoint
+ALTER TABLE "coder_sessions" ADD CONSTRAINT "coder_sessions_continue_key_key" UNIQUE("continue_key");

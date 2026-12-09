@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CoderProgress, CoderUnitResponse, SessionResponse } from "@annotinder/contracts";
+import type { CoderProgress, CoderUnitResponse, SessionDevice, SessionResponse } from "@annotinder/contracts";
 import { query } from "./testDb.js";
 import { DEMO_PUBLIC_ID } from "../db/publicId.js";
 import { createApp } from "../app.js";
@@ -144,8 +144,8 @@ describe("coder login", () => {
     expect((await session("laptop", null)).body.sessionId).toBe(phone.body.sessionId);
     devices.get("laptop")!.cookies.delete("annotinder_session");
     expect((await session("laptop", null)).body.sessionId).toBe(phone.body.sessionId);
-    // Signing in is the way to another device: no transfer link
-    expect((await send("phone", "/transfer", { method: "POST" })).status).toBe(403);
+    // Signing in is the way to another device: no continue link
+    expect((await send("phone", "/continue")).status).toBe(403);
     // Also after a restart (the study isn't in memory): the login's session shows the request belongs here
     useServer(restart());
     await loggedIn("desktop", "a@example.org");
@@ -231,25 +231,88 @@ describe("a login in the browser, on a crowd's link", () => {
 });
 
 describe("sessions across devices", () => {
-  it("moves a session to another device with a one-time transfer link", async () => {
+  /** The session's continue link, as a device sees it (`path`: `/continue/new` for a new one). */
+  const continueLink = async (name: string, path = "/continue") =>
+    ((await (await send(name, path, { method: path === "/continue" ? "GET" : "POST" })).json()) as { token: string })
+      .token;
+  const redeem = (name: string, token: string, headers: Record<string, string> = {}) =>
+    send(name, "/continue/redeem", { method: "POST", body: JSON.stringify({ token }) }, headers);
+  const devicesOf = async (name: string) =>
+    ((await (await send(name, "/devices")).json()) as { devices: SessionDevice[] }).devices;
+
+  it("continues a session on other devices with its continue link, more than once", async () => {
     const phone = coder("phone");
     const unit = await phone.next();
     await phone.submit(unit!.id, demo("neutral"));
 
-    const transfer = (await (await phone.call("/transfer", { method: "POST" })).json()) as { token: string };
-    // The link carries no secret: the laptop gets the session cookie for that.
-    const redeem = () =>
-      send("laptop", "/transfer/redeem", { method: "POST", body: JSON.stringify({ token: transfer.token }) });
-    const redeemed = await redeem();
-    expect(redeemed.status).toBe(200);
-    expect(await redeemed.json()).toEqual({});
+    const token = await continueLink("phone");
+    expect(token).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(await continueLink("phone")).toBe(token);
+    // The link carries no secret: each device gets a device cookie for that
+    for (const device of ["laptop", "tablet"]) {
+      const redeemed = await redeem(device, token);
+      expect(redeemed.status).toBe(200);
+      expect(await redeemed.json()).toEqual({});
+      expect((await coder(device, null).session()).progress[0].doneUnitIds).toEqual([unit!.id]);
+    }
+    // Each device sees all three, itself as the current one
+    const listed = await devicesOf("laptop");
+    expect(listed.map((device) => device.current)).toEqual([false, true, false]);
+    expect(listed[0]).toMatchObject({ id: expect.any(Number), created: expect.any(String) });
+    expect((await devicesOf("phone")).map((device) => device.current)).toEqual([true, false, false]);
+  });
 
-    const laptop = coder("laptop", null);
-    expect((await laptop.session()).progress[0].doneUnitIds).toEqual([unit!.id]);
+  it("a new continue link stops the old one", async () => {
+    await coder("phone").session();
+    const old = await continueLink("phone");
+    const made = await continueLink("phone", "/continue/new");
+    expect(made).not.toBe(old);
+    expect(await continueLink("phone")).toBe(made);
+    const refused = await redeem("laptop", old);
+    expect(refused.status).toBe(404);
+    expect(await refused.json()).toMatchObject({ code: "continue_invalid" });
+    expect((await redeem("laptop", made)).status).toBe(200);
+  });
 
-    const again = await redeem();
-    expect(again.status).toBe(404);
-    expect(await again.json()).toMatchObject({ code: "transfer_invalid" });
+  it("removes another device from the session, not the current one or another session's", async () => {
+    await coder("phone").session();
+    expect((await redeem("laptop", await continueLink("phone"))).status).toBe(200);
+    const [phoneDevice, laptopDevice] = await devicesOf("phone");
+
+    const own = await send("phone", `/devices/${phoneDevice!.id}`, { method: "DELETE" });
+    expect(own.status).toBe(400);
+    expect(await own.json()).toMatchObject({ code: "device_current" });
+    await coder("stranger").session();
+    const [strangerDevice] = await devicesOf("stranger");
+    expect((await send("phone", `/devices/${strangerDevice!.id}`, { method: "DELETE" })).status).toBe(404);
+
+    expect((await send("phone", `/devices/${laptopDevice!.id}`, { method: "DELETE" })).status).toBe(204);
+    expect(await devicesOf("phone")).toEqual([expect.objectContaining({ id: phoneDevice!.id, current: true })]);
+    // The laptop has no session here any more: without a link it gets nothing
+    expect(await (await send("laptop", "/session")).json()).toMatchObject({ code: "link_not_found" });
+    // Its answers still name the device
+    expect((await query(db, "SELECT key_hash FROM session_devices WHERE id = $1", [laptopDevice!.id]))[0]).toEqual({
+      key_hash: null,
+    });
+  });
+
+  it("a device that continued is one device, also when it comes back with the participant's link", async () => {
+    await redeploy({}, [crowd(undefined, { participantParam: { param: "participant" } })]);
+    const link = { "x-link-secret": "demo-secret", "x-url-params": "participant=P5" };
+    const started = (await (await send("phone", "/session", {}, link)).json()) as SessionResponse;
+    const token = ((await (await send("phone", "/continue", {}, link)).json()) as { token: string }).token;
+    expect((await redeem("laptop", token)).status).toBe(200);
+
+    // Without the participant id (the continue link has none), and with the participant's link
+    for (const headers of [{}, link]) {
+      const res = await send("laptop", "/session", {}, headers);
+      expect(((await res.json()) as SessionResponse).sessionId).toBe(started.sessionId);
+    }
+    const listed = ((await (await send("phone", "/devices", {}, link)).json()) as { devices: SessionDevice[] }).devices;
+    expect(listed).toHaveLength(2);
+    // Removed, the laptop is a new device for the participant's link: both its keys are gone
+    expect((await send("phone", `/devices/${listed[1]!.id}`, { method: "DELETE" }, link)).status).toBe(204);
+    expect(await (await send("laptop", "/session", {}, link)).json()).toMatchObject({ code: "coder_has_session" });
   });
 
   it("never resumes a participant's session from a link alone", async () => {
@@ -460,7 +523,7 @@ describe("loading a study", () => {
       get(DEMO_PUBLIC_ID, "/summary", { cookie: "annotinder_device=made-up" }),
       get(DEMO_PUBLIC_ID, "/names", { "x-link-secret": "made-up" }),
       get(DEMO_PUBLIC_ID, "/loop/loop_1/next"),
-      server.request(`/api/d/${DEMO_PUBLIC_ID}/transfer/redeem`, {
+      server.request(`/api/d/${DEMO_PUBLIC_ID}/continue/redeem`, {
         method: "POST",
         headers: { "x-annotinder": "1", "content-type": "application/json" },
         body: JSON.stringify({ token: "x".repeat(32) }),

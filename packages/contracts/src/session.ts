@@ -184,10 +184,12 @@ export const CoderErrorCodeSchema = z.enum([
   "link_inactive",
   /** The device's session key belongs to another study (403). */
   "coder_key_invalid",
-  /** Transfer token unknown, used or expired. */
-  "transfer_invalid",
-  /** Expert coders don't move a session by a transfer link: they sign in on the other device (403). */
-  "transfer_not_allowed",
+  /** Unknown continue link: a new one was made, or the session is gone (404). */
+  "continue_invalid",
+  /** Expert coders have no continue link or device list: they sign in on the other device (403). */
+  "continue_not_allowed",
+  /** A coder can't remove the device they are on from their session (400). */
+  "device_current",
   /** A new design version was deployed since the session was loaded: load it again. */
   "design_changed",
   /** The session has no units in this loop: an expert coder without units in `coder_set`. */
@@ -217,18 +219,37 @@ export const CoderErrorCodeSchema = z.enum([
 ]);
 export type CoderErrorCode = z.infer<typeof CoderErrorCodeSchema>;
 
-/** Response for `POST /transfer`: a one-time token to continue this session on another device. */
-export const TransferResponseSchema = z.object({
-  token: z.string(),
-  expiresAt: z.coerce.date(),
+/**
+ * The session's continue link (`GET /continue`, `POST /continue/new`): its
+ * token. Usable more than once; it works as long as the session can be
+ * opened (docs/coder-identity.md §4).
+ */
+export const ContinueLinkSchema = z.object({ token: z.string() });
+export type ContinueLink = z.infer<typeof ContinueLinkSchema>;
+
+/** Body for `POST /continue/redeem` (no coder auth needed). */
+export const RedeemContinueSchema = z.object({ token: z.string().min(1) });
+
+/** Response for `POST /continue/redeem`: empty; the server sets the device cookie on the new device. */
+export const RedeemContinueResponseSchema = z.object({});
+
+/**
+ * A device of the coder's session (`GET /devices`): its coarse details
+ * (null: unknown), when it joined, and whether it is the one asking.
+ */
+export const SessionDeviceSchema = z.object({
+  id: z.number().int(),
+  deviceType: z.string().nullable(),
+  browser: z.string().nullable(),
+  os: z.string().nullable(),
+  created: z.coerce.date(),
+  current: z.boolean(),
 });
-export type TransferResponse = z.infer<typeof TransferResponseSchema>;
+export type SessionDevice = z.infer<typeof SessionDeviceSchema>;
 
-/** Body for `POST /transfer/redeem` (no coder auth needed). */
-export const RedeemTransferSchema = z.object({ token: z.string().min(1) });
-
-/** Response for `POST /transfer/redeem`: empty; the server sets the session cookie on the new device. */
-export const RedeemTransferResponseSchema = z.object({});
+/** Response for `GET /devices`: the session's devices, the oldest first. */
+export const SessionDevicesSchema = z.object({ devices: z.array(SessionDeviceSchema) });
+export type SessionDevices = z.infer<typeof SessionDevicesSchema>;
 
 /**
  * A study the coder takes part in, for the coder home (`/code`):

@@ -3,6 +3,7 @@ import {
   MAX_DISPLAY_CHANGES,
   type DeletionRequest,
   type DisplayEntry,
+  type SessionDevice,
   type SessionEnd,
   type VariableValue,
 } from "@annotinder/contracts";
@@ -15,7 +16,7 @@ import {
   coderSessions,
   deployments,
   studies,
-  transfers,
+  sessionDevices,
   unitCodings,
   unitLeases,
   unitServes,
@@ -41,7 +42,7 @@ import type {
   ResolveCoderRequest,
   Lease,
   ResolvedCoder,
-  Transfer,
+  ContinuedSession,
   Unit,
 } from "./types.js";
 import { advisoryLock, inTurn, lockUnits } from "../db/locks.js";
@@ -167,8 +168,54 @@ export class DbStore implements Store {
     await this.db.transaction((tx) => putCoderValues(tx, this.studyId, write));
   }
 
-  async addDevice(sessionId: number, coderKey: string, device: DeviceDetails): Promise<number | null> {
-    return addDevice(this.db, this.studyId, sessionId, coderKey, device);
+  async addDevice(sessionId: number, coderKeys: string[], device: DeviceDetails): Promise<number | null> {
+    const [first, ...others] = coderKeys;
+    const id = await addDevice(this.db, this.studyId, sessionId, first!, device);
+    for (const key of others) await addDevice(this.db, this.studyId, sessionId, key, device, id);
+    return id;
+  }
+
+  async listDevices(sessionId: number, currentRow: number | null): Promise<SessionDevice[]> {
+    const d = sessionDevices;
+    const rows = await this.db
+      .select({
+        id: d.id,
+        sameDeviceAs: d.sameDeviceAs,
+        deviceType: d.deviceType,
+        browser: d.browser,
+        os: d.os,
+        created: d.created,
+      })
+      .from(d)
+      .where(and(eq(d.studyId, this.studyId), eq(d.sessionId, sessionId), isNotNull(d.keyHash)))
+      .orderBy(asc(d.id));
+    // The device asking, by its first row (it may have come with its other key)
+    const asking = rows.find((row) => row.id === currentRow);
+    const current = asking && (asking.sameDeviceAs ?? asking.id);
+    return rows
+      .filter((row) => row.sameDeviceAs === null)
+      .map((row) => ({
+        id: row.id,
+        deviceType: row.deviceType,
+        browser: row.browser,
+        os: row.os,
+        created: row.created,
+        current: row.id === current,
+      }));
+  }
+
+  async removeDevice(sessionId: number, deviceId: number): Promise<void> {
+    const d = sessionDevices;
+    await this.db
+      .update(d)
+      .set({ keyHash: null })
+      .where(
+        and(
+          eq(d.studyId, this.studyId),
+          eq(d.sessionId, sessionId),
+          or(eq(d.id, deviceId), eq(d.sameDeviceAs, deviceId)),
+        ),
+      );
   }
 
   /** The answer size and the study's answer limit, and its answers so far: read again at most once a minute. */
@@ -231,22 +278,27 @@ export class DbStore implements Store {
     await this.db.update(coderSessions).set({ knownUnits: count }).where(this.sessionWhere(sessionId));
   }
 
-  async createTransfer(tokenHash: string, transfer: Transfer): Promise<void> {
-    await this.db.delete(transfers).where(lt(transfers.expires, sql`now()`));
-    await this.db.insert(transfers).values({ tokenHash, studyId: this.studyId, ...transfer });
+  async continueKey(sessionId: number, made: string): Promise<string> {
+    const [found] = await this.db
+      .update(coderSessions)
+      .set({ continueKey: sql`coalesce(${coderSessions.continueKey}, ${made})` })
+      .where(this.sessionWhere(sessionId))
+      .returning({ key: coderSessions.continueKey });
+    if (!found?.key) throw new HttpError(404, "Coder not found");
+    return found.key;
   }
 
-  async redeemTransfer(tokenHash: string, now: Date): Promise<Transfer | null> {
-    const [redeemed] = await this.db
-      .delete(transfers)
-      .where(and(eq(transfers.tokenHash, tokenHash), eq(transfers.studyId, this.studyId)))
-      .returning({
-        sessionId: transfers.sessionId,
-        participantId: transfers.participantId,
-        expires: transfers.expires,
-      });
-    if (!redeemed || redeemed.expires <= now) return null;
-    return redeemed;
+  async replaceContinueKey(sessionId: number, key: string): Promise<void> {
+    await this.db.update(coderSessions).set({ continueKey: key }).where(this.sessionWhere(sessionId));
+  }
+
+  async continuedSession(key: string): Promise<ContinuedSession | null> {
+    const [found] = await this.db
+      .select({ sessionId: coderSessions.id, participantId: coders.participantId })
+      .from(coderSessions)
+      .leftJoin(coders, and(eq(coders.studyId, coderSessions.studyId), eq(coders.coder, coderSessions.coder)))
+      .where(and(eq(coderSessions.studyId, this.studyId), eq(coderSessions.continueKey, key)));
+    return found ?? null;
   }
 
   async requestDeletion(sessionId: number, request: DeletionRequest): Promise<void> {

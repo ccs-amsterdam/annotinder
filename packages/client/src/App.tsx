@@ -412,7 +412,7 @@ const codeRoute = createRoute({
         deployment={deployment}
         apiUrl={API_URL}
         search={search}
-        onTransferRedeemed={() => dropFromUrl("transfer")}
+        onContinueRedeemed={() => dropFromUrl("continue")}
         onLoginChoiceRead={() => dropFromUrl("login")}
       />
     );

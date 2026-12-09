@@ -66,8 +66,9 @@ earlier answers.
 The cookie lets the same browser continue its session for up to about a
 year; even a copy of the database can't take over sessions.
 
-- **Other devices**: via **Continue on another device** (a one-time link,
-  15 minutes).
+- **Other devices**: via **Continue on another device**, a crowd's
+  continue link (one per session; the coder can remove devices and make a
+  new link).
 - **Cleared cookies or private windows** lose the session (answers so far
   stay on the server).
 - **Shared computers**: give each coder a participant id in their link,

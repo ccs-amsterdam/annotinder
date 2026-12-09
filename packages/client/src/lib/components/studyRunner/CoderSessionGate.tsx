@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { redeemTransfer, type CoderSessionScope } from "../../session/coderSession";
+import { CoderApiError } from "../../api/httpCoderApi";
+import { redeemContinue, type CoderSessionScope } from "../../session/coderSession";
 import { CodingScreen } from "./CodingScreen";
 import { LoadingScreen, SessionNotice } from "./SessionNotice";
 import type { StudyRunnerProps } from "./types";
@@ -13,39 +14,39 @@ interface GateSession {
 }
 
 /**
- * Gets the session ready before coding starts: redeems a transfer link (the
+ * Gets the session ready before coding starts: redeems a continue link (the
  * server adds this device to the session), and starts a new session on
  * request. The server finds the session by the device cookie, set on the
  * first visit. See docs/coder-identity.md §4.
  */
 export function CoderSessionGate(props: StudyRunnerProps) {
-  const { baseUrl, linkSecret, transferToken, onTransferRedeemed, newSession = false } = props;
+  const { baseUrl, linkSecret, continueToken, onContinueRedeemed, newSession = false } = props;
   const scope = useMemo<CoderSessionScope>(() => ({ baseUrl, linkSecret }), [baseUrl, linkSecret]);
   const [session, setSession] = useState<GateSession>(() => ({
-    ready: !transferToken,
+    ready: !continueToken,
     generation: 0,
     newSession,
     error: null,
   }));
 
   useEffect(() => {
-    if (!transferToken) return;
+    if (!continueToken) return;
     let cancelled = false;
-    redeemTransfer(scope, transferToken)
+    redeemContinue(scope, continueToken)
       .then(() => {
         if (cancelled) return;
         setSession((s) => ({ ...s, ready: true }));
-        onTransferRedeemed?.();
+        onContinueRedeemed?.();
       })
       .catch((err: unknown) => {
-        if (!cancelled) setSession((s) => ({ ...s, error: err instanceof Error ? err.message : String(err) }));
+        if (!cancelled) setSession((s) => ({ ...s, error: continueError(err) }));
       });
     return () => {
       cancelled = true;
     };
-  }, [transferToken, scope, onTransferRedeemed]);
+  }, [continueToken, scope, onContinueRedeemed]);
 
-  if (session.error) return <TransferLinkError error={session.error} />;
+  if (session.error) return <ContinueLinkError error={session.error} />;
   if (!session.ready) return <LoadingScreen />;
 
   // The server moves this device to a new session on the first request.
@@ -61,14 +62,17 @@ export function CoderSessionGate(props: StudyRunnerProps) {
   );
 }
 
-function TransferLinkError({ error }: { error: string }) {
+/** Why a continue link can't be used: an unknown one in plain words, else the server's message. */
+function continueError(err: unknown): string {
+  if (err instanceof CoderApiError && err.code === "continue_invalid")
+    return 'This link doesn\'t work (any more). Get a new one on the device where you started: open "Continue on another device" (top right) there.';
+  return err instanceof Error ? err.message : String(err);
+}
+
+function ContinueLinkError({ error }: { error: string }) {
   return (
     <SessionNotice title="This link can't be used">
       <p>{error}</p>
-      <p>
-        Links to continue on another device work once and expire after 15 minutes. Make a new one on the device you
-        started on.
-      </p>
     </SessionNotice>
   );
 }

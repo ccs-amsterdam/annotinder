@@ -26,8 +26,11 @@ are relative to `/api/d/<deploymentId>` (the study's public id), e.g. `/api/d/k3
 | [endSession](#endsession) | `POST /end` | `EndSessionSchema` | `EndSessionResponseSchema` |
 | [reopenSession](#reopensession) | `POST /reopen` | – | – |
 | [quitSession](#quitsession) | `POST /quit` | `QuitSessionSchema` | – |
-| [createTransfer](#createtransfer) | `POST /transfer` | – | `TransferResponseSchema` |
-| [redeemTransfer](#redeemtransfer) | `POST /transfer/redeem` | `RedeemTransferSchema` | `RedeemTransferResponseSchema` |
+| [getContinueLink](#getcontinuelink) | `GET /continue` | – | `ContinueLinkSchema` |
+| [newContinueLink](#newcontinuelink) | `POST /continue/new` | – | `ContinueLinkSchema` |
+| [redeemContinue](#redeemcontinue) | `POST /continue/redeem` | `RedeemContinueSchema` | `RedeemContinueResponseSchema` |
+| [listDevices](#listdevices) | `GET /devices` | – | `SessionDevicesSchema` |
+| [removeDevice](#removedevice) | `DELETE /devices/:deviceId` | – | – |
 | [postDisplay](#postdisplay) | `POST /display` | `DisplayEntrySchema` | – |
 | [listSessions](#listsessions-outside-deployments) | `GET /api/coder/sessions` (not under `/d/`) | – | `CoderStudySchema[]` |
 | [getSettings / putSettings](#settings-outside-deployments) | `GET` / `PUT /api/coder/settings` (not under `/d/`) | `UserSettingsSchema` | `UserSettingsSchema` |
@@ -86,7 +89,7 @@ Before a study is loaded, a request must show that it belongs there
 
 - the secret of one of the study's links (`x-link-secret`);
 - a device cookie that has a session in the study;
-- a transfer token of the study ([redeemTransfer](#redeemtransfer));
+- a continue link of the study ([redeemContinue](#redeemcontinue));
 - a login with an expert coder's session in the study: the address the
   session started with, or the coder's address now (the researchers changed
   it since; `loginHasExpertSession`). This only loads the study (e.g. after
@@ -110,7 +113,8 @@ as asking for a new session (the limit on new sessions per address, below).
 
 **New design versions.** `GET /session` returns the deployment's `version`,
 bumped on each deploy; the client sends it back on every request. Requests
-with an old version (all but `/session` and `/transfer`) get 409
+with an old version (all but `/session`, `/continue`, `/continue/new` and
+`/devices`) get 409
 `design_changed` before anything is stored; the client reloads the session
 and continues (`docs/client.md` §2).
 
@@ -301,13 +305,54 @@ The coder quits: if the session hadn't ended, it ends with outcome `quit`
 be deleted (also after the session ended): `GET /session` then returns
 `deletionRequest`. The researcher decides on it (docs/coder-identity.md §8).
 
-### createTransfer
+### getContinueLink
 
-`POST /transfer` → `TransferResponseSchema`
+`GET /continue` → `ContinueLinkSchema` (`{ token }`)
 
-A one-time token to continue this session on another device ("Continue on
-another device"). Expert coders sign in on the other device instead: 403
-`transfer_not_allowed`.
+The session's continue link ("Continue on another device",
+`docs/coder-identity.md` §4): made the first time, the same token after
+that. The client shows it as `/code/<deployment>?continue=<token>`. It has
+no expiry of its own: it works as long as the session can be opened.
+Continue links are a crowd's: expert coders sign in on the other device
+instead, and get 403 `continue_not_allowed` here, as for
+[newContinueLink](#newcontinuelink), [listDevices](#listdevices) and
+[removeDevice](#removedevice).
+
+### newContinueLink
+
+`POST /continue/new` → `ContinueLinkSchema`
+
+A new continue link for the session: the old one stops working (devices
+that joined with it stay; [removeDevice](#removedevice) removes them).
+
+### redeemContinue
+
+`POST /continue/redeem` (`RedeemContinueSchema`: `{ token }`) → `RedeemContinueResponseSchema` (`{}`)
+
+No session needed: adds this device to the link's session, with keys
+without and with the coder's participant id (and gives it a device cookie
+if it has none). Usable more than once. Whether the session can still be
+opened is decided afterwards, as for any device. A token that isn't the
+session's (any more): 404 `continue_invalid`, or `link_not_found` while
+the study isn't loaded (as any request that doesn't belong to the study).
+Rate limited per address (`security.md` "Rate limits").
+
+### listDevices
+
+`GET /devices` → `SessionDevicesSchema` (`{ devices: SessionDevice[] }`)
+
+The session's devices, the oldest first: `id`, `deviceType`, `browser`,
+`os` (null: unknown), `created`, and `current` (the device asking). A
+device that joined with the continue link is listed once.
+
+### removeDevice
+
+`DELETE /devices/:deviceId` → 204
+
+Removes another device from the session: its keys stop finding the session,
+so its next request is that of a new device. The answers made on it keep
+their device. The device asking: 400 `device_current`. A device that isn't
+one of the session's: 404.
 
 ### postDisplay
 
@@ -319,13 +364,6 @@ screen starts and when it changes. Recorded
 on the session with a timestamp when it differs from the last entry, at most
 `MAX_DISPLAY_CHANGES` (100); the researcher's coder list shows them
 (`CoderProgress.display`).
-
-### redeemTransfer
-
-`POST /transfer/redeem` (`RedeemTransferSchema`) → `RedeemTransferResponseSchema`
-
-No session needed: adds this device to the transferred session (and gives
-it a device cookie if it has none). Each token works once.
 
 ### Settings (outside deployments)
 

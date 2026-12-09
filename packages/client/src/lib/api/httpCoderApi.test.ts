@@ -126,9 +126,41 @@ describe("a failed coder API request", () => {
 });
 
 describe("requests that start no session", () => {
-  it("redeeming a transfer token fails with the server's code", async () => {
-    server(() => Response.json({ error: "Used", code: "transfer_invalid" }, { status: 400 }));
-    const err = await failure(HttpCoderApi.redeemTransfer({ baseUrl: "/d/abc" }, "token"));
-    expect(err.code).toBe("transfer_invalid");
+  it("redeeming a continue link fails with the server's code", async () => {
+    server(() => Response.json({ error: "Unknown", code: "continue_invalid" }, { status: 404 }));
+    const err = await failure(HttpCoderApi.redeemContinue({ baseUrl: "/d/abc" }, "token"));
+    expect(err.code).toBe("continue_invalid");
+  });
+});
+
+describe("the continue link and devices", () => {
+  it("reads the link, makes a new one, lists the devices and removes one", async () => {
+    const answers = [
+      Response.json({ token: "abc" }),
+      Response.json({ token: "def" }),
+      Response.json({
+        devices: [
+          { id: 4, deviceType: "phone", browser: "Safari", os: "iOS", created: "2026-12-01T10:00:00Z", current: true },
+        ],
+      }),
+      new Response(null, { status: 204 }),
+    ];
+    const requests = server(() => answers.shift()!);
+    const coder = api();
+    expect(await coder.getContinueLink()).toEqual({ token: "abc" });
+    expect(await coder.newContinueLink()).toEqual({ token: "def" });
+    expect((await coder.listDevices()).map((device) => device.id)).toEqual([4]);
+    await coder.removeDevice(7);
+    expect(requests.map((r) => `${r.method} ${r.url}`)).toEqual([
+      "GET /d/abc/continue",
+      "POST /d/abc/continue/new",
+      "GET /d/abc/devices",
+      "DELETE /d/abc/devices/7",
+    ]);
+  });
+
+  it("removing the current device fails with the server's code", async () => {
+    server(() => Response.json({ error: "This device", code: "device_current" }, { status: 400 }));
+    expect((await failure(api().removeDevice(4))).code).toBe("device_current");
   });
 });

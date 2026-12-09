@@ -7,7 +7,7 @@ import {
   NextUnitQuerySchema,
   PostCoderVariablesSchema,
   PostUnitVariablesSchema,
-  RedeemTransferSchema,
+  RedeemContinueSchema,
   type SignIn,
 } from "@annotinder/contracts";
 import type { Server } from "./context.js";
@@ -48,18 +48,18 @@ interface Env {
 export function coderApi(server: Server): Hono {
   const app = new Hono();
 
-  // Redeeming a transfer link: this device joins the session. Its keys: for
-  // coming back without a link, and (with a coder id) with the
+  // Redeeming a continue link: this device joins the session. Its keys: for
+  // coming back without a link, and (with a participant id) with the
   // coder's link.
-  app.post("/transfer/redeem", async (c) => {
+  app.post("/continue/redeem", async (c) => {
     requireClientHeader(c);
-    const body = await parseJson(c, RedeemTransferSchema);
+    const body = await parseJson(c, RedeemContinueSchema);
     const deploymentId = c.req.param("deployment")!;
-    const runtime = await server.deployments.admit(deploymentId, { transferToken: body.token });
+    const runtime = await server.deployments.admit(deploymentId, { continueToken: body.token });
     // A suspended or deleted study (stamp changed in another process) takes no new devices.
     await runtime.refresh();
     const device = readDevice(c) ?? newDeviceId();
-    await runtime.redeemTransfer(
+    await runtime.redeemContinueLink(
       body.token,
       async (coder) => [
         ...new Set([await coderKey(device, deploymentId), await coderKey(device, deploymentId, coder)]),
@@ -112,7 +112,16 @@ export function coderApi(server: Server): Hono {
       server.studyEvents.coderActivity(runtime.studyId);
   });
 
-  session.post("/transfer", async (c) => c.json(await c.get("runtime").createTransfer(c.get("coder"))));
+  // A crowd's continue link and devices (docs/coder-identity.md §4)
+  session.get("/continue", async (c) => c.json(await c.get("runtime").continueLink(c.get("coder"))));
+  session.post("/continue/new", async (c) => c.json(await c.get("runtime").newContinueLink(c.get("coder"))));
+  session.get("/devices", async (c) =>
+    c.json({ devices: await c.get("runtime").devices(c.get("coder"), c.get("deviceId")) }),
+  );
+  session.delete("/devices/:deviceId", async (c) => {
+    await c.get("runtime").removeDevice(c.get("coder"), idParam(c, "deviceId"), c.get("deviceId"));
+    return c.body(null, 204);
+  });
 
   session.get("/session", async (c) =>
     c.json({ ...(await c.get("runtime").session(c.get("coder"))), signIn: c.get("signIn") }),

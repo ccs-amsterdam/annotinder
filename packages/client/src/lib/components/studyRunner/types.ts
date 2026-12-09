@@ -6,12 +6,10 @@ export interface StudyRunnerProps {
   urlParams?: Record<string, string>;
   /** An expert coder signed in with another account: the device follows the login to its session (`x-use-login`). */
   useLogin?: boolean;
-  /** Token from a "Continue on another device" link: redeemed for the session's coder key. */
-  transferToken?: string;
-  /** Called once a transfer token was redeemed, e.g. to remove it from the URL. */
-  onTransferRedeemed?: () => void;
-  /** Builds the link shown for "Continue on another device". Defaults to this page with `?transfer=<token>`. */
-  transferUrl?: (token: string) => string;
+  /** The token of a continue link (`?continue=`): redeemed first, so this device joins its session. */
+  continueToken?: string;
+  /** Called once the continue link was redeemed, e.g. to remove it from the URL. */
+  onContinueRedeemed?: () => void;
   preview?: boolean;
   /** Start a new session rather than continue this browser's (e.g. resetting a preview). */
   newSession?: boolean;

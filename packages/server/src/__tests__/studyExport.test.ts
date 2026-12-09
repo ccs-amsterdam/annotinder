@@ -444,6 +444,40 @@ describe("study exports", { timeout: 60_000 }, () => {
     });
   });
 
+  it("continue links stay behind; a device's keys go along as one device, a removed device without a key", async () => {
+    const study = await exampleStudy();
+    const [session] = await query<{ id: number }>(db, "SELECT min(id) AS id FROM coder_sessions WHERE study_id = $1", [
+      study,
+    ]);
+    await query(db, "UPDATE coder_sessions SET continue_key = 'secret-key' WHERE id = $1", [session!.id]);
+    const [first] = await query<{ id: number }>(
+      db,
+      "INSERT INTO session_devices (study_id, session_id, key_hash) VALUES ($1, $2, 'one') RETURNING id",
+      [study, session!.id],
+    );
+    await query(
+      db,
+      `INSERT INTO session_devices (study_id, session_id, key_hash, same_device_as)
+       VALUES ($1, $2, 'two', $3), ($1, $2, NULL, NULL)`,
+      [study, session!.id, first!.id],
+    );
+    const bytes = await exported(study);
+    expect(rowsOf(unpacked(bytes).rows, "coder_sessions").every((s) => s.continue_key === null)).toBe(true);
+
+    const res = await imported(bytes);
+    expect(res.status, await res.clone().text()).toBe(201);
+    const copy = StudyResponseSchema.parse(await res.json());
+    const devices = await query<{ id: number; key_hash: string | null; same_device_as: number | null }>(
+      db,
+      "SELECT id, key_hash, same_device_as FROM session_devices WHERE study_id = $1 ORDER BY id DESC LIMIT 3",
+      [copy.id],
+    );
+    const [removed, second, own] = devices;
+    expect(removed!.key_hash).toBeNull();
+    expect(second!.same_device_as).toBe(own!.id);
+    expect([own!.key_hash, second!.key_hash]).not.toContain("one");
+  });
+
   it("keeps the coders as they are; the addresses coders signed in with only where the design requires sign-in", async () => {
     const study = await exampleStudy();
     await query(db, "UPDATE coder_sessions SET email = 'coder' || id || '@uni.nl' WHERE study_id = $1", [study]);

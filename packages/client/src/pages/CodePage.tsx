@@ -6,7 +6,7 @@ import { rememberStudy } from "../lib/session/studies";
  * Coding (`/code/<deployment>`, the study's public id): the study as coders see it, without the
  * app's header. A coder link adds `?link=<secret>`, and may carry URL
  * parameters (the coder id, the design's URL parameters); "Continue on
- * another device" links add `?transfer=<token>`; without either, this
+ * another device" links add `?continue=<token>`; without either, this
  * device's session for the deployment continues (the device cookie).
  * `?login=1`: an expert coder's page follows their login (`useLoginChoice`).
  */
@@ -14,18 +14,19 @@ export function CodePage({
   deployment,
   apiUrl,
   search,
-  onTransferRedeemed,
+  onContinueRedeemed,
   onLoginChoiceRead,
 }: {
   deployment: string;
   apiUrl: string;
   search: Record<string, string>;
-  onTransferRedeemed: () => void;
+  /** Takes `continue` out of the URL. */
+  onContinueRedeemed: () => void;
   /** Takes `login` out of the URL. */
   onLoginChoiceRead: () => void;
 }) {
   // Everything else in the URL goes to the server: the coder id and the design's URL parameters
-  const { link, transfer, login, ...urlParams } = search;
+  const { link, continue: continueToken, login, ...urlParams } = search;
   const useLogin = useLoginChoice(login, onLoginChoiceRead);
   // The coder home lists the studies this browser opened (not the link's secret)
   const paramsKey = JSON.stringify(urlParams);
@@ -41,8 +42,8 @@ export function CodePage({
         linkSecret={link}
         urlParams={urlParams}
         useLogin={useLogin}
-        transferToken={transfer}
-        onTransferRedeemed={onTransferRedeemed}
+        continueToken={continueToken}
+        onContinueRedeemed={onContinueRedeemed}
         homeUrl="/code"
       />
     </div>

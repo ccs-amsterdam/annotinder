@@ -1,5 +1,11 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { own, type DeletionRequest, type SessionEnd, type VariableValue } from "@annotinder/contracts";
+import {
+  own,
+  type DeletionRequest,
+  type SessionDevice,
+  type SessionEnd,
+  type VariableValue,
+} from "@annotinder/contracts";
 import { HttpError } from "../shared/http.js";
 import { abandonedBefore, type Store } from "./store.js";
 import { previewSessionValues } from "./sessionValues.js";
@@ -15,7 +21,7 @@ import type {
   AnnotationWrite,
   ResolveCoderRequest,
   ResolvedCoder,
-  Transfer,
+  ContinuedSession,
 } from "./types.js";
 
 // Researcher previews (`<publicId>.preview`, contracts PreviewSessionSchema):
@@ -102,15 +108,22 @@ export class PreviewStore implements Store {
     return this.devices.has(coderKey);
   }
 
-  /** Whether a transfer link (its hash) was made in this preview and not used yet. */
-  hasTransfer(tokenHash: string): boolean {
-    return this.transfers.has(tokenHash);
+  /** Whether a continue key was made in this preview (and is a session's). */
+  hasContinueKey(key: string): boolean {
+    return this.continueKeys.has(key);
   }
 
-  async addDevice(sessionId: number, coderKey: string): Promise<number | null> {
-    this.devices.set(coderKey, sessionId);
+  async addDevice(sessionId: number, coderKeys: string[]): Promise<number | null> {
+    for (const key of coderKeys) this.devices.set(key, sessionId);
     return null;
   }
+
+  /** A preview's devices have no rows. */
+  async listDevices(): Promise<SessionDevice[]> {
+    return [];
+  }
+
+  async removeDevice(): Promise<void> {}
 
   /** Previews keep nothing: no limits. */
   async checkAnswers(): Promise<void> {}
@@ -139,16 +152,25 @@ export class PreviewStore implements Store {
     coder.ended = ended;
   }
 
-  private transfers = new Map<string, Transfer>();
+  /** Continue keys -> session id. */
+  private continueKeys = new Map<string, number>();
 
-  async createTransfer(tokenHash: string, transfer: Transfer): Promise<void> {
-    this.transfers.set(tokenHash, transfer);
+  async continueKey(sessionId: number, made: string): Promise<string> {
+    const found = [...this.continueKeys].find(([, session]) => session === sessionId);
+    if (found) return found[0];
+    this.continueKeys.set(made, sessionId);
+    return made;
   }
 
-  async redeemTransfer(tokenHash: string, now: Date): Promise<Transfer | null> {
-    const transfer = this.transfers.get(tokenHash);
-    this.transfers.delete(tokenHash);
-    return transfer && transfer.expires > now ? transfer : null;
+  async replaceContinueKey(sessionId: number, key: string): Promise<void> {
+    for (const [old, session] of this.continueKeys) if (session === sessionId) this.continueKeys.delete(old);
+    this.continueKeys.set(key, sessionId);
+  }
+
+  /** A crowd's preview has no coder, so no participant id. */
+  async continuedSession(key: string): Promise<ContinuedSession | null> {
+    const sessionId = this.continueKeys.get(key);
+    return sessionId === undefined ? null : { sessionId, participantId: null };
   }
 
   async putCoderValues(write: CoderValuesWrite): Promise<void> {

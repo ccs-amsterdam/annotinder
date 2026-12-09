@@ -44,6 +44,8 @@ identifier in code differs, §2 says what it means.
 | **Participant id** | A crowd's id from the link's URL parameter (`participantParam`, e.g. a panel's `PROLIFIC_PID`): finds a returning coder; personal data. In the results only if the researcher chooses, as it is or as its hash (`participant_id_hash`). | coder id |
 | **Coder's details** | A coder's name, email address and participant id: personal data, shown only to who may see it (`listCoders` with `details`), and in a download only as chosen. | |
 | **Coder session** | One coder's session in a study (`sessionId`, the results' `session_id`); a coder can have more than one (e.g. a new device). | "coder" for a session row |
+| **Continue link** | A crowd's link to continue their session on another device ("Continue on another device", `?continue=`): one per session, usable more than once, no expiry of its own; **New continue link** replaces it. Expert coders sign in instead. | |
+| **Device** | A browser a session is on (its device cookie): the session's devices are listed in the continue menu, and a coder can **Remove** the others. | |
 | **Public title** | What coders see as the study's name (the coder home, the coding screen): the design's `public.title`. The study's name is private. | the study's name |
 | **Session** | (1) A coder's run through a study. (2) The design's `session` (the Study entry): the who codes, the URL parameters (`$session.<name>`), the normal end and the display. | |
 | **Preview** | Trying the drafts as a coder; nothing is stored. | test run |

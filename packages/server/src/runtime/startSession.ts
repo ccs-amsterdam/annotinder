@@ -40,18 +40,34 @@ export async function knownCoder(db: Db, studyId: number, coderKey: string): Pro
   return known ?? null;
 }
 
-/** Adds a device's key to a session (or moves it there from another one); returns the device row. */
+/**
+ * Adds a device's key to a session (or moves it there from another one);
+ * returns the device row. `sameDeviceAs`: the row of the device's other key
+ * (`session_devices.same_device_as`).
+ */
 export async function addDevice(
   db: Db,
   studyId: number,
   sessionId: number,
   coderKey: string,
   device: DeviceDetails = { type: null, browser: null, os: null },
+  sameDeviceAs: number | null = null,
 ): Promise<number> {
   const [added] = await db
     .insert(sessionDevices)
-    .values({ studyId, sessionId, keyHash: coderKey, deviceType: device.type, browser: device.browser, os: device.os })
-    .onConflictDoUpdate({ target: sessionDevices.keyHash, set: { sessionId: sql`excluded.session_id` } })
+    .values({
+      studyId,
+      sessionId,
+      keyHash: coderKey,
+      sameDeviceAs,
+      deviceType: device.type,
+      browser: device.browser,
+      os: device.os,
+    })
+    .onConflictDoUpdate({
+      target: sessionDevices.keyHash,
+      set: { sessionId: sql`excluded.session_id`, sameDeviceAs: sql`excluded.same_device_as` },
+    })
     .returning({ id: sessionDevices.id });
   return added!.id;
 }

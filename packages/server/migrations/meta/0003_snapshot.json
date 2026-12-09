@@ -3251,6 +3251,12 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false
+        },
+        "continue_key": {
+          "name": "continue_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -3356,7 +3362,15 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "coder_sessions_continue_key_key": {
+          "name": "coder_sessions_continue_key_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "continue_key"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -3750,7 +3764,13 @@
           "name": "key_hash",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "same_device_as": {
+          "name": "same_device_as",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
         },
         "device_type": {
           "name": "device_type",
@@ -3793,6 +3813,22 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "session_devices_same_device_as": {
+          "name": "session_devices_same_device_as",
+          "columns": [
+            {
+              "expression": "same_device_as",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"session_devices\".\"same_device_as\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -3821,6 +3857,19 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "session_devices_same_device_as_fkey": {
+          "name": "session_devices_same_device_as_fkey",
+          "tableFrom": "session_devices",
+          "tableTo": "session_devices",
+          "columnsFrom": [
+            "same_device_as"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3833,76 +3882,6 @@
           ]
         }
       },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.transfers": {
-      "name": "transfers",
-      "schema": "",
-      "columns": {
-        "token_hash": {
-          "name": "token_hash",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "study_id": {
-          "name": "study_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "session_id": {
-          "name": "session_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "participant_id": {
-          "name": "participant_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "expires": {
-          "name": "expires",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "transfers_study_id_studies_id_fk": {
-          "name": "transfers_study_id_studies_id_fk",
-          "tableFrom": "transfers",
-          "tableTo": "studies",
-          "columnsFrom": [
-            "study_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "transfers_session_id_coder_sessions_id_fk": {
-          "name": "transfers_session_id_coder_sessions_id_fk",
-          "tableFrom": "transfers",
-          "tableTo": "coder_sessions",
-          "columnsFrom": [
-            "session_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

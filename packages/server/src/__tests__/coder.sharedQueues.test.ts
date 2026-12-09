@@ -399,15 +399,15 @@ describe("state in the database, not in memory", () => {
     expect(await back()).toBe("fixed");
   });
 
-  it("works across server processes: changes, sessions and transfer links are in the database", async () => {
+  it("works across server processes: changes, sessions and continue links are in the database", async () => {
     const c = coder("two-servers");
     await c.session();
     const other = restart(); // a second process on the same database, running alongside
     const first = server;
-    // A transfer link made on one process is redeemed on the other
-    const { token } = (await (await c.call("/transfer", { method: "POST" })).json()) as { token: string };
+    // A continue link made on one process is redeemed on the other
+    const { token } = (await (await c.call("/continue")).json()) as { token: string };
     const phone = coder("phone", null, () => other);
-    expect((await phone.call("/transfer/redeem", { method: "POST", body: JSON.stringify({ token }) })).status).toBe(
+    expect((await phone.call("/continue/redeem", { method: "POST", body: JSON.stringify({ token }) })).status).toBe(
       200,
     );
     expect((await phone.session()).sessionId).toBe((await c.session()).sessionId);

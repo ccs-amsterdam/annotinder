@@ -443,7 +443,7 @@ counted per address or per user, in windows of a fixed length
 | Kind | Per | Window | Default |
 | --- | --- | --- | --- |
 | New coder sessions: a device without a session in a study asking for one (also guessed links) | address | 10 minutes | 500 (`ANNOTINDER_NEW_SESSIONS_PER_ADDRESS`: a number, or `off`) |
-| Redeeming transfer tokens | address | 1 minute | 30 |
+| Redeeming continue links | address | 1 minute | 30 |
 | Logging in: starting a login and coming back from the provider | address | 1 minute | 60 |
 | Researcher API (`/study`, `/me`, `/admin`; also a session's activity and logout, `/auth/activity`, `/auth/logout`), before the request is authenticated | address | 1 minute | 6000 |
 | Researcher API, once authenticated | user | 1 minute | 1200 |
@@ -514,6 +514,20 @@ coders' answers; who can get them, and when they are removed:
 - **Sessions** are a device cookie (`coder-identity.md` §4): httpOnly, only a
   hash stored. A participant id is a label: a link with a known participant
   id on a new device doesn't continue that session.
+- **Continue links** (a crowd's, `coder-identity.md` §4) add a device to
+  a session: 24 random bytes, one per session, usable more than once, with
+  no expiry of their own (the session's own rules decide whether it can
+  still be opened). The token is stored as it is
+  (`coder_sessions.continue_key`), not as a hash: the coder can see and copy
+  it again any time, and nothing long-lived may depend on
+  `ANNOTINDER_SECRET` (an encrypted or keyed value would break when the
+  secret is rotated). Whoever can read the database can read the answers
+  anyway. Against a leaked link the coder sees the session's devices,
+  removes the ones that aren't theirs and makes a new link (the old one
+  stops working). Redeeming is rate limited per address (§3); a guessed
+  token finds nothing. Study exports leave continue links out: an imported
+  study's sessions have none until the coder asks again. Expert coders have
+  none (they sign in).
 - **Coders' personal data** (names, email addresses, participant ids) is
   kept apart from their random ids, which are all that sessions, links,
   sets, results and the deletion log name; it is shown only to who has a
@@ -533,7 +547,7 @@ coders' answers; who can get them, and when they are removed:
   where the study requires sign-in (expert coders, `coder-identity.md` §5).
   A crowd's requests never read the login: a login that is just there in the
   browser never ends up on a crowd's session, and never finds one.
-- **Requests that show nothing of a study** (no link, device, transfer token
+- **Requests that show nothing of a study** (no link, device, continue link
   or login of it) get one 404, the same whether the study exists, is
   deployed or is suspended, and the study isn't loaded for them
   (`api/coder.md`). A server process keeps at most 200 studies and

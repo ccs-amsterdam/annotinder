@@ -78,7 +78,7 @@ optionally a **Pattern** (e.g. `[0-9]{6}`), and whether it is **Required**
 `PROLIFIC_PID=<participant id>`: fill it in, or let a panel do so (see
 [Online panels and crowd coding](online-panels.md)). The same participant
 id (also in other capitals) is the same coder. The parameter can't be
-called `link`, `transfer`, `login` or `source`: every study link uses those
+called `link`, `continue`, `login` or `source`: every study link uses those
 itself.
 
 A participant id is a label, **never a key**: anyone could type it.
@@ -97,7 +97,8 @@ longer counts.
 ## Coming back to a session
 
 Without sign-in, a session lives in the browser where it started: opening
-the link there continues it. **Continue on another device** moves it (see
+the link there continues it. **Continue on another device** takes it to
+another device with the session's continue link (see
 [What coders see](coder-experience.md)). Expert coders sign in, so their
 session follows their account: they open the link on another device and
 sign in.
@@ -137,9 +138,10 @@ Expert coders sign in with the server's login; a crowd never does:
   coder with units (others see _"This email address has no access to this
   study"_). You enter the addresses on **Coders**; deploying is refused
   while a coder with units has none. They continue on another device by
-  signing in there, not with a transfer link;
+  signing in there, not with a continue link;
 - **A crowd's coders** never sign in. They continue on another device
-  with the QR code or link under **Continue on another device**.
+  with the continue link (QR code or link) under **Continue on another
+  device**.
 
 Where sign-in is required, the address a coder signed in with is stored
 (`email` in the results) and you can delete a coder's data by email.

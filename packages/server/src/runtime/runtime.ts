@@ -9,7 +9,8 @@ import {
   type EndUnit,
   type Reopen,
   type SessionResponse,
-  type TransferResponse,
+  type ContinueLink,
+  type SessionDevice,
   type TopLevelItem,
   type VariableValue,
   type DisplayEntry,
@@ -27,7 +28,7 @@ import { endSession, quitSession, reopenSession } from "./sessionEnd.js";
 import { sessionResponse } from "./sessionView.js";
 import { deploymentStatus } from "./status.js";
 import { submitCoderVariables, submitUnit } from "./submit.js";
-import { createTransfer, redeemTransfer } from "./transfers.js";
+import { continueLink, newContinueLink, redeemContinueLink, removeDevice, sessionDevices } from "./continueLinks.js";
 import type { Store } from "./store.js";
 
 export { DEFAULT_RUNTIME_OPTIONS, type RuntimeOptions };
@@ -51,7 +52,7 @@ export type { Coder };
  *
  * This class reads the deployment and keeps it current; what coders do is
  * in the modules next to it: sessionView.ts, experiments.ts, shares.ts,
- * picking.ts, coderUnit.ts, submit.ts, sessionEnd.ts, transfers.ts, and
+ * picking.ts, coderUnit.ts, submit.ts, sessionEnd.ts, continueLinks.ts, and
  * status.ts for the researchers.
  */
 export class DeploymentRuntime {
@@ -251,18 +252,43 @@ export class DeploymentRuntime {
     await this.store.recordDisplay(coder.sessionId, entry);
   }
 
-  createTransfer(coder: Coder): Promise<TransferResponse> {
-    if (this.loginRequired)
-      throw new HttpError(403, "Sign in on the other device to continue there", "transfer_not_allowed");
-    return createTransfer(this.deployed, coder);
+  /** The session's continue link (a crowd's: docs/coder-identity.md §4). */
+  continueLink(coder: Coder): Promise<ContinueLink> {
+    this.crowdOnly();
+    return continueLink(this.deployed, coder);
   }
 
-  redeemTransfer(
+  /** A new continue link: the old one stops working. */
+  newContinueLink(coder: Coder): Promise<ContinueLink> {
+    this.crowdOnly();
+    return newContinueLink(this.deployed, coder);
+  }
+
+  redeemContinueLink(
     token: string,
-    keys: (coderId: string | null) => Promise<string[]>,
+    keys: (participantId: string | null) => Promise<string[]>,
     device: DeviceDetails,
   ): Promise<void> {
-    return redeemTransfer(this.deployed, token, keys, device);
+    this.crowdOnly();
+    return redeemContinueLink(this.deployed, token, keys, device);
+  }
+
+  /** The session's devices; `currentRow`: the request's device row. */
+  devices(coder: Coder, currentRow: number | null): Promise<SessionDevice[]> {
+    this.crowdOnly();
+    return sessionDevices(this.deployed, coder, currentRow);
+  }
+
+  /** Removes another device from the session. */
+  removeDevice(coder: Coder, deviceId: number, currentRow: number | null): Promise<void> {
+    this.crowdOnly();
+    return removeDevice(this.deployed, coder, deviceId, currentRow);
+  }
+
+  /** Continue links and devices are a crowd's: expert coders sign in on another device. */
+  private crowdOnly(): void {
+    if (this.loginRequired)
+      throw new HttpError(403, "Sign in on the other device to continue there", "continue_not_allowed");
   }
 
   /** Progress per loop and set, for the researchers. */

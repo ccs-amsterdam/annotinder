@@ -18,8 +18,8 @@ export interface RateLimits {
    * class can share one address. Counted where a request asks for one (runtime/requestCoder.ts).
    */
   newSessions: number;
-  /** Redeeming "continue on another device" tokens (per IP). */
-  transfer: number;
+  /** Redeeming continue links (per IP): against guessing. */
+  continueRedeem: number;
   /** Researcher login: starting it and coming back (per IP). */
   login: number;
   /**
@@ -45,7 +45,7 @@ export type RateLimitKind = keyof RateLimits;
  */
 export const DEFAULT_RATE_LIMITS: RateLimits = {
   newSessions: 500,
-  transfer: 30,
+  continueRedeem: 30,
   login: 60,
   researcherAddress: 6000,
   researcher: 1200,
@@ -57,7 +57,7 @@ export const DEFAULT_RATE_LIMITS: RateLimits = {
 /** How long a kind is counted before its count starts again. */
 const WINDOW_MINUTES: Record<RateLimitKind, number> = {
   newSessions: 10,
-  transfer: 1,
+  continueRedeem: 1,
   login: 1,
   researcherAddress: 1,
   researcher: 1,

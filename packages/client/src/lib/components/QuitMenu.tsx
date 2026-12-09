@@ -27,12 +27,12 @@ const CONFIRM_WORD = "delete";
  */
 export function QuitMenu({
   onQuit,
-  canTransfer,
+  canContinue,
   login = null,
   waitingForConnection = false,
 }: {
   onQuit: (requestDeletion: boolean) => Promise<void>;
-  canTransfer: boolean;
+  canContinue: boolean;
   /** The email the coder is logged in with: they continue anywhere by logging in. */
   login?: string | null;
   /** Saving waits for the connection: quitting waits with it, and the dialog says so. */
@@ -74,7 +74,7 @@ export function QuitMenu({
       </Popover>
       <QuitDialog
         choice={choice}
-        canTransfer={canTransfer}
+        canContinue={canContinue}
         login={login}
         waitingForConnection={waitingForConnection}
         onClose={() => setChoice(null)}
@@ -100,14 +100,14 @@ function MenuItem({ title, detail, onClick }: { title: string; detail: string; o
 /** The dialog for each way out; also used on the end screen to ask for deletion after finishing. */
 export function QuitDialog({
   choice,
-  canTransfer = false,
+  canContinue = false,
   login = null,
   waitingForConnection = false,
   onClose,
   onQuit,
 }: {
   choice: Choice | null;
-  canTransfer?: boolean;
+  canContinue?: boolean;
   login?: string | null;
   waitingForConnection?: boolean;
   onClose: () => void;
@@ -132,7 +132,7 @@ export function QuitDialog({
   return (
     <Dialog open={choice !== null} onOpenChange={(open) => !open && close()}>
       <DialogContent className="max-w-md">
-        {choice === "pause" && <PauseBody login={login} canTransfer={canTransfer} onClose={close} />}
+        {choice === "pause" && <PauseBody login={login} canContinue={canContinue} onClose={close} />}
         {choice === "quit" && (
           <QuitBody busy={busy} waiting={waitingForConnection} onCancel={close} onQuit={() => void run(false)} />
         )}
@@ -154,11 +154,11 @@ export function QuitDialog({
 /** Stop for now: how to continue later. */
 function PauseBody({
   login,
-  canTransfer,
+  canContinue,
   onClose,
 }: {
   login: string | null;
-  canTransfer: boolean;
+  canContinue: boolean;
   onClose: () => void;
 }) {
   return (
@@ -180,10 +180,10 @@ function PauseBody({
             private window.
           </p>
         )}
-        {canTransfer && (
+        {canContinue && (
           <p>
-            To continue on another device, use <strong>Continue on another device</strong> (the screen icon at the top)
-            before you stop.
+            To continue on another device, use <strong>Continue on another device</strong> (the screen icon at the top):
+            its link works there for as long as you can continue.
           </p>
         )}
       </div>

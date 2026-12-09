@@ -9,7 +9,9 @@ import {
   type CoderUnitResponse,
   type NextUnitsResponse,
   type DisplayEntry,
-  type TransferResponse,
+  type ContinueLink,
+  type SessionDevice,
+  type SessionDevices,
   type VariableValue,
 } from "@annotinder/contracts";
 
@@ -73,9 +75,23 @@ export interface CoderApi {
   quitSession(requestDeletion: boolean): Promise<void>;
   /** How the coder's screen looks now (keys, width class, theme): recorded when it changed. */
   postDisplay?(entry: DisplayEntry): Promise<void>;
-  /** A one-time token to continue this session on another device (docs/coder-identity.md). */
-  createTransfer?(): Promise<TransferResponse>;
 }
+
+/** A crowd's continue link and devices (docs/coder-identity.md §4): not offered in previews. */
+export interface ContinueApi {
+  /** The session's continue link (made the first time). */
+  getContinueLink(): Promise<ContinueLink>;
+  /** A new continue link: the old one stops working. */
+  newContinueLink(): Promise<ContinueLink>;
+  /** The session's devices, the oldest first. */
+  listDevices(): Promise<SessionDevice[]>;
+  /** Removes another device from the session. */
+  removeDevice(deviceId: number): Promise<void>;
+}
+
+/** Whether an API offers the continue link and devices. */
+export const offersContinue = (api: CoderApi): api is CoderApi & ContinueApi =>
+  typeof (api as Partial<ContinueApi>).getContinueLink === "function";
 
 export interface HttpCoderApiConfig {
   /** Base URL of the coder API including the deployment, e.g. "/d/k3v9x2m4q7ta" (same origin as the client). */
@@ -110,7 +126,7 @@ function scopeHeaders(scope: { linkSecret?: string }): Record<string, string> {
 }
 
 /** Talks to a real server implementing the `@annotinder/contracts` endpoint registry over HTTP. */
-export class HttpCoderApi implements CoderApi {
+export class HttpCoderApi implements CoderApi, ContinueApi {
   /** Still to be sent: cleared once a request succeeded, so only one new session is made. */
   private newSession: boolean;
   /** Still to be sent, as `newSession`: the login matters for the request that finds the session. */
@@ -137,9 +153,9 @@ export class HttpCoderApi implements CoderApi {
     return headers;
   }
 
-  /** Redeems a transfer token: the server adds this device to the session. */
-  static async redeemTransfer(scope: CoderSessionScope, token: string): Promise<void> {
-    const path = coderEndpoints.redeemTransfer.path;
+  /** Redeems a continue link: the server adds this device to the session. */
+  static async redeemContinue(scope: CoderSessionScope, token: string): Promise<void> {
+    const path = coderEndpoints.redeemContinue.path;
     const res = await fetch(`${scope.baseUrl}${path}`, {
       method: "POST",
       credentials: "same-origin",
@@ -192,10 +208,6 @@ export class HttpCoderApi implements CoderApi {
     });
   }
 
-  async createTransfer(): Promise<TransferResponse> {
-    return this.request(coderEndpoints.createTransfer.path, { method: "POST" });
-  }
-
   async postCoderVariables(
     variables: Record<string, VariableValue>,
     timings?: Record<string, AnswerTiming>,
@@ -225,5 +237,22 @@ export class HttpCoderApi implements CoderApi {
 
   async postDisplay(entry: DisplayEntry): Promise<void> {
     await this.request(coderEndpoints.postDisplay.path, { method: "POST", body: JSON.stringify(entry) });
+  }
+
+  async getContinueLink(): Promise<ContinueLink> {
+    return this.request(coderEndpoints.getContinueLink.path);
+  }
+
+  async newContinueLink(): Promise<ContinueLink> {
+    return this.request(coderEndpoints.newContinueLink.path, { method: "POST" });
+  }
+
+  async listDevices(): Promise<SessionDevice[]> {
+    return (await this.request<SessionDevices>(coderEndpoints.listDevices.path)).devices;
+  }
+
+  async removeDevice(deviceId: number): Promise<void> {
+    const path = coderEndpoints.removeDevice.path.replace(":deviceId", String(deviceId));
+    await this.request(path, { method: "DELETE" });
   }
 }

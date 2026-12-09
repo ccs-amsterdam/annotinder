@@ -80,6 +80,11 @@ export const coders = pgTable(
  * `$session` values (the coder's id, URL parameters, linked random
  * conditions); assignments: the loops they reached; ended: how the session
  * ended; deletion_request: they asked for their answers to be deleted.
+ * continue_key: the session's continue link (a crowd's, docs/coder-identity.md
+ * §4), made when the coder first asks for it. Stored as it is, not as a
+ * hash: the coder can see it again any time, and nothing long-lived may
+ * depend on ANNOTINDER_SECRET. Whoever reads the database can read the
+ * answers anyway.
  */
 export const coderSessions = pgTable(
   "coder_sessions",
@@ -102,6 +107,7 @@ export const coderSessions = pgTable(
     display: jsonb().$type<DisplayChange[]>().notNull().default([]),
     /** How many units the coder had in the loops they reached, when they last loaded the session (for "new units" notices). */
     knownUnits: integer(),
+    continueKey: text().unique("coder_sessions_continue_key_key"),
   },
   (t) => [
     index("coder_sessions_email").on(t.studyId, sql`lower(${t.email})`),
@@ -116,7 +122,13 @@ export const coderSessions = pgTable(
   ],
 );
 
-/** A session's devices (a cookie; key_hash: its hash), with coarse details. */
+/**
+ * A session's devices (a cookie; key_hash: its hash), with coarse details.
+ * key_hash NULL: the coder removed the device from the session (the row
+ * stays: the answers made on it name it). same_device_as: another key of
+ * the device in that row (a continue link gives a device two: without and
+ * with the participant id); a device is listed once, by its first row.
+ */
 export const sessionDevices = pgTable(
   "session_devices",
   {
@@ -127,13 +139,24 @@ export const sessionDevices = pgTable(
     sessionId: bigId()
       .notNull()
       .references(() => coderSessions.id, { onDelete: "cascade" }),
-    keyHash: text().notNull().unique("session_devices_key_hash_key"),
+    keyHash: text().unique("session_devices_key_hash_key"),
+    sameDeviceAs: bigId(),
     deviceType: text(),
     browser: text(),
     os: text(),
     created: timestamptz().notNull().defaultNow(),
   },
-  (t) => [index("session_devices_session").on(t.sessionId)],
+  (t) => [
+    index("session_devices_session").on(t.sessionId),
+    index("session_devices_same_device_as")
+      .on(t.sameDeviceAs)
+      .where(sql`${t.sameDeviceAs} IS NOT NULL`),
+    foreignKey({
+      name: "session_devices_same_device_as_fkey",
+      columns: [t.sameDeviceAs],
+      foreignColumns: [t.id],
+    }).onDelete("cascade"),
+  ],
 );
 
 /**
@@ -162,23 +185,6 @@ export const sessionDeletions = pgTable(
   },
   (t) => [index("session_deletions_study").on(t.studyId, t.deletedAt)],
 );
-
-/**
- * Continuing a session on another device: a short-lived token (stored as a
- * hash); participant_id: the participant id the session's link carried, for
- * the new device's keys.
- */
-export const transfers = pgTable("transfers", {
-  tokenHash: text().primaryKey(),
-  studyId: integer()
-    .notNull()
-    .references(() => studies.id, { onDelete: "cascade" }),
-  sessionId: bigId()
-    .notNull()
-    .references(() => coderSessions.id, { onDelete: "cascade" }),
-  participantId: text(),
-  expires: timestamptz().notNull(),
-});
 
 /**
  * Answers: one row per (unit, coder, question); unit_id NULL: a coder-level

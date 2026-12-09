@@ -8,9 +8,10 @@ import {
   EndSessionSchema,
   EndSessionResponseSchema,
   QuitSessionSchema,
-  TransferResponseSchema,
-  RedeemTransferSchema,
-  RedeemTransferResponseSchema,
+  ContinueLinkSchema,
+  RedeemContinueSchema,
+  RedeemContinueResponseSchema,
+  SessionDevicesSchema,
   DisplayEntrySchema,
 } from "../session.js";
 
@@ -101,15 +102,23 @@ export const coderEndpoints = {
    * the session ended). The researcher decides on the request.
    */
   quitSession: { method: "POST", path: "/quit", request: QuitSessionSchema, response: z.void() },
-  createTransfer: { method: "POST", path: "/transfer", request: z.void(), response: TransferResponseSchema },
   /** How the coder's screen looks now (keys, width class, theme): recorded when it changed. */
   postDisplay: { method: "POST", path: "/display", request: DisplayEntrySchema, response: z.void() },
-  redeemTransfer: {
+  /** The session's continue link (a crowd's: 403 `continue_not_allowed` for expert coders); made the first time. */
+  getContinueLink: { method: "GET", path: "/continue", request: z.void(), response: ContinueLinkSchema },
+  /** A new continue link: the old one stops working. */
+  newContinueLink: { method: "POST", path: "/continue/new", request: z.void(), response: ContinueLinkSchema },
+  /** No session needed: adds this device to the continue link's session (404 `continue_invalid`). */
+  redeemContinue: {
     method: "POST",
-    path: "/transfer/redeem",
-    request: RedeemTransferSchema,
-    response: RedeemTransferResponseSchema,
+    path: "/continue/redeem",
+    request: RedeemContinueSchema,
+    response: RedeemContinueResponseSchema,
   },
+  /** The session's devices (a crowd's: 403 `continue_not_allowed` for expert coders). */
+  listDevices: { method: "GET", path: "/devices", request: z.void(), response: SessionDevicesSchema },
+  /** Removes another device from the session (400 `device_current` for this one; 404 for one not in the session). */
+  removeDevice: { method: "DELETE", path: "/devices/:deviceId", request: z.void(), response: z.void() },
 } as const;
 
 export type CoderEndpointName = keyof typeof coderEndpoints;

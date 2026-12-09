@@ -997,7 +997,7 @@ coders' data.
 - **What changes**: every row gets a new id; the importer owns the study;
   links get new secrets (send coders the new links); coders' browsers can't
   continue, but a coder who logged in finds their session by logging in.
-  Other users and their roles, leases and transfer links stay behind. The
+  Other users and their roles, leases and continue links stay behind. The
   importer's limits apply (units, coders and answers per study, units in all
   their studies): 403 `limit_reached` otherwise.
 

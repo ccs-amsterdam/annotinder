@@ -128,12 +128,11 @@ export interface ResolvedCoder {
   deviceId: number | null;
 }
 
-/** A "continue on another device" link (docs/coder-identity.md §4). */
-export interface Transfer {
+/** The session a continue link is of (docs/coder-identity.md §4). */
+export interface ContinuedSession {
   sessionId: number;
   /** The participant id of the session's coder: the new device gets a key for a link that carries it too. */
   participantId: string | null;
-  expires: Date;
 }
 
 /** A live coder-level answer (a row without a unit). */

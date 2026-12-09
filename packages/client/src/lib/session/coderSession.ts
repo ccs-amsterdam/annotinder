@@ -4,7 +4,7 @@ import { CLIENT_HEADERS, HttpCoderApi } from "../api/httpCoderApi";
 // httpOnly cookie for all studies (`annotinder_device`), so this code never
 // sees it: page scripts can't leak it. The server derives this study's
 // session key from it, the deployment and the coder id. A session
-// only moves to another device through a one-time transfer link (or a
+// only moves to another device through its continue link (or a
 // login). A coder id or link alone never resumes an earlier
 // session.
 
@@ -16,40 +16,40 @@ export interface CoderSessionScope {
 }
 
 /**
- * Transfer tokens work once, so a remount (or React StrictMode running
- * effects twice) reuses the same redemption rather than redeem again.
+ * A remount (or React StrictMode running effects twice) reuses the same
+ * redemption rather than redeem again.
  */
 const redemptions = new Map<string, Promise<void>>();
 
 /**
- * Redeems a transfer token (from "Continue on another device"): the server
+ * Redeems a continue link (from "Continue on another device"): the server
  * adds this device to the session (and gives it a device cookie if it has
  * none).
  */
-export function redeemTransfer(scope: CoderSessionScope, token: string): Promise<void> {
+export function redeemContinue(scope: CoderSessionScope, token: string): Promise<void> {
   let pending = redemptions.get(token);
   if (!pending) {
-    pending = HttpCoderApi.redeemTransfer(scope, token);
+    pending = HttpCoderApi.redeemContinue(scope, token);
     redemptions.set(token, pending);
   }
   return pending;
 }
 
 /**
- * Default transfer link: this page with only the deployment and
- * `transfer=<token>` (the session has the rest; a coder id stays out
- * of the link).
+ * The continue link: this page with only the deployment and
+ * `continue=<token>` (the session has the rest; a coder id and the link's
+ * secret stay out of it).
  */
-export function defaultTransferUrl(token: string): string {
+export function continueUrl(token: string): string {
   const url = new URL(window.location.href);
   url.search = "";
-  url.searchParams.set("transfer", token);
+  url.searchParams.set("continue", token);
   return url.toString();
 }
 
 // Coder login (docs/coder-identity.md §5): the same login as researchers',
 // on this origin. Expert coders sign in, and continue on another device by
-// signing in there, without a transfer link. A crowd never signs in.
+// signing in there, without a continue link. A crowd never signs in.
 
 /**
  * A study page's address (path and query) that follows the login: `login=1`

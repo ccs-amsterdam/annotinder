@@ -83,7 +83,7 @@ again from the start. (In a [shared queue](shared-queues.md), loaded units
 are held for a coder for 15 minutes.)
 
 Another browser, a private window or cleared data means a new session,
-unless the coder moves it (below). When AnnoTinder knows who the coder is
+unless the coder takes it along (below). When AnnoTinder knows who the coder is
 (a participant id), it says **You already
 started on another device** and offers to continue there or to **Start a new session**
 (empty). A coder can do that a few times only: with 5 sessions
@@ -97,9 +97,15 @@ session** (see [Coder ids](links.md#coder-ids)).
   an expert coder's studies on other devices, and the studies they have
   units in and haven't opened yet (_"Not started yet"_, with **Start**).
 - **Continue on another device** (top bar; not for expert coders, who sign
-  in instead) shows a QR code and a link that
-  moves the session; it works once, for 15 minutes. Coders shouldn't share
-  it.
+  in instead) shows the session's **continue link**: a QR code, the link
+  with **Copy**, and **Email it to yourself** (the coder's own mail app
+  sends it). The link works more than once, on any device, for as long as
+  the session can be opened. Anyone with it can continue the coder's work,
+  so they shouldn't share it.
+- The same menu says **This study is open on 2 devices** (when it is on more than
+  one), with **Remove** for each other device: a removed device can't
+  continue any more. **New continue link** makes a new one; the old link
+  stops working. Together, enough for a link that got out.
 - Expert coders open the link on the other device and sign in. Or they
   open **Code** (`/code`) and log in: the study is listed there as "on
   another device", and **Continue** opens it with their account. A crowd

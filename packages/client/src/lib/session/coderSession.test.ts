@@ -1,18 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { codeLinkUrl, continueAfterLogout, logInWithAnotherAccount, redeemTransfer } from "./coderSession";
+import { codeLinkUrl, continueAfterLogout, logInWithAnotherAccount, redeemContinue } from "./coderSession";
 
-describe("redeemTransfer", () => {
+describe("redeemContinue", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("redeems a token once, with the scope's headers, and lets the server set the cookie", async () => {
     const fetch = vi.fn(async () => new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetch);
     const scope = { baseUrl: "/d/1", linkSecret: "s1" };
-    await Promise.all([redeemTransfer(scope, "tok"), redeemTransfer(scope, "tok")]);
+    await Promise.all([redeemContinue(scope, "tok"), redeemContinue(scope, "tok")]);
 
     expect(fetch).toHaveBeenCalledTimes(1);
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("/d/1/transfer/redeem");
+    expect(url).toBe("/d/1/continue/redeem");
     expect(init.headers).toMatchObject({ "x-annotinder": "1", "x-link-secret": "s1" });
     expect(init.credentials).toBe("same-origin");
   });

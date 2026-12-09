@@ -39,7 +39,6 @@ import {
   studies,
   studyAiConsents,
   studyChanges,
-  transfers,
   unitCodings,
   unitDraft,
   unitFieldNames,
@@ -102,12 +101,12 @@ const EXPORTED: { table: PgTable; coders?: true }[] = [
 
 /**
  * Tables that refer to a study but stay behind: roles (users are this
- * server's; the importer becomes the study's ADMIN), leases and transfer
- * tokens (short-lived), and the codings (derived from the answers again,
+ * server's; the importer becomes the study's ADMIN), leases (short-lived),
+ * and the codings (derived from the answers again,
  * `deployments.codings_basis` cleared). A test checks every table that
  * refers to a study is in one of these lists.
  */
-export const NOT_EXPORTED: readonly PgTable[] = [roles, unitLeases, transfers, unitCodings, studyAiConsents];
+export const NOT_EXPORTED: readonly PgTable[] = [roles, unitLeases, unitCodings, studyAiConsents];
 export const EXPORTED_TABLES: readonly PgTable[] = EXPORTED.map((e) => e.table);
 
 /** A row as the database gives it (`to_jsonb`): column -> value. */
@@ -305,6 +304,8 @@ export async function exportStudy(
             // AI more than designing: an import starts with a new study's AI policy (API keys' scopes go along)
             if (table === studies) Object.assign(row, { owner_id: null, ...NO_AI_CONSENT });
             if (!signInRequired && table === coderSessions) row.email = null;
+            // A continue link opens the session: it stays here (the browsers are on this server)
+            if (table === coderSessions) row.continue_key = null;
             // Who deployed or changed what: this server's users and keys (how stays)
             if (table === deploymentVersions) row.deployed_by = row.api_key_id = null;
             if (table === studyChanges) row.user_id = row.api_key_id = null;
@@ -710,10 +711,11 @@ function transform(
       // The codings are derived from the answers again
       return { ...r, codings_basis: null, ...(options.paused ? { active: false } : {}) };
     case "session_devices":
-      // A device's key is a hash of its cookie: the browsers are on the old server
-      return { ...r, key_hash: sha256Hex(randomToken()) };
+      // A device's key is a hash of its cookie: the browsers are on the old server (a removed device has none)
+      return { ...r, key_hash: r.key_hash === null ? null : sha256Hex(randomToken()) };
     case "coder_sessions":
-      return { ...r, ...sessionWithUnitIds(r, unitIds) };
+      // Continue links are this server's
+      return { ...r, ...sessionWithUnitIds(r, unitIds), continue_key: null };
     default:
       return r;
   }

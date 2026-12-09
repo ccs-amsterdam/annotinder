@@ -75,7 +75,7 @@ and server share an origin; in development Vite proxies `/api`.
 2. **The database holds the state.** Per request the runtime reads what it
    needs: the coder session (one indexed query by device key), answers,
    units and unit versions shown, finished codings (`unit_codings`), leases
-   (`unit_leases`), transfer links. In memory it keeps only the deployment
+   (`unit_leases`). In memory it keeps only the deployment
    spec, re-read when the deployment's stamp changes (version, annotation
    epoch, `revision`, suspension; one small query per request). So any number
    of server processes can serve one study (§11 has what is left).
@@ -83,7 +83,7 @@ and server share an origin; in development Vite proxies `/api`.
    **Loaded runtimes are bounded** (`Deployments`, `runtime/registry.ts`). A
    coder request loads a study's runtime only if it belongs there
    (`Deployments.admit`): it shows a link of the study, a device with a
-   session in it, a transfer token of it, or a login whose email has a
+   session in it, a continue link of it, or a login whose email has a
    session in it, each one indexed lookup. Anything else gets one 404
    (`api/coder.md`) and loads nothing, so trying ids doesn't fill the
    server's memory. A process keeps at most 200 runtimes
@@ -268,8 +268,8 @@ their id is the session's coder. Every coder of `coder_set` needs an
 address (deploying is refused otherwise: `coders_without_email`); other
 logins get 403 `email_not_allowed`. **Sign in with another account** on
 the start screen moves the device to the new login's session, so coders
-can share a device. Expert coders can't use transfer links (403
-`transfer_not_allowed`): they sign in on the other device.
+can share a device. Expert coders have no continue link (403
+`continue_not_allowed`): they sign in on the other device.
 
 **Crowd (one link)** (`mode: "crowd"`, also for surveys and survey experiments): one
 link for everyone.
@@ -518,7 +518,7 @@ All are `$session.<name>`, stored on the session when it starts. Built in:
 `$session.participant_id`, `$session.email`, `$session.pseudonym`; read
 from the coder, not stored with the session); `coder`, `coder_name`,
 `participant_id`, `email`, `pseudonym` and `source` are reserved names. Reserved as keys
-in the URL are `source` and the link's own query names `link`, `transfer`
+in the URL are `source` and the link's own query names `link`, `continue`
 and `login` (contracts `RESERVED_URL_KEYS`): a URL parameter can't have one
 as its key (`param`, or its name without one), nor can `participantParam`. The
 coding page keeps those three for itself and never sends them to the server
@@ -541,7 +541,7 @@ Details: `coder-identity.md` §5.
 
 ### 8.1 Resuming a session
 
-When a coder comes back (reload, transfer, next day) the client continues
+When a coder comes back (reload, another device, next day) the client continues
 where they left off:
 
 - **Questions outside loops** with an answer that fits the current design are
@@ -769,7 +769,7 @@ transaction.
 | `contracts/src/endpoints/` | the API registries ([docs/api](api/README.md)) |
 | `server/src/app.ts` | the Hono app: all APIs under `/api`, the error response, `/api/health` and `/api/ready`, plus the built client (`ANNOTINDER_CLIENT_DIR`) |
 | `server/src/config.ts`, `index.ts` | the settings, read and checked at start (the server doesn't start on settings that only fit development); the Node entry point |
-| `server/src/coder.ts` | coder API routes: units, answers, transfers, the summary and names; each session route gets its runtime and coder from `runtime/requestCoder.ts` |
+| `server/src/coder.ts` | coder API routes: units, answers, the continue link and devices, the summary and names; each session route gets its runtime and coder from `runtime/requestCoder.ts` |
 | `server/src/researcher/` | researcher API, one file per path; `auth.ts`, `login.ts`; the admin API in `admin.ts` with a file per section (`admin.*.ts`) |
 | `server/src/oidc.ts`, `shared/accounts.ts`, `shared/sessions.ts` | researcher login, users and API keys, sessions |
 | `server/src/shared/` | queries shared by the APIs; `results/` (the results summaries), `deployChecks.ts` (a design against the role columns) |
@@ -791,7 +791,7 @@ transaction.
 | `server/src/runtime/submit.ts` | answers coming in: validation, the unit version seen, gold checks; coder-level answers |
 | `server/src/runtime/coderUnit.ts` | a unit as a coder gets it (practice checks, `$unit.test_set`) |
 | `server/src/runtime/experiments.ts` | an experiment's condition: fixed, random, or balanced under a lock |
-| `server/src/runtime/sessionView.ts`, `sessionEnd.ts`, `transfers.ts` | the session as the client loads it (new units); ending, reopening and quitting; "continue on another device" tokens |
+| `server/src/runtime/sessionView.ts`, `sessionEnd.ts`, `continueLinks.ts` | the session as the client loads it (new units); ending, reopening and quitting; a crowd's continue link and devices |
 | `server/src/runtime/status.ts` | a study's progress for its researchers |
 | `server/src/runtime/store.ts`, `dbStore.ts`, `types.ts` | `Store` (what the runtime reads and writes), `DbStore` (in the database), and the types they share |
 | `server/src/runtime/preview.ts` | previews: tokens, `PreviewStore` in memory |

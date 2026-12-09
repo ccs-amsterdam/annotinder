@@ -767,7 +767,7 @@ A design version is `{ public, session, units, items }`: `public` what
 coders see about the study (`{ title }`, or null), `session` how a coder's
 session starts (the invitation `invite`, URL parameters `urlParams`,
 the normal end `end`; `{}` without; a URL parameter's key and `participantParam`
-can't be `link`, `transfer`, `login` or `source`: not `valid`). The
+can't be `link`, `continue`, `login` or `source`: not `valid`). The
 invitation chooses who codes: `mode: "coders"` for expert coders, `mode:
 "crowd"` for a crowd; without one, who codes isn't chosen yet (a new
 design), which saves and previews (as a crowd) but can't be deployed.

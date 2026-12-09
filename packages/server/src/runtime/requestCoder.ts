@@ -87,14 +87,17 @@ export function withVerifiedEmail(server: Server, user: SessionUser | null): Ses
   return user && (user.emailVerified || server.insecure.disableEmailVerification) ? user : null;
 }
 
+/** Coder paths that don't depend on the design (`versionGuard`). */
+const WITHOUT_DESIGN = /\/(session|continue|continue\/new|devices|devices\/\d+)$/;
+
 /**
  * The client works with the design of the version it loaded; after a
  * deploy it must load the session again (409 `design_changed`). The session
- * and transfer links don't depend on the design.
+ * the continue link and the devices don't depend on the design.
  */
 export function versionGuard(c: Context, runtime: DeploymentRuntime): void {
   const version = c.req.header(VERSION_HEADER);
-  const exempt = c.req.path.endsWith("/session") || c.req.path.endsWith("/transfer");
+  const exempt = WITHOUT_DESIGN.test(c.req.path);
   if (version !== undefined && version !== String(runtime.version) && !exempt) {
     throw new HttpError(409, "A new version of the study was deployed", "design_changed");
   }

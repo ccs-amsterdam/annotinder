@@ -276,7 +276,7 @@ function mountLimits(api: Hono<Env>, server: Server): void {
   // where they are known, with `server.rateLimiter`.
   const limiter = server.rateLimiter;
   for (const path of ["/d/*", "/coder/*"]) api.use(path, rateLimit(limiter, "coder", { memory: true }));
-  api.use("/d/:deployment/transfer/redeem", rateLimit(limiter, "transfer"));
+  api.use("/d/:deployment/continue/redeem", rateLimit(limiter, "continueRedeem"));
   // Logins and their callbacks (against guessing)
   for (const path of ["/auth/login", "/auth/callback"]) api.use(path, rateLimit(limiter, "login"));
   // ("/study/*" also matches "/study"); the session's activity and logout read the session as the API does

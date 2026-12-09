@@ -1,11 +1,11 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/index.js";
-import { deployments, sessionDevices, studies, transfers } from "../db/schema/index.js";
+import { coderSessions, deployments, sessionDevices, studies } from "../db/schema/index.js";
 import type { DeploymentStatus } from "@annotinder/contracts";
 import { HttpError } from "../shared/http.js";
 import { linkInfo } from "../shared/links.js";
 import { DeploymentRuntime, DEFAULT_RUNTIME_OPTIONS, type RuntimeOptions } from "./runtime.js";
-import { nothingHere, sha256 } from "./session.js";
+import { nothingHere } from "./session.js";
 import { DbStore } from "./dbStore.js";
 import { loginHasExpertSession } from "../shared/studyCoders.js";
 import type { Store } from "./store.js";
@@ -20,13 +20,13 @@ export const isPreviewId = (deploymentId: string) => deploymentId.endsWith(".pre
 /**
  * What a coder request shows to belong to a deployment (`Deployments.admit`):
  * a link's secret (or a preview token), the keys its device may have a
- * session under (session.ts `possibleCoderKeys`), a transfer token, or a
+ * session under (session.ts `possibleCoderKeys`), a continue link, or a
  * login (an expert coder opening their study on a new device, without the link).
  */
 export interface Proof {
   linkSecret?: string;
   deviceKeys?: string[];
-  transferToken?: string;
+  continueToken?: string;
   /**
    * The request's login, read only when nothing else shows it belongs: an
    * expert coder's address with a session in the study (`loginHasExpertSession`).
@@ -83,7 +83,7 @@ export class Deployments {
       return (this.loaded(deploymentId) ?? this.load(deploymentId, studyId)).runtime;
     }
     // A preview re-reads the draft on every request: only for its token, or a device that started with one
-    if (loaded?.preview && (await knownToPreview(loaded.preview, proof))) return loaded.runtime;
+    if (loaded?.preview && knownToPreview(loaded.preview, proof)) return loaded.runtime;
     const studyId = await this.studyId(match[1]!);
     const token = proof.linkSecret;
     const valid =
@@ -92,16 +92,16 @@ export class Deployments {
     return (this.loaded(deploymentId) ?? this.load(deploymentId, studyId)).runtime;
   }
 
-  /** Whether a link, device, transfer token or login of the request is this study's: an indexed lookup each. */
+  /** Whether a link, device, continue link or login of the request is this study's: an indexed lookup each. */
   private async belongs(studyId: number, proof: Proof): Promise<boolean> {
     if (proof.linkSecret && (await linkInfo(this.db, proof.linkSecret))?.studyId === studyId) return true;
     if (proof.deviceKeys?.length) {
       const devices = and(eq(sessionDevices.studyId, studyId), inArray(sessionDevices.keyHash, proof.deviceKeys));
       if ((await this.db.$count(sessionDevices, devices)) > 0) return true;
     }
-    if (proof.transferToken) {
-      const transfer = and(eq(transfers.studyId, studyId), eq(transfers.tokenHash, await sha256(proof.transferToken)));
-      if ((await this.db.$count(transfers, transfer)) > 0) return true;
+    if (proof.continueToken) {
+      const continued = and(eq(coderSessions.studyId, studyId), eq(coderSessions.continueKey, proof.continueToken));
+      if ((await this.db.$count(coderSessions, continued)) > 0) return true;
     }
     const login = await proof.login?.();
     if (!login) return false;
@@ -189,8 +189,8 @@ export class Deployments {
   }
 }
 
-/** Whether a device or transfer token of the request is one this preview handed out. */
-async function knownToPreview(preview: PreviewStore, proof: Proof): Promise<boolean> {
+/** Whether a device or continue link of the request is one this preview handed out. */
+function knownToPreview(preview: PreviewStore, proof: Proof): boolean {
   if (proof.deviceKeys?.some((key) => preview.hasDevice(key))) return true;
-  return proof.transferToken !== undefined && preview.hasTransfer(await sha256(proof.transferToken));
+  return proof.continueToken !== undefined && preview.hasContinueKey(proof.continueToken);
 }

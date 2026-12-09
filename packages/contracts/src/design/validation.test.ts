@@ -204,13 +204,13 @@ describe("the Session item", () => {
         }),
       ]),
     ).toEqual(["Two URL parameters use the key 'PID'"]);
-    // The keys of the coder link itself (/code/<study>?link=...&transfer=...&login=...)
-    expect(messages([session({ urlParams: [{ name: "link" }, { name: "a", param: "transfer" }] })])).toEqual([
-      "'link' is part of every study link (link, transfer, login): use another key",
-      "'transfer' is part of every study link (link, transfer, login): use another key",
+    // The keys of the coder link itself (/code/<study>?link=...&continue=...&login=...)
+    expect(messages([session({ urlParams: [{ name: "link" }, { name: "a", param: "continue" }] })])).toEqual([
+      "'link' is part of every study link (link, continue, login): use another key",
+      "'continue' is part of every study link (link, continue, login): use another key",
     ]);
     expect(messages([session({ invite: { mode: "crowd", participantParam: { param: "login" } } })])).toEqual([
-      "'login' is part of every study link (link, transfer, login): use another key",
+      "'login' is part of every study link (link, continue, login): use another key",
     ]);
     expect(messages([session({ urlParams: [{ name: "source" }] })])).toContain(
       "coder, coder_name, participant_id, email, pseudonym, source are built in: choose another name",

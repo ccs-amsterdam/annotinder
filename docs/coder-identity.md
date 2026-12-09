@@ -12,8 +12,8 @@ sessions (§9) and response times (§10). Complements `architecture.md`.
 - **Only authentication unlocks earlier work from another device.** An id
   from a link (a participant id in a panel URL) is a
   *label*, not a credential: anyone with the link could use it.
-- **Unauthenticated work stays on its device**, unless the coder moves it
-  with a one-time transfer link.
+- **Unauthenticated work stays on its device**, unless the coder takes it
+  to another one with the session's continue link.
 
 ## 2. Terms
 
@@ -21,7 +21,7 @@ sessions (§9) and response times (§10). Complements `architecture.md`.
 | --- | --- | --- |
 | **Coder session** (`sessionId`) | One coder's run through a study: answers, progress. Everything is keyed by it | `coder_sessions` |
 | **Device id** | A random secret the server gives a browser once, for all studies, in the httpOnly cookie `annotinder_device`. Never stored by the server | the browser |
-| **Device key** | SHA-256 of device id, deployment and the crowd's participant id from the URL (if any): the device's key to its session in one study. Only this is stored, so a device's sessions in different studies can't be linked. One per device of a session | `session_devices` |
+| **Device key** | SHA-256 of device id, deployment and the crowd's participant id from the URL (if any): the device's key to its session in one study. Only this is stored, so a device's sessions in different studies can't be linked. One per device of a session; a device that joined with the continue link has two (without and with the participant id), one row pointing at the other (`same_device_as`) | `session_devices` |
 | **Coder** | Someone who codes in a study: an **expert coder** (made by the researchers, with their own units) or a **crowd's** coder (made when they start) | `coders` |
 | **Coder id** (`coder`) | Who the coder is: `$session.coder`, the results' `coder` column, the values of the units' `coder_set`. Random, 8 characters, per study, never changed, and saying nothing about the person. Not personal data, except in studies from before 0.10.0 (below) | `coders.coder`, `coder_sessions.coder` |
 | **Pseudonym** | A readable id ("fast blue heron"), made with the coder; the researchers can change it. Unique per study. Not personal data, but see below | `coders.pseudonym` |
@@ -30,7 +30,7 @@ sessions (§9) and response times (§10). Complements `architecture.md`.
 | **Confirmed address** | When the expert coder first signed in with that address (§5); none until then, and again after the researchers change it | `coders.email_verified_at` |
 | **Participant id** | A crowd's id from the link's URL parameter (`participantParam`, e.g. `PROLIFIC_PID`): how a returning coder is found and how the panel pays. Personal data; never changes. A label, never a credential | `coders.participant_id` |
 | **Session's email** | The verified address an expert coder's session started with (§5); a crowd's session has none | `coder_sessions.email` |
-| **Transfer link** | A one-time link (15 minutes) that adds another device to the session | `transfers` (token hash only) |
+| **Continue link** | A crowd's link that adds another device to the session: one per session, usable more than once, no expiry of its own; a new one replaces it | `coder_sessions.continue_key` |
 
 The system never merges sessions. Researchers who want to merge sessions of
 one person group them by coder id in analysis.
@@ -225,8 +225,8 @@ the study's kind of coders), decides how a session starts:
 | expert coders | required (401 `auth_required`); only the email addresses of coders in the coder set (403 `email_not_allowed`) | the coder with the login's address (`coders.email`) |
 | one link (crowd) | never: a login in the browser has no effect (§5) | the coder with the participant id of `participantParam` (`?<param>=…`, required unless `optional: true`), else a new coder |
 
-Expert coders can't use transfer links (403
-`transfer_not_allowed`): they sign in on each device. One link's `maxCoders` caps its
+Expert coders have no continue link (403
+`continue_not_allowed`): they sign in on each device. One link's `maxCoders` caps its
 sessions (403 `link_used_up`; the link's `maxUses`).
 
 **A coder can have several sessions**: a coder who can't reach their first
@@ -270,20 +270,40 @@ sessions in a study (§4).
 - **CSRF.** Every coder API request needs `x-annotinder: 1`, and the coder
   API sends no CORS headers. This relies on client and server sharing an
   origin.
-- **Another device.** "Continue on another device":
-  1. `POST /d/:deployment/transfer` returns a one-time token (15 minutes),
-     shown as a link and a QR code.
-  2. On the new device, `POST /d/:deployment/transfer/redeem` adds it to the
-     session (keys without and with the coder's participant id). Both devices can
-     continue.
+- **Another device: the continue link** (a crowd's; `runtime/continueLinks.ts`).
+  "Continue on another device" in the coding screen's top bar shows the
+  session's continue link (`/code/<deployment>?continue=<token>`: no link
+  secret, no participant id) as a QR code, with **Copy** and **Email it to
+  yourself** (a `mailto:` link: the server sends no email).
+  1. `GET /d/:deployment/continue` returns the session's token, made the
+     first time (24 random bytes, base64url) and stored as it is in
+     `coder_sessions.continue_key`, so the coder can see it again any time
+     (`security.md` "Continue links").
+  2. On the new device, `POST /d/:deployment/continue/redeem` adds it to the
+     session, with two keys: without and with the coder's participant id
+     (coming back without a link, or with the panel's link). The client
+     then takes `continue` out of the address.
 
-  Tokens are stored as hashes and deleted when used.
+  One link per session, usable more than once, **with no expiry of its
+  own**: redeeming only adds the device. Whether the session can still be
+  opened is then decided as for any device (the reopen window, an ended or
+  closed session, a paused study). Not for expert coders: 403
+  `continue_not_allowed` (they sign in on the other device).
+- **Devices.** The same menu lists the session's devices (`GET /devices`:
+  browser, OS, type; "this device" for the one asking), shown when there
+  is more than one ("This study is open on 2 devices"), with **Remove** for the
+  others (`DELETE /devices/:id`; the device asking can't remove itself: 400
+  `device_current`). A removed device's keys are cleared: its next request
+  finds no session here, as on a new device. The row stays, so the answers
+  made on it still name their device. **New continue link** (`POST
+  /continue/new`, after "The old link stops working.") replaces the link:
+  with Remove, enough for a leaked link.
 - **A link of a known coder on a new device** (no cookie, and that coder
   already has a session: a crowd's participant id):
   1. The server refuses to create a second session silently:
      `409 { code: "coder_has_session" }`.
-  2. The client says: continue on the original device, or make a transfer
-     link there.
+  2. The client says: continue on the original device, or open the
+     continue link from there.
   3. Only for a coder who can't get back (lost device, cleared browser):
      **I can't get back to my earlier session…** asks to confirm, then **Start
      a new session** retries with `x-new-session: 1` (first request only). The
@@ -318,8 +338,8 @@ sessions in a study (§4).
   study's link. Without a login, the home offers one (**Log in**, where the
   server has a login) and comes back to the home. It shows each study's public title, never the
   (private) study name.
-- **Not built:** offering a longer-lived "continue later" link at the start
-  of long studies (no PINs or passwords: easily forgotten, little gain).
+- **Not built:** offering the continue link at the start of long studies
+  (no PINs or passwords: easily forgotten, little gain).
 
 ## 5. Coder login
 
@@ -372,9 +392,9 @@ coding. Code: `runtime/requestCoder.ts`, `DeploymentRuntime.resolveCoder`,
   of the address (a copied link never carries it to someone else), and
   sends `x-use-login: 1` while it stays open. In a crowd's study the server
   ignores it. `login` is one of the link's own query names, with `link` and
-  `transfer`: a design can't use them as the key of a URL parameter or as
+  `continue`: a design can't use them as the key of a URL parameter or as
   `participantParam` (contracts `RESERVED_URL_KEYS`; "'login' is part of
-  every study link (link, transfer, login): use another key").
+  every study link (link, continue, login): use another key").
 - **Only a confirmed address counts**: one the provider confirms
   (`withVerifiedEmail`, `runtime/requestCoder.ts`; or
   `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION`): a login whose address the
@@ -410,10 +430,6 @@ with a short signed assertion, so coders don't log in twice.
 
 ## 6. Open points
 
-- **Removing a device** from a session (e.g. a lost phone): possible, since
-  devices have their own keys; not built.
-- **A long-lived "continue later" link** (§4): one per session, revocable;
-  single use or not?
 - **Duplicate work**: shared queues count per session, so two sessions of
   one person can code the same unit. Possibly treat sessions with the same
   coder as one person.
@@ -483,7 +499,7 @@ accident or to undo paid work.
 **Coder side** (the door icon, `QuitMenu.tsx`):
 
 - *Stop for now*: nothing changes; the dialog explains how to continue (same
-  link, same device and browser, or a transfer link first).
+  link, same device and browser, or the continue link on another device).
 - *Quit this study*: `POST /quit` ends the session (`ended: { outcome:
   "quit", at }`); answers are kept.
 - *Quit and ask to delete my answers*: `POST /quit { requestDeletion: true }`

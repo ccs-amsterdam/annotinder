@@ -25,8 +25,6 @@ import type { Store } from "./store.js";
 import type { CoderValue, Coding, DeploymentSpec } from "./types.js";
 
 export interface RuntimeOptions {
-  /** How long a "continue on another device" link stays valid. */
-  transferTtlMs: number;
   /** A loaded deployment nobody used for this long is dropped (registry.ts). */
   deploymentIdleMs: number;
   /** At most this many deployments are loaded at once: then the one used longest ago is dropped (registry.ts). */
@@ -36,7 +34,6 @@ export interface RuntimeOptions {
 }
 
 export const DEFAULT_RUNTIME_OPTIONS: RuntimeOptions = {
-  transferTtlMs: 15 * 60_000,
   deploymentIdleMs: 6 * 60 * 60_000,
   maxDeployments: 200,
   now: () => Date.now(),

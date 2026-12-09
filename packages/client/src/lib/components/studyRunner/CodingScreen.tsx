@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import type { VariableValue } from "@annotinder/contracts";
 import { HttpCoderApi } from "../../api/httpCoderApi";
 import { useBaseKeys } from "../../keyboard/hooks";
-import { defaultTransferUrl } from "../../session/coderSession";
 import type { StudyManager } from "../../studyManager/StudyManager";
 import { useStudyManager } from "../../studyManager/useStudyManager";
 import { SessionEnd } from "../SessionEnd";
@@ -95,7 +94,6 @@ export function CodingScreen(props: CodingScreenProps) {
           navDirection={navDirection}
           unitSlide={unitSlide}
           correctFlash={correctFlash}
-          transferUrl={props.transferUrl ?? defaultTransferUrl}
           preview={props.preview}
         />
       );

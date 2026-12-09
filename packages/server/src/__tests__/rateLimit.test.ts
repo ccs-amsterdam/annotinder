@@ -90,10 +90,10 @@ describe("rate limits on requests", () => {
     expect(await counts()).toEqual([{ key: "researcherAddress:unknown", count: 60 }]);
   });
 
-  it("logging in and redeeming transfer tokens are limited per address", async () => {
-    const app = createApp(db, { rateLimits: { login: 1, transfer: 1 } });
+  it("logging in and redeeming continue links are limited per address", async () => {
+    const app = createApp(db, { rateLimits: { login: 1, continueRedeem: 1 } });
     const redeem = () =>
-      app.request("/api/d/demostudy001/transfer/redeem", { method: "POST", headers: { "x-annotinder": "1" } });
+      app.request("/api/d/demostudy001/continue/redeem", { method: "POST", headers: { "x-annotinder": "1" } });
     expect((await redeem()).status).not.toBe(429);
     expect((await redeem()).status).toBe(429);
     // Other coder requests aren't counted as redeeming

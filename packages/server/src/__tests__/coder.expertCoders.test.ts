@@ -62,10 +62,17 @@ describe("coders", () => {
     // Signing in on another device continues the coder's session
     expect((await (await expert("anna", "anna-2")).session()).sessionId).toBe(sessionId);
 
-    // Signing in is enough on any device: no transfer link
-    const transfer = await anna.call("/transfer", { method: "POST" });
-    expect(transfer.status).toBe(403);
-    expect(await transfer.json()).toMatchObject({ code: "transfer_not_allowed" });
+    // Signing in is enough on any device: no continue link, no device list
+    for (const [path, method] of [
+      ["/continue", "GET"],
+      ["/continue/new", "POST"],
+      ["/devices", "GET"],
+      ["/devices/1", "DELETE"],
+    ]) {
+      const refused = await anna.call(path!, { method });
+      expect(refused.status).toBe(403);
+      expect(await refused.json()).toMatchObject({ code: "continue_not_allowed" });
+    }
 
     // A new coder gets units at the next deploy, on the same link
     await createSet("carol", ["unit-3"], "coder_set");
