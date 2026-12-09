@@ -135,8 +135,9 @@ one part (§3.2).
 **Reassigning** (own units), on the Coders page:
 
 - **Move uncoded units** to another coder (exists).
-- **Copy a coder's set** to another coder: all its units, in its order, are
-  added to the other coder's set. Answers are not copied: the new coder
+- **Copy a coder's set**: all its units, or only the uncoded ones, in its
+  order, are added to another coder's set.
+- Both go to an existing coder or to a new one (name, optional address). Answers are not copied: the new coder
   codes them anew, the first coder's answers stay. For a second opinion, or
   to have a new coder redo everything while keeping the old codings.
 
@@ -184,15 +185,20 @@ same part. An experiment needs 3 codings per unit *per condition*, and
 Always so, no setting; the Coders page notes "counted per condition" when
 an experiment selects units.
 
-**Until coders agree.** One or more agreement questions; each is the
-stopping rule for the parts where it is asked. An agreement question must:
+**Until coders agree.** The simple case, without parts: pick a question
+in the first unit loop; a unit is done once N coders gave the same answer
+(within its condition). Explain this case first on the page and in the docs;
+the case with parts is rare and comes after.
+
+With parts: one or more agreement questions; each is the stopping rule for
+the parts where it is asked. An agreement question must:
 
 - be in the **first loop that goes through a part** (without parts: the
   first unit loop), so a unit is drawn and answered in the same loop; it
   counts for the parts that loop is the first for;
 - **not be conditional**: not in a branch, no show-if, so every coder who
   draws the unit is asked it (in every condition);
-- be the only agreement question for its part.
+- be the only agreement question in its loop (so also in its part).
 
 The editor checks these, and the Coders page offers only questions that
 pass. A unit is done once the given number of coders gave the same answer,
