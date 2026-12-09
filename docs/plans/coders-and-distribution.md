@@ -38,8 +38,9 @@ model for distribution that works the same for both.
 
 **One kind per study.** Who codes (the kind, and for a crowd its coder
 details, §4.1) is set on the **Coders page**, not in the design: it is how
-the job is deployed. (Open: whether a crowd keeps a special participant
-id, §7.)
+the job is deployed. A design file therefore doesn't say who codes (a study
+export does), and checks between the two (the design refers to a coder
+detail the Coders page doesn't have) run at deploy.
 
 **Plan limit**: the number of signed-in (expert) coders a plan allows.
 
@@ -204,20 +205,34 @@ addresses assigned to the sets.
 
 URL parameters that only describe the coder (a panel's participant,
 study or session id) are **coder details**, set on the Coders page: the
-parameter, required or not, and optionally a pattern. Free text, stored
-with the coder; in downloads only with coder details, and the API and MCP
-see them only with that scope. The design can refer to them (e.g. a
-redirect to the panel at the end).
+name it is stored under, the parameter in the link (`PROLIFIC_PID`, `d`),
+required or not, and optionally a pattern. Free text, stored with the
+coder; in downloads only with coder details, and the API and MCP see them
+only with that scope. The design can refer to them (e.g. a redirect to the
+panel at the end).
+
+**`participant_id`** is the one detail with a fixed name and its own
+column, unique within the study (the other details are one JSON column).
+It identifies the participant, as now: a different id on the same device
+starts a new session (a shared lab computer), and the same id on another
+device is the same coder (for a participant who can't use their old
+device). Crowd coders always also get a random coder id. A participant
+that only a combination of values identifies is the panel's problem.
 
 ### 4.2 URL parameter items
 
 A URL parameter that the design uses as a variable is an item directly
 under the start:
 
-- the parameter in the link and the variable name;
-- **fixed options only**, each with its value in the link (empty: the
-  option's own value), so links can be tested and nothing free-form becomes
-  a variable;
+- the variable name, and the parameter in the link (optional: the
+  variable name);
+- **fixed options only**, so links can be tested and nothing free-form
+  becomes a variable. Each option's value in the link is a **random value
+  by default** (about 8 characters), generated when the option is made and
+  stored, so it doesn't change with a rename or a new order: a participant
+  can't guess another value (another condition). The researcher can
+  overwrite it when a panel needs its own values (`x=gen`); that is their
+  choice;
 - required or not; a missing or unknown value refuses the link (default),
   or, when not required, leaves the variable empty;
 - the **personal data** flag, which every variable gets; off by default:
@@ -229,6 +244,11 @@ An experiment's assignment is Random, Balanced, or **From the invitation**:
 the same form as a URL parameter item, for the experiment's options. Then:
 "If the link has no valid condition: Refuse link (default) / Draw randomly
 / Draw balanced". The weights show whenever a draw can happen.
+
+**Unique parameters**: every parameter in the link (URL parameter items
+and experiments in the design, coder details on the Coders page) must be
+unique, and must not be one AnnoTinder uses itself. The editor checks the
+design's own; deploy checks all of them together.
 
 ### 4.4 Testing a link
 
@@ -330,10 +350,7 @@ Each step can be released on its own.
 
 ## 8. Open questions
 
-- §2: does a crowd keep a special participant id, or are all coder
-  details equal?
-- §4.2: link values per option: random by default (unguessable), or a
-  separate opaque option?
+(None at the moment.)
 
 ## 9. Other topics
 
