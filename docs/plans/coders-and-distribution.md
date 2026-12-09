@@ -224,8 +224,10 @@ that only a combination of values identifies is the panel's problem.
 A URL parameter that the design uses as a variable is an item directly
 under the start:
 
-- the variable name, and the parameter in the link (optional: the
-  variable name);
+- the variable name, and the parameter in the link: **random by default**
+  (a letter and 5 letters or digits, e.g. `k3x9pq`, so the name doesn't
+  give away what it is about), generated once and stored, drawn again on a
+  clash within the study; the researcher can overwrite it (`x`);
 - **fixed options only**, so links can be tested and nothing free-form
   becomes a variable. Each option's value in the link is a **random value
   by default**: 4 lowercase letters and digits (without look-alikes such
@@ -242,10 +244,17 @@ under the start:
 
 ### 4.3 Experiments assigned by the invitation
 
-An experiment's assignment is Random, Balanced, or **From the invitation**:
-the same form as a URL parameter item, for the experiment's options. Then:
-"If the link has no valid condition: Refuse link (default) / Draw randomly
-/ Draw balanced". The weights show whenever a draw can happen.
+An experiment is drawn Random or Balanced, with weights, as now. It is
+**assigned by the link** exactly when it has a parameter and a link value
+per option (the same fields as a URL parameter item), so there is no
+separate mode:
+
+- the form has a button **Assign from the link**, which generates the
+  parameter and the values; only then do their inputs show. **Remove**
+  clears them, and the experiment is drawn again;
+- with a parameter: "If the link has no valid value: **Refuse link**
+  (default) / **Draw** (as set above)". With Refuse, the draw settings
+  say they are not used.
 
 **Unique parameters**: every parameter in the link (URL parameter items
 and experiments in the design, coder details on the Coders page) must be
@@ -289,6 +298,25 @@ deploy confirmations, download links): rotating it means everyone logs in
 again, nothing lasting breaks. Rotate after a suspected leak or when
 someone with server access leaves; the hosting docs get the steps. Nothing
 long-lived may depend on it.
+
+### 4.7 The study report
+
+Replication needs the design (the instrument: what one coder sees and
+answers, experiments and their conditions included) and how it was run.
+The second only exists after running, so it is not in the design file: a
+**study report**, generated from the deployment settings and what
+happened:
+
+- **the settings**: the kind of coder, how units were distributed (fixed
+  or shared, the numbers), the invitations (without addresses, secrets or
+  link values);
+- **the course**: deploy history and dates, coders started and finished
+  per condition, units per coder, coders per unit, drop-outs, agreement;
+- a page and a download (Markdown or PDF, and JSON), to cite with the
+  design in a paper or a replication package.
+
+Most numbers exist already (overview, results, deploy history); the report
+brings them together.
 
 ## 5. Later
 
@@ -348,7 +376,8 @@ Each step can be released on its own.
 4. **Invitations**: coder details and who codes on the Coders page, URL
    parameter items, experiments from the invitation, `#test`, test runs,
    the Recruitment role and page.
-5. Later (§5).
+5. **The study report**.
+6. Later (§5).
 
 ## 8. Open questions
 
