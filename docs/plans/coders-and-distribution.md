@@ -403,8 +403,8 @@ the setting, so the numpad is an unreliable coder setting.
   layout that adapts does so itself (a row of buttons wraps).
 - **Numpad becomes an answer layout**: a 3 × 3 grid laid out like a
   numpad, filled from the top: the first option is 7, then 8, 9, 4, …, so
-  a place has the same key in every question. At most 9
-  options; the special answers sit in a row below it (§9.2).
+  a place has the same key in every question. At most 9 options; the
+  special answers sit in a row below it, as 0 and . (§9.2).
 - **The Numpad shortcut style goes.** In the default style the keys are the
   numbers the layout shows, so a numpad question answers with the numpad.
 
@@ -418,9 +418,13 @@ the only answer when chosen. What changes is their keys: today `/ 8` and
 **Keys are fixed** (no keys of the researcher's own, for now):
 
 - options: numbers 1–9 (in a numpad layout, the numbers it shows);
-- special answers: **0** for the first, **.** for the second (next to each
-  other on the numpad); later perhaps more keys that aren't digits;
-- the same as **commands**: `/ 0` and `/ .`, or Ctrl + 0 and Ctrl + `.`.
+- special answers: **0** for the first, **-** for the second (next to each
+  other on the main keyboard). In the numpad layout the second shows **.**
+  (next to 0 on the numpad). Both `-` and `.` choose the second special
+  answer in every layout. Later perhaps more keys that aren't digits;
+- the same as **commands**: `/ 0` and `/ -` (or `/ .`), or Ctrl + 0 and
+  Ctrl + `-` (both also the browser's zoom keys: the coding screen takes
+  them where the browser allows; otherwise `/` works).
   The command form works everywhere: in a number box (the leader works
   there), in a text box (Ctrl; `/` types there), and in every shortcut
   style. Where digits type, it is the only way.
