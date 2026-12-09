@@ -218,7 +218,27 @@ addresses assigned to the sets.
   one; studies already running go on for sessions that exist.
 - Crowd sessions linked to an email: the link is kept, but nothing reads it.
 - `pick_name` studies: running sessions go on; new coders need an address.
-- Designs, job settings and sets are converted once (how: to decide).
+- Designs, job settings and sets are converted once, as below.
+
+### 5.1 How designs and studies are upgraded
+
+- **The design upgrade chain** in contracts (`upgradeDesign`) is the only
+  place where design JSON changes: format 3 gets an `upgradeFormat2` step,
+  with tests, as format 2 has.
+- **SQL migrations never touch design JSON** (0.10 did, in
+  `0002_release_0_10.sql`, next to the same logic in TypeScript). They change
+  tables and columns only.
+- **At server start, after the SQL migrations**, every stored design with an
+  older `formatVersion` is upgraded by the chain and saved, in one
+  transaction; deployed versions too (how a design is written, not what it
+  means). A study import does the same.
+- **Conversions beyond the design** (sharing numbers from loops to the job,
+  coder sets getting names, addresses assigned to sets) are numbered data
+  steps in TypeScript, recorded as done, like the SQL migrations.
+- **A design file** of an older format has no job settings: the upgrade
+  returns what belongs to the job (e.g. a loop's sharing numbers) as
+  suggested job settings, and the import fills them in on the Coders page.
+- Steps stay; they can be removed once no files of that format matter.
 
 ## 6. Order of work
 
@@ -238,7 +258,6 @@ Each step can be released on its own.
 
 - Invitations: URL parameters, experiments assigned by the invitation,
   testing links, a panel role (under discussion).
-- How existing designs and studies are converted.
 
 ## 8. Other topics
 
