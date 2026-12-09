@@ -94,38 +94,47 @@ at the start: "You're a researcher in this study. Answers here count as a
 real coder." **Preview instead** or **Code anyway**; a session coded anyway
 is marked as a researcher's, so it is easy to leave out of the results.
 (Opening the expert link: the researcher is only a coder if their address
-is assigned to a coder set.)
+is one of its expert coders.)
 
-A coder coming back to a crowd job gets "Welcome back: you continue where
+A coder coming back to a crowd study gets "Welcome back: you continue where
 you left off (12 of 40 done)". Information only.
 
 ## 3. Distribution
 
 ### 3.1 Each coder has one list of units
 
-Which units a coder gets is decided on the **Coders page**, once per coder,
-not per loop. It is one of:
+Which units a coder gets is chosen on the **Coders page**, once for the
+study, not per loop:
 
-- **All units.**
-- **A fixed set**: the units of the coder's set in the `coder_set` column,
-  in the set's order. The sets have **names** (not email addresses).
-  - Expert coders: addresses are assigned to sets on the Coders page.
-  - A crowd: each new coder gets a set at registration, random or balanced
-    (fewest coders first), optionally with a maximum of coders per set.
-  - The Coders page lists the sets with their unit counts.
-- **A shared set**: no column. The coder's units are drawn while they code,
-  until each unit has enough coders:
+| | Expert coders | Crowd |
+| --- | --- | --- |
+| **All units**: every coder codes every unit | yes | yes |
+| **Own units**: each coder codes the units of their coder set | yes | no |
+| **Divided**: units are handed out while coders code | yes | yes |
+
+- **All units**: nothing is drawn or counted; every coder gets every unit.
+- **Own units**: a coder set belongs to one expert coder: the `coder_set`
+  column holds per unit the coders (their ids) it is for. Two coders code
+  the same units by having those units in both their sets (`anna;bob`).
+  There is no coder set for a crowd: fixed bundles of units for a crowd
+  are an experiment that selects units (§3.4).
+- **Divided**: no column. Units are drawn while coders code, until each
+  unit has enough coders:
   - min/max coders per unit, max units per coder;
-  - optionally **"until coders agree on: [question]"**;
-  - coders per unit are counted **per condition and per part** (§3.3).
+  - optionally **until coders agree on: [question]** (§3.3);
+  - counted **per condition and per part** (§3.3).
 
-  A unit once drawn stays the coder's for the whole job.
+  A unit once drawn stays the coder's for the whole study.
 
-An explicit choice, never decided by whether a column happens to exist. A
-fixed set and sharing are not combined.
+An explicit choice, never decided by whether a column happens to exist.
 
-**The principle**: a coder set is decided at registration; a condition
-(§3.4) is drawn during the session.
+**On top of any of these**, an experiment that selects units (§3.4)
+narrows a coder's list to their condition's units, and a loop shows only
+one part (§3.2).
+
+**Reassigning**: units a coder hasn't coded can be moved to another coder
+(the Coders page has this). Answers stay with the coder who gave them:
+there is no moving a set with its answers.
 
 ### 3.2 Unit loops go through the coder's list
 
@@ -141,32 +150,50 @@ That is all: no sharing numbers per loop, no "same as previous", no loop
 that draws new units. (A design where a coder answers question A on some
 units and question B on others uses two parts or an experiment.)
 
-**Shared sets are drawn per part.** A coder's units of a part are drawn the
-first time a loop needs that part; later loops over the same part reuse
-them. Without parts that is simply "the first loop draws, the others
+**Order.** Without shuffling, a loop shows the units in this order, the
+first that applies:
+
+1. the condition set's order, when an experiment selects the units and the
+   condition set has positions (`a#3`);
+2. the coder set's order (`anna#2`), with own units;
+3. the units' order.
+
+Divided units come in the order they are drawn.
+
+**Divided units are drawn per part.** A coder's units of a part are drawn
+the first time a loop needs that part; later loops over the same part
+reuse them. Without parts that is simply "the first loop draws, the others
 reuse". With loop 1 over part 1 and loop 2 over parts 1 and 2, loop 2
 shows the coder's part 1 units, then starts drawing part 2.
 
 **Test units** (`test_set`: `overlap`, `practice`, `gold`) are outside the
-coder's set: every coder gets them, as set in the test set. Sharing doesn't
-apply to them.
+coder's list: every coder gets them, as set in the test set. Dividing
+doesn't apply to them.
 
-### 3.3 Counting coders per condition
+### 3.3 Counting coders per condition and part
 
-Today coders per unit are counted per unit over all conditions: with a unit
-in conditions A and B and "3 coders per unit", A can fill it up and B never
-gets it. An experiment needs 3 codings per unit *per condition*, and "until
-coders agree" should not mix answers under different treatments. So the
-count is per group: the same condition values and the same part. The pools
-are already built per group; the counting and the leases follow. Always so,
-no setting; the Coders page notes "counted per condition" when an
-experiment selects units.
+Coders per unit are counted per group: the same condition values and the
+same part. An experiment needs 3 codings per unit *per condition*, and
+"until coders agree" should not mix answers under different treatments.
+Always so, no setting; the Coders page notes "counted per condition" when
+an experiment selects units.
+
+**Until coders agree.** The question must be in the **first loop that goes
+through its part** (without parts: the first unit loop), so a unit is drawn
+and answered in the same loop; the editor checks this, and the Coders page
+offers only those questions. A unit is done once the given number of
+coders gave the same answer, within its group. Every coder who drew a unit
+counts toward the most coders per unit (answered or not); only answers
+count toward agreement. The most coders per unit is required, so a
+question some coders don't get can't keep a unit open forever.
 
 ### 3.4 Experiments that select units
 
 An experiment item with `selectsUnits` narrows the coder's list to their
 condition's units (`condition_set`), from that item on. Allowed for both
-kinds (today: crowd only). Condition sets are for experiments only.
+kinds (today: crowd only), with all units, own units or divided units.
+Condition sets are for experiments only. One experiment selects units per
+design.
 
 **Options**: every value in the `condition_set` column is an option;
 listing an option only adds a weight. Options without units are allowed,
@@ -174,30 +201,30 @@ with a warning. Colour, order and label go: an option is `{value, weight}`.
 
 ### 3.5 Coders page wording
 
-> Each coder gets a list of units.
-> **Fixed:** the units of their coder set. **Shared:** drawn while they
-> code, until each unit has N coders, counted per condition and per part.
-> Every unit loop goes through this list. A loop can show only one part or
-> kind of unit, and can shuffle the order.
+> Each coder gets a list of units: **all units**, **their own units**
+> (their coder set; expert coders), or **divided**: drawn while they code,
+> until each unit has N coders, counted per condition and per part.
+> An experiment that selects units narrows the list to the coder's
+> condition. Every unit loop goes through this list; a loop can show only
+> one part or kind of unit, and can shuffle the order.
 > Test units (practice, gold, overlap) are added as set in the test set;
-> sharing doesn't apply to them.
+> dividing doesn't apply to them.
 
-### 3.6 Making the sets
+### 3.6 Making the coder sets
 
-One dialog for both kinds (most of it exists for the coder set and the
-split into sets):
+One dialog (most of it exists):
 
-- the number of sets and their names (`set1` … `setN`);
-- **each unit in how many sets** (`perUnit`): 1 is no overlap; 2 or more
-  gives a chain of partial overlap (units 1–10, 5–15, …), shuffled and
-  balanced;
+- the coders (from the Coders page) the units go to;
+- **each unit for how many coders** (`perUnit`): 1 is no overlap; 2 or
+  more gives a chain of partial overlap (units 1–10, 5–15, …), shuffled
+  and balanced;
 - test units aside;
 - **keep what has been coded** when redistributing;
-- any other pattern: upload the column in a CSV (`set1;set2` in a cell).
+- any other pattern: upload the column in a CSV.
 
-Because sets have names, switching between expert coders and a crowd (only
-before anyone started coding) needs no renaming: expert coders only need
-addresses assigned to the sets.
+**A CSV's `coder_set` column** holds coders by name or email address
+(`anna;bob`): the upload finds or makes those expert coders and stores
+their ids. Pages always show the coders' names, never the ids.
 
 ## 4. Invitations
 
@@ -359,12 +386,13 @@ brings them together.
   older `formatVersion` is upgraded by the chain and saved, in one
   transaction; deployed versions too (how a design is written, not what it
   means). A study import does the same.
-- **Conversions beyond the design** (sharing numbers from loops to the job,
-  coder sets getting names, addresses assigned to sets) are numbered data
-  steps in TypeScript, recorded as done, like the SQL migrations.
-- **A design file** of an older format has no job settings: the upgrade
-  returns what belongs to the job (e.g. a loop's sharing numbers) as
-  suggested job settings, and the import fills them in on the Coders page.
+- **Conversions beyond the design** (a loop's sharing numbers to the
+  study's choice on the Coders page, coder set values to coder ids) are
+  numbered data steps in TypeScript, recorded as done, like the SQL
+  migrations.
+- **A design file** of an older format has no study settings: the upgrade
+  returns what belongs to the study (e.g. a loop's sharing numbers) as
+  suggested study settings, and the import fills them in on the Coders page.
 - Steps stay; they can be removed once no files of that format matter.
 
 ## 7. Order of work
@@ -376,9 +404,10 @@ Each step can be released on its own.
    colleague's problems.
 2. **Crowd**: no sign-in, the continue link with devices and rotation, the
    researcher's notice, the welcome-back line.
-3. **Distribution**: the coder's list on the Coders page (all, fixed set,
-   shared set), loops as filters, drawing per part, counting per condition,
-   sets with names, experiment options as `{value, weight}`.
+3. **Distribution**: the coder's list on the Coders page (all units, own
+   units, divided), coder sets by coder id, loops as filters, drawing per
+   part, counting per condition and part, until coders agree, experiment
+   options as `{value, weight}`.
 4. **Invitations**: coder details and who codes on the Coders page, URL
    parameter items, experiments from the invitation, `#test`, test runs,
    the Recruitment role and page.
