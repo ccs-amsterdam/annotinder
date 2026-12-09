@@ -46,14 +46,13 @@ describe("the headers of a coder API request", () => {
     expect(requests[0].credentials).toBe("same-origin");
   });
 
-  it("the link's secret, the choice to code with the account, and the name picked (encoded)", async () => {
+  it("the link's secret, and the choice to code with the account until a request succeeded", async () => {
     const requests = server();
-    await api({ linkSecret: "s3cret", useLogin: true, coderName: "Zoë Müller" }).getSession();
-    expect(requests[0].headers).toMatchObject({
-      "x-link-secret": "s3cret",
-      "x-use-login": "1",
-      "x-coder-name": "Zo%C3%AB%20M%C3%BCller",
-    });
+    const coder = api({ linkSecret: "s3cret", useLogin: true });
+    await coder.getSession();
+    expect(requests[0].headers).toMatchObject({ "x-link-secret": "s3cret", "x-use-login": "1" });
+    await coder.getSession();
+    expect(requests[1].headers).not.toHaveProperty("x-use-login");
   });
 
   it("the page's URL parameters as one query string, cut off at 2000 characters", async () => {
@@ -138,12 +137,6 @@ describe("a failed coder API request", () => {
 });
 
 describe("requests that start no session", () => {
-  it("a pick-your-name link's names: the marker and the link's secret only", async () => {
-    const requests = server(() => Response.json({ names: [] }));
-    await HttpCoderApi.getNames({ baseUrl: "/d/abc", linkSecret: "s3cret" });
-    expect(requests[0].headers).toEqual({ "x-annotinder": "1", "x-link-secret": "s3cret" });
-  });
-
   it("redeeming a transfer token fails with the server's code", async () => {
     server(() => Response.json({ error: "Used", code: "transfer_invalid" }, { status: 400 }));
     const err = await failure(HttpCoderApi.redeemTransfer({ baseUrl: "/d/abc" }, "token"));

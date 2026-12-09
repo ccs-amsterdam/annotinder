@@ -113,6 +113,12 @@ export interface ResolveCoderRequest {
   /** The request has a link of this study: a session without an email gets linked to the login. */
   linkable?: boolean;
   /**
+   * The login decides the session (expert coders who chose to sign in,
+   * e.g. with another account): a device whose session has another
+   * address moves to the login's session.
+   */
+  followLogin?: boolean;
+  /**
    * Called when the device has no session here, before one is looked for by
    * the link or started (outside the transaction that does): the server's
    * limit on new sessions per address (coder.ts). Throws to refuse.
@@ -120,8 +126,6 @@ export interface ResolveCoderRequest {
   beforeNewSession?: () => Promise<void>;
   /** The study is paused: sessions that exist go on, no new ones start (409 `study_paused`). */
   paused?: boolean;
-  /** On a `pick_name` link: the name the coder picked (`x-coder-name`). */
-  pickedName?: string;
 }
 
 /** A coder, and the device the request came from (`session_devices`; null in previews). */

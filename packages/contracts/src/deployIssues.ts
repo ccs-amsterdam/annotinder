@@ -32,8 +32,6 @@ const PARAMS = {
   no_coder_set: {},
   /** Coders sign in, and these coders have no email address. */
   coders_without_email: { count: Count },
-  /** Coders pick their name from a list, and these coders' names look like email addresses. */
-  coder_names_like_email: { count: Count },
   /** An experiment selects units by `condition_set`, which isn't there. */
   no_condition_set: { experiment: z.string() },
   /** An experiment's conditions that `condition_set` has no units for. */
@@ -64,10 +62,6 @@ const PARAMS = {
   loop_reopens: { loop: z.string(), id: z.string(), questions: Names, codings: Count },
   /** End items send coders on with a return link setting that has no URL. */
   redirect_unset: { setting: z.string() },
-  /** The design makes more links than a study can have. */
-  too_many_links: { links: Count, max: Count },
-  /** The design makes many links: deploying needs confirming. */
-  many_links: { links: Count },
 } satisfies Record<string, z.ZodRawShape>;
 
 export type DeployIssueCode = keyof typeof PARAMS;
@@ -80,7 +74,6 @@ const ERRORS: ReadonlySet<DeployIssueCode> = new Set<DeployIssueCode>([
   "coders_without_email",
   "no_condition_set",
   "conditions_without_units",
-  "too_many_links",
 ]);
 
 const variant = <C extends DeployIssueCode>(code: C) =>
@@ -153,11 +146,7 @@ export function deployIssueText(issue: DeployIssue): string {
       return "Expert coders: the units have no coder_set column yet, which says who codes which units: make one.";
     case "coders_without_email": {
       const n = issue.params.count;
-      return `Coders sign in with their email address, but ${plural(n, "coder has", "coders have")} none. Give them an email address (Coders), or give each coder a link.`;
-    }
-    case "coder_names_like_email": {
-      const n = issue.params.count;
-      return `Coders pick their name from a list that anyone with the link sees, and ${plural(n, "name looks", "names look")} like an email address (Coders).`;
+      return `Coders sign in with their email address, but ${plural(n, "coder has", "coders have")} none. Give them an email address (Coders).`;
     }
     case "no_condition_set":
       return `Experiment '${issue.params.experiment}' selects units by condition_set, but the units have no condition_set column yet: make one.`;
@@ -194,10 +183,6 @@ export function deployIssueText(issue: DeployIssue): string {
     }
     case "redirect_unset":
       return `End items send coders on with the setting '${issue.params.setting}', which has no URL yet: set it in the study's Settings.`;
-    case "too_many_links":
-      return `This design makes ${issue.params.links} links; at most ${issue.params.max} are possible.`;
-    case "many_links":
-      return `This design makes ${issue.params.links} links.`;
   }
 }
 

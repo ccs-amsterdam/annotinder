@@ -46,21 +46,19 @@ export const SAMPLE_CODERS: CoderResponse[] = [
   }),
 ];
 
-const link = (id: number, name: keyof typeof SAMPLE_CODER_IDS, uses: number): LinkResponse => ({
-  id,
-  studyId: -1,
-  // As the Links page shows it: the coder's name
-  label: name[0]!.toUpperCase() + name.slice(1),
-  secret: `sample-${name}`,
-  uses,
-  created: now,
-  revokedAt: null,
-  retiredAt: null,
-  params: { coder: SAMPLE_CODER_IDS[name] },
-});
-
-/** A link per coder of the deployed coder set. */
-export const SAMPLE_LINKS: LinkResponse[] = [link(1, "anna", 1), link(2, "bob", 1)];
+/** The study's link. */
+export const SAMPLE_LINKS: LinkResponse[] = [
+  {
+    id: 1,
+    studyId: -1,
+    label: "Open link",
+    secret: "sample-link",
+    uses: 2,
+    created: now,
+    revokedAt: null,
+    retiredAt: null,
+  },
+];
 
 export const SAMPLE_ANSWERS: QuestionAnswers[] = [
   {

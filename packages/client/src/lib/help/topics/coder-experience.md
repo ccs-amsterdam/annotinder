@@ -5,8 +5,10 @@ order: 4
 summary: The coding screen, moving back and forward, saving and resuming, continuing on another device, keyboard shortcuts, phones, and light or dark mode.
 ---
 
-Coders open a link and start right away, without an account (unless they
-are expert coders who [sign in](links.md#login)). To see it yourself,
+Coders open a link and start right away, without an account. Expert
+coders [sign in](links.md#login) first: the screen then shows _"Signed in
+as … (N units)"_, with **Sign in with another account** for a shared
+computer. To see it yourself,
 use **Preview** (see
 [Preview, save and deploy](previewing-and-publishing.md#previewing)).
 
@@ -41,7 +43,7 @@ several answers, sliders, numbers and scales have **Continue**. See
 | `3`                    | the 3rd question                                                  |
 | Stack icon and `4 · 2` | unit 4, its 2nd question (`4` with one question); the loop's menu |
 | **<** and **>**        | back and forward                                                  |
-| Monitor-and-phone icon | **Continue on another device**                                    |
+| Monitor-and-phone icon | **Continue on another device** (not for expert coders)            |
 | Keyboard               | **Keyboard shortcuts**: the shortcuts, shortcut style, badges     |
 | Gear                   | **Settings**: light or dark                                       |
 
@@ -82,7 +84,7 @@ are held for a coder for 15 minutes.)
 
 Another browser, a private window or cleared data means a new session,
 unless the coder moves it (below). When AnnoTinder knows who the coder is
-(a link of their own, a participant id, a picked name), it says **You already
+(a participant id), it says **You already
 started on another device** and offers to continue there, to **Log in**
 (for a coder who logged in on that device; only where they
 [may sign in](links.md#login)) or to **Start a new session**
@@ -94,19 +96,20 @@ session** (see [Coder ids](links.md#coder-ids)).
 
 - **Code** (`/code`) lists the studies started in this browser (by
   their public title), to continue without the link. **Log in** there adds
-  the studies kept with the coder's account on other devices.
-- **Continue on another device** (top bar) shows a QR code and a link that
+  the studies kept with the coder's account on other devices. An expert
+  coder also sees the studies they have units in and haven't opened yet
+  (_"Not started yet"_, with **Start**).
+- **Continue on another device** (top bar; not for expert coders, who sign
+  in instead) shows a QR code and a link that
   moves the session; it works once, for 15 minutes. Coders shouldn't share
   it. A device that joined this way, in a browser that isn't logged in,
   shows one line where signing in is possible: _"Sign in here too to use
   your saved settings"_ (their theme and keys), with **Log in**.
-- Coders with an account: where the study requires
-  [sign-in](links.md#login), they open the link on the other device and
-  sign in (the menu says so, with their address). Where signing in was
-  their own choice (**Log in** under **Continue on another device**: _"Sign
-  in to continue from any device. The researchers don't see your email
-  address."_; expert coders always have it, a crowd's coders only where
-  your plan on the server allows), they make the same choice on the other
+- Coders with an account: expert coders open the link on the other device
+  and sign in. Where signing in was a crowd coder's own choice (**Log in**
+  under **Continue on another device**: _"Sign in to continue from any
+  device. The researchers don't see your email address."_; only where your
+  plan on the server allows), they make the same choice on the other
   device: open the
   study's link there and choose **Log in**, under **Continue on another
   device** or on the notice **You already started on another device**. Or
@@ -245,8 +248,8 @@ seen or changed, so data doesn't change afterwards. For a while after
 finishing (a day, unless you set another time), **Go back to my answers**
 lets a coder fix a mistake. To keep sessions open, choose **Keep their
 session open** under **When coders finish** in the study's **Settings**. The
-first deploy asks: coders with their own link keep their session open by
-default, coders from one link get a day.
+first deploy asks: expert coders keep their session open by default, a
+crowd's coders get a day.
 
 ### When you add units later
 

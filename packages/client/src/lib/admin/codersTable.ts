@@ -1,10 +1,4 @@
-import {
-  coderLabel,
-  type CoderKind,
-  type CoderResponse,
-  type LinkResponse,
-  type UnassignedUnits,
-} from "@annotinder/contracts";
+import { coderLabel, type CoderKind, type CoderResponse, type UnassignedUnits } from "@annotinder/contracts";
 
 // The Coders page's table (docs/client.md §7, "Coders"): which coders and
 // columns it shows, and its order.
@@ -76,11 +70,6 @@ export function sortCoders(coders: readonly CoderResponse[], sort: CoderSort): C
     if (x === null || y === null) return Number(x === null) - Number(y === null) || a.coder.localeCompare(b.coder);
     return direction * compare(x, y) || a.coder.localeCompare(b.coder);
   });
-}
-
-/** A coder's own link (expert coders with a link each): the link the deployed design makes for them, if any. */
-export function linkOfCoder(links: readonly LinkResponse[], coder: string): LinkResponse | undefined {
-  return links.find((l) => l.retiredAt === null && l.params.coder === coder);
 }
 
 const DIVIDE = "Divide them over the coders (Make coder set), then deploy the units.";

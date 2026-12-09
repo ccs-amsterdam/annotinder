@@ -8,7 +8,6 @@ import {
   CODER_LOGIN,
   addCoders,
   adminHeaders,
-  coder,
   coderId,
   codersInvite,
   codersWithDetails,
@@ -18,7 +17,9 @@ import {
   deployDrafts,
   devices,
   links,
-  linksByName,
+  studyLink,
+  expert,
+  signIn,
   ownedBy,
   redeploy,
   restart,
@@ -223,8 +224,7 @@ describe("the list of coders", () => {
     await createSet("anna", ["unit-1", "unit-2"], "coder_set");
     await createSet("bob", ["unit-3"], "coder_set");
     await redeploy({}, [codersInvite()]);
-    const secrets = await linksByName();
-    const anna = coder("anna", secrets.anna);
+    const anna = await expert("anna");
     const unit = (await anna.next())!;
     expect((await anna.submit(unit.id, sentiment("positive"))).status).toBe(200);
     // The draft gives bob another unit and takes one from anna; carl is new
@@ -426,7 +426,7 @@ describe("expert coders who sign in", () => {
     await addCoders([{ name: "anna", email: "anna@uni.nl" }, { name: "bob", email: "bob@uni.nl" }, "carl"]);
     await createSet("anna", ["unit-1"], "coder_set");
     await createSet("bob", ["unit-2"], "coder_set");
-    await redeploy({}, [codersInvite("login")]);
+    await redeploy({}, [codersInvite()]);
     return (await links()).filter((l) => !l.retiredAt)[0]!.secret;
   };
 
@@ -500,17 +500,19 @@ describe("deleting a coder", () => {
       db,
       "SELECT name, live FROM unit_sets WHERE grp = 'coder_set' ORDER BY name, live",
     );
-  /** anna and bob with a link each; anna answered a unit. */
+  /** Coders anna and bob; anna answered a unit. */
   const setUp = async () => {
-    await addCoders([{ name: "anna", email: "anna@uni.nl" }, "bob"]);
+    await addCoders([
+      { name: "anna", email: "anna@uni.nl" },
+      { name: "bob", email: "bob@uni.nl" },
+    ]);
     await createSet("anna", ["unit-1", "unit-2"], "coder_set");
     await createSet("bob", ["unit-3"], "coder_set");
     await redeploy({}, [codersInvite()]);
-    const secrets = await linksByName();
-    const anna = coder("anna", secrets.anna);
+    const anna = await expert("anna");
     const unit = (await anna.next())!;
     expect((await anna.submit(unit.id, sentiment("positive"))).status).toBe(200);
-    return { secrets, anna, ids: { anna: await coderId("anna"), bob: await coderId("bob") } };
+    return { anna, ids: { anna: await coderId("anna"), bob: await coderId("bob") } };
   };
 
   it("removes the coder with their name and email address, their sessions and answers, and logs the sessions by id", async () => {
@@ -521,7 +523,7 @@ describe("deleting a coder", () => {
       answers: 1,
       coders: [ids.anna],
     });
-    expect(await query(db, "SELECT coder, email FROM coders")).toEqual([{ coder: ids.bob, email: null }]);
+    expect(await query(db, "SELECT coder, email FROM coders")).toEqual([{ coder: ids.bob, email: "bob@uni.nl" }]);
     expect(await query(db, "SELECT id FROM coder_sessions")).toEqual([]);
     expect(await query(db, "SELECT id FROM annotation_values")).toEqual([]);
     const log = (await (await request("GET", "/coders/deletions")).json()) as { deletions: Record<string, unknown>[] };
@@ -558,15 +560,13 @@ describe("deleting a coder", () => {
     expect((await byName()).get("bob")).toMatchObject({ assigned: 1, assignedDraft: 1, draftDiffers: false });
   });
 
-  it("deletes their own link: nobody starts as them, and the others' links work", async () => {
-    const { secrets, ids } = await setUp();
+  it("nobody signs in as them any more; the others go on", async () => {
+    const { ids } = await setUp();
     await remove({ coders: [ids.anna] });
-    expect((await links()).filter((l) => !l.retiredAt).map((l) => l.params.coder)).toEqual([ids.bob]);
-    const again = await send("anna-again", "/session", {}, { "x-link-secret": secrets.anna! });
-    expect(await refusal(again)).toMatchObject({ status: 404, code: "link_not_found" });
-    // Their browser has no session any more
-    expect((await send("anna", "/session", {}, { "x-link-secret": secrets.anna! })).status).toBe(404);
-    expect((await send("bob", "/session", {}, { "x-link-secret": secrets.bob! })).status).toBe(200);
+    await signIn("anna-again", "anna@uni.nl");
+    const again = await send("anna-again", "/session", {}, { "x-link-secret": await studyLink() });
+    expect(await refusal(again)).toMatchObject({ status: 403, code: "email_not_allowed" });
+    expect((await (await expert("bob")).call("/session")).status).toBe(200);
   });
 
   it("the name can be given again: a new coder with a new id, without the earlier one's units, sessions or address", async () => {
@@ -583,22 +583,14 @@ describe("deleting a coder", () => {
     expect(await coderId("anna")).not.toBe(ids.anna);
   });
 
-  it("a coder made again with the name gets a new link at the next deploy, which works", async () => {
-    const { secrets } = await setUp();
+  it("a coder made again with the name signs in as the new coder, with their units and none of the earlier answers", async () => {
+    await setUp();
     await remove({ coders: [await coderId("anna")] });
     await createSet("anna", ["unit-2"], "coder_set");
     await deployDrafts();
-    const now = await linksByName();
-    expect(Object.keys(now).sort()).toEqual(["anna", "bob"]);
-    expect(now.anna).not.toBe(secrets.anna);
-    expect(now.bob).toBe(secrets.bob);
-    // The new link starts the new coder, with their units and none of the earlier answers
-    const anna = coder("anna's new laptop", now.anna!);
+    const anna = await expert("anna", "anna's new laptop");
     expect((await anna.session()).session.coder).toBe(await coderId("anna"));
     expect((await anna.next())!.externalId).toBe("unit-2");
-    // The earlier link stays gone
-    const earlier = await send("earlier", "/session", {}, { "x-link-secret": secrets.anna! });
-    expect(await refusal(earlier)).toMatchObject({ status: 404, code: "link_not_found" });
   });
 
   it("works for a coder who never started", async () => {

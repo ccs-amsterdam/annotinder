@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 import type { StudyResponse } from "@annotinder/contracts";
-import { addCoders, api, createStudy, list, question } from "./helpers";
+import { addCoders, api, createStudy, list, question, signIn, studyLink } from "./helpers";
 
 // Practice and gold units (docs/architecture.md §6.2): a practice question
 // tells the coder when they are wrong, and they answer again; a gold unit is checked silently, and
@@ -17,11 +17,11 @@ test("a practice question gives feedback when wrong, answered again until right;
   await createStudy(page, "Checked coders");
   await expect(page.getByRole("button", { name: "Overview" })).toBeVisible();
   const study = (await list<StudyResponse>(request, "/study")).find((j) => j.name === "Checked coders")!;
-  const ids = await addCoders(request, study.id, ["s1"]);
+  await addCoders(request, study.id, ["s1"]);
 
   // The design first: answer_ and feedback_ columns are for its questions
   const codebook = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
-    session: { invite: { mode: "coders", link: "per_coder" } },
+    session: { invite: { mode: "coders" } },
     items: [
       {
         type: "unit_loop",
@@ -65,11 +65,9 @@ test("a practice question gives feedback when wrong, answered again until right;
   await expect(page.getByRole("button", { name: /^s1 1$/ })).toBeVisible();
 
   await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: codebook.id });
-  const links = await list<{ secret: string; params: Record<string, string> }>(request, `/study/${study.id}/links`);
-  const s1 = links.find((l) => l.params.coder === ids.s1)!;
-
   const coder = await (await browser.newContext()).newPage();
-  await coder.goto(`/code/${study.publicId}?link=${s1.secret}`);
+  await signIn(coder, "s1");
+  await coder.goto(await studyLink(request, study));
 
   // The practice unit, answered wrongly: feedback with the question, and answering again until right
   await question(coder, "Topic?");

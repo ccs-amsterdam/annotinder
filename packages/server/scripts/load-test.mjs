@@ -9,7 +9,7 @@
 // MODE: how the units reach the coders.
 //   shared   a crowd shares the units (a shared queue on the loop: two coders per unit)
 //   all      a crowd, every coder codes all units
-//   experts  every coder has their own units (a link each)
+//   experts  every coder has their own units (signed in, on the one link)
 // The script fails if the server stores or runs another mode than asked.
 //
 // Against a server with development auth (never a reachable one), e.g.

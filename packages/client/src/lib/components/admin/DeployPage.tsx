@@ -13,7 +13,7 @@ import {
 } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
 import {
-  useConfirmedDeploy,
+  useDeploy,
   useDeploymentQuery,
   useDesignVersionQuery,
   useDesignVersionsQuery,
@@ -58,7 +58,7 @@ export function DeployPage({
   const candidateId = deployment ? versions.draftId : versions.currentId;
   const candidate = useDesignVersionQuery(client, candidateId).data ?? null;
   const live = useDesignVersionQuery(client, deployment?.designVersionId ?? null).data ?? null;
-  const deploy = useConfirmedDeploy(client);
+  const deploy = useDeploy(client);
   const updateDesignVersion = useUpdateDesignVersionMutation(client);
   const study = useStudyQuery(client).data ?? null;
   const updateStudy = useUpdateStudyMutation(client);

@@ -139,27 +139,15 @@ describe("what the invitation asks of the assigned coders", () => {
   // Named in coder_set, but no coder of the study: counted, no id
   const carl = { coder: "carl@uni.nl", known: false, name: "carl@uni.nl", email: null };
 
-  it("signing in: every assigned coder needs an email address; those without by their database id", () => {
-    const issues = coderInviteChecks({ mode: "coders", link: "login" }, [anna, bob, carl]);
+  it("expert coders sign in: every assigned coder needs an email address; those without by their database id", () => {
+    const issues = coderInviteChecks({ mode: "coders" }, [anna, bob, carl]);
     expect(issues).toEqual([
       { code: "coders_without_email", severity: "error", params: { count: 2 }, coders: ["b2c3d4e5"] },
     ]);
-    expect(coderInviteChecks({ mode: "coders", link: "login" }, [anna])).toEqual([]);
+    expect(coderInviteChecks({ mode: "coders" }, [anna])).toEqual([]);
   });
 
-  it("picking a name: a warning for names that look like email addresses (not shortened ones)", () => {
-    const dave = { coder: "d2e3f4g5", known: true, name: "dave@uni.nl", email: null };
-    const issues = coderInviteChecks({ mode: "coders", link: "pick_name" }, [anna, carl, dave]);
-    expect(issues).toEqual([
-      { code: "coder_names_like_email", severity: "warning", params: { count: 2 }, coders: ["d2e3f4g5"] },
-    ]);
-    expect(coderInviteChecks({ mode: "coders", link: "pick_name" }, [anna, bob])).toEqual([]);
-    const masked = { coder: "e2f3g4h5", known: true, name: "c***@uni.nl", email: null };
-    expect(coderInviteChecks({ mode: "coders", link: "pick_name" }, [masked])).toEqual([]);
-  });
-
-  it("a link each, or a crowd: nothing", () => {
-    expect(coderInviteChecks({ mode: "coders", link: "per_coder" }, [bob, carl])).toEqual([]);
+  it("a crowd: nothing", () => {
     expect(coderInviteChecks({ mode: "crowd" }, [bob, carl])).toEqual([]);
   });
 });

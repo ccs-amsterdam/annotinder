@@ -180,10 +180,6 @@ export const CoderErrorCodeSchema = z.enum([
   "coder_has_session",
   /** The coder id has as many sessions in the study as one coder can have (5): no new one, also with `x-new-session` (403). */
   "coder_session_limit",
-  /** A link where coders pick their name: pick one (`GET /names`), and send it as `x-coder-name` (409). */
-  "name_required",
-  /** The picked name is another device's (a name is the first device's that picks it): pick another (409). */
-  "name_taken",
   /** The study requires sign-in (expert coders who sign in). */
   "auth_required",
   /**
@@ -197,15 +193,17 @@ export const CoderErrorCodeSchema = z.enum([
   "link_revoked",
   /** The link reached its maximum number of sessions (403). */
   "link_used_up",
-  /** The link is no longer part of the deployed design (e.g. its set was removed): no new sessions (403). */
+  /** The link is retired: no new sessions (403). */
   "link_inactive",
   /** The device's session key belongs to another study (403). */
   "coder_key_invalid",
   /** Transfer token unknown, used or expired. */
   "transfer_invalid",
+  /** Expert coders don't move a session by a transfer link: they sign in on the other device (403). */
+  "transfer_not_allowed",
   /** A new design version was deployed since the session was loaded: load it again. */
   "design_changed",
-  /** The session has no units in this loop: it started before `coder_set` had its values. */
+  /** The session has no units in this loop: an expert coder without units in `coder_set`. */
   "not_assigned",
   /** The coder reached an `end` item or quit: no more units or answers. */
   "session_ended",
@@ -248,16 +246,20 @@ export const RedeemTransferResponseSchema = z.object({});
 /**
  * A study the coder takes part in, for the coder home (`/code`):
  * this device's session in a deployment (`GET /d/<id>/summary`), or a
- * logged-in coder's sessions on any device (`GET /coder/sessions`).
- * `ended`: how it ended (null: still going); `units`: units finished.
+ * logged-in coder's studies on any device (`GET /coder/sessions`): their
+ * sessions, and the studies they are an expert coder with units in but
+ * haven't opened yet (`link`: its secret, to start there; `started` and
+ * `lastActive` null). `ended`: how it ended (null: still going); `units`:
+ * units finished.
  */
 export const CoderStudySchema = z.object({
   deployment: z.string(),
   /** The deployed design's public title (`public.title`); null without one. Never the study's name, which is private. */
   title: z.string().nullable(),
-  started: z.coerce.date(),
-  lastActive: z.coerce.date(),
+  started: z.coerce.date().nullable(),
+  lastActive: z.coerce.date().nullable(),
   ended: z.enum(["screenout", "complete", "quit"]).nullable(),
   units: z.number().int().nonnegative(),
+  link: z.string().optional(),
 });
 export type CoderStudy = z.infer<typeof CoderStudySchema>;

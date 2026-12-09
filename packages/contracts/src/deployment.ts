@@ -75,14 +75,9 @@ export const DeploymentWriteSchema = z.object({
    */
   newUnitsMessage: z.string().max(500).nullable().optional(),
   /**
-   * The researcher confirmed deploying although it makes more than
-   * `CONFIRM_LINKS` links (409 `confirm_links` otherwise). At most `MAX_LINKS`.
-   */
-  confirmLinks: z.boolean().optional(),
-  /**
    * The `token` of a dry run (`POST /study/:studyId/deployment/check`) with
    * the same body: deploy only what it showed (409 `deploy_changed`
-   * otherwise, with the new plan). It confirms many links too. Required
+   * otherwise, with the new plan). Required
    * through MCP, except to pause or resume.
    */
   confirm: z.string().max(200).optional(),
@@ -100,8 +95,6 @@ export const DeploymentPlanSchema = z.object({
   errors: z.array(DeployIssueSchema),
   /** What the researcher should know before deploying (and agree to). */
   warnings: z.array(DeployIssueSchema),
-  /** How many active links it makes. */
-  links: z.number().int().nonnegative(),
   /**
    * The first deploy: it fixes who codes for good, and a crowd's deletes the
    * expert coders made before (how many). null after the first deploy.
@@ -131,8 +124,6 @@ export const DeploymentResponseSchema = DeploymentWriteSchema.omit({ units: true
    * gained questions, which reopens units coders already finished.
    */
   warnings: z.array(DeployIssueSchema).optional(),
-  /** How many active links the design's who codes makes. */
-  links: z.number().int().nonnegative().optional(),
 });
 export type DeploymentResponse = z.infer<typeof DeploymentResponseSchema>;
 

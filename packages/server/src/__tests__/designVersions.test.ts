@@ -55,7 +55,7 @@ describe("whether a design version is valid", () => {
 
   it("is found for the kind of coders the first deploy fixed: the other kind's invitation isn't valid", () => {
     const crowd = row({ id: 7003, session: { invite: { mode: "crowd" } } });
-    const experts = row({ id: 7004, session: { invite: { mode: "coders", link: "per_coder" } } });
+    const experts = row({ id: 7004, session: { invite: { mode: "coders" } } });
     const none = row({ id: 7005 });
     // Before the first deploy: any invitation, or none
     for (const version of [crowd, experts, none]) expect(toDesignVersionMeta(version, null).valid).toBe(true);
@@ -81,13 +81,13 @@ describe("a URL parameter's pattern", () => {
   });
 
   it("is matched in full", () => {
-    expect(sessionValues(rules("[0-9a-f]{4}"), {}, { panel: "12ab" }, null).session).toEqual({ panel: "12ab" });
-    expect(() => sessionValues(rules("[0-9a-f]{4}"), {}, { panel: "12abc" }, null)).toThrow(/doesn't accept/);
+    expect(sessionValues(rules("[0-9a-f]{4}"), { panel: "12ab" }, null).session).toEqual({ panel: "12ab" });
+    expect(() => sessionValues(rules("[0-9a-f]{4}"), { panel: "12abc" }, null)).toThrow(/doesn't accept/);
   });
 
   it("can't stall the server: a pattern that backtracks is matched in linear time", () => {
     const start = Date.now();
-    expect(() => sessionValues(rules("a*a*a*a*a*a*b"), {}, { panel: "a".repeat(256) }, null)).toThrow(/doesn't accept/);
+    expect(() => sessionValues(rules("a*a*a*a*a*a*b"), { panel: "a".repeat(256) }, null)).toThrow(/doesn't accept/);
     expect(Date.now() - start).toBeLessThan(200);
   });
 });

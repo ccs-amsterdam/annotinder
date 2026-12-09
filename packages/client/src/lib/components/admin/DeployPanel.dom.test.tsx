@@ -4,9 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { DeploymentResponse, DeploymentWrite, DesignVersion, TopLevelItem } from "@annotinder/contracts";
-import { ResearcherApiError, type ResearcherApi } from "../../api/httpResearcherApi";
-import { useConfirmedDeploy } from "../../admin/queries";
-import { ConfirmContext, type Confirm } from "../../hooks/useConfirm";
+import type { ResearcherApi } from "../../api/httpResearcherApi";
+import { useDeploy } from "../../admin/queries";
 import { DeployPanel } from "./DeployPanel";
 
 afterEach(() => {
@@ -183,7 +182,7 @@ describe("the deploy panel", () => {
 });
 
 describe("a crowd's first deploy with expert coders left", () => {
-  const EXPERTS = { ...DRAFT, session: { invite: { mode: "coders", link: "per_coder" } } } as DesignVersion;
+  const EXPERTS = { ...DRAFT, session: { invite: { mode: "coders" } } } as DesignVersion;
   const said = () => screen.queryByText(/used and will be deleted/);
 
   it("says beforehand that they aren't used and will be deleted", () => {
@@ -203,78 +202,25 @@ describe("a crowd's first deploy with expert coders left", () => {
   });
 });
 
-describe("deploying with many links to confirm", () => {
+describe("deploying", () => {
   const deployment = { designVersionId: 2, active: true } as unknown as DeploymentResponse;
-  const tooMany = () =>
-    new ResearcherApiError(409, "confirm", { error: "This makes 5,000 links. Go on?", code: "confirm_links" });
 
-  /**
-   * The deploy of a study whose server asks to confirm its links first, the researcher answering
-   * with `confirm`; the deployments it was sent.
-   */
-  function deployer(putDeployment: (write: DeploymentWrite) => Promise<DeploymentResponse>, confirm: Confirm) {
+  it("keeps a paused study paused: the deploy asks the server whether it is live", async () => {
     const sent: DeploymentWrite[] = [];
     const client = {
       studyId: 1,
       getDeployment: async () => ({ ...deployment, active: false }),
-      putDeployment: (write: DeploymentWrite) => {
+      putDeployment: async (write: DeploymentWrite) => {
         sent.push(write);
-        return putDeployment(write);
+        return deployment;
       },
     } as unknown as ResearcherApi;
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={queryClient}>
-        <ConfirmContext.Provider value={confirm}>{children}</ConfirmContext.Provider>
-      </QueryClientProvider>
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     );
-    const { result } = renderHook(() => useConfirmedDeploy(client), { wrapper });
-    const deploy = () => act(() => result.current({ designVersionId: 2, units: true }).catch((e: unknown) => e));
-    return { sent, deploy };
-  }
-
-  it("accepted: deploys again, confirmed, with the same choices", async () => {
-    const confirm = vi.fn(async () => true);
-    const { sent, deploy } = deployer(async (write) => {
-      if (!write.confirmLinks) throw tooMany();
-      return deployment;
-    }, confirm);
-    expect(await deploy()).toBe(deployment);
-    expect(confirm).toHaveBeenCalledWith({ title: "This makes 5,000 links. Go on?", confirmLabel: "Deploy" });
-    expect(sent).toEqual([
-      { designVersionId: 2, units: true, active: false },
-      { designVersionId: 2, units: true, active: false, confirmLinks: true },
-    ]);
-  });
-
-  it("declined: nothing more is sent, and the deploy fails with the server's question", async () => {
-    const { sent, deploy } = deployer(
-      async () => {
-        throw tooMany();
-      },
-      async () => false,
-    );
-    const err = await deploy();
-    expect(err).toBeInstanceOf(ResearcherApiError);
-    expect(sent).toHaveLength(1);
-  });
-
-  it("another refusal is not asked about", async () => {
-    const confirm = vi.fn(async () => true);
-    const { sent, deploy } = deployer(async () => {
-      throw new ResearcherApiError(400, "invalid", { error: "The design has errors", code: "invalid_design" });
-    }, confirm);
-    expect(await deploy()).toBeInstanceOf(ResearcherApiError);
-    expect(confirm).not.toHaveBeenCalled();
-    expect(sent).toHaveLength(1);
-  });
-
-  it("keeps a paused study paused: the deploy asks the server whether it is live", async () => {
-    const { sent, deploy } = deployer(
-      async () => deployment,
-      async () => true,
-    );
-    await deploy();
-    expect(sent[0].active).toBe(false);
+    const { result } = renderHook(() => useDeploy(client), { wrapper });
+    expect(await act(() => result.current({ designVersionId: 2, units: true }))).toBe(deployment);
+    expect(sent).toEqual([{ designVersionId: 2, units: true, active: false }]);
   });
 });

@@ -127,7 +127,7 @@ describe("coder login", () => {
   async function expertsSignIn() {
     await addCoders([{ name: "anna", email: "a@example.org" }]);
     await createSet("anna", ["unit-1"], "coder_set");
-    await redeploy({}, [codersInvite("login")]);
+    await redeploy({}, [codersInvite()]);
   }
 
   it("an invitation that requires sign-in: the email is linked once; another device finds the session by logging in", async () => {
@@ -148,8 +148,8 @@ describe("coder login", () => {
     expect((await session("laptop", null)).body.sessionId).toBe(phone.body.sessionId);
     devices.get("laptop")!.cookies.delete("annotinder_session");
     expect((await session("laptop", null)).body.sessionId).toBe(phone.body.sessionId);
-    // A transfer link works too
-    expect((await send("phone", "/transfer", { method: "POST" })).status).toBe(200);
+    // Signing in is the way to another device: no transfer link
+    expect((await send("phone", "/transfer", { method: "POST" })).status).toBe(403);
     // Also after a restart (the study isn't in memory): the login's session shows the request belongs here
     useServer(restart());
     await loggedIn("desktop", "a@example.org");
@@ -274,7 +274,7 @@ describe("a login in the browser that the coder didn't choose to use", () => {
 
   it("is no way to sign in on another study's link", async () => {
     await query(db, "INSERT INTO studies (name, public_id) VALUES ('other', 'bbbbbbbbbbbb')");
-    await query(db, "INSERT INTO links (study_id, label, secret, link_key) VALUES (2, 'x', 'other-secret', '[1]')");
+    await query(db, "INSERT INTO links (study_id, label, secret) VALUES (2, 'x', 'other-secret')");
     const c = coder("mixed");
     const mine = await c.session();
     await researcherBrowser("mixed-login");
@@ -421,7 +421,7 @@ describe("sessions across devices", () => {
   it("refuses sessions without a login when the invitation requires sign-in", async () => {
     await addCoders([{ name: "anna", email: "a@example.org" }]);
     await createSet("anna", ["unit-1"], "coder_set");
-    await redeploy({}, [codersInvite("login")]);
+    await redeploy({}, [codersInvite()]);
     const res = await send("login", "/session", {}, { "x-link-secret": "demo-secret" });
     expect(res.status).toBe(401);
     expect(await res.json()).toMatchObject({ code: "auth_required" });

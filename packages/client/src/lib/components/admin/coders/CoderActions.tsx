@@ -1,29 +1,20 @@
 import { Pencil, Trash2, UserMinus } from "lucide-react";
-import { coderLabel, type CoderResponse, type LinkResponse } from "@annotinder/contracts";
+import { coderLabel, type CoderResponse } from "@annotinder/contracts";
 import { Button } from "@/components/ui/button";
-import { codeLinkUrl } from "../../../session/coderSession";
-import { CoderLink } from "./CoderLink";
 
 /**
  * A coder's row actions: changing their name, email address (expert
- * coders) or pseudonym, their own link (expert coders with a link each),
- * handing the units they haven't coded to the other coders, and deleting
- * them.
+ * coders) or pseudonym, handing the units they haven't coded to the
+ * other coders, and deleting them.
  */
 export function CoderActions({
   coder,
-  publicId,
-  link,
   movable,
   onEdit,
   onHandOver,
   onDelete,
 }: {
   coder: CoderResponse;
-  /** The study's id in coder links. */
-  publicId: string;
-  /** Their own link, where the deployed design gives coders a link each. */
-  link: LinkResponse | undefined;
   /** How many units of the draft they haven't coded and other coders can take. */
   movable: number;
   onEdit: () => void;
@@ -43,9 +34,6 @@ export function CoderActions({
       >
         <Pencil className="h-3.5 w-3.5" />
       </Button>
-      {link && publicId && (
-        <CoderLink coder={label} url={codeLinkUrl(publicId, link.secret)} revoked={link.revokedAt !== null} />
-      )}
       {expert && (
         <Button
           variant="ghost"

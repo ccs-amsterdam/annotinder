@@ -41,7 +41,7 @@ The tree shows the study steps from start to end. In the example:
 ## Who codes {#modes}
 <!-- show: design, focus: form, select: session; show me: Design / who-codes / Who codes: expert coders or a crowd -->
 - **Who codes** is at the top of the tree. It decides how coders get in and how units are handed out.
-- **Expert coders**: trained coders you add on the Coders page. They get a link each, pick their name, or sign in.
+- **Expert coders**: trained coders you add on the Coders page. They all open one link and sign in with their email address.
 - **A crowd**: many one-time coders who all start from [one link](links.md), which a panel company can hand out.
 - You can change the choice until the study's first deploy, which fixes it.
 

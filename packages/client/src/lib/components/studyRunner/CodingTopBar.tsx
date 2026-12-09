@@ -31,6 +31,8 @@ export function CodingTopBar({
   onBack: () => void;
   onForward: () => void;
 }) {
+  // Expert coders sign in on another device: no transfer link
+  const transfers = !preview && snapshot.signIn !== "required";
   return (
     <header className="relative flex h-11 shrink-0 items-center justify-between border-b border-bar-foreground/10 bg-bar px-3 text-bar-foreground shadow-sm sm:px-4">
       <CodingProgress navigation={snapshot.navigation} />
@@ -45,7 +47,7 @@ export function CodingTopBar({
       />
       <div className="flex shrink-0 items-center gap-1">
         {snapshot.retrying && <UnsavedNotice unsavedUnits={snapshot.unsavedUnits} />}
-        {!preview && (
+        {transfers && (
           <TransferMenu
             coderApi={coderApi}
             transferUrl={transferUrl}
@@ -58,7 +60,7 @@ export function CodingTopBar({
         <CoderSettingsMenu />
         <QuitMenu
           onQuit={(requestDeletion) => manager.quit(requestDeletion)}
-          canTransfer={!preview && !!coderApi.createTransfer}
+          canTransfer={transfers && !!coderApi.createTransfer}
           login={snapshot.login}
           waitingForConnection={snapshot.retrying}
         />

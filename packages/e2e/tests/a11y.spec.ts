@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Browser, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { fromExample, question } from "./helpers";
+import { fromExample, question, swipeExample } from "./helpers";
 
 // The coding screen checked by axe (WCAG 2.1 A and AA), in light and dark.
 
@@ -24,7 +24,7 @@ for (const scheme of ["light", "dark"] as const) {
     const found: Record<string, unknown> = {};
 
     const swipe = await coder(browser, scheme);
-    await swipe.goto((await fromExample(request, "swipe-sentiment")).link);
+    await swipe.goto((await swipeExample(request, swipe)).link);
     await question(swipe, "Is this headline good news or bad news?");
     await swipe.waitForTimeout(600);
     found.swipe = await violations(swipe);

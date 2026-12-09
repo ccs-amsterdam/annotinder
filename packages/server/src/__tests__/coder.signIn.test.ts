@@ -9,7 +9,7 @@ import {
   addCoders,
   adminHeaders,
   coderId,
-  linksByName,
+  studyLink,
   coder,
   codersInvite,
   createSet,
@@ -195,37 +195,15 @@ describe("expert coders", () => {
     await addCoders([{ name: "anna", email: "anna@uni.nl" }]);
     await createSet("anna", ["unit-1"], "coder_set");
   });
-  const annaLink = async () => (await linksByName()).anna!;
-  const onLink = async (device: string, secret: string, signIn = false) => {
-    const headers = { "x-link-secret": secret, ...(signIn ? { "x-use-login": "1" } : {}) };
-    return (await (await send(device, "/session", {}, headers)).json()) as Session;
-  };
-
-  it("may always sign in, whatever the owner's plan says", async () => {
-    await ownedBy("owner@example.org", { crowdSignIn: false });
-    await redeploy({}, [codersInvite("per_coder")]);
-    const secret = await annaLink();
-    const before = await onLink("laptop", secret);
-    expect(before).toMatchObject({ login: null, canLogIn: true, signIn: "optional" });
-    await logIn("laptop", "private@example.org");
-    expect(await onLink("laptop", secret, true)).toMatchObject({
-      sessionId: before.sessionId,
-      login: "private@example.org",
-      canLogIn: false,
-    });
-    // On another device their link says they started elsewhere, and offers to log in
-    const elsewhere = await send("phone", "/session", {}, { "x-link-secret": secret });
-    expect(await elsewhere.json()).toMatchObject({ code: "coder_has_session", canLogIn: true });
-  });
 
   it("who must sign in: the session says so, and has nothing more to offer", async () => {
-    await redeploy({}, [codersInvite("login")]);
+    await redeploy({}, [codersInvite()]);
     await logIn("laptop", "anna@uni.nl");
     expect((await session("laptop")).body).toMatchObject({ login: "anna@uni.nl", canLogIn: false, signIn: "required" });
   });
 
   it("who must sign in confirm their address the first time; changing it makes it unconfirmed", async () => {
-    await redeploy({}, [codersInvite("login")]);
+    await redeploy({}, [codersInvite()]);
     expect(await confirmedAt()).toBeNull();
     await logIn("laptop", "Anna@uni.nl");
     await session("laptop");
@@ -248,7 +226,7 @@ describe("expert coders", () => {
   });
 
   it("don't sign in with a login whose address the provider doesn't confirm", async () => {
-    await redeploy({}, [codersInvite("login")]);
+    await redeploy({}, [codersInvite()]);
     await logIn("laptop", "anna@uni.nl");
     await query(db, "UPDATE users SET email_verified = false");
     expect(await session("laptop")).toMatchObject({ status: 401, body: { code: "auth_required" } });
@@ -256,19 +234,11 @@ describe("expert coders", () => {
     expect(await emails()).toEqual([]);
   });
 
-  it("who choose to sign in, with the address the researchers gave, don't confirm it", async () => {
-    await redeploy({}, [codersInvite("per_coder")]);
-    const secret = await annaLink();
-    await onLink("laptop", secret);
-    await logIn("laptop", "anna@uni.nl");
-    expect(await onLink("laptop", secret, true)).toMatchObject({ login: "anna@uni.nl" });
-    expect(await confirmedAt()).toBeNull();
-  });
-
-  it("on a server without a login: no signing in", async () => {
-    await redeploy({}, [codersInvite("per_coder")]);
+  it("on a server without a login: the link doesn't start", async () => {
+    await redeploy({}, [codersInvite()]);
     useServer(restart());
-    expect(await onLink("laptop", await annaLink())).toMatchObject({ canLogIn: false, signIn: "none" });
+    const res = await send("laptop", "/session", {}, { "x-link-secret": await studyLink() });
+    expect(await res.json()).toMatchObject({ code: "auth_required" });
   });
 });
 
@@ -279,7 +249,7 @@ describe("a coder whose login ends while coding", () => {
   });
 
   it("goes on coding on the device: its session is linked to the email, and no longer needs the login", async () => {
-    await redeploy({}, [codersInvite("login")]);
+    await redeploy({}, [codersInvite()]);
     await logIn("laptop", "anna@uni.nl");
     const laptop = coder("laptop", LINK);
     const started = await laptop.session();

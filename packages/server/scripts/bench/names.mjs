@@ -21,7 +21,7 @@ export function coderHeaders(secret, cookie) {
   return {
     "content-type": "application/json",
     "x-annotinder": "1",
-    "x-link-secret": secret,
+    ...(secret ? { "x-link-secret": secret } : {}),
     ...(cookie ? { cookie } : {}),
   };
 }
@@ -38,6 +38,7 @@ export const paths = {
   deployment: (id) => `/study/${id}/deployment`,
   links: (id) => `/study/${id}/links`,
   coderBase: (publicId) => `/d/${publicId}`,
+  devLogin: "/auth/dev-login",
 };
 
 /** Coder paths, relative to `paths.coderBase(studyId)`. */
@@ -121,7 +122,7 @@ export function designBody(mode) {
       ...UNIT_QUESTIONS.map((q) => nominal(q.name, `${q.name}?`, q.values)),
     ],
   };
-  const invite = mode === "experts" ? { mode: "coders", link: "per_coder" } : { mode: "crowd" };
+  const invite = mode === "experts" ? { mode: "coders" } : { mode: "crowd" };
   return { session: { invite }, items: [nominal(CODER_QUESTION.name, "Your age?", CODER_QUESTION.values), loop] };
 }
 
@@ -140,22 +141,22 @@ export function unitBody(n) {
 /** The name of the n-th expert coder (a value of the coders' column). */
 export const expertName = (n) => `coder${n + 1}`;
 
+/** The email address expert coder n signs in with. */
+export const expertEmail = (n) => `${expertName(n)}@bench.test`;
+
 /** The body of `POST /coders`: `coders` expert coders. */
 export const expertCodersBody = (coders) => ({
-  coders: Array.from({ length: coders }, (_, c) => ({ coder: expertName(c) })),
+  coders: Array.from({ length: coders }, (_, c) => ({ name: expertName(c), email: expertEmail(c) })),
 });
 
-/** The body of `PUT /sets/coder_set`: the units dealt round-robin to `coders` expert coders. */
-export function codersColumnBody(unitIds, coders) {
-  const sets = Array.from({ length: coders }, (_, c) => ({
-    name: expertName(c),
-    unitIds: unitIds.filter((_, i) => i % coders === c),
+/** The body of `PUT /sets/coder_set`: the units dealt round-robin to the expert coders (their ids). */
+export function codersColumnBody(unitIds, coderIds) {
+  const sets = coderIds.map((coder, c) => ({
+    name: coder,
+    unitIds: unitIds.filter((_, i) => i % coderIds.length === c),
   }));
   return { sets };
 }
-
-/** The coder a per-coder link is for. */
-export const linkCoder = (link) => link.params?.coder;
 
 // --- What a coder reads and writes ---
 

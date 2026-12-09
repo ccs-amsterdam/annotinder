@@ -182,25 +182,18 @@ export function coderLabel(c: Pick<CoderResponse, "pseudonym" | "name" | "email"
 /**
  * What the invitation asks of the expert coders who have units (the
  * `coder_set` about to be deployed), as deploy issues (`coders`: their
- * coder ids, for those that are coders of the study). Where coders sign in
- * (`link: "login"`), each needs an email address: an error. Where coders
- * pick their name (`pick_name`), the names are shown to anyone with the
- * link: a warning if they look like email addresses (not shortened ones).
+ * coder ids, for those that are coders of the study): expert coders sign
+ * in, so each needs an email address (an error).
  */
 export function coderInviteChecks(
   invite: Invite,
-  assigned: readonly { coder: string; known: boolean; name: string; email: string | null }[],
+  assigned: readonly { coder: string; known: boolean; email: string | null }[],
 ): DeployIssue[] {
   if (invite.mode !== "coders") return [];
-  const issues: DeployIssue[] = [];
-  const ids = (cs: typeof assigned) => cs.flatMap((c) => (c.known ? [c.coder] : []));
   const noEmail = assigned.filter((c) => !c.email);
-  if (invite.link === "login" && noEmail.length > 0)
-    issues.push(deployIssue("coders_without_email", { count: noEmail.length }, { coders: ids(noEmail) }));
-  const addresses = assigned.filter((c) => isEmail(c.name) && !c.name.includes("*"));
-  if (invite.link === "pick_name" && addresses.length > 0)
-    issues.push(deployIssue("coder_names_like_email", { count: addresses.length }, { coders: ids(addresses) }));
-  return issues;
+  if (noEmail.length === 0) return [];
+  const coders = noEmail.flatMap((c) => (c.known ? [c.coder] : []));
+  return [deployIssue("coders_without_email", { count: noEmail.length }, { coders })];
 }
 
 /**
@@ -400,14 +393,12 @@ export const DeletionSearchResponseSchema = z.object({
 export type DeletionSearchResponse = z.infer<typeof DeletionSearchResponseSchema>;
 
 /**
- * A link (docs/coder-identity.md §3). Links are generated from the
- * deployed design version's who codes: a link per coder, a link
- * per set of a crowd's column, or one link (docs/architecture.md §7). Their
- * settings are the design's; the researcher can revoke a link, reopen it,
- * or give it a new secret.
+ * A study's link (docs/coder-identity.md §3): one per study, made at its
+ * first deploy (docs/architecture.md §7). Its settings are the design's;
+ * the researcher can revoke it, reopen it, or give it a new secret.
  */
 export const LinkResponseSchema = z.object({
-  /** What the link is for: its values, or "Open link". */
+  /** Its name ("Open link"). */
   label: z.string(),
   /** The most sessions it starts (a crowd's most coders, per link), from the deployed design. */
   maxUses: z.number().int().positive().optional(),
@@ -423,13 +414,7 @@ export const LinkResponseSchema = z.object({
    * already started keep working. A link can only be deleted while unused.
    */
   revokedAt: z.coerce.date().nullable(),
-  /** The values this link carries: a link per coder, its coder's id (`$session.coder`). */
-  params: z.record(z.string(), z.string()),
-  /**
-   * Set when the deployed design version no longer makes this link (e.g. its set
-   * was removed): no new coders ("This link is no longer active"). Cleared
-   * if the link is part of the design again.
-   */
+  /** Set when the link was retired: no new coders. */
   retiredAt: z.coerce.date().nullable(),
 });
 export type LinkResponse = z.infer<typeof LinkResponseSchema>;

@@ -9,7 +9,6 @@ const props = {
   onStartNewSession: () => {},
   canLogIn: false,
   baseUrl: "/api/d/1",
-  onPickName: () => {},
 };
 
 describe("SessionErrorScreen", () => {

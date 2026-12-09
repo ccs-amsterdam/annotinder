@@ -164,7 +164,8 @@ export async function resolveRequestCoder(
     },
     // A login that counts links a session started on this study's link to its email, once.
     linkable: ownLink,
-    pickedName: pickedName(c.req.header("x-coder-name")),
+    // Expert coders who chose to sign in: the device follows the login's account
+    followLogin: useLogin && runtime.loginRequired,
   });
   // Only once the coder was accepted (a link may be invalid or used up).
   if (device !== existingDevice) writeDevice(c, device);
@@ -199,14 +200,4 @@ export function urlParamsOf(c: Context): Record<string, string> {
 export function participantFromUrl(runtime: DeploymentRuntime, urlParams: Record<string, string>): string | undefined {
   const param = runtime.participantParam;
   return param ? own(urlParams, param)?.trim() || undefined : undefined;
-}
-
-/** The name a coder picked on a pick-your-name link (`x-coder-name`, URL-encoded), if any. */
-function pickedName(header: string | undefined): string | undefined {
-  if (!header) return undefined;
-  try {
-    return decodeURIComponent(header).trim().slice(0, 200) || undefined;
-  } catch {
-    return undefined;
-  }
 }

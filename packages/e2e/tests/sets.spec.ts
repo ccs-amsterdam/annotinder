@@ -1,17 +1,16 @@
 import { expect, test } from "./fixtures";
 import type { StudyResponse, SetGroupResponse } from "@annotinder/contracts";
-import { addCoders, answers, api, createStudy, list, question } from "./helpers";
+import { addCoders, answers, api, createStudy, list, question, signIn, studyLink } from "./helpers";
 
-// Sets and links (docs/architecture.md §6): columns
-// of the CSV named like a role column (coder_set, test_set) are that
-// column; with expert coders each coder_set value gets a link, and a coder
-// gets their units, with the overlap units (test_set).
+// Sets (docs/architecture.md §6): columns of the CSV named like a role
+// column (coder_set, test_set) are that column; an expert coder signs in on
+// the study's link and gets their units, with the overlap units (test_set).
 
 type Groups = SetGroupResponse[];
 const counts = (groups: Groups, name: string) =>
   groups.find((g) => g.name === name)?.sets.map((s) => [s.name, s.unitIds.length]);
 
-test("a coder_set column makes the coder set; a link per coder; a coder codes their units and the overlap units", async ({
+test("a coder_set column makes the coder set; a signed-in coder codes their units and the overlap units", async ({
   page,
   request,
   browser,
@@ -49,9 +48,9 @@ test("a coder_set column makes the coder set; a link per coder; a coder codes th
   ]);
   expect(counts(groups, "test_set")).toEqual([["overlap", 1]]);
 
-  // Expert coders: a link each, with the overlap units first
+  // Expert coders, with the overlap units first
   const codebook = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
-    session: { invite: { mode: "coders", link: "per_coder" } },
+    session: { invite: { mode: "coders" } },
     items: [
       {
         type: "unit_loop",
@@ -70,17 +69,10 @@ test("a coder_set column makes the coder set; a link per coder; a coder codes th
   });
   await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: codebook.id });
 
-  // The Links page lists a link per coder
-  await page.getByRole("navigation", { name: "Study" }).getByRole("button", { name: "Deploy", exact: true }).click();
-  await page.getByRole("button", { name: "Links", exact: true }).click();
-  await expect(page.getByRole("cell", { name: `${ids.s1} s1` })).toBeVisible();
-  await expect(page.getByRole("cell", { name: `${ids.s2} s2` })).toBeVisible();
-  const links = await list<{ secret: string; params: Record<string, string> }>(request, `/study/${study.id}/links`);
-  const s2 = links.find((l) => l.params.coder === ids.s2)!;
-
-  // A coder with the s2 link: the overlap unit, then their own
+  // Coder s2, signed in on the study's link: the overlap unit, then their own
   const coder = await (await browser.newContext()).newPage();
-  await coder.goto(`/code/${study.publicId}?link=${s2.secret}`);
+  await signIn(coder, "s2");
+  await coder.goto(await studyLink(request, study));
   for (const text of ["Shared text", "Second text"]) {
     await question(coder, "Topic?");
     await expect(coder.getByText(text)).toBeVisible();

@@ -74,7 +74,7 @@ column: leave them out, spread them over existing values, or make new
 values (not for a coder set: new coders are added on **Coders**). Test
 units stay as they are.
 
-Coders with their own link keep it: once you deploy the units, they pick up
+Expert coders keep their session: once you deploy the units, they pick up
 their new units on their next visit, and are told how many (the message is
 set when you deploy). A finished session opens again for them, unless it has
 closed (**When coders finish** in the study's **Settings**).
@@ -89,7 +89,7 @@ how many units no coder has. Units a coder coded always stay theirs.
 - The hand icon in a coder's row gives all the units they haven't coded to
   the others, those with the fewest left first (the ones never sent to
   them first: a unit they were sent may be on their screen). A coder who
-  coded nothing leaves the coder set (their link stops working).
+  coded nothing leaves the coder set (they can't start a session).
 - **Make coder set** → **Assign units without a value, keep the rest**
   gives the units without a coder to the coders you tick.
 - **Make coder set** → **Make it anew** divides everything again; **Keep

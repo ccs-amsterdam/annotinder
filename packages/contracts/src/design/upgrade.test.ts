@@ -43,7 +43,7 @@ describe("format 1 designs", () => {
       items: [confirm("q", "Hi $session.coder, $session.coder_x")],
     };
     expect(upgradeDesign(experts, 1)).toEqual({
-      ...experts,
+      session: { invite: { mode: "coders" } },
       items: [confirm("q", "Hi $session.coder_name, $session.coder_x")],
     });
     // Without an invitation nobody knows who coded: it stays
@@ -96,5 +96,14 @@ describe("format 1 designs", () => {
     expect(upgradeDesign(old, 2)).toEqual({ items: [], session: { display: { theme: "dark" } } });
     const plain = { items: [], session: {} };
     expect(upgradeDesign(plain, 2)).toBe(plain);
+  });
+
+  it("format 2 to 3: expert coders sign in; a link each and picking a name go", () => {
+    const perCoder = { items: [], session: { invite: { mode: "coders", link: "per_coder" } } };
+    expect(upgradeDesign(perCoder, 2).session).toEqual({ invite: { mode: "coders" } });
+    const names = { items: [], session: { invite: { mode: "coders", link: "pick_name", nameDevices: "any" } } };
+    expect(upgradeDesign(names, 2).session).toEqual({ invite: { mode: "coders" } });
+    const crowd = { items: [], session: { invite: { mode: "crowd", maxCoders: 5 } } };
+    expect(upgradeDesign(crowd, 2).session).toEqual(crowd.session);
   });
 });

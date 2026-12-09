@@ -6,10 +6,9 @@ import type { StudyRunnerProps } from "./types";
 
 interface GateSession {
   ready: boolean;
-  /** Bumped to start over with a fresh coding screen (a new session, or a name picked). */
+  /** Bumped to start over with a fresh coding screen (a new session). */
   generation: number;
   newSession: boolean;
-  coderName?: string;
   error: string | null;
 }
 
@@ -61,8 +60,6 @@ export function CoderSessionGate(props: StudyRunnerProps) {
       newSession={session.newSession}
       joinedByTransfer={joinedByTransfer}
       onStartNewSession={startNewSession}
-      coderName={session.coderName}
-      onPickName={(coderName) => setSession((s) => ({ ...s, generation: s.generation + 1, coderName }))}
     />
   );
 }

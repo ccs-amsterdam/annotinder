@@ -2,7 +2,7 @@
 title: Giving each coder their own units
 section: Units and distribution
 order: 0.5
-summary: The most common setup - a link per coder, each with their own units, and some overlap for reliability - in five steps.
+summary: The most common setup - expert coders who sign in on one link, each with their own units, and some overlap for reliability - in five steps.
 ---
 
 A few coders, each coding their own part, with some units everyone codes
@@ -12,9 +12,9 @@ for reliability.
 
 1. **A design with expert coders**: in the design, **Who codes** →
    **Expert coders** (until the study's first deploy, which fixes it).
-2. **Your coders**: on **Coders**, **Add coders**: a name per line
-   (`anna`, `bob`), optionally with their email address; each gets a
-   random coder id (see
+2. **Your coders**: on **Coders**, **Add coders**: a name and an email
+   address per line (`anna, anna@uni.nl`); coders sign in with that
+   address. Each gets a random coder id (see
    [The Coders page](coders-and-progress.md#the-coders-page)).
 3. **The coder set**: the units' `coder_set` column names the coder(s) of
    each unit. From your CSV (a column named
@@ -29,9 +29,10 @@ for reliability.
    number of overlap (and practice or gold) units anew. **Manage coders**,
    the dialog's other tab, adds coders without leaving it; it is where the
    dialog opens while you have none.
-4. Choose **A link per coder** and **Deploy**.
-5. **Links** lists a link per coder, and so does each coder's row on
-   **Coders**: send each coder theirs.
+4. **Deploy**. Deploying is refused while a coder in the coder set has no
+   email address.
+5. **Links** has the study's one link: send it to all coders. They sign
+   in with their address and get their own units.
 
 The coder set names **your coders only**: in a CSV by email address, name
 or coder id; a value that names none of them is refused, and says which.
@@ -44,23 +45,17 @@ loop. In the design the coder is `$session.coder` (their id; their name is
 
 ## How coders get in
 
-How coders get in is available once there is a coder set.
+All coders open the same link and sign in with their email address. Every
+coder with units needs one (on **Coders**; deploying says who has none).
+Coders sign in on any device and get their own units; other addresses
+can't code. On a shared computer, **Sign in with another account** at the
+top of the coding screen switches to the next coder. In your results they
+are their **coder id**, not their address (unless you choose to include it
+when you download). If a coder's address changes, change it on **Coders**:
+they continue where they were.
 
-- **A link per coder**: deploying makes them; send each coder theirs.
-- **One link: coders pick their name from the coder set**. Choose
-  whether a name stays on the first device that picks it, or any device
-  continues it (a team sharing devices). Anyone with the link sees the
-  names and can pick any: don't use email addresses as names here
-  (deploying warns if they look like addresses).
-- **One link: coders sign in with their email address**: every coder with
-  units needs an email address (on **Coders**; deploying says who has
-  none). Coders sign in on any device and get their own units; other
-  addresses can't code. In your results they are their **coder id**, not
-  their address (unless you choose to include it when you download). If a coder's address changes, change it on **Coders**:
-  they continue where they were.
-
-With a link each, coders can still sign in to keep their work across
-devices, but you don't see their address.
+A coder who is signed in sees the study on their **Code** page, also
+before they open it ("Not started yet", with **Start**).
 
 ## Overlap
 
@@ -75,9 +70,9 @@ Overlap units are spread throughout each coder's units by default (see
 ## More coders later
 
 **Add coders**, then give them units (**Make coder set**, ticking them
-too, or by uploading) and deploy: new coders get links, and **Keep the
+too, or by uploading) and deploy: send the new coders the link, and **Keep the
 units coders already coded** keeps coded units with their coders. A coder
-who is no longer in the coder set has their link retired.
+who isn't in the coder set can't start a session.
 
 ## A coder leaves
 

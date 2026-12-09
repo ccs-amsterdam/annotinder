@@ -326,8 +326,7 @@ export const researcherEndpoints = {
   },
   /**
    * Makes or replaces a column with a role (`:group`: its name), its sets; it becomes a unit field of its type.
-   * `test_set` takes only `overlap`, `practice` and `gold`, one per unit. Deployed, links follow (a link per coder
-   * of `coder_set`).
+   * `test_set` takes only `overlap`, `practice` and `gold`, one per unit.
    */
   putSetGroup: {
     method: "PUT",

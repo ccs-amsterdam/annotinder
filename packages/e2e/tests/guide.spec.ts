@@ -20,7 +20,7 @@ test("who codes is chosen in the design; a crowd's first deploy deletes leftover
   await expect(page.getByRole("button", { name: "Overview" })).toBeVisible();
   const study = (await list<StudyResponse>(request, "/study")).find((s) => s.name === "Who codes study")!;
   expect(study.coderKind).toBeNull();
-  await addCoders(request, study.id, ["anna", "bob", "carl"]);
+  await addCoders(request, study.id, ["anna", "bob", "carl"], { emails: false });
   await api(request, "POST", `/study/${study.id}/units`, { units: [{ externalId: "u1", data: { text: "A text" } }] });
 
   // A new design has no invitation: two cards to choose from, and the choice can be changed
@@ -28,7 +28,7 @@ test("who codes is chosen in the design; a crowd's first deploy deletes leftover
   await expect(page.getByText("who codes? Choose first")).toBeVisible();
   await page.getByRole("button", { name: /^Who codes/ }).click();
   await page.getByRole("radio", { name: /^Expert coders/ }).click();
-  await expect(page.getByText("expert coders, a link each").first()).toBeVisible();
+  await expect(page.getByText("expert coders, signing in").first()).toBeVisible();
   await page.getByRole("radio", { name: /^Crowd/ }).click();
   await expect(page.getByText("crowd, one link").first()).toBeVisible();
   // A crowd while the study has expert coders: said, with the way to delete them
@@ -85,7 +85,7 @@ test("deploying needs who codes; after the first deploy a design for the other k
 
   expect((await deployed({ invite: { mode: "crowd" } })).status).toBe(200);
   expect((await api<StudyResponse>(request, "GET", `/study/${study.id}`)).coderKind).toBe("crowd");
-  const other = await deployed({ invite: { mode: "coders", link: "per_coder" } });
+  const other = await deployed({ invite: { mode: "coders" } });
   expect(other).toMatchObject({ valid: false, status: 400 });
   expect(other.text).toContain("This study has a crowd since its first deploy, but the design invites expert coders");
 });
@@ -97,7 +97,7 @@ test("the guide opens on the page's section, where it was; Show me points at the
   const study = await api<StudyResponse>(request, "POST", "/study", { name: "Guided study" });
   // A design with expert coders: the Coders page has the buttons to add them
   await api(request, "POST", `/study/${study.id}/design`, {
-    session: { invite: { mode: "coders", link: "per_coder" } },
+    session: { invite: { mode: "coders" } },
     items: [QUESTION],
   });
   await page.goto(`/research/studies/${study.id}/units`);

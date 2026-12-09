@@ -2,15 +2,8 @@ import { useState } from "react";
 import { UserPlus, Users } from "lucide-react";
 import { coderLabel, type CoderKind, type CoderResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { DEFAULT_CODER_SORT, codersOfKind, linkOfCoder, sortCoders, type CoderSort } from "../../../admin/codersTable";
-import {
-  useCoderDeletionMutations,
-  useCodersQuery,
-  useLinksQuery,
-  useSetGroupsQuery,
-  useStudyQuery,
-  useWhoCodes,
-} from "../../../admin/queries";
+import { DEFAULT_CODER_SORT, codersOfKind, sortCoders, type CoderSort } from "../../../admin/codersTable";
+import { useCoderDeletionMutations, useCodersQuery, useSetGroupsQuery, useWhoCodes } from "../../../admin/queries";
 import { HelpButton } from "../../../help/HelpButton";
 import { Button } from "@/components/ui/button";
 import { CoderSetDialog } from "../session/CoderSetDialog";
@@ -125,8 +118,6 @@ function KindCoders({
   onDelete: (coder: CoderResponse) => void;
 }) {
   const [sort, setSort] = useState<CoderSort>(DEFAULT_CODER_SORT);
-  const links = useLinksQuery(client).data ?? [];
-  const publicId = useStudyQuery(client).data?.publicId ?? "";
   const { movable, handOver, error } = useHandOver(client);
   if (coders.length === 0)
     return (
@@ -142,8 +133,6 @@ function KindCoders({
         actions={(coder) => (
           <CoderActions
             coder={coder}
-            publicId={publicId}
-            link={linkOfCoder(links, coder.coder)}
             movable={movable(coder.coder)}
             onEdit={() => onEdit(coder)}
             onHandOver={() => handOver(coder.coder, coderLabel(coder))}

@@ -201,7 +201,6 @@ function getStudyOverviewTool(server: McpServer, api: ResearcherApi): void {
                 active: deployment.active,
                 liveVersion: live?.version ?? null,
                 updated: deployment.updated,
-                links: deployment.links ?? null,
               }
             : null,
           pending: {

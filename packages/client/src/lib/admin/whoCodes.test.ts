@@ -3,7 +3,7 @@ import type { CoderResponse, Invite } from "@annotinder/contracts";
 import { deployDeletesText, unusedExperts, unusedExpertsText, whoCodes } from "./whoCodes";
 
 const design = (invite?: Invite) => ({ session: invite ? { invite } : {} });
-const EXPERTS: Invite = { mode: "coders", link: "per_coder" };
+const EXPERTS: Invite = { mode: "coders" };
 const CROWD: Invite = { mode: "crowd" };
 
 const coder = (coder: string, kind: CoderResponse["kind"], email: string | null = null): CoderResponse => ({

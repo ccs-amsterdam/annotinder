@@ -120,12 +120,19 @@ export class DbStore implements Store {
 
   async resolveCoder(request: ResolveCoderRequest): Promise<ResolvedCoder> {
     // The common case, a device that has a session here: one query.
-    const known = request.newSession ? null : await knownCoder(this.db, this.studyId, request.coderKey);
+    let known = request.newSession ? null : await knownCoder(this.db, this.studyId, request.coderKey);
     const linkable = !!known && request.linkable && known.coder.email === null;
-    if (known && !linkable) return { coder: toCoder(known.coder), deviceId: known.deviceId };
+    if (known && !linkable && !request.followLogin) return { coder: toCoder(known.coder), deviceId: known.deviceId };
     // The login only where it matters (read before the transaction: it is another query).
     const login = (await request.login?.()) ?? null;
     if (known && !login) return { coder: toCoder(known.coder), deviceId: known.deviceId };
+    // Following the login: a session of another address is left for the login's
+    if (known && login && request.followLogin && !linkable) {
+      if (known.coder.email?.toLowerCase() === login.email.toLowerCase())
+        return { coder: toCoder(known.coder), deviceId: known.deviceId };
+      known = null;
+      request = { ...request, newSession: true };
+    }
     if (!known) await request.beforeNewSession?.();
     const { row: coder, deviceId } = await this.db.transaction(async (tx) => {
       // One at a time per device: of two first requests at once, the second finds the session the first made

@@ -61,7 +61,7 @@ async function createStudies(base) {
     const spec = { name: `Bench seed ${s + 1}`, mode: "all", units: SIZE.units, coders: SIZE.templates };
     const study = await createStudy(researcherClient(base, s), spec);
     for (let n = 0; n < SIZE.templates; n++) {
-      const call = coderClient(base, study.coderStudyId, study.secrets[n], recorder);
+      const call = coderClient(base, study.coderStudyId, study.logins[n], recorder);
       const loop = await codeOneUnit(call, study, n);
       returning ??= { call, loop, recorder };
     }

@@ -1,26 +1,16 @@
 import { randomBytes } from "node:crypto";
 import {
-  CODER_SET,
-  CONFIRM_LINKS,
-  MAX_LINKS,
   DesignItemsSchema,
-  linkCombinations,
-  linkKey,
   linkMaxCoders,
   sessionItem,
-  deployIssue,
-  deployIssueText,
-  type DeployIssue,
   type DesignItem,
   type LinkResponse,
   type SessionItem,
 } from "@annotinder/contracts";
-import { and, asc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { links as linksTable } from "../db/schema/index.js";
-import { groupSets } from "./sets.js";
 import { deployedDesignItems } from "./designVersions.js";
-import { HttpError } from "./http.js";
 
 /** A row of `links`: a link (docs/architecture.md §7). */
 export type LinkRow = typeof linksTable.$inferSelect;
@@ -37,57 +27,9 @@ export function toLinkResponse(row: LinkRow, session: SessionItem | null): LinkR
     ...(maxUses !== undefined ? { maxUses } : {}),
     created: row.created,
     revokedAt: row.revokedAt,
-    params: row.params,
     retiredAt: row.retiredAt,
   };
 }
-
-/**
- * The links a design makes with the deployed coders (`coder_set`, `live`)
- * or the draft's: one per coder (expert coders with a link each), else one.
- */
-async function linksOf(db: Db, studyId: number, items: DesignItem[], live: boolean): Promise<Record<string, string>[]> {
-  return linkCombinations(sessionItem(items), await groupSets(db, studyId, CODER_SET, live));
-}
-
-/**
- * How many links deploying a design makes, with what to say about it: more
- * than `MAX_LINKS` is an error (`too_many_links`), more than `CONFIRM_LINKS`
- * a warning that deploying must confirm (`many_links`).
- */
-export async function linkCount(
-  db: Db,
-  studyId: number,
-  items: DesignItem[],
-  live: boolean,
-): Promise<{ links: number; issue: DeployIssue | null }> {
-  const n = (await linksOf(db, studyId, items, live)).length;
-  if (n > MAX_LINKS) return { links: n, issue: deployIssue("too_many_links", { links: n, max: MAX_LINKS }) };
-  if (n > CONFIRM_LINKS) return { links: n, issue: deployIssue("many_links", { links: n }) };
-  return { links: n, issue: null };
-}
-
-/**
- * Checks how many links deploying a design makes: at most `MAX_LINKS`
- * (400), and more than `CONFIRM_LINKS` only when confirmed (409
- * `confirm_links`). Returns the number.
- */
-export async function checkLinkCount(
-  db: Db,
-  studyId: number,
-  items: DesignItem[],
-  confirmed: boolean,
-  live: boolean,
-): Promise<number> {
-  const { links: n, issue } = await linkCount(db, studyId, items, live);
-  if (issue?.code === "too_many_links") throw new HttpError(400, deployIssueText(issue), "too_many_links");
-  if (issue?.code === "many_links" && !confirmed)
-    throw new HttpError(409, `This design makes ${n} links. Deploy anyway?`, "confirm_links");
-  return n;
-}
-
-/** A new link's label: its values, or "Open link" without. */
-const linkLabel = (values: Record<string, string>) => Object.values(values).join(" · ") || "Open link";
 
 /** The deployed design's items, if deployed (and valid, as a deployed design is). */
 async function deployedItems(db: Db, studyId: number): Promise<DesignItem[] | null> {
@@ -103,58 +45,22 @@ export async function deployedSession(db: Db, studyId: number): Promise<SessionI
 }
 
 /**
- * Makes the study's links match its deployed design version
- * (docs/architecture.md §7): one link, or with expert coders who get a
- * link each, a link per coder. Missing links are made (with `secrets` in
- * order, else random ones); links the design no longer makes
- * are retired, never deleted (coders came from them); retired links that
- * are part of the design again come back. Without a deployment: nothing.
- * Returns the number of active links.
+ * Gives a deployed study its link (docs/architecture.md §7): one per study,
+ * made at the first deploy (with `secret`, else a random one). A study
+ * whose links are all retired gets a new one. Without a deployment:
+ * nothing.
  */
-export async function syncLinks(db: Db, studyId: number, options: { secrets?: string[] } = {}): Promise<number> {
-  const items = await deployedItems(db, studyId);
-  if (!items) return 0;
-  const wanted = await linksOf(db, studyId, items, true);
-  const rows = await db
-    .select({ id: linksTable.id, linkKey: linksTable.linkKey })
+export async function ensureLink(db: Db, studyId: number, options: { secret?: string } = {}): Promise<void> {
+  if (!(await deployedDesignItems(db, studyId))) return;
+  const [active] = await db
+    .select({ id: linksTable.id })
     .from(linksTable)
-    .where(eq(linksTable.studyId, studyId))
-    .orderBy(asc(linksTable.id));
-  const byKey = new Map<string, number>();
-  for (const r of rows) if (!byKey.has(r.linkKey)) byKey.set(r.linkKey, r.id);
-  const keep = new Set<number>();
-  const secrets = [...(options.secrets ?? [])];
-  for (const values of wanted) {
-    const key = linkKey(values);
-    const existing = byKey.get(key);
-    if (existing !== undefined) {
-      keep.add(existing);
-      continue;
-    }
-    const [made] = await db
-      .insert(linksTable)
-      .values({
-        studyId,
-        label: linkLabel(values),
-        secret: secrets.shift() ?? randomBytes(16).toString("hex"),
-        params: values,
-        linkKey: key,
-      })
-      .returning({ id: linksTable.id });
-    byKey.set(key, made!.id);
-    keep.add(made!.id);
-  }
-  const keepIds = [...keep];
-  const studyLinks = eq(linksTable.studyId, studyId);
+    .where(and(eq(linksTable.studyId, studyId), isNull(linksTable.retiredAt)))
+    .limit(1);
+  if (active) return;
   await db
-    .update(linksTable)
-    .set({ retiredAt: null })
-    .where(and(studyLinks, inArray(linksTable.id, keepIds), isNotNull(linksTable.retiredAt)));
-  await db
-    .update(linksTable)
-    .set({ retiredAt: sql`now()` })
-    .where(and(studyLinks, notInArray(linksTable.id, keepIds), isNull(linksTable.retiredAt)));
-  return keep.size;
+    .insert(linksTable)
+    .values({ studyId, label: "Open link", secret: options.secret ?? randomBytes(16).toString("hex") });
 }
 
 /** What the coder API needs to know about a link on every request, by secret. */

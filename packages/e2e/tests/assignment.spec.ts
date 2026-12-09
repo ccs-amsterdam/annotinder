@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 import type { StudyResponse, UnitResponse } from "@annotinder/contracts";
-import { addCoders, api, coderIds, list, question } from "./helpers";
+import { addCoders, api, coderIds, list, question, signIn, studyLink } from "./helpers";
 
 // Who gets which units (docs/architecture.md §6):
 // the who codes show the coders of the units' coder_set, and a
@@ -32,6 +32,7 @@ async function studyWithSets(
   name: string,
   texts: string[],
   columns: Record<string, Record<string, string>>,
+  { emails = true } = {},
 ): Promise<{ study: StudyResponse; units: UnitResponse[]; ids: Record<string, string> }> {
   const study = await api<StudyResponse>(request, "POST", "/study", { name });
   let coderIds: Record<string, string> = {};
@@ -45,7 +46,7 @@ async function studyWithSets(
       if (value) bySet.set(value, [...(bySet.get(value) ?? []), unit.id]);
     }
     // A coder set holds the coders' ids: made by name first
-    if (column === "coder_set") coderIds = await addCoders(request, study.id, [...bySet.keys()]);
+    if (column === "coder_set") coderIds = await addCoders(request, study.id, [...bySet.keys()], { emails });
     const named = (name: string) => (column === "coder_set" && coderIds[name]) || name;
     await api(request, "PUT", `/study/${study.id}/sets/${column}`, {
       sets: [...bySet].map(([name, unitIds]) => ({ name: named(name), unitIds })),
@@ -66,16 +67,19 @@ async function studyWithColumn(
 
 type Groups = { name: string; sets: { name: string; unitIds: number[]; ordered?: boolean }[] }[];
 
-test("the who codes show the coders; a dialog makes or updates the coder set, keeping the test units; a link per coder", async ({
+test("the who codes show the coders; a dialog makes or updates the coder set, keeping the test units; one link", async ({
   page,
   request,
 }) => {
-  const { study, units } = await studyWithSets(request, "Two coders", ["Anna's text", "Bob's text", "Shared text"], {
-    coder_set: { "Anna's text": "anna", "Bob's text": "bob" },
-    test_set: { "Shared text": "overlap" },
-  });
+  const { study, units } = await studyWithSets(
+    request,
+    "Two coders",
+    ["Anna's text", "Bob's text", "Shared text"],
+    { coder_set: { "Anna's text": "anna", "Bob's text": "bob" }, test_set: { "Shared text": "overlap" } },
+    { emails: false },
+  );
   await api(request, "POST", `/study/${study.id}/design`, {
-    session: { invite: { mode: "coders", link: "per_coder" } },
+    session: { invite: { mode: "coders" } },
     items: [loop()],
   });
 
@@ -84,9 +88,7 @@ test("the who codes show the coders; a dialog makes or updates the coder set, ke
   await expect(page.getByText("2 coders in the coder set.", { exact: true })).toBeVisible();
 
   // Signing in needs an email address for every coder with units
-  await page.getByLabel(/One link: coders sign in with their email address/).check();
   await expect(page.getByText(/2 coders have none\..* Which: (anna, bob|bob, anna)\./)).toBeVisible();
-  await page.getByLabel(/A link per coder/).check();
 
   // Made again in the dialog: three new coders (added under Manage coders), two per unit
   await page.getByRole("button", { name: "Update coder set…" }).click();
@@ -95,12 +97,12 @@ test("the who codes show the coders; a dialog makes or updates the coder set, ke
   await expect(dialog.getByRole("tab", { name: "Select coders" })).toHaveAttribute("aria-selected", "true");
   await expect(dialog.getByLabel("anna", { exact: true })).toBeChecked();
   await dialog.getByRole("tab", { name: "Manage coders" }).click();
-  await dialog.getByLabel(/Coders, one per line/).fill("carla\ndave, dave@uni.nl\nanna");
+  await dialog.getByLabel(/Coders, one per line/).fill("carla, carla@uni.nl\ndave, dave@uni.nl\nanna");
   // What was read, with the problem per line: anna is a coder already
   await expect(dialog.getByText("3 lines read")).toBeVisible();
   await expect(dialog.getByText("There is a coder with this name already")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Add coders" })).toBeDisabled();
-  await dialog.getByLabel(/Coders, one per line/).fill("carla\ndave, dave@uni.nl\nemma");
+  await dialog.getByLabel(/Coders, one per line/).fill("carla, carla@uni.nl\ndave, dave@uni.nl\nemma, emma@uni.nl");
   await dialog.getByRole("button", { name: "Add 3 coders" }).click();
   await expect(dialog.getByText("5 expert coders")).toBeVisible();
   await dialog.getByRole("tab", { name: "Select coders" }).click();
@@ -127,7 +129,7 @@ test("the who codes show the coders; a dialog makes or updates the coder set, ke
   expect(coderSet.sets.map((s) => s.name).sort()).toEqual([named.carla, named.dave, named.emma].sort());
   expect(coderSet.sets.flatMap((s) => s.unitIds)).not.toContain(shared);
 
-  // Deployed: a link per coder on the Links page
+  // Deployed: the study's one link on the Links page
   // (The design itself is as saved: nothing to save; the units changed)
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   await expect(page.getByText(/not deployed/)).toBeVisible();
@@ -135,15 +137,15 @@ test("the who codes show the coders; a dialog makes or updates the coder set, ke
   await page.getByRole("main").getByRole("button", { name: "Deploy", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Deployed" })).toBeVisible();
   await page.getByRole("button", { name: "Links", exact: true }).click();
-  for (const name of ["carla", "dave", "emma"])
-    await expect(page.getByRole("cell", { name: `${named[name]} ${name}` })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Open link" })).toBeVisible();
+  expect(await list(request, `/study/${study.id}/links`)).toHaveLength(1);
 });
 
 test("the coder set dialog draws test units anew when redistributing them", async ({ page, request }) => {
   const texts = ["One", "Two", "Three", "Four", "Five", "Six"];
   const { study } = await studyWithSets(request, "Redistribute tests", texts, {});
   await api(request, "POST", `/study/${study.id}/design`, {
-    session: { invite: { mode: "coders", link: "per_coder" } },
+    session: { invite: { mode: "coders" } },
     items: [loop()],
   });
   await page.goto(`/research/studies/${study.id}/design`);
@@ -354,43 +356,13 @@ test("uploading units with role columns makes them, shown with their values", as
   await expect(page.getByRole("cell", { name: /^(anna;bob|bob;anna)$/ })).toBeVisible();
 });
 
-test("a link where coders pick their name: a name stays on the first device that picks it", async ({
-  request,
-  browser,
-}) => {
-  const study = await studyWithColumn(request, "Pick a name", "coder_set", {
-    "Anna's text": "anna",
-    "Bob's text": "bob",
-  });
-  const design = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
-    session: { invite: { mode: "coders", link: "pick_name" } },
-    items: [loop()],
-  });
-  await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: design.id });
-  const [link] = await list<{ secret: string }>(request, `/study/${study.id}/links`);
-
-  const first = await (await browser.newContext()).newPage();
-  await first.goto(`/code/${study.publicId}?link=${link.secret}`);
-  await expect(first.getByText("Who are you?")).toBeVisible();
-  await first.getByRole("button", { name: "anna", exact: true }).click();
-  await question(first, "Topic?");
-  await expect(first.getByText("Anna's text")).toBeVisible();
-
-  // Another device: anna is taken
-  const second = await (await browser.newContext()).newPage();
-  await second.goto(`/code/${study.publicId}?link=${link.secret}`);
-  await expect(second.getByRole("button", { name: /anna/ })).toBeDisabled();
-  await second.getByRole("button", { name: "bob", exact: true }).click();
-  await expect(second.getByText("Bob's text")).toBeVisible();
-});
-
 test("the preview runs as a coder picked above it", async ({ page, request }) => {
   const study = await studyWithColumn(request, "Preview as", "coder_set", {
     "Anna's text": "anna",
     "Bob's text": "bob",
   });
   await api(request, "POST", `/study/${study.id}/design`, {
-    session: { invite: { mode: "coders", link: "per_coder" } },
+    session: { invite: { mode: "coders" } },
     items: [loop()],
   });
   await page.goto(`/research/studies/${study.id}/overview`);
@@ -407,15 +379,14 @@ test("dividing units again keeps the units coders already coded", async ({ page,
     "Bob's text": "bob",
   });
   const design = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
-    session: { invite: { mode: "coders", link: "pick_name" } },
+    session: { invite: { mode: "coders" } },
     items: [loop()],
   });
   await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: design.id });
-  const [link] = await list<{ secret: string }>(request, `/study/${study.id}/links`);
   // Anna codes her unit
   const anna = await (await browser.newContext()).newPage();
-  await anna.goto(`/code/${study.publicId}?link=${link.secret}`);
-  await anna.getByRole("button", { name: "anna", exact: true }).click();
+  await signIn(anna, "anna");
+  await anna.goto(await studyLink(request, study));
   await question(anna, "Topic?");
   await anna.getByRole("button", { name: /politics/ }).click();
   await expect
@@ -455,7 +426,7 @@ test("dividing units again keeps the units coders already coded", async ({ page,
   expect(column.sets.find((s) => s.name === named.anna)!.unitIds).toContain(annaUnit);
 });
 
-test("the first design hasn't chosen who codes; expert coders without a coder set: how coders get in waits for one", async ({
+test("the first design hasn't chosen who codes; expert coders without a coder set: asked for one", async ({
   page,
   request,
 }) => {
@@ -467,9 +438,8 @@ test("the first design hasn't chosen who codes; expert coders without a coder se
   await page.getByRole("button", { name: /^Who codes/ }).click();
   await expect(page.getByRole("radio", { name: /^Crowd/ })).toHaveAttribute("aria-checked", "false");
   await page.getByRole("radio", { name: /^Expert coders/ }).click();
-  await expect(page.getByText("expert coders, a link each").first()).toBeVisible();
+  await expect(page.getByText("expert coders, signing in").first()).toBeVisible();
   await expect(page.getByText(/A coder set is required/)).toBeVisible();
-  await expect(page.getByLabel(/A link per coder/)).toBeDisabled();
   await expect(page.getByRole("button", { name: "Create coder set…" })).toBeVisible();
 });
 
@@ -561,7 +531,7 @@ test("the Coders page: adding coders from a list, their units deployed and in th
     coder_set: { One: "anna", Two: "bob", Three: "bob" },
   });
   const design = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
-    session: { invite: { mode: "coders", link: "per_coder" } },
+    session: { invite: { mode: "coders" } },
     items: [loop()],
   });
   await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: design.id });

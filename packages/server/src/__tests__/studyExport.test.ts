@@ -105,7 +105,7 @@ async function contents(studyId: number) {
     `/api/study/${studyId}/deployment`,
   );
   const { links } = await json<{
-    links: { label: string; params: unknown; maxUses?: number; uses: number; secret: string }[];
+    links: { label: string; maxUses?: number; uses: number; secret: string }[];
   }>(`/api/study/${studyId}/links`);
   const { sessions: coders } = await json<{ sessions: CoderProgress[] }>(`/api/study/${studyId}/sessions`);
   const coderList = (await json<{ coders: CoderResponse[] }>(`/api/study/${studyId}/coders`)).coders;
@@ -129,7 +129,7 @@ async function contents(studyId: number) {
       version: deployment.version,
       active: deployment.active,
     },
-    links: links.map((l) => ({ label: l.label, params: l.params, maxUses: l.maxUses, uses: l.uses })),
+    links: links.map((l) => ({ label: l.label, maxUses: l.maxUses, uses: l.uses })),
     coders: coders.map((c) => ({ ...c, id: undefined, link: undefined, linkId: undefined, lastActive: undefined })),
     coderList: coderList.map((c) => ({ ...c, id: undefined, lastActive: undefined })),
     answers: answers.map((a) => ({
@@ -248,6 +248,8 @@ describe("study exports", { timeout: 60_000 }, () => {
         void [deployed_by, deployed_via, api_key_id];
         return { table, row: rest };
       }
+      // Before a study had one link
+      if (table === "links") return { table, row: { ...row, params: {}, link_key: "[]" } };
       if (table !== "coders") return { table, row };
       // Before coders had names, pseudonyms and confirmed addresses
       const { pseudonym, name, participant_id, email_verified_at, ...rest } = row;
@@ -452,16 +454,16 @@ describe("study exports", { timeout: 60_000 }, () => {
     expect(coders.length).toBeGreaterThan(0);
     for (const c of coders) expect(String(c.email)).toMatch(/^coder\w+@uni\.nl$/);
     expect(coders.map((c) => c.name)).toContain("anna");
-    // A session's address (a coder signing in for themselves) stays out
-    expect((await rowsOfTable("coder_sessions")).every((s) => s.email === null)).toBe(true);
+    // Expert coders sign in: the addresses their sessions have go along
+    expect((await rowsOfTable("coder_sessions")).every((s) => /^coder\d+@uni\.nl$/.test(String(s.email)))).toBe(true);
+    // A session's address where the design doesn't require sign-in (a coder signing in for themselves) stays out
     await query(
       db,
-      `UPDATE design_versions SET session = jsonb_set(session, '{invite}', '{"mode": "coders", "link": "login"}')
+      `UPDATE design_versions SET session = jsonb_set(session, '{invite}', '{"mode": "crowd"}')
        WHERE id = (SELECT design_version_id FROM deployments WHERE study_id = $1)`,
       [study],
     );
-    const sessions = await rowsOfTable("coder_sessions");
-    expect(sessions.every((s) => /^coder\d+@uni\.nl$/.test(String(s.email)))).toBe(true);
+    expect((await rowsOfTable("coder_sessions")).every((s) => s.email === null)).toBe(true);
   });
 
   it.each(listExamples().map((e) => e.id))("the %s example is exported and imported as the same study", async (id) => {

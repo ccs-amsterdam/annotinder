@@ -19,5 +19,5 @@ The format is described in docs/client.md, section 7, "Guide".
 ## Coders get what you deploy {#deploy}
 <!-- show: deploy; show me: Deploy / tab-Deploy / Deploy: review and deploy -->
 - Everything you edit is a draft until you deploy it: the design, the units, the coder sets.
-- Deploying makes the links.
+- The first deploy makes the study's link.
 - Answers stay linked to the version they were given with.

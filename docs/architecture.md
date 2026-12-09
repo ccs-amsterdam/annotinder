@@ -99,7 +99,7 @@ and server share an origin; in development Vite proxies `/api`.
    first requests of one device at once, the second finds the session the
    first made), per participant id (a crowd's coder is made once), per
    coder (the count for the most sessions of a coder, `coder-identity.md`
-   §4) and per picked name. The locks are in one
+   §4). The locks are in one
    file, `db/locks.ts`: `advisoryLock` (a database lock on a text key, until
    the transaction ends), `lockUnits` (a study's unit writes and deploys
    against answer writes), `inTurn` (a line per key within one process, so
@@ -245,7 +245,7 @@ uploaded before any design start a design without an invitation.
 
 ```yaml
 session:
-  invite: { mode: coders, link: per_coder }   # or login, pick_name
+  invite: { mode: coders }
 ```
 
 ```yaml
@@ -262,11 +262,14 @@ in the units' `coder_set` code; a session gets its coder's units plus the
 test units. Until the units have a `coder_set` nobody has units: the draft
 saves, deploying can't.
 
-| `link` | How coders get in |
-| --- | --- |
-| `per_coder` | a link per coder; the link's coder (`links.params.coder`, their id) is the session's. A link whose coder left `coder_set`: 403 `link_inactive` |
-| `login` | one link, sign-in required; the coder is the one whose email address (`coders.email`) the login has, their id is the session's coder (every coder with units needs an address; other logins get 403 `email_not_allowed`) |
-| `pick_name` | one link; coders pick their name (`GET /names`: the names of the coders of `coder_set`, A to Z; then `x-coder-name`, found by name ignoring case; 409 `name_required` until they do). `nameDevices: "first"` (default): a name belongs to the first device that picks it (others: 409 `name_taken`); `"any"`: picking a name continues its session. The names are visible to anyone with the link (deploying warns about names that look like email addresses) |
+Expert coders get in on the study's one link and sign in (required): the
+coder is the one whose email address (`coders.email`) the login has, and
+their id is the session's coder. Every coder of `coder_set` needs an
+address (deploying is refused otherwise: `coders_without_email`); other
+logins get 403 `email_not_allowed`. **Sign in with another account** on
+the start screen moves the device to the new login's session, so coders
+can share a device. Expert coders can't use transfer links (403
+`transfer_not_allowed`): they sign in on the other device.
 
 **Crowd (one link)** (`mode: "crowd"`, also for surveys and survey experiments): one
 link for everyone.
@@ -290,7 +293,7 @@ device for a coder who already has a session is asked first (409
 `coder_has_session`, `coder-identity.md` §4).
 
 **Without a unit loop** the unit settings are kept but unused (validation
-warns); links still follow the invitation, e.g. a survey of known experts.
+warns); the invitation still applies, e.g. a survey of known experts.
 
 **Experiments** (`type: "experiment"`, §7) assign a condition when reached;
 with `selectsUnits: true` they also select units for the loops after it: those
@@ -302,11 +305,10 @@ coders) and its condition in `condition_set` (an experiment that selects
 units), plus the test units: test units are everyone's, not selected by
 `coder_set` or `condition_set`. Without either: all units.
 
-Only expert coders with `link: "login"` must sign in (contracts
-`loginRequired`); only there do researchers see the email. Expert coders
-can always choose to sign in, to keep their session across devices; a
-crowd's coders only where the study's owner's plan has it on (`crowdSignIn`,
-`accounts.md` §3; `coder-identity.md` §5).
+Expert coders must sign in (contracts `loginRequired`); only there do
+researchers see the email. A crowd's coders can choose to sign in, to keep
+their session across devices, where the study's owner's plan has it on
+(`crowdSignIn`, `accounts.md` §3; `coder-identity.md` §5).
 
 ### 6.2 Unit loops
 
@@ -442,13 +444,12 @@ anew), and divides the rest over the coders. The Units page's split tooling make
 Deploy issues (contracts `deployIssues.ts`): data with a code, coders by
 their coder id and units by database id, never names or unit data.
 
-- errors: expert coders without `coder_set` values; where coders sign in
-  (`link: "login"`), coders of `coder_set` without an email address
-  (contracts `coderInviteChecks`); an experiment
+- errors: expert coders without `coder_set` values; coders of `coder_set`
+  without an email address (`coders_without_email`, contracts
+  `coderInviteChecks`); an experiment
   that selects units without `condition_set`, or with listed conditions it
   has no units for;
-- warnings: where coders pick their name (`pick_name`), names that look
-  like email addresses; conditions of `condition_set` the experiment doesn't list; a
+- warnings: conditions of `condition_set` the experiment doesn't list; a
   loop's part `part_set` doesn't have; a part no loop shows (when every loop
   has a part); units no coder gets (not test units, and without a coder, a
   condition, or a part a loop shows); loops that check practice or gold
@@ -525,23 +526,17 @@ coding page keeps those three for itself and never sends them to the server
 as URL parameters. Experimental conditions come from experiments, never
 session values.
 
-**Links** (on the server, never in the design) are made by deploying
-(contracts `linkCombinations`): one, or for `link: "per_coder"` one per
-coder of `coder_set` (`params: { coder }`; above 500 deploying needs
-`confirmLinks`, at most 2000), keyed by their values so a link keeps its
-secret across versions. Changes to `coder_set` sync them. Deleting a coder
-deletes their own link with their sessions (`coder-identity.md` §8): a coder
-made again with the id gets a new one at the next deploy. A link no longer
-made is **retired** (403 `link_inactive` for new coders; started coders go
-on), not deleted. A
+**Links** (on the server, never in the design): the first deploy makes the
+study's one link, an "Open link" (server `shared/links.ts` `ensureLink`),
+for expert coders and a crowd alike. A **retired** link takes no new
+coders (403 `link_inactive`; started coders go on); a study whose links are
+all retired gets a new one at its next deploy. A
 revoked link stays revoked through a redeploy until reopened. A link has no
-settings of its own: its label is its values (or "Open link"), its
-`maxUses` the deployed design's crowd limit. The researcher can only revoke,
+settings of its own: its `maxUses` is the deployed design's crowd limit. The researcher can only revoke,
 reopen or renew its secret.
 
-**Sign-in** is required only for expert coders with `link: "login"`. Elsewhere
-it is the coder's choice, where their study's coders may (expert coders
-always; a crowd by the owner's plan), and researchers don't see the email.
+**Sign-in** is required for expert coders. Elsewhere
+it is the coder's choice, where the owner's plan lets a crowd sign in, and researchers don't see the email.
 Details: `coder-identity.md` §5.
 
 ## 8. Resuming, and design updates
@@ -792,7 +787,7 @@ transaction.
 | `server/src/runtime/session.ts` | the device cookie, device keys, the CSRF header, the one 404 (`nothingHere`) |
 | `server/src/runtime/runtime.ts` | `DeploymentRuntime`, the facade: loading and refreshing the deployment, keeping codings in step, and one-line methods for what the modules below do |
 | `server/src/runtime/deployed.ts` | `Deployed`: the deployment as read (the spec and what is looked up in it per request); `RuntimeOptions` |
-| `server/src/runtime/startSession.ts`, `sessionValues.ts` | a device's session, or a new one from its link (login, pick a name, a crowd's coder by participant id, the link's uses, at most 5 sessions per coder); a new session's `$session` values |
+| `server/src/runtime/startSession.ts`, `sessionValues.ts` | a device's session, or a new one from its link (an expert coder by login, a crowd's coder by participant id, the link's uses, at most 5 sessions per coder); a new session's `$session` values |
 | `server/src/runtime/shares.ts` | which units are a coder's in a loop (`Share`, `Route`, `shareOf`): pure lookups in the sets |
 | `server/src/runtime/picking.ts` | a coder's next units; in a shared queue under its lock, for every request waiting |
 | `server/src/runtime/submit.ts` | answers coming in: validation, the unit version seen, gold checks; coder-level answers |

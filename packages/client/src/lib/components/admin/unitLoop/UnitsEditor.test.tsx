@@ -69,7 +69,7 @@ describe("a loop's Units settings", () => {
   });
 
   it("for expert coders: no dividing", () => {
-    const html = render({}, { mode: "coders", link: "per_coder" });
+    const html = render({}, { mode: "coders" });
     expect(html).not.toContain("Divide units among coders");
     expect(html).toContain('<option value="" selected="">All units</option>');
   });

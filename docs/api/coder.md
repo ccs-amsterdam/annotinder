@@ -29,7 +29,6 @@ are relative to `/api/d/<deploymentId>` (the study's public id), e.g. `/api/d/k3
 | [createTransfer](#createtransfer) | `POST /transfer` | – | `TransferResponseSchema` |
 | [redeemTransfer](#redeemtransfer) | `POST /transfer/redeem` | `RedeemTransferSchema` | `RedeemTransferResponseSchema` |
 | [postDisplay](#postdisplay) | `POST /display` | `DisplayEntrySchema` | – |
-| [getNames](#getnames) | `GET /names` | – | `PickNamesResponseSchema` |
 | [listSessions](#listsessions-outside-deployments) | `GET /api/coder/sessions` (not under `/d/`) | – | `CoderStudySchema[]` |
 | [getSettings / putSettings](#settings-outside-deployments) | `GET` / `PUT /api/coder/settings` (not under `/d/`) | `UserSettingsSchema` | `UserSettingsSchema` |
 
@@ -43,19 +42,18 @@ Request headers:
 | Header | When | What |
 |---|---|---|
 | `x-annotinder: 1` | always | CSRF: cross-site forms can't send it |
-| `x-link-secret` | from the URL (`/code/<deployment>?link=<secret>`) | starts a session on first use. Without a link or with an unknown one: 404 `link_not_found` ([below](#requests-that-dont-belong-to-the-study)); revoked: 403 `link_revoked`; at its maximum: 403 `link_used_up`; retired (its coder left `coder_set`): 403 `link_inactive`. Started sessions go on |
+| `x-link-secret` | from the URL (`/code/<deployment>?link=<secret>`) | starts a session on first use. Without a link or with an unknown one: 404 `link_not_found` ([below](#requests-that-dont-belong-to-the-study)); revoked: 403 `link_revoked`; at its maximum: 403 `link_used_up`; retired: 403 `link_inactive`. Started sessions go on |
 | `x-url-params` | the page's other query parameters | the declared URL parameters (`urlParams`), a crowd's participant id parameter (`participantParam`) and `source`, stored as `$session` values (at most 256 characters; missing or invalid: 400 `url_param_missing` / `url_param_invalid`). The participant id is part of the device key, so a device keeps a session per participant id |
 | `x-new-session: 1` | first request only | start another session for a coder who already has one (after 409 `coder_has_session`). A coder has at most 5 sessions in a study (`MAX_SESSIONS_PER_CODER`, `runtime/startSession.ts`): asking for a sixth with this header gets 403 `coder_session_limit` (without it, 409 `coder_has_session` as before) |
-| `x-use-login: 1` | the coder chose to code with their account | the login cookie counts for this request ([below](#login)). Not needed where the invitation requires sign-in. Ignored in a crowd's study whose owner's plan doesn't have crowd sign-in on |
-| `x-coder-name` | `pick_name` links | the picked name, URL-encoded ([getNames](#getnames)) |
+| `x-use-login: 1` | the coder chose to code with their account | the login cookie counts for this request ([below](#login)). Where expert coders sign in, the device moves to the login's session (after **Sign in with another account**). Ignored in a crowd's study whose owner's plan doesn't have crowd sign-in on |
 | `x-annotinder-version` | after `GET /session` | the loaded session's `version` (below) |
 
 ### Login
 
 The login cookie (`annotinder_session`) counts only where the deployed
-design requires sign-in (expert coders with `link: "login"`), or on a
-request with `x-use-login: 1` where the study's coders may choose to sign
-in: expert coders always, a crowd's coders only where the study's owner's
+design requires sign-in (expert coders), or on a
+request with `x-use-login: 1` where a crowd's coders may choose to sign
+in: only where the study's owner's
 limits have `crowdSignIn` on (`docs/accounts.md` §3; off unless set).
 Otherwise the server leaves it out of the session: a browser that happens to
 be logged in (a researcher's, say) gets a session without an email, like any
@@ -85,6 +83,13 @@ login's sessions on other devices. Both come to the study's page with
 (`pages/CodePage.tsx`); it sends the header until the page is closed or
 loaded again. By then the session has its email and the device its session,
 so the header isn't needed any more.
+
+Expert coders always sign in. The start screen shows "Signed in as X (N
+units)" with **Sign in with another account**, which returns with
+`?login=1`. The client then sends `x-use-login: 1` once, and a device that
+has a session of another address moves to the new login's session
+(`followLogin`, `runtime/requestCoder.ts`): on a shared device each coder
+codes their own units.
 
 ### Requests that don't belong to the study
 
@@ -154,8 +159,8 @@ the session on first use, with its `$session` values: the coder
 (`coder`: who the coder is, `coder-identity.md` §2), the URL parameters and `source`.
 `login`: the email of the login the session belongs to, or null.
 `signIn`: how signing in stands in the study: `required` (expert coders who
-sign in), `optional` (the server has a login and the study's coders may
-choose to sign in: expert coders always, a crowd's by the owner's plan), or
+sign in), `optional` (the server has a login and a crowd's coders may
+choose to sign in, by the owner's plan), or
 `none` (also in previews). `canLogIn`: optional, and this session can still
 be linked to a login: the request has the study's link and the session has
 no email (a device that joined by a transfer link has no link: `false`).
@@ -181,7 +186,10 @@ opened (`client/src/lib/session/studies.ts`) and asks each.
 
 `GET /api/coder/sessions` → `CoderStudySchema[]` (contracts
 `coderAccountEndpoints`): a logged-in coder's studies, on any device: the
-sessions their login's email is linked to. 401 `auth_required` without a
+sessions their login's email is linked to, then the studies where the
+address is an expert coder's with units and no session yet (`started` and
+`lastActive` null, `link`: the secret of the study's link, to start there;
+`unopenedStudies`, `shared/coderStudies.ts`). 401 `auth_required` without a
 login. To continue one on a device that has no session in that study, the
 client opens the study's page with `?login=1` and so sends `x-use-login: 1`:
 the server adds the device to the email's session, without a link
@@ -314,7 +322,8 @@ be deleted (also after the session ended): `GET /session` then returns
 `POST /transfer` → `TransferResponseSchema`
 
 A one-time token to continue this session on another device ("Continue on
-another device").
+another device"). Expert coders sign in on the other device instead: 403
+`transfer_not_allowed`.
 
 ### postDisplay
 
@@ -326,20 +335,6 @@ screen starts and when it changes. Recorded
 on the session with a timestamp when it differs from the last entry, at most
 `MAX_DISPLAY_CHANGES` (100); the researcher's coder list shows them
 (`CoderProgress.display`).
-
-### getNames
-
-`GET /names` (with `x-link-secret`) → `PickNamesResponseSchema`
-
-No session needed, and none is started: on a link where coders pick their
-name (`link: "pick_name"`), the coders' names and whether each is `taken`
-(another device's, where a name stays on the first device). 404
-`link_not_found` without a link of this study, and for a link of a design
-without names to pick; 403 `link_revoked` / `link_inactive` for a link that
-takes no new coders. The coding
-screen shows them after `getSession` answered 409 `name_required` (or
-`name_taken`), and sends the picked name as `x-coder-name`
-(URL-encoded) from then on.
 
 ### redeemTransfer
 

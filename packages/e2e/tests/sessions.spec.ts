@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 import type { DesignVersion, DeploymentResponse } from "@annotinder/contracts";
-import { answers, api, coders, fromExample, question } from "./helpers";
+import { answers, api, coders, crowdSwipe, fromExample, question, swipeExample } from "./helpers";
 
 // A coder's session over time: quitting, another device, pausing, and a
 // new design version while they code.
@@ -11,7 +11,7 @@ test("a coder quits and asks for their answers to be deleted; the researcher see
   page,
   request,
 }) => {
-  const { study, link } = await fromExample(request, "swipe-sentiment");
+  const { study, link } = await swipeExample(request, page);
   const examples = (await coders(request, study.id)).map((c) => c.id);
   await page.goto(link);
   await question(page, SWIPE_QUESTION);
@@ -36,8 +36,8 @@ test("a coder quits and asks for their answers to be deleted; the researcher see
   ).toHaveLength(1);
 });
 
-test("a coder continues on another device with the transfer link", async ({ page, request, browser }) => {
-  const { study, link } = await fromExample(request, "swipe-sentiment");
+test("a crowd coder continues on another device with the transfer link", async ({ page, request, browser }) => {
+  const { study, link } = await crowdSwipe(request);
   const examples = (await coders(request, study.id)).map((c) => c.id);
   await page.goto(link);
   await question(page, SWIPE_QUESTION);

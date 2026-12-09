@@ -1640,20 +1640,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "params": {
-          "name": "params",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
-        "link_key": {
-          "name": "link_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'"
-        },
         "uses": {
           "name": "uses",
           "type": "integer",
@@ -1682,17 +1668,11 @@
         }
       },
       "indexes": {
-        "links_study_key": {
-          "name": "links_study_key",
+        "links_study": {
+          "name": "links_study",
           "columns": [
             {
               "expression": "study_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "link_key",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -3480,6 +3460,22 @@
             }
           ],
           "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "coders_email": {
+          "name": "coders_email",
+          "columns": [
+            {
+              "expression": "lower(\"email\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"coders\".\"email\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}

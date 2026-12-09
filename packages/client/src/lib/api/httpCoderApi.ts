@@ -8,7 +8,6 @@ import {
   type SessionResponse,
   type CoderUnitResponse,
   type NextUnitsResponse,
-  type PickNamesResponse,
   type DisplayEntry,
   type TransferResponse,
   type VariableValue,
@@ -92,17 +91,15 @@ export interface HttpCoderApiConfig {
   urlParams?: Record<string, string>;
   /**
    * Start a new session although this coder already has one elsewhere.
-   * Sent with the first request only: the server moves this device to a new session.
+   * Sent until a request succeeded: the server moves this device to a new session.
    */
   newSession?: boolean;
   /**
-   * The coder chose to code with their account (sent as `x-use-login`):
-   * without it the server leaves a login in the browser out of the session,
-   * unless the study requires sign-in.
+   * The coder chose to code with their account (sent as `x-use-login`
+   * until a request succeeded): without it the server leaves a login in the
+   * browser out of the session, unless the study requires sign-in.
    */
   useLogin?: boolean;
-  /** On a link where coders pick their name: the name picked (sent as `x-coder-name`; read when a session starts). */
-  coderName?: string;
 }
 
 /** Required on every coder API request: cross-site forms can't send it (CSRF). */
@@ -118,11 +115,14 @@ function scopeHeaders(scope: { linkSecret?: string }): Record<string, string> {
 export class HttpCoderApi implements CoderApi {
   /** Still to be sent: cleared once a request succeeded, so only one new session is made. */
   private newSession: boolean;
+  /** Still to be sent, as `newSession`: the login matters for the request that finds or links the session. */
+  private useLogin: boolean;
   /** The deployment version of the loaded session, sent with every request (`design_changed` after a deploy). */
   private version: number | null = null;
 
   constructor(private config: HttpCoderApiConfig) {
     this.newSession = config.newSession ?? false;
+    this.useLogin = config.useLogin ?? false;
   }
 
   private headers(): Record<string, string> {
@@ -132,8 +132,7 @@ export class HttpCoderApi implements CoderApi {
       ...scopeHeaders(this.config),
     };
     if (this.newSession) headers["x-new-session"] = "1";
-    if (this.config.useLogin) headers["x-use-login"] = "1";
-    if (this.config.coderName) headers["x-coder-name"] = encodeURIComponent(this.config.coderName);
+    if (this.useLogin) headers["x-use-login"] = "1";
     if (this.version !== null) headers["x-annotinder-version"] = String(this.version);
     const query = new URLSearchParams(this.config.urlParams ?? {}).toString();
     if (query) headers["x-url-params"] = query.slice(0, 2000);
@@ -152,17 +151,6 @@ export class HttpCoderApi implements CoderApi {
     if (!res.ok) throw await toError(res, path);
   }
 
-  /** A pick-your-name link's names, and which are taken (`GET /names`); starts no session. */
-  static async getNames(scope: CoderSessionScope): Promise<PickNamesResponse> {
-    const path = coderEndpoints.getNames.path;
-    const res = await fetch(`${scope.baseUrl}${path}`, {
-      credentials: "same-origin",
-      headers: { ...CLIENT_HEADERS, ...scopeHeaders(scope) },
-    });
-    if (!res.ok) throw await toError(res, path);
-    return (await res.json()) as PickNamesResponse;
-  }
-
   private async request<T>(path: string, init?: RequestInit): Promise<T> {
     const res = await fetch(`${this.config.baseUrl}${path}`, {
       ...init,
@@ -171,6 +159,7 @@ export class HttpCoderApi implements CoderApi {
     });
     if (!res.ok) throw await toError(res, path);
     this.newSession = false;
+    this.useLogin = false;
     if (res.status === 204) return undefined as T;
     return res.json() as Promise<T>;
   }

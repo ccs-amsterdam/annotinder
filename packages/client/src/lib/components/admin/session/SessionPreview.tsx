@@ -92,30 +92,10 @@ function InvitePreview({ item, groups, base }: { item: SessionItem; groups: SetG
           <span className="text-destructive">No coder set yet</span>
         )}
       </Row>
-      <Row label="Links">
-        {invite.link === "per_coder"
-          ? "A link per coder, made when you deploy (the Links page)"
-          : invite.link === "pick_name"
-            ? "One link; coders pick their name from the list"
-            : "One link; coders sign in, and get the units of the coder with their email address"}
+      <Row label="Links">One link; coders sign in, and get the units of the coder with their email address</Row>
+      <Row label="The link">
+        <Code>{base}</Code>
       </Row>
-      {invite.link === "per_coder" &&
-        names.slice(0, 8).map((n) => (
-          <Row key={n} label={n}>
-            <Code>{base}</Code>
-          </Row>
-        ))}
-      {invite.link !== "per_coder" && (
-        <Row label="The link">
-          <Code>{base}</Code>
-        </Row>
-      )}
-      {invite.link === "pick_name" && names.length > 0 && (
-        <Row label="Names to pick">{names.slice(0, 20).join(", ") + (names.length > 20 ? ", …" : "")}</Row>
-      )}
-      {names.length > 8 && invite.link === "per_coder" && (
-        <p className="text-xs text-muted-foreground">…and {names.length - 8} more.</p>
-      )}
     </div>
   );
 }

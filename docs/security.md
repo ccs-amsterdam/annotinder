@@ -230,7 +230,9 @@ as a study that doesn't exist, so ids don't tell which studies a server has.
 403 is for a role that is too low.
 
 **Development mode** (`AUTH_DEV_MODE=1`): `x-dev-role` / `x-dev-email`
-headers instead of a login. The server refuses to start in this mode unless
+headers instead of a login, and `POST /api/auth/dev-login` (`{ email }`,
+with `x-annotinder: 1`), which logs in as that address without a provider
+(the e2e tests and the benchmark sign expert coders in with it). The server refuses to start in this mode unless
 it listens on localhost only. Never on a server others use.
 
 **Hardening warnings** (top of *Server admin*; `GET /admin/warnings`):

@@ -2,7 +2,6 @@ import { and, desc, eq, exists, inArray, isNotNull, or, sql, type SQL } from "dr
 import { sha256Hex } from "./crypto.js";
 import {
   CODER_SET,
-  linkKey,
   type CoderDeletion,
   type DeleteCoders,
   type DeleteCodersResponse,
@@ -14,15 +13,7 @@ import { HttpError } from "./http.js";
 import { forgetCrowdCoders } from "./studyCoders.js";
 import { lockUnits } from "../db/locks.js";
 import { anyOf } from "../db/sql.js";
-import {
-  annotationValues as a,
-  coderSessions,
-  coders,
-  links,
-  sessionDeletions,
-  unitSets,
-  units,
-} from "../db/schema/index.js";
+import { annotationValues as a, coderSessions, coders, sessionDeletions, unitSets, units } from "../db/schema/index.js";
 
 /**
  * A participant id's hash, as the deletion log and the results download
@@ -163,8 +154,7 @@ async function deleteSessions(
 /**
  * Removes coders from the study: their row (with their name and email
  * address), their units in the draft's and the deployed `coder_set` (those
- * units have no coder until the researchers divide them again), and their
- * own link (a link per coder): deleted, since its sessions are gone.
+ * units have no coder until the researchers divide them again).
  */
 export async function removeCoders(db: Db, studyId: number, ids: string[]): Promise<void> {
   if (ids.length === 0) return;
@@ -172,15 +162,6 @@ export async function removeCoders(db: Db, studyId: number, ids: string[]): Prom
   await db
     .delete(unitSets)
     .where(and(eq(unitSets.studyId, studyId), eq(unitSets.grp, CODER_SET), inArray(unitSets.name, ids)));
-  await db.delete(links).where(
-    and(
-      eq(links.studyId, studyId),
-      inArray(
-        links.linkKey,
-        ids.map((coder) => linkKey({ coder })),
-      ),
-    ),
-  );
   await db.delete(coders).where(and(eq(coders.studyId, studyId), inArray(coders.coder, ids)));
 }
 

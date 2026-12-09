@@ -5,7 +5,7 @@ import type { Server, Env } from "../context.js";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { identities, users } from "../db/schema/index.js";
 import { sameIssuer, type LoginState } from "../oidc.js";
-import { loginUser } from "../shared/accounts.js";
+import { ensureUser, loginUser } from "../shared/accounts.js";
 import {
   createSession,
   deleteExpiredSessions,
@@ -122,6 +122,22 @@ export function login(server: Server): Hono<Env> {
       accountUrl: accountUrl ?? null,
     }),
   );
+
+  // Development mode only (on this machine, index.ts): a login as `{ email }`
+  // without a provider, so the end-to-end tests and the benchmark can sign
+  // expert coders in
+  if (server.devMode) {
+    app.post("/auth/dev-login", async (c) => {
+      if (c.req.header(CLIENT_HEADER) !== "1") return c.json({ error: `Missing ${CLIENT_HEADER} header` }, 403);
+      const { email } = (await c.req.json()) as { email?: unknown };
+      if (typeof email !== "string" || !email.includes("@"))
+        return c.json({ error: "An email address is needed" }, 400);
+      const user = await ensureUser(server.db, email);
+      const key = await createSession(server.db, user.id, { mfa: false, authTime: null, issuer: "dev" });
+      setSessionCookie(c, key, server.loginLimits.sessionMax);
+      return c.body(null, 204);
+    });
+  }
 
   /** Back to a page of the client, with what went wrong for it to show. Only ever a path on this origin. */
   const backTo = (c: Context, path: string, error?: LoginError) => {

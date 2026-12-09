@@ -71,7 +71,7 @@ describe("fieldUsage", () => {
 
 describe("set columns", () => {
   const items = [
-    { type: "session", invite: { mode: "coders", link: "per_coder" } },
+    { type: "session", invite: { mode: "coders" } },
     { type: "unit_loop", id: "loop_1", children: [{ type: "layout", template: "" }] },
     {
       type: "branch",

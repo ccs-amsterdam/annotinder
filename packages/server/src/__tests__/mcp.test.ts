@@ -639,7 +639,6 @@ describe("the deploy tools", () => {
       errors: [],
       firstDeploy: { coderKind: "crowd", expertCodersDeleted: 0 },
       changes: { design: true, units: { added: 2 } },
-      links: 1,
       confirm: expect.any(String),
     });
     expect((plan.whatHappens as string[]).join(" ")).toContain("first deploy");
@@ -657,7 +656,7 @@ describe("the deploy tools", () => {
 
     const done = await call(key, "deploy_study", { studyId, confirm });
     expect(done.isError, done.content[0]!.text).toBeFalsy();
-    expect(done.structuredContent).toMatchObject({ deployed: true, liveVersion: 1, active: true, links: 1 });
+    expect(done.structuredContent).toMatchObject({ deployed: true, liveVersion: 1, active: true });
     // Deployed: nothing left to deploy
     const again = (await call(key, "deploy_study", { studyId })).structuredContent!;
     expect(again).toMatchObject({ changes: { design: false, units: null } });

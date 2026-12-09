@@ -18,7 +18,7 @@ The format is described in docs/client.md, section 7, "Guide".
 
 ## Adding expert coders {#add-coders}
 <!-- show: add-coders; show me: Coders / add-coders / Add coders: a name each, optionally an email address -->
-- Expert coders are added here, one per line: a name, and optionally the email address they sign in with. Each gets a random coder id (what your results call them) and a pseudonym.
+- Expert coders are added here, one per line: a name and the email address they sign in with. Each gets a random coder id (what your results call them) and a pseudonym.
 - A crowd's coders aren't added: they appear here when they start, one per participant id from their link.
 
 ## Making a coder set {#coder-set}

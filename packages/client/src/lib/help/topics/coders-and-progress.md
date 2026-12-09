@@ -92,9 +92,9 @@ characters such as `k7m2q9xt`: what your results call the coder (the
 `coder` column), and what the units' [coder set](sets.md) holds; **it
 never changes**. And a **pseudonym** ("fast blue heron"), which you can
 change too, or make from the name or address (`k***s@uni.nl`: how many
-first and last characters, whether the domain stays). The **email
-address** is only needed where coders [sign in](links.md#login); you can
-add, change or remove it any time.
+first and last characters, whether the domain stays). Every coder in the coder set needs an **email
+address**: they [sign in](links.md#login) with it, and deploying is
+refused while one has none. You can change it any time.
 
 Names, email addresses and participant ids are personal data: you see
 them here, and a download holds them only if you choose so. Coder ids and
@@ -118,10 +118,9 @@ Then **Make coder set** gives them units (see
 | **Remaining**          | deployed units of theirs they haven't answered              |
 | **Last active**        | their last answer                                           |
 
-Next to an address, **confirmed** means the coder signed in with it where
-the study requires sign-in (hover for when): the address is right. **Not
-confirmed**: they haven't yet, or you changed it since; signing in by
-choice doesn't confirm it.
+Next to an address, **confirmed** means the coder signed in with it (hover
+for when): the address is right. **Not confirmed**: they haven't yet, or
+you changed it since.
 
 Click a column's name to sort by it (again: the other way round). The table
 starts with who has the most left. A **≠** next to the draft's number
@@ -131,8 +130,6 @@ to read _"The draft assigns different units; deploy to apply."_
 Per coder:
 
 - the pencil: their **name**, **email address** and **pseudonym**;
-- the link icon (with **A link per coder**): **their link**, to copy and
-  send. Opening it yourself starts their session in your browser;
 - the hand icon: **move the units they haven't coded** to the other
   coders, those with the fewest left first. Units they coded stay theirs.
   It changes the draft: deploy the units to apply it;
@@ -223,12 +220,10 @@ The bin icon in a coder's row deletes the **coder**, for good:
 - the coder, with their name and email address;
 - **their units**: they leave the coder set, as deployed and in the draft.
   From that moment those units have no coder: the page says how many.
-  Divide them again (**Make coder set**) and deploy the units;
-- **their link** (with a link per coder), which is deleted.
+  Divide them again (**Make coder set**) and deploy the units.
 
 You can add a coder with the same name again afterwards: a new coder (a
-new id), without the earlier one's units or sessions, who gets a new link
-when you deploy the units with them in the coder set.
+new id), without the earlier one's units or sessions.
 
 ## What counts as finished
 

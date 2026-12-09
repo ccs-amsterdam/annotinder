@@ -68,6 +68,9 @@ describe("where a study continues", () => {
   it("a session of the login on another device: with the choice to code with the account", () => {
     expect(continueUrl({ deployment: "aaa", params: {}, elsewhere: true })).toBe("/code/aaa?login=1");
     expect(continueUrl({ deployment: "aaa", params: { pid: "7" }, elsewhere: true })).toBe("/code/aaa?pid=7&login=1");
+    // A study the coder hasn't opened yet: its link
+    const unopened = { deployment: "aaa", params: {}, elsewhere: true, study: { link: "s 1" } };
+    expect(continueUrl(unopened)).toBe(`${window.location.origin}/code/aaa?link=s%201`);
   });
 });
 

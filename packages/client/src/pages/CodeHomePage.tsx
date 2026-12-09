@@ -17,7 +17,8 @@ function when(date: Date): string {
 
 /**
  * The coder section's home (`/code`): the studies this browser (or the
- * logged-in coder, on any device) takes part in, to continue them; how
+ * logged-in coder, on any device) takes part in, to continue them, and
+ * those an expert coder has units in but hasn't opened, to start; how
  * to start one: from the link a researcher gives you; and logging in, for
  * the studies of the account on other devices.
  */
@@ -116,9 +117,15 @@ function StudyCard({ entry }: { entry: StudyEntry }) {
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{study.title ?? "Untitled study"}</p>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          {study.units > 0 ? `${study.units} unit${study.units === 1 ? "" : "s"} done · ` : ""}
-          last active {when(study.lastActive)}
-          {entry.elsewhere ? " · on another device" : ""}
+          {study.lastActive === null ? (
+            "Not started yet"
+          ) : (
+            <>
+              {study.units > 0 ? `${study.units} unit${study.units === 1 ? "" : "s"} done · ` : ""}
+              last active {when(study.lastActive)}
+              {entry.elsewhere ? " · on another device" : ""}
+            </>
+          )}
         </p>
       </div>
       {ended ? (
@@ -132,7 +139,7 @@ function StudyCard({ entry }: { entry: StudyEntry }) {
         </span>
       ) : (
         <span className="inline-flex items-center gap-1 text-sm font-medium text-primary">
-          Continue
+          {study.lastActive === null ? "Start" : "Continue"}
           <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
         </span>
       )}

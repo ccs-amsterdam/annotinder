@@ -105,21 +105,13 @@ export type CoderKind = z.infer<typeof CoderKindSchema>;
  * units' `coder_set` column; each of its values is one of the study's
  * expert coders, by their random id (`$session.coder`, also when the design
  * has no unit loop: e.g. a survey of known experts). Overlap units
- * (`test_set`) are everyone's.
- * `link`: `per_coder`, a link each; `login`, one link where coders sign in
- * and get the units of the coder with their email address (each coder with
- * units has one); `pick_name`, one link where coders pick their name from the
- * column's values (shown to anyone with the link: names, not addresses).
- * `nameDevices` (with `pick_name`): `first`, a name is the first device's
- * that picks it (others can't pick it again; the default); `any`, any device
- * that picks a name continues its session (e.g. a team sharing devices).
- * Until the units have a `coder_set` column there are no coders: the draft
- * saves, deploying can't.
+ * (`test_set`) are everyone's. They always sign in: the study's one link
+ * finds the coder with the login's (verified) email address, so each coder
+ * with units has one. Until the units have a `coder_set` column there are
+ * no coders: the draft saves, deploying can't.
  */
 export const CodersInviteSchema = z.strictObject({
   mode: z.literal("coders"),
-  link: z.enum(["per_coder", "login", "pick_name"]),
-  nameDevices: z.enum(["first", "any"]).optional(),
 });
 export type CodersInvite = z.infer<typeof CodersInviteSchema>;
 
@@ -146,9 +138,8 @@ export type Invite = z.infer<typeof InviteSchema>;
 /** A crowd's invitation with the defaults: one open link. */
 export const CROWD_INVITE: CrowdInvite = { mode: "crowd" };
 
-/** The invitation a kind of coders starts with: a crowd's open link, or a link per expert coder. */
-export const firstInvite = (kind: CoderKind): Invite =>
-  kind === "expert" ? { mode: "coders", link: "per_coder" } : CROWD_INVITE;
+/** The invitation a kind of coders starts with. */
+export const firstInvite = (kind: CoderKind): Invite => (kind === "expert" ? { mode: "coders" } : CROWD_INVITE);
 
 /** The kind of coders an invitation is for. */
 export const inviteKind = (invite: Invite): CoderKind => (invite.mode === "coders" ? "expert" : "crowd");
@@ -285,10 +276,9 @@ export function sessionItem(items: readonly unknown[]): SessionItem | null {
  */
 export const inviteOf = (item: Pick<SessionItem, "invite"> | null | undefined): Invite | null => item?.invite ?? null;
 
-/** Whether coders must sign in to start: expert coders with a login. A crowd never has to. */
+/** Whether coders must sign in to start: expert coders always do. A crowd never has to. */
 export function loginRequired(item: SessionItem | null | undefined): boolean {
-  const invite = inviteOf(item);
-  return invite?.mode === "coders" && invite.link === "login";
+  return inviteOf(item)?.mode === "coders";
 }
 
 /**
@@ -326,27 +316,3 @@ export function linkMaxCoders(item: SessionItem | null | undefined): number | un
   const invite = inviteOf(item);
   return invite?.mode === "crowd" ? invite.maxCoders : undefined;
 }
-
-/**
- * The links a design makes, each as its values (name -> value): a link per
- * coder (expert coders with a link each; `coders`: the `coder_set`
- * column's values), else one link (no values).
- */
-export function linkCombinations(item: SessionItem | null, coders: readonly string[]): Record<string, string>[] {
-  const invite = inviteOf(item);
-  if (invite?.mode === "coders" && invite.link === "per_coder") return coders.map((coder) => ({ coder }));
-  return [{}];
-}
-
-/** A link's key: its parameter values in a canonical form (names sorted). */
-export function linkKey(values: Record<string, string>): string {
-  return JSON.stringify(
-    Object.keys(values)
-      .sort()
-      .map((k) => [k, values[k]]),
-  );
-}
-
-/** Links above this many need a confirmation to deploy; more than `MAX_LINKS` can't be deployed. */
-export const CONFIRM_LINKS = 500;
-export const MAX_LINKS = 2000;

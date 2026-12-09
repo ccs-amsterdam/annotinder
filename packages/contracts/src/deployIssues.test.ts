@@ -11,7 +11,7 @@ describe("deploy issues", () => {
       coders: ["k7mz2xqa", "p9fw4hte"],
     });
     expect(deployIssueText(missing)).toBe(
-      "Coders sign in with their email address, but 2 coders have none. Give them an email address (Coders), or give each coder a link.",
+      "Coders sign in with their email address, but 2 coders have none. Give them an email address (Coders).",
     );
     const answers = deployIssue(
       "answer_keys_missing",

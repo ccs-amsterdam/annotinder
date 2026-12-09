@@ -42,8 +42,7 @@ export interface SessionLogin {
 
 /** Expert coders who sign in: their units are those of the coder with their address. */
 export const emailCoders = (rules: SessionRules) => {
-  const invite = runtimeInvite(rules.item);
-  return invite.mode === "coders" && invite.link === "login";
+  return runtimeInvite(rules.item).mode === "coders";
 };
 
 /** Whether a value fits a pattern (in full). */
@@ -58,14 +57,12 @@ export type SessionCoder = { expert: string } | { participantId: string | null }
  * refused (400 `url_param_missing` / `url_param_invalid`), so such a link
  * doesn't start. Where sign-in is required only logins (401
  * `auth_required`), and where expert coders sign in only the address of a
- * coder with units (403 `email_not_allowed`). A link's coder that is no
- * longer one: 403 `link_inactive`. The coder: an expert coder's id (in
+ * coder with units (403 `email_not_allowed`). The coder: an expert coder's id (in
  * `coder_set`), or a crowd's participant id from a URL parameter
  * (`participantParam`), which finds or makes their coder.
  */
 export function sessionValues(
   rules: SessionRules,
-  params: Record<string, string>,
   urlParams: Record<string, string>,
   login: SessionLogin | null,
 ): { coder: SessionCoder; session: Record<string, string> } {
@@ -95,12 +92,10 @@ export function sessionValues(
   if (loginRequired(rules.item) && !email) throw new HttpError(401, "This study requires login", "auth_required");
   const invite = runtimeInvite(rules.item);
   if (invite.mode === "coders") {
-    // The coder: the one who signs in with the login's address, or the link's
-    const coder = invite.link === "login" ? login?.coder : params.coder;
+    // The coder: the one who signs in with the login's address
+    const coder = login?.coder;
     if (coder && rules.coders.includes(coder)) return { coder: { expert: coder }, session };
-    if (invite.link === "login")
-      throw new HttpError(403, "This email address has no access to this study", "email_not_allowed");
-    throw new HttpError(403, "This link is no longer active", "link_inactive");
+    throw new HttpError(403, "This email address has no access to this study", "email_not_allowed");
   }
   // A crowd: the participant id from a URL parameter, if the design has one
   const param = invite.participantParam;

@@ -1,14 +1,15 @@
 import { CoderStudySchema, type CoderStudy } from "@annotinder/contracts";
 import { z } from "zod";
 import { CLIENT_HEADERS } from "../api/httpCoderApi";
-import { withLoginChoice } from "./coderSession";
+import { codeLinkUrl, withLoginChoice } from "./coderSession";
 
 // The studies this browser took part in, for the coder home (`/code`):
 // the server keeps a device's sessions apart per study (docs/coder-identity.md
 // §4: it can't list them), so the browser remembers which studies it opened,
 // and asks each for its session's summary. Only the deployment and the URL
 // parameters (e.g. a coder id: it is part of the session's key), never
-// a link's secret: the device's cookie continues the session.
+// a link's secret: the device's cookie continues the session. With a login,
+// the server adds the account's studies (a study not opened yet with its link).
 
 const STORAGE_KEY = "annotinder:studies";
 const MAX_STUDIES = 50;
@@ -50,9 +51,13 @@ export type StudyEntry = OpenedStudy & { study: CoderStudy; elsewhere: boolean }
 /**
  * Where a study continues: its page, with its URL parameters (no link: the
  * device's cookie resumes the session). A session of the login on another
- * device has no cookie here: the page is told to code with the account.
+ * device has no cookie here: the page is told to code with the account. A
+ * study the coder hasn't opened yet starts from its link.
  */
-export function continueUrl(entry: Pick<StudyEntry, "deployment" | "params" | "elsewhere">): string {
+export function continueUrl(
+  entry: Pick<StudyEntry, "deployment" | "params" | "elsewhere"> & { study?: Pick<CoderStudy, "link"> },
+): string {
+  if (entry.study?.link) return codeLinkUrl(entry.deployment, entry.study.link);
   const query = new URLSearchParams(entry.params).toString();
   const page = `/code/${encodeURIComponent(entry.deployment)}${query ? `?${query}` : ""}`;
   return entry.elsewhere ? withLoginChoice(page) : page;

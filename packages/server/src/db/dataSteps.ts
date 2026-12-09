@@ -1,5 +1,6 @@
+import { randomBytes } from "node:crypto";
 import { sql } from "drizzle-orm";
-import type { Db } from "./index.js";
+import { rows, type Db } from "./index.js";
 
 // Data steps (db/upgrade.ts): conversions of stored data that SQL says
 // badly, in TypeScript, each applied once (by name, recorded in
@@ -25,6 +26,21 @@ export const DATA_STEPS: readonly DataStep[] = [
       await db.execute(
         sql`UPDATE "users" SET "settings" = jsonb_set("settings", '{keyMapping}', '"numbers"') WHERE "settings"->>'keyMapping' = 'numpad'`,
       );
+    },
+  },
+  {
+    // A study has one link: links per coder were retired, so a deployed study without an active link gets one
+    name: "0003_one_link",
+    after: 3,
+    run: async (db) => {
+      const studies = await rows<{ study_id: number }>(
+        db,
+        sql`SELECT "study_id" FROM "deployments" d WHERE NOT EXISTS (SELECT 1 FROM "links" l WHERE l."study_id" = d."study_id" AND l."retired_at" IS NULL)`,
+      );
+      for (const { study_id } of studies)
+        await db.execute(
+          sql`INSERT INTO "links" ("study_id", "label", "secret") VALUES (${study_id}, 'Open link', ${randomBytes(16).toString("hex")})`,
+        );
     },
   },
 ];

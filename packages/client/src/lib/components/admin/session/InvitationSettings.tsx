@@ -13,11 +13,10 @@ import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { InfoTip } from "@/components/ui/info-tip";
-import { cn } from "cn";
 import { HelpButton } from "../../../help/HelpButton";
 import { columnValues } from "../../../design/assignment";
 import { InviteChecks } from "../coders/InviteChecks";
-import { withOptional, withOptionals } from "../../../design/itemSettings";
+import { withOptional } from "../../../design/itemSettings";
 import { IssueList } from "../IssueList";
 import { issuesAt } from "../issues";
 import { CoderSetDialog } from "./CoderSetDialog";
@@ -27,15 +26,13 @@ import { WhoCodesCards } from "./WhoCodesCards";
 import { UnusedExpertsNotice } from "../coders/UnusedExpertsNotice";
 import { openGuide } from "../guide/guideStore";
 
-const selectClass = "h-8 rounded-md border border-input bg-background px-2 text-xs font-normal";
 const labelClass = "flex flex-col gap-1 text-xs font-semibold";
 
 /**
  * Who codes, and how they get in (the Study entry's `invite`,
  * docs/architecture.md §6): expert coders (the
- * values of the units' `coder_set`, each with their own units; a link each,
- * one link where they pick their name, or one where they sign in with their
- * email address), or a crowd's one link (for anyone: a survey, an
+ * values of the units' `coder_set`, each with their own units, who sign in
+ * with their email address on the study's link), or a crowd's link (for anyone: a survey, an
  * experiment, or a crowd; an optional participant id from the URL, a maximum of
  * coders). Whether one link's coders divide the units is each unit loop's.
  * The kind is chosen here (two cards; a new design has none) and can be
@@ -79,7 +76,7 @@ type FormProps = { invite: Invite; groups: SetGroupResponse[]; client?: Research
 /** How a kind's coders get in: the options of the invitation's kind. */
 function InviteForm({ invite, groups, client, onChange }: FormProps) {
   return invite.mode === "coders" ? (
-    <CodersForm invite={invite} groups={groups} client={client} onChange={onChange} />
+    <CodersForm invite={invite} groups={groups} client={client} />
   ) : (
     <CrowdForm invite={invite} onChange={onChange} />
   );
@@ -167,12 +164,10 @@ function CodersForm({
   invite,
   groups,
   client,
-  onChange,
 }: {
   invite: Extract<Invite, { mode: "coders" }>;
   groups: SetGroupResponse[];
   client?: ResearcherApi;
-  onChange: (invite: Invite) => void;
 }) {
   const [making, setMaking] = useState(false);
   // The coders: the units' coder set
@@ -208,59 +203,11 @@ function CodersForm({
           {coders} coder{coders === 1 ? "" : "s"} in the coder set.
         </p>
       )}
-      {/* Disabled until there is a coder set: the links and names come from it */}
-      <fieldset className="flex flex-col gap-1 disabled:opacity-50" disabled={!known}>
-        <legend className="mb-1 text-xs font-semibold">How coders get in</legend>
-        <label className="flex items-center gap-2 text-xs">
-          <input
-            type="radio"
-            checked={invite.link === "per_coder"}
-            onChange={() => onChange(withOptionals(invite, { link: "per_coder", nameDevices: undefined }))}
-          />
-          A link per coder (deploying makes them; send each coder theirs)
-        </label>
-        <label className="flex items-center gap-2 text-xs">
-          <input
-            type="radio"
-            checked={invite.link === "pick_name"}
-            onChange={() => onChange({ ...invite, link: "pick_name" })}
-          />
-          One link: coders pick their name from the coder set
-        </label>
-        {invite.link === "pick_name" && (
-          <div className="flex flex-col gap-1 pl-6">
-            <select
-              aria-label="A picked name"
-              className={cn(selectClass, "w-fit")}
-              value={invite.nameDevices ?? "first"}
-              onChange={(e) =>
-                onChange(withOptional(invite, "nameDevices", e.target.value === "any" ? "any" : undefined))
-              }
-            >
-              <option value="first">A name stays on the first device that picks it</option>
-              <option value="any">Any device that picks a name continues its session</option>
-            </select>
-            <span className="text-[11px] text-muted-foreground">
-              {invite.nameDevices === "any"
-                ? "Shared: e.g. a team taking turns on devices, or one coder on several. Anyone with the link can pick any name."
-                : "Pinned: once a name is picked, nobody else can pick it; its coder continues on that device (or moves with a transfer link)."}
-            </span>
-          </div>
-        )}
-        <label className="flex items-center gap-2 text-xs">
-          <input
-            type="radio"
-            checked={invite.link === "login"}
-            onChange={() => onChange(withOptionals(invite, { link: "login", nameDevices: undefined }))}
-          />
-          One link: coders sign in with their email address (each coder&apos;s, on the Coders page)
-        </label>
-      </fieldset>
-      {client && <InviteChecks client={client} invite={invite} />}
-      <p className="text-[11px] text-muted-foreground">
-        Coders can always sign in to keep their work across devices; unless they sign in to start (the last option), you
-        don&apos;t see the address they sign in with.
+      <p className="text-xs">
+        Coders sign in with their email address (each coder&apos;s, on the Coders page). The study has one link; send it
+        to all of them.
       </p>
+      {client && <InviteChecks client={client} invite={invite} />}
       {making && client && <CoderSetDialog client={client} groups={groups} onDone={() => setMaking(false)} />}
     </section>
   );

@@ -13,7 +13,7 @@ export async function seed(db: Db): Promise<void> {
     name: "Demo study",
     ownerId: null,
     ownerIsAdmin: false,
-    secrets: ["demo-secret"],
+    secret: "demo-secret",
     publicId: DEMO_PUBLIC_ID,
   });
 }

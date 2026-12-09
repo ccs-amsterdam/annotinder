@@ -92,26 +92,19 @@ describe("deploy checks of the columns with a role", () => {
     });
   });
 
-  it("what the invitation asks of the coders with units: an email address to sign in, no addresses as names to pick", async () => {
-    await addCoders(["anna", { name: "bob@uni.nl", email: "bob@uni.nl" }, "carl"]);
+  it("coders with units need an email address to sign in with", async () => {
+    await addCoders(["anna", { name: "bob", email: "bob@uni.nl" }, "carl"]);
     await createSet("anna", ["unit-1", "unit-2"], "coder_set");
-    await createSet("bob@uni.nl", ["unit-3"], "coder_set");
-    const invite = (link: string) => sessionItem({ invite: { mode: "coders", link } });
+    await createSet("bob", ["unit-3"], "coder_set");
     // carl has no address either, but no units: he isn't asked for one
     const ids = await coderIds();
-    expect(await deploy([invite("login"), loop({})])).toEqual({
-      error:
-        "Coders sign in with their email address, but 1 coder has none. Give them an email address (Coders), or give each coder a link.",
+    expect(await deploy([sessionItem({ invite: { mode: "coders" } }), loop({})])).toEqual({
+      error: "Coders sign in with their email address, but 1 coder has none. Give them an email address (Coders).",
     });
     // By their coder id, never their name or address
     expect(issues).toEqual([
       { code: "coders_without_email", severity: "error", params: { count: 1 }, coders: [ids["anna"]] },
     ]);
-    expect(await deploy([invite("pick_name"), loop({})])).toEqual([
-      "Coders pick their name from a list that anyone with the link sees, and 1 name looks like an email address (Coders).",
-    ]);
-    expect(issues[0]?.coders).toEqual([ids["bob@uni.nl"]]);
-    expect(await deploy([invite("per_coder"), loop({})])).toEqual([]);
   });
 
   it("warn about checked test units without them or without right answers", async () => {

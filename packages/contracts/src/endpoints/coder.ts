@@ -35,12 +35,6 @@ export const SubmitUnitResponseSchema = z.object({
 });
 export type SubmitUnitResponse = z.infer<typeof SubmitUnitResponseSchema>;
 
-/** The names coders pick from on a `pick_name` link (`GET /names`): a coder's name, and whether it is taken. */
-export const PickNamesResponseSchema = z.object({
-  names: z.array(z.object({ name: z.string(), taken: z.boolean() })),
-});
-export type PickNamesResponse = z.infer<typeof PickNamesResponseSchema>;
-
 /**
  * The coder API (docs/api/coder.md): served by the server under
  * `/d/<deploymentId>`, called by the client's coding screen (`HttpCoderApi`).
@@ -110,12 +104,6 @@ export const coderEndpoints = {
   createTransfer: { method: "POST", path: "/transfer", request: z.void(), response: TransferResponseSchema },
   /** How the coder's screen looks now (keys, width class, theme): recorded when it changed. */
   postDisplay: { method: "POST", path: "/display", request: DisplayEntrySchema, response: z.void() },
-  /**
-   * A `pick_name` link's names (with `x-link-secret`): the coders' column's
-   * values, and which are taken (another device's, where a name is the first
-   * device's that picks it). Starts no session.
-   */
-  getNames: { method: "GET", path: "/names", request: z.void(), response: PickNamesResponseSchema },
   redeemTransfer: {
     method: "POST",
     path: "/transfer/redeem",

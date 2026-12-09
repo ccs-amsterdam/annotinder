@@ -83,16 +83,15 @@ function pools(d: Deployed, route: Route, codings: Codings, leases: Lease[]): Ro
  * A coder enters a loop: the experiment that selects its units, if the
  * coder hasn't reached it (e.g. it was hidden), is drawn now. Marks the coder as having reached the loop
  * (`coder_sessions.assignments`, for the progress counts). A session without a
- * value it needs (a coder from a link made before `coder_set` had
- * values) gets 409 `not_assigned`.
+ * value it needs (an expert coder without units in `coder_set`) gets 409
+ * `not_assigned`.
  */
 async function enterLoop(d: Deployed, coder: Coder, info: LoopInfo): Promise<Route> {
   for (const column of d.shareColumns.get(info.key) ?? []) {
     if (column.random && own(coder.session, column.name) === undefined) await assignCondition(d, coder, column.name);
   }
   const route = routeOf(d, coder, info);
-  if (!route)
-    throw new HttpError(409, "No units are assigned to you yet: ask the researcher for a new link", "not_assigned");
+  if (!route) throw new HttpError(409, "No units are assigned to you yet: ask the researcher", "not_assigned");
   if (!coder.assignments[info.key]) {
     // Taking an earlier loop's units: the ones this coder finished there, in that order (fixed from now on)
     const sameAs = info.units.sameAs;

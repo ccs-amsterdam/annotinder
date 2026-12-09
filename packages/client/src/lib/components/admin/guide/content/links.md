@@ -18,5 +18,5 @@ The format is described in docs/client.md, section 7, "Guide".
 
 ## How coders start {#links}
 <!-- show: links; show me: Links / tab-Links / Links: copy them here -->
-- Coders start from a [link](links.md): one per coder, or one for the crowd.
+- Coders start from the study's [link](links.md): one for everyone. Expert coders sign in with their email address.
 - Copy it here and send it, or give it to a panel company.

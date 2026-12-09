@@ -4,7 +4,7 @@ import type { CoderProgress } from "@annotinder/contracts";
 import {
   adminHeaders,
   server,
-  send,
+  expert,
   coder,
   sentiment,
   unitByExternalId,
@@ -12,7 +12,6 @@ import {
   draftUnit,
   createSet,
   listOf,
-  links,
   crowd,
   codersInvite,
 } from "./coderHarness.js";
@@ -129,13 +128,13 @@ describe("test units per coder", () => {
     });
     expect(upload.status, await upload.clone().text()).toBe(201);
     await createSet("s1", ["unit-1"], "coder_set");
+    await createSet("s2", ["unit-1"], "coder_set");
     await createSet("overlap", ["unit-2"], "test_set");
     await createSet("gold", ["g1"], "test_set");
     await redeploy({ units: { overlap: "after", gold: "after", goldCheck: { questions: ["sentiment"] } } }, [
       codersInvite(),
     ]);
-    const [{ secret }] = (await links()).filter((l) => !l.retiredAt);
-    const c = coder("routed", secret);
+    const c = await expert("s1");
     const seen: string[] = [];
     for (let unit = await c.next(); unit; unit = await c.next()) {
       seen.push(unit.externalId);
@@ -143,7 +142,7 @@ describe("test units per coder", () => {
     }
     expect(seen).toEqual(["unit-1", "unit-2", "g1"]);
     // A coder who never asked for units: not routed, so no test units yet
-    await send("idle", "/session", {}, { "x-link-secret": secret, "x-new-session": "1" });
+    await (await expert("s2")).session();
     const coders = (await listOf("sessions")) as CoderProgress[];
     const routed = coders.find((x) => x.finished.some((f) => f.title === "main_loop" && f.units === 3))!;
     expect(routed.testUnits).toEqual({ overlap: { done: 1, total: 1 }, gold: { done: 1, total: 1 } });

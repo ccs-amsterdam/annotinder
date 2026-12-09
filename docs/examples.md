@@ -35,7 +35,7 @@ dismisses it.
 
 | Category | Example | Shows |
 | --- | --- | --- |
-| Simple annotation | Sentiment by swiping | a swipe question; a design for expert coders (`session.invite` with `mode: "coders"`; the other examples invite a crowd): 20 units divided over 3 expert coders (`coder_set`, a link each, `invite: { mode: "coders", link: "per_coder" }`) plus 5 overlap units (`test_set`); example answers that disagree on some overlap units |
+| Simple annotation | Sentiment by swiping | a swipe question; a design for expert coders (`session.invite` with `mode: "coders"`; the other examples invite a crowd): 20 units divided over 3 expert coders (`coder_set`; anna, bob and carla, with email addresses `@example.org`, sign in on the one link, `invite: { mode: "coders" }`) plus 5 overlap units (`test_set`); example answers that disagree on some overlap units |
 | Simple annotation | Labeling actors in texts | span annotation |
 | Surveys and experiments | A simple survey | survey question types, labelled branches (one holding an end item that screens out) |
 | Surveys and experiments | A simple experiment | an experiment whose condition chooses one of two versions of a text |

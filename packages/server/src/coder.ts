@@ -10,8 +10,6 @@ import {
   RedeemTransferSchema,
 } from "@annotinder/contracts";
 import type { Server } from "./context.js";
-import { HttpError } from "./shared/http.js";
-import { linkState } from "./shared/links.js";
 import { deviceDetails } from "./shared/devices.js";
 import { coderStudies } from "./shared/coderStudies.js";
 import { and, eq } from "drizzle-orm";
@@ -95,20 +93,6 @@ export function coderApi(server: Server): Hono {
     );
     if (!study) throw nothingHere();
     return c.json(study);
-  });
-
-  // A pick-your-name link's names (docs/api/coder.md): never starts a session.
-  app.get("/names", async (c) => {
-    requireClientHeader(c);
-    const secret = c.req.header("x-link-secret");
-    const link = secret && !isPreviewId(c.req.param("deployment")!) ? await linkState(server.db, secret) : null;
-    if (!link) throw nothingHere();
-    const runtime = await loadRuntime(server, c, { linkSecret: secret });
-    if (link.studyId !== runtime.studyId) throw nothingHere();
-    // Names only for a link that still takes new coders (as starting a session checks)
-    if (link.revokedAt) throw new HttpError(403, "This link has been revoked", "link_revoked");
-    if (link.retiredAt) throw new HttpError(403, "This link is no longer active", "link_inactive");
-    return c.json(await runtime.pickNames());
   });
 
   const session = new Hono<Env>();

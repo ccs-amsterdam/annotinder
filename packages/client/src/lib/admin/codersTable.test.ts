@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { CoderResponse, LinkResponse } from "@annotinder/contracts";
-import {
-  DEFAULT_CODER_SORT,
-  coderColumns,
-  codersOfKind,
-  linkOfCoder,
-  nextSort,
-  sortCoders,
-  unassignedText,
-} from "./codersTable";
+import type { CoderResponse } from "@annotinder/contracts";
+import { DEFAULT_CODER_SORT, coderColumns, codersOfKind, nextSort, sortCoders, unassignedText } from "./codersTable";
 
 const coder = (id: string, extra: Partial<CoderResponse> = {}): CoderResponse => ({
   coder: id,
@@ -90,18 +82,6 @@ describe("the table's order", () => {
       column: "lastActive",
       descending: true,
     });
-  });
-});
-
-describe("a coder's own link", () => {
-  const link = (id: number, coderId: string, retiredAt: Date | null = null) =>
-    ({ id, params: { coder: coderId }, retiredAt }) as unknown as LinkResponse;
-
-  it("is the link the deployed design makes for them; not a retired one, not the study's one link", () => {
-    const links = [link(1, "anna", new Date()), link(2, "anna"), link(3, "bob")];
-    expect(linkOfCoder(links, "anna")?.id).toBe(2);
-    expect(linkOfCoder(links, "carl")).toBeUndefined();
-    expect(linkOfCoder([{ id: 4, params: {}, retiredAt: null } as unknown as LinkResponse], "anna")).toBeUndefined();
   });
 });
 

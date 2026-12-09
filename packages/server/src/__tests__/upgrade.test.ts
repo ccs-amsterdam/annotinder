@@ -37,4 +37,25 @@ describe("upgrading a database after its migrations", () => {
     await upgradeDatabase(db);
     expect(await query(db, "SELECT settings FROM users")).toEqual([{ settings: { keyMapping: "numpad" } }]);
   });
+
+  it("gives a deployed study without an active link one; a study with one keeps it", async () => {
+    await query(db, "INSERT INTO studies (name, public_id) VALUES ('a', 'aaaaaaaaaaaa'), ('b', 'bbbbbbbbbbbb')");
+    await query(db, "INSERT INTO design_versions (study_id, format_version, items) VALUES (1, 3, '[]'), (2, 3, '[]')");
+    await query(
+      db,
+      "INSERT INTO deployments (study_id, design_version_id, version, updated) VALUES (1, 1, 1, now()), (2, 2, 1, now())",
+    );
+    // a: only a retired link (a coder's own link); b: an active one
+    await query(db, "INSERT INTO links (study_id, label, secret, retired_at) VALUES (1, 'anna', 'x', now())");
+    await query(db, "INSERT INTO links (study_id, label, secret) VALUES (2, 'Open link', 'y')");
+    await upgradeDatabase(db);
+    const active = await query<{ study_id: number; secret: string }>(
+      db,
+      "SELECT study_id, secret FROM links WHERE retired_at IS NULL ORDER BY study_id",
+    );
+    expect(active).toEqual([
+      { study_id: 1, secret: expect.stringMatching(/^[0-9a-f]{32}$/) },
+      { study_id: 2, secret: "y" },
+    ]);
+  });
 });

@@ -26,7 +26,7 @@ import { InvitationSettings } from "./InvitationSettings";
 
 afterEach(cleanup);
 
-const EXPERT_OPTION = /A link per coder/;
+const EXPERT_OPTION = /Coders sign in with their email address/;
 const CROWD_OPTION = /Max. nr of coders/;
 const STUDY = ["admin", "study", 1];
 
@@ -97,18 +97,18 @@ describe("the invitation form", () => {
     expect(card(/^Expert coders/).getAttribute("aria-checked")).toBe("false");
     expect(card(/^Crowd/).getAttribute("aria-checked")).toBe("false");
     expect(screen.getByText(/Choose who codes/)).toBeTruthy();
-    expect(screen.queryByLabelText(EXPERT_OPTION)).toBeNull();
+    expect(screen.queryByText(EXPERT_OPTION)).toBeNull();
     expect(screen.queryByText(CROWD_OPTION)).toBeNull();
     expect(changes).not.toHaveBeenCalled();
 
     fireEvent.click(card(/^Expert coders/));
-    expect(invite()).toEqual({ mode: "coders", link: "per_coder" });
+    expect(invite()).toEqual({ mode: "coders" });
     expect(card(/^Expert coders/).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByLabelText(EXPERT_OPTION)).toBeTruthy();
+    expect(screen.getByText(EXPERT_OPTION)).toBeTruthy();
   });
 
   it("until the first deploy the kind can be changed: the other card starts that kind's invitation", () => {
-    const { invite, changes } = form(null, { mode: "coders", link: "login" });
+    const { invite, changes } = form(null, { mode: "coders" });
     expect(screen.getByText(/until the study's first deploy/)).toBeTruthy();
     // The kind it has is no change
     fireEvent.click(card(/^Expert coders/));
@@ -116,15 +116,15 @@ describe("the invitation form", () => {
     fireEvent.click(card(/^Crowd/));
     expect(invite()).toEqual({ mode: "crowd" });
     expect(screen.getByText(CROWD_OPTION)).toBeTruthy();
-    expect(screen.queryByLabelText(EXPERT_OPTION)).toBeNull();
+    expect(screen.queryByText(EXPERT_OPTION)).toBeNull();
     fireEvent.click(card(/^Expert coders/));
-    expect(invite()).toEqual({ mode: "coders", link: "per_coder" });
+    expect(invite()).toEqual({ mode: "coders" });
   });
 
   it("switching to a crowd while the study has expert coders: says they aren't used, and can delete them", async () => {
     const deleteCoders = vi.fn(async (select: DeleteCoders) => ({ sessionIds: [], answers: 0, coders: select.coders }));
     const client = clientWith({ deleteCoders });
-    form(null, { mode: "coders", link: "per_coder" }, client, [expert("anna", "anna@example.org"), expert("bob")]);
+    form(null, { mode: "coders" }, client, [expert("anna", "anna@example.org"), expert("bob")]);
     expect(screen.queryByText(/aren't used by this design/)).toBeNull();
     fireEvent.click(card(/^Crowd/));
     expect(screen.getByText("2 expert coders (with email addresses) aren't used by this design.")).toBeTruthy();
@@ -142,10 +142,10 @@ describe("the invitation form", () => {
   });
 
   it("after the first deploy the kind is fixed: only its options, and no way to choose the other", () => {
-    form("expert", { mode: "coders", link: "per_coder" });
+    form("expert", { mode: "coders" });
     expect(screen.getByText("Expert coders")).toBeTruthy();
     expect(screen.getByText(/Fixed since the first deploy/)).toBeTruthy();
-    expect(screen.getByLabelText(EXPERT_OPTION)).toBeTruthy();
+    expect(screen.getByText(EXPERT_OPTION)).toBeTruthy();
     expect(screen.queryByText(CROWD_OPTION)).toBeNull();
     expect(screen.queryAllByRole("radiogroup")).toHaveLength(0);
     expect(screen.queryByText(/Crowd \(one link\)/)).toBeNull();
@@ -155,7 +155,7 @@ describe("the invitation form", () => {
     expect(screen.getByText("Crowd (one link)")).toBeTruthy();
     expect(screen.getByText(/Fixed since the first deploy/)).toBeTruthy();
     expect(screen.getByText(CROWD_OPTION)).toBeTruthy();
-    expect(screen.queryByLabelText(EXPERT_OPTION)).toBeNull();
+    expect(screen.queryByText(EXPERT_OPTION)).toBeNull();
     expect(screen.queryAllByRole("radiogroup")).toHaveLength(0);
   });
 
@@ -167,12 +167,12 @@ describe("the invitation form", () => {
   it("fixed, with an invitation for the other kind or none: not its options, and a button for the study's kind", () => {
     const { invite, changes } = form("expert", { mode: "crowd", maxCoders: 5 });
     expect(screen.queryByText(CROWD_OPTION)).toBeNull();
-    expect(screen.queryByLabelText(EXPERT_OPTION)).toBeNull();
+    expect(screen.queryByText(EXPERT_OPTION)).toBeNull();
     // Nothing changes until the researcher does
     expect(changes).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Use an invitation for expert coders" }));
-    expect(invite()).toEqual({ mode: "coders", link: "per_coder" });
-    expect(screen.getByLabelText(EXPERT_OPTION)).toBeTruthy();
+    expect(invite()).toEqual({ mode: "coders" });
+    expect(screen.getByText(EXPERT_OPTION)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Use an invitation for expert coders" })).toBeNull();
     cleanup();
 

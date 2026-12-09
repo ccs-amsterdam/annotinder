@@ -40,7 +40,6 @@ function whatHappens(plan: DeploymentPlan, live: boolean): string[] {
   if (u)
     said.push(`Units: ${u.added} added, ${u.changed} changed, ${u.removed} removed${u.sets ? ", sets changed" : ""}.`);
   if (live && !plan.changes.design && !u) said.push("Nothing changes: the design and units are deployed already.");
-  said.push(`It makes ${plan.links} active link${plan.links === 1 ? "" : "s"} (see Links in AnnoTinder).`);
   said.push(
     plan.reopenMinutes === null
       ? "Coders can go back to their session at any time (the reopen time, in the study's Settings)."
@@ -58,7 +57,6 @@ const planReport = (plan: DeploymentPlan, live: boolean, version: number | null)
   whatHappens: whatHappens(plan, live),
   firstDeploy: plan.firstDeploy,
   changes: plan.changes,
-  links: plan.links,
   reopenMinutes: plan.reopenMinutes,
   ...(plan.token ? { confirm: plan.token } : {}),
   next:
@@ -133,7 +131,6 @@ async function deploy(
       deployed: true,
       liveVersion: version,
       active: done.active,
-      links: done.links ?? null,
       warnings: (done.warnings ?? []).map(issueFor),
       note: "Tell the researcher what was deployed, and the warnings again.",
     });

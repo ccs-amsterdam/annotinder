@@ -18,6 +18,7 @@ import { seed } from "../seed.js";
 import { DEMO_PUBLIC_ID } from "../db/publicId.js";
 import { createApp, type AppOptions } from "../app.js";
 import { ensureUser } from "../shared/accounts.js";
+import { createSession } from "../shared/sessions.js";
 import { CLIENT_ID, CLIENT_SECRET, ISSUER, mockIssuer } from "./mockIssuer.js";
 import type { RuntimeOptions } from "../runtime/runtime.js";
 import type { Store } from "../runtime/store.js";
@@ -328,21 +329,38 @@ export async function coderNames(): Promise<Record<string, string | null>> {
   return Object.fromEntries((await codersWithDetails()).map((c) => [c.coder, c.name ?? c.participantId ?? null]));
 }
 
-/** The secrets of the links per coder, by the coder's name. */
-export async function linksByName(): Promise<Record<string, string>> {
-  const names = await coderNames();
-  return Object.fromEntries(
-    (await links()).filter((l) => !l.retiredAt).map((l) => [names[l.params.coder!] ?? l.params.coder, l.secret]),
-  );
+/** The secret of the study's link (the one not retired). */
+export async function studyLink(): Promise<string> {
+  const active = (await links()).filter((l) => !l.retiredAt);
+  expect(active).toHaveLength(1);
+  return active[0]!.secret;
+}
+
+/** Signs in device `device` with this email address (a coder's login). */
+export async function signIn(device: string, email: string): Promise<void> {
+  const user = await ensureUser(db, email);
+  devices.set(device, {
+    cookies: new Map([["annotinder_session", await createSession(db, user.id, CODER_LOGIN)]]),
+    linkSecret: null,
+  });
+}
+
+/** Expert coder `name` on device `device` (default: their name): signed in with their address, on the study's link. */
+export async function expert(name: string, device = name) {
+  const email = (await codersWithDetails()).find((c) => c.name === name)?.email;
+  if (!email) throw new Error(`No coder named ${name} with an email address`);
+  await signIn(device, email);
+  return coder(device, await studyLink());
 }
 
 /**
  * Adds a set to a column with a role, replacing a set of that name. Returns
  * its unit ids. A set of `coder_set` is a coder's, by name: made an expert
- * coder first, and named by their id.
+ * coder first (signing in with name@example.org, or the name if it is an
+ * address), and named by their id.
  */
 export async function createSet(name: string, externalIds: string[], group: string) {
-  if (group === "coder_set") await addCoders([name]);
+  if (group === "coder_set") await addCoders([{ name, email: name.includes("@") ? name : `${name}@example.org` }]);
   const setName = group === "coder_set" ? await coderId(name) : name;
   const ids = await Promise.all(externalIds.map(async (e) => (await unitByExternalId(e)).id));
   const groups = (await (await server.request("/api/study/1/sets", { headers: adminHeaders })).json()) as {
@@ -368,10 +386,8 @@ export async function listOf(path: "coders" | "sessions" | "links" | "devices" |
   return page[path === "design" ? "versions" : path]!;
 }
 
-/** The deployed design version's links: params -> secret. */
-export async function links(): Promise<
-  { id: number; secret: string; params: Record<string, string>; retiredAt: string | null }[]
-> {
+/** The study's links. */
+export async function links(): Promise<{ id: number; secret: string; retiredAt: string | null }[]> {
   return (await listOf("links")) as never;
 }
 
@@ -379,10 +395,7 @@ let extraLinks = 0;
 /** Another link to the study. Made directly: links come from the deployed design version, so a later deploy retires it. */
 export async function link() {
   const secret = `extra-${++extraLinks}`;
-  await query(db, "INSERT INTO links (study_id, label, secret, link_key) VALUES (1, 'x', $1, $2)", [
-    secret,
-    JSON.stringify(["test", extraLinks]),
-  ]);
+  await query(db, "INSERT INTO links (study_id, label, secret) VALUES (1, 'x', $1)", [secret]);
   return secret;
 }
 
@@ -421,9 +434,8 @@ export function withDivide(items: object[]): object[] {
     return it;
   });
 }
-/** Expert coders: the values of `coder_set`, each with their own link (or signing in, `login`). */
-export const codersInvite = (link: "per_coder" | "login" = "per_coder") =>
-  sessionItem({ invite: { mode: "coders", link } });
+/** Expert coders: the values of `coder_set`, who sign in with their email address. */
+export const codersInvite = () => sessionItem({ invite: { mode: "coders" } });
 
 /** Runs the tests on this server from now on (a restart, or another process on the same database). */
 export function useServer(app: ReturnType<typeof createApp>): void {

@@ -104,7 +104,8 @@ describe("logInWithAnotherAccount", () => {
 
     continueAfterLogout();
     const [url] = replace.mock.calls[0] as [string];
-    expect(new URL(url, "http://x").searchParams.get("returnTo")).toBe("/code/abc?link=s1");
+    // Back on the study, coding with the new account
+    expect(new URL(url, "http://x").searchParams.get("returnTo")).toBe("/code/abc?link=s1&login=1");
     continueAfterLogout();
     expect(replace).toHaveBeenCalledTimes(1);
   });

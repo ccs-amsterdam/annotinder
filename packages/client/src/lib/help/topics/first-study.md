@@ -91,7 +91,7 @@ choose one of the two cards:
   the units is set on each unit loop.
 - **Expert coders**: coders you know, each with their own units. You add
   them on **Coders**, and the units' coder set (`coder_set`) names them.
-  They get a link each, pick their name from one link, or sign in.
+  They all open one link and sign in with their email address.
 
 For this study, choose **Crowd (one link)**: its link needs no settings.
 You can change the choice until the study's first deploy, which fixes it.

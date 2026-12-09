@@ -5,7 +5,7 @@
   "tryThis": [
     "Download the results (Results page) to see what the example coders' answers look like: the coder column says who coded what.",
     "Open a coder's link (Links page) in a private window: you get that coder's 5 units, with the 5 overlap units spread in between.",
-    "See who codes what: the columns coder_set and test_set (overlap) on the Units page, the coders on the Coders page, and 'Expert coders' with a link per coder under Who codes (Start, on the Design page)."
+    "See who codes what: the columns coder_set and test_set (overlap) on the Units page, the coders on the Coders page, and 'Expert coders' under Who codes (Start, on the Design page)."
   ],
   "name": "Sentiment by swiping",
   "deploy": true,
@@ -131,7 +131,11 @@
       }
     }
   ],
-  "coders": [{ "name": "anna" }, { "name": "bob" }, { "name": "carla" }],
+  "coders": [
+    { "name": "anna", "email": "anna@example.org" },
+    { "name": "bob", "email": "bob@example.org" },
+    { "name": "carla", "email": "carla@example.org" }
+  ],
   "sets": [
     {
       "column": "coder_set",
@@ -167,8 +171,7 @@
     },
     "session": {
       "invite": {
-        "mode": "coders",
-        "link": "per_coder"
+        "mode": "coders"
       }
     },
     "items": [

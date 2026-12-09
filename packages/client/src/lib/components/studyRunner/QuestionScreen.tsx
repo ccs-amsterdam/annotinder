@@ -13,7 +13,7 @@ import { WaitingForConnection } from "./ConnectionNotices";
 import type { NavDirection } from "./hooks";
 import { NewUnitsBanner } from "./NewUnitsBanner";
 import { PracticeCorrectFlash } from "./PracticeCorrectFlash";
-import { SignInHereLine } from "./SignInNotes";
+import { SignedInAsLine, SignInHereLine } from "./SignInNotes";
 import { UnitQuestionLayout } from "./UnitQuestionLayout";
 import type { CurrentQuestion } from "./useCurrentQuestion";
 import type { useUnitSlide } from "./useUnitSlide";
@@ -83,6 +83,9 @@ export function QuestionScreen({
         />
         {snapshot.retrying && <WaitingForConnection />}
         {offersSignInHere(joinedByTransfer, snapshot.signIn, loggedIn) && <SignInHereLine />}
+        {snapshot.signIn === "required" && snapshot.login && !preview && (
+          <SignedInAsLine login={snapshot.login} units={unitsOf(snapshot)} />
+        )}
         {snapshot.newUnits && (
           <NewUnitsBanner message={snapshot.newUnits} onDismiss={() => manager.dismissNewUnits()} />
         )}
@@ -105,4 +108,10 @@ export function QuestionScreen({
       </div>
     </AnswerKeysContext.Provider>
   );
+}
+
+/** The units the coder has in the study's loops, if the server said. */
+function unitsOf(snapshot: StudyManagerSnapshot): number | null {
+  const loops = snapshot.navigation.phases.filter((p) => p.totalUnits !== undefined);
+  return loops.length > 0 ? loops.reduce((n, p) => n + p.totalUnits!, 0) : null;
 }

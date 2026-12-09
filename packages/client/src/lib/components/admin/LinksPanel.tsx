@@ -8,13 +8,7 @@ import {
   type TopLevelItem,
 } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
-import {
-  useCoderNames,
-  useDesignVersionQuery,
-  useDeploymentQuery,
-  useLinksQuery,
-  useStudyQuery,
-} from "../../admin/queries";
+import { useDesignVersionQuery, useDeploymentQuery, useLinksQuery, useStudyQuery } from "../../admin/queries";
 import { HelpButton } from "../../help/HelpButton";
 import { InfoTip } from "@/components/ui/info-tip";
 import { codeLinkUrl } from "../../session/coderSession";
@@ -26,12 +20,10 @@ interface LinksPanelProps {
 }
 
 /**
- * The Links page (docs/architecture.md §7): the links deploying made from
- * the design's who codes, one or one per coder (by the coder's id, shown
- * with their name). Here their access settings (label, max uses), and
- * revoking or renewing a link.
- * Links the design no longer makes are retired, never deleted: coders and
- * their answers refer to the link they came from.
+ * The Links page (docs/architecture.md §7): the study's link, which the
+ * first deploy makes, with revoking, reopening and renewing it. Retired
+ * links are kept, never deleted: coders and their answers refer to the
+ * link they came from.
  */
 export function LinksPanel({ client }: LinksPanelProps) {
   const linksQuery = useLinksQuery(client);
@@ -55,12 +47,9 @@ export function LinksPanel({ client }: LinksPanelProps) {
     const url = codeLinkUrl(publicId, link.secret);
     return urlParams.length ? `${url}${url.includes("?") ? "&" : "?"}${urlParams.join("&")}` : url;
   };
-  // Expert coders who sign in: one link, and only the coders' addresses may code
-  const emailCoders = invite?.mode === "coders" && invite.link === "login";
-
-  // A link per coder holds only the coder's id: shown with their name, so you know which link to send
-  const names = useCoderNames(client);
-  const links = (linksQuery.data ?? []).map((l) => (l.params.coder ? { ...l, label: names.label(l.params.coder) } : l));
+  // Expert coders sign in: only the coders' addresses may code
+  const emailCoders = invite?.mode === "coders";
+  const links = linksQuery.data ?? [];
   const active = links.filter((l) => !l.retiredAt);
   const retired = links.filter((l) => l.retiredAt);
 
@@ -70,10 +59,8 @@ export function LinksPanel({ client }: LinksPanelProps) {
         <h2 className="flex items-center gap-1.5 text-lg font-medium">
           Links
           <InfoTip label="About links">
-            Deploying the design makes its links: one, or with expert coders who get a link each, one per coder in the
-            units&apos; coder set (<span className="font-mono">coder_set</span>). Links of coders who are gone are
-            retired. Here you set who may use a link. Revoking stops new coders from joining with it; coders who already
-            started keep working.
+            The first deploy makes the study&apos;s link. Revoking it stops new coders from joining; coders who already
+            started keep working. Renewing gives it a new secret, so the old link stops working.
           </InfoTip>
           <HelpButton topic="links" label="Help: links" />
         </h2>
@@ -86,18 +73,15 @@ export function LinksPanel({ client }: LinksPanelProps) {
         )}
         {emailCoders && (
           <div className="rounded-md border border-amber-500 bg-amber-500/10 p-2.5 text-xs">
-            Coders sign in, so there is one link: each gets the units of the coder with their email address (the Coders
-            page has the addresses). Other email addresses get &quot;This email address has no access to this
-            study&quot;.
+            Coders sign in: each gets the units of the coder with their email address (the Coders page has the
+            addresses). Other email addresses get &quot;This email address has no access to this study&quot;.
           </div>
         )}
         {linksQuery.isLoading ? (
           <p className="text-sm text-muted-foreground">Loading links...</p>
         ) : active.length === 0 ? (
           <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-            {deployment
-              ? "The deployed design makes no links right now (expert coders without a coder set?)."
-              : "Deploy the design to get its links."}
+            {deployment ? "The study has no active link." : "Deploy the design to get its link."}
           </p>
         ) : (
           <LinkTable client={client} links={active} linkOf={linkOf} />
@@ -115,8 +99,8 @@ export function LinksPanel({ client }: LinksPanelProps) {
             className="w-fit cursor-pointer text-sm text-muted-foreground hover:text-foreground"
             onClick={() => setShowRetired(!showRetired)}
           >
-            {showRetired ? "▾" : "▸"} Retired links ({retired.length}): the deployed design no longer makes them; they
-            show &quot;This link is no longer active&quot;
+            {showRetired ? "▾" : "▸"} Retired links ({retired.length}): they show &quot;This link is no longer
+            active&quot;
           </button>
           {showRetired && <LinkTable client={client} links={retired} linkOf={linkOf} />}
         </section>

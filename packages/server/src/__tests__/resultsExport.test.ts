@@ -106,7 +106,7 @@ describe("results export", () => {
         kind: "expert",
         pseudonym: expect.any(String),
         name,
-        email: null,
+        email: name.startsWith("Example") ? null : `${name}@example.org`,
         emailVerifiedAt: null,
         participantId: null,
         created: expect.any(String),
@@ -180,9 +180,10 @@ describe("results export", () => {
     const study = await example("swipe-sentiment");
     const emails = async () =>
       (await download((await exportOf(study)).url)).lines("coders.jsonl").map((c) => (c as { email?: string }).email);
-    expect((await emails()).filter(Boolean)).toEqual([]);
+    const given = ["anna@example.org", "bob@example.org", "carla@example.org"];
+    expect((await emails()).filter(Boolean).sort()).toEqual(given);
     await db.execute(sql`UPDATE coders SET email = 'anna@uni.nl' WHERE study_id = ${study} AND name = 'anna'`);
-    expect((await emails()).filter(Boolean)).toEqual(["anna@uni.nl"]);
+    expect((await emails()).filter(Boolean).sort()).toEqual(["anna@uni.nl", ...given.slice(1)]);
     // When it was confirmed goes along, and makes a new file
     await db.execute(sql`UPDATE coders SET email_verified_at = now() WHERE study_id = ${study} AND name = 'anna'`);
     const confirmed = (await download((await exportOf(study)).url)).lines("coders.jsonl") as {

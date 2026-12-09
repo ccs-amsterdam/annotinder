@@ -15,9 +15,10 @@ async function downloadZip(
   await page.getByRole("tab", { name: "Download" }).click();
   await page.getByLabel(format).check();
   if (chooseNames) {
-    // The coders' names: the download waits for a choice (remembered for the next one)
+    // The coders' names and addresses: the download waits for a choice (remembered for the next one)
     await expect(page.getByRole("button", { name: "Download", exact: true })).toBeDisabled();
     await page.getByRole("radiogroup", { name: "Name" }).getByLabel("Include").check();
+    await page.getByRole("radiogroup", { name: "Email address" }).getByLabel("Leave out").check();
   }
   const [download] = await Promise.all([
     page.waitForEvent("download"),

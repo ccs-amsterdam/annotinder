@@ -6,7 +6,7 @@ import { requireStudyUser } from "./auth.js";
 import { deploymentVersions, getDeployment, pendingChanges, putDeployment } from "../shared/deployments.js";
 import { confirms, planDeployment, publicPlan } from "../shared/deployPlan.js";
 import { HttpError } from "../shared/http.js";
-import { syncLinks } from "../shared/links.js";
+import { ensureLink } from "../shared/links.js";
 import { parseJson } from "../shared/request.js";
 import { noteChange } from "../shared/studyChanges.js";
 
@@ -61,16 +61,14 @@ export function deployment(server: Server): Hono<Env> {
           "Deploying through MCP needs a dry run's token (confirm): run the dry run, show the researcher what it does, and deploy with its token once they agree",
           "confirm_required",
         );
-      } else if (plan.warnings.some((w) => w.code === "many_links") && !body.confirmLinks) {
-        throw new HttpError(409, `This design makes ${plan.links} links. Deploy anyway?`, "confirm_links");
       }
       const deployment = await putDeployment(tx, studyId, body, {
         userId: researcher.userId,
         via: researcher.via,
         keyId: researcher.keyId ?? null,
       });
-      const warnings = plan.warnings.filter((w) => w.code !== "many_links");
-      return { ...deployment, links: await syncLinks(tx, studyId), ...(warnings.length > 0 ? { warnings } : {}) };
+      await ensureLink(tx, studyId);
+      return { ...deployment, ...(plan.warnings.length > 0 ? { warnings: plan.warnings } : {}) };
     });
     await server.deployments.bumpRevision(studyId);
     noteDeployment(c, before, result);

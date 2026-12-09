@@ -55,7 +55,7 @@ describe("example studies", () => {
       expect(res.status).toBe(201);
       const study = StudyResponseSchema.parse(await res.json());
       expect(study.origin).toBe(id);
-      // Its coders are the example's kind: expert coders for the one with a link per coder
+      // Its coders are the example's kind
       expect(study.coderKind).toBe(id === "swipe-sentiment" ? "expert" : "crowd");
 
       // The researcher owns it, and it is deployed with an invitation
@@ -89,11 +89,11 @@ describe("example studies", () => {
         expect(page.annotations.every((a: AnnotationRow) => new Date(a.created).getTime() <= Date.now())).toBe(true);
       }
 
-      // A coder can start
+      // A coder can start (expert coders sign in first)
       const coder = await app.request(`/api/d/${study.publicId}/session`, {
         headers: { "x-annotinder": "1", "x-link-secret": link.secret },
       });
-      expect(coder.status).toBe(200);
+      expect(coder.status).toBe(study.coderKind === "expert" ? 401 : 200);
     },
   );
 
@@ -158,7 +158,7 @@ describe("studies from a recipe", () => {
       expect(res.status, await res.clone().text()).toBe(201);
       return StudyResponseSchema.parse(await res.json()).coderKind;
     };
-    const experts = { session: { invite: { mode: "coders", link: "per_coder" } }, items: [] };
+    const experts = { session: { invite: { mode: "coders" } }, items: [] };
     expect(await made({})).toBeNull();
     expect(await made({ design: experts })).toBeNull();
     // Not an input of a recipe any more: ignored

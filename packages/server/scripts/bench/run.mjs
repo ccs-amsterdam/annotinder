@@ -65,9 +65,9 @@ function startProbe(base, recorder) {
 function startCoders(base, studies, recorder, run) {
   let n = 0;
   return studies.flatMap((study) =>
-    study.secrets.map((secret) => {
+    study.logins.map((login) => {
       const random = seededRandom(run.seed * 100_003 + n++);
-      return simulateCoder(coderClient(base, study.coderStudyId, secret, recorder), study, { ...run, random });
+      return simulateCoder(coderClient(base, study.coderStudyId, login, recorder), study, { ...run, random });
     }),
   );
 }

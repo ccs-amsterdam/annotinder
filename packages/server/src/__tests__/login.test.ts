@@ -577,6 +577,22 @@ const tokensKey = deriveKey("test-secret", "annotinder session tokens");
 const logOut = async (b: ReturnType<typeof browser>) =>
   (await (await b.api("/api/auth/logout", { method: "POST" })).json()) as { redirect: string | null };
 
+describe("development login (AUTH_DEV_MODE)", () => {
+  const devLogIn = (b: ReturnType<typeof browser>, email: string) =>
+    b.api("/api/auth/dev-login", { method: "POST", body: JSON.stringify({ email }) });
+
+  it("logs in as an address without a provider", async () => {
+    app = createApp(db, { secret: "test-secret", devMode: true });
+    const b = browser();
+    expect((await devLogIn(b, "Anna@Example.org")).status).toBe(204);
+    expect(await (await b.api("/api/me")).json()).toMatchObject({ email: "anna@example.org" });
+  });
+
+  it("doesn't exist outside development mode", async () => {
+    expect((await devLogIn(browser(), "anna@example.org")).status).toBe(404);
+  });
+});
+
 describe("logout at the login provider (RP-Initiated Logout)", () => {
   it("keeps the login's ID token with the session, encrypted, and never sends it to the client", async () => {
     const b = browser();

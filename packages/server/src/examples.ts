@@ -14,9 +14,9 @@ import {
   type TopLevelItem,
   type VariableValue,
 } from "@annotinder/contracts";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { Db } from "./db/index.js";
-import { annotationValues, coderSessions, links as linksTable, units, unitVersions } from "./db/schema/index.js";
+import { annotationValues, coderSessions, units, unitVersions } from "./db/schema/index.js";
 import { collectCoderVariables, collectLoops } from "./runtime/designItems.js";
 import { runtimeInvite } from "./runtime/sessionValues.js";
 import { putCoderValues } from "./shared/coders.js";
@@ -112,8 +112,8 @@ export interface FromExampleOptions {
   ownerId: number | null;
   /** The owner becomes the study's ADMIN (false: no user roles, development headers). */
   ownerIsAdmin: boolean;
-  /** Fixed link secrets, in order (the development demo's `demo-secret`); random otherwise. */
-  secrets?: string[];
+  /** A fixed link secret (the development demo's `demo-secret`); random otherwise. */
+  secret?: string;
   /** A fixed public id (the development demo's); random otherwise. */
   publicId?: string;
 }
@@ -140,7 +140,7 @@ export async function createStudyFromExample(db: Db, id: string, options: FromEx
         ownerId: options.ownerId,
         ownerIsAdmin: options.ownerIsAdmin,
         origin: id,
-        secrets: options.secrets,
+        secret: options.secret,
         publicId: options.publicId,
       },
     );
@@ -159,24 +159,16 @@ export async function createStudyFromExample(db: Db, id: string, options: FromEx
       const errors = validateAnswer(name, type, value);
       if (errors.length > 0) throw new Error(`examples/${id}.json: ${errors.join("; ")}`);
     };
-    const links = await tx
-      .select({ id: linksTable.id, params: linksTable.params })
-      .from(linksTable)
-      .where(and(eq(linksTable.studyId, study.id), isNull(linksTable.retiredAt)))
-      .orderBy(asc(linksTable.id));
     // The example coders worked over the past days, as real ones would: each starts on another day
     // and codes a few units a day (`exampleTime`), so the overview's activity looks like a study's
     const started = Date.now();
     for (const [i, coder] of example.answers.entries()) {
       const at = (unit: number) => exampleTime(started, i, example.answers.length, unit);
       const unitCount = Object.keys(coder.units).length;
-      // The link whose values the coder's session has (a link per coder: their coder's id)
+      // An expert coder's session values have their coder's id
       const named = coder.session.coder;
       const session: Record<string, string> = { ...coder.session, ...(named ? { coder: coderIds.get(named)! } : {}) };
-      const link = links.find((l) => Object.entries(l.params).every(([name, value]) => session[name] === value));
-      if (Object.keys(coder.session).length > 0 && !link)
-        throw new Error(`examples/${id}.json: no link for example coder ${i + 1}'s session`);
-      const linkId = link?.id ?? firstLink;
+      const linkId = firstLink;
       if (linkId === null) throw new Error(`examples/${id}.json: example coders need a deployed study (deploy)`);
       // A coder of the study's kind (not one of its expert coders with units: those are for real coders)
       const kind = inviteKind(runtimeInvite(sessionItem(withSession)));

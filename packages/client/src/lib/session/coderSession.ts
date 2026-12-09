@@ -108,14 +108,15 @@ const AFTER_LOGOUT_KEY = "annotinder_after_logout";
 
 /**
  * Logs out, also at the login provider (so it doesn't sign the same account
- * in again), then logs in again and comes back to this page. The provider
- * sends the browser back to the start page, which goes on to the login
- * (`continueAfterLogout`).
+ * in again), then logs in again and comes back to this page, which codes
+ * with the new account (`login=1`: this device moves to its session). The
+ * provider sends the browser back to the start page, which goes on to the
+ * login (`continueAfterLogout`).
  */
 export async function logInWithAnotherAccount(): Promise<void> {
   const res = await fetch("/api/auth/logout", { method: "POST", headers: CLIENT_HEADERS, credentials: "same-origin" });
   const { redirect } = res.ok ? ((await res.json()) as { redirect: string | null }) : { redirect: null };
-  const login = coderLoginUrl();
+  const login = coderLoginUrl({ useLogin: true });
   if (redirect && remember(login)) window.location.assign(redirect);
   else window.location.assign(login);
 }

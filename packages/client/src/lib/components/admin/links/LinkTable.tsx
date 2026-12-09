@@ -7,7 +7,6 @@ import { useConfirm } from "../../../hooks/useConfirm";
 import { IconButton } from "@/components/ui/icon-button";
 import { useCopied } from "./useCopied";
 import { usePage } from "../usePage";
-import { CoderName } from "../coders/CoderName";
 
 /** The links, a row each. */
 export function LinkTable({
@@ -27,7 +26,6 @@ export function LinkTable({
           <thead>
             <tr className="border-b bg-muted/50 text-left text-xs text-muted-foreground">
               <th className="p-2 font-medium">Label</th>
-              <th className="p-2 font-medium">For</th>
               <th className="p-2 font-medium">Link</th>
               <th className="p-2 font-medium">Uses</th>
               <th className="p-2 font-medium">Status</th>
@@ -63,36 +61,19 @@ const STATUS_STYLE: Record<LinkStatus, string> = {
   retired: "bg-muted text-muted-foreground",
 };
 
-/** A link: who it is for, its URL, uses (of at most) and status, with renewing, revoking and reopening. */
+/** A link: its URL, uses (of at most) and status, with renewing, revoking and reopening. */
 function LinkRow({ client, link, url }: { client: ResearcherApi; link: LinkResponse; url: string }) {
   const revoke = useRevokeLinkMutation(client);
   const reopen = useReopenLinkMutation(client);
   const renew = useRenewLinkSecretMutation(client);
   const confirm = useConfirm();
   const status = statusOf(link);
-  // The values the link carries, e.g. its coder (a link per coder)
-  const carried = Object.entries(link.params);
   const error = revoke.error ?? reopen.error ?? renew.error;
 
   return (
     <>
       <tr className="border-b align-top last:border-0">
-        <td className="p-2 font-medium">
-          {link.params.coder ? <CoderName id={link.params.coder} label={link.label} /> : link.label}
-        </td>
-        <td className="p-2">
-          {carried.length > 0 ? (
-            <div className="flex flex-wrap gap-1">
-              {carried.map(([k, v]) => (
-                <span key={k} className="rounded border border-border bg-muted/40 px-1.5 py-0.5 text-[11px]">
-                  {k} <strong className="font-mono">{v}</strong>
-                </span>
-              ))}
-            </div>
-          ) : (
-            <span className="text-xs text-muted-foreground">everyone</span>
-          )}
-        </td>
+        <td className="p-2 font-medium">{link.label}</td>
         <td className="p-2">
           <CopyLink link={url} disabled={status === "revoked" || status === "retired"} />
         </td>

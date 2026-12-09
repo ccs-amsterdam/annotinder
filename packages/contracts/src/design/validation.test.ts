@@ -108,7 +108,7 @@ describe("validateDesignItems", () => {
       expect.objectContaining({ warning: true, message: expect.stringContaining("comes before experiment 'set'") }),
     ]);
     // Conditions with their own units only for a crowd: expert coders get their coder set
-    const session = { type: "session", invite: { mode: "coders", link: "per_coder" } };
+    const session = { type: "session", invite: { mode: "coders" } };
     expect(messages([session, random({ selectsUnits: true }), loop])).toEqual([
       expect.stringContaining("Experiment 'set' selects units by condition, but expert coders"),
     ]);
@@ -162,7 +162,7 @@ describe("the Session item", () => {
   const q = questionVar("q1");
 
   it("expert coders: who codes which units is the units' coder_set (checked when deploying)", () => {
-    const invite = { mode: "coders", link: "per_coder" };
+    const invite = { mode: "coders" };
     expect(DesignWriteSchema.safeParse({ items: [], session: { invite } }).success).toBe(true);
     expect(messages([session({ invite }), unitLoop("loop", [q], "$unit.text")])).toEqual([]);
   });
@@ -225,14 +225,14 @@ describe("the Session item", () => {
 
   it("checks the invitation: expert coders, or a crowd", () => {
     const loop = unitLoop("loop", [questionVar("q1", select(["a", "b"])), questionVar("c1")]);
-    expect(messages([session({ invite: { mode: "coders", link: "per_coder" } }), loop])).toEqual([]);
+    expect(messages([session({ invite: { mode: "coders" } }), loop])).toEqual([]);
     expect(messages([session({ invite: { mode: "crowd", maxCoders: 10 } })])).toEqual([]);
     // Without a unit loop the unit settings are kept, with a warning
     const warnings = (list: object[]) =>
       validateDesignItems(list as never)
         .filter((i) => i.warning)
         .map((i) => i.message);
-    expect(warnings([session({ invite: { mode: "coders", link: "per_coder" } }), q])).toEqual([
+    expect(warnings([session({ invite: { mode: "coders" } }), q])).toEqual([
       expect.stringContaining("no unit loop yet"),
     ]);
     expect(
@@ -242,7 +242,7 @@ describe("the Session item", () => {
 
   it("checks the invitation against the kind of coders the first deploy fixed, when given", () => {
     const loop = unitLoop("loop", [questionVar("q1", select(["a", "b"]))]);
-    const experts = [session({ invite: { mode: "coders", link: "per_coder" } }), loop];
+    const experts = [session({ invite: { mode: "coders" } }), loop];
     const crowd = [session({ invite: { mode: "crowd" } }), loop];
     const none = [session({}), loop];
     // Before the first deploy (no kind yet): any invitation, or none
@@ -278,7 +278,7 @@ describe("the Session item", () => {
 
   it("checks a loop's units against the invitation: dividing, an earlier loop's units", () => {
     const crowd = session({ invite: { mode: "crowd" } });
-    const coders = session({ invite: { mode: "coders", link: "per_coder" } });
+    const coders = session({ invite: { mode: "coders" } });
     let n = 0;
     const loop = (units: object) => {
       const [q, c] = n++ === 0 ? ["q1", "c1"] : [`q${n}`, `c${n}`];

@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { coderLoginUrl, logInWithAnotherAccount } from "../../session/coderSession";
 import { CoderElsewhere } from "./CoderElsewhere";
 import { useLoginAvailable } from "./hooks";
-import { PickName } from "./PickName";
 import { SessionNotice } from "./SessionNotice";
 
 // The errors a coder can run into (the server's error codes, contracts
@@ -21,9 +20,6 @@ interface SessionErrorProps {
   canLogIn: boolean;
   baseUrl: string;
   linkSecret?: string;
-  /** On a pick-your-name link: the name picked, and picking (again). */
-  coderName?: string;
-  onPickName: (name: string) => void;
 }
 
 /** The notice for each error code that has its own. */
@@ -31,8 +27,6 @@ const ERROR_NOTICES: Record<string, ComponentType<SessionErrorProps>> = {
   coder_has_session: ({ onStartNewSession, canLogIn }) => (
     <CoderElsewhere onStartNewSession={onStartNewSession} canLogIn={canLogIn} />
   ),
-  name_required: PickNameNotice,
-  name_taken: PickNameNotice,
   study_paused: StudyPausedNotice,
   auth_required: LoginNotice,
   email_not_allowed: EmailNotAllowedNotice,
@@ -75,17 +69,6 @@ function UnknownError({ error, onRetry, onBackToUnit }: Pick<SessionErrorProps, 
         </div>
       </div>
     </div>
-  );
-}
-
-function PickNameNotice({ errorCode, baseUrl, linkSecret, coderName, onPickName }: SessionErrorProps) {
-  return (
-    <PickName
-      baseUrl={baseUrl}
-      linkSecret={linkSecret}
-      taken={errorCode === "name_taken" ? coderName : undefined}
-      onPick={onPickName}
-    />
   );
 }
 

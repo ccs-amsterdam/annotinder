@@ -1,20 +1,15 @@
 import { describe, expect, it } from "vitest";
-import type { DeploymentStatus, SessionResponse, PickNamesResponse } from "@annotinder/contracts";
+import type { DeploymentStatus, SessionResponse } from "@annotinder/contracts";
 import { RELEASE, splitDesignItems } from "@annotinder/contracts";
-import { eq } from "drizzle-orm";
-import { links as linksTable } from "../db/schema/index.js";
 import { query } from "./testDb.js";
 import { createApp } from "../app.js";
 import type { Store } from "../runtime/store.js";
-import { ensureUser } from "../shared/accounts.js";
-import { createSession } from "../shared/sessions.js";
 
 import {
   adminHeaders,
   db,
   server,
   restart,
-  devices,
   send,
   coder,
   sentiment,
@@ -26,16 +21,18 @@ import {
   createSet,
   addCoders,
   coderId,
-  linksByName,
+  coderIds,
+  studyLink,
+  expert,
+  signIn,
   listOf,
   links,
   reach,
-  sessionItem,
   crowd,
   codersInvite,
   setCoderKind,
   useServer,
-  CODER_LOGIN,
+  devices,
 } from "./coderHarness.js";
 
 describe("coders", () => {
@@ -50,76 +47,99 @@ describe("coders", () => {
     return seen;
   };
 
-  it("by link: a link per coder, who gets the units whose coder_set holds them, and the overlap units", async () => {
+  it("one link: each coder signs in and gets the units whose coder_set holds them, and the overlap units", async () => {
     await createSet("anna", ["unit-1"], "coder_set");
     await createSet("bob", ["unit-2", "unit-1"], "coder_set"); // unit-1: anna;bob
     await createSet("overlap", ["unit-3"], "test_set");
-    const deployed = await redeploy({ units: { overlap: "before" } }, [coders]);
-    expect(deployed.links).toBe(2);
-    const byCoder = await linksByName();
-    expect(Object.keys(byCoder).sort()).toEqual(["anna", "bob"]);
-    const anna = coder("anna", byCoder.anna);
+    await redeploy({ units: { overlap: "before" } }, [coders]);
+    const secret = await studyLink();
+    const anna = await expert("anna");
     // Who the coder is: their id, and for their own session their name and pseudonym
-    const { session } = await anna.session();
-    expect(session).toEqual({ coder: await coderId("anna"), coder_name: "anna", pseudonym: expect.any(String) });
+    const { session, sessionId } = await anna.session();
+    expect(session).toMatchObject({ coder: await coderId("anna"), coder_name: "anna", pseudonym: expect.any(String) });
     expect(await order(anna)).toEqual(["unit-3", "unit-1"]);
-    expect(await order(coder("bob", byCoder.bob))).toEqual(["unit-3", "unit-1", "unit-2"]);
-    // The link's coder is the session's coder: anna's link on another device asks first, then anna's units again
-    const elsewhere = await send("anna-2", "/session", {}, { "x-link-secret": byCoder.anna });
-    expect(await elsewhere.json()).toMatchObject({ code: "coder_has_session" });
-    await send("anna-2", "/session", {}, { "x-link-secret": byCoder.anna, "x-new-session": "1" });
-    expect(await order(coder("anna-2", byCoder.anna))).toEqual(["unit-3", "unit-1"]);
+    expect(await order(await expert("bob"))).toEqual(["unit-3", "unit-1", "unit-2"]);
+    // Signing in on another device continues the coder's session
+    expect((await (await expert("anna", "anna-2")).session()).sessionId).toBe(sessionId);
 
-    // A new coder: a new link once deployed. Removing bob retires his link; his session goes on.
+    // Signing in is enough on any device: no transfer link
+    const transfer = await anna.call("/transfer", { method: "POST" });
+    expect(transfer.status).toBe(403);
+    expect(await transfer.json()).toMatchObject({ code: "transfer_not_allowed" });
+
+    // A new coder gets units at the next deploy, on the same link
     await createSet("carol", ["unit-3"], "coder_set");
-    expect((await deployDrafts()).links).toBe(3);
-    const ids = async (names: string[]) => Promise.all(names.map(async (n) => (await unitByExternalId(n)).id));
-    await server.request("/api/study/1/sets/coder_set", {
-      method: "PUT",
-      headers: adminHeaders,
-      body: JSON.stringify({
-        sets: [
-          { name: await coderId("anna"), unitIds: await ids(["unit-1"]) },
-          { name: await coderId("carol"), unitIds: await ids(["unit-3"]) },
-        ],
-      }),
-    });
     await deployDrafts();
-    const retired = await send("late", "/session", {}, { "x-link-secret": byCoder.bob });
-    expect(retired.status).toBe(403);
-    expect(await retired.json()).toMatchObject({ code: "link_inactive" });
-    // The demo link (no coders before) is retired too: the design makes a link per coder now
-    expect((await send("demo", "/session", {}, { "x-link-secret": "demo-secret" })).status).toBe(403);
+    expect(await studyLink()).toBe(secret);
+    expect(await order(await expert("carol"))).toEqual(["unit-3"]);
     // A column the design uses can't be deleted
     expect(
       (await server.request("/api/study/1/sets/coder_set", { method: "DELETE", headers: adminHeaders })).status,
     ).toBe(409);
   });
 
-  it("by email address: one link, coders sign in, only the coders' addresses; the coder is their id", async () => {
+  it("signing in with another account on a device moves it to that coder's session", async () => {
+    await createSet("anna", ["unit-1"], "coder_set");
+    await createSet("bob", ["unit-2"], "coder_set");
+    await redeploy({}, [coders]);
+    const secret = await studyLink();
+    const anna = await (await expert("anna", "shared")).session();
+    // bob signs in on the same device: its session stays anna's until the page asks to follow the login
+    const annaDevice = devices.get("shared")!.cookies.get("annotinder_device")!;
+    await signIn("shared", "bob@example.org");
+    devices.get("shared")!.cookies.set("annotinder_device", annaDevice);
+    const asked = (headers: Record<string, string> = {}) =>
+      send("shared", "/session", {}, { "x-link-secret": secret, ...headers });
+    expect(((await (await asked()).json()) as SessionResponse).sessionId).toBe(anna.sessionId);
+    const bob = (await (await asked({ "x-use-login": "1" })).json()) as SessionResponse;
+    expect(bob.session.coder).toBe(await coderId("bob"));
+    expect(((await (await asked()).json()) as SessionResponse).sessionId).toBe(bob.sessionId);
+    // Back to anna: her own session again
+    await signIn("shared", "anna@example.org");
+    devices.get("shared")!.cookies.set("annotinder_device", annaDevice);
+    expect(((await (await asked({ "x-use-login": "1" })).json()) as SessionResponse).sessionId).toBe(anna.sessionId);
+  });
+
+  it("the coder home lists a study the coder has units in before they open it, with its link", async () => {
+    await createSet("anna", ["unit-1"], "coder_set");
+    await createSet("bob", [], "coder_set");
+    await redeploy({}, [coders]);
+    const home = async (email: string) => {
+      await signIn("home", email);
+      const cookie = [...devices.get("home")!.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
+      const res = await server.request("/api/coder/sessions", { headers: { "x-annotinder": "1", cookie } });
+      return (await res.json()) as { deployment: string; started: string | null; link?: string }[];
+    };
+    expect(await home("ANNA@example.org")).toEqual([
+      expect.objectContaining({ deployment: "demostudy001", started: null, units: 0, link: await studyLink() }),
+    ]);
+    // Without units, nothing to open
+    expect(await home("bob@example.org")).toEqual([]);
+    // Once opened, it is a session: listed once, without the link
+    await (await expert("anna")).session();
+    const opened = await home("anna@example.org");
+    expect(opened).toHaveLength(1);
+    expect(opened[0]!.started).not.toBeNull();
+    expect(opened[0]).not.toHaveProperty("link");
+  });
+
+  it("only the coders' addresses: without a login, or with another address, the link doesn't start", async () => {
     await addCoders([
       { name: "anna", email: "a@example.org" },
       { name: "bob", email: "b@example.org" },
     ]);
     await createSet("anna", ["unit-1"], "coder_set");
     await createSet("bob", ["unit-2"], "coder_set");
-    expect((await redeploy({}, [codersInvite("login")])).links).toBe(1);
-    const [{ secret }] = (await links()).filter((l) => !l.retiredAt);
+    await redeploy({}, [codersInvite()]);
+    const secret = await studyLink();
     expect(await (await send("anon", "/session", {}, { "x-link-secret": secret })).json()).toMatchObject({
       code: "auth_required",
     });
-    const login = async (device: string, email: string) => {
-      const user = await ensureUser(db, email);
-      devices.set(device, {
-        cookies: new Map([["annotinder_session", await createSession(db, user.id, CODER_LOGIN)]]),
-        linkSecret: null,
-      });
-    };
-    await login("stranger", "c@example.org");
+    await signIn("stranger", "c@example.org");
     expect(await (await send("stranger", "/session", {}, { "x-link-secret": secret })).json()).toMatchObject({
       code: "email_not_allowed",
     });
-    await login("b", "B@example.org");
+    await signIn("b", "B@example.org");
     const b = coder("b", secret);
     expect((await b.session()).session).toMatchObject({ coder: await coderId("bob"), email: "b@example.org" });
     expect(await order(b)).toEqual(["unit-2"]);
@@ -127,58 +147,6 @@ describe("coders", () => {
     expect(await query(db, "SELECT coder, email FROM coder_sessions")).toEqual([
       { coder: await coderId("bob"), email: "b@example.org" },
     ]);
-  });
-
-  it("by name: one link, coders pick their name; a name is the first device's, or (any) shared by devices", async () => {
-    await createSet("anna", ["unit-1"], "coder_set");
-    await createSet("bob", ["unit-2"], "coder_set");
-    await redeploy({}, [sessionItem({ invite: { mode: "coders", link: "pick_name" } })]);
-    const [{ secret }] = (await links()).filter((l) => !l.retiredAt);
-    const names = async () =>
-      (await (
-        await server.request("/api/d/demostudy001/names", { headers: { "x-annotinder": "1", "x-link-secret": secret } })
-      ).json()) as PickNamesResponse;
-    expect(await names()).toEqual({
-      names: [
-        { name: "anna", taken: false },
-        { name: "bob", taken: false },
-      ],
-    });
-    const start = (device: string, name?: string) =>
-      send(device, "/session", {}, { "x-link-secret": secret, ...(name ? { "x-coder-name": name } : {}) });
-    expect(await (await start("p1")).json()).toMatchObject({ code: "name_required" });
-    expect(await (await start("p1", "carol")).json()).toMatchObject({ code: "name_required" });
-    // A name is found ignoring case; another device then can't pick it
-    expect(((await (await start("p0", "ANNA")).json()) as SessionResponse).session.coder_name).toBe("anna");
-    await query(db, "DELETE FROM coder_sessions");
-    const anna = (await (await start("p1", "anna")).json()) as SessionResponse;
-    expect(anna.session).toMatchObject({ coder: await coderId("anna"), coder_name: "anna" });
-    expect(await order(coder("p1", secret))).toEqual(["unit-1"]);
-    expect((await names()).names).toContainEqual({ name: "anna", taken: true });
-    // Another device can't pick anna; the first device keeps its session
-    const refused = await start("p2", "anna");
-    expect(refused.status).toBe(409);
-    expect(await refused.json()).toMatchObject({ code: "name_taken" });
-    expect(((await (await start("p1")).json()) as SessionResponse).sessionId).toBe(anna.sessionId);
-
-    // Shared by devices: picking a name continues its session
-    await redeploy({}, [sessionItem({ invite: { mode: "coders", link: "pick_name", nameDevices: "any" } })]);
-    const shared = (await (await start("p3", "anna")).json()) as SessionResponse;
-    expect(shared.sessionId).toBe(anna.sessionId);
-    expect((await names()).names.every((n) => !n.taken)).toBe(true);
-
-    // A trusted team's feature: email addresses can be names too
-    await createSet("c@example.org", ["unit-3"], "coder_set");
-    await deployDrafts();
-    expect((await names()).names.map((n) => n.name)).toContain("c@example.org");
-
-    // A revoked link lists no names
-    await db.update(linksTable).set({ revokedAt: new Date() }).where(eq(linksTable.secret, secret));
-    const revoked = await server.request("/api/d/demostudy001/names", {
-      headers: { "x-annotinder": "1", "x-link-secret": secret },
-    });
-    expect(revoked.status).toBe(403);
-    expect(await revoked.json()).toMatchObject({ code: "link_revoked" });
   });
 
   it("signing in needs an email address for every coder with units; expert coders need coder_set", async () => {
@@ -191,7 +159,7 @@ describe("coders", () => {
       headers: adminHeaders,
       body: JSON.stringify(
         splitDesignItems([
-          codersInvite("login"),
+          codersInvite(),
           {
             type: "unit_loop",
             id: "loop_1",
@@ -258,8 +226,7 @@ describe("coders", () => {
   it("no units yet: none, until the next deploy brings them, as it brings new units", async () => {
     await createSet("anna", [], "coder_set");
     await redeploy({}, [coders]);
-    const [{ secret }] = (await links()).filter((l) => !l.retiredAt);
-    const anna = coder("anna", secret);
+    const anna = await expert("anna");
     expect(await anna.next()).toBeNull();
     const set = await createSet("anna", ["unit-2"], "coder_set");
     expect(await anna.next()).toBeNull();
@@ -304,8 +271,7 @@ describe("coders", () => {
     });
     await createSet("anna", ["unit-1"], "coder_set");
     await redeploy({}, [coders]);
-    const [{ secret }] = (await links()).filter((l) => !l.retiredAt);
-    const anna = coder("anna", secret);
+    const anna = await expert("anna");
     const first = await anna.next();
     await anna.submit(first!.id, sentiment("neutral"));
     expect(await anna.next()).toBeNull();
@@ -341,8 +307,7 @@ describe("coders", () => {
     useServer(restart({ now: () => now }));
     await createSet("anna", ["unit-1"], "coder_set");
     await redeploy({}, [coders]);
-    const [{ secret }] = (await links()).filter((l) => !l.retiredAt);
-    const anna = coder("anna", secret);
+    const anna = await expert("anna");
     await anna.submit((await anna.next())!.id, sentiment("neutral"));
     await anna.call("/end", { method: "POST", body: "{}" });
     await anna.session();
@@ -356,14 +321,6 @@ describe("coders", () => {
 });
 
 describe("assignment edge cases (review of the unit assignment)", () => {
-  const login = async (device: string, email: string) => {
-    const user = await ensureUser(db, email);
-    devices.set(device, {
-      cookies: new Map([["annotinder_session", await createSession(db, user.id, CODER_LOGIN)]]),
-      linkSecret: null,
-    });
-  };
-
   it("a shared queue counts leases across shares: a unit in two of them goes to one coder only", async () => {
     // unit-1 is `a;b`: in both shares
     await createSet("a", ["unit-1", "unit-2"], "condition_set");
@@ -488,8 +445,7 @@ describe("assignment edge cases (review of the unit assignment)", () => {
     await createSet("anna", ["unit-1"], "coder_set");
     await createSet("bob", ["unit-2"], "coder_set");
     await redeploy({}, [codersInvite()]);
-    const byCoder = await linksByName();
-    const anna = coder("anna", byCoder.anna);
+    const anna = await expert("anna");
     const unit1 = await anna.next();
     expect((await anna.submit(unit1!.id, sentiment("positive"))).status).toBe(200);
     // unit-1 moves from anna to bob
@@ -500,7 +456,7 @@ describe("assignment edge cases (review of the unit assignment)", () => {
     expect((await anna.submit(unit1!.id, sentiment("negative"))).status).toBe(200);
     // It stays in anna's progress, next to her new unit
     expect((await anna.session()).progress[0]).toMatchObject({ doneUnitIds: [unit1!.id], totalUnits: 2 });
-    const bob = coder("bob", byCoder.bob);
+    const bob = await expert("bob");
     const bobs = (await bob.batch(10)).map((u) => u.externalId);
     expect(bobs).toContain("unit-1");
   });
@@ -508,9 +464,9 @@ describe("assignment edge cases (review of the unit assignment)", () => {
   it("an email coder asking for a new session continues their own", async () => {
     await addCoders([{ name: "anna", email: "a@example.org" }]);
     await createSet("anna", ["unit-1"], "coder_set");
-    await redeploy({}, [codersInvite("login")]);
+    await redeploy({}, [codersInvite()]);
     const [{ secret }] = (await links()).filter((l) => !l.retiredAt);
-    await login("a", "a@example.org");
+    await signIn("a", "a@example.org");
     const first = (await (await send("a", "/session", {}, { "x-link-secret": secret })).json()) as SessionResponse;
     const again = (await (
       await send("a", "/session", {}, { "x-link-secret": secret, "x-new-session": "1" })
@@ -529,11 +485,9 @@ describe("assignment edge cases (review of the unit assignment)", () => {
 
 describe("loop parts and the overlap", () => {
   const coders = codersInvite();
+  /** The units coder `name` gets, finishing each: an expert coder of that name, else a crowd's coder. */
   const order = async (name: string) => {
-    const [{ secret }] = (await links()).filter((l) => !l.retiredAt);
-    // The link's coder (s1) on another device each time: a new session
-    await send(name, "/session", {}, { "x-link-secret": secret, "x-new-session": "1" });
-    const c = coder(name, secret);
+    const c = name in (await coderIds()) ? await expert(name) : coder(name, await studyLink());
     const seen: string[] = [];
     for (let u = await c.next(); u; u = await c.next()) {
       seen.push(u.externalId);
@@ -543,7 +497,9 @@ describe("loop parts and the overlap", () => {
   };
 
   it("hands out the overlap before, after or spread through the coder's own units, or not at all", async () => {
-    await createSet("s1", ["unit-1", "unit-2"], "coder_set");
+    // Coders with the same units, one for each way
+    for (const name of ["first", "last", "none", "plain", "special"])
+      await createSet(name, ["unit-1", "unit-2"], "coder_set");
     await createSet("overlap", ["unit-2", "unit-3"], "test_set");
     await redeploy({ units: { overlap: "before" } }, [coders]);
     // unit-2 is overlap, not own: once, as overlap
@@ -688,7 +644,7 @@ describe("a crowd", () => {
   it("has one link, which takes at most the most coders", async () => {
     await redeploy({}, [crowd(undefined, { maxCoders: 1 })]);
     const active = (await links()).filter((l) => !l.retiredAt);
-    expect(active.map((l) => l.params)).toEqual([{}]);
+    expect(active).toHaveLength(1);
     const listed = (await listOf("links")) as {
       maxUses?: number;
     }[];

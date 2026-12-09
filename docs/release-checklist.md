@@ -82,10 +82,11 @@ To do on the server (the guide's steps):
 6. **The smoke test with an API key**, and one full study (steps 6 and 7).
 7. **Backups:** copy the dumps off the machine, and run the restore test once
    (`hosting.md`, "Backups").
-8. **Coders who sign in, by hand.** Use a design with expert coders who sign in
-   (one link), each coder with an email address (the Coders page). Each coder gets
+8. **Coders who sign in, by hand.** Use a design with expert coders (one
+   link), each coder with an email address (the Coders page). Each coder gets
    their own units, under their coder's id; any other address gets 403 `email_not_allowed`.
-   The e2e tests don't cover this.
+   The e2e tests sign coders in with the development login
+   (`POST /api/auth/dev-login`), not through the login provider.
 9. **Move a study.** The tests export and import on PGlite and on
    Postgres 16 (`TEST_DATABASE_URL`). On the pilot server (Postgres 18),
    export a study with answers from Settings and import it (`hosting.md`
@@ -129,8 +130,6 @@ To do on the server (the guide's steps):
 Known limitations, documented rather than fixed:
 
 - A link's settings are cached by the server for up to 60 seconds.
-- A session that started from a link without a coder value, before the
-  coder set had values, gets 409 `not_assigned`.
 - A unit that a re-upload moves to another coder stays open to the coder
   who coded it (the other coder gets it too).
 - A long-running development server's dev user hits the default plan's

@@ -1,13 +1,12 @@
 // Setting up a study for the benchmark: units, a design in one of the modes
-// (names.mjs `MODES`), a deployment, and the link secrets its coders use.
+// (names.mjs `MODES`), a deployment, and how its coders come in.
 import {
   asList,
   coderStudyId,
   codersColumnBody,
   expertCodersBody,
   designBody,
-  expertName,
-  linkCoder,
+  expertEmail,
   modeOfDesign,
   paths,
   unitBody,
@@ -37,34 +36,32 @@ async function saveDesign(api, studyId, mode) {
   return saved.id;
 }
 
-/** The link secret of each coder: a crowd shares one link, experts have a link each. */
-async function coderSecrets(api, studyId, mode, coders) {
-  const links = asList(await api("GET", paths.links(studyId)));
-  if (mode !== "experts") return Array.from({ length: coders }, () => links[0].secret);
-  const byCoder = new Map(links.map((link) => [linkCoder(link), link.secret]));
-  return Array.from({ length: coders }, (_, n) => {
-    const secret = byCoder.get(expertName(n));
-    if (!secret) throw new Error(`Study ${studyId}: no link for ${expertName(n)}`);
-    return secret;
-  });
+/** How each coder comes in: the study's one link, and for experts the address they sign in with. */
+async function coderLogins(api, studyId, mode, coders) {
+  const [link] = asList(await api("GET", paths.links(studyId)));
+  return Array.from({ length: coders }, (_, n) => ({
+    secret: link.secret,
+    email: mode === "experts" ? expertEmail(n) : null,
+  }));
 }
 
 /**
  * A deployed study with `units` units for `coders` coders in `mode`:
- * `{ studyId, coderStudyId, mode, units, coders, secrets }` (`coderStudyId`: the
- * study's id in the coder API; `secrets[n]`: the link of coder n).
+ * `{ studyId, coderStudyId, mode, units, coders, logins }` (`coderStudyId`: the
+ * study's id in the coder API; `logins[n]`: how coder n comes in, `{ secret, email }`).
  */
 export async function createStudy(api, { name, mode, units, coders }) {
   const study = await api("POST", paths.studies, { name });
   const unitIds = await uploadUnits(api, study.id, units);
   if (mode === "experts") {
-    await api("POST", paths.coders(study.id), expertCodersBody(coders));
-    await api("PUT", paths.codersColumn(study.id), codersColumnBody(unitIds, coders));
+    const created = await api("POST", paths.coders(study.id), expertCodersBody(coders));
+    const ids = created.coders.map((c) => c.coder);
+    await api("PUT", paths.codersColumn(study.id), codersColumnBody(unitIds, ids));
   }
   const designVersionId = await saveDesign(api, study.id, mode);
   await api("PUT", paths.deployment(study.id), { designVersionId });
-  const secrets = await coderSecrets(api, study.id, mode, coders);
-  return { studyId: study.id, coderStudyId: coderStudyId(study), mode, units, coders, secrets };
+  const logins = await coderLogins(api, study.id, mode, coders);
+  return { studyId: study.id, coderStudyId: coderStudyId(study), mode, units, coders, logins };
 }
 
 /**

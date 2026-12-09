@@ -37,21 +37,49 @@ export function timedReader(base) {
   };
 }
 
+/** A browser's cookies: kept from each answer, sent with each request. */
+function cookieJar() {
+  const cookies = new Map();
+  return {
+    keep(res) {
+      for (const set of res.headers.getSetCookie()) {
+        const [pair] = set.split(";");
+        const at = pair.indexOf("=");
+        cookies.set(pair.slice(0, at), pair.slice(at + 1));
+      }
+    },
+    header: () => [...cookies].map(([k, v]) => `${k}=${v}`).join("; "),
+  };
+}
+
 /**
- * `call(name, method, path, body)` as one coder of a study: the parsed
- * answer, or null after an error. Every call is recorded under `name`.
+ * `call(name, method, path, body)` as one coder of a study, coming in with
+ * `login` (`{ secret, email }`; an expert first signs in with the
+ * development login): the parsed answer, or null after an error. Every call
+ * is recorded under `name`.
  */
-export function coderClient(base, coderStudyId, secret, recorder) {
-  let cookie = "";
+export function coderClient(base, coderStudyId, login, recorder) {
+  const jar = cookieJar();
+  let signedIn = !login.email;
   const url = `${base}/api${paths.coderBase(coderStudyId)}`;
+  async function signIn() {
+    const res = await fetch(`${base}/api${paths.devLogin}`, {
+      method: "POST",
+      headers: coderHeaders(null, ""),
+      body: JSON.stringify({ email: login.email }),
+    });
+    if (!res.ok) throw new Error(`Development login: ${res.status} ${await res.text()}`);
+    jar.keep(res);
+    signedIn = true;
+  }
   async function send(name, method, path, body) {
+    if (!signedIn) await signIn();
     const res = await fetch(url + path, {
       method,
-      headers: coderHeaders(secret, cookie),
+      headers: coderHeaders(login.secret, jar.header()),
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const setCookie = res.headers.get("set-cookie");
-    if (setCookie) cookie = setCookie.split(";")[0];
+    jar.keep(res);
     const text = await res.text();
     if (res.ok) return text ? JSON.parse(text) : {};
     recorder.recordError(name, `${res.status} ${errorCode(text) || text.slice(0, 80)}`);

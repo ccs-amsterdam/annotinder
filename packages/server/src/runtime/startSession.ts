@@ -1,12 +1,12 @@
 import type { DeviceDetails } from "../shared/devices.js";
-import { linkMaxCoders, type CodersInvite } from "@annotinder/contracts";
-import { and, asc, eq, gt, lt, sql } from "drizzle-orm";
+import { linkMaxCoders } from "@annotinder/contracts";
+import { and, eq, gt, lt, sql } from "drizzle-orm";
 import { type Db } from "../db/index.js";
 import { annotationValues, sessionDevices, coderSessions, links } from "../db/schema/index.js";
 import { type CoderRow } from "../shared/coders.js";
 import { HttpError } from "../shared/http.js";
-import { emailCoders, runtimeInvite, sessionValues, type SessionCoder, type SessionLogin } from "./sessionValues.js";
-import { coderOfEmail, coderOfName, confirmCoderEmail, crowdCoder, forgetCrowdCoders } from "../shared/studyCoders.js";
+import { emailCoders, sessionValues, type SessionCoder, type SessionLogin } from "./sessionValues.js";
+import { coderOfEmail, confirmCoderEmail, crowdCoder, forgetCrowdCoders } from "../shared/studyCoders.js";
 import { nothingHere } from "./session.js";
 import { checkNewCoder } from "../shared/limits.js";
 import type { ResolveCoderRequest } from "./types.js";
@@ -87,22 +87,9 @@ export async function findOrCreateCoder(
   const mine = signedIn ? await sessionOfLogin(db, studyId, request, signedIn) : undefined;
   if (mine) return { row: mine, deviceId: await addDevice(db, studyId, mine.id, coderKey, device) };
   const link = await openLink(db, studyId, request);
-  const invite = runtimeInvite(request.sessionRules?.item);
-  let params = link.params;
-  if (invite.mode === "coders" && invite.link === "pick_name") {
-    const picked = await pickName(db, studyId, request, invite);
-    if ("taken" in picked)
-      return { row: picked.taken, deviceId: await addDevice(db, studyId, picked.taken.id, coderKey, device) };
-    params = { ...params, coder: picked.coder };
-  }
   // A participant id is a label, never a credential: a new device for a
   // known coder gets a *new* session, and only when asked for.
-  const values = sessionValues(
-    request.sessionRules ?? { item: null, coders: [] },
-    params,
-    request.urlParams ?? {},
-    signedIn,
-  );
+  const values = sessionValues(request.sessionRules ?? { item: null, coders: [] }, request.urlParams ?? {}, signedIn);
   const coder = await studyCoder(db, studyId, values.coder);
   const session = { ...values.session, coder };
   const coderHasSession = await coderHasSessions(db, studyId, request, coder);
@@ -282,33 +269,4 @@ async function countLinkUse(db: Db, linkId: number, request: ResolveCoderRequest
     .where(and(eq(links.id, linkId), maxCoders === undefined ? undefined : lt(links.uses, maxCoders)))
     .returning({ id: links.id });
   if (used.length === 0) throw new HttpError(403, "This link has been used up", "link_used_up");
-}
-
-/**
- * On a link where coders pick their name (docs/architecture.md §6.1): the
- * coder with the picked name (ignoring case), who becomes the link's coder.
- * Taken by another device's session: refused, or (`nameDevices: any`) that
- * session (`taken`), which this device joins.
- */
-async function pickName(
-  db: Db,
-  studyId: number,
-  request: ResolveCoderRequest,
-  invite: CodersInvite,
-): Promise<{ coder: string } | { taken: CoderRow }> {
-  const name = request.pickedName;
-  const coder = name ? await coderOfName(db, studyId, name) : null;
-  if (coder === null || !request.sessionRules!.coders.includes(coder))
-    throw new HttpError(409, "Pick your name to start", "name_required");
-  await advisoryLock(db, `pick_name:${studyId}:${coder}`);
-  const [taken] = await db
-    .select()
-    .from(coderSessions)
-    .where(and(eq(coderSessions.studyId, studyId), eq(coderSessions.coder, coder)))
-    .orderBy(asc(coderSessions.id))
-    .limit(1);
-  if (!taken) return { coder };
-  if ((invite.nameDevices ?? "first") === "first")
-    throw new HttpError(409, "This name was picked on another device", "name_taken");
-  return { taken };
 }

@@ -10,8 +10,8 @@ import { requireStudyUser } from "./auth.js";
 import { deployedSession, forgetLink, toLinkResponse, type LinkRow } from "../shared/links.js";
 import { idParam, parseQuery } from "../shared/request.js";
 
-// Links (docs/architecture.md §7): made from the deployed design version
-// (shared/links.ts `syncLinks`), with the design's settings; here only
+// A study's link (docs/architecture.md §7): made at its first deploy
+// (shared/links.ts `ensureLink`), with the design's settings; here only
 // revoking and reopening, and a new secret.
 
 /** A study's link, by id (from the path). */

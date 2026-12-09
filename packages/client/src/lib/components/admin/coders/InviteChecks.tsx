@@ -1,4 +1,4 @@
-import { AlertTriangle, CircleAlert } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 import {
   CODER_SET,
   coderInviteChecks,
@@ -14,9 +14,8 @@ import { columnValues } from "../../../design/assignment";
 /**
  * What an invitation asks of the coders of the draft's coder set, as the
  * server checks it when the units are deployed (contracts
- * `coderInviteChecks`): coders without an email address where they sign in
- * (deploying is refused), and names that look like email addresses where
- * coders pick their name (a warning), naming those coders.
+ * `coderInviteChecks`): coders without an email address (deploying is
+ * refused), naming those coders.
  */
 export function InviteChecks({ client, invite }: { client: ResearcherApi; invite: Invite }) {
   const groups = useSetGroupsQuery(client).data;
@@ -40,23 +39,14 @@ export function InviteChecks({ client, invite }: { client: ResearcherApi; invite
   };
   return (
     <ul className="flex flex-col gap-1.5 text-sm">
-      {issues.map((issue) =>
-        issue.severity === "error" ? (
-          <li key={issue.code} className="flex gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-2.5">
-            <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
-            <span>
-              {deployIssueText(issue)} {named(issue.coders)}
-            </span>
-          </li>
-        ) : (
-          <li key={issue.code} className="flex gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-2.5">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-            <span>
-              {deployIssueText(issue)} {named(issue.coders)}
-            </span>
-          </li>
-        ),
-      )}
+      {issues.map((issue) => (
+        <li key={issue.code} className="flex gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-2.5">
+          <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+          <span>
+            {deployIssueText(issue)} {named(issue.coders)}
+          </span>
+        </li>
+      ))}
     </ul>
   );
 }

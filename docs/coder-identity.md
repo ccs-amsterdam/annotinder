@@ -10,7 +10,7 @@ sessions (§9) and response times (§10). Complements `architecture.md`.
   they get in** (study roles, the who codes). No passwords on the
   server.
 - **Only authentication unlocks earlier work from another device.** An id
-  from a link (a participant id in a panel URL, or an expert coder's own link) is a
+  from a link (a participant id in a panel URL) is a
   *label*, not a credential: anyone with the link could use it.
 - **Unauthenticated work stays on its device**, unless the coder moves it
   with a one-time transfer link.
@@ -26,8 +26,8 @@ sessions (§9) and response times (§10). Complements `architecture.md`.
 | **Coder id** (`coder`) | Who the coder is: `$session.coder`, the results' `coder` column, the values of the units' `coder_set`. Random, 8 characters, per study, never changed, and saying nothing about the person. Not personal data, except in studies from before 0.10.0 (below) | `coders.coder`, `coder_sessions.coder` |
 | **Pseudonym** | A readable id ("fast blue heron"), made with the coder; the researchers can change it. Unique per study. Not personal data, but see below | `coders.pseudonym` |
 | **Name** | An expert coder's name, given by the researchers, who can change it. Personal data | `coders.name` |
-| **Coder's email address** | The address an expert coder signs in with, where the study has them sign in. Given by the researchers, who can change it. Personal data | `coders.email` |
-| **Confirmed address** | When the expert coder first signed in with that address where the study requires sign-in (§5); none until then, and again after the researchers change it | `coders.email_verified_at` |
+| **Coder's email address** | The address an expert coder signs in with. Given by the researchers, who can change it. Personal data | `coders.email` |
+| **Confirmed address** | When the expert coder first signed in with that address (§5); none until then, and again after the researchers change it | `coders.email_verified_at` |
 | **Participant id** | A crowd's id from the link's URL parameter (`participantParam`, e.g. `PROLIFIC_PID`): how a returning coder is found and how the panel pays. Personal data; never changes. A label, never a credential | `coders.participant_id` |
 | **Linked email** | A verified address from a login (§5), linked to the session once, to continue on other devices | `coder_sessions.email` |
 | **Transfer link** | A one-time link (15 minutes) that adds another device to the session | `transfers` (token hash only) |
@@ -144,10 +144,9 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   `PATCH /study/:studyId/coders/:coder { name?, email?, pseudonym? }` (a
   crowd's coder: only the pseudonym). Signing in uses the address as it is
   now (§5); a session keeps the address it was started with.
-- **A confirmed address.** The researchers can type an address wrong, and a
-  study needn't have its coders sign in, so an address is unconfirmed until
-  the coder signs in with it where the study requires sign-in (expert
-  coders, `link: "login"`, §5): then `email_verified_at` is when they first
+- **A confirmed address.** The researchers can type an address wrong, so
+  an address is unconfirmed until the coder signs in with it where the
+  study requires sign-in (expert coders, §5): then `email_verified_at` is when they first
   did (`confirmCoderEmail`, called from `findOrCreateCoder`,
   `runtime/startSession.ts`); later sign-ins keep it. Optional sign-in
   confirms nothing, also with the same address. Changing or removing the
@@ -162,9 +161,7 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   pseudonym. The client fetches the coders once (one cached query) and
   joins them to the ids where it shows coders (the Coders, Units, Links,
   Results and Preview pages, the coder set dialog, the editor's
-  conditions). Links per coder hold only the link's secret (and the
-  coder's id in their values); the link list shows the coder's name next
-  to it.
+  conditions).
 - **Who may see personal data**: `listCoders` gives ids, kinds,
   pseudonyms and units; with `details=true` also names, email addresses
   (with `emailVerifiedAt`) and participant ids, only for who may see personal data: a role in the study,
@@ -218,27 +215,26 @@ their own sessions and settings, and not the researchers' data
 
 ## 3. Links
 
-Links are made by deploying: one, or one per coder for expert coders with
-a link each (`architecture.md` §7). A link no longer part of the design is
-retired (403 `link_inactive` for new sessions; started sessions go on). A
+The first deploy makes the study's one link (`architecture.md` §7). A
+retired link takes no new sessions (403 `link_inactive`; started sessions
+go on). A
 revoked link (403 `link_revoked`) can be reopened. The invitation
 (`architecture.md` §6.1), which says who codes (after the first deploy:
 the study's kind of coders), decides how a session starts:
 
 | Invitation | Sign-in | The coder (`$session.coder`) |
 | --- | --- | --- |
-| expert coders, `per_coder` | the coder's choice | the link's coder |
-| expert coders, `pick_name` | the coder's choice | the coder with the picked name (found by name, ignoring case; `nameDevices: "first"`: the first device's; `"any"`: picking it continues its session) |
-| expert coders, `login` | required (401 `auth_required`); only the email addresses of coders in the coder set (403 `email_not_allowed`) | the coder with the login's address (`coders.email`) |
+| expert coders | required (401 `auth_required`); only the email addresses of coders in the coder set (403 `email_not_allowed`) | the coder with the login's address (`coders.email`) |
 | one link (crowd) | never required; the coder's choice only where the study's owner's plan has crowd sign-in on (§5) | the coder with the participant id of `participantParam` (`?<param>=…`, required unless `optional: true`), else a new coder |
 
-Where the coder chooses to sign in, researchers don't see the email
-(contracts `loginRequired`). One link's `maxCoders` caps its
+Where a crowd's coder chooses to sign in, researchers don't see the email
+(contracts `loginRequired`). Expert coders can't use transfer links (403
+`transfer_not_allowed`): they sign in on each device. One link's `maxCoders` caps its
 sessions (403 `link_used_up`; the link's `maxUses`).
 
 **A coder can have several sessions**: a coder who can't reach their first
 session (§4) starts another, as can anyone holding a link with that
-participant id (or the coder's own link). Each is its own session with the
+participant id. Each is its own session with the
 same `coder` (so panel redirects carry the participant id either way);
 researchers handle duplicates in analysis. What is guarded is privacy: no
 session is opened by a label. There is a most: a coder has at most 5
@@ -286,8 +282,7 @@ sessions in a study (§4).
 
   Tokens are stored as hashes and deleted when used.
 - **A link of a known coder on a new device** (no cookie, and that coder
-  already has a session: a crowd's participant id, or an expert coder's
-  own link):
+  already has a session: a crowd's participant id):
   1. The server refuses to create a second session silently:
      `409 { code: "coder_has_session" }`.
   2. The client says: continue on the original device, or make a transfer
@@ -324,7 +319,9 @@ sessions in a study (§4).
   link secret) and asks each (`GET /d/<id>/summary`), since the server can't
   list a device's sessions. A logged-in coder also sees sessions linked to
   their email (`GET /coder/sessions`); one that isn't on this device opens
-  with `?login=1`, so the login counts there (§5). Without a login, the
+  with `?login=1`, so the login counts there (§5). An expert coder also
+  sees the studies they have units in and haven't opened ("Not started
+  yet"), with **Start**, which opens the study's link. Without a login, the
   home offers one (**Log in**, where the server has a login) and comes
   back to the home. It shows each study's public title, never the
   (private) study name.
@@ -341,21 +338,19 @@ out doesn't affect coding. Code: `runtime/requestCoder.ts`,
 `runtime/startSession.ts`; client `pages/CodePage.tsx`,
 `session/coderSession.ts`.
 
-- **Who must, and who may.** Sign-in is required only for expert coders
-  with `link: "login"`; only there do researchers see the email a session
-  signed in with (Coders › Sessions, export). Everywhere else it is the
-  coder's choice (optional sign-in), and not every coder has it:
-  - **expert coders** always may;
-  - **a crowd's coders** only where the study's owner's limits have
-    `crowdSignIn` on (`accounts.md` §3): a plan's setting, off unless set,
-    so off on a fresh server's default plan. It is read from the owner
-    (`studies.owner_id`; a study without one: off) when a session asks
-    (`crowdSignInAllowed`, `shared/limits.ts`), so a change of plan applies
-    at once. Where it is off, the server ignores a crowd coder's choice
-    (`x-use-login`): no login is read, linked or looked up.
+- **Who must, and who may.** Sign-in is required for expert coders; only
+  there do researchers see the email a session signed in with (Coders ›
+  Sessions, export). A crowd's coders may choose to sign in (optional
+  sign-in) only where the study's owner's limits have `crowdSignIn` on
+  (`accounts.md` §3): a plan's setting, off unless set, so off on a fresh
+  server's default plan. It is read from the owner (`studies.owner_id`; a
+  study without one: off) when a session asks (`crowdSignInAllowed`,
+  `shared/limits.ts`), so a change of plan applies at once. Where it is
+  off, the server ignores a crowd coder's choice (`x-use-login`): no login
+  is read, linked or looked up.
 - **What a session says** (`GET /session`): `signIn`, how signing in stands
-  in the study (`required`; `optional`: the server has a login and the
-  study's coders may sign in; `none`, also in previews), and `canLogIn`:
+  in the study (`required`: expert coders; `optional`: the server has a
+  login and a crowd's coders may sign in; `none`, also in previews), and `canLogIn`:
   optional, the request has this study's link, and the session has no email
   yet.
 - **Expert coders who sign in** are the coder whose email address
@@ -371,7 +366,13 @@ out doesn't affect coding. Code: `runtime/requestCoder.ts`,
   change a coder's address, the new address continues that coder's session
   and the old one has no access. Such a sign-in confirms the coder's
   address, the first time (`coders.email_verified_at`, §2). Deploying checks that every coder with
-  units has an address (`architecture.md` §8.4).
+  units has an address (`coders_without_email`, `architecture.md` §8.4).
+- **Who codes here.** The coding screen shows "Signed in as X (N units)"
+  with **Sign in with another account** (`SignedInAsLine`), for a shared
+  computer. That login returns with `login=1`, so the client sends
+  `x-use-login: 1` once, and a device with a session of another address
+  moves to the new login's session (`followLogin`,
+  `runtime/requestCoder.ts`; `runtime/dbStore.ts` `resolveCoder`).
 - **When a login counts**: only where the deployed design requires sign-in,
   or the coder chose to code with their account (the request has
   `x-use-login: 1`), and only with an address the provider confirms
@@ -554,13 +555,10 @@ removes more than the sessions (`removeCoders`, `shared/coderDeletion.ts`):
 - their set in the units' `coder_set`, in the draft **and** as deployed: the
   units have no coder from that moment (the runtimes read the sets again).
   The Coders, Units and Deploy pages say how many units have none; the
-  researcher divides them again (Make coder set) and deploys the units;
-- their own link (expert coders with a link each), which is deleted (its
-  sessions are gone): 404 `link_not_found` for anyone who has it.
+  researcher divides them again (Make coder set) and deploys the units.
 
 The name can be given again afterwards: a new coder (a new id), without
-the earlier one's units, sessions or address, who gets a new link (another
-secret) when the units are deployed with them in the coder set. By session id an
+the earlier one's units, sessions or address. By session id an
 expert coder stays, with their units. A crowd's coder goes with their last
 session, so nothing of them is left.
 

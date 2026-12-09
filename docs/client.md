@@ -16,7 +16,7 @@ How the web client (`packages/client`) works and why. Server side:
 | `/research/sessions`               | Sessions and API keys (`account/SessionsPage.tsx`, §7)                                                                                               |
 | `/research/connect?request=<id>`   | The consent page for an OAuth client (`pages/ConnectPage.tsx`, §7)                                                                                   |
 | `/about`                           | About this server: who runs it, where it is hosted, contact, privacy statement, terms and version, as its operator set them (`pages/AboutPage.tsx`, `GET /api/info`); linked under the start page and the coder home |
-| `/code`                            | The coder home: studies on this device, and a logged-in coder's sessions on other devices (`pages/CodeHomePage.tsx`); those open with `?login=1` (`session/studies.ts`, `continueUrl`) |
+| `/code`                            | The coder home: studies on this device, and a logged-in coder's sessions on other devices (`pages/CodeHomePage.tsx`); those open with `?login=1` (`session/studies.ts`, `continueUrl`). An expert coder's studies they haven't opened show "Not started yet" with **Start**, which opens the study's link |
 | `/code/<deployment>?link=<secret>` | Coding (`pages/CodePage.tsx`; `<deployment>` is the study's public id), plus the link's URL parameters; `?transfer=<token>` continues on another device; without either, this device's session. `?login=1`: the coder chose to code with their account; read once, then taken out of the URL, like `transfer` (`useLoginChoice`; the API then sends `x-use-login: 1`, `coder-identity.md` §5) |
 
 - A reload stays where it was. The researcher section is one `AdminApp`
@@ -73,10 +73,10 @@ coder's settings, the keyboard) around `CoderSessionGate`. Its parts are in
 | `QuestionScreen.tsx` | The top bar, the connection notice, the new-units banner, and the question: `UnitQuestionLayout` in a unit loop, `CoderQuestionCard` outside one |
 | `UnitQuestionLayout.tsx` | The unit scrolling above, the question docked below. `UnitAnnotations` (spans and relations) is mounted once per unit, so the unit stays as it is (its frames, how far it is scrolled) from question to question |
 | `AnsweredQuestion.tsx`, `QuestionPanel.tsx`, `SwipeArea.tsx` | The question with the coder's earlier answer, practice feedback or a frozen answer's Continue, and the swipe |
-| `CodingTopBar.tsx`, `KeyboardMenu.tsx`, `CoderSettingsMenu.tsx`, `TransferMenu.tsx` | The top bar and its menus |
-| `SignInNotes.tsx` | Signing in, as the session says it stands (`signIn`, `canLogIn`; `coder-identity.md` §5): what "Continue on another device" says under its transfer link (`SignInNotes`: "Sign in to continue from any device. The researchers don't see your email address." with **Log in** where the coder may; where sign-in is required, to sign in on the other device), and the one line a device shows that joined by a transfer link while its browser isn't logged in (`SignInHereLine`: "Sign in here too to use your saved settings", only where signing in is possible) |
+| `CodingTopBar.tsx`, `KeyboardMenu.tsx`, `CoderSettingsMenu.tsx`, `TransferMenu.tsx` | The top bar and its menus (no transfer menu where sign-in is required: expert coders sign in on the other device) |
+| `SignInNotes.tsx` | Signing in, as the session says it stands (`signIn`, `canLogIn`; `coder-identity.md` §5): what "Continue on another device" says under its transfer link (`SignInNotes`: "Sign in to continue from any device. The researchers don't see your email address." with **Log in** where the coder may; where sign-in is required, to sign in on the other device), the line an expert coder sees (`SignedInAsLine`: "Signed in as X (N units)" with **Sign in with another account**, for a shared computer), and the one line a device shows that joined by a transfer link while its browser isn't logged in (`SignInHereLine`: "Sign in here too to use your saved settings", only where signing in is possible) |
 | `ConnectionNotices.tsx`, `NewUnitsBanner.tsx`, `PracticeCorrectFlash.tsx` | What shows over or under the top bar |
-| `SessionNotices.tsx`, `SessionNotice.tsx`, `CoderElsewhere.tsx`, `PickName.tsx` | What shows instead of a question: a notice per server error code, else the message with Retry. "You already started on another device" offers **Log in** only where the server says the coder may (`canLogIn` of 409 `coder_has_session`) |
+| `SessionNotices.tsx`, `SessionNotice.tsx`, `CoderElsewhere.tsx` | What shows instead of a question: a notice per server error code, else the message with Retry. "You already started on another device" offers **Log in** only where the server says the coder may (`canLogIn` of 409 `coder_has_session`) |
 | `hooks.ts`, `useCurrentQuestion.ts`, `useUnitSlide.ts`, `practiceFeedback.ts` | The screen's hooks (display, leave warning, document title, slide direction) |
 
 `useStudyManager` starts the manager when the screen mounts and calls
@@ -629,10 +629,10 @@ the kind is fixed (the study's `coderKind`, which the editor passes on,
 shows that kind's options only. An invitation for the other kind is then a
 validation error; the form shows a button that replaces it. The
 expert coders form shows the units' coder set (`coder_set`: how many
-coders, or that one is required), how coders get in (disabled until
-there is a coder set), and what that asks of the coders
+coders, or that one is required), that coders sign in with their email
+address on the study's one link, and what that asks of the coders
 (`coders/InviteChecks.tsx`, contracts `coderInviteChecks`: an email address
-each where they sign in, no ids like addresses where they pick a name).
+each).
 "Create coder set…" / "Update coder set…" opens the coder set dialog
 (`session/CoderSetDialog.tsx`, also on the Units and Coders pages), in two
 tabs. **Select coders** (`session/coderSet/SelectCoders.tsx`, its plan as
@@ -1106,8 +1106,7 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   units and sets: it lists changes against the live version (`design/diff.ts`), takes a version note, and shows
   the server's errors and warnings (reopened units, removed option values,
   changed types). With expert coders it also says, before deploying, which
-  coders lack an email address where coders sign in and which names look like
-  addresses where they pick a name (`coders/InviteChecks.tsx`), and how many
+  coders lack an email address (`coders/InviteChecks.tsx`), and how many
   units have no coder (`coders/UnassignedNotice.tsx`), with the way to the
   Coders page. Below, it lists every deploy with its design version's note
   (`DeployHistory.tsx`). Coders switch to the new version on their next
@@ -1190,7 +1189,7 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   list) says what goes (design versions, units, coders and their answers,
   sessions, results downloads) and asks to type the study's name.
 - **Links** (`LinksPanel.tsx`, `links/`): the links deploying made, with their
-  label (a link per coder: the coder's id and name, `CoderName`), uses (of the design's maximum), status and the URL
+  label ("Open link"), uses (of the design's maximum), status and the URL
   parameters they take (copied with placeholders). Per link: revoke,
   reopen, new secret; no settings of their own.
   Retired links are listed apart. There is no "create": the Study entry
@@ -1216,8 +1215,7 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   the coder (`EditCoderDialog.tsx`: an expert coder's name and email
   address, any coder's pseudonym, which `PseudonymFrom.tsx` can make from
   the name or address with the first and last characters and the domain:
-  `k***s@uni.nl`, saying it then holds a hint of who the coder is), their
-  own link (expert coders with a link each: copy or open), moving the units
+  `k***s@uni.nl`, saying it then holds a hint of who the coder is), moving the units
   they haven't coded to the other coders of the draft (`useHandOver.ts`,
   `admin/moveUnits.ts`), and deleting the coder (`coder-identity.md` §8).
   **Add coders** (`AddCodersForm.tsx`, parsed by `admin/parseCoders.ts`):

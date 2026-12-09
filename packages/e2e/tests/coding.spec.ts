@@ -1,11 +1,11 @@
 import { expect, test } from "./fixtures";
-import { answers, api, coders, fromExample, list, question, shortcutStyle } from "./helpers";
+import { answers, api, coders, fromExample, list, question, shortcutStyle, swipeExample } from "./helpers";
 import type { StudyResponse, UnitResponse } from "@annotinder/contracts";
 
 // Coders at work, in a real browser, on studies made from the examples.
 
 test("a coder swipes through their set with the arrow keys; every answer is saved", async ({ page, request }) => {
-  const { study, link } = await fromExample(request, "swipe-sentiment");
+  const { study, link } = await swipeExample(request, page);
   const examples = (await coders(request, study.id)).map((c) => c.id);
   await page.goto(link);
   // 5 own units + 5 overlap units, by keyboard (right: good news)
@@ -21,7 +21,7 @@ test("a coder swipes through their set with the arrow keys; every answer is save
 });
 
 test("a swipe starts anywhere on the screen, and 1, 2, 3 answer too", async ({ page, request }) => {
-  const { study, link } = await fromExample(request, "swipe-sentiment");
+  const { study, link } = await swipeExample(request, page);
   const examples = (await coders(request, study.id)).map((c) => c.id);
   const mine = async () =>
     (await answers(request, study.id)).filter((a) => !examples.includes(a.sessionId) && a.unitId !== null);

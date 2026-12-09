@@ -61,7 +61,6 @@ import { ResearcherApiError, type ResearcherApi } from "../api/httpResearcherApi
 import { whoCodes, type WhoCodes } from "./whoCodes";
 import { coderNames, type CoderNames } from "./coderNames";
 import { usePagedList } from "./usePagedList";
-import { useConfirm } from "../hooks/useConfirm";
 
 // TanStack Query hooks over `ResearcherApi` for the researcher UI
 // (docs/client.md §7). Each hook takes the API client as an argument, not
@@ -611,8 +610,8 @@ export function useDeploymentActiveMutation(
 ): UseMutationResult<DeploymentResponse, Error, { designVersionId: number; active: boolean }> {
   const queryClient = useQueryClient();
   return useMutation({
-    // Keeps the deployed units, and their links (confirmed at deploy): pausing deploys nothing
-    mutationFn: (body) => client.putDeployment({ ...body, units: false, confirmLinks: true }),
+    // Keeps the deployed units: pausing deploys nothing
+    mutationFn: (body) => client.putDeployment({ ...body, units: false }),
     onSuccess: (deployment) => {
       queryClient.setQueryData(keys.deployment(client.studyId), deployment);
       return queryClient.invalidateQueries({ queryKey: keys.study(client.studyId) });
@@ -644,7 +643,6 @@ export function useUnitQuery(client: ResearcherApi, id: number | null): UseQuery
 interface DeployVars {
   designVersionId: number;
   units?: boolean;
-  confirmLinks?: boolean;
   /** What returning coders who got new units are told; left out: unchanged. */
   newUnitsMessage?: string | null;
 }
@@ -657,7 +655,7 @@ interface DeployVars {
 export async function deployStudy(
   client: Pick<ResearcherApi, "studyId" | "getDeployment" | "putDeployment">,
   queryClient: QueryClient,
-  { designVersionId, confirmLinks, units = false, newUnitsMessage }: DeployVars,
+  { designVersionId, units = false, newUnitsMessage }: DeployVars,
 ): Promise<DeploymentResponse> {
   const current = await queryClient.fetchQuery({
     queryKey: keys.deployment(client.studyId),
@@ -667,7 +665,6 @@ export async function deployStudy(
     designVersionId,
     units,
     active: current ? current.active : true,
-    ...(confirmLinks ? { confirmLinks } : {}),
     ...(newUnitsMessage !== undefined ? { newUnitsMessage } : {}),
   });
 }
@@ -675,9 +672,8 @@ export async function deployStudy(
 /**
  * Deploys (`PUT /deployment`, docs/architecture.md §8.4) a design version,
  * and optionally the draft units, keeping the study's active/paused state.
- * With many links (contracts CONFIRM_LINKS) the server asks to confirm (409
- * `confirm_links`): deploy again with `confirmLinks`. The deployed version
- * becomes read only, so the design versions are refetched too.
+ * The deployed version becomes read only, so the design versions are
+ * refetched too.
  */
 function useDeployMutation(client: ResearcherApi): UseMutationResult<DeploymentResponse, Error, number | DeployVars> {
   const queryClient = useQueryClient();
@@ -703,22 +699,10 @@ function useDeployMutation(client: ResearcherApi): UseMutationResult<DeploymentR
   });
 }
 
-/**
- * Deploys like `useDeployMutation`; when the server asks to confirm many
- * links (409 `confirm_links`), asks the researcher and deploys again.
- */
-export function useConfirmedDeploy(client: ResearcherApi): (vars: DeployVars) => Promise<DeploymentResponse> {
+/** Deploys (`useDeployMutation`): resolves with the deployment, rejects with the server's error. */
+export function useDeploy(client: ResearcherApi): (vars: DeployVars) => Promise<DeploymentResponse> {
   const deploy = useDeployMutation(client);
-  const confirm = useConfirm();
-  return async (vars) => {
-    try {
-      return await deploy.mutateAsync(vars);
-    } catch (err) {
-      if (!(err instanceof ResearcherApiError && err.code === "confirm_links")) throw err;
-      if (!(await confirm({ title: err.reason, confirmLabel: "Deploy" }))) throw err;
-      return deploy.mutateAsync({ ...vars, confirmLinks: true });
-    }
-  };
+  return (vars) => deploy.mutateAsync(vars);
 }
 
 /** How coders answered each question so far. Loaded once; the Results page's Refresh asks again. */

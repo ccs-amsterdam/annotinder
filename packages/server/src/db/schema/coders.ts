@@ -59,6 +59,10 @@ export const coders = pgTable(
     primaryKey({ name: "coders_pkey", columns: [t.studyId, t.coder] }),
     uniqueIndex("coders_name_lower").on(t.studyId, sql`lower(${t.name})`),
     uniqueIndex("coders_email_lower").on(t.studyId, sql`lower(${t.email})`),
+    // An expert coder's studies, by their address (the coder home)
+    index("coders_email")
+      .on(sql`lower(${t.email})`)
+      .where(sql`${t.email} IS NOT NULL`),
     uniqueIndex("coders_participant_id_lower").on(t.studyId, sql`lower(${t.participantId})`),
     uniqueIndex("coders_pseudonym_lower").on(t.studyId, sql`lower(${t.pseudonym})`),
     index("coders_created").on(t.studyId, t.created, t.coder),

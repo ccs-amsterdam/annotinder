@@ -143,7 +143,7 @@ describe("study routes", () => {
         { type: "question", name: "q1", variable: { type: "confirm", question: "?" } },
       ],
     };
-    const EXPERTS = { invite: { mode: "coders", link: "per_coder" } };
+    const EXPERTS = { invite: { mode: "coders" } };
     const CROWD = { invite: { mode: "crowd" } };
     const call = (method: string, path: string, body?: object) =>
       app.request(`/api/study/${path}`, { method, headers: adminHeaders, body: body && JSON.stringify(body) });
@@ -158,7 +158,10 @@ describe("study routes", () => {
       const study = await createStudy(name);
       const units = ["u1", "u2"].map((externalId) => ({ externalId, data: { text: "A text" } }));
       expect((await call("POST", `${study.id}/units`, { units })).status).toBe(201);
-      const coders = [{ name: "anna", email: "anna@example.org" }, { name: "bob" }];
+      const coders = [
+        { name: "anna", email: "anna@example.org" },
+        { name: "bob", email: "bob@example.org" },
+      ];
       const made = await call("POST", `${study.id}/coders`, { coders });
       expect(made.status).toBe(201);
       const [anna, bob] = (await json(made)).coders.map((c: { coder: string }) => c.coder);
@@ -293,7 +296,7 @@ describe("study routes", () => {
       const first = await postDesign(study.id, EXPERTS);
       expect((await deploy(study.id, first.id)).status).toBe(200);
       expect(await coderNames(study.id)).toEqual(["anna", "bob"]);
-      const next = await postDesign(study.id, { invite: { mode: "coders", link: "pick_name" } });
+      const next = await postDesign(study.id, EXPERTS);
       expect((await deploy(study.id, next.id)).status).toBe(200);
       expect(await coderNames(study.id)).toEqual(["anna", "bob"]);
       const anna = (await read(`${study.id}/coders?details=true`)).coders.find(
@@ -721,35 +724,9 @@ describe("annotations: finished counts and resets", () => {
 describe("links, coder progress and overview", () => {
   const value = (code: string): VariableValue => ({ done: true, skip: false, values: [{ value: code }] });
 
-  /** Sets the coders of `coder_set` (one empty set each), made expert coders first. */
-  /** Makes these expert coders (by name) the coder set; returns their ids by name. */
-  const setCoders = async (studyId: number, names: string[]): Promise<Record<string, string>> => {
-    const list = async () =>
-      (await json(await app.request(`/api/study/${studyId}/coders?details=true`, { headers: adminHeaders })))
-        .coders as { coder: string; name: string }[];
-    const known = new Set((await list()).map((c) => c.name));
-    const fresh = names.filter((name) => !known.has(name));
-    if (fresh.length > 0) {
-      const made = await app.request(`/api/study/${studyId}/coders`, {
-        method: "POST",
-        headers: adminHeaders,
-        body: JSON.stringify({ coders: fresh.map((name) => ({ name })) }),
-      });
-      expect(made.status, await made.clone().text()).toBe(201);
-    }
-    const ids = Object.fromEntries((await list()).map((c) => [c.name, c.coder]));
-    const res = await app.request(`/api/study/${studyId}/sets/coder_set`, {
-      method: "PUT",
-      headers: adminHeaders,
-      body: JSON.stringify({ sets: names.map((name) => ({ name: ids[name], unitIds: [] })) }),
-    });
-    expect(res.status, await res.clone().text()).toBe(200);
-    return ids;
-  };
-  const coders = { type: "session", invite: { mode: "coders", link: "per_coder" } };
+  const crowd = { type: "session", invite: { mode: "crowd" } };
 
-  async function setup(names?: string[]) {
-    const session = names ? coders : { type: "session", invite: { mode: "crowd" } };
+  async function setup() {
     const study = await createStudy("Test study");
     const store = new DbStore(db, study.id);
     const units = (await json(
@@ -772,9 +749,8 @@ describe("links, coder progress and overview", () => {
       units: {},
       children: [{ type: "layout", template: "" }, question("q1"), question("q2")],
     };
-    const ids = names ? await setCoders(study.id, names) : {};
     let designVersionId = 0;
-    const publish = async (items: object[], confirmLinks?: boolean) => {
+    const publish = async (items: object[]) => {
       const codebook = await json(
         await app.request(`/api/study/${study.id}/design`, {
           method: "POST",
@@ -786,91 +762,54 @@ describe("links, coder progress and overview", () => {
       return app.request(`/api/study/${study.id}/deployment`, {
         method: "PUT",
         headers: adminHeaders,
-        body: JSON.stringify({ designVersionId: codebook.id, units: true, confirmLinks }),
+        body: JSON.stringify({ designVersionId: codebook.id, units: true }),
       });
     };
-    expect((await publish([session, loop])).status).toBe(200);
+    expect((await publish([crowd, loop])).status).toBe(200);
     const resolve = async (coderKey: string, linkSecret: string) =>
       (await store.resolveCoder({ coderKey, linkSecret })).coder;
     const put = (sessionId: number, unitId: number, variables: Record<string, VariableValue>) =>
       store.putAnnotation({ unitId, sessionId, variables, designVersionId });
     const get = async (path: string) =>
       json(await app.request(`/api/study/${study.id}${path}`, { headers: adminHeaders }));
-    return { study, units, loop, publish, resolve, put, get, ids };
+    return { study, units, loop, publish, resolve, put, get };
   }
-  it("makes a link per coder; links are revoked, renewed or retired, never deleted", async () => {
-    const { study, loop, publish, resolve, get, ids } = await setup(["used", "waiting"]);
+  it("one link per study, kept by every deploy; revoked, renewed or reopened, never deleted", async () => {
+    const { study, loop, publish, resolve, get } = await setup();
     const { links } = await get("/links");
-    // A link per coder carries the coder's id, never their name
-    type Link = { id: number; label: string; params: { coder: string }; secret: string; uses: number };
-    expect(links.map((i: Link) => [i.label, i.params]).sort()).toEqual(
-      [
-        [ids.used, { coder: ids.used }],
-        [ids.waiting, { coder: ids.waiting }],
-      ].sort(),
-    );
-    const linkOf = (all: Link[], name: string) => all.find((l) => l.params.coder === ids[name])!;
-    const [used, unused] = [linkOf(links, "used"), linkOf(links, "waiting")];
-    expect(await status(resolve("a", used.secret))).toBe(200);
-    expect(linkOf((await get("/links")).links, "used").uses).toBe(1);
+    expect(links).toHaveLength(1);
+    const [link] = links as { id: number; secret: string }[];
+    expect(await status(resolve("a", link.secret))).toBe(200);
+    expect((await get("/links")).links[0].uses).toBe(1);
 
     // A new secret: the old one stops working
     const renewed = await json(
-      await app.request(`/api/study/${study.id}/links/${used.id}/secret`, { method: "POST", headers: adminHeaders }),
+      await app.request(`/api/study/${study.id}/links/${link.id}/secret`, { method: "POST", headers: adminHeaders }),
     );
-    expect(renewed.secret).not.toBe(used.secret);
-    expect(await status(resolve("b", used.secret))).toBe(404); // link_not_found
+    expect(renewed.secret).not.toBe(link.secret);
+    expect(await status(resolve("b", link.secret))).toBe(404); // link_not_found
 
     const revoked = await json(
-      await app.request(`/api/study/${study.id}/links/${used.id}/revoke`, { method: "POST", headers: adminHeaders }),
+      await app.request(`/api/study/${study.id}/links/${link.id}/revoke`, { method: "POST", headers: adminHeaders }),
     );
     expect(revoked.revokedAt).not.toBeNull();
     expect(await status(resolve("c", renewed.secret))).toBe(403); // link_revoked
     // coders who already started keep their access
-    expect(await status(resolve("a", used.secret))).toBe(200);
+    expect(await status(resolve("a", link.secret))).toBe(200);
     // Reopened: new coders again
     const reopened = await json(
-      await app.request(`/api/study/${study.id}/links/${used.id}/reopen`, { method: "POST", headers: adminHeaders }),
+      await app.request(`/api/study/${study.id}/links/${link.id}/reopen`, { method: "POST", headers: adminHeaders }),
     );
     expect(reopened.revokedAt).toBeNull();
     expect(await status(resolve("c2", renewed.secret))).toBe(200);
 
-    // Republished with other coders: "waiting" is retired, "new" made; "used" keeps its row
-    const now = await setCoders(study.id, ["used", "zeta"]);
-    expect((await publish([coders, loop])).status).toBe(200);
-    const after = (await get("/links")).links;
-    expect(
-      after.map((i: { params: { coder: string }; retiredAt: string | null }) => [i.params.coder, i.retiredAt === null]),
-    ).toEqual([
-      [ids.used, true],
-      [now.zeta, true],
-      [ids.waiting, false],
-    ]);
-    expect(await status(resolve("d", unused.secret))).toBe(403);
+    // Deploying again keeps the link
+    expect((await publish([crowd, loop])).status).toBe(200);
+    expect((await get("/links")).links.map((l: { id: number }) => l.id)).toEqual([link.id]);
   });
 
-  it("asks to confirm many links, and refuses too many", async () => {
-    const { study, loop, publish } = await setup(["b0"]);
-    const many = (n: number) =>
-      setCoders(
-        study.id,
-        Array.from({ length: n }, (_, i) => `b${i}`),
-      );
-    await many(501);
-    const confirm = await publish([coders, loop]);
-    expect(confirm.status).toBe(409);
-    expect(await json(confirm)).toMatchObject({ code: "confirm_links" });
-    await many(2001);
-    expect((await publish([coders, loop], true)).status).toBe(400);
-    await many(501);
-    const ok = await publish([coders, loop], true);
-    expect(ok.status).toBe(200);
-    expect((await json(ok)).links).toBe(501);
-    // Thousands of coders: slow when the suite runs in parallel
-  }, 20_000);
-
   it("reports coder progress and the overview from live answers", async () => {
-    const { units, resolve, put, get, ids } = await setup(["batch 1"]);
+    const { units, resolve, put, get } = await setup();
     const [link] = (await get("/links")).links;
     const coderA = await resolve("a", link.secret);
     await resolve("b", link.secret);
@@ -880,7 +819,7 @@ describe("links, coder progress and overview", () => {
     // Newest first
     const { sessions: coders } = await get("/sessions");
     expect(coders[1]).toMatchObject({
-      linkLabel: ids["batch 1"],
+      linkLabel: "Open link",
       answers: 3,
       finished: [{ loop: "loop_1", title: "l", units: 1 }],
     });

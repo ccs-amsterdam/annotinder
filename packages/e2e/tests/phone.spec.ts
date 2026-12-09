@@ -1,7 +1,18 @@
 import { devices, type Browser, type Page } from "@playwright/test";
 import type { StudyResponse, UnitResponse } from "@annotinder/contracts";
 import { expect, test } from "./fixtures";
-import { addCoders, answers, api, coders, fromExample, list, question } from "./helpers";
+import {
+  addCoders,
+  answers,
+  api,
+  coders,
+  fromExample,
+  list,
+  question,
+  signIn,
+  studyLink,
+  swipeExample,
+} from "./helpers";
 
 // The main coding flows on a phone: a touch screen, a narrow viewport.
 
@@ -76,11 +87,11 @@ async function deploy(request: Parameters<typeof api>[0], name: string, units: s
 }
 
 test("on a phone, a swipe with a finger answers", async ({ request, browser }) => {
-  const { study, link } = await fromExample(request, "swipe-sentiment");
+  const page = await phone(browser);
+  const { study, link } = await swipeExample(request, page);
   const examples = (await coders(request, study.id)).map((c) => c.id);
   const mine = async () =>
     (await answers(request, study.id)).filter((a) => !examples.includes(a.sessionId) && a.unitId !== null);
-  const page = await phone(browser);
   await page.goto(link);
   await question(page, "Is this headline good news or bad news?");
   await page.waitForTimeout(500);
@@ -187,8 +198,8 @@ test("on a phone: a scale, special answers and the instruction fit and work by t
   expect((topic.value as { values: { value: string }[] }).values[0].value).toBe("dk");
 });
 
-test("on a phone, a coder picks their name from the list", async ({ request, browser }) => {
-  const study = await api<StudyResponse>(request, "POST", "/study", { name: "Pick on a phone" });
+test("on a phone, an expert coder signs in and codes their units", async ({ request, browser }) => {
+  const study = await api<StudyResponse>(request, "POST", "/study", { name: "Expert on a phone" });
   const units = await api<UnitResponse[]>(request, "POST", `/study/${study.id}/units`, {
     units: [
       { externalId: "a1", data: { text: "Anna's text" } },
@@ -203,7 +214,7 @@ test("on a phone, a coder picks their name from the list", async ({ request, bro
     ],
   });
   const design = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
-    session: { invite: { mode: "coders", link: "pick_name" } },
+    session: { invite: { mode: "coders" } },
     items: [
       {
         type: "unit_loop",
@@ -216,13 +227,12 @@ test("on a phone, a coder picks their name from the list", async ({ request, bro
     ],
   });
   await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: design.id });
-  const [link] = await list<{ secret: string }>(request, `/study/${study.id}/links`);
   const page = await phone(browser);
-  await page.goto(`/code/${study.publicId}?link=${link.secret}`);
-  await expect(page.getByText("Who are you?")).toBeVisible();
-  await fitsWidth(page);
-  await page.getByRole("button", { name: "bob", exact: true }).tap();
+  await signIn(page, "bob");
+  await page.goto(await studyLink(request, study));
   await question(page, "Seen it?");
+  await expect(page.getByText(/Signed in as bob@example\.org \(1 unit\)/)).toBeVisible();
+  await fitsWidth(page);
   await expect(page.getByText("Bob's text")).toBeVisible();
 });
 

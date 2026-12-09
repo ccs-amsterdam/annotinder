@@ -29,7 +29,7 @@ that. Follows the lab's Authentication standard. See also `security.md`
   see the browsers they are logged in on and end them, and make and revoke
   their API keys, on one page (`security.md` §1, "The sessions page").
 
-Coders need no account unless their link asks them to log in
+Coders need no account unless they are expert coders, who log in
 (`coder-identity.md` §5). **A study's expert coders are not users**: they
 are rows of the study's `coders` (`coder-identity.md` §2), with a random
 id, a name and, where the researchers gave one, an email address to sign in

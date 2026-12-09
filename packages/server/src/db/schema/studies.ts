@@ -206,9 +206,8 @@ export const studyChanges = pgTable(
 );
 
 /**
- * Links: how coders join a study (docs/coder-identity.md). Made from the
- * design's coder unit assignment (params: the coder of a link per coder;
- * link_key: which link, as JSON), so a deploy keeps, adds and retires them.
+ * Links: how coders join a study (docs/coder-identity.md). A deployed study
+ * has one active link (not retired); researchers can revoke it.
  * uses: the sessions it started (a crowd's most coders, per link).
  */
 export const links = pgTable(
@@ -220,12 +219,10 @@ export const links = pgTable(
       .references(() => studies.id, { onDelete: "cascade" }),
     label: text().notNull(),
     secret: text().notNull().unique("links_secret_key"),
-    params: jsonb().$type<Record<string, string>>().notNull().default({}),
-    linkKey: text().notNull().default("[]"),
     uses: integer().notNull().default(0),
     created: timestamptz().notNull().defaultNow(),
     revokedAt: timestamptz(),
     retiredAt: timestamptz(),
   },
-  (t) => [index("links_study_key").on(t.studyId, t.linkKey)],
+  (t) => [index("links_study").on(t.studyId)],
 );

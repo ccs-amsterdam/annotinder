@@ -24,7 +24,6 @@ import { assignmentChecks } from "./deployChecks.js";
 import { deploymentRow, designChangeWarnings } from "./deployments.js";
 import { designVersionItems, designVersionUnits, itemsValid } from "./designVersions.js";
 import { HttpError } from "./http.js";
-import { linkCount } from "./links.js";
 import { anyUnitChanges, draftFingerprint, unitChanges } from "./units.js";
 
 // What a deploy would do, without doing it (issue #22): the checks that
@@ -62,7 +61,6 @@ export async function planDeployment(db: Db, studyId: number, body: DeploymentWr
   const previous = await deploymentRow(db, studyId);
   const items = designVersionItems(version);
   const issues: DeployIssue[] = [];
-  let links = 0;
   let firstDeploy: Plan["firstDeploy"] = null;
 
   // Drafts may be saved with issues; coders only ever get a valid design version, with who codes chosen:
@@ -79,10 +77,6 @@ export async function planDeployment(db: Db, studyId: number, body: DeploymentWr
     const live = !body.units && !!previous;
     // Who gets which units: the columns with a role (docs/architecture.md §6)
     issues.push(...(await assignmentChecks(db, studyId, items, live)));
-    // Links follow the design's coder unit assignment (docs/architecture.md §7).
-    const count = await linkCount(db, studyId, items, live);
-    links = count.links;
-    if (count.issue) issues.push(count.issue);
     if (previous) issues.push(...(await designChangeWarnings(db, studyId, previous.designVersionId, version.id)));
     // Panel return links are deployment settings: say which ones are missing
     for (const setting of redirectSettings(items))
@@ -112,7 +106,6 @@ export async function planDeployment(db: Db, studyId: number, body: DeploymentWr
     designVersionId: version.id,
     errors,
     warnings,
-    links,
     firstDeploy,
     changes,
     reopenMinutes: study?.reopenMinutes ?? null,

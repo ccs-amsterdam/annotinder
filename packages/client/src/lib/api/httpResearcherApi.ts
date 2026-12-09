@@ -232,7 +232,7 @@ export interface ResearcherApi {
 
   /** The columns with a role (coder_set, condition_set, part_set, test_set), each with its sets. */
   listSetGroups(live?: boolean): Promise<SetGroupResponse[]>;
-  /** Makes or replaces a column with a role; deployed, the links follow (a link per coder of coder_set). */
+  /** Makes or replaces a column with a role. */
   putSetGroup(group: string, body: SetGroupWrite): Promise<SetGroupResponse>;
   /** Refused (409) while the design uses the column. */
   deleteSetGroup(group: string): Promise<void>;

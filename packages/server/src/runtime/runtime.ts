@@ -12,7 +12,6 @@ import {
   type TransferResponse,
   type TopLevelItem,
   type VariableValue,
-  type PickNamesResponse,
   type DisplayEntry,
 } from "@annotinder/contracts";
 import { HttpError } from "../shared/http.js";
@@ -166,23 +165,6 @@ export class DeploymentRuntime {
     return { item: sessionItem(items), coders: this.deployed.groups.get(CODER_SET) ?? [] };
   }
 
-  /**
-   * A pick-your-name link's names: the names of the coders (`coder_set`),
-   * A to Z, and which are taken (where a name is the first device's that picks it).
-   */
-  async pickNames(): Promise<PickNamesResponse> {
-    const invite = runtimeInvite(this.sessionRules.item);
-    if (invite.mode !== "coders" || invite.link !== "pick_name")
-      throw new HttpError(404, "This link has no names to pick", "link_not_found");
-    const taken = new Set<string>();
-    if ((invite.nameDevices ?? "first") === "first")
-      for (const coder of await this.store.listCoders()) if (coder.session.coder) taken.add(coder.session.coder);
-    const ids = this.deployed.groups.get(CODER_SET) ?? [];
-    const names = await this.store.coderNames(ids);
-    const picks = ids.flatMap((id) => (names.has(id) ? [{ name: names.get(id)!, taken: taken.has(id) }] : []));
-    return { names: picks.sort((a, b) => a.name.localeCompare(b.name)) };
-  }
-
   /** Whether the deployed design invites a crowd (the study's kind of coders, fixed by its first deploy). */
   get crowd(): boolean {
     return runtimeInvite(this.sessionRules.item).mode === "crowd";
@@ -271,6 +253,8 @@ export class DeploymentRuntime {
   }
 
   createTransfer(coder: Coder): Promise<TransferResponse> {
+    if (this.loginRequired)
+      throw new HttpError(403, "Sign in on the other device to continue there", "transfer_not_allowed");
     return createTransfer(this.deployed, coder);
   }
 

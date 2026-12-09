@@ -101,8 +101,7 @@ export async function assignmentChecks(
 
 /**
  * Expert coders need a `coder_set` column; what the invitation asks of its
- * coders (contracts `coderInviteChecks`): an email address each where they
- * sign in, and a warning for names like email addresses where they pick their name.
+ * coders (contracts `coderInviteChecks`): an email address each.
  */
 function coderChecks(
   invite: Invite,

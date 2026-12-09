@@ -26,7 +26,7 @@ import { putDeployment } from "./deployments.js";
 import { HttpError } from "./http.js";
 import type { StudyRow } from "./studies.js";
 import { checkUnitUpload } from "./limits.js";
-import { checkLinkCount, syncLinks } from "./links.js";
+import { ensureLink } from "./links.js";
 import { assignmentChecks } from "./deployChecks.js";
 import { putSetGroup } from "./sets.js";
 import { createCoders } from "./studyCoders.js";
@@ -35,7 +35,7 @@ import { firstDuplicate } from "./lists.js";
 
 // Recipes (contracts recipe.ts, docs/examples.md): a new study's units, its
 // columns with a role and first design version in one document; deploying it makes its
-// links (shared/links.ts `syncLinks`). Example studies and design files
+// link (shared/links.ts `ensureLink`). Example studies and design files
 // both make studies through here.
 
 export interface RecipeOptions {
@@ -45,8 +45,8 @@ export interface RecipeOptions {
   ownerIsAdmin: boolean;
   /** The example the study came from (`studies.origin`). */
   origin?: string;
-  /** Fixed link secrets, in order (the development demo's `demo-secret`); random otherwise. */
-  secrets?: string[];
+  /** A fixed link secret (the development demo's `demo-secret`); random otherwise. */
+  secret?: string;
   /** A fixed public id (the development demo's); random otherwise. */
   publicId?: string;
 }
@@ -218,8 +218,7 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
     );
     if (errors.length > 0)
       throw new HttpError(400, deployIssuesText(errors), "recipe_invalid", undefined, { deployIssues: errors });
-    await checkLinkCount(tx, study.id, designItems(recipe.design) as DesignItem[], true, true);
-    await syncLinks(tx, study.id, { secrets: options.secrets });
+    await ensureLink(tx, study.id, { secret: options.secret });
     const [first] = await tx
       .select({ id: links.id })
       .from(links)

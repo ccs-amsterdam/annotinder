@@ -3,7 +3,7 @@ import type { Env, Server } from "./context.js";
 import { HttpError } from "./shared/http.js";
 import { loginReader, withVerifiedEmail } from "./runtime/requestCoder.js";
 import { requireClientHeader } from "./runtime/session.js";
-import { coderStudies } from "./shared/coderStudies.js";
+import { coderStudies, unopenedStudies } from "./shared/coderStudies.js";
 import { eq, sql } from "drizzle-orm";
 import { UserSettingsSchema } from "@annotinder/contracts";
 import { coderSessions, users } from "./db/schema/index.js";
@@ -12,7 +12,8 @@ import { parseJson } from "./shared/request.js";
 /**
  * Coder routes outside a deployment (`/api/coder`, contracts
  * `coderAccountEndpoints`): a logged-in coder's studies on any device, the
- * sessions their login's email is linked to (docs/coder-identity.md §5).
+ * sessions their login's email is linked to (docs/coder-identity.md §5), and
+ * the studies they have units in as an expert coder but haven't opened.
  */
 export function coderAccount(server: Server): Hono<Env> {
   const app = new Hono<Env>();
@@ -27,7 +28,8 @@ export function coderAccount(server: Server): Hono<Env> {
   app.get("/coder/sessions", async (c) => {
     const user = withVerifiedEmail(server, await loggedIn(c, "see your studies on other devices"));
     if (!user) return c.json([]);
-    return c.json(await coderStudies(server.db, sql`lower(${coderSessions.email}) = lower(${user.email})`));
+    const sessions = await coderStudies(server.db, sql`lower(${coderSessions.email}) = lower(${user.email})`);
+    return c.json([...sessions, ...(await unopenedStudies(server.db, user.email))]);
   });
   // The logged-in person's own settings (theme, keys): on every device
   app.get("/coder/settings", async (c) => {

@@ -29,6 +29,9 @@ carry one of:
   works only through `/api/mcp`: [mcp.md](mcp.md).)
 - development only (`AUTH_DEV_MODE=1`, as `pnpm dev` sets; localhost only):
   `x-dev-role` / `x-dev-email` (and `x-dev-account-role`, default `admin`).
+  `POST /api/auth/dev-login` with `{ email }` (and `x-annotinder: 1`) logs
+  in as that address without a provider: the e2e tests and the benchmark
+  sign expert coders in with it.
 
 **Roles.** A user has a role per study: `READ` < `WRITE` < `ADMIN` (the Role
 column below is the minimum). A study's creator is its `ADMIN` and owner.
@@ -936,23 +939,19 @@ Implementation: [`researcher/links.ts`](../../packages/server/src/researcher/lin
 The coders and their ids: [`docs/coder-identity.md`](../coder-identity.md) §2.
 See [`docs/coder-identity.md`](../coder-identity.md) for what links do.
 
-Links are not created by hand: deploying makes one, or for expert coders
-with a link each (`invite: { mode: "coders", link: "per_coder" }`) one per
-coder of `coder_set` (`params: { coder }`), and deploying `coder_set`
-changes syncs them ([putDeployment](#putdeployment)): links follow the
-deployed sets. A link no
-longer made is **retired** (`retiredAt`), not deleted (only deleting a
-coder deletes their link): new coders get 403
-`link_inactive`, coders who started keep working. It comes back, with the
-same secret, if it is made again (e.g. the coder is back in `coder_set`).
-A link has no settings of its own: its label is its values (or "Open
-link"), and its `maxUses` (read-only) is the deployed design's One link limit
+Links are not created by hand: the first deploy makes the study's one
+link, an "Open link" ([putDeployment](#putdeployment)), for expert coders
+and a crowd alike. Expert coders all open it and sign in with their email
+address. A **retired** link (`retiredAt`) takes no new coders (403
+`link_inactive`); coders who started keep working. A study whose links are
+all retired gets a new one at its next deploy. A link has no settings of
+its own: its `maxUses` (read-only) is the deployed design's One link limit
 (`maxCoders`).
 
 ### listLinks
 
 `GET /study/:studyId/links` → `{ links: LinkResponseSchema[], next? }` (a [list](README.md#lists), read in pages in the database), active links
-first (then by id), with `label`, `params` (`{ coder }` for a coder's link, else `{}`), `uses`, `maxUses`, `created`, `revokedAt` and
+first (then by id), with `label` ("Open link"), `uses`, `maxUses`, `created`, `revokedAt` and
 `retiredAt`. The address to send a coder is
 `<server>/code/<publicId>?link=<secret>`, with the study's `publicId` (from
 `GET /study/:id`), not its `id`.
@@ -1094,10 +1093,8 @@ logged (listCoderDeletions); `deletedBy` is the researcher's email.
 Deleting a coder (`coders` in the response) also removes their row (name,
 email address, participant id), takes them out of the units' `coder_set`
 in the draft and as deployed (their units then have no coder: `unassigned`
-of [listCoders](#listcoders)), and deletes their own link (a link per
-coder; 404 `link_not_found` for whoever has it). The name can be given
-again afterwards: a new coder with a new id, who gets a new link (another
-secret) when the units are deployed with them in the coder set.
+of [listCoders](#listcoders)). The name can be given again afterwards: a
+new coder with a new id.
 
 ### postponeDeletion
 
@@ -1162,7 +1159,7 @@ out: unchanged, the first deploy: "{n} new units were added for you.";
    invitation for the other kind of coders is an issue too), that it
    declares the unit fields it uses (`undeclared_fields`), and
    check it against the role columns (`no_coder_set`, `coders_without_email`
-   where coders sign in, `no_condition_set` and `conditions_without_units`
+   for expert coders, `no_condition_set` and `conditions_without_units`
    for an experiment that selects units; `shared/deployChecks.ts`
    `assignmentChecks`). Refused: 400 `deploy_invalid` with the errors as
    `deployIssues` (see [Deploy issues](#deploy-issues));
@@ -1179,12 +1176,8 @@ out: unchanged, the first deploy: "{n} new units were added for you.";
    and resuming don't: coders don't reload), record the version with what
    it changed ([listDeploymentVersions](#listdeploymentversions)), and make
    the design version immutable;
-5. sync the study's links (contracts `linkCombinations`): one, one per
-   coder with a link each; links no longer made (a coder that is gone) are
-   retired. Above 500 links this
-   needs `confirmLinks: true` (409 `confirm_links` otherwise), and more
-   than 2000 is 400 `too_many_links`. The response's `links` is the number
-   of active links;
+5. give the study its link (`shared/links.ts` `ensureLink`): one, made at
+   the first deploy;
 6. bump the deployment's revision, so every server process re-reads it on
    its next request.
 
@@ -1196,8 +1189,7 @@ Return `warnings` the researcher should see, as deploy issues: a loop that
 gained questions, which makes units coders finished unfinished again
 (`loop_reopens`), a loop coders worked in that is gone (`loop_removed`),
 conditions of `condition_set` the experiment doesn't list, a loop's part
-`part_set` doesn't have, a part no loop shows, units no coder gets, coders'
-names like email addresses where coders pick their name, practice or gold
+`part_set` doesn't have, a part no loop shows, units no coder gets, practice or gold
 units a loop checks but doesn't have (or without right answers in
 `answer_<q>`), or an end item's redirect setting without a URL
 (`redirect_unset`).
@@ -1214,11 +1206,10 @@ many), never coders' names, email addresses or participant ids, the
 researcher's unit ids or unit data. `deployIssueText` writes an issue as plain text; a refused
 deploy's `error` is its errors' texts. Codes: `design_invalid`,
 `undeclared_fields`, `no_coder_set`, `coders_without_email`,
-`coder_names_like_email`, `no_condition_set`, `conditions_without_units`,
+`no_condition_set`, `conditions_without_units`,
 `conditions_not_listed`, `loop_part_empty`, `part_not_shown`,
 `units_unassigned`, `test_units_missing`, `answer_keys_unfit`,
-`answer_keys_missing`, `loop_removed`, `loop_reopens`, `redirect_unset`,
-`too_many_links`, `many_links`.
+`answer_keys_missing`, `loop_removed`, `loop_reopens`, `redirect_unset`.
 
 A deploy is planned (server `shared/deployPlan.ts`) inside its
 transaction, with the study's units locked, and refused or deployed by
@@ -1226,9 +1217,9 @@ that plan. `confirm`: the `token` of a dry run
 ([checkDeployment](#checkdeployment)) with the same body: the deploy
 happens only if its plan is still the same (the design version and its
 revision, the draft units and sets when they are deployed, the options,
-the reopen time, the issues and the link count) and the token hasn't
+the reopen time and the issues) and the token hasn't
 expired (15 minutes); otherwise 409 `deploy_changed` with the new plan as
-`plan`. A token confirms many links too. Through MCP a token is required
+`plan`. Through MCP a token is required
 (400 `confirm_required`), except for a call that changes nothing but
 `active` (pausing, resuming); the web client and scripts may deploy
 without one.
@@ -1238,8 +1229,7 @@ without one.
 `POST /study/:studyId/deployment/check` (`DeploymentWriteSchema`, READ,
 scope `studies:read`) → `DeploymentPlanSchema`: what
 [putDeployment](#putdeployment) with this body would do, without doing
-it. `errors` and `warnings` as deploy issues (with `many_links` among the
-warnings above 500 links); `links`: how many links it makes;
+it. `errors` and `warnings` as deploy issues;
 `firstDeploy`: on the first deploy, who codes (fixed for good) and how
 many expert coders a crowd's first deploy deletes, null after it;
 `changes`: whether the design version changes, and the units (null:

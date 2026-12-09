@@ -40,16 +40,23 @@ export function upgradeDesign<T extends WrittenDesign>(design: T, formatVersion 
 
 /**
  * Format 2 (AnnoTinder 0.10) to 3: the display setting `layouts` (fixed or
- * responsive) is gone. Every design is laid out as a fixed one was; a
- * layout that adapts does so itself.
+ * responsive) is gone: every design is laid out as a fixed one was. Expert
+ * coders always sign in: their invitation has no `link` (a link per coder,
+ * picking a name) or `nameDevices`.
  */
 function upgradeFormat2<T extends WrittenDesign>(design: T): T {
-  const session = isObject(design.session) ? design.session : undefined;
-  const display = isObject(session?.display) ? session.display : undefined;
-  if (!display || !("layouts" in display)) return design;
-  const { layouts, ...rest } = display;
-  void layouts;
-  return { ...design, session: { ...session, display: rest } };
+  if (!isObject(design.session)) return design;
+  const session: Json = { ...design.session };
+  if (isObject(session.display) && "layouts" in session.display) session.display = without(session.display, "layouts");
+  if (isObject(session.invite) && session.invite.mode === "coders") session.invite = { mode: "coders" };
+  return JSON.stringify(session) === JSON.stringify(design.session) ? design : { ...design, session };
+}
+
+/** An object without a key. */
+function without(object: Json, key: string): Json {
+  const copy = { ...object };
+  delete copy[key];
+  return copy;
 }
 
 /**
