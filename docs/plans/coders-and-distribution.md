@@ -132,9 +132,15 @@ An explicit choice, never decided by whether a column happens to exist.
 narrows a coder's list to their condition's units, and a loop shows only
 one part (§3.2).
 
-**Reassigning**: units a coder hasn't coded can be moved to another coder
-(the Coders page has this). Answers stay with the coder who gave them:
-there is no moving a set with its answers.
+**Reassigning** (own units), on the Coders page:
+
+- **Move uncoded units** to another coder (exists).
+- **Copy a coder's set** to another coder: all its units, in its order, are
+  added to the other coder's set. Answers are not copied: the new coder
+  codes them anew, the first coder's answers stay. For a second opinion, or
+  to have a new coder redo everything while keeping the old codings.
+
+Answers always stay with the coder who gave them.
 
 ### 3.2 Unit loops go through the coder's list
 
@@ -178,14 +184,21 @@ same part. An experiment needs 3 codings per unit *per condition*, and
 Always so, no setting; the Coders page notes "counted per condition" when
 an experiment selects units.
 
-**Until coders agree.** The question must be in the **first loop that goes
-through its part** (without parts: the first unit loop), so a unit is drawn
-and answered in the same loop; the editor checks this, and the Coders page
-offers only those questions. A unit is done once the given number of
-coders gave the same answer, within its group. Every coder who drew a unit
-counts toward the most coders per unit (answered or not); only answers
-count toward agreement. The most coders per unit is required, so a
-question some coders don't get can't keep a unit open forever.
+**Until coders agree.** One or more agreement questions; each is the
+stopping rule for the parts where it is asked. An agreement question must:
+
+- be in the **first loop that goes through a part** (without parts: the
+  first unit loop), so a unit is drawn and answered in the same loop; it
+  counts for the parts that loop is the first for;
+- **not be conditional**: not in a branch, no show-if, so every coder who
+  draws the unit is asked it (in every condition);
+- be the only agreement question for its part.
+
+The editor checks these, and the Coders page offers only questions that
+pass. A unit is done once the given number of coders gave the same answer,
+within its group. Every coder who drew a unit counts toward the most coders
+per unit (answered or not); only answers count toward agreement. The most
+coders per unit is required, so a unit can't stay open forever.
 
 ### 3.4 Experiments that select units
 
@@ -218,13 +231,18 @@ One dialog (most of it exists):
 - **each unit for how many coders** (`perUnit`): 1 is no overlap; 2 or
   more gives a chain of partial overlap (units 1–10, 5–15, …), shuffled
   and balanced;
-- test units aside;
+- **test units** (exists): kept as they are, or drawn anew with a number
+  per type (overlap, practice, gold). Overlap test units are units every
+  coder gets, for agreement; `perUnit` above is overlap inside the coders'
+  own sets;
 - **keep what has been coded** when redistributing;
 - any other pattern: upload the column in a CSV.
 
-**A CSV's `coder_set` column** holds coders by name or email address
-(`anna;bob`): the upload finds or makes those expert coders and stores
-their ids. Pages always show the coders' names, never the ids.
+**A CSV's `coder_set` column** holds coders by their name or email
+address, as on the Coders page (`Anna;bob@uni.nl`): the upload finds or
+makes those expert coders and stores their ids. A set has no name of its
+own; the researcher pages (Units, Coders) show the coder's name where a
+set is shown, not the id.
 
 ## 4. Invitations
 
