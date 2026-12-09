@@ -504,9 +504,10 @@ Every answer shows what was chosen (`components/answerFeedback.ts`): the
 badge at the bottom of the screen (`KeyChoiceFlash`; with the key when a
 key chose it, from `useKeyTargets`), the chosen button pulses once
 (`.answer-chosen`), and phones vibrate briefly. Text, spans and relations
-show no badge. The coding screen moves on `FEEDBACK_MS` (250 ms) after an
-answer and takes no second answer meanwhile. With
-`prefers-reduced-motion` there is no animation, vibration or wait.
+show no badge. The question gives its answer `FEEDBACK_MS` (250 ms) later
+(`Question.tsx`), takes no second answer meanwhile, and gives none once
+it is gone. Swipes don't wait (the card flying off is their feedback).
+With `prefers-reduced-motion` there is no animation, vibration or wait.
 
 ### Keyboard
 

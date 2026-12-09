@@ -262,7 +262,7 @@ test("answer keys are off until the coder turns them on; a study can turn them o
   await at(page, TEXTS[0], "Tone?");
 });
 
-test("special answers: under the answers, chosen with the leader key / and 8 or 9, the only answer of several, per scale item", async ({
+test("special answers: under the answers, chosen with 0 and - (or / first), the only answer of several, per scale item", async ({
   page,
   request,
 }) => {
@@ -305,23 +305,23 @@ test("special answers: under the answers, chosen with the leader key / and 8 or 
   const [link] = await list<{ secret: string }>(request, `/study/${created.id}/links`);
   await page.goto(`/code/${created.publicId}?link=${link.secret}`);
   await question(page, "Topic?");
-  // Their badges: /8 and /9 (the options are numbered 1, 2)
+  // Their badges: 0 and - (the options are numbered 1, 2)
   await expect(page.locator("[data-special]")).toHaveCount(2);
-  await expect(page.locator("[data-special=dont_know] kbd")).toHaveText("/8");
-  await expect(page.locator("[data-special=not_applicable] kbd")).toHaveText("/9");
-  // The leader shows its commands; / again cancels
+  await expect(page.locator("[data-special=dont_know] kbd")).toHaveText("0");
+  await expect(page.locator("[data-special=not_applicable] kbd")).toHaveText("-");
+  // The leader shows its commands, and the command keys on the buttons; / again cancels
   await page.keyboard.press("/");
-  await expect(page.getByRole("status").filter({ hasText: "don't know" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "special answers" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Previous" }).locator("kbd")).toHaveText("←");
   await page.keyboard.press("/");
-  await expect(page.getByRole("status").filter({ hasText: "don't know" })).toBeHidden();
-  await page.keyboard.press("/");
-  await page.keyboard.press("8");
+  await expect(page.getByRole("status").filter({ hasText: "special answers" })).toBeHidden();
+  await page.keyboard.press("0");
   await question(page, "Topics?");
   // Several answers: a special answer clears the others, and they clear it
   await page.keyboard.press("1");
   await page.keyboard.press("2");
   await page.keyboard.press("/");
-  await page.keyboard.press("9");
+  await page.keyboard.press("-");
   await expect(page.locator("[aria-pressed=true]")).toHaveCount(1);
   await expect(page.locator("[data-special=not_applicable]")).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("1");
@@ -331,8 +331,7 @@ test("special answers: under the answers, chosen with the leader key / and 8 or 
   await page.keyboard.press("Enter");
   // A scale: the keys answer the first unanswered item
   await question(page, "Trust?");
-  await page.keyboard.press("/");
-  await page.keyboard.press("8");
+  await page.keyboard.press("Control+0");
   await page.keyboard.press("3");
   await page.keyboard.press("Control+Enter");
   await expect.poll(async () => (await answers(request, created.id)).length).toBe(3);
@@ -411,9 +410,6 @@ test("the numpad layout: three columns, 7 8 9 at the top, . for the second speci
   await expect(page.getByText("This study is shown dark for everyone.")).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
-  await page.getByRole("switch", { name: "Answer with keys" }).click();
-  await page.keyboard.press("Escape");
   const badges = page.locator("[data-key-target] kbd");
   await expect(badges).toHaveText(["7", "8", "9", "4", "0", "."]);
   await page.keyboard.press("8");

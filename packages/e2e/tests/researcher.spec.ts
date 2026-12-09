@@ -199,9 +199,11 @@ test("your first study, as the help describes it: units, a design, deploy, a lin
   // A coder codes the three articles
   const coder = await (await browser.newContext()).newPage();
   await coder.goto(`/code/${study.publicId}?link=${link.secret}`);
-  for (const topic of ["Disasters", "Politics", "Sports"]) {
+  for (const [i, topic] of ["Disasters", "Politics", "Sports"].entries()) {
     await question(coder, "What is this article mainly about?");
     await coder.getByRole("button", { name: new RegExp(topic) }).click();
+    // The answer shows a moment before the next article comes
+    await expect.poll(async () => (await answers(request, study.id)).length).toBe(i + 1);
   }
   await expect(coder.getByText(/completed|Thank you/i).first()).toBeVisible();
   await expect.poll(async () => (await answers(request, study.id)).length).toBe(3);

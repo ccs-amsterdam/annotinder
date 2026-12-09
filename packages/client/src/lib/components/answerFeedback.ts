@@ -20,9 +20,6 @@ export const FEEDBACK_MS = 250;
 export const reducedMotion = (): boolean =>
   typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
-/** The wait before moving on after an answer. */
-export const feedbackDelay = (): number => (reducedMotion() ? 0 : FEEDBACK_MS);
-
 /** One answer's words: its option's label, its special answer's label, or the number. */
 function valueLabel(variable: AnyVariableType, answer: ValueAnswer): string {
   if (answer.special) {
@@ -43,11 +40,16 @@ export function answerLabel(variable: AnyVariableType, value: VariableValue): st
   return values.map((v) => valueLabel(variable, v)).join(", ");
 }
 
-/** Shows an answer that no key just showed, and vibrates briefly where the device can. */
-export function showAnswer(variable: AnyVariableType, value: VariableValue): void {
-  if (reducedMotion()) return;
+/**
+ * Shows a given answer (unless a key just showed it) and vibrates briefly
+ * where the device can. Returns how long to wait before moving on: 0 for
+ * answers with nothing to show, and for swipes (the card flying off is
+ * their feedback).
+ */
+export function showAnswer(variable: AnyVariableType, value: VariableValue): number {
+  const label = value.done ? answerLabel(variable, value) : null;
+  if (label === null || reducedMotion()) return 0;
   navigator.vibrate?.(10);
-  if (recentKeyChoice()) return;
-  const label = answerLabel(variable, value);
-  if (label) showKeyChoice(null, label);
+  if (!recentKeyChoice()) showKeyChoice(null, label);
+  return variable.type === "swipe" ? 0 : FEEDBACK_MS;
 }

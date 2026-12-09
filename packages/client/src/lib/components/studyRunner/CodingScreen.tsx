@@ -5,7 +5,6 @@ import { useBaseKeys } from "../../keyboard/hooks";
 import { defaultTransferUrl } from "../../session/coderSession";
 import type { StudyManager } from "../../studyManager/StudyManager";
 import { useStudyManager } from "../../studyManager/useStudyManager";
-import { feedbackDelay } from "../answerFeedback";
 import { SessionEnd } from "../SessionEnd";
 import { historyKey, useBrowserHistory } from "./browserHistory";
 import {
@@ -119,9 +118,6 @@ function useCoderApi(props: CodingScreenProps): HttpCoderApi {
   );
 }
 
-/** Managers with an answer waiting for its feedback to show: no second answer meanwhile. */
-const answering = new WeakSet<StudyManager>();
-
 function codingMoves(manager: StudyManager, setNavDirection: (direction: NavDirection) => void): CodingMoves {
   return {
     back: () => {
@@ -132,19 +128,9 @@ function codingMoves(manager: StudyManager, setNavDirection: (direction: NavDire
       setNavDirection("next");
       void manager.goForward();
     },
-    // After the answer's feedback (answerFeedback.ts), so the coder sees what they chose
     answer: (value: VariableValue) => {
-      if (answering.has(manager)) return;
-      // Spans and relations being made are no answer to show
-      const delay = value.done && value.values?.length ? feedbackDelay() : 0;
-      const move = () => {
-        answering.delete(manager);
-        setNavDirection("next");
-        manager.answer(value);
-      };
-      if (delay === 0) return move();
-      answering.add(manager);
-      setTimeout(move, delay);
+      setNavDirection("next");
+      manager.answer(value);
     },
   };
 }

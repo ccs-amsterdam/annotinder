@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MessageSquarePlus } from "lucide-react";
 import { MAX_COMMENT_LENGTH, type VariableValue } from "@annotinder/contracts";
 import { Textarea } from "@/components/ui/textarea";
@@ -70,10 +70,12 @@ export function Question({ item, onAnswer: answer, unitVariables, initialValue, 
   const commentable = Boolean(item.comments) && variable.type !== "span" && variable.type !== "relation";
   const [comment, setComment] = useState(initialValue?.comment ?? "");
   const [commenting, setCommenting] = useState(Boolean(initialValue?.comment));
-  const onAnswer = (value: VariableValue) => {
-    showAnswer(variable, value);
-    answer(commentable && comment.trim() ? { ...value, comment: comment.trim() } : value);
-  };
+  const answerAfterFeedback = useAnswerAfterFeedback(answer);
+  const onAnswer = (value: VariableValue) =>
+    answerAfterFeedback(
+      showAnswer(variable, value),
+      commentable && comment.trim() ? { ...value, comment: comment.trim() } : value,
+    );
 
   // A span question labelling a selection, or listing its spans, needs the room: no question text then
   const hideHeader =
@@ -163,4 +165,27 @@ export function Question({ item, onAnswer: answer, unitVariables, initialValue, 
       <div className={hideHeader ? "" : "pt-0.5"}>{answerField}</div>
     </div>
   );
+}
+
+/**
+ * Gives an answer after its feedback has shown (`showAnswer`'s wait), once:
+ * a second answer meanwhile is dropped, and none is given once the question
+ * is gone.
+ */
+function useAnswerAfterFeedback(answer: (value: VariableValue) => void) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+  return (wait: number, value: VariableValue) => {
+    if (timer.current) return;
+    if (wait === 0) return answer(value);
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      answer(value);
+    }, wait);
+  };
 }
