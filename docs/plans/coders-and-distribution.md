@@ -391,4 +391,44 @@ Each step can be released on its own.
 
 ## 9. Other topics
 
-(To be added.)
+### 9.1 Answer layouts: no responsive mode, a numpad layout
+
+Today a design's display setting is `fixed` or `responsive`; only
+responsive lets `auto` follow the screen and the coder's keys, and only
+then is the **Numpad** shortcut style available. Researchers rarely find
+the setting, so the numpad is an unreliable coder setting.
+
+- **The responsive setting goes.** `auto` picks one layout per question for
+  every coder (as fixed does now); larger screens show it centered. A
+  layout that adapts does so itself (a row of buttons wraps).
+- **Numpad becomes an answer layout**: a 3 × 3 grid laid out like a
+  numpad, each button showing its numpad number (top row 7 8 9). At most 9
+  options; the special answers sit in a row below it (§9.2).
+- **The Numpad shortcut style goes.** In the default style the keys are the
+  numbers the layout shows, so a numpad question answers with the numpad.
+
+### 9.2 Answer keys and special answers
+
+Special answers stay as they are: the researcher's own label, an optional
+code (without one the answer is missing), outside the options or scale,
+the only answer when chosen. What changes is their keys: today `/ 8` and
+`/ 9` (or Ctrl + 8 / 9), which coders find confusing.
+
+**Shortcut styles** (the coder's setting):
+
+- **Default**: the study's keys. Numbers 1–9 for the options (in a numpad
+  layout, its numbers); **0** for the first special answer and **.** for
+  the second (next to each other on the numpad). The researcher can set
+  **their own key per option and per special answer** (e.g. `p` for
+  positive), for jobs with expert coders. Keys are unique per question, one
+  character, and not one the coding screen uses itself (Space, Enter, the
+  arrows, Backspace, `/`).
+- **Letters** (fast typing): the first letters of the labels, special
+  answers included; ignores the study's keys, so it is the same in every
+  study.
+- **Type to filter**: typing filters the labels, special answers included;
+  also ignores the study's keys.
+
+In a question with a typing field (a number or a text), digits and `.`
+type: special answers there have no key and are reached with Tab. The
+leader's `8` and `9` go; the leader keeps its other commands.
