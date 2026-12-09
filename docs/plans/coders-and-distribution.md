@@ -402,7 +402,8 @@ the setting, so the numpad is an unreliable coder setting.
   every coder (as fixed does now); larger screens show it centered. A
   layout that adapts does so itself (a row of buttons wraps).
 - **Numpad becomes an answer layout**: a 3 × 3 grid laid out like a
-  numpad, each button showing its numpad number (top row 7 8 9). At most 9
+  numpad, filled from the top: the first option is 7, then 8, 9, 4, …, so
+  a place has the same key in every question. At most 9
   options; the special answers sit in a row below it (§9.2).
 - **The Numpad shortcut style goes.** In the default style the keys are the
   numbers the layout shows, so a numpad question answers with the numpad.
@@ -435,12 +436,17 @@ have their command keys.
 
 ### 9.3 Showing the command keys
 
-**Holding Ctrl or pressing `/`** shows the command keys on the screen
+**Ctrl or ⌘**: both work on every system (as now); the screen names the
+one of the coder's system (⌘ on a Mac, Ctrl elsewhere). On a Mac, Ctrl + ←
+/ → is taken by the system (switching desktops), so the overview points
+Mac users to `/`.
+
+**Holding Ctrl (⌘) or pressing `/`** shows the command keys on the screen
 itself: `/0` on the first special answer, `/←` on Previous, `/→` on Next,
 and so on, until Ctrl is released or the command is given.
 
-**The keyboard overview** gets simpler: "Hold Ctrl or press `/` for a
-command, then:", and one line per command with its key. Previous and Next
+**The keyboard overview** gets simpler: "Hold Ctrl (⌘) or press `/`
+for a command, then:", and one line per command with its key. Previous and Next
 read "← or numpad 4" and "→ or numpad 6", not a bare 4 / 6.
 
 ### 9.4 Checking in the editor
