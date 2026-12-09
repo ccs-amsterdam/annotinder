@@ -21,65 +21,64 @@ model, each answered differently for expert coders and a crowd:
 1. **Who is the coder?** (identity: how someone gets in, and is recognised)
 2. **Which units does a coder get?** (distribution)
 
-Today, the kind of coder decides both. Fixed units per coder (`coder_set`)
-exist only for expert coders and are set for the whole job; a shared queue
-(`divide`) exists only for a crowd and is set per unit loop. This plan
-separates the two: the kind of coder decides identity only, and
-distribution works the same for both, with one difference: a crowd has no
-coders known in advance.
+This plan gives each kind of coder one simple story for identity, and one
+model for distribution that works the same for both.
 
-## 2. Identity
+## 2. Two kinds of coder
 
 | | Expert coders | Crowd |
 | --- | --- | --- |
+| Who | a limited number of known coders | many anonymous coders |
 | Gets in by | the study's one link, **always signed in** | the study's link, never signed in |
-| Is recognised by | **email address** | device |
+| Is recognised by | **email address** | participant id and/or device |
 | On another device | sign in there | the **continue link** |
+| Coming back | any time the job is open | a limited time after finishing (the reopen window) |
 | Coders page | all their jobs, also ones not started | not listed |
-| Session parameters | set per coder (later, §5) | URL parameters |
+| Typical use | classic annotation | crowd annotation, experiments |
+
+**One kind per study.** The design keeps the kind (`expert` or `crowd`),
+and it limits how coders are identified (`identifyBy`): expert coders by
+`email`; a crowd by `participant_id` and/or `random_id`.
+
+**Plan limit**: the number of signed-in (expert) coders a plan allows.
 
 ### 2.1 Expert coders
 
-- **Always signed in, always an email address.** Every expert coder has an
-  email address; `coder_set` holds email addresses (in an upload, and as
-  shown). Names go: one identity, no matching on names. Internally a coder
-  keeps its random id (results show the id and pseudonym; changing an
-  address doesn't touch the units).
-- **One link per study.** Signing in finds your slot by your (verified)
-  email. There is no picking from a list. A coder whose address the
-  researcher got wrong is fixed on the Coders page by changing the address
-  (later perhaps more help for that).
-- **The start screen** says who you are: "Signed in as anna@uni.nl. You code
-  as anna@uni.nl (40 units)." With **Sign in with another account**.
+- **Always signed in, always an email address.** Signing in is the one way
+  in; the login provider lets anyone sign in, and every expert coder has an
+  address. Internally a coder keeps its random id (results show the id and
+  pseudonym; changing an address doesn't touch the units).
+- **One link per study.** Signing in finds the coder's place by their
+  (verified) email. There is no picking from a list. A coder whose address
+  the researcher got wrong is fixed on the Coders page by changing the
+  address.
+- **The start screen** says who you are: "Signed in as anna@uni.nl (40
+  units)", with **Sign in with another account**.
 - **The coders page** lists every job you have units in, also before you
   opened it. Opening one starts your session there.
 - **Any device**: signing in is enough, so there is no transfer link for
   expert coders.
 - **Goes**: links per coder (`link: per_coder`), picking your name
-  (`pick_name`, `nameDevices`), the optional sign-in for expert coders and
-  its header (`x-use-login`), and the 409 `coder_has_session` flow for them.
-  `login` stops being an option: it is how expert coders always work.
+  (`pick_name`, `nameDevices`), the optional sign-in and its header
+  (`x-use-login`), and the 409 `coder_has_session` flow for them.
 
 ### 2.2 Crowd
 
-- **Signing in has no effect** on a crowd job. Your account name appears
-  nowhere, and a crowd job is not on the coders page: it opens from its link.
-- **The continue link** replaces signing in. The current "continue on
-  another device" link (one-time, 15 minutes) becomes one per session,
-  usable more than once, valid as long as the session can be reopened
-  (the study's reopen window). Coders can copy it, or **Email it to
-  yourself** (a `mailto:` link that opens their own mail program with the
-  link in it: the server sends no email).
+- **No sign-in.** Being signed in has no effect on a crowd job: the account
+  appears nowhere, and a crowd job is not on the coders page.
+- **The continue link** replaces signing in. One per session, usable more
+  than once, with **no expiry of its own**: it works as long as the session
+  can be reopened (the reopen window, the job's end date). Coders can copy
+  it, or **Email it to yourself** (a `mailto:` link: the server sends no
+  email).
 - **Devices**: in the job's menu, "This job is on 2 devices", with
   **Remove** per device, and **New continue link** (the old one stops
   working). Enough for a leaked link.
 - **Opening the link again** on the same device: a different participant id
   is a new session (so a shared lab computer works); other URL parameters
-  that differ are ignored (the session keeps the values it started with).
-  As now.
+  that differ are ignored. As now.
 - **Goes**: crowd sign-in, the plan setting `crowdSignIn`, and the privacy
   rules around a crowd's email.
-- **Later, if needed**: crowd coders who must authenticate, as a design item.
 
 ### 2.3 Sign-in
 
@@ -93,126 +92,112 @@ at the start: "You're a researcher in this study. Answers here count as a
 real coder." **Preview instead** or **Code anyway**; a session coded anyway
 is marked as a researcher's, so it is easy to leave out of the results.
 (Opening the expert link: the researcher is only a coder if their address
-is in the coder set.)
+is assigned to a coder set.)
 
-A coder coming back to a crowd job they started gets "Welcome back: you
-continue where you left off (12 of 40 done)". Information only.
+A coder coming back to a crowd job gets "Welcome back: you continue where
+you left off (12 of 40 done)". Information only.
 
-## 3. Who codes moves out of the design
+## 3. Distribution
 
-With the differences above, the design is the same for both kinds of coder.
-The choice of experts or crowd, the crowd's maximum (`maxCoders`) and its
-participant-id parameter move from the design's Study entry to the
-**Coders page**.
+### 3.1 Each coder has one list of units
 
-The design still *names* the session parameters (`$session.wave`), because
-questions, branches and conditions refer to them; how they are filled is
-the job's: by URL for a crowd, per coder for experts (§5).
+Which units a coder gets is decided on the **Coders page**, once per coder,
+not per loop. It is one of:
 
-**The lock**: today the kind of coder is fixed at the first deploy. It is
-enough to fix it once someone has started coding.
+- **All units.**
+- **A fixed set**: the units of the coder's set in the `coder_set` column,
+  in the set's order. The sets have **names** (not email addresses).
+  - Expert coders: addresses are assigned to sets on the Coders page.
+  - A crowd: each new coder gets a set at registration, random or balanced
+    (fewest coders first), optionally with a maximum of coders per set.
+  - The Coders page lists the sets with their unit counts.
+- **A shared set**: no column. The coder's units are drawn while they code,
+  until each unit has enough coders:
+  - min/max coders per unit, max units per coder;
+  - optionally **"until coders agree on: [question]"**;
+  - coders per unit are counted **per condition and per part** (§3.3).
 
-**Mixing** experts and a crowd in one study becomes possible in principle,
-but raises questions (do expert codings count toward a crowd's saturation?
-agreement per group?). For now: one kind per study.
+  A unit once drawn stays the coder's for the whole job.
 
-## 4. Distribution
+An explicit choice, never decided by whether a column happens to exist. A
+fixed set and sharing are not combined.
 
-### 4.1 A coder's units
+**The principle**: a coder set is decided at registration; a condition
+(§3.4) is drawn during the session.
 
-Decided per coder, outside the loops:
+### 3.2 Unit loops go through the coder's list
 
-- **Units per coder** (on the Coders page):
-  - **all units**;
-  - **each coder their own set** (`coder_set`): for experts, by email
-    address; for a crowd, by group (§4.4); deploying needs the column;
-  - **shared**: the units are a queue among the coders, with the numbers:
-    min/max coders per unit, max units per coder (§4.3).
+A unit loop goes through the coder's list with its own questions. By
+default every loop shows the same units: span annotations first, questions
+about them in a later loop, and so on. A loop can:
 
-  An explicit choice, never decided by whether a column happens to exist: a
-  forgotten `coder_set` would otherwise silently give everyone everything.
-- **An experiment that selects units** (`selectsUnits`, on the experiment
-  item, as now): from that experiment on, only the units of the coder's
-  condition (`condition_set`). Allowed for both kinds (today: crowd only).
-- **Test units** (`test_set`: `overlap`, `practice`, `gold`) are everyone's.
+- **filter** by part (`part_set`) and by kind of unit (normal units; per
+  test type, where it goes: left out, before, after, spread);
+- **shuffle** the order, or keep it.
 
-### 4.2 Per unit loop
+That is all: no sharing numbers per loop, no "same as previous", no loop
+that draws new units. (A design where a coder answers question A on some
+units and question B on others uses two parts or an experiment.)
 
-Over the coder's units:
+**Shared sets are drawn per part.** A coder's units of a part are drawn the
+first time a loop needs that part; later loops over the same part reuse
+them. Without parts that is simply "the first loop draws, the others
+reuse". With loop 1 over part 1 and loop 2 over parts 1 and 2, loop 2
+shows the coder's part 1 units, then starts drawing part 2.
 
-- **part** (`part_set`);
-- **types**: normal units yes or no; per test type, where it goes (left
-  out, before, after, spread);
-- **same as the previous loop** (`sameAsPrevious`): the units this coder
-  finished there;
-- **with shared units** only: optionally **"Stop when coders agree on:
-  [question]"** (`until`). Without it, a unit is done at the minimum number
-  of coders.
+**Test units** (`test_set`: `overlap`, `practice`, `gold`) are outside the
+coder's set: every coder gets them, as set in the test set. Sharing doesn't
+apply to them.
 
-### 4.3 Why sharing moves to the job
+### 3.3 Counting coders per condition
 
-Today `divide` is set per loop, with its own numbers. In practice loops
-nearly always share the same distribution (a `pre` and a `post` part, or a
-second loop over the same units with other questions); coding the same
-units for calibration is what overlap test units are for. Only "until
-coders agree" needs the loop, as its question belongs to a loop. So: the
-numbers on the job, the agreement question on the loop; with several loops
-each loop has its own queue under the same numbers. What is lost:
-different numbers per loop, which is rare.
+Today coders per unit are counted per unit over all conditions: with a unit
+in conditions A and B and "3 coders per unit", A can fill it up and B never
+gets it. An experiment needs 3 codings per unit *per condition*, and "until
+coders agree" should not mix answers under different treatments. So the
+count is per group: the same condition values and the same part. The pools
+are already built per group; the counting and the leases follow. Always so,
+no setting; the Coders page notes "counted per condition" when an
+experiment selects units.
 
-For experts with own sets and sharing, a unit goes to whoever has it, until
-it is done (to check in the runtime: today a crowd's coders only differ in
-their condition).
+### 3.4 Experiments that select units
 
-### 4.4 Groups for a crowd
+An experiment item with `selectsUnits` narrows the coder's list to their
+condition's units (`condition_set`), from that item on. Allowed for both
+kinds (today: crowd only). Condition sets are for experiments only.
 
-A common need: divide the units over a crowd so that coders form groups
-that saw the same units. Today this takes an experiment that selects units,
-with a balanced draw: it works, but is hard to find.
+**Options**: every value in the `condition_set` column is an option;
+listing an option only adds a weight. Options without units are allowed,
+with a warning. Colour, order and label go: an option is `{value, weight}`.
 
-Proposal: with **each coder their own set**, a crowd's `coder_set` holds
-**group names** (any text; for experts it holds email addresses). Each new
-crowd coder is assigned the group with the fewest coders so far, and
-**coders per group** (optional) closes a group when full. The coder's group
-is recorded (`$session.group`, and in the results).
+### 3.5 Coders page wording
 
-History: a crowd column, with a link per set and `groupMaxCoders`, existed
-before and was removed in favour of experiments that select units, to keep
-one mechanism. The difference now: one link (assignment, not a link per
-set), and the choice sits with the other ways of distributing units, where
-researchers look for it.
+> Each coder gets a list of units.
+> **Fixed:** the units of their coder set. **Shared:** drawn while they
+> code, until each unit has N coders, counted per condition and per part.
+> Every unit loop goes through this list. A loop can show only one part or
+> kind of unit, and can shuffle the order.
+> Test units (practice, gold, overlap) are added as set in the test set;
+> sharing doesn't apply to them.
 
-**Groups and experiments each have their purpose.** Groups divide units;
-an experiment that selects units is for experimentation: a control and a
-treatment group that see other units, with conditions drawn at random or
-balanced (also stratified on earlier answers, e.g. demographics). Both
-stay.
+### 3.6 Making the sets
 
-**Making the sets** is the same dialog for both kinds (most of it exists for
-the coder set and the split into sets):
+One dialog for both kinds (most of it exists for the coder set and the
+split into sets):
 
-- the sets: for a crowd, a number of groups (`group1` … `groupN`); for
-  experts, their addresses;
+- the number of sets and their names (`set1` … `setN`);
 - **each unit in how many sets** (`perUnit`): 1 is no overlap; 2 or more
-  gives a chain of partial overlap (each set shares units with the next,
-  like units 1–10 and 5–15), shuffled and balanced;
-- test units aside (`overlap`, `practice` and `gold` go to everyone);
+  gives a chain of partial overlap (units 1–10, 5–15, …), shuffled and
+  balanced;
+- test units aside;
 - **keep what has been coded** when redistributing;
-- any other pattern: upload the column in a CSV (`group1;group2` in a cell).
+- any other pattern: upload the column in a CSV (`set1;set2` in a cell).
 
-**Switching the kind of coder** is only possible until someone started
-coding (§3), so it is about preparation:
+Because sets have names, switching between expert coders and a crowd (only
+before anyone started coding) needs no renaming: expert coders only need
+addresses assigned to the sets.
 
-- **crowd → experts**: group names aren't addresses. The Coders page says
-  expert coders need an address per set, with a dialog to give each group
-  one (`group3` → `anna@uni.nl`: the set values are renamed, the units
-  stay). Deploying is refused until every value is an address (as now for
-  expert coders).
-- **experts → crowd**: the addresses would become group names, and so end
-  up in `$session.group` and the results; the switch renames them to
-  `group1` … `groupN` (the default, which can be unticked).
-
-## 5. Later
+## 4. Later
 
 - **Per-coder values for experts** (a group, a wave): a column on the
   Coders page, as `$session.<name>`. Nothing needs it yet.
@@ -221,46 +206,40 @@ coding (§3), so it is about preparation:
   changing someone else's answers is for researchers, and each changed
   answer records who changed it and when.
 - **Help for a wrong address**: e.g. a coder who signs in with an address
-  that has no slot sees which studies they were expected in, if the
+  that has no place sees which studies they were expected in, if the
   researcher allows it.
+- **Crowd coders who must authenticate**, as a design item, if needed.
 
-## 6. Existing studies (pilot servers)
+## 5. Existing studies (pilot servers)
 
 - Links per coder already sent out keep working: they lead to the sign-in
-  and the coder's slot.
+  and the coder's place.
 - Expert coders without an email address: deploying says which ones need
   one; studies already running go on for sessions that exist.
 - Crowd sessions linked to an email: the link is kept, but nothing reads it.
 - `pick_name` studies: running sessions go on; new coders need an address.
-- One migration for the schema changes; released migrations are not edited.
+- Designs, job settings and sets are converted once (how: to decide).
 
-## 7. Order of work
+## 6. Order of work
 
 Each step can be released on its own.
 
 1. **Expert coders**: always signed in, one link, the coders page lists
-   assignments, the start screen confirms the account, `coder_set` by email
-   address. Fixes the colleague's problems.
-2. **Crowd**: no sign-in, the permanent continue link with devices and
-   rotation, the researcher's notice, the welcome-back line.
-3. **Who codes on the Coders page**: out of the design; the lock at the
-   first session.
-4. **Distribution**: units per coder on the job (all, own set, shared), the
-   agreement question on the loop, groups for a crowd, experiments that
-   select units for both kinds.
-5. Later (§5).
+   assignments, the start screen confirms the account. Fixes the
+   colleague's problems.
+2. **Crowd**: no sign-in, the continue link with devices and rotation, the
+   researcher's notice, the welcome-back line.
+3. **Distribution**: the coder's list on the Coders page (all, fixed set,
+   shared set), loops as filters, drawing per part, counting per condition,
+   sets with names, experiment options as `{value, weight}`.
+4. Later (§4).
 
-## 8. Open questions
+## 7. Open questions
 
-Decided: groups for a crowd live in `coder_set` (one column, its meaning
-by the kind of coder), and experiments that select units stay (§4.4).
+- Invitations: URL parameters, experiments assigned by the invitation,
+  testing links, a panel role (under discussion).
+- How existing designs and studies are converted.
 
-
-- §2.2: how long the continue link lives: the reopen window, or until the
-  study closes?
-- §3: one kind per study for good, or mixing later?
-- §4.3: is losing different sharing numbers per loop acceptable?
-
-## 9. Other topics
+## 8. Other topics
 
 (To be added.)
