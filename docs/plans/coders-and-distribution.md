@@ -228,9 +228,11 @@ under the start:
   variable name);
 - **fixed options only**, so links can be tested and nothing free-form
   becomes a variable. Each option's value in the link is a **random value
-  by default** (about 8 characters), generated when the option is made and
-  stored, so it doesn't change with a rename or a new order: a participant
-  can't guess another value (another condition). The researcher can
+  by default**: 4 lowercase letters and digits (without look-alikes such
+  as `0`/`o` and `1`/`l`; about a million values), drawn again on a clash
+  within the parameter. Generated when the option is made and stored, so
+  it doesn't change with a rename or a new order; a participant can't
+  guess another value (another condition). The researcher can
   overwrite it when a panel needs its own values (`x=gen`); that is their
   choice;
 - required or not; a missing or unknown value refuses the link (default),
