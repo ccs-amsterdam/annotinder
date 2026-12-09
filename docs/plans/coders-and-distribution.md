@@ -261,6 +261,12 @@ and experiments in the design, coder details on the Coders page) must be
 unique, and must not be one AnnoTinder uses itself. The editor checks the
 design's own; deploy checks all of them together.
 
+**Case**: parameter names and link values are stored as the researcher
+types them, and matched **without regard to case** (`MALE`, `male` and
+`Male` are one value; a link whose case was changed on the way still
+works). Uniqueness checks ignore case too (`x` and `X` clash). Generated
+names and values are lowercase.
+
 ### 4.4 Testing a link
 
 - **`#test`** after any invitation link shows only whether it works, or
