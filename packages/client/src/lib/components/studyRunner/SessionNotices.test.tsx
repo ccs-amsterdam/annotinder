@@ -7,6 +7,7 @@ const props = {
   errorCode: null,
   onRetry: () => {},
   onStartNewSession: () => {},
+  onCodeAnyway: () => {},
   baseUrl: "/api/d/1",
 };
 

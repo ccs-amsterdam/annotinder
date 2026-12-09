@@ -84,6 +84,17 @@ describe("the headers of a coder API request", () => {
     expect(requests.map((r) => r.headers["x-new-session"])).toEqual(["1", "1", undefined]);
   });
 
+  it("a researcher coding anyway until a request succeeded, so the session starts once", async () => {
+    let ok = false;
+    const requests = server(() => (ok ? Response.json({ version: 1 }) : new Response("down", { status: 503 })));
+    const coder = api({ researcherCodes: true });
+    await coder.getSession().catch(() => {});
+    ok = true;
+    await coder.getSession();
+    await coder.getSession();
+    expect(requests.map((r) => r.headers["x-researcher-codes"])).toEqual(["1", "1", undefined]);
+  });
+
   it("a loop's key and a unit's id are part of the path, encoded", async () => {
     const requests = server();
     await api().getLoopUnit("my loop/1", 42);
@@ -98,6 +109,12 @@ describe("a failed coder API request", () => {
     expect(err.message).toBe("The design changed");
     expect(err.status).toBe(409);
     expect(err.code).toBe("design_changed");
+  });
+
+  it("names the study a researcher's notice offers the preview of", async () => {
+    server(() => Response.json({ error: "A researcher", code: "researcher_link", studyId: 12 }, { status: 409 }));
+    const err = await failure(api().getSession());
+    expect(err).toMatchObject({ code: "researcher_link", studyId: 12 });
   });
 
   it("has no code when the server gives none, or one that is no text", async () => {

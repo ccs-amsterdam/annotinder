@@ -108,6 +108,16 @@ export interface ResolveCoderRequest {
    */
   login?: () => Promise<{ email: string } | null>;
   /**
+   * Whether the device's login is a researcher of the study (a role in it):
+   * only on a crowd's link (docs/coder-identity.md §5), and asked only when
+   * a session would start. A researcher is asked first (409
+   * `researcher_link`), unless `researcherCodes`; their session is marked
+   * (`coder_sessions.researcher`). Their login never names the session.
+   */
+  researcher?: () => Promise<boolean>;
+  /** The researcher chose to code anyway (`x-researcher-codes: 1`). */
+  researcherCodes?: boolean;
+  /**
    * The login decides the session ("Sign in with another account"): a
    * device whose session has another address moves to the login's session.
    */

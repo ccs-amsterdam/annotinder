@@ -28,6 +28,8 @@ import {
   useServer,
   forgetStoreCalls,
   CODER_LOGIN,
+  signIn,
+  expert,
 } from "./coderHarness.js";
 
 describe("quitting and deleting a coder's data", () => {
@@ -227,6 +229,74 @@ describe("a login in the browser, on a crowd's link", () => {
     const res = await send("mixed", "/session", {}, { "x-link-secret": "other-secret", "x-use-login": "1" });
     expect(((await res.json()) as SessionResponse).sessionId).toBe(mine.sessionId);
     expect(await emails()).toEqual([null]);
+  });
+});
+
+describe("a researcher of the study on its crowd link", () => {
+  /** A browser logged in as `email`, with a role in study 1 unless `role` is false. */
+  async function researcher(device: string, email = "researcher@example.org", role = true) {
+    await signIn(device, email);
+    if (role)
+      await query(db, "INSERT INTO roles (role, study_id, user_id) SELECT 'READ', 1, id FROM users WHERE email = $1", [
+        email,
+      ]);
+  }
+  const marked = async () =>
+    await query<{ researcher: boolean; email: string | null }>(
+      db,
+      "SELECT researcher, email FROM coder_sessions ORDER BY id",
+    );
+
+  it("is asked first (409 researcher_link, with the study for its preview); coding anyway marks the session", async () => {
+    await researcher("office");
+    const asked = await coder("office").call("/session");
+    expect(asked.status).toBe(409);
+    expect(await asked.json()).toMatchObject({ code: "researcher_link", studyId: 1 });
+    expect(await marked()).toEqual([]);
+
+    const anyway = await send("office", "/session", {}, { "x-link-secret": "demo-secret", "x-researcher-codes": "1" });
+    expect(anyway.status).toBe(200);
+    expect(((await anyway.json()) as SessionResponse).login).toBeNull();
+    // The session is a researcher's, without their address; the device isn't asked again
+    expect(await marked()).toEqual([{ researcher: true, email: null }]);
+    expect((await coder("office").call("/session")).status).toBe(200);
+    // The sessions list shows it (as the researcher: the study has a user role now)
+    const headers = { ...adminHeaders, "x-dev-role": "READ", "x-dev-email": "researcher@example.org" };
+    const listed = (await (await server.request("/api/study/1/sessions", { headers })).json()) as {
+      sessions: CoderProgress[];
+    };
+    expect(listed.sessions.map((s) => s.researcher)).toEqual([true]);
+  });
+
+  it("isn't asked of a login without a role in the study, or of coders", async () => {
+    await researcher("stranger", "someone@example.org", false);
+    expect((await coder("stranger").call("/session")).status).toBe(200);
+    expect((await coder("plain").call("/session")).status).toBe(200);
+    expect(await marked()).toEqual([
+      { researcher: false, email: null },
+      { researcher: false, email: null },
+    ]);
+    expect(((await listOf("sessions")) as CoderProgress[]).map((s) => s.researcher)).toEqual([false, false]);
+  });
+
+  it("isn't asked on a device that has a session already", async () => {
+    const c = coder("lab");
+    await c.session();
+    await researcher("lab-login");
+    devices.get("lab")!.cookies.set(SESSION_COOKIE, devices.get("lab-login")!.cookies.get(SESSION_COOKIE)!);
+    expect((await c.call("/session")).status).toBe(200);
+    expect(await marked()).toEqual([{ researcher: false, email: null }]);
+  });
+
+  it("isn't asked on the expert coders' link: there the researcher is a coder if their address is", async () => {
+    await createSet("anna", ["unit-1"], "coder_set");
+    await redeploy({}, [codersInvite()]);
+    const anna = await expert("anna");
+    await query(db, "INSERT INTO roles (role, study_id, user_id) SELECT 'ADMIN', 1, id FROM users WHERE email = $1", [
+      "anna@example.org",
+    ]);
+    expect((await anna.call("/session")).status).toBe(200);
+    expect(await marked()).toEqual([{ researcher: false, email: "anna@example.org" }]);
   });
 });
 

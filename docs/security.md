@@ -545,8 +545,10 @@ coders' answers; who can get them, and when they are removed:
   researcher chooses to include email addresses.
 - **Logging in** on a link starts the session with the login's email only
   where the study requires sign-in (expert coders, `coder-identity.md` §5).
-  A crowd's requests never read the login: a login that is just there in the
-  browser never ends up on a crowd's session, and never finds one.
+  A login that is just there in the browser never ends up on a crowd's
+  session, and never finds one; on a crowd's link the one thing asked of it,
+  when a session would start, is whether it is a researcher of the study
+  (who is asked first, and whose session is marked as theirs).
 - **Requests that show nothing of a study** (no link, device, continue link
   or login of it) get one 404, the same whether the study exists, is
   deployed or is suspended, and the study isn't loaded for them

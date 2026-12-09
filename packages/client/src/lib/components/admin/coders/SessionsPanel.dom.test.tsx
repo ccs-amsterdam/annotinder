@@ -22,6 +22,7 @@ const session = (id: number, coder: string, extra: Partial<CoderProgress> = {}) 
     id,
     coder,
     linkId: 1,
+    researcher: false,
     linkLabel: "link",
     started: new Date(),
     lastActive: null,
@@ -71,6 +72,17 @@ describe("the Sessions panel", () => {
     await screen.findByText("Anna");
     expect(listSessions).toHaveBeenLastCalledWith({ q: "ann", after: undefined, limit: 100 });
     await waitFor(() => expect(screen.queryByText("Cleo")).toBeNull());
+  });
+
+  it("marks a session a researcher coded on the crowd link", async () => {
+    renderPanel({
+      listSessions: async () => ({
+        sessions: [session(2, "bbbb3333", { researcher: true }), session(1, "aaaa2222")],
+      }),
+    });
+    const bob = (await screen.findByText("Bob")).closest("tr")!;
+    expect(bob.textContent).toContain("researcher");
+    expect(screen.getByText("Anna").closest("tr")!.textContent).not.toContain("researcher");
   });
 
   it("lists every deletion request, whatever page of sessions shows", async () => {

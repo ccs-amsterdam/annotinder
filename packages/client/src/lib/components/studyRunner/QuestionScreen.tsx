@@ -12,6 +12,8 @@ import type { NavDirection } from "./hooks";
 import { NewUnitsBanner } from "./NewUnitsBanner";
 import { PracticeCorrectFlash } from "./PracticeCorrectFlash";
 import { SignedInAsLine } from "./SignedInAsLine";
+import { welcomeBackShown } from "../../studyManager/welcomeBack";
+import { WelcomeBackLine } from "./WelcomeBackLine";
 import { UnitQuestionLayout } from "./UnitQuestionLayout";
 import type { CurrentQuestion } from "./useCurrentQuestion";
 import type { useUnitSlide } from "./useUnitSlide";
@@ -54,6 +56,7 @@ export function QuestionScreen({
   preview,
 }: QuestionScreenProps) {
   const slideClass = navDirection === "next" ? "animate-slide-in-right" : "animate-slide-in-left";
+  const welcome = welcomeBackShown(snapshot, preview);
   const answeredQuestion = (
     <AnsweredQuestion question={question} snapshot={snapshot} manager={manager} onAnswer={moves.answer} />
   );
@@ -76,6 +79,7 @@ export function QuestionScreen({
         {snapshot.signIn === "required" && snapshot.login && !preview && (
           <SignedInAsLine login={snapshot.login} units={unitsOf(snapshot)} />
         )}
+        {welcome && <WelcomeBackLine welcome={welcome} onDismiss={() => manager.dismissWelcomeBack()} />}
         {snapshot.newUnits && (
           <NewUnitsBanner message={snapshot.newUnits} onDismiss={() => manager.dismissNewUnits()} />
         )}

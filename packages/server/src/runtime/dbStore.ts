@@ -131,13 +131,15 @@ export class DbStore implements Store {
       if (!login || same) return { coder: toCoder(known.coder), deviceId: known.deviceId };
       request = { ...request, newSession: true };
     }
+    // A researcher of the study on its crowd link (read as the login: before the transaction)
+    const researcher = (await request.researcher?.()) ?? false;
     await request.beforeNewSession?.();
     const { row: coder, deviceId } = await this.db.transaction(async (tx) => {
       // One at a time per device: of two first requests at once, the second finds the session the first made
       await advisoryLock(tx, `device:${request.coderKey}`);
       const started = request.newSession ? null : await knownCoder(tx, this.studyId, request.coderKey);
       if (started) return { row: started.coder, deviceId: started.deviceId };
-      return findOrCreateCoder(tx, this.studyId, request, login);
+      return findOrCreateCoder(tx, this.studyId, request, { login, researcher });
     });
     return { coder: toCoder(coder), deviceId };
   }

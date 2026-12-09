@@ -16,7 +16,12 @@ export function errorCodeOf(err: unknown): string | null {
   return typeof code === "string" ? code : null;
 }
 
-/** An error as the snapshot shows it: its message and code. */
-export function errorFields(err: unknown): { error: string; errorCode: string | null } {
-  return { error: err instanceof Error ? err.message : String(err), errorCode: errorCodeOf(err) };
+/** An error as the snapshot shows it: its message and code, and the study it names (`researcher_link`). */
+export function errorFields(err: unknown): { error: string; errorCode: string | null; errorStudyId: number | null } {
+  const studyId = (err as { studyId?: unknown } | null)?.studyId;
+  return {
+    error: err instanceof Error ? err.message : String(err),
+    errorCode: errorCodeOf(err),
+    errorStudyId: typeof studyId === "number" ? studyId : null,
+  };
 }

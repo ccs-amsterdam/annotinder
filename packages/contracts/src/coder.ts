@@ -17,6 +17,8 @@ export const CoderProgressSchema = z.object({
   coder: z.string(),
   /** The link the coder came in through. */
   linkId: IdSchema,
+  /** A researcher of the study coded on its crowd link anyway (docs/coder-identity.md §5): to leave out of the results. */
+  researcher: z.boolean(),
   linkLabel: z.string(),
   /** When the coder was created (first opened the link). */
   started: z.coerce.date(),

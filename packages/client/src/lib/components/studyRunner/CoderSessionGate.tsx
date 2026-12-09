@@ -10,6 +10,8 @@ interface GateSession {
   /** Bumped to start over with a fresh coding screen (a new session). */
   generation: number;
   newSession: boolean;
+  /** A researcher of the study chose to code anyway (docs/coder-identity.md §5). */
+  researcherCodes: boolean;
   error: string | null;
 }
 
@@ -26,6 +28,7 @@ export function CoderSessionGate(props: StudyRunnerProps) {
     ready: !continueToken,
     generation: 0,
     newSession,
+    researcherCodes: false,
     error: null,
   }));
 
@@ -51,6 +54,8 @@ export function CoderSessionGate(props: StudyRunnerProps) {
 
   // The server moves this device to a new session on the first request.
   const startNewSession = () => setSession((s) => ({ ...s, generation: s.generation + 1, newSession: true }));
+  // The first request starts the session, marked as a researcher's.
+  const codeAnyway = () => setSession((s) => ({ ...s, generation: s.generation + 1, researcherCodes: true }));
 
   return (
     <CodingScreen
@@ -58,6 +63,8 @@ export function CoderSessionGate(props: StudyRunnerProps) {
       {...props}
       newSession={session.newSession}
       onStartNewSession={startNewSession}
+      researcherCodes={session.researcherCodes}
+      onCodeAnyway={codeAnyway}
     />
   );
 }

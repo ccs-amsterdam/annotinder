@@ -41,8 +41,10 @@ annotations.csv  A row per unit and coder: the unit's id (unit_id), the unit
                      : ""
                  }
 sessions.csv     A row per coder session (session_id): the coder (their coder
-                 id), email (where signing in was required), link, started, last
-                 active, how their session ended (complete, screenout or
+                 id), email (where signing in was required), link,
+                 researcher (true: a researcher of the study coded it on
+                 the crowd link anyway; leave it out of the results if it
+                 doesn't belong there), started, last active, how their session ended (complete, screenout or
                  quit), when they asked for their answers to be deleted
                  (deletion_requested; not done yet), their session values
                  (session.<name>: URL parameters and source),

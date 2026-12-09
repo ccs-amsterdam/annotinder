@@ -74,6 +74,12 @@ export async function addDevice(
 
 type Started = { row: CoderRow; deviceId: number };
 
+/** Who opened the link: an expert coder's login, and whether they are a researcher of the study (a crowd's link). */
+export interface Opener {
+  login: { email: string } | null;
+  researcher: boolean;
+}
+
 /**
  * A new device's session: an expert coder's, found by their login (one
  * session each, also when a new one is asked for), or one created from the link.
@@ -82,7 +88,7 @@ export async function findOrCreateCoder(
   db: Db,
   studyId: number,
   request: ResolveCoderRequest,
-  login: { email: string } | null,
+  { login, researcher }: Opener,
 ): Promise<Started> {
   const { coderKey, device } = request;
   // A login is an expert coder's: the coder with its address (which the login confirms)
@@ -98,15 +104,26 @@ export async function findOrCreateCoder(
   const session = { ...values.session, coder };
   const coderHasSession = await coderHasSessions(db, studyId, request, coder);
   if (request.paused) throw new HttpError(409, "This study is paused", "study_paused");
+  if (researcher && !request.researcherCodes) throw researcherLink(studyId);
   await checkNewCoder(db, studyId);
   // A new session of a known coder is the same person: it doesn't use up the link.
   if (!coderHasSession) await countLinkUse(db, link.id, request);
   const [created] = await db
     .insert(coderSessions)
-    .values({ studyId, email: signedIn?.email.toLowerCase() ?? null, coder, linkId: link.id, session })
+    .values({ studyId, email: signedIn?.email.toLowerCase() ?? null, coder, linkId: link.id, session, researcher })
     .returning();
   // A new session on a device that had one (`newSession`): the device moves to the new one.
   return { row: created!, deviceId: await addDevice(db, studyId, created!.id, coderKey, device) };
+}
+
+/**
+ * A researcher of the study on its crowd link is asked first (409
+ * `researcher_link`, docs/coder-identity.md §5): the client offers the
+ * study's preview (by `studyId`), or coding anyway.
+ */
+function researcherLink(studyId: number): HttpError {
+  const message = "You're a researcher in this study: answers here count as a real coder";
+  return new HttpError(409, message, "researcher_link", undefined, { studyId });
 }
 
 /**

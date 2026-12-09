@@ -17,6 +17,18 @@ function endedText(ended: CoderProgress["ended"]): string {
   return ended ? labelOf(ENDED_TEXT, ended.outcome) : "–";
 }
 
+/** A session a researcher of the study coded on its crowd link anyway: to leave out of the results. */
+function ResearcherBadge() {
+  return (
+    <span
+      className="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground"
+      title="A researcher of this study coded this session on the crowd link. Leave it out of the results if needed."
+    >
+      researcher
+    </span>
+  );
+}
+
 /**
  * The coder sessions: when each started and was last active, its
  * answers, how it ended, the units finished per loop of the live design
@@ -108,6 +120,7 @@ function CoderSessionRow({
     <tr className="border-b last:border-0">
       <td className="p-2">
         <CoderName id={coder.coder} label={coderName(coder, names)} />
+        {coder.researcher && <ResearcherBadge />}
       </td>
       <td className="p-2 whitespace-nowrap text-muted-foreground">{formatWhen(coder.started)}</td>
       <td className="p-2 whitespace-nowrap">{formatWhen(coder.lastActive)}</td>

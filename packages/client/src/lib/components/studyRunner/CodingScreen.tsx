@@ -61,9 +61,11 @@ export function CodingScreen(props: CodingScreenProps) {
         <SessionErrorScreen
           error={snapshot.error}
           errorCode={snapshot.errorCode}
+          errorStudyId={snapshot.errorStudyId}
           onRetry={() => void manager.retry()}
           onBackToUnit={snapshot.refusedUnit ? () => void manager.backToRefusedUnit() : undefined}
           onStartNewSession={props.onStartNewSession}
+          onCodeAnyway={props.onCodeAnyway}
           baseUrl={props.baseUrl}
           linkSecret={props.linkSecret}
         />
@@ -102,12 +104,20 @@ export function CodingScreen(props: CodingScreenProps) {
 
 /** The session's API: the same one until what starts the session changes. */
 function useCoderApi(props: CodingScreenProps): HttpCoderApi {
-  const { baseUrl, linkSecret, urlParams, newSession, useLogin } = props;
+  const { baseUrl, linkSecret, urlParams, newSession, useLogin, researcherCodes } = props;
   // By content: a new object with the same params must not restart the session.
   const urlParamsKey = JSON.stringify(urlParams ?? {});
   return useMemo(
-    () => new HttpCoderApi({ baseUrl, linkSecret, urlParams: JSON.parse(urlParamsKey), newSession, useLogin }),
-    [baseUrl, linkSecret, urlParamsKey, newSession, useLogin],
+    () =>
+      new HttpCoderApi({
+        baseUrl,
+        linkSecret,
+        urlParams: JSON.parse(urlParamsKey),
+        newSession,
+        useLogin,
+        researcherCodes,
+      }),
+    [baseUrl, linkSecret, urlParamsKey, newSession, useLogin, researcherCodes],
   );
 }
 

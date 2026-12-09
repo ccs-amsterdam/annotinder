@@ -24,6 +24,8 @@ export class CoderApiError extends Error {
     message: string,
     readonly status: number,
     readonly code?: string,
+    /** With `researcher_link`: the study, for its preview. */
+    readonly studyId?: number,
   ) {
     super(message);
   }
@@ -32,10 +34,11 @@ export class CoderApiError extends Error {
 async function toError(res: Response, path: string): Promise<CoderApiError> {
   const text = await res.text();
   try {
-    const body = JSON.parse(text) as { error?: unknown; code?: unknown };
+    const body = JSON.parse(text) as { error?: unknown; code?: unknown; studyId?: unknown };
     const message = typeof body.error === "string" ? body.error : text;
     const code = typeof body.code === "string" ? body.code : undefined;
-    return new CoderApiError(message, res.status, code);
+    const studyId = typeof body.studyId === "number" ? body.studyId : undefined;
+    return new CoderApiError(message, res.status, code, studyId);
   } catch {
     return new CoderApiError(`Request to ${path} failed (${res.status}): ${text}`, res.status);
   }
@@ -111,9 +114,15 @@ export interface HttpCoderApiConfig {
   /**
    * An expert coder signed in with another account (sent as `x-use-login`
    * until a request succeeded): the device follows the login to its
-   * session. A crowd's session never reads the login.
+   * session. A login never names a crowd's session.
    */
   useLogin?: boolean;
+  /**
+   * A researcher of the study codes on its crowd link anyway (sent as
+   * `x-researcher-codes` until a request succeeded): the session starts,
+   * marked as a researcher's.
+   */
+  researcherCodes?: boolean;
 }
 
 /** Required on every coder API request: cross-site forms can't send it (CSRF). */
@@ -131,12 +140,15 @@ export class HttpCoderApi implements CoderApi, ContinueApi {
   private newSession: boolean;
   /** Still to be sent, as `newSession`: the login matters for the request that finds the session. */
   private useLogin: boolean;
+  /** Still to be sent, as `newSession`: it starts the session. */
+  private researcherCodes: boolean;
   /** The deployment version of the loaded session, sent with every request (`design_changed` after a deploy). */
   private version: number | null = null;
 
   constructor(private config: HttpCoderApiConfig) {
     this.newSession = config.newSession ?? false;
     this.useLogin = config.useLogin ?? false;
+    this.researcherCodes = config.researcherCodes ?? false;
   }
 
   private headers(): Record<string, string> {
@@ -147,6 +159,7 @@ export class HttpCoderApi implements CoderApi, ContinueApi {
     };
     if (this.newSession) headers["x-new-session"] = "1";
     if (this.useLogin) headers["x-use-login"] = "1";
+    if (this.researcherCodes) headers["x-researcher-codes"] = "1";
     if (this.version !== null) headers["x-annotinder-version"] = String(this.version);
     const query = new URLSearchParams(this.config.urlParams ?? {}).toString();
     if (query) headers["x-url-params"] = query.slice(0, 2000);
@@ -174,6 +187,7 @@ export class HttpCoderApi implements CoderApi, ContinueApi {
     if (!res.ok) throw await toError(res, path);
     this.newSession = false;
     this.useLogin = false;
+    this.researcherCodes = false;
     if (res.status === 204) return undefined as T;
     return res.json() as Promise<T>;
   }

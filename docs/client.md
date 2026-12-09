@@ -68,15 +68,16 @@ coder's settings, the keyboard) around `CoderSessionGate`. Its parts are in
 
 | File | What |
 | --- | --- |
-| `CoderSessionGate.tsx` | Before coding: redeems a continue link, starts a new session on request |
+| `CoderSessionGate.tsx` | Before coding: redeems a continue link, starts a new session on request, or a researcher's session (Code anyway) |
 | `CodingScreen.tsx` | One session: hooks, then a switch on the snapshot's phase: loading, error, finished, or the question |
-| `QuestionScreen.tsx` | The top bar, the connection notice, the new-units banner, and the question: `UnitQuestionLayout` in a unit loop, `CoderQuestionCard` outside one |
+| `QuestionScreen.tsx` | The top bar, the connection notice, the lines under it, the new-units banner, and the question: `UnitQuestionLayout` in a unit loop, `CoderQuestionCard` outside one |
 | `UnitQuestionLayout.tsx` | The unit scrolling above, the question docked below. `UnitAnnotations` (spans and relations) is mounted once per unit, so the unit stays as it is (its frames, how far it is scrolled) from question to question |
 | `AnsweredQuestion.tsx`, `QuestionPanel.tsx`, `SwipeArea.tsx` | The question with the coder's earlier answer, practice feedback or a frozen answer's Continue, and the swipe |
 | `CodingTopBar.tsx`, `KeyboardMenu.tsx`, `CoderSettingsMenu.tsx`, `ContinueMenu.tsx` (`ContinueLinkPanel.tsx`, `DeviceList.tsx`) | The top bar and its menus. "Continue on another device": the continue link (QR code, Copy, Email it to yourself, New continue link) and the session's devices with Remove; not where sign-in is required (expert coders sign in on the other device) nor in previews |
 | `SignedInAsLine.tsx` | The line an expert coder sees (`signIn: "required"`; `coder-identity.md` §5): "Signed in as X (N units)" with **Sign in with another account**, for a shared computer |
+| `WelcomeBackLine.tsx` | The line a crowd's coder sees on coming back to a session with finished units (not in previews): "Welcome back: you continue where you left off (12 of 40 done)", or "(12 done)" when the total isn't known (a shared queue). From the session's `progress` on the page's first load (`studyManager/welcomeBack.ts`; a reload after a deploy is the same visit), until dismissed |
 | `ConnectionNotices.tsx`, `NewUnitsBanner.tsx`, `PracticeCorrectFlash.tsx` | What shows over or under the top bar |
-| `SessionNotices.tsx`, `SessionNotice.tsx`, `CoderElsewhere.tsx` | What shows instead of a question: a notice per server error code, else the message with Retry. "You already started on another device" (409 `coder_has_session`, a crowd's participant id) offers starting a new session |
+| `SessionNotices.tsx`, `SessionNotice.tsx`, `CoderElsewhere.tsx`, `ResearcherLink.tsx` | What shows instead of a question: a notice per server error code, else the message with Retry. "You already started on another device" (409 `coder_has_session`, a crowd's participant id) offers starting a new session. "You're a researcher in this study" (409 `researcher_link`, `coder-identity.md` §5) offers **Preview instead** (the study's Preview page) and **Code anyway** (`x-researcher-codes`, once) |
 | `hooks.ts`, `useCurrentQuestion.ts`, `useUnitSlide.ts`, `practiceFeedback.ts` | The screen's hooks (display, leave warning, document title, slide direction) |
 
 `useStudyManager` starts the manager when the screen mounts and calls

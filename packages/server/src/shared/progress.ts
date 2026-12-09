@@ -247,6 +247,7 @@ export async function listCoderProgress(db: Db, studyId: number, page?: Sessions
     coder: c.coder,
     linkId: c.linkId,
     linkLabel,
+    researcher: c.researcher,
     started: c.created,
     lastActive: activity.get(c.id)?.lastActive ?? null,
     answers: activity.get(c.id)?.answers ?? 0,

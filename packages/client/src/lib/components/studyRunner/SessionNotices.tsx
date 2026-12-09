@@ -3,6 +3,7 @@ import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { coderLoginUrl, logInWithAnotherAccount } from "../../session/coderSession";
 import { CoderElsewhere } from "./CoderElsewhere";
+import { ResearcherLink } from "./ResearcherLink";
 import { useLoginAvailable } from "./hooks";
 import { SessionNotice } from "./SessionNotice";
 
@@ -12,10 +13,14 @@ import { SessionNotice } from "./SessionNotice";
 interface SessionErrorProps {
   error: string | null;
   errorCode: string | null;
+  /** With `researcher_link`: the study, for its preview. */
+  errorStudyId?: number | null;
   onRetry: () => void;
   /** The server refused a finished unit's answers: back to that unit, to answer again. Not offered without. */
   onBackToUnit?: () => void;
   onStartNewSession: () => void;
+  /** A researcher of the study codes on its crowd link anyway. */
+  onCodeAnyway: () => void;
   baseUrl: string;
   linkSecret?: string;
 }
@@ -23,6 +28,9 @@ interface SessionErrorProps {
 /** The notice for each error code that has its own. */
 const ERROR_NOTICES: Record<string, ComponentType<SessionErrorProps>> = {
   coder_has_session: ({ onStartNewSession }) => <CoderElsewhere onStartNewSession={onStartNewSession} />,
+  researcher_link: ({ errorStudyId, onCodeAnyway }) => (
+    <ResearcherLink studyId={errorStudyId ?? null} onCodeAnyway={onCodeAnyway} />
+  ),
   study_paused: StudyPausedNotice,
   auth_required: LoginNotice,
   email_not_allowed: EmailNotAllowedNotice,

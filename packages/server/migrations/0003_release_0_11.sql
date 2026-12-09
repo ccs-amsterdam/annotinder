@@ -18,4 +18,5 @@ ALTER TABLE "coder_sessions" ADD COLUMN "continue_key" text;--> statement-breakp
 ALTER TABLE "session_devices" ADD COLUMN "same_device_as" bigint;--> statement-breakpoint
 ALTER TABLE "session_devices" ADD CONSTRAINT "session_devices_same_device_as_fkey" FOREIGN KEY ("same_device_as") REFERENCES "public"."session_devices"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "session_devices_same_device_as" ON "session_devices" USING btree ("same_device_as") WHERE "session_devices"."same_device_as" IS NOT NULL;--> statement-breakpoint
-ALTER TABLE "coder_sessions" ADD CONSTRAINT "coder_sessions_continue_key_key" UNIQUE("continue_key");
+ALTER TABLE "coder_sessions" ADD CONSTRAINT "coder_sessions_continue_key_key" UNIQUE("continue_key");--> statement-breakpoint
+ALTER TABLE "coder_sessions" ADD COLUMN "researcher" boolean DEFAULT false NOT NULL;

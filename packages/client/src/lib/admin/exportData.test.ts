@@ -42,6 +42,7 @@ const coder = (id: number, extra: Partial<CoderProgress> = {}): CoderProgress =>
   coder: `c${id}`,
   display: [],
   linkId: 1,
+  researcher: false,
   linkLabel: "Open link",
   started: at,
   lastActive: at,
@@ -188,6 +189,7 @@ describe("data download", () => {
       "session_id",
       "coder",
       "link",
+      "researcher",
       "started",
       "last_active",
       "ended",
@@ -201,6 +203,7 @@ describe("data download", () => {
       "1",
       "p1",
       "Open link",
+      "false",
       at.toISOString(),
       at.toISOString(),
       "complete",
@@ -210,6 +213,11 @@ describe("data download", () => {
       "1",
       "42",
     ]);
+  });
+
+  it("marks the sessions a researcher coded on the crowd link anyway", () => {
+    const table = codersTable([coder(1), coder(2, { researcher: true })], []);
+    expect(table.rows.map((row) => row[table.headers.indexOf("researcher")])).toEqual(["false", "true"]);
   });
 
   it("has the address a coder signed in with only when the researcher includes email addresses", () => {

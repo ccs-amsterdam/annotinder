@@ -20,4 +20,7 @@ export interface StudyRunnerProps {
 export interface CodingScreenProps extends StudyRunnerProps {
   newSession: boolean;
   onStartNewSession: () => void;
+  /** A researcher of the study chose to code on its crowd link (`x-researcher-codes`). */
+  researcherCodes: boolean;
+  onCodeAnyway: () => void;
 }

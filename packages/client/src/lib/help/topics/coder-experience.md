@@ -12,6 +12,14 @@ computer. To see it yourself,
 use **Preview** (see
 [Preview, save and deploy](previewing-and-publishing.md#previewing)).
 
+Opening your own study's crowd link while logged in as one of its
+researchers first says _"You're a researcher in this study. Answers here
+count as a real coder."_, with **Preview instead** and **Code anyway**. A
+session coded anyway is marked as a researcher's: _researcher_ in
+**Coders › Sessions** and a `researcher` column in the download's
+`sessions.csv`, so you can leave it out of the results (nothing is left
+out by itself).
+
 ## The coding screen
 
 **A question in a unit loop** splits the screen:
@@ -78,7 +86,10 @@ Saving runs in the background, and without a connection answers wait in
 the page until it is back.
 
 Coders can close the page any time. Opening the link again **in the same
-browser** continues where they left off. A unit left halfway is asked
+browser** continues where they left off. A crowd's coder who comes back to
+units they already finished reads _"Welcome back: you continue where you
+left off (12 of 40 done)"_ at the top (or _"(12 done)"_ in a shared queue,
+where the total depends on the other coders). A unit left halfway is asked
 again from the start. (In a [shared queue](shared-queues.md), loaded units
 are held for a coder for 15 minutes.)
 
@@ -109,7 +120,8 @@ session** (see [Coder ids](links.md#coder-ids)).
 - Expert coders open the link on the other device and sign in. Or they
   open **Code** (`/code`) and log in: the study is listed there as "on
   another device", and **Continue** opens it with their account. A crowd
-  never signs in: being logged in has no effect on a crowd's study.
+  never signs in: being logged in has no effect on a crowd's study (except
+  for its own researchers, who are asked first, above).
 - A login ends after 30 minutes without use, and 24 hours after logging in.
   Coding doesn't need it: the device continues its session.
 

@@ -1,6 +1,9 @@
 import type { Context } from "hono";
 import { getCookie } from "hono/cookie";
-import { own, type SignIn } from "@annotinder/contracts";
+import { own, type Role, type SignIn } from "@annotinder/contracts";
+import { sql } from "drizzle-orm";
+import { row } from "../db/index.js";
+import { studyRole } from "../db/sql.js";
 import type { Server } from "../context.js";
 import { SESSION_COOKIE } from "../researcher/login.js";
 import { recordedAddress } from "../shared/clientAddress.js";
@@ -87,6 +90,22 @@ export function withVerifiedEmail(server: Server, user: SessionUser | null): Ses
   return user && (user.emailVerified || server.insecure.disableEmailVerification) ? user : null;
 }
 
+/**
+ * Whether the request's login (if it has a login cookie) has a role in the
+ * study (docs/coder-identity.md §5): a researcher opening its crowd link.
+ * Only this is read: the login never names a crowd's session.
+ */
+function researcherReader(server: Server, c: Context, studyId: number): (() => Promise<boolean>) | undefined {
+  const read = loginReader(server, c);
+  if (!read) return undefined;
+  return async () => {
+    const user = await read();
+    if (!user) return false;
+    const found = await row<{ role: Role | null }>(server.db, sql`SELECT ${studyRole(studyId, user.id)} AS role`);
+    return Boolean(found?.role);
+  };
+}
+
 /** Coder paths that don't depend on the design (`versionGuard`). */
 const WITHOUT_DESIGN = /\/(session|continue|continue\/new|devices|devices\/\d+)$/;
 
@@ -106,9 +125,11 @@ export function versionGuard(c: Context, runtime: DeploymentRuntime): void {
 /**
  * The coder a request is from: the device's session in this deployment
  * (docs/coder-identity.md §4), started from its link on the first request.
- * The login counts only where coders sign in (expert coders, §5): a crowd's
- * requests never read it. `signIn`: how signing in stands in this session
- * (`GET /session`). `newSession`: this request started the session.
+ * The login counts only where coders sign in (expert coders, §5): on a
+ * crowd's link it never names the session, and is read only to ask a
+ * researcher of the study first (`researcherReader`). `signIn`: how
+ * signing in stands in this session (`GET /session`). `newSession`: this
+ * request started the session.
  */
 export async function resolveRequestCoder(
   server: Server,
@@ -134,6 +155,9 @@ export async function resolveRequestCoder(
     device: deviceDetails(c.req.header("user-agent")),
     // Read only when it matters: on a device without a session here, or to follow the login
     login: signIn ? loginOf(server, c) : undefined,
+    // A crowd's link: whether the login is a researcher of the study, read only when a session would start
+    researcher: signIn || isPreviewId(deploymentId) ? undefined : researcherReader(server, c, runtime.studyId),
+    researcherCodes: c.req.header("x-researcher-codes") === "1",
     beforeNewSession: () => {
       newSession = true;
       return countNewSession(server, c);

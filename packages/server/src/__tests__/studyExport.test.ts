@@ -478,6 +478,27 @@ describe("study exports", { timeout: 60_000 }, () => {
     expect([own!.key_hash, second!.key_hash]).not.toContain("one");
   });
 
+  it("keeps which sessions a researcher coded", async () => {
+    const study = await exampleStudy();
+    const [session] = await query<{ id: number }>(db, "SELECT min(id) AS id FROM coder_sessions WHERE study_id = $1", [
+      study,
+    ]);
+    await query(db, "UPDATE coder_sessions SET researcher = true WHERE id = $1", [session!.id]);
+    const res = await imported(await exported(study));
+    expect(res.status, await res.clone().text()).toBe(201);
+    const copy = StudyResponseSchema.parse(await res.json());
+    const marked = async (id: number) =>
+      (
+        await query<{ researcher: boolean }>(
+          db,
+          "SELECT researcher FROM coder_sessions WHERE study_id = $1 ORDER BY id",
+          [id],
+        )
+      ).map((s) => s.researcher);
+    expect(await marked(copy.id)).toEqual(await marked(study));
+    expect(await marked(copy.id)).toContain(true);
+  });
+
   it("keeps the coders as they are; the addresses coders signed in with only where the design requires sign-in", async () => {
     const study = await exampleStudy();
     await query(db, "UPDATE coder_sessions SET email = 'coder' || id || '@uni.nl' WHERE study_id = $1", [study]);

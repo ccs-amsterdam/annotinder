@@ -28,6 +28,7 @@ export const CODER_COLUMNS = [
   "coder",
   "email",
   "link",
+  "researcher",
   "started",
   "last_active",
   "ended",

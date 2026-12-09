@@ -167,6 +167,13 @@ export const CoderErrorCodeSchema = z.enum([
   "coder_has_session",
   /** The coder id has as many sessions in the study as one coder can have (5): no new one, also with `x-new-session` (403). */
   "coder_session_limit",
+  /**
+   * The request's login is a researcher of the study, on its crowd link,
+   * before a session starts (409, with the study's `studyId`, for its
+   * preview): retry with `x-researcher-codes: 1` to code anyway, in a
+   * session marked as a researcher's.
+   */
+  "researcher_link",
   /** The study requires sign-in (expert coders who sign in). */
   "auth_required",
   /**

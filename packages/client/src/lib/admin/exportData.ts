@@ -227,6 +227,7 @@ export function codersTable(
       c.coder ?? "",
       ...(withEmail ? [c.email ?? ""] : []),
       c.linkLabel ?? "",
+      String(c.researcher),
       time(c.started),
       time(c.lastActive),
       c.ended?.outcome ?? "",

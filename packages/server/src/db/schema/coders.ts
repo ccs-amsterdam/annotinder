@@ -108,6 +108,8 @@ export const coderSessions = pgTable(
     /** How many units the coder had in the loops they reached, when they last loaded the session (for "new units" notices). */
     knownUnits: integer(),
     continueKey: text().unique("coder_sessions_continue_key_key"),
+    /** A researcher of the study coded on its crowd link anyway (docs/coder-identity.md §5): marked, never left out by itself. */
+    researcher: boolean().notNull().default(false),
   },
   (t) => [
     index("coder_sessions_email").on(t.studyId, sql`lower(${t.email})`),

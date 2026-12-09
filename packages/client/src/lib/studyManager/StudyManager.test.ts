@@ -565,6 +565,12 @@ describe("resuming a session", () => {
     expect(itemName(manager.getSnapshot().currentItem!)).toBe("q2");
   });
 
+  it("welcomes the coder back with the units they finished, of how many", async () => {
+    const manager = new StudyManager(resumedServer({}).server);
+    await manager.start();
+    expect(manager.getSnapshot().welcomeBack).toEqual({ done: 2, total: 5 });
+  });
+
   it("asks again when a stored answer no longer fits the design", async () => {
     const items = [select("group", ["a", "b"]) as unknown as TopLevelItem, unitLoop("main", [select("q1", ["a"])])];
     const { server } = resumedServer({ items, variables: { group: code("removed_code") } });
@@ -736,6 +742,34 @@ describe("a new design version while coding", () => {
     await manager.goBack(); // to unit 10, loaded from the server: refused
     expect(getSession).toHaveBeenCalledTimes(2);
     expect(manager.getSnapshot().phase).not.toBe("error");
+  });
+
+  it("doesn't welcome the coder back again: the reload is the same visit", async () => {
+    let refuse = false;
+    const server = makeFlakyServer({
+      getSession: vi.fn(
+        async () =>
+          ({
+            ...session([unitLoop("loop", [unitVar("q1")])]),
+            progress: [{ loop: "loop_1", doneUnitIds: [10], totalUnits: 2 }],
+          }) as SessionResponse,
+      ),
+      getNextUnit: vi.fn(async () => unit(11)),
+      getLoopUnit: vi.fn(async (_loop: string, id: number) => {
+        if (refuse) {
+          refuse = false;
+          throw Object.assign(new Error("A new version of the codebook was published"), { code: "design_changed" });
+        }
+        return unit(id);
+      }),
+    });
+    const manager = new StudyManager(server);
+    await manager.start();
+    expect(manager.getSnapshot().welcomeBack).toEqual({ done: 1, total: 2 });
+    manager.dismissWelcomeBack();
+    refuse = true;
+    await manager.goBack();
+    expect(manager.getSnapshot().welcomeBack).toBeNull();
   });
 
   it("loads the new design version and continues the same unit, keeping the answers given so far", async () => {

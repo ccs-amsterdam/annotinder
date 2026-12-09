@@ -119,6 +119,7 @@ has two):
 | Column                                                   | Meaning                                                                                                                      |
 | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `session_id`, `coder`, `email`, `link`                   | who (`email` only with required [sign-in](links.md#login), and if you chose to include email addresses)                      |
+| `researcher`                                             | `true`: a researcher of the study coded it on the crowd link anyway ([What coders see](coder-experience.md)); leave it out if it doesn't belong in the results |
 | `started`, `last_active`                                 | start and last answer                                                                                                        |
 | `ended`, `ended_at`                                      | `complete`, `screenout` ([end items](end-items.md)) or `quit`                                                                |
 | `deletion_requested`                                     | when they asked for deletion (see [Deleting a coder's data](coders-and-progress.md#deleting-a-coders-data))                  |

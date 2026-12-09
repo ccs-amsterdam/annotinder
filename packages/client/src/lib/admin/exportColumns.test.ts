@@ -43,6 +43,7 @@ const coder = (variables: Record<string, VariableValue> = {}): CoderProgress => 
   coder: "k7m2q9xt",
   display: [],
   linkId: 1,
+  researcher: false,
   linkLabel: "Open link",
   started: at,
   lastActive: at,

@@ -161,7 +161,7 @@ address or participant id where you may see them.
 
 | Column            | Shows                                        |
 | ----------------- | -------------------------------------------- |
-| **Coder**         | the coder id, and their name (or pseudonym)  |
+| **Coder**         | the coder id, and their name (or pseudonym); _researcher_ for a session a researcher of the study coded on the crowd link anyway ([What coders see](coder-experience.md)), to leave out of the results |
 | **Link**          | the link's label                             |
 | **Started**       | first opened the link                        |
 | **Last active**   | last answer                                  |

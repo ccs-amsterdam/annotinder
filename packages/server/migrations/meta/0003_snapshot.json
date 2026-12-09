@@ -3257,6 +3257,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "researcher": {
+          "name": "researcher",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {

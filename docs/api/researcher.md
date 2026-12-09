@@ -1047,7 +1047,9 @@ by the address the session signed in with where the study shows it.
 `requested=true`: only sessions with a deletion request; `signedIn=true`:
 only sessions signed in with an email address the caller is shown. The
 progress below is counted for the sessions of the page. Per coder session
-(`id`) the link, the coder's id (`coder`), started, last active, live answers, `finished`: per
+(`id`) the link, the coder's id (`coder`), `researcher`: a researcher of the
+study coded it on the crowd link anyway (`coder-identity.md` §5; marked
+only, to leave out of the results), started, last active, live answers, `finished`: per
 loop of the live design version (in design order) `{ loop, title, units }` (the loop's id, its label or else its id, the units finished), `testUnits`: the deployed test units
 (`test_set`: `overlap`, `gold`, `practice`) they finished, of how many (for
 the kinds the study has), `variables`: their coder-level values

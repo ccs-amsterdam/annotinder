@@ -2,7 +2,19 @@ import { describe, expect, it } from "vitest";
 import type { CoderUnitResponse, SessionResponse } from "@annotinder/contracts";
 import { query } from "./testDb.js";
 import { DEMO_PUBLIC_ID } from "../db/publicId.js";
-import { adminHeaders, db, server, coder, sentiment, dbAnnotations, sentimentQuestion } from "./coderHarness.js";
+import { ensureUser } from "../shared/accounts.js";
+import { createSession } from "../shared/sessions.js";
+import { SESSION_COOKIE } from "../researcher/login.js";
+import {
+  adminHeaders,
+  db,
+  server,
+  coder,
+  sentiment,
+  dbAnnotations,
+  sentimentQuestion,
+  CODER_LOGIN,
+} from "./coderHarness.js";
 
 describe("researcher preview", () => {
   const draft = async (note: string) => {
@@ -95,6 +107,18 @@ describe("researcher preview", () => {
     expect(((await (await call("/session")).json()) as SessionResponse).progress[0].doneUnitIds).toEqual([unit.id]);
     expect(await dbAnnotations()).toEqual([]);
     expect(await coders()).toBe(before);
+  });
+
+  it("doesn't ask a researcher whether they want the preview: they are in it", async () => {
+    await draft("draft");
+    const { deploymentId, token } = await openPreview();
+    const user = await ensureUser(db, "researcher@example.org");
+    await query(db, "INSERT INTO roles (role, study_id, user_id) VALUES ('ADMIN', 1, $1)", [user.id]);
+    const login = `${SESSION_COOKIE}=${await createSession(db, user.id, CODER_LOGIN)}`;
+    const res = await server.request(`/api/d/${deploymentId}/session`, {
+      headers: { "x-annotinder": "1", "x-link-secret": token, cookie: login },
+    });
+    expect(res.status).toBe(200);
   });
 
   it("refuses forged, expired and other studies' tokens", async () => {

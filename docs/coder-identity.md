@@ -31,6 +31,7 @@ sessions (§9) and response times (§10). Complements `architecture.md`.
 | **Participant id** | A crowd's id from the link's URL parameter (`participantParam`, e.g. `PROLIFIC_PID`): how a returning coder is found and how the panel pays. Personal data; never changes. A label, never a credential | `coders.participant_id` |
 | **Session's email** | The verified address an expert coder's session started with (§5); a crowd's session has none | `coder_sessions.email` |
 | **Continue link** | A crowd's link that adds another device to the session: one per session, usable more than once, no expiry of its own; a new one replaces it | `coder_sessions.continue_key` |
+| **Researcher's session** | A crowd's session a researcher of the study coded anyway (§5): marked, to leave out of the results | `coder_sessions.researcher` |
 
 The system never merges sessions. Researchers who want to merge sessions of
 one person group them by coder id in analysis.
@@ -183,7 +184,8 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
 ### Results and downloads
 
 - **Every file names coders by `coder`** (the id); `coders.csv` has their
-  `pseudonym` and `kind`.
+  `pseudonym` and `kind`; `sessions.csv` marks a researcher's session
+  (`researcher`, §5).
 - **Coders' details are chosen one by one, with no default**: for each
   detail the study's coders have, the download asks: name (include / leave
   out), email address (include / leave out; with it `email_verified_at`,
@@ -209,7 +211,8 @@ and after an import match by coder; so does the deletion log, with what was
 chosen at each deletion (participant ids or their hashes). The address a
 session signed in with (`coder_sessions.email`) goes along where the
 deployed design requires sign-in (expert coders); a crowd's sessions have
-none (`shared/studyExport.ts`).
+none (`shared/studyExport.ts`). Whether a session is a researcher's
+(`researcher`, §5) goes along.
 
 ## 3. Links
 
@@ -266,7 +269,14 @@ sessions in a study (§4).
   read from the coder (§2).
 - **Same device later.** The cookie resumes the session whatever link (or
   none) the coder comes back with, as long as the URL carries the same
-  participant id.
+  participant id. A coder coming back to a session with finished units
+  (on this device or with the continue link) reads "Welcome back: you
+  continue where you left off (12 of 40 done)" at the start of the coding
+  screen, or "(12 done)" when the total depends on other coders (a shared
+  queue); information only, until dismissed. The client tells it from the
+  session's `progress` on the page's first load (a session that this
+  visit started has no finished units), not for expert coders (they see
+  "Signed in as", §5) nor in previews (`client.md`).
 - **CSRF.** Every coder API request needs `x-annotinder: 1`, and the coder
   API sends no CORS headers. This relies on client and server sharing an
   origin.
@@ -353,17 +363,34 @@ coding. Code: `runtime/requestCoder.ts`, `DeploymentRuntime.resolveCoder`,
 
 - **Who signs in.** Expert coders, always; only there do researchers see the
   email a session signed in with (Coders › Sessions, export).
-- **A crowd never signs in.** A login in the browser has no effect on a
-  crowd's study: its requests never read the login (`resolveRequestCoder`,
-  and `DeploymentRuntime.resolveCoder` passes it on only where sign-in is
-  required), a crowd's session has no email, a login never finds a crowd's
-  session on another device or loads the study for a request
-  (`loginHasExpertSession`), and the coder home lists a crowd's sessions by
-  device only. A researcher who opens a crowd link, or a coder who logged
-  in for another study, gets a session without an email, and a second link
-  in that browser (another panel id) starts its own session. A crowd's
-  session from before that has an email is read as having none
-  (`sessionResponse`, the sessions list, the study export).
+- **A crowd never signs in.** A login in the browser never names a
+  crowd's session: its address is never read there (`resolveRequestCoder`,
+  and `DeploymentRuntime.resolveCoder` passes the login on only where
+  sign-in is required; the one thing asked of it is whether it is a
+  researcher of the study, below), a crowd's session has no email, a login
+  never finds a crowd's session on another device or loads the study for a
+  request (`loginHasExpertSession`), and the coder home lists a crowd's
+  sessions by device only. A coder who logged in for another study gets a
+  session without an email, and a second link in that browser (another
+  panel id) starts its own session. A crowd's session from before that has
+  an email is read as having none (`sessionResponse`, the sessions list,
+  the study export).
+- **A researcher on their study's crowd link.** When a crowd's session
+  would start (a device without a session here; never in previews, never on
+  the expert coders' link, where a researcher is a coder only if their
+  address is assigned), a request with a login cookie is checked for one
+  thing: whether that user has a role in the study (any role;
+  `researcherReader`, `runtime/requestCoder.ts`). If so, and the request
+  doesn't say `x-researcher-codes: 1`, it gets 409 `researcher_link` (with
+  `studyId`), and the coding screen says "You're a researcher in this
+  study. Answers here count as a real coder." with **Preview instead** (the
+  study's Preview page) and **Code anyway**, which sends the header once:
+  the session starts as any crowd session (no email; the login names
+  nothing), marked as a researcher's (`coder_sessions.researcher`). The
+  sessions list shows "researcher" next to it, and the download and the
+  study export have the column, so it is easy to leave out of the results;
+  nothing leaves it out by itself. A device that has a session is never
+  asked.
 - **What a session says** (`GET /session`): `signIn`, how signing in stands
   in the study: `required` (expert coders), else `none` (a crowd, and
   previews); and `login`, the address the session signed in with.
@@ -401,8 +428,9 @@ coding. Code: `runtime/requestCoder.ts`, `DeploymentRuntime.resolveCoder`,
   session check found no longer confirmed signs in as no one, and **Your
   studies** lists nothing for it.
 - **When a login is read**: on a device without a session in this study
-  (to find the coder's session or start it), and with `x-use-login: 1`.
-  Never while coding, never in previews.
+  (to find the coder's session or start it; on a crowd's link, only whether
+  it is a researcher of the study), and with `x-use-login: 1`. Never while
+  coding, never in previews.
 - **Required**: without a login 401 `auth_required`; the client offers the
   login and comes back to the same page. An address that isn't a coder's in
   the coder set gets 403 `email_not_allowed`.

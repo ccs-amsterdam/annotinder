@@ -190,8 +190,10 @@ export class DeploymentRuntime {
   resolveCoder(request: ResolveCoderRequest): Promise<ResolvedCoder> {
     return this.store.resolveCoder({
       ...request,
-      // Only expert coders sign in: a crowd's session never reads the login
+      // Only expert coders sign in: a login never names a crowd's session
       login: this.loginRequired ? request.login : undefined,
+      // On a crowd's link only: whether it is a researcher's (expert coders are who their address is)
+      researcher: this.loginRequired ? undefined : request.researcher,
       paused: !this.deployed.spec.active,
       sessionRules: this.sessionRules,
     });

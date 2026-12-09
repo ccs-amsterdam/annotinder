@@ -72,6 +72,12 @@ export interface SessionEnding {
   redirectUrl: string | null;
 }
 
+/** Where a returning coder left off: the units they finished, of how many (null: it depends on other coders). */
+export interface WelcomeBack {
+  done: number;
+  total: number | null;
+}
+
 export interface StudyManagerSnapshot {
   phase: StudyManagerPhase;
   currentItem: DesignItem | null;
@@ -90,6 +96,8 @@ export interface StudyManagerSnapshot {
   error: string | null;
   /** Machine-readable error code from the server (e.g. `coder_has_session`), if any. */
   errorCode: string | null;
+  /** With `researcher_link`: the study, for its preview. */
+  errorStudyId: number | null;
   /**
    * With phase `error`: the finished unit whose answers the server refused
    * (400). Besides `retry()`, the coder can go back to it and answer again
@@ -110,6 +118,8 @@ export interface StudyManagerSnapshot {
   reopen: Reopen;
   /** The coder got new units since they were last here: the study's message for it, until dismissed (`dismissNewUnits()`). */
   newUnits: string | null;
+  /** The coder came back to a session with finished units: how many, of how many (null: not known), until dismissed (`dismissWelcomeBack()`). */
+  welcomeBack: WelcomeBack | null;
   /** Answers not saved on the server yet (they are sent in the background, `save`). */
   unsaved: number;
   /** The finished units among them. */

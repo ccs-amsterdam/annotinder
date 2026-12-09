@@ -35,6 +35,7 @@ import {
 import { UnitDraftStore } from "./unitDraft";
 import { UnitHistories, type LoopHistory } from "./UnitHistory";
 import { UnitQueues } from "./UnitQueue";
+import { welcomeBack } from "./welcomeBack";
 import type { StudyManagerListener, StudyManagerNavigation, StudyManagerSnapshot } from "./types";
 
 /** What a failed operation puts back: the step the coder is on, and the unit of each loop they are on. */
@@ -106,6 +107,8 @@ export class StudyManager {
   private serverEnded = false;
   /** The phase an error replaced: shown again when `retry()` starts. */
   private phaseBeforeError: StudyManagerSnapshot["phase"] = "loading";
+  /** The session was loaded once: a coder coming back is welcomed on the first load only. */
+  private visited = false;
 
   constructor(
     coderApi: CoderApi,
@@ -178,7 +181,7 @@ export class StudyManager {
 
   private async doStart(): Promise<void> {
     try {
-      this.publish({ phase: "loading", error: null, errorCode: null });
+      this.publish({ phase: "loading", error: null, errorCode: null, errorStudyId: null });
       const session = await this.loadSession();
       if (session.ended) await this.showEndedSession(session, session.ended);
       else await this.resume();
@@ -209,7 +212,10 @@ export class StudyManager {
       ...(session.deletionRequest ? { deletionRequested: true } : {}),
       // Told once (the server doesn't repeat it): kept until dismissed
       ...(session.newUnits ? { newUnits: session.newUnits.message } : {}),
+      // On the first load only: a reload after a deploy is the same visit
+      ...(this.visited ? {} : { welcomeBack: welcomeBack(session.progress) }),
     });
+    this.visited = true;
     return session;
   }
 
@@ -832,6 +838,11 @@ export class StudyManager {
   /** The coder read the new units message. */
   dismissNewUnits(): void {
     this.publish({ newUnits: null });
+  }
+
+  /** The coder read the welcome back line. */
+  dismissWelcomeBack(): void {
+    this.publish({ welcomeBack: null });
   }
 
   // --- Steps and rendering ---

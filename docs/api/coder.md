@@ -48,6 +48,7 @@ Request headers:
 | `x-link-secret` | from the URL (`/code/<deployment>?link=<secret>`) | starts a session on first use. Without a link or with an unknown one: 404 `link_not_found` ([below](#requests-that-dont-belong-to-the-study)); revoked: 403 `link_revoked`; at its maximum: 403 `link_used_up`; retired: 403 `link_inactive`. Started sessions go on |
 | `x-url-params` | the page's other query parameters | the declared URL parameters (`urlParams`), a crowd's participant id parameter (`participantParam`) and `source`, stored as `$session` values (at most 256 characters; missing or invalid: 400 `url_param_missing` / `url_param_invalid`). The participant id is part of the device key, so a device keeps a session per participant id |
 | `x-new-session: 1` | first request only | start another session for a coder who already has one (after 409 `coder_has_session`). A coder has at most 5 sessions in a study (`MAX_SESSIONS_PER_CODER`, `runtime/startSession.ts`): asking for a sixth with this header gets 403 `coder_session_limit` (without it, 409 `coder_has_session` as before) |
+| `x-researcher-codes: 1` | first request only | a researcher of the study codes on its crowd link anyway (after 409 `researcher_link`, [below](#login)): the session starts, marked as a researcher's |
 | `x-use-login: 1` | an expert coder's page that follows the login | the device moves to the login's session (after **Sign in with another account**, or a study opened from the coder home; [below](#login)). Ignored in a crowd's study |
 | `x-annotinder-version` | after `GET /session` | the loaded session's `version` (below) |
 
@@ -55,9 +56,15 @@ Request headers:
 
 Only expert coders sign in. The login cookie (`annotinder_session`) counts
 only where the deployed design requires sign-in (expert coders); in a
-crowd's study the server never reads it: a browser that happens to be
+crowd's study it never names a session: a browser that happens to be
 logged in (a researcher's, say) gets a session without an email, like any
-other, and a login never finds a crowd's session. Where it counts, it is
+other, and a login never finds a crowd's session. The one thing read of it
+there, when a session would start (never in previews): whether it is a
+researcher of the study (a role in it). A researcher is asked first: 409
+`researcher_link`, with the study's id for its preview
+(`{ error, code, studyId }`); with `x-researcher-codes: 1` the session
+starts, marked as a researcher's (`coder_sessions.researcher`,
+`coder-identity.md` §5). Where it counts, it is
 read only on a device without a session here, to find the coder's session
 or start it, and with `x-use-login: 1` (`coder-identity.md` §5). Never in
 previews. A new session without a login gets 401 `auth_required` (401
@@ -150,7 +157,9 @@ their options (an invisible step: the client asks `assignCondition`). Creates
 the session on first use, with its `$session` values: the coder
 (`coder`: who the coder is, `coder-identity.md` §2), the URL parameters and `source`.
 `login`: the address an expert coder's session signed in with; null for a
-crowd. `signIn`: how signing in stands in the study: `required` (expert
+crowd. `progress` also tells a coder coming back where they left off: the
+client welcomes back a crowd's coder whose session has finished units on
+the page's first load (`docs/client.md`). `signIn`: how signing in stands in the study: `required` (expert
 coders) or `none` (a crowd, and previews). `frozen`: the
 coder-level answers that can't change any more, because the coder coded
 units in a loop that depends on them (contracts `loopDependencies`).
