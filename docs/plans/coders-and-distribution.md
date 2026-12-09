@@ -414,21 +414,36 @@ code (without one the answer is missing), outside the options or scale,
 the only answer when chosen. What changes is their keys: today `/ 8` and
 `/ 9` (or Ctrl + 8 / 9), which coders find confusing.
 
-**Shortcut styles** (the coder's setting):
+**Keys are fixed** (no keys of the researcher's own, for now):
 
-- **Default**: the study's keys. Numbers 1–9 for the options (in a numpad
-  layout, its numbers); **0** for the first special answer and **.** for
-  the second (next to each other on the numpad). The researcher can set
-  **their own key per option and per special answer** (e.g. `p` for
-  positive), for jobs with expert coders. Keys are unique per question, one
-  character, and not one the coding screen uses itself (Space, Enter, the
-  arrows, Backspace, `/`).
-- **Letters** (fast typing): the first letters of the labels, special
-  answers included; ignores the study's keys, so it is the same in every
-  study.
-- **Type to filter**: typing filters the labels, special answers included;
-  also ignores the study's keys.
+- options: numbers 1–9 (in a numpad layout, the numbers it shows);
+- special answers: **0** for the first, **.** for the second (next to each
+  other on the numpad); later perhaps more keys that aren't digits;
+- the same as **commands**: `/ 0` and `/ .`, or Ctrl + 0 and Ctrl + `.`.
+  The command form works everywhere: in a number box (the leader works
+  there), in a text box (Ctrl; `/` types there), and in every shortcut
+  style. Where digits type, it is the only way.
 
-In a question with a typing field (a number or a text), digits and `.`
-type: special answers there have no key and are reached with Tab. The
-leader's `8` and `9` go; the leader keeps its other commands.
+The leader's `0` (the instruction, now) moves: the instruction is `/ Space`
+or Ctrl + Space. The leader's `8` and `9` go.
+
+**Shortcut styles** (the coder's setting): **Numbers** (the default; the
+Numpad style is gone, §9.1), **Letters** (fast typing: the first letters
+of the labels, special answers included) and **Type to filter** (special
+answers included). In Letters and Type to filter, the special answers also
+have their command keys.
+
+### 9.3 Showing the command keys
+
+**Holding Ctrl or pressing `/`** shows the command keys on the screen
+itself: `/0` on the first special answer, `/←` on Previous, `/→` on Next,
+and so on, until Ctrl is released or the command is given.
+
+**The keyboard overview** gets simpler: "Hold Ctrl or press `/` for a
+command, then:", and one line per command with its key. Previous and Next
+read "← or numpad 4" and "→ or numpad 6", not a bare 4 / 6.
+
+### 9.4 Checking in the editor
+
+The editor's preview lets the researcher switch the shortcut style
+(Numbers, Letters, Type to filter), to see how the questions look in each.
