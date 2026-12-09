@@ -36,9 +36,10 @@ model for distribution that works the same for both.
 | Coders page | all their jobs, also ones not started | not listed |
 | Typical use | classic annotation | crowd annotation, experiments |
 
-**One kind per study.** The design keeps the kind (`expert` or `crowd`),
-and it limits how coders are identified (`identifyBy`): expert coders by
-`email`; a crowd by `participant_id` and/or `random_id`.
+**One kind per study.** Who codes (the kind, and for a crowd its coder
+details, §4.1) is set on the **Coders page**, not in the design: it is how
+the job is deployed. (Open: whether a crowd keeps a special participant
+id, §7.)
 
 **Plan limit**: the number of signed-in (expert) coders a plan allows.
 
@@ -197,7 +198,77 @@ Because sets have names, switching between expert coders and a crowd (only
 before anyone started coding) needs no renaming: expert coders only need
 addresses assigned to the sets.
 
-## 4. Later
+## 4. Invitations
+
+### 4.1 Coder details
+
+URL parameters that only describe the coder (a panel's participant,
+study or session id) are **coder details**, set on the Coders page: the
+parameter, required or not, and optionally a pattern. Free text, stored
+with the coder; in downloads only with coder details, and the API and MCP
+see them only with that scope. The design can refer to them (e.g. a
+redirect to the panel at the end).
+
+### 4.2 URL parameter items
+
+A URL parameter that the design uses as a variable is an item directly
+under the start:
+
+- the parameter in the link and the variable name;
+- **fixed options only**, each with its value in the link (empty: the
+  option's own value), so links can be tested and nothing free-form becomes
+  a variable;
+- required or not; a missing or unknown value refuses the link (default),
+  or, when not required, leaves the variable empty;
+- the **personal data** flag, which every variable gets; off by default:
+  the researcher decides.
+
+### 4.3 Experiments assigned by the invitation
+
+An experiment's assignment is Random, Balanced, or **From the invitation**:
+the same form as a URL parameter item, for the experiment's options. Then:
+"If the link has no valid condition: Refuse link (default) / Draw randomly
+/ Draw balanced". The weights show whenever a draw can happen.
+
+### 4.4 Testing a link
+
+- **`#test`** after any invitation link shows only whether it works, or
+  which kind of problem it has (no participant id, an invalid value, the
+  job closed): no condition and no details, as a participant can add it
+  too. The fragment never reaches the server; the page asks it.
+- **Test runs** of a real link (the deployed job, its values, through to
+  the end redirect) store nothing, like previews.
+- Preview links (signed, expiring, the latest design, nothing stored) stay
+  for test users.
+
+### 4.5 The Recruitment role and page
+
+A study role **RECRUITMENT**, below READ, for a panel company or a lab
+assistant who hands out links. It gives one page of its own (researchers
+can open it too):
+
+- **links**: a link builder (a value per URL parameter and experiment, or
+  all combinations as a table);
+- **check a link**: works or not, the coder details, the values it sets,
+  problems, the job's end date;
+- **test run** (above);
+- **progress**: started and finished, per condition;
+- **participants**: per participant, started, finished, how it ended and
+  the condition; as CSV.
+
+No answers, no units, no design. An API key scope gives the same data.
+The account needs no researcher role; their home page lists "Studies you
+recruit for".
+
+### 4.6 ANNOTINDER_SECRET
+
+It signs only short-lived things (login cookie, session tokens, previews,
+deploy confirmations, download links): rotating it means everyone logs in
+again, nothing lasting breaks. Rotate after a suspected leak or when
+someone with server access leaves; the hosting docs get the steps. Nothing
+long-lived may depend on it.
+
+## 5. Later
 
 - **Per-coder values for experts** (a group, a wave): a column on the
   Coders page, as `$session.<name>`. Nothing needs it yet.
@@ -210,7 +281,7 @@ addresses assigned to the sets.
   researcher allows it.
 - **Crowd coders who must authenticate**, as a design item, if needed.
 
-## 5. Existing studies (pilot servers)
+## 6. Existing studies (pilot servers)
 
 - Links per coder already sent out keep working: they lead to the sign-in
   and the coder's place.
@@ -220,7 +291,7 @@ addresses assigned to the sets.
 - `pick_name` studies: running sessions go on; new coders need an address.
 - Designs, job settings and sets are converted once, as below.
 
-### 5.1 How designs and studies are upgraded
+### 6.1 How designs and studies are upgraded
 
 - **The design upgrade chain** in contracts (`upgradeDesign`) is the only
   place where design JSON changes: format 3 gets an `upgradeFormat2` step,
@@ -240,7 +311,7 @@ addresses assigned to the sets.
   suggested job settings, and the import fills them in on the Coders page.
 - Steps stay; they can be removed once no files of that format matter.
 
-## 6. Order of work
+## 7. Order of work
 
 Each step can be released on its own.
 
@@ -252,13 +323,18 @@ Each step can be released on its own.
 3. **Distribution**: the coder's list on the Coders page (all, fixed set,
    shared set), loops as filters, drawing per part, counting per condition,
    sets with names, experiment options as `{value, weight}`.
-4. Later (§4).
+4. **Invitations**: coder details and who codes on the Coders page, URL
+   parameter items, experiments from the invitation, `#test`, test runs,
+   the Recruitment role and page.
+5. Later (§5).
 
-## 7. Open questions
+## 8. Open questions
 
-- Invitations: URL parameters, experiments assigned by the invitation,
-  testing links, a panel role (under discussion).
+- §2: does a crowd keep a special participant id, or are all coder
+  details equal?
+- §4.2: link values per option: random by default (unguessable), or a
+  separate opaque option?
 
-## 8. Other topics
+## 9. Other topics
 
 (To be added.)

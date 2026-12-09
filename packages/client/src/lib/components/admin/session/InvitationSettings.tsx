@@ -277,9 +277,9 @@ function CrowdForm({ invite, onChange }: { invite: CrowdInvite; onChange: (invit
           <input
             type="checkbox"
             checked={invite.participantParam !== undefined}
-            onChange={(e) => set("participantParam", e.target.checked ? { param: "PROLIFIC_PID" } : undefined)}
+            onChange={(e) => set("participantParam", e.target.checked ? { param: "participant_id" } : undefined)}
           />
-          Participant id from a URL parameter (e.g. PROLIFIC_PID)
+          Participant id from a URL parameter
           <HelpButton topic="online-panels" label="Help: online panels" />
         </label>
         {invite.participantParam && (
