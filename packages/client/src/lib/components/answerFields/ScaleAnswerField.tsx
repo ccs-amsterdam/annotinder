@@ -52,7 +52,7 @@ export function ScaleAnswerField({ variable, onAnswer, initialValue }: AnswerFie
     onAnswer(buildValues(items.map((item) => ({ ...selected[item.name], item: item.name }))));
   }
 
-  // The keyboard answers the first unanswered item (/ 8, / 9: its special answers); Ctrl + Enter continues.
+  // The keyboard answers the first unanswered item (0 and -: its special answers); / Enter continues.
   const keyed = points.map((o) => ({ label: optionLabel(o) }));
   const targets = items.map(() => keyed);
   const active = items.findIndex((item) => selected[item.name] === undefined);
@@ -103,7 +103,7 @@ export function ScaleAnswerField({ variable, onAnswer, initialValue }: AnswerFie
       >
         {done ? <Play className="size-4" /> : `${nAnswered} / ${items.length}`}
         {/* Ctrl + Enter continues once every item is answered */}
-        {done && <ShortcutBadge shortcut={COMMAND_BADGES.continue} />}
+        {done && <ShortcutBadge shortcut={COMMAND_BADGES.continue} command />}
       </Button>
     </div>
   );

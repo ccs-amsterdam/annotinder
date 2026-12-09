@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import { SPECIAL_NAMES, type SpecialAnswer, type SpecialKind } from "@annotinder/contracts";
 import { Input } from "@/components/ui/input";
-import { specialBadge } from "../../../keyboard/commands";
+import { specialKey } from "../../../keyboard/commands";
 import { RowButton } from "../optionsEditor/RowButton";
 import { patchSpecial, withSpecials } from "./specialAnswers";
 
@@ -26,13 +26,13 @@ export function SpecialAnswerRows({
   return (
     <>
       <span className="col-span-full border-t border-dashed border-border" />
-      {specials.map(({ kind, label, value }) => (
+      {specials.map(({ kind, label, value }, i) => (
         <div key={kind} className="contents">
           <kbd
             className="rounded border border-border px-1 font-mono text-[10px] text-muted-foreground"
-            title="Its key for coders: / then 8 or 9"
+            title="Its key for coders (the second shows as . in the numpad layout)"
           >
-            {specialBadge(kind)}
+            {specialKey(i)}
           </kbd>
           <Input
             aria-label={`Label of ${SPECIAL_NAMES[kind]}`}

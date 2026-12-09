@@ -1,4 +1,6 @@
 import { optionLabel, specialLabel, type Option, type SpecialAnswer } from "@annotinder/contracts";
+import type { SpecialKeys } from "../../keyboard/hooks";
+import { useCommandMode } from "../../keyboard/commandMode";
 import { itemLabel, type ScaleItem, type ScaleRowsProps } from "./scaleRows";
 
 /** A scale as a table: an item per row, the points (and the special answers, apart) as column heads. */
@@ -10,7 +12,7 @@ export function ScaleGrid({
   ...rows
 }: ScaleRowsProps & {
   /** Each special answer's key, for its column head. */
-  specialBadges: (string | null)[];
+  specialBadges: SpecialKeys[];
 }) {
   return (
     <div className="overflow-x-auto">
@@ -29,9 +31,7 @@ export function ScaleGrid({
                 className={`px-1 text-center text-xs font-normal text-muted-foreground ${specialColumn(i)}`}
               >
                 {specialLabel(special)}
-                {specialBadges[i] && (
-                  <span className="ml-1 rounded border px-1 font-mono text-[10px]">{specialBadges[i]}</span>
-                )}
+                <HeadKey keys={specialBadges[i]} />
               </th>
             ))}
           </tr>
@@ -44,6 +44,13 @@ export function ScaleGrid({
       </table>
     </div>
   );
+}
+
+/** A special answer's key in its column head: the command key in command mode. */
+function HeadKey({ keys }: { keys: SpecialKeys | undefined }) {
+  const key = useCommandMode() ? keys?.command : keys?.key;
+  if (!key) return null;
+  return <span className="ml-1 rounded border px-1 font-mono text-[10px]">{key}</span>;
 }
 
 /** The special answers are apart from the points: a dashed line before the first. */

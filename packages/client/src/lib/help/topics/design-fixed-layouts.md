@@ -18,9 +18,7 @@ use differs between groups of coders (age, country, panel), so a layout
 that changed with the screen would confound the groups you compare.
 
 So the layout belongs to the **question**: Auto picks one from the
-options, and a layout you choose is also used everywhere. For annotation
-work where this matters less, a study can use **responsive** layouts
-instead (see [Fixed or responsive](answer-layouts.md#fixed-or-responsive)).
+options, and a layout you choose is also used everywhere.
 
 ## Designed for the smallest phones
 
@@ -42,7 +40,7 @@ sizes, including **Small (320×568)**.
 - **Input**: tapping and swiping, or clicking and keys.
 - **Light or dark**: the coder's choice, unless **Display** fixes it.
 
-The results record each coder's devices and display (keys, width,
+The results record each coder's devices and display (keys and
 theme), see [Downloading results](results.md). If your material needs a
 large screen, say so when recruiting.
 

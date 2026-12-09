@@ -16,6 +16,7 @@ import { buildValues, initialSpecial, initialValues, specialValue } from "./answ
 import { CompactRow, EndLabels, OptionButton, SpecialAnswersRow } from "./OptionButtons";
 import { optionsContainerStyle } from "./optionLayout";
 import { useKeyScope, useKeyTargets } from "../../keyboard/hooks";
+import { NUMPAD_KEYS } from "../../keyboard/mappings";
 import { ShortcutBadge } from "../ShortcutBadge";
 import { PRIORITY } from "../../keyboard/controller";
 import type { AnswerFieldProps, QuestionVariable } from "./types";
@@ -78,15 +79,12 @@ export function CategoricalAnswerField({ variable, onAnswer, initialValue }: Ans
   };
   const chosen = special ? 1 : selected.length;
 
-  // Where each option is (row and column), for the numpad: rows and grids; flex wraps unpredictably
-  const posOf = (i: number) =>
-    layout === "row" || layout === "compact"
-      ? { row: 0, col: i }
-      : layout === "grid"
-        ? { row: Math.floor(i / columns), col: i % columns }
-        : undefined;
-  // The options for the keyboard (a dropdown has its own filter box)
-  const targets = layout === "dropdown" ? null : [options.map((o, i) => ({ label: optionLabel(o), pos: posOf(i) }))];
+  // The options for the keyboard (a dropdown has its own filter box); the numpad layout has the numpad's keys
+  const numpad = layout === "numpad";
+  const targets =
+    layout === "dropdown"
+      ? null
+      : [options.map((o, i) => ({ label: optionLabel(o), layoutKey: numpad ? NUMPAD_KEYS[i] : undefined }))];
   const keyboard = useKeyTargets(targets, (_, index) => pick(options[index]), {
     // Several answers: Ctrl + Enter continues (as the Continue button)
     onEnter: multiple ? submit : undefined,
@@ -134,13 +132,13 @@ export function CategoricalAnswerField({ variable, onAnswer, initialValue }: Ans
       )}
       <div className="flex flex-col gap-1.5">
         {field}
-        <SpecialAnswersRow specials={variable.specials} selected={special} onPick={pickSpecial} />
+        <SpecialAnswersRow specials={variable.specials} selected={special} onPick={pickSpecial} numpad={numpad} />
       </div>
       {multiple && (
         // The arrows reach it too, below the options
         <Button type="button" className="relative h-10" data-key-target="" disabled={!chosen} onClick={submit}>
           Continue{chosen ? ` (${chosen})` : ""}
-          <ShortcutBadge shortcut={COMMAND_BADGES.continue} />
+          <ShortcutBadge shortcut={COMMAND_BADGES.continue} command />
         </Button>
       )}
     </div>

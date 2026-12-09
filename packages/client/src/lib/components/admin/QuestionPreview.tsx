@@ -17,6 +17,7 @@ import { UnitFields } from "../UnitFields";
 import { SpanAnnotationProvider } from "../../context/SpanAnnotationContext";
 import { Smartphone } from "lucide-react";
 import { spanColumns } from "../../codebook/tree";
+import { usePreviewKeyboard } from "./PreviewKeyboard";
 
 const MOCK_UNIT_DATA: UnitData = {
   headline: "Sample Headline: Global Climate Summit Reaches Historic Agreement",
@@ -73,6 +74,7 @@ export function QuestionPreview({
   // Span questions' fields are selectable during every question, as while coding.
   const selectable = loop ? spanColumns(loop) : (spanVariable?.fields ?? []);
   const rendered = useRenderedLayout(layout ?? { template: "" }, unitData, questions, answers, progress, selectable);
+  const keyboard = usePreviewKeyboard();
 
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
@@ -81,11 +83,14 @@ export function QuestionPreview({
           <Smartphone className="h-3.5 w-3.5 text-primary" />
           <span>Preview</span>
         </div>
-        {answerState && (
-          <span className="rounded bg-primary/15 px-2 py-0.5 font-mono text-[10px] font-medium text-primary">
-            Answered: {JSON.stringify(answerState.value)}
-          </span>
-        )}
+        <span className="flex items-center gap-2">
+          {answerState && (
+            <span className="rounded bg-primary/15 px-2 py-0.5 font-mono text-[10px] font-medium text-primary">
+              Answered: {JSON.stringify(answerState.value)}
+            </span>
+          )}
+          {isVariable && keyboard.select}
+        </span>
       </div>
 
       {controls}
@@ -129,12 +134,14 @@ export function QuestionPreview({
                   </button>
                 )}
               </div>
-              <Question
-                key={`${item.name}-${JSON.stringify(item.variable)}`}
-                // Options from data: from the unit shown and the answers given in the preview
-                item={{ ...item, variable: resolveVariable(item.variable, { unit: unitData, answers, questions }) }}
-                onAnswer={(value) => setAnswerState({ value })}
-              />
+              {keyboard.provide(
+                <Question
+                  key={`${item.name}-${JSON.stringify(item.variable)}`}
+                  // Options from data: from the unit shown and the answers given in the preview
+                  item={{ ...item, variable: resolveVariable(item.variable, { unit: unitData, answers, questions }) }}
+                  onAnswer={(value) => setAnswerState({ value })}
+                />,
+              )}
             </div>
           )}
 

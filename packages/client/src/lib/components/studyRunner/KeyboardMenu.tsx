@@ -4,21 +4,25 @@ import { Check, ChevronDown, Keyboard } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "cn";
 import { useCoderSettings } from "../../context/coderSettings";
-import { useDisplay } from "../../display/context";
 import { LEADER_TIMEOUT } from "../../keyboard/leader";
+import { COMMAND_KEY, IS_MAC } from "../../keyboard/platform";
 import { MAPPINGS, mappingById } from "../../keyboard/mappings";
 import { useMenuKeys } from "../../keyboard/hooks";
 
-/** The shortcuts every question has, whatever the shortcut style: the keys (alternatives, a line each) and what they do. */
-const DEFAULT_SHORTCUTS: [string[], string][] = [
-  [["← → ↑ ↓"], "Move between answer options, or swipe"],
-  [["Ctrl + ←", "/ ←", "/ 4"], "Previous question"],
-  [["Ctrl + →", "/ →", "/ 6"], "Next question (when possible)"],
-  [["Ctrl + Enter", "/ Enter"], "Continue / done"],
-  [["Ctrl + Space", "/ Space", "/ 0"], "The question's instruction (when it has one)"],
-  [["/ 8"], "Don't know (when the question has it)"],
-  [["/ 9"], "Not applicable (when the question has it)"],
-  [["Typing"], "Depends on the question: a number, a search"],
+/** The keys every question has, whatever the shortcut style, and what they do. */
+const KEYS: [string, string][] = [
+  ["← → ↑ ↓", "Move between answer options, or swipe"],
+  ["Typing", "Depends on the question: a number, a search"],
+];
+
+/** The commands: the key after Ctrl (⌘) or /, and what it does. */
+const COMMANDS: [string, string][] = [
+  ["Enter", "Continue / done"],
+  ["← or numpad 4", "Previous question"],
+  ["→ or numpad 6", "Next question (when possible)"],
+  ["Space", "The question's instruction (when it has one)"],
+  ["0", "The first special answer, such as don't know"],
+  ["- or .", "The second special answer"],
 ];
 
 /**
@@ -30,9 +34,7 @@ export function KeyboardMenu() {
   const { showShortcuts, setShowShortcuts, answerKeys, setAnswerKeys, keyMapping, setKeyMapping } = useCoderSettings();
   // Turned on, but the study turned them off for this question
   const allowedHere = useContext(AnswerKeysContext);
-  // The numpad needs layouts that adapt (a responsive study)
-  const numpadAllowed = useDisplay().layouts === "responsive";
-  const shown = mappingById(keyMapping === "numpad" && !numpadAllowed ? "numbers" : keyMapping);
+  const shown = mappingById(keyMapping);
   const [choosing, setChoosing] = useState(false);
   const [open, setOpen] = useState(false);
   useMenuKeys(open);
@@ -59,21 +61,13 @@ export function KeyboardMenu() {
           Keyboard shortcuts
         </h4>
 
-        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[11px]">
-          {DEFAULT_SHORTCUTS.map(([keys, what]) => (
-            <div key={what} className="contents">
-              <dt className="flex flex-col font-mono whitespace-nowrap text-foreground">
-                {keys.map((key) => (
-                  <span key={key}>{key}</span>
-                ))}
-              </dt>
-              <dd className="text-muted-foreground">{what}</dd>
-            </div>
-          ))}
-        </dl>
+        <KeyList keys={KEYS} />
+        <p className="text-[11px] text-foreground">Hold {COMMAND_KEY} or press / for a command, then:</p>
+        <KeyList keys={COMMANDS} />
         <p className="text-[11px] text-muted-foreground">
           / is the key that types / on your keyboard, or the one on the numpad. Press it, then the command within{" "}
           {LEADER_TIMEOUT / 1000} seconds.
+          {IS_MAC ? " On a Mac, / is the easiest: ⌘ with some keys is taken by the browser." : ""}
         </p>
 
         <Switch id="toggle-answer-keys" label="Answer with keys" on={answerKeys} onChange={setAnswerKeys} />
@@ -100,20 +94,18 @@ export function KeyboardMenu() {
               </PopoverTrigger>
               <PopoverContent align="start" className="w-64 p-1" role="listbox" aria-label="Shortcut style">
                 {MAPPINGS.map((m) => {
-                  const disabled = m.id === "numpad" && !numpadAllowed;
                   return (
                     <button
                       key={m.id}
                       type="button"
                       role="option"
                       aria-selected={m.id === shown.id}
-                      disabled={disabled}
                       onClick={() => {
                         setKeyMapping(m.id);
                         setChoosing(false);
                       }}
                       className={cn(
-                        "flex w-full cursor-pointer items-start gap-2 rounded px-2 py-1.5 text-left hover:bg-muted disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent",
+                        "flex w-full cursor-pointer items-start gap-2 rounded px-2 py-1.5 text-left hover:bg-muted",
                         m.id === shown.id && "bg-muted/60",
                       )}
                     >
@@ -122,10 +114,7 @@ export function KeyboardMenu() {
                       />
                       <span className="flex flex-col">
                         <span className="text-xs font-medium">{m.name}</span>
-                        <span className="text-[11px] text-muted-foreground">
-                          {m.description}
-                          {disabled ? " (not in this study)" : ""}
-                        </span>
+                        <span className="text-[11px] text-muted-foreground">{m.description}</span>
                       </span>
                     </button>
                   );
@@ -138,6 +127,20 @@ export function KeyboardMenu() {
         <Switch id="toggle-shortcuts" label="Show shortcut badges" on={showShortcuts} onChange={setShowShortcuts} />
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** Keys and what they do, a line each. */
+function KeyList({ keys }: { keys: [string, string][] }) {
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[11px]">
+      {keys.map(([key, what]) => (
+        <div key={what} className="contents">
+          <dt className="font-mono whitespace-nowrap text-foreground">{key}</dt>
+          <dd className="text-muted-foreground">{what}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

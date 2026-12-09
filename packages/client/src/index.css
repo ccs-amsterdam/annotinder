@@ -670,3 +670,24 @@
     opacity: 0.6;
   }
 }
+
+/* The answer just chosen (answerFeedback.ts): its button pulses once. */
+.answer-chosen {
+  animation: answerChosen 0.25s ease-out;
+}
+@keyframes answerChosen {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .answer-chosen {
+    animation: none;
+  }
+}

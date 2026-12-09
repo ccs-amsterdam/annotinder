@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { getCodeButtonStyle } from "../../utils/color";
 import { useCoderSettings } from "../../context/coderSettings";
 import { ShortcutBadge } from "../ShortcutBadge";
-import { useSpecialKeys } from "../../keyboard/hooks";
+import { useSpecialKeys, type SpecialKeys } from "../../keyboard/hooks";
 
 // Buttons for the options of a question (docs/client.md §4): tight, about
 // 40 px tall, so a question fits half a small phone screen.
@@ -32,7 +32,7 @@ export function OptionButton({ option, selected, shortcut, check, dimmed, onClic
       aria-pressed={selected}
       className={`relative h-auto min-h-10 justify-center gap-1.5 px-3 py-1.5 text-sm leading-snug whitespace-normal transition-opacity ${
         customStyle ? "" : selected ? "border-primary" : "border-border hover:bg-muted/50"
-      } ${dimmed ? "opacity-30" : ""}`}
+      } ${dimmed ? "opacity-30" : ""} ${selected ? "answer-chosen" : ""}`}
       style={customStyle}
       data-key-target=""
       onClick={onClick}
@@ -53,7 +53,7 @@ export function SpecialButton({
 }: {
   special: SpecialAnswer;
   selected: boolean;
-  shortcut?: string | null;
+  shortcut?: SpecialKeys;
   onClick: () => void;
 }) {
   return (
@@ -62,13 +62,14 @@ export function SpecialButton({
       variant={selected ? "secondary" : "ghost"}
       aria-pressed={selected}
       className={`relative h-8 border border-dashed px-3 text-xs font-normal whitespace-normal ${
-        selected ? "border-foreground/40 text-foreground" : "border-border text-muted-foreground"
+        selected ? "answer-chosen border-foreground/40 text-foreground" : "border-border text-muted-foreground"
       }`}
       data-key-target=""
       data-special={special.kind}
       onClick={onClick}
     >
-      {shortcut && <ShortcutBadge shortcut={shortcut} />}
+      {shortcut?.key && <ShortcutBadge shortcut={shortcut.key} />}
+      {shortcut?.command && <ShortcutBadge shortcut={shortcut.command} command />}
       {specialLabel(special)}
     </Button>
   );
@@ -76,20 +77,23 @@ export function SpecialButton({
 
 /**
  * A question's special answers, in a row under its answers: chosen with
- * / 8 and / 9 (`keys` false: not this row, e.g. a scale item that keys
- * don't answer now).
+ * 0 and - (or / 0 and / -; `keys` false: not this row, e.g. a scale item
+ * that keys don't answer now).
  */
 export function SpecialAnswersRow({
   specials,
   selected,
   onPick,
   keys = true,
+  numpad = false,
   className,
 }: {
   specials: SpecialAnswer[] | undefined;
   selected: SpecialKind | undefined;
   onPick: (special: SpecialAnswer) => void;
   keys?: boolean;
+  /** The numpad layout: the second special answer shows as `.`. */
+  numpad?: boolean;
   className?: string;
 }) {
   const list = specials ?? [];
@@ -97,6 +101,7 @@ export function SpecialAnswersRow({
     list.map((s) => ({ kind: s.kind, label: specialLabel(s) })),
     (kind) => onPick(list.find((s) => s.kind === kind)!),
     keys,
+    numpad,
   );
   if (list.length === 0) return null;
   return (

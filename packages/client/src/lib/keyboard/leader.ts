@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { KeyPress } from "./controller";
+import { specialIndexOfKey } from "./commands";
 
 // The leader key (docs/client.md §4 "Keyboard"): / (on the main keyboard or
 // the numpad), then one key for a command, so every command also works with
@@ -34,8 +35,8 @@ const ctrl = (key: string, code?: string): KeyPress => ({
 
 /**
  * The command a key after the leader gives, as its Ctrl press; null: none.
- * Numpad-shaped: 4 / 6 (or the arrows) back and forward, 0 (or Space) the
- * instruction, Enter continue, 8 / 9 the special answers.
+ * Numpad-shaped: 4 / 6 (or the arrows) back and forward, Enter continue,
+ * Space the instruction, 0 and - (or .) the special answers.
  */
 export function leaderCommand(press: KeyPress): KeyPress | null {
   const digit =
@@ -43,8 +44,9 @@ export function leaderCommand(press: KeyPress): KeyPress | null {
   if (press.key === "Enter") return ctrl("Enter");
   if (press.key === "ArrowLeft" || digit === "4") return ctrl("ArrowLeft");
   if (press.key === "ArrowRight" || digit === "6") return ctrl("ArrowRight");
-  if (press.key === " " || digit === "0") return ctrl(" ");
-  if (digit === "8" || digit === "9") return ctrl(digit, `Digit${digit}`);
+  if (press.key === " ") return ctrl(" ");
+  const special = specialIndexOfKey(press);
+  if (special !== null) return special === 0 ? ctrl("0", "Digit0") : ctrl("-", "Minus");
   return null;
 }
 

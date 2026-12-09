@@ -120,23 +120,40 @@ session** (see [Coder ids](links.md#coder-ids)).
 
 ## Keyboard shortcuts
 
-| Keys                    | Or after **/**                   | Do                                                        |
-| ----------------------- | -------------------------------- | --------------------------------------------------------- |
-| **←** **→** **↑** **↓** |                                  | move between answer buttons                               |
-| **Space** / **Enter**   |                                  | choose the focused button                                 |
-| **Ctrl + Enter**        | **/ Enter**                      | continue, once answered (also while typing in a text box) |
-| **Ctrl + ←** / **→**    | **/ ←** / **→**, **/ 4** / **6** | previous or next question (back focuses its answer)       |
-| **Ctrl + Space**        | **/ Space**, **/ 0**             | open the question's instructions                          |
-|                         | **/ 8**, **/ 9**                 | the special answers: don't know, not applicable           |
+| Keys                    | Do                          |
+| ----------------------- | --------------------------- |
+| **←** **→** **↑** **↓** | move between answer buttons |
+| **Space** / **Enter**   | choose the focused button   |
 
-These are commands: they always work, whatever the shortcut style or
-**Answer with keys**. The Ctrl keys also work while typing; on a Mac,
-**Option + ←** / **→** works too.
+### Commands
+
+Hold **Ctrl** (**⌘** on a Mac) or press **/**, then:
+
+| Key                       | Do                                                        |
+| ------------------------- | --------------------------------------------------------- |
+| **Enter**                 | continue, once answered (also while typing in a text box) |
+| **←** or numpad **4**     | previous question (focuses its answer)                    |
+| **→** or numpad **6**     | next question                                             |
+| **Space**                 | open the question's instructions                          |
+| **0**                     | the first special answer (such as don't know)             |
+| **-** or **.**            | the second special answer                                 |
+
+Commands always work, whatever the shortcut style or **Answer with keys**.
+While **Ctrl** is held, or after **/**, the buttons show the command keys
+as badges (**↵**, **←**, **→**, **␣**, **0**, **-**) instead of the answer
+keys. In a text box only **Ctrl** works (there **/** is typed), and of the
+commands only Enter and the special answers. On a Mac, **⌘** with some
+keys belongs to the browser: **/** is easiest there, and **Option + ←** /
+**→** works too.
+
+With the **Numbers** style the special answers also have plain keys:
+**0** for the first and **-** for the second (**.** in the numpad layout,
+next to 0). Both **-** and **.** work in every layout. A key does nothing
+on a question without that special answer.
 
 ### The leader key: /
 
 **/** is the leader key: press it, let go, then press the command's key.
-**/** then **Enter** continues, **/** then **4** goes back.
 
 - **Which key.** The key that types **/** on the coder's keyboard, however
   it is typed (on a German keyboard **Shift + 7**), and the **/** of the
@@ -145,17 +162,19 @@ These are commands: they always work, whatever the shortcut style or
 - **A hint** at the bottom of the screen lists the commands while
   AnnoTinder waits for one.
 - **Three seconds.** The command must follow within 3 seconds; after that
-  the hint goes and the next key is an ordinary key again. **/** again or
-  **Esc** cancels at once, and so does any key that is no command.
+  the next key is an ordinary key again. **/** again or **Esc** cancels at
+  once, and so does any key that is no command.
 - **With one hand on the numpad**: **/ 4** and **/ 6** are back and
-  forward (as the arrows on those keys), **/ 0** opens the instructions,
-  **/ Enter** continues, **/ 8** is don't know and **/ 9** not applicable
-  (the codes surveys use: 8 or 88 for don't know, 9 or 99 for not
-  applicable). The digits of the main keyboard work the same.
-- **While typing text** **/** is just a character: in a text box use the
-  Ctrl keys. In a number box the leader works, since a number has no **/**.
-- **/ 8** and **/ 9** do nothing on a question without that special answer.
-  Their buttons show the keys as badges (`/8`, `/9`).
+  forward (as the arrows on those keys), **/ Enter** continues, **/ 0** and
+  **/ .** are the special answers.
+- **While typing text** **/** is just a character: in a text box use
+  **Ctrl**. In a number box the leader works, since a number has no **/**.
+
+Every answer shows briefly at the bottom of the screen what was chosen
+(with the key, when a key chose it), and the chosen button pulses, so a
+wrong answer is seen at once. The next question follows a quarter of a
+second later. Coders whose system asks for less motion get no animation
+and no wait.
 
 Holding a key down chooses once: a held number or arrow doesn't answer the
 next questions too.
@@ -181,13 +200,12 @@ The keyboard icon lists these shortcuts, and coders choose their
 | Shortcut style     | Choose an option with                                                                   |
 | ------------------ | --------------------------------------------------------------------------------------- |
 | **Numbers**        | **1** to **9**, in order (the default)                                                  |
-| **Numpad**         | numbers mapped to the numpad layout; only in responsive studies                         |
 | **Type to filter** | typing the answer until it's the only match, then **Enter**; **Esc** clears             |
 | **Fast type**      | typing, chosen as soon as one answer matches (**he**, **hi**, **b** for hello, hi, bye) |
 
 Where a style can't work, numbers are used (fast type: a label that is the
-start of another; numpad: at most three rows and columns, and only with
-responsive layouts, see [Display](answer-layouts.md#fixed-or-responsive)).
+start of another). The [numpad layout](answer-layouts.md#the-numpad-layout)
+puts its options where the numpad has their numbers (**7 8 9** at the top).
 Badges on the buttons show the keys; **Show shortcut badges** hides them.
 On touch devices they are hidden from the start.
 

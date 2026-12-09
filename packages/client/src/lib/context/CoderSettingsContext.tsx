@@ -3,6 +3,7 @@ import { UserSettingsSchema, type UserSettings } from "@annotinder/contracts";
 import { CLIENT_HEADERS } from "../api/httpCoderApi";
 import { CoderSettingsContext } from "./coderSettings";
 import { useTheme } from "./theme";
+import { mappingById } from "../keyboard/mappings";
 
 /** Where each setting is kept in this browser (as all the app's keys: `annotinder:<name>`). */
 const STORAGE_KEYS = {
@@ -106,7 +107,11 @@ export function CoderSettingsProvider({ children, accountUrl }: { children: Reac
   const theme = locked ?? chosen;
 
   const showShortcuts = usePersistedSetting(STORAGE_KEYS.showShortcuts, initialShowShortcuts);
-  const keyMapping = usePersistedSetting<string>(STORAGE_KEYS.keyMapping, (saved) => saved ?? "numbers");
+  const keyMapping = usePersistedSetting<string>(
+    STORAGE_KEYS.keyMapping,
+    // An unknown style (one that is gone) is numbers
+    (saved) => mappingById(saved).id,
+  );
   // Answer shortcuts: off until the coder turns them on (stray keys don't answer)
   const answerKeys = usePersistedSetting(STORAGE_KEYS.answerKeys, (saved) => saved === "true");
 

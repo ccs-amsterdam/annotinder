@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ShortcutBadge } from "../ShortcutBadge";
 import { COMMAND_BADGES } from "../../keyboard/commands";
+import { COMMAND_KEY } from "../../keyboard/platform";
 import { continuesText } from "./fieldKeys";
 
 type TextVariable = Extract<QuestionVariable, { type: "text" }>;
@@ -52,11 +53,11 @@ export function TextAnswerField({ variable, onAnswer, initialValue }: AnswerFiel
       )}
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] text-muted-foreground">
-          {variable.multiline ? "Ctrl + Enter to continue" : "Enter to continue"}
+          {variable.multiline ? `${COMMAND_KEY} + Enter to continue` : "Enter to continue"}
           {text.length > max * 0.8 && ` · ${max - text.length} characters left`}
         </span>
         <Button type="button" className="relative" disabled={!ready} onClick={submit}>
-          {variable.multiline && ready && <ShortcutBadge shortcut={COMMAND_BADGES.continue} />}
+          {variable.multiline && ready && <ShortcutBadge shortcut={COMMAND_BADGES.continue} command />}
           Continue
         </Button>
       </div>

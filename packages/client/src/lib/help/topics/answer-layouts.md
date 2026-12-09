@@ -2,7 +2,7 @@
 title: How answers are laid out
 section: Question types
 order: 10
-summary: The Layout setting - what Auto chooses for each answer type, the other layouts, and fixed or responsive layouts for a study.
+summary: The Layout setting - what Auto chooses for each answer type, and the other layouts, among them the numpad.
 ---
 
 Categories, ordered options, numbers and scales have a **Layout**: a row,
@@ -16,24 +16,17 @@ question. Layouts are designed for small phones (about 360 pixels wide),
 with the answers in at most half the screen. See
 [The same form on every device](design-fixed-layouts.md).
 
-## Fixed or responsive
+## The numpad layout
 
-Set this for the whole study under **Display** (above the item tree):
+**Numpad** shows up to nine options in three columns, filled from the top
+as on a numeric keypad: the keys **7 8 9**, then **4 5 6**, then **1 2 3**.
+Coders who answer with the numpad keep their hand in one place. With
+special answers, the first is **0** and the second **.**, next to it on
+the numpad.
 
-- **Fixed** (default): Auto follows the options only; every coder sees the
-  same form. The numpad keys aren't available.
-- **Responsive**: Auto also follows the screen and the coder's keys: up to
-  five buttons in a row or three columns on wide screens, three columns
-  for numpad users (**7 8 9** at the top), buttons instead of a dropdown
-  for coders who type to filter.
-
-Layouts you chose yourself stay as they are. Use responsive for annotation
-work where the layout doesn't matter for the answers; keep fixed for
-surveys and experiments. Each coder's display is recorded with their
-session (see [Downloading results](results.md)).
-
-**Display** also sets **Light or dark**: the coder chooses, or always
-light or dark.
+Each coder's display (their keys and theme) is recorded with their session
+(see [Downloading results](results.md)). **Display** (above the item tree)
+sets **Light or dark**: the coder chooses, or always light or dark.
 
 ## What Auto chooses
 
@@ -56,6 +49,7 @@ Swipe, confirm, mark text and relations have no layout setting.
 | **Grid (columns)**          | categories, ordered | buttons in 1 to 4 **Columns**                             |
 | **Flex (buttons wrap)**     | categories          | buttons as wide as their label, wrapping                  |
 | **Compact**                 | ordered, scale      | small buttons with values; the chosen one shows its label |
+| **Numpad**                  | categories, ordered | up to 9 buttons in 3 columns, keys 7 8 9 at the top       |
 | **Dropdown with filter**    | categories, ordered | a list; coders type to filter                             |
 | **Buttons (one per value)** | number              | a button per number                                       |
 | **Slider**                  | number              | a slider and **Continue**                                 |

@@ -1,5 +1,4 @@
 import type { Display } from "@annotinder/contracts";
-import { HelpButton } from "../../../help/HelpButton";
 import { withOptional } from "../../../design/itemSettings";
 
 const labelClass = "flex flex-col gap-1 text-xs font-semibold";
@@ -7,8 +6,7 @@ const selectClass = "h-8 w-fit rounded-md border border-input bg-background px-2
 
 /**
  * How the coding screen looks (the Study entry's `display`, docs/client.md
- * §4 "Display"): whether "auto" layouts are the same for every coder or
- * adapt to the screen and the coder's keys, and the theme.
+ * §4 "Display"): the theme, and on which questions coders can use answer keys.
  */
 export function DisplaySettings({
   display = {},
@@ -19,28 +17,8 @@ export function DisplaySettings({
 }) {
   const set = <K extends keyof Display>(key: K, value: Display[K] | undefined) =>
     onChange(withOptional(display, key, value));
-  const responsive = display.layouts === "responsive";
   return (
     <section className="flex flex-col gap-4">
-      <label className={labelClass}>
-        <span className="flex items-center gap-1.5">
-          Question auto-layout behavior
-          <HelpButton topic="answer-layouts#fixed-or-responsive" label="Help: fixed or responsive layouts" />
-        </span>
-        <select
-          className={selectClass}
-          value={display.layouts ?? "fixed"}
-          onChange={(e) => set("layouts", e.target.value === "responsive" ? "responsive" : undefined)}
-        >
-          <option value="fixed">Fixed: every coder sees the same layout</option>
-          <option value="responsive">Responsive: adjust to coder device and settings</option>
-        </select>
-        <span className="text-[11px] font-normal text-muted-foreground">
-          {responsive
-            ? "Adjust layout to coder's device. Can enhance readability and enables the 'numpad' keyboard shortcut setting"
-            : "Keep the answer layout the same across coders. Good for consistency, but can harm readability and customization"}
-        </span>
-      </label>
       <label className={labelClass}>
         Light or dark
         <select

@@ -38,7 +38,7 @@ describe("special answers", () => {
     expect(screen.queryByLabelText("Label of Don't know")).toBeNull();
     // Both kinds left: a menu, don't know first
     fireEvent.click(screen.getByRole("button", { name: "+ Add special option" }));
-    expect(menu()).toEqual(["Don't know/8", "Not applicable/9"]);
+    expect(menu()).toEqual(["Don't know", "Not applicable"]);
     fireEvent.click(screen.getByRole("button", { name: /^Don't know/ }));
     expect(held.specials()).toEqual([{ kind: "dont_know" }]);
     // One left: the button adds it

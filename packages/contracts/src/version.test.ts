@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RELEASE, designFile, DesignFileSchema } from "./version.js";
+import { DESIGN_FORMAT_VERSION } from "./design/format.js";
 
 describe("release and design files", () => {
   it("a design file holds the design with its format and client", () => {
@@ -21,7 +22,7 @@ describe("release and design files", () => {
     );
     expect(DesignFileSchema.parse(JSON.parse(JSON.stringify(file)))).toMatchObject({
       format: "annotinder-design",
-      formatVersion: 2,
+      formatVersion: DESIGN_FORMAT_VERSION,
       version: 1,
     });
   });

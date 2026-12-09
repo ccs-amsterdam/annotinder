@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Keyboard } from "lucide-react";
+import { Check, Keyboard } from "lucide-react";
 import { useKeyChoice } from "../keyboard/keyChoice";
 import { useLeader } from "../keyboard/leader";
 
@@ -7,9 +7,9 @@ import { useLeader } from "../keyboard/leader";
 const SHOW_MS = 900;
 
 /**
- * The answer a key just chose, in a small badge at the bottom of the coding
- * screen that pops in and fades: a wrong key is seen at once, also when the
- * question moves on right away.
+ * The answer just chosen, in a small badge at the bottom of the coding
+ * screen that pops in and fades (with the key, when a key chose it): a wrong
+ * answer is seen at once, also when the question moves on.
  */
 export function KeyChoiceFlash() {
   const choice = useKeyChoice();
@@ -28,8 +28,14 @@ export function KeyChoiceFlash() {
         key={choice.n}
         className="flex animate-in items-center gap-2 rounded-full bg-foreground px-3.5 py-1.5 text-sm font-medium text-background shadow-lg duration-200 zoom-in-75 fade-in"
       >
-        <Keyboard className="h-4 w-4 opacity-70" />
-        <kbd className="rounded bg-background/20 px-1.5 font-mono text-xs">{choice.key}</kbd>
+        {choice.key === null ? (
+          <Check className="h-4 w-4 opacity-70" />
+        ) : (
+          <>
+            <Keyboard className="h-4 w-4 opacity-70" />
+            <kbd className="rounded bg-background/20 px-1.5 font-mono text-xs">{choice.key}</kbd>
+          </>
+        )}
         {choice.label}
       </div>
     </div>
@@ -41,9 +47,8 @@ function LeaderHint() {
   const keys: [string, string][] = [
     ["↵", "continue"],
     ["← →", "back, next (4 6)"],
-    ["␣", "instruction (0)"],
-    ["8", "don't know"],
-    ["9", "not applicable"],
+    ["␣", "instruction"],
+    ["0 -", "special answers"],
     ["/", "cancel (or wait)"],
   ];
   return (

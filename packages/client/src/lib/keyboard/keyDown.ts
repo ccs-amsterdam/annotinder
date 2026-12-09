@@ -1,5 +1,6 @@
 import { inTextField, type KeyController, type KeyPress } from "./controller";
 import { isLeader, leaderActive, leaderCommand, MODIFIER_KEYS, setLeader } from "./leader";
+import { specialOfCommand } from "./commands";
 
 /** What the keyboard reads of a key press on window (a `KeyboardEvent`). */
 export interface KeyDown extends KeyPress {
@@ -36,7 +37,8 @@ function firstPress(controller: KeyController, event: KeyDown): boolean {
     setLeader(true);
     return true;
   }
-  if (inTextField(event.target)) return false;
+  // Typing is the field's; only the special answers' commands work there (Ctrl + arrows move by word)
+  if (inTextField(event.target)) return specialOfCommand(event) !== null && controller.dispatch(event);
   // Space and Enter on a focused button choose it (the browser clicks it), unless a scope needs them (typed filter)
   if ((event.key === " " || event.key === "Enter") && activates(event.target)) {
     return controller.dispatch({

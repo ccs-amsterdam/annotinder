@@ -90,4 +90,11 @@ describe("format 1 designs", () => {
     const recipe = RecipeSchema.parse({ name: "Old", design: { formatVersion: 1, ...crowd } });
     expect(recipe.design.session?.invite).toEqual({ mode: "crowd", participantParam: { param: "PROLIFIC_PID" } });
   });
+
+  it("format 2 to 3: the responsive layouts setting goes", () => {
+    const old = { items: [], session: { display: { layouts: "responsive", theme: "dark" } } };
+    expect(upgradeDesign(old, 2)).toEqual({ items: [], session: { display: { theme: "dark" } } });
+    const plain = { items: [], session: {} };
+    expect(upgradeDesign(plain, 2)).toBe(plain);
+  });
 });

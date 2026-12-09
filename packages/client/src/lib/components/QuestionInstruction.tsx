@@ -83,7 +83,7 @@ export function QuestionInstruction({
             aria-label="Not read yet"
           />
         )}
-        <ShortcutBadge shortcut={COMMAND_BADGES.help} position="top-left" />
+        <ShortcutBadge shortcut={COMMAND_BADGES.help} command position="top-left" />
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">

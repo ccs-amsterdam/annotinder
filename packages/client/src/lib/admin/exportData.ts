@@ -420,19 +420,17 @@ export function timingsTable(annotations: AnnotationRow[], coders: CoderProgress
   };
 }
 
-/** A session's displays in a cell: each distinct one once, in order ("numbers, wide; numpad, wide"). */
+/** A session's displays in a cell: each distinct one once, in order ("numbers; letters, dark"). */
 function displaySummary(changes: readonly DisplayChange[]): string {
-  const shown = changes.map((d) => [d.keys, d.width, d.theme].filter(Boolean).join(", "));
+  const shown = changes.map((d) => [d.keys, d.theme].filter(Boolean).join(", "));
   return [...new Set(shown)].join("; ");
 }
 
 /** How coders' screens looked, a row per change: join answers on session_id and their time. */
 export function displayChangesTable(coders: CoderProgress[]): Table {
   return {
-    headers: ["session_id", "at", "keys", "width", "theme"],
-    rows: coders.flatMap((c) =>
-      (c.display ?? []).map((d) => [String(c.id), d.at, d.keys, d.width ?? "", d.theme ?? ""]),
-    ),
+    headers: ["session_id", "at", "keys", "theme"],
+    rows: coders.flatMap((c) => (c.display ?? []).map((d) => [String(c.id), d.at, d.keys, d.theme ?? ""])),
   };
 }
 

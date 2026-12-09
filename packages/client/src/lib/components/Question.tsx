@@ -23,6 +23,7 @@ import { isHeadingQuestion } from "./questionHeading";
 import type { QuestionTexts } from "../studyManager/types";
 
 import type { QuestionItem } from "./answerFields/types";
+import { showAnswer } from "./answerFeedback";
 
 interface QuestionProps {
   /** A question: its variable, and in a unit loop its instruction. */
@@ -69,8 +70,10 @@ export function Question({ item, onAnswer: answer, unitVariables, initialValue, 
   const commentable = Boolean(item.comments) && variable.type !== "span" && variable.type !== "relation";
   const [comment, setComment] = useState(initialValue?.comment ?? "");
   const [commenting, setCommenting] = useState(Boolean(initialValue?.comment));
-  const onAnswer = (value: VariableValue) =>
+  const onAnswer = (value: VariableValue) => {
+    showAnswer(variable, value);
     answer(commentable && comment.trim() ? { ...value, comment: comment.trim() } : value);
+  };
 
   // A span question labelling a selection, or listing its spans, needs the room: no question text then
   const hideHeader =

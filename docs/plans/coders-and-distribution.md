@@ -434,9 +434,9 @@ or Ctrl + Space. The leader's `8` and `9` go.
 
 **Shortcut styles** (the coder's setting): **Numbers** (the default; the
 Numpad style is gone, §9.1), **Letters** (fast typing: the first letters
-of the labels, special answers included) and **Type to filter** (special
-answers included). In Letters and Type to filter, the special answers also
-have their command keys.
+of the labels) and **Type to filter**. In Letters and Type to filter the
+special answers have only their command keys (`/ 0`, Ctrl + 0): a plain 0
+or - would clash with typing.
 
 ### 9.3 Showing the command keys
 
@@ -457,3 +457,20 @@ read "← or numpad 4" and "→ or numpad 6", not a bare 4 / 6.
 
 The editor's preview lets the researcher switch the shortcut style
 (Numbers, Letters, Type to filter), to see how the questions look in each.
+
+### 9.5 Every answer shows what was chosen
+
+Today a choice by key shows a short animation at the bottom of the screen
+(the key and the answer's label). Every answer gets this, however it was
+given: a click or tap on a button, a key, a swipe, a special answer, a
+number, a slider's value. It is a kind of haptic feedback: it helps catch a
+wrong answer and makes answering feel good.
+
+- Where the question moves on after the answer, it waits for the animation
+  (a short delay, a few hundred milliseconds) before the next question.
+- The chosen button itself also pulses briefly, so the eye stays where the
+  finger or pointer was.
+- The bottom badge shows the key only when a key chose the answer.
+- Phones also vibrate briefly where the browser allows it
+  (`navigator.vibrate`), unless the coder turned motion off
+  (`prefers-reduced-motion`: no animation, no delay).

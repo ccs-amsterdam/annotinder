@@ -36,10 +36,16 @@ export const VariableBaseSchema = z.strictObject({
     .describe("Dim the rest of the unit while this question is on screen, so its focus stands out."),
 });
 
-export const NOMINAL_LAYOUTS = ["auto", "flex", "row", "grid", "dropdown"] as const;
+export const NOMINAL_LAYOUTS = ["auto", "flex", "row", "grid", "numpad", "dropdown"] as const;
 export type NominalLayout = (typeof NOMINAL_LAYOUTS)[number];
-export const ORDINAL_LAYOUTS = ["auto", "row", "grid", "compact", "dropdown"] as const;
+export const ORDINAL_LAYOUTS = ["auto", "row", "grid", "numpad", "compact", "dropdown"] as const;
 export type OrdinalLayout = (typeof ORDINAL_LAYOUTS)[number];
+
+/** The numpad layout: a 3 x 3 grid with the numpad's keys, so at most 9 options. */
+const checkNumpad = (v: { layout?: string; options: unknown[] }, ctx: z.RefinementCtx) => {
+  if (v.layout === "numpad" && v.options.length > 9)
+    ctx.addIssue({ code: "custom", message: "The numpad layout has room for 9 options", path: ["layout"] });
+};
 
 /** Reports the problems with special answers' codes (`text`: codes are text, as nominal values). */
 const checkSpecials =
@@ -75,6 +81,7 @@ export const NominalTypeSchema = VariableBaseSchema.extend({
   if (v.options.length === 0 && !v.optionsFrom)
     ctx.addIssue({ code: "custom", message: "At least one option is required", path: ["options"] });
   checkSpecials(true)(v, ctx);
+  checkNumpad(v, ctx);
 });
 export type NominalType = z.infer<typeof NominalTypeSchema>;
 
@@ -85,7 +92,10 @@ export const OrdinalTypeSchema = VariableBaseSchema.extend({
   specials: SpecialAnswersSchema,
   layout: z.enum(ORDINAL_LAYOUTS).optional().describe("Default auto: chosen from the options (resolveLayout)."),
   columns: columnsField,
-}).superRefine(checkSpecials(false));
+}).superRefine((v, ctx) => {
+  checkSpecials(false)(v, ctx);
+  checkNumpad(v, ctx);
+});
 export type OrdinalType = z.infer<typeof OrdinalTypeSchema>;
 
 /** The question types that pick from options, laid out the same way. */

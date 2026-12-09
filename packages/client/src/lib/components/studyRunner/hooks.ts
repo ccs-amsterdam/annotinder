@@ -2,9 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { DisplayEntry } from "@annotinder/contracts";
 import type { CoderApi } from "../../api/httpCoderApi";
 import { useCoderSettings } from "../../context/coderSettings";
-import type { DisplayState } from "../../display/context";
 import { loginAvailable } from "../../session/coderSession";
-import { useDisplayLog, useWidthClass, type WidthClass } from "../../display/hooks";
+import { useDisplayLog } from "../../display/hooks";
 import type { StudyManagerNavigation, StudyManagerSnapshot } from "../../studyManager/types";
 
 /** Whether this server offers a login; null until known. */
@@ -95,55 +94,30 @@ export function usePracticeFlash(practiceRight: number): boolean {
   return flash;
 }
 
+/** The study's theme: the coder's choice (`coder`), or one for everyone. */
+type StudyTheme = "coder" | "light" | "dark";
+
 /**
- * How the coding screen looks (docs/client.md §4 "Display"): the study's
- * layouts and theme, and the width of the coding area (measured on the
- * element the returned ref is put on). A study's fixed theme overrides the
- * coder's choice. Once the session is loaded, the display is recorded with
- * it: the keys (the numpad only where it works), the width where layouts
- * follow it, and the theme where the coder chooses it.
+ * How the coding screen looks (docs/client.md §4 "Display"): a study's
+ * fixed theme overrides the coder's choice. Once the session is loaded, the
+ * display is recorded with it: the keys, and the theme where the coder
+ * chooses it.
  */
-export function useCodingDisplay(
-  snapshot: StudyManagerSnapshot,
-  coderApi: CoderApi,
-): [DisplayState, (el: HTMLElement | null) => void] {
-  const [width, screen] = useWidthClass();
-  const display: DisplayState = {
-    layouts: snapshot.display.layouts ?? "fixed",
-    theme: snapshot.display.theme ?? "coder",
-    // Narrow until measured (before the first paint)
-    width: width ?? "narrow",
-  };
+export function useCodingDisplay(snapshot: StudyManagerSnapshot, coderApi: CoderApi): void {
+  const theme: StudyTheme = snapshot.display.theme ?? "coder";
   const { lockTheme, keyMapping, theme: shownTheme } = useCoderSettings();
   useEffect(() => {
-    lockTheme(display.theme === "coder" ? null : display.theme);
+    lockTheme(theme === "coder" ? null : theme);
     return () => lockTheme(null);
-  }, [display.theme, lockTheme]);
+  }, [theme, lockTheme]);
   const loaded = snapshot.phase !== "loading" && snapshot.phase !== "error";
   useDisplayLog(
     coderApi.postDisplay ? (entry) => coderApi.postDisplay!(entry) : undefined,
-    loaded ? displayEntry(display, width, keyMapping, shownTheme) : null,
+    loaded ? displayEntry(theme, keyMapping, shownTheme) : null,
   );
-  return [display, screen];
 }
 
-/**
- * The display to record: the keys (the numpad only where it works), the
- * width where layouts follow it, and the theme where the coder chooses it.
- * Null while a width to record isn't measured yet (so a wide screen is never
- * recorded as narrow first).
- */
-export function displayEntry(
-  display: Pick<DisplayState, "layouts" | "theme">,
-  width: WidthClass | null,
-  keyMapping: string,
-  shownTheme: "light" | "dark",
-): DisplayEntry | null {
-  const responsive = display.layouts === "responsive";
-  if (responsive && width === null) return null;
-  return {
-    keys: keyMapping === "numpad" && !responsive ? "numbers" : keyMapping,
-    ...(responsive && width ? { width } : {}),
-    ...(display.theme === "coder" ? { theme: shownTheme } : {}),
-  };
+/** The display to record: the keys, and the theme where the coder chooses it. */
+export function displayEntry(theme: StudyTheme, keyMapping: string, shownTheme: "light" | "dark"): DisplayEntry {
+  return { keys: keyMapping, ...(theme === "coder" ? { theme: shownTheme } : {}) };
 }

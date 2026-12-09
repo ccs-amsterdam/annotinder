@@ -73,19 +73,23 @@ describe("the leader key and special answers' keys", () => {
     expect(leaderCommand(press("Enter"))).toMatchObject({ key: "Enter", ctrlKey: true });
     expect(leaderCommand(press("4", { code: "Numpad4" }))).toMatchObject({ key: "ArrowLeft", ctrlKey: true });
     expect(leaderCommand(press("ArrowRight"))).toMatchObject({ key: "ArrowRight", ctrlKey: true });
-    expect(leaderCommand(press("0", { code: "Numpad0" }))).toMatchObject({ key: " ", ctrlKey: true });
+    expect(leaderCommand(press(" ", { code: "Space" }))).toMatchObject({ key: " ", ctrlKey: true });
     expect(leaderCommand(press("x"))).toBeNull();
   });
 
-  it("8 is don't know, 9 not applicable (after the leader, or with Ctrl)", async () => {
+  it("0 is the first special answer, - (or .) the second: plain, after the leader, or with Ctrl", async () => {
     const { leaderCommand } = await import("./leader");
-    const { specialOfPress, specialBadge } = await import("./commands");
-    expect(specialOfPress(leaderCommand(press("8", { code: "Numpad8" }))!)).toBe("dont_know");
-    expect(specialOfPress(leaderCommand(press("9"))!)).toBe("not_applicable");
-    expect(specialOfPress(press("9", { ctrlKey: true, code: "Digit9" }))).toBe("not_applicable");
-    expect(specialOfPress(press("8"))).toBeNull();
-    expect(specialOfPress(press("7", { ctrlKey: true }))).toBeNull();
-    expect(specialBadge("dont_know")).toBe("/8");
+    const { specialOfCommand, specialOfPlainKey, specialKey } = await import("./commands");
+    expect(specialOfCommand(leaderCommand(press("0", { code: "Numpad0" }))!)).toBe(0);
+    expect(specialOfCommand(leaderCommand(press("-", { code: "Minus" }))!)).toBe(1);
+    expect(specialOfCommand(leaderCommand(press(".", { code: "NumpadDecimal" }))!)).toBe(1);
+    expect(specialOfCommand(press("-", { ctrlKey: true, code: "Minus" }))).toBe(1);
+    expect(specialOfCommand(press("0"))).toBeNull();
+    expect(specialOfPlainKey(press("0", { code: "Digit0" }))).toBe(0);
+    expect(specialOfPlainKey(press(".", { code: "NumpadDecimal" }))).toBe(1);
+    expect(specialOfPlainKey(press("7"))).toBeNull();
+    expect(specialKey(1)).toBe("-");
+    expect(specialKey(1, true)).toBe(".");
   });
 });
 
@@ -106,21 +110,11 @@ describe("moving focus with the arrow keys", () => {
 });
 
 describe("the other mappings", () => {
-  it("numpad: the key where the button is, 7 8 9 at the top in every question; without places numbers", async () => {
-    const { keysOf, numpadMapping } = await import("./mappings");
-    const grid = (n: number) =>
-      Array.from({ length: n }, (_, i) => ({ label: `${i}`, pos: { row: Math.floor(i / 3), col: i % 3 } }));
-    expect(keysOf(numpadMapping, grid(3))).toEqual(["7", "8", "9"]);
-    expect(keysOf(numpadMapping, grid(5))).toEqual(["7", "8", "9", "4", "5"]);
-    expect(keysOf(numpadMapping, grid(11)).slice(6)).toEqual(["1", "2", "3", null, null]);
-    // Swipe: left, right below up
-    const swipe = [
-      { label: "l", pos: { row: 1, col: 0 } },
-      { label: "r", pos: { row: 1, col: 2 } },
-      { label: "u", pos: { row: 0, col: 1 } },
-    ];
-    expect(keysOf(numpadMapping, swipe)).toEqual(["4", "6", "8"]);
-    expect(keysOf(numpadMapping, [{ label: "a" }, { label: "b" }])).toEqual(["1", "2"]);
+  it("numbers: a layout's own keys (the numpad layout's 7 8 9 at the top), else 1 to 9", async () => {
+    const { keysOf, numbersMapping, NUMPAD_KEYS } = await import("./mappings");
+    const numpad = Array.from({ length: 5 }, (_, i) => ({ label: `${i}`, layoutKey: NUMPAD_KEYS[i] }));
+    expect(keysOf(numbersMapping, numpad)).toEqual(["7", "8", "9", "4", "5"]);
+    expect(keysOf(numbersMapping, [{ label: "a" }, { label: "b" }])).toEqual(["1", "2"]);
   });
 
   it("letters: the home row first; beyond 26 options numbers", async () => {

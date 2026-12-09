@@ -56,12 +56,11 @@ export type DeletionRequest = z.infer<typeof DeletionRequestSchema>;
 /**
  * How a coder's screen looked (docs/client.md §4 "Display"), sent by the
  * coding screen when it starts and when it changes: their keys for answers;
- * in responsive studies the width class; where the study lets them choose,
- * their theme. Recorded with a timestamp on the session.
+ * where the study lets them choose, their theme. Recorded with a timestamp
+ * on the session.
  */
 export const DisplayEntrySchema = z.object({
   keys: z.string().min(1).max(20),
-  width: z.enum(["narrow", "wide"]).optional(),
   theme: z.enum(["light", "dark"]).optional(),
 });
 export type DisplayEntry = z.infer<typeof DisplayEntrySchema>;

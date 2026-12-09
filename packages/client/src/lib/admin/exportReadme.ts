@@ -74,8 +74,7 @@ designs/v<n>.json  Each design version answers were given under (and the
                  release and commit it ran on (client). Open it in the
                  design viewer of that release to see what coders saw.
 display_changes.csv  How each coder's screen looked, a row per change: their
-                 keys for answers (numbers, numpad, letters, filter), in
-                 responsive studies the width (narrow or wide), and where
+                 keys for answers (numbers, letters, filter), and where
                  coders choose it the theme; at: when it changed. Join
                  answers on session_id and time. sessions.csv's display
                  column lists each session's displays.

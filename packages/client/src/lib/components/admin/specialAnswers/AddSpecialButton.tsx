@@ -3,7 +3,6 @@ import { SPECIAL_NAMES, type SpecialAnswer, type SpecialKind } from "@annotinder
 import { Button } from "@/components/ui/button";
 import { InfoTip } from "@/components/ui/info-tip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { specialBadge } from "../../../keyboard/commands";
 
 /** The kinds in the order the menu shows them. */
 const MENU_ORDER: SpecialKind[] = ["dont_know", "not_applicable"];
@@ -48,8 +47,8 @@ export function AddSpecialButton({
       )}
       <InfoTip label="About special options">
         Answers outside the options: don&apos;t know and not applicable, with your own label. Without a code the answer
-        is stored as missing. Coders choose them with the keys / 8 and / 9; with several answers allowed, one is the
-        only answer; on a scale every item has them.
+        is stored as missing. Coders choose the first with the key 0 and the second with - (or . in the numpad layout);
+        with several answers allowed, one is the only answer; on a scale every item has them.
       </InfoTip>
     </span>
   );
@@ -60,12 +59,9 @@ function SpecialMenuItem({ kind, onPick }: { kind: SpecialKind; onPick: () => vo
     <button
       type="button"
       onClick={onPick}
-      className="flex items-center justify-between rounded px-2 py-1.5 text-left text-sm hover:bg-muted"
+      className="flex items-center rounded px-2 py-1.5 text-left text-sm hover:bg-muted"
     >
       {SPECIAL_NAMES[kind]}
-      <kbd className="rounded border border-border px-1 font-mono text-[10px] text-muted-foreground">
-        {specialBadge(kind)}
-      </kbd>
     </button>
   );
 }

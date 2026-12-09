@@ -51,21 +51,21 @@ describe("the coding screen's keyboard, on a page", () => {
     const seen = vi.fn();
     render(
       <KeyboardProvider>
-        <Scope uses={["8"]} seen={seen} />
+        <Scope uses={["0"]} seen={seen} />
       </KeyboardProvider>,
     );
     press("/");
     expect(leaderActive()).toBe(true);
-    press("8");
+    press("0");
     expect(leaderActive()).toBe(false);
-    expect(seen).toHaveBeenCalledWith(expect.objectContaining({ key: "8", ctrlKey: true }));
+    expect(seen).toHaveBeenCalledWith(expect.objectContaining({ key: "0", ctrlKey: true }));
   });
 
   it("typing in a text field is the field's: no scope gets the keys, and / is no leader there", () => {
     const seen = vi.fn();
     render(
       <KeyboardProvider>
-        <Scope uses={["1", "8"]} seen={seen} />
+        <Scope uses={["1", "0"]} seen={seen} />
         <input type="text" aria-label="answer" />
         <textarea aria-label="long answer" />
       </KeyboardProvider>,
@@ -75,7 +75,7 @@ describe("the coding screen's keyboard, on a page", () => {
       expect(press("1", {}, field)).toBe(true);
       expect(press("/", {}, field)).toBe(true);
       expect(leaderActive()).toBe(false);
-      press("8", {}, field);
+      press("0", {}, field);
     }
     expect(seen).not.toHaveBeenCalled();
   });
@@ -84,18 +84,18 @@ describe("the coding screen's keyboard, on a page", () => {
     const seen = vi.fn();
     render(
       <KeyboardProvider>
-        <Scope uses={["8", "ArrowRight"]} seen={seen} />
+        <Scope uses={["0", "ArrowRight"]} seen={seen} />
         <input type="number" aria-label="count" />
         <input type="range" aria-label="slider" />
       </KeyboardProvider>,
     );
     const box = screen.getByLabelText("count");
     // A digit typed in the box is the box's
-    expect(press("8", {}, box)).toBe(true);
+    expect(press("0", {}, box)).toBe(true);
     expect(seen).not.toHaveBeenCalled();
     expect(press("/", {}, box)).toBe(false);
-    expect(press("8", {}, box)).toBe(false);
-    expect(seen).toHaveBeenCalledWith(expect.objectContaining({ key: "8", ctrlKey: true }));
+    expect(press("0", {}, box)).toBe(false);
+    expect(seen).toHaveBeenCalledWith(expect.objectContaining({ key: "0", ctrlKey: true }));
     press("ArrowRight", {}, screen.getByLabelText("slider"));
     expect(seen).toHaveBeenCalledTimes(2);
   });

@@ -372,67 +372,60 @@ test("the coder chooses the keys for answers: letters, or typing to filter", asy
   await at(page, TEXTS[1], "Tone?");
 });
 
-test("display: the numpad only in a responsive study (three columns, 7 8 9 at the top); a study shown dark", async ({
+test("the numpad layout: three columns, 7 8 9 at the top, . for the second special answer; a study shown dark", async ({
   page,
   request,
 }) => {
-  const make = async (name: string, display: object) => {
-    const created = await api<StudyResponse>(request, "POST", "/study", { name });
-    await api<UnitResponse[]>(request, "POST", `/study/${created.id}/units`, {
-      units: [{ externalId: "u1", data: { text: "First text" } }],
-    });
-    const design = await api<{ id: number }>(request, "POST", `/study/${created.id}/design`, {
-      session: { display },
-      items: [
-        {
-          type: "unit_loop",
-          id: "loop_1",
-          children: [
-            { type: "layout", template: "$unit.text" },
-            nominal("topic", "Topic?", ["politics", "economy", "sports", "other"]),
-          ],
-        },
-      ],
-    });
-    await api(request, "PUT", `/study/${created.id}/deployment`, { designVersionId: design.id });
-    const [link] = await list<{ secret: string }>(request, `/study/${created.id}/links`);
-    return `/code/${created.publicId}?link=${link.secret}`;
-  };
-  const settings = () => page.getByRole("button", { name: "Coder Settings" }).click();
+  const created = await api<StudyResponse>(request, "POST", "/study", { name: "Numpad layout" });
+  await api<UnitResponse[]>(request, "POST", `/study/${created.id}/units`, {
+    units: [{ externalId: "u1", data: { text: "First text" } }],
+  });
+  const topic = nominal("topic", "Topic?", ["politics", "economy", "sports", "other"]);
+  const design = await api<{ id: number }>(request, "POST", `/study/${created.id}/design`, {
+    session: { display: { theme: "dark" } },
+    items: [
+      {
+        type: "unit_loop",
+        id: "loop_1",
+        children: [
+          { type: "layout", template: "$unit.text" },
+          {
+            ...topic,
+            variable: {
+              ...topic.variable,
+              layout: "numpad",
+              specials: [{ kind: "dont_know" }, { kind: "not_applicable" }],
+            },
+          },
+        ],
+      },
+    ],
+  });
+  await api(request, "PUT", `/study/${created.id}/deployment`, { designVersionId: design.id });
+  const [link] = await list<{ secret: string }>(request, `/study/${created.id}/links`);
 
-  // Fixed (the default): no numpad
-  await page.goto(await make("Fixed display", { theme: "dark" }));
+  await page.goto(`/code/${created.publicId}?link=${link.secret}`);
   await question(page, "Topic?");
   await expect(page.locator("html")).toHaveClass(/dark/);
-  await settings();
+  await page.getByRole("button", { name: "Coder Settings" }).click();
   await expect(page.getByText("This study is shown dark for everyone.")).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
-  await page.getByRole("button", { name: /^Shortcut style/ }).click();
-  await expect(page.getByRole("option", { name: /^Numpad/ })).toBeDisabled();
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
 
-  // Responsive: the numpad, buttons in three columns
-  await page.goto(await make("Responsive display", { layouts: "responsive" }));
-  await question(page, "Topic?");
-  await shortcutStyle(page, "Numpad");
+  await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+  await page.getByRole("switch", { name: "Answer with keys" }).click();
+  await page.keyboard.press("Escape");
   const badges = page.locator("[data-key-target] kbd");
-  await expect(badges).toHaveText(["7", "8", "9", "4"]);
+  await expect(badges).toHaveText(["7", "8", "9", "4", "0", "."]);
   await page.keyboard.press("8");
   await expect(page.getByRole("button", { name: /economy/ })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("display: each coder's keys and screen are recorded when they change; quick resizes only where they end", async ({
-  page,
-  request,
-}) => {
+test("display: each coder's keys are recorded when they change", async ({ page, request }) => {
   const created = await api<StudyResponse>(request, "POST", "/study", { name: "Display log" });
   await api<UnitResponse[]>(request, "POST", `/study/${created.id}/units`, {
     units: [{ externalId: "u1", data: { text: "First text" } }],
   });
   const design = await api<{ id: number }>(request, "POST", `/study/${created.id}/design`, {
-    session: { display: { layouts: "responsive" } },
     items: [
       {
         type: "unit_loop",
@@ -444,26 +437,18 @@ test("display: each coder's keys and screen are recorded when they change; quick
   await api(request, "PUT", `/study/${created.id}/deployment`, { designVersionId: design.id });
   const [link] = await list<{ secret: string }>(request, `/study/${created.id}/links`);
   const logged = async () =>
-    (await coders(request, created.id))[0]?.display.map((d) => [d.keys, d.width ?? "", d.theme ?? ""].join(" ")) ?? [];
+    (await coders(request, created.id))[0]?.display.map((d) => [d.keys, d.theme ?? ""].join(" ")) ?? [];
 
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto(`/code/${created.publicId}?link=${link.secret}`);
   await question(page, "Topic?");
-  await expect.poll(logged).toEqual([expect.stringMatching(/^numbers narrow (light|dark)$/)]);
+  await expect.poll(logged).toEqual([expect.stringMatching(/^numbers (light|dark)$/)]);
 
   // A change of keys: recorded right away
   await shortcutStyle(page, "Fast type");
   await expect.poll(logged).toHaveLength(2);
 
-  // Wide, then narrow again within 3 seconds: nothing; then wide for good: one entry
-  await page.setViewportSize({ width: 1200, height: 800 });
-  await page.waitForTimeout(500);
-  await page.setViewportSize({ width: 390, height: 800 });
-  await page.waitForTimeout(3500);
-  expect(await logged()).toHaveLength(2);
-  await page.setViewportSize({ width: 1200, height: 800 });
-  await expect.poll(logged, { timeout: 8000 }).toHaveLength(3);
-  expect((await logged())[2]).toMatch(/^letters wide/);
+  expect((await logged())[1]).toMatch(/^letters/);
 });
 
 test("an instruction: behind the ? button or key, a dot until read; it can open by itself the first time", async ({

@@ -63,16 +63,16 @@ or a hex code (`#22c55e`); the picker's colours are names.
 For answers outside the options, choose **+ Add special option** next to
 **+ Add option**; the answer appears in a row under the options:
 
-| Special answer     | Keys    | For example                                     |
-| ------------------ | ------- | ----------------------------------------------- |
-| **Don't know**     | **/ 8** | "Don't know", "Can't tell", "Prefer not to say" |
-| **Not applicable** | **/ 9** | "Not applicable", "Doesn't mention it", "None"  |
+| Special answer     | For example                                     |
+| ------------------ | ----------------------------------------------- |
+| **Don't know**     | "Don't know", "Can't tell", "Prefer not to say" |
+| **Not applicable** | "Not applicable", "Doesn't mention it", "None"  |
 
 The label is yours. They are shown in a row under the options, in a
-quieter style. Coders can choose them with the leader key **/** and then
-**8** or **9**, in every question (the codes surveys use for don't know are
-8 and 88). With several answers, a
-special answer is the only answer.
+quieter style. Coders choose the first with **0** and the second with
+**-** (**.** in the numpad layout), or with **/** or **Ctrl** before the
+key, which works in every shortcut style and in a text box. With several
+answers, a special answer is the only answer.
 
 A special answer has no value by default: it is stored as missing, and the
 results say which (a `.special` column in the download). Give it a
@@ -122,7 +122,7 @@ in the results; in references they are a list (`$var.topics.values`,
 ## Keys
 
 Coders press **1** to **9** for the options (or the keys they chose, see
-[Keyboard shortcuts](coder-experience.md#keyboard-shortcuts)), **/ 8**, **/ 9**
+[Keyboard shortcuts](coder-experience.md#keyboard-shortcuts)), **0** and **-**
 for special answers. With several answers a key ticks or unticks.
 
 ## Switching between nominal and ordinal

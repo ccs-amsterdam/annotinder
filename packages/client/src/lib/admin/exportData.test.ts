@@ -178,9 +178,9 @@ describe("data download", () => {
         variables: { age: { done: true, skip: false, values: [{ value: 42 }] } },
         ended: { item: "done", outcome: "complete", at },
         display: [
-          { keys: "numbers", width: "narrow", at: "2026-01-01T10:00:00.000Z" },
-          { keys: "numpad", width: "wide", at: "2026-01-01T10:05:00.000Z" },
-          { keys: "numbers", width: "narrow", at: "2026-01-01T10:09:00.000Z" },
+          { keys: "numbers", at: "2026-01-01T10:00:00.000Z" },
+          { keys: "letters", at: "2026-01-01T10:05:00.000Z" },
+          { keys: "numbers", at: "2026-01-01T10:09:00.000Z" },
         ],
       }),
     ]);
@@ -206,7 +206,7 @@ describe("data download", () => {
       "complete",
       at.toISOString(),
       "",
-      "numbers, narrow; numpad, wide",
+      "numbers; letters",
       "1",
       "42",
     ]);
@@ -233,8 +233,8 @@ describe("data download", () => {
       coder(3, { display: [{ keys: "letters", theme: "dark", at: "2026-01-01T10:00:00.000Z" }] }),
     ]);
     expect(table).toEqual({
-      headers: ["session_id", "at", "keys", "width", "theme"],
-      rows: [["3", "2026-01-01T10:00:00.000Z", "letters", "", "dark"]],
+      headers: ["session_id", "at", "keys", "theme"],
+      rows: [["3", "2026-01-01T10:00:00.000Z", "letters", "dark"]],
     });
   });
 

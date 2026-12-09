@@ -318,12 +318,11 @@ another device").
 
 ### postDisplay
 
-`POST /display` (`DisplayEntrySchema`: `{ keys, width?, theme? }`) → 204
+`POST /display` (`DisplayEntrySchema`: `{ keys, theme? }`) → 204
 
 How the coder's screen looks now (docs/client.md §4 "Display"): their keys
-for answers, in responsive studies the width class (`narrow` / `wide`),
-where coders choose it the theme. Sent when the coding screen starts and
-when it changes (a width change after 3 seconds without another). Recorded
+for answers and, where coders choose it, the theme. Sent when the coding
+screen starts and when it changes. Recorded
 on the session with a timestamp when it differs from the last entry, at most
 `MAX_DISPLAY_CHANGES` (100); the researcher's coder list shows them
 (`CoderProgress.display`).

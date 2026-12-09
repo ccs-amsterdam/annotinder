@@ -4,6 +4,7 @@ import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { COMMAND_BADGES } from "../keyboard/commands";
+import { COMMAND_KEY } from "../keyboard/platform";
 import { useMenuKeys } from "../keyboard/hooks";
 import type { NavigationPhase, StudyManagerNavigation } from "../studyManager/types";
 import { LoopPanel } from "./codingNav/LoopPanel";
@@ -91,7 +92,7 @@ export function CodingNav({
       <div className="flex shrink-0 items-center gap-0.5">
         <MoveButton
           label="Previous"
-          title="Previous (Ctrl + ←)"
+          title={`Previous (${COMMAND_KEY} ←)`}
           shortcut={COMMAND_BADGES.back}
           disabled={!navigation.canGoBack}
           onClick={onBack}
@@ -100,7 +101,7 @@ export function CodingNav({
         </MoveButton>
         <MoveButton
           label="Next"
-          title="Next (Ctrl + →)"
+          title={`Next (${COMMAND_KEY} →)`}
           shortcut={COMMAND_BADGES.forward}
           disabled={!navigation.canGoForward}
           onClick={onForward}
@@ -207,7 +208,7 @@ function MoveButton({
       title={title}
       aria-label={label}
     >
-      <ShortcutBadge shortcut={shortcut} position="top-right" />
+      <ShortcutBadge shortcut={shortcut} position="top-right" command />
       {children}
     </Button>
   );

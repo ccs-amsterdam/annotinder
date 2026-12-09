@@ -107,15 +107,15 @@ describe("key presses on the coding screen", () => {
     expect(seen).toMatchObject([{ key: "Enter", ctrlKey: true }]);
   });
 
-  it("the leader is the typed / too: Shift + 7 on a German keyboard, then 8", () => {
-    const { press, seen } = keyboard("8");
+  it("the leader is the typed / too: Shift + 7 on a German keyboard, then 0", () => {
+    const { press, seen } = keyboard("0");
     press(keyDown("Shift", { code: "ShiftLeft", shiftKey: true }));
     const leader = keyDown("/", { code: "Digit7", shiftKey: true });
     press(leader);
     expect([leader.prevented, leaderActive()]).toEqual([true, true]);
-    press(keyDown("8", { code: "Digit8" }));
+    press(keyDown("0", { code: "Digit0" }));
     expect(leaderActive()).toBe(false);
-    expect(seen.at(-1)).toMatchObject({ key: "8", code: "Digit8", ctrlKey: true });
+    expect(seen.at(-1)).toMatchObject({ key: "0", code: "Digit0", ctrlKey: true });
   });
 
   it("the leader is the physical / key too, whatever it types (- on a German keyboard), and the numpad's", () => {
@@ -136,28 +136,28 @@ describe("key presses on the coding screen", () => {
     expect(leaderActive()).toBe(false);
   });
 
-  it("the leader is dropped after 3 seconds: / then 8 after 4 seconds types 8", () => {
+  it("the leader is dropped after 3 seconds: / then 0 after 4 seconds types 0", () => {
     vi.useFakeTimers();
-    const { press, seen } = keyboard("8");
+    const { press, seen } = keyboard("0");
     press(keyDown("/", { code: "Slash" }));
     vi.advanceTimersByTime(2900);
     expect(leaderActive()).toBe(true);
     vi.advanceTimersByTime(1100);
     expect(leaderActive()).toBe(false);
-    press(keyDown("8", { code: "Digit8" }));
-    expect(seen).toMatchObject([{ key: "8", ctrlKey: false }]);
+    press(keyDown("0", { code: "Digit0" }));
+    expect(seen).toMatchObject([{ key: "0", ctrlKey: false }]);
   });
 
   it("a command in time ends the wait: a later leader gets its own 3 seconds", () => {
     vi.useFakeTimers();
-    const { press, seen } = keyboard("8");
+    const { press, seen } = keyboard("0");
     press(keyDown("/", { code: "Slash" }));
     vi.advanceTimersByTime(2000);
-    press(keyDown("8", { code: "Digit8" }));
+    press(keyDown("0", { code: "Digit0" }));
     press(keyDown("/", { code: "Slash" }));
     vi.advanceTimersByTime(2000);
     expect(leaderActive()).toBe(true);
-    press(keyDown("8", { code: "Digit8" }));
+    press(keyDown("0", { code: "Digit0" }));
     expect(seen).toMatchObject([{ ctrlKey: true }, { ctrlKey: true }]);
   });
 

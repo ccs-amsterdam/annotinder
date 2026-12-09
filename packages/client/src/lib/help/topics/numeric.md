@@ -43,13 +43,13 @@ label for an exact match, else the number.
   work with up to nine buttons.
 - **Slider** starts without a value (**Continue** stays disabled until
   moved). Keys: **←** **→** move it (from the middle), **Home** / **End**
-  go to the ends, **Ctrl + Enter** continues. Coders tend to stay near the
+  go to the ends, **Ctrl + Enter** (or **/ Enter**) continues. Coders tend to stay near the
   start, and fine positions are hard on phones.
 - **Number input** refuses numbers outside the range or between steps.
   Use it for counts and age.
 
 Choose **+ Add special option** (**Don't know** or **Not applicable**) for a
-button under the number (**/ 8** / **/ 9**). Without a code the answer
+button under the number (**Ctrl + 0** and **Ctrl + -**, or **/ 0** and **/ -**: in the number box plain 0 and - are typed). Without a code the answer
 is missing; a code (e.g. `-1`) must be outside the range. See
 [Special answers](nominal-and-ordinal.md#special-answers).
 

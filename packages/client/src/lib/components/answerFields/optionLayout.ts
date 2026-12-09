@@ -1,8 +1,8 @@
 import type { CSSProperties } from "react";
 
-/** CSS for laying out option buttons: `flex` wraps and grows, `row` one equal row, `grid` columns. */
+/** CSS for laying out option buttons: `flex` wraps and grows, `row` one equal row, `grid` and `numpad` columns. */
 export function optionsContainerStyle(
-  layout: "flex" | "row" | "grid",
+  layout: "flex" | "row" | "grid" | "numpad",
   count: number,
   columns = 1,
 ): { className: string; style?: CSSProperties } {

@@ -44,7 +44,7 @@ export function SpanIdle({
           onClick={onDone}
         >
           Done ({count})
-          <ShortcutBadge shortcut={COMMAND_BADGES.continue} />
+          <ShortcutBadge shortcut={COMMAND_BADGES.continue} command />
         </Button>
       </div>
     </div>

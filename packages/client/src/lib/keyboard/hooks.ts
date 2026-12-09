@@ -1,10 +1,9 @@
 import { showKeyChoice } from "./keyChoice";
 import type { SpecialKind } from "@annotinder/contracts";
-import { isBack, isContinue, isForward, specialBadge, specialOfPress } from "./commands";
+import { isBack, isContinue, isForward, specialKey, specialOfCommand, specialOfPlainKey } from "./commands";
 import { useContext, useEffect, useRef, useState } from "react";
 import { PRIORITY, type KeyHandler, type ScopeOptions } from "./controller";
 import { AnswerKeysContext, KeyboardContext } from "./context";
-import { useDisplay } from "../display/context";
 import { arrowDirection, focusChosen, focusKeepsArrows, moveFocus } from "./focus";
 import { chooseByKey, handleFilterKey, handleLettersKey, type KeyResult } from "./keyTargets";
 import {
@@ -17,13 +16,11 @@ import {
   type KeyTarget,
 } from "./mappings";
 
-/** The coder's keyboard mapping (numbers without a provider; the numpad only in responsive designs). */
+/** The coder's keyboard mapping (numbers without a provider; none where answers take no keys). */
 export function useKeyMapping(): KeyMapping {
   const answerKeys = useContext(AnswerKeysContext);
   const chosen = useContext(KeyboardContext)?.mapping ?? numbersMapping;
-  const mapping = answerKeys ? chosen : noKeysMapping;
-  const display = useDisplay();
-  return mapping.id === "numpad" && display.layouts !== "responsive" ? numbersMapping : mapping;
+  return answerKeys ? chosen : noKeysMapping;
 }
 
 /**
@@ -91,7 +88,7 @@ export interface KeyTargets {
  * per item), chosen with `onChoose(group, index)`. Returns each target's key
  * for its badge, and with type-to-filter what was typed and what matches.
  * Null: the field takes no keys (e.g. a dropdown). A mapping that can't map
- * a group (numpad beyond 3 x 3) leaves it to numbers.
+ * a group (letters that can't tell the labels apart) leaves it to numbers.
  */
 export function useKeyTargets(
   groups: readonly (readonly KeyTarget[])[] | null,
@@ -162,30 +159,44 @@ export function useTargetKeys(group: readonly KeyTarget[]): (string | null)[] {
   return keysOf(chosen.kind === "filter" ? numbersMapping : chosen, group);
 }
 
+/** The keys of a special answer: its answer key (numbers only; null: none) and its command key (after Ctrl or /). */
+export interface SpecialKeys {
+  key: string | null;
+  command: string | null;
+}
+
 /**
- * A question's special answers for the keyboard (docs/client.md §4): / 8
- * don't know, / 9 not applicable (or Ctrl + 8 / 9 where the browser lets
- * them through). A command: it works whatever the answer keys setting, while
- * `active` (a scale: the item keys answer). Returns their badges.
+ * A question's special answers for the keyboard (docs/client.md §4): the
+ * first 0, the second - (or .), as answer keys with the Numbers style, and
+ * always as commands (Ctrl + 0, / 0), which also work where digits type
+ * (a number or text box). While `active` (a scale: the item keys answer).
+ * `numpad`: the question's layout is the numpad, where the second shows as
+ * `.`. Returns their keys for the badges.
  */
 export function useSpecialKeys(
   specials: readonly { kind: SpecialKind; label: string }[],
   onChoose: (kind: SpecialKind) => void,
   active = true,
-): (string | null)[] {
+  numpad = false,
+): SpecialKeys[] {
+  const numbers = useKeyMapping().id === "numbers";
   useKeyScope(
     (press) => {
-      const kind = specialOfPress(press);
-      const special = kind && specials.find((s) => s.kind === kind);
+      const fromCommand = specialOfCommand(press);
+      const index = fromCommand ?? (numbers ? specialOfPlainKey(press) : null);
+      const special = index === null ? undefined : specials[index];
       if (!special) return false;
-      showKeyChoice(specialBadge(special.kind), special.label);
+      showKeyChoice(specialKey(index!, numpad) ?? "", special.label);
       onChoose(special.kind);
       return true;
     },
     active && specials.length > 0,
     { priority: PRIORITY.field },
   );
-  return specials.map((s) => (active ? specialBadge(s.kind) : null));
+  return specials.map((_, i) => ({
+    key: active && numbers ? specialKey(i, numpad) : null,
+    command: active ? specialKey(i, numpad) : null,
+  }));
 }
 
 export interface BaseKeys {

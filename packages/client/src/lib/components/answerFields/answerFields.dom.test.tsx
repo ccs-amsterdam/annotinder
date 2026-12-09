@@ -139,11 +139,11 @@ describe("NumericAnswerField", () => {
     expect(onAnswer).toHaveBeenCalledWith({ done: true, skip: false, values: [{ value: 25 }] });
   });
 
-  it("a special answer instead of a number: by its button, or / 8", () => {
+  it("a special answer instead of a number: by its button, or / 0", () => {
     const variable = numeric({ min: 1, max: 5, specials: [{ kind: "dont_know", value: 99 }] });
     const { answered } = shown((onAnswer) => <NumericAnswerField variable={variable} onAnswer={onAnswer} />);
     press("/");
-    press("8");
+    press("0");
     expect(answered()).toEqual([{ special: "dont_know", value: 99 }]);
     fireEvent.click(screen.getByText("3"));
     expect(answered()).toEqual([{ value: 3 }]);
@@ -258,13 +258,13 @@ describe("ScaleAnswerField", () => {
     ]);
   });
 
-  it("a special answer for an item: / 8 answers the first item without an answer, in a grid too", () => {
+  it("a special answer for an item: / 0 answers the first item without an answer, in a grid too", () => {
     for (const layout of ["compact", "grid"] as const) {
       const variable = scale({ layout, specials: [{ kind: "dont_know" }] });
       const { answered } = shown((onAnswer) => <ScaleAnswerField variable={variable} onAnswer={onAnswer} />);
       press("1");
       press("/");
-      press("8");
+      press("0");
       press("Enter", { ctrlKey: true });
       expect(answered()).toEqual([
         { item: "press", value: 1 },

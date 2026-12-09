@@ -2,6 +2,7 @@ import { useEffect, useMemo, type ReactNode } from "react";
 import { KeyController } from "./controller";
 import { keyDownHandler } from "./keyDown";
 import { setLeader } from "./leader";
+import { setCommandKeyHeld } from "./commandMode";
 import { KeyboardContext } from "./context";
 import { mappingById, type KeyMapping } from "./mappings";
 import { useCoderSettings } from "../context/coderSettings";
@@ -20,10 +21,21 @@ export function KeyboardProvider({ children, mapping: given }: { children: React
   const controller = useMemo(() => new KeyController(), []);
   useEffect(() => {
     const onKeyDown = keyDownHandler(controller);
+    // Command mode while Ctrl or ⌘ is held (commandMode.ts); a key with it, or leaving the window, ends it
+    const onModifier = (e: KeyboardEvent) =>
+      setCommandKeyHeld(e.type === "keydown" && (e.key === "Control" || e.key === "Meta"));
+    const onBlur = () => setCommandKeyHeld(false);
     window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onModifier);
+    window.addEventListener("keyup", onModifier);
+    window.addEventListener("blur", onBlur);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keydown", onModifier);
+      window.removeEventListener("keyup", onModifier);
+      window.removeEventListener("blur", onBlur);
       setLeader(false);
+      setCommandKeyHeld(false);
     };
   }, [controller]);
   const value = useMemo(() => ({ controller, mapping }), [controller, mapping]);

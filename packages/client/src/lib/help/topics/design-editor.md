@@ -24,8 +24,8 @@ summary: The item tree, the item form, the preview, errors and warnings, saving,
   choice (see [Links](links.md#who-codes)).
 - **URL parameters**: values a link carries (see
   [URL parameters](session-parameters.md)).
-- **Display**: fixed or responsive layouts, and light or dark (see
-  [How answers are laid out](answer-layouts.md#fixed-or-responsive)).
+- **Display**: light or dark, and on which questions coders may answer
+  with keys.
 
 ## Items
 

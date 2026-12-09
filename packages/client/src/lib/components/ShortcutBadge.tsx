@@ -1,18 +1,28 @@
 import { useCoderSettings } from "../context/coderSettings";
+import { useCommandMode } from "../keyboard/commandMode";
 
 export interface ShortcutBadgeProps {
   shortcut: string;
   position?: "top-right" | "top-left" | "right";
   className?: string;
+  /** A command key: shows only in command mode (Ctrl held or after /), when answer keys hide. */
+  command?: boolean;
 }
 
 /**
  * Standardized absolute keyboard shortcut badge fixed to the edge of a button or icon.
- * Controlled by the coder setting `showShortcuts` (hides when disabled).
+ * Answer keys follow the coder setting `showShortcuts` and hide in command
+ * mode; command keys show only in command mode.
  */
-export function ShortcutBadge({ shortcut, position = "top-right", className = "" }: ShortcutBadgeProps) {
+export function ShortcutBadge({
+  shortcut,
+  position = "top-right",
+  className = "",
+  command = false,
+}: ShortcutBadgeProps) {
   const { showShortcuts } = useCoderSettings();
-  if (!showShortcuts) return null;
+  const commandMode = useCommandMode();
+  if (command ? !commandMode : !showShortcuts || commandMode) return null;
 
   const posClass =
     position === "top-right"

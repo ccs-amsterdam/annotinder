@@ -8,8 +8,8 @@ export interface KeyTarget {
   label: string;
   /** Keys that also choose it, whatever the mapping (e.g. a swipe's arrow; no badge). */
   keys?: string[];
-  /** Where it is on screen, in a grid (row and column from 0), for mappings that follow the layout (numpad). */
-  pos?: { row: number; col: number };
+  /** The number its layout shows (a numpad layout's 7 8 9 …): numbers use it instead of its place in the list. */
+  layoutKey?: string;
   disabled?: boolean;
 }
 
@@ -27,7 +27,7 @@ export interface KeyMapping {
   assign(group: readonly KeyTarget[]): (string | null)[];
 }
 
-export type MappingId = "numbers" | "numpad" | "letters" | "filter" | "none";
+export type MappingId = "numbers" | "letters" | "filter" | "none";
 
 /** No keys on answers (answer shortcuts off): not one of the coder's styles. */
 export const noKeysMapping: KeyMapping = {
@@ -37,35 +37,16 @@ export const noKeysMapping: KeyMapping = {
   assign: (group) => group.map(() => null),
 };
 
-/** Number keys: 1 to 9 for the first nine options. */
+/** Number keys: 1 to 9 for the first nine options, or the numbers their layout shows (the numpad layout). */
 export const numbersMapping: KeyMapping = {
   id: "numbers",
   name: "Numbers",
   description: "Select answer options with number keys",
-  assign: (group) => group.map((_, i) => (i < 9 ? String(i + 1) : null)),
+  assign: (group) => group.map((t, i) => t.layoutKey ?? (i < 9 ? String(i + 1) : null)),
 };
 
-/** The numpad's keys by row from the top, as on the numpad: 7 8 9, 4 5 6, 1 2 3. */
-const NUMPAD = [
-  ["7", "8", "9"],
-  ["4", "5", "6"],
-  ["1", "2", "3"],
-];
-
-/**
- * The numpad (responsive designs only, docs/client.md §4 "Display"): the
- * key where the button is, the first row always 7 8 9, then 4 5 6 and 1 2 3,
- * so a place has the same key in every question. Buttons in 3 columns (the
- * layouts make them so); beyond the first 9 none (the arrows reach them).
- * Targets without a place (a scale's points) use numbers.
- */
-export const numpadMapping: KeyMapping = {
-  id: "numpad",
-  name: "Numpad",
-  description: "Numbers, but mapped to the numpad layout. Only if the study has responsive layouts",
-  supports: (group) => group.length > 0 && group.every((t) => t.pos !== undefined && t.pos.col < 3),
-  assign: (group) => group.map((t) => NUMPAD[t.pos!.row]?.[t.pos!.col] ?? null),
-};
+/** The numpad layout's keys, filled from the top as on the numpad: 7 8 9, 4 5 6, 1 2 3. */
+export const NUMPAD_KEYS = ["7", "8", "9", "4", "5", "6", "1", "2", "3"] as const;
 
 /** A label's letters and digits, lower case, without accents: what its key is cut from. */
 const keyText = (label: string) =>
@@ -123,7 +104,7 @@ export const filterMapping: KeyMapping = {
   assign: (group) => group.map(() => null),
 };
 
-export const MAPPINGS: readonly KeyMapping[] = [numbersMapping, numpadMapping, lettersMapping, filterMapping];
+export const MAPPINGS: readonly KeyMapping[] = [numbersMapping, lettersMapping, filterMapping];
 
 /** A mapping by its id (numbers if unknown). */
 export const mappingById = (id: string | null | undefined): KeyMapping =>

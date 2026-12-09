@@ -26,7 +26,7 @@ _Include_ or _Leave out_, and for a participant id also _Hash_ (see
 | `variables.csv`       | design version, question, option | the codebook: values and labels                         |
 | `designs/v<n>.json`   | design version                   | the whole design, with the AnnoTinder release it ran on |
 | `devices.csv`         | device                           | kind, browser, operating system                         |
-| `display_changes.csv` | display change                   | shortcut style, screen width, theme                     |
+| `display_changes.csv` | display change                   | shortcut style, theme                                   |
 | `timings.csv`         | answer                           | time per question                                       |
 | `deleted_coders.csv`  | deleted session                  | to delete them from earlier downloads too (by `coder`)  |
 | `reset_answers.csv`   | reset answer                     | only with **Include answers that were reset**           |
@@ -122,7 +122,7 @@ has two):
 | `started`, `last_active`                                 | start and last answer                                                                                                        |
 | `ended`, `ended_at`                                      | `complete`, `screenout` ([end items](end-items.md)) or `quit`                                                                |
 | `deletion_requested`                                     | when they asked for deletion (see [Deleting a coder's data](coders-and-progress.md#deleting-a-coders-data))                  |
-| `display`                                                | keys, width (in [responsive](answer-layouts.md#fixed-or-responsive) studies) and theme, e.g. `numbers, narrow; numpad, wide` |
+| `display`                                                | keys and theme, e.g. `numbers; letters, dark` |
 | `session.<name>`                                         | URL parameters and `source`                                                                                                  |
 | `finished_<loop id>`                                     | units finished per loop, e.g. `finished_loop_1` (see `variables.csv` for the loops' labels)                                  |
 | `overlap_finished`, `gold_finished`, `practice_finished` | test units finished (see [Overlap, gold and practice units](special-units.md))                                               |
@@ -175,8 +175,7 @@ desktop), `browser`, `os`, `first_used`. Coarse categories, not a
 fingerprint.
 
 `display_changes.csv`: per change, `session_id`, `at`, `keys` (`numbers`,
-`numpad`, `letters`, `filter`), `width` (`narrow`/`wide`, responsive
-studies only) and `theme`. The display at an answer is the last row before
+`letters`, `filter`) and `theme`. The display at an answer is the last row before
 it.
 
 ## timings.csv

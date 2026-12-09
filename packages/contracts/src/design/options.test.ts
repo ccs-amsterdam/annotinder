@@ -74,31 +74,34 @@ describe("special answers", () => {
   });
 });
 
-describe("responsive layouts", () => {
-  it("auto follows the screen and the coder's keys; a chosen layout stays", async () => {
+describe("answer layouts", () => {
+  it("auto follows the options, the same for every coder; a chosen layout stays", async () => {
     const { resolveLayout } = await import("./answerLayout.js");
     const nominal = (labels: string[], layout?: string) =>
       ({ type: "nominal", question: "?", options: labels.map((value) => ({ value })), layout }) as never;
     const five = nominal(["one", "two", "three", "four", "five"]);
     expect(resolveLayout(five)).toEqual({ layout: "grid", columns: 2 });
-    expect(resolveLayout(five, { width: "narrow" })).toEqual({ layout: "grid", columns: 2 });
-    expect(resolveLayout(five, { width: "wide" })).toEqual({ layout: "row", columns: 1 });
-    expect(resolveLayout(five, { width: "narrow", keys: "numpad" })).toEqual({ layout: "grid", columns: 3 });
-    expect(resolveLayout(nominal(["a", "b"], "grid"), { width: "wide", keys: "numpad" })).toEqual({
-      layout: "grid",
-      columns: 1,
-    });
-    // Long lists: a dropdown, but buttons for typing to filter
+    expect(resolveLayout(nominal(["a", "b"], "grid"))).toEqual({ layout: "grid", columns: 1 });
+    // The numpad: 3 columns
+    expect(resolveLayout(nominal(["a", "b"], "numpad"))).toEqual({ layout: "numpad", columns: 3 });
+    // Long lists: a dropdown
     const many = nominal(Array.from({ length: 30 }, (_, i) => `a fairly long category ${i}`));
     expect(resolveLayout(many)).toEqual({ layout: "dropdown", columns: 1 });
-    expect(resolveLayout(many, { width: "narrow", keys: "filter" })).toEqual({ layout: "flex", columns: 1 });
     // Ten short ones (they'd fit a grid): a dropdown too; nine still get buttons
     const ten = nominal(Array.from({ length: 10 }, (_, i) => `c${i}`));
     expect(resolveLayout(ten)).toEqual({ layout: "dropdown", columns: 1 });
-    expect(resolveLayout(ten, { width: "wide" })).toEqual({ layout: "dropdown", columns: 1 });
     expect(resolveLayout(nominal(Array.from({ length: 9 }, (_, i) => `c${i}`)))).toEqual({
       layout: "grid",
       columns: 2,
     });
+  });
+
+  it("the numpad layout has room for 9 options", async () => {
+    const { NominalTypeSchema } = await import("./variableTypes.js");
+    const options = (n: number) => Array.from({ length: n }, (_, i) => ({ value: `c${i}` }));
+    const parse = (n: number) =>
+      NominalTypeSchema.safeParse({ type: "nominal", question: "?", options: options(n), layout: "numpad" });
+    expect(parse(9).success).toBe(true);
+    expect(parse(10).error?.issues.map((i) => i.message)).toEqual(["The numpad layout has room for 9 options"]);
   });
 });

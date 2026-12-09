@@ -13,7 +13,7 @@ export const UserSettingsSchema = z
     /** Answer with keys (answer shortcuts); off by default. */
     answerKeys: z.boolean().optional(),
     /** Which keys answer: the shortcut style. */
-    keyMapping: z.enum(["numbers", "numpad", "letters", "filter"]).optional(),
+    keyMapping: z.enum(["numbers", "letters", "filter"]).optional(),
     /** The shortcut badges on answers and buttons. */
     showShortcuts: z.boolean().optional(),
   })

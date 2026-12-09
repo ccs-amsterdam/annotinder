@@ -12,12 +12,6 @@ type SwipeVariable = Extract<QuestionVariable, { type: "swipe" }>;
 const ICONS = { left: ArrowLeft, right: ArrowRight, up: ArrowUp };
 /** The arrow key of each direction: it always answers (the mapping's keys too). */
 const ARROWS: Record<SwipeDirection, string> = { left: "ArrowLeft", right: "ArrowRight", up: "ArrowUp" };
-/** Where each button is for the numpad: left and right below, up above them (keys 1, 3 and 5). */
-const NUMPAD_POSITION: Record<SwipeDirection, { row: number; col: number }> = {
-  left: { row: 1, col: 0 },
-  right: { row: 1, col: 2 },
-  up: { row: 0, col: 1 },
-};
 
 /**
  * A swipe question: the card (the unit, see `SwipeCard`) is swiped left,
@@ -40,7 +34,6 @@ export function SwipeAnswerField({ variable, onAnswer }: AnswerFieldProps<SwipeV
     options.map((o, i) => ({
       label: optionLabel(o),
       keys: [ARROWS[SWIPE_DIRECTIONS[i]]],
-      pos: NUMPAD_POSITION[SWIPE_DIRECTIONS[i]],
     })),
   ];
   const keyboard = useKeyTargets(targets, (_, index) => choose(SWIPE_DIRECTIONS[index]), { filterable: true });

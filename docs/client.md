@@ -360,7 +360,8 @@ Stata value labels:
 **Special answers** (`specials`, on nominal, ordinal, numeric and scale
 questions): `[{ kind, label?, value? }]`, each kind (`dont_know`,
 `not_applicable`) at most once. They aren't options: shown in a row under
-the answers (a scale: per item), chosen with / 8 (don't know) and / 9 (not applicable). The answer is `{ special: kind }`, with `value` only if the special
+the answers (a scale: per item), chosen by their place: the first with `0`,
+the second with `-` (see "Keyboard"). The answer is `{ special: kind }`, with `value` only if the special
 answer has a code (nominal: text; otherwise a number, not an option's value
 or, for numbers, inside min..max); without one the value is missing. With
 `multiple` it is the only answer. Results count it as a category of its own
@@ -486,21 +487,26 @@ a finished unit posted again), without moving on. Exports: a
 
 ### Display
 
-The Study entry's `display` (`{ layouts?: "fixed" | "responsive", theme?:
-"coder" | "light" | "dark" }`) reaches coders in the codebook. The coding
-screen provides it (`display/context.ts`) with the coding area's width class
-(narrow below 600 px; the area, not the window).
+The Study entry's `display` (`{ theme?: "coder" | "light" | "dark",
+answerKeys? }`) reaches coders in the codebook. Layouts are the same for
+every coder: `auto` follows the options only (contracts `resolveLayout`).
 
-- `layouts: fixed` (default): the same layout for every coder.
-  `responsive`: auto layouts also follow width and keys (up to 5 buttons in a
-  row or 3 columns when wide, 3-column grids with the numpad, buttons instead
-  of a dropdown when typing to filter). Layouts a researcher chose are kept.
-- The numpad mapping is only available in responsive designs.
 - `theme: light | dark` overrides the coder's choice (the switch is hidden).
-- Each coder's display (keys, width class, theme) is recorded when it starts
-  and changes (`POST /display`, up to 100 entries in
-  `coder_sessions.display`), in the results as a `display` column and
-  `display_changes.csv`.
+- `answerKeys: { coderQuestions?, unitQuestions? }`: `false` keeps those
+  questions to clicking.
+- Each coder's display (keys, theme) is recorded when it starts and changes
+  (`POST /display`, up to 100 entries in `coder_sessions.display`), in the
+  results as a `display` column and `display_changes.csv`.
+
+### Answer feedback
+
+Every answer shows what was chosen (`components/answerFeedback.ts`): the
+badge at the bottom of the screen (`KeyChoiceFlash`; with the key when a
+key chose it, from `useKeyTargets`), the chosen button pulses once
+(`.answer-chosen`), and phones vibrate briefly. Text, spans and relations
+show no badge. The coding screen moves on `FEEDBACK_MS` (250 ms) after an
+answer and takes no second answer meanwhile. With
+`prefers-reduced-motion` there is no animation, vibration or wait.
 
 ### Keyboard
 
@@ -532,16 +538,29 @@ leader and held keys are handled once, before the scopes.
 - Answer fields declare their choices (`useKeyTargets`: groups of targets; a
   scale has a group per item) and get each target's key for its badge.
 - A `KeyMapping` (`keyboard/mappings.ts`) decides which key picks which
-  target: numbers (default), numpad (by position, up to 3 x 3), fast type
-  (each label's shortest unique start, id `letters`) or type to filter. Where a mapping can't map a group, numbers do.
+  target: numbers (default: 1 to 9, or a layout's own keys, the numpad
+  layout's `7 8 9 4 5 6 1 2 3`), fast type (each label's shortest unique
+  start, id `letters`) or type to filter. Where a mapping can't map a group,
+  numbers do. An unknown stored style (one that is gone) is numbers.
   The coder's choice is stored in the browser. The keyboard menu in the
   coding screen's top bar (`studyRunner/KeyboardMenu.tsx`) lists the
   shortcuts and holds the shortcut style and "Show shortcut badges".
 - The base layer: arrows move focus by screen position, Space/Enter click
-  the focused button, Ctrl + Left/Right go to the previous/next question
-  (Alt + arrows too, for Macs where Ctrl + arrows are the system's),
-  Ctrl + Enter continues an answered question, Ctrl + Space opens the
-  instruction (`keyboard/commands.ts`).
+  the focused button.
+- **Commands** (`keyboard/commands.ts`): Ctrl (or ⌘) + Enter continues an
+  answered question, Ctrl + Left/Right go to the previous/next question
+  (Alt + arrows too, for Macs where Ctrl + arrows are the system's), Ctrl +
+  Space opens the instruction, Ctrl + 0 and Ctrl + `-` (or `.`) choose the
+  first and second special answer. In a text field only Ctrl commands are
+  dispatched. The screen names ⌘ on a Mac (`keyboard/platform.ts`).
+- **Special answers** (`useSpecialKeys`) go by their place: `0` the first,
+  `-` the second (shown as `.` in the numpad layout, where it is next to 0;
+  both `-` and `.` work everywhere). The plain keys work only with the
+  numbers style; the commands always.
+- **Command mode** (`keyboard/commandMode.ts`): while Ctrl or ⌘ is held
+  (after 300 ms, so Ctrl + C doesn't flash) or after the leader, badges show
+  the command keys (↵ ← → ␣ 0 -) instead of the answer keys
+  (`ShortcutBadge` with `command`).
 - **Browser history** (`studyRunner/browserHistory.ts`, only in the real
   coding screen, never a preview). Each new place (`positionOf`) the coder
   gets to pushes one entry with the same URL, keeping the router's state and
@@ -567,9 +586,9 @@ leader and held keys are handled once, before the scopes.
   | Enter | continue | Ctrl + Enter |
   | `4` or ← | the previous question | Ctrl + ← |
   | `6` or → | the next question | Ctrl + → |
-  | `0` or Space | the question's instruction | Ctrl + Space |
-  | `8` | the special answer don't know | Ctrl + 8 |
-  | `9` | the special answer not applicable | Ctrl + 9 |
+  | Space | the question's instruction | Ctrl + Space |
+  | `0` | the first special answer | Ctrl + 0 |
+  | `-` or `.` | the second special answer | Ctrl + - |
 
   - The leader is the typed character `/`, however the keyboard types it
     (Shift + 7 on a German one), or the physical keys `Slash` and
@@ -581,9 +600,7 @@ leader and held keys are handled once, before the scopes.
     command ends it at once; modifier keys (Shift, AltGr, NumLock) don't.
   - Not while typing text, where `/` is a character. In a number's box it
     works: a number has no `/`.
-  - While it waits, a hint lists the commands (`KeyChoiceFlash`). The
-    special answers are `useSpecialKeys`, with badges `/8` and `/9` (the
-    codes surveys use: 88, 99).
+  - While it waits, a hint lists the commands (`KeyChoiceFlash`).
 
   Commands always work, whatever the answer keys setting.
 

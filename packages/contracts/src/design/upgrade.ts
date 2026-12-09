@@ -2,12 +2,12 @@ import { DESIGN_FORMAT_VERSION } from "./format.js";
 import { selectsUnits } from "./assignment.js";
 import { forEachItem } from "./walk.js";
 
-// Designs of an earlier format in the current one (`DESIGN_FORMAT_VERSION`),
-// wherever a design comes in from outside: a design file, a recipe, the
-// design API. The database's own designs were converted by its migrations
-// (server migrations/0002_release_0_10.sql does what `upgradeFormat1` does,
-// but for expert coders' `$session.coder`: their stored coders kept their
-// id, the name).
+// Designs of an earlier format in the current one (`DESIGN_FORMAT_VERSION`):
+// the one place designs are converted, for a design file, a recipe, the
+// design API, and the database's own designs (server db/upgrade.ts, after
+// its migrations). Only format 1 to 2 was also done in SQL, by server
+// migrations/0002_release_0_10.sql (but for expert coders'
+// `$session.coder`: their stored coders kept their id, the name).
 //
 // Format 1 (AnnoTinder 0.9) to 2, when coders got random ids:
 // - the participant id's URL parameter is `participantParam` (was
@@ -32,7 +32,24 @@ export interface WrittenDesign {
 
 /** A design of format `formatVersion` (left out: the current one) in the current format. */
 export function upgradeDesign<T extends WrittenDesign>(design: T, formatVersion = DESIGN_FORMAT_VERSION): T {
-  return formatVersion < 2 ? upgradeFormat1(design) : design;
+  let upgraded = design;
+  if (formatVersion < 2) upgraded = upgradeFormat1(upgraded);
+  if (formatVersion < 3) upgraded = upgradeFormat2(upgraded);
+  return upgraded;
+}
+
+/**
+ * Format 2 (AnnoTinder 0.10) to 3: the display setting `layouts` (fixed or
+ * responsive) is gone. Every design is laid out as a fixed one was; a
+ * layout that adapts does so itself.
+ */
+function upgradeFormat2<T extends WrittenDesign>(design: T): T {
+  const session = isObject(design.session) ? design.session : undefined;
+  const display = isObject(session?.display) ? session.display : undefined;
+  if (!display || !("layouts" in display)) return design;
+  const { layouts, ...rest } = display;
+  void layouts;
+  return { ...design, session: { ...session, display: rest } };
 }
 
 /**

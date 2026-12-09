@@ -35,7 +35,7 @@ export function NumberSlider({ variable, value, setValue, onAnswer }: SliderStat
         onClick={() => value !== null && onAnswer(value)}
       >
         Continue
-        {value !== null && <ShortcutBadge shortcut={COMMAND_BADGES.continue} />}
+        {value !== null && <ShortcutBadge shortcut={COMMAND_BADGES.continue} command />}
       </Button>
     </div>
   );

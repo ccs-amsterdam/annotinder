@@ -142,15 +142,9 @@ function ParamsPreview({ params, base }: { params: UrlParam[]; base: string }) {
 }
 
 function DisplayPreview({ display }: { display: SessionItem["display"] }) {
-  const responsive = display?.layouts === "responsive";
   const theme = display?.theme ?? "coder";
   return (
     <div>
-      <Row label="Answer layouts">
-        {responsive
-          ? "Responsive: answers rearrange to the screen's width; the numpad mapping is offered"
-          : "Fixed: every coder sees the layout you chose, on any screen"}
-      </Row>
       <Row label="Theme">
         {theme === "coder" ? "Light, unless the coder switches to dark (coder settings)" : `Always ${theme}`}
       </Row>

@@ -64,15 +64,14 @@ export function SessionHeader({ draft, readOnly }: { draft: DesignDraft; readOnl
           <HeaderButton
             icon={Monitor}
             label="Display"
-            summary={[
-              session.display?.layouts === "responsive" ? "responsive" : "fixed layouts",
-              ...(session.display?.theme && session.display.theme !== "coder"
-                ? [`always ${session.display.theme}`]
-                : []),
-            ].join(", ")}
+            summary={
+              session.display?.theme && session.display.theme !== "coder"
+                ? `always ${session.display.theme}`
+                : "coder's theme"
+            }
             selected={selected && tab === "display"}
             issues={issuesOf("display")}
-            title="How the coding screen looks: layouts and theme. Open to edit"
+            title="How the coding screen looks: theme and answer keys. Open to edit"
             onClick={() => open("display")}
           />
         </div>

@@ -2,7 +2,6 @@ import type { VariableValue } from "@annotinder/contracts";
 import type { CoderApi } from "../../api/httpCoderApi";
 import { useCoderSettings } from "../../context/coderSettings";
 import { offersSignInHere } from "../../session/coderSession";
-import { DisplayContext, type DisplayState } from "../../display/context";
 import { AnswerKeysContext } from "../../keyboard/context";
 import type { StudyManager } from "../../studyManager/StudyManager";
 import type { StudyManagerSnapshot } from "../../studyManager/types";
@@ -32,9 +31,6 @@ interface QuestionScreenProps {
   manager: StudyManager;
   coderApi: CoderApi;
   moves: CodingMoves;
-  display: DisplayState;
-  /** Put on the coding area: its width is measured (`useCodingDisplay`). */
-  screenRef: (el: HTMLElement | null) => void;
   navDirection: NavDirection;
   unitSlide: ReturnType<typeof useUnitSlide>;
   /** Flash "Correct" now (`usePracticeFlash`). */
@@ -57,8 +53,6 @@ export function QuestionScreen({
   manager,
   coderApi,
   moves,
-  display,
-  screenRef,
   navDirection,
   unitSlide,
   correctFlash,
@@ -73,44 +67,42 @@ export function QuestionScreen({
   );
 
   return (
-    <DisplayContext.Provider value={display}>
-      <AnswerKeysContext.Provider value={question.answerKeys}>
-        {/* A container: the layout follows the coding area's width, not the window's (a phone-sized preview on a desktop) */}
-        <div ref={screenRef} className="@container flex h-full w-full flex-col overflow-hidden bg-background">
-          {correctFlash && <PracticeCorrectFlash />}
-          <KeyChoiceFlash />
-          <CodingTopBar
+    <AnswerKeysContext.Provider value={question.answerKeys}>
+      {/* A container: the layout follows the coding area's width, not the window's (a phone-sized preview on a desktop) */}
+      <div className="@container flex h-full w-full flex-col overflow-hidden bg-background">
+        {correctFlash && <PracticeCorrectFlash />}
+        <KeyChoiceFlash />
+        <CodingTopBar
+          snapshot={snapshot}
+          manager={manager}
+          coderApi={coderApi}
+          transferUrl={transferUrl}
+          preview={preview}
+          onBack={moves.back}
+          onForward={moves.forward}
+        />
+        {snapshot.retrying && <WaitingForConnection />}
+        {offersSignInHere(joinedByTransfer, snapshot.signIn, loggedIn) && <SignInHereLine />}
+        {snapshot.newUnits && (
+          <NewUnitsBanner message={snapshot.newUnits} onDismiss={() => manager.dismissNewUnits()} />
+        )}
+        {question.unit ? (
+          <UnitQuestionLayout
+            question={question}
+            unit={question.unit}
             snapshot={snapshot}
-            manager={manager}
-            coderApi={coderApi}
-            transferUrl={transferUrl}
-            preview={preview}
-            onBack={moves.back}
-            onForward={moves.forward}
-          />
-          {snapshot.retrying && <WaitingForConnection />}
-          {offersSignInHere(joinedByTransfer, snapshot.signIn, loggedIn) && <SignInHereLine />}
-          {snapshot.newUnits && (
-            <NewUnitsBanner message={snapshot.newUnits} onDismiss={() => manager.dismissNewUnits()} />
-          )}
-          {question.unit ? (
-            <UnitQuestionLayout
-              question={question}
-              unit={question.unit}
-              snapshot={snapshot}
-              unitSlide={unitSlide}
-              slideClass={slideClass}
-              onAnswer={moves.answer}
-            >
-              {answeredQuestion}
-            </UnitQuestionLayout>
-          ) : (
-            <CoderQuestionCard question={question} slideClass={slideClass} onAnswer={moves.answer}>
-              {answeredQuestion}
-            </CoderQuestionCard>
-          )}
-        </div>
-      </AnswerKeysContext.Provider>
-    </DisplayContext.Provider>
+            unitSlide={unitSlide}
+            slideClass={slideClass}
+            onAnswer={moves.answer}
+          >
+            {answeredQuestion}
+          </UnitQuestionLayout>
+        ) : (
+          <CoderQuestionCard question={question} slideClass={slideClass} onAnswer={moves.answer}>
+            {answeredQuestion}
+          </CoderQuestionCard>
+        )}
+      </div>
+    </AnswerKeysContext.Provider>
   );
 }
