@@ -225,9 +225,9 @@ A URL parameter that the design uses as a variable is an item directly
 under the start:
 
 - the variable name, and the parameter in the link: **random by default**
-  (a letter and 5 letters or digits, e.g. `k3x9pq`, so the name doesn't
-  give away what it is about), generated once and stored, drawn again on a
-  clash within the study; the researcher can overwrite it (`x`);
+  (a letter and 4 letters or digits, e.g. `k3x9p`, so the name doesn't
+  give away what it is about), generated once and stored; a clash is
+  reported like any other (below); the researcher can overwrite it (`x`);
 - **fixed options only**, so links can be tested and nothing free-form
   becomes a variable. Each option's value in the link is a **random value
   by default**: 4 lowercase letters and digits (without look-alikes such
