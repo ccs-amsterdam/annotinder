@@ -9,13 +9,14 @@ import { migrate as migratePglite } from "drizzle-orm/pglite/migrator";
 import pg from "pg";
 import * as schema from "./schema/index.js";
 import { MIGRATION_LOCK } from "./locks.js";
+import { upgradeDatabase } from "./upgrade.js";
 
 /**
  * The database: Postgres, through `pg` (a real server, `DATABASE_URL`) or
  * PGlite (Postgres compiled to WebAssembly, in process: tests and
  * development), both through Drizzle. Tables: ./schema. Migrations
  * (`migrations/`, made by `pnpm db:generate`) are applied when a database is
- * opened.
+ * opened, then the data steps and design upgrades (db/upgrade.ts).
  *
  * `Db` is the database or a transaction (`db.transaction(async (tx) => ...)`):
  * functions take a `Db`, so they run inside a caller's transaction too.
@@ -31,11 +32,17 @@ const INT8_ARRAY = 1016 as typeof pg.types.builtins.INT8;
 const INT4_ARRAY = 1007 as typeof pg.types.builtins.INT8;
 export const migrationsFolder = fileURLToPath(new URL("../../migrations/", import.meta.url));
 
+/** Drizzle on a PGlite client that is already open (e.g. a study import's own database), without migrating it. */
+export function onPglite(client: PGlite): Db {
+  return drizzlePglite({ client, ...options }) as unknown as Db;
+}
+
 /** A PGlite database: in memory, or in a directory. */
 export async function openPglite(dataDir?: string): Promise<Database> {
   const client = await PGlite.create(dataDir);
   const db = drizzlePglite({ client, ...options });
   await migratePglite(db, { migrationsFolder });
+  await upgradeDatabase(db as unknown as Db);
   return Object.assign(db as unknown as Db, { close: () => client.close() });
 }
 
@@ -87,7 +94,9 @@ export async function openPostgres(connectionString: string, limits = DEFAULT_TI
     // Waiting for another process's migrations, and the migrations themselves, may take long
     await client.query("SET statement_timeout = 0");
     await client.query("SELECT pg_advisory_lock($1)", [MIGRATION_LOCK]);
-    await migratePg(drizzlePg({ client, ...options }), { migrationsFolder });
+    const migrating = drizzlePg({ client, ...options });
+    await migratePg(migrating, { migrationsFolder });
+    await upgradeDatabase(migrating as unknown as Db);
   } finally {
     await client.query("SELECT pg_advisory_unlock($1)", [MIGRATION_LOCK]).catch(() => {});
     await client.query("RESET statement_timeout").catch(() => {});

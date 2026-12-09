@@ -231,8 +231,8 @@ describe("study exports", { timeout: 60_000 }, () => {
 
   it("an export from an earlier migration is migrated on import", async () => {
     const { manifest, rows } = unpacked(await exported(await exampleStudy()));
-    // As if exported by 0.9.0 (its last migration, 0001): the migration to 0.10 runs on its rows
-    expect((manifest.migration as { idx: number }).idx).toBe(2);
+    // As if exported by 0.9.0 (its last migration, 0001): the migrations since run on its rows
+    expect((manifest.migration as { idx: number }).idx).toBe(3);
     const older = rows.map(({ table, row }, i) => {
       // Before keys had limits in a study and studies an AI policy
       if (table === "studies") {

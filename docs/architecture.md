@@ -747,6 +747,15 @@ transaction.
   and applied when the database is opened (on Postgres under an advisory
   lock). `0001_seed.sql` is hand-written: `rate_limits` unlogged, the default
   plan and the settings row.
+- **Upgrades** (`db/upgrade.ts`): after the SQL migrations, the **data
+  steps** the database hasn't had run (`db/dataSteps.ts`: conversions in
+  TypeScript, each once, recorded in `data_steps`, each belonging to the
+  migration it follows), then every design version of an older format is
+  brought to the current one by the design upgrade chain (contracts
+  `design/upgrade.ts`), deployed versions too. SQL migrations never touch
+  design JSON: the chain is the one place that converts designs, for the
+  database, a study import (which runs the steps of the migrations after
+  the export's) and a design file alike.
 - **Queries** use the query builder; a few are `sql` templates (comparing
   draft and deployed units in `shared/units.ts`, bulk inserts with `unnest`,
   advisory locks). Long id lists go as one array parameter (`anyOf`).

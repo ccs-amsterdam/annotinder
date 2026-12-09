@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   AnnotationPageSchema,
   CoderProgressSchema,
+  DESIGN_FORMAT_VERSION,
   ExampleSummarySchema,
   StudyResponseSchema,
   type AnnotationRow,
@@ -272,7 +273,7 @@ describe("studies from a recipe", () => {
       [id],
     );
     expect(version).toEqual({
-      format_version: 2,
+      format_version: DESIGN_FORMAT_VERSION,
       session: {
         invite: { mode: "crowd", participantParam: { param: "PID" } },
         urlParams: [{ name: "email_param", param: "email" }],

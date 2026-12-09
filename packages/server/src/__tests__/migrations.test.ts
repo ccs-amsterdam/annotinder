@@ -29,7 +29,7 @@ describe("migrations", () => {
       "SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
     );
     expect(tables.map((t) => t.name)).toContain("annotation_values");
-    expect(tables.length).toBe(39);
+    expect(tables.length).toBe(40);
     expect(await query(db, "SELECT relpersistence FROM pg_class WHERE relname = 'rate_limits'")).toEqual([
       { relpersistence: "u" },
     ]);
@@ -117,7 +117,7 @@ describe("migrations", () => {
   it("an answer about a unit names the version of the unit the coder saw", async () => {
     const db = await openPglite();
     await query(db, "INSERT INTO studies (name, public_id) VALUES ('s', 'abcdefghijkl')");
-    await query(db, "INSERT INTO design_versions (study_id, items) VALUES (1, '[]')");
+    await query(db, "INSERT INTO design_versions (study_id, format_version, items) VALUES (1, 2, '[]')");
     await query(db, "INSERT INTO links (study_id, label, secret) VALUES (1, 'l', 'x')");
     await query(db, "INSERT INTO coders (study_id, coder, kind, pseudonym) VALUES (1, 'c', 'crowd', 'p')");
     await query(db, "INSERT INTO coder_sessions (study_id, link_id, coder) VALUES (1, 1, 'c')");

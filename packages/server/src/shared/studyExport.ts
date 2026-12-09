@@ -22,7 +22,8 @@ import {
 import { eq, sql, type SQL } from "drizzle-orm";
 import { toSnakeCase } from "drizzle-orm/casing";
 import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
-import { migrationsFolder, rows, withoutTimeLimits, type Db } from "../db/index.js";
+import { migrationsFolder, onPglite, rows, withoutTimeLimits, type Db } from "../db/index.js";
+import { upgradeImported } from "../db/upgrade.js";
 import { newPublicId } from "../db/publicId.js";
 import {
   annotationValues,
@@ -413,7 +414,8 @@ function readRow(line: string): { table: string; row: Row } {
 
 /**
  * The export's rows as of this server's last migration: loaded into an
- * empty in-memory database at the export's migration, then migrated. Per
+ * empty in-memory database at the export's migration, then migrated, with
+ * the data steps and design upgrades it needs (db/upgrade.ts). Per
  * table of this server, its rows (tables a migration dropped are gone).
  * Rows that don't fit their table (a missing value, a wrong type) are
  * refused here, before this server's database is touched.
@@ -448,6 +450,7 @@ async function migrateRows(manifest: StudyExportManifest, byTable: Rows): Promis
       }
     }
     for (const m of all.filter((m) => m.idx > at.idx)) for (const s of m.statements) await temp.exec(s);
+    await upgradeImported(onPglite(temp), at.idx);
     const result: Rows = new Map();
     for (const { table } of EXPORTED) {
       const name = nameOf(table);
