@@ -1,38 +1,57 @@
 import {
   ALL_UNITS_SET,
+  CODER_SHARE,
   PART_SET,
   TEST_SET,
+  divideRule,
   setKey,
-  sharedDefaults,
-  type TestSetType,
   type ResolvedLoopUnits,
+  type TestSetType,
   own,
 } from "@annotinder/contracts";
-import { UnitPool } from "./distribution.js";
-import type { Coder } from "./types.js";
+import { Codings, queueRule, type SharedRule } from "./distribution.js";
+import type { Coder, Coding } from "./types.js";
 import { type LoopInfo } from "./designItems.js";
 import { type Deployed } from "./deployed.js";
 
 // Which units are a coder's in a loop (docs/architecture.md §6): pure lookups in the deployed sets.
 
 /**
- * A coder's units in a loop (docs/architecture.md §6,
- * docs/architecture.md §6): those whose cells hold the session's values in
- * every set column a value is linked to (the coder's `coder_set`, the
- * condition's `condition_set`), within the loop's part (`part_set`); or for
- * a loop taking an earlier loop's units, the units the coder finished
- * there. Shared by every coder with the same values: `key` names it (the
- * pool of a shared queue, its leases, a row of the status). The test units
- * (`test_set`) come apart, for everyone: overlap, practice and gold (those
- * with a part only in that part's loops).
+ * Divided units of one part, for the coders in one condition: they draw
+ * from it while coding, counting each other's codings in every loop that
+ * goes through the part. `key` names it (its leases, a row of the status).
+ */
+export interface Queue {
+  key: string;
+  rule: SharedRule;
+  units: number[];
+  /** The coders who share it: those with these session values (an experiment's condition), by name. */
+  values: [string, string][];
+  /** The loops whose codings count: those that go through its part. */
+  loops: string[];
+}
+
+/**
+ * A coder's units in a loop (docs/architecture.md §6): all units, or with
+ * expert coders' own units those of their coder set; narrowed to their
+ * condition (an experiment that selects units: `condition_set`) and to the
+ * loop's part (`part_set`). Divided units come from queues (`queues`) in
+ * the first loop the coder reaches that goes through a part; later loops
+ * show the units they finished there (`fixed`). Shared by every coder with
+ * the same values: `key` names it. The test units (`test_set`) come apart,
+ * for everyone: overlap, practice and gold (those with a part only in that
+ * part's loops).
  */
 export interface Share {
   key: string;
-  own: number[];
+  /** The coder's units handed out whole (in divided units: those drawn in earlier loops). */
+  fixed: number[];
+  /** Divided units: the queues the coder draws from in this loop. */
+  queues: Queue[];
   overlap: number[];
   practice: number[];
   gold: number[];
-  /** An earlier loop's units, before the coder reached this loop: not known yet. */
+  /** Units drawn in an earlier loop, before the coder reached this loop: not known yet. */
   pending?: boolean;
 }
 
@@ -53,81 +72,237 @@ const TEST_UNITS = [
   { set: "gold", units: (s: Share) => s.gold, settings: (u: ResolvedLoopUnits) => u.gold },
 ] as const;
 
+/** The part group of units without a part, in a study with parts. */
+const NO_PART = "#none";
+/** The one part group of a study without parts. */
+const ALL_PARTS = "#all";
+
 /** A set's units, as of the spec. */
 function unitsOf(d: Deployed, set: string): number[] {
   return d.sets.get(set) ?? [];
 }
 
+/** The study's part groups, which divided units are drawn per: each part, and the units without one. */
+function partGroups(d: Deployed): string[] {
+  const parts = d.groups.get(PART_SET) ?? [];
+  return parts.length > 0 ? [...parts, NO_PART] : [ALL_PARTS];
+}
+
+/** The part groups a loop goes through: its part, or without one all of them. */
+function loopGroups(d: Deployed, part: string | undefined): string[] {
+  return part !== undefined ? [part] : partGroups(d);
+}
+
+/** The units of a part group (null: every unit). */
+function groupUnits(d: Deployed, group: string): Set<number> | null {
+  if (group === ALL_PARTS) return null;
+  if (group !== NO_PART) return new Set(unitsOf(d, setKey(PART_SET, group)));
+  const withPart = new Set((d.groups.get(PART_SET) ?? []).flatMap((p) => unitsOf(d, setKey(PART_SET, p))));
+  return new Set(unitsOf(d, ALL_UNITS_SET).filter((id) => !withPart.has(id)));
+}
+
 /**
- * The share of a coder in a loop: from their session values (the coder,
- * an experiment's condition that selects units), or null while one of
- * them has no value (an experiment not reached yet, a coder without a
- * coder value). Cached by key, until the sets change (not an earlier
- * loop's units: those are the coder's own).
+ * The units in all these sets, in order: the first ordered set's (the
+ * condition's before the coder's), else the units' order.
  */
-function shareOf(d: Deployed, coder: Coder, loop: string, settings: ResolvedLoopUnits): Share | null {
-  const columns = d.shareColumns.get(loop) ?? [];
-  const values: [string, string][] = [];
+function unitsInAll(d: Deployed, sets: string[]): number[] {
+  const orderedBy = sets.find((s) => d.ordered.has(s));
+  const members = sets.map((s) => new Set(unitsOf(d, s)));
+  return [...new Set(unitsOf(d, orderedBy ?? ALL_UNITS_SET))].filter((id) => members.every((m) => m.has(id)));
+}
+
+/** All test units of the study. */
+function allTestUnits(d: Deployed): Set<number> {
+  return new Set((d.groups.get(TEST_SET) ?? []).flatMap((type) => unitsOf(d, setKey(TEST_SET, type))));
+}
+
+/** The coder's session values a loop's units depend on: [session name, set column, value]; null while one is missing. */
+function shareValues(d: Deployed, coder: Coder, info: LoopInfo): [string, string, string][] | null {
+  const conditions = d.shareColumns.get(info.key) ?? [];
+  const columns = d.spec.distribution.mode === "own" ? [...conditions, CODER_SHARE] : conditions;
+  const values: [string, string, string][] = [];
   for (const c of columns) {
     const value = own(coder.session, c.name);
     if (value === undefined) return null;
-    values.push([c.column, value]);
+    values.push([c.name, c.column, value]);
   }
-  const { part, sameAs } = settings;
-  // An earlier loop's units: the coder's own (fixed when they reach this loop, `enterLoop`), not cached
-  const earlier = sameAs !== undefined ? coder.assignments[loop]?.units : undefined;
+  return values;
+}
+
+/**
+ * The share of a coder in a loop, from their session values (an
+ * experiment's condition; with own units, the coder), or null while one of
+ * them has no value (an experiment not reached yet, a coder without a
+ * coder set). Cached by key until the sets change, except units drawn in
+ * earlier loops (those are the coder's own).
+ */
+function shareOf(d: Deployed, coder: Coder, info: LoopInfo): Share | null {
+  const values = shareValues(d, coder, info);
+  if (!values) return null;
+  const { part } = info.units;
+  const valueKey = values.map(([, column, value]) => `${column}=${value}`).join(",") || "all";
+  const groups = loopGroups(d, part);
+  const reused = info.divided ? groups.filter((g) => drawnElsewhere(d, coder, info.key, g)) : [];
   // Everything the units depend on: the values, the part, and the overlap's settings (its count, how it's picked)
   const key =
-    (sameAs !== undefined
-      ? `session ${coder.sessionId} as ${sameAs}`
-      : values.map(([column, value]) => `${column}=${value}`).join(",") || "all") +
+    (reused.length > 0 ? `session ${coder.sessionId} in ${info.key}` : valueKey) +
     (part !== undefined ? ` | part ${part}` : "") +
-    (settings.overlap && !["spread", "rate"].includes(settings.overlap.placement)
-      ? ` | overlap ${settings.overlap.placement}`
+    (info.units.overlap && !["spread", "rate"].includes(info.units.overlap.placement)
+      ? ` | overlap ${info.units.overlap.placement}`
       : "");
-  const cached = sameAs === undefined ? d.shares.get(key) : undefined;
+  const cached = reused.length === 0 ? d.shares.get(key) : undefined;
   if (cached) return cached;
 
-  // The loop's part: its units; test units without a part are in every part
+  const tests = allTestUnits(d);
+  const units = unitsInAll(
+    d,
+    values.map(([, column, value]) => setKey(column, value)),
+  ).filter((id) => !tests.has(id));
+  const assignment = coder.assignments[info.key];
+  const share: Share = {
+    key,
+    // Units drawn before: of those, the ones of the coder's current share (an experiment may have narrowed it since)
+    fixed: !info.divided ? inGroups(d, units, groups) : inShare(assignment?.units ?? [], units),
+    queues: info.divided
+      ? groups.filter((g) => !reused.includes(g)).map((g) => queueOf(d, values, valueKey, g, units))
+      : [],
+    ...testUnitsIn(d, part),
+    ...(reused.length > 0 && !assignment ? { pending: true } : {}),
+  };
+  if (reused.length === 0) d.shares.set(key, share);
+  return share;
+}
+
+/** These units, those in the share's units. */
+function inShare(fixed: number[], units: number[]): number[] {
+  const share = new Set(units);
+  return fixed.filter((id) => share.has(id));
+}
+
+/** The units in these part groups. */
+function inGroups(d: Deployed, units: number[], groups: string[]): number[] {
+  const sets = groups.map((g) => groupUnits(d, g));
+  if (sets.includes(null)) return units;
+  return units.filter((id) => sets.some((s) => s!.has(id)));
+}
+
+/** The test units of a loop with this part: those of the part, and those without a part. */
+function testUnitsIn(d: Deployed, part: string | undefined): Pick<Share, "overlap" | "practice" | "gold"> {
   const inPart = new Set(part !== undefined ? unitsOf(d, setKey(PART_SET, part)) : []);
   const withPart = new Set(
     part !== undefined ? (d.groups.get(PART_SET) ?? []).flatMap((p) => unitsOf(d, setKey(PART_SET, p))) : [],
   );
   const tests = (type: string) =>
     unitsOf(d, setKey(TEST_SET, type)).filter((id) => part === undefined || inPart.has(id) || !withPart.has(id));
-  const testUnits = new Set((d.groups.get(TEST_SET) ?? []).flatMap((type) => unitsOf(d, setKey(TEST_SET, type))));
-  let units: number[];
-  if (sameAs !== undefined) units = earlier ?? [];
-  else if (values.length === 0) units = unitsOf(d, ALL_UNITS_SET);
-  else {
-    // In every column: the value's units
-    const [first, ...rest] = values.map(([column, value]) => unitsOf(d, setKey(column, value)));
-    const others = rest.map((list) => new Set(list));
-    units = [...new Set(first)].filter((id) => others.every((o) => o.has(id)));
-  }
-  if (part !== undefined) units = units.filter((id) => inPart.has(id));
-  const overlap = tests("overlap");
-  const share: Share = {
-    key,
-    own: units.filter((id) => !testUnits.has(id)),
-    // Taking an earlier loop's units: the overlap units among them
-    overlap: sameAs !== undefined ? units.filter((id) => overlap.includes(id)) : overlap,
-    practice: tests("practice"),
-    gold: tests("gold"),
-    ...(sameAs !== undefined && earlier === undefined ? { pending: true } : {}),
-  };
-  if (sameAs === undefined) d.shares.set(key, share);
-  return share;
+  return { overlap: tests("overlap"), practice: tests("practice"), gold: tests("gold") };
+}
+
+/** Whether the coder drew a part group's units in another loop. */
+function drawnElsewhere(d: Deployed, coder: Coder, loop: string, group: string): boolean {
+  return drawingLoop(d, coder, loop, group) !== undefined;
 }
 
 /**
- * A route's test units (docs/architecture.md §6.2): its practice,
- * overlap and gold units, for those the loop places.
+ * The loop besides `loop` where the coder drew a part group's units
+ * (`LoopAssignment.drawn`). A loop they entered before the units were
+ * divided drew nothing yet: it counts as drawing the groups it is the first
+ * loop through (as it would have), so later loops show its units.
  */
-export function testUnits(
+function drawingLoop(d: Deployed, coder: Coder, loop: string, group: string): string | undefined {
+  const first = firstLoopThrough(d, group);
+  return Object.entries(coder.assignments).find(
+    ([key, a]) => key !== loop && (a.drawn ? a.drawn.includes(group) : key === first),
+  )?.[0];
+}
+
+/** The first loop (in design order) with coding units that goes through a part group. */
+function firstLoopThrough(d: Deployed, group: string): string | undefined {
+  return loopsThrough(d, group)[0]?.key;
+}
+
+/** The loops with coding units that go through a part group, in design order. */
+function loopsThrough(d: Deployed, group: string): LoopInfo[] {
+  return [...d.loops.values()].filter((l) => l.units.own && (l.units.part === undefined || l.units.part === group));
+}
+
+/**
+ * The queue of a part group for coders with these values (a condition):
+ * its units, its rule with the agreement question of the first loop that
+ * goes through the part, and the loops whose codings count.
+ */
+function queueOf(
   d: Deployed,
-  route: Route,
-): {
+  values: [string, string, string][],
+  valueKey: string,
+  group: string,
+  units: number[],
+): Queue {
+  const part = group === ALL_PARTS ? "" : group === NO_PART ? " | no part" : ` | part ${group}`;
+  const key = `${valueKey}${part} | divided`;
+  const cached = d.queues.get(key);
+  if (cached) return cached;
+  const loops = loopsThrough(d, group);
+  const divide = d.spec.distribution.mode === "divided" ? d.spec.distribution.divide : {};
+  const queue: Queue = {
+    key,
+    rule: queueRule(divideRule(divide), loops[0]?.agreement[0]),
+    units: inGroups(d, units, [group]),
+    values: values.map(([name, , value]) => [name, value]),
+    loops: loops.map((l) => l.key),
+  };
+  d.queues.set(key, queue);
+  return queue;
+}
+
+/**
+ * The units the coder drew in earlier loops, for the part groups a loop
+ * goes through that were drawn there (from their codings: the ones they
+ * finished, in that order), and the part groups this loop draws. Fixed when
+ * the coder reaches the loop (picking.ts `enterLoop`).
+ */
+export function drawnUnits(
+  d: Deployed,
+  coder: Coder,
+  info: LoopInfo,
+  codings: Coding[],
+): { drawn: string[]; units: number[] } {
+  // A loop with only test units draws nothing
+  if (!info.units.own) return { drawn: [], units: [] };
+  const groups = loopGroups(d, info.units.part);
+  const tests = allTestUnits(d);
+  const units: number[] = [];
+  const drawn: string[] = [];
+  for (const group of groups) {
+    const loop = drawingLoop(d, coder, info.key, group);
+    if (!loop) {
+      drawn.push(group);
+      continue;
+    }
+    const inGroup = groupUnits(d, group);
+    for (const c of codings) {
+      if (c.loop === loop && !tests.has(c.unitId) && (!inGroup || inGroup.has(c.unitId)) && !units.includes(c.unitId))
+        units.push(c.unitId);
+    }
+  }
+  return { drawn, units };
+}
+
+/**
+ * A queue's codings: in the loops that go through its part, of coders with
+ * its values (`Coding.session`, listed with them).
+ */
+export function queueCodings(rows: Coding[], queue: Queue): Codings {
+  const codings = new Codings();
+  for (const row of rows) {
+    if (!queue.loops.includes(row.loop)) continue;
+    if (!queue.values.every(([name, value]) => own(row.session ?? {}, name) === value)) continue;
+    codings.record(row.sessionId, row.unitId, row.agreement);
+  }
+  return codings;
+}
+
+/** A route's test units (docs/architecture.md §6.2): its practice, overlap and gold units, for those the loop places. */
+export function testUnits(route: Route): {
   set: string;
   type: TestSetType;
   units: number[];
@@ -155,46 +330,63 @@ export function testUnits(
 }
 
 /** The units of one test unit type of a route (empty if it doesn't place it). */
-export function testUnitsOf(d: Deployed, route: Route, set: string): number[] {
-  return testUnits(d, route).find((s) => s.set === `${route.share.key}/${set}`)?.units ?? [];
+export function testUnitsOf(route: Route, set: string): number[] {
+  return testUnits(route).find((s) => s.set === `${route.share.key}/${set}`)?.units ?? [];
 }
 
-/** The coder's own units of a route, without the test units. */
-export function ownUnits(d: Deployed, route: Route): number[] {
-  return route.units.own ? route.share.own : [];
+/** The coder's units handed out whole in a route, without the test units. */
+export function fixedUnits(route: Route): number[] {
+  return route.units.own ? route.share.fixed : [];
 }
 
-/** All units of a route (own and test units). */
-export function routeUnits(d: Deployed, route: Route | null): Set<number> {
-  return new Set(route ? [...ownUnits(d, route), ...testUnits(d, route).flatMap((s) => s.units)] : []);
+/** The queues a coder draws from in a route. */
+export function routeQueues(route: Route): Queue[] {
+  return route.units.own ? route.share.queues : [];
+}
+
+/** All units of a route (own, queues' and test units). */
+export function routeUnits(route: Route | null): Set<number> {
+  if (!route) return new Set();
+  return new Set([
+    ...fixedUnits(route),
+    ...routeQueues(route).flatMap((q) => q.units),
+    ...testUnits(route).flatMap((s) => s.units),
+  ]);
 }
 
 /** How many units the coder will get in a loop, if that doesn't depend on other coders. */
 export function expectedUnits(d: Deployed, route: Route | null): number | null {
   if (!route || route.share.pending) return null;
-  const { criteria } = route.units;
-  const size = ownUnits(d, route).length;
-  const max = criteria?.unitsPerCoder?.max;
-  const count = criteria ? (max === undefined ? null : Math.min(max, size)) : size;
-  return count === null ? null : count + testUnits(d, route).reduce((n, s) => n + s.units.length, 0);
+  const { distribution } = d.spec;
+  const max = distribution.mode === "divided" ? distribution.divide.unitsPerCoder?.max : undefined;
+  let count = fixedUnits(route).length;
+  for (const queue of routeQueues(route)) {
+    if (max === undefined) return null;
+    count += Math.min(max, queue.units.length);
+  }
+  return count + testUnits(route).reduce((n, s) => n + s.units.length, 0);
 }
 
-/** What a route's pools hold (`pools`), without building them: the coder's own units first, then the test units. */
-export function poolUnits(d: Deployed, route: Route): { set: string; rule: UnitPool["rule"]; unitIds: number[] }[] {
+/** What a route's pools hold, without building them: the coder's own units first, then the test units. */
+export function poolUnits(route: Route): { set: string; rule: SharedRule | null; unitIds: number[]; queue?: Queue }[] {
+  const fixed = fixedUnits(route);
   return [
-    { set: route.share.key, rule: sharedDefaults(route.units), unitIds: ownUnits(d, route) },
-    ...testUnits(d, route).map((s) => ({ set: s.set, rule: null, unitIds: s.units })),
+    ...(fixed.length > 0 || route.share.queues.length === 0
+      ? [{ set: route.share.key, rule: null, unitIds: fixed }]
+      : []),
+    ...routeQueues(route).map((queue) => ({ set: queue.key, rule: queue.rule, unitIds: queue.units, queue })),
+    ...testUnits(route).map((s) => ({ set: s.set, rule: null, unitIds: s.units })),
   ];
 }
 
 /**
  * A coder's units in a loop: their share, from their session values (null
- * while one of them has no value). Nothing is stored for this: a coder's
- * units follow from the session (docs/architecture.md §6), and the
- * units a coder coded stay theirs (`loopUnit`, `submitUnit`).
+ * while one of them has no value). Nothing is stored for this but which
+ * divided units they drew where (`LoopAssignment`): a coder's units follow
+ * from the session (docs/architecture.md §6), and the units a coder coded
+ * stay theirs (`loopUnit`, `submitUnit`).
  */
 export function routeOf(d: Deployed, coder: Coder, info: LoopInfo): Route | null {
-  const units = info.units;
-  const share = shareOf(d, coder, info.key, units);
-  return share ? { units, share } : null;
+  const share = shareOf(d, coder, info);
+  return share ? { units: info.units, share } : null;
 }

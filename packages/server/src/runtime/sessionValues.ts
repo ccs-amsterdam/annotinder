@@ -28,10 +28,14 @@ export const runtimeInvite = (item: SessionItem | null | undefined): Invite => i
 // `$session` values too, read from the coder for their own session
 // (`identityValues`), never stored with the session.
 
-/** What the design asks of a new session, and the coders (`coder_set`'s values). */
+/**
+ * What the design asks of a new session, and which expert coders may start
+ * one: with their own units only those with a coder set (`coder_set`'s
+ * values); otherwise (null) any of the study's expert coders.
+ */
 export interface SessionRules {
   item: SessionItem | null;
-  coders: readonly string[];
+  coders: readonly string[] | null;
 }
 
 /** An expert coder's login as a new session reads it: its verified address, and the expert coder with that address (`coderOfEmail`), if any. */
@@ -51,9 +55,10 @@ export type SessionCoder = { expert: string } | { participantId: string | null }
  * required URL parameter or one with a value the design doesn't accept is
  * refused (400 `url_param_missing` / `url_param_invalid`), so such a link
  * doesn't start. Where sign-in is required only logins (401
- * `auth_required`), and where expert coders sign in only the address of a
- * coder with units (403 `email_not_allowed`). The coder: an expert coder's id (in
- * `coder_set`), or a crowd's participant id from a URL parameter
+ * `auth_required`), and where expert coders sign in only the address of an
+ * expert coder who may start (`SessionRules.coders`; 403
+ * `email_not_allowed`). The coder: an expert coder's id, or a crowd's
+ * participant id from a URL parameter
  * (`participantParam`), which finds or makes their coder.
  */
 export function sessionValues(
@@ -89,7 +94,7 @@ export function sessionValues(
   if (invite.mode === "coders") {
     // The coder: the one who signs in with the login's address
     const coder = login?.coder;
-    if (coder && rules.coders.includes(coder)) return { coder: { expert: coder }, session };
+    if (coder && (rules.coders === null || rules.coders.includes(coder))) return { coder: { expert: coder }, session };
     throw new HttpError(403, "This email address has no access to this study", "email_not_allowed");
   }
   // A crowd: the participant id from a URL parameter, if the design has one
@@ -116,7 +121,7 @@ export function previewSessionValues(rules: SessionRules, urlParams: Record<stri
   }
   const invite = runtimeInvite(rules.item);
   if (invite.mode === "coders") {
-    const coder = given("coder") ?? rules.coders[0];
+    const coder = given("coder") ?? rules.coders?.[0];
     if (coder !== undefined) session.coder = coder;
   } else {
     const participantId = invite.participantParam ? given(invite.participantParam.param) : undefined;

@@ -26,6 +26,31 @@ describe("upgrading a database after its migrations", () => {
     expect(row!.session.invite).toEqual({ mode: "crowd", participantParam: { param: "pid" } });
   });
 
+  it("makes a loop's divided units of an older design the study's distribution, the draft's and the deployed one", async () => {
+    await query(db, "INSERT INTO studies (name, public_id) VALUES ('s', 'aaaaaaaaaaaa')");
+    const loop = (until: object) =>
+      JSON.stringify([
+        { type: "unit_loop", id: "l", children: [], units: { divide: { codersPerUnit: { max: 4 }, until } } },
+      ]);
+    await query(
+      db,
+      `INSERT INTO design_versions (study_id, format_version, items, immutable)
+       VALUES (1, 2, '${loop({ agree: 2, on: "topic" })}', true), (1, 2, '${loop({ agree: 3, on: "tone" })}', false)`,
+    );
+    await query(
+      db,
+      `INSERT INTO deployments (study_id, design_version_id, version, updated, distribution)
+       VALUES (1, 1, 1, now(), '{"mode":"all"}')`,
+    );
+    await upgradeDatabase(db);
+    const divided = (agree: number, question: string) => ({
+      mode: "divided",
+      divide: { codersPerUnit: { max: 4 }, until: { agree, questions: [question] } },
+    });
+    expect(await query(db, "SELECT distribution FROM deployments")).toEqual([{ distribution: divided(2, "topic") }]);
+    expect(await query(db, "SELECT distribution FROM studies")).toEqual([{ distribution: divided(3, "tone") }]);
+  });
+
   it("applies each data step once", async () => {
     await query(db, `INSERT INTO users (email, settings) VALUES ('a@b.nl', '{"keyMapping":"numpad","theme":"dark"}')`);
     await upgradeDatabase(db);
@@ -43,7 +68,8 @@ describe("upgrading a database after its migrations", () => {
     await query(db, "INSERT INTO design_versions (study_id, format_version, items) VALUES (1, 3, '[]'), (2, 3, '[]')");
     await query(
       db,
-      "INSERT INTO deployments (study_id, design_version_id, version, updated) VALUES (1, 1, 1, now()), (2, 2, 1, now())",
+      `INSERT INTO deployments (study_id, design_version_id, version, updated, distribution)
+       VALUES (1, 1, 1, now(), '{"mode":"all"}'), (2, 2, 1, now(), '{"mode":"all"}')`,
     );
     // a: only a retired link (a coder's own link); b: an active one
     await query(db, "INSERT INTO links (study_id, label, secret, retired_at) VALUES (1, 'anna', 'x', now())");

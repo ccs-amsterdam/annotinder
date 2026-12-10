@@ -87,9 +87,10 @@ describe("deploy checks of the columns with a role", () => {
       "1 unit is in no condition set and isn't a test unit: no coder gets it.",
     ]);
     const listed = { ...experiment, variable: { ...experiment.variable, options: [{ value: "a" }, { value: "b" }] } };
-    expect(await deploy([crowd(), listed, loop({})])).toEqual({
-      error: "Experiment 'framing': condition_set has no units for 'b'.",
-    });
+    expect(await deploy([crowd(), listed, loop({})])).toEqual([
+      "Experiment 'framing': condition_set has no units for 'b': coders in that condition get no units.",
+      "1 unit is in no condition set and isn't a test unit: no coder gets it.",
+    ]);
   });
 
   it("coders with units need an email address to sign in with", async () => {

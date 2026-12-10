@@ -65,6 +65,8 @@ const WRITE_TOPICS: [prefix: string, topics: StudyTopic[]][] = [
   ["/coders", ["coders", "results"]],
   ["/sessions", ["coders", "results"]],
   ["/links", ["links"]],
+  // Which units coders get: shown with the coders, and what deploying would change
+  ["/distribution", ["coders", "design"]],
   ["/annotations", ["results"]],
   ["/key-settings", ["keys"]],
   ["/keys", ["keys"]],

@@ -4,6 +4,7 @@ import type {
   AnswerTiming,
   DesignVersion,
   DeletionRequest,
+  Distribution,
   SessionEnd,
   UnitData,
   VariableValue,
@@ -21,8 +22,10 @@ export interface DeploymentSpec {
   design: DesignVersion;
   /** The deployed units (docs/architecture.md §8.4); false: the drafts (a preview). */
   liveUnits: boolean;
-  /** All sets coders get, keyed `group/set` (contracts `setKey`), plus `__all__` (every unit). */
-  sets: { name: string; unitIds: number[] }[];
+  /** Which units coders get (contracts distribution.ts): as deployed; a preview: the draft. */
+  distribution: Distribution;
+  /** All sets coders get, keyed `group/set` (contracts `setKey`), plus `__all__` (every unit); `ordered`: in position order. */
+  sets: { name: string; unitIds: number[]; ordered: boolean }[];
   /**
    * Bumped whenever annotations change outside the runtime (e.g. a
    * researcher resets units), so it reloads what it derived from them.
@@ -49,12 +52,16 @@ export interface Unit {
 
 /**
  * That a coder reached a loop (for the progress counts). Their units in it
- * follow from their session values, so nothing else is stored.
+ * follow from their session values, except divided units (shares.ts): a
+ * part's units are drawn in the first loop the coder reaches that goes
+ * through it, and later loops show the ones they finished there.
  */
 interface LoopAssignment {
   /** When the coder first asked for the loop's units (ms). */
   at: number;
-  /** A loop taking an earlier loop's units (contracts `sameAsPrevious`): the units this coder finished there, in order. */
+  /** Divided units: the parts (part groups) whose units are drawn in this loop. */
+  drawn?: string[];
+  /** Divided units: the units the coder finished in the parts drawn in earlier loops, in that order. */
   units?: number[];
 }
 
@@ -180,9 +187,11 @@ export interface Coding {
   /** When the coder first finished it (orders their progress), and last changed it. */
   created: Date;
   updated: Date;
+  /** The coder's session values (`Coder.session`), when listed with them: whose codings count in a queue. */
+  session?: Record<string, string>;
 }
 
-/** A unit of a shared queue handed out to a coder (`unit_leases`): a coder holds up to a batch per queue. */
+/** A divided unit handed out to a coder (`unit_leases`), in a loop, from a queue (`set`): a coder holds up to a batch per queue. */
 export interface Lease {
   loop: string;
   set: string;

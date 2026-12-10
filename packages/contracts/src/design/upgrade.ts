@@ -1,6 +1,7 @@
 import { DESIGN_FORMAT_VERSION } from "./format.js";
 import { selectsUnits } from "./assignment.js";
 import { forEachItem } from "./walk.js";
+import { DistributionSchema, type Distribution } from "../distribution.js";
 
 // Designs of an earlier format in the current one (`DESIGN_FORMAT_VERSION`):
 // the one place designs are converted, for a design file, a recipe, the
@@ -42,14 +43,51 @@ export function upgradeDesign<T extends WrittenDesign>(design: T, formatVersion 
  * Format 2 (AnnoTinder 0.10) to 3: the display setting `layouts` (fixed or
  * responsive) is gone: every design is laid out as a fixed one was. Expert
  * coders always sign in: their invitation has no `link` (a link per coder,
- * picking a name) or `nameDevices`.
+ * picking a name) or `nameDevices`. Which units a coder gets is the study's
+ * distribution, not the loops': a loop's `divide` and `sameAsPrevious` go
+ * (`formatSettings` reads a loop's `divide` as the study's setting). An
+ * experiment's options are a value and a weight.
  */
 function upgradeFormat2<T extends WrittenDesign>(design: T): T {
-  if (!isObject(design.session)) return design;
-  const session: Json = { ...design.session };
-  if (isObject(session.display) && "layouts" in session.display) session.display = without(session.display, "layouts");
-  if (isObject(session.invite) && session.invite.mode === "coders") session.invite = { mode: "coders" };
-  return JSON.stringify(session) === JSON.stringify(design.session) ? design : { ...design, session };
+  const copy = JSON.parse(JSON.stringify(design)) as T;
+  if (isObject(copy.session)) {
+    const session = copy.session;
+    if (isObject(session.display) && "layouts" in session.display)
+      session.display = without(session.display, "layouts");
+    if (isObject(session.invite) && session.invite.mode === "coders") session.invite = { mode: "coders" };
+  }
+  forEachItem<Json>(copy.items, (item) => {
+    if (item.type === "unit_loop" && isObject(item.units))
+      item.units = without(without(item.units, "divide"), "sameAsPrevious");
+    const variable = item.variable;
+    if (item.type === "experiment" && isObject(variable) && Array.isArray(variable.options))
+      variable.options = variable.options.map((o: unknown) =>
+        isObject(o) ? { value: o.value, ...(o.weight !== undefined ? { weight: o.weight } : {}) } : o,
+      );
+  });
+  return copy;
+}
+
+/** What a design of an older format said that is a study setting now: the distribution (null: nothing). */
+export function formatSettings(design: WrittenDesign, formatVersion: number): { distribution: Distribution } | null {
+  if (formatVersion >= 3) return null;
+  // Only a crowd's loops divided units; a loop with the previous loop's units didn't divide them again
+  const { session } = formatVersion < 2 ? upgradeFormat1(design) : design;
+  if (isObject(session) && isObject(session.invite) && session.invite.mode === "coders") return null;
+  let divide: Json | undefined;
+  forEachItem<Json>(design.items, (item) => {
+    const units = item.type === "unit_loop" && isObject(item.units) ? item.units : undefined;
+    if (!divide && units && isObject(units.divide) && units.sameAsPrevious !== true) divide = units.divide;
+    if (item.type !== "branch") return "skip";
+  });
+  if (!divide) return null;
+  const { until, ...rest } = divide;
+  const upgraded = {
+    mode: "divided",
+    divide: { ...rest, ...(isObject(until) ? { until: { agree: until.agree, questions: [until.on] } } : {}) },
+  };
+  const parsed = DistributionSchema.safeParse(upgraded);
+  return parsed.success ? { distribution: parsed.data } : null;
 }
 
 /** An object without a key. */

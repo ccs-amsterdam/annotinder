@@ -19,7 +19,7 @@ import { HttpError } from "../shared/http.js";
 import type { DeviceDetails } from "../shared/devices.js";
 import type { Coder, Coding, ResolveCoderRequest, ResolvedCoder } from "./types.js";
 import { runtimeInvite, type SessionRules } from "./sessionValues.js";
-import { codingsSignature, loopAgreementVariables } from "./designItems.js";
+import { codingsSignature } from "./designItems.js";
 import { agreementKeys, Deployed, DEFAULT_RUNTIME_OPTIONS, type RuntimeOptions } from "./deployed.js";
 import { assignCondition } from "./experiments.js";
 import { loopUnit } from "./coderUnit.js";
@@ -135,7 +135,7 @@ export class DeploymentRuntime {
         loops: [...loops.values()].map((info) => ({
           loop: info.key,
           variables: [...info.variables.keys()],
-          values: loopAgreementVariables(info),
+          values: info.agreement,
         })),
       });
       const codings = rows.flatMap((row): Coding[] => {
@@ -160,10 +160,12 @@ export class DeploymentRuntime {
 
   // --- starting a session -----------------------------------------------------
 
-  /** What the design asks of a new session (its Study entry), and the coders. */
+  /** What the design asks of a new session (its Study entry), and which expert coders may start one. */
   private get sessionRules(): SessionRules {
-    const items = this.deployed.spec.design.items as TopLevelItem[];
-    return { item: sessionItem(items), coders: this.deployed.groups.get(CODER_SET) ?? [] };
+    const { spec, groups } = this.deployed;
+    const items = spec.design.items as TopLevelItem[];
+    const ownUnits = spec.distribution.mode === "own";
+    return { item: sessionItem(items), coders: ownUnits ? (groups.get(CODER_SET) ?? []) : null };
   }
 
   /** Whether the deployed design invites a crowd (the study's kind of coders, fixed by its first deploy). */

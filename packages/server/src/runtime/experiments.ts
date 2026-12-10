@@ -1,4 +1,4 @@
-import { CONDITION_SET, type VariableValue, own } from "@annotinder/contracts";
+import { CONDITION_SET, sessionItem, type VariableValue, own } from "@annotinder/contracts";
 import { HttpError } from "../shared/http.js";
 import type { Store } from "./store.js";
 import type { Coder } from "./types.js";
@@ -16,7 +16,7 @@ import { assertOpen } from "./sessionEnd.js";
  * session's URL parameter `param`, which must be a condition). Once
  * assigned it never changes. Coders who never reach it (screened out
  * before) don't count. An experiment that selects units (`units`) draws
- * from `condition_set`'s values unless it lists options, and its value is
+ * from `condition_set`'s values and the options it lists, and its value is
  * added to the session's values: it selects the units of the loops after it.
  */
 export async function assignCondition(d: Deployed, coder: Coder, name: string): Promise<VariableValue> {
@@ -42,10 +42,21 @@ export async function assignCondition(d: Deployed, coder: Coder, name: string): 
 
 type ConditionOption = { value: string; weight?: number };
 
-/** An experiment's conditions: its options, or for one that selects units `condition_set`'s values. */
+/**
+ * An experiment's conditions: its options (from a URL parameter, the
+ * parameter's values); for one that selects units also `condition_set`'s
+ * values (a listed option gives its weight, and a listed value without
+ * units is a condition too: its coders get no units).
+ */
 function conditionOptions(d: Deployed, variable: ExperimentVariable): ConditionOption[] {
-  if (variable.options) return variable.options;
-  return variable.selectsUnits ? (d.groups.get(CONDITION_SET) ?? []).map((value) => ({ value })) : [];
+  const param =
+    variable.draw === "url_param"
+      ? sessionItem(d.spec.design.items)?.urlParams?.find((p) => p.name === variable.param)
+      : undefined;
+  const listed = param?.values?.map((v) => ({ value: v.value })) ?? variable.options ?? [];
+  if (!variable.selectsUnits) return listed;
+  const sets = (d.groups.get(CONDITION_SET) ?? []).filter((value) => !listed.some((o) => o.value === value));
+  return [...listed, ...sets.map((value) => ({ value }))];
 }
 
 /**

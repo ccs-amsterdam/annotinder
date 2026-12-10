@@ -18,6 +18,7 @@ import {
   unitLoops,
   type DeployIssue,
   type DesignItem,
+  type Distribution,
   type SetGroupResponse,
 } from "@annotinder/contracts";
 import type { Db } from "../db/index.js";
@@ -49,19 +50,19 @@ function columnsOf(groups: SetGroupResponse[]) {
 }
 
 /**
- * Checks of a design about to be deployed against the units' columns with a
- * role, as deploy issues. Errors: expert coders without `coder_set`, or (signing in) coders
- * of it without an email address; an experiment that selects units
- * without `condition_set`, or with conditions it has no units for.
- * Warnings: coders' names that look like email addresses where coders pick
- * their name, conditions no experiment lists, parts no loop shows and loop
- * parts no unit has, units no coder gets, and test units a loop checks
- * without them or without right answers that fit.
+ * Checks of a design about to be deployed, with the distribution, against
+ * the units' columns with a role, as deploy issues. Errors: expert coders
+ * who code their own units without `coder_set`, coders without an email
+ * address; an experiment that selects units without `condition_set`.
+ * Warnings: conditions without units, conditions a URL parameter can't be,
+ * parts no loop shows and loop parts no unit has, units no coder gets, and
+ * test units a loop checks without them or without right answers that fit.
  */
 export async function assignmentChecks(
   db: Db,
   studyId: number,
   items: DesignItem[],
+  distribution: Distribution,
   live = false,
 ): Promise<DeployIssue[]> {
   const columns = columnsOf(await listSetGroups(db, studyId, live));
@@ -73,15 +74,17 @@ export async function assignmentChecks(
   const experiments = unitExperiments(items);
   const loops = unitLoops(items).map(({ loop }) => ({ title: loopTitle(loop), units: loopUnits(loop) }));
 
+  const ownUnits = distribution.mode === "own";
+  const experts = await expertCoders(db, studyId);
   const issues = [
-    ...coderChecks(invite, coders, await expertCoders(db, studyId)),
+    ...coderChecks(invite, ownUnits ? coders : experts.map((c) => c.coder), experts, ownUnits),
     ...experimentChecks(experiments, session, conditions),
     ...partChecks(loops, parts),
   ];
 
   // Units no coder gets: test units aside, those without a coder or condition, or a part a loop shows
   const selections: Selection[] = [];
-  if (invite?.mode === "coders" && coders.length > 0)
+  if (invite?.mode === "coders" && ownUnits && coders.length > 0)
     selections.push({ label: "coder", units: columns.placed(CODER_SET) });
   if (experiments.length > 0 && conditions.length > 0)
     selections.push({ label: "condition", units: columns.placed(CONDITION_SET) });
@@ -100,17 +103,19 @@ export async function assignmentChecks(
 }
 
 /**
- * Expert coders need a `coder_set` column; what the invitation asks of its
- * coders (contracts `coderInviteChecks`): an email address each.
+ * Expert coders who code their own units need a `coder_set` column; what
+ * the invitation asks of its coders (contracts `coderInviteChecks`): an
+ * email address each. `coders`: who codes (the coder set's, or every expert coder).
  */
 function coderChecks(
   invite: Invite,
   coders: string[],
   experts: { coder: string; name: string; email: string | null }[],
+  ownUnits: boolean,
 ): DeployIssue[] {
   // Who codes not chosen yet: nothing to ask of coders
   if (invite === null) return [];
-  if (invite.mode === "coders" && coders.length === 0) return [deployIssue("no_coder_set", {})];
+  if (invite.mode === "coders" && ownUnits && coders.length === 0) return [deployIssue("no_coder_set", {})];
   const known = new Map(experts.map((c) => [c.coder, c]));
   return coderInviteChecks(
     invite,
@@ -132,8 +137,10 @@ function unitExperiments(items: DesignItem[]): Experiment[] {
 }
 
 /**
- * An experiment that selects units: its conditions (listed, from a URL
- * parameter, or `condition_set`'s) against the units' `condition_set`.
+ * An experiment that selects units: its conditions against the units'
+ * `condition_set`. Listed conditions without units are conditions too
+ * (their coders get none); a condition from a URL parameter can only be
+ * one of its values.
  */
 function experimentChecks(experiments: Experiment[], session: Session, conditions: string[]): DeployIssue[] {
   const issues: DeployIssue[] = [];
@@ -144,11 +151,10 @@ function experimentChecks(experiments: Experiment[], session: Session, condition
     }
     const param =
       variable.draw === "url_param" ? session?.urlParams?.find((p) => p.name === variable.param) : undefined;
-    const listed = variable.options?.map((o) => o.value) ?? param?.values?.map((v) => v.value) ?? null;
-    if (listed === null) continue;
+    const listed = param?.values?.map((v) => v.value) ?? variable.options?.map((o) => o.value) ?? [];
     const missing = listed.filter((v) => !conditions.includes(v));
     if (missing.length > 0) issues.push(deployIssue("conditions_without_units", { experiment, conditions: missing }));
-    const unlisted = conditions.filter((v) => !listed.includes(v));
+    const unlisted = param ? conditions.filter((v) => !listed.includes(v)) : [];
     if (unlisted.length > 0) issues.push(deployIssue("conditions_not_listed", { experiment, conditions: unlisted }));
   }
   return issues;

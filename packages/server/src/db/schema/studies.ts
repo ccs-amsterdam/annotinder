@@ -11,6 +11,7 @@ import {
   type ApiScope,
   type CoderKind,
   type DeploymentChanges,
+  type Distribution,
   type Via,
 } from "@annotinder/contracts";
 import { apiKeys, users } from "./accounts.js";
@@ -25,7 +26,7 @@ import { bigId, timestamptz } from "./columns.js";
  * `expert` coders or a `crowd` (null until the first deploy, which records
  * the deployed design's kind and fixes it); reopen_minutes: how long coders can go
  * back after finishing (null: always, the session stays open); redirect_urls: panel return links by
- * setting name; suspended_at: blocked by an admin; key_scopes: what API
+ * setting name; distribution: which units coders get, the draft (deploying applies it); suspended_at: blocked by an admin; key_scopes: what API
  * keys may do in it, ai_level and ai_data: what MCP keys may (its AI policy;
  * docs/security.md "Keys").
  */
@@ -42,6 +43,8 @@ export const studies = pgTable(
     archived: boolean().notNull().default(false),
     reopenMinutes: integer().default(DEFAULT_REOPEN_MINUTES),
     redirectUrls: jsonb().$type<Record<string, string>>().notNull().default({}),
+    /** Which units coders get (contracts distribution.ts), as the Coders page saves it: deploying applies it. NULL: the default for the kind of coders. */
+    distribution: jsonb().$type<Distribution>(),
     created: timestamptz().notNull().defaultNow(),
     suspendedAt: timestamptz(),
     /** The most API keys may use in this study (contracts `STUDY_KEY_SCOPES`), set by its ADMINs. */
@@ -130,7 +133,8 @@ export const designVersions = pgTable(
  * annotation_epoch: bumped when answers are reset; revision: bumped on any
  * change coders' sessions must notice; codings_basis: what the stored
  * codings (unit_codings) were counted under; new_units_message: what
- * returning coders who got new units are told (null: nothing).
+ * returning coders who got new units are told (null: nothing);
+ * distribution: which units coders get (contracts distribution.ts), as deployed.
  */
 export const deployments = pgTable("deployments", {
   studyId: integer()
@@ -145,6 +149,7 @@ export const deployments = pgTable("deployments", {
   revision: integer().notNull().default(0),
   codingsBasis: text(),
   newUnitsMessage: text(),
+  distribution: jsonb().$type<Distribution>().notNull(),
   updated: timestamptz().notNull(),
 });
 

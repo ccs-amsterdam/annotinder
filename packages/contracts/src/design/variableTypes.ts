@@ -205,6 +205,13 @@ export const TextTypeSchema = VariableBaseSchema.extend({
 });
 export type TextType = z.infer<typeof TextTypeSchema>;
 
+/** An experiment's condition: its value, and its weight in a random draw (default 1). */
+export const ExperimentOptionSchema = z.strictObject({
+  value: z.string(),
+  weight: z.number().positive().optional(),
+});
+export type ExperimentOption = z.infer<typeof ExperimentOptionSchema>;
+
 /**
  * An experiment's conditions and how they are assigned (an `experiment`
  * item's variable, item.ts): on the server, once, when the coder reaches the
@@ -221,11 +228,13 @@ export const ExperimentVariableSchema = z
     draw: z.enum(["random", "balanced", "url_param"]),
     /** With `url_param`: the URL parameter (its name in the Study entry) whose value is the condition. */
     param: SafeNameSchema.optional(),
-    /** The possible values. Optional with `selectsUnits`: then the values of `condition_set`, whatever they are. */
-    options: z
-      .array(NominalOptionSchema.extend({ weight: z.number().positive().optional() }))
-      .min(1, "List at least one value")
-      .optional(),
+    /**
+     * The conditions, with their weight in a random draw (default 1).
+     * Optional with `selectsUnits`: the conditions are then the values of
+     * `condition_set`, and listing them only gives weights (a listed value
+     * without units is a condition too: its coders get no units).
+     */
+    options: z.array(ExperimentOptionSchema).min(1, "List at least one value").optional(),
     /**
      * Each condition gets its own units (docs/architecture.md §6): those
      * with the condition in the units' `condition_set`, in the loops after

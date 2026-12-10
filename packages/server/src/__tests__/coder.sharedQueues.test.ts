@@ -31,7 +31,7 @@ describe("shared queues", () => {
   it("pick up a redeploy and code each unit until coders agree", async () => {
     await coder("warmup").session(); // the server has the old version loaded
     await redeploy({}, [
-      crowd({ until: { agree: 2, on: "sentiment" }, codersPerUnit: { max: 3 }, priority: "saturate" }),
+      crowd({ until: { agree: 2, questions: ["sentiment"] }, codersPerUnit: { max: 3 }, priority: "saturate" }),
     ]);
 
     const answers: Record<string, string> = { a: "positive", b: "negative", c: "positive" };
@@ -57,7 +57,7 @@ describe("shared queues", () => {
       expect.objectContaining({
         loop: "loop_1",
         title: "main_loop",
-        set: "all",
+        set: "all | divided",
         queue: "shared",
         completeUnits: 1,
         leasedUnits: 1,
@@ -67,22 +67,24 @@ describe("shared queues", () => {
     ]);
   });
 
-  it("divide each loop's units by its own rules: two coders per unit, or until two agree", async () => {
+  it("count agreement on the question of the loop that draws the units", async () => {
     const other = {
       type: "unit_loop",
       id: "loop_1",
       label: "other",
-      units: { divide: { codersPerUnit: { min: 2, max: 2 }, priority: "saturate" } },
+      units: { part: "pair" },
       children: [
         { type: "layout", template: "" },
         { type: "question", name: "other", variable: { type: "confirm", question: "?" } },
       ],
     };
-    await redeploy({}, [
-      crowd({ until: { agree: 2, on: "sentiment" }, codersPerUnit: { max: 3 }, priority: "saturate" }),
+    await createSet("pair", ["unit-1", "unit-2"], "part_set");
+    await createSet("rest", ["unit-3"], "part_set");
+    await redeploy({ units: { part: "rest" } }, [
+      crowd({ until: { agree: 2, questions: ["sentiment"] }, codersPerUnit: { max: 3 }, priority: "saturate" }),
       other,
     ]);
-    // Loop 1: a unit is done once 2 coders coded it
+    // Loop 1 (part "pair", no agreement question there): a unit is done once 2 coders coded it
     const first: number[] = [];
     for (const key of ["a", "b"]) {
       const c = coder(key);
@@ -92,7 +94,7 @@ describe("shared queues", () => {
     }
     expect(new Set(first).size).toBe(1);
     expect((await coder("c").next("loop_1"))!.id).not.toBe(first[0]);
-    // Loop 2: two coders who disagree don't finish a unit
+    // Loop 2 (part "rest"): two coders who disagree don't finish a unit
     const second: number[] = [];
     for (const [key, code] of [
       ["a", "positive"],
@@ -107,18 +109,17 @@ describe("shared queues", () => {
     expect((await coder("c").next("loop_2"))!.id).toBe(second[0]);
   });
 
-  it("a loop can take the units each coder got in the previous loop, in that order", async () => {
+  it("a later loop through the same units shows each coder the units they drew, in that order", async () => {
     const first = {
       type: "unit_loop",
       id: "loop_1",
       label: "first",
-      units: { divide: { codersPerUnit: { min: 1, max: 1 }, unitsPerCoder: { max: 2 } } },
       children: [
         { type: "layout", template: "" },
         { type: "question", name: "other", variable: { type: "confirm", question: "?" } },
       ],
     };
-    await redeploy({ units: { sameAsPrevious: true } }, [crowd(), first]);
+    await redeploy({}, [crowd({ codersPerUnit: { min: 1, max: 1 }, unitsPerCoder: { max: 2 } }), first]);
     const a = coder("a");
     const got: number[] = [];
     for (let unit = await a.next("loop_1"); unit; unit = await a.next("loop_1")) {
@@ -138,13 +139,120 @@ describe("shared queues", () => {
     expect(got).not.toContain(bFirst!.id);
     expect((await b.submit(bFirst!.id, { other: { done: true } }, "loop_1")).status).toBe(200);
     expect((await b.next("loop_2"))!.id).toBe(bFirst!.id);
-    // The status: one row for the loop, whatever the number of coders
+    // The status: one row for the units drawn earlier, whatever the number of coders; the queue under loop 1
     const status = (await (
       await server.request("/api/study/1/deployment/status", { headers: adminHeaders })
     ).json()) as DeploymentStatus;
-    expect(status.sources.filter((s) => s.title === "main_loop").map((s) => [s.set, s.coders])).toEqual([
-      ["as loop_1", 2],
+    expect(status.sources.map((s) => [s.loop, s.set, s.coders])).toEqual([
+      ["loop_1", "all | divided", 2],
+      ["loop_2", "drawn in earlier loops", 2],
     ]);
+  });
+
+  it("a loop with only test units draws none: the loop after it draws", async () => {
+    await createSet("practice", ["unit-3"], "test_set");
+    const practice = {
+      type: "unit_loop",
+      id: "loop_1",
+      label: "practice",
+      units: { coding: false, practice: "before" },
+      children: [
+        { type: "layout", template: "" },
+        { type: "question", name: "other", variable: { type: "confirm", question: "?" } },
+      ],
+    };
+    await redeploy({}, [crowd({ codersPerUnit: { min: 1 } }), practice]);
+    const a = coder("a");
+    const unit = (await a.next("loop_1"))!;
+    expect(unit.externalId).toBe("unit-3");
+    expect((await a.submit(unit.id, { other: { done: true } }, "loop_1")).status).toBe(200);
+    expect(await a.next("loop_1")).toBeNull();
+    expect((await a.next("loop_2"))?.externalId).toMatch(/^unit-[12]/);
+  });
+
+  it("a loop entered before the units were divided counts as drawing them: the next loop shows its units", async () => {
+    const first = {
+      type: "unit_loop",
+      id: "loop_1",
+      label: "first",
+      children: [
+        { type: "layout", template: "" },
+        { type: "question", name: "other", variable: { type: "confirm", question: "?" } },
+      ],
+    };
+    await redeploy({}, [crowd(), first]);
+    const a = coder("a");
+    const unit = (await a.next("loop_1"))!;
+    expect((await a.submit(unit.id, { other: { done: true } }, "loop_1")).status).toBe(200);
+    await redeploy({}, [crowd({ codersPerUnit: { min: 1 } }), first]);
+    const again: number[] = [];
+    for (let u = await a.next("loop_2"); u; u = await a.next("loop_2")) {
+      again.push(u.id);
+      expect((await a.submit(u.id, sentiment("neutral"), "loop_2")).status).toBe(200);
+    }
+    expect(again).toEqual([unit.id]);
+  });
+
+  it("units drawn before an experiment that selects units: later loops show those of the coder's condition", async () => {
+    await createSet("a", ["unit-1"], "condition_set");
+    await createSet("b", ["unit-2"], "condition_set");
+    const first = {
+      type: "unit_loop",
+      id: "loop_1",
+      label: "first",
+      children: [
+        { type: "layout", template: "" },
+        { type: "question", name: "other", variable: { type: "confirm", question: "?" } },
+      ],
+    };
+    const experiment = {
+      type: "experiment",
+      name: "arm",
+      variable: { type: "experiment", draw: "random", selectsUnits: true, options: [{ value: "a" }] },
+    };
+    await redeploy({}, [crowd({ codersPerUnit: { min: 1 } }), first, experiment]);
+    const c = coder("c");
+    const drawn: string[] = [];
+    for (let u = await c.next("loop_1"); u; u = await c.next("loop_1")) {
+      drawn.push(u.externalId);
+      expect((await c.submit(u.id, { other: { done: true } }, "loop_1")).status).toBe(200);
+    }
+    expect(drawn).toEqual(expect.arrayContaining(["unit-1", "unit-2"]));
+    const later: string[] = [];
+    for (let u = await c.next("loop_2"); u; u = await c.next("loop_2")) {
+      later.push(u.externalId);
+      expect((await c.submit(u.id, sentiment("neutral"), "loop_2")).status).toBe(200);
+    }
+    expect(later).toEqual(["unit-1"]);
+  });
+
+  it("draws each part's units in the first loop through it", async () => {
+    const first = {
+      type: "unit_loop",
+      id: "loop_1",
+      label: "first",
+      units: { part: "pair" },
+      children: [
+        { type: "layout", template: "" },
+        { type: "question", name: "other", variable: { type: "confirm", question: "?" } },
+      ],
+    };
+    await createSet("pair", ["unit-1", "unit-2"], "part_set");
+    await redeploy({}, [crowd({ codersPerUnit: { min: 1, max: 1 } }), first]);
+    const a = coder("a");
+    for (let unit = await a.next("loop_1"); unit; unit = await a.next("loop_1"))
+      expect((await a.submit(unit.id, { other: { done: true } }, "loop_1")).status).toBe(200);
+    // Loop 2 goes through every unit: first the pair a drew in loop 1, then those without a part
+    const order: string[] = [];
+    for (let unit = await a.next("loop_2"); unit && order.length < 5; unit = await a.next("loop_2")) {
+      order.push(unit.externalId);
+      expect((await a.submit(unit.id, sentiment("neutral"), "loop_2")).status).toBe(200);
+    }
+    expect(order).toEqual(["unit-1", "unit-2", "unit-3"]);
+    // Every unit is taken: another coder gets none, in either loop
+    const b = coder("b");
+    expect(await b.next("loop_1")).toBeNull();
+    expect(await b.next("loop_2")).toBeNull();
   });
 
   it("a loop inserted before another leaves the coders, their units and their progress in their own loop", async () => {
@@ -252,7 +360,8 @@ describe("shared queues under concurrency", () => {
           return async (...args: unknown[]) => {
             const result = await (value as (...a: unknown[]) => unknown).apply(target, args);
             const finish = between;
-            if (finish && (prop === "listLeases" || prop === "listCodings") && (args[0] as { loop?: string }).loop) {
+            const filter = args[0] as { sets?: string[]; loops?: string[] } | undefined;
+            if (finish && (prop === "listLeases" || prop === "listCodings") && (filter?.sets ?? filter?.loops)) {
               between = null;
               await finish(target);
             }
@@ -291,7 +400,7 @@ describe("shared queues under concurrency", () => {
 });
 
 describe("rebuilding from the database", () => {
-  const agreeing = crowd({ until: { agree: 2, on: "sentiment" }, codersPerUnit: { max: 3 } });
+  const agreeing = crowd({ until: { agree: 2, questions: ["sentiment"] }, codersPerUnit: { max: 3 } });
   const status = async () =>
     (await (
       await server.request("/api/study/1/deployment/status", { headers: adminHeaders })
@@ -299,7 +408,7 @@ describe("rebuilding from the database", () => {
 
   it("keeps saturation the same across a restart with an agreement rule", async () => {
     await redeploy({}, [
-      crowd({ until: { agree: 2, on: "sentiment" }, codersPerUnit: { max: 3 }, priority: "saturate" }),
+      crowd({ until: { agree: 2, questions: ["sentiment"] }, codersPerUnit: { max: 3 }, priority: "saturate" }),
     ]);
     // two codings that disagree: the unit still needs a third coder
     const a = coder("a");

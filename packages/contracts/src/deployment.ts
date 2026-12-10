@@ -21,10 +21,11 @@ export const UnitChangesSchema = z.object({
 });
 export type UnitChanges = z.infer<typeof UnitChangesSchema>;
 
-/** What a deployed version changed: the design version, and the units (null: kept). */
+/** What a deployed version changed: the design version, the units (null: kept), and which units coders get (contracts distribution.ts). */
 export const DeploymentChangesSchema = z.object({
   design: z.boolean(),
   units: UnitChangesSchema.nullable(),
+  distribution: z.boolean(),
 });
 export type DeploymentChanges = z.infer<typeof DeploymentChangesSchema>;
 
@@ -50,6 +51,8 @@ export const PendingChangesSchema = z.object({
   units: UnitChangesSchema,
   /** The latest design version, if it isn't the deployed one. */
   designVersionId: IdSchema.nullable(),
+  /** Which units coders get differs from the deployed one (the Coders page's draft). */
+  distribution: z.boolean(),
 });
 export type PendingChanges = z.infer<typeof PendingChangesSchema>;
 
@@ -140,21 +143,25 @@ export const ResetAnnotationsSchema = z.object({
 });
 export type ResetAnnotations = z.infer<typeof ResetAnnotationsSchema>;
 
-/** Progress of one source (a share of a loop's units, or a test unit type) of one unit_loop. */
+/**
+ * Progress of one source of units: a share of a loop's units, a test unit
+ * type of a loop, or a queue of divided units (for every loop that goes
+ * through its part: listed under the first where a coder draws from it).
+ */
 export const SourceStatusSchema = z.object({
   /** The unit loop's id. */
   loop: z.string(),
   /** How the loop is called (`loopTitle`): its label, or else its id. */
   title: z.string(),
   set: z.string(),
-  /** `shared`: the coders divide the units (a shared queue); `own`: every coder codes all of them. */
+  /** `shared`: the coders divide the units (a queue); `own`: every coder codes all of them. */
   queue: z.enum(["own", "shared"]),
   totalUnits: z.number().int().nonnegative(),
-  /** A shared queue: units that are done by its rule. Own: units every routed coder finished. */
+  /** A queue: units that are done by its rule. Own: units every routed coder finished. */
   completeUnits: z.number().int().nonnegative(),
   /** Units with at least one coding. */
   startedUnits: z.number().int().nonnegative(),
-  /** A shared queue: units currently reserved for a coder. */
+  /** A queue: units currently reserved for a coder. */
   leasedUnits: z.number().int().nonnegative(),
   codings: z.number().int().nonnegative(),
   /** Coders routed to this source. */

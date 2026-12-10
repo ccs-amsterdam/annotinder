@@ -8,7 +8,14 @@ import type {
   UnitData,
   VariableValue,
 } from "@annotinder/contracts";
-import { CROWD_INVITE, inviteKind, splitDesignItems, type CoderKind, type Invite } from "@annotinder/contracts";
+import {
+  CROWD_INVITE,
+  defaultDistribution,
+  inviteKind,
+  splitDesignItems,
+  type CoderKind,
+  type Invite,
+} from "@annotinder/contracts";
 import type { Db } from "../db/index.js";
 import { eq } from "drizzle-orm";
 import { units } from "../db/schema/index.js";
@@ -236,7 +243,10 @@ export function mainLoopId(extraItems: object[]): string {
 /**
  * Creates a design with the given unit_loop settings (by default with one
  * question, `sentiment`) and deploys it as a new version, in a study of the
- * kind the design invites (`setCoderKind`). Returns the deployment response.
+ * kind the design invites (`setCoderKind`), with the distribution its
+ * Session item asks for (`withDistribution`; else the default for the
+ * kind of coders). Returns the
+ * deployment response.
  */
 export async function redeploy(
   { layout, ...loop }: { layout?: object } & Record<string, unknown>,
@@ -252,7 +262,9 @@ export async function redeploy(
     ...loop,
   };
   // A Session item among them goes into `session` (docs/architecture.md §6)
-  const design = await designFor(withDivide([...extraItems, mainLoop]));
+  const { items, distribution } = withDistribution([...extraItems, mainLoop]);
+  const design = await designFor(items);
+  await setDistribution(distribution ?? defaultDistribution(inviteKind(design.session.invite)));
   const res = await server.request("/api/study/1/design", {
     method: "POST",
     headers: adminHeaders,
@@ -265,7 +277,7 @@ export async function redeploy(
     headers: adminHeaders,
     body: JSON.stringify({ designVersionId: codebook.id, units: true }),
   });
-  expect(deploy.status).toBe(200);
+  expect(deploy.status, await deploy.clone().text()).toBe(200);
   return (await deploy.json()) as DeploymentResponse;
 }
 
@@ -409,33 +421,51 @@ export async function reach(c: ReturnType<typeof coder>, name: string) {
 /** A Session item (contracts SessionItemSchema). */
 export const sessionItem = (extra: object) => ({ type: "session", ...extra });
 /**
- * A crowd invitation (contracts CrowdInviteSchema); `divide`: the loops'
- * units are divided among the coders with these criteria (each loop's
- * `units.divide` unless it has its own, set by `redeploy`).
+ * A crowd invitation (contracts CrowdInviteSchema); `divide`: the units are
+ * divided among the coders with these numbers (the study's distribution,
+ * set by `redeploy`).
  */
 export const crowd = (divide?: object, extra: object = {}) =>
-  sessionItem({ invite: { mode: "crowd", ...extra }, ...(divide ? { [DIVIDE]: divide } : {}) });
-export const DIVIDE = "__divide";
+  sessionItem({
+    invite: { mode: "crowd", ...extra },
+    ...(divide ? { [DISTRIBUTION]: { mode: "divided", divide } } : {}),
+  });
+/** Expert coders: the values of `coder_set`, who sign in with their email address; `distribution`: other than their own units. */
+export const codersInvite = (distribution?: object) =>
+  sessionItem({ invite: { mode: "coders" }, ...(distribution ? { [DISTRIBUTION]: distribution } : {}) });
+/** Where `crowd` and `codersInvite` keep the distribution they ask for (`withDistribution`). */
+const DISTRIBUTION = "__distribution";
 
-/** The items with a crowd's `divide` (`crowd`) in every unit loop without its own; top-level end items in a branch. */
-export function withDivide(items: object[]): object[] {
+/**
+ * The items without the distribution their Session item asks for
+ * (`crowd`, `codersInvite`), and that distribution; top-level end items in
+ * a branch.
+ */
+export function withDistribution(items: object[]): { items: object[]; distribution?: object } {
   const session = items.find((i) => (i as { type?: string }).type === "session") as Record<string, unknown> | undefined;
-  const divide = session?.[DIVIDE];
-  return items.map((raw) => {
-    const it = raw as { type?: string; units?: Record<string, unknown> } & Record<string, unknown>;
+  const distribution = session?.[DISTRIBUTION] as object | undefined;
+  const stripped = items.map((raw) => {
+    const it = raw as { type?: string } & Record<string, unknown>;
     if (it.type === "session") {
-      const { [DIVIDE]: _divide, ...rest } = it;
-      void _divide;
+      const { [DISTRIBUTION]: _distribution, ...rest } = it;
+      void _distribution;
       return rest;
     }
     if (it.type === "end") return { type: "branch", condition: { script: "true" }, children: [it] };
-    if (it.type === "unit_loop" && divide && !it.units?.divide && !it.units?.sameAsPrevious)
-      return { ...it, units: { ...it.units, divide } };
     return it;
   });
+  return { items: stripped, distribution };
 }
-/** Expert coders: the values of `coder_set`, who sign in with their email address. */
-export const codersInvite = () => sessionItem({ invite: { mode: "coders" } });
+
+/** Sets study 1's distribution (contracts `Distribution`): which units coders get, applied by the next deploy. */
+export async function setDistribution(distribution: object): Promise<void> {
+  const res = await server.request("/api/study/1/distribution", {
+    method: "PUT",
+    headers: adminHeaders,
+    body: JSON.stringify(distribution),
+  });
+  expect(res.status, await res.clone().text()).toBe(200);
+}
 
 /** Runs the tests on this server from now on (a restart, or another process on the same database). */
 export function useServer(app: ReturnType<typeof createApp>): void {

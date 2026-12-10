@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { sql } from "drizzle-orm";
+import { formatSettings } from "@annotinder/contracts";
 import { rows, type Db } from "./index.js";
 
 // Data steps (db/upgrade.ts): conversions of stored data that SQL says
@@ -41,6 +42,42 @@ export const DATA_STEPS: readonly DataStep[] = [
         await db.execute(
           sql`INSERT INTO "links" ("study_id", "label", "secret") VALUES (${study_id}, 'Open link', ${randomBytes(16).toString("hex")})`,
         );
+    },
+  },
+  {
+    // Dividing units was a loop's setting (format 2): it is the study's now. Read from the designs before
+    // they are upgraded: the latest design for the draft, the deployed one for the deployment
+    name: "0003_distribution",
+    after: 3,
+    run: async (db) => {
+      type Design = {
+        study_id: number;
+        deployed: boolean;
+        latest: boolean;
+        format_version: number;
+        items: unknown[];
+        session: unknown;
+      };
+      const designs = await rows<Design>(
+        db,
+        sql`SELECT * FROM (
+              SELECT dv."study_id", dv."format_version", dv."items", dv."session",
+                dv."id" IS NOT DISTINCT FROM d."design_version_id" AS deployed,
+                dv."id" = (SELECT max("id") FROM "design_versions" l WHERE l."study_id" = dv."study_id") AS latest
+              FROM "design_versions" dv LEFT JOIN "deployments" d ON d."study_id" = dv."study_id"
+            ) v WHERE deployed OR latest`,
+      );
+      for (const design of designs) {
+        const settings = formatSettings({ items: design.items, session: design.session }, design.format_version);
+        if (!settings) continue;
+        const value = JSON.stringify(settings.distribution);
+        if (design.deployed)
+          await db.execute(
+            sql`UPDATE "deployments" SET "distribution" = ${value}::jsonb WHERE "study_id" = ${design.study_id}`,
+          );
+        if (design.latest)
+          await db.execute(sql`UPDATE "studies" SET "distribution" = ${value}::jsonb WHERE "id" = ${design.study_id}`);
+      }
     },
   },
 ];

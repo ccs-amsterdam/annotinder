@@ -20,3 +20,9 @@ ALTER TABLE "session_devices" ADD CONSTRAINT "session_devices_same_device_as_fke
 CREATE INDEX "session_devices_same_device_as" ON "session_devices" USING btree ("same_device_as") WHERE "session_devices"."same_device_as" IS NOT NULL;--> statement-breakpoint
 ALTER TABLE "coder_sessions" ADD CONSTRAINT "coder_sessions_continue_key_key" UNIQUE("continue_key");--> statement-breakpoint
 ALTER TABLE "coder_sessions" ADD COLUMN "researcher" boolean DEFAULT false NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "studies" ADD COLUMN "distribution" jsonb;--> statement-breakpoint
+ALTER TABLE "deployments" ADD COLUMN "distribution" jsonb;--> statement-breakpoint
+UPDATE "deployments" d SET "distribution" = CASE WHEN s."coder_kind" = 'crowd' THEN '{"mode":"all"}'::jsonb ELSE '{"mode":"own"}'::jsonb END FROM "studies" s WHERE s."id" = d."study_id";--> statement-breakpoint
+ALTER TABLE "deployments" ALTER COLUMN "distribution" SET NOT NULL;--> statement-breakpoint
+UPDATE "deployment_versions" SET "changes" = jsonb_set("changes", '{distribution}', 'false') WHERE NOT "changes" ? 'distribution';

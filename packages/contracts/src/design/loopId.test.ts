@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { loopIds, loopTitle, nextLoopId, unitLoops } from "./item.js";
-import { effectiveLoopUnits } from "./unitLoop.js";
 import { collectQuestions, validateDesignItems } from "./validation.js";
 import { loopDependencies } from "./shownFields.js";
 import { loopShareColumns } from "./assignment.js";
@@ -62,26 +61,5 @@ describe("a unit loop's id", () => {
   it("titles a loop without a label", () => {
     expect(loopTitle({ id: "loop_3", label: " Main " })).toBe("Main");
     expect(loopTitle({ id: "loop_3" })).toBe("loop_3");
-  });
-});
-
-describe("the previous loop", () => {
-  it("is the loop before it in the design, whatever the ids", () => {
-    const design = [
-      session,
-      loop("loop_3", "a"),
-      loop("loop_1", "b", { units: { sameAsPrevious: true } }),
-      loop("loop_2", "c", { units: { sameAsPrevious: true } }),
-    ];
-    expect(errors(design)).toEqual([]);
-    const loops = unitLoops(design);
-    const resolved = loops.map(({ loop }, at) => effectiveLoopUnits(loop, true, loops[at - 1]?.key).sameAs);
-    expect(resolved).toEqual([undefined, "loop_3", "loop_1"]);
-  });
-
-  it("the first loop has none", () => {
-    expect(errors([session, loop("loop_2", "a", { units: { sameAsPrevious: true } }), loop("loop_1", "b")])).toEqual([
-      "1.units.sameAsPrevious: There is no previous loop to take the units of",
-    ]);
   });
 });

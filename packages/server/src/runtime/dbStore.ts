@@ -335,27 +335,35 @@ export class DbStore implements Store {
     return Object.fromEntries(found.map((r) => [r.variable, r.value]));
   }
 
-  async listCodings(filter: { loop?: string; sessionId?: number }): Promise<Coding[]> {
-    // Times as epoch ms: a shared queue reads every coding of the loop for each pick, and parsing timestamps dominated.
+  async listCodings(filter: { loops?: string[]; sessionId?: number; withSession?: boolean }): Promise<Coding[]> {
+    // Times as epoch ms: picking divided units reads every coding of their loops, and parsing timestamps dominated.
     const epochMs = (column: AnyColumn) => sql<number>`(extract(epoch FROM ${column}) * 1000)::float8`;
-    const found = await this.db
-      .select({
-        loop: unitCodings.loopKey,
-        unitId: unitCodings.unitId,
-        sessionId: unitCodings.sessionId,
-        agreement: unitCodings.agreement,
-        created: epochMs(unitCodings.created),
-        updated: epochMs(unitCodings.updated),
-      })
-      .from(unitCodings)
-      .where(
-        and(
-          eq(unitCodings.studyId, this.studyId),
-          filter.loop === undefined ? undefined : eq(unitCodings.loopKey, filter.loop),
-          filter.sessionId === undefined ? undefined : eq(unitCodings.sessionId, filter.sessionId),
-        ),
-      )
-      .orderBy(asc(unitCodings.created), asc(unitCodings.unitId));
+    const columns = {
+      loop: unitCodings.loopKey,
+      unitId: unitCodings.unitId,
+      sessionId: unitCodings.sessionId,
+      agreement: unitCodings.agreement,
+      created: epochMs(unitCodings.created),
+      updated: epochMs(unitCodings.updated),
+    };
+    const where = and(
+      eq(unitCodings.studyId, this.studyId),
+      filter.loops === undefined ? undefined : anyOf(unitCodings.loopKey, filter.loops),
+      filter.sessionId === undefined ? undefined : eq(unitCodings.sessionId, filter.sessionId),
+    );
+    const order = [asc(unitCodings.created), asc(unitCodings.unitId)];
+    const found = filter.withSession
+      ? await this.db
+          .select({ ...columns, session: coderSessions.session })
+          .from(unitCodings)
+          .innerJoin(coderSessions, eq(coderSessions.id, unitCodings.sessionId))
+          .where(where)
+          .orderBy(...order)
+      : await this.db
+          .select(columns)
+          .from(unitCodings)
+          .where(where)
+          .orderBy(...order);
     return found.map((r) => ({ ...r, created: new Date(r.created), updated: new Date(r.updated) }));
   }
 
@@ -376,7 +384,7 @@ export class DbStore implements Store {
     });
   }
 
-  async listLeases(filter: { loop?: string; sessionId?: number }): Promise<Lease[]> {
+  async listLeases(filter: { sets?: string[]; sessionId?: number }): Promise<Lease[]> {
     return this.db
       .select({
         loop: unitLeases.loopKey,
@@ -389,7 +397,7 @@ export class DbStore implements Store {
       .where(
         and(
           eq(unitLeases.studyId, this.studyId),
-          filter.loop === undefined ? undefined : eq(unitLeases.loopKey, filter.loop),
+          filter.sets === undefined ? undefined : anyOf(unitLeases.setName, filter.sets),
           filter.sessionId === undefined ? undefined : eq(unitLeases.sessionId, filter.sessionId),
         ),
       );

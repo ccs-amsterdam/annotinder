@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Codings, UnitPool, pickNext, type TestUnitPlacement, type SharedRule } from "../runtime/distribution.js";
 
 const answer = (code: string) => ({ v: code });
-/** A shared queue's rule, with the defaults of contracts `sharedDefaults`. */
+/** A queue's rule, with the defaults of contracts `divideRule`. */
 const shared = (rule: Partial<SharedRule> = {}): SharedRule => ({
   minCoders: 1,
   agreement: undefined,
@@ -30,10 +30,9 @@ function setup() {
     } = {},
   ) => {
     const now = opts.now ?? 0;
-    const next = pickNext(main, opts.overlap ? [opts.overlap] : [], sessionId, codings, {
+    const mains = [{ pool: main, maxUnits: opts.maxUnits, minUnits: opts.minUnits }];
+    const next = pickNext(mains, opts.overlap ? [opts.overlap] : [], sessionId, codings, {
       order: opts.order ?? "sequential",
-      maxUnits: opts.maxUnits,
-      minUnits: opts.minUnits,
       seed: 0,
       now,
     });
@@ -167,7 +166,7 @@ describe("shared queues", () => {
     const { codings, pool } = setup();
     const p = pool([1, 2], shared({ leaseSeconds: 10 }));
     const next = (coder: number, now: number) => {
-      const n = pickNext(p, [], coder, codings, { order: "sequential", seed: 0, now });
+      const n = pickNext([{ pool: p }], [], coder, codings, { order: "sequential", seed: 0, now });
       if (n) p.take(coder, n.unitId, now);
       return n?.unitId ?? null;
     };
@@ -185,7 +184,7 @@ describe("shared queues", () => {
     const { codings, pool } = setup();
     const p = pool([1], shared({ minCoders: 2, maxCoders: 2 }));
     const next = (coder: number) => {
-      const n = pickNext(p, [], coder, codings, { order: "sequential", seed: 0, now: 0 });
+      const n = pickNext([{ pool: p }], [], coder, codings, { order: "sequential", seed: 0, now: 0 });
       if (n) p.take(coder, n.unitId, 0);
       return n?.unitId ?? null;
     };
@@ -197,9 +196,11 @@ describe("shared queues", () => {
   it("resume a coder's own lease", () => {
     const { codings, pool } = setup();
     const p = pool([1, 2], shared());
-    const first = pickNext(p, [], 1, codings, { order: "sequential", seed: 0, now: 0 })!;
+    const first = pickNext([{ pool: p }], [], 1, codings, { order: "sequential", seed: 0, now: 0 })!;
     p.take(1, first.unitId, 0);
-    expect(pickNext(p, [], 1, codings, { order: "sequential", seed: 0, now: 0 })?.unitId).toBe(first.unitId);
+    expect(pickNext([{ pool: p }], [], 1, codings, { order: "sequential", seed: 0, now: 0 })?.unitId).toBe(
+      first.unitId,
+    );
   });
 
   it("keep coding until enough coders agree, up to maxCoders", () => {
@@ -226,7 +227,7 @@ describe("shared queues", () => {
     const cover = setup();
     cover.codings.record(9, 1, answer("x"));
     expect(
-      pickNext(cover.pool([1, 2], shared({ minCoders: 3 })), [], 1, cover.codings, {
+      pickNext([{ pool: cover.pool([1, 2], shared({ minCoders: 3 })) }], [], 1, cover.codings, {
         order: "sequential",
         seed: 0,
         now: 0,
@@ -236,7 +237,7 @@ describe("shared queues", () => {
     const saturate = setup();
     saturate.codings.record(9, 2, answer("x"));
     const p = saturate.pool([1, 2], shared({ minCoders: 3, priority: "saturate" }));
-    expect(pickNext(p, [], 1, saturate.codings, { order: "sequential", seed: 0, now: 0 })?.unitId).toBe(2);
+    expect(pickNext([{ pool: p }], [], 1, saturate.codings, { order: "sequential", seed: 0, now: 0 })?.unitId).toBe(2);
   });
 
   it("hand out units up to maxCoders past others' leases, least coded first, and past maxCoders below minUnits", () => {
@@ -254,7 +255,8 @@ describe("shared queues", () => {
     codings.record(8, 4, answer("x")); // unit 4 full
     codings.record(7, 5, answer("x")); // unit 5 enough, not full
     two.take(9, 6, 0); // unit 6 reserved
-    const next = () => pickNext(two, [], 1, codings, { order: "sequential", seed: 0, now: 0 })?.unitId ?? null;
+    const next = () =>
+      pickNext([{ pool: two }], [], 1, codings, { order: "sequential", seed: 0, now: 0 })?.unitId ?? null;
     // Unit 5 (1 coding) and 6 (1 lease) equally loaded: the first
     expect(next()).toBe(5);
 
@@ -265,7 +267,7 @@ describe("shared queues", () => {
     codings.record(7, 11, answer("a"));
     codings.record(8, 11, answer("b")); // full without agreement
     const pick = (minUnits?: number) =>
-      pickNext(agree, [], 1, codings, { order: "sequential", seed: 0, now: 0, minUnits })?.unitId ?? null;
+      pickNext([{ pool: agree, minUnits }], [], 1, codings, { order: "sequential", seed: 0, now: 0 })?.unitId ?? null;
     expect(pick()).toBeNull();
     expect(pick(1)).toBe(11);
   });

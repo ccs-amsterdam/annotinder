@@ -130,6 +130,21 @@ describe("coders", () => {
     expect(opened[0]).not.toHaveProperty("link");
   });
 
+  it("with all units, every expert coder starts without a coder set and gets every unit", async () => {
+    await addCoders([
+      { name: "anna", email: "anna@example.org" },
+      { name: "bob", email: "bob@example.org" },
+    ]);
+    await redeploy({}, [codersInvite({ mode: "all" })]);
+    // The coder home offers it to every expert coder
+    await signIn("home", "bob@example.org");
+    const cookie = [...devices.get("home")!.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
+    const home = await server.request("/api/coder/sessions", { headers: { "x-annotinder": "1", cookie } });
+    expect(await home.json()).toEqual([expect.objectContaining({ deployment: "demostudy001", started: null })]);
+    expect(await order(await expert("anna"))).toEqual(["unit-1", "unit-2", "unit-3"]);
+    expect(await order(await expert("bob"))).toEqual(["unit-1", "unit-2", "unit-3"]);
+  });
+
   it("only the coders' addresses: without a login, or with another address, the link doesn't start", async () => {
     await addCoders([
       { name: "anna", email: "a@example.org" },
@@ -328,8 +343,8 @@ describe("coders", () => {
 });
 
 describe("assignment edge cases (review of the unit assignment)", () => {
-  it("a shared queue counts leases across shares: a unit in two of them goes to one coder only", async () => {
-    // unit-1 is `a;b`: in both shares
+  it("divided units are counted per condition: a unit in two conditions is coded in each", async () => {
+    // unit-1 is `a;b`: in both conditions
     await createSet("a", ["unit-1", "unit-2"], "condition_set");
     await createSet("b", ["unit-1", "unit-3"], "condition_set");
     const framing = {
@@ -342,14 +357,16 @@ describe("assignment edge cases (review of the unit assignment)", () => {
     const y = coder("y");
     const values = [...(await reach(x, "framing")), ...(await reach(y, "framing"))].map((v) => v.value).sort();
     expect(values).toEqual(["a", "b"]);
-    // unit-1 comes first in both shares: at once, only one coder gets it (the other gets their own unit)
+    // unit-1 comes first in both conditions: each coder gets it, as the one coder of their condition
     const [ux, uy] = await Promise.all([x.next(), y.next()]);
-    expect([ux!.externalId, uy!.externalId].filter((id) => id === "unit-1")).toHaveLength(1);
+    expect([ux!.externalId, uy!.externalId]).toEqual(["unit-1", "unit-1"]);
     const status = (await (
       await server.request("/api/study/1/deployment/status", { headers: adminHeaders })
     ).json()) as DeploymentStatus;
-    expect(status.sources.reduce((n, s) => n + s.totalUnits, 0)).toBe(3);
-    expect(status.sources.reduce((n, s) => n + s.leasedUnits, 0)).toBe(2);
+    expect(status.sources.map((s) => [s.set, s.totalUnits, s.leasedUnits]).sort()).toEqual([
+      ["condition_set=a | divided", 2, 1],
+      ["condition_set=b | divided", 2, 1],
+    ]);
   });
 
   it("loops with the same columns and part but another overlap count each get their own", async () => {

@@ -7,7 +7,8 @@ import {
   expertCodersBody,
   designBody,
   expertEmail,
-  modeOfDesign,
+  distributionBody,
+  modeOf,
   paths,
   unitBody,
 } from "./names.mjs";
@@ -26,11 +27,12 @@ async function uploadUnits(api, studyId, count) {
   return ids;
 }
 
-/** Saves the design and reads it back: fails if the server kept another mode than asked (e.g. dropped a setting). */
+/** Saves the design and distribution and reads them back: fails if the server kept another mode than asked (e.g. dropped a setting). */
 async function saveDesign(api, studyId, mode) {
   const saved = await api("POST", paths.design(studyId), designBody(mode));
+  await api("PUT", paths.distribution(studyId), distributionBody(mode));
   const stored = await api("GET", paths.designVersion(studyId, saved.id));
-  const resolved = modeOfDesign(stored);
+  const resolved = modeOf(stored, await api("GET", paths.distribution(studyId)));
   if (resolved !== mode)
     throw new Error(`Study ${studyId}: asked for mode "${mode}", the stored design is "${resolved}"`);
   return saved.id;

@@ -28,6 +28,7 @@ import type { StudyRow } from "./studies.js";
 import { checkUnitUpload } from "./limits.js";
 import { ensureLink } from "./links.js";
 import { assignmentChecks } from "./deployChecks.js";
+import { distributionIssues, draftDistribution } from "./distribution.js";
 import { putSetGroup } from "./sets.js";
 import { createCoders } from "./studyCoders.js";
 import { saveUnits } from "./units.js";
@@ -172,6 +173,7 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
       ...(options.publicId ? { publicId: options.publicId } : {}),
       ownerId: options.ownerId,
       origin: options.origin ?? null,
+      distribution: recipe.distribution ?? null,
     })
     .returning();
   let study = made!;
@@ -213,9 +215,12 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
       // Its creator; how isn't known here
       { userId: options.ownerId, via: null, keyId: null },
     );
-    const { errors } = splitIssues(
-      await assignmentChecks(tx, study.id, designItems(recipe.design) as DesignItem[], true),
-    );
+    const items = designItems(recipe.design) as DesignItem[];
+    const distribution = await draftDistribution(tx, study.id);
+    const { errors } = splitIssues([
+      ...distributionIssues(distribution, items),
+      ...(await assignmentChecks(tx, study.id, items, distribution, true)),
+    ]);
     if (errors.length > 0)
       throw new HttpError(400, deployIssuesText(errors), "recipe_invalid", undefined, { deployIssues: errors });
     await ensureLink(tx, study.id, { secret: options.secret });

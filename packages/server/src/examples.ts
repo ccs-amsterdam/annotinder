@@ -152,7 +152,7 @@ export async function createStudyFromExample(db: Db, id: string, options: FromEx
 
     // Example answers
     const coderTypes = collectCoderVariables(items);
-    const loops = collectLoops(items);
+    const loops = collectLoops(items, { mode: "all" });
     const unitTypes = new Map<string, AnyVariableType>(loops.flatMap((loop) => [...loop.variables]));
     const check = (name: string, type: AnyVariableType | undefined, value: VariableValue) => {
       if (!type) throw new Error(`examples/${id}.json: no question '${name}'`);

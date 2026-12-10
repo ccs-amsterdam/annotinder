@@ -13,6 +13,7 @@ import { DesignWriteSchema, DesignVersionSchema, DesignVersionMetaSchema } from 
 import { UnitsCreateBodySchema, UnitMetaSchema, UnitPageSchema, UnitResponseSchema } from "../unit.js";
 import { UnitFieldSchema, UnitsSpecSchema } from "../unitFields.js";
 import { SetGroupResponseSchema, SetGroupWriteSchema } from "../sets.js";
+import { DistributionResponseSchema, DistributionSchema } from "../distribution.js";
 import {
   CoderProgressSchema,
   CoderDeletionsQuerySchema,
@@ -335,6 +336,21 @@ export const researcherEndpoints = {
     response: SetGroupResponseSchema,
   },
   deleteSetGroup: { method: "DELETE", path: "/study/:studyId/sets/:group", request: z.void(), response: z.void() },
+
+  /** Which units coders get (all units, their own units, or divided): the draft (what deploying applies) and the deployed one. */
+  getDistribution: {
+    method: "GET",
+    path: "/study/:studyId/distribution",
+    request: z.void(),
+    response: DistributionResponseSchema,
+  },
+  /** Saves the draft distribution; deploying applies it. */
+  putDistribution: {
+    method: "PUT",
+    path: "/study/:studyId/distribution",
+    request: DistributionSchema,
+    response: DistributionResponseSchema,
+  },
 
   /**
    * The study's coders (expert and crowd) by id, with their pseudonyms and units; `?kind=expert|crowd` for one

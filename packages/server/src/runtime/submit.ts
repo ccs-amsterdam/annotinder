@@ -15,7 +15,7 @@ import { HttpError } from "../shared/http.js";
 import type { Coder } from "./types.js";
 import { finishedLoops, type LoopInfo } from "./designItems.js";
 import { agreementKeys, type Deployed } from "./deployed.js";
-import { ownUnits, routeOf, testUnitsOf, testUnits } from "./shares.js";
+import { fixedUnits, routeOf, routeQueues, testUnitsOf, testUnits } from "./shares.js";
 import { getUnits, shownVersion } from "./coderUnit.js";
 import { assertOpen, endSession } from "./sessionEnd.js";
 
@@ -157,8 +157,8 @@ async function writeAnswers(
 async function checkGold(d: Deployed, coder: Coder, info: LoopInfo, unitId: number): Promise<SubmitUnitResponse> {
   const route = routeOf(d, coder, info);
   const gold = route?.units.gold;
-  if (!route || !gold?.health || !testUnitsOf(d, route, "gold").includes(unitId)) return {};
-  const health = await goldHealth(d, coder, info.key, gold, testUnitsOf(d, route, "gold"));
+  if (!route || !gold?.health || !testUnitsOf(route, "gold").includes(unitId)) return {};
+  const health = await goldHealth(d, coder, info.key, gold, testUnitsOf(route, "gold"));
   if (health > 0) return {};
   await endSession(d, coder, gold.health.end);
   return { end: gold.health.end };
@@ -166,9 +166,9 @@ async function checkGold(d: Deployed, coder: Coder, info: LoopInfo, unitId: numb
 
 /**
  * The loops (`loopName`: only that one) the coder may submit this unit in:
- * units in their route; in a shared queue only their own earlier codings
- * (editing after going back) or the unit leased to them (an expired lease
- * still counts: at worst one coding too many).
+ * units in their route; divided units only if they coded them there before
+ * (editing after going back) or hold a lease on them there (an expired
+ * lease still counts: at worst one coding too many).
  */
 async function submittableLoops(d: Deployed, coder: Coder, unitId: number, loopName?: string): Promise<LoopInfo[]> {
   // Leases first (as in `pick`): a submit of this unit finishing in between shows up as a coding.
@@ -179,10 +179,11 @@ async function submittableLoops(d: Deployed, coder: Coder, unitId: number, loopN
     if (coded.some((c) => c.loop === info.key && c.unitId === unitId)) return true;
     const route = routeOf(d, coder, info);
     if (!route) return false;
-    if (testUnits(d, route).some((s) => s.units.includes(unitId))) return true;
-    if (!ownUnits(d, route).includes(unitId)) return false;
-    if (!route.units.criteria) return true;
-    return leases.some((l) => l.loop === info.key && l.unitId === unitId);
+    if (fixedUnits(route).includes(unitId) || testUnits(route).some((s) => s.units.includes(unitId))) return true;
+    return (
+      routeQueues(route).some((q) => q.units.includes(unitId)) &&
+      leases.some((l) => l.loop === info.key && l.unitId === unitId)
+    );
   };
   return [...d.loops.values()].filter((info) => (loopName === undefined || info.key === loopName) && canSubmit(info));
 }
@@ -214,7 +215,7 @@ async function goldHealth(
   goldUnits: number[],
 ): Promise<number> {
   const health = gold.health!;
-  const codings = (await d.store.listCodings({ sessionId: coder.sessionId, loop }))
+  const codings = (await d.store.listCodings({ sessionId: coder.sessionId, loops: [loop] }))
     .filter((c) => goldUnits.includes(c.unitId))
     .sort((a, b) => new Date(a.created).getTime() - new Date(b.created).getTime());
   const units = await getUnits(

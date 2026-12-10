@@ -109,7 +109,7 @@ describe("connecting", () => {
     // With studies:write, the tools that change studies too; creating one only with studies:create
     const both = await keyFor("jane@uni.nl", ["studies:read", "studies:write"]);
     const all = (await rpc(both, "tools/list")).body.result!.tools as { name: string }[];
-    const writing = ["add_units", "save_design_draft", "set_sets", "validate_design"];
+    const writing = ["add_units", "save_design_draft", "set_distribution", "set_sets", "validate_design"];
     expect(all.map((t) => t.name).sort()).toEqual([...reading, ...writing].sort());
     const creator = await keyFor("jane@uni.nl", ["studies:read", "studies:create"]);
     const creating = (await rpc(creator, "tools/list")).body.result!.tools as { name: string }[];
@@ -500,6 +500,12 @@ describe("the write tools", () => {
     });
     expect(coders.isError).toBe(true);
     expect(coders.content[0]!.text).toContain("Add them first");
+
+    // Which units coders get: a draft, until deployed
+    const divided = { mode: "divided", divide: { codersPerUnit: { min: 2, max: 2 } } };
+    const distribution = await call(key, "set_distribution", { studyId, distribution: divided });
+    expect(distribution.isError, distribution.content[0]!.text).toBeFalsy();
+    expect(distribution.structuredContent).toEqual({ draft: divided, deployed: null });
 
     // Not deployed: everything is new
     const diff = (await call(key, "diff_draft_vs_live", { studyId })).structuredContent!;

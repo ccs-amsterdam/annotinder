@@ -68,8 +68,10 @@ export function coderStudiesQuery(db: Db, where: SQL | undefined) {
 }
 
 /**
- * The studies where this address is an expert coder's with units in the
- * deployed `coder_set` and no session yet, for the coder home: with the
+ * The studies where this address is an expert coder's who may start and
+ * has no session yet, for the coder home: where coders code their own
+ * units, those with units in the deployed `coder_set`; otherwise any of
+ * the study's expert coders. With the
  * study's link, to start there. Only studies that are deployed, not
  * suspended, and have a link that takes new coders.
  */
@@ -81,12 +83,13 @@ export async function unopenedStudies(db: Db, email: string): Promise<CoderStudy
         JOIN studies s ON s.id = c.study_id AND s.suspended_at IS NULL
         JOIN deployments d ON d.study_id = s.id
         JOIN design_versions dv ON dv.id = d.design_version_id
-        JOIN unit_sets us ON us.study_id = s.id AND us.live AND us.grp = 'coder_set' AND us.name = c.coder
         JOIN LATERAL (
           SELECT secret FROM links WHERE study_id = s.id AND retired_at IS NULL AND revoked_at IS NULL ORDER BY id LIMIT 1
         ) l ON true
         WHERE lower(c.email) = lower(${email}) AND c.email IS NOT NULL AND c.kind = 'expert'
-          AND EXISTS (SELECT 1 FROM unit_set_members m WHERE m.set_id = us.id)
+          AND (d.distribution->>'mode' <> 'own' OR EXISTS (
+            SELECT 1 FROM unit_sets us JOIN unit_set_members m ON m.set_id = us.id
+            WHERE us.study_id = s.id AND us.live AND us.grp = 'coder_set' AND us.name = c.coder))
           AND NOT EXISTS (SELECT 1 FROM coder_sessions cs WHERE cs.study_id = c.study_id AND cs.coder = c.coder)
         ORDER BY s.id DESC`,
   );

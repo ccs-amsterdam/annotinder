@@ -20,7 +20,9 @@ import type { Db } from "../db/index.js";
 import { coders, designVersions, studies } from "../db/schema/index.js";
 import { studyCoderKind } from "./coderKind.js";
 import { hmacHex, sameText, sha256Hex } from "./crypto.js";
+import { stableJson } from "./stableJson.js";
 import { assignmentChecks } from "./deployChecks.js";
+import { distributionIssues, draftDistribution, sameDistribution } from "./distribution.js";
 import { deploymentRow, designChangeWarnings } from "./deployments.js";
 import { designVersionItems, designVersionUnits, itemsValid } from "./designVersions.js";
 import { HttpError } from "./http.js";
@@ -40,14 +42,6 @@ export interface Plan extends Omit<DeploymentPlan, "token"> {
   onlyActive: boolean;
 }
 
-/** Stable JSON: keys sorted. */
-const stable = (value: unknown): string =>
-  JSON.stringify(value, (_, v: unknown) =>
-    v && typeof v === "object" && !Array.isArray(v)
-      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)))
-      : v,
-  );
-
 export async function planDeployment(db: Db, studyId: number, body: DeploymentWrite): Promise<Plan> {
   const [version] = await db
     .select()
@@ -59,6 +53,7 @@ export async function planDeployment(db: Db, studyId: number, body: DeploymentWr
     .from(studies)
     .where(eq(studies.id, studyId));
   const previous = await deploymentRow(db, studyId);
+  const distribution = await draftDistribution(db, studyId);
   const items = designVersionItems(version);
   const issues: DeployIssue[] = [];
   let firstDeploy: Plan["firstDeploy"] = null;
@@ -75,8 +70,9 @@ export async function planDeployment(db: Db, studyId: number, body: DeploymentWr
   else {
     // The units it runs: the drafts (`units`, and always the first time), or the deployed ones.
     const live = !body.units && !!previous;
-    // Who gets which units: the columns with a role (docs/architecture.md §6)
-    issues.push(...(await assignmentChecks(db, studyId, items, live)));
+    // Who gets which units: the distribution, and the columns with a role (docs/architecture.md §6)
+    issues.push(...distributionIssues(distribution, items));
+    issues.push(...(await assignmentChecks(db, studyId, items, distribution, live)));
     if (previous) issues.push(...(await designChangeWarnings(db, studyId, previous.designVersionId, version.id)));
     // Panel return links are deployment settings: say which ones are missing
     for (const setting of redirectSettings(items))
@@ -94,6 +90,7 @@ export async function planDeployment(db: Db, studyId: number, body: DeploymentWr
   const changes: DeploymentChanges = {
     design: previous?.designVersionId !== version.id,
     units: units !== null && (!previous || anyUnitChanges(units)) ? units : null,
+    distribution: !previous || !sameDistribution(previous.distribution, distribution),
   };
   const newUnitsMessage =
     body.newUnitsMessage !== undefined
@@ -112,17 +109,19 @@ export async function planDeployment(db: Db, studyId: number, body: DeploymentWr
     newUnitsMessage,
   };
   const fingerprint = sha256Hex(
-    stable({
+    stableJson({
       plan,
       studyId,
       deployed: previous ? { version: previous.version, active: previous.active } : null,
       revision: version.revision,
       active: body.active,
+      // What deploying applies of which units coders get
+      distribution,
       // The draft units and sets matter when they are deployed
       draft: body.units || !previous ? await draftFingerprint(db, studyId) : null,
     }),
   );
-  const onlyActive = !!previous && !changes.design && changes.units === null;
+  const onlyActive = !!previous && !changes.design && changes.units === null && !changes.distribution;
   return { ...plan, fingerprint, onlyActive };
 }
 

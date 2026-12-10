@@ -37,6 +37,7 @@ export * from "./design/jsonSchema.js";
 export * from "./unit.js";
 export * from "./unitFields.js";
 export * from "./sets.js";
+export * from "./distribution.js";
 export * from "./paging.js";
 export * from "./exportColumns.js";
 export * from "./answerKey.js";

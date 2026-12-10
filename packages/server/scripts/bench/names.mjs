@@ -33,6 +33,7 @@ export const paths = {
   units: (id) => `/study/${id}/units`,
   design: (id) => `/study/${id}/design`,
   designVersion: (id, version) => `/study/${id}/design/${version}`,
+  distribution: (id) => `/study/${id}/distribution`,
   coders: (id) => `/study/${id}/coders`,
   codersColumn: (id) => `/study/${id}/sets/coder_set`,
   deployment: (id) => `/study/${id}/deployment`,
@@ -105,8 +106,12 @@ export const UNIT_QUESTIONS = [
   { name: "topic", values: ["a", "b", "c"] },
 ];
 
-/** A shared queue: every unit is coded by two coders of the crowd. */
-const SHARED_QUEUE = { codersPerUnit: { min: 2, max: 2 } };
+/** Which units coders get, per mode: in `shared`, every unit is coded by two coders of the crowd. */
+const DISTRIBUTIONS = {
+  shared: { mode: "divided", divide: { codersPerUnit: { min: 2, max: 2 } } },
+  all: { mode: "all" },
+  experts: { mode: "own" },
+};
 
 const LOOP_ID = "loop_1";
 
@@ -116,7 +121,6 @@ export function designBody(mode) {
     type: "unit_loop",
     id: LOOP_ID,
     label: "Headlines",
-    ...(mode === "shared" ? { units: { divide: SHARED_QUEUE } } : {}),
     children: [
       { type: "layout", template: "# $unit.headline\n\n$unit.text" },
       ...UNIT_QUESTIONS.map((q) => nominal(q.name, `${q.name}?`, q.values)),
@@ -126,11 +130,15 @@ export function designBody(mode) {
   return { session: { invite }, items: [nominal(CODER_QUESTION.name, "Your age?", CODER_QUESTION.values), loop] };
 }
 
-/** The mode a stored design resolves to, read back from the server (`GET /design/:id`). */
-export function modeOfDesign(design) {
+/** The body of `PUT /distribution` for a mode. */
+export function distributionBody(mode) {
+  return DISTRIBUTIONS[mode];
+}
+
+/** The mode a stored design and distribution resolve to, read back from the server (`GET /design/:id`, `GET /distribution`). */
+export function modeOf(design, distribution) {
   if (design.session?.invite?.mode === "coders") return "experts";
-  const loop = design.items.find((item) => item.type === "unit_loop");
-  return loop?.units?.divide ? "shared" : "all";
+  return distribution.draft.mode === "divided" ? "shared" : "all";
 }
 
 /** A unit of the benchmark: a headline and some text (about 500 characters). */

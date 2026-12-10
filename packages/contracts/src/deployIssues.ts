@@ -28,15 +28,19 @@ const PARAMS = {
   design_invalid: { issues: z.array(DesignIssueSchema) },
   /** The design uses unit fields it doesn't declare. */
   undeclared_fields: { fields: Names },
-  /** Expert coders, but no `coder_set` column. */
+  /** Expert coders code their own units, but there is no `coder_set` column. */
   no_coder_set: {},
+  /** The study's distribution doesn't fit the design or its coders (contracts `distributionProblems`). */
+  distribution_invalid: { problems: Names },
+  /** Until coders agree: loops that draw units without an agreement question (contracts `loopsWithoutAgreement`). */
+  agreement_missing: { loops: Names, agree: Count },
   /** Coders sign in, and these coders have no email address. */
   coders_without_email: { count: Count },
   /** An experiment selects units by `condition_set`, which isn't there. */
   no_condition_set: { experiment: z.string() },
-  /** An experiment's conditions that `condition_set` has no units for. */
+  /** An experiment's conditions that `condition_set` has no units for: their coders get none. */
   conditions_without_units: { experiment: z.string(), conditions: Names },
-  /** `condition_set`'s conditions an experiment doesn't list: no coder gets their units. */
+  /** `condition_set`'s conditions a condition from a URL parameter can't be: no coder gets their units. */
   conditions_not_listed: { experiment: z.string(), conditions: Names },
   /** A loop shows a part no unit has (`column`: whether there is a `part_set` column at all). */
   loop_part_empty: { loop: z.string(), part: z.string(), column: z.boolean() },
@@ -71,9 +75,9 @@ const ERRORS: ReadonlySet<DeployIssueCode> = new Set<DeployIssueCode>([
   "design_invalid",
   "undeclared_fields",
   "no_coder_set",
+  "distribution_invalid",
   "coders_without_email",
   "no_condition_set",
-  "conditions_without_units",
 ]);
 
 const variant = <C extends DeployIssueCode>(code: C) =>
@@ -143,7 +147,11 @@ export function deployIssueText(issue: DeployIssue): string {
     case "undeclared_fields":
       return `The design uses unit fields it doesn't declare: ${issue.params.fields.join(", ")}.`;
     case "no_coder_set":
-      return "Expert coders: the units have no coder_set column yet, which says who codes which units: make one.";
+      return "Expert coders code their own units, but the units have no coder_set column yet, which says who codes which units: make one.";
+    case "distribution_invalid":
+      return `Which units coders get (Coders page): ${issue.params.problems.join("; ")}.`;
+    case "agreement_missing":
+      return `Loop${issue.params.loops.length === 1 ? "" : "s"} ${quoted(issue.params.loops)} draw${issue.params.loops.length === 1 ? "s" : ""} units but ${issue.params.loops.length === 1 ? "has" : "have"} no question coders agree on: there a unit is done once ${issue.params.agree} coders coded it, agreeing or not.`;
     case "coders_without_email": {
       const n = issue.params.count;
       return `Coders sign in with their email address, but ${plural(n, "coder has", "coders have")} none. Give them an email address (Coders).`;
@@ -151,9 +159,9 @@ export function deployIssueText(issue: DeployIssue): string {
     case "no_condition_set":
       return `Experiment '${issue.params.experiment}' selects units by condition_set, but the units have no condition_set column yet: make one.`;
     case "conditions_without_units":
-      return `Experiment '${issue.params.experiment}': condition_set has no units for ${quoted(issue.params.conditions)}.`;
+      return `Experiment '${issue.params.experiment}': condition_set has no units for ${quoted(issue.params.conditions)}: coders in ${issue.params.conditions.length === 1 ? "that condition" : "those conditions"} get no units.`;
     case "conditions_not_listed":
-      return `Experiment '${issue.params.experiment}' doesn't have the conditions ${quoted(issue.params.conditions)} of condition_set: no coder gets those units.`;
+      return `Experiment '${issue.params.experiment}' takes its condition from a URL parameter, which can't be ${quoted(issue.params.conditions)} of condition_set: no coder gets those units.`;
     case "loop_part_empty":
       return issue.params.column
         ? `Loop '${issue.params.loop}' shows part '${issue.params.part}', but no unit has it in part_set: it gets no units.`

@@ -61,6 +61,7 @@ const ROUTE_CHANGES: RouteChange[] = [
   ["DELETE", /^\/units\/(\d+)$/, "unit_deleted", id("unitId")],
   ["PUT", /^\/sets\/([^/]+)$/, "sets_changed", name("group")],
   ["DELETE", /^\/sets\/([^/]+)$/, "sets_deleted", name("group")],
+  ["PUT", /^\/distribution$/, "distribution_changed"],
   ["POST", /^\/coders$/, "coders_added"],
   ["POST", /^\/coders\/delete$/, "coders_deleted"],
   ["POST", /^\/coders\/deletions\/search$/, null],

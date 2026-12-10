@@ -1421,6 +1421,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "distribution": {
+          "name": "distribution",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
         "updated": {
           "name": "updated",
           "type": "timestamp with time zone",
@@ -1784,6 +1790,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::jsonb"
+        },
+        "distribution": {
+          "name": "distribution",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         },
         "created": {
           "name": "created",

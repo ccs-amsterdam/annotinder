@@ -9,14 +9,12 @@ import { DisplaySchema, STUDY_END_NAME, type SessionItem } from "./session.js";
 // get of a codebook, only what the coding client needs. Unit loops keep
 // their layout items, questions and order (the server works out the units).
 // Left out: the editor's labels of branches and layouts, how units are handed out (the loop's `units`: filters,
-// criteria, overlap, practice and gold settings), the Study entry (its
+// part, overlap, practice and gold settings), the Study entry (its
 // values come with the session), and how experiments' conditions are assigned (draw,
 // URL parameter, weights, groups to balance within, selecting units).
 
-/** An experiment's variable as coders get it: its options (none for a column's free values), with their labels only if the design shows them (`$var.<name>.label`). */
-export type CoderRandomVariable = Pick<ExperimentVariable, "type"> & {
-  options: Omit<NonNullable<ExperimentVariable["options"]>[number], "weight">[];
-};
+/** An experiment's variable as coders get it: its listed conditions' values (none for a column's free values). */
+export type CoderRandomVariable = Pick<ExperimentVariable, "type"> & { options: { value: string }[] };
 
 /** An experiment as coders get it: an invisible step that asks the server for its value. */
 export type CoderExperimentItem = Omit<ExperimentItem, "variable"> & { variable: CoderRandomVariable };
@@ -53,13 +51,10 @@ export function toCoderItems(items: readonly TopLevelItem[]): CoderTopLevelItem[
   const end: CoderTopLevelItem[] = study?.end
     ? [{ type: "end", name: STUDY_END_NAME, outcome: "complete", ...study.end } as CoderTopLevelItem]
     : [];
-  const texts = JSON.stringify(items);
-  /** Whether the design shows or uses the label of this question's answer (`$var.<name>.label`). */
-  const labelUsed = (name: string) => new RegExp(`\\$var\\.${name}\\.label\\b`).test(texts);
-  return [...coderItems(items, labelUsed), ...end];
+  return [...coderItems(items), ...end];
 }
 
-function coderItems(items: readonly TopLevelItem[], labelUsed: (name: string) => boolean): CoderTopLevelItem[] {
+function coderItems(items: readonly TopLevelItem[]): CoderTopLevelItem[] {
   return items.flatMap((item): CoderTopLevelItem[] => {
     switch (item.type) {
       case "session":
@@ -69,8 +64,8 @@ function coderItems(items: readonly TopLevelItem[], labelUsed: (name: string) =>
           {
             type: "branch",
             condition: item.condition,
-            children: coderItems(item.children, labelUsed),
-            ...(item.elseChildren ? { elseChildren: coderItems(item.elseChildren, labelUsed) } : {}),
+            children: coderItems(item.children),
+            ...(item.elseChildren ? { elseChildren: coderItems(item.elseChildren) } : {}),
           },
         ];
       case "unit_loop": {
@@ -80,7 +75,12 @@ function coderItems(items: readonly TopLevelItem[], labelUsed: (name: string) =>
         return [loop];
       }
       case "experiment":
-        return [{ ...item, variable: { type: "experiment", options: coderConditions(item, labelUsed(item.name)) } }];
+        return [
+          {
+            ...item,
+            variable: { type: "experiment", options: (item.variable.options ?? []).map(({ value }) => ({ value })) },
+          },
+        ];
       default:
         return [item];
     }
@@ -99,17 +99,5 @@ function coderLoopItems(items: readonly InLoopItem[]): InLoopItem[] {
       children: coderLoopItems(rest.children),
       ...(rest.elseChildren ? { elseChildren: coderLoopItems(rest.elseChildren) } : {}),
     };
-  });
-}
-
-/**
- * An experiment's conditions as coders get them: without their weights, and
- * without their labels (which may say what the experiment is about) unless
- * the design shows them.
- */
-function coderConditions(item: ExperimentItem, withLabels: boolean): CoderRandomVariable["options"] {
-  return (item.variable.options ?? []).map(({ weight: _weight, label, ...option }) => {
-    void _weight;
-    return withLabels && label !== undefined ? { ...option, label } : option;
   });
 }

@@ -4,7 +4,7 @@ import type { AnyVariableType } from "./variableTypes.js";
 import { sameValue } from "./options.js";
 import { optionsSource } from "./optionsFrom.js";
 import { parseSimpleCondition, simpleConditionCalls, type Condition, type SimpleCall } from "./condition.js";
-import { CHECKABLE_TYPES, supportsAgreement, type LoopUnits } from "./unitLoop.js";
+import { CHECKABLE_TYPES, type LoopUnits } from "./unitLoop.js";
 import {
   RESERVED_SESSION_NAMES,
   RESERVED_URL_KEYS,
@@ -208,7 +208,6 @@ export function semanticIssues(items: unknown[]): DesignIssue[] {
   const { questions, loopOf } = collectQuestions(items);
   /** Loop key -> how messages call it. */
   const loopTitles = new Map(unitLoops(items).map(({ key, loop }) => [key, loopTitle(loop)]));
-  let loopCount = 0;
   /** Item names so far, by the name in lower case: names are unique without regard to capitals. */
   const seenNames = new Map<string, string>();
   /** Span questions seen so far: name -> their loop and option values (what relation rules can name). */
@@ -518,45 +517,8 @@ export function semanticIssues(items: unknown[]): DesignIssue[] {
     });
   }
 
-  /**
-   * A loop's units against the who codes: dividing only for a crowd, its agreement
-   * question one of this loop's with one categorical answer; an earlier
-   * previous loop's units only with a previous loop, and then not divided again.
-   */
-  function checkLoopUnits(
-    raw: Partial<LoopUnits> | null | undefined,
-    path: Path,
-    isFirstLoop: boolean,
-    loopQuestions: ReadonlySet<string>,
-  ) {
-    const units = raw && typeof raw === "object" ? raw : null;
-    if (!units) return;
-    if (units.divide && inviteOf(sessionItem(items))?.mode === "coders")
-      issue(
-        [...path, "divide"],
-        "Dividing units among coders is for a crowd: expert coders get the units of their set (Who codes)",
-      );
-    if (units.sameAsPrevious) {
-      if (isFirstLoop) issue([...path, "sameAsPrevious"], "There is no previous loop to take the units of");
-      if (units.divide)
-        issue([...path, "divide"], "Taking the units of the previous loop, they aren't divided again: remove dividing");
-    }
-    const agreement = units.divide?.until?.on;
-    if (typeof agreement === "string") {
-      const at = [...path, "divide", "until", "on"];
-      const variable = questions.get(agreement);
-      if (!variable || !loopQuestions.has(agreement))
-        issue(at, `Agreement question '${agreement}' is not a question in this loop`);
-      else if (!supportsAgreement(variable))
-        issue(
-          at,
-          `Agreement needs a question with one categorical answer (nominal without multiple answers, ordinal or swipe); "${agreement}" is ${describeQuestion(variable)}`,
-        );
-    }
-  }
-
   /** A loop's units settings; what its walk needs to check layouts and the questions after them. */
-  function checkLoop(item: RawItem, itemPath: Path, loopName: string, isFirstLoop: boolean): LoopContext {
+  function checkLoop(item: RawItem, itemPath: Path, loopName: string): LoopContext {
     const loop = item as { units?: Partial<LoopUnits> | null; children?: unknown };
     const loopQuestions = questionNames(loop.children);
     // The right answers and feedback must never reach coders (they'd be sent with every unit): no text may use them
@@ -580,7 +542,6 @@ export function semanticIssues(items: unknown[]): DesignIssue[] {
       "text",
     );
     checkUnitChecks(loop, itemPath, loopQuestions);
-    checkLoopUnits(loop.units, [...itemPath, "units"], isFirstLoop, loopQuestions);
     return {
       name: loopName,
       snippets: loopSnippets(loop.children),
@@ -708,8 +669,8 @@ export function semanticIssues(items: unknown[]): DesignIssue[] {
   }
 
   /**
-   * An experiment: outside loops; one that selects units (`condition_set`)
-   * only with a crowd, and only one; a condition from a URL parameter of the
+   * An experiment: outside loops; at most one that selects units
+   * (`condition_set`); a condition from a URL parameter of the
    * Study entry, whose values are the conditions; stratified on earlier
    * answers or session values.
    */
@@ -729,11 +690,6 @@ export function semanticIssues(items: unknown[]): DesignIssue[] {
     if (selectsUnits(item)) {
       if (sessionNamed.has(item.name) || (RESERVED_SESSION_NAMES as readonly string[]).includes(item.name))
         issue([...itemPath, "name"], `Experiment '${item.name}' selects units: its name can't also be a session value`);
-      if (inviteOf(sessionItem(items))?.mode === "coders")
-        issue(
-          [...itemPath, "variable", "selectsUnits"],
-          `Experiment '${item.name}' selects units by condition, but expert coders get the units of their coder set: invite a crowd`,
-        );
       if (unitsExperiment !== null)
         issue(
           [...itemPath, "variable", "selectsUnits"],
@@ -920,9 +876,8 @@ export function semanticIssues(items: unknown[]): DesignIssue[] {
 
       // Check structural rules
       if (item.type === "unit_loop") {
-        const isFirstLoop = loopCount++ === 0;
         if (loop) issue([...itemPath, "type"], "A unit loop cannot be inside another unit loop");
-        const context = checkLoop(item, itemPath, loopKey(item), isFirstLoop);
+        const context = checkLoop(item, itemPath, loopKey(item));
         // Whether coders get the loop: decided before it, on coder-level answers
         checkCondition((item as { condition?: Condition }).condition, {
           path: [...itemPath, "condition"],

@@ -25,7 +25,7 @@ beforeEach(async () => {
 });
 
 /** Deploys a design of one loop with one question (`sentiment`), with these other items and loop settings. */
-async function deploy(invite: object, loopUnits: object = {}, items: object[] = []) {
+async function deploy(invite: object, distribution: object = { mode: "all" }, items: object[] = []) {
   const design = {
     session: { invite },
     items: [
@@ -34,7 +34,6 @@ async function deploy(invite: object, loopUnits: object = {}, items: object[] = 
         type: "unit_loop",
         id: "loop_1",
         label: "main",
-        units: loopUnits,
         children: [
           { type: "layout", template: "" },
           {
@@ -53,6 +52,12 @@ async function deploy(invite: object, loopUnits: object = {}, items: object[] = 
   });
   expect(saved.status, await saved.clone().text()).toBe(201);
   const { id } = (await saved.json()) as { id: number };
+  const put = await app.request("/api/study/1/distribution", {
+    method: "PUT",
+    headers: adminHeaders,
+    body: JSON.stringify(distribution),
+  });
+  expect(put.status, await put.clone().text()).toBe(200);
   const deployed = await app.request("/api/study/1/deployment", {
     method: "PUT",
     headers: adminHeaders,
@@ -116,7 +121,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("at the same time", () => {
       name: "group",
       variable: { type: "experiment", draw: "balanced", options: [{ value: "a" }, { value: "b" }] },
     };
-    await deploy({ mode: "crowd" }, {}, [experiment]);
+    await deploy({ mode: "crowd" }, undefined, [experiment]);
     const drawn = await Promise.all(
       devices(20).map(async (d) => {
         const res = await request(d, "/experiment/group", { method: "POST" });
@@ -139,7 +144,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("at the same time", () => {
       body: JSON.stringify({ units: more }),
     });
     expect(upload.status, await upload.clone().text()).toBe(201);
-    await deploy({ mode: "crowd" }, { divide: { codersPerUnit: { min: 2, max: 2 } } });
+    await deploy({ mode: "crowd" }, { mode: "divided", divide: { codersPerUnit: { min: 2, max: 2 } } });
     // Every coder takes three units, one request after the other; the coders all at once
     const taken = await Promise.all(
       devices(20).map(async (d) => {

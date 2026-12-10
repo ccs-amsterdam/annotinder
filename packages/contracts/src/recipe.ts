@@ -8,6 +8,7 @@ import { StudyNameSchema } from "./study.js";
 import { RoleColumnSchema, SetNameSchema } from "./sets.js";
 import { UnitsSpecSchema } from "./unitFields.js";
 import { CoderEmailSchema, CoderNameSchema } from "./coder.js";
+import { DistributionSchema } from "./distribution.js";
 
 /** A recipe's design: its first design version. */
 const RecipeDesignSchema = z.object({
@@ -60,6 +61,8 @@ export const RecipeSchema = z.object({
     upgradeWrittenDesign,
     RecipeDesignSchema,
   ),
+  /** Which units coders get (contracts distribution.ts); left out: the default for the kind of coders. */
+  distribution: DistributionSchema.optional(),
   /** Deploy the design, so coders can start right away (examples). Default: a draft. */
   deploy: z.boolean().default(false),
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DESIGN_FORMAT_VERSION } from "./format.js";
 import { DesignWriteSchema } from "./designVersion.js";
 import { RecipeSchema } from "../recipe.js";
-import { upgradeDesign } from "./upgrade.js";
+import { formatSettings, upgradeDesign } from "./upgrade.js";
 import { semanticIssues } from "./validation.js";
 import { designItems } from "./session.js";
 
@@ -95,7 +95,7 @@ describe("format 1 designs", () => {
     const old = { items: [], session: { display: { layouts: "responsive", theme: "dark" } } };
     expect(upgradeDesign(old, 2)).toEqual({ items: [], session: { display: { theme: "dark" } } });
     const plain = { items: [], session: {} };
-    expect(upgradeDesign(plain, 2)).toBe(plain);
+    expect(upgradeDesign(plain, 2)).toEqual(plain);
   });
 
   it("format 2 to 3: expert coders sign in; a link each and picking a name go", () => {
@@ -105,5 +105,42 @@ describe("format 1 designs", () => {
     expect(upgradeDesign(names, 2).session).toEqual({ invite: { mode: "coders" } });
     const crowd = { items: [], session: { invite: { mode: "crowd", maxCoders: 5 } } };
     expect(upgradeDesign(crowd, 2).session).toEqual(crowd.session);
+  });
+
+  it("format 2 to 3: dividing units is the study's setting; experiment options are a value and a weight", () => {
+    const loop = (units: object, id = "loop_1") => ({ type: "unit_loop", id, units, children: [] });
+    const old = {
+      items: [
+        {
+          type: "experiment",
+          name: "arm",
+          variable: {
+            type: "experiment",
+            draw: "random",
+            options: [{ value: "a", label: "A", color: "red", weight: 2 }],
+          },
+        },
+        loop({ part: "pre", divide: { until: { agree: 2, on: "q" }, codersPerUnit: { max: 4 } } }),
+        loop({ sameAsPrevious: true }, "loop_2"),
+      ],
+    };
+    expect(upgradeDesign(old, 2).items).toEqual([
+      {
+        type: "experiment",
+        name: "arm",
+        variable: { type: "experiment", draw: "random", options: [{ value: "a", weight: 2 }] },
+      },
+      loop({ part: "pre" }),
+      loop({}, "loop_2"),
+    ]);
+    expect(formatSettings(old, 2)).toEqual({
+      distribution: { mode: "divided", divide: { until: { agree: 2, questions: ["q"] }, codersPerUnit: { max: 4 } } },
+    });
+    expect(formatSettings({ items: [loop({})] }, 2)).toBeNull();
+    // Expert coders' loops never divided; nor did a loop with the previous loop's units
+    expect(formatSettings({ ...old, session: { invite: { mode: "coders" } } }, 2)).toBeNull();
+    const reused = { items: [loop({ sameAsPrevious: true, divide: { codersPerUnit: { min: 2 } } })] };
+    expect(formatSettings(reused, 2)).toBeNull();
+    expect(formatSettings(old, 3)).toBeNull();
   });
 });

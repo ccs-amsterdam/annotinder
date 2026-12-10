@@ -9,6 +9,7 @@ import {
   crowd,
   draftUnit,
   unitByExternalId,
+  setDistribution,
 } from "./coderHarness.js";
 
 // The dry run of a deploy and its confirmation token (issue #22,
@@ -83,6 +84,15 @@ describe("a deploy's dry run", () => {
     expect(body.plan.token).not.toBe(token);
     // The new plan's token deploys
     expect((await deploy({ designVersionId: id, units: true, confirm: body.plan.token })).status).toBe(200);
+  });
+
+  it("refuses a token when which units coders get changed since", async () => {
+    const id = await saveDesign();
+    const divided = (min: number) => ({ mode: "divided", divide: { codersPerUnit: { min } } });
+    await setDistribution(divided(1));
+    const { token } = (await (await check({ designVersionId: id, units: false })).json()) as DeploymentPlan;
+    await setDistribution(divided(3));
+    expect((await deploy({ designVersionId: id, units: false, confirm: token })).status).toBe(409);
   });
 
   it("covers the request: a token for other options, or a made-up one, is refused", async () => {

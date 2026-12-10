@@ -1,31 +1,27 @@
-import {
-  sharedDefaults,
-  DEFAULT_RATE,
-  type CoderUnitResponse,
-  type ResolvedLoopUnits,
-  own,
-} from "@annotinder/contracts";
+import { DEFAULT_RATE, type CoderUnitResponse, own } from "@annotinder/contracts";
 import { HttpError } from "../shared/http.js";
-import { Codings, UnitPool, pickNext, type TestUnitPlacement } from "./distribution.js";
+import { Codings, UnitPool, pickNext, type MainPool, type TestUnitPlacement } from "./distribution.js";
 import type { Store } from "./store.js";
-import type { Coder, Lease, Unit } from "./types.js";
+import type { Coder, Coding, Lease, Unit } from "./types.js";
 import { type LoopInfo } from "./designItems.js";
 import { codingsOf, type Deployed } from "./deployed.js";
-import { ownUnits, routeOf, testUnits, type Route } from "./shares.js";
+import { drawnUnits, fixedUnits, queueCodings, routeOf, routeQueues, testUnits, type Route } from "./shares.js";
 import { assignCondition } from "./experiments.js";
 import { coderUnit, getUnits, markServed } from "./coderUnit.js";
 import { assertOpen } from "./sessionEnd.js";
 
-// A coder's next units in a loop; in a shared queue picked under its lock, counting every coder.
+// A coder's next units in a loop; divided units picked under a lock, counting every coder.
 
 const PLACEMENTS = { first: "before", last: "after", spread: "spread", rate: "rate" } as const;
 
 /** A route's pools, with the state they were loaded with. */
 interface Routed {
-  units: ResolvedLoopUnits;
-  main: UnitPool;
+  /** The coder's own units: those handed out whole, then the queues. */
+  mains: MainPool[];
   /** The test units' pools besides the coder's own units: practice, overlap, gold (in that order of precedence). */
   extras: TestUnitPlacement[];
+  /** The coder's codings in the loop. */
+  codings: Codings;
 }
 
 /** One coder's request for units from a loop (`pick`). */
@@ -42,7 +38,7 @@ export interface PickWaiter {
   reject: (error: unknown) => void;
 }
 
-/** At most this many requests picked in one turn of a shared queue's lock (a turn is one transaction). */
+/** At most this many requests picked in one turn of the lock on divided units (a turn is one transaction). */
 const MAX_PICKS_PER_TURN = 50;
 
 /**
@@ -65,24 +61,44 @@ function takeTurn(queue: PickWaiter[]): PickWaiter[] {
   return turn;
 }
 
-/** A route's pools, working on these codings and (shared queues) leases. */
-function pools(d: Deployed, route: Route, codings: Codings, leases: Lease[]): Routed {
-  const { units, share } = route;
-  const main = new UnitPool(share.key, ownUnits(d, route), sharedDefaults(units), codings);
-  // Every lease of the loop: shares overlap (`a;b`), and a unit leased in one share is taken in all
-  main.loadLeases(leases.map((l) => ({ ...l, expires: new Date(l.expires).getTime() })));
-  const extras = testUnits(d, route).map((s): TestUnitPlacement => ({
+/** What a turn reads once for all its requests: the codings, the leases, and each queue's codings (built when first needed). */
+interface TurnState {
+  rows: Coding[];
+  leases: Lease[];
+  queueCodings: Map<string, Codings>;
+}
+
+/** A route's pools, working on the turn's codings and leases. */
+function pools(d: Deployed, request: PickRequest, state: TurnState): Routed {
+  const { coder, info, route } = request;
+  const codings = codingsOf(state.rows.filter((r) => r.loop === info.key && r.sessionId === coder.sessionId));
+  const { distribution } = d.spec;
+  const perCoder = distribution.mode === "divided" ? distribution.divide.unitsPerCoder : undefined;
+  const queues = routeQueues(route).map((queue): MainPool => {
+    let shared = state.queueCodings.get(queue.key);
+    if (!shared) state.queueCodings.set(queue.key, (shared = queueCodings(state.rows, queue)));
+    const pool = new UnitPool(queue.key, queue.units, queue.rule, shared);
+    pool.loadLeases(
+      state.leases.filter((l) => l.set === queue.key).map((l) => ({ ...l, expires: new Date(l.expires).getTime() })),
+    );
+    return { pool, maxUnits: perCoder?.max, minUnits: perCoder?.min };
+  });
+  const extras = testUnits(route).map((s): TestUnitPlacement => ({
     pool: new UnitPool(s.set, s.units, null, codings),
     placement: PLACEMENTS[s.placement],
     ...(s.placement === "rate" ? { every: s.every ?? DEFAULT_RATE, rest: s.rest ?? "end" } : {}),
   }));
-  return { units, main, extras };
+  const fixed = fixedUnits(route);
+  const mains = fixed.length > 0 ? [{ pool: new UnitPool(route.share.key, fixed, null, codings) }, ...queues] : queues;
+  return { mains, extras, codings };
 }
 
 /**
  * A coder enters a loop: the experiment that selects its units, if the
- * coder hasn't reached it (e.g. it was hidden), is drawn now. Marks the coder as having reached the loop
- * (`coder_sessions.assignments`, for the progress counts). A session without a
+ * coder hasn't reached it (e.g. it was hidden), is drawn now. Marks the
+ * coder as having reached the loop (`coder_sessions.assignments`, for the
+ * progress counts), with, for divided units, which parts are drawn here and
+ * the units drawn in earlier loops (`drawnUnits`). A session without a
  * value it needs (an expert coder without units in `coder_set`) gets 409
  * `not_assigned`.
  */
@@ -92,29 +108,23 @@ async function enterLoop(d: Deployed, coder: Coder, info: LoopInfo): Promise<Rou
   }
   const route = routeOf(d, coder, info);
   if (!route) throw new HttpError(409, "No units are assigned to you yet: ask the researcher", "not_assigned");
-  if (!coder.assignments[info.key]) {
-    // Taking an earlier loop's units: the ones this coder finished there, in that order (fixed from now on)
-    const sameAs = info.units.sameAs;
-    const units =
-      sameAs !== undefined
-        ? (await d.store.listCodings({ sessionId: coder.sessionId, loop: sameAs })).map((c) => c.unitId)
-        : undefined;
-    const assignment = { at: d.options.now(), ...(units ? { units } : {}) };
-    await d.store.routeCoder(coder.sessionId, info.key, assignment);
-    coder.assignments = { ...coder.assignments, [info.key]: assignment };
-    // An earlier loop's units are known now
-    if (units) return routeOf(d, coder, info)!;
-  }
-  return route;
+  if (coder.assignments[info.key]) return route;
+  const drawn = info.divided
+    ? drawnUnits(d, coder, info, await d.store.listCodings({ sessionId: coder.sessionId }))
+    : {};
+  const assignment = { at: d.options.now(), ...drawn };
+  await d.store.routeCoder(coder.sessionId, info.key, assignment);
+  coder.assignments = { ...coder.assignments, [info.key]: assignment };
+  // Units drawn in earlier loops are known now
+  return info.divided ? routeOf(d, coder, info)! : route;
 }
 
 /**
  * The coder's next `count` units in a loop, in order (a batch: the client
  * asks again before it runs out); none when they are done with it. Units
- * they haven't finished: asked again, the same ones come first. In a
- * shared queue they are picked under the queue's lock, counting every
- * coder's codings and leases, and leased to the coder (a lease they hold
- * already is renewed).
+ * they haven't finished: asked again, the same ones come first. Divided
+ * units are picked under a lock, counting every coder's codings and
+ * leases, and leased to the coder (a lease they hold already is renewed).
  */
 export async function nextUnits(d: Deployed, coder: Coder, loopName: string, count = 1): Promise<CoderUnitResponse[]> {
   assertOpen(d, coder);
@@ -122,9 +132,8 @@ export async function nextUnits(d: Deployed, coder: Coder, loopName: string, cou
   const info = d.loops.get(loopName);
   if (!info) throw new HttpError(404, `No unit loop '${loopName}'`);
   const route = await enterLoop(d, coder, info);
-  const units = route.units.criteria
-    ? await pickShared(d, { coder, info, route, count })
-    : (await pick(d, d.store, info, [{ coder, info, route, count }]))[0]!;
+  const request = { coder, info, route, count };
+  const units = routeQueues(route).length > 0 ? await pickShared(d, request) : (await pick(d, d.store, [request]))[0]!;
   return Promise.all(
     units.map(async (unit) => {
       const [shown, answers] = await Promise.all([
@@ -137,30 +146,27 @@ export async function nextUnits(d: Deployed, coder: Coder, loopName: string, cou
 }
 
 /**
- * Picks from a shared queue under its lock (one lock for the whole loop,
- * since shares overlap: `a;b`). Requests that arrive while the
+ * Picks divided units under the study's lock on them (one lock: a turn
+ * serves requests of every loop and queue). Requests that arrive while the
  * lock is busy are picked together in its next turn: one read of the
- * codings serves them all, which is what limits a busy queue.
+ * codings serves them all, which is what limits a busy study.
  */
 function pickShared(d: Deployed, request: PickRequest): Promise<Unit[]> {
-  const key = request.info.key;
   return new Promise((resolve, reject) => {
-    const waiting = d.queueWaiting.get(key);
-    if (waiting) {
-      waiting.push({ request, resolve, reject });
+    if (d.queueWaiting) {
+      d.queueWaiting.push({ request, resolve, reject });
       return;
     }
     const queue: PickWaiter[] = [{ request, resolve, reject }];
-    d.queueWaiting.set(key, queue);
+    d.queueWaiting = queue;
     void (async () => {
       while (queue.length > 0) {
         const turn = takeTurn(queue);
         try {
-          const picked = await d.store.locked(`queue/${key}`, (store) =>
+          const picked = await d.store.locked("queue", (store) =>
             pick(
               d,
               store,
-              request.info,
               turn.map((w) => w.request),
             ),
           );
@@ -169,46 +175,61 @@ function pickShared(d: Deployed, request: PickRequest): Promise<Unit[]> {
           for (const w of turn) w.reject(e);
         }
       }
-      d.queueWaiting.delete(key);
+      d.queueWaiting = null;
     })();
   });
 }
 
 /**
- * Picks each request's next units, in turn (and leases them, in a shared
- * queue); skips units that no longer exist. In a shared queue, a request
- * sees the units picked for the requests before it.
+ * What a turn reads: with divided units, the leases and the codings of
+ * every loop the requests' queues count (with the coders' session values);
+ * otherwise the coder's codings in the loop.
  */
-async function pick(d: Deployed, store: Store, info: LoopInfo, requests: PickRequest[]): Promise<Unit[][]> {
-  const shared = !!requests[0]!.route.units.criteria;
-  // A shared queue counts every coder; otherwise only the coder's own codings matter.
+async function turnState(store: Store, requests: PickRequest[]): Promise<TurnState> {
+  const queues = requests.flatMap((r) => routeQueues(r.route));
+  if (queues.length === 0) {
+    const { coder, info } = requests[0]!;
+    return {
+      rows: await store.listCodings({ loops: [info.key], sessionId: coder.sessionId }),
+      leases: [],
+      queueCodings: new Map(),
+    };
+  }
   // Leases first: finishing a unit (not under this lock) adds the coding and
   // drops the lease, so a coding finished in between is still seen, as a coding.
-  const leases = shared ? await store.listLeases({ loop: info.key }) : [];
-  const rows = await store.listCodings(
-    shared ? { loop: info.key } : { loop: info.key, sessionId: requests[0]!.coder.sessionId },
-  );
-  const codings = codingsOf(rows);
+  const leases = await store.listLeases({ sets: [...new Set(queues.map((q) => q.key))] });
+  const loops = new Set([...requests.map((r) => r.info.key), ...queues.flatMap((q) => q.loops)]);
+  const rows = await store.listCodings({ loops: [...loops], withSession: true });
+  return { rows, leases, queueCodings: new Map() };
+}
+
+/**
+ * Picks each request's next units, in turn (and leases divided units);
+ * skips units that no longer exist. A request sees the units picked for
+ * the requests before it.
+ */
+async function pick(d: Deployed, store: Store, requests: PickRequest[]): Promise<Unit[][]> {
+  const state = await turnState(store, requests);
   /** The units read so far, for all requests. */
   const units = new Map<number, Unit>();
   const newLeases: Lease[] = [];
   const result: Unit[][] = [];
   for (const request of requests) {
-    const routed = pools(d, request.route, codings, leases);
+    const routed = pools(d, request, state);
     // Picks ids first, then reads them in one query: a unit deleted since the
     // spec was read is dropped from the pools and another one picked.
     const picked: Picked[] = [];
     for (;;) {
-      const wanted = pickIds(d, info, request, routed, codings, request.count - picked.length);
+      const wanted = pickIds(d, request, routed, request.count - picked.length);
       if (wanted.length === 0) break;
       const unknown = wanted.map((w) => w.unitId).filter((id) => !units.has(id));
       if (unknown.length > 0) for (const [id, unit] of await getUnits(d, unknown, store)) units.set(id, unit);
       picked.push(...wanted.filter((w) => units.has(w.unitId)));
       if (dropMissingUnits(routed, wanted, units) === 0) break;
     }
-    const held = leasePicked(d, info, request.coder, picked);
+    const held = leasePicked(d, request.info, request.coder, picked);
     newLeases.push(...held);
-    leases.push(...held);
+    state.leases.push(...held);
     result.push(picked.map((p) => units.get(p.unitId)!));
   }
   await store.putLeases(newLeases, new Date(d.options.now()));
@@ -224,19 +245,15 @@ interface Picked {
 /** The coder's next `count` unit ids from a route's pools (fewer when they run out), taken from the pools. */
 function pickIds(
   d: Deployed,
-  info: LoopInfo,
-  { coder, route }: PickRequest,
-  { main, extras }: Routed,
-  codings: Codings,
+  { coder, info }: PickRequest,
+  { mains, extras, codings }: Routed,
   count: number,
 ): Picked[] {
   const wanted: Picked[] = [];
   while (wanted.length < count) {
     const now = d.options.now();
-    const next = pickNext(main, extras, coder.sessionId, codings, {
+    const next = pickNext(mains, extras, coder.sessionId, codings, {
       order: info.loop.order ?? "sequential",
-      maxUnits: route.units.criteria?.unitsPerCoder?.max,
-      minUnits: route.units.criteria?.unitsPerCoder?.min,
       seed: d.spec.studyId * 1000,
       now,
     });
@@ -245,22 +262,22 @@ function pickIds(
     // As if finished, for the rest of this turn: the next pick moves on (and counts it for
     // `maxUnits` and the overlap's place), and so do the next requests' picks.
     codings.record(coder.sessionId, next.unitId, {});
+    if (next.pool.codings !== codings) next.pool.codings.record(coder.sessionId, next.unitId, {});
     wanted.push(next);
   }
   return wanted;
 }
 
 /** Takes the picked units that don't exist any more (not among `units`) out of the pools; returns how many. */
-function dropMissingUnits({ main, extras }: Routed, wanted: Picked[], units: Map<number, Unit>): number {
+function dropMissingUnits({ mains, extras }: Routed, wanted: Picked[], units: Map<number, Unit>): number {
   const missing = wanted.filter((w) => !units.has(w.unitId));
   for (const { unitId } of missing) {
-    main.removeUnit(unitId);
-    for (const extra of extras) extra.pool.removeUnit(unitId);
+    for (const { pool } of [...mains, ...extras]) pool.removeUnit(unitId);
   }
   return missing.length;
 }
 
-/** The leases on the units picked from a shared queue (none for the coder's own units). */
+/** The leases on the divided units picked (none for units handed out whole). */
 function leasePicked(d: Deployed, info: LoopInfo, coder: Coder, picked: Picked[]): Lease[] {
   const now = d.options.now();
   return picked.flatMap(({ pool, unitId }) =>

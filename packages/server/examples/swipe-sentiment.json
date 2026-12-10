@@ -1,7 +1,7 @@
 {
   "category": "Simple annotation",
   "title": "Sentiment by swiping",
-  "description": "Coders swipe news headlines left (negative), right (positive) or up (neutral). The 20 units are divided over 3 expert coders (Anna, Bob and Carla, a link each), plus 5 overlap units every coder gets, to compare their answers. The example answers are from 3 example coders (Example coder 1 to 3), who disagree on some overlap units, so Anna's, Bob's and Carla's links are still free to try.",
+  "description": "Coders swipe news headlines left (negative), right (positive) or up (neutral). The 20 units are divided over 3 expert coders (Anna, Bob and Carla, who sign in on the study's link), plus 5 overlap units every coder gets, to compare their answers. The example answers are from 3 example coders (Example coder 1 to 3), who disagree on some overlap units, so Anna, Bob and Carla are still free to try.",
   "tryThis": [
     "Download the results (Results page) to see what the example coders' answers look like: the coder column says who coded what.",
     "Open a coder's link (Links page) in a private window: you get that coder's 5 units, with the 5 overlap units spread in between.",

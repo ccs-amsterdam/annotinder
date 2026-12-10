@@ -17,8 +17,10 @@ import { designVersionItems } from "./designVersions.js";
 import { HttpError } from "./http.js";
 import { firstDuplicate } from "./lists.js";
 import { checkCoderSet } from "./studyCoders.js";
+import { getDistribution } from "./distribution.js";
 import { getUnitFields, setUnitFields, unitIds } from "./units.js";
 import { lockUnits } from "../db/locks.js";
+import type { DeploymentSpec } from "../runtime/types.js";
 
 // The columns with a role (docs/architecture.md §6: `coder_set`,
 // `condition_set`, `part_set`, `test_set`), stored as sets
@@ -158,20 +160,18 @@ export async function deleteSetGroup(db: Db, studyId: number, group: string): Pr
  * The sets as the runtime reads them, keyed `column/set`, plus all its units
  * (`__all__`): deployed (`live`), or the draft's (previews).
  */
-export async function runtimeSets(
-  db: Db,
-  studyId: number,
-  live: boolean,
-): Promise<{ name: string; unitIds: number[] }[]> {
+export async function runtimeSets(db: Db, studyId: number, live: boolean): Promise<DeploymentSpec["sets"]> {
   const allUnitIds = await unitIds(db, studyId, live);
   const groups = await listSetGroups(db, studyId, live);
   return [
-    { name: ALL_UNITS_SET, unitIds: allUnitIds },
-    ...groups.flatMap((g) => g.sets.map((s) => ({ name: setKey(g.name, s.name), unitIds: s.unitIds }))),
+    { name: ALL_UNITS_SET, unitIds: allUnitIds, ordered: false },
+    ...groups.flatMap((g) =>
+      g.sets.map((s) => ({ name: setKey(g.name, s.name), unitIds: s.unitIds, ordered: s.ordered })),
+    ),
   ];
 }
 
-/** Whether the deployed or latest design selects units by a column (`designSetColumns`). */
+/** Whether the deployed or latest design selects units by a column (`designSetColumns`; `coder_set` only with own units). */
 export async function groupInUse(db: Db, studyId: number, group: string): Promise<boolean> {
   const deployed = db
     .select({ id: deployments.designVersionId })
@@ -187,5 +187,9 @@ export async function groupInUse(db: Db, studyId: number, group: string): Promis
     .where(
       and(eq(designVersions.studyId, studyId), or(eq(designVersions.id, deployed), eq(designVersions.id, latest))),
     );
-  return rows.some((row) => (designSetColumns(designVersionItems(row)) as string[]).includes(group));
+  if (!rows.some((row) => (designSetColumns(designVersionItems(row)) as string[]).includes(group))) return false;
+  if (group !== CODER_SET) return true;
+  // Expert coders use their coder set only with their own units, in the draft or deployed distribution
+  const distribution = await getDistribution(db, studyId);
+  return distribution.draft.mode === "own" || distribution.deployed?.mode === "own";
 }

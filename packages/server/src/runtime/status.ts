@@ -1,70 +1,62 @@
 import { loopTitle, type DeploymentStatus } from "@annotinder/contracts";
-import { UnitPool } from "./distribution.js";
+import { UnitPool, type Codings } from "./distribution.js";
 import { codingsOf, type Deployed } from "./deployed.js";
-import { poolUnits, routeOf } from "./shares.js";
+import { poolUnits, queueCodings, routeOf, type Queue } from "./shares.js";
+import type { Coding, Lease } from "./types.js";
 
 // A study's progress, for its researchers.
 
-/** Progress per loop and set: from every coder's codings, routing and leases. */
+/** One row of the status, while it is gathered: a source's units and the coders routed to it. */
+interface Row {
+  loop: string;
+  set: string;
+  rule: UnitPool["rule"];
+  unitIds: Set<number>;
+  /** The shares added (coders with the same share have the same units: added once). */
+  shares: Set<string>;
+  coders: Set<number>;
+  queue?: Queue;
+}
+
+/**
+ * Progress per source: per loop its shares and test units, and per queue
+ * of divided units (under the first loop where a coder draws from it), from
+ * every coder's codings, routing and leases.
+ */
 export async function deploymentStatus(d: Deployed): Promise<DeploymentStatus> {
   const now = d.options.now();
   const [rows, allCoders, leases] = await Promise.all([
-    d.store.listCodings({}),
+    d.store.listCodings({ withSession: true }),
     d.store.listCoders(),
     d.store.listLeases({}),
   ]);
-  const sources: DeploymentStatus["sources"] = [];
+  const found = new Map<string, Row>();
   for (const [loop, info] of d.loops) {
-    const codings = codingsOf(rows.filter((r) => r.loop === loop));
-    const routes = allCoders.flatMap((c) => {
-      const route = c.assignments[loop] ? routeOf(d, c, info) : null;
-      return route ? [{ sessionId: c.sessionId, route }] : [];
-    });
-    // One row per pool: a set with its rule (a shared queue, or handed out whole). The previous loop's units are
-    // each coder's own: one row for all of them
-    const found = new Map<
-      string,
-      { set: string; rule: UnitPool["rule"]; unitIds: Set<number>; shares: Set<string>; coders: number[] }
-    >();
-    for (const { sessionId, route } of routes) {
-      for (const pool of poolUnits(d, route)) {
-        const set = pool.set.replace(/^session \d+ as /, "as ");
-        const key = `${set}/${JSON.stringify(pool.rule)}`;
-        if (!found.has(key))
-          found.set(key, { set, rule: pool.rule, unitIds: new Set(), shares: new Set(), coders: [] });
-        const row = found.get(key)!;
-        row.coders.push(sessionId);
-        // Coders with the same share have the same units: added once, not per coder
+    for (const coder of allCoders) {
+      const route = coder.assignments[loop] ? routeOf(d, coder, info) : null;
+      if (!route) continue;
+      for (const pool of poolUnits(route)) {
+        // Units drawn in earlier loops are each coder's own: one row for all of them
+        const set = pool.set.replace(/^session \d+ in \S+/, "drawn in earlier loops");
+        const key = pool.queue ? `queue ${pool.queue.key}` : `${loop}/${set}/${JSON.stringify(pool.rule)}`;
+        let row = found.get(key);
+        if (!row) {
+          row = {
+            loop,
+            set,
+            rule: pool.rule,
+            unitIds: new Set(),
+            shares: new Set(),
+            coders: new Set(),
+            queue: pool.queue,
+          };
+          found.set(key, row);
+        }
+        row.coders.add(coder.sessionId);
         if (row.shares.has(pool.set)) continue;
         row.shares.add(pool.set);
         for (const id of pool.unitIds) row.unitIds.add(id);
       }
-    }
-    const loopLeases = leases
-      .filter((l) => l.loop === loop)
-      .map((l) => ({ ...l, expires: new Date(l.expires).getTime() }));
-    // Shares overlap (`a;b`, test units): a unit is listed once, in the first row that has it
-    const listed = new Set<number>();
-    const pools: { pool: UnitPool; coders: number[] }[] = [];
-    for (const { set, rule, unitIds, coders } of found.values()) {
-      const pool = new UnitPool(
-        set,
-        [...unitIds].filter((id) => !listed.has(id)),
-        rule,
-        codings,
-      );
-      pool.loadLeases(loopLeases);
-      for (const id of pool.unitIds) listed.add(id);
-      pools.push({ pool, coders });
-    }
-    for (const { pool, coders } of pools) {
-      sources.push({
-        loop,
-        title: loopTitle(info.loop),
-        set: pool.set,
-        ...pool.status(now, coders),
-        coders: coders.length,
-      });
     }
   }
   return {
@@ -72,6 +64,42 @@ export async function deploymentStatus(d: Deployed): Promise<DeploymentStatus> {
     version: d.spec.version,
     active: d.spec.active,
     coders: allCoders.length,
-    sources,
+    sources: sourceRows(d, [...found.values()], rows, leases, now),
   };
+}
+
+/** The status rows: a source's units counted once per loop (shares overlap: `a;b`, test units), in the first row that has them. */
+function sourceRows(
+  d: Deployed,
+  found: Row[],
+  rows: Coding[],
+  leases: Lease[],
+  now: number,
+): DeploymentStatus["sources"] {
+  const listed = new Map<string, Set<number>>();
+  const loopCodings = new Map<string, Codings>();
+  return found.map((row) => {
+    let codings: Codings;
+    if (row.queue) codings = queueCodings(rows, row.queue);
+    else {
+      codings = loopCodings.get(row.loop) ?? codingsOf(rows.filter((r) => r.loop === row.loop));
+      loopCodings.set(row.loop, codings);
+    }
+    const inLoop = listed.get(row.loop) ?? new Set<number>();
+    listed.set(row.loop, inLoop);
+    const unitIds = row.queue ? [...row.unitIds] : [...row.unitIds].filter((id) => !inLoop.has(id));
+    if (!row.queue) for (const id of unitIds) inLoop.add(id);
+    const pool = new UnitPool(row.set, unitIds, row.rule, codings);
+    pool.loadLeases(
+      leases.filter((l) => l.set === row.set).map((l) => ({ ...l, expires: new Date(l.expires).getTime() })),
+    );
+    const info = d.loops.get(row.loop)!;
+    return {
+      loop: row.loop,
+      title: loopTitle(info.loop),
+      set: row.set,
+      ...pool.status(now, [...row.coders]),
+      coders: row.coders.size,
+    };
+  });
 }

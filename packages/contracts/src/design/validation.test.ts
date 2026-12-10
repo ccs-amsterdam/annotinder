@@ -81,7 +81,7 @@ describe("validateDesignItems", () => {
     expect(DesignItemsSchema.safeParse(loop([{}] as unknown as object)).success).toBe(false);
   });
 
-  it("checks experiments: outside loops; one selects units, with a crowd", () => {
+  it("checks experiments: outside loops; one selects units", () => {
     const random = (extra: object, name = "set") => ({
       type: "experiment",
       name,
@@ -107,11 +107,9 @@ describe("validateDesignItems", () => {
     expect(validateDesignItems([loop, random({ selectsUnits: true })])).toEqual([
       expect.objectContaining({ warning: true, message: expect.stringContaining("comes before experiment 'set'") }),
     ]);
-    // Conditions with their own units only for a crowd: expert coders get their coder set
+    // Expert coders too: an experiment narrows their units to their condition's
     const session = { type: "session", invite: { mode: "coders" } };
-    expect(messages([session, random({ selectsUnits: true }), loop])).toEqual([
-      expect.stringContaining("Experiment 'set' selects units by condition, but expert coders"),
-    ]);
+    expect(messages([session, random({ selectsUnits: true }), loop])).toEqual([]);
     const param = { type: "session", urlParams: [{ name: "set" }] };
     expect(messages([param, random({ selectsUnits: true })])).toEqual([
       "Experiment 'set' selects units: its name can't also be a session value",
@@ -276,53 +274,11 @@ describe("the Session item", () => {
     expect(deployErrors(crowd, "expert")).toHaveLength(1);
   });
 
-  it("checks a loop's units against the invitation: dividing, an earlier loop's units", () => {
-    const crowd = session({ invite: { mode: "crowd" } });
-    const coders = session({ invite: { mode: "coders" } });
-    let n = 0;
-    const loop = (units: object) => {
-      const [q, c] = n++ === 0 ? ["q1", "c1"] : [`q${n}`, `c${n}`];
-      return {
-        type: "unit_loop",
-        id: `loop_${n}`,
-        units,
-        children: [{ type: "layout", template: "" }, questionVar(q, select(["a", "b"])), questionVar(c)],
-      };
-    };
-    const divide = (divide: object) => ((n = 0), loop({ divide }));
-    expect(messages([crowd, divide({ until: { agree: 2, on: "q1" }, codersPerUnit: { max: 4 } })])).toEqual([]);
-    expect(messages([crowd, divide({ until: { agree: 2, on: "nope" }, codersPerUnit: { max: 3 } })])).toEqual([
-      "Agreement question 'nope' is not a question in this loop",
-    ]);
-    expect(messages([crowd, divide({ until: { agree: 2, on: "c1" }, codersPerUnit: { max: 3 } })])).toEqual([
-      `Agreement needs a question with one categorical answer (nominal without multiple answers, ordinal or swipe); "c1" is a confirm question`,
-    ]);
-    expect(messages([crowd, divide({ until: { agree: 2, on: "q1" } })])).toEqual([
-      expect.stringContaining("most coders per unit when coding until coders agree"),
-    ]);
-    expect(messages([crowd, divide({ codersPerUnit: { min: 3, max: 2 } })])).toEqual([
-      "The most coders per unit must be at least the coders (or agreeing coders) a unit needs",
-    ]);
-    expect(messages([crowd, divide({ unitsPerCoder: { min: 5, max: 2 } })])).toEqual([
-      "The minimum units per coder can't be more than the maximum",
-    ]);
-    expect(messages([coders, divide({ codersPerUnit: { min: 2 } })])).toEqual([
-      expect.stringContaining("Dividing units among coders is for a crowd"),
-    ]);
-    n = 0;
-    // A part of the coder's units, divided or not
-    expect(messages([coders, loop({ part: "pre" })])).toEqual([]);
-    n = 0;
-    expect(messages([crowd, loop({ part: "pre", divide: {} })])).toEqual([]);
-    n = 0;
-    expect(messages([crowd, loop({}), loop({ sameAsPrevious: true })])).toEqual([]);
-    n = 0;
-    expect(messages([crowd, loop({ sameAsPrevious: true })])).toEqual([
-      "There is no previous loop to take the units of",
-    ]);
-    n = 0;
-    expect(messages([crowd, loop({}), loop({ sameAsPrevious: true, divide: {} })])).toEqual([
-      "Taking the units of the previous loop, they aren't divided again: remove dividing",
+  it("a loop shows a part of the coder's units", () => {
+    const loop = { type: "unit_loop", id: "loop_1", units: { part: "pre" }, children: [questionVar("q1")] };
+    expect(messages([session({ invite: { mode: "coders" } }), loop])).toEqual([]);
+    expect(messages([session({ invite: { mode: "coders" } }), { ...loop, units: { divide: {} } }])).toEqual([
+      'Unrecognized key: "divide"',
     ]);
   });
 });

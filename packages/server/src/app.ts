@@ -31,6 +31,7 @@ import { overview } from "./researcher/overview.js";
 import { presence } from "./researcher/presence.js";
 import { results } from "./researcher/results.js";
 import { sets } from "./researcher/sets.js";
+import { distribution } from "./researcher/distribution.js";
 import { study } from "./researcher/study.$id.js";
 import { studyUsers } from "./researcher/study.$id.users.js";
 import { studyKeys } from "./researcher/study.$id.keys.js";
@@ -320,6 +321,7 @@ function researcherRoutes(api: Hono<Env>, server: Server): void {
     unitsPage,
     unit,
     sets,
+    distribution,
     coders,
     links,
     overview,

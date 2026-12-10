@@ -36,10 +36,12 @@ function whatHappens(plan: DeploymentPlan, live: boolean): string[] {
       );
   }
   if (plan.changes.design) said.push("Coders get the new design version.");
+  if (plan.changes.distribution) said.push("Which units coders get changes (the Coders page).");
   const u = plan.changes.units;
   if (u)
     said.push(`Units: ${u.added} added, ${u.changed} changed, ${u.removed} removed${u.sets ? ", sets changed" : ""}.`);
-  if (live && !plan.changes.design && !u) said.push("Nothing changes: the design and units are deployed already.");
+  if (live && !plan.changes.design && !u && !plan.changes.distribution)
+    said.push("Nothing changes: the design, units and which units coders get are deployed already.");
   said.push(
     plan.reopenMinutes === null
       ? "Coders can go back to their session at any time (the reopen time, in the study's Settings)."

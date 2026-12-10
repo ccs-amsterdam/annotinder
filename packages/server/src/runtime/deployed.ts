@@ -12,15 +12,9 @@ import {
   toCoderItems,
 } from "@annotinder/contracts";
 import { Codings, type AgreementKeys } from "./distribution.js";
-import {
-  agreementKey,
-  collectCoderVariables,
-  collectLoops,
-  loopAgreementVariables,
-  type LoopInfo,
-} from "./designItems.js";
+import { agreementKey, collectCoderVariables, collectLoops, type LoopInfo } from "./designItems.js";
 import type { PickWaiter } from "./picking.js";
-import type { Share } from "./shares.js";
+import type { Queue, Share } from "./shares.js";
 import type { Store } from "./store.js";
 import type { CoderValue, Coding, DeploymentSpec } from "./types.js";
 
@@ -57,18 +51,22 @@ export class Deployed {
   randomVariables: [string, ExperimentVariable][] = [];
   /** Set key (`column/set`, and `__all__`) -> its units in order. */
   sets = new Map<string, number[]>();
+  /** The sets in position order (`DeploymentSpec.sets`): their order decides a coder's (shares.ts). */
+  ordered = new Set<string>();
   /** Column with a role -> its values (sets). */
   groups = new Map<string, string[]>();
-  /** Loop key -> the session values that select its units (contracts `loopShareColumns`). */
+  /** Loop key -> the experiments' conditions that select its units (contracts `loopShareColumns`). */
   shareColumns = new Map<string, ShareColumn[]>();
   /** Shares computed from the current sets, by key. */
   shares = new Map<string, Share>();
+  /** Queues of divided units computed from the current sets, by key. */
+  queues = new Map<string, Queue>();
   /** The unit fields the design shows (`shownUnitFields`): all coders get. */
   shownFields: string[] = [];
   /** What coders get of the design (contracts `toCoderItems`). */
   coderCodebook!: CoderCodebook;
-  /** Per shared queue: the requests waiting for its lock in this process (picking.ts). */
-  queueWaiting = new Map<string, PickWaiter[]>();
+  /** The requests waiting for the lock on divided units in this process (picking.ts), null: none. */
+  queueWaiting: PickWaiter[] | null = null;
 
   constructor(
     readonly id: string,
@@ -80,7 +78,7 @@ export class Deployed {
   applySpec(spec: DeploymentSpec): void {
     this.spec = spec;
     const items = spec.design.items as TopLevelItem[];
-    this.loops = new Map(collectLoops(items).map((l) => [l.key, l]));
+    this.loops = new Map(collectLoops(items, spec.distribution).map((l) => [l.key, l]));
     this.coderVariableTypes = collectCoderVariables(items);
     this.dependencies = new Map(
       [...loopDependencies(items)].map(([key, names]) => [
@@ -122,8 +120,10 @@ export class Deployed {
 
   private applySets(spec: DeploymentSpec): void {
     this.sets = new Map(spec.sets.map((u) => [u.name, u.unitIds]));
+    this.ordered = new Set(spec.sets.filter((u) => u.ordered).map((u) => u.name));
     this.groups = new Map();
     this.shares = new Map();
+    this.queues = new Map();
     for (const { name } of spec.sets) {
       const at = name.indexOf("/");
       if (at < 0) continue;
@@ -147,5 +147,5 @@ export function codingsOf(rows: Coding[]): Codings {
 
 /** The answers to a loop's agreement questions, as distribution compares them. */
 export function agreementKeys(variables: Record<string, VariableValue>, info: LoopInfo): AgreementKeys {
-  return Object.fromEntries(loopAgreementVariables(info).map((v) => [v, agreementKey(variables, v)]));
+  return Object.fromEntries(info.agreement.map((v) => [v, agreementKey(variables, v)]));
 }

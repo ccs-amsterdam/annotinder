@@ -1,24 +1,39 @@
-import { own, seededShuffle, sharedDefaults } from "@annotinder/contracts";
+import { own, seededShuffle, type DivideRule } from "@annotinder/contracts";
 
 // Unit distribution: the rules, pure. The runtime loads the state they work
 // on from the store for each decision (finished codings, `unit_codings`, and
-// the leases of shared queues, `unit_leases`), and stores the leases it hands
+// the leases of divided units, `unit_leases`), and stores the leases it hands
 // out (docs/architecture.md §3).
 
-/** A shared queue's rule (contracts `sharedDefaults`). */
-export type SharedRule = ReturnType<typeof sharedDefaults>;
+/**
+ * A queue's rule: how units are divided (contracts `divideRule`), with the
+ * question coders must agree on in its part (none: `minCoders` coders).
+ */
+export type SharedRule = Omit<DivideRule, "agreeing"> & { agreement?: { variable: string; minAgree: number } };
+
+/** A queue's rule, for a part whose agreement question is `variable` (if any). */
+export function queueRule(rule: DivideRule, variable: string | undefined): SharedRule {
+  const { agreeing, ...rest } = rule;
+  return agreeing !== undefined && variable !== undefined
+    ? { ...rest, agreement: { variable, minAgree: agreeing } }
+    : rest;
+}
 
 /**
  * A finished coding as far as distribution cares: agreement variable ->
- * `agreementKey` of the coder's answer. Only the agreement questions of
- * shared queues are kept (often none), not the full answers.
+ * `agreementKey` of the coder's answer. Only agreement questions are kept
+ * (often none), not the full answers.
  */
 export type AgreementKeys = Record<string, string | null>;
 
 /** A unit nobody finished (one map for all of them: picks and the status ask for every unit). */
 const NO_CODINGS: ReadonlyMap<number, AgreementKeys> = new Map();
 
-/** Finished codings: unitId -> sessionId -> agreement keys, plus each coder's finish order. Shared by all pools. */
+/**
+ * Finished codings: unitId -> sessionId -> agreement keys, plus each
+ * coder's finish order. A coder's codings of a unit in several loops count
+ * once, with their agreement keys together.
+ */
 export class Codings {
   private byUnit = new Map<number, Map<number, AgreementKeys>>();
   private byCoder = new Map<number, number[]>();
@@ -31,7 +46,7 @@ export class Codings {
       if (done) done.push(unitId);
       else this.byCoder.set(sessionId, [unitId]);
     }
-    unit.set(sessionId, keys);
+    unit.set(sessionId, { ...unit.get(sessionId), ...keys });
   }
 
   forUnit(unitId: number): ReadonlyMap<number, AgreementKeys> {
@@ -49,31 +64,31 @@ export class Codings {
 }
 
 /**
- * One set of units of one unit loop, handed out either whole (every coder
- * routed to it gets every unit: their own units, the test units) or as a
- * shared queue (`rule`: the coders divide the units, by the loop's
- * `divide` criteria, see contracts unitLoop.ts).
+ * A set of units, handed out either whole (every coder routed to it gets
+ * every unit: their own units, the test units) or as a queue (`rule`: the
+ * coders divide the units, contracts distribution.ts).
  */
 export class UnitPool {
   private units: number[];
   private unitSet: Set<number>;
-  /** unitId -> sessionId -> lease expiry (ms). Shared queues only. */
+  /** unitId -> sessionId -> lease expiry (ms). Queues only. */
   private leases = new Map<number, Map<number, number>>();
-  /** sessionId -> the units leased to them, in the order handed out. Shared queues only; a coder holds up to a batch. */
+  /** sessionId -> the units leased to them, in the order handed out. Queues only; a coder holds up to a batch. */
   private coderLeases = new Map<number, number[]>();
 
   constructor(
     readonly set: string,
     unitIds: number[],
-    /** The shared queue's rule; null: fixed. */
+    /** The queue's rule; null: fixed. */
     readonly rule: SharedRule | null,
-    private codings: Codings,
+    /** The codings it counts: a queue's (every coder's), else the coder's. */
+    readonly codings: Codings,
   ) {
     this.units = unitIds;
     this.unitSet = new Set(unitIds);
   }
 
-  /** `shared`: the coders divide the units by `rule`; `own`: every coder codes all of them. */
+  /** `shared`: the coders divide the units by `rule`; `own`: every coder routed to it codes all of them. */
   get queue(): "own" | "shared" {
     return this.rule ? "shared" : "own";
   }
@@ -157,7 +172,7 @@ export class UnitPool {
     }
   }
 
-  /** Marks a unit as handed out to this coder (leases it, for dynamic pools; a lease held already is renewed). */
+  /** Marks a unit as handed out to this coder (leases it, in a queue; a lease held already is renewed). */
   take(sessionId: number, unitId: number, now: number): void {
     if (!this.rule) return;
     let unitLeases = this.leases.get(unitId);
@@ -289,7 +304,7 @@ export class UnitPool {
 }
 
 /**
- * How far a coder may reach in a shared queue. `slots`: units that need
+ * How far a coder may reach in a queue. `slots`: units that need
  * more coders than they have or are reserved for (the normal case). `full`:
  * once there are none, any unit that isn't full (`isFull`), past other
  * coders' leases up to one coder more than `maxCoders`, so a coder only gets
@@ -345,42 +360,47 @@ function rateDue(index: number, every: number, seed: number): number {
   return position;
 }
 
+/** A pool of the coder's own units (not test units), with the most and fewest units a coder gets from it. */
+export interface MainPool {
+  pool: UnitPool;
+  maxUnits?: number;
+  minUnits?: number;
+}
+
 /**
- * Picks the next unit for a coder in one unit_loop, from their own pool
- * (`main`) and the test units mixed in (`extras`: practice, overlap,
- * gold, in that order of precedence). Returns null when the coder is done
- * with the loop. `maxUnits` caps the coder's own units (shared queues), not
- * the test units. Without open slots, a coder gets any unit that isn't
- * full; below `minUnits`, also units past `maxCoders` (`Reach`).
+ * Picks the next unit for a coder in one unit_loop, from their own units
+ * (`mains`, in turn: units drawn earlier, then the queues) and the test
+ * units mixed in (`extras`: practice, overlap, gold, in that order of
+ * precedence). `codings`: the coder's codings in this loop. Returns null
+ * when the coder is done with the loop. A pool's `maxUnits` caps the units
+ * a coder gets from it (not the test units). Without open slots in any
+ * pool, a coder gets any unit that isn't full; below `minUnits`, also
+ * units past `maxCoders` (`Reach`).
  *
  * `before` extras come first; `after` ones once the own units are done;
  * `spread` ones evenly among the units the coder is expected to get
- * (`maxUnits`, else the size of their set). Test units left when the
- * own units run out come at the end.
+ * (`maxUnits`, else the size of the pool). Test units left when the own
+ * units run out come at the end.
  */
 export function pickNext(
-  main: UnitPool,
+  mains: MainPool[],
   extras: TestUnitPlacement[],
   sessionId: number,
   codings: Codings,
-  options: { order: "sequential" | "random"; maxUnits?: number; minUnits?: number; seed: number; now: number },
+  options: { order: "sequential" | "random"; seed: number; now: number },
 ): { pool: UnitPool; unitId: number } | null {
   // Resume a unit leased to this coder (they reloaded, or went back and forth).
-  const held = main.heldLease(sessionId);
-  if (held !== undefined) return { pool: main, unitId: held };
-
-  const done = codings.doneBy(sessionId);
-  const doneOwn = done.filter((id) => main.has(id) && !extras.some((e) => e.pool.has(id))).length;
-  const shuffleSeed = options.order === "random" ? options.seed + sessionId : null;
-  let own: number | undefined;
-  if (options.maxUnits === undefined || doneOwn < options.maxUnits) {
-    own = main.best(sessionId, options.now, shuffleSeed);
-    own ??= main.best(sessionId, options.now, shuffleSeed, { reach: "full" });
-    if (own === undefined && options.minUnits !== undefined && doneOwn < options.minUnits) {
-      own = main.best(sessionId, options.now, shuffleSeed, { reach: "pastMax" });
-    }
+  for (const { pool } of mains) {
+    const held = pool.heldLease(sessionId);
+    if (held !== undefined) return { pool, unitId: held };
   }
-  const expected = options.maxUnits ?? main.size;
+  const done = codings.doneBy(sessionId);
+  const isOwn = (id: number) => !extras.some((e) => e.pool.has(id));
+  const doneIn = (pool: UnitPool) => done.filter((id) => pool.has(id) && isOwn(id)).length;
+  const doneOwn = done.filter(isOwn).length;
+  const shuffleSeed = options.order === "random" ? options.seed + sessionId : null;
+  const own = pickOwn(mains, doneIn, sessionId, options.now, shuffleSeed);
+  const expected = mains.reduce((n, m) => n + (m.maxUnits ?? m.pool.size), 0);
   let fallback: { pool: UnitPool; unitId: number } | null = null;
   for (const extra of extras) {
     const unitId = extra.pool.best(sessionId, options.now, shuffleSeed);
@@ -388,21 +408,46 @@ export function pickNext(
     // At a rate with `drop`: what is left when the own units run out isn't coded.
     const dropRest = extra.placement === "rate" && extra.rest === "drop";
     if (!dropRest) fallback ??= { pool: extra.pool, unitId };
-    if ((own === undefined && !dropRest) || extra.placement === "before") return { pool: extra.pool, unitId };
-    if (extra.placement === "rate" && own !== undefined) {
-      const doneExtra = done.filter((id) => extra.pool.has(id)).length;
-      if (
-        doneOwn >= rateDue(doneExtra, extra.every ?? 10, hashString(`${options.seed}/${sessionId}/${extra.pool.set}`))
-      )
-        return { pool: extra.pool, unitId };
+    if ((own === null && !dropRest) || extra.placement === "before") return { pool: extra.pool, unitId };
+    const doneExtra = done.filter((id) => extra.pool.has(id)).length;
+    if (extra.placement === "rate" && own !== null) {
+      const seed = hashString(`${options.seed}/${sessionId}/${extra.pool.set}`);
+      if (doneOwn >= rateDue(doneExtra, extra.every ?? 10, seed)) return { pool: extra.pool, unitId };
     }
     if (extra.placement === "spread") {
       // The N own units are cut into M + 1 equal parts, and test unit j
       // (0-based) follows part j, i.e. comes after round((j + 1) * N / (M + 1)) own units.
-      const doneExtra = done.filter((id) => extra.pool.has(id)).length;
       const due = Math.round(((doneExtra + 1) * expected) / (extra.pool.size + 1));
       if (doneOwn >= due) return { pool: extra.pool, unitId };
     }
   }
-  return own !== undefined ? { pool: main, unitId: own } : fallback;
+  return own ?? fallback;
+}
+
+/**
+ * The coder's next own unit: the first pool with an open slot (`Reach`),
+ * else the first with a unit that isn't full, else one past `maxCoders` in
+ * a pool where the coder is below `minUnits`. Pools where the coder reached
+ * `maxUnits` are skipped.
+ */
+function pickOwn(
+  mains: MainPool[],
+  doneIn: (pool: UnitPool) => number,
+  sessionId: number,
+  now: number,
+  shuffleSeed: number | null,
+): { pool: UnitPool; unitId: number } | null {
+  const open = mains.filter((m) => m.maxUnits === undefined || doneIn(m.pool) < m.maxUnits);
+  for (const reach of ["slots", "full"] as const) {
+    for (const { pool } of open) {
+      const unitId = pool.best(sessionId, now, shuffleSeed, { reach });
+      if (unitId !== undefined) return { pool, unitId };
+    }
+  }
+  for (const { pool, minUnits } of open) {
+    if (minUnits === undefined || doneIn(pool) >= minUnits) continue;
+    const unitId = pool.best(sessionId, now, shuffleSeed, { reach: "pastMax" });
+    if (unitId !== undefined) return { pool, unitId };
+  }
+  return null;
 }

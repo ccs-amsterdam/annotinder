@@ -94,14 +94,17 @@ export interface Store {
   unitAnswers(sessionId: number, unitId: number): Promise<Record<string, VariableValue>>;
   /** Writes one unit's answers, and the codings they finish (`AnnotationWrite.codings`), together. */
   putAnnotation(write: AnnotationWrite): Promise<void>;
-  /** Finished codings, oldest first: in a loop, of a coder, or both. */
-  listCodings(filter: { loop?: string; sessionId?: number }): Promise<Coding[]>;
+  /**
+   * Finished codings, oldest first: in these loops, of a coder, or both.
+   * `withSession`: with the coders' session values (`Coding.session`).
+   */
+  listCodings(filter: { loops?: string[]; sessionId?: number; withSession?: boolean }): Promise<Coding[]>;
   /** What the stored codings were derived under (the design's loops and the annotation epoch), if anything. */
   codingsBasis(): Promise<string | null>;
   /** Replaces all codings of the study, derived under `basis`. */
   replaceCodings(basis: string, codings: Coding[]): Promise<void>;
-  /** The leases of a loop (all coders'), or one coder's (all loops). Also expired ones. */
-  listLeases(filter: { loop?: string; sessionId?: number }): Promise<Lease[]>;
+  /** The leases of these queues (all coders'), or one coder's. Also expired ones. */
+  listLeases(filter: { sets?: string[]; sessionId?: number }): Promise<Lease[]>;
   /**
    * Stores leases (a coder holds up to a batch per queue), or renews them.
    * Abandoned ones go: those of ended sessions, and those that expired more
@@ -120,7 +123,7 @@ export interface Store {
   /**
    * Runs `fn` in one transaction holding a lock on `key` (in this study), with
    * a store that works in that transaction. For decisions that count other
-   * coders: picking from a shared queue, a balanced draw. The
+   * coders: picking divided units, a balanced draw. The
    * lock is a database lock, so it holds across server processes. `long`:
    * work that is long by nature (rederiving a study's codings), which the
    * database's time limits don't end.

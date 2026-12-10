@@ -220,13 +220,14 @@ export class PreviewStore implements Store {
   private codings = new Map<string, Coding>();
   private basis: string | null = null;
 
-  async listCodings(filter: { loop?: string; sessionId?: number }): Promise<Coding[]> {
+  async listCodings(filter: { loops?: string[]; sessionId?: number; withSession?: boolean }): Promise<Coding[]> {
     return [...this.codings.values()]
       .filter(
         (c) =>
-          (filter.loop === undefined || c.loop === filter.loop) &&
+          (filter.loops === undefined || filter.loops.includes(c.loop)) &&
           (filter.sessionId === undefined || c.sessionId === filter.sessionId),
       )
+      .map((c) => (filter.withSession ? { ...c, session: this.coders.get(c.sessionId)?.session ?? {} } : c))
       .sort((a, b) => a.created.getTime() - b.created.getTime() || a.unitId - b.unitId);
   }
 
@@ -242,10 +243,10 @@ export class PreviewStore implements Store {
   /** `<loop>/<set>/<sessionId>/<unitId>` -> a lease. */
   private leases = new Map<string, Lease>();
 
-  async listLeases(filter: { loop?: string; sessionId?: number }): Promise<Lease[]> {
+  async listLeases(filter: { sets?: string[]; sessionId?: number }): Promise<Lease[]> {
     return [...this.leases.values()].filter(
       (l) =>
-        (filter.loop === undefined || l.loop === filter.loop) &&
+        (filter.sets === undefined || filter.sets.includes(l.set)) &&
         (filter.sessionId === undefined || l.sessionId === filter.sessionId),
     );
   }

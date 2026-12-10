@@ -1,12 +1,12 @@
 import { CODER_SET, CONDITION_SET } from "../sets.js";
-import { inviteOf, sessionItem } from "./session.js";
 import { forEachItem, loopKey } from "./walk.js";
 
-// Who gets which units (docs/architecture.md §6):
-// a session's units are those whose cells hold its values, in every set
-// column a value is linked to (its share). The coder (expert coders,
-// `coder_set`) holds for every loop; the condition of the experiment that
-// selects units (`condition_set`) for the loops after it in the flow.
+// Who gets which units (docs/architecture.md §6): a session's units are
+// those whose cells hold its values, in every set column a value is linked
+// to (its share). The coder (`coder_set`) holds for every loop where expert
+// coders code their own units (the study's distribution, added by the
+// server); the condition of the experiment that selects units
+// (`condition_set`) for the loops after it in the flow.
 
 /** A value that selects units: `name` (`$session.coder`, or an experiment's condition) and its set column. */
 export interface ShareColumn {
@@ -27,18 +27,18 @@ export function selectsUnits(item: unknown): item is { type: "experiment"; name:
   );
 }
 
+/** The coder's own units (`coder_set`): a share column where expert coders code their own units. */
+export const CODER_SHARE: ShareColumn = { name: "coder", column: CODER_SET };
+
 /**
- * Per loop (by key, as `unitLoops`), the session values that select its
- * units: the coder (expert coders), and the experiment that selects
- * units if it comes before the loop (in the order of the flow).
+ * Per loop (by key, as `unitLoops`), the experiment that selects its units
+ * if it comes before the loop (in the order of the flow).
  */
 export function loopShareColumns(items: readonly unknown[]): Map<string, ShareColumn[]> {
-  const sessionShares: ShareColumn[] =
-    inviteOf(sessionItem(items))?.mode === "coders" ? [{ name: "coder", column: CODER_SET }] : [];
   const randomShares: ShareColumn[] = [];
   const out = new Map<string, ShareColumn[]>();
   forEachItem<{ type?: unknown; name?: unknown; id?: unknown }>(items, (it) => {
-    if (it.type === "unit_loop") out.set(loopKey(it), [...sessionShares, ...randomShares]);
+    if (it.type === "unit_loop") out.set(loopKey(it), [...randomShares]);
     else if (selectsUnits(it) && !randomShares.some((r) => r.name === it.name))
       randomShares.push({ name: it.name, column: CONDITION_SET, random: true });
     if (it.type !== "branch") return "skip";

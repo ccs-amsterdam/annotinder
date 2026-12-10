@@ -37,6 +37,7 @@ import type { DeploymentSpec } from "../runtime/types.js";
 import { runtimeSets } from "./sets.js";
 import { anyUnitChanges, deployDraftUnits, unitChanges } from "./units.js";
 import { recordCoderKind, studyCoderKind } from "./coderKind.js";
+import { draftDistribution, sameDistribution } from "./distribution.js";
 
 /** A study's deployment row, if it is deployed. */
 export async function deploymentRow(db: Db, studyId: number) {
@@ -68,13 +69,6 @@ async function designVersion(db: Db, studyId: number, id?: number) {
   return row;
 }
 
-/**
- * Deploys: a design version, with the draft units and sets (`units`, always on
- * the first deploy, which also fixes who codes: `recordCoderKind`) or the deployed ones. A new deployment version when the design version
- * or the units change (docs/architecture.md §8.4), recorded with what
- * changed. Freezes the design version. What it warns about is planned
- * before (shared/deployPlan.ts).
- */
 /** Who deploys, and how (recorded with each deployment version). */
 export interface Deployer {
   userId: number | null;
@@ -82,6 +76,15 @@ export interface Deployer {
   keyId: number | null;
 }
 
+/**
+ * Deploys: a design version, with the draft units and sets (`units`, always on
+ * the first deploy, which also fixes who codes: `recordCoderKind`) or the
+ * deployed ones, and the draft distribution (which units coders get). A
+ * new deployment version when the design version, the units or the
+ * distribution change (docs/architecture.md §8.4), recorded with what
+ * changed. Freezes the design version. What it warns about is planned
+ * before (shared/deployPlan.ts).
+ */
 export async function putDeployment(
   db: Db,
   studyId: number,
@@ -93,11 +96,13 @@ export async function putDeployment(
   if (!previous) await recordFirstDeploy(db, studyId, body.designVersionId);
   const units = !previous || body.units ? await unitChanges(db, studyId) : null;
   const newUnits = units !== null && (!previous || anyUnitChanges(units));
+  const distribution = await draftDistribution(db, studyId);
   const changes: DeploymentChanges = {
     design: previous?.designVersionId !== body.designVersionId,
     units: newUnits ? units : null,
+    distribution: !previous || !sameDistribution(previous.distribution, distribution),
   };
-  const changed = changes.design || changes.units !== null;
+  const changed = changes.design || changes.units !== null || changes.distribution;
   const version = !previous ? 1 : previous.version + (changed ? 1 : 0);
   // The units of this version: new versions of changed units, the draft's sets
   if (newUnits) await deployDraftUnits(db, studyId, version);
@@ -105,6 +110,7 @@ export async function putDeployment(
     designVersionId: body.designVersionId,
     active: body.active,
     version,
+    distribution,
     // Left out: kept (the first deploy: the default)
     newUnitsMessage:
       body.newUnitsMessage !== undefined
@@ -145,13 +151,14 @@ async function recordFirstDeploy(db: Db, studyId: number, designVersionId: numbe
   await recordCoderKind(db, studyId, designVersionItems(versionRow));
 }
 
-/** What deploying the drafts would change: the units, and the latest design version if it isn't deployed. */
+/** What deploying the drafts would change: the units, the latest design version if it isn't deployed, and the distribution. */
 export async function pendingChanges(db: Db, studyId: number): Promise<PendingChanges> {
   const deployed = await deploymentRow(db, studyId);
   const latest = await designVersion(db, studyId);
   return {
     units: await unitChanges(db, studyId),
     designVersionId: latest && latest.id !== deployed?.designVersionId ? latest.id : null,
+    distribution: !deployed || !sameDistribution(deployed.distribution, await draftDistribution(db, studyId)),
   };
 }
 
@@ -290,6 +297,7 @@ export async function getDeploymentSpec(db: Db, studyId: number): Promise<Deploy
     annotationEpoch: deployment.annotationEpoch,
     liveUnits: true,
     newUnitsMessage: deployment.newUnitsMessage,
+    distribution: deployment.distribution,
   });
 }
 
@@ -310,8 +318,9 @@ export async function getPreviewSpec(db: Db, studyId: number): Promise<Deploymen
     annotationEpoch: 0,
     liveUnits: false,
     newUnitsMessage: null,
+    distribution: await draftDistribution(db, studyId),
   });
-  const digest = sha256Hex(JSON.stringify([spec.design, spec.sets]));
+  const digest = sha256Hex(JSON.stringify([spec.design, spec.sets, spec.distribution]));
   return { ...spec, version: (parseInt(digest.slice(0, 7), 16) % 2 ** 30) + 1 };
 }
 
@@ -320,7 +329,10 @@ async function buildSpec(
   db: Db,
   studyId: number,
   versionRow: DesignVersionRow,
-  meta: Pick<DeploymentSpec, "version" | "active" | "annotationEpoch" | "liveUnits" | "newUnitsMessage">,
+  meta: Pick<
+    DeploymentSpec,
+    "version" | "active" | "annotationEpoch" | "liveUnits" | "newUnitsMessage" | "distribution"
+  >,
 ): Promise<DeploymentSpec> {
   const [study] = await db
     .select({ reopenMinutes: studies.reopenMinutes, redirectUrls: studies.redirectUrls, coderKind: studies.coderKind })

@@ -122,6 +122,7 @@ export const STUDY_CHANGES = [
   "unit_fields_changed",
   "sets_changed",
   "sets_deleted",
+  "distribution_changed",
   "coders_added",
   "coder_changed",
   "coders_deleted",

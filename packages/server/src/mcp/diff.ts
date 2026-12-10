@@ -1,4 +1,5 @@
 import { forEachItem, itemLists, loopKey } from "@annotinder/contracts";
+import { stableJson } from "../shared/stableJson.js";
 
 // What changed between two designs (the live one and the draft), for an
 // assistant: by item, without the item lists inside them (each child is
@@ -46,15 +47,6 @@ function keyOf(item: Record<string, unknown>, path: (string | number)[]): string
   return `${String(item.type ?? "item")} at ${path.join(".")}`;
 }
 
-/** Stable JSON: keys sorted, so the order of keys isn't a change. */
-function stable(value: unknown): string {
-  return JSON.stringify(value, (_, v: unknown) =>
-    v && typeof v === "object" && !Array.isArray(v)
-      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)))
-      : v,
-  );
-}
-
 function entries(items: unknown[]): Map<string, Entry> {
   const found = new Map<string, Entry>();
   const parents = new Map<string, string>([["", "top"]]);
@@ -66,7 +58,7 @@ function entries(items: unknown[]): Map<string, Entry> {
     parents.set(path.join("."), key);
     const own = { ...item };
     for (const { key: list } of itemLists(item)) delete own[list];
-    found.set(key, { parent, index: at, own: stable(own) });
+    found.set(key, { parent, index: at, own: stableJson(own) });
   });
   return found;
 }
@@ -80,9 +72,9 @@ export function diffDesigns(live: DiffableDesign, draft: DiffableDesign): Design
     changed: [],
     moved: [],
     reordered: [],
-    sessionChanged: stable(live.session ?? null) !== stable(draft.session ?? null),
-    publicChanged: stable(live.public ?? null) !== stable(draft.public ?? null),
-    unitFieldsChanged: stable(live.units ?? null) !== stable(draft.units ?? null),
+    sessionChanged: stableJson(live.session ?? null) !== stableJson(draft.session ?? null),
+    publicChanged: stableJson(live.public ?? null) !== stableJson(draft.public ?? null),
+    unitFieldsChanged: stableJson(live.units ?? null) !== stableJson(draft.units ?? null),
   };
   for (const [key, entry] of after) {
     const old = before.get(key);

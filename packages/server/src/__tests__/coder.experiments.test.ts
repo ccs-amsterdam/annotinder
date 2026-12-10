@@ -126,12 +126,10 @@ describe("conditions from a URL parameter", () => {
     const designed = await deploy([study, experiment({ options: [{ value: "a" }, { value: "c" }] })]);
     expect(designed.status).toBe(400);
     expect(designed.body.error).toContain("The design has 1 problem");
-    // condition_set lacks b, one of the parameter's values
+    // condition_set lacks b, one of the parameter's values: its coders get no units
     await createSet("a", ["unit-1"], "condition_set");
     const deployed = await deploy([study, experiment({ selectsUnits: true })]);
-    expect(deployed).toMatchObject({
-      status: 400,
-      body: { error: expect.stringContaining("condition_set has no units for 'b'") },
-    });
+    expect(deployed.status).toBe(200);
+    expect(JSON.stringify(deployed.body.warnings)).toContain("conditions_without_units");
   });
 });

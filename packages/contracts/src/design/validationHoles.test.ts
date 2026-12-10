@@ -159,15 +159,15 @@ describe("design validation: what a stored design can't hold", () => {
     expect(inferFieldType(["+5"])).toBe("text");
   });
 
-  it("10. coders don't get the editor's labels, nor an experiment's condition labels it doesn't show", () => {
-    const experiment = (name: string, label: string) => ({
+  it("10. coders don't get the editor's labels, nor an experiment's weights", () => {
+    const experiment = (name: string) => ({
       type: "experiment",
       name,
-      variable: { type: "experiment", draw: "random", options: [{ value: "t", label, color: "red" }] },
+      variable: { type: "experiment", draw: "random", options: [{ value: "t", weight: 2 }] },
     });
     const items = [
-      experiment("arm", "Misinformation"),
-      experiment("frame", "Gain frame"),
+      experiment("arm"),
+      experiment("frame"),
       {
         type: "branch",
         label: "Screen-out",
@@ -191,19 +191,11 @@ describe("design validation: what a stored design can't hold", () => {
       },
     ] as TopLevelItem[];
     const sent = toCoderItems(items);
-    expect(JSON.stringify(sent)).not.toMatch(
-      /Screen-out|Inner|With the full text|Only the treated|Short|Misinformation/,
-    );
+    expect(JSON.stringify(sent)).not.toMatch(/Screen-out|Inner|With the full text|Only the treated|Short|weight/);
     expect(sent[0]).toEqual({
       type: "experiment",
       name: "arm",
-      variable: { type: "experiment", options: [{ value: "t", color: "red" }] },
-    });
-    // Shown with $var.frame.label: the labels are part of what coders see
-    expect(sent[1]).toEqual({
-      type: "experiment",
-      name: "frame",
-      variable: { type: "experiment", options: [{ value: "t", label: "Gain frame", color: "red" }] },
+      variable: { type: "experiment", options: [{ value: "t" }] },
     });
     // A loop's label is in the coder's navigation menu
     expect(sent[3]).toMatchObject({ type: "unit_loop", id: "loop_1", label: "Main" });

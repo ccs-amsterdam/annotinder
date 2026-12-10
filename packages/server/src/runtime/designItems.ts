@@ -12,9 +12,9 @@ import {
   type TopLevelItem,
   type UnitLoopItem,
   type VariableValue,
+  type Distribution,
   own,
 } from "@annotinder/contracts";
-import { runtimeInvite } from "./sessionValues.js";
 
 // Lookups on the design items.
 
@@ -23,30 +23,24 @@ export interface LoopInfo {
   key: string;
   loop: UnitLoopItem;
   variables: Map<string, AnyVariableType>;
-  /** How the loop hands out units: its settings, for a crowd maybe a shared queue (contracts `effectiveLoopUnits`). */
+  /** Which of the coder's units the loop shows, and where the test units go (contracts `effectiveLoopUnits`). */
   units: ResolvedLoopUnits;
+  /** The study divides units among coders (`Distribution` mode `divided`): drawn from queues, counting every coder. */
+  divided: boolean;
+  /** The agreement question asked in this loop (`Divide.until.questions`), if any: what finished codings keep. */
+  agreement: string[];
 }
 
-export function collectLoops(items: TopLevelItem[]): LoopInfo[] {
-  const crowd = runtimeInvite(sessionItem(items)).mode === "crowd";
-  return unitLoops(items).map(({ key, loop }, position, loops) => {
+export function collectLoops(items: TopLevelItem[], distribution: Distribution): LoopInfo[] {
+  const divide = distribution.mode === "divided" ? distribution.divide : null;
+  // Divided without a maximum per coder: how many units a coder gets isn't known
+  const openEnded = !!divide && divide.unitsPerCoder?.max === undefined;
+  return unitLoops(items).map(({ key, loop }) => {
     const variables = new Map<string, AnyVariableType>();
     collectQuestions(loop.children as DesignItem[], variables);
-    // "The previous loop" is the one before it in the design
-    const previousKey = loops[position - 1]?.key;
-    return { key, loop, variables, units: effectiveLoopUnits(loop, crowd, previousKey) };
+    const agreement = (divide?.until?.questions ?? []).filter((q) => variables.has(q));
+    return { key, loop, variables, units: effectiveLoopUnits(loop, openEnded), divided: !!divide, agreement };
   });
-}
-
-/** The question a loop with criteria compares for agreement: what distribution needs to know of finished codings. */
-export function loopAgreementVariables(info: LoopInfo): string[] {
-  const on = info.units.criteria?.until?.on;
-  return on ? [on] : [];
-}
-
-/** Whether handing out a loop's units counts every coder's codings: a shared queue. */
-function needsAllCodings(info: LoopInfo): boolean {
-  return !!info.units.criteria;
 }
 
 /**
@@ -59,19 +53,12 @@ export function finishedLoops(variables: Record<string, VariableValue>, loops: I
 
 /**
  * What finished codings derived from annotations depend on: per loop, its
- * questions, whether it is a shared queue, and its agreement question.
- * If this doesn't change between design versions, codings can be kept.
+ * questions, whether units are divided, and its agreement question. If
+ * this doesn't change between deployments, codings can be kept.
  */
 export function codingsSignature(loops: Iterable<LoopInfo>): string {
   return JSON.stringify(
-    [...loops]
-      .map((info) => [
-        info.key,
-        [...info.variables.keys()].sort(),
-        needsAllCodings(info),
-        loopAgreementVariables(info).sort(),
-      ])
-      .sort(),
+    [...loops].map((info) => [info.key, [...info.variables.keys()].sort(), info.divided, info.agreement]).sort(),
   );
 }
 

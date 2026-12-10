@@ -2,12 +2,14 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import {
   DesignWriteSchema,
+  DistributionSchema,
   ROLE_COLUMNS,
   UnitDataSchema,
   designItems,
   validateDesignItems,
   type CoderKind,
   type DesignVersion,
+  type DistributionResponse,
   type SessionSpec,
   type PublicInfo,
   type SetGroupResponse,
@@ -19,7 +21,7 @@ import { ApiError, failure, result, studyId, unitIds, versionsOf, type Researche
 
 // The MCP tools that change studies (docs/api/mcp.md), for keys with
 // studies:write: creating a study, saving the design's draft, adding units
-// and sets. Like the read tools, they call the researcher API as the key's
+// and sets, and which units coders get. Like the read tools, they call the researcher API as the key's
 // researcher (roles, limits and validation as for any script) and answer
 // with counts and ids, never the units' data. Nothing is deployed: coders
 // get what the researcher deploys in the web client.
@@ -261,6 +263,29 @@ function setSetsTool(server: McpServer, api: ResearcherApi): void {
           },
         });
         return result({ column, sets: stored.sets.map((s) => ({ name: s.name, units: s.unitIds.length })) });
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+  setDistributionTool(server, api);
+}
+
+/** Which units coders get (contracts `DistributionSchema`): the draft, applied by the next deploy. */
+function setDistributionTool(server: McpServer, api: ResearcherApi): void {
+  server.registerTool(
+    "set_distribution",
+    {
+      title: "Set which units coders get",
+      description:
+        "Sets which units coders get (the Coders page), in the draft: the next deploy applies it. mode all: every coder codes every unit; own: expert coders code the units of their coder set (coder_set); divided: units are divided among coders while they code, with divide's numbers (codersPerUnit min/max, until {agree, questions}: coders agree on a question of the first loop through the units, unitsPerCoder min/max, priority cover|saturate, leaseSeconds). An experiment that selects units narrows each coder's units to their condition in every mode. Returns the draft and what is deployed.",
+      inputSchema: { studyId, distribution: DistributionSchema },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ studyId: study, distribution }) => {
+      try {
+        await api(`/study/${study}/distribution`, { method: "PUT", body: distribution });
+        return result(await api<DistributionResponse>(`/study/${study}/distribution`));
       } catch (err) {
         return failure(err);
       }
