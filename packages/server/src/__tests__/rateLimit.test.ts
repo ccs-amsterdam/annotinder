@@ -3,7 +3,7 @@ import { CoderErrorCodeSchema } from "@annotinder/contracts";
 import type { Db } from "../db/index.js";
 import { createApp } from "../app.js";
 import { TooManyRequests } from "../shared/http.js";
-import { DEFAULT_RATE_LIMITS, RateLimiter } from "../shared/rateLimit.js";
+import { DEFAULT_RATE_LIMITS, RateLimiter, addressBlock } from "../shared/rateLimit.js";
 import { emptyDb, query } from "./testDb.js";
 
 let db: Db;
@@ -119,5 +119,16 @@ describe("rate limits on requests", () => {
     expect((await settings()).status).toBe(401);
     expect((await settings()).status).toBe(429);
     expect(await counts()).toEqual([]);
+  });
+});
+
+describe("addressBlock", () => {
+  it("counts an IPv6 address by its /64 block, and IPv4 as is", () => {
+    expect(addressBlock("2001:db8:1:2:aaaa:bbbb:cccc:dddd")).toBe("2001:db8:1:2::/64");
+    expect(addressBlock("2001:db8:1:2::1")).toBe("2001:db8:1:2::/64");
+    expect(addressBlock("2001:db8::1")).toBe("2001:db8:0:0::/64");
+    expect(addressBlock("::1")).toBe("0:0:0:0::/64");
+    expect(addressBlock("::ffff:192.0.2.1")).toBe("192.0.2.1");
+    expect(addressBlock("192.0.2.1")).toBe("192.0.2.1");
   });
 });

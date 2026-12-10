@@ -108,22 +108,28 @@ export class RateLimiter {
 
   /** As `count`, for the address the request came from. */
   countAddress(kind: RateLimitKind, c: Context): Promise<void> {
-    return this.count(kind, clientAddress(c, this.trustProxy));
+    return this.count(kind, addressBlock(clientAddress(c, this.trustProxy)));
   }
 
   /** As `countAddress`, in this process's memory (cheap, for every request). */
   countAddressInMemory(kind: RateLimitKind, c: Context): void {
     const limit = this.limits[kind];
     if (limit === Infinity) return;
-    const key = `${kind}:${clientAddress(c, this.trustProxy)}`;
+    const key = `${kind}:${addressBlock(clientAddress(c, this.trustProxy))}`;
     const { start, secondsLeft } = windowAt(kind, Date.now());
     const entry = this.memory.get(key);
     if (!entry || entry[0] !== start.getTime()) {
-      if (this.memory.size > 50_000) this.memory.clear();
+      if (this.memory.size > 50_000) this.dropEndedWindows();
       this.memory.set(key, [start.getTime(), 1]);
       return;
     }
     if (++entry[1] > limit) throw new TooManyRequests(secondsLeft);
+  }
+
+  /** Forgets in-memory counts of windows that ended (the longest window ago), keeping the current ones. */
+  private dropEndedWindows(): void {
+    const ended = Date.now() - KEEP_MINUTES * 60_000;
+    for (const [key, [start]] of this.memory) if (start < ended) this.memory.delete(key);
   }
 
   /** Deletes the counts of windows that ended, once a minute. */
@@ -135,6 +141,27 @@ export class RateLimiter {
       .where(lt(rateLimits.minute, sql`now() - make_interval(mins => ${KEEP_MINUTES})`))
       .catch(() => undefined);
   }
+}
+
+/**
+ * Who an address counts as: an IPv6 address by its /64 block, as one
+ * connection usually has a whole block to pick addresses from; IPv4 as is.
+ */
+export function addressBlock(address: string): string {
+  if (!address.includes(":")) return address;
+  // An IPv4 address in IPv6 form (`::ffff:192.0.2.1`)
+  const ipv4 = /(\d+\.\d+\.\d+\.\d+)$/.exec(address);
+  if (ipv4) return ipv4[1]!;
+  const [head = "", tail = ""] = address.split("::");
+  const heads = head ? head.split(":") : [];
+  const tails = tail ? tail.split(":") : [];
+  const groups = address.includes("::")
+    ? [...heads, ...Array(8 - heads.length - tails.length).fill("0"), ...tails]
+    : heads;
+  return `${groups
+    .slice(0, 4)
+    .map((g) => g.replace(/^0+(?=.)/, ""))
+    .join(":")}::/64`;
 }
 
 /** A middleware that limits a kind of request per IP address; `memory`: counted in this process. */

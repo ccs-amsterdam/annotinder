@@ -284,6 +284,12 @@ describe("study routes", () => {
     const res = await app.request(`/api/study/${study.id}`);
     expect(res.status).toBe(401);
   });
+
+  it("ignores development headers sent by another website", async () => {
+    const study = await createStudy();
+    const headers = { ...adminHeaders, "sec-fetch-site": "cross-site" };
+    expect((await app.request(`/api/study/${study.id}`, { headers })).status).toBe(401);
+  });
 });
 
 describe("codebook routes", () => {

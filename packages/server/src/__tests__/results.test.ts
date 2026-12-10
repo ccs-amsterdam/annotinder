@@ -80,11 +80,7 @@ describe("results", () => {
     expect(sentiment).toMatchObject({ question: "sentiment", metric: "nominal", units: 5 });
     expect(sentiment.alpha).toBeCloseTo(0.611, 3);
     const names = await coderNames(study);
-    expect(sentiment.coders.map((c) => names[c.coder!]).sort()).toEqual([
-      "Example coder 1",
-      "Example coder 2",
-      "Example coder 3",
-    ]);
+    expect(sentiment.coders.map((c) => names[c.coder!]).sort()).toEqual(["anna", "bob", "carla"]);
     // Survey questions (outside loops) have none
     expect((await agreement(await example("simple-survey"))).questions).toEqual([]);
   });
@@ -112,11 +108,7 @@ describe("results", () => {
     const unit = await get(`/study/${study}/results/units/${units[0].unitId}`, ResultsUnitSchema);
     expect(unit.externalId).toBe(units[0].externalId);
     const names = await coderNames(study);
-    expect(unit.answers.map((a) => names[a.coder!]).sort()).toEqual([
-      "Example coder 1",
-      "Example coder 2",
-      "Example coder 3",
-    ]);
+    expect(unit.answers.map((a) => names[a.coder!]).sort()).toEqual(["anna", "bob", "carla"]);
     expect(unit.versions).toHaveLength(1);
     expect(unit.versions[0].data).toHaveProperty("headline");
     const other = await example("actor-spans");
@@ -214,7 +206,7 @@ describe("results", () => {
     const study = await example("swipe-sentiment");
     const { coders } = await get(`/study/${study}/coders/units`, CoderUnitsSchema);
     const names = await coderNames(study);
-    expect(coders.map((c) => names[c.coder]).sort()).toEqual(["Example coder 1", "Example coder 2", "Example coder 3"]);
+    expect(coders.map((c) => names[c.coder]).sort()).toEqual(["anna", "bob", "carla"]);
     expect(coders.every((c) => c.coded.length === 10 && c.served.length === 0)).toBe(true);
   });
 

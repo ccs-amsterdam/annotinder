@@ -419,6 +419,14 @@ describe("researcher login", () => {
         await browser().request(`/api/auth/login?link=1&returnTo=${encodeURIComponent("/\t/evil.example")}`)
       ).headers.get("location"),
     ).toBe("/?loginError=link_failed");
+    // Paths that become another origin once `..`, `%2e` and `\\` are resolved
+    for (const returnTo of ["/a/..//evil.example", "/%2e%2e//evil.example", "/./\\evil.example", "/\\evil.example"])
+      expect(
+        (await browser().request(`/api/auth/login?link=1&returnTo=${encodeURIComponent(returnTo)}`)).headers.get(
+          "location",
+        ),
+      ).toBe("/?loginError=link_failed");
+    expect(await browser().logIn(verified, "/studies/../account?tab=keys")).toBe("/account?tab=keys");
   });
 
   it("gives the cookie as long as a session can last, once: the server ends the session sooner", async () => {

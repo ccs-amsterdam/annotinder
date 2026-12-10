@@ -392,8 +392,12 @@ async function authorize(server: Server, c: Context<Env>) {
   if (!q.redirect_uri || !redirectMatches(client.redirectUris, q.redirect_uri))
     return c.text("This redirect_uri is not registered for the client.", 400);
   const base = baseUrl(server, c);
+  // Errors go back to AnnoTinder's own packages only: anyone can register a client, and redirecting to its
+  // address before anyone consented would make this server a redirector to any site (RFC 9700 §4.11.2)
   const back = (error: string, description: string) =>
-    c.redirect(withParams(q.redirect_uri!, { error, error_description: description, state: q.state, iss: base }));
+    knownClient(client.clientId)
+      ? c.redirect(withParams(q.redirect_uri!, { error, error_description: description, state: q.state, iss: base }))
+      : c.text(`${error}: ${description}`, 400);
   if (q.response_type !== "code") return back("unsupported_response_type", "Only response_type=code");
   if (!q.code_challenge || q.code_challenge_method !== "S256" || !/^[A-Za-z0-9_-]{43}$/.test(q.code_challenge))
     return back("invalid_request", "PKCE is required: code_challenge with code_challenge_method=S256");

@@ -56,13 +56,12 @@ test("a study from an example: the dialog, the overview note, and its results in
   ]) {
     expect(Object.keys(files)).toContain(name);
   }
-  // 3 example coders, 10 units each
+  // Anna, Bob and Carla, 10 units each
   expect(csvRows(files["annotations.csv"])).toHaveLength(1 + 30);
   expect(csvRows(files["sessions.csv"])).toHaveLength(1 + 3);
-  // The study's coders: anna, bob and carla (who haven't started), and the three example coders, by id, with
-  // their names as chosen
+  // The study's coders, by id, with their names as chosen
   const coders = csvRows(files["coders.csv"]);
-  expect(coders).toHaveLength(1 + 6);
+  expect(coders).toHaveLength(1 + 3);
   expect(coders[0]).toBe("coder,kind,pseudonym,name,created");
   expect(coders.some((row) => row.includes(",anna,"))).toBe(true);
 
@@ -87,7 +86,7 @@ test("results so far: answers per question, and agreement with each coder's", as
   const { study } = await fromExample(request, "swipe-sentiment");
   await page.goto(`/research/studies/${study.id}/results`);
   await page.getByRole("tab", { name: "Questions" }).click();
-  // The design's labels, and the counts of the 3 example coders' 30 answers
+  // The design's labels, and the counts of the 3 coders' 30 answers
   await expect(page.getByText("30 answered")).toBeVisible();
   await expect(page.getByText("Good news", { exact: true })).toBeVisible();
   if (process.env.E2E_SHOTS)
@@ -96,11 +95,11 @@ test("results so far: answers per question, and agreement with each coder's", as
   await page.getByRole("tab", { name: "Agreement" }).click();
   await expect(page.getByRole("cell", { name: "0.61" })).toBeVisible();
   await page.getByRole("button", { name: /sentiment/ }).click();
-  await expect(page.getByRole("cell", { name: "Example coder 2", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "bob", exact: true })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Mean kappa" })).toBeVisible();
   // Kappa per pair: a matrix of the three coders
   await page.getByRole("button", { name: "Kappa per pair" }).click();
-  await expect(page.getByRole("rowheader", { name: "Example coder 1" })).toBeVisible();
+  await expect(page.getByRole("rowheader", { name: "anna" })).toBeVisible();
   await expect(page.getByRole("rowheader")).toHaveCount(3);
   if (process.env.E2E_SHOTS)
     await page.screenshot({ path: `${process.env.E2E_SHOTS}/results-agreement.png`, fullPage: true });
@@ -109,13 +108,13 @@ test("results so far: answers per question, and agreement with each coder's", as
   await page.getByRole("tab", { name: "Units" }).click();
   await page.locator("tbody button").first().click();
   await expect(page.getByRole("button", { name: "Back to the units" })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "Example coder 3", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "carla", exact: true })).toBeVisible();
   if (process.env.E2E_SHOTS)
     await page.screenshot({ path: `${process.env.E2E_SHOTS}/results-unit.png`, fullPage: true });
 
   await page.getByRole("tab", { name: "Coders" }).click();
   await expect(page.getByRole("columnheader", { name: "Seconds per unit" })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "Example coder 1", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "anna", exact: true })).toBeVisible();
   if (process.env.E2E_SHOTS)
     await page.screenshot({ path: `${process.env.E2E_SHOTS}/results-coders.png`, fullPage: true });
 });

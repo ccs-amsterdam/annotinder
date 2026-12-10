@@ -181,3 +181,11 @@ describe("the continue link and devices", () => {
     expect((await failure(api().removeDevice(4))).code).toBe("device_current");
   });
 });
+
+describe("the session's end", () => {
+  it("gives until when the coder can go back as a date", async () => {
+    server(() => Response.json({ reopen: { until: "2026-12-11T02:04:00.000Z" } }));
+    const ended = await api().endSession();
+    expect(ended.reopen?.until).toEqual(new Date("2026-12-11T02:04:00.000Z"));
+  });
+});

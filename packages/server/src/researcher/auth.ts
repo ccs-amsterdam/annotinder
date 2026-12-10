@@ -169,7 +169,9 @@ async function authenticate(c: Context, server: Server): Promise<Researcher | nu
     }
   }
   const devRole = c.req.header("x-dev-role") as Role | undefined;
-  if (server.devMode && devRole && devRole in ROLE_RANK) {
+  // Never from another website: with CORS open, any page the developer visits could send these headers
+  const crossSite = c.req.header("sec-fetch-site") === "cross-site";
+  if (server.devMode && devRole && devRole in ROLE_RANK && !crossSite) {
     const accountRole = (c.req.header("x-dev-account-role") as AccountRole | undefined) ?? "admin";
     const user = await ensureUser(server.db, c.req.header("x-dev-email") ?? "dev@localhost");
     return {

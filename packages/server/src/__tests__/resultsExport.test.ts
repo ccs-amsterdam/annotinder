@@ -97,16 +97,15 @@ describe("results export", () => {
     for (const row of lines("answers.jsonl")) AnnotationRowSchema.parse(row);
     for (const row of lines("units.jsonl")) UnitVersionSchema.parse(row);
     for (const row of lines("sessions.jsonl")) CoderProgressSchema.parse(row);
-    // The study's coders by id with their pseudonyms, also the ones who haven't started (anna, bob and carla),
-    // and their details: the download asks which to include
+    // The study's coders by id with their pseudonyms, and their details: the download asks which to include
     const coders = lines("coders.jsonl") as { name: string }[];
     expect([...coders].sort((a, b) => a.name.localeCompare(b.name))).toEqual(
-      ["anna", "bob", "carla", "Example coder 1", "Example coder 2", "Example coder 3"].map((name) => ({
+      ["anna", "bob", "carla"].map((name) => ({
         coder: expect.stringMatching(/^[2-9a-z]{8}$/),
         kind: "expert",
         pseudonym: expect.any(String),
         name,
-        email: name.startsWith("Example") ? null : `${name}@example.org`,
+        email: `${name}@example.org`,
         emailVerifiedAt: null,
         participantId: null,
         created: expect.any(String),

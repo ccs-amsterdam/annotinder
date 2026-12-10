@@ -58,11 +58,17 @@ const LOGIN_TTL_S = 10 * 60;
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/;
 
-/** Only paths on this origin: no open redirects. */
+/** Only paths on this origin: no open redirects. Checked after the URL parser resolves `..` and `%2e`. */
 function safeReturnTo(value: string | undefined): string {
-  if (!value || CONTROL_CHARACTER.test(value)) return "/";
-  return value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : "/";
+  if (!value?.startsWith("/") || CONTROL_CHARACTER.test(value)) return "/";
+  const base = "http://origin.invalid";
+  const url = new URL(value, base);
+  const path = url.pathname + url.search + url.hash;
+  return url.origin === base && onePathStart(path) ? path : "/";
 }
+
+/** Whether a path starts with one slash: `//host` and `/\host` are other origins to a browser. */
+const onePathStart = (path: string) => path.startsWith("/") && !/^\/[/\\]/.test(path);
 
 function parseLoginState(raw: string | false | undefined): LoginState | null {
   if (!raw) return null;
@@ -141,7 +147,7 @@ export function login(server: Server): Hono<Env> {
 
   /** Back to a page of the client, with what went wrong for it to show. Only ever a path on this origin. */
   const backTo = (c: Context, path: string, error?: LoginError) => {
-    const url = new URL(path, publicUrl);
+    const url = new URL(safeReturnTo(path), publicUrl);
     if (error) url.searchParams.set("loginError", error);
     return c.redirect(url.pathname + url.search + url.hash);
   };

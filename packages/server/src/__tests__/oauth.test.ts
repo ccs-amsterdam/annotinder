@@ -100,8 +100,8 @@ describe("coders' personal data", () => {
     const clientId = await register(app);
     const { challenge } = pkce();
     const errorOf = async (extra: Record<string, string>) => {
-      const url = new URL((await authorize(app, clientId, challenge, extra)).location);
-      return [url.searchParams.get("error"), url.searchParams.get("error_description")];
+      const { res } = await authorize(app, clientId, challenge, extra);
+      return (await res.text()).split(": ");
     };
     expect(await errorOf({ ...API, scope: "studies:read coders:details" })).toEqual([
       "invalid_scope",
@@ -158,17 +158,17 @@ describe("authorizing", () => {
     expect(wrong.location).toBe("");
   });
 
-  it("requires PKCE (S256) and known scopes, sent back to the client as errors", async () => {
+  it("requires PKCE (S256) and known scopes; a registered client's errors stay on this server (no redirect)", async () => {
     const clientId = await register(app);
-    const plain = new URL((await authorize(app, clientId, "x", { code_challenge_method: "plain" })).location);
-    expect(plain.origin + plain.pathname).toBe(REDIRECT);
-    expect(plain.searchParams.get("error")).toBe("invalid_request");
-    expect(plain.searchParams.get("state")).toBe("xyz");
+    const plain = await authorize(app, clientId, "x", { code_challenge_method: "plain" });
+    expect(plain.res.status).toBe(400);
+    expect(plain.location).toBe("");
+    expect(await plain.res.text()).toMatch(/^invalid_request: PKCE/);
     // Coders' personal data is never for an AI assistant (an MCP key)
     const { challenge } = pkce();
     for (const scope of ["coders:details", "studies:read nonsense", ""]) {
-      const res = new URL((await authorize(app, clientId, challenge, { scope })).location);
-      expect(res.searchParams.get("error")).toBe("invalid_scope");
+      const res = await authorize(app, clientId, challenge, { scope });
+      expect(await res.res.text()).toMatch(/^invalid_scope/);
     }
   });
 

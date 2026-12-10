@@ -48,13 +48,13 @@ const ExampleFileSchema = RecipeSchema.extend({
   title: z.string(),
   description: z.string(),
   tryThis: z.array(z.string()),
-  /** Example answers: coders (named "Example coder n" in the study) and what they answered, outside loops and per unit. */
+  /** Example answers: who answered (an expert coder of the example, or a new crowd coder) and what, outside loops and per unit. */
   answers: z
     .array(
       z.object({
         variables: z.record(z.string(), ShortAnswerSchema).default({}),
         units: z.record(z.string(), z.record(z.string(), ShortAnswerSchema)).default({}),
-        /** The coder's `$session` values, e.g. `{ coder: "anna" }` (an expert coder by name): they start from the link that carries them. */
+        /** The coder's `$session` values; `coder` is an expert coder's email. */
         session: z.record(z.string(), z.string()).default({}),
       }),
     )
@@ -163,25 +163,23 @@ export async function createStudyFromExample(db: Db, id: string, options: FromEx
     for (const [i, coder] of example.answers.entries()) {
       const at = (unit: number) => exampleTime(started, i, example.answers.length, unit);
       const unitCount = Object.keys(coder.units).length;
-      // An expert coder's session values have their coder's id
-      const named = coder.session.coder;
-      const session: Record<string, string> = {
-        ...coder.session,
-        ...(named ? { coder: coderIds.get(named.toLowerCase())! } : {}),
-      };
       const linkId = firstLink;
       if (linkId === null) throw new Error(`examples/${id}.json: example coders need a deployed study (deploy)`);
-      // A coder of the study's kind (not one of its expert coders with units: those are for real coders)
-      const kind = example.coderKind ?? "crowd";
-      const name = kind === "expert" ? `Example coder ${i + 1}` : null;
-      const [{ coder: exampleCoder }] = (await insertCoders(tx, study.id, [{ kind, name }])) as [StudyCoder];
+      // An expert coder named in the session values answers as that coder; anyone else is a new crowd coder
+      const named = coder.session.coder;
+      if (!named && example.coderKind === "expert")
+        throw new Error(`examples/${id}.json: an expert study's example answers name their coder`);
+      const exampleCoder = named
+        ? coderIds.get(named.toLowerCase())
+        : ((await insertCoders(tx, study.id, [{ kind: "crowd", name: null }])) as [StudyCoder])[0].coder;
+      if (!exampleCoder) throw new Error(`examples/${id}.json: no coder ${named}`);
       const [made] = await tx
         .insert(coderSessions)
         .values({
           studyId: study.id,
           coder: exampleCoder,
           linkId,
-          session: { ...session, coder: exampleCoder },
+          session: { ...coder.session, coder: exampleCoder },
           created: at(0),
           ended: { outcome: "complete", at: at(unitCount) },
         })

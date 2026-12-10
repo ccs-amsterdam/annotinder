@@ -13,6 +13,7 @@ import {
   type SessionDevice,
   type SessionDevices,
   type VariableValue,
+  ReopenSchema,
 } from "@annotinder/contracts";
 
 /**
@@ -195,7 +196,7 @@ export class HttpCoderApi implements CoderApi, ContinueApi {
   async getSession(): Promise<SessionResponse> {
     const session = await this.request<SessionResponse>(coderEndpoints.getSession.path);
     this.version = session.version;
-    return session;
+    return session.reopen === undefined ? session : { ...session, reopen: ReopenSchema.parse(session.reopen) };
   }
 
   async getNextUnits(loop: string, count = 1): Promise<CoderUnitResponse[]> {
@@ -238,7 +239,10 @@ export class HttpCoderApi implements CoderApi, ContinueApi {
   }
 
   async endSession(item?: string, unit?: EndUnit): Promise<EndSessionResponse> {
-    return this.request(coderEndpoints.endSession.path, { method: "POST", body: JSON.stringify({ item, unit }) });
+    const body = JSON.stringify({ item, unit });
+    const ended = await this.request<EndSessionResponse>(coderEndpoints.endSession.path, { method: "POST", body });
+    // `until` comes as text: a date to show
+    return ended && { reopen: ReopenSchema.parse(ended.reopen) };
   }
 
   async reopenSession(): Promise<void> {
