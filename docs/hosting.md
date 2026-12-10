@@ -325,7 +325,11 @@ Read the release's entry in `CHANGELOG.md` first: a new minor version
 (it prints the new commit). The server is away for some seconds while its
 container is replaced: update at a quiet hour.
 
-- **From 0.9.0 to 0.10.0**: do the steps under "Before updating a 0.9.0
+- **From 0.10.0 to 0.11.0**: expert coders sign in and personal links stop
+  working; `plans/pilot-upgrade-0.11.md` has what changes for running
+  studies and how to try the update on a copy first.
+- **From 0.9.0**: update straight to 0.11.0 or later; 0.10.0 doesn't start
+  on a 0.9.0 database. Do the steps under "Before updating a 0.9.0
   server" in `CHANGELOG.md` first: a dump you keep (going back needs it),
   and changes to the client at the login provider. The update converts
   every study's coders and designs (migration `0002_release_0_10`).

@@ -1,5 +1,8 @@
 -- From 0.10 to 0.11 (CHANGELOG.md). Data steps (src/db/dataSteps.ts) and design
 -- upgrades (src/db/upgrade.ts) run after it, in TypeScript.
+-- A server that came from 0.9.0 has coder_kind NOT NULL DEFAULT 'crowd' (its 0000_init said so)
+ALTER TABLE "studies" ALTER COLUMN "coder_kind" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "studies" ALTER COLUMN "coder_kind" DROP DEFAULT;--> statement-breakpoint
 CREATE TABLE "data_steps" (
 	"name" text PRIMARY KEY NOT NULL,
 	"applied" timestamp with time zone DEFAULT now() NOT NULL

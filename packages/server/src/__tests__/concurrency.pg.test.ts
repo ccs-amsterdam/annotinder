@@ -142,9 +142,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("at the same time", () => {
     expect(drawn.filter((v) => v === "b")).toHaveLength(10);
   });
 
-  it("20 coders on a shared queue of 30 units for 2 coders each: no unit goes to a third", async () => {
-    // The demo study's 3 units, and 27 more
-    const more = Array.from({ length: 27 }, (_, i) => ({
+  it("20 coders on a shared queue of 33 units for 2 coders each: no unit goes to a third", async () => {
+    // The demo study's 3 units, and 30 more: 66 slots for 60 requests, so no coder
+    // is left with only units they hold (then a unit may take one coder more, by design)
+    const more = Array.from({ length: 30 }, (_, i) => ({
       externalId: `more-${i + 1}`,
       data: { headline: `Headline ${i + 1}`, text: `Text ${i + 1}` },
     }));
@@ -166,7 +167,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("at the same time", () => {
     const perUnit = new Map<number, number>();
     for (const id of taken.flat()) perUnit.set(id, (perUnit.get(id) ?? 0) + 1);
     expect(taken.flat()).toHaveLength(60);
-    expect([...perUnit.values()].every((n) => n === 2)).toBe(true);
+    expect([...perUnit.values()].every((n) => n <= 2)).toBe(true);
     for (const mine of taken) expect(new Set(mine).size).toBe(mine.length);
   });
 

@@ -1,8 +1,12 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
+import { drizzle } from "drizzle-orm/pglite";
+import { migrate as runMigrations } from "drizzle-orm/pglite/migrator";
 import { describe, expect, it } from "vitest";
-import { migrationsFolder, openPglite } from "../db/index.js";
+import { migrationsFolder, onPglite, openPglite } from "../db/index.js";
+import { upgradeDatabase } from "../db/upgrade.js";
 import { query } from "./testDb.js";
 
 /** Runs a migration's statements (`migrations/<tag>.sql`). */
@@ -21,7 +25,52 @@ async function at090(): Promise<PGlite> {
 /** The migration from 0.9.0 to 0.10.0. */
 const TO_0_10 = "0002_release_0_10";
 
+/**
+ * The migrations folder of 0.9.0: its two migrations at the times its journal gave them,
+ * `0000_init` with `studies.coder_kind NOT NULL DEFAULT 'crowd'` (as 0.9.0 had it).
+ */
+function folder090(): string {
+  const dir = mkdtempSync(join(tmpdir(), "migrations-0.9-"));
+  mkdirSync(join(dir, "meta"));
+  const journal = JSON.parse(readFileSync(join(migrationsFolder, "meta", "_journal.json"), "utf8")) as {
+    entries: { tag: string }[];
+  };
+  writeFileSync(
+    join(dir, "meta", "_journal.json"),
+    JSON.stringify({
+      ...journal,
+      entries: journal.entries.slice(0, 2).map((e, i) => ({ ...e, when: [1795600687602, 1795600689350][i] })),
+    }),
+  );
+  const init = readFileSync(join(migrationsFolder, "0000_init.sql"), "utf8");
+  writeFileSync(
+    join(dir, "0000_init.sql"),
+    init.replace(`"coder_kind" text,`, `"coder_kind" text DEFAULT 'crowd' NOT NULL,`),
+  );
+  writeFileSync(join(dir, "0001_seed.sql"), readFileSync(join(migrationsFolder, "0001_seed.sql")));
+  return dir;
+}
+
 describe("migrations", () => {
+  it("bring a 0.9.0 server's database up to date as the server runs them (by the journal's times)", async () => {
+    const client = await PGlite.create();
+    const db = drizzle({ client });
+    await runMigrations(db, { migrationsFolder: folder090() });
+    await client.exec(`INSERT INTO studies (name, public_id, coder_kind) VALUES ('experts', 'aaaaaaaaaaaa', 'expert')`);
+    await runMigrations(db, { migrationsFolder });
+    await upgradeDatabase(onPglite(client));
+    expect((await client.query("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations")).rows).toEqual([
+      { n: 4 },
+    ]);
+    expect((await client.query("SELECT coder_kind FROM studies")).rows).toEqual([{ coder_kind: "expert" }]);
+    // A new study hasn't chosen who codes
+    await client.exec(`INSERT INTO studies (name, public_id) VALUES ('new', 'bbbbbbbbbbbb')`);
+    expect((await client.query("SELECT coder_kind FROM studies WHERE name = 'new'")).rows).toEqual([
+      { coder_kind: null },
+    ]);
+    await client.close();
+  }, 60_000);
+
   it("apply to an empty database, once, with the seed rows", async () => {
     const db = await openPglite();
     const tables = await query<{ name: string }>(

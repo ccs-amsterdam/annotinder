@@ -6,6 +6,14 @@ under one version.
 
 ## Unreleased
 
+### For those who run a server
+
+- **A 0.9.0 server updates straight to this release.** 0.10.0 doesn't start
+  on a 0.9.0 database (it runs the first migration again); this release
+  applies the migrations of 0.10 and 0.11 to it.
+- What changes for running studies, and how to try the update on a copy
+  of the database first: `docs/plans/pilot-upgrade-0.11.md`.
+
 ### For researchers
 
 - **Recruiter page.** A crowd study can have a read-only page for whoever
