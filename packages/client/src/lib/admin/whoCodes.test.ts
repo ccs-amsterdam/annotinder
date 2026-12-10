@@ -13,7 +13,6 @@ const coder = (coder: string, kind: CoderResponse["kind"], email: string | null 
   name: kind === "expert" ? coder : null,
   email,
   created: new Date(0),
-  sets: [],
   assigned: null,
   assignedDraft: null,
   draftDiffers: false,

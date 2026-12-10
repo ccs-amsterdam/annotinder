@@ -6,7 +6,7 @@ export interface DeletionTarget {
   select: DeleteCoders;
   /** The coders, as researchers see them. */
   names: string[];
-  /** An expert coder is deleted: their coder sets stay, without a coder. */
+  /** An expert coder is deleted, who leaves the coder set too. */
   expert?: boolean;
   /** A crowd's coder is among them: the log keeps their participant ids, or only the hashes (a choice). */
   crowd?: boolean;

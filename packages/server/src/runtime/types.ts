@@ -2,7 +2,6 @@ import type { DeviceDetails } from "../shared/devices.js";
 import type { SessionRules } from "./sessionValues.js";
 import type {
   AnswerTiming,
-  CoderSignup,
   DesignVersion,
   DeletionRequest,
   Distribution,
@@ -27,10 +26,6 @@ export interface DeploymentSpec {
   distribution: Distribution;
   /** All sets coders get, keyed `group/set` (contracts `setKey`), plus `__all__` (every unit); `ordered`: in position order. */
   sets: { name: string; unitIds: number[]; ordered: boolean }[];
-  /** Expert coder id -> the sets of `coder_set` they have (by name), in the order they code them: live, also in a preview. */
-  coderSets: Record<string, string[]>;
-  /** Expert coders who sign themselves up, and sets handed out as coders come: live (the study's setting). */
-  coderSignup: CoderSignup;
   /**
    * Bumped whenever annotations change outside the runtime (e.g. a
    * researcher resets units), so it reloads what it derived from them.
@@ -118,7 +113,7 @@ export interface ResolveCoderRequest {
    * on a device without a session here, to find the coder's session in this
    * study or start it; and to follow the login (`followLogin`).
    */
-  login?: () => Promise<{ email: string; name?: string | null } | null>;
+  login?: () => Promise<{ email: string } | null>;
   /**
    * Whether the device's login is a researcher of the study (a role in it):
    * only on a crowd's link (docs/coder-identity.md §5), and asked only when
@@ -148,8 +143,6 @@ export interface ResolveCoderRequest {
 export interface ResolvedCoder {
   coder: Coder;
   deviceId: number | null;
-  /** The coder signed up or got a coder set just now: the runtime reloads its spec. */
-  admitted?: boolean;
 }
 
 /** The session a continue link is of (docs/coder-identity.md §4). */

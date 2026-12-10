@@ -11,7 +11,6 @@ import {
   listedCoders,
   maskedText,
   nameOfEmail,
-  nameOfLogin,
   uniqueName,
   unknownCoders,
 } from "./coder.js";
@@ -117,11 +116,6 @@ describe("shortened names and addresses", () => {
 
   it("make an expert coder's name from an address, with a number where two collide", () => {
     expect(nameOfEmail("kees@uni.nl")).toBe("k***@uni.nl");
-    expect(nameOfLogin("  Kim  Jansen ", "kim@uni.nl")).toBe("Kim Jansen");
-    expect(nameOfLogin("Kim;#Jansen\n", "kim@uni.nl")).toBe("Kim Jansen");
-    expect(nameOfLogin(null, "Kim@Uni.nl")).toBe("kim@uni.nl");
-    expect(nameOfLogin(" ", "kim@uni.nl")).toBe("kim@uni.nl");
-    expect(coderNameProblem(nameOfLogin("x".repeat(200), "kim@uni.nl"))).toBeNull();
     const taken = new Set(["k***@uni.nl"]);
     expect(uniqueName("k***@uni.nl", taken)).toBe("k***@uni.nl 2");
     expect(uniqueName("K***@uni.nl", taken)).toBe("K***@uni.nl 3");

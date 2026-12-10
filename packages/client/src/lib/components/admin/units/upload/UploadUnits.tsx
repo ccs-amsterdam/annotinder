@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { TEST_SET, type UnitField } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../../api/httpResearcherApi";
 import {
+  useCodersQuery,
   useCreateUnitsMutation,
   usePutSetGroupMutation,
   useSetGroupsQuery,
@@ -9,6 +10,7 @@ import {
 } from "../../../../admin/queries";
 import {
   unitsLosingRole,
+  unknownFileCoders,
   uploadFailureText,
   uploadUnits,
   type CsvUpload,
@@ -16,6 +18,9 @@ import {
 } from "../../../../admin/uploadUnits";
 import { Button } from "@/components/ui/button";
 import { HelpButton } from "../../../../help/HelpButton";
+import { codersOfKind } from "../../../../admin/codersTable";
+import { coderNames } from "../../../../admin/coderNames";
+import { AddUnknownCoders } from "./AddUnknownCoders";
 import { CsvUnitsForm } from "./CsvUnitsForm";
 import { JoinSets, LosingRoles, ReplaceExisting } from "./UploadChoices";
 
@@ -42,6 +47,7 @@ export function UploadUnits({
   const putGroup = usePutSetGroupMutation(client);
   const existingUnits = useUnitsQuery(client).data ?? [];
   const groups = useSetGroupsQuery(client).data ?? [];
+  const coders = useCodersQuery(client).data?.coders;
   // Per group (not in the file as a sets column): what to do with the new units
   const [addTo, setAddTo] = useState<Record<string, "" | JoinMode>>({});
   const [seed] = useState(() => Math.floor(Math.random() * 1_000_000));
@@ -62,6 +68,9 @@ export function UploadUnits({
   );
 
   const losing = result ? unitsLosingRole(result.setGroups, groups, existingUnits) : [];
+  // Coders the file's coder_set names that the study doesn't have (unknown until the coders are read)
+  const experts = coderNames(codersOfKind(coders ?? [], "expert"));
+  const unknown = result && coders ? unknownFileCoders(result.setGroups, experts.idOf) : [];
 
   async function upload() {
     if (!result) return;
@@ -78,6 +87,7 @@ export function UploadUnits({
         }),
         addedIds: added.map((u) => u.externalId),
         seed,
+        coderIdOf: experts.idOf,
       },
       {
         createUnits: (body) => createUnits.mutateAsync(body),
@@ -110,12 +120,14 @@ export function UploadUnits({
           <LosingRoles losing={losing} />
         </>
       )}
+      {unknown.length > 0 && <AddUnknownCoders client={client} unknown={unknown} existing={coders ?? []} />}
       {result && (
         <div className="flex items-center gap-3">
           <Button
             onClick={() => void upload()}
             disabled={
               result.errors.length > 0 ||
+              unknown.length > 0 ||
               progress !== null ||
               (replaced.length > 0 && !overwrite) ||
               (overwrite && coded.length > 0 && !overwriteCoded)

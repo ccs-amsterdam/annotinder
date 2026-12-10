@@ -56,7 +56,6 @@ import type {
   UnitsCreateBody,
   SetGroupResponse,
   SetGroupWrite,
-  CoderSet,
   LoginSession,
   StudyTopic,
 } from "@annotinder/contracts";
@@ -88,7 +87,6 @@ const keys = {
   unitFields: (studyId?: number) => ["admin", "study", studyId ?? "current", "units", "fields"] as const,
   unitPages: (studyId?: number) => ["admin", "study", studyId ?? "current", "units", "page"] as const,
   sets: (studyId?: number) => ["admin", "study", studyId ?? "current", "sets"] as const,
-  coderSets: (studyId?: number) => ["admin", "study", studyId ?? "current", "coder-sets"] as const,
   coders: (studyId?: number) => ["admin", "study", studyId ?? "current", "coders"] as const,
   sessions: (studyId?: number) => ["admin", "study", studyId ?? "current", "sessions"] as const,
   distribution: (studyId?: number) => ["admin", "study", studyId ?? "current", "coders", "distribution"] as const,
@@ -384,7 +382,6 @@ function useSetGroupMutation<T, V>(client: ResearcherApi, mutationFn: (vars: V) 
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: keys.sets(client.studyId) }),
-        queryClient.invalidateQueries({ queryKey: keys.coderSets(client.studyId) }),
         // The coders' units in the draft
         queryClient.invalidateQueries({ queryKey: keys.coders(client.studyId) }),
         // A new column with a role is also a unit field (declared on the latest design version)
@@ -405,30 +402,6 @@ export function usePutSetGroupMutation(
 
 export function useDeleteSetGroupMutation(client: ResearcherApi): UseMutationResult<void, Error, string> {
   return useSetGroupMutation(client, (group: string) => client.deleteSetGroup(group));
-}
-
-/** The sets of coder_set with their coders (live). */
-export function useCoderSetsQuery(client: ResearcherApi): UseQueryResult<CoderSet[]> {
-  return useQuery({ queryKey: keys.coderSets(client.studyId), queryFn: () => client.listCoderSets() });
-}
-
-/** Giving sets to coders, taking them back and splitting them: live, so the coders' units change too. */
-export function useCoderSetMutations(client: ResearcherApi) {
-  const queryClient = useQueryClient();
-  const onSuccess = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: keys.coderSets(client.studyId) }),
-      queryClient.invalidateQueries({ queryKey: keys.sets(client.studyId) }),
-      queryClient.invalidateQueries({ queryKey: keys.coders(client.studyId) }),
-      queryClient.invalidateQueries({ queryKey: keys.overview(client.studyId) }),
-    ]);
-  return {
-    assign: useMutation({
-      mutationFn: ({ name, coder }: { name: string; coder: string | null }) => client.assignCoderSet(name, coder),
-      onSuccess,
-    }),
-    split: useMutation({ mutationFn: (name: string) => client.splitCoderSet(name), onSuccess }),
-  };
 }
 
 /** Which units coders get (the Coders page): the draft and what is deployed. */
@@ -493,12 +466,6 @@ async function codersWithDetails(client: ResearcherApi): Promise<CoderList> {
 export function useCoderNames(client: ResearcherApi): CoderNames {
   const coders = useCodersQuery(client).data?.coders;
   return useMemo(() => coderNames(coders ?? []), [coders]);
-}
-
-/** The coders who have a coder set (by id, in the coders' order); undefined while loading. */
-export function useSetCoders(client: ResearcherApi): CoderResponse[] | undefined {
-  const coders = useCodersQuery(client).data?.coders;
-  return useMemo(() => coders?.filter((c) => c.sets.length > 0), [coders]);
 }
 
 /** Making expert coders and changing a coder's name, email address or pseudonym; both refresh the coders. */

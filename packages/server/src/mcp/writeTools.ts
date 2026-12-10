@@ -59,7 +59,7 @@ const units = z
 const setsInput = z
   .array(
     z.object({
-      name: z.string().min(1).describe("The set's name"),
+      name: z.string().min(1).describe("The set's name (for coder_set: a coder's id)"),
       units: z.array(z.string()).describe("The units' ids (as given to add_units)"),
       ordered: z.boolean().optional().describe("Coders get the units in this order"),
     }),
@@ -241,7 +241,7 @@ function setSetsTool(server: McpServer, api: ResearcherApi): void {
     {
       title: "Set a column's sets",
       description:
-        "Sets which units are in which set for a column with a role (e.g. coder_set: sets of units for coders, such as set01; test_set: overlap and practice units), by the units' ids, replacing what the column had in the draft. The researcher gives coder_set's sets to coders in AnnoTinder (a set named after a coder, by name or email address, is theirs). Returns the number of units per set.",
+        "Sets which units are in which set for a column with a role (e.g. coder_set: the units per coder; test_set: overlap and practice units), by the units' ids, replacing what the column had in the draft. coder_set names the study's coders by their coder id (list_coders, or as the researcher gives them); the researcher adds coders in AnnoTinder. Returns the number of units per set.",
       inputSchema: { studyId, column: z.enum(ROLE_COLUMNS), sets: setsInput },
       annotations: { destructiveHint: true, idempotentHint: true },
     },
@@ -278,7 +278,7 @@ function setDistributionTool(server: McpServer, api: ResearcherApi): void {
     {
       title: "Set which units coders get",
       description:
-        "Sets which units coders get (the Coders page), in the draft: the next deploy applies it. mode all: every coder codes every unit; own: expert coders code the units of their sets of coder_set; divided: units are divided among coders while they code, with divide's numbers (codersPerUnit min/max, until {agree, questions}: coders agree on a question of the first loop through the units, unitsPerCoder min/max, priority cover|saturate, leaseSeconds). An experiment that selects units narrows each coder's units to their condition in every mode. Returns the draft and what is deployed.",
+        "Sets which units coders get (the Coders page), in the draft: the next deploy applies it. mode all: every coder codes every unit; own: expert coders code the units of their coder set (coder_set); divided: units are divided among coders while they code, with divide's numbers (codersPerUnit min/max, until {agree, questions}: coders agree on a question of the first loop through the units, unitsPerCoder min/max, priority cover|saturate, leaseSeconds). An experiment that selects units narrows each coder's units to their condition in every mode. Returns the draft and what is deployed.",
       inputSchema: { studyId, distribution: DistributionSchema },
       annotations: { destructiveHint: false, idempotentHint: true },
     },

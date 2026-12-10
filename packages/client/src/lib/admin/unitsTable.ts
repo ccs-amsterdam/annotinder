@@ -23,9 +23,13 @@ export function existingSelection(selected: ReadonlySet<number>, unitIds: Iterab
 
 /**
  * Per role column, each unit's cell as in a CSV (its sets in the column, with
- * its position in an ordered set).
+ * its position in an ordered set). `label`: how a set is shown (a coder set's
+ * coders by name, not by id).
  */
-export function roleCells(groups: SetGroupResponse[]): Map<string, Map<number, string>> {
+export function roleCells(
+  groups: SetGroupResponse[],
+  label: (group: string, set: string) => string = (_, set) => set,
+): Map<string, Map<number, string>> {
   const cells = new Map<string, Map<number, string>>();
   for (const group of groups) {
     const entries = new Map<number, { set: string; position?: number }[]>();
@@ -33,7 +37,7 @@ export function roleCells(groups: SetGroupResponse[]): Map<string, Map<number, s
       set.unitIds.forEach((id, i) =>
         entries.set(id, [
           ...(entries.get(id) ?? []),
-          set.ordered ? { set: set.name, position: i + 1 } : { set: set.name },
+          set.ordered ? { set: label(group.name, set.name), position: i + 1 } : { set: label(group.name, set.name) },
         ]),
       );
     }

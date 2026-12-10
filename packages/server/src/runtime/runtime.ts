@@ -1,16 +1,14 @@
 import {
   type AnswerTiming,
   CODER_SET,
-  setKey,
   sessionItem,
   loginRequired,
   type SubmitUnitResponse,
   type CoderUnitResponse,
   type DeploymentStatus,
   type EndUnit,
-  type EndSessionResponse,
+  type Reopen,
   type SessionResponse,
-  type TakeSetResponse,
   type ContinueLink,
   type SessionDevice,
   type TopLevelItem,
@@ -28,8 +26,6 @@ import { loopUnit } from "./coderUnit.js";
 import { nextUnits } from "./picking.js";
 import { endSession, quitSession, reopenSession } from "./sessionEnd.js";
 import { sessionResponse } from "./sessionView.js";
-import { anotherSetFor, moreSetsLeft, noSetLeft } from "./moreSets.js";
-import { reachedUnits } from "./shares.js";
 import { deploymentStatus } from "./status.js";
 import { submitCoderVariables, submitUnit } from "./submit.js";
 import { continueLink, newContinueLink, redeemContinueLink, removeDevice, sessionDevices } from "./continueLinks.js";
@@ -166,15 +162,10 @@ export class DeploymentRuntime {
 
   /** What the design asks of a new session (its Study entry), and which expert coders may start one. */
   private get sessionRules(): SessionRules {
-    const { spec, sets } = this.deployed;
+    const { spec, groups } = this.deployed;
     const items = spec.design.items as TopLevelItem[];
-    const signup = spec.coderSignup;
-    if (spec.distribution.mode !== "own") return { item: sessionItem(items), coders: null, signup };
-    // The coders with a set that is deployed (or in a preview, in the draft)
-    const coders = Object.entries(spec.coderSets)
-      .filter(([, names]) => names.some((name) => sets.has(setKey(CODER_SET, name))))
-      .map(([coder]) => coder);
-    return { item: sessionItem(items), coders, signup };
+    const ownUnits = spec.distribution.mode === "own";
+    return { item: sessionItem(items), coders: ownUnits ? (groups.get(CODER_SET) ?? []) : null };
   }
 
   /** Whether the deployed design invites a crowd (the study's kind of coders, fixed by its first deploy). */
@@ -198,8 +189,8 @@ export class DeploymentRuntime {
    * coder id / new-session confirmation, see docs/coder-identity.md).
    * Read from the database on every request: one indexed query.
    */
-  async resolveCoder(request: ResolveCoderRequest): Promise<ResolvedCoder> {
-    const resolved = await this.store.resolveCoder({
+  resolveCoder(request: ResolveCoderRequest): Promise<ResolvedCoder> {
+    return this.store.resolveCoder({
       ...request,
       // Only expert coders sign in: a login never names a crowd's session
       login: this.loginRequired ? request.login : undefined,
@@ -208,9 +199,6 @@ export class DeploymentRuntime {
       paused: !this.deployed.spec.active,
       sessionRules: this.sessionRules,
     });
-    // A coder who signed up or got a set just now: the spec with them in it
-    if (resolved.admitted) await this.refresh();
-    return resolved;
   }
 
   // --- what coders do (see each module) ---------------------------------------
@@ -251,31 +239,12 @@ export class DeploymentRuntime {
     return submitCoderVariables(this.deployed, coder, variables, deviceId, timings);
   }
 
-  async endSession(coder: Coder, item?: string, unit?: EndUnit): Promise<EndSessionResponse> {
-    const ended = await endSession(this.deployed, coder, item, unit);
-    return moreSetsLeft(this.deployed, coder) ? { ...ended, moreSets: true } : ended;
+  endSession(coder: Coder, item?: string, unit?: EndUnit): Promise<{ reopen: Reopen }> {
+    return endSession(this.deployed, coder, item, unit);
   }
 
   reopenSession(coder: Coder): Promise<void> {
     return reopenSession(this.deployed, coder);
-  }
-
-  /**
-   * Gives the coder the next coder set nobody has ("Code another set"):
-   * their session goes on with its units, without a new-units message.
-   */
-  async takeSet(coder: Coder): Promise<TakeSetResponse> {
-    const id = anotherSetFor(this.deployed, coder);
-    const set = id === null ? null : await this.store.takeSet(id, this.deployed.spec.coderSignup);
-    if (!set) throw noSetLeft();
-    await this.refresh();
-    coder.knownUnits = reachedUnits(this.deployed, coder);
-    await this.store.setKnownUnits(coder.sessionId, coder.knownUnits);
-    if (coder.ended) {
-      coder.ended = null;
-      await this.store.setEnded(coder.sessionId, null);
-    }
-    return { set: set.name, units: set.units };
   }
 
   quitSession(coder: Coder, requestDeletion: boolean): Promise<void> {

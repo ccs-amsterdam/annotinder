@@ -1,6 +1,6 @@
 import {
   ALL_UNITS_SET,
-  CODER_SET,
+  CODER_SHARE,
   PART_SET,
   TEST_SET,
   divideRule,
@@ -33,7 +33,7 @@ export interface Queue {
 
 /**
  * A coder's units in a loop (docs/architecture.md §6): all units, or with
- * expert coders' own units those of their sets of `coder_set`; narrowed to their
+ * expert coders' own units those of their coder set; narrowed to their
  * condition (an experiment that selects units: `condition_set`) and to the
  * loop's part (`part_set`). Divided units come from queues (`queues`) in
  * the first loop the coder reaches that goes through a part; later loops
@@ -118,8 +118,10 @@ function allTestUnits(d: Deployed): Set<number> {
 
 /** The coder's session values a loop's units depend on: [session name, set column, value]; null while one is missing. */
 function shareValues(d: Deployed, coder: Coder, info: LoopInfo): [string, string, string][] | null {
+  const conditions = d.shareColumns.get(info.key) ?? [];
+  const columns = d.spec.distribution.mode === "own" ? [...conditions, CODER_SHARE] : conditions;
   const values: [string, string, string][] = [];
-  for (const c of d.shareColumns.get(info.key) ?? []) {
+  for (const c of columns) {
     const value = own(coder.session, c.name);
     if (value === undefined) return null;
     values.push([c.name, c.column, value]);
@@ -128,38 +130,17 @@ function shareValues(d: Deployed, coder: Coder, info: LoopInfo): [string, string
 }
 
 /**
- * With own units, the coder's sets of `coder_set` (by name, in the order
- * they code them); null: a session without a coder. Without own units:
- * undefined.
- */
-function coderSetsOf(d: Deployed, coder: Coder): string[] | null | undefined {
-  if (d.spec.distribution.mode !== "own") return undefined;
-  const id = own(coder.session, "coder");
-  return id === undefined ? null : (d.spec.coderSets[id] ?? []);
-}
-
-/** The units in the condition's sets and in one of the coder's sets (in the order of the coder's sets), or in the condition's. */
-function shareUnits(d: Deployed, conditionSets: string[], coderSets: string[] | undefined): number[] {
-  if (!coderSets) return unitsInAll(d, conditionSets);
-  return [...new Set(coderSets.flatMap((set) => unitsInAll(d, [...conditionSets, setKey(CODER_SET, set)])))];
-}
-
-/**
  * The share of a coder in a loop, from their session values (an
- * experiment's condition) and with own units their sets, or null while
- * a value is missing (an experiment not reached yet). Cached by key until the sets change, except units drawn in
+ * experiment's condition; with own units, the coder), or null while one of
+ * them has no value (an experiment not reached yet, a coder without a
+ * coder set). Cached by key until the sets change, except units drawn in
  * earlier loops (those are the coder's own).
  */
 function shareOf(d: Deployed, coder: Coder, info: LoopInfo): Share | null {
   const values = shareValues(d, coder, info);
-  const coderSets = coderSetsOf(d, coder);
-  if (!values || coderSets === null) return null;
+  if (!values) return null;
   const { part } = info.units;
-  const valueKey =
-    [
-      ...values.map(([, column, value]) => `${column}=${value}`),
-      ...(coderSets ? [`${CODER_SET}=${coderSets.join(";")}`] : []),
-    ].join(",") || "all";
+  const valueKey = values.map(([, column, value]) => `${column}=${value}`).join(",") || "all";
   const groups = loopGroups(d, part);
   const reused = info.divided ? groups.filter((g) => drawnElsewhere(d, coder, info.key, g)) : [];
   // Everything the units depend on: the values, the part, and the overlap's settings (its count, how it's picked)
@@ -173,8 +154,10 @@ function shareOf(d: Deployed, coder: Coder, info: LoopInfo): Share | null {
   if (cached) return cached;
 
   const tests = allTestUnits(d);
-  const conditionSets = values.map(([, column, value]) => setKey(column, value));
-  const units = shareUnits(d, conditionSets, coderSets).filter((id) => !tests.has(id));
+  const units = unitsInAll(
+    d,
+    values.map(([, column, value]) => setKey(column, value)),
+  ).filter((id) => !tests.has(id));
   const assignment = coder.assignments[info.key];
   const share: Share = {
     key,

@@ -8,7 +8,6 @@ import { DeploymentRuntime, DEFAULT_RUNTIME_OPTIONS, type RuntimeOptions } from 
 import { nothingHere } from "./session.js";
 import { DbStore } from "./dbStore.js";
 import { loginHasExpertSession } from "../shared/studyCoders.js";
-import { bumpRevision } from "../shared/deployments.js";
 import type { Store } from "./store.js";
 import { PreviewStore, previewToken, verifyPreviewToken } from "./preview.js";
 
@@ -32,7 +31,7 @@ export interface Proof {
    * The request's login, read only when nothing else shows it belongs: an
    * expert coder's address with a session in the study (`loginHasExpertSession`).
    */
-  login?: () => Promise<{ email: string; name?: string | null } | null>;
+  login?: () => Promise<{ email: string } | null>;
 }
 
 interface Loaded {
@@ -156,8 +155,13 @@ export class Deployments {
    * re-reads it on its next request (`DeploymentRuntime.refresh`). Returns
    * the deployment's version.
    */
-  bumpRevision(studyId: number): Promise<number | null> {
-    return bumpRevision(this.db, studyId);
+  async bumpRevision(studyId: number): Promise<number | null> {
+    const [row] = await this.db
+      .update(deployments)
+      .set({ revision: sql`${deployments.revision} + 1` })
+      .where(eq(deployments.studyId, studyId))
+      .returning({ version: deployments.version });
+    return row?.version ?? null;
   }
 
   /** The id of a study's deployment: its public id. 404 for a study that doesn't exist. */

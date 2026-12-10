@@ -102,13 +102,13 @@ export type CoderKind = z.infer<typeof CoderKindSchema>;
 
 /**
  * Expert coders (docs/architecture.md §6.1): who codes which units is the
- * units' `coder_set` column: named sets, each given to one of the study's
- * expert coders (a coder can have several). A coder with a set takes part
- * (also when the design has no unit loop: e.g. a survey of known experts). Overlap units
+ * units' `coder_set` column; each of its values is one of the study's
+ * expert coders, by their random id (`$session.coder`, also when the design
+ * has no unit loop: e.g. a survey of known experts). Overlap units
  * (`test_set`) are everyone's. They always sign in: the study's one link
  * finds the coder with the login's (verified) email address, so each coder
- * with units has one. Until a coder has a set there are no coders: the
- * draft saves, deploying can't.
+ * with units has one. Until the units have a `coder_set` column there are
+ * no coders: the draft saves, deploying can't.
  */
 export const CodersInviteSchema = z.strictObject({
   mode: z.literal("coders"),

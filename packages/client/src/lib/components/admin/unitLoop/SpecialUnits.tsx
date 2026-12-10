@@ -53,7 +53,7 @@ export function TestUnitsEditor({
   };
   const shows = (kind: "practice" | "gold", check: unknown) =>
     settings[kind] !== "ignore" && (count(kind) > 0 || check !== undefined);
-  // Expert coders: the units in coder sets; otherwise all units (test units aside)
+  // Expert coders: the units in the coder set; otherwise all units (test units aside)
   const coders = invite.mode === "coders" ? groups.find((g) => g.name === CODER_SET) : undefined;
   const codingCount = coders ? new Set(coders.sets.flatMap((s) => s.unitIds)).size : null;
   return (
@@ -72,7 +72,7 @@ export function TestUnitsEditor({
         <span className="text-xs font-semibold">Coding units</span>
         <span
           className="text-right font-mono text-[11px] text-muted-foreground"
-          title={coders ? "Units in coder sets" : "The units that aren't test units"}
+          title={coders ? "Units in the coder set" : "The units that aren't test units"}
         >
           {codingCount ?? "all"}
         </span>

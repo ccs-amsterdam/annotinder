@@ -72,16 +72,16 @@ export async function swipeExample(
 ): Promise<{ study: StudyResponse; link: string }> {
   const example = await fromExample(request, "swipe-sentiment");
   const { id } = example.study;
-  await addCoders(request, id, ["dana"]);
+  const ids = await addCoders(request, id, ["dana"]);
+  const carla = (await coderIds(request, id)).carla;
   const groups = await api<{ name: string; sets: { name: string; unitIds: number[] }[] }[]>(
     request,
     "GET",
     `/study/${id}/sets`,
   );
-  // A set named after dana goes to dana
   const sets = groups
     .find((g) => g.name === "coder_set")!
-    .sets.map((set) => (set.name === "carla" ? { ...set, name: "dana" } : set));
+    .sets.map((set) => (set.name === carla ? { ...set, name: ids.dana! } : set));
   await api(request, "PUT", `/study/${id}/sets/coder_set`, { sets });
   const { designVersionId } = await api<{ designVersionId: number }>(request, "GET", `/study/${id}/deployment`);
   await api(request, "PUT", `/study/${id}/deployment`, { designVersionId, units: true });
@@ -139,7 +139,7 @@ export async function coders(request: APIRequestContext, studyId: number): Promi
 /**
  * Makes expert coders of a study by name, with an email address each
  * (`coderEmail`) unless `emails` is false. Returns their ids (random) by
- * name.
+ * name: what a coder set (`coder_set`) holds.
  */
 export async function addCoders(
   request: APIRequestContext,

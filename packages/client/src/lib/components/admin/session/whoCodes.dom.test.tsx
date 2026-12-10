@@ -12,7 +12,6 @@ import type {
   StudyResponse,
   StudyWrite,
 } from "@annotinder/contracts";
-import { DEFAULT_CODER_SIGNUP } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { UnusedExpertsNotice } from "../coders/UnusedExpertsNotice";
 import { CreateStudyDialog } from "../studyList/CreateStudyDialog";
@@ -38,7 +37,6 @@ const expert = (coder: string, email: string | null = null): CoderResponse => ({
   name: coder,
   email,
   created: new Date(0),
-  sets: [],
   assigned: null,
   assignedDraft: 0,
   draftDiffers: false,
@@ -233,7 +231,6 @@ const study = (extra: Partial<StudyResponse> = {}): StudyResponse => ({
   created: new Date(0),
   reopenMinutes: 1440,
   redirectUrls: {},
-  coderSignup: DEFAULT_CODER_SIGNUP,
   ...extra,
 });
 

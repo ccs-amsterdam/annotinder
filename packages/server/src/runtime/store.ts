@@ -1,6 +1,5 @@
 import type { DeviceDetails } from "../shared/devices.js";
 import {
-  type CoderSignup,
   type DeletionRequest,
   type DisplayEntry,
   type SessionDevice,
@@ -70,11 +69,6 @@ export interface Store {
    * value it has. A session value never changes, so its units don't either.
    */
   setSessionValue(sessionId: number, name: string, value: string): Promise<string>;
-  /**
-   * Gives the expert coder the next coder set nobody has (shared/setHandout.ts),
-   * with its number of units; null when none is left. A preview hands out none.
-   */
-  takeSet(coder: string, signup: CoderSignup): Promise<{ name: string; units: number } | null>;
   /** Stores how the session ended (null: reopened). */
   setEnded(sessionId: number, ended: SessionEnd | null): Promise<void>;
   /** Stores how many units the coder has in the loops they reached (`Coder.knownUnits`). */

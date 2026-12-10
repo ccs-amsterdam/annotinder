@@ -15,7 +15,6 @@ export function toStudyResponse(row: StudyRow): StudyResponse {
     created: row.created,
     reopenMinutes: row.reopenMinutes,
     redirectUrls: row.redirectUrls ?? {},
-    coderSignup: row.coderSignup,
     suspendedAt: row.suspendedAt,
     origin: row.origin,
   };

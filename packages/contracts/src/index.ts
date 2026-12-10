@@ -42,7 +42,6 @@ export * from "./paging.js";
 export * from "./exportColumns.js";
 export * from "./answerKey.js";
 export * from "./study.js";
-export * from "./coderSignup.js";
 export * from "./recipe.js";
 export * from "./coder.js";
 export * from "./variableValue.js";

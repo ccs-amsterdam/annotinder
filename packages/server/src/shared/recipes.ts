@@ -1,4 +1,4 @@
-import { DESIGN_FORMAT_VERSION } from "@annotinder/contracts";
+import { CODER_SET, DESIGN_FORMAT_VERSION } from "@annotinder/contracts";
 import {
   DesignItemsSchema,
   EMPTY_SESSION,
@@ -114,7 +114,12 @@ async function saveRecipeSets(
   declared: UnitField[],
   dataFields: UnitField[],
   unitIds: Map<string, number>,
+  /** The coders' ids by their names in lower case. */
+  coderIds: Map<string, string>,
 ): Promise<UnitField[]> {
+  // A coder set names coders by name (ignoring case, as everywhere): the study knows them by id
+  const setName = (column: string, name: string) =>
+    column === CODER_SET ? (coderIds.get(name.toLowerCase()) ?? name) : name;
   const unitId = (id: string) => {
     const found = unitIds.get(id);
     if (found === undefined) throw invalid(`No unit '${id}'`);
@@ -131,7 +136,7 @@ async function saveRecipeSets(
       studyId,
       group.column,
       group.sets.map((set) => ({
-        name: set.name,
+        name: setName(group.column, set.name),
         unitIds: set.units.map(unitId),
         ordered: set.ordered,
       })),
@@ -182,7 +187,7 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
   const { dataFields, unitIds } = await saveRecipeUnits(tx, study.id, recipe, declared);
   const ids = recipe.coders.length > 0 ? await createCoders(tx, study.id, { coders: recipe.coders }) : [];
   const coderIds = new Map(recipe.coders.map((c, i) => [c.name.toLowerCase(), ids[i]!]));
-  const setFields = await saveRecipeSets(tx, study.id, recipe, declared, dataFields, unitIds);
+  const setFields = await saveRecipeSets(tx, study.id, recipe, declared, dataFields, unitIds, coderIds);
   // Declared fields in their order, the others after them (a stable sort)
   const place = (name: string) => (names.includes(name) ? names.indexOf(name) : names.length);
   const fields = [...dataFields, ...setFields].sort((a, b) => place(a.name) - place(b.name));

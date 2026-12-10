@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { IdSchema, RoleSchema, SafeNameSchema } from "./common.js";
 import { CoderKindSchema } from "./design/session.js";
-import { CoderSignupSchema } from "./coderSignup.js";
 
 /** The reopen time of new studies (`reopenMinutes`): a day. */
 export const DEFAULT_REOPEN_MINUTES = 24 * 60;
@@ -39,8 +38,6 @@ export const StudyWriteSchema = z.object({
         .regex(/^https?:\/\//, "A redirect URL starts with https:// (or http://)"),
     )
     .optional(),
-  /** Expert coders who sign themselves up, and sets handed out as coders come (live). Left out: unchanged. */
-  coderSignup: CoderSignupSchema.optional(),
 });
 export type StudyWrite = z.infer<typeof StudyWriteSchema>;
 
@@ -70,7 +67,6 @@ export const StudyResponseSchema = StudyWriteSchema.extend({
   created: z.coerce.date(),
   reopenMinutes: z.number().int().nullable(),
   redirectUrls: z.record(z.string(), z.string()),
-  coderSignup: CoderSignupSchema,
   /** Set when a server admin suspended the study: no coding and no changes (reading and deleting data still work). */
   suspendedAt: z.coerce.date().nullable().optional(),
   /** The example the study was made from (`ExampleSummary.id`), if any. */

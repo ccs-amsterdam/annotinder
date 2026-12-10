@@ -23,7 +23,7 @@ export const ROLE_LABELS: Record<RoleColumn, string> = {
 
 /** What each role column does, for a tooltip. */
 export const ROLE_INFO: Record<RoleColumn, string> = {
-  coder_set: "Who codes which units: each set goes to one expert coder (on the Coders page).",
+  coder_set: "Who codes which units: per unit the ids of its expert coders (made on the Coders page).",
   condition_set: "The units of each condition of the experiment that selects units.",
   part_set: "Parts of the study, e.g. pre and post: a unit loop shows one part.",
   test_set: "Test units: overlap (coded by everyone), practice (with feedback) and gold (checked silently).",
@@ -62,9 +62,9 @@ export function unitsWithoutValue(unitIds: number[], groups: SetGroupResponse[],
 
 /**
  * A set column with `units` (units without a value) added and every current
- * assignment kept, shuffled (seeded). Coder sets give each to `perUnit`
- * sets, those with the fewest units first (`distributeUnits` keeping
- * the sets' units); other columns spread them evenly over their values
+ * assignment kept, shuffled (seeded). A coder set gives each to `perUnit`
+ * coders, those with the fewest units first (`distributeUnits` keeping
+ * the coders' units); other columns spread them evenly over their values
  * (`addToSets`). New units go at the end of ordered sets.
  */
 export function assignWithoutValue(
@@ -74,13 +74,13 @@ export function assignWithoutValue(
   options: { perUnit?: number; seed?: number } = {},
 ): UnitSet[] {
   if (column !== CODER_SET) return addToSets(sets, units, "distribute", options.seed);
-  const names = sets.map((s) => s.name);
-  const given = distributeUnits([...sets.flatMap((s) => s.unitIds), ...units], names, {
+  const coders = sets.map((s) => s.name);
+  const given = distributeUnits([...sets.flatMap((s) => s.unitIds), ...units], coders, {
     perUnit: options.perUnit,
     seed: options.seed,
     keep: new Map(sets.map((s) => [s.name, s.unitIds])),
   }).sets;
-  // Only the new units: units in fewer sets than `perUnit` keep theirs
+  // Only the new units: units with fewer coders than `perUnit` keep theirs
   const added = new Set(units);
   return sets.map((s, i) => ({ ...s, unitIds: [...s.unitIds, ...given[i].units.filter((id) => added.has(id))] }));
 }

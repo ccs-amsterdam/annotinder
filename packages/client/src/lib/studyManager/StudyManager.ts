@@ -238,7 +238,7 @@ export class StudyManager {
     this.endedOn = ended.unit ?? null;
     const item = ended.item ? this.design.findEnd(ended.item) : null;
     await this.refreshTopSteps();
-    this.publish({ reopen: session.reopen ?? null, moreSets: session.moreSets ?? false });
+    this.publish({ reopen: session.reopen ?? null });
     const scope = endScope(this.design, this.where.coderVisible, session.endValues ?? null);
     await this.publishEnding(item, scope, ended.outcome === "quit");
   }
@@ -975,7 +975,7 @@ export class StudyManager {
       await this.outbox.flush();
       const ended = await this.coderApi.endSession(item?.name, unit);
       this.endedOn = unit ?? null;
-      this.publish({ reopen: ended?.reopen ?? null, moreSets: ended?.moreSets ?? false });
+      this.publish({ reopen: ended?.reopen ?? null });
       await this.publishEnding(item, scope);
     });
   }
@@ -988,20 +988,6 @@ export class StudyManager {
     await this.operations.guarded(async () => {
       await this.coderApi.reopenSession();
       this.backFromEnd = true;
-      this.starting = null;
-      await this.load();
-    });
-  }
-
-  /**
-   * "Code another set": the server gives the coder the next coder set
-   * nobody has and opens the session again; the coder goes on with its units.
-   */
-  async anotherSet(): Promise<void> {
-    await this.operations.guarded(async () => {
-      await this.coderApi.takeSet();
-      this.publish({ moreSets: false });
-      this.backFromEnd = false;
       this.starting = null;
       await this.load();
     });

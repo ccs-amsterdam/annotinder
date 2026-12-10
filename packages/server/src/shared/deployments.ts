@@ -7,7 +7,6 @@ import {
   type DesignItem,
   DEFAULT_NEW_UNITS_MESSAGE,
   DEFAULT_REOPEN_MINUTES,
-  DEFAULT_CODER_SIGNUP,
   deployIssue,
   type DeployIssue,
   type DeploymentChanges,
@@ -36,7 +35,6 @@ import { sha256Hex } from "./crypto.js";
 import { listFinished } from "./finished.js";
 import type { DeploymentSpec } from "../runtime/types.js";
 import { runtimeSets } from "./sets.js";
-import { coderSetsByCoder } from "./coderSets.js";
 import { anyUnitChanges, deployDraftUnits, unitChanges } from "./units.js";
 import { recordCoderKind, studyCoderKind } from "./coderKind.js";
 import { draftDistribution, sameDistribution } from "./distribution.js";
@@ -322,7 +320,7 @@ export async function getPreviewSpec(db: Db, studyId: number): Promise<Deploymen
     newUnitsMessage: null,
     distribution: await draftDistribution(db, studyId),
   });
-  const digest = sha256Hex(JSON.stringify([spec.design, spec.sets, spec.coderSets, spec.distribution]));
+  const digest = sha256Hex(JSON.stringify([spec.design, spec.sets, spec.distribution]));
   return { ...spec, version: (parseInt(digest.slice(0, 7), 16) % 2 ** 30) + 1 };
 }
 
@@ -337,12 +335,7 @@ async function buildSpec(
   >,
 ): Promise<DeploymentSpec> {
   const [study] = await db
-    .select({
-      reopenMinutes: studies.reopenMinutes,
-      redirectUrls: studies.redirectUrls,
-      coderKind: studies.coderKind,
-      coderSignup: studies.coderSignup,
-    })
+    .select({ reopenMinutes: studies.reopenMinutes, redirectUrls: studies.redirectUrls, coderKind: studies.coderKind })
     .from(studies)
     .where(eq(studies.id, studyId));
   return {
@@ -353,20 +346,5 @@ async function buildSpec(
     // The runtime works on the items with the session first
     design: { ...toDesignVersion(versionRow, study?.coderKind ?? null), items: designVersionItems(versionRow) },
     sets: await runtimeSets(db, studyId, meta.liveUnits),
-    coderSets: await coderSetsByCoder(db, studyId),
-    coderSignup: study?.coderSignup ?? DEFAULT_CODER_SIGNUP,
   };
-}
-
-/**
- * Bumps a deployment's revision: every server process re-reads it on its
- * next request (`DeploymentRuntime.refresh`). Returns its version.
- */
-export async function bumpRevision(db: Db, studyId: number): Promise<number | null> {
-  const [row] = await db
-    .update(deployments)
-    .set({ revision: sql`${deployments.revision} + 1` })
-    .where(eq(deployments.studyId, studyId))
-    .returning({ version: deployments.version });
-  return row?.version ?? null;
 }

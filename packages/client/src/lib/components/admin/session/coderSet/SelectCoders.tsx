@@ -3,7 +3,6 @@ import { CODER_SET, TEST_SET, TEST_SET_TYPES, type CoderResponse, type SetGroupR
 import type { ResearcherApi } from "../../../../api/httpResearcherApi";
 import {
   codedBy,
-  coderSetNames,
   coderSetProblem,
   currentTestCounts,
   planCoderSet,
@@ -14,8 +13,6 @@ import {
   type CoderSetPlan,
 } from "../../../../admin/coderSet";
 import {
-  useCoderSetMutations,
-  useCoderSetsQuery,
   useCoderUnitsQuery,
   useDeleteSetGroupMutation,
   usePutSetGroupMutation,
@@ -27,14 +24,12 @@ import { CoderChecklist } from "./CoderChecklist";
 import { KeepCodedChoice, PerUnitChoice, TestUnitsChoice } from "./DistributionChoices";
 
 /**
- * "Select coders": which expert coders get units (those with a set of the
- * draft's coder set to start with, or all without one), and how the units
- * are divided: every unit to one or more coders, or everything to
- * everyone; test units kept or drawn anew; units a coder coded stay
- * theirs. Each coder's units go to their set (the one they have, else a
- * new `setNN`), which is given to them. Existing coder sets are
- * overwritten (after asking), or only units without a coder are given out.
- * The units are shuffled first (seeded).
+ * "Select coders": which expert coders get units (those of the draft's coder
+ * set to start with, or all without one), and how the units are divided:
+ * every unit to one or more coders, or everything to everyone; test units
+ * kept or drawn anew; units a coder coded stay theirs. An existing coder set
+ * is overwritten (after asking), or only its units without a coder are
+ * given out. The units are shuffled first (seeded).
  */
 export function SelectCoders({
   client,
@@ -51,22 +46,20 @@ export function SelectCoders({
 }) {
   const units = useUnitsQuery(client).data;
   const seen = useCoderUnitsQuery(client).data;
-  const known = useCoderSetsQuery(client).data;
   const input: CoderSetInput = useMemo(
     () => ({
       unitIds: (units ?? []).map((u) => u.id),
       groups,
       coded: new Map((seen?.coders ?? []).map((c) => [c.coder, c.coded])),
-      setOf: coderSetNames(
-        experts,
-        (known ?? []).map((s) => s.name),
-      ),
     }),
-    [units, seen, groups, experts, known],
+    [units, seen, groups],
   );
   const existing = groups.find((g) => g.name === CODER_SET);
   const [choices, setChoices] = useState<CoderSetChoices>(() => ({
-    coders: preselectedCoders(experts, groups),
+    coders: preselectedCoders(
+      experts.map((c) => c.coder),
+      groups,
+    ),
     mode: "anew",
     everyone: false,
     perUnit: 1,
@@ -80,7 +73,7 @@ export function SelectCoders({
   const problem = coderSetProblem(input, choices);
   const plan = planCoderSet(input, choices);
   const coded = codedBy(input, choices.coders);
-  const save = useSaveCoderSet(client, groups, experts, onDone);
+  const save = useSaveCoderSet(client, groups, onDone);
 
   return (
     <div className="flex flex-col gap-3 text-sm">
@@ -111,7 +104,7 @@ export function SelectCoders({
         disabled={problem !== null}
         // Overwriting a coder set asks first
         overwrites={existing && !assigning ? existing.sets.length : null}
-        label={assigning ? `Assign ${unitsWithoutCoder(input).length} units` : "Make coder sets"}
+        label={assigning ? `Assign ${unitsWithoutCoder(input).length} units` : "Make the coder set"}
         onCancel={onDone}
         onSave={() => void save.save(plan)}
       />
@@ -134,25 +127,17 @@ function planSummary(input: CoderSetInput, choices: CoderSetChoices, plan: Coder
   }. Units are shuffled first.`;
 }
 
-/** Saving a plan: the coder sets, given to their coders, and the test set if it was drawn anew. */
-function useSaveCoderSet(
-  client: ResearcherApi,
-  groups: SetGroupResponse[],
-  experts: readonly CoderResponse[],
-  onSaved: () => void,
-) {
+/** Saving a plan: the coder set, and the test set if it was drawn anew. */
+function useSaveCoderSet(client: ResearcherApi, groups: SetGroupResponse[], onSaved: () => void) {
   const putGroup = usePutSetGroupMutation(client);
   const deleteGroup = useDeleteSetGroupMutation(client);
-  const { assign } = useCoderSetMutations(client);
   const hasTests = groups.some((g) => g.name === TEST_SET);
-  const has = (coder: string, set: string) => experts.some((c) => c.coder === coder && c.sets.includes(set));
   return {
-    saving: putGroup.isPending || deleteGroup.isPending || assign.isPending,
-    error: putGroup.error ?? deleteGroup.error ?? assign.error,
+    saving: putGroup.isPending || deleteGroup.isPending,
+    error: putGroup.error ?? deleteGroup.error,
     save: async (plan: CoderSetPlan) => {
       try {
         await putGroup.mutateAsync({ group: CODER_SET, body: { sets: plan.sets } });
-        for (const [name, coder] of plan.owners) if (!has(coder, name)) await assign.mutateAsync({ name, coder });
         if (plan.testSets && plan.testSets.length > 0)
           await putGroup.mutateAsync({ group: TEST_SET, body: { sets: plan.testSets } });
         else if (plan.testSets && hasTests) await deleteGroup.mutateAsync(TEST_SET);
@@ -186,7 +171,7 @@ function SaveBar({
     <div className="flex justify-end gap-2">
       {confirming && overwrites !== null && (
         <span className="mr-auto self-center text-xs text-amber-700 dark:text-amber-400">
-          There are coder sets ({overwrites}): overwrite them?
+          The coder set exists ({overwrites} coders): overwrite it?
         </span>
       )}
       <Button variant="outline" onClick={onCancel}>

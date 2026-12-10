@@ -70,7 +70,7 @@ export function coderStudiesQuery(db: Db, where: SQL | undefined) {
 /**
  * The studies where this address is an expert coder's who may start and
  * has no session yet, for the coder home: where coders code their own
- * units, those with a set of `coder_set` with deployed units; otherwise any of
+ * units, those with units in the deployed `coder_set`; otherwise any of
  * the study's expert coders. With the
  * study's link, to start there. Only studies that are deployed, not
  * suspended, and have a link that takes new coders.
@@ -88,10 +88,8 @@ export async function unopenedStudies(db: Db, email: string): Promise<CoderStudy
         ) l ON true
         WHERE lower(c.email) = lower(${email}) AND c.email IS NOT NULL AND c.kind = 'expert'
           AND (d.distribution->>'mode' <> 'own' OR EXISTS (
-            SELECT 1 FROM coder_set_owners o
-            JOIN unit_sets us ON us.study_id = o.study_id AND us.name = o.set_name
-            JOIN unit_set_members m ON m.set_id = us.id
-            WHERE o.study_id = s.id AND o.coder = c.coder AND us.live AND us.grp = 'coder_set'))
+            SELECT 1 FROM unit_sets us JOIN unit_set_members m ON m.set_id = us.id
+            WHERE us.study_id = s.id AND us.live AND us.grp = 'coder_set' AND us.name = c.coder))
           AND NOT EXISTS (SELECT 1 FROM coder_sessions cs WHERE cs.study_id = c.study_id AND cs.coder = c.coder)
         ORDER BY s.id DESC`,
   );

@@ -23,11 +23,11 @@ first deploy" and shows only that kind's options.
 | **Crowd (one link)** | anyone with the link (a panel, a newsletter; annotation at scale, an experiment) | one link                 |
 
 **Expert coders**: you add your coders on **Coders**, each with their
-email address, and give each one or more **coder sets** (`coder_set`):
-their units. **Make coder sets…** makes them. Send all coders the one link
-from **Links**. They sign in with the email address you gave them, and get
-the units of their sets. Deploying is refused while a coder with a set
-has no address.
+email address, and the units' **coder set** (`coder_set`) names the
+coder(s) of each unit; **Create coder set…** makes one. Send all coders
+the one link from **Links**. They sign in with the email address you gave
+them, and get their own units. Deploying is refused while a coder in the
+coder set has no address.
 
 See [Giving each coder their own units](own-units.md).
 

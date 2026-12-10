@@ -39,7 +39,7 @@ export const RecipeSchema = z.object({
   name: StudyNameSchema,
   /** Units: your id, and the fields (the first unit's fields are the study's, as with an upload). */
   units: z.array(z.object({ id: z.string().min(1), data: UnitDataSchema })).default([]),
-  /** The expert coders by name, each with an email address or without: a set of `coder_set` named after one of them (their name or address) is theirs. */
+  /** The expert coders by name, each with an email address or without: `coder_set` names only these (by name; the study gets their ids). */
   coders: z.array(z.object({ name: CoderNameSchema, email: CoderEmailSchema.optional() })).default([]),
   /** The columns with a role (`coder_set`, `test_set`, ...: stored as sets), by the units' ids (a set's units in order; `ordered`: that order was given). */
   sets: z

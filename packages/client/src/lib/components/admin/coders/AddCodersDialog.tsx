@@ -18,7 +18,7 @@ export function AddCodersDialog({
         <DialogHeader>
           <DialogTitle>Add coders</DialogTitle>
           <DialogDescription>
-            Expert coders, each with their own units. Give them units afterwards with &quot;Make coder sets&quot;. An
+            Expert coders, each with their own units. Give them units afterwards with &quot;Make coder set&quot;. An
             email address is needed only where coders sign in; you can add or change it later, and the name too. Each
             coder gets a random id, which your results use, and a pseudonym.
           </DialogDescription>

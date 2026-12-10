@@ -1,24 +1,16 @@
 import type { DeviceDetails } from "../shared/devices.js";
-import { handsOutSets, linkMaxCoders } from "@annotinder/contracts";
+import { linkMaxCoders } from "@annotinder/contracts";
 import { and, eq, lt, sql } from "drizzle-orm";
 import { type Db } from "../db/index.js";
 import { sessionDevices, coderSessions, links } from "../db/schema/index.js";
 import { type CoderRow } from "../shared/coders.js";
 import { HttpError } from "../shared/http.js";
-import {
-  runtimeInvite,
-  sessionValues,
-  type SessionCoder,
-  type SessionLogin,
-  type SessionRules,
-} from "./sessionValues.js";
+import { sessionValues, type SessionCoder } from "./sessionValues.js";
 import { coderOfEmail, confirmCoderEmail, crowdCoder } from "../shared/studyCoders.js";
 import { nothingHere } from "./session.js";
 import { checkNewCoder } from "../shared/limits.js";
 import type { ResolveCoderRequest } from "./types.js";
 import { advisoryLock } from "../db/locks.js";
-import { claimNextSet, signUpExpert, studyFull } from "../shared/setHandout.js";
-import { bumpRevision } from "../shared/deployments.js";
 
 // Starting a coder's session (docs/coder-identity.md §4-5): the session a
 // device has, or a new one from its link.
@@ -80,12 +72,11 @@ export async function addDevice(
   return added!.id;
 }
 
-/** A started session: its row and the device's; `admitted`: the coder signed up or got a set just now (the deployment's revision was bumped). */
-type Started = { row: CoderRow; deviceId: number; admitted?: boolean };
+type Started = { row: CoderRow; deviceId: number };
 
 /** Who opened the link: an expert coder's login, and whether they are a researcher of the study (a crowd's link). */
 export interface Opener {
-  login: { email: string; name?: string | null } | null;
+  login: { email: string } | null;
   researcher: boolean;
 }
 
@@ -101,20 +92,14 @@ export async function findOrCreateCoder(
 ): Promise<Started> {
   const { coderKey, device } = request;
   // A login is an expert coder's: the coder with its address (which the login confirms)
-  const signedIn = login && {
-    email: login.email,
-    name: login.name ?? null,
-    coder: await coderOfEmail(db, studyId, login.email),
-  };
+  const signedIn = login && { email: login.email, coder: await coderOfEmail(db, studyId, login.email) };
   if (signedIn?.coder) await confirmCoderEmail(db, studyId, signedIn.coder, signedIn.email);
   const mine = signedIn?.coder ? await sessionOfCoder(db, studyId, signedIn.coder) : undefined;
   if (mine) return { row: mine, deviceId: await addDevice(db, studyId, mine.id, coderKey, device) };
   const link = await openLink(db, studyId, request);
-  const rules = request.sessionRules ?? { item: null, coders: [] };
-  const admitted = await admitExpert(db, studyId, rules, signedIn);
   // A participant id is a label, never a credential: a new device for a
   // known coder gets a *new* session, and only when asked for.
-  const values = sessionValues(admitted?.rules ?? rules, request.urlParams ?? {}, signedIn);
+  const values = sessionValues(request.sessionRules ?? { item: null, coders: [] }, request.urlParams ?? {}, signedIn);
   const coder = await studyCoder(db, studyId, values.coder);
   const session = { ...values.session, coder };
   const coderHasSession = await coderHasSessions(db, studyId, request, coder);
@@ -128,41 +113,7 @@ export async function findOrCreateCoder(
     .values({ studyId, email: signedIn?.email.toLowerCase() ?? null, coder, linkId: link.id, session, researcher })
     .returning();
   // A new session on a device that had one (`newSession`): the device moves to the new one.
-  const deviceId = await addDevice(db, studyId, created!.id, coderKey, device);
-  return { row: created!, deviceId, admitted: admitted !== null };
-}
-
-/**
- * Where the study lets expert coders sign up or hands sets out as they come
- * (`coderSignup`): an address that isn't an expert coder's signs up
- * (`signUpExpert`), and a coder who codes their own units but has no set
- * gets the next one nobody has (`claimNextSet`; none left: 403
- * `study_full`). Returns the rules with them in it, and bumps the
- * deployment's revision; null when nothing changed.
- */
-async function admitExpert(
-  db: Db,
-  studyId: number,
-  rules: SessionRules,
-  signedIn: SessionLogin | null,
-): Promise<{ rules: SessionRules } | null> {
-  const signup = rules.signup;
-  if (!signup || !signedIn || runtimeInvite(rules.item).mode !== "coders") return null;
-  let changed = false;
-  if (!signedIn.coder && signup.open) {
-    signedIn.coder = await signUpExpert(db, studyId, signedIn, signup);
-    changed = true;
-  }
-  const coder = signedIn.coder;
-  const needsSet = coder && rules.coders !== null && !rules.coders.includes(coder) && handsOutSets(signup);
-  if (needsSet) {
-    if (!(await claimNextSet(db, studyId, coder, signup))) throw studyFull();
-    rules = { ...rules, coders: [...rules.coders!, coder] };
-    changed = true;
-  }
-  if (!changed) return null;
-  await bumpRevision(db, studyId);
-  return { rules };
+  return { row: created!, deviceId: await addDevice(db, studyId, created!.id, coderKey, device) };
 }
 
 /**

@@ -373,16 +373,17 @@ export async function expert(name: string, device = name) {
  */
 export async function createSet(name: string, externalIds: string[], group: string) {
   if (group === "coder_set") await addCoders([{ name, email: name.includes("@") ? name : `${name}@example.org` }]);
+  const setName = group === "coder_set" ? await coderId(name) : name;
   const ids = await Promise.all(externalIds.map(async (e) => (await unitByExternalId(e)).id));
   const groups = (await (await server.request("/api/study/1/sets", { headers: adminHeaders })).json()) as {
     name: string;
     sets: { name: string }[];
   }[];
-  const sets = (groups.find((g) => g.name === group)?.sets ?? []).filter((s) => s.name !== name);
+  const sets = (groups.find((g) => g.name === group)?.sets ?? []).filter((s) => s.name !== setName);
   const res = await server.request(`/api/study/1/sets/${group}`, {
     method: "PUT",
     headers: adminHeaders,
-    body: JSON.stringify({ sets: [...sets, { name, unitIds: ids }] }),
+    body: JSON.stringify({ sets: [...sets, { name: setName, unitIds: ids }] }),
   });
   expect(res.status, await res.clone().text()).toBe(200);
   return ids;

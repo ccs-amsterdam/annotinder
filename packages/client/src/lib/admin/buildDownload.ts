@@ -114,7 +114,7 @@ function downloadTables(
   const tables: [string, Table][] = [
     ["annotations", annotationsTable(annotations, raw.sessions, order, labels, nested, numberOf, numeric)],
     ["sessions", codersTable(raw.sessions, order, labels, nested, numeric, details)],
-    ["coders", coderListTable(raw.coders, details, raw.coderSets)],
+    ["coders", coderListTable(raw.coders, details)],
     ["units", unitsTable(raw.units, annotations, raw.sets)],
     ["variables", variablesTable(designVersions, numberOf)],
     ["timings", timingsTable(annotations, raw.sessions)],

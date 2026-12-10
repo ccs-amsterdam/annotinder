@@ -40,7 +40,6 @@ const raw: RawExport = {
     { designVersionId: 12, client: { release: "0.1.0", commit: "abc" } } as unknown as RawExport["deployments"][number],
   ],
   sets: [],
-  coderSets: [],
   devices: [],
   deletions: [],
 };

@@ -27,7 +27,6 @@ import {
   type Distribution,
   type DistributionResponse,
   type SetGroupWrite,
-  type CoderSet,
   type CoderDeletion,
   type CoderDeletionsQuery,
   type DeletionSearchResponse,
@@ -243,12 +242,6 @@ export interface ResearcherApi {
   putDistribution(distribution: Distribution): Promise<void>;
   /** Refused (409) while the design uses the column. */
   deleteSetGroup(group: string): Promise<void>;
-  /** The sets of coder_set (draft and deployed) with their coders: live. */
-  listCoderSets(): Promise<CoderSet[]>;
-  /** Gives a set to an expert coder, or takes it back (null): live, coders get it right away. */
-  assignCoderSet(name: string, coder: string | null): Promise<CoderSet>;
-  /** Moves the units of a set its coder hasn't got yet into a new set without a coder; returns it. */
-  splitCoderSet(name: string): Promise<CoderSet>;
 
   /**
    * The study's coders (expert and crowd) by id, with their pseudonyms and units, and the units no expert
@@ -833,24 +826,6 @@ export class HttpResearcherApi implements ResearcherApi {
     await this.request(
       this.studyPath(researcherEndpoints.deleteSetGroup.path).replace(":group", encodeURIComponent(group)),
       { method: "DELETE" },
-    );
-  }
-
-  async listCoderSets(): Promise<CoderSet[]> {
-    return this.request(this.studyPath(researcherEndpoints.listCoderSets.path));
-  }
-
-  async assignCoderSet(name: string, coder: string | null): Promise<CoderSet> {
-    return this.request(
-      this.studyPath(researcherEndpoints.assignCoderSet.path).replace(":name", encodeURIComponent(name)),
-      { method: "PUT", body: JSON.stringify({ coder }) },
-    );
-  }
-
-  async splitCoderSet(name: string): Promise<CoderSet> {
-    return this.request(
-      this.studyPath(researcherEndpoints.splitCoderSet.path).replace(":name", encodeURIComponent(name)),
-      { method: "POST" },
     );
   }
 

@@ -90,8 +90,8 @@ export const MAX_CODER_NAME = 64;
 /**
  * Why a text can't be an expert coder's name (or a pseudonym), or null if it
  * can: 1 to 64 characters, no spaces at its ends, no control characters, and
- * no `;` or `#` (a set of `coder_set` can be named after its coder, and a
- * CSV's cells use them as separators).
+ * no `;` or `#` (a CSV's `coder_set` cells name coders, and use them as
+ * separators).
  */
 export function coderNameProblem(name: string): string | null {
   if (name.length === 0) return "A name can't be empty";
@@ -158,19 +158,6 @@ export function maskedText(text: string, { first, last, domain }: MaskOptions): 
   return `${head}***${tail}${at >= 0 && domain ? text.slice(at) : ""}`;
 }
 
-/** A name made to fit `coderNameProblem`, with room for `uniqueName`'s number. */
-const fitName = (text: string) =>
-  text
-    .replace(/[\p{Cc};#]+/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, MAX_CODER_NAME - 4)
-    .trim();
-
-/** The name of an expert coder who signs up: their name at the login provider, else their email address. */
-export const nameOfLogin = (name: string | null | undefined, email: string) =>
-  fitName(name ?? "") || fitName(email.toLowerCase());
-
 /** The name an email address gives an expert coder: `k***@uni.nl`. */
 export const nameOfEmail = (email: string) => maskedText(email, { first: 1, last: 0, domain: true });
 
@@ -195,8 +182,8 @@ export function coderLabel(c: Pick<CoderResponse, "pseudonym" | "name" | "email"
 }
 
 /**
- * What the invitation asks of the expert coders who have units (sets
- * of the `coder_set` about to be deployed), as deploy issues (`coders`: their
+ * What the invitation asks of the expert coders who have units (the
+ * `coder_set` about to be deployed), as deploy issues (`coders`: their
  * coder ids, for those that are coders of the study): expert coders sign
  * in, so each needs an email address (an error).
  */
@@ -213,11 +200,10 @@ export function coderInviteChecks(
 
 /**
  * A coder of the study (`GET /study/:studyId/coders`), with their units.
- * Expert coders: `sets`, the sets of `coder_set` they have, in the order
- * they code them; `assigned`, the units of those sets as deployed, and
- * `assignedDraft`, in the draft (`draftDiffers`: not the same units;
- * deploying the units applies the draft); `remaining`: the deployed ones
- * they haven't answered. A crowd's coders have no units of
+ * Expert coders: `assigned`, the units of their set in the deployed
+ * `coder_set`, and `assignedDraft`, in the draft's (`draftDiffers`: not the
+ * same units; deploying the units applies the draft); `remaining`: the
+ * deployed ones they haven't answered. A crowd's coders have no units of
  * their own: null. `done`: the units their sessions answered. `name`,
  * `email`, `emailVerifiedAt` and `participantId` (personal data) only with
  * `details`.
@@ -237,7 +223,6 @@ export const CoderResponseSchema = z.object({
   /** A crowd's participant id from the link (`participantParam`), if any (with `details`). */
   participantId: z.string().nullable().optional(),
   created: z.coerce.date(),
-  sets: z.array(z.string()),
   assigned: z.number().int().nonnegative().nullable(),
   assignedDraft: z.number().int().nonnegative().nullable(),
   draftDiffers: z.boolean(),
@@ -331,8 +316,8 @@ export type ParticipantIdsKept = z.infer<typeof ParticipantIdsKeptSchema>;
  * Body for `POST /study/:studyId/coders/delete`: which coders to delete, by
  * session id or coder id (either or both; at least one). Deletes the
  * sessions and all their answers, also reset ones, for good. By coder id
- * the coder goes too: their row, every session, and their sets of `coder_set`
- * (the sets stay, without a coder). `participantIds`: what the deletion
+ * the coder goes too: their row, every session, and their units in the
+ * draft and the deployed `coder_set`. `participantIds`: what the deletion
  * log keeps of their participant ids; required when one of them has one
  * (400 `participant_ids_choice`).
  */

@@ -13,7 +13,6 @@ import {
   type CoderDeletion,
   type Device,
   type CoderProgress,
-  type CoderSet,
   type DisplayChange,
   type TopLevelItem,
   type VariableValue,
@@ -484,30 +483,13 @@ function detailCells(
 }
 
 /**
- * The study's coders, also ones who haven't started: their id, kind,
- * pseudonym and coder sets (`a;b`), and the details the researcher chose
- * (`DetailsOut`).
+ * The study's coders, also ones who haven't started: their id, kind and
+ * pseudonym, and the details the researcher chose (`DetailsOut`).
  */
-export function coderListTable(
-  coders: ExportedCoder[],
-  details: DetailsOut = NO_DETAILS,
-  coderSets: CoderSet[] = [],
-): Table {
-  const setsOf = (coder: string) =>
-    coderSets
-      .filter((s) => s.coder === coder)
-      .map((s) => s.name)
-      .join(";");
+export function coderListTable(coders: ExportedCoder[], details: DetailsOut = NO_DETAILS): Table {
   return {
-    headers: ["coder", "kind", "pseudonym", "coder_sets", ...detailColumns(details), "created"],
-    rows: coders.map((c) => [
-      c.coder,
-      c.kind,
-      c.pseudonym,
-      setsOf(c.coder),
-      ...detailCells(c, details),
-      time(c.created),
-    ]),
+    headers: ["coder", "kind", "pseudonym", ...detailColumns(details), "created"],
+    rows: coders.map((c) => [c.coder, c.kind, c.pseudonym, ...detailCells(c, details), time(c.created)]),
   };
 }
 

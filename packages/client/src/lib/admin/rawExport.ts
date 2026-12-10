@@ -3,7 +3,6 @@ import {
   ResultsExportManifestSchema,
   type AnnotationRow,
   type CoderDeletion,
-  type CoderSet,
   type CoderKind,
   type CoderProgress,
   type DeploymentVersion,
@@ -51,8 +50,6 @@ export interface RawExport {
   designVersions: (DesignVersion & { number: number })[];
   deployments: DeploymentVersion[];
   sets: SetGroupResponse[];
-  /** The coder sets and who has each. */
-  coderSets: CoderSet[];
   devices: Device[];
   /** The deletion log, without its entries' own ids. */
   deletions: Omit<CoderDeletion, "id">[];
@@ -83,7 +80,6 @@ export function readRawExport(bytes: Uint8Array): RawExport {
     designVersions: lines("design_versions.jsonl"),
     deployments: lines("deployments.jsonl"),
     sets: lines("sets.jsonl"),
-    coderSets: lines("coder_sets.jsonl"),
     devices: lines("devices.jsonl"),
     deletions: lines("deletions.jsonl"),
   };

@@ -23,7 +23,7 @@ sessions (§9) and response times (§10). Complements `architecture.md`.
 | **Device id** | A random secret the server gives a browser once, for all studies, in the httpOnly cookie `annotinder_device`. Never stored by the server | the browser |
 | **Device key** | SHA-256 of device id, deployment and the crowd's participant id from the URL (if any): the device's key to its session in one study. Only this is stored, so a device's sessions in different studies can't be linked. One per device of a session; a device that joined with the continue link has two (without and with the participant id), one row pointing at the other (`same_device_as`) | `session_devices` |
 | **Coder** | Someone who codes in a study: an **expert coder** (made by the researchers; with their own units where the study gives coders theirs) or a **crowd's** coder (made when they start) | `coders` |
-| **Coder id** (`coder`) | Who the coder is: `$session.coder`, the results' `coder` column, the coder of a set of the units' `coder_set`. Random, 8 characters, per study, never changed, and saying nothing about the person. Not personal data, except in studies from before 0.10.0 (below) | `coders.coder`, `coder_sessions.coder` |
+| **Coder id** (`coder`) | Who the coder is: `$session.coder`, the results' `coder` column, the values of the units' `coder_set`. Random, 8 characters, per study, never changed, and saying nothing about the person. Not personal data, except in studies from before 0.10.0 (below) | `coders.coder`, `coder_sessions.coder` |
 | **Pseudonym** | A readable id ("fast blue heron"), made with the coder; the researchers can change it. Unique per study. Not personal data, but see below | `coders.pseudonym` |
 | **Name** | An expert coder's name, given by the researchers, who can change it. Personal data | `coders.name` |
 | **Coder's email address** | The address an expert coder signs in with. Given by the researchers, who can change it. Personal data | `coders.email` |
@@ -44,7 +44,7 @@ their participant id (the migration also copied it to `name` or
 `participant_id`). Such an id is personal data, and it shows wherever coder
 ids show: the results' `coder` column (also in `coders.csv` and
 `deleted_coders.csv`, whatever is chosen for the details), the API without
-`details`, the coders of the units' `coder_set` sets, `$session.coder`, the MCP endpoint's
+`details`, the units' `coder_set`, `$session.coder`, the MCP endpoint's
 `list_coders` and deploy issues, and the deletion log. Only coders made
 since have random ids. Crowd sessions without a coder got a random id.
 
@@ -63,8 +63,8 @@ Coders page says "N expert coders (with email addresses) aren't used by
 this design", with **Delete them** (deleteCoders, after confirming); the
 editor's Who codes says the same when it is switched to a crowd. A first
 deploy as a crowd deletes them in the deploy's transaction (their rows
-with their names and email addresses; their sets of `coder_set` stay,
-without a coder; they can have no sessions yet), and the Deploy page says so beforehand ("3
+with their names and email addresses, and their units in `coder_set`; they
+can have no sessions yet), and the Deploy page says so beforehand ("3
 expert coders aren't used and will be deleted"). A crowd's coders only
 appear after a crowd is deployed, so the reverse doesn't arise.
 
@@ -75,7 +75,7 @@ A study's coders are rows of `coders`:
 | `coder` | The random id (below); the key is study and id | no | never |
 | `kind` | `expert` or `crowd` | no | never |
 | `pseudonym` | Made by the server (below), changeable. Unique per study, ignoring case | no (but see below) | yes |
-| `name` | Expert coders: required, unique per study ignoring case, 1 to 64 characters, no `;` or `#` (a set of `coder_set` can be named after its coder, and a CSV's cells use them as separators), no control characters, no spaces at its ends. Crowd: none | yes | yes |
+| `name` | Expert coders: required, unique per study ignoring case, 1 to 64 characters, no `;` or `#` (a CSV's `coder_set` cells name coders, and use them as separators), no control characters, no spaces at its ends. Crowd: none | yes | yes |
 | `email` | Expert coders: the address they sign in with, unique per study ignoring case, or none. Crowd: none | yes | yes |
 | `email_verified_at` | When the coder first signed in with `email` where the study requires sign-in (§5): the address is right. None until then; cleared when the researchers change or remove the address | yes (with the address) | yes |
 | `participant_id` | Crowd: the participant id from the link, unique per study ignoring case; none without `participantParam`. Expert coders: none | yes | never |
@@ -125,12 +125,15 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   the address becomes the email address, and a shortened form of it the
   name (`k***@uni.nl`; a number where two collide), which the researchers
   can change.
-- **The units' `coder_set` holds named sets, each given to one expert
-  coder.** Who has a set is stored by the set's name and coder id
-  (`coder_set_owners`), live. People write names: a set of `coder_set`
-  named after an expert coder, by their email address or name (ignoring
-  case) or their id, becomes theirs when it is written (a CSV, a recipe)
-  if nobody has it yet. The server never makes coders on the way.
+- **The units' `coder_set` holds expert coders' ids.** A coder set that
+  names anyone else is refused, listing the unknown ids (400
+  `unknown_coders`). People write names: a CSV's `coder_set` value is
+  looked up as an email address (`coders.email`), else a name (both
+  ignoring case), else an exact coder id (so a downloaded file can be
+  uploaded again), and uploaded by id. What isn't found is offered as new
+  coders ("Add these coders": by name, or with "these are email
+  addresses" as addresses). A recipe names its coders and its `coder_set`
+  by name; the study gets ids. The server never makes coders on the way.
 - **A crowd's session always has a coder.** With a participant id in the
   link (`participantParam`), the coder with that participant id (ignoring
   case; kept as first written), made the first time it starts a session;
@@ -156,7 +159,7 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   pseudonym]`: next to the id, the first of name, email address and
   participant id that the coder has and the researcher may see, else the
   pseudonym. The client fetches the coders once (one cached query) and
-  joins them to the ids where it shows coders (the Coders, Links,
+  joins them to the ids where it shows coders (the Coders, Units, Links,
   Results and Preview pages, the coder set dialog, the editor's
   conditions).
 - **Who may see personal data**: `listCoders` gives ids, kinds,
@@ -222,7 +225,7 @@ the study's kind of coders), decides how a session starts:
 
 | Invitation | Sign-in | The coder (`$session.coder`) |
 | --- | --- | --- |
-| expert coders | required (401 `auth_required`); only the email addresses of expert coders who may start: where coders code their own units those with a coder set, otherwise every expert coder (403 `email_not_allowed`) | the coder with the login's address (`coders.email`) |
+| expert coders | required (401 `auth_required`); only the email addresses of expert coders who may start: where coders code their own units those in the coder set, otherwise every expert coder (403 `email_not_allowed`) | the coder with the login's address (`coders.email`) |
 | one link (crowd) | never: a login in the browser has no effect (§5) | the coder with the participant id of `participantParam` (`?<param>=…`, required unless `optional: true`), else a new coder |
 
 Expert coders have no continue link (403
@@ -394,8 +397,7 @@ coding. Code: `runtime/requestCoder.ts`, `DeploymentRuntime.resolveCoder`,
 - **Expert coders who sign in** are the coder whose email address
   (`coders.email`) the login has, ignoring case; `$session.coder` is that
   coder's id, never the address. The coder must be in the deployed coder
-  set; any other login gets 403 `email_not_allowed` (unless the study lets
-  coders sign themselves up, below), and the coding screen
+  set; any other login gets 403 `email_not_allowed`, and the coding screen
   offers **Sign in with another account**: it logs out, also at the login
   provider (so the provider doesn't sign the same account in again), and
   logs in again. The provider's logout comes back to the start page, which
@@ -406,28 +408,6 @@ coding. Code: `runtime/requestCoder.ts`, `DeploymentRuntime.resolveCoder`,
   and the old one has no access. Such a sign-in confirms the coder's
   address, the first time (`coders.email_verified_at`, §2). Deploying checks that every coder with
   units has an address (`coders_without_email`, `architecture.md` §8.4).
-- **Coders who sign themselves up** (the study's `coder_signup`, contracts
-  `coderSignup.ts`, set on the Coders page). With `open`, a login whose
-  address is no expert coder's becomes one when their session would start
-  (`signUpExpert`, `shared/setHandout.ts`, in the transaction of
-  `findOrCreateCoder`): its address, and as name their name at the login
-  provider (`users.name`), else the address (contracts `nameOfLogin`; made
-  unique: "Kim Jansen 2"). Only addresses at `emailDomain` or a
-  subdomain of it (else 403 `email_not_allowed`), and at most `maxCoders`
-  expert coders in all (else 403 `study_full`, "This study is full").
-- **Sets handed out as coders come** (`open` or `moreSets`, where coders
-  code their own units): an expert coder without a deployed coder set who
-  starts gets the next set nobody has, in natural order of the names
-  (`claimNextSet`); none left: 403 `study_full`. With `moreSets`, a coder
-  who finished is offered **Code another set** (`moreSets` in `GET
-  /session` and `POST /end`; `POST /sets/next`): the set's units come after
-  theirs, in the same session, reopened without the new-units message.
-  A set given out that its coder didn't start (got or answered none of its
-  units) comes back after `idleHours` without activity of theirs (no
-  answer, no new session), when the researchers switch that on (`idleHours`
-  null, the default: sets stay with their coder): at each handout and in the hourly sweep
-  (`releaseIdleSets`). Each change bumps the deployment's revision, so the
-  runtime reads who has which set again.
 - **Who codes here.** The coding screen shows "Signed in as X (N units)"
   with **Sign in with another account** (`SignedInAsLine`), for a shared
   computer. That login returns with `login=1`, so the client sends
@@ -454,8 +434,7 @@ coding. Code: `runtime/requestCoder.ts`, `DeploymentRuntime.resolveCoder`,
 - **Required**: without a login 401 `auth_required`; the client offers the
   login and comes back to the same page. An address that isn't an expert
   coder's who may start (where coders code their own units, one in the
-  coder set) gets 403 `email_not_allowed`, unless sign-up or sets handed
-  out let them start (above).
+  coder set) gets 403 `email_not_allowed`.
 - **Another device**: on a device without a session in this study, the
   login finds the coder's session and adds the device, also without the
   link. A login with an expert coder's session in the study is also enough
@@ -583,10 +562,10 @@ removes more than the sessions (`removeCoders`, `shared/coderDeletion.ts`):
 
 - the coder's row, with their name, email address and participant id;
 - every session of theirs and its answers, as above;
-- their hold on their sets of `coder_set`: the sets stay, without a coder,
-  from that moment (the runtimes read who has which set again). The
-  Coders, Units and Deploy pages say how many units have none; the
-  researcher gives the sets to other coders.
+- their set in the units' `coder_set`, in the draft **and** as deployed: the
+  units have no coder from that moment (the runtimes read the sets again).
+  The Coders, Units and Deploy pages say how many units have none; the
+  researcher divides them again (Make coder set) and deploys the units.
 
 The name can be given again afterwards: a new coder (a new id), without
 the earlier one's units, sessions or address. By session id an

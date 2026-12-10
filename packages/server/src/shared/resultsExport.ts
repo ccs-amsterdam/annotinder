@@ -12,7 +12,6 @@ import { toDesignVersion } from "./designVersions.js";
 import { studyCoderKind } from "./coderKind.js";
 import type { FileStore } from "./files.js";
 import { listCoderProgress } from "./progress.js";
-import { listCoderSets } from "./coderSets.js";
 import { listSetGroups } from "./sets.js";
 
 // The raw results export (docs/plans/exports-and-files.md): a zip of
@@ -204,7 +203,6 @@ async function* exportZip(
   );
   yield* file("deployments.jsonl", await deploymentVersions(tx, studyId));
   yield* file("sets.jsonl", await listSetGroups(tx, studyId));
-  yield* file("coder_sets.jsonl", await listCoderSets(tx, studyId));
   yield* file(
     "devices.jsonl",
     await tx

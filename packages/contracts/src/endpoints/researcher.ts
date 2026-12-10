@@ -12,7 +12,7 @@ import { listResponse, SearchListQuerySchema } from "../paging.js";
 import { DesignWriteSchema, DesignVersionSchema, DesignVersionMetaSchema } from "../design/designVersion.js";
 import { UnitsCreateBodySchema, UnitMetaSchema, UnitPageSchema, UnitResponseSchema } from "../unit.js";
 import { UnitFieldSchema, UnitsSpecSchema } from "../unitFields.js";
-import { AssignCoderSetSchema, CoderSetSchema, SetGroupResponseSchema, SetGroupWriteSchema } from "../sets.js";
+import { SetGroupResponseSchema, SetGroupWriteSchema } from "../sets.js";
 import { DistributionResponseSchema, DistributionSchema } from "../distribution.js";
 import {
   CoderProgressSchema,
@@ -336,36 +336,6 @@ export const researcherEndpoints = {
     response: SetGroupResponseSchema,
   },
   deleteSetGroup: { method: "DELETE", path: "/study/:studyId/sets/:group", request: z.void(), response: z.void() },
-
-  /** The sets of `coder_set` (the draft's and the deployed ones) with their coders, by name. */
-  listCoderSets: {
-    method: "GET",
-    path: "/study/:studyId/coder-sets",
-    request: z.void(),
-    response: z.array(CoderSetSchema),
-  },
-  /**
-   * Gives a set of `coder_set` to an expert coder, after their other sets,
-   * or takes it back (`coder: null`). Live: coders get it right away. 409
-   * `set_started` once its coder got one of its units.
-   */
-  assignCoderSet: {
-    method: "PUT",
-    path: "/study/:studyId/coder-sets/:name",
-    request: AssignCoderSetSchema,
-    response: CoderSetSchema,
-  },
-  /**
-   * Moves the units of a set its coder hasn't answered or got yet into a new
-   * set without a coder (`<name>-2`, ...), in the draft and the deployed
-   * sets alike: what is left stays the coder's. 409 `nothing_to_split`.
-   */
-  splitCoderSet: {
-    method: "POST",
-    path: "/study/:studyId/coder-sets/:name/split",
-    request: z.void(),
-    response: CoderSetSchema,
-  },
 
   /** Which units coders get (all units, their own units, or divided): the draft (what deploying applies) and the deployed one. */
   getDistribution: {

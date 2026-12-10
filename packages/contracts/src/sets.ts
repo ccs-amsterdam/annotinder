@@ -9,7 +9,7 @@ import { IdSchema } from "./common.js";
 // as sets (per value its units), not in the units' data. Any other column
 // is data.
 
-/** Who codes which units: named sets, each assigned to one expert coder (`coder-sets` endpoints). */
+/** Who codes which units: the ids of the study's expert coders. */
 export const CODER_SET = "coder_set";
 /** The units of each condition of the experiment that selects units. */
 export const CONDITION_SET = "condition_set";
@@ -43,28 +43,6 @@ export const SetNameSchema = z
   .min(1)
   .max(128)
   .refine((s) => !/[;#]/.test(s) && s.trim() === s, "A set's name has no ; or #, and no spaces at its ends");
-
-/**
- * A set of `coder_set` and its coder (`GET /study/:studyId/coder-sets`):
- * the sets of the draft and the deployed ones, by name. `units`: in the
- * deployed set (null: not deployed); `draftUnits`: in the draft's (null:
- * not in the draft). `coder`: who has it, live (null: nobody); `started`:
- * the coder got one of its units, so it stays theirs; `done`: its deployed
- * units the coder answered.
- */
-export const CoderSetSchema = z.object({
-  name: SetNameSchema,
-  units: z.number().int().nonnegative().nullable(),
-  draftUnits: z.number().int().nonnegative().nullable(),
-  coder: z.string().nullable(),
-  started: z.boolean(),
-  done: z.number().int().nonnegative(),
-});
-export type CoderSet = z.infer<typeof CoderSetSchema>;
-
-/** Body of `PUT /study/:studyId/coder-sets/:name`: gives the set to a coder (an expert coder's id), or takes it back (null). */
-export const AssignCoderSetSchema = z.object({ coder: z.string().nullable() });
-export type AssignCoderSet = z.infer<typeof AssignCoderSetSchema>;
 
 /**
  * One set of a role column (a value): its units in order. `ordered`: the order was given

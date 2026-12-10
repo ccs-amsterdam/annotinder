@@ -129,13 +129,13 @@ test("the guide opens on the page's section, where it was; Show me points at the
   // The Coders page has its own section: its Show me points at that page's buttons
   await guide
     .getByRole("navigation", { name: "Guide" })
-    .getByRole("button", { name: /Making coder sets/ })
+    .getByRole("button", { name: /Making a coder set/ })
     .click();
-  await expect(guide.getByRole("heading", { name: "Making coder sets" })).toBeVisible();
+  await expect(guide.getByRole("heading", { name: "Making a coder set" })).toBeVisible();
   await guide.getByRole("button", { name: "Show me" }).click();
   await expect(page).toHaveURL(/\/coders$/);
   await expect(
-    page.getByRole("status").filter({ hasText: /^Make coder sets: Select coders, Manage coders(?!:)/ }),
+    page.getByRole("status").filter({ hasText: /^Make coder set: Select coders, Manage coders(?!:)/ }),
   ).toBeVisible();
 });
 

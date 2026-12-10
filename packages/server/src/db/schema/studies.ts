@@ -5,8 +5,6 @@ import {
   AI_DEFAULT_POLICY,
   STUDY_KEY_SCOPES,
   DEFAULT_REOPEN_MINUTES,
-  DEFAULT_CODER_SIGNUP,
-  type CoderSignup,
   type AiConsentSetting,
   type AiData,
   type AiLevel,
@@ -47,8 +45,6 @@ export const studies = pgTable(
     redirectUrls: jsonb().$type<Record<string, string>>().notNull().default({}),
     /** Which units coders get (contracts distribution.ts), as the Coders page saves it: deploying applies it. NULL: the default for the kind of coders. */
     distribution: jsonb().$type<Distribution>(),
-    /** Expert coders who sign themselves up, and sets handed out as coders come (contracts coderSignup.ts): live. */
-    coderSignup: jsonb().$type<CoderSignup>().notNull().default(DEFAULT_CODER_SIGNUP),
     created: timestamptz().notNull().defaultNow(),
     suspendedAt: timestamptz(),
     /** The most API keys may use in this study (contracts `STUDY_KEY_SCOPES`), set by its ADMINs. */

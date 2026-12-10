@@ -240,8 +240,8 @@ describe("study exports", { timeout: 60_000 }, () => {
         void [key_scopes, ai_level, ai_data];
         return { table, row: rest };
       }
-      // Before the study had a history, and coder sets their coders (a data step gives them)
-      if (table === "study_changes" || table === "coder_set_owners") return null;
+      // Before the study had a history
+      if (table === "study_changes") return null;
       // Before who deployed was recorded
       if (table === "deployment_versions") {
         const { deployed_by, deployed_via, api_key_id, ...rest } = row;

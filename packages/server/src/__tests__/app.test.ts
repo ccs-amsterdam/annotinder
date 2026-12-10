@@ -274,7 +274,7 @@ describe("study routes", () => {
       expect((await read(`${study.id}/design/${versions[0].id}`)).session).toEqual({});
     });
 
-    it("a crowd's first deploy deletes the expert coders made before; their sets stay, without a coder", async () => {
+    it("a crowd's first deploy deletes the expert coders made before, with their units in coder_set", async () => {
       const study = await studyWithExperts("Crowd after all");
       expect(await coderNames(study.id)).toEqual(["anna", "bob"]);
       const design = await postDesign(study.id, CROWD);
@@ -282,8 +282,9 @@ describe("study routes", () => {
       expect(await coderNames(study.id)).toEqual(["anna", "bob"]);
       expect((await deploy(study.id, design.id)).status).toBe(200);
       expect(await coderNames(study.id)).toEqual([]);
-      const sets = (await read(`${study.id}/coder-sets`)) as { coder: string | null }[];
-      expect(sets.map((s) => s.coder)).toEqual([null, null]);
+      const columns = await read(`${study.id}/sets`);
+      const coderSet = columns.find((g: { name: string }) => g.name === "coder_set");
+      expect(coderSet?.sets ?? []).toEqual([]);
       const stored = await query<{ n: number }>(db, "SELECT count(*)::int AS n FROM coders WHERE study_id = $1", [
         study.id,
       ]);

@@ -7,7 +7,6 @@ import {
   urlParamKey,
   own,
   type Invite,
-  type CoderSignup,
   type SessionItem,
 } from "@annotinder/contracts";
 import { HttpError } from "../shared/http.js";
@@ -21,8 +20,9 @@ export const runtimeInvite = (item: SessionItem | null | undefined): Invite => i
 
 // A new session's `$session` values (docs/architecture.md §6-7): the URL
 // parameters the design declares, `source`, and who the coder is: an
-// expert coder's id (by their link, the name they picked, or the expert
-// coder whose email address their login has), or a crowd's participant id from a URL parameter, which finds or
+// expert coder's id, their value in the units' `coder_set` (by their link,
+// the name they picked, or the expert coder whose email address their login
+// has), or a crowd's participant id from a URL parameter, which finds or
 // makes the crowd's coder (startSession.ts). Fixed when the session starts.
 // The coder's name, participant id, pseudonym and email address are
 // `$session` values too, read from the coder for their own session
@@ -30,21 +30,17 @@ export const runtimeInvite = (item: SessionItem | null | undefined): Invite => i
 
 /**
  * What the design asks of a new session, and which expert coders may start
- * one: with their own units only those with a set of `coder_set`;
- * otherwise (null) any of the study's expert coders.
+ * one: with their own units only those with a coder set (`coder_set`'s
+ * values); otherwise (null) any of the study's expert coders.
  */
 export interface SessionRules {
   item: SessionItem | null;
   coders: readonly string[] | null;
-  /** Expert coders who sign themselves up, and sets handed out as they come (the study's setting); absent: neither. */
-  signup?: CoderSignup;
 }
 
 /** An expert coder's login as a new session reads it: its verified address, and the expert coder with that address (`coderOfEmail`), if any. */
 export interface SessionLogin {
   email: string;
-  /** The name at the login provider: a coder who signs up is named after it. */
-  name?: string | null;
   coder?: string | null;
 }
 

@@ -31,7 +31,6 @@ import {
   sessionDevices,
   coderSessions,
   coders,
-  coderSetOwners,
   deploymentVersions,
   deployments,
   designVersions,
@@ -75,7 +74,7 @@ import type { StudyRow } from "./studies.js";
 /**
  * The study's tables, parents first. `coders`: coders' data, left out of an
  * import without coders (of the `coders` table only the crowd's: the expert
- * coders are the researchers', and have the sets of `coder_set`).
+ * coders are the researchers', and the units' `coder_set` names them).
  */
 const EXPORTED: { table: PgTable; coders?: true }[] = [
   { table: studies },
@@ -93,7 +92,6 @@ const EXPORTED: { table: PgTable; coders?: true }[] = [
   { table: unitSets },
   { table: unitSetMembers },
   { table: coders },
-  { table: coderSetOwners },
   { table: coderSessions, coders: true },
   { table: sessionDevices, coders: true },
   { table: sessionDeletions, coders: true },
@@ -566,7 +564,6 @@ function checkStudy(current: Rows, name: string | undefined): void {
     name: name ?? study.name,
     reopenMinutes: study.reopen_minutes,
     redirectUrls: study.redirect_urls,
-    coderSignup: study.coder_signup,
   });
   if (!settings.success)
     throw invalid("This study export's settings aren't valid: it can't be imported", issuesOf(settings.error.issues));

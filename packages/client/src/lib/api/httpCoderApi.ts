@@ -12,7 +12,6 @@ import {
   type ContinueLink,
   type SessionDevice,
   type SessionDevices,
-  type TakeSetResponse,
   type VariableValue,
 } from "@annotinder/contracts";
 
@@ -75,8 +74,6 @@ export interface CoderApi {
   endSession(item?: string, unit?: EndUnit): Promise<EndSessionResponse>;
   /** Goes back after finishing, while the server allows it (`reopen`). */
   reopenSession(): Promise<void>;
-  /** "Code another set": the next coder set nobody has (409 `no_set_left` when none is left). */
-  takeSet(): Promise<TakeSetResponse>;
   /** The coder quits (the session ends, if it hadn't); with `requestDeletion` they ask for their answers to be deleted. */
   quitSession(requestDeletion: boolean): Promise<void>;
   /** How the coder's screen looks now (keys, width class, theme): recorded when it changed. */
@@ -242,10 +239,6 @@ export class HttpCoderApi implements CoderApi, ContinueApi {
 
   async endSession(item?: string, unit?: EndUnit): Promise<EndSessionResponse> {
     return this.request(coderEndpoints.endSession.path, { method: "POST", body: JSON.stringify({ item, unit }) });
-  }
-
-  async takeSet(): Promise<TakeSetResponse> {
-    return this.request(coderEndpoints.takeSet.path, { method: "POST" });
   }
 
   async reopenSession(): Promise<void> {

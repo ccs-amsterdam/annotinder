@@ -238,8 +238,9 @@ export function ConfirmDeleteDialog({
           </p>
           {target?.expert ? (
             <p className="text-muted-foreground">
-              The coder&apos;s coder sets stay, without a coder: give them to another coder on the Coders page. The name
-              can be added again afterwards: a new coder.
+              The coder leaves the coder set, deployed and in the draft, and their link is deleted: their units have no
+              coder until you divide them again (Make coder set) and deploy the units. The name can be added again
+              afterwards: a new coder, who gets a new link when the units are deployed.
             </p>
           ) : (
             <p className="text-muted-foreground">

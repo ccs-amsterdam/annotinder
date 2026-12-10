@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "../db/index.js";
-import { consentsOf, type AiPolicy, type CoderSet, type StudyEvent } from "@annotinder/contracts";
+import { consentsOf, type AiPolicy, type StudyEvent } from "@annotinder/contracts";
 import { createApp, createServer } from "../app.js";
 import { createApiKey, ensureUser } from "../shared/accounts.js";
 import { emptyDb, query } from "./testDb.js";
@@ -109,16 +109,7 @@ describe("connecting", () => {
     // With studies:write, the tools that change studies too; creating one only with studies:create
     const both = await keyFor("jane@uni.nl", ["studies:read", "studies:write"]);
     const all = (await rpc(both, "tools/list")).body.result!.tools as { name: string }[];
-    const writing = [
-      "add_units",
-      "assign_coder_set",
-      "list_coder_sets",
-      "save_design_draft",
-      "set_distribution",
-      "set_sets",
-      "split_coder_set",
-      "validate_design",
-    ];
+    const writing = ["add_units", "save_design_draft", "set_distribution", "set_sets", "validate_design"];
     expect(all.map((t) => t.name).sort()).toEqual([...reading, ...writing].sort());
     const creator = await keyFor("jane@uni.nl", ["studies:read", "studies:create"]);
     const creating = (await rpc(creator, "tools/list")).body.result!.tools as { name: string }[];
@@ -134,9 +125,7 @@ describe("connecting", () => {
     // With studies:deploy, deploying and pausing
     const deployer = await keyFor("jane@uni.nl", ["studies:read", "studies:deploy"]);
     const deploying = (await rpc(deployer, "tools/list")).body.result!.tools as { name: string }[];
-    expect(deploying.map((t) => t.name).sort()).toEqual(
-      [...reading, "deploy_study", "pause_study", "set_coder_signup"].sort(),
-    );
+    expect(deploying.map((t) => t.name).sort()).toEqual([...reading, "deploy_study", "pause_study"].sort());
     const resources = (await rpc(key, "resources/list")).body.result!.resources as { uri: string }[];
     expect(resources.map((r) => r.uri)).toEqual(
       expect.arrayContaining(["annotinder://schema/design", "annotinder://glossary", "annotinder://help/unit-loops"]),
@@ -503,13 +492,14 @@ describe("the write tools", () => {
     const unknown = await call(key, "set_sets", { studyId, column: "part_set", sets: [{ name: "x", units: ["u9"] }] });
     expect(unknown.isError).toBe(true);
     expect(unknown.content[0]!.text).toContain("u9");
-    // coder_set's sets are named freely: the researcher gives them to coders in the web client
+    // coder_set names the study's coders, added in the web client
     const coders = await call(key, "set_sets", {
       studyId,
       column: "coder_set",
-      sets: [{ name: "set01", units: ["u1"] }],
+      sets: [{ name: "anna", units: ["u1"] }],
     });
-    expect(coders.isError).toBeFalsy();
+    expect(coders.isError).toBe(true);
+    expect(coders.content[0]!.text).toContain("Add them first");
 
     // Which units coders get: a draft, until deployed
     const divided = { mode: "divided", divide: { codersPerUnit: { min: 2, max: 2 } } };
@@ -527,34 +517,6 @@ describe("the write tools", () => {
     expect(await query(db, "SELECT count(*)::int AS n FROM deployments WHERE study_id = $1", [studyId])).toEqual([
       { n: 0 },
     ]);
-  });
-
-  it("give coder sets to coders and set sign-up, live", async () => {
-    const jane = await researcher(db, "jane@uni.nl");
-    const { key } = await connect(app, jane, ["studies:read", "studies:create", "studies:write", "studies:deploy"]);
-    const { studyId } = await exampleStudy(jane, key);
-    const listed = (await call(key, "list_coder_sets", { studyId })).structuredContent as { sets: CoderSet[] };
-    expect(listed.sets.length).toBeGreaterThan(0);
-    // Taken back and given again, live
-    const set = listed.sets.find((s) => s.coder && !s.started)!;
-    const back = await call(key, "assign_coder_set", { studyId, set: set.name, coder: null });
-    expect(back.structuredContent).toMatchObject({ name: set.name, coder: null });
-    const given = await call(key, "assign_coder_set", { studyId, set: set.name, coder: set.coder });
-    expect(given.structuredContent).toMatchObject({ name: set.name, coder: set.coder });
-    const unknown = await call(key, "assign_coder_set", { studyId, set: set.name, coder: "nobody" });
-    expect(unknown.isError).toBe(true);
-    const split = await call(key, "split_coder_set", { studyId, set: "nothing" });
-    expect(split.isError).toBe(true);
-
-    // Who can code: only once the study's AI policy lets AI deploy
-    const refused = await call(key, "set_coder_signup", { studyId, coderSignup: { open: true } });
-    expect(refused.content[0]!.text).toContain("studies:deploy");
-    await setAiPolicy(jane, studyId, { level: "deploy", data: [] });
-    const signup = await call(key, "set_coder_signup", { studyId, coderSignup: { open: true, emailDomain: "Uni.nl" } });
-    expect(signup.isError, signup.content[0]!.text).toBeFalsy();
-    expect(signup.structuredContent).toEqual({
-      coderSignup: { open: true, emailDomain: "uni.nl", maxCoders: null, moreSets: false, idleHours: null },
-    });
   });
 
   it("save the draft only on top of the revision they read, within the researcher's role", async () => {

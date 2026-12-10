@@ -198,7 +198,7 @@ names is always that role's column (uploads, the Units page, validation):
 
 | Column | Values | Used by |
 | --- | --- | --- |
-| `coder_set` | named sets (`set01`, `anna`; several per unit), each given to one expert coder, live (`coder_set_owners`, §6.1) | expert coders with their own units: who codes the unit |
+| `coder_set` | the study's expert coders, by their random id (stored), or as people write them in a CSV: an email address, a name or an id (`Anna;Bob`: several; `coder-identity.md` §2) | expert coders with their own units: who codes the unit |
 | `condition_set` | an experiment's conditions (several per unit) | the experiment that selects units |
 | `part_set` | parts of the study, e.g. `pre`, `post` (several per unit) | a loop shows one part |
 | `test_set` | one of `overlap`, `practice`, `gold`, or empty (a coding unit) | where loops place test units, and their checks |
@@ -208,7 +208,7 @@ Right answers of practice and gold units are in the unit columns
 `q` (§6.2).
 
 One idea, *who is this session for*, decides a session's units: the
-study's distribution (all units, the coder's own sets of `coder_set`, or units
+study's distribution (all units, the coder's own in `coder_set`, or units
 divided while coding; §6.3), narrowed to the condition of the experiment
 that selects units (`condition_set`). Loops only select (a part) and place
 test units within those. "My three coders, each their own units, with
@@ -240,8 +240,8 @@ deploy" and offers only that kind's options. Both kinds stay in the data
 model (`coders.kind`).
 
 Expert coders made before a first deploy as a crowd aren't used: that
-deploy deletes them (their rows with their names and email addresses; their
-sets of `coder_set` stay, without a coder; they have no sessions yet). Before that they are
+deploy deletes them (their rows with their names and email addresses, and their
+units in `coder_set`; they have no sessions yet). Before that they are
 never out of sight: the Coders page and the editor's Who codes say "N
 expert coders (with email addresses) aren't used by this design", with a
 way to delete them, and the Deploy page says that deploying will. Units
@@ -263,25 +263,16 @@ session:
 **Expert coders** (`mode: "coders"`): the study's expert coders (the
 `coders` table, made by the researchers: `coder-identity.md` §2) code.
 With their own units (distribution `own`, the default for expert coders)
-the coders with a set of the units' `coder_set` code, each their sets in
-the order they got them; an expert coder without one can't start, and
-until a coder has a set deploying is refused (`no_coder_set`).
-
-Who has which set is live, not a draft (`coder_set_owners`, by the set's
-name): about a person, live; about the study, a draft. Giving a set to a
-coder, or taking it back, bumps the deployment's revision, so coders get
-it right away (`shared/coderSets.ts`). Once its coder got one of its units
-a set stays theirs; the units they haven't got yet can move to a new set
-(`splitCoderSet`). A set named after an expert coder (name, email address
-or id) is theirs when it is written; deleting a coder leaves their sets
-without a coder. With all units or
+the coders with a set in the units' `coder_set` code, each their set; an
+expert coder without one can't start, and until the units have a
+`coder_set` deploying is refused (`no_coder_set`). With all units or
 divided units every expert coder of the study may start
 (`SessionRules.coders` null).
 
 Expert coders get in on the study's one link and sign in (required): the
 coder is the one whose email address (`coders.email`) the login has, and
-their id is the session's coder. Every coder who may start (with
-a set of `coder_set`, or every expert coder) needs an address (deploying is refused
+their id is the session's coder. Every coder who may start (of
+`coder_set`, or every expert coder) needs an address (deploying is refused
 otherwise: `coders_without_email`); other logins get 403
 `email_not_allowed`. **Sign in with another account** on
 the start screen moves the device to the new login's session, so coders
@@ -434,7 +425,7 @@ divide:
 ```
 
 - **`all`**: every coder gets every unit.
-- **`own`**: an expert coder gets the units of their sets of `coder_set`
+- **`own`**: an expert coder gets the units of their set in `coder_set`
   (expert coders only: for a crowd `distributionProblems` gives an error,
   and `PUT` 400 once the study is a crowd's). An expert coder without one
   can't start (403 `email_not_allowed`), and the coder home doesn't list
@@ -506,18 +497,22 @@ Sets are stored lists, not recipes, so adding units never changes an
 existing distribution. A role column is a unit field (`units.fields`; type
 `set`, `test_set` type `test_set`), stored as a set group (`unit_sets`,
 `unit_set_members`, draft and `live`). Each unit's cell names its values:
-`set01`, `set01;anna`, `pre#3` (with a position); `test_set` one of
+`anna`, `anna;bob`, `anna#3` (with a position); `test_set` one of
 `overlap`, `practice`, `gold`. Sets aren't unit data: changing them makes no
 new unit version. Only the role columns can be written
 (`PUT /study/:studyId/sets/:group`, `group` one of `coder_set`,
 `condition_set`, `part_set`, `test_set`); an upload can't give them as
 data.
 
+`coder_set` names expert coders of the study only: a coder set naming
+anyone else is refused, listing them (400 `unknown_coders`,
+`checkCoderSet`); the researcher UI checks an uploaded file before it
+uploads anything.
+
 The coder set dialog makes `coder_set` (`distributeUnits`, contracts
-`sets.ts`) for the expert coders selected in it: a set per coder (their
-first set, else a new `setNN`), which it then gives to them. It shuffles
-the units with a seed, keeps the existing test units (or draws a number of
-each type anew), and divides the rest over the sets. The Units page's split tooling makes `condition_set` or `part_set`
+`sets.ts`) for the expert coders selected in it: it shuffles the units with
+a seed, keeps the existing test units (or draws a number of each type
+anew), and divides the rest over the coders. The Units page's split tooling makes `condition_set` or `part_set`
 (`splitIntoSets`).
 
 **Deploy checks** (server `shared/deployChecks.ts`, `assignmentChecks`):
@@ -525,8 +520,8 @@ each type anew), and divides the rest over the sets. The Units page's split tool
 Deploy issues (contracts `deployIssues.ts`): data with a code, coders by
 their coder id and units by database id, never names or unit data.
 
-- errors: expert coders with their own units, none of whom has a set of
-  `coder_set` (`no_coder_set`); expert coders who may start without an email address
+- errors: expert coders with their own units without `coder_set` values
+  (`no_coder_set`); expert coders who may start without an email address
   (`coders_without_email`, contracts `coderInviteChecks`); a distribution
   that doesn't fit (`distribution_invalid`, §6.3); an experiment that
   selects units without `condition_set` (`no_condition_set`);

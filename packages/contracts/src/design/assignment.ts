@@ -1,14 +1,14 @@
-import { CONDITION_SET } from "../sets.js";
+import { CODER_SET, CONDITION_SET } from "../sets.js";
 import { forEachItem, loopKey } from "./walk.js";
 
 // Who gets which units (docs/architecture.md §6): a session's units are
 // those whose cells hold its values, in every set column a value is linked
-// to (its share): the condition of the experiment that selects units
-// (`condition_set`) for the loops after it in the flow. Where expert coders
-// code their own units (the study's distribution), the server narrows that
-// to the sets of `coder_set` the coder has.
+// to (its share). The coder (`coder_set`) holds for every loop where expert
+// coders code their own units (the study's distribution, added by the
+// server); the condition of the experiment that selects units
+// (`condition_set`) for the loops after it in the flow.
 
-/** A value that selects units: `name` (an experiment's condition) and its set column. */
+/** A value that selects units: `name` (`$session.coder`, or an experiment's condition) and its set column. */
 export interface ShareColumn {
   name: string;
   column: string;
@@ -26,6 +26,9 @@ export function selectsUnits(item: unknown): item is { type: "experiment"; name:
     it.variable.selectsUnits === true
   );
 }
+
+/** The coder's own units (`coder_set`): a share column where expert coders code their own units. */
+export const CODER_SHARE: ShareColumn = { name: "coder", column: CODER_SET };
 
 /**
  * Per loop (by key, as `unitLoops`), the experiment that selects its units

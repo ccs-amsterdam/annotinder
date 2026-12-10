@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { InfoTip } from "@/components/ui/info-tip";
 import { HelpButton } from "../../../help/HelpButton";
-import { useSetCoders } from "../../../admin/queries";
+import { columnValues } from "../../../design/assignment";
 import { InviteChecks } from "../coders/InviteChecks";
 import { withOptional } from "../../../design/itemSettings";
 import { IssueList } from "../IssueList";
@@ -30,8 +30,8 @@ const labelClass = "flex flex-col gap-1 text-xs font-semibold";
 
 /**
  * Who codes, and how they get in (the Study entry's `invite`,
- * docs/architecture.md §6): expert coders (each
- * with their own units, their coder sets, who sign in
+ * docs/architecture.md §6): expert coders (the
+ * values of the units' `coder_set`, each with their own units, who sign in
  * with their email address on the study's link), or a crowd's link (for anyone: a survey, an
  * experiment, or a crowd; an optional participant id from the URL, a maximum of
  * coders). Whether one link's coders divide the units is each unit loop's.
@@ -170,35 +170,38 @@ function CodersForm({
   client?: ResearcherApi;
 }) {
   const [making, setMaking] = useState(false);
-  const sets = groups.find((g) => g.name === CODER_SET)?.sets.length ?? 0;
+  // The coders: the units' coder set
+  const known = groups.some((g) => g.name === CODER_SET);
+  const coders = columnValues(groups, CODER_SET).length;
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="flex items-center gap-1 text-xs font-semibold">
-          Coder sets
-          <InfoTip label="About coder sets">
-            The units&apos; column <span className="font-mono">coder_set</span> puts each unit in a coder set (
-            <span className="font-mono">set01</span>, <span className="font-mono">anna</span>). You give each set to a
-            coder on the Coders page; a set named after a coder goes to that coder. Test units (
-            <span className="font-mono">test_set</span>: overlap, practice, gold) go to everyone.
+          Coder set
+          <InfoTip label="About the coder set">
+            The units&apos; column <span className="font-mono">coder_set</span> says who codes each unit (
+            <span className="font-mono">anna</span>, <span className="font-mono">anna;bob</span> for both), by the ids
+            of your expert coders. Test units (<span className="font-mono">test_set</span>: overlap, practice, gold) go
+            to everyone. Add coders and make it here, or on the Coders page.
           </InfoTip>
         </span>
         {client && (
           <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => setMaking(true)}>
-            Make coder sets…
+            {known ? "Update coder set…" : "Create coder set…"}
           </Button>
         )}
         <HelpButton topic="sets" label="Help: dividing units" />
       </div>
-      {sets === 0 ? (
+      {!known ? (
         <p className="text-[11px] text-amber-700 dark:text-amber-400">
-          With their own units (the default for expert coders, see Coders), coders need coder sets: they say who codes
-          which units. Make them here, or on the Coders page.
+          With their own units (the default for expert coders, see Coders), coders need a coder set: it says who codes
+          which units. Create one here, or on the Coders page.
         </p>
+      ) : coders === 0 ? (
+        <p className="text-[11px] text-amber-700 dark:text-amber-400">The coder set has no coders yet.</p>
       ) : (
         <p className="text-[11px] text-muted-foreground">
-          {sets} coder set{sets === 1 ? "" : "s"}
-          {client && <SetCodersCount client={client} />}.
+          {coders} coder{coders === 1 ? "" : "s"} in the coder set.
         </p>
       )}
       <p className="text-xs">
@@ -294,13 +297,4 @@ function CrowdForm({ invite, onChange }: { invite: CrowdInvite; onChange: (invit
       </p>
     </section>
   );
-}
-
-/** How many coders have a coder set, after the number of sets. */
-function SetCodersCount({ client }: { client: ResearcherApi }) {
-  const coders = useSetCoders(client);
-  if (!coders) return null;
-  return coders.length === 0
-    ? ", none given to a coder yet"
-    : `, given to ${coders.length} coder${coders.length === 1 ? "" : "s"}`;
 }

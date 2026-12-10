@@ -146,10 +146,6 @@ export class PreviewStore implements Store {
     return coder.session[name]!;
   }
 
-  async takeSet(): Promise<null> {
-    return null;
-  }
-
   async setEnded(sessionId: number, ended: SessionEnd | null): Promise<void> {
     const coder = this.coders.get(sessionId);
     if (!coder) throw new HttpError(404, "Coder not found");

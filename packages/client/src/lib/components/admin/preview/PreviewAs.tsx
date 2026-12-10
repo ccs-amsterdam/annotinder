@@ -1,28 +1,28 @@
-import { inviteOf, urlParamKey, type SessionItem } from "@annotinder/contracts";
+import { CODER_SET, inviteOf, urlParamKey, type SessionItem } from "@annotinder/contracts";
+import { columnValues } from "../../../design/assignment";
 
 /**
  * Who the preview runs as (the server's preview session values): with
- * expert coders, one of those with a coder set (else the first); a URL
+ * expert coders, one of them by id, shown by name (else the first); a URL
  * parameter with a list of values, one of them (else its default, or the
  * first).
  */
 export function PreviewAs({
   session,
-  setCoders,
+  groups,
   coderLabel,
   value,
   onChange,
 }: {
   session: SessionItem | null;
-  /** The coders with a coder set, by id. */
-  setCoders: string[];
+  groups: Parameters<typeof columnValues>[0];
   /** How a coder (by id) is shown. */
   coderLabel: (id: string) => string;
   value: Record<string, string>;
   onChange: (key: string, value: string) => void;
 }) {
   const invite = inviteOf(session);
-  const coders = invite?.mode === "coders" ? setCoders : [];
+  const coders = invite?.mode === "coders" ? columnValues(groups, CODER_SET) : [];
   const params = (session?.urlParams ?? []).filter((p) => p.values && p.values.length > 1);
   if (coders.length < 2 && params.length === 0) return null;
   const select = "h-8 rounded-md border border-input bg-background px-2 text-xs";

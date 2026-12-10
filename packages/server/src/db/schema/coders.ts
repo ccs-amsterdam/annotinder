@@ -74,36 +74,6 @@ export const coders = pgTable(
 );
 
 /**
- * Which expert coder has a set of the units' `coder_set` (docs/plans
- * coders-and-distribution.md §4.5), by the set's name: live, not deployed
- * (the sets themselves are). A set has at most one coder; a coder can have
- * several, coded in `position` order. A name without a set yet (a draft not
- * deployed, a set later removed) assigns nothing.
- */
-export const coderSetOwners = pgTable(
-  "coder_set_owners",
-  {
-    studyId: integer()
-      .notNull()
-      .references(() => studies.id, { onDelete: "cascade" }),
-    setName: text().notNull(),
-    coder: text().notNull(),
-    position: integer().notNull(),
-    assigned: timestamptz().notNull().defaultNow(),
-  },
-  (t) => [
-    primaryKey({ name: "coder_set_owners_pkey", columns: [t.studyId, t.setName] }),
-    index("coder_set_owners_coder").on(t.studyId, t.coder, t.position),
-    // Deleting the coder (or the study) leaves their sets without a coder
-    foreignKey({
-      name: "coder_set_owners_coder_fkey",
-      columns: [t.studyId, t.coder],
-      foreignColumns: [coders.studyId, coders.coder],
-    }).onDelete("cascade"),
-  ],
-);
-
-/**
  * Coder sessions: one coder's run through a study (docs/coder-identity.md).
  * link_id: the link they came with; coder: the coder's id
  * (`$session.coder`), one of the study's coders; session: its stored

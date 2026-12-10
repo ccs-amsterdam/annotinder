@@ -136,8 +136,6 @@ export interface StudyManagerSnapshot {
   signIn: SignIn;
   /** With phase `finished`: whether the coder can go back (`reopen()`); `until` null: always. */
   reopen: Reopen;
-  /** With phase `finished`: a coder set nobody has is left for the coder (`anotherSet()`). */
-  moreSets: boolean;
   /** The coder got new units since they were last here: the study's message for it, until dismissed (`dismissNewUnits()`). */
   newUnits: string | null;
   /** The coder came back to a session with finished units: how many, of how many (null: not known), until dismissed (`dismissWelcomeBack()`). */

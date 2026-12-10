@@ -1,9 +1,7 @@
 import {
-  DEFAULT_CODER_SIGNUP,
   DESIGN_FORMAT_VERSION,
   firstInvite,
   type DesignVersion,
-  type CoderSet,
   type SetGroupResponse,
   type StudyResponse,
   type TopLevelItem,
@@ -162,7 +160,6 @@ const sampleStudy: StudyResponse = {
   created: now,
   reopenMinutes: 1440,
   redirectUrls: {},
-  coderSignup: DEFAULT_CODER_SIGNUP,
 };
 
 // Expert coders: whose units are whose
@@ -170,21 +167,11 @@ const groups: SetGroupResponse[] = [
   {
     name: "coder_set",
     sets: [
-      { name: "anna", unitIds: [1, 2], ordered: false },
-      { name: "bob", unitIds: [2, 3], ordered: false },
+      { name: SAMPLE_CODER_IDS.anna, unitIds: [1, 2], ordered: false },
+      { name: SAMPLE_CODER_IDS.bob, unitIds: [2, 3], ordered: false },
     ],
   },
 ];
-
-// Each set with the coder it is named after
-const coderSets: CoderSet[] = groups[0].sets.map((set) => ({
-  name: set.name,
-  units: set.unitIds.length,
-  draftUnits: set.unitIds.length,
-  coder: SAMPLE_CODER_IDS[set.name as keyof typeof SAMPLE_CODER_IDS],
-  started: set.name === "anna",
-  done: set.name === "anna" ? 2 : 1,
-}));
 
 /** What the sample's pages ask the API for; anything else gets nothing. */
 const sampleAnswers: Partial<Record<keyof ResearcherApi, (...args: never[]) => unknown>> = {
@@ -203,7 +190,6 @@ const sampleAnswers: Partial<Record<keyof ResearcherApi, (...args: never[]) => u
   listSetGroups: () => groups,
   listCoderUnits: () => ({ coders: [] }),
   listCoders: () => ({ coders: SAMPLE_CODERS, unassigned: { live: null, draft: 0 } }),
-  listCoderSets: () => coderSets,
   getPendingChanges: () => ({ units: { added: 0, changed: 0, removed: 0, sets: false }, designVersionId: null }),
   listDeploymentVersions: () => [],
 };

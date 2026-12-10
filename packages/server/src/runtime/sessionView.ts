@@ -3,7 +3,6 @@ import type { Coder } from "./types.js";
 import { plainValues, type Deployed } from "./deployed.js";
 import { expectedUnits, reachedUnits, routeOf, routeQueues, routeUnits, type Route } from "./shares.js";
 import { closed, endValues, reopen } from "./sessionEnd.js";
-import { moreSetsLeft } from "./moreSets.js";
 
 // The session as the client loads it.
 
@@ -48,7 +47,6 @@ export async function sessionResponse(d: Deployed, coder: Coder): Promise<Sessio
     session: { ...coder.session, ...(await d.store.sessionIdentity({ ...coder, email: login })) },
     login,
     newUnits,
-    ...(moreSetsLeft(d, coder) ? { moreSets: true } : {}),
   };
 }
 

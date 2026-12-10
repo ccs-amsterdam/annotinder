@@ -16,7 +16,7 @@ import { deployments, designVersions, unitSetMembers, unitSets, units } from "..
 import { designVersionItems } from "./designVersions.js";
 import { HttpError } from "./http.js";
 import { firstDuplicate } from "./lists.js";
-import { assignSetsByName, dropRemovedSets } from "./coderSets.js";
+import { checkCoderSet } from "./studyCoders.js";
 import { getDistribution } from "./distribution.js";
 import { getUnitFields, setUnitFields, unitIds } from "./units.js";
 import { lockUnits } from "../db/locks.js";
@@ -80,9 +80,8 @@ export async function groupSets(db: Db, studyId: number, group: string, live = f
  * order (positions for ordered sets). Units must be the draft's;
  * `test_set` takes only the test sets, one per unit. The column is a
  * unit field of its type in the draft design (`declare`, the default).
- * Sets of `coder_set` named after an expert coder (`assignSetsByName`)
- * become theirs: returns whether any did (live: the caller bumps the
- * deployment's revision).
+ * `coder_set`'s values are expert coders of the study (400 naming the ones
+ * that aren't).
  */
 export async function putSetGroup(
   db: Db,
@@ -90,13 +89,19 @@ export async function putSetGroup(
   group: string,
   sets: UnitSet[],
   options: { declare?: boolean } = {},
-): Promise<boolean> {
+): Promise<void> {
   await lockUnits(db, studyId, "write");
   const column = RoleColumnSchema.safeParse(group);
   if (!column.success)
     throw new HttpError(400, `'${group}' is not a column with a role (coder_set, condition_set, part_set, test_set)`);
   const problem = roleColumnProblem(column.data, sets);
   if (problem) throw new HttpError(400, `${group}: ${problem}`);
+  if (group === CODER_SET)
+    await checkCoderSet(
+      db,
+      studyId,
+      sets.map((s) => s.name),
+    );
   if (options.declare !== false) {
     const fields = await getUnitFields(db, studyId);
     const type = roleColumnType(group);
@@ -134,20 +139,12 @@ export async function putSetGroup(
       INSERT INTO ${unitSetMembers} (set_id, unit_id, position)
       SELECT ${created!.id}, * FROM unnest(${sql.param(members)}::bigint[], ${sql.param(positions)}::int[])`);
   }
-  if (group !== CODER_SET) return false;
-  await dropRemovedSets(db, studyId);
-  return assignSetsByName(
-    db,
-    studyId,
-    sets.map((s) => s.name),
-  );
 }
 
 /** Deletes a column with a role of the draft, and its field. */
 export async function deleteSetGroup(db: Db, studyId: number, group: string): Promise<boolean> {
   await lockUnits(db, studyId, "write");
   const deleted = await db.delete(unitSets).where(draftGroup(studyId, group)).returning({ id: unitSets.id });
-  if (group === CODER_SET) await dropRemovedSets(db, studyId);
   const fields = await getUnitFields(db, studyId);
   const declared = fields.some((f) => f.name === group && f.type === roleColumnType(group));
   if (declared)

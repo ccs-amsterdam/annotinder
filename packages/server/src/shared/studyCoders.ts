@@ -3,6 +3,7 @@ import {
   TEST_SET,
   duplicateCoders,
   listedCoders,
+  unknownCoders,
   type CoderKind,
   type CoderPatch,
   type CoderResponse,
@@ -53,7 +54,7 @@ export function expertCoders(
 }
 
 /** One at a time per study: creating coders and changing their names or addresses check what is there, then write. */
-export const lockCoders = (db: Db, studyId: number) => advisoryLock(db, `coders:${studyId}`);
+const lockCoders = (db: Db, studyId: number) => advisoryLock(db, `coders:${studyId}`);
 
 /** How often a coder whose id or pseudonym was taken is tried again with new ones. */
 const INSERT_TRIES = 8;
@@ -244,6 +245,18 @@ async function refuseTaken(
   throw what === "pseudonym" ? new HttpError(409, message, "coder_exists") : new TakenByOtherCoders(message);
 }
 
+/** Refuses ids in the units' `coder_set` that aren't expert coders of the study (400, naming them). */
+export async function checkCoderSet(db: Db, studyId: number, ids: string[]): Promise<void> {
+  const experts = (await expertCoders(db, studyId)).map((c) => c.coder);
+  const unknown = unknownCoders(ids, experts);
+  if (unknown.length === 0) return;
+  throw new HttpError(
+    400,
+    `${CODER_SET} names ${unknown.length === 1 ? "a coder who isn't" : "coders who aren't"} an expert coder of this study: ${listedCoders(unknown)}. Add them first (Coders, Add coders).`,
+    "unknown_coders",
+  );
+}
+
 /** The expert coder who signs in with this address, if any. */
 export async function coderOfEmail(db: Db, studyId: number, email: string): Promise<string | null> {
   const [found] = await db
@@ -270,6 +283,15 @@ export async function confirmCoderEmail(db: Db, studyId: number, coder: string, 
         isNull(coders.emailVerifiedAt),
       ),
     );
+}
+
+/** The expert coder with this name (ignoring case), if any: a pick-your-name link's. */
+export async function coderOfName(db: Db, studyId: number, name: string): Promise<string | null> {
+  const [found] = await db
+    .select({ coder: coders.coder })
+    .from(coders)
+    .where(and(eq(coders.studyId, studyId), eq(coders.kind, "expert"), sql`lower(${coders.name}) = ${lower(name)}`));
+  return found?.coder ?? null;
 }
 
 /**
@@ -354,7 +376,6 @@ interface CoderListRow {
   remaining: number | null;
   sessions: number | null;
   lastActive: Date | null;
-  sets: string[] | null;
 }
 
 /**
@@ -378,11 +399,9 @@ export interface CoderListOptions {
  */
 export async function listCoders(db: Db, studyId: number, only: CoderListOptions = {}): Promise<CoderResponse[]> {
   const members = (live: boolean) => sql`
-    SELECT DISTINCT o.coder, m.unit_id FROM coder_set_owners o
-    JOIN unit_sets s ON s.study_id = o.study_id AND s.name = o.set_name
-    JOIN unit_set_members m ON m.set_id = s.id
-    WHERE o.study_id = ${studyId} AND s.live = ${live} AND s.grp = ${CODER_SET}
-      AND o.coder IN (SELECT coder FROM chosen)`;
+    SELECT s.name AS coder, m.unit_id FROM unit_sets s JOIN unit_set_members m ON m.set_id = s.id
+    WHERE s.study_id = ${studyId} AND s.live = ${live} AND s.grp = ${CODER_SET}
+      AND s.name IN (SELECT coder FROM chosen)`;
   const found = await rows<CoderListRow>(
     db,
     sql`
@@ -409,10 +428,6 @@ export async function listCoders(db: Db, studyId: number, only: CoderListOptions
       SELECT coder, count(*)::int AS n FROM coder_sessions
       WHERE study_id = ${studyId} AND coder IN (SELECT coder FROM chosen) GROUP BY coder
     ),
-    owned AS (
-      SELECT coder, array_agg(set_name ORDER BY position, set_name) AS sets FROM coder_set_owners
-      WHERE study_id = ${studyId} AND coder IN (SELECT coder FROM chosen) GROUP BY coder
-    ),
     active AS (
       SELECT s.coder, max(a.updated) AS at FROM annotation_values a JOIN coder_sessions s ON s.id = a.session_id
       WHERE a.study_id = ${studyId} AND a.retired_at IS NULL AND NOT a.assigned
@@ -421,14 +436,13 @@ export async function listCoders(db: Db, studyId: number, only: CoderListOptions
     )
     SELECT c.coder, c.kind, c.pseudonym, c.name, c.email, c.email_verified_at AS "emailVerifiedAt",
       c.participant_id AS "participantId", c.created,
-      a.live, a.draft, a.differs, d.n AS done, r.n AS remaining, s.n AS sessions, v.at AS "lastActive", o.sets
+      a.live, a.draft, a.differs, d.n AS done, r.n AS remaining, s.n AS sessions, v.at AS "lastActive"
     FROM coders c
     LEFT JOIN assigned a ON a.coder = c.coder
     LEFT JOIN remaining r ON r.coder = c.coder
     LEFT JOIN done d ON d.coder = c.coder
     LEFT JOIN started s ON s.coder = c.coder
     LEFT JOIN active v ON v.coder = c.coder
-    LEFT JOIN owned o ON o.coder = c.coder
     WHERE c.study_id = ${studyId} AND c.coder IN (SELECT coder FROM chosen)
     ORDER BY c.created, c.coder`,
   );
@@ -461,7 +475,6 @@ function toCoderResponse(c: CoderListRow, details: boolean): CoderResponse {
     pseudonym: c.pseudonym,
     ...(details ? { name: c.name, email: c.email, emailVerifiedAt: verifiedAt, participantId: c.participantId } : {}),
     created: new Date(c.created),
-    sets: c.sets ?? [],
     assigned: expert ? (c.live ?? 0) : null,
     assignedDraft: expert ? (c.draft ?? 0) : null,
     draftDiffers: expert && (c.differs ?? false),
@@ -474,16 +487,14 @@ function toCoderResponse(c: CoderListRow, details: boolean): CoderResponse {
 
 /**
  * The units no expert coder has (contracts `UnassignedUnits`): units that
- * are in no set of `coder_set` a coder has and aren't test units, among the deployed
+ * are in no set of `coder_set` and aren't test units, among the deployed
  * units with the deployed sets (null before the first deploy), and among the
  * draft's with the draft's.
  */
 export async function unassignedUnits(db: Db, studyId: number): Promise<UnassignedUnits> {
   const placed = (live: boolean, unit: string) => sql`
     EXISTS (SELECT 1 FROM unit_set_members m JOIN unit_sets s ON s.id = m.set_id
-      WHERE m.unit_id = ${sql.raw(unit)} AND s.live = ${live}
-        AND (s.grp = ${TEST_SET} OR (s.grp = ${CODER_SET} AND EXISTS (SELECT 1 FROM coder_set_owners o
-          WHERE o.study_id = s.study_id AND o.set_name = s.name))))`;
+      WHERE m.unit_id = ${sql.raw(unit)} AND s.live = ${live} AND s.grp IN (${CODER_SET}, ${TEST_SET}))`;
   const counted = await row<{ live: number; draft: number }>(
     db,
     sql`SELECT

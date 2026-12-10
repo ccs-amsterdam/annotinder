@@ -18,7 +18,6 @@ import {
 } from "../../../admin/queries";
 import { canonicalJson } from "../../../design/jsonFormat";
 import { HelpButton } from "../../../help/HelpButton";
-import { openHelp } from "../../../help/helpStore";
 import { Button } from "@/components/ui/button";
 import { DivideEditor } from "./DivideEditor";
 
@@ -107,12 +106,7 @@ function DistributionForm({
         />
       )}
       <p className="text-xs text-muted-foreground">
-        An experiment that selects units narrows this: a coder only gets the units of their condition. To give groups of
-        coders their own units, see{" "}
-        <button type="button" className="text-primary hover:underline" onClick={() => openHelp("own-units")}>
-          Giving each coder their own units
-        </button>
-        .
+        An experiment that selects units narrows this: a coder only gets the units of their condition.
       </p>
       {problems.map((p) => (
         <p key={p} className="text-xs text-destructive">

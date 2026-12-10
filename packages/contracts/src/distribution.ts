@@ -7,7 +7,7 @@ import type { AnyVariableType } from "./design/variableTypes.js";
 
 // Which units a coder gets (docs/architecture.md §6): a study setting on the
 // Coders page, not part of the design. Every coder has one list of units:
-// all units, their own units (an expert coder's sets of `coder_set`), or units
+// all units, their own units (an expert coder's `coder_set`), or units
 // divided among the coders while they code. An experiment that selects
 // units narrows the list to the coder's condition, and a unit loop shows
 // one part of it (unitLoop.ts). Saved as a draft; deploying applies it.
@@ -72,7 +72,7 @@ export type Divide = z.infer<typeof DivideSchema>;
 
 /**
  * Which units a coder gets: `all` units, their `own` units (expert coders:
- * the units of their sets of `coder_set`), or `divided` while coding.
+ * the units of their coder set), or `divided` while coding.
  */
 export const DistributionSchema = z.discriminatedUnion("mode", [
   z.strictObject({ mode: z.literal("all") }),

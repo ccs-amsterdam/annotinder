@@ -82,17 +82,17 @@ function InvitePreview({ item, groups, base }: { item: SessionItem; groups: SetG
     );
   }
   const column = groups.find((g) => g.name === CODER_SET);
-  const sets = column?.sets.length ?? 0;
+  const names = column?.sets.map((s) => s.name) ?? [];
   return (
     <div>
       <Row label="Coders">
-        {sets > 0 ? (
-          `Those with a coder set (${sets} set${sets === 1 ? "" : "s"}, coder_set)`
+        {column ? (
+          `${names.length} in the coder set (coder_set)`
         ) : (
-          <span className="text-destructive">No coder sets yet</span>
+          <span className="text-destructive">No coder set yet</span>
         )}
       </Row>
-      <Row label="Links">One link; coders sign in, and get the units of their coder sets</Row>
+      <Row label="Links">One link; coders sign in, and get the units of the coder with their email address</Row>
       <Row label="The link">
         <Code>{base}</Code>
       </Row>

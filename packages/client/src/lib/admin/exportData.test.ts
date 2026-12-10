@@ -589,24 +589,12 @@ describe("the coders table of the download", () => {
     },
   ];
 
-  it("is a row per coder of the study: id, kind, pseudonym and coder sets, without details unless chosen", () => {
-    const set = (name: string, coder: string | null) => ({
-      name,
-      units: 1,
-      draftUnits: 1,
-      coder,
-      started: false,
-      done: 0,
-    });
-    const table = coderListTable(coders, undefined, [
-      set("set01", "k7m2q9xt"),
-      set("set02", null),
-      set("anna", "k7m2q9xt"),
-    ]);
-    expect(table.headers).toEqual(["coder", "kind", "pseudonym", "coder_sets", "created"]);
+  it("is a row per coder of the study: id, kind and pseudonym, without details unless chosen", () => {
+    const table = coderListTable(coders);
+    expect(table.headers).toEqual(["coder", "kind", "pseudonym", "created"]);
     expect(table.rows).toEqual([
-      ["k7m2q9xt", "expert", "fast blue heron", "set01;anna", "2026-11-01T10:00:00.000Z"],
-      ["x3x3x3x3", "crowd", "old red fox", "", "2026-11-02T10:00:00.000Z"],
+      ["k7m2q9xt", "expert", "fast blue heron", "2026-11-01T10:00:00.000Z"],
+      ["x3x3x3x3", "crowd", "old red fox", "2026-11-02T10:00:00.000Z"],
     ]);
   });
 
@@ -620,20 +608,19 @@ describe("the coders table of the download", () => {
       "coder",
       "kind",
       "pseudonym",
-      "coder_sets",
       "name",
       "email",
       "email_verified_at",
       "participant_id",
       "created",
     ]);
-    expect(all.rows[0]!.slice(4, 8)).toEqual(["Anna", "anna@uni.nl", "2026-11-03T09:00:00.000Z", ""]);
-    expect(all.rows[1]!.slice(4, 8)).toEqual(["", "", "", "P77"]);
+    expect(all.rows[0]!.slice(3, 7)).toEqual(["Anna", "anna@uni.nl", "2026-11-03T09:00:00.000Z", ""]);
+    expect(all.rows[1]!.slice(3, 7)).toEqual(["", "", "", "P77"]);
     const hashed = coderListTable(coders, {
       choices: { name: "leave", email: "leave", participantId: "hash" },
       hashes,
     });
-    expect(hashed.headers).toEqual(["coder", "kind", "pseudonym", "coder_sets", "participant_id_hash", "created"]);
-    expect(hashed.rows.map((r) => r[4])).toEqual(["", "abc123"]);
+    expect(hashed.headers).toEqual(["coder", "kind", "pseudonym", "participant_id_hash", "created"]);
+    expect(hashed.rows.map((r) => r[3])).toEqual(["", "abc123"]);
   });
 });

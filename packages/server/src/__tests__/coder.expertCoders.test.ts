@@ -241,7 +241,7 @@ describe("coders", () => {
     });
     expect(await deploy.json()).toMatchObject({
       code: "deploy_invalid",
-      error: expect.stringContaining("no coder has a set of units yet"),
+      error: expect.stringContaining("the units have no coder_set column yet"),
     });
   });
 

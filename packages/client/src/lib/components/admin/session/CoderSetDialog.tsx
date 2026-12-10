@@ -14,9 +14,9 @@ type Tab = (typeof TABS)[number];
 /**
  * Makes or updates the units' `coder_set` (who codes which units;
  * docs/architecture.md §6) in two tabs: "Select coders", which of the
- * study's expert coders get a set and how the units are divided; and
+ * study's expert coders get units and how the units are divided; and
  * "Manage coders", adding expert coders. It opens on "Manage coders" while
- * the study has none.
+ * the study has none: a coder set names expert coders only.
  */
 export function CoderSetDialog({
   client,
@@ -38,10 +38,10 @@ export function CoderSetDialog({
     <Dialog open onOpenChange={(open) => !open && onDone()}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-lg overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Coder sets</DialogTitle>
+          <DialogTitle>Coder set</DialogTitle>
           <DialogDescription>
-            Divides the units into a set for each coder (the units&apos; <span className="font-mono">coder_set</span>),
-            and gives each coder their set. The units of the sets are a draft until you deploy the units.
+            Divides the units over your expert coders, as the units&apos; coder set (
+            <span className="font-mono">coder_set</span>). It is a draft until you deploy the units.
           </DialogDescription>
         </DialogHeader>
         <TabList tab={tab} onChange={setChosen} />
@@ -67,7 +67,7 @@ export function CoderSetDialog({
 
 function TabList({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) {
   return (
-    <div role="tablist" aria-label="Coder sets" className="flex gap-1 border-b border-border">
+    <div role="tablist" aria-label="Coder set" className="flex gap-1 border-b border-border">
       {TABS.map((t) => (
         <button
           key={t}
