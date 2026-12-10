@@ -56,4 +56,19 @@ describe("the divided units editor", () => {
     fireEvent.change(screen.getByLabelText("Agreement question in second"), { target: { value: "frame" } });
     expect(onChange.mock.lastCall![0].until!.questions).toEqual(["topic", "frame"]);
   });
+
+  it("offers a rolling batch by default, with the units in a batch", () => {
+    const onChange = edit({ codersPerUnit: { min: 1 } });
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: /Rolling batch/ }).checked).toBe(true);
+    fireEvent.change(screen.getByLabelText("Units in a batch"), { target: { value: "5" } });
+    expect(onChange.mock.lastCall![0]).toEqual({ codersPerUnit: { min: 1 }, batchSize: 5 });
+    fireEvent.click(screen.getByRole("radio", { name: /Finish units first/ }));
+    expect(onChange.mock.lastCall![0]).toEqual({ codersPerUnit: { min: 1 }, priority: "saturate" });
+  });
+
+  it("asks for the units in a batch only with a rolling batch", () => {
+    edit({ priority: "cover" });
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: /Cover all units first/ }).checked).toBe(true);
+    expect(screen.queryByLabelText("Units in a batch")).toBeNull();
+  });
 });

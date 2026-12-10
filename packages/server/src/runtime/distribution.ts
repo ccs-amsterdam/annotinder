@@ -113,44 +113,80 @@ export class UnitPool {
   }
 
   /**
-   * The unit this coder should get next, if any. `order` is this coder's
-   * view of the set order (shuffled for random loops); among equally
-   * good units the first in that order wins. Has no side effects; call
-   * `take` for the unit actually handed out.
+   * The unit this coder should get next, if any. The coder sees the units
+   * in the set order, or (`shuffle`, random loops) in their own random
+   * order; among equally good units the first in that order wins. Has no
+   * side effects; call `take` for the unit actually handed out.
    */
   best(
     sessionId: number,
     now: number,
-    shuffleSeed: number | null,
+    shuffle: Shuffle | null,
     { reach = "slots" }: { reach?: Reach } = {},
   ): number | undefined {
-    const order = shuffleSeed === null ? this.units : seededShuffle(this.units, shuffleSeed);
+    const order = shuffle ? seededShuffle(this.units, shuffle.coder) : this.units;
     const rule = this.rule;
     if (!rule) return order.find((id) => !this.codings.has(sessionId, id));
+    if (reach !== "slots") return this.bestPastSlots(sessionId, order, now, reach);
+    if (rule.priority === "saturate") return this.leastCoded(order, (id) => this.canStart(sessionId, id, now), -1);
+    if (rule.priority === "cover") return this.leastCoded(order, (id) => this.canStart(sessionId, id, now));
+    const loopOrder = shuffle ? seededShuffle(this.units, shuffle.loop) : this.units;
+    return this.bestInBatch(sessionId, loopOrder, order, now, rule.batchSize);
+  }
 
-    // Within the open slots: least coded first (`cover`), or most coded
-    // (`saturate`). Past them (`Reach`): least coded first, counting
-    // leases, so coders spread over the units.
-    const sign = reach === "slots" && rule.priority === "saturate" ? -1 : 1;
-    const agreement = rule.agreement;
+  /**
+   * `batch`: the window is the first `size` units in the loop's order that
+   * aren't done (`isComplete`), the same for every coder; within its open
+   * slots, least coded first. When the window has nothing this coder can
+   * start (they coded it, or others hold it), the first unit past it they
+   * can start, so nobody waits while units are left.
+   */
+  private bestInBatch(
+    sessionId: number,
+    loopOrder: readonly number[],
+    order: readonly number[],
+    now: number,
+    size: number,
+  ): number | undefined {
+    const canStart = (id: number) => this.canStart(sessionId, id, now);
+    const window = new Set(this.firstNotDone(loopOrder, size));
+    return (
+      this.leastCoded(order, (id) => window.has(id) && canStart(id)) ??
+      loopOrder.find((id) => !window.has(id) && canStart(id))
+    );
+  }
+
+  /** The first `size` units in `order` that aren't done. */
+  private firstNotDone(order: readonly number[], size: number): number[] {
+    const found: number[] = [];
+    for (const id of order) {
+      if (found.length === size) break;
+      if (!this.isComplete(id)) found.push(id);
+    }
+    return found;
+  }
+
+  /** Whether this coder may start the unit within its open slots. */
+  private canStart(sessionId: number, unitId: number, now: number): boolean {
+    return !this.codings.has(sessionId, unitId) && this.openSlots(unitId, now) > 0;
+  }
+
+  /**
+   * Of the units in `order` that pass `allowed`, the least coded (`sign`
+   * -1: the most coded); ties go to the first in `order`. `extra` adds to a
+   * unit's count.
+   */
+  private leastCoded(
+    order: readonly number[],
+    allowed: (id: number) => boolean,
+    sign: 1 | -1 = 1,
+    extra: (id: number) => number = () => 0,
+  ): number | undefined {
     let found: number | undefined;
     let lowest = Infinity;
     for (const id of order) {
-      if (this.codings.has(sessionId, id)) continue;
-      let score: number;
-      if (reach === "slots") {
-        if (this.openSlots(id, now) <= 0) continue;
-        score = sign * this.codings.forUnit(id).size;
-      } else {
-        const leased = this.activeLeases(id, now);
-        if (
-          reach === "full"
-            ? this.isFull(id) || this.overLeased(id, leased)
-            : agreement && this.topAgreement(id) >= agreement.minAgree
-        )
-          continue;
-        score = this.codings.forUnit(id).size + leased;
-      }
+      if (!allowed(id)) continue;
+      const score = sign * (this.codings.forUnit(id).size + extra(id));
       if (score < lowest) {
         found = id;
         lowest = score;
@@ -159,6 +195,22 @@ export class UnitPool {
       }
     }
     return found;
+  }
+
+  /** Past the open slots (`Reach`): least coded first, counting leases, so coders spread over the units. */
+  private bestPastSlots(
+    sessionId: number,
+    order: readonly number[],
+    now: number,
+    reach: Exclude<Reach, "slots">,
+  ): number | undefined {
+    const agreement = this.rule?.agreement;
+    const reachable = (id: number) =>
+      !this.codings.has(sessionId, id) &&
+      !(reach === "full"
+        ? this.isFull(id) || this.overLeased(id, this.activeLeases(id, now))
+        : agreement && this.topAgreement(id) >= agreement.minAgree);
+    return this.leastCoded(order, reachable, 1, (id) => this.activeLeases(id, now));
   }
 
   /** Leases as stored (also expired ones: an expired lease is still the coder's own unit, `heldLease`). */
@@ -303,6 +355,12 @@ export class UnitPool {
   }
 }
 
+/** The seeds of a random loop's orders: the loop's (the same for every coder) and the coder's own. */
+export interface Shuffle {
+  loop: number;
+  coder: number;
+}
+
 /**
  * How far a coder may reach in a queue. `slots`: units that need
  * more coders than they have or are reserved for (the normal case). `full`:
@@ -398,12 +456,12 @@ export function pickNext(
   const isOwn = (id: number) => !extras.some((e) => e.pool.has(id));
   const doneIn = (pool: UnitPool) => done.filter((id) => pool.has(id) && isOwn(id)).length;
   const doneOwn = done.filter(isOwn).length;
-  const shuffleSeed = options.order === "random" ? options.seed + sessionId : null;
-  const own = pickOwn(mains, doneIn, sessionId, options.now, shuffleSeed);
+  const shuffle = options.order === "random" ? { loop: options.seed, coder: options.seed + sessionId } : null;
+  const own = pickOwn(mains, doneIn, sessionId, options.now, shuffle);
   const expected = mains.reduce((n, m) => n + (m.maxUnits ?? m.pool.size), 0);
   let fallback: { pool: UnitPool; unitId: number } | null = null;
   for (const extra of extras) {
-    const unitId = extra.pool.best(sessionId, options.now, shuffleSeed);
+    const unitId = extra.pool.best(sessionId, options.now, shuffle);
     if (unitId === undefined) continue;
     // At a rate with `drop`: what is left when the own units run out isn't coded.
     const dropRest = extra.placement === "rate" && extra.rest === "drop";
@@ -435,18 +493,18 @@ function pickOwn(
   doneIn: (pool: UnitPool) => number,
   sessionId: number,
   now: number,
-  shuffleSeed: number | null,
+  shuffle: Shuffle | null,
 ): { pool: UnitPool; unitId: number } | null {
   const open = mains.filter((m) => m.maxUnits === undefined || doneIn(m.pool) < m.maxUnits);
   for (const reach of ["slots", "full"] as const) {
     for (const { pool } of open) {
-      const unitId = pool.best(sessionId, now, shuffleSeed, { reach });
+      const unitId = pool.best(sessionId, now, shuffle, { reach });
       if (unitId !== undefined) return { pool, unitId };
     }
   }
   for (const { pool, minUnits } of open) {
     if (minUnits === undefined || doneIn(pool) >= minUnits) continue;
-    const unitId = pool.best(sessionId, now, shuffleSeed, { reach: "pastMax" });
+    const unitId = pool.best(sessionId, now, shuffle, { reach: "pastMax" });
     if (unitId !== undefined) return { pool, unitId };
   }
   return null;

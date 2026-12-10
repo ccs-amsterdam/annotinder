@@ -416,7 +416,8 @@ divide:
   until: { agree: 2, questions: [sentiment] }  # or codersPerUnit: { min: 1 }
   codersPerUnit: { max: 5 }
   unitsPerCoder: { max: 100 }
-  priority: cover                              # cover (default) | saturate
+  priority: batch                              # batch (default) | cover | saturate
+  batchSize: 20                                # with batch; the default
   leaseSeconds: 900                            # the default
 ```
 
@@ -482,8 +483,13 @@ a loop that draws units without an agreement question is a warning
 - **Leases** (`unit_leases`) last `leaseSeconds` (default 900); a lease's
   `set` is the queue's key, its `loop` the loop the coder asked in. Asking
   "next" while holding leases returns the same units, so a reload is safe.
-- **`priority`**: `cover` (default) prefers least-coded units, `saturate`
-  units closest to done; within a priority the order applies (§6.2).
+- **`priority`**: `batch` (default) works on a rolling batch: the first
+  `batchSize` (default 20, `DEFAULT_BATCH_SIZE`) units that aren't done,
+  in the loop's order (in a random loop one shuffle shared by all its
+  coders), least coded first; a done unit makes room for the next. A coder
+  who can start nothing in the batch gets the first unit past it they can
+  start. `cover` prefers least-coded units, `saturate` units closest to
+  done; within a priority the coder's order applies (§6.2).
 - **One lock.** Divided units are picked under one lock per study
   (`queue`, §3), in turns that serve every request waiting.
 

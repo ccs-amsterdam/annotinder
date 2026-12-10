@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_BATCH_SIZE,
   DistributionSchema,
   agreementCandidates,
   defaultDistribution,
@@ -40,6 +41,9 @@ describe("a study's distribution", () => {
       "The minimum units per coder can't be more than the maximum",
     ]);
     expect(schemaErrors(divided({ questions: [] }))).toEqual(["Choose the question coders should agree on"]);
+    expect(schemaErrors({ mode: "divided", divide: { priority: "batch", batchSize: 10 } })).toEqual([]);
+    expect(schemaErrors({ mode: "divided", divide: { batchSize: 0 } })).not.toEqual([]);
+    expect(schemaErrors({ mode: "divided", divide: { batchSize: 2.5 } })).not.toEqual([]);
   });
 
   it("fills in the defaults of divided units", () => {
@@ -47,9 +51,12 @@ describe("a study's distribution", () => {
       minCoders: 1,
       agreeing: undefined,
       maxCoders: undefined,
-      priority: "cover",
+      priority: "batch",
+      batchSize: DEFAULT_BATCH_SIZE,
       leaseSeconds: 900,
     });
+    expect(divideRule({ priority: "batch", batchSize: 5 })).toMatchObject({ priority: "batch", batchSize: 5 });
+    expect(divideRule({ priority: "saturate" }).priority).toBe("saturate");
     expect(divideRule({ until: { agree: 3, questions: ["q"] }, codersPerUnit: { max: 5 } })).toMatchObject({
       minCoders: 3,
       agreeing: 3,

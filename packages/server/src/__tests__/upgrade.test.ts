@@ -45,7 +45,8 @@ describe("upgrading a database after its migrations", () => {
     await upgradeDatabase(db);
     const divided = (agree: number, question: string) => ({
       mode: "divided",
-      divide: { codersPerUnit: { max: 4 }, until: { agree, questions: [question] } },
+      // Format 2's default priority, written out
+      divide: { codersPerUnit: { max: 4 }, priority: "cover", until: { agree, questions: [question] } },
     });
     expect(await query(db, "SELECT distribution FROM deployments")).toEqual([{ distribution: divided(2, "topic") }]);
     expect(await query(db, "SELECT distribution FROM studies")).toEqual([{ distribution: divided(3, "tone") }]);

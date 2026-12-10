@@ -74,13 +74,19 @@ set it only as high as needed (e.g. a panel paying for 20 units).
 
 ## Priority
 
-- **Cover all units first** (default): every unit gets a first coding
-  before any gets a second. Stopping early leaves codings spread over the
-  sample.
+- **Rolling batch** (default): coders work on a batch of units (20 unless
+  you set **Units in a batch**), the least-coded first; a finished unit
+  makes room for the next. Units are finished steadily from the start,
+  each by a mix of coders. A coder who can start nothing in the batch (they
+  coded it all, or others are coding it) gets the next unit after it.
+- **Cover all units first**: every unit gets a first coding before any
+  gets a second. Stopping early leaves codings spread over the sample.
 - **Finish units first**: units are completed one by one. Stopping early
-  leaves part complete and the rest empty.
+  leaves part complete and the rest empty; the first units are all coded
+  by the first coders.
 
-Within a priority, the [order](unit-distribution.md#order) applies.
+Within a priority, the [order](unit-distribution.md#order) applies. In a
+random loop, the batch comes from one random order shared by all coders.
 
 ## Units being coded right now
 
