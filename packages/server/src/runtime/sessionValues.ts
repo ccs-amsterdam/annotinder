@@ -7,6 +7,7 @@ import {
   urlParamKey,
   own,
   type Invite,
+  type CoderSignup,
   type SessionItem,
 } from "@annotinder/contracts";
 import { HttpError } from "../shared/http.js";
@@ -35,6 +36,8 @@ export const runtimeInvite = (item: SessionItem | null | undefined): Invite => i
 export interface SessionRules {
   item: SessionItem | null;
   coders: readonly string[] | null;
+  /** Expert coders who sign themselves up, and sets handed out as they come (the study's setting); absent: neither. */
+  signup?: CoderSignup;
 }
 
 /** An expert coder's login as a new session reads it: its verified address, and the expert coder with that address (`coderOfEmail`), if any. */

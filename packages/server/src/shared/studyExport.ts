@@ -566,6 +566,7 @@ function checkStudy(current: Rows, name: string | undefined): void {
     name: name ?? study.name,
     reopenMinutes: study.reopen_minutes,
     redirectUrls: study.redirect_urls,
+    coderSignup: study.coder_signup,
   });
   if (!settings.success)
     throw invalid("This study export's settings aren't valid: it can't be imported", issuesOf(settings.error.issues));

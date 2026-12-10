@@ -76,6 +76,7 @@ function makeFlakyServer({
       return { reopen: null };
     }),
     reopenSession: vi.fn(async () => {}),
+    takeSet: vi.fn(async () => ({ set: "next", units: 1 })),
   };
   const batches = getNextUnit
     ? {
@@ -866,6 +867,36 @@ describe("end items", () => {
     expect(server.reopenSession).toHaveBeenCalled();
     expect(manager.getSnapshot().phase).not.toBe("finished");
     expect(itemName(manager.getSnapshot().currentItem!)).toBe("two");
+  });
+
+  it("after finishing, another coder set opens the session again", async () => {
+    let ended = false;
+    let sets = 1;
+    const server = makeFlakyServer({
+      getSession: vi.fn(async () => ({
+        ...session([confirm("one")]),
+        ended: ended ? { outcome: "complete" as const, at: new Date() } : null,
+      })),
+      endSession: vi.fn(async () => {
+        ended = true;
+        return { reopen: null, moreSets: sets > 0 };
+      }),
+      takeSet: vi.fn(async () => {
+        ended = false;
+        sets -= 1;
+        return { set: "set02", units: 2 };
+      }),
+    });
+    const manager = new StudyManager(server);
+    await manager.start();
+    await manager.answer({ done: true, skip: false });
+    expect(manager.getSnapshot()).toMatchObject({ phase: "finished", moreSets: true });
+
+    // The session is loaded again; with nothing left to answer here, it ends again, without another set
+    await manager.anotherSet();
+    expect(server.takeSet).toHaveBeenCalled();
+    expect(server.endSession).toHaveBeenCalledTimes(2);
+    expect(manager.getSnapshot()).toMatchObject({ phase: "finished", moreSets: false });
   });
 
   it("goes on when the condition doesn't hold", async () => {

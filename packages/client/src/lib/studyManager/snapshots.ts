@@ -27,6 +27,7 @@ export const INITIAL_SNAPSHOT: StudyManagerSnapshot = {
   login: null,
   signIn: "none",
   reopen: null,
+  moreSets: false,
   newUnits: null,
   welcomeBack: null,
   unsaved: 0,

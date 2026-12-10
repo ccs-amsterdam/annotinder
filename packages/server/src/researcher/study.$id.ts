@@ -26,7 +26,7 @@ export function study(server: Server): Hono<Env> {
   app.put("/study/:studyId", requireStudyUser(server, "ADMIN"), async (c) => {
     const body = await parseJson(c, StudyWriteSchema);
 
-    const { name, archived, reopenMinutes, redirectUrls } = body;
+    const { name, archived, reopenMinutes, redirectUrls, coderSignup } = body;
     // Where coders go at the end, with their $session values (who they are): as deploying, for an API key
     if (redirectUrls) checkScope(c.get("researcher"), "studies:deploy");
     const studyId = c.get("studyId");
@@ -38,12 +38,15 @@ export function study(server: Server): Hono<Env> {
         ...(archived !== undefined ? { archived } : {}),
         ...(reopenMinutes !== undefined ? { reopenMinutes } : {}),
         ...(redirectUrls ? { redirectUrls } : {}),
+        ...(coderSignup ? { coderSignup } : {}),
       })
       .where(eq(studies.id, studyId))
       .returning();
-    const fields = Object.entries({ name, archived, reopenMinutes, redirectUrls }).filter(([, v]) => v !== undefined);
+    const fields = Object.entries({ name, archived, reopenMinutes, redirectUrls, coderSignup }).filter(
+      ([, v]) => v !== undefined,
+    );
     noteChange(c, "settings_changed", { fields: fields.map(([field]) => field) });
-    // The runtime reads whether sessions stay open and the redirect URLs with the deployment.
+    // The runtime reads whether sessions stay open, the redirect URLs and sign-up with the deployment.
     await server.deployments.bumpRevision(c.get("studyId"));
     return c.json(toStudyResponse(row!));
   });

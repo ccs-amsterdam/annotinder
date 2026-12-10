@@ -24,6 +24,7 @@ are relative to `/api/d/<deploymentId>` (the study's public id), e.g. `/api/d/k3
 | [postCoderVariables](#postcodervariables) | `POST /variables/coder` | `PostCoderVariablesSchema` | – |
 | [assignCondition](#assigncondition) | `POST /experiment/:name` | – | `{ value }` |
 | [endSession](#endsession) | `POST /end` | `EndSessionSchema` | `EndSessionResponseSchema` |
+| [takeSet](#takeset) | `POST /sets/next` | – | `TakeSetResponseSchema` |
 | [reopenSession](#reopensession) | `POST /reopen` | – | – |
 | [quitSession](#quitsession) | `POST /quit` | `QuitSessionSchema` | – |
 | [getContinueLink](#getcontinuelink) | `GET /continue` | – | `ContinueLinkSchema` |
@@ -71,7 +72,11 @@ previews. A new session without a login gets 401 `auth_required` (401
 means nothing else). The session's coder is the one whose email address
 the login has (`coder-identity.md` §2, §5); a login that isn't the address
 of an expert coder who may start (where coders code their own units, one
-in the deployed coder set) gets 403 `email_not_allowed`.
+in the deployed coder set) gets 403 `email_not_allowed`. Where the study
+lets coders sign themselves up or hands out coder sets as coders come
+(`coder-identity.md` §5), such a login becomes an expert coder or gets the
+next set nobody has; when the study has its maximum of coders or no set
+is left: 403 `study_full`.
 
 A crowd's session is of the coder with the link's participant id
 (`participantParam`, ignoring case), made the first time; without one, of a
@@ -298,7 +303,7 @@ experiment that selects units (`selectsUnits: true`) without `options` draws fro
 
 ### endSession
 
-`POST /end` (`EndSessionSchema`: `{ item?, unit? }`) → `EndSessionResponseSchema` (`{ reopen }`)
+`POST /end` (`EndSessionSchema`: `{ item?, unit? }`) → `EndSessionResponseSchema` (`{ reopen, moreSets? }`)
 
 The coder reached this `end` item, or (without `item`) finished the study:
 the session is over. The server stores the item and its outcome from the
@@ -310,7 +315,18 @@ client saves the unit first). Afterwards units and answers are refused with
 sessions open (`coder-identity.md` §9): `GET /session` returns `ended` and
 only `endValues` (what the end screen shows), and `getLoopUnit` answers 409
 `session_closed`. `reopen`: whether, and until when, the coder can go back
-(null: not). Ending an ended session changes nothing.
+(null: not). `moreSets`: the coder can take another coder set (`takeSet`).
+Ending an ended session changes nothing.
+
+### takeSet
+
+`POST /sets/next` → `TakeSetResponseSchema` (`{ set, units }`): "Code
+another set". Where the study offers expert coders more sets
+(`coder_signup.moreSets`, own units; `moreSets` in `GET /session` and
+`POST /end`), gives the coder the next coder set nobody has: its name and
+number of units. Its units come after the coder's in the same session,
+which is open again. 409 `no_set_left` when the study doesn't offer more
+sets or none is left.
 
 ### reopenSession
 

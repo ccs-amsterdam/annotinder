@@ -1,6 +1,7 @@
 import type { DeviceDetails } from "../shared/devices.js";
 import {
   MAX_DISPLAY_CHANGES,
+  type CoderSignup,
   type DeletionRequest,
   type DisplayEntry,
   type SessionDevice,
@@ -23,7 +24,8 @@ import {
   unitVersions,
 } from "../db/schema/index.js";
 import { coderAnswers, putCoderValues, toCoder } from "../shared/coders.js";
-import { getDeploymentSpec, getPreviewSpec } from "../shared/deployments.js";
+import { bumpRevision, getDeploymentSpec, getPreviewSpec } from "../shared/deployments.js";
+import { claimNextSet } from "../shared/setHandout.js";
 import { listFinished } from "../shared/finished.js";
 import { HttpError } from "../shared/http.js";
 import { getSettings } from "../shared/accounts.js";
@@ -134,14 +136,18 @@ export class DbStore implements Store {
     // A researcher of the study on its crowd link (read as the login: before the transaction)
     const researcher = (await request.researcher?.()) ?? false;
     await request.beforeNewSession?.();
-    const { row: coder, deviceId } = await this.db.transaction(async (tx) => {
+    const {
+      row: coder,
+      deviceId,
+      admitted,
+    } = await this.db.transaction(async (tx) => {
       // One at a time per device: of two first requests at once, the second finds the session the first made
       await advisoryLock(tx, `device:${request.coderKey}`);
       const started = request.newSession ? null : await knownCoder(tx, this.studyId, request.coderKey);
       if (started) return { row: started.coder, deviceId: started.deviceId };
       return findOrCreateCoder(tx, this.studyId, request, { login, researcher });
     });
-    return { coder: toCoder(coder), deviceId };
+    return { coder: toCoder(coder), deviceId, ...(admitted ? { admitted } : {}) };
   }
 
   coderValues(sessionId: number): Promise<Record<string, CoderValue>> {
@@ -265,6 +271,15 @@ export class DbStore implements Store {
       .where(this.sessionWhere(sessionId))
       .returning({ value: sql<string>`${coderSessions.session}->>${name}::text` });
     return updated?.value ?? value;
+  }
+
+  takeSet(coder: string, signup: CoderSignup): Promise<{ name: string; units: number } | null> {
+    return this.db.transaction(async (tx) => {
+      const set = await claimNextSet(tx, this.studyId, coder, signup);
+      // Also when none was left: idle sets may have come back
+      await bumpRevision(tx, this.studyId);
+      return set;
+    });
   }
 
   async setEnded(sessionId: number, ended: SessionEnd | null): Promise<void> {

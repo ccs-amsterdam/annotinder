@@ -1,6 +1,7 @@
 import {
   CODER_SET,
   CONDITION_SET,
+  DEFAULT_CODER_SIGNUP,
   PART_SET,
   TEST_SET,
   answerColumn,
@@ -9,6 +10,7 @@ import {
   collectQuestions,
   deployIssue,
   forEachItem,
+  handsOutSets,
   inviteOf,
   loopTitle,
   loopUnits,
@@ -16,12 +18,15 @@ import {
   selectsUnits,
   sessionItem,
   unitLoops,
+  type CoderSignup,
   type DeployIssue,
   type DesignItem,
   type Distribution,
   type SetGroupResponse,
 } from "@annotinder/contracts";
+import { eq } from "drizzle-orm";
 import type { Db } from "../db/index.js";
+import { studies } from "../db/schema/index.js";
 import { listSetGroups } from "./sets.js";
 import { coderSetsByCoder } from "./coderSets.js";
 import { expertCoders } from "./studyCoders.js";
@@ -75,7 +80,10 @@ export async function assignmentChecks(
     ([coder, names]) => [coder, names.filter((n) => setNames.has(n))] as const,
   );
   const coders = owned.filter(([, names]) => names.length > 0).map(([coder]) => coder);
-  const coderUnits = new Set(owned.flatMap(([, names]) => names.flatMap((n) => columns.unitsIn(CODER_SET, n))));
+  // Sets handed out as coders come (shared/setHandout.ts): every set will have a coder
+  const handsOut = handsOutSets(await coderSignupOf(db, studyId)) && setNames.size > 0;
+  const given = handsOut ? [...setNames] : owned.flatMap(([, names]) => names);
+  const coderUnits = new Set(given.flatMap((n) => columns.unitsIn(CODER_SET, n)));
   const conditions = columns.valuesOf(CONDITION_SET);
   const parts = columns.valuesOf(PART_SET);
   const experiments = unitExperiments(items);
@@ -84,14 +92,14 @@ export async function assignmentChecks(
   const ownUnits = distribution.mode === "own";
   const experts = await expertCoders(db, studyId);
   const issues = [
-    ...coderChecks(invite, ownUnits ? coders : experts.map((c) => c.coder), experts, ownUnits),
+    ...coderChecks(invite, ownUnits ? coders : experts.map((c) => c.coder), experts, ownUnits && !handsOut),
     ...experimentChecks(experiments, session, conditions),
     ...partChecks(loops, parts),
   ];
 
   // Units no coder gets: test units aside, those without a coder or condition, or a part a loop shows
   const selections: Selection[] = [];
-  if (invite?.mode === "coders" && ownUnits && coders.length > 0)
+  if (invite?.mode === "coders" && ownUnits && (coders.length > 0 || handsOut))
     selections.push({ label: "coder", units: coderUnits });
   if (experiments.length > 0 && conditions.length > 0)
     selections.push({ label: "condition", units: columns.placed(CONDITION_SET) });
@@ -112,17 +120,18 @@ export async function assignmentChecks(
 /**
  * Expert coders who code their own units need sets of `coder_set`; what
  * the invitation asks of its coders (contracts `coderInviteChecks`): an
- * email address each. `coders`: who codes (those with a set, or every expert coder).
+ * email address each. `coders`: who codes (those with a set, or every expert coder);
+ * `needSets`: own units, and no sets handed out as coders come.
  */
 function coderChecks(
   invite: Invite,
   coders: string[],
   experts: { coder: string; name: string; email: string | null }[],
-  ownUnits: boolean,
+  needSets: boolean,
 ): DeployIssue[] {
   // Who codes not chosen yet: nothing to ask of coders
   if (invite === null) return [];
-  if (invite.mode === "coders" && ownUnits && coders.length === 0) return [deployIssue("no_coder_set", {})];
+  if (invite.mode === "coders" && needSets && coders.length === 0) return [deployIssue("no_coder_set", {})];
   const known = new Map(experts.map((c) => [c.coder, c]));
   return coderInviteChecks(
     invite,
@@ -251,4 +260,10 @@ async function answerKeyWarnings(
     }
   }
   return issues;
+}
+
+/** The study's sign-up and set handout settings (contracts coderSignup.ts). */
+async function coderSignupOf(db: Db, studyId: number): Promise<CoderSignup> {
+  const [study] = await db.select({ signup: studies.coderSignup }).from(studies).where(eq(studies.id, studyId));
+  return study?.signup ?? DEFAULT_CODER_SIGNUP;
 }

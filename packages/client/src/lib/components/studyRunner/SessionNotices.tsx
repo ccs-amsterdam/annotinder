@@ -34,6 +34,7 @@ const ERROR_NOTICES: Record<string, ComponentType<SessionErrorProps>> = {
   study_paused: StudyPausedNotice,
   auth_required: LoginNotice,
   email_not_allowed: EmailNotAllowedNotice,
+  study_full: StudyFullNotice,
   link_not_found: LinkNotice,
   coder_session_limit: LinkNotice,
   link_revoked: LinkNotice,
@@ -102,6 +103,15 @@ function EmailNotAllowedNotice() {
       <Button type="button" variant="outline" className="mt-2" onClick={() => void logInWithAnotherAccount()}>
         Sign in with another account
       </Button>
+    </SessionNotice>
+  );
+}
+
+function StudyFullNotice() {
+  return (
+    <SessionNotice title="This study is full">
+      <p>The study has all the coders it needs, or no units are left for a new coder.</p>
+      <p>If you think you should be in it, contact the researchers.</p>
     </SessionNotice>
   );
 }

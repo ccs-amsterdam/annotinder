@@ -1,4 +1,5 @@
 import { UserSettingsSchema } from "../userSettings.js";
+import { TakeSetResponseSchema } from "../coderSignup.js";
 import { z } from "zod";
 import { CoderUnitResponseSchema } from "../unit.js";
 import { PostUnitVariablesSchema, PostCoderVariablesSchema, VariableValueSchema } from "../variableValue.js";
@@ -100,6 +101,8 @@ export const coderEndpoints = {
   },
   /** The coder reached an `end` item: the session is over (screened out or complete). */
   endSession: { method: "POST", path: "/end", request: EndSessionSchema, response: EndSessionResponseSchema },
+  /** Gives the coder the next coder set nobody has (409 `no_set_left` when none is left, or the study doesn't hand them out). */
+  takeSet: { method: "POST", path: "/sets/next", request: z.void(), response: TakeSetResponseSchema },
   /** Goes back after finishing (while the session's `reopen` allows it): the session is open again. */
   reopenSession: { method: "POST", path: "/reopen", request: z.void(), response: z.void() },
   /**

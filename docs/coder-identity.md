@@ -394,7 +394,8 @@ coding. Code: `runtime/requestCoder.ts`, `DeploymentRuntime.resolveCoder`,
 - **Expert coders who sign in** are the coder whose email address
   (`coders.email`) the login has, ignoring case; `$session.coder` is that
   coder's id, never the address. The coder must be in the deployed coder
-  set; any other login gets 403 `email_not_allowed`, and the coding screen
+  set; any other login gets 403 `email_not_allowed` (unless the study lets
+  coders sign themselves up, below), and the coding screen
   offers **Sign in with another account**: it logs out, also at the login
   provider (so the provider doesn't sign the same account in again), and
   logs in again. The provider's logout comes back to the start page, which
@@ -405,6 +406,26 @@ coding. Code: `runtime/requestCoder.ts`, `DeploymentRuntime.resolveCoder`,
   and the old one has no access. Such a sign-in confirms the coder's
   address, the first time (`coders.email_verified_at`, §2). Deploying checks that every coder with
   units has an address (`coders_without_email`, `architecture.md` §8.4).
+- **Coders who sign themselves up** (the study's `coder_signup`, contracts
+  `coderSignup.ts`, set on the Coders page). With `open`, a login whose
+  address is no expert coder's becomes one when their session would start
+  (`signUpExpert`, `shared/setHandout.ts`, in the transaction of
+  `findOrCreateCoder`): its address, and as name the address shortened
+  (`k***@uni.nl`, made unique). Only addresses at `emailDomain` or a
+  subdomain of it (else 403 `email_not_allowed`), and at most `maxCoders`
+  expert coders in all (else 403 `study_full`, "This study is full").
+- **Sets handed out as coders come** (`open` or `moreSets`, where coders
+  code their own units): an expert coder without a deployed coder set who
+  starts gets the next set nobody has, in natural order of the names
+  (`claimNextSet`); none left: 403 `study_full`. With `moreSets`, a coder
+  who finished is offered **Code another set** (`moreSets` in `GET
+  /session` and `POST /end`; `POST /sets/next`): the set's units come after
+  theirs, in the same session, reopened without the new-units message.
+  A set given out that its coder didn't start (got or answered none of its
+  units) comes back after `idleHours` without activity of theirs (no
+  answer, no new session): at each handout and in the hourly sweep
+  (`releaseIdleSets`). Each change bumps the deployment's revision, so the
+  runtime reads who has which set again.
 - **Who codes here.** The coding screen shows "Signed in as X (N units)"
   with **Sign in with another account** (`SignedInAsLine`), for a shared
   computer. That login returns with `login=1`, so the client sends
@@ -431,7 +452,8 @@ coding. Code: `runtime/requestCoder.ts`, `DeploymentRuntime.resolveCoder`,
 - **Required**: without a login 401 `auth_required`; the client offers the
   login and comes back to the same page. An address that isn't an expert
   coder's who may start (where coders code their own units, one in the
-  coder set) gets 403 `email_not_allowed`.
+  coder set) gets 403 `email_not_allowed`, unless sign-up or sets handed
+  out let them start (above).
 - **Another device**: on a device without a session in this study, the
   login finds the coder's session and adds the device, also without the
   link. A login with an expert coder's session in the study is also enough

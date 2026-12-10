@@ -205,6 +205,10 @@ export function fakeCoderServer(options: FakeCoderServerOptions): FakeCoderServe
       return { reopen: options.reopen === false ? null : { until: null } } as never;
     },
 
+    async takeSet() {
+      request("takeSet");
+      return { set: "next", units: 0 };
+    },
     async reopenSession() {
       request("reopenSession");
       server.ended = null;

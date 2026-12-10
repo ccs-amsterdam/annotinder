@@ -53,7 +53,7 @@ export function expertCoders(
 }
 
 /** One at a time per study: creating coders and changing their names or addresses check what is there, then write. */
-const lockCoders = (db: Db, studyId: number) => advisoryLock(db, `coders:${studyId}`);
+export const lockCoders = (db: Db, studyId: number) => advisoryLock(db, `coders:${studyId}`);
 
 /** How often a coder whose id or pseudonym was taken is tried again with new ones. */
 const INSERT_TRIES = 8;

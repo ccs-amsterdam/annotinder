@@ -106,3 +106,68 @@ test("a coder_set column makes coder sets, named after coders; a signed-in coder
       [["overlap", 1]],
     ]);
 });
+
+test("coders sign themselves up, get the next coder set, and code another set", async ({ page, request, browser }) => {
+  const study = await api<StudyResponse>(request, "POST", "/study", { name: "Sign-up" });
+  await api(request, "POST", `/study/${study.id}/units`, {
+    units: ["One", "Two", "Three"].map((t, i) => ({ externalId: `u${i + 1}`, data: { text: `${t} text` } })),
+  });
+  const units = await list<{ id: number; externalId: string }>(request, `/study/${study.id}/units`);
+  const id = (e: string) => units.find((u) => u.externalId === e)!.id;
+  await api(request, "PUT", `/study/${study.id}/sets/coder_set`, {
+    sets: [
+      { name: "set01", unitIds: [id("u1")] },
+      { name: "set02", unitIds: [id("u2"), id("u3")] },
+    ],
+  });
+  const codebook = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
+    session: { invite: { mode: "coders" } },
+    items: [
+      {
+        type: "unit_loop",
+        id: "loop_1",
+        children: [
+          { type: "layout", template: "$unit.text" },
+          {
+            type: "question",
+            name: "topic",
+            variable: { type: "nominal", question: "Topic?", options: [{ value: "politics" }, { value: "other" }] },
+          },
+        ],
+      },
+    ],
+  });
+
+  // On the Coders page: sign-up and more sets, live
+  await page.goto(`/research/studies/${study.id}/coders`);
+  await page.getByLabel(/Let coders sign themselves up/).check();
+  await page.getByLabel(/Offer another coder set/).check();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: codebook.id });
+
+  // A newcomer signs in on the link: they get set01, then take set02 at the end
+  const coder = await (await browser.newContext()).newPage();
+  await signIn(coder, "erin");
+  await coder.goto(await studyLink(request, study));
+  const code = async (text: string) => {
+    await question(coder, "Topic?");
+    await expect(coder.getByText(text)).toBeVisible();
+    await coder.getByRole("button", { name: /politics/ }).click();
+  };
+  await code("One text");
+  await coder.getByRole("button", { name: "Code another set" }).click();
+  await code("Two text");
+  await code("Three text");
+  await expect(coder.getByText(/completed|Thank you/i).first()).toBeVisible();
+  await expect(coder.getByRole("button", { name: "Code another set" })).toHaveCount(0);
+  const owners = await api<CoderSet[]>(request, "GET", `/study/${study.id}/coder-sets`);
+  expect(new Set(owners.map((s) => s.coder)).size).toBe(1);
+  expect(owners.every((s) => s.coder)).toBe(true);
+
+  // Nothing left for the next one
+  const late = await (await browser.newContext()).newPage();
+  await signIn(late, "finn");
+  await late.goto(await studyLink(request, study));
+  await expect(late.getByText("This study is full")).toBeVisible();
+});

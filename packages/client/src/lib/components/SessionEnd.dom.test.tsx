@@ -100,3 +100,18 @@ describe("what the end screen says and offers", () => {
     expect(screen.queryByText("Go to your studies")).toBeNull();
   });
 });
+
+describe("code another set", () => {
+  it("is offered when the study has a set left, not after quitting or screening out", () => {
+    const onAnotherSet = vi.fn(async () => {});
+    render(<SessionEnd ending={null} onAnotherSet={onAnotherSet} />);
+    fireEvent.click(screen.getByRole("button", { name: "Code another set" }));
+    expect(onAnotherSet).toHaveBeenCalled();
+    cleanup();
+    render(<SessionEnd ending={null} quit onAnotherSet={onAnotherSet} />);
+    expect(screen.queryByRole("button", { name: "Code another set" })).toBeNull();
+    cleanup();
+    render(<SessionEnd ending={endingWith(null, "screenout")} onAnotherSet={onAnotherSet} />);
+    expect(screen.queryByRole("button", { name: "Code another set" })).toBeNull();
+  });
+});

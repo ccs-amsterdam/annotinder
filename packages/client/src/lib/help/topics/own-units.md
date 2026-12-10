@@ -75,6 +75,11 @@ ticking them too) and deploy: **Keep the units coders already coded**
 keeps coded units with their coders. Send the new coders the link. A coder
 without a set can't start a session.
 
+Or let the sets go out by themselves: on **Coders**, **Let coders sign
+themselves up** and **Offer another coder set when coders finish** hand
+the next set nobody has to each coder who comes (see
+[Sign-up and more sets](coders-and-progress.md#sign-up-and-more-sets)).
+
 ## A coder leaves
 
 - To hand their open work to someone else: give their sets nobody

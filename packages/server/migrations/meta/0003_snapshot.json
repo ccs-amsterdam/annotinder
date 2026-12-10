@@ -1797,6 +1797,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "coder_signup": {
+          "name": "coder_signup",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"open\":false,\"emailDomain\":null,\"maxCoders\":null,\"moreSets\":false,\"idleHours\":48}'::jsonb"
+        },
         "created": {
           "name": "created",
           "type": "timestamp with time zone",

@@ -7,6 +7,7 @@ import { seed } from "./seed.js";
 import { DiskFileStore } from "./shared/files.js";
 import { deleteOldLogs } from "./shared/retention.js";
 import { sweepExpiredSessions } from "./shared/sessions.js";
+import { releaseIdleSetsEverywhere } from "./shared/setHandout.js";
 
 // Node entry point: the settings (config.ts), the database, the app.
 
@@ -30,13 +31,17 @@ const server = serve({ fetch: app.fetch, port, ...(host ? { hostname: host } : {
   for (const warning of warnings) console.warn(`  WARNING: ${warning}`);
 });
 
-// Every hour: ended sessions, old logs, and keys' activity still in memory
+// Every hour: ended sessions, old logs, keys' activity still in memory, and coder sets that waited too long
 const stopSweeping = sweepExpiredSessions(
   db,
   config.loginLimits,
   (ended) => void appServer.login?.tokens.revoke(ended),
   undefined,
-  [() => deleteOldLogs(db, retention), () => appServer.keyUsage.flush()],
+  [
+    () => deleteOldLogs(db, retention),
+    () => appServer.keyUsage.flush(),
+    () => releaseIdleSetsEverywhere(db, (studyId) => appServer.deployments.bumpRevision(studyId)),
+  ],
 );
 
 // No new connections; keys' activity still in memory is written; then the open

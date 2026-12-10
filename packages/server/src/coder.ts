@@ -155,6 +155,10 @@ export function coderApi(server: Server): Hono {
     return c.json(await c.get("runtime").endSession(c.get("coder"), body.item, body.unit));
   });
 
+  session.post("/sets/next", async (c) => {
+    return c.json(await c.get("runtime").takeSet(c.get("coder")));
+  });
+
   session.post("/reopen", async (c) => {
     await c.get("runtime").reopenSession(c.get("coder"));
     return c.body(null, 204);

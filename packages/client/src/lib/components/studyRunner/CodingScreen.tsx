@@ -90,6 +90,7 @@ export function CodingScreen(props: CodingScreenProps) {
           onRequestDeletion={() => manager.quit(true)}
           reopen={snapshot.reopen}
           onReopen={() => manager.reopen()}
+          onAnotherSet={snapshot.moreSets ? () => manager.anotherSet() : undefined}
           preview={props.preview}
           homeUrl={props.homeUrl}
         />

@@ -92,7 +92,11 @@ export const ReopenSchema = z.object({ until: z.coerce.date().nullable() }).null
 export type Reopen = z.infer<typeof ReopenSchema>;
 
 /** Response of `POST /end`. */
-export const EndSessionResponseSchema = z.object({ reopen: ReopenSchema });
+export const EndSessionResponseSchema = z.object({
+  reopen: ReopenSchema,
+  /** A coder set nobody has is left for the coder: the finish screen offers "Code another set" (`POST /sets/next`). */
+  moreSets: z.boolean().optional(),
+});
 export type EndSessionResponse = z.infer<typeof EndSessionResponseSchema>;
 
 /** How signing in stands in a study (`SessionResponse.signIn`): `required` for expert coders, else `none`. */
@@ -161,6 +165,8 @@ export const SessionResponseSchema = z.object({
    * be reopened is opened again for them.
    */
   newUnits: z.object({ count: z.number().int().positive(), message: z.string() }).nullable().optional(),
+  /** Whether the coder can take another coder set (`POST /sets/next`): the study lets them, and a set nobody has is left. */
+  moreSets: z.boolean().optional(),
 });
 export type SessionResponse = z.infer<typeof SessionResponseSchema>;
 
@@ -187,6 +193,8 @@ export const CoderErrorCodeSchema = z.enum([
    * "This email address has no access to this study".
    */
   "email_not_allowed",
+  /** No coder set left for the coder who asked for another one (409). */
+  "no_set_left",
   /** No link (a new session needs one), or an unknown link secret: 404. */
   "link_not_found",
   /** The researchers revoked the link: no new sessions (403). */
@@ -221,7 +229,10 @@ export const CoderErrorCodeSchema = z.enum([
   "study_paused",
   /** An admin suspended the study (docs/accounts.md). */
   "study_suspended",
-  /** The study reached its owner's limit on coders or answers. */
+  /**
+   * The study reached its owner's limit on coders or answers, or, in a study coders sign up for
+   * or get coder sets from as they come, its maximum of expert coders or its last set (403).
+   */
   "study_full",
   /** An answer is larger than the server allows. */
   "answer_too_large",

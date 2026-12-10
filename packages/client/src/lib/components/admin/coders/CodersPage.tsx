@@ -16,6 +16,7 @@ import { coderNames } from "../../../admin/coderNames";
 import { CodersTable } from "./CodersTable";
 import { EditCoderDialog } from "./EditCoderDialog";
 import { SessionsPanel } from "./SessionsPanel";
+import { SignupSettings } from "./SignupSettings";
 import { UnassignedNotice } from "./UnassignedNotice";
 import { UnusedExpertsNotice } from "./UnusedExpertsNotice";
 import { CoderSetsRow, UnassignedSets } from "./sets/CoderSetsRow";
@@ -33,7 +34,8 @@ type Tab = "coders" | "distribution";
  * draft design's before the first deploy, the study's fixed kind after),
  * with their units and progress and, for expert coders, their sets; adding
  * expert coders, making coder sets, giving sets to coders, and deleting a
- * coder; the coder sessions. Distribution (a draft): which units coders
+ * coder; whether coders sign themselves up and get sets as they come
+ * (`SignupSettings`); the coder sessions. Distribution (a draft): which units coders
  * get (`DistributionSection`). Expert coders the design doesn't use are
  * never out of sight (`UnusedExpertsNotice`).
  */
@@ -125,6 +127,7 @@ function CodersTab({ client }: { client: ResearcherApi }) {
             </div>
           )}
         </header>
+        {kind === "expert" && <SignupSettings client={client} />}
         <UnassignedNotice client={client} />
         {who && who.kind !== "expert" && <UnusedExpertsNotice client={client} kind={who.kind} />}
         {kind === null ? (

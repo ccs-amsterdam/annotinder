@@ -22,6 +22,8 @@ interface SessionEndProps {
   /** Whether the coder can still go back to their answers (after finishing). */
   reopen?: Reopen;
   onReopen?: () => Promise<void>;
+  /** "Code another set": the next coder set nobody has; without it, not offered. */
+  onAnotherSet?: () => Promise<void>;
   /** In a preview, the redirect is shown but not followed. */
   preview?: boolean;
   /** The coder's overview of their studies (`/code`): linked at the bottom; without it, not. */
@@ -33,6 +35,7 @@ interface SessionEndProps {
  * complete) with its message and redirect. Coders can still ask for their
  * answers to be deleted here, and go back for a few minutes after finishing
  * (`reopen`; afterwards the session is closed, docs/coder-identity.md §9).
+ * Expert coders can code another coder set, when the study offers one.
  */
 export function SessionEnd({
   ending,
@@ -41,6 +44,7 @@ export function SessionEnd({
   onRequestDeletion,
   reopen = null,
   onReopen,
+  onAnotherSet,
   preview,
   homeUrl,
 }: SessionEndProps) {
@@ -65,6 +69,11 @@ export function SessionEnd({
         {redirect && (
           <Button asChild className="mt-6">
             <a href={redirect}>{preview ? "Redirect (not followed in a preview)" : "Continue"}</a>
+          </Button>
+        )}
+        {onAnotherSet && !quit && !screenout && (
+          <Button type="button" className="mt-6" onClick={() => void onAnotherSet()}>
+            Code another set
           </Button>
         )}
         {reopen && onReopen && (

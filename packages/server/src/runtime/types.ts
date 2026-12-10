@@ -2,6 +2,7 @@ import type { DeviceDetails } from "../shared/devices.js";
 import type { SessionRules } from "./sessionValues.js";
 import type {
   AnswerTiming,
+  CoderSignup,
   DesignVersion,
   DeletionRequest,
   Distribution,
@@ -28,6 +29,8 @@ export interface DeploymentSpec {
   sets: { name: string; unitIds: number[]; ordered: boolean }[];
   /** Expert coder id -> the sets of `coder_set` they have (by name), in the order they code them: live, also in a preview. */
   coderSets: Record<string, string[]>;
+  /** Expert coders who sign themselves up, and sets handed out as coders come: live (the study's setting). */
+  coderSignup: CoderSignup;
   /**
    * Bumped whenever annotations change outside the runtime (e.g. a
    * researcher resets units), so it reloads what it derived from them.
@@ -145,6 +148,8 @@ export interface ResolveCoderRequest {
 export interface ResolvedCoder {
   coder: Coder;
   deviceId: number | null;
+  /** The coder signed up or got a coder set just now: the runtime reloads its spec. */
+  admitted?: boolean;
 }
 
 /** The session a continue link is of (docs/coder-identity.md §4). */

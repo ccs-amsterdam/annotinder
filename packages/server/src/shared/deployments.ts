@@ -7,6 +7,7 @@ import {
   type DesignItem,
   DEFAULT_NEW_UNITS_MESSAGE,
   DEFAULT_REOPEN_MINUTES,
+  DEFAULT_CODER_SIGNUP,
   deployIssue,
   type DeployIssue,
   type DeploymentChanges,
@@ -336,7 +337,12 @@ async function buildSpec(
   >,
 ): Promise<DeploymentSpec> {
   const [study] = await db
-    .select({ reopenMinutes: studies.reopenMinutes, redirectUrls: studies.redirectUrls, coderKind: studies.coderKind })
+    .select({
+      reopenMinutes: studies.reopenMinutes,
+      redirectUrls: studies.redirectUrls,
+      coderKind: studies.coderKind,
+      coderSignup: studies.coderSignup,
+    })
     .from(studies)
     .where(eq(studies.id, studyId));
   return {
@@ -348,5 +354,19 @@ async function buildSpec(
     design: { ...toDesignVersion(versionRow, study?.coderKind ?? null), items: designVersionItems(versionRow) },
     sets: await runtimeSets(db, studyId, meta.liveUnits),
     coderSets: await coderSetsByCoder(db, studyId),
+    coderSignup: study?.coderSignup ?? DEFAULT_CODER_SIGNUP,
   };
+}
+
+/**
+ * Bumps a deployment's revision: every server process re-reads it on its
+ * next request (`DeploymentRuntime.refresh`). Returns its version.
+ */
+export async function bumpRevision(db: Db, studyId: number): Promise<number | null> {
+  const [row] = await db
+    .update(deployments)
+    .set({ revision: sql`${deployments.revision} + 1` })
+    .where(eq(deployments.studyId, studyId))
+    .returning({ version: deployments.version });
+  return row?.version ?? null;
 }

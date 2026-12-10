@@ -81,7 +81,7 @@ async function coderSet(db: Db, studyId: number, name: string): Promise<CoderSet
 }
 
 /** Inserts an owner row: the set comes after the coder's other sets. */
-async function addOwner(db: Db, studyId: number, name: string, coder: string): Promise<void> {
+export async function addOwner(db: Db, studyId: number, name: string, coder: string): Promise<void> {
   await db.execute(sql`
     INSERT INTO coder_set_owners (study_id, set_name, coder, position)
     SELECT ${studyId}, ${name}, ${coder}, coalesce(max(position) + 1, 0) FROM coder_set_owners
