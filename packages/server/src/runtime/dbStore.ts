@@ -105,15 +105,6 @@ export class DbStore implements Store {
     ).map(toCoder);
   }
 
-  async coderNames(ids: readonly string[]): Promise<Map<string, string>> {
-    if (ids.length === 0) return new Map();
-    const found = await this.db
-      .select({ coder: coders.coder, name: coders.name })
-      .from(coders)
-      .where(and(eq(coders.studyId, this.studyId), anyOf(coders.coder, ids)));
-    return new Map(found.flatMap((c) => (c.name === null ? [] : [[c.coder, c.name]])));
-  }
-
   async sessionIdentity(coder: Coder): Promise<Record<string, string>> {
     const who = coder.session.coder ? await coderIdentity(this.db, this.studyId, coder.session.coder) : undefined;
     return identityValues(who, coder.email);

@@ -12,9 +12,10 @@ for reliability.
 
 1. **A design with expert coders**: in the design, **Who codes** →
    **Expert coders** (until the study's first deploy, which fixes it).
-2. **Your coders**: on **Coders**, **Add coders**: a name and an email
-   address per line (`anna, anna@uni.nl`); coders sign in with that
-   address. Each gets a random coder id (see
+2. **Your coders**: on **Coders**, **Add coders**: an email address per
+   line, optionally with a name (`anna@uni.nl, Anna`); coders sign in
+   with that address. Without a name, they get the name of their login
+   the first time they sign in. Each gets a random coder id (see
    [The Coders page](coders-and-progress.md#the-coders-page)).
 3. **The coder set**: the units' `coder_set` column names the coder(s) of
    each unit. From your CSV (a column named
@@ -34,10 +35,11 @@ for reliability.
 5. **Links** has the study's one link: send it to all coders. They sign
    in with their address and get their own units.
 
-The coder set names **your coders only**: in a CSV by email address, name
-or coder id; a value that names none of them is refused, and says which.
+The coder set names **your coders only**: in a CSV by email address or
+coder id; a value that names none of them is refused, and says which.
 Add the coder first. AnnoTinder keeps the coder set by coder id, so
-renaming a coder changes nothing; the **Units** page shows names.
+changing a coder's address changes nothing; the **Units** page shows names
+or addresses.
 
 The loops then give each coder their own units; nothing to set on the
 loop. In the design the coder is `$session.coder` (their id; their name is
@@ -45,8 +47,7 @@ loop. In the design the coder is `$session.coder` (their id; their name is
 
 ## How coders get in
 
-All coders open the same link and sign in with their email address. Every
-coder with units needs one (on **Coders**; deploying says who has none).
+All coders open the same link and sign in with their email address.
 Coders sign in on any device and get their own units; other addresses
 can't code. On a shared computer, **Sign in with another account** at the
 top of the coding screen switches to the next coder. In your results they

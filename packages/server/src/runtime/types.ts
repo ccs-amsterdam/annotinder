@@ -1,6 +1,7 @@
 import type { DeviceDetails } from "../shared/devices.js";
 import type { SessionRules } from "./sessionValues.js";
 import type {
+  CoderSignup,
   AnswerTiming,
   DesignVersion,
   DeletionRequest,
@@ -37,6 +38,8 @@ export interface DeploymentSpec {
   reopenMinutes: number | null;
   /** Deployment settings: the URL per `redirectSetting` name of end items (docs/architecture.md §5). */
   redirectUrls: Record<string, string>;
+  /** Expert coders who register themselves: live (the study's setting). */
+  coderSignup: CoderSignup;
 }
 
 /** A unit's content, as the runtime reads it. */
@@ -113,7 +116,7 @@ export interface ResolveCoderRequest {
    * on a device without a session here, to find the coder's session in this
    * study or start it; and to follow the login (`followLogin`).
    */
-  login?: () => Promise<{ email: string } | null>;
+  login?: () => Promise<{ email: string; name?: string | null } | null>;
   /**
    * Whether the device's login is a researcher of the study (a role in it):
    * only on a crowd's link (docs/coder-identity.md §5), and asked only when

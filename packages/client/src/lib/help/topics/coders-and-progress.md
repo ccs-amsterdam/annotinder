@@ -71,30 +71,29 @@ link.
 **Add coders** takes a list, one coder per line:
 
 ```
-anna
-bob, bob@uni.nl
-carla; carla@uni.nl
+anna@uni.nl
+bob@uni.nl, Bob
+carla@uni.nl; Carla de Vries
 ```
 
-- a **name** (`anna`), or a name and an **email address**, with a comma, a
-  semicolon or a tab between them. A first line `name,email` is skipped;
-- **These are email addresses**: each line is an address, which the coder
-  signs in with; their name becomes a shortened form of it (`k***@uni.nl`,
-  with a number where two are alike), which you can change;
-- below the box you see what was read, with what is wrong per line (a
-  name that already exists, something that isn't an email address).
-  Nothing is saved until every line is right.
+- an **email address**, which the coder signs in with, optionally with a
+  **name**, with a comma, a semicolon or a tab between them. A first line
+  `email,name` is skipped;
+- below the box you see what was read, with what is wrong per line (an
+  address that already exists, a line without an address). Nothing is
+  saved until every line is right.
 
-A **name** is 1 to 64 characters, without `;` or `#`; names that differ
-only in capitals are the same. You can change it any time (the pencil
-icon), also to fix a typo. Each coder gets a **coder id**, 8 random
+A **name** is optional: without one, the coder gets the name of their
+login the first time they sign in. It is 1 to 64 characters, without `;`
+or `#`, and two coders may have the same name. You can change it any time
+(the pencil icon), also to fix a typo. Each coder gets a **coder id**, 8 random
 characters such as `k7m2q9xt`: what your results call the coder (the
 `coder` column), and what the units' [coder set](sets.md) holds; **it
 never changes**. And a **pseudonym** ("fast blue heron"), which you can
 change too, or make from the name or address (`k***s@uni.nl`: how many
-first and last characters, whether the domain stays). Every coder in the coder set needs an **email
-address**: they [sign in](links.md#login) with it, and deploying is
-refused while one has none. You can change it any time.
+first and last characters, whether the domain stays). The coder
+[signs in](links.md#login) with their **email address**. You can change
+it any time.
 
 Names, email addresses and participant ids are personal data: you see
 them here, and a download holds them only if you choose so. Coder ids and
@@ -107,10 +106,15 @@ holds a hint of who the coder is.
 Then **Make coder set** gives them units (see
 [Giving each coder their own units](own-units.md)).
 
+**Allow coders to register themselves** (when each coder doesn't get
+their own units): anyone who opens the study link and signs in becomes a
+coder. You can limit it to addresses of one domain (`uni.nl`) and to a
+maximum number of coders.
+
 | Column                 | Shows                                                       |
 | ---------------------- | ----------------------------------------------------------- |
 | **Coder**              | the coder id, and their name                                |
-| **Email**              | the address they sign in with, if you gave one; confirmed?  |
+| **Email**              | the address they sign in with; confirmed?                   |
 | **Pseudonym**          | their pseudonym                                             |
 | **Assigned (current)** | their units as deployed: what they have now                 |
 | **Assigned (draft)**   | their units in the draft: what they get when you deploy     |

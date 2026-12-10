@@ -141,15 +141,15 @@
       "column": "coder_set",
       "sets": [
         {
-          "name": "anna",
+          "name": "anna@example.org",
           "units": ["news-06", "news-07", "news-08", "news-09", "news-10"]
         },
         {
-          "name": "bob",
+          "name": "bob@example.org",
           "units": ["news-11", "news-12", "news-13", "news-14", "news-15"]
         },
         {
-          "name": "carla",
+          "name": "carla@example.org",
           "units": ["news-16", "news-17", "news-18", "news-19", "news-20"]
         }
       ]
@@ -249,7 +249,7 @@
         }
       },
       "session": {
-        "coder": "anna"
+        "coder": "anna@example.org"
       }
     },
     {
@@ -286,7 +286,7 @@
         }
       },
       "session": {
-        "coder": "bob"
+        "coder": "bob@example.org"
       }
     },
     {
@@ -323,7 +323,7 @@
         }
       },
       "session": {
-        "coder": "carla"
+        "coder": "carla@example.org"
       }
     }
   ]

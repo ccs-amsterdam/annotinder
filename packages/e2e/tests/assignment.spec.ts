@@ -32,7 +32,6 @@ async function studyWithSets(
   name: string,
   texts: string[],
   columns: Record<string, Record<string, string>>,
-  { emails = true } = {},
 ): Promise<{ study: StudyResponse; units: UnitResponse[]; ids: Record<string, string> }> {
   const study = await api<StudyResponse>(request, "POST", "/study", { name });
   let coderIds: Record<string, string> = {};
@@ -45,8 +44,8 @@ async function studyWithSets(
       const value = cells[String(unit.data.text)];
       if (value) bySet.set(value, [...(bySet.get(value) ?? []), unit.id]);
     }
-    // A coder set holds the coders' ids: made by name first
-    if (column === "coder_set") coderIds = await addCoders(request, study.id, [...bySet.keys()], { emails });
+    // A coder set holds the coders' ids: made first
+    if (column === "coder_set") coderIds = await addCoders(request, study.id, [...bySet.keys()]);
     const named = (name: string) => (column === "coder_set" && coderIds[name]) || name;
     await api(request, "PUT", `/study/${study.id}/sets/${column}`, {
       sets: [...bySet].map(([name, unitIds]) => ({ name: named(name), unitIds })),
@@ -71,13 +70,10 @@ test("the who codes show the coders; a dialog makes or updates the coder set, ke
   page,
   request,
 }) => {
-  const { study, units } = await studyWithSets(
-    request,
-    "Two coders",
-    ["Anna's text", "Bob's text", "Shared text"],
-    { coder_set: { "Anna's text": "anna", "Bob's text": "bob" }, test_set: { "Shared text": "overlap" } },
-    { emails: false },
-  );
+  const { study, units } = await studyWithSets(request, "Two coders", ["Anna's text", "Bob's text", "Shared text"], {
+    coder_set: { "Anna's text": "anna", "Bob's text": "bob" },
+    test_set: { "Shared text": "overlap" },
+  });
   await api(request, "POST", `/study/${study.id}/design`, {
     session: { invite: { mode: "coders" } },
     items: [loop()],
@@ -87,9 +83,6 @@ test("the who codes show the coders; a dialog makes or updates the coder set, ke
   await page.getByRole("button", { name: /^Who codes/ }).click();
   await expect(page.getByText("2 coders in the coder set.", { exact: true })).toBeVisible();
 
-  // Signing in needs an email address for every coder with units
-  await expect(page.getByText(/2 coders have none\..* Which: (anna, bob|bob, anna)\./)).toBeVisible();
-
   // Made again in the dialog: three new coders (added under Manage coders), two per unit
   await page.getByRole("button", { name: "Update coder set…" }).click();
   const dialog = page.getByRole("dialog");
@@ -97,12 +90,16 @@ test("the who codes show the coders; a dialog makes or updates the coder set, ke
   await expect(dialog.getByRole("tab", { name: "Select coders" })).toHaveAttribute("aria-selected", "true");
   await expect(dialog.getByLabel("anna", { exact: true })).toBeChecked();
   await dialog.getByRole("tab", { name: "Manage coders" }).click();
-  await dialog.getByLabel(/Coders, one per line/).fill("carla, carla@uni.nl\ndave, dave@uni.nl\nanna");
+  await dialog
+    .getByLabel(/Email addresses, one per line/)
+    .fill("carla@uni.nl, carla\ndave@uni.nl, dave\nanna@example.org");
   // What was read, with the problem per line: anna is a coder already
   await expect(dialog.getByText("3 lines read")).toBeVisible();
-  await expect(dialog.getByText("There is a coder with this name already")).toBeVisible();
+  await expect(dialog.getByText("Another coder has this email address")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Add coders" })).toBeDisabled();
-  await dialog.getByLabel(/Coders, one per line/).fill("carla, carla@uni.nl\ndave, dave@uni.nl\nemma, emma@uni.nl");
+  await dialog
+    .getByLabel(/Email addresses, one per line/)
+    .fill("carla@uni.nl, carla\ndave@uni.nl, dave\nemma@uni.nl, emma");
   await dialog.getByRole("button", { name: "Add 3 coders" }).click();
   await expect(dialog.getByText("5 expert coders")).toBeVisible();
   await dialog.getByRole("tab", { name: "Select coders" }).click();
@@ -154,7 +151,7 @@ test("the coder set dialog draws test units anew when redistributing them", asyn
   const dialog = page.getByRole("dialog");
   // No expert coders yet: it opens on Manage coders
   await expect(dialog.getByRole("tab", { name: "Manage coders" })).toHaveAttribute("aria-selected", "true");
-  await dialog.getByLabel(/Coders, one per line/).fill("anna\nbob");
+  await dialog.getByLabel(/Coders, one per line/).fill("anna@uni.nl, anna\nbob@uni.nl, bob");
   await dialog.getByRole("button", { name: "Add 2 coders" }).click();
   // Without a coder set, every coder is selected
   await dialog.getByRole("tab", { name: "Select coders" }).click();
@@ -339,7 +336,7 @@ test("uploading units with role columns makes them, shown with their values", as
     name: "units.csv",
     mimeType: "text/csv",
     buffer: Buffer.from(
-      "id,text,coder_set,test_set\nu1,First,anna,\nu2,Second,bob,\nu3,Third,anna;bob,\nu4,Fourth,,overlap\n",
+      "id,text,coder_set,test_set\nu1,First,anna@example.org,\nu2,Second,bob@example.org,\nu3,Third,anna@example.org;bob@example.org,\nu4,Fourth,,overlap\n",
     ),
   });
   // Columns named like a role column are that column
@@ -403,7 +400,7 @@ test("dividing units again keeps the units coders already coded", async ({ page,
   const dialog = page.getByRole("dialog");
   // A third coder joins anna and bob
   await dialog.getByRole("tab", { name: "Manage coders" }).click();
-  await dialog.getByLabel(/Coders, one per line/).fill("carla");
+  await dialog.getByLabel(/Email addresses, one per line/).fill("carla@uni.nl, carla");
   await dialog.getByRole("button", { name: "Add 1 coder" }).click();
   await dialog.getByRole("tab", { name: "Select coders" }).click();
   await dialog.getByLabel("carla", { exact: true }).check();
@@ -564,16 +561,15 @@ test("the Coders page: adding coders from a list, their units deployed and in th
   // Adding coders: one per line, with what was read before saving
   await page.getByRole("button", { name: "Add coders" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel(/Coders, one per line/).fill("name,email\ncarla; carla@uni.nl\nBOB");
-  await expect(dialog.getByText("There is a coder with this name already")).toBeVisible();
-  // Email addresses: a shortened form of each is the name
-  await dialog.getByLabel(/These are email addresses/).check();
+  await dialog.getByLabel(/Email addresses, one per line/).fill("email,name\ncarla@uni.nl; carla\nBOB@example.org");
+  await expect(dialog.getByText("Another coder has this email address")).toBeVisible();
+  // Without a name: the login's name comes at the first sign-in
   await dialog.getByLabel(/Email addresses, one per line/).fill("carla@uni.nl");
   await dialog.getByRole("button", { name: "Add 1 coder" }).click();
   await expect(dialog).toBeHidden();
-  await expect(row("c***@uni.nl")).toContainText("carla@uni.nl");
+  await expect(row("carla@uni.nl")).toBeVisible();
 
-  // An email address is set later; the id stays
+  // The address can change; the id stays
   await row("anna").getByRole("button", { name: "Edit anna" }).click();
   await dialog.getByLabel("Email address").fill("anna@uni.nl");
   await dialog.getByRole("button", { name: "Save" }).click();

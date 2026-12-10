@@ -1,4 +1,5 @@
 import {
+  DEFAULT_CODER_SIGNUP,
   DESIGN_FORMAT_VERSION,
   firstInvite,
   type DesignVersion,
@@ -160,6 +161,7 @@ const sampleStudy: StudyResponse = {
   created: now,
   reopenMinutes: 1440,
   redirectUrls: {},
+  coderSignup: DEFAULT_CODER_SIGNUP,
 };
 
 // Expert coders: whose units are whose

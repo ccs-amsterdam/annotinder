@@ -57,7 +57,7 @@ export interface MadeStudy {
   designVersionId: number;
   /** Database ids of the recipe's units, by their ids in the recipe. */
   unitIds: Map<string, number>;
-  /** The expert coders' ids, by their names in the recipe. */
+  /** The expert coders' ids, by their email addresses in the recipe (lower case). */
   coderIds: Map<string, string>;
   /** The first link's id, if deployed. */
   firstLink: number | null;
@@ -114,10 +114,10 @@ async function saveRecipeSets(
   declared: UnitField[],
   dataFields: UnitField[],
   unitIds: Map<string, number>,
-  /** The coders' ids by their names in lower case. */
+  /** The coders' ids by their email addresses in lower case. */
   coderIds: Map<string, string>,
 ): Promise<UnitField[]> {
-  // A coder set names coders by name (ignoring case, as everywhere): the study knows them by id
+  // A coder set names coders by email address (ignoring case, as everywhere): the study knows them by id
   const setName = (column: string, name: string) =>
     column === CODER_SET ? (coderIds.get(name.toLowerCase()) ?? name) : name;
   const unitId = (id: string) => {
@@ -186,7 +186,7 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
   if (declaredTwice !== undefined) throw invalid(`Unit field '${declaredTwice}' is declared twice`);
   const { dataFields, unitIds } = await saveRecipeUnits(tx, study.id, recipe, declared);
   const ids = recipe.coders.length > 0 ? await createCoders(tx, study.id, { coders: recipe.coders }) : [];
-  const coderIds = new Map(recipe.coders.map((c, i) => [c.name.toLowerCase(), ids[i]!]));
+  const coderIds = new Map(recipe.coders.map((c, i) => [c.email.toLowerCase(), ids[i]!]));
   const setFields = await saveRecipeSets(tx, study.id, recipe, declared, dataFields, unitIds, coderIds);
   // Declared fields in their order, the others after them (a stable sort)
   const place = (name: string) => (names.includes(name) ? names.indexOf(name) : names.length);

@@ -58,13 +58,12 @@ describe("inserting coders", () => {
     expect(listed.map((c) => c.name)).toEqual(["zed", ...names]);
   });
 
-  it("refuses a name, email address or participant id another coder has: 409 coder_exists, nothing inserted", async () => {
+  it("refuses an email address or participant id another coder has: 409 coder_exists, nothing inserted", async () => {
     await insertCoders(db, 1, [
       { kind: "expert", name: "Anna", email: "anna@uni.nl" },
       { kind: "crowd", participantId: "P-7" },
     ]);
     for (const coder of [
-      { kind: "expert" as const, name: "ANNA" },
       { kind: "expert" as const, name: "bob", email: "Anna@Uni.nl" },
       { kind: "crowd" as const, participantId: "p-7" },
     ]) {

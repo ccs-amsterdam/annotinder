@@ -86,22 +86,18 @@ recognized by themselves; choose `list` for a column of words with `;`.
 
 Columns named `coder_set`, `condition_set`, `part_set` or `test_set` are
 those [columns with a role](sets.md), not fields: who codes each unit
-(`anna`, `anna;bob`, `anna#3`), each condition's or part's units, and the
+(`anna@uni.nl`, `anna@uni.nl;bob@uni.nl`), each condition's or part's units, and the
 test units (`overlap`, `practice`, `gold`). Their **Type** is **column with
 a role**; any column can be made one. See
 [Role columns in your CSV](sets.md#role-columns-in-your-csv).
 
-> **A `coder_set` column names your expert coders**: by email address,
-> name or coder id (capitals don't count). A file that names anyone else
-> isn't uploaded until they are coders: _The coder_set column names a coder
-> who isn't an expert coder of this study (by email address, name or coder
-> id): carl…_ Below it, **Add this coder** (or **Add these 3 coders**) adds
-> them as expert coders, by the name in the file (`Carl` and `carl` are one
-> coder). One coder written in several ways (`Anna`, `anna`, `anna@uni.nl`)
-> gets one set of units. When they are email
-> addresses, tick **These are email addresses**: each address is then the
-> address they sign in with, and a shortened form of it (`k***@uni.nl`)
-> their name. Without it, add addresses later on the Coders page.
+> **A `coder_set` column names your expert coders**: by email address or
+> coder id (capitals don't count). A file that names anyone else isn't
+> uploaded until they are coders: _The coder_set column has an email
+> address without a coder in this study: carl@uni.nl…_ Below it, **Add
+> this coder** (or **Add these 3 coders**) adds them as expert coders, by
+> the address in the file. They get the name of their login the first time
+> they sign in.
 
 > **Uploading a role column replaces it.** Units that are not in the file
 > lose their value: the upload says how many (_12 units not in this file

@@ -25,4 +25,8 @@ ALTER TABLE "studies" ADD COLUMN "distribution" jsonb;--> statement-breakpoint
 ALTER TABLE "deployments" ADD COLUMN "distribution" jsonb;--> statement-breakpoint
 UPDATE "deployments" d SET "distribution" = CASE WHEN s."coder_kind" = 'crowd' THEN '{"mode":"all"}'::jsonb ELSE '{"mode":"own"}'::jsonb END FROM "studies" s WHERE s."id" = d."study_id";--> statement-breakpoint
 ALTER TABLE "deployments" ALTER COLUMN "distribution" SET NOT NULL;--> statement-breakpoint
-UPDATE "deployment_versions" SET "changes" = jsonb_set("changes", '{distribution}', 'false') WHERE NOT "changes" ? 'distribution';
+UPDATE "deployment_versions" SET "changes" = jsonb_set("changes", '{distribution}', 'false') WHERE NOT "changes" ? 'distribution';--> statement-breakpoint
+ALTER TABLE "coders" DROP CONSTRAINT "coders_expert_check";--> statement-breakpoint
+DROP INDEX "coders_name_lower";--> statement-breakpoint
+ALTER TABLE "coders" ADD CONSTRAINT "coders_expert_check" CHECK ("coders"."kind" <> 'expert' OR "coders"."participant_id" IS NULL);--> statement-breakpoint
+ALTER TABLE "studies" ADD COLUMN "coder_signup" jsonb DEFAULT '{"open":false,"emailDomain":null,"maxCoders":null}'::jsonb NOT NULL;

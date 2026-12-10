@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { deployIssueText, type DeployIssue } from "@annotinder/contracts";
+import { sql } from "drizzle-orm";
 
 import {
   adminHeaders,
+  db,
   server,
   unitByExternalId,
   sentimentQuestion,
@@ -97,7 +99,9 @@ describe("deploy checks of the columns with a role", () => {
     await addCoders(["anna", { name: "bob", email: "bob@uni.nl" }, "carl"]);
     await createSet("anna", ["unit-1", "unit-2"], "coder_set");
     await createSet("bob", ["unit-3"], "coder_set");
-    // carl has no address either, but no units: he isn't asked for one
+    // Coders made before an address was required: anna and carl have none
+    await db.execute(sql`UPDATE coders SET email = NULL WHERE name IN ('anna', 'carl')`);
+    // carl has no units: he isn't asked for one
     const ids = await coderIds();
     expect(await deploy([sessionItem({ invite: { mode: "coders" } }), loop({})])).toEqual({
       error: "Coders sign in with their email address, but 1 coder has none. Give them an email address (Coders).",

@@ -301,19 +301,20 @@ describe("authentication", () => {
         headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
       });
     expect(
-      (await as(owner, "/coders", { method: "POST", body: JSON.stringify({ coders: [{ name: "anna" }] }) })).status,
+      (await as(owner, "/coders", { method: "POST", body: JSON.stringify({ coders: [{ email: "anna@uni.nl" }] }) }))
+        .status,
     ).toBe(201);
     // By id and pseudonym only
     const plain = (await (await as(results, "/coders")).json()) as { coders: Record<string, unknown>[] };
     expect(plain.coders).toHaveLength(1);
-    expect(plain.coders[0]).not.toHaveProperty("name");
+    expect(plain.coders[0]).not.toHaveProperty("email");
     const refused = await as(results, "/coders?details=true");
     expect(refused.status).toBe(403);
     const search = { method: "POST", body: JSON.stringify({ participantIds: ["P1"] }) };
     expect((await as(results, "/coders/deletions/search", search)).status).toBe(403);
-    // With coders:details (every scope), the names too
-    const detailed = (await (await as(owner, "/coders?details=true")).json()) as { coders: { name: string }[] };
-    expect(detailed.coders.map((c) => c.name)).toEqual(["anna"]);
+    // With coders:details (every scope), the addresses too
+    const detailed = (await (await as(owner, "/coders?details=true")).json()) as { coders: { email: string }[] };
+    expect(detailed.coders.map((c) => c.email)).toEqual(["anna@uni.nl"]);
     expect((await as(owner, "/coders/deletions/search", search)).status).toBe(200);
   });
 

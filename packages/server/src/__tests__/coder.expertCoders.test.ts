@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DeploymentStatus, SessionResponse } from "@annotinder/contracts";
 import { RELEASE, splitDesignItems } from "@annotinder/contracts";
+import { sql } from "drizzle-orm";
 import { query } from "./testDb.js";
 import { createApp } from "../app.js";
 import type { Store } from "../runtime/store.js";
@@ -175,6 +176,8 @@ describe("coders", () => {
     await addCoders(["anna", { name: "bob", email: "b@example.org" }, "carl"]);
     await createSet("anna", ["unit-1"], "coder_set");
     await createSet("bob", ["unit-2"], "coder_set");
+    // Coders made before an address was required: anna and carl have none
+    await db.execute(sql`UPDATE coders SET email = NULL WHERE name IN ('anna', 'carl')`);
     await setCoderKind("expert");
     const design = await server.request("/api/study/1/design", {
       method: "POST",

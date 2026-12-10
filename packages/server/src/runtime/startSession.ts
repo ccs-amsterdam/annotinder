@@ -5,7 +5,8 @@ import { type Db } from "../db/index.js";
 import { sessionDevices, coderSessions, links } from "../db/schema/index.js";
 import { type CoderRow } from "../shared/coders.js";
 import { HttpError } from "../shared/http.js";
-import { sessionValues, type SessionCoder } from "./sessionValues.js";
+import { runtimeInvite, sessionValues, type SessionCoder } from "./sessionValues.js";
+import { signUpExpert } from "../shared/coderSignup.js";
 import { coderOfEmail, confirmCoderEmail, crowdCoder } from "../shared/studyCoders.js";
 import { nothingHere } from "./session.js";
 import { checkNewCoder } from "../shared/limits.js";
@@ -76,7 +77,7 @@ type Started = { row: CoderRow; deviceId: number };
 
 /** Who opened the link: an expert coder's login, and whether they are a researcher of the study (a crowd's link). */
 export interface Opener {
-  login: { email: string } | null;
+  login: { email: string; name?: string | null } | null;
   researcher: boolean;
 }
 
@@ -93,13 +94,18 @@ export async function findOrCreateCoder(
   const { coderKey, device } = request;
   // A login is an expert coder's: the coder with its address (which the login confirms)
   const signedIn = login && { email: login.email, coder: await coderOfEmail(db, studyId, login.email) };
-  if (signedIn?.coder) await confirmCoderEmail(db, studyId, signedIn.coder, signedIn.email);
+  if (login && signedIn?.coder) await confirmCoderEmail(db, studyId, signedIn.coder, login);
   const mine = signedIn?.coder ? await sessionOfCoder(db, studyId, signedIn.coder) : undefined;
   if (mine) return { row: mine, deviceId: await addDevice(db, studyId, mine.id, coderKey, device) };
   const link = await openLink(db, studyId, request);
+  const rules = request.sessionRules ?? { item: null, coders: [] };
+  if (login && signedIn && !signedIn.coder && rules.signup?.open && runtimeInvite(rules.item).mode === "coders") {
+    signedIn.coder = await signUpExpert(db, studyId, signedIn.email, rules.signup);
+    await confirmCoderEmail(db, studyId, signedIn.coder, login);
+  }
   // A participant id is a label, never a credential: a new device for a
   // known coder gets a *new* session, and only when asked for.
-  const values = sessionValues(request.sessionRules ?? { item: null, coders: [] }, request.urlParams ?? {}, signedIn);
+  const values = sessionValues(rules, request.urlParams ?? {}, signedIn);
   const coder = await studyCoder(db, studyId, values.coder);
   const session = { ...values.session, coder };
   const coderHasSession = await coderHasSessions(db, studyId, request, coder);

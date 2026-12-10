@@ -95,7 +95,7 @@ study the user has a role in.
 | `studies:read` | reading studies: list, overview, designs, unit fields, unit ids (`GET /units`: no data), sets, deployment, its status and pending changes, examples; coders by coder id and pseudonym, their sessions (their coder-level answers and `$session` values only with `results:read`); results metadata: agreement, progress per coder and per unit (`results/units`, `results/coders`), counts of answers per option (open values only with `results:read` too) |
 | `studies:create` | creating studies: [createStudy](#createstudy), from an example, a recipe (deploying it at once needs `studies:deploy` too) or an export (its deployment comes paused without `studies:deploy`) |
 | `studies:write` | saving designs, adding units and sets, adding coders and changing their pseudonyms, study settings |
-| `studies:deploy` | deploying, pausing and resuming ([putDeployment](#putdeployment)); setting a study's `redirectUrls` ([updateStudy](#updatestudy)) |
+| `studies:deploy` | deploying, pausing and resuming ([putDeployment](#putdeployment)); setting a study's `redirectUrls` and `coderSignup` ([updateStudy](#updatestudy)) |
 | `units:read` | unit content (texts, fields) wherever it appears: units with their data (`units/page`, `units/:id`), unit versions, previews, a unit with its answers (`results/units/:unitId`, with `results:read` too), the units' data in the results export |
 | `results:read` | the answers themselves: annotations, devices, links, the deletion log, counts of open values, the results export (its `units.jsonl` with `data` only with `units:read` too; else the ids and hashes, to join the answers); writes there need `studies:write` too |
 | `coders:details` | with `results:read` (a key with it and without `results:read` is a 400): coders' personal data, their names, email addresses and participant ids (`listCoders?details=true`, the results export with them, sessions' email addresses, the deletion log's participant ids and its search); with `studies:write`, changing an expert coder's name or email address ([updateCoder](#updatecoder)), and refusals that name another coder's name, address or participant id. Through OAuth only for an API key (resource `<public URL>/api`), when the application asks for it with `results:read` and the researcher ticks it; never for an MCP key (through `/api/mcp` no key sees them) |
@@ -486,11 +486,11 @@ recipe (`contracts/src/recipe.ts`), as importing a design file writes one, like
 `createStudy` (the same role, limits and ownership), in one transaction:
 
 - `units` (`{ id, data }`; the first unit's fields become the study's),
-  `coders`: its expert coders by name (`[{ name, email? }]`, as
+  `coders`: its expert coders by email address (`[{ email, name? }]`, as
   [createCoders](#createcoders); each gets an id), and `sets`: role columns by the units' ids
   (`[{ group, sets: [{ name, units, ordered? }] }]`, `group` one of
   `coder_set`, `condition_set`, `part_set`, `test_set`). A `coder_set` names
-  the recipe's `coders` only, by name, ignoring case (400 otherwise);
+  the recipe's `coders` only, by email address, ignoring case (400 otherwise);
 - `design` (`{ formatVersion?, note?, public?, session?, units?, items }`; a design of
   an earlier format is converted, see [createDesignVersion](#createdesignversion)): the first version, saved as a draft that
   may have issues (e.g. questions without an answer type yet). With
@@ -523,7 +523,10 @@ finishing (null: always, the session stays open; a day by default:
 deployment settings end items' `redirectSetting` names, e.g. a panel's
 return links (`docs/architecture.md` §5); coders get them at once, without
 a deploy. Since they can carry coders' `$session` values to another site,
-an API key needs `studies:deploy` to set them. `StudyResponseSchema` also has
+an API key needs `studies:deploy` to set them. `coderSignup`
+(`{ open, emailDomain, maxCoders }`): whether expert coders may register
+themselves at the study link (`docs/coder-identity.md` §2); also with
+`studies:deploy` for a key. `StudyResponseSchema` also has
 `suspendedAt` (a server admin suspended the study).
 
 `coderKind` can't be changed here (a `coderKind` in the body is ignored):
@@ -1011,12 +1014,14 @@ the reader: clients sort it (the researcher UI does, by any column).
 
 ### createCoders
 
-`POST /study/:studyId/coders` (`CodersCreateSchema`: `{ coders: [{ name,
-email? }] }`, 1 to 5000) → 201 `{ coders: CoderResponseSchema[] }`, the new
+`POST /study/:studyId/coders` (`CodersCreateSchema`: `{ coders: [{ email,
+name? }] }`, 1 to 5000) → 201 `{ coders: CoderResponseSchema[] }`, the new
 coders in the order given, with their ids, pseudonyms and details. WRITE.
-Makes expert coders, each with a random id and a pseudonym. A name is 1
-to 64 characters, without spaces at its ends, control characters, `;` or
-`#` (400). All or nothing: a name or an email address that is given twice,
+Makes expert coders, each with a random id and a pseudonym. The email
+address is required; a name is optional (1 to 64 characters, without
+spaces at its ends, control characters, `;` or `#`, 400 otherwise; not
+unique), and else taken from the coder's login at their first sign-in.
+All or nothing: an email address that is given twice,
 or that a coder of the study has already (ignoring case), refuses the
 request with 409 `coder_exists`, naming them (another coder's only to who
 may see coders' details, see [Scopes](#scopes)). Email addresses are stored in
@@ -1025,16 +1030,16 @@ lower case.
 ### updateCoder
 
 `PATCH /study/:studyId/coders/:coder` (`{ name?, email?, pseudonym? }`, at
-least one; `email: null` for none) → `CoderResponseSchema`. WRITE. Changes
+least one; `name: null` for none) → `CoderResponseSchema`. WRITE. Changes
 a coder, by id: an expert coder's name and email address, any coder's
 pseudonym; the id never changes. 404 for an unknown coder, 400 for a
 crowd's coder's name or address, 409 `coder_exists` for another coder's
-name, address or pseudonym (ignoring case; the name or address named only
+address or pseudonym (ignoring case; the address named only
 to who may see coders' details). A key changes a name or an address only
 with `coders:details` (403 `insufficient_scope`); a pseudonym with
 `studies:write`. Signing in uses the new
 address from then on; a session keeps the address it started with. A
-changed or removed address isn't confirmed (`emailVerifiedAt: null`) until
+changed address isn't confirmed (`emailVerifiedAt: null`) until
 the coder signs in with it where the study requires sign-in.
 
 ### listSessions

@@ -167,7 +167,10 @@ export async function createStudyFromExample(db: Db, id: string, options: FromEx
       const unitCount = Object.keys(coder.units).length;
       // An expert coder's session values have their coder's id
       const named = coder.session.coder;
-      const session: Record<string, string> = { ...coder.session, ...(named ? { coder: coderIds.get(named)! } : {}) };
+      const session: Record<string, string> = {
+        ...coder.session,
+        ...(named ? { coder: coderIds.get(named.toLowerCase())! } : {}),
+      };
       const linkId = firstLink;
       if (linkId === null) throw new Error(`examples/${id}.json: example coders need a deployed study (deploy)`);
       // A coder of the study's kind (not one of its expert coders with units: those are for real coders)

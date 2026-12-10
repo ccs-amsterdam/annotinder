@@ -94,10 +94,10 @@ interface CsvSetGroup {
 
 /**
  * The values of a file's `coder_set` column that name no expert coder of the
- * study (`idOf`: an expert coder's email address, name or id, admin/coderNames.ts),
- * each once, ignoring case (as names and addresses are matched: `Anna` and
- * `anna` are one coder to add): the upload doesn't start until they are
- * added. Cells that can't be read are left to their own error.
+ * study (`idOf`: an expert coder's email address or id, admin/coderNames.ts),
+ * each once, ignoring case (as addresses are matched): the upload doesn't
+ * start until they are added. Cells that can't be read are left to their
+ * own error.
  */
 export function unknownFileCoders(
   setGroups: readonly CsvSetGroup[],
@@ -117,7 +117,7 @@ export function unknownFileCoders(
 /**
  * A `coder_set` cell with each coder as the study knows them: by id (a value
  * that names no coder stays as written). Values that name one coder
- * (`Anna`, `anna@uni.nl`) are one entry, the first.
+ * (`anna@uni.nl`, her id) are one entry, the first.
  */
 export function coderIdsCell(cell: string, idOf: (value: string) => string | undefined): string {
   const entries = parseSetCell(cell);
@@ -135,7 +135,7 @@ export function coderIdsCell(cell: string, idOf: (value: string) => string | und
 
 /** What to tell the researcher about coders a file names that the study doesn't have. */
 export function unknownCodersText(unknown: readonly string[]): string {
-  return `The coder_set column names ${unknown.length === 1 ? "a coder who isn't" : "coders who aren't"} an expert coder of this study (by email address, name or coder id): ${listedCoders(unknown)}. Add them on the Coders page first, or take them out of the file.`;
+  return `The coder_set column has ${unknown.length === 1 ? "an email address" : "email addresses"} without a coder in this study: ${listedCoders(unknown)}. Add ${unknown.length === 1 ? "this coder" : "these coders"} first, or take ${unknown.length === 1 ? "it" : "them"} out of the file.`;
 }
 
 /** What a CSV makes: the units, and its columns with a role. */
@@ -156,7 +156,7 @@ export interface UnitsUpload {
   addedIds: string[];
   /** For shuffling the new units over sets. */
   seed: number;
-  /** The id of the expert coder a `coder_set` value names (by email address, name or id). */
+  /** The id of the expert coder a `coder_set` value names (by email address or id). */
   coderIdOf: (value: string) => string | undefined;
 }
 

@@ -34,7 +34,9 @@ test("a coder_set column makes the coder set; a signed-in coder codes their unit
   await page.locator("input[type=file]").setInputFiles({
     name: "articles.csv",
     mimeType: "text/csv",
-    buffer: Buffer.from("id,text,coder_set,test_set\nu1,First text,s1,\nu2,Second text,s2,\nu3,Shared text,,overlap\n"),
+    buffer: Buffer.from(
+      "id,text,coder_set,test_set\nu1,First text,s1@example.org,\nu2,Second text,S2@example.org,\nu3,Shared text,,overlap\n",
+    ),
   });
   await page.getByRole("button", { name: /Use column names/ }).click();
   await page.getByRole("button", { name: /Upload 3 units/ }).click();

@@ -20,9 +20,9 @@ describe("the study's coders by id", () => {
     expect(names.label("gone2222")).toBe("gone2222");
   });
 
-  it("a CSV value names a coder by email address first, then name (ignoring case), then exact id", () => {
+  it("a CSV value names a coder by email address (ignoring case), else exact id; not by name", () => {
     expect(names.idOf("ANNA@uni.nl")).toBe("k7m2q9xt");
-    expect(names.idOf(" anna ")).toBe("k7m2q9xt");
+    expect(names.idOf(" anna ")).toBeUndefined();
     expect(names.idOf("b3n8q4wz")).toBe("b3n8q4wz");
     expect(names.idOf("B3N8Q4WZ")).toBeUndefined();
     expect(names.idOf("bob")).toBeUndefined();

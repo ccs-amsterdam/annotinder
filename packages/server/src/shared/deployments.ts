@@ -1,5 +1,6 @@
 import { CLIENT_VERSION } from "../version.js";
 import {
+  DEFAULT_CODER_SIGNUP,
   loopTitle,
   innerItems,
   unitLoops,
@@ -335,7 +336,12 @@ async function buildSpec(
   >,
 ): Promise<DeploymentSpec> {
   const [study] = await db
-    .select({ reopenMinutes: studies.reopenMinutes, redirectUrls: studies.redirectUrls, coderKind: studies.coderKind })
+    .select({
+      reopenMinutes: studies.reopenMinutes,
+      redirectUrls: studies.redirectUrls,
+      coderKind: studies.coderKind,
+      coderSignup: studies.coderSignup,
+    })
     .from(studies)
     .where(eq(studies.id, studyId));
   return {
@@ -343,6 +349,7 @@ async function buildSpec(
     ...meta,
     reopenMinutes: study ? study.reopenMinutes : DEFAULT_REOPEN_MINUTES,
     redirectUrls: study?.redirectUrls ?? {},
+    coderSignup: study?.coderSignup ?? DEFAULT_CODER_SIGNUP,
     // The runtime works on the items with the session first
     design: { ...toDesignVersion(versionRow, study?.coderKind ?? null), items: designVersionItems(versionRow) },
     sets: await runtimeSets(db, studyId, meta.liveUnits),

@@ -1797,6 +1797,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "coder_signup": {
+          "name": "coder_signup",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"open\":false,\"emailDomain\":null,\"maxCoders\":null}'::jsonb"
+        },
         "created": {
           "name": "created",
           "type": "timestamp with time zone",
@@ -3455,27 +3462,6 @@
         }
       },
       "indexes": {
-        "coders_name_lower": {
-          "name": "coders_name_lower",
-          "columns": [
-            {
-              "expression": "study_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(\"name\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "coders_email_lower": {
           "name": "coders_email_lower",
           "columns": [
@@ -3616,7 +3602,7 @@
         },
         "coders_expert_check": {
           "name": "coders_expert_check",
-          "value": "\"coders\".\"kind\" <> 'expert' OR (\"coders\".\"name\" IS NOT NULL AND \"coders\".\"participant_id\" IS NULL)"
+          "value": "\"coders\".\"kind\" <> 'expert' OR \"coders\".\"participant_id\" IS NULL"
         },
         "coders_crowd_check": {
           "name": "coders_crowd_check",

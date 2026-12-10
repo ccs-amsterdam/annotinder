@@ -54,7 +54,7 @@ test("a practice question gives feedback when wrong, answered again until right;
       "id,text,coder_set,test_set,answer_topic,feedback_topic\n" +
         "p1,Practice text,,practice,politics,It is about an election.\n" +
         "p2,Second practice,,practice,politics|other,\n" +
-        "u1,Own text,s1,,,\n" +
+        "u1,Own text,s1@example.org,,,\n" +
         "g1,Gold text,,gold,politics,\n",
     ),
   });

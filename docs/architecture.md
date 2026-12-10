@@ -198,7 +198,7 @@ names is always that role's column (uploads, the Units page, validation):
 
 | Column | Values | Used by |
 | --- | --- | --- |
-| `coder_set` | the study's expert coders, by their random id (stored), or as people write them in a CSV: an email address, a name or an id (`Anna;Bob`: several; `coder-identity.md` §2) | expert coders with their own units: who codes the unit |
+| `coder_set` | the study's expert coders, by their random id (stored), or as people write them in a CSV: an email address or an id (`anna@uni.nl;bob@uni.nl`: several; `coder-identity.md` §2) | expert coders with their own units: who codes the unit |
 | `condition_set` | an experiment's conditions (several per unit) | the experiment that selects units |
 | `part_set` | parts of the study, e.g. `pre`, `post` (several per unit) | a loop shows one part |
 | `test_set` | one of `overlap`, `practice`, `gold`, or empty (a coding unit) | where loops place test units, and their checks |
@@ -855,7 +855,7 @@ transaction.
 | `server/src/oidc.ts`, `shared/accounts.ts`, `shared/sessions.ts` | researcher login, users and API keys, sessions |
 | `server/src/shared/` | queries shared by the APIs; `results/` (the results summaries), `deployChecks.ts` (a design against the role columns) |
 | `server/src/shared/distribution.ts`, `researcher/distribution.ts` | the study's distribution (§6.3): the draft and its default, the deploy check, the route |
-| `server/src/shared/studyCoders.ts`, `pseudonyms.ts`, `coderDeletion.ts` | the study's coders (`coders`): random ids and pseudonyms, making expert coders by name, a crowd's coder for a new session, the list with their units (and details), the units without a coder; deleting coders and sessions, the deletion log and its search |
+| `server/src/shared/studyCoders.ts`, `pseudonyms.ts`, `coderDeletion.ts` | the study's coders (`coders`): random ids and pseudonyms, making expert coders by email address, letting them register (`coderSignup.ts`), a crowd's coder for a new session, the list with their units (and details), the units without a coder; deleting coders and sessions, the deletion log and its search |
 | `server/src/shared/request.ts`, `http.ts` | reading a request (`parseJson`, `parseQuery`, `idParam`) and the one error shape |
 | `server/src/shared/studyEvents.ts`, `researcher/events.ts` | live updates (§8.5): the event bus and what a write changes; the event stream and the middleware that publishes researcher writes |
 | `server/src/shared/presence.ts`, `researcher/presence.ts` | presence (§8.5): who is at work in a study and where, in memory; the heartbeat route |

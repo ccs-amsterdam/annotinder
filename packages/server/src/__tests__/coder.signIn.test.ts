@@ -146,8 +146,6 @@ describe("expert coders", () => {
     await logIn("tablet", "anna@other.nl");
     await session("tablet");
     expect(await confirmedAt()).not.toBeNull();
-    await changeEmail(null);
-    expect(await confirmedAt()).toBeNull();
   });
 
   it("don't sign in with a login whose address the provider doesn't confirm", async () => {

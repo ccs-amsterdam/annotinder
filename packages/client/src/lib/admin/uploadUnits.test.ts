@@ -88,11 +88,11 @@ describe("uploading units", () => {
 
   it("translates a coder_set's values to coder ids before making sets: one coder, however written, is one set", async () => {
     const { api, groups } = server();
-    const ids: Record<string, string> = { anna: "k7m2q9xt", "anna@uni.nl": "k7m2q9xt", bob: "b0b0b0b0" };
+    const ids: Record<string, string> = { k7m2q9xt: "k7m2q9xt", "anna@uni.nl": "k7m2q9xt", "bob@uni.nl": "b0b0b0b0" };
     const cells = [
-      { externalId: "u1", cell: "Anna" },
-      { externalId: "u2", cell: "anna@uni.nl;bob" },
-      { externalId: "u3", cell: "anna;ANNA@uni.nl" },
+      { externalId: "u1", cell: "Anna@uni.nl" },
+      { externalId: "u2", cell: "anna@uni.nl;bob@uni.nl" },
+      { externalId: "u3", cell: "k7m2q9xt;ANNA@uni.nl" },
     ];
     const outcome = await uploadUnits(
       plan({
@@ -212,14 +212,17 @@ describe("a file's coder_set column", () => {
 
   const coder = (c: string, name: string, email: string | null = null) =>
     ({ coder: c, name, email, participantId: null, pseudonym: `p ${c}`, kind: "expert" }) as CoderResponse;
-  const experts = coderNames([coder("k7m2q9xt", "Anna", "anna@uni.nl"), coder("x3x3x3x3", "carl")]);
+  const experts = coderNames([coder("k7m2q9xt", "Anna", "anna@uni.nl"), coder("x3x3x3x3", "carl", "carl@uni.nl")]);
 
-  it("names expert coders by email address, name (ignoring case) or id: the others are found, each once", () => {
-    // Bob and bob are one coder to add
-    expect(unknownFileCoders(cells("anna", "ANNA@uni.nl;bob", "carl#2;x3x3x3x3", "Bob;", ""), experts.idOf)).toEqual([
-      "bob",
-    ]);
-    expect(unknownFileCoders(cells("k7m2q9xt", "anna;carl"), experts.idOf)).toEqual([]);
+  it("names expert coders by email address (ignoring case) or id: the others are found, each once", () => {
+    // Bob@ and bob@ are one coder to add; a name names nobody
+    expect(
+      unknownFileCoders(
+        cells("ANNA@uni.nl;bob@uni.nl", "carl@uni.nl#2;x3x3x3x3", "Bob@uni.nl;", "", "Anna"),
+        experts.idOf,
+      ),
+    ).toEqual(["bob@uni.nl", "Anna"]);
+    expect(unknownFileCoders(cells("k7m2q9xt", "anna@uni.nl;carl@uni.nl"), experts.idOf)).toEqual([]);
   });
 
   it("other role columns name no coders; a cell that can't be read has its own error", () => {
@@ -232,7 +235,7 @@ describe("a file's coder_set column", () => {
   it("is uploaded by the coders' ids", async () => {
     const { api, groups } = server();
     const setGroups = [
-      { group: "coder_set" as const, cells: [{ externalId: "u1", cell: "anna@uni.nl;Carl" }] },
+      { group: "coder_set" as const, cells: [{ externalId: "u1", cell: "anna@uni.nl;Carl@uni.nl" }] },
       { group: "part_set" as const, cells: [{ externalId: "u1", cell: "anna" }] },
     ];
     const upload = plan({ units: units(1), setGroups, coderIdOf: experts.idOf });
@@ -242,11 +245,11 @@ describe("a file's coder_set column", () => {
   });
 
   it("says who to add first", () => {
-    expect(unknownCodersText(["bob"])).toContain(
-      "names a coder who isn't an expert coder of this study (by email address, name or coder id): bob.",
+    expect(unknownCodersText(["bob@uni.nl"])).toBe(
+      "The coder_set column has an email address without a coder in this study: bob@uni.nl. Add this coder first, or take it out of the file.",
     );
-    expect(unknownCodersText(["bob", "dora"])).toContain(
-      "an expert coder of this study (by email address, name or coder id): bob, dora.",
+    expect(unknownCodersText(["bob@uni.nl", "dora@uni.nl"])).toContain(
+      "email addresses without a coder in this study: bob@uni.nl, dora@uni.nl. Add these coders first",
     );
   });
 });

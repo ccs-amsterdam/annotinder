@@ -3,7 +3,13 @@ import { UserPlus, Users } from "lucide-react";
 import { type CoderKind, type CoderResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { DEFAULT_CODER_SORT, codersOfKind, sortCoders, type CoderSort } from "../../../admin/codersTable";
-import { useCoderDeletionMutations, useCodersQuery, useSetGroupsQuery, useWhoCodes } from "../../../admin/queries";
+import {
+  useCoderDeletionMutations,
+  useCodersQuery,
+  useDistributionQuery,
+  useSetGroupsQuery,
+  useWhoCodes,
+} from "../../../admin/queries";
 import { HelpButton } from "../../../help/HelpButton";
 import { Button } from "@/components/ui/button";
 import { CoderSetDialog } from "../session/CoderSetDialog";
@@ -17,6 +23,7 @@ import { CodersTable } from "./CodersTable";
 import { EditCoderDialog } from "./EditCoderDialog";
 import { HandOverDialog } from "./HandOverDialog";
 import { SessionsPanel } from "./SessionsPanel";
+import { SignupSettings } from "./SignupSettings";
 import { UnassignedNotice } from "./UnassignedNotice";
 import { UnusedExpertsNotice } from "./UnusedExpertsNotice";
 import { useHandOver } from "./useHandOver";
@@ -29,7 +36,8 @@ type Open = { dialog: "add" | "set" } | { dialog: "edit" | "delete" | "give"; co
  * kind that codes (`useWhoCodes`: the draft design's before the first
  * deploy, the study's fixed kind after), with their units and progress;
  * adding expert coders, dividing the units over them, and deleting a
- * coder; which units coders get (`DistributionSection`). Expert coders the design doesn't use are never out of sight
+ * coder; whether expert coders register themselves (`SignupSettings`, not
+ * with a set per coder); which units coders get (`DistributionSection`). Expert coders the design doesn't use are never out of sight
  * (`UnusedExpertsNotice`). Below it, the coder sessions.
  */
 export function CodersPage({ client }: { client: ResearcherApi }) {
@@ -38,6 +46,7 @@ export function CodersPage({ client }: { client: ResearcherApi }) {
   const codersQuery = useCodersQuery(client);
   const all = codersQuery.data?.coders ?? [];
   const groups = useSetGroupsQuery(client).data ?? [];
+  const ownSets = useDistributionQuery(client).data?.draft.mode === "own";
   const [open, setOpen] = useState<Open>(null);
   const close = () => setOpen(null);
 
@@ -70,6 +79,7 @@ export function CodersPage({ client }: { client: ResearcherApi }) {
             </div>
           )}
         </header>
+        {kind === "expert" && !ownSets && <SignupSettings client={client} />}
         <UnassignedNotice client={client} />
         {who && who.kind !== "expert" && <UnusedExpertsNotice client={client} kind={who.kind} />}
         {kind === null ? (

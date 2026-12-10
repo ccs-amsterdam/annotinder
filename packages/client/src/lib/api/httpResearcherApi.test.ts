@@ -75,9 +75,9 @@ describe("lists of the researcher API", () => {
       requests.push({ url, method: init?.method, body: JSON.parse(String(init?.body)) });
       return new Response(JSON.stringify({ coder: "k7m2q9xt" }), { status: 200 });
     });
-    await api.updateCoder("k7m2q9xt", { name: "Anna de Vries", email: null });
+    await api.updateCoder("k7m2q9xt", { name: null, email: "anna@uni.nl" });
     expect(requests).toEqual([
-      { url: "/api/study/7/coders/k7m2q9xt", method: "PATCH", body: { name: "Anna de Vries", email: null } },
+      { url: "/api/study/7/coders/k7m2q9xt", method: "PATCH", body: { name: null, email: "anna@uni.nl" } },
     ]);
   });
 });

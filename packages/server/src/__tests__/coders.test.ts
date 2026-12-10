@@ -41,7 +41,7 @@ const request = (method: string, path: string, body?: object, headers = adminHea
 const coderList = async (search = "") => (await (await request("GET", `/coders${search}`)).json()) as CoderList;
 /** The coders with their details, by name (expert coders) or participant id (a crowd's). */
 const byName = async () => new Map((await codersWithDetails()).map((c) => [c.name ?? c.participantId ?? c.coder, c]));
-const create = (coders: { name: string; email?: string }[]) => request("POST", "/coders", { coders });
+const create = (coders: { name?: string; email: string }[]) => request("POST", "/coders", { coders });
 const patch = (coder: string, body: object) => request("PATCH", `/coders/${coder}`, body);
 const refusal = async (res: Response) => ({ status: res.status, ...((await res.json()) as { error: string }) });
 const ID = /^[2-9a-km-np-z]{8}$/;
@@ -62,13 +62,13 @@ async function loggedIn(device: string, email: string) {
 }
 
 describe("expert coders", () => {
-  it("are made by name, with an email address or without; each gets a random id and a pseudonym", async () => {
-    const res = await create([{ name: "Anna de Vries", email: "Anna@Uni.nl" }, { name: "bob" }]);
+  it("are made by email address, with a name or without; each gets a random id and a pseudonym", async () => {
+    const res = await create([{ name: "Anna de Vries", email: "Anna@Uni.nl" }, { email: "bob@uni.nl" }]);
     expect(res.status).toBe(201);
     const made = ((await res.json()) as { coders: CoderResponse[] }).coders;
     expect(made.map((c) => [c.name, c.kind, c.email, c.participantId])).toEqual([
       ["Anna de Vries", "expert", "anna@uni.nl", null],
-      ["bob", "expert", null, null],
+      [null, "expert", "bob@uni.nl", null],
     ]);
     for (const c of made) {
       expect(c.coder).toMatch(ID);
@@ -103,35 +103,35 @@ describe("expert coders", () => {
 
   it("need the WRITE role to make or change; READ sees them, with their details", async () => {
     const reader = { ...adminHeaders, "x-dev-role": "READ" };
-    expect((await request("POST", "/coders", { coders: [{ name: "anna" }] }, reader)).status).toBe(403);
+    expect((await request("POST", "/coders", { coders: [{ email: "a@uni.nl" }] }, reader)).status).toBe(403);
     await addCoders([{ name: "anna", email: "anna@uni.nl" }]);
     const anna = await coderId("anna");
-    expect((await request("PATCH", `/coders/${anna}`, { email: null }, reader)).status).toBe(403);
+    expect((await request("PATCH", `/coders/${anna}`, { name: null }, reader)).status).toBe(403);
     const seen = (await (await request("GET", "/coders?details=true", undefined, reader)).json()) as CoderList;
     expect(seen.coders.map((c) => c.email)).toEqual(["anna@uni.nl"]);
     const writer = { ...adminHeaders, "x-dev-role": "WRITE" };
-    expect((await request("POST", "/coders", { coders: [{ name: "bob" }] }, writer)).status).toBe(201);
+    expect((await request("POST", "/coders", { coders: [{ email: "b@uni.nl" }] }, writer)).status).toBe(201);
   });
 
   it("a name that can't be one is refused: empty, too long, padded, with control characters or ; #", async () => {
     for (const name of ["", "x".repeat(65), " anna", "an\nna", "anna;bob", "anna#2"])
-      expect([name, (await create([{ name }])).status]).toEqual([name, 400]);
+      expect([name, (await create([{ name, email: "a@uni.nl" }])).status]).toEqual([name, 400]);
     expect((await create([{ name: "anna", email: "not an address" }])).status).toBe(400);
+    expect((await request("POST", "/coders", { coders: [{ name: "anna" }] })).status).toBe(400);
     expect((await coderList()).coders).toEqual([]);
   });
 
-  it("a name given twice or taken (ignoring case) refuses the whole request, naming them", async () => {
-    await addCoders(["anna", "bob"]);
-    expect(await refusal(await create([{ name: "carl" }, { name: "Carl" }, { name: "dora" }]))).toMatchObject({
-      status: 409,
-      code: "coder_exists",
-      error: "Names given twice: Carl",
-    });
-    expect(await refusal(await create([{ name: "ANNA" }, { name: "carl" }, { name: "Bob" }]))).toMatchObject({
-      status: 409,
-      error: "Names of other coders already: ANNA, Bob",
-    });
-    expect([...(await byName()).keys()].sort()).toEqual(["anna", "bob"]);
+  it("a name may be another coder's too", async () => {
+    await addCoders(["anna"]);
+    expect(
+      (
+        await create([
+          { name: "Anna", email: "anna2@uni.nl" },
+          { name: "Anna", email: "anna3@uni.nl" },
+        ])
+      ).status,
+    ).toBe(201);
+    expect((await codersWithDetails()).map((c) => c.name)).toEqual(["anna", "Anna", "Anna"]);
   });
 
   it("an email address is one coder's in a study (ignoring case)", async () => {
@@ -169,11 +169,13 @@ describe("expert coders", () => {
       status: 409,
       code: "coder_exists",
     });
-    expect((await patch(await coderId("bob"), { email: null })).status).toBe(200);
-    expect((await byName()).get("bob")!.email).toBeNull();
-    // A typo in a name is fixed; another coder's name or pseudonym is refused (ignoring case)
+    // An address stays: it can't be removed
+    expect((await patch(await coderId("bob"), { email: null })).status).toBe(400);
+    // A name changes or goes; it may be another coder's too; another coder's pseudonym is refused (ignoring case)
     expect(await (await patch(anna, { name: "Anna de Vries" })).json()).toMatchObject({ coder: anna });
-    expect((await refusal(await patch(anna, { name: "BOB" }))).status).toBe(409);
+    expect((await patch(anna, { name: "BOB" })).status).toBe(200);
+    expect(await (await patch(anna, { name: null })).json()).toMatchObject({ name: null });
+    expect(await (await patch(anna, { name: "anna" })).json()).toMatchObject({ name: "anna" });
     const bob = (await byName()).get("bob")!;
     expect((await refusal(await patch(anna, { pseudonym: bob.pseudonym.toUpperCase() }))).status).toBe(409);
     expect(await (await patch(anna, { pseudonym: "a***s" })).json()).toMatchObject({ pseudonym: "a***s" });
@@ -325,7 +327,7 @@ describe("the units' coder_set", () => {
     expect((await refusal(await putSets([(await byName()).get("P1")!.coder]))).status).toBe(400);
   });
 
-  it("a recipe brings its coders by name; one that names a coder it doesn't have is refused", async () => {
+  it("a recipe brings its coders by email address; one that names a coder it doesn't have is refused", async () => {
     const recipe = (coders: object[]) =>
       server.request("/api/study/from-recipe", {
         method: "POST",
@@ -334,13 +336,15 @@ describe("the units' coder_set", () => {
           name: "From a recipe",
           units: [{ id: "u1", data: { text: "one" } }],
           coders,
-          sets: [{ column: "coder_set", sets: [{ name: "anna", units: ["u1"] }] }],
+          sets: [{ column: "coder_set", sets: [{ name: "Anna@uni.nl", units: ["u1"] }] }],
           design: { items: [] },
         }),
       });
     const refused = await recipe([]);
     expect(refused.status).toBe(400);
-    expect(((await refused.json()) as { error: string }).error).toContain("isn't an expert coder of this study: anna");
+    expect(((await refused.json()) as { error: string }).error).toContain(
+      "isn't an expert coder of this study: Anna@uni.nl",
+    );
     const made = await recipe([{ name: "anna", email: "anna@uni.nl" }]);
     expect(made.status, await made.clone().text()).toBe(201);
     const { id } = (await made.json()) as { id: number };
@@ -475,10 +479,6 @@ describe("expert coders who sign in", () => {
     expect(await withoutLink("old tablet")).toMatchObject({ status: 404, body: { code: "link_not_found" } });
     await loggedIn("bob's", "bob@uni.nl");
     expect(await withoutLink("bob's")).toMatchObject({ status: 404, body: { code: "link_not_found" } });
-    // Without an address: nobody signs in as this coder
-    expect((await patch(anna, { email: null })).status).toBe(200);
-    await loggedIn("later", "a.devries@work.nl");
-    expect((await session("later", secret)).status).toBe(403);
   });
 });
 
@@ -562,12 +562,12 @@ describe("deleting a coder", () => {
     expect((await (await expert("bob")).call("/session")).status).toBe(200);
   });
 
-  it("the name can be given again: a new coder with a new id, without the earlier one's units, sessions or address", async () => {
+  it("the address can be given again: a new coder with a new id, without the earlier one's units or sessions", async () => {
     const { ids } = await setUp();
     await remove({ coders: [ids.anna] });
-    expect((await create([{ name: "anna" }])).status).toBe(201);
+    expect((await create([{ name: "anna", email: "anna@uni.nl" }])).status).toBe(201);
     expect((await byName()).get("anna")).toMatchObject({
-      email: null,
+      email: "anna@uni.nl",
       assigned: 0,
       assignedDraft: 0,
       done: 0,

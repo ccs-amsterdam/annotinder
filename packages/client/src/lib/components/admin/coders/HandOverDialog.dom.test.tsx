@@ -56,10 +56,11 @@ describe("giving a coder's units", () => {
     const createCoders = vi.fn(async () => ({ coders: [{ ...coders[1]!, coder: "cccc4444", name: "Cleo" }] }));
     const { putSetGroup } = renderDialog({ createCoders });
     fireEvent.click(await screen.findByLabelText(/Copy all their 3 units/));
+    fireEvent.change(screen.getByLabelText("Email address of the new coder"), { target: { value: "cleo@uni.nl" } });
     fireEvent.change(screen.getByLabelText("Name of the new coder"), { target: { value: "Cleo" } });
     fireEvent.click(screen.getByRole("button", { name: "Copy 3 units" }));
     await waitFor(() => expect(putSetGroup).toHaveBeenCalled());
-    expect(createCoders).toHaveBeenCalledWith({ coders: [{ name: "Cleo" }] });
+    expect(createCoders).toHaveBeenCalledWith({ coders: [{ email: "cleo@uni.nl", name: "Cleo" }] });
     expect(putSetGroup.mock.lastCall![1].sets).toEqual([
       { name: "aaaa2222", unitIds: [1, 2, 3], ordered: false },
       { name: "bbbb3333", unitIds: [4], ordered: false },

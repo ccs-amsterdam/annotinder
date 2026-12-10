@@ -232,16 +232,16 @@ describe("studies from a recipe", () => {
     ).toEqual(["Open link"]);
   });
 
-  it("its coder_set names coders by name, ignoring case", async () => {
+  it("its coder_set names coders by email address, ignoring case", async () => {
     const res = await post({
       ...recipe,
-      coders: [{ name: "Anna" }, { name: "bob" }],
+      coders: [{ name: "Anna", email: "anna@uni.nl" }, { email: "bob@uni.nl" }],
       sets: [
         {
           column: "coder_set",
           sets: [
-            { name: "anna", units: ["a"] },
-            { name: "BOB", units: ["b"] },
+            { name: "Anna@uni.nl", units: ["a"] },
+            { name: "BOB@uni.nl", units: ["b"] },
           ],
         },
       ],

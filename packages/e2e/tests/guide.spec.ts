@@ -20,7 +20,7 @@ test("who codes is chosen in the design; a crowd's first deploy deletes leftover
   await expect(page.getByRole("button", { name: "Overview" })).toBeVisible();
   const study = (await list<StudyResponse>(request, "/study")).find((s) => s.name === "Who codes study")!;
   expect(study.coderKind).toBeNull();
-  await addCoders(request, study.id, ["anna", "bob", "carl"], { emails: false });
+  await addCoders(request, study.id, ["anna", "bob", "carl"]);
   await api(request, "POST", `/study/${study.id}/units`, { units: [{ externalId: "u1", data: { text: "A text" } }] });
 
   // A new design has no invitation: two cards to choose from, and the choice can be changed

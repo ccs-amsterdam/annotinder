@@ -25,8 +25,8 @@ sessions (§9) and response times (§10). Complements `architecture.md`.
 | **Coder** | Someone who codes in a study: an **expert coder** (made by the researchers; with their own units where the study gives coders theirs) or a **crowd's** coder (made when they start) | `coders` |
 | **Coder id** (`coder`) | Who the coder is: `$session.coder`, the results' `coder` column, the values of the units' `coder_set`. Random, 8 characters, per study, never changed, and saying nothing about the person. Not personal data, except in studies from before 0.10.0 (below) | `coders.coder`, `coder_sessions.coder` |
 | **Pseudonym** | A readable id ("fast blue heron"), made with the coder; the researchers can change it. Unique per study. Not personal data, but see below | `coders.pseudonym` |
-| **Name** | An expert coder's name, given by the researchers, who can change it. Personal data | `coders.name` |
-| **Coder's email address** | The address an expert coder signs in with. Given by the researchers, who can change it. Personal data | `coders.email` |
+| **Name** | An expert coder's name: optional, given by the researchers or, when they gave none, taken from the coder's login the first time they sign in. Not unique. Personal data | `coders.name` |
+| **Coder's email address** | The address an expert coder signs in with, and how researchers name the coder (in a CSV's `coder_set`). Given by the researchers, who can change it, or by the coder when they register themselves (§2). Personal data | `coders.email` |
 | **Confirmed address** | When the expert coder first signed in with that address (§5); none until then, and again after the researchers change it | `coders.email_verified_at` |
 | **Participant id** | A crowd's id from the link's URL parameter (`participantParam`, e.g. `PROLIFIC_PID`): how a returning coder is found and how the panel pays. Personal data; never changes. A label, never a credential | `coders.participant_id` |
 | **Session's email** | The verified address an expert coder's session started with (§5); a crowd's session has none | `coder_sessions.email` |
@@ -75,14 +75,15 @@ A study's coders are rows of `coders`:
 | `coder` | The random id (below); the key is study and id | no | never |
 | `kind` | `expert` or `crowd` | no | never |
 | `pseudonym` | Made by the server (below), changeable. Unique per study, ignoring case | no (but see below) | yes |
-| `name` | Expert coders: required, unique per study ignoring case, 1 to 64 characters, no `;` or `#` (a CSV's `coder_set` cells name coders, and use them as separators), no control characters, no spaces at its ends. Crowd: none | yes | yes |
-| `email` | Expert coders: the address they sign in with, unique per study ignoring case, or none. Crowd: none | yes | yes |
+| `name` | Expert coders: optional, not unique, 1 to 64 characters, no `;` or `#`, no control characters, no spaces at its ends. Filled from the login's name at the coder's first sign-in when empty. Crowd: none | yes | yes |
+| `email` | Expert coders: the address they sign in with, required, unique per study ignoring case (coders from before 0.11.0 may have none). Crowd: none | yes | yes |
 | `email_verified_at` | When the coder first signed in with `email` where the study requires sign-in (§5): the address is right. None until then; cleared when the researchers change or remove the address | yes (with the address) | yes |
 | `participant_id` | Crowd: the participant id from the link, unique per study ignoring case; none without `participantParam`. Expert coders: none | yes | never |
 | `created` | When the coder was made | no | never |
 
-The database checks that an expert coder has a name and no participant id,
-and a crowd's coder no name and no email address. Lists are in the order
+The database checks that an expert coder has no participant id. The
+server requires an expert coder's email address and refuses a crowd's
+coder a name or address. Lists are in the order
 the coders were made: `created`, then `coder` (an index on study, created,
 coder; `created` alone isn't unique: coders made in one request share it),
 and a page goes on after a coder id (`after`). A session's coder is one of
@@ -97,7 +98,7 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   study. Made by the server when a coder is made, distinct within a batch,
   and inserted with `ON CONFLICT DO NOTHING`: a coder that didn't go in
   because its id or pseudonym was taken gets new ones and is tried again,
-  a few times, then the request fails; one whose name, email address or
+  a few times, then the request fails; one whose email address or
   participant id another coder has (made meanwhile) refuses the request
   with 409 `coder_exists` (a crowd's session then continues the coder of
   that participant id). Coders made in one request are made a microsecond
@@ -118,22 +119,28 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   AI assistants): the page says so when it is made from a name or an
   address, because it then holds a hint of who the coder is.
 - **Expert coders are made by the researchers** (the Coders page's "Add
-  coders", `POST /study/:studyId/coders`), by name, before or after there
-  are units; each gets an id and a pseudonym. A name or email address that
-  another coder of the study has is refused (ignoring case), with the list.
-  With "these are email addresses", Add coders takes an address per line:
-  the address becomes the email address, and a shortened form of it the
-  name (`k***@uni.nl`; a number where two collide), which the researchers
-  can change.
+  coders", `POST /study/:studyId/coders`), by email address, optionally
+  with a name, before or after there are units; each gets an id and a
+  pseudonym. An address that another coder of the study has is refused
+  (ignoring case), with the list. Add coders takes a line per coder: the
+  cell that is an address, and optionally a name.
+- **Or they register themselves.** The study setting `coderSignup`
+  (`{ open, emailDomain, maxCoders }`, the Coders page's "Allow coders to
+  register themselves", for expert coders when units are not given per
+  coder) lets someone who signs in on the study link and is not a coder
+  yet become one, with their login's address (`shared/coderSignup.ts`,
+  called from `runtime/startSession.ts`). Only addresses in `emailDomain`
+  (when set; else 403 `email_not_allowed`), and at most `maxCoders` expert
+  coders (else 403 `study_full`). In "a set per coder" mode the coders are
+  the ones with a set, and nobody registers.
 - **The units' `coder_set` holds expert coders' ids.** A coder set that
   names anyone else is refused, listing the unknown ids (400
-  `unknown_coders`). People write names: a CSV's `coder_set` value is
-  looked up as an email address (`coders.email`), else a name (both
-  ignoring case), else an exact coder id (so a downloaded file can be
-  uploaded again), and uploaded by id. What isn't found is offered as new
-  coders ("Add these coders": by name, or with "these are email
-  addresses" as addresses). A recipe names its coders and its `coder_set`
-  by name; the study gets ids. The server never makes coders on the way.
+  `unknown_coders`). People write email addresses: a CSV's `coder_set`
+  value is looked up as an email address (`coders.email`, ignoring case),
+  else an exact coder id (so a downloaded file can be uploaded again), and
+  uploaded by id. Unknown addresses are offered as new coders ("Add these
+  coders"). A recipe names its coders and its `coder_set` by email
+  address; the study gets ids. The server never makes coders on the way.
 - **A crowd's session always has a coder.** With a participant id in the
   link (`participantParam`), the coder with that participant id (ignoring
   case; kept as first written), made the first time it starts a session;
@@ -148,8 +155,8 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
 - **A confirmed address.** The researchers can type an address wrong, so
   an address is unconfirmed until the coder signs in with it where the
   study requires sign-in (expert coders, §5): then `email_verified_at` is when they first
-  did (`confirmCoderEmail`, called from `findOrCreateCoder`,
-  `runtime/startSession.ts`); later sign-ins keep it. Changing or removing the
+  did, and an empty name gets the login's name (`confirmCoderEmail`, called from `findOrCreateCoder`,
+  `runtime/startSession.ts`); later sign-ins keep it. Changing the
   address (updateCoder) clears it. The Coders page shows "confirmed" (when:
   on hover) or "not confirmed" next to an address. Coders from before
   0.10.0 had it set by the migration (`0002_release_0_10.sql`): the

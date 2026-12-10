@@ -221,7 +221,7 @@ export const CoderErrorCodeSchema = z.enum([
   "study_paused",
   /** An admin suspended the study (docs/accounts.md). */
   "study_suspended",
-  /** The study reached its owner's limit on coders or answers. */
+  /** The study reached its owner's limit on coders or answers, or its most coders who register themselves (403). */
   "study_full",
   /** An answer is larger than the server allows. */
   "answer_too_large",

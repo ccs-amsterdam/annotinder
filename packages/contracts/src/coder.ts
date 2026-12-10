@@ -112,15 +112,16 @@ export const CoderNameSchema = z.string().superRefine((name, ctx) => {
 export const CoderEmailSchema = z.string().max(254).refine(isEmail, "Not an email address");
 
 /**
- * The names given more than once, ignoring case (each once, as first
- * repeated): among `names` themselves, or against the names `existing` has.
+ * The values given more than once, ignoring case (each once, as first
+ * repeated): among `values` themselves, or against the ones `existing` has
+ * (e.g. email addresses).
  */
-export function duplicateCoders(names: readonly string[], existing: readonly string[] = []): string[] {
-  const seen = new Set(existing.map((name) => name.toLowerCase()));
+export function duplicateCoders(values: readonly string[], existing: readonly string[] = []): string[] {
+  const seen = new Set(existing.map((value) => value.toLowerCase()));
   const twice = new Map<string, string>();
-  for (const name of names) {
-    const key = name.toLowerCase();
-    if (seen.has(key) && !twice.has(key)) twice.set(key, name);
+  for (const value of values) {
+    const key = value.toLowerCase();
+    if (seen.has(key) && !twice.has(key)) twice.set(key, value);
     seen.add(key);
   }
   return [...twice.values()];
@@ -158,18 +159,19 @@ export function maskedText(text: string, { first, last, domain }: MaskOptions): 
   return `${head}***${tail}${at >= 0 && domain ? text.slice(at) : ""}`;
 }
 
-/** The name an email address gives an expert coder: `k***@uni.nl`. */
-export const nameOfEmail = (email: string) => maskedText(email, { first: 1, last: 0, domain: true });
-
 /**
- * `wanted` made unique among `taken` (lower case), with a number:
- * `k***@uni.nl`, `k***@uni.nl 2`, ... Adds the result to `taken`.
+ * An expert coder's name from the name their login gives (OIDC), or null
+ * when it gives none that can be one: control characters, `;` and `#`
+ * become spaces, spaces are collapsed, and it is cut to the longest name.
  */
-export function uniqueName(wanted: string, taken: Set<string>): string {
-  let name = wanted;
-  for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${wanted} ${n}`;
-  taken.add(name.toLowerCase());
-  return name;
+export function nameOfLogin(name: string | null | undefined): string | null {
+  const fit = (name ?? "")
+    .replace(/[\p{Cc};#]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_CODER_NAME)
+    .trim();
+  return fit === "" ? null : fit;
 }
 
 /**
@@ -277,10 +279,10 @@ export const CodersQuerySchema = z.object({
 /** The most expert coders one request creates. */
 export const MAX_CODERS_PER_REQUEST = 5000;
 
-/** Body of `POST /study/:studyId/coders`: expert coders to create, by name, each with an email address or without. */
+/** Body of `POST /study/:studyId/coders`: expert coders to create, each with an email address (unique in the study) and optionally a name. */
 export const CodersCreateSchema = z.object({
   coders: z
-    .array(z.object({ name: CoderNameSchema, email: CoderEmailSchema.optional() }))
+    .array(z.object({ email: CoderEmailSchema, name: CoderNameSchema.optional() }))
     .min(1)
     .max(MAX_CODERS_PER_REQUEST),
 });
@@ -291,13 +293,13 @@ export const CodersCreatedSchema = z.object({ coders: z.array(CoderResponseSchem
 export type CodersCreated = z.infer<typeof CodersCreatedSchema>;
 
 /**
- * Body of `PATCH /study/:studyId/coders/:coder`: an expert coder's name or
- * email address (null: none), or any coder's pseudonym. At least one.
+ * Body of `PATCH /study/:studyId/coders/:coder`: an expert coder's name
+ * (null: none) or email address, or any coder's pseudonym. At least one.
  */
 export const CoderPatchSchema = z
   .object({
-    name: CoderNameSchema.optional(),
-    email: CoderEmailSchema.nullable().optional(),
+    name: CoderNameSchema.nullable().optional(),
+    email: CoderEmailSchema.optional(),
     pseudonym: CoderNameSchema.optional(),
   })
   .refine((p) => p.name !== undefined || p.email !== undefined || p.pseudonym !== undefined, {

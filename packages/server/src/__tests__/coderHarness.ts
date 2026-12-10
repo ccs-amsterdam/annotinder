@@ -304,10 +304,13 @@ export async function draftUnit(id: number): Promise<{ externalId: string; data:
   return row!;
 }
 
-/** Makes expert coders of study 1 by name (those there already stay as they are); `email`: what they sign in with. */
+/** Makes expert coders of study 1 by name (those there already stay as they are); `email`: what they sign in with (default name@example.org). */
 export async function addCoders(coders: (string | { name: string; email?: string })[]): Promise<void> {
   const known = await coderIds();
-  const fresh = coders.map((c) => (typeof c === "string" ? { name: c } : c)).filter((c) => !(c.name in known));
+  const fresh = coders
+    .map((c) => (typeof c === "string" ? { name: c } : c))
+    .map((c) => ({ name: c.name, email: c.email ?? (c.name.includes("@") ? c.name : `${c.name}@example.org`) }))
+    .filter((c) => !(c.name in known));
   if (fresh.length === 0) return;
   const res = await server.request("/api/study/1/coders", {
     method: "POST",

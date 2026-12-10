@@ -33,7 +33,7 @@ import { units, unitVersions } from "./units.js";
  * kind: `expert` (made by the researchers; the values of the units'
  * `coder_set`) or `crowd` (made when a session starts). pseudonym: a
  * readable id, changeable, unique per study. Personal data: name (an
- * expert coder's, required, unique per study), email (the address an
+ * expert coder's, optional, needn't be unique), email (the address an
  * expert coder signs in with, one coder's per study) and participant_id (a
  * crowd's id from the link, unique per study). email_verified_at: when the
  * coder first signed in with that address where the study requires sign-in
@@ -57,7 +57,6 @@ export const coders = pgTable(
   },
   (t) => [
     primaryKey({ name: "coders_pkey", columns: [t.studyId, t.coder] }),
-    uniqueIndex("coders_name_lower").on(t.studyId, sql`lower(${t.name})`),
     uniqueIndex("coders_email_lower").on(t.studyId, sql`lower(${t.email})`),
     // An expert coder's studies, by their address (the coder home)
     index("coders_email")
@@ -67,8 +66,8 @@ export const coders = pgTable(
     uniqueIndex("coders_pseudonym_lower").on(t.studyId, sql`lower(${t.pseudonym})`),
     index("coders_created").on(t.studyId, t.created, t.coder),
     check("coders_kind_check", sql`${t.kind} IN ('expert', 'crowd')`),
-    // An expert coder has a name and no participant id; a crowd's coder no name and no email address
-    check("coders_expert_check", sql`${t.kind} <> 'expert' OR (${t.name} IS NOT NULL AND ${t.participantId} IS NULL)`),
+    // An expert coder has no participant id; a crowd's coder no name and no email address
+    check("coders_expert_check", sql`${t.kind} <> 'expert' OR ${t.participantId} IS NULL`),
     check("coders_crowd_check", sql`${t.kind} <> 'crowd' OR (${t.name} IS NULL AND ${t.email} IS NULL)`),
   ],
 );

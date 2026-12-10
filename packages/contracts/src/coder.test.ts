@@ -10,8 +10,7 @@ import {
   duplicateCoders,
   listedCoders,
   maskedText,
-  nameOfEmail,
-  uniqueName,
+  nameOfLogin,
   unknownCoders,
 } from "./coder.js";
 
@@ -37,18 +36,19 @@ describe("an expert coder's name", () => {
 });
 
 describe("creating expert coders", () => {
-  it("takes names, each with an email address or without", () => {
-    const body = { coders: [{ name: "anna", email: "anna@uni.nl" }, { name: "bob" }] };
+  it("takes email addresses, each with a name or without", () => {
+    const body = { coders: [{ name: "anna", email: "anna@uni.nl" }, { email: "bob@uni.nl" }] };
     expect(CodersCreateSchema.parse(body)).toEqual(body);
   });
 
-  it("refuses a name that can't be one, an address that isn't one, and an empty list", () => {
-    expect(CodersCreateSchema.safeParse({ coders: [{ name: "a;b" }] }).success).toBe(false);
+  it("refuses a coder without an address, a name that can't be one, an address that isn't one, and an empty list", () => {
+    expect(CodersCreateSchema.safeParse({ coders: [{ name: "anna" }] }).success).toBe(false);
+    expect(CodersCreateSchema.safeParse({ coders: [{ name: "a;b", email: "a@uni.nl" }] }).success).toBe(false);
     expect(CodersCreateSchema.safeParse({ coders: [{ name: "anna", email: "anna" }] }).success).toBe(false);
     expect(CodersCreateSchema.safeParse({ coders: [] }).success).toBe(false);
   });
 
-  it("finds names given twice, ignoring case, among themselves and against the existing coders", () => {
+  it("finds values given twice, ignoring case, among themselves and against the existing coders", () => {
     expect(duplicateCoders(["anna", "bob", "Anna", "ANNA"])).toEqual(["Anna"]);
     expect(duplicateCoders(["anna", "carl"], ["Bob", "CARL"])).toEqual(["carl"]);
     expect(duplicateCoders(["anna", "bob"], ["carl"])).toEqual([]);
@@ -58,7 +58,8 @@ describe("creating expert coders", () => {
 describe("changing a coder", () => {
   it("sets a name, an email address (or clears it), or a pseudonym", () => {
     expect(CoderPatchSchema.parse({ email: "anna@uni.nl" })).toEqual({ email: "anna@uni.nl" });
-    expect(CoderPatchSchema.parse({ email: null })).toEqual({ email: null });
+    expect(CoderPatchSchema.parse({ name: null })).toEqual({ name: null });
+    expect(CoderPatchSchema.safeParse({ email: null }).success).toBe(false);
     expect(CoderPatchSchema.parse({ name: "Anna", pseudonym: "old red fox" })).toEqual({
       name: "Anna",
       pseudonym: "old red fox",
@@ -114,12 +115,12 @@ describe("shortened names and addresses", () => {
     expect(maskedText("a@uni.nl", { first: 1, last: 1, domain: true })).toBe("a***@uni.nl");
   });
 
-  it("make an expert coder's name from an address, with a number where two collide", () => {
-    expect(nameOfEmail("kees@uni.nl")).toBe("k***@uni.nl");
-    const taken = new Set(["k***@uni.nl"]);
-    expect(uniqueName("k***@uni.nl", taken)).toBe("k***@uni.nl 2");
-    expect(uniqueName("K***@uni.nl", taken)).toBe("K***@uni.nl 3");
-    expect(uniqueName("b***@uni.nl", taken)).toBe("b***@uni.nl");
+  it("make an expert coder's name from the login's, or none", () => {
+    expect(nameOfLogin("Anna  de Vries")).toBe("Anna de Vries");
+    expect(nameOfLogin("Anna;#Bob\t")).toBe("Anna Bob");
+    expect(nameOfLogin("x".repeat(80))).toHaveLength(64);
+    expect(nameOfLogin(" ; ")).toBeNull();
+    expect(nameOfLogin(null)).toBeNull();
   });
 });
 

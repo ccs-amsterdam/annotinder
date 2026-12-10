@@ -138,20 +138,19 @@ export async function coders(request: APIRequestContext, studyId: number): Promi
 
 /**
  * Makes expert coders of a study by name, with an email address each
- * (`coderEmail`) unless `emails` is false. Returns their ids (random) by
+ * (`coderEmail`). Returns their ids (random) by
  * name: what a coder set (`coder_set`) holds.
  */
 export async function addCoders(
   request: APIRequestContext,
   studyId: number,
   names: string[],
-  { emails = true } = {},
 ): Promise<Record<string, string>> {
   const made = await api<{ coders: { coder: string; name?: string | null }[] }>(
     request,
     "POST",
     `/study/${studyId}/coders`,
-    { coders: names.map((name) => ({ name, ...(emails ? { email: coderEmail(name) } : {}) })) },
+    { coders: names.map((name) => ({ name, email: coderEmail(name) })) },
   );
   return Object.fromEntries(made.coders.map((c) => [c.name!, c.coder]));
 }

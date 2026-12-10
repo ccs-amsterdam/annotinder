@@ -164,8 +164,8 @@ export class DeploymentRuntime {
   private get sessionRules(): SessionRules {
     const { spec, groups } = this.deployed;
     const items = spec.design.items as TopLevelItem[];
-    const ownUnits = spec.distribution.mode === "own";
-    return { item: sessionItem(items), coders: ownUnits ? (groups.get(CODER_SET) ?? []) : null };
+    if (spec.distribution.mode === "own") return { item: sessionItem(items), coders: groups.get(CODER_SET) ?? [] };
+    return { item: sessionItem(items), coders: null, signup: spec.coderSignup };
   }
 
   /** Whether the deployed design invites a crowd (the study's kind of coders, fixed by its first deploy). */

@@ -3,6 +3,7 @@ import {
   TEST_SET,
   duplicateCoders,
   listedCoders,
+  nameOfLogin,
   unknownCoders,
   type CoderKind,
   type CoderPatch,
@@ -45,16 +46,16 @@ export async function findCoder(db: Db, studyId: number, coder: string): Promise
 export function expertCoders(
   db: Db,
   studyId: number,
-): Promise<{ coder: string; name: string; email: string | null }[]> {
+): Promise<{ coder: string; name: string | null; email: string | null }[]> {
   return db
-    .select({ coder: coders.coder, name: sql<string>`${coders.name}`, email: coders.email })
+    .select({ coder: coders.coder, name: coders.name, email: coders.email })
     .from(coders)
     .where(and(eq(coders.studyId, studyId), eq(coders.kind, "expert")))
     .orderBy(asc(coders.created), asc(coders.coder));
 }
 
 /** One at a time per study: creating coders and changing their names or addresses check what is there, then write. */
-const lockCoders = (db: Db, studyId: number) => advisoryLock(db, `coders:${studyId}`);
+export const lockCoders = (db: Db, studyId: number) => advisoryLock(db, `coders:${studyId}`);
 
 /** How often a coder whose id or pseudonym was taken is tried again with new ones. */
 const INSERT_TRIES = 8;
@@ -64,7 +65,7 @@ const INSERT_TRIES = 8;
  * the batch), in the order given: their `created` follows it (lists show
  * coders so). A row that doesn't go in because its id or pseudonym was
  * taken (the unique indexes say so) is tried again with new ones; one
- * whose name, email address or participant id is another coder's already
+ * whose email address or participant id is another coder's already
  * (ignoring case) refuses the whole batch: 409 `coder_exists`. Returns the
  * rows in the order given.
  */
@@ -83,7 +84,7 @@ export async function insertCoders(db: Db, studyId: number, wanted: NewCoder[]):
       pseudonym: pseudonyms[n]!,
       created: sql`${at}::timestamptz + ${i}::int * interval '1 microsecond'`,
     }));
-    // Any unique index: the id and pseudonym are tried again; a name, address or participant id is refused below
+    // Any unique index: the id and pseudonym are tried again; an address or participant id is refused below
     const inserted = await db.insert(coders).values(values).onConflictDoNothing().returning();
     const byId = new Map(inserted.map((c) => [c.coder, c]));
     left = left.filter((i, n) => {
@@ -109,47 +110,36 @@ function distinctPseudonyms(n: number, taken: number): string[] {
   return [...drawn];
 }
 
-/** 409 `coder_exists` when a new coder's name, email address or participant id is another coder's (ignoring case). */
+/** 409 `coder_exists` when a new coder's email address or participant id is another coder's (ignoring case). */
 async function refuseTakenDetails(db: Db, studyId: number, rows: NewCoder[]): Promise<void> {
-  const given = rows.flatMap((r) => [r.name, r.email, r.participantId]).filter((v): v is string => !!v);
+  const given = rows.flatMap((r) => [r.email, r.participantId]).filter((v): v is string => !!v);
   if (given.length === 0) return;
   const keys = given.map(lower);
   const found = await db
-    .select({ name: coders.name, email: coders.email, participantId: coders.participantId })
+    .select({ email: coders.email, participantId: coders.participantId })
     .from(coders)
     .where(
       and(
         eq(coders.studyId, studyId),
-        or(
-          anyOf(sql`lower(${coders.name})`, keys),
-          anyOf(sql`lower(${coders.email})`, keys),
-          anyOf(sql`lower(${coders.participantId})`, keys),
-        ),
+        or(anyOf(sql`lower(${coders.email})`, keys), anyOf(sql`lower(${coders.participantId})`, keys)),
       ),
     );
-  const theirs = new Set(
-    found.flatMap((c) => [c.name, c.email, c.participantId]).flatMap((v) => (v ? [lower(v)] : [])),
-  );
-  refuseTakenByOthers("names, email addresses or participant ids of other coders already", [
+  const theirs = new Set(found.flatMap((c) => [c.email, c.participantId]).flatMap((v) => (v ? [lower(v)] : [])));
+  refuseTakenByOthers("email addresses or participant ids of other coders already", [
     ...new Set(given.filter((v) => theirs.has(lower(v)))),
   ]);
 }
 
 /**
- * Creates expert coders by name. Refused as a whole when a name or an email
- * address is given twice or is another coder's already (ignoring case):
- * 409, naming them. Returns the new coders' ids, in the order given.
+ * Creates expert coders by email address, with a name or without. Refused
+ * as a whole when an address is given twice or is another coder's already
+ * (ignoring case): 409, naming them. Returns the new coders' ids, in the
+ * order given.
  */
 export async function createCoders(db: Db, studyId: number, body: CodersCreate): Promise<string[]> {
   await lockCoders(db, studyId);
-  const existing = await db
-    .select({ name: coders.name, email: coders.email })
-    .from(coders)
-    .where(eq(coders.studyId, studyId));
-  const names = body.coders.map((c) => c.name);
-  const emails = body.coders.flatMap((c) => (c.email ? [c.email] : []));
-  refuseDuplicates("names given twice", duplicateCoders(names));
-  refuseTakenByOthers("names of other coders already", duplicateCoders(names, present(existing.map((c) => c.name))));
+  const existing = await db.select({ email: coders.email }).from(coders).where(eq(coders.studyId, studyId));
+  const emails = body.coders.map((c) => c.email);
   refuseDuplicates("email addresses given twice", duplicateCoders(emails));
   refuseTakenByOthers(
     "email addresses of other coders already",
@@ -158,7 +148,7 @@ export async function createCoders(db: Db, studyId: number, body: CodersCreate):
   const created = await insertCoders(
     db,
     studyId,
-    body.coders.map((c) => ({ kind: "expert" as const, name: c.name, email: c.email ? lower(c.email) : null })),
+    body.coders.map((c) => ({ kind: "expert" as const, name: c.name ?? null, email: lower(c.email) })),
   );
   return created.map((c) => c.coder);
 }
@@ -193,7 +183,7 @@ const capitalised = (text: string) => text[0]!.toUpperCase() + text.slice(1);
  * in with from now on, not confirmed until they do; sessions keep the
  * address they signed in with), or any coder's pseudonym. 404 for an
  * unknown coder, 400 for a crowd's coder's name or address, 409 for another
- * coder's name, address or pseudonym (ignoring case).
+ * coder's address or pseudonym (ignoring case). Names needn't be unique.
  */
 export async function updateCoder(db: Db, studyId: number, coder: string, patch: CoderPatch): Promise<void> {
   await lockCoders(db, studyId);
@@ -204,7 +194,6 @@ export async function updateCoder(db: Db, studyId: number, coder: string, patch:
       400,
       "Only expert coders have a name and an email address: a crowd's coders aren't known by one",
     );
-  await refuseTaken(db, studyId, coder, "name", patch.name);
   await refuseTaken(db, studyId, coder, "email address", patch.email);
   await refuseTaken(db, studyId, coder, "pseudonym", patch.pseudonym);
   await db
@@ -217,13 +206,13 @@ export async function updateCoder(db: Db, studyId: number, coder: string, patch:
     .where(and(eq(coders.studyId, studyId), eq(coders.coder, coder)));
 }
 
-/** A coder's new email address (in lower case); a changed or cleared one isn't confirmed (`email_verified_at`). */
-function newEmail(found: StudyCoder, given: string | null): { email: string | null; emailVerifiedAt?: null } {
-  const email = given === null ? null : lower(given);
+/** A coder's new email address (in lower case); a changed one isn't confirmed (`email_verified_at`). */
+function newEmail(found: StudyCoder, given: string): { email: string; emailVerifiedAt?: null } {
+  const email = lower(given);
   return email === found.email ? { email } : { email, emailVerifiedAt: null };
 }
 
-const COLUMN = { name: coders.name, "email address": coders.email, pseudonym: coders.pseudonym } as const;
+const COLUMN = { "email address": coders.email, pseudonym: coders.pseudonym } as const;
 
 /** 409 when another coder of the study has this value already (ignoring case). */
 async function refuseTaken(
@@ -267,31 +256,28 @@ export async function coderOfEmail(db: Db, studyId: number, email: string): Prom
 }
 
 /**
- * Records that an expert coder signed in with their address where the
- * study requires sign-in (`email_verified_at`): the first time only, and only
- * while it is still their address.
+ * Records that an expert coder signed in with their address
+ * (`email_verified_at`): the first time only, and only while it is still
+ * their address. A coder without a name gets the login's (`nameOfLogin`).
  */
-export async function confirmCoderEmail(db: Db, studyId: number, coder: string, email: string): Promise<void> {
+export async function confirmCoderEmail(
+  db: Db,
+  studyId: number,
+  coder: string,
+  login: { email: string; name?: string | null },
+): Promise<void> {
+  const name = nameOfLogin(login.name);
   await db
     .update(coders)
-    .set({ emailVerifiedAt: sql`now()` })
+    .set({ emailVerifiedAt: sql`now()`, ...(name ? { name: sql`coalesce(${coders.name}, ${name})` } : {}) })
     .where(
       and(
         eq(coders.studyId, studyId),
         eq(coders.coder, coder),
-        sql`lower(${coders.email}) = ${lower(email)}`,
+        sql`lower(${coders.email}) = ${lower(login.email)}`,
         isNull(coders.emailVerifiedAt),
       ),
     );
-}
-
-/** The expert coder with this name (ignoring case), if any: a pick-your-name link's. */
-export async function coderOfName(db: Db, studyId: number, name: string): Promise<string | null> {
-  const [found] = await db
-    .select({ coder: coders.coder })
-    .from(coders)
-    .where(and(eq(coders.studyId, studyId), eq(coders.kind, "expert"), sql`lower(${coders.name}) = ${lower(name)}`));
-  return found?.coder ?? null;
 }
 
 /**

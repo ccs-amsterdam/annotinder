@@ -44,7 +44,7 @@ export function EditCoderDialog({
           <DialogTitle>Coder {coder.coder}</DialogTitle>
           <DialogDescription>
             {expert
-              ? "The name is what you see; the email address what the coder signs in with, where the study has coders sign in (leave it empty for none; a session that started keeps its address)."
+              ? "The coder signs in with the email address (a session that started keeps its address). The name is optional: without one, the coder gets the name of their login."
               : "A crowd's coder is known by their id and their pseudonym."}{" "}
             The id never changes.
           </DialogDescription>
@@ -58,8 +58,8 @@ export function EditCoderDialog({
         >
           {expert && (
             <>
-              <Field label="Name" value={name} onChange={setName} />
               <Field label="Email address" value={email} onChange={setEmail} placeholder="name@example.org" />
+              <Field label="Name (optional)" value={name} onChange={setName} />
             </>
           )}
           <Field label="Pseudonym" value={pseudonym} onChange={setPseudonym} />
@@ -107,8 +107,8 @@ interface Typed {
 
 /** What is wrong with what was typed, or null. */
 function problemOf(expert: boolean, typed: Typed): string | null {
-  if (expert && coderNameProblem(typed.name)) return `Name: ${coderNameProblem(typed.name)}`;
-  if (expert && typed.email !== "" && !isEmail(typed.email)) return "Not an email address.";
+  if (expert && typed.name !== "" && coderNameProblem(typed.name)) return `Name: ${coderNameProblem(typed.name)}`;
+  if (expert && !isEmail(typed.email)) return "Not an email address.";
   const pseudonym = coderNameProblem(typed.pseudonym);
   return pseudonym ? `Pseudonym: ${pseudonym}` : null;
 }
@@ -116,8 +116,8 @@ function problemOf(expert: boolean, typed: Typed): string | null {
 /** The fields that changed, or null when nothing did. */
 function changes(coder: CoderResponse, typed: Typed): CoderPatch | null {
   const body: CoderPatch = {};
-  if (coder.kind === "expert" && typed.name !== (coder.name ?? "")) body.name = typed.name;
-  if (coder.kind === "expert" && typed.email !== (coder.email ?? "")) body.email = typed.email || null;
+  if (coder.kind === "expert" && typed.name !== (coder.name ?? "")) body.name = typed.name || null;
+  if (coder.kind === "expert" && typed.email !== (coder.email ?? "")) body.email = typed.email;
   if (typed.pseudonym !== coder.pseudonym) body.pseudonym = typed.pseudonym;
   return Object.keys(body).length > 0 ? body : null;
 }

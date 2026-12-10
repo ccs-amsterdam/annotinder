@@ -92,7 +92,7 @@ function HandOverForm({
     let receiver = to;
     if (to === "new") {
       const made = await create.mutateAsync({
-        coders: [{ name: name.trim(), ...(email.trim() ? { email: email.trim() } : {}) }],
+        coders: [{ email: email.trim(), ...(name.trim() ? { name: name.trim() } : {}) }],
       });
       receiver = made.coders[0]!.coder;
       // Made: trying again gives the units to this coder, not to another new one
@@ -149,20 +149,20 @@ function HandOverForm({
       {to === "new" && (
         <div className="flex flex-col gap-2">
           <Input
-            aria-label="Name of the new coder"
-            placeholder="Name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-          <Input
             aria-label="Email address of the new coder"
-            placeholder="Email address (optional)"
+            placeholder="Email address"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
+          <Input
+            aria-label="Name of the new coder"
+            placeholder="Name (optional)"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
         </div>
       )}
-      {problem && name.trim() !== "" && <p className="text-xs text-destructive">{problem}</p>}
+      {problem && email.trim() !== "" && <p className="text-xs text-destructive">{problem}</p>}
       {error && <p className="text-xs text-destructive">{error.message}</p>}
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onClose}>
@@ -195,9 +195,9 @@ function Choice({
   );
 }
 
-/** What is wrong with a new coder's name and address, or null. */
+/** What is wrong with a new coder's address and name, or null. */
 function newCoderProblem(name: string, email: string): string | null {
-  if (coderNameProblem(name)) return `Name: ${coderNameProblem(name)}`;
-  if (email !== "" && !isEmail(email)) return "Not an email address.";
+  if (!isEmail(email)) return "Not an email address.";
+  if (name !== "" && coderNameProblem(name)) return `Name: ${coderNameProblem(name)}`;
   return null;
 }

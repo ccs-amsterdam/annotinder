@@ -1164,13 +1164,13 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   the server refuses the upload (a column `answer_<x>` or `feedback_<x>`
   where `<x>` is no question of the design: the prefixes are reserved), its
   message is shown as it is. A `coder_set` column names coders as people
-  write them: each value is looked up as an expert coder's email address,
-  else a name (both ignoring case), else an exact coder id
+  write them: each value is looked up as an expert coder's email address
+  (ignoring case), else an exact coder id
   (`CoderNames.idOf`, `admin/coderNames.ts`), and uploaded by id. One that
   names nobody isn't uploaded: the form says who (`unknownFileCoders`),
   before anything is sent, and offers to add them
-  (`upload/AddUnknownCoders.tsx`: by name, or "These are email addresses",
-  checked as Add coders checks them, `parseCoderNames`). The Units page
+  (`upload/AddUnknownCoders.tsx`: by address, checked as Add coders checks
+  them, `parseCoderEmails`). The Units page
   shows a coder set's coders by name (`roleCells`, `SetsBar`).
   A line says how many expert coders the study has, with the way to the
   Coders page (`units/CodersSummary.tsx`), and a notice how many units have
@@ -1239,19 +1239,20 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   `useCoderNames` and `admin/coderNames.ts` join them to the ids wherever
   coders are shown, and `CoderNamesContext` hands them to the Results views
   and the editor). A row's actions (`coders/CoderActions.tsx`): changing
-  the coder (`EditCoderDialog.tsx`: an expert coder's name and email
-  address, any coder's pseudonym, which `PseudonymFrom.tsx` can make from
+  the coder (`EditCoderDialog.tsx`: an expert coder's email address and
+  optional name, any coder's pseudonym, which `PseudonymFrom.tsx` can make from
   the name or address with the first and last characters and the domain:
   `k***s@uni.nl`, saying it then holds a hint of who the coder is), moving the units
   they haven't coded to the other coders of the draft (`useHandOver.ts`,
   `admin/moveUnits.ts`), and deleting the coder (`coder-identity.md` §8).
   **Add coders** (`AddCodersForm.tsx`, parsed by `admin/parseCoders.ts`):
-  one text box, a coder per line: a name, or a name and an email address
-  with a comma, semicolon or tab between them, an optional header line;
-  with "These are email addresses" each line is an address, and a
-  shortened form of it the name (`k***@uni.nl`, numbered where two
-  collide). What was read shows as a table, with what is wrong per line,
-  before saving.
+  one text box, a coder per line: an email address, optionally with a name
+  (a comma, semicolon or tab between them), an optional header line. What
+  was read shows as a table, with what is wrong per line, before saving.
+  **Allow coders to register themselves** (`coders/SignupSettings.tsx`, for
+  expert coders when units aren't given per coder): the study's
+  `coderSignup`, with an optional email domain and a maximum number of
+  coders.
   **Make coder set** opens the coder set dialog (§4). A notice says how many
   units no coder has, deployed and in the draft (`UnassignedNotice.tsx`,
   also on Units and Deploy).

@@ -50,6 +50,12 @@ The model below is simpler: **one set per coder**.
 - On the Coders page: one line ("Unit distribution: Divided from a shared
   queue: each unit to 2–6 coders") and a **Change** button that opens a
   dialog with the modes and their settings.
+- **Units by condition**: the dialog has a checkbox **Coders see units
+  based on experimental condition**, ticked when an experiment selects
+  units (a condition set). Clicking it doesn't tick it: it opens a dialog
+  explaining how to make the conditions, with a small helper that makes
+  them right away (once made, the box is ticked). Ticked, clicking it says
+  where the condition is set.
 - **After deploying**, the mode can still be changed, with a warning:
   answers given stay; units nobody coded are divided again under the new
   mode, after the next deploy.

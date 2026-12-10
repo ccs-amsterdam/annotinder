@@ -30,24 +30,16 @@ function notice(unknown: string[], existing = [{ name: "anna", email: "anna@uni.
 const addButton = () => screen.getByRole<HTMLButtonElement>("button", { name: /^Add/ });
 
 describe("adding the coders a file names", () => {
-  it("adds them by name as they are, without an address", async () => {
-    const sent = notice(["bob", "Smith, J."]);
-    expect(screen.queryByText(/These are email addresses/)).toBeNull();
+  it("adds the addresses as coders, without a name", async () => {
+    const sent = notice(["bob@uni.nl", "cleo@uni.nl"]);
     expect(addButton().textContent).toContain("Add these 2 coders");
     fireEvent.click(addButton());
-    await waitFor(() => expect(sent).toEqual([{ coders: [{ name: "bob" }, { name: "Smith, J." }] }]));
+    await waitFor(() => expect(sent).toEqual([{ coders: [{ email: "bob@uni.nl" }, { email: "cleo@uni.nl" }] }]));
   });
 
-  it("email addresses are the addresses, with a shortened name", async () => {
-    const sent = notice(["bob@uni.nl"]);
-    fireEvent.click(screen.getByText(/These are email addresses/));
-    fireEvent.click(addButton());
-    await waitFor(() => expect(sent).toEqual([{ coders: [{ name: "b***@uni.nl", email: "bob@uni.nl" }] }]));
-  });
-
-  it("an address another coder has says so and adds nothing", () => {
-    notice(["ANNA@uni.nl"]);
-    fireEvent.click(screen.getByText(/These are email addresses/));
+  it("a value that isn't an address, or an address another coder has, says so and adds nothing", () => {
+    notice(["bob", "ANNA@uni.nl"]);
+    expect(screen.getByText(/Not an email address: bob/)).toBeTruthy();
     expect(screen.getByText(/Another coder has this email address/)).toBeTruthy();
     expect(addButton().disabled).toBe(true);
   });

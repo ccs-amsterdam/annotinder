@@ -110,7 +110,7 @@ export async function assignmentChecks(
 function coderChecks(
   invite: Invite,
   coders: string[],
-  experts: { coder: string; name: string; email: string | null }[],
+  experts: { coder: string; name: string | null; email: string | null }[],
   ownUnits: boolean,
 ): DeployIssue[] {
   // Who codes not chosen yet: nothing to ask of coders

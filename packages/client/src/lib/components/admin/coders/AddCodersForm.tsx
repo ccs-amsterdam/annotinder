@@ -7,11 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
 /**
- * Adds expert coders from a text: one per line, a name or a name and an
- * email address (comma, semicolon or tab between them; a header line is
- * skipped), or with "these are email addresses" an address per line (the
- * name a shortened form of it). What was read shows below, with what is
- * wrong per line, before anything is saved. Each coder gets a random id.
+ * Adds expert coders from a text: one per line, an email address,
+ * optionally with a name (comma, semicolon or tab between them; a header
+ * line is skipped). What was read shows below, with what is wrong per line,
+ * before anything is saved. Each coder gets a random id.
  */
 export function AddCodersForm({
   client,
@@ -19,14 +18,13 @@ export function AddCodersForm({
   onAdded,
 }: {
   client: ResearcherApi;
-  /** The study's coders: their names and addresses are taken. */
+  /** The study's coders: their addresses are taken. */
   existing: readonly { name?: string | null; email?: string | null }[];
   onAdded?: () => void;
 }) {
   const { create } = useCoderMutations(client);
   const [text, setText] = useState("");
-  const [emailsOnly, setEmailsOnly] = useState(false);
-  const parsed = parseCoders(text, { emailsOnly, existing });
+  const parsed = parseCoders(text, existing);
   const body = codersToCreate(parsed);
 
   const save = () =>
@@ -41,29 +39,16 @@ export function AddCodersForm({
   return (
     <div className="flex flex-col gap-3 text-sm">
       <label className="flex flex-col gap-1 text-xs font-semibold">
-        {emailsOnly ? "Email addresses, one per line" : "Coders, one per line: a name, or a name and an email address"}
+        Email addresses, one per line, optionally with a name
         <Textarea
           rows={5}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={emailsOnly ? "anna@uni.nl\nbob@uni.nl" : "Anna, anna@uni.nl\nBob; bob@uni.nl\nCarla"}
+          placeholder={"anna@uni.nl, Anna Jansen\nbob@uni.nl"}
           className="font-mono text-xs font-normal"
         />
-      </label>
-      <label className="flex items-start gap-2 text-xs">
-        <input
-          type="checkbox"
-          className="mt-0.5"
-          checked={emailsOnly}
-          onChange={(e) => setEmailsOnly(e.target.checked)}
-        />
-        <span>
-          These are email addresses
-          <span className="block text-muted-foreground">
-            Each address is what the coder signs in with; their name becomes a shortened form of it (k***@uni.nl), which
-            you can change. Results name coders by a random id; names and addresses go along only if you choose so when
-            you download.
-          </span>
+        <span className="font-normal text-muted-foreground">
+          Coders sign in with this address. Without a name, they get the name of their login.
         </span>
       </label>
       <CodersPreview parsed={parsed} />
@@ -97,8 +82,8 @@ function CodersPreview({ parsed }: { parsed: ParsedCoder[] }) {
           <thead className="sticky top-0 bg-muted text-muted-foreground">
             <tr>
               <th className="px-2 py-1 font-medium">Line</th>
-              <th className="px-2 py-1 font-medium">Name</th>
               <th className="px-2 py-1 font-medium">Email</th>
+              <th className="px-2 py-1 font-medium">Name</th>
               <th className="px-2 py-1 font-medium">Problem</th>
             </tr>
           </thead>
@@ -106,8 +91,8 @@ function CodersPreview({ parsed }: { parsed: ParsedCoder[] }) {
             {parsed.map((p) => (
               <tr key={p.line} className={p.error ? "border-t bg-destructive/5" : "border-t"}>
                 <td className="px-2 py-1 text-muted-foreground tabular-nums">{p.line}</td>
-                <td className="px-2 py-1 font-mono">{p.name}</td>
-                <td className="px-2 py-1 font-mono">{p.email ?? "–"}</td>
+                <td className="px-2 py-1 font-mono">{p.email}</td>
+                <td className="px-2 py-1">{p.name ?? "–"}</td>
                 <td className="px-2 py-1 text-destructive">{p.error}</td>
               </tr>
             ))}

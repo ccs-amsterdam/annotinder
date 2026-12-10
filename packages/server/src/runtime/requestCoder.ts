@@ -61,7 +61,10 @@ export async function proofOf(server: Server, c: Context): Promise<Proof> {
  * §5) when asked, if its address is confirmed (`withVerifiedEmail`). Never
  * in previews.
  */
-function loginOf(server: Server, c: Context): (() => Promise<{ email: string } | null>) | undefined {
+function loginOf(
+  server: Server,
+  c: Context,
+): (() => Promise<{ email: string; name?: string | null } | null>) | undefined {
   if (isPreviewId(c.req.param("deployment")!)) return undefined;
   const read = loginReader(server, c);
   return read && (async () => withVerifiedEmail(server, await read()));
