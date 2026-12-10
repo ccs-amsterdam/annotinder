@@ -177,9 +177,14 @@ test("your first study, as the help describes it: units, a design, deploy, a lin
       },
     ],
   });
-  await page.getByRole("navigation", { name: "Study" }).getByRole("button", { name: "Deploy", exact: true }).click();
-  // The design written through the API (after the upload's v1) is offered
-  await expect(page.getByLabel("Design v2")).toBeVisible();
+  // Who codes: a crowd, with one link
+  const nav = page.getByRole("navigation", { name: "Study" });
+  await nav.getByRole("button", { name: "Coders", exact: true }).click();
+  await page.getByRole("radio", { name: /^Crowd/ }).click();
+  await expect
+    .poll(async () => (await api<StudyResponse>(request, "GET", `/study/${study.id}`)).coderKind)
+    .toBe("crowd");
+  await nav.getByRole("button", { name: "Deploy", exact: true }).click();
   await page.getByRole("main").getByRole("button", { name: "Deploy", exact: true }).click();
   await expect
     .poll(

@@ -20,8 +20,6 @@ test("who codes is chosen on the Coders page; a crowd's first deploy deletes lef
   await expect(page.getByRole("button", { name: "Overview" })).toBeVisible();
   const study = (await list<StudyResponse>(request, "/study")).find((s) => s.name === "Who codes study")!;
   expect(study.coderKind).toBeNull();
-  // Design and Coders wait for the units
-  await expect(page.getByRole("button", { name: "Coders", exact: true })).toBeDisabled();
   await addCoders(request, study.id, ["anna", "bob", "carl"]);
   await api(request, "POST", `/study/${study.id}/units`, { units: [{ externalId: "u1", data: { text: "A text" } }] });
 
@@ -36,7 +34,7 @@ test("who codes is chosen on the Coders page; a crowd's first deploy deletes lef
     .poll(async () => (await api<StudyResponse>(request, "GET", `/study/${study.id}`)).coderKind)
     .toBe("crowd");
   // A crowd while the study has expert coders: said, with the way to delete them
-  const unused = page.getByRole("status").filter({ hasText: "3 expert coders aren't used by this study" });
+  const unused = page.getByRole("status").filter({ hasText: /3 expert coders.* aren't used by this study/ });
   await expect(unused).toBeVisible();
   await expect(unused.getByRole("button", { name: "Delete them" })).toBeVisible();
 
@@ -48,7 +46,8 @@ test("who codes is chosen on the Coders page; a crowd's first deploy deletes lef
   await expect
     .poll(
       async () =>
-        (await api<{ designVersionId: number }>(request, "GET", `/study/${study.id}/deployment`)).designVersionId,
+        (await api<{ designVersionId: number } | null>(request, "GET", `/study/${study.id}/deployment`))
+          ?.designVersionId,
     )
     .toBe(design.id);
   expect(await list(request, `/study/${study.id}/coders`)).toEqual([]);

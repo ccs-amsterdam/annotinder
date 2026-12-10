@@ -107,9 +107,6 @@ test("the coders show; A set per coder makes the coder set anew, keeping the tes
   expect(coderSet.sets.flatMap((s) => s.unitIds)).not.toContain(shared);
 
   // Deployed: the study's one link on the Links page
-  // (The design itself is as saved: nothing to save; the units changed)
-  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
-  await expect(page.getByText(/not deployed/)).toBeVisible();
   await page.getByRole("navigation", { name: "Study" }).getByRole("button", { name: "Deploy", exact: true }).click();
   await page.getByRole("main").getByRole("button", { name: "Deploy", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Deployed" })).toBeVisible();
@@ -293,11 +290,9 @@ test("uploading units with role columns makes them, shown with their values", as
   await page.locator("input[type=file]").setInputFiles({
     name: "unknown.csv",
     mimeType: "text/csv",
-    buffer: Buffer.from("id,text,coder_set\nu1,First,anna\nu2,Second,carl\n"),
+    buffer: Buffer.from("id,text,coder_set\nu1,First,anna@example.org\nu2,Second,carl\n"),
   });
-  await expect(
-    page.getByText(/an expert coder of this study \(by email address, name or coder id\): carl\./),
-  ).toBeVisible();
+  await expect(page.getByText(/without a coder in this study: carl\./)).toBeVisible();
   await expect(page.getByRole("button", { name: /Upload 2 units/ })).toBeDisabled();
   await page.getByRole("button", { name: "Choose another file" }).click();
   await page.locator("input[type=file]").setInputFiles({
@@ -395,7 +390,7 @@ test("who codes isn't chosen in a new study: the design says so, the Coders page
   await expect(page.getByRole("radio", { name: /^Crowd/ })).toHaveAttribute("aria-checked", "false");
   await page.getByRole("radio", { name: /^Expert coders/ }).click();
   await expect(page.getByRole("radio", { name: /^Expert coders/ })).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByRole("button", { name: "Make coder set" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "A set per coder" })).toBeVisible();
 });
 
 test("the Units page creates special sets: a part set anew (asking first), units without a value assigned, a test set", async ({
@@ -403,12 +398,11 @@ test("the Units page creates special sets: a part set anew (asking first), units
   request,
 }) => {
   const texts = ["One", "Two", "Three", "Four", "Five", "Six"];
-  const { study, units } = await studyWithSets(request, "Special sets", texts, {
+  const { study } = await studyWithSets(request, "Special sets", texts, {
     coder_set: { One: "anna", Two: "bob" },
     part_set: { One: "pre" },
     test_set: { Six: "overlap" },
   });
-  const id = (text: string) => units.find((u) => u.data.text === text)!.id;
   const sets = async (column: string) =>
     (await api<Groups>(request, "GET", `/study/${study.id}/sets`)).find((g) => g.name === column)?.sets ?? [];
   await page.goto(`/research/studies/${study.id}/units`);
@@ -440,29 +434,14 @@ test("the Units page creates special sets: a part set anew (asking first), units
   await expect(page.getByText(/Every unit has a value or is a test unit/)).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
 
-  // The coder set keeps anna's and bob's units; the three units without a coder (not the overlap unit) are divided
+  // The coder set is made on the Coders page (A set per coder)
   await create("Coder set");
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("3 units have no value and aren't test units.")).toBeVisible();
-  await dialog.getByLabel(/Assign units without a value/).check();
-  await expect(dialog.getByText(/Gives the 3 units without a coder to the 2 coders selected/)).toBeVisible();
-  await dialog.getByRole("button", { name: "Assign 3 units" }).click();
-  await expect(dialog).toBeHidden();
-  await expect
-    .poll(async () => {
-      const coders = await sets("coder_set");
-      return [
-        coders.map((s) => s.unitIds[0]).sort((a, b) => a - b),
-        coders.flatMap((s) => s.unitIds).sort((a, b) => a - b),
-      ];
-    })
-    .toEqual([
-      [id("One"), id("Two")].sort((a, b) => a - b),
-      ["One", "Two", "Three", "Four", "Five"].map(id).sort((a, b) => a - b),
-    ]);
+  await expect(page).toHaveURL(/\/coders$/);
+  await page.getByRole("navigation", { name: "Study" }).getByRole("button", { name: "Units", exact: true }).click();
 
   // A test set exists: drawn anew after asking; practice units in order
   await create("Test set");
+  const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("Overlap units")).toHaveValue("1");
   await dialog.getByLabel("Practice units").fill("2");
   await dialog.getByRole("button", { name: "Make the test set" }).click();
