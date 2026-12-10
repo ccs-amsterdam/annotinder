@@ -1,15 +1,13 @@
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, Menu, MousePointerClick } from "lucide-react";
+import { ArrowLeft, ArrowRight, Menu } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
-import type { TabId } from "../../../admin/tabs";
 import { HelpMarkdown } from "../../../help/HelpMarkdown";
 import { GUIDE_FLOW, GUIDE_SECTIONS } from "./guideSteps";
-import { closeGuide, goTo, startShowMe, useGuide } from "./guideStore";
+import { closeGuide, goTo, useGuide } from "./guideStore";
 import { GuideSample } from "./GuideSample";
 import type { GuideStep } from "./parseGuide";
-import { isTallSample } from "./pictures";
 
 type FlowStep = (typeof GUIDE_FLOW)[number];
 const open = (to: FlowStep) => goTo({ section: to.s, step: to.i });
@@ -17,11 +15,11 @@ const open = (to: FlowStep) => goTo({ section: to.s, step: to.i });
 /**
  * The guide (docs/client.md §7, "Guide"): like the help, a menu of its
  * sections and their steps beside the open step, over the researcher's own
- * page. A step says one thing in a few lines, shows it in a picture and can
- * point at the real button ("Show me", which goes to its page). Next and Back
- * go through all steps in order. Its height doesn't change between steps.
+ * page. Like a slideshow: a step says one thing in a few lines and shows it
+ * on the sample study's page. Next and Back go through all steps in order. Its height
+ * doesn't change between steps.
  */
-export function GuideDialog({ onGoTo }: { onGoTo: (page: TabId) => void }) {
+export function GuideDialog() {
   const guide = useGuide();
   const [menuOpen, setMenuOpen] = useState(false);
   if (!guide) return null;
@@ -65,7 +63,7 @@ export function GuideDialog({ onGoTo }: { onGoTo: (page: TabId) => void }) {
             <DialogTitle className="font-heading text-xl">{current.step.title}</DialogTitle>
           </div>
           <StepBody key={current.step.id} step={current.step} />
-          <StepButtons step={current.step} previous={GUIDE_FLOW[at - 1]} next={GUIDE_FLOW[at + 1]} onGoTo={onGoTo} />
+          <StepButtons previous={GUIDE_FLOW[at - 1]} next={GUIDE_FLOW[at + 1]} />
         </div>
       </DialogContent>
     </Dialog>
@@ -77,7 +75,7 @@ function GuideMenu({ current, onChosen }: { current: FlowStep; onChosen: () => v
   return (
     <nav aria-label="Guide" className="flex flex-col gap-3 text-sm">
       {GUIDE_SECTIONS.map((section, s) => (
-        <div key={section.page} className="flex flex-col gap-0.5">
+        <div key={section.title} className="flex flex-col gap-0.5">
           <span className="px-2 text-xs font-semibold text-primary">{section.title}</span>
           {GUIDE_FLOW.filter((f) => f.s === s).map((f) => (
             <button
@@ -102,42 +100,26 @@ function GuideMenu({ current, onChosen }: { current: FlowStep; onChosen: () => v
   );
 }
 
-/**
- * A step's text and its picture: the text above the picture, or on a wide
- * screen beside a picture that is taller than wide. A text too long for the
- * space scrolls with its picture.
- */
+/** A step's text, short, above its picture, which has the rest of the space. */
 function StepBody({ step }: { step: GuideStep }) {
-  const beside = step.sample !== undefined && isTallSample(step.sample);
   return (
-    <div className={cn("flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto", beside && "lg:flex-row lg:gap-6")}>
+    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
       <DialogDescription asChild>
-        <div className={cn("help-prose guide-prose shrink-0", beside ? "lg:w-80" : "max-w-3xl")}>
+        <div className="help-prose guide-prose max-w-3xl shrink-0">
           <HelpMarkdown slug="" body={step.body} />
         </div>
       </DialogDescription>
       {step.sample && (
-        <div className="min-h-48 min-w-0 flex-1">
-          <GuideSample sample={step.sample} />
+        <div className="min-h-64 min-w-0 flex-1">
+          <GuideSample key={step.id} sample={step.sample} />
         </div>
       )}
     </div>
   );
 }
 
-/** Back and Close; Show me (where the step has it) and the next step, or Done. */
-function StepButtons({
-  step,
-  previous,
-  next,
-  onGoTo,
-}: {
-  step: GuideStep;
-  previous?: FlowStep;
-  next?: FlowStep;
-  onGoTo: (page: TabId) => void;
-}) {
-  const { showMe } = step;
+/** Back and Close; the next step, or Done. */
+function StepButtons({ previous, next }: { previous?: FlowStep; next?: FlowStep }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       {previous && (
@@ -149,19 +131,6 @@ function StepButtons({
         Close
       </Button>
       <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-        {showMe && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            onClick={() => {
-              startShowMe({ target: showMe.target, label: showMe.label });
-              onGoTo(showMe.page);
-            }}
-          >
-            <MousePointerClick className="h-4 w-4" /> Show me
-          </Button>
-        )}
         {next ? (
           <Button size="sm" className="gap-1" onClick={() => open(next)}>
             {next.step.title} <ArrowRight className="h-4 w-4" />

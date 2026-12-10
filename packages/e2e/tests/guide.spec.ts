@@ -90,84 +90,40 @@ test("deploying needs who codes; after the first deploy it can't be changed", as
   expect(await other.text()).toContain("coder_kind_fixed");
 });
 
-test("the guide opens on the page's section, where it was; Show me points at the real button", async ({
+test("the guide opens on the page's first slide, or where it was; each slide draws the sample study with a part marked", async ({
   page,
   request,
 }) => {
   const study = await api<StudyResponse>(request, "POST", "/study", { name: "Guided study" });
-  // A design with expert coders: the Coders page has the buttons to add them
-  await api(request, "POST", `/study/${study.id}/design`, {
-    session: { invite: { mode: "coders" } },
-    items: [QUESTION],
-  });
   await page.goto(`/research/studies/${study.id}/units`);
   await page.getByRole("button", { name: "Guide" }).click();
   const guide = page.getByRole("dialog");
-  await expect(guide.getByRole("heading", { name: "What coders code" })).toBeVisible();
-  // The sample, drawn with the real page
-  await expect(guide.getByRole("img", { name: "The sample study" })).toContainText("Parliament votes");
-  await guide.getByRole("button", { name: "Show me" }).click();
-  await expect(guide).toBeHidden();
-  await expect(page.getByRole("status").filter({ hasText: "Upload a CSV" })).toBeVisible();
-  await page.getByRole("button", { name: "Back to the guide" }).click();
-  await expect(page.getByRole("heading", { name: "What coders code" })).toBeVisible();
-
-  // Its menu goes to any step; Show me goes to the step's page
-  await guide
-    .getByRole("navigation", { name: "Guide" })
-    .getByRole("button", { name: "Who codes", exact: true })
-    .click();
-  await expect(guide.getByRole("heading", { name: "Who codes", exact: true })).toBeVisible();
-  await guide.getByRole("button", { name: "Show me" }).click();
-  await expect(page).toHaveURL(/\/coders$/);
-  await expect(page.getByRole("status").filter({ hasText: "Who codes: expert coders or a crowd" })).toBeVisible();
-  await page.getByRole("button", { name: "Got it" }).click();
-  // Opened again on this page: where it was
-  await page.getByRole("button", { name: "Guide" }).click();
-  await expect(guide.getByRole("heading", { name: "Who codes", exact: true })).toBeVisible();
-
-  // The Coders page has its own section: its Show me points at that page's buttons
-  await guide
-    .getByRole("navigation", { name: "Guide" })
-    .getByRole("button", { name: /A set per coder/ })
-    .click();
-  await expect(guide.getByRole("heading", { name: "A set per coder" })).toBeVisible();
-  await guide.getByRole("button", { name: "Show me" }).click();
-  await expect(page).toHaveURL(/\/coders$/);
-  await expect(
-    page.getByRole("status").filter({ hasText: /^A set per coder: the coders, coders per unit, test units/ }),
-  ).toBeVisible();
-});
-
-test("the guide starts with a study's five steps, then the editor with its parts marked; its text links to the help", async ({
-  page,
-  request,
-}) => {
-  const study = await api<StudyResponse>(request, "POST", "/study", { name: "Guided from the start" });
-  await page.goto(`/research/studies/${study.id}/overview`);
-  await page.getByRole("button", { name: "Guide" }).click();
-  const guide = page.getByRole("dialog").filter({ has: page.getByRole("navigation", { name: "Guide" }) });
-  await expect(guide.getByRole("heading", { name: "A study in five steps" })).toBeVisible();
-  // The step's text is Markdown: a numbered list
-  await expect(guide.getByRole("listitem")).toHaveCount(5);
-  await expect(guide.getByRole("listitem").first()).toContainText("Design: what coders see and answer");
-
-  // The overview: the whole sample editor, its two parts numbered as the text's list
-  await guide.getByRole("button", { name: "The design editor" }).last().click();
-  await expect(guide.getByRole("heading", { name: "The design editor" })).toBeVisible();
+  await expect(guide.getByRole("heading", { name: "Upload the units" })).toBeVisible();
+  // The sample, drawn with the real page, the step's part outlined
   const picture = guide.getByRole("img", { name: "The sample study" });
-  await expect(picture).toContainText("Parliament votes");
-  await expect(picture.locator(".guide-number")).toHaveText(["1", "2"]);
+  await expect(picture).toContainText("Upload CSV");
+  await expect(guide.getByTestId("guide-mark")).toBeVisible();
 
-  // The tree's step shows only the tree: the unit's preview is cut off
-  await guide.getByRole("button", { name: "The tree" }).last().click();
-  await expect(picture).toContainText("news_use");
-  await expect(picture.getByText("Parliament votes")).not.toBeInViewport();
+  // Next goes through the slides: the design grows
+  await guide.getByRole("button", { name: "Ask the coder a question" }).last().click();
+  await expect(guide.getByRole("heading", { name: "Ask the coder a question" })).toBeVisible();
+  await expect(picture).toContainText("How old are you?");
 
-  // A link to a help topic opens it
-  await guide.getByRole("button", { name: "Back", exact: true }).click();
-  await guide.getByRole("link", { name: "design editor" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "The design editor" })).toBeVisible();
+  // The menu goes to any slide; opened again on its page, the guide is where it was
+  await guide.getByRole("navigation", { name: "Guide" }).getByRole("button", { name: "Unit distribution" }).click();
+  await expect(picture).toContainText("A set per coder");
+  await guide.getByRole("button", { name: "Close" }).first().click();
+  await page.getByRole("button", { name: "Coders", exact: true }).click();
+  await page.getByRole("button", { name: "Guide" }).click();
+  await expect(guide.getByRole("heading", { name: "Unit distribution" })).toBeVisible();
+
+  // The coding slide is the real coding screen, run in memory
+  await guide
+    .getByRole("navigation", { name: "Guide" })
+    .getByRole("button", { name: "What coders see" })
+    .first()
+    .click();
+  await expect(guide.getByText("How old are you?")).toBeVisible();
 });
 
 test("on a phone the guide's text is above its picture, which fits the width", async ({ page, request }) => {
@@ -176,8 +132,7 @@ test("on a phone the guide's text is above its picture, which fits the width", a
   await page.goto(`/research/studies/${study.id}/design`);
   await page.getByRole("button", { name: "Guide" }).click();
   const guide = page.getByRole("dialog");
-  await guide.getByRole("button", { name: "The tree" }).click();
-  await expect(guide.getByRole("heading", { name: "The tree" })).toBeVisible();
+  await expect(guide.getByRole("heading", { name: "Ask the coder a question" })).toBeVisible();
   const text = (await guide.getByRole("listitem").first().boundingBox())!;
   const picture = (await guide.getByRole("img", { name: "The sample study" }).boundingBox())!;
   expect(text.y + text.height).toBeLessThanOrEqual(picture.y);

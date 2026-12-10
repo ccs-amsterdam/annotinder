@@ -200,9 +200,11 @@ that build a study step by step.
 - All question types.
 - Advanced layouts.
 
-### 9.4 Open questions
+### 9.4 How it works
 
-- Does the tutorial run in a separate "Tutorial study" the guide creates,
-  with simulated coding for steps 12–13?
-- Does the researcher click each step with the guide pointing at it, or
-  do "Do it for me" buttons perform the steps?
+- A slideshow, not something to follow along in the researcher's own
+  study: each step shows a real page of a sample study in the state after
+  that step, read only, with the part it is about outlined
+  (docs/client.md §7, "Guide").
+- The coding step shows the real coding screen, run in memory.
+- Later, maybe: more interactive steps.

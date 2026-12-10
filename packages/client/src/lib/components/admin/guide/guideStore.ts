@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from "react";
 import type { TabId } from "../../../admin/tabs";
-import { GUIDE_SECTIONS, sectionIndexOf } from "./guideSteps";
+import { GUIDE_FLOW, firstStepOn } from "./guideSteps";
+import { studyPageOf } from "./parseGuide";
 
 // The guide's state: one guide for the researcher UI (`GuideDialog`, mounted
-// with a study's pages), opened from anywhere with `openGuide`. It opens on
-// the section of a page, at the step last open there in this session (kept
-// in memory only). "Show me" closes it and points at a real element (`ShowMe`).
+// with a study's pages), opened from anywhere with `openGuide`: at a step,
+// else where it was last in this session (kept in memory only) if that is
+// about the same page, else at the first step about the page.
 
 interface GuidePosition {
   /** The section (`GUIDE_SECTIONS` index) and its step. */
@@ -13,20 +14,11 @@ interface GuidePosition {
   step: number;
 }
 
-export interface ShowMeTarget {
-  /** The `data-guide` name of the element. */
-  target: string;
-  label: string;
-}
-
 let open: GuidePosition | null = null;
-let showMe: ShowMeTarget | null = null;
-/** Where the guide was when Show me closed it. */
-let showMeFrom: GuidePosition | null = null;
+/** Where the guide was last (this session). */
+let last: GuidePosition | null = null;
 /** The researcher made their first study: asked whether to take the guide (`GuidePrompt`). */
 let prompt = false;
-/** Per section, the step last open in it (this session). */
-const lastStep = new Map<number, number>();
 
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
@@ -35,39 +27,30 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 
-/** Opens the guide on a page's section, at a step (by id), else where it was last in that section. */
+/**
+ * Opens the guide at a step (by id); else at the step last open, when it is
+ * about this page; else at the first step about the page.
+ */
 export function openGuide(page: TabId, stepId?: string): void {
-  const section = sectionIndexOf(page);
-  const named = stepId ? GUIDE_SECTIONS[section].steps.findIndex((s) => s.id === stepId) : -1;
-  goTo({ section, step: named >= 0 ? named : (lastStep.get(section) ?? 0) });
+  const named = stepId ? GUIDE_FLOW.find((f) => f.step.id === stepId) : undefined;
+  if (named) return goTo({ section: named.s, step: named.i });
+  goTo(last && pageAt(last) === page ? last : firstStepOn(page));
 }
 
-/** Shows a step (and remembers it as its section's). */
+/** The study page a step shows (null: none, or the coding screen). */
+function pageAt({ section, step }: GuidePosition): TabId | null {
+  const sample = GUIDE_FLOW.find((f) => f.s === section && f.i === step)?.step.sample;
+  return sample ? studyPageOf(sample.page) : null;
+}
+
+/** Shows a step. */
 export function goTo(position: GuidePosition): void {
-  open = position;
-  showMe = null;
-  lastStep.set(position.section, position.step);
+  open = last = position;
   emit();
 }
 
 export function closeGuide(): void {
   open = null;
-  emit();
-}
-
-/** Closes the guide and points at an element on the page. */
-export function startShowMe(target: ShowMeTarget): void {
-  showMe = target;
-  showMeFrom = open;
-  open = null;
-  emit();
-}
-
-/** Stops pointing; `back`: to the guide, where it was. */
-export function endShowMe(back = false): void {
-  showMe = null;
-  if (back && showMeFrom) open = showMeFrom;
-  showMeFrom = null;
   emit();
 }
 
@@ -89,14 +72,6 @@ export const guidePosition = (): GuidePosition | null => open;
 
 export function useGuide(): GuidePosition | null {
   return useSyncExternalStore(subscribe, guidePosition, () => null);
-}
-
-export function useShowMe(): ShowMeTarget | null {
-  return useSyncExternalStore(
-    subscribe,
-    () => showMe,
-    () => null,
-  );
 }
 
 export function useGuidePrompt(): boolean {

@@ -114,7 +114,7 @@ export function DownloadView({ client }: { client: ResearcherApi }) {
           </p>
         </div>
 
-        <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
+        <div data-guide="download" className="flex flex-col gap-3 rounded-lg border border-border p-4">
           <div className="flex items-center gap-2 font-medium">
             <FileArchive className="h-4 w-4 text-primary" /> All data
             <ZipContents />

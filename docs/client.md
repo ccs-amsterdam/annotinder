@@ -7,16 +7,16 @@ How the web client (`packages/client`) works and why. Server side:
 
 `src/App.tsx` holds the routes (TanStack Router; query values stay strings):
 
-| URL                                | Page                                                                                                                                                  |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                                | Welcome page (`pages/WelcomePage.tsx`)                                                                                                                |
-| `/research`                        | The researcher UI: the studies                                                                                                                        |
-| `/research/studies/<id>/<page>`    | A study's page (`overview`, `design`, `units`, `deploy`, `links`, `results`, `settings`, `preview`); `design` takes `?version=<n>`                    |
-| `/research/admin`                  | The server admin page                                                                                                                                 |
-| `/research/sessions`               | Sessions and API keys (`account/SessionsPage.tsx`, §7)                                                                                               |
-| `/research/connect?request=<id>`   | The consent page for an OAuth client (`pages/ConnectPage.tsx`, §7)                                                                                   |
-| `/about`                           | About this server: who runs it, where it is hosted, contact, privacy statement, terms and version, as its operator set them (`pages/AboutPage.tsx`, `GET /api/info`); linked under the start page and the coder home |
-| `/code`                            | The coder home: studies on this device, and a logged-in coder's sessions on other devices (`pages/CodeHomePage.tsx`); those open with `?login=1` (`session/studies.ts`, `continueUrl`). An expert coder's studies they haven't opened show "Not started yet" with **Start**, which opens the study's link |
+| URL                                | Page                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                                | Welcome page (`pages/WelcomePage.tsx`)                                                                                                                                                                                                                                                                                                                                                                                    |
+| `/research`                        | The researcher UI: the studies                                                                                                                                                                                                                                                                                                                                                                                            |
+| `/research/studies/<id>/<page>`    | A study's page (`overview`, `design`, `units`, `deploy`, `links`, `results`, `settings`, `preview`); `design` takes `?version=<n>`                                                                                                                                                                                                                                                                                        |
+| `/research/admin`                  | The server admin page                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `/research/sessions`               | Sessions and API keys (`account/SessionsPage.tsx`, §7)                                                                                                                                                                                                                                                                                                                                                                    |
+| `/research/connect?request=<id>`   | The consent page for an OAuth client (`pages/ConnectPage.tsx`, §7)                                                                                                                                                                                                                                                                                                                                                        |
+| `/about`                           | About this server: who runs it, where it is hosted, contact, privacy statement, terms and version, as its operator set them (`pages/AboutPage.tsx`, `GET /api/info`); linked under the start page and the coder home                                                                                                                                                                                                      |
+| `/code`                            | The coder home: studies on this device, and a logged-in coder's sessions on other devices (`pages/CodeHomePage.tsx`); those open with `?login=1` (`session/studies.ts`, `continueUrl`). An expert coder's studies they haven't opened show "Not started yet" with **Start**, which opens the study's link                                                                                                                 |
 | `/code/<deployment>?link=<secret>` | Coding (`pages/CodePage.tsx`; `<deployment>` is the study's public id), plus the link's URL parameters; `?continue=<token>` (a continue link) adds this device to the session first; without either, this device's session. `?login=1`: the coder chose to code with their account; read once, then taken out of the URL, like `continue` (`useLoginChoice`; the API then sends `x-use-login: 1`, `coder-identity.md` §5) |
 
 - A reload stays where it was. The researcher section is one `AdminApp`
@@ -43,44 +43,44 @@ to the `CoderApi` interface (`api/httpCoderApi.ts`); tests use stubs.
 session together. What it works with is in the other files of
 `studyManager/`:
 
-| File | What it holds |
-| --- | --- |
-| `Position.ts` | Where the coder is: the top-level steps, the open loop and unit (`OpenUnit`), how far they got (Next stops there), and the saved position |
-| `UnitHistory.ts` | Per unit loop, the units seen in this session (and, after a resume, those finished earlier) with their answers |
-| `UnitQueue.ts` | Per unit loop, the units fetched ahead (in batches) and not shown yet |
-| `Operations.ts` | The operations that talk to the server (answering, navigating) run one at a time, in order; a failure puts the coder back and says what Retry repeats |
-| `practice.ts` | Checks of practice answers against their key, and tries per question |
-| `stepRenderer.ts` | Pure: renders a step's unit layout, question texts and practice feedback |
-| `endings.ts` | Renders the end item's message and redirect |
-| `navigationSnapshot.ts` | Pure: the navigation (loops, questions reached) the screen shows |
-| `sessionDesign.ts` | The design the session codes with (the coder codebook) and its lookups |
-| `instructionOpening.ts` | Which instructions open by themselves, for one visit |
-| `snapshots.ts` | The empty snapshots (`NO_STEP`, `INITIAL_SNAPSHOT`) |
-| `outbox.ts` | Background saving, and the finished units kept in the browser |
-| `unitDraft.ts` | Unfinished units' answers, kept in the browser |
-| `items.ts`, `navigationLabels.ts` | Codebook lookups; labels for the navigation |
-| `errors.ts` | Which failures are tried again |
-| `unanswered.ts` | Pure: what the coder left unanswered behind them (`findUnanswered`) |
-| `types.ts` | The snapshot the screen reads |
+| File                              | What it holds                                                                                                                                         |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Position.ts`                     | Where the coder is: the top-level steps, the open loop and unit (`OpenUnit`), how far they got (Next stops there), and the saved position             |
+| `UnitHistory.ts`                  | Per unit loop, the units seen in this session (and, after a resume, those finished earlier) with their answers                                        |
+| `UnitQueue.ts`                    | Per unit loop, the units fetched ahead (in batches) and not shown yet                                                                                 |
+| `Operations.ts`                   | The operations that talk to the server (answering, navigating) run one at a time, in order; a failure puts the coder back and says what Retry repeats |
+| `practice.ts`                     | Checks of practice answers against their key, and tries per question                                                                                  |
+| `stepRenderer.ts`                 | Pure: renders a step's unit layout, question texts and practice feedback                                                                              |
+| `endings.ts`                      | Renders the end item's message and redirect                                                                                                           |
+| `navigationSnapshot.ts`           | Pure: the navigation (loops, questions reached) the screen shows                                                                                      |
+| `sessionDesign.ts`                | The design the session codes with (the coder codebook) and its lookups                                                                                |
+| `instructionOpening.ts`           | Which instructions open by themselves, for one visit                                                                                                  |
+| `snapshots.ts`                    | The empty snapshots (`NO_STEP`, `INITIAL_SNAPSHOT`)                                                                                                   |
+| `outbox.ts`                       | Background saving, and the finished units kept in the browser                                                                                         |
+| `unitDraft.ts`                    | Unfinished units' answers, kept in the browser                                                                                                        |
+| `items.ts`, `navigationLabels.ts` | Codebook lookups; labels for the navigation                                                                                                           |
+| `errors.ts`                       | Which failures are tried again                                                                                                                        |
+| `unanswered.ts`                   | Pure: what the coder left unanswered behind them (`findUnanswered`)                                                                                   |
+| `types.ts`                        | The snapshot the screen reads                                                                                                                         |
 
 **The screen** is `components/StudyRunner.tsx`: only the providers (the
 coder's settings, the keyboard) around `CoderSessionGate`. Its parts are in
 `components/studyRunner/`, one component per file:
 
-| File | What |
-| --- | --- |
-| `CoderSessionGate.tsx` | Before coding: redeems a continue link, starts a new session on request, or a researcher's session (Code anyway) |
-| `CodingScreen.tsx` | One session: hooks, then a switch on the snapshot's phase: loading, error, unanswered (at the end), finished, or the question |
-| `QuestionScreen.tsx` | The top bar, the connection notice, the lines under it, the new-units banner, and the question: `UnitQuestionLayout` in a unit loop, `CoderQuestionCard` outside one |
-| `UnitQuestionLayout.tsx` | The unit scrolling above, the question docked below. `UnitAnnotations` (spans and relations) is mounted once per unit, so the unit stays as it is (its frames, how far it is scrolled) from question to question |
-| `AnsweredQuestion.tsx`, `QuestionPanel.tsx`, `SwipeArea.tsx` | The question with the coder's earlier answer, practice feedback or a frozen answer's Continue, and the swipe |
-| `CodingTopBar.tsx`, `KeyboardMenu.tsx`, `CoderSettingsMenu.tsx`, `ContinueMenu.tsx` (`ContinueLinkPanel.tsx`, `DeviceList.tsx`) | The top bar and its menus. "Continue on another device": the continue link (QR code, Copy, Email it to yourself, New continue link) and the session's devices with Remove; not where sign-in is required (expert coders sign in on the other device) nor in previews |
-| `SignedInAsLine.tsx` | The line an expert coder sees (`signIn: "required"`; `coder-identity.md` §5): "Signed in as X (N units)" with **Sign in with another account**, for a shared computer |
-| `WelcomeBackLine.tsx` | The line a crowd's coder sees on coming back to a session with finished units (not in previews): "Welcome back: you continue where you left off (12 of 40 done)", or "(12 done)" when the total isn't known (divided units without a maximum per coder). From the session's `progress` on the page's first load (`studyManager/welcomeBack.ts`; a reload after a deploy is the same visit), until dismissed |
-| `ConnectionNotices.tsx`, `NewUnitsBanner.tsx`, `PracticeCorrectFlash.tsx` | What shows over or under the top bar |
-| `unanswered/` (`UnansweredMenu.tsx`, `UnansweredScreen.tsx`) | What the coder left unanswered: the top bar's icon with its popover and **Show unanswered**, and the screen at the end that asks before finishing |
-| `SessionNotices.tsx`, `SessionNotice.tsx`, `CoderElsewhere.tsx`, `ResearcherLink.tsx` | What shows instead of a question: a notice per server error code, else the message with Retry. "You already started on another device" (409 `coder_has_session`, a crowd's participant id) offers starting a new session. "You're a researcher in this study" (409 `researcher_link`, `coder-identity.md` §5) offers **Preview instead** (the study's Preview page) and **Code anyway** (`x-researcher-codes`, once) |
-| `hooks.ts`, `useCurrentQuestion.ts`, `useUnitSlide.ts`, `practiceFeedback.ts` | The screen's hooks (display, leave warning, document title, slide direction) |
+| File                                                                                                                            | What                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CoderSessionGate.tsx`                                                                                                          | Before coding: redeems a continue link, starts a new session on request, or a researcher's session (Code anyway)                                                                                                                                                                                                                                                                                                     |
+| `CodingScreen.tsx`                                                                                                              | One session: hooks, then a switch on the snapshot's phase: loading, error, unanswered (at the end), finished, or the question                                                                                                                                                                                                                                                                                        |
+| `QuestionScreen.tsx`                                                                                                            | The top bar, the connection notice, the lines under it, the new-units banner, and the question: `UnitQuestionLayout` in a unit loop, `CoderQuestionCard` outside one                                                                                                                                                                                                                                                 |
+| `UnitQuestionLayout.tsx`                                                                                                        | The unit scrolling above, the question docked below. `UnitAnnotations` (spans and relations) is mounted once per unit, so the unit stays as it is (its frames, how far it is scrolled) from question to question                                                                                                                                                                                                     |
+| `AnsweredQuestion.tsx`, `QuestionPanel.tsx`, `SwipeArea.tsx`                                                                    | The question with the coder's earlier answer, practice feedback or a frozen answer's Continue, and the swipe                                                                                                                                                                                                                                                                                                         |
+| `CodingTopBar.tsx`, `KeyboardMenu.tsx`, `CoderSettingsMenu.tsx`, `ContinueMenu.tsx` (`ContinueLinkPanel.tsx`, `DeviceList.tsx`) | The top bar and its menus. "Continue on another device": the continue link (QR code, Copy, Email it to yourself, New continue link) and the session's devices with Remove; not where sign-in is required (expert coders sign in on the other device) nor in previews                                                                                                                                                 |
+| `SignedInAsLine.tsx`                                                                                                            | The line an expert coder sees (`signIn: "required"`; `coder-identity.md` §5): "Signed in as X (N units)" with **Sign in with another account**, for a shared computer                                                                                                                                                                                                                                                |
+| `WelcomeBackLine.tsx`                                                                                                           | The line a crowd's coder sees on coming back to a session with finished units (not in previews): "Welcome back: you continue where you left off (12 of 40 done)", or "(12 done)" when the total isn't known (divided units without a maximum per coder). From the session's `progress` on the page's first load (`studyManager/welcomeBack.ts`; a reload after a deploy is the same visit), until dismissed          |
+| `ConnectionNotices.tsx`, `NewUnitsBanner.tsx`, `PracticeCorrectFlash.tsx`                                                       | What shows over or under the top bar                                                                                                                                                                                                                                                                                                                                                                                 |
+| `unanswered/` (`UnansweredMenu.tsx`, `UnansweredScreen.tsx`)                                                                    | What the coder left unanswered: the top bar's icon with its popover and **Show unanswered**, and the screen at the end that asks before finishing                                                                                                                                                                                                                                                                    |
+| `SessionNotices.tsx`, `SessionNotice.tsx`, `CoderElsewhere.tsx`, `ResearcherLink.tsx`                                           | What shows instead of a question: a notice per server error code, else the message with Retry. "You already started on another device" (409 `coder_has_session`, a crowd's participant id) offers starting a new session. "You're a researcher in this study" (409 `researcher_link`, `coder-identity.md` §5) offers **Preview instead** (the study's Preview page) and **Code anyway** (`x-researcher-codes`, once) |
+| `hooks.ts`, `useCurrentQuestion.ts`, `useUnitSlide.ts`, `practiceFeedback.ts`                                                   | The screen's hooks (display, leave warning, document title, slide direction)                                                                                                                                                                                                                                                                                                                                         |
 
 `useStudyManager` starts the manager when the screen mounts and calls
 `dispose()` when it unmounts.
@@ -401,16 +401,16 @@ or words with `;` in a CSV.
 
 ### Types
 
-| Type         | What                                                             | Stored (`VariableValue`)                   |
-| ------------ | ---------------------------------------------------------------- | ------------------------------------------ |
-| `nominal`    | pick from categories; `multiple` for several                     | `values: [{ value }]`                      |
-| `ordinal`    | pick from ordered options                                        | `values: [{ value }]`                      |
-| `numeric`    | a number; `min`, `max`, `step` (default 1), break-point `labels` | `values: [{ value }]`                      |
-| `scale`      | `items` rated on the same ordinal `options` (a Likert battery)   | `values: [{ item, value }]`                |
-| `swipe`      | swipe a card: 2 or 3 options (left, right, up)                   | `values: [{ value }]`                      |
-| `confirm`    | a button                                                         | nothing besides `done`                     |
-| `span`       | select text in the unit (loops only)                             | `spans: [{ id, field, value, slices }]`    |
-| `relation`   | link two spans (loops only)                                      | `relations: [{ id, fromId, toId, value }]` |
+| Type       | What                                                             | Stored (`VariableValue`)                   |
+| ---------- | ---------------------------------------------------------------- | ------------------------------------------ |
+| `nominal`  | pick from categories; `multiple` for several                     | `values: [{ value }]`                      |
+| `ordinal`  | pick from ordered options                                        | `values: [{ value }]`                      |
+| `numeric`  | a number; `min`, `max`, `step` (default 1), break-point `labels` | `values: [{ value }]`                      |
+| `scale`    | `items` rated on the same ordinal `options` (a Likert battery)   | `values: [{ item, value }]`                |
+| `swipe`    | swipe a card: 2 or 3 options (left, right, up)                   | `values: [{ value }]`                      |
+| `confirm`  | a button                                                         | nothing besides `done`                     |
+| `span`     | select text in the unit (loops only)                             | `spans: [{ id, field, value, slices }]`    |
+| `relation` | link two spans (loops only)                                      | `relations: [{ id, fromId, toId, value }]` |
 
 Answers hold values, never labels. `validateAnswer` checks them against the
 current design (option values, one per scale item, at most one unless
@@ -602,15 +602,14 @@ leader and held keys are handled once, before the scopes.
 - **The leader key** (`keyboard/leader.ts`): `/`, then one key for a
   command, so every command also works with one hand on the numpad.
 
-  | After `/` | Command | Dispatched as |
-  | --- | --- | --- |
-  | Enter | continue | Ctrl + Enter |
-  | `4` or ← | the previous question | Ctrl + ← |
-  | `6` or → | the next question | Ctrl + → |
-  | Space | the question's instruction | Ctrl + Space |
-  | `0` | the first special answer | Ctrl + 0 |
-  | `-` or `.` | the second special answer | Ctrl + - |
-
+  | After `/`  | Command                    | Dispatched as |
+  | ---------- | -------------------------- | ------------- |
+  | Enter      | continue                   | Ctrl + Enter  |
+  | `4` or ←   | the previous question      | Ctrl + ←      |
+  | `6` or →   | the next question          | Ctrl + →      |
+  | Space      | the question's instruction | Ctrl + Space  |
+  | `0`        | the first special answer   | Ctrl + 0      |
+  | `-` or `.` | the second special answer  | Ctrl + -      |
   - The leader is the typed character `/`, however the keyboard types it
     (Shift + 7 on a German one), or the physical keys `Slash` and
     `NumpadDivide` whatever they type; never with Ctrl, Alt or ⌘.
@@ -666,17 +665,17 @@ hand out units.
 One reference syntax everywhere: scripts, templates, texts, conditions,
 redirect links (`design/references.ts`).
 
-| Reference                               | Meaning                                                                            | Questions                                         |
-| --------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------- |
-| `$unit.<field>`                         | a unit field (inside a loop)                                                       |                                                   |
-| `$var.<q>.value`, `.label`              | the answer; `null` when unanswered                                                 | single nominal, ordinal, numeric, swipe, experiment |
-| `$var.<q>.values`, `.labels`            | the answers; `[]` when unanswered                                                  | nominal `multiple`, span, relation                |
-| `$var.<q>.texts`                        | the selected texts                                                                 | span                                              |
-| `$var.<q>.values`                       | one entry per item, in the items' order: the item's value, or `null` for an item without one (not answered yet, or a special answer without a numeric code). Never shorter than the items, so `values[0]` is always the first item; drop the nulls before averaging (`values.filter(v => v !== null)`) | scale                                             |
-| `$var.<q>.items.<item>.value`, `.label` | one item                                                                           | scale                                             |
-| `$var.<q>.special`, `.items.<item>.special` | the special answer given (`dont_know`, `not_applicable`), else `null`; helpers also match it (`.is("dont_know")`) | questions with `specials` |
-| `$var.<q>.answered`                     | answered and not skipped                                                           | any                                               |
-| `$session.coder`, `.coder_name`, `.participant_id`, `.email`, `.pseudonym`, `.source`, `.<name>`  | the coder's random id, their name, participant id, signed-in address and pseudonym, `?source=`, the declared URL parameters (strings; empty when absent) |                                                   |
+| Reference                                                                                        | Meaning                                                                                                                                                                                                                                                                                                | Questions                                           |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
+| `$unit.<field>`                                                                                  | a unit field (inside a loop)                                                                                                                                                                                                                                                                           |                                                     |
+| `$var.<q>.value`, `.label`                                                                       | the answer; `null` when unanswered                                                                                                                                                                                                                                                                     | single nominal, ordinal, numeric, swipe, experiment |
+| `$var.<q>.values`, `.labels`                                                                     | the answers; `[]` when unanswered                                                                                                                                                                                                                                                                      | nominal `multiple`, span, relation                  |
+| `$var.<q>.texts`                                                                                 | the selected texts                                                                                                                                                                                                                                                                                     | span                                                |
+| `$var.<q>.values`                                                                                | one entry per item, in the items' order: the item's value, or `null` for an item without one (not answered yet, or a special answer without a numeric code). Never shorter than the items, so `values[0]` is always the first item; drop the nulls before averaging (`values.filter(v => v !== null)`) | scale                                               |
+| `$var.<q>.items.<item>.value`, `.label`                                                          | one item                                                                                                                                                                                                                                                                                               | scale                                               |
+| `$var.<q>.special`, `.items.<item>.special`                                                      | the special answer given (`dont_know`, `not_applicable`), else `null`; helpers also match it (`.is("dont_know")`)                                                                                                                                                                                      | questions with `specials`                           |
+| `$var.<q>.answered`                                                                              | answered and not skipped                                                                                                                                                                                                                                                                               | any                                                 |
+| `$session.coder`, `.coder_name`, `.participant_id`, `.email`, `.pseudonym`, `.source`, `.<name>` | the coder's random id, their name, participant id, signed-in address and pseudonym, `?source=`, the declared URL parameters (strings; empty when absent)                                                                                                                                               |                                                     |
 
 `.value` on a multiple-answer question (or `.values` on a single one) is a
 validation error. Every question is in `$var`, so scripts never throw on an
@@ -687,13 +686,13 @@ can check every reference.
 checks the method and its arguments. All are false (`count()`: 0) while
 unanswered.
 
-| Question                          | Methods                                           |
-| --------------------------------- | ------------------------------------------------- |
+| Question                            | Methods                                           |
+| ----------------------------------- | ------------------------------------------------- |
 | single (nominal, swipe, experiment) | `is(v)`, `isAny(v1, v2, ...)`                     |
-| ordinal, scale items              | also `gt`, `gte`, `lt`, `lte`                     |
-| nominal `multiple`                | `has(v)`, `hasAny(...)`, `hasAll(...)`, `count()` |
-| numeric                           | `eq`, `gt`, `gte`, `lt`, `lte`, `between(a, b)`   |
-| span, relation                    | `has(v)`, `count()`                               |
+| ordinal, scale items                | also `gt`, `gte`, `lt`, `lte`                     |
+| nominal `multiple`                  | `has(v)`, `hasAny(...)`, `hasAll(...)`, `count()` |
+| numeric                             | `eq`, `gt`, `gte`, `lt`, `lte`, `between(a, b)`   |
+| span, relation                      | `has(v)`, `count()`                               |
 
 They compare values, never labels; `is(2)` matches the value `"2"`
 (`sameValue`). `applyHelper` is the TypeScript implementation,
@@ -748,17 +747,17 @@ named after it, next to the page's own file. Logic without React is in
 `lib/admin/` (downloads, uploads, queries) and `lib/design/` (the draft,
 versions, the backup), each with its tests.
 
-| Folder under `components/admin/` | Holds |
-| --- | --- |
-| `study/` | A study's shell: `StudyAdminView.tsx` (loads the study; "doesn't exist, or no access" for a 404), `StudyHeader.tsx`, `PresenceIndicator.tsx`, `StudyPage.tsx`, `useSaveBeforeLeaving.ts` |
-| `studyList/` | The studies list's cards, the create menu and dialog, `DeleteStudyDialog.tsx` |
-| `account/` | `ResearcherGate.tsx`, `AccountMenu.tsx`, `ResearcherAccess.tsx`, `DeleteAccountDialog.tsx` |
-| `server/` | The server admin page, a tab per file (`UsersTab.tsx`, `PlansTab.tsx`, `RequestsTab.tsx`, `StudiesTab.tsx`) |
-| `designEditor/` | The editor's parts: `useDesignDraft.ts` (the draft, saving, the backup), `EditorToolbar.tsx`, `LiveUpdateBanner.tsx`, `TreePanel.tsx`, `ItemPanel.tsx`, `ItemPreview.tsx`, `ItemJsonEditor.tsx`, `SessionHeader.tsx`, `NewLoopDialog.tsx` (after adding a unit loop: its layout, or a link to Units when the study has none) |
-| `designTree/`, `itemForm/`, `variableType/`, `unitLoop/`, `session/` | The tree's rows, and the forms of an item, a question type, a unit loop and the Study entry |
-| `jsonEditor/` | Monaco: the JSON and template editors and their setup |
-| `units/`, `units/upload/` | The Units page; the CSV upload (`UploadUnits.tsx`, `CsvUnitsForm.tsx`, `ColumnsTable.tsx`, `UploadChoices.tsx`, `useCsvMapping.ts`) |
-| `deploy/`, `links/`, `coders/`, `results/`, `overview/`, `preview/`, `guide/` | The parts of those pages |
+| Folder under `components/admin/`                                              | Holds                                                                                                                                                                                                                                                                                                                        |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `study/`                                                                      | A study's shell: `StudyAdminView.tsx` (loads the study; "doesn't exist, or no access" for a 404), `StudyHeader.tsx`, `PresenceIndicator.tsx`, `StudyPage.tsx`, `useSaveBeforeLeaving.ts`                                                                                                                                     |
+| `studyList/`                                                                  | The studies list's cards, the create menu and dialog, `DeleteStudyDialog.tsx`                                                                                                                                                                                                                                                |
+| `account/`                                                                    | `ResearcherGate.tsx`, `AccountMenu.tsx`, `ResearcherAccess.tsx`, `DeleteAccountDialog.tsx`                                                                                                                                                                                                                                   |
+| `server/`                                                                     | The server admin page, a tab per file (`UsersTab.tsx`, `PlansTab.tsx`, `RequestsTab.tsx`, `StudiesTab.tsx`)                                                                                                                                                                                                                  |
+| `designEditor/`                                                               | The editor's parts: `useDesignDraft.ts` (the draft, saving, the backup), `EditorToolbar.tsx`, `LiveUpdateBanner.tsx`, `TreePanel.tsx`, `ItemPanel.tsx`, `ItemPreview.tsx`, `ItemJsonEditor.tsx`, `SessionHeader.tsx`, `NewLoopDialog.tsx` (after adding a unit loop: its layout, or a link to Units when the study has none) |
+| `designTree/`, `itemForm/`, `variableType/`, `unitLoop/`, `session/`          | The tree's rows, and the forms of an item, a question type, a unit loop and the Study entry                                                                                                                                                                                                                                  |
+| `jsonEditor/`                                                                 | Monaco: the JSON and template editors and their setup                                                                                                                                                                                                                                                                        |
+| `units/`, `units/upload/`                                                     | The Units page; the CSV upload (`UploadUnits.tsx`, `CsvUnitsForm.tsx`, `ColumnsTable.tsx`, `UploadChoices.tsx`, `useCsvMapping.ts`)                                                                                                                                                                                          |
+| `deploy/`, `links/`, `coders/`, `results/`, `overview/`, `preview/`, `guide/` | The parts of those pages                                                                                                                                                                                                                                                                                                     |
 
 **Live updates** (`architecture.md` §8.5). `useStudyEvents` (`admin/studyEvents.ts`),
 used once by `StudyAdminView`, follows the study's event stream
@@ -833,7 +832,7 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   day and in words, "Used on 5 of the last 7 days · 1,240 requests, 12
   writes", `account/KeyUsage.tsx`, and the address it was last used from);
   then **Recent account activity** (`account/AccountActivity.tsx`, `GET
-  /me/activity`): the security log of the last 90 days in plain words
+/me/activity`): the security log of the last 90 days in plain words
   ("Logged in · Firefox on Linux · with second factor · 145.1.2.3", "API key
   'laptop R' made", "Study 'X' exported"; `admin/logText.ts`; an event the
   client doesn't know by its name), 20 at a time with **Show more**.
@@ -892,88 +891,74 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   (empty, from an example or a file) asks whether to take the guide.
 - **Guide** (`guide/`): a dialog over the study's pages, like the help: a
   menu of sections and their steps beside the open step, at a fixed height.
-  Next and Back go through all steps in order. A step is a title, a few
-  lines of text and a picture; on a narrow screen the text is above the
-  picture, on a wide one beside a picture that is taller than wide. A
-  picture that would get too small to read takes the width, and the step
-  scrolls. "Show me" closes the guide and rings the real element on the
-  researcher's page (`data-guide` attributes, `ShowMe.tsx`); nothing is
-  blocked. The header's **Guide** opens the page's section (a page without
-  one: the start), at the step last open there in this session. After a
-  first study, `GuidePrompt.tsx` asks (yes or no, it can't be dismissed
-  otherwise).
+  It is a slideshow that builds a sample study, a news headlines study, step
+  by step: each step is a title, a few lines of text and, below them, a
+  real page of the sample study in that step's state, with the part it is
+  about outlined. Next and Back go through all steps in order. The
+  header's **Guide** opens the step last open in this session if it is
+  about the same page, else the first step about the page (none: the
+  first step). After a first study, `GuidePrompt.tsx` asks (yes or no, it
+  can't be dismissed otherwise).
 
   **Its content is Markdown**, a file per section in `guide/content/`
-  (`start.md`, `units.md`, `design.md`, `coders.md`, ...), read by `parseGuide.ts` into
-  the sections and steps (`guideSteps.ts`). To change the guide, edit these
-  files; `guide.test.ts` checks them (below). A file looks like this:
+  (`intro.md`: a simple coding study; `features.md`: useful features), read
+  by `parseGuide.ts` into the sections and steps (`guideSteps.ts`). To
+  change the guide, edit these files; `guide.test.ts` checks them (below).
+  A file looks like this:
 
   ```markdown
   ---
-  title: Design
-  page: Design
-  order: 2
+  title: A simple coding study
+  order: 1
   ---
 
-  ## The tree {#tree}
-  <!-- show: design, focus: tree, select: topic; show me: Design / add-item / Add item: a question, a unit loop and more -->
-  - The tree is the coder's path, from **Start** at the top to the end.
-  - Click an item to select it. More in [the design editor](design-editor.md).
+  ## Ask about each unit {#topic}
+
+  <!-- page: Design, state: topic, select: topic, mark: item-preview -->
+
+  Add a question inside the loop: coders answer it for every unit.
   ```
 
-  - The front matter: the section's `title` in the menu, the `page` it
-    belongs to (a page's name: Overview, Units, Design, Coders, Preview,
-    Deploy, Links, Results, Settings; one section per page) and its `order`
-    among the sections. Text between the front matter and the first heading
-    is ignored (each file has a note on the format there).
+  - The front matter: the section's `title` in the menu and its `order`
+    among the sections. Text before the first heading is ignored.
   - `## Title {#id}` starts a step. The id is unique in the whole guide; the
-    app opens some steps by it (`openGuide("Coders", "modes")`: who codes,
-    in the Coders section), so keep the
-    ids of existing steps. Steps show in the file's order.
-  - The line right under the heading may be an HTML comment with what the
-    step shows, where "Show me" goes, or both with a `;` between. Without
-    it the step is text only.
-    - `show: design, focus: …, select: …`: the sample study in the design
-      editor. `focus` is `overview` (the whole editor, scaled down, its two
-      parts outlined and numbered 1 and 2: write them as a numbered list),
-      `tree` (the tree only), `item` (the selected item's form and preview)
-      or `form` (its form only). `select` is the name of the item selected
-      (`age`, `news_use`, `topic`, `tone`, `actor`; `session` for Who
-      codes); it is optional.
-    - `show: map` (a study's five steps), `units`, `add-coders`, `coders`,
-      `deploy`, `links` or `results`: that page with sample data.
-    - `show me: Page / name / Text`: the page the button goes to, the
-      `data-guide` name of the element it rings there (`tab-Deploy` etc.
-      for a page's tab), and what the pointer says.
+    app opens some steps by it (`openGuide("Coders", "who-codes")`), so keep
+    the ids of existing steps. Steps show in the file's order.
+  - The first line under the heading may be an HTML comment with what the
+    step shows; without it the step is text only.
+    - `page`: `Units`, `Design`, `Coders`, `Deploy`, `Links`, `Results`
+      (the answers per question), `Download`, or `Coding` (the coding
+      screen as a coder sees it, run in memory, so it can be used).
+    - `state`: the sample study after a step of the tutorial
+      (`sampleStudy.ts`, `SAMPLE_STATES`): `start`, `units`, `age`, `loop`,
+      `topic`, `expert`, `sets`, `deployed`, `coded`, `screening`.
+    - `mark`: the `data-guide` name of the element outlined (`tree`,
+      `item-form`, `item-preview`, `upload-units`, `who-codes`,
+      `distribution`, `set-per-coder`, `deploy`, `links`, `download`, ...).
+    - `select` (with `page: Design`): the item selected, by name or by its
+      fixed key (`loop`, `layout`, `screening`).
   - The rest is the step's text, in Markdown as the help topics have it
-    (rendered by the help's `HelpMarkdown.tsx`): bullets, **bold**,
-    `code`, and links to help topics by their file name (`[units](uploading-units.md)`),
-    which open the help. A numbered list gets round numbers like the
-    overview's markers. Keep a step to three or four short lines: the
-    picture does the work.
+    (rendered by the help's `HelpMarkdown.tsx`), with links to help topics
+    by their file name. Keep a step to a few short lines: the picture does
+    the work.
 
   `guide.test.ts` fails with what is wrong and where when a file doesn't
-  parse (a heading without an id, an unknown `show` or `focus`, a `show me`
-  without its three parts, a step without text), an id is used twice, a
-  `select` names no item of the sample design, a `show me` names no
-  `data-guide` element in the client, or a link names no help topic. It
-  also lists the sections and step ids in order: update that list when
-  adding, removing or moving a step.
+  parse, an id is used twice, a `select` names no item of the sample study
+  in that state, or a link names no help topic. It also lists the sections
+  and step ids in order: update that list when adding, removing or moving a
+  step. `GuideSample.dom.test.tsx` draws every step's picture and checks its
+  marked element is there.
 
-  **The pictures** (`GuideSample.tsx`) are the real components with the
-  sample study (`sampleStudy.ts`: a design with two coder questions and a
-  unit loop with three questions, the third in a branch, three units and
-  expert coders; `sampleData.ts`: its coders, links and results), from an
-  in-memory API that refuses writes. They are inert (nothing can be clicked
-  or focused) and scaled to fit, never larger than drawn. The design editor
-  is drawn read only at a wide window's size (tree, form and preview side
-  by side) and cut to the step's focus, so it has no + buttons. The pages
-  (`SamplePages.tsx`): the Units page itself; the Coders table, the form
-  to add coders, the links table and the results' answers and agreement
-  with sample data; the Deploy page's parts for a later deploy. A new kind
-  of picture is a name in `parseGuide.ts` (`SAMPLE_PAGES`), the size it is
-  drawn at in `pictures.ts` (which also has the editor's focuses and
-  markers) and what it draws in `SamplePages.tsx`.
+  **The pictures** (`GuideSample.tsx`) are the real pages, drawn from an
+  in-memory API for the step's state (`sampleClient.ts`: it answers from
+  the state, and refuses writes), each state with its own query cache. They
+  are inert (nothing can be clicked or focused), drawn at a laptop's width
+  and scaled to fit, never larger. The coding screen (`SampleCoding.tsx`)
+  is the real `CodingScreen` on `studyManager/fakeCoderServer.ts`, with the
+  units of one coder; nothing is stored. A new page for the pictures is a
+  name in `parseGuide.ts` (`GUIDE_PAGES`), its width in `GuideSample.tsx`
+  and what it draws there.
+
 - **Who codes** (`coders/WhoCodesSettings.tsx`, the two kinds as cards in
   `coders/WhoCodesCards.tsx`): the study's, chosen on the Coders page, not
   when a study is made (`studyList/CreateStudyDialog.tsx` asks for a name
@@ -1034,6 +1019,7 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
     revision, or onto the newer draft: their changes are replaced) or
     **Discard mine, load theirs** (after a confirm: loads the saved draft,
     clears the backup). Closing it keeps the edits unsaved.
+
   - **Undo/redo**: the last 100 steps (edits less than a second apart are one
     step).
   - Items with unsaved changes have a dot; **Revert** reverts one item or all.

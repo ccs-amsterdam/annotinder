@@ -105,7 +105,7 @@ export function DeployPanel({
   const distributionChanged = !firstDeploy && !!pending?.distribution;
   const nothing = !deployDesign && !deployUnits && !distributionChanged;
   return (
-    <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
+    <div data-guide="deploy" className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
       <div>
         <h2 className="text-lg font-medium">Deploy</h2>
         <p className="text-sm text-muted-foreground">

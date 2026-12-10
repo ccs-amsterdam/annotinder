@@ -5,7 +5,10 @@ import { SessionHeader } from "./SessionHeader";
 /** Left column of the visual editor: the item tree. */
 export function TreePanel({ draft, readOnly }: { draft: DesignDraft; readOnly: boolean }) {
   return (
-    <div className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-card px-1 pt-2 shadow-xs">
+    <div
+      data-guide="tree"
+      className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-card px-1 pt-2 shadow-xs"
+    >
       <SessionHeader draft={draft} readOnly={readOnly} />
 
       {draft.items.every((i) => i.type === "session") && readOnly && (

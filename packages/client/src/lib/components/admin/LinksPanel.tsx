@@ -54,7 +54,7 @@ export function LinksPanel({ client }: LinksPanelProps) {
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-2">
+      <section data-guide="links" className="flex flex-col gap-2">
         <h2 className="flex items-center gap-1.5 text-lg font-medium">
           Links
           <InfoTip label="About links">

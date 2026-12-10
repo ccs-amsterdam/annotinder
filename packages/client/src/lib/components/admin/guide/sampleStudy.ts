@@ -1,218 +1,190 @@
 import {
   DEFAULT_CODER_SIGNUP,
   DESIGN_FORMAT_VERSION,
+  type CoderKind,
   type DesignVersion,
+  type Distribution,
   type SetGroupResponse,
   type StudyResponse,
   type TopLevelItem,
   type UnitField,
   type UnitResponse,
 } from "@annotinder/contracts";
-import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { SAMPLE_CODER_IDS, SAMPLE_CODERS } from "./sampleData";
+import { SAMPLE_SETS, SAMPLE_HEADLINES } from "./sampleData";
 
-// The guide's sample study: a small job drawn with the real pages, read
-// only, from memory. Two questions about the coder, then a unit loop: each
-// headline with its layout and three questions, the third only for some
-// (a branch). Its coders are expert coders: Anna, Bob and Carla
-// (`sampleData.ts`).
+// The guide's sample study (docs/client.md §7, "Guide"): a small news
+// headlines study as it grows, step by step. Each state is the study after
+// a step of the tutorial; the guide draws the real pages from it, read only
+// (`sampleClient.ts`).
 
-const STUDY_ID = -1;
-const DESIGN_ID = -1;
-
-const items = [
-  {
-    type: "question",
-    name: "age",
-    variable: { type: "numeric", question: "How old are you?" },
-  },
-  {
-    type: "question",
-    name: "news_use",
-    variable: {
-      type: "ordinal",
-      question: "How often do you follow the news?",
-      options: [
-        { value: 1, label: "Rarely" },
-        { value: 2, label: "Weekly" },
-        { value: 3, label: "Daily" },
-      ],
-    },
-  },
-  {
-    type: "unit_loop",
-    id: "loop_1",
-    label: "Headlines",
-    units: {},
-    children: [
-      { type: "layout", label: "Headline", template: "# $unit.headline\n\n$unit.lead" },
-      {
-        type: "question",
-        name: "topic",
-        variable: {
-          type: "nominal",
-          question: "What is this headline about?",
-          options: [
-            { value: "politics", label: "Politics" },
-            { value: "economy", label: "Economy" },
-            { value: "health", label: "Health" },
-          ],
-        },
-      },
-      {
-        type: "question",
-        name: "tone",
-        variable: {
-          type: "ordinal",
-          question: "How positive is the headline?",
-          options: [
-            { value: 1, label: "Negative" },
-            { value: 2, label: "Neutral" },
-            { value: 3, label: "Positive" },
-          ],
-        },
-      },
-      {
-        type: "branch",
-        label: "Politics only",
-        condition: { script: "$var.topic.is('politics')" },
-        children: [
-          {
-            type: "question",
-            name: "actor",
-            variable: {
-              type: "nominal",
-              question: "Who is the main actor?",
-              options: [
-                { value: "government", label: "Government" },
-                { value: "opposition", label: "Opposition" },
-                { value: "citizens", label: "Citizens" },
-              ],
-            },
-          },
-        ],
-      },
-    ],
-  },
-] as unknown as TopLevelItem[];
-
-const fields: UnitField[] = [
-  { name: "headline", type: "text" },
-  { name: "lead", type: "text" },
-];
-
-const units: UnitResponse[] = [
-  {
-    id: 1,
-    externalId: "h1",
-    coded: false,
-    data: {
-      headline: "Parliament votes to lower the voting age to sixteen",
-      lead: "The proposal passed with a narrow majority after a long debate.",
-    },
-  },
-  {
-    id: 2,
-    externalId: "h2",
-    coded: false,
-    data: {
-      headline: "New malaria vaccine passes final trials",
-      lead: "Researchers expect it to be available next year.",
-    },
-  },
-  {
-    id: 3,
-    externalId: "h3",
-    coded: false,
-    data: { headline: "Bakery prices rise for the third month", lead: "Flour and energy costs keep climbing." },
-  },
-];
-
+export const SAMPLE_STUDY_ID = -1;
+export const SAMPLE_DESIGN_ID = -1;
 const now = new Date("2026-01-01T12:00:00Z");
 
-/** The sample's design version, as the server would send it. */
-export function sampleDesign(): DesignVersion {
+/** The tutorial's states, in order: each is the one before with one more step done. */
+export const SAMPLE_STATES = [
+  "start",
+  "units",
+  "age",
+  "loop",
+  "topic",
+  "expert",
+  "sets",
+  "deployed",
+  "coded",
+  "screening",
+] as const;
+export type SampleStateName = (typeof SAMPLE_STATES)[number];
+
+export interface SampleState {
+  study: StudyResponse;
+  fields: UnitField[];
+  units: UnitResponse[];
+  /** The design; null: none saved yet. */
+  items: TopLevelItem[] | null;
+  distribution: Distribution;
+  /** Coders by name (ids in `SAMPLE_CODER_IDS`); empty: none yet. */
+  coders: string[];
+  groups: SetGroupResponse[];
+  deployed: boolean;
+  /** Units each coder coded, by name. */
+  coded: Record<string, number>;
+}
+
+const AGE = {
+  type: "question",
+  name: "age",
+  variable: { type: "numeric", question: "How old are you?" },
+};
+
+const TOPIC = {
+  type: "question",
+  name: "topic",
+  variable: {
+    type: "nominal",
+    question: "What is this headline about?",
+    options: [
+      { value: "politics", label: "Politics" },
+      { value: "economy", label: "Economy" },
+      { value: "health", label: "Health" },
+      { value: "other", label: "Other" },
+    ],
+  },
+};
+
+const loop = (...questions: object[]) => ({
+  type: "unit_loop",
+  id: "loop_1",
+  label: "Headlines",
+  units: {},
+  // Fixed keys, so a step can select them
+  _key: "loop",
+  children: [
+    { type: "layout", _key: "layout", label: "Headline", template: "# $unit.headline\n\n$unit.body" },
+    ...questions,
+  ],
+});
+
+/** Too young: the session ends right after the age question. */
+const SCREENING = {
+  type: "branch",
+  _key: "screening",
+  label: "Too young",
+  condition: { script: "$var.age.value < 18" },
+  children: [
+    {
+      type: "end",
+      name: "too_young",
+      outcome: "screenout",
+      message: "Thank you! This study is for adults only.",
+    },
+  ],
+};
+
+const START: SampleState = {
+  study: {
+    id: SAMPLE_STUDY_ID,
+    publicId: "samplestudy1",
+    name: "News headlines",
+    archived: false,
+    coderKind: null,
+    crowd: {},
+    created: now,
+    reopenMinutes: null,
+    redirectUrls: {},
+    coderSignup: DEFAULT_CODER_SIGNUP,
+  },
+  fields: [],
+  units: [],
+  items: null,
+  distribution: { mode: "all" },
+  coders: [],
+  groups: [],
+  deployed: false,
+  coded: {},
+};
+
+const withKind = (state: SampleState, coderKind: CoderKind): SampleState => ({
+  ...state,
+  study: { ...state.study, coderKind },
+});
+
+/** What each step changes. */
+const STEPS: Record<Exclude<SampleStateName, "start">, (s: SampleState) => SampleState> = {
+  units: (s) => ({
+    ...s,
+    fields: [
+      { name: "headline", type: "text" },
+      { name: "body", type: "text" },
+    ],
+    units: SAMPLE_HEADLINES.map(([headline, body], i) => ({
+      id: i + 1,
+      externalId: `h${i + 1}`,
+      coded: false,
+      data: { headline, body },
+    })),
+  }),
+  age: (s) => ({ ...s, items: [AGE] as unknown as TopLevelItem[] }),
+  loop: (s) => ({ ...s, items: [AGE, loop()] as unknown as TopLevelItem[] }),
+  topic: (s) => ({ ...s, items: [AGE, loop(TOPIC)] as unknown as TopLevelItem[] }),
+  expert: (s) => ({ ...withKind(s, "expert"), distribution: { mode: "own" } }),
+  sets: (s) => ({ ...s, coders: ["anna", "bob", "carla"], groups: SAMPLE_SETS }),
+  deployed: (s) => ({ ...s, deployed: true, study: { ...s.study, reopenMinutes: null } }),
+  coded: (s) => ({
+    ...s,
+    units: s.units.map((u) => ({ ...u, coded: true })),
+    coded: { anna: 6, bob: 4, carla: 2 },
+  }),
+  screening: (s) => ({ ...s, items: [AGE, SCREENING, loop(TOPIC)] as unknown as TopLevelItem[] }),
+};
+
+/** The study after each step. */
+export const SAMPLE: Record<SampleStateName, SampleState> = (() => {
+  const states = { start: START } as Record<SampleStateName, SampleState>;
+  for (let i = 1; i < SAMPLE_STATES.length; i++) {
+    const name = SAMPLE_STATES[i] as Exclude<SampleStateName, "start">;
+    states[name] = STEPS[name](states[SAMPLE_STATES[i - 1]]);
+  }
+  return states;
+})();
+
+/** A state's design version, as the server would send it; null without a design. */
+export function sampleDesign(state: SampleState): DesignVersion | null {
+  if (!state.items) return null;
   return {
-    id: DESIGN_ID,
-    studyId: STUDY_ID,
+    id: SAMPLE_DESIGN_ID,
+    studyId: SAMPLE_STUDY_ID,
     formatVersion: DESIGN_FORMAT_VERSION,
     note: null,
     created: now,
     updated: now,
     updatedBy: null,
     revision: 1,
-    immutable: false,
+    immutable: state.deployed,
     valid: true,
-    items,
-    units: { fields },
+    items: state.items,
+    units: { fields: state.fields },
     session: {},
     public: { title: "News headlines" },
   };
-}
-
-// Expert coders, not deployed yet
-const sampleStudy: StudyResponse = {
-  id: STUDY_ID,
-  publicId: "samplestudy1",
-  name: "Sample: news headlines",
-  archived: false,
-  coderKind: "expert",
-  crowd: {},
-  created: now,
-  reopenMinutes: 1440,
-  redirectUrls: {},
-  coderSignup: DEFAULT_CODER_SIGNUP,
-};
-
-// Expert coders: whose units are whose
-const groups: SetGroupResponse[] = [
-  {
-    name: "coder_set",
-    sets: [
-      { name: SAMPLE_CODER_IDS.anna, unitIds: [1, 2], ordered: false },
-      { name: SAMPLE_CODER_IDS.bob, unitIds: [2, 3], ordered: false },
-    ],
-  },
-];
-
-/** What the sample's pages ask the API for; anything else gets nothing. */
-const sampleAnswers: Partial<Record<keyof ResearcherApi, (...args: never[]) => unknown>> = {
-  getStudy: () => sampleStudy,
-  listStudies: () => [sampleStudy],
-  getDeployment: () => null,
-  getDesignVersion: () => sampleDesign(),
-  listDesignVersions: () => [sampleDesign()],
-  getUnitFields: () => fields,
-  listUnits: () => units.map((u) => ({ id: u.id, externalId: u.externalId, hash: String(u.id), coded: false })),
-  listUnitPage: (q: { offset?: number; limit?: number }) => ({
-    total: units.length,
-    units: units.slice(q?.offset ?? 0, (q?.offset ?? 0) + (q?.limit ?? units.length)),
-  }),
-  getUnit: (id: number) => units.find((u) => u.id === id) ?? null,
-  listSetGroups: () => groups,
-  listCoderUnits: () => ({ coders: [] }),
-  listCoders: () => ({ coders: SAMPLE_CODERS, unassigned: { live: null, draft: 0 } }),
-  getPendingChanges: () => ({ units: { added: 0, changed: 0, removed: 0, sets: false }, designVersionId: null }),
-  listDeploymentVersions: () => [],
-};
-
-/**
- * A ResearcherApi for the sample: answers from memory, never writes. Its pages are drawn inert, so
- * nothing should write; a write that slips through is refused.
- */
-export function sampleClient(): ResearcherApi {
-  const api: ResearcherApi = new Proxy({} as ResearcherApi, {
-    get(_, prop) {
-      if (prop === "studyId") return STUDY_ID;
-      if (prop === "forStudy") return () => api;
-      if (prop === "then") return undefined;
-      const answer = sampleAnswers[prop as keyof ResearcherApi];
-      return async (...args: never[]) => {
-        if (answer) return answer(...args);
-        if (/^(get|list)/.test(String(prop))) return null;
-        throw new Error("The sample study can't be changed");
-      };
-    },
-  });
-  return api;
 }

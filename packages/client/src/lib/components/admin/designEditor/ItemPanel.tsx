@@ -68,7 +68,10 @@ export function ItemPanel({
   if (draft.selected === STUDY_END_KEY) return <StudyEndPanel draft={draft} readOnly={readOnly} onBack={onBack} />;
 
   return (
-    <div className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+    <div
+      data-guide="item-form"
+      className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs"
+    >
       {item ? (
         <div className="flex h-full min-h-0 flex-col overflow-hidden">
           <div className="flex items-center justify-between gap-2 border-b border-border/80 bg-muted/30 px-3 py-1.5">
@@ -243,7 +246,7 @@ export function PreviewPanel({ client, draft }: { client: ResearcherApi; draft: 
   const [sessionPart] = useSessionTab();
   const publicId = useStudyQuery(client).data?.publicId;
   return (
-    <div className="flex min-h-0 flex-col overflow-hidden">
+    <div data-guide="item-preview" className="flex min-h-0 flex-col overflow-hidden">
       {item?.type === "session" ? (
         <div className="overflow-y-auto rounded-xl border border-border bg-card p-4">
           <SessionPreview item={item} part={sessionPart} publicId={publicId} />

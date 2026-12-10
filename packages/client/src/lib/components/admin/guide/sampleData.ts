@@ -1,59 +1,77 @@
-import type { CoderResponse, LinkResponse, QuestionAgreement, QuestionAnswers } from "@annotinder/contracts";
+import type {
+  CoderResponse,
+  LinkResponse,
+  QuestionAgreement,
+  QuestionAnswers,
+  SetGroupResponse,
+} from "@annotinder/contracts";
 
-// What the guide's pictures of the Coders, Links and Results pages show
-// (`SamplePages.tsx`): the sample study's coders with their units and links,
-// and results as they could look once coders are further (made up: more
-// answers than the sample's three units give).
+// The data of the guide's sample study (`sampleStudy.ts`): its units, its
+// three expert coders with their sets, its link and results (made up).
 
 const now = new Date("2026-01-01T12:00:00Z");
 
-/** The sample coders' ids (random, as every coder's), by name. */
-export const SAMPLE_CODER_IDS = { anna: "a7k2m9xt", bob: "b3n8q4wz", carla: "c5r6t2hy" } as const;
-
-const coder = (
-  name: keyof typeof SAMPLE_CODER_IDS,
-  pseudonym: string,
-  units: Partial<CoderResponse>,
-): CoderResponse => ({
-  coder: SAMPLE_CODER_IDS[name],
-  kind: "expert",
-  pseudonym,
-  name: name[0]!.toUpperCase() + name.slice(1),
-  email: `${name}@uni.example`,
-  emailVerifiedAt: now,
-  participantId: null,
-  created: now,
-  assigned: 0,
-  assignedDraft: 0,
-  draftDiffers: false,
-  done: 0,
-  remaining: 0,
-  sessions: 1,
-  lastActive: now,
-  ...units,
-});
-
-/** Anna is done, Bob has a unit left, and Carla is in the draft coder set only. */
-export const SAMPLE_CODERS: CoderResponse[] = [
-  coder("anna", "fast blue heron", { assigned: 2, assignedDraft: 2, done: 2 }),
-  coder("bob", "old red fox", { assigned: 2, assignedDraft: 2, done: 1, remaining: 1 }),
-  coder("carla", "spotted grey owl", {
-    emailVerifiedAt: null,
-    assignedDraft: 1,
-    draftDiffers: true,
-    sessions: 0,
-    lastActive: null,
-  }),
+/** The units: a headline and a body each. */
+export const SAMPLE_HEADLINES: [string, string][] = [
+  ["Parliament votes to lower the voting age to sixteen", "The proposal passed with a narrow majority."],
+  ["New malaria vaccine passes final trials", "Researchers expect it to be available next year."],
+  ["Bakery prices rise for the third month", "Flour and energy costs keep climbing."],
+  ["Minister resigns after budget dispute", "Her party calls for early elections."],
+  ["Hospital waiting lists grow again", "Staff shortages are blamed for the delays."],
+  ["Central bank keeps interest rates steady", "Inflation is expected to ease this year."],
+  ["Local team wins the national cup", "The final ended 2-1 after extra time."],
+  ["City council approves new bike lanes", "Construction starts in the spring."],
+  ["Unemployment falls to a ten-year low", "Most new jobs are in health care."],
+  ["Study links sleep to heart health", "Adults who sleep six hours or less run a higher risk."],
+  ["Opposition leader presents climate plan", "The plan aims for net zero by 2040."],
+  ["Housing prices cool in the capital", "Fewer buyers took out a mortgage last month."],
 ];
 
-/** The study's link. */
+/** The coders' ids (random, as every coder's), by name. */
+export const SAMPLE_CODER_IDS: Record<string, string> = { anna: "a7k2m9xt", bob: "b3n8q4wz", carla: "c5r6t2hy" };
+
+/** A set per coder (units 1–10), and two overlap units every coder codes. */
+const SETS: Record<string, number[]> = { anna: [1, 2, 3, 4], bob: [5, 6, 7], carla: [8, 9, 10] };
+const OVERLAP = [11, 12];
+
+export const SAMPLE_SETS: SetGroupResponse[] = [
+  {
+    name: "coder_set",
+    sets: Object.entries(SETS).map(([name, unitIds]) => ({ name: SAMPLE_CODER_IDS[name]!, unitIds, ordered: false })),
+  },
+  { name: "test_set", sets: [{ name: "overlap", unitIds: OVERLAP, ordered: false }] },
+];
+
+/** A coder as the Coders page lists them, with what they coded. */
+export function sampleCoder(name: string, done: number, deployed: boolean): CoderResponse {
+  const assigned = SETS[name]!.length + OVERLAP.length;
+  return {
+    coder: SAMPLE_CODER_IDS[name]!,
+    kind: "expert",
+    pseudonym: { anna: "fast blue heron", bob: "old red fox", carla: "spotted grey owl" }[name]!,
+    name: name[0]!.toUpperCase() + name.slice(1),
+    email: `${name}@uni.example`,
+    emailVerifiedAt: done > 0 ? now : null,
+    participantId: null,
+    created: now,
+    assigned: deployed ? assigned : 0,
+    assignedDraft: assigned,
+    draftDiffers: !deployed,
+    done,
+    remaining: deployed ? assigned - done : 0,
+    sessions: done > 0 ? 1 : 0,
+    lastActive: done > 0 ? now : null,
+  };
+}
+
+/** The study's link, once deployed. */
 export const SAMPLE_LINKS: LinkResponse[] = [
   {
     id: 1,
     studyId: -1,
     label: "Open link",
     secret: "sample-link",
-    uses: 2,
+    uses: 3,
     created: now,
     revokedAt: null,
     retiredAt: null,
@@ -62,35 +80,46 @@ export const SAMPLE_LINKS: LinkResponse[] = [
 
 export const SAMPLE_ANSWERS: QuestionAnswers[] = [
   {
+    question: "age",
+    item: null,
+    loop: null,
+    type: "numeric",
+    answered: 3,
+    skipped: 0,
+    counts: [
+      { value: 27, count: 1 },
+      { value: 34, count: 1 },
+      { value: 41, count: 1 },
+    ],
+  },
+  {
     question: "topic",
     item: null,
     loop: "loop_1",
     type: "nominal",
-    answered: 40,
+    answered: 12,
     skipped: 0,
     counts: [
-      { value: "politics", count: 18 },
-      { value: "economy", count: 13 },
-      { value: "health", count: 9 },
+      { value: "politics", count: 4 },
+      { value: "economy", count: 4 },
+      { value: "health", count: 3 },
+      { value: "other", count: 1 },
     ],
   },
 ];
 
-const agreement = (question: string, metric: "nominal" | "ordinal", alpha: number, percent: number) => ({
-  question,
-  item: null,
-  option: null,
-  loop: "loop_1",
-  type: metric,
-  metric,
-  alpha,
-  percent,
-  units: 20,
-  coders: [],
-  pairs: [],
-});
-
 export const SAMPLE_AGREEMENT: QuestionAgreement[] = [
-  agreement("topic", "nominal", 0.86, 0.9),
-  agreement("tone", "ordinal", 0.71, 0.8),
+  {
+    question: "topic",
+    item: null,
+    option: null,
+    loop: "loop_1",
+    type: "nominal",
+    metric: "nominal",
+    alpha: 0.82,
+    percent: 0.83,
+    units: 2,
+    coders: [],
+    pairs: [],
+  },
 ];

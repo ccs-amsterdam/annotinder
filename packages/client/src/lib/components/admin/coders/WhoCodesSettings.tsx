@@ -30,7 +30,7 @@ export function WhoCodesSettings({ client }: { client: ResearcherApi }) {
           <WhoCodesCards
             value={who.kind}
             long={who.kind === null}
-            learnMore={() => openGuide("Coders", "modes")}
+            learnMore={() => openGuide("Coders", "who-codes")}
             onChoose={(kind) => kind !== who.kind && save({ coderKind: kind })}
           />
           <p className="text-[11px] text-muted-foreground">
@@ -68,7 +68,7 @@ function FixedKind({ kind }: { kind: CoderKind }) {
         type="button"
         variant="link"
         className="h-auto self-start p-0 text-xs"
-        onClick={() => openGuide("Coders", "modes")}
+        onClick={() => openGuide("Coders", "who-codes")}
       >
         Learn more about who codes
       </Button>

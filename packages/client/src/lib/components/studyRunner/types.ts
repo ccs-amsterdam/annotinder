@@ -1,3 +1,5 @@
+import type { CoderApi } from "../../api/httpCoderApi";
+
 export interface StudyRunnerProps {
   /** Server URL including the deployment, e.g. `/api/d/k3v9x2m4q7ta` (same origin as the client). */
   baseUrl: string;
@@ -23,4 +25,6 @@ export interface CodingScreenProps extends StudyRunnerProps {
   /** A researcher of the study chose to code on its crowd link (`x-researcher-codes`). */
   researcherCodes: boolean;
   onCodeAnyway: () => void;
+  /** An API of its own instead of the server's (the guide's sample session, in memory). */
+  coderApi?: CoderApi;
 }

@@ -1,123 +1,103 @@
 import { describe, expect, it } from "vitest";
-import { deployErrors, designItems } from "@annotinder/contracts";
+import { deployErrors, studyInvite } from "@annotinder/contracts";
 import { findItem } from "../../../codebook/tree";
+import { stripKeys } from "../../../design/itemEdit";
 import { helpLink } from "../../../help/topicText";
 import { helpTopic } from "../../../help/topics";
-import { GUIDE_FLOW, GUIDE_SECTIONS, sectionIndexOf } from "./guideSteps";
+import { GUIDE_FLOW, GUIDE_SECTIONS, firstStepOn } from "./guideSteps";
 import { parseGuideSection } from "./parseGuide";
-import { sampleClient, sampleDesign } from "./sampleStudy";
-import { closeGuide, endShowMe, goTo, guidePosition, openGuide, startShowMe } from "./guideStore";
+import { sampleClient } from "./sampleClient";
+import { SAMPLE } from "./sampleStudy";
+import { closeGuide, goTo, guidePosition, openGuide } from "./guideStore";
 
-// The components' sources: "Show me" names elements by their `data-guide` attribute
-const sources = Object.values(
-  import.meta.glob("../../**/*.tsx", { query: "?raw", import: "default", eager: true }) as Record<string, string>,
-).join("\n");
-const TABS = ["Overview", "Design", "Units", "Coders", "Deploy", "Links", "Results", "Settings", "Preview"];
 const steps = GUIDE_FLOW.map((f) => f.step);
-const step = (id: string) => steps.find((s) => s.id === id)!;
-
-const FRONT = "---\ntitle: Design\npage: Design\norder: 2\n---\n";
-const parse = (text: string) => parseGuideSection(FRONT + text, "design.md");
+const FRONT = "---\ntitle: Intro\norder: 1\n---\n";
+const parse = (text: string) => parseGuideSection(FRONT + text, "intro.md");
 
 describe("a section's Markdown file", () => {
-  it("is a section with a step per heading: its id, what it shows, where Show me goes, and its text", () => {
+  it("is a section with a step per heading: its id, what it shows, and its text", () => {
     const section = parse(
       [
         "<!-- A note on the format: not a step. -->",
         "## The tree {#tree}",
-        "<!-- show: design, focus: tree, select: topic; show me: Design / add-item / Add item: a question, and more -->",
+        "<!-- page: Design, state: topic, select: topic, mark: tree -->",
         "- The coder's **path**.",
         "- Click an item.",
         "",
-        "## Trying it {#try}",
-        "<!-- show me: Design / preview / Preview -->",
-        "One line.",
         "## The units {#units}",
-        "<!-- show: units -->",
+        "<!-- page: Units, state: units -->",
         "Rows.",
         "## Only text {#text}",
         "Words.",
       ].join("\n"),
     );
-    expect(section).toMatchObject({ title: "Design", page: "Design", order: 2 });
-    expect(section.steps).toEqual([
-      {
-        id: "tree",
-        title: "The tree",
-        body: "- The coder's **path**.\n- Click an item.",
-        sample: { show: "design", focus: "tree", select: "topic" },
-        showMe: { page: "Design", target: "add-item", label: "Add item: a question, and more" },
-      },
-      {
-        id: "try",
-        title: "Trying it",
-        body: "One line.",
-        showMe: { page: "Design", target: "preview", label: "Preview" },
-      },
-      { id: "units", title: "The units", body: "Rows.", sample: { show: "units" } },
-      { id: "text", title: "Only text", body: "Words." },
-    ]);
+    expect(section).toEqual({
+      title: "Intro",
+      order: 1,
+      steps: [
+        {
+          id: "tree",
+          title: "The tree",
+          body: "- The coder's **path**.\n- Click an item.",
+          sample: { page: "Design", state: "topic", select: "topic", mark: "tree" },
+        },
+        { id: "units", title: "The units", body: "Rows.", sample: { page: "Units", state: "units" } },
+        { id: "text", title: "Only text", body: "Words." },
+      ],
+    });
   });
 
   it("says what is wrong, and where", () => {
     expect(() => parseGuideSection("## A {#a}\nText", "x.md")).toThrow("x.md: the front matter needs a title");
-    expect(() => parse("Only a note")).toThrow("design.md: no steps");
+    expect(() => parse("Only a note")).toThrow("intro.md: no steps");
     expect(() => parse("## No id\nText")).toThrow('"## No id" needs an id');
-    expect(() => parse("## A {#a}\n<!-- show: units -->\n")).toThrow("design.md #a: the step has no text");
-    expect(() => parse("## A {#a}\n<!-- show: design -->\nText")).toThrow("#a: focus is one of overview, tree");
-    expect(() => parse("## A {#a}\n<!-- show: unit -->\nText")).toThrow("#a: show is design or one of map, units");
-    expect(() => parse("## A {#a}\n<!-- show: units, focus: tree -->\nText")).toThrow('go with "show: design"');
-    expect(() => parse("## A {#a}\n<!-- show: design, focus: tree, item: x -->\nText")).toThrow('unknown "item"');
-    expect(() => parse("## A {#a}\n<!-- show me: Nowhere / x / Label -->\nText")).toThrow("#a: show me is");
-    expect(() => parse("## A {#a}\n<!-- show me: Design / x -->\nText")).toThrow("#a: show me is");
-    expect(() => parse("## A {#a}\n<!-- note -->\nText")).toThrow('starts with "show:" or "show me:"');
+    expect(() => parse("## A {#a}\n<!-- page: Units, state: units -->\n")).toThrow("intro.md #a: the step has no text");
+    expect(() => parse("## A {#a}\n<!-- page: Nowhere, state: units -->\nText")).toThrow("#a: page is one of");
+    expect(() => parse("## A {#a}\n<!-- page: Units, state: later -->\nText")).toThrow("#a: state is one of");
+    expect(() => parse("## A {#a}\n<!-- page: Units, state: units, select: x -->\nText")).toThrow(
+      'select goes with "page: Design"',
+    );
+    expect(() => parse("## A {#a}\n<!-- page: Units, state: units, item: x -->\nText")).toThrow('unknown "item"');
+    expect(() => parse("## A {#a}\n<!-- a note -->\nText")).toThrow('"a note" should be "key: value"');
   });
 });
 
 describe("the guide's steps", () => {
-  it("go from the start through the design to the other pages, each section its page's", () => {
-    expect(GUIDE_SECTIONS.map((s) => [s.title, s.page, s.steps.map((st) => st.id)])).toEqual([
-      ["Start", "Overview", ["start"]],
-      ["Design", "Design", ["designer", "tree", "item-editor", "coder-questions", "unit-loop", "branch"]],
-      ["Units", "Units", ["units"]],
-      ["Coders", "Coders", ["modes", "add-coders", "coder-set", "coders-table"]],
-      ["Trying it", "Preview", ["preview"]],
-      ["Deploying", "Deploy", ["deploy"]],
-      ["Links", "Links", ["links"]],
-      ["Results", "Results", ["results"]],
+  it("are a simple coding study from units to download, then useful features", () => {
+    expect(GUIDE_SECTIONS.map((s) => [s.title, s.steps.map((st) => st.id)])).toEqual([
+      [
+        "A simple coding study",
+        [
+          "upload",
+          "age",
+          "question-form",
+          "loop",
+          "layout",
+          "topic",
+          "who-codes",
+          "distribution",
+          "sets",
+          "deploy",
+          "links",
+          "coding",
+          "results",
+          "download",
+        ],
+      ],
+      ["Useful features", ["screening", "screening-coding"]],
     ]);
-    expect(new Set(GUIDE_SECTIONS.map((s) => s.page)).size).toBe(GUIDE_SECTIONS.length);
   });
 
-  it("have unique ids; a page without a section opens the start", () => {
+  it("have unique ids, and each shows a page of the sample study", () => {
     expect(new Set(steps.map((s) => s.id)).size).toBe(steps.length);
-    expect(GUIDE_SECTIONS[sectionIndexOf("Units")].page).toBe("Units");
-    expect(sectionIndexOf("Settings")).toBe(0);
+    for (const s of steps) expect(s.sample, s.id).toBeDefined();
   });
 
-  it("show items of the sample study, a design with expert coders that could be deployed", () => {
-    const items = designItems(sampleDesign());
-    expect(deployErrors(items, { mode: "coders" })).toEqual([]);
+  it("select items the sample study has in that state", () => {
     for (const s of steps) {
-      if (s.sample?.show !== "design" || !s.sample.select || s.sample.select === "session") continue;
+      if (!s.sample?.select) continue;
+      const items = SAMPLE[s.sample.state].items ?? [];
       expect(findItem(items, s.sample.select), `${s.id}: ${s.sample.select}`).not.toBeNull();
-    }
-  });
-
-  it("show the editor from the whole to its parts, the item editor with a simple question", () => {
-    expect(step("designer").sample).toEqual({ show: "design", focus: "overview", select: "topic" });
-    expect(step("tree").sample).toMatchObject({ focus: "tree" });
-    expect(step("item-editor").sample).toEqual({ show: "design", focus: "item", select: "news_use" });
-  });
-
-  it("point at elements that are there (`data-guide`)", () => {
-    for (const s of steps) {
-      if (!s.showMe) continue;
-      const { target } = s.showMe;
-      const found = target.startsWith("tab-")
-        ? TABS.includes(target.slice(4)) && sources.includes("data-guide={`tab-${")
-        : sources.includes(`data-guide="${target}"`) || sources.includes(`guide="${target}"`);
-      expect(found, `${s.id}: ${target}`).toBe(true);
     }
   });
 
@@ -129,52 +109,54 @@ describe("the guide's steps", () => {
       }
     }
   });
+});
 
-  it("have a section for the Coders page, its Show me on that page", () => {
-    const coders = GUIDE_SECTIONS[sectionIndexOf("Coders")];
-    expect(coders.steps.map((s) => s.showMe?.page)).toEqual(["Coders", "Coders", "Coders", "Coders"]);
+describe("the sample study", () => {
+  it("could be deployed once it has a set per coder", () => {
+    const { items, study } = SAMPLE.sets;
+    // Without the fixed keys a step selects by (the editor's own, never saved)
+    expect(deployErrors(stripKeys(items!), studyInvite(study.coderKind, study.crowd))).toEqual([]);
   });
 
-  it("say where who codes is chosen and where coders are followed, as the app has it", () => {
-    expect(step("modes").body).toContain("Who codes");
-    expect(step("modes").body).toContain("first deploy");
-    expect(step("modes").body).toContain("Coders page");
-    expect(step("modes").body).not.toContain("Settings");
-    expect(step("results").body).toContain("Coders page");
+  it("grows step by step: units, a design, expert coders with their sets, a deploy, answers", () => {
+    expect(SAMPLE.start.units).toEqual([]);
+    expect(SAMPLE.units.units).toHaveLength(12);
+    expect(SAMPLE.topic.study.coderKind).toBeNull();
+    expect(SAMPLE.expert.study.coderKind).toBe("expert");
+    expect(SAMPLE.sets.deployed).toBe(false);
+    expect(SAMPLE.deployed.deployed).toBe(true);
+    expect(SAMPLE.coded.coded).toEqual({ anna: 6, bob: 4, carla: 2 });
   });
 });
 
 describe("the sample study's API", () => {
-  it("has expert coders, and isn't deployed", async () => {
-    expect((await sampleClient().getStudy(1))?.coderKind).toBe("expert");
-    expect(await sampleClient().getDeployment()).toBeNull();
+  it("answers from its state", async () => {
+    expect(await sampleClient(SAMPLE.sets).getDeployment()).toBeNull();
+    expect((await sampleClient(SAMPLE.deployed).getDeployment())?.active).toBe(true);
+    expect((await sampleClient(SAMPLE.sets).listCoders()).coders).toHaveLength(3);
   });
 
-  it("answers from memory and refuses writes", async () => {
-    const client = sampleClient();
-    expect((await client.listUnitPage({ offset: 0, limit: 2 })).units).toHaveLength(2);
-    expect((await client.listCoders()).coders.map((c) => c.name)).toEqual(["Anna", "Bob", "Carla"]);
-    await expect(client.deleteUnit(1)).rejects.toThrow("can't be changed");
+  it("refuses writes", async () => {
+    await expect(sampleClient(SAMPLE.units).deleteUnit(1)).rejects.toThrow("can't be changed");
   });
 });
 
 describe("the guide's place", () => {
-  it("opens a page's section where it was last in it (this session); Show me goes back there", () => {
-    const design = sectionIndexOf("Design");
-    goTo({ section: design, step: 2 });
+  it("opens a named step; else where it was last, if about the page; else the page's first step", () => {
+    const at = (id: string) => {
+      const f = GUIDE_FLOW.find((f) => f.step.id === id)!;
+      return { section: f.s, step: f.i };
+    };
+    openGuide("Coders", "distribution");
+    expect(guidePosition()).toEqual(at("distribution"));
     closeGuide();
+    openGuide("Coders");
+    expect(guidePosition()).toEqual(at("distribution"));
     openGuide("Units");
-    expect(guidePosition()).toEqual({ section: sectionIndexOf("Units"), step: 0 });
-    openGuide("Design");
-    expect(guidePosition()).toEqual({ section: design, step: 2 });
-    startShowMe({ target: "who-codes", label: "Who codes" });
-    expect(guidePosition()).toBeNull();
-    endShowMe(true);
-    expect(guidePosition()).toEqual({ section: design, step: 2 });
-    // A named step wins: "Learn more about who codes" opens this one
-    openGuide("Coders", "modes");
-    expect(guidePosition()!.section).toBe(sectionIndexOf("Coders"));
-    expect(GUIDE_SECTIONS[sectionIndexOf("Coders")].steps[guidePosition()!.step].id).toBe("modes");
+    expect(guidePosition()).toEqual(at("upload"));
+    expect(firstStepOn("Results")).toEqual(at("results"));
+    expect(firstStepOn("Settings")).toEqual({ section: 0, step: 0 });
+    goTo(at("deploy"));
     closeGuide();
   });
 });

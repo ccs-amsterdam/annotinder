@@ -10,7 +10,6 @@ import type { DesignBackup } from "../../../design/localBackup";
 import type { LeaveGuard } from "../AdminApp";
 import { GuideDialog } from "../guide/GuideDialog";
 import { GuidePrompt } from "../guide/GuidePrompt";
-import { ShowMe } from "../guide/ShowMe";
 import { PendingDeployBar } from "../PendingDeployBar";
 import { usePendingParts } from "../../../admin/pendingParts";
 import { UnsavedChangesDialog } from "../UnsavedChangesDialog";
@@ -119,8 +118,7 @@ export function StudyAdminView({
         />
       </main>
 
-      <GuideDialog onGoTo={onTabChange} />
-      <ShowMe />
+      <GuideDialog />
       <GuidePrompt />
       <UnsavedChangesDialog {...unsaved.dialog} />
     </div>

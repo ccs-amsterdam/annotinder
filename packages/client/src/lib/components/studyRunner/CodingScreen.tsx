@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { VariableValue } from "@annotinder/contracts";
-import { HttpCoderApi } from "../../api/httpCoderApi";
+import { HttpCoderApi, type CoderApi } from "../../api/httpCoderApi";
 import { useBaseKeys } from "../../keyboard/hooks";
 import type { StudyManager } from "../../studyManager/StudyManager";
 import { useStudyManager } from "../../studyManager/useStudyManager";
@@ -116,12 +116,13 @@ export function CodingScreen(props: CodingScreenProps) {
 }
 
 /** The session's API: the same one until what starts the session changes. */
-function useCoderApi(props: CodingScreenProps): HttpCoderApi {
-  const { baseUrl, linkSecret, urlParams, newSession, useLogin, researcherCodes } = props;
+function useCoderApi(props: CodingScreenProps): CoderApi {
+  const { baseUrl, linkSecret, urlParams, newSession, useLogin, researcherCodes, coderApi } = props;
   // By content: a new object with the same params must not restart the session.
   const urlParamsKey = JSON.stringify(urlParams ?? {});
   return useMemo(
     () =>
+      coderApi ??
       new HttpCoderApi({
         baseUrl,
         linkSecret,
@@ -130,7 +131,7 @@ function useCoderApi(props: CodingScreenProps): HttpCoderApi {
         useLogin,
         researcherCodes,
       }),
-    [baseUrl, linkSecret, urlParamsKey, newSession, useLogin, researcherCodes],
+    [baseUrl, linkSecret, urlParamsKey, newSession, useLogin, researcherCodes, coderApi],
   );
 }
 
