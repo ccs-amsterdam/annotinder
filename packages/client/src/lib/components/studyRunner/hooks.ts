@@ -5,6 +5,7 @@ import { useCoderSettings } from "../../context/coderSettings";
 import { loginAvailable } from "../../session/coderSession";
 import { useDisplayLog } from "../../display/hooks";
 import type { StudyManagerNavigation, StudyManagerSnapshot } from "../../studyManager/types";
+import type { StudyManager } from "../../studyManager/StudyManager";
 
 /** Whether this server offers a login; null until known. */
 export function useLoginAvailable(): boolean | null {
@@ -120,4 +121,20 @@ export function useCodingDisplay(snapshot: StudyManagerSnapshot, coderApi: Coder
 /** The display to record: the keys, and the theme where the coder chooses it. */
 export function displayEntry(theme: StudyTheme, keyMapping: string, shownTheme: "light" | "dark"): DisplayEntry {
   return { keys: keyMapping, ...(theme === "coder" ? { theme: shownTheme } : {}) };
+}
+
+/** How often the end screen asks whether the coder got new units. */
+const NEW_UNITS_CHECK_MS = 3 * 60 * 1000;
+
+/**
+ * While the end screen shows (`active`), asks every few minutes whether the
+ * coder got new units (`StudyManager.checkForNewUnits`): a coder who stays
+ * there sees them without reloading.
+ */
+export function useNewUnitsCheck(manager: StudyManager, active: boolean): void {
+  useEffect(() => {
+    if (!active) return;
+    const timer = window.setInterval(() => void manager.checkForNewUnits(), NEW_UNITS_CHECK_MS);
+    return () => window.clearInterval(timer);
+  }, [manager, active]);
 }

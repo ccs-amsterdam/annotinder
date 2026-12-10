@@ -30,6 +30,15 @@ layout item in a branch (see [Layout items](layout-templates.md#layout-items)).
 
 ## Giving each condition its own units
 
+The quick way: on **Coders**, click **Coders see units based on their
+assigned condition**. Type the conditions (one per line) and click
+**Make them**: the units are split over the conditions at random (a
+`condition_set`), and an experiment at the start of the design draws
+each coder's condition. The box is ticked once the design has such an
+experiment; clicking it then says where the condition is set.
+
+By hand:
+
 1. Give the units a **condition set**: a column `condition_set` with each
    unit's condition (see [Coder, condition and part sets](sets.md)), or
    **Make a condition set…** in the experiment's form.

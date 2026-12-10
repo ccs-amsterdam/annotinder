@@ -57,7 +57,11 @@ export interface FakeCoderServer extends CoderApi {
    * `design_changed` without storing anything, as the server does.
    */
   redeploy(items: TopLevelItem[]): void;
-  /** The researcher gives the coder more units in a loop, without a deploy: the next submitted unit says so. */
+  /**
+   * The researcher gives the coder more units in a loop, without a deploy:
+   * the next submitted unit says so, and the next session load opens a
+   * finished session again.
+   */
   addUnits(loop: string, more: FakeUnit[]): void;
   /** The next request whose call name starts with `call` (e.g. `endSession`) fails, storing nothing. */
   fail(call: string, error?: Error): void;
@@ -134,6 +138,9 @@ export function fakeCoderServer(options: FakeCoderServerOptions): FakeCoderServe
 
     async getSession(): Promise<SessionResponse> {
       server.calls.push("getSession");
+      // New units open a finished session again while it can be reopened (as the server's noticeNewUnits)
+      const reopened = unitsChanged && server.ended?.outcome === "complete" && options.reopen !== false;
+      if (reopened) server.ended = null;
       stale = false;
       unitsChanged = false;
       return {
@@ -155,6 +162,7 @@ export function fakeCoderServer(options: FakeCoderServerOptions): FakeCoderServe
         session: {},
         ended: server.ended ? { outcome: server.ended.outcome, item: server.ended.item } : null,
         reopen: server.ended && options.reopen !== false ? { until: null } : null,
+        newUnits: reopened ? { count: 1, message: "You have new units" } : null,
       } as unknown as SessionResponse;
     },
 

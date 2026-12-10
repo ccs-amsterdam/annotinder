@@ -11,6 +11,7 @@ import {
   useDocumentTitle,
   useLeaveWarning,
   useNavDirection,
+  useNewUnitsCheck,
   usePracticeFlash,
   type NavDirection,
 } from "./hooks";
@@ -48,6 +49,7 @@ export function CodingScreen(props: CodingScreenProps) {
     onForward: moves.forward,
   });
   useLeaveWarning(snapshot.unsaved > 0);
+  useNewUnitsCheck(manager, snapshot.phase === "finished" && !snapshot.quit && !props.preview);
   useDocumentTitle(snapshot.title);
   const correctFlash = usePracticeFlash(snapshot.practiceRight);
   // A new unit slides in from the side the coder moved to

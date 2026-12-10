@@ -67,7 +67,10 @@ function ConditionSet({ name }: { name: string }) {
         The units of each condition are in the <span className="font-mono">{CONDITION_SET}</span> on the Units page. To
         stop, remove the experiment from the design, or switch off its &quot;Each condition gets its own units&quot;.
       </p>
-      <HelpButton topic="conditions" label="Help: conditions" />
+      <HelpButton
+        topic="experimental-conditions#giving-each-condition-its-own-units"
+        label="Help: units by condition"
+      />
     </div>
   );
 }
@@ -139,7 +142,10 @@ function MakeCondition({
           Make them
         </Button>
       </div>
-      <HelpButton topic="conditions" label="Help: conditions" />
+      <HelpButton
+        topic="experimental-conditions#giving-each-condition-its-own-units"
+        label="Help: units by condition"
+      />
     </div>
   );
 }

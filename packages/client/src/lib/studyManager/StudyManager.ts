@@ -868,6 +868,26 @@ export class StudyManager {
     }
   }
 
+  /**
+   * On the end screen, asked now and then (`useNewUnitsCheck`): when the
+   * coder got new units, the server opens the finished session again
+   * (docs/coder-identity.md, new units), and coding goes on with them, with
+   * the study's message for new units.
+   */
+  async checkForNewUnits(): Promise<void> {
+    if (this.snapshot.phase !== "finished" || this.snapshot.quit) return;
+    let session: SessionResponse;
+    try {
+      session = await this.coderApi.getSession();
+    } catch {
+      return; // (Asked again later)
+    }
+    if (session.ended) return;
+    await this.operations.guarded(() => this.reloadAfterPublish());
+    // Told once by the server: by the session load that found the units
+    if (session.newUnits) this.publish({ newUnits: session.newUnits.message });
+  }
+
   /** The coder read the new units message. */
   dismissNewUnits(): void {
     this.publish({ newUnits: null });

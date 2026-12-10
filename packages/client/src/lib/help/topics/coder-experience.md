@@ -260,4 +260,5 @@ crowd's coders get a day.
 Coders whose units you add or move pick them up on their next visit, once
 you deploy the units. They are told once ("2 new units were added for you.";
 you set the message when you deploy), and a finished session opens again for
-them, unless it has closed.
+them, unless it has closed. A coder who keeps the end screen open gets
+them within a few minutes.

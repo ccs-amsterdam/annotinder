@@ -349,6 +349,17 @@ describe("reloads and the end", () => {
     expect(where(m)).toBe("finished");
   });
 
+  it("after the end, new units open the session again where the check finds them", async () => {
+    const m = await started(server);
+    await answerUntil(m, "finished");
+    await m.checkForNewUnits();
+    expect(where(m)).toBe("finished");
+    server.addUnits("loop_1", units(4));
+    await m.checkForNewUnits();
+    expect(where(m)).toBe("4:q1");
+    expect(m.getSnapshot().newUnits).toBe("You have new units");
+  });
+
   it("a reload after the end shows the end again", async () => {
     const first = await started(server);
     await answerUntil(first, "finished");
