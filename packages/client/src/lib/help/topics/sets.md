@@ -2,7 +2,7 @@
 title: Coder, condition and part sets
 section: Units and distribution
 order: 2
-summary: The units' columns with a role - who codes each unit (coder_set), each condition's units (condition_set), parts of the study (part_set) and test units (test_set).
+summary: The units' columns with a role - each unit's coder sets (coder_set), each condition's units (condition_set), parts of the study (part_set) and test units (test_set).
 ---
 
 Four columns of your units have a fixed name and meaning. Any other column
@@ -10,7 +10,7 @@ is data (text to show, metadata).
 
 | Column          | Label         | Says                                                   | Used by                                                                                                 |
 | --------------- | ------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| `coder_set`     | Coder set     | who codes the unit, by name: `anna`, `anna;bob`        | **Expert coders** (see [Giving each coder their own units](own-units.md))                               |
+| `coder_set`     | Coder set     | the unit's coder sets: `set01`, `set01;set02`          | **Expert coders** (see [Giving each coder their own units](own-units.md))                               |
 | `condition_set` | Condition set | the experiment's conditions the unit is for            | an [experiment](experimental-conditions.md) that gives each condition its own units                     |
 | `part_set`      | Part set      | the part of the study, e.g. `pre`, `post`              | a unit loop shows one part (see [Handing out units](unit-distribution.md))                              |
 | `test_set`      | Test set      | `overlap`, `practice` or `gold` (empty: a coding unit) | where loops put test units, and their checks (see [Overlap, gold and practice units](special-units.md)) |
@@ -23,21 +23,20 @@ a **set**: the units with that value.
 Name a column like the role and it is that column (see
 [Uploading units](uploading-units.md)). Each cell lists the unit's values:
 
-| Cell       | Means                         |
-| ---------- | ----------------------------- |
-| `anna`     | for `anna`                    |
-| `anna;bob` | for `anna` and `bob`          |
-| `anna#3`   | for `anna`, as her third unit |
-| _(empty)_  | in no set                     |
+| Cell          | Means                           |
+| ------------- | ------------------------------- |
+| `set01`       | in `set01`                      |
+| `set01;set02` | in `set01` and `set02`          |
+| `set01#3`     | in `set01`, as its third unit   |
+| _(empty)_     | in no set                       |
 
 `test_set` takes one of `overlap`, `practice` or `gold` per unit. Values
 can't contain `;` or `#`. Uploading a role column again replaces it.
 
-`coder_set` names **your expert coders** only (the **Coders** page, **Add
-coders**): each value is looked up as an email address, then a name (both
-ignoring capitals), then a coder id (as in a downloaded file); a value that
-names none of them is refused, and the message lists them. AnnoTinder keeps
-the coders by id.
+Each set of `coder_set` goes to one expert coder, on the **Coders** page
+(see [Coder sets](coders-and-progress.md#coder-sets)). A set named after
+a coder (their name or email address, ignoring capitals) goes to that
+coder by itself, so a column `anna;bob` works too.
 
 ## Seeing them
 
@@ -48,9 +47,9 @@ counts; click a value to see its units. The table shows each unit's cell.
 
 **Create special set…** on **Units** makes any of them:
 
-- **Coder set**: divides the units over the expert coders you tick (also
-  **Make coder set** on **Coders** and **Create coder set…** in **Who
-  codes**; see [Giving each coder their own units](own-units.md)).
+- **Coder set**: divides the units into a set per expert coder you tick,
+  and gives each coder theirs (also **Make coder sets** on **Coders** and
+  in **Who codes**; see [Giving each coder their own units](own-units.md)).
 - **Part set** or **condition set**: a number of values (`part1`,
   `part2`, ...) or names, one per line (`pre`, `post`). Units are shuffled
   and divided evenly (also **Make a part set…** in a loop's form, **Make a
@@ -63,15 +62,15 @@ counts; click a value to see its units. The table shows each unit's cell.
 If the column exists, making it again overwrites it, after asking. For a
 coder, part or condition set you can instead **Assign units without a
 value, keep the rest**: units with no value that aren't test units get
-one (a coder set gives them to the coders you tick, those with the fewest units
-first, with the coders per unit you give; a part or condition set spreads
+one (a coder set puts them in the sets of the coders you tick, those with
+the fewest units first, with the coders per unit you give; a part or condition set spreads
 them evenly over its values, at random). Every current value stays.
 
 ## Adding units later
 
 New units with the column get their values. Without it, you choose per
 column: leave them out, spread them over existing values, or make new
-values (not for a coder set: new coders are added on **Coders**). Test
+values. Test
 units stay as they are.
 
 Expert coders keep their session: once you deploy the units, they pick up
@@ -83,21 +82,20 @@ closed (**When coders finish** in the study's **Settings**).
 
 **Coders** in the coder set's row opens the
 [Coders page](coders-and-progress.md#the-coders-page): per coder their
-units as deployed and in the draft, what they did and what is left, and
-how many units no coder has. Units a coder coded always stay theirs.
+sets, what they did and what is left, and how many units no coder has.
 
-- The hand icon in a coder's row gives all the units they haven't coded to
-  the others, those with the fewest left first (the ones never sent to
-  them first: a unit they were sent may be on their screen). A coder who
-  coded nothing leaves the coder set (they can't start a session).
-- **Make coder set** → **Assign units without a value, keep the rest**
-  gives the units without a coder to the coders you tick.
-- **Make coder set** → **Make it anew** divides everything again; **Keep
+- Give a set nobody started to another coder: drag it, or **Assign
+  to…** in its menu. This is live: no deploy needed.
+- A started set stays with its coder. **New set from uncoded units** in
+  its menu makes the units they haven't got yet a new set, for someone
+  else.
+- **Make coder sets** → **Assign units without a value, keep the rest**
+  puts the units without a set in the sets of the coders you tick.
+- **Make coder sets** → **Make it anew** divides everything again; **Keep
   the units coders already coded** keeps coded units with their coders.
 
-Like every change to sets, these are drafts until you deploy the units;
-the Coders page marks the coders whose draft differs from what is
-deployed.
+Which units are in a set is a draft until you deploy the units; who has
+a set is not.
 
 ## Changing values by hand
 

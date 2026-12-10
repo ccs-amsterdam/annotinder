@@ -82,7 +82,7 @@ export function JoinSets({
       ))}
       <p className="text-[11px] text-muted-foreground">
         Shuffled first. Distributing fills the smallest sets first; new sets are named on (e.g. s5 after s4). Test units
-        stay as they are. The coder set only takes the study&apos;s expert coders: add coders on the Coders page.
+        stay as they are. New coder sets have no coder yet: give them to coders on the Coders page.
       </p>
     </div>
   );

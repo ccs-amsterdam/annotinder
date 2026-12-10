@@ -29,15 +29,15 @@ nothing about your coders.
 
 ## Sets are lists, not rules
 
-A set is a stored list of units, not a rule (**Create coder set…** or
+A set is a stored list of units, not a rule (**Make coder sets…** or
 **Create special set…** draws it once and stores the result). Uploading more units never changes it, and
 the list is the record of who got what. Loops over **All units** do
 include new units once deployed.
 
 ## Links hold who may take part
 
-Who the coders are (your coders with their email addresses, and the
-coder set) and the links with their secrets
+Who the coders are (your coders with their email addresses, and who has
+which coder set) and the links with their secrets
 stay on the server, outside the design (see [Links](links.md)).
 
 ## Sharing a design

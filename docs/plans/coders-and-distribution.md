@@ -1,8 +1,8 @@
 # Plan: coders, sign-in and unit distribution
 
-Status: §2 (expert coders and a crowd), §3 (distribution, with coder sets
-by coder id), §6.1 and §9 are built; `docs/` describes them. §4 and §5 are
-not.
+Status: §2 (expert coders and a crowd), §3 (distribution), §4.5 (named
+coder sets, assigned live), §4.7, §4.8, §6.1 and §9 are built; `docs/`
+describes them. The rest of §4, and §5, are not.
 
 ## 1. Why
 

@@ -69,7 +69,7 @@ Under **Order** (folded) in the loop's form:
 
 **Random** is safer for most content analysis: fatigue and learning
 average out. **In set order** when order matters (a thread, easy to
-hard); set it with `#` in a role column (`anna#1`, `anna#2` in
+hard); set it with `#` in a role column (`set01#1`, `set01#2` in
 `coder_set`). Which order counts: the condition set's (if it has
 one), else the coder set's (with their own units), else the upload order. With divided
 units, the priority comes first.

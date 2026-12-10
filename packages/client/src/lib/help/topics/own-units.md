@@ -16,28 +16,27 @@ for reliability.
    address per line (`anna, anna@uni.nl`); coders sign in with that
    address. Each gets a random coder id (see
    [The Coders page](coders-and-progress.md#the-coders-page)).
-3. **The coder set**: the units' `coder_set` column names the coder(s) of
-   each unit. From your CSV (a column named
-   `coder_set`, see [Uploading units](uploading-units.md)), or **Make
-   coder set** (on **Coders**; **Create coder set…** in **Who codes** and
-   on **Units** is the same dialog). Under **Select coders**, tick who
-   gets units (the coders of the current coder set are ticked; without
-   one, all of them), and choose **Coders per unit** (**Divide the units**
-   with a number, or **Everyone codes everything**). The units are
-   shuffled and divided. **Test units**: the current ones (from
+3. **Coder sets**: the units' `coder_set` column puts each unit in one or
+   more named sets (`set01`, `set02`, …), and each set goes to one coder.
+   Use **Make coder sets** (on **Coders**; the same dialog is in **Who
+   codes** and on **Units**). Under **Select coders**, tick who gets units
+   (the coders with a set are ticked; without any, all of them), and
+   choose **Coders per unit** (**Divide the units** with a number, or
+   **Everyone codes everything**). The units are shuffled and divided into
+   a set per coder, and each coder gets theirs. **Test units**: the current ones (from
    `test_set`) are kept; switch on **Redistribute test units** to draw a
    number of overlap (and practice or gold) units anew. **Manage coders**,
    the dialog's other tab, adds coders without leaving it; it is where the
    dialog opens while you have none.
-4. **Deploy**. Deploying is refused while a coder in the coder set has no
-   email address.
+4. **Deploy**. Deploying is refused while a coder with a set has no email
+   address.
 5. **Links** has the study's one link: send it to all coders. They sign
    in with their address and get their own units.
 
-The coder set names **your coders only**: in a CSV by email address, name
-or coder id; a value that names none of them is refused, and says which.
-Add the coder first. AnnoTinder keeps the coder set by coder id, so
-renaming a coder changes nothing; the **Units** page shows names.
+You can also make the sets in your CSV (a column named `coder_set`, see
+[Uploading units](uploading-units.md)). A set named after a coder (their
+name or email address) goes to that coder; give the other sets to coders
+on **Coders** (see [Coder sets](coders-and-progress.md#coder-sets)).
 
 The loops then give each coder their own units; nothing to set on the
 loop. In the design the coder is `$session.coder` (their id; their name is
@@ -59,28 +58,32 @@ before they open it ("Not started yet", with **Start**).
 
 ## Overlap
 
-| Unit                      | Coded by     |
-| ------------------------- | ------------ |
-| `coder_set` is `anna;bob` | Anna and Bob |
-| `test_set` is `overlap`   | every coder  |
+| Unit                          | Coded by                              |
+| ----------------------------- | ------------------------------------- |
+| `coder_set` is `set01;set02`  | the coders of `set01` and of `set02`  |
+| `test_set` is `overlap`       | every coder                           |
 
 Overlap units are spread throughout each coder's units by default (see
 [Overlap](overlap.md)).
 
 ## More coders later
 
-**Add coders**, then give them units (**Make coder set**, ticking them
-too, or by uploading) and deploy: send the new coders the link, and **Keep the
-units coders already coded** keeps coded units with their coders. A coder
-who isn't in the coder set can't start a session.
+**Add coders**, then give them a set on **Coders**: drag a set without a
+coder to them, or use the set's menu (**Assign to…**). That works right
+away, without deploying. Or make the sets again (**Make coder sets**,
+ticking them too) and deploy: **Keep the units coders already coded**
+keeps coded units with their coders. Send the new coders the link. A coder
+without a set can't start a session.
 
 ## A coder leaves
 
-- To hand their open work to the others: the hand icon in their row on
-  **Coders** moves the units they haven't coded; then deploy.
+- To hand their open work to someone else: give their sets nobody
+  started to another coder. A set they started stays theirs; its menu's
+  **New set from uncoded units** makes a new set of the units they
+  haven't got yet, which you then give to someone else.
 - To remove them and their data: the bin in their row (see
   [Deleting a coder](coders-and-progress.md#deleting-a-coder)). Their
-  units then have no coder until you divide them again.
+  sets stay, without a coder: give them to someone else.
 
 ## When this isn't what you need
 

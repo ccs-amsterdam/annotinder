@@ -156,7 +156,7 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   pseudonym]`: next to the id, the first of name, email address and
   participant id that the coder has and the researcher may see, else the
   pseudonym. The client fetches the coders once (one cached query) and
-  joins them to the ids where it shows coders (the Coders, Units, Links,
+  joins them to the ids where it shows coders (the Coders, Links,
   Results and Preview pages, the coder set dialog, the editor's
   conditions).
 - **Who may see personal data**: `listCoders` gives ids, kinds,
@@ -222,7 +222,7 @@ the study's kind of coders), decides how a session starts:
 
 | Invitation | Sign-in | The coder (`$session.coder`) |
 | --- | --- | --- |
-| expert coders | required (401 `auth_required`); only the email addresses of expert coders who may start: where coders code their own units those in the coder set, otherwise every expert coder (403 `email_not_allowed`) | the coder with the login's address (`coders.email`) |
+| expert coders | required (401 `auth_required`); only the email addresses of expert coders who may start: where coders code their own units those with a coder set, otherwise every expert coder (403 `email_not_allowed`) | the coder with the login's address (`coders.email`) |
 | one link (crowd) | never: a login in the browser has no effect (§5) | the coder with the participant id of `participantParam` (`?<param>=…`, required unless `optional: true`), else a new coder |
 
 Expert coders have no continue link (403

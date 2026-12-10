@@ -206,11 +206,12 @@ test("on a phone, an expert coder signs in and codes their units", async ({ requ
       { externalId: "b1", data: { text: "Bob's text" } },
     ],
   });
-  const ids = await addCoders(request, study.id, ["anna", "bob"]);
+  // Sets named after the coders: each gets theirs
+  await addCoders(request, study.id, ["anna", "bob"]);
   await api(request, "PUT", `/study/${study.id}/sets/coder_set`, {
     sets: [
-      { name: ids.anna, unitIds: [units[0].id] },
-      { name: ids.bob, unitIds: [units[1].id] },
+      { name: "anna", unitIds: [units[0].id] },
+      { name: "bob", unitIds: [units[1].id] },
     ],
   });
   const design = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {

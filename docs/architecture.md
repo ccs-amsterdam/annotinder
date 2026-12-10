@@ -506,7 +506,7 @@ Sets are stored lists, not recipes, so adding units never changes an
 existing distribution. A role column is a unit field (`units.fields`; type
 `set`, `test_set` type `test_set`), stored as a set group (`unit_sets`,
 `unit_set_members`, draft and `live`). Each unit's cell names its values:
-`anna`, `anna;bob`, `anna#3` (with a position); `test_set` one of
+`set01`, `set01;anna`, `pre#3` (with a position); `test_set` one of
 `overlap`, `practice`, `gold`. Sets aren't unit data: changing them makes no
 new unit version. Only the role columns can be written
 (`PUT /study/:studyId/sets/:group`, `group` one of `coder_set`,
@@ -514,9 +514,10 @@ new unit version. Only the role columns can be written
 data.
 
 The coder set dialog makes `coder_set` (`distributeUnits`, contracts
-`sets.ts`) for the expert coders selected in it: it shuffles the units with
-a seed, keeps the existing test units (or draws a number of each type
-anew), and divides the rest over the coders. The Units page's split tooling makes `condition_set` or `part_set`
+`sets.ts`) for the expert coders selected in it: a set per coder (their
+first set, else a new `setNN`), which it then gives to them. It shuffles
+the units with a seed, keeps the existing test units (or draws a number of
+each type anew), and divides the rest over the sets. The Units page's split tooling makes `condition_set` or `part_set`
 (`splitIntoSets`).
 
 **Deploy checks** (server `shared/deployChecks.ts`, `assignmentChecks`):

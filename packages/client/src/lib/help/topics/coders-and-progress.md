@@ -89,10 +89,9 @@ A **name** is 1 to 64 characters, without `;` or `#`; names that differ
 only in capitals are the same. You can change it any time (the pencil
 icon), also to fix a typo. Each coder gets a **coder id**, 8 random
 characters such as `k7m2q9xt`: what your results call the coder (the
-`coder` column), and what the units' [coder set](sets.md) holds; **it
-never changes**. And a **pseudonym** ("fast blue heron"), which you can
+`coder` column); **it never changes**. And a **pseudonym** ("fast blue heron"), which you can
 change too, or make from the name or address (`k***s@uni.nl`: how many
-first and last characters, whether the domain stays). Every coder in the coder set needs an **email
+first and last characters, whether the domain stays). Every coder with a coder set needs an **email
 address**: they [sign in](links.md#login) with it, and deploying is
 refused while one has none. You can change it any time.
 
@@ -104,7 +103,7 @@ holds a hint of who the coder is.
 > You enter these addresses before your coders ever log in. Tell them, and
 > mention it in your information to coders.
 
-Then **Make coder set** gives them units (see
+Then **Make coder sets** gives them units (see
 [Giving each coder their own units](own-units.md)).
 
 | Column                 | Shows                                                       |
@@ -130,18 +129,41 @@ to read _"The draft assigns different units; deploy to apply."_
 Per coder:
 
 - the pencil: their **name**, **email address** and **pseudonym**;
-- the hand icon: **move the units they haven't coded** to the other
-  coders, those with the fewest left first. Units they coded stay theirs.
-  It changes the draft: deploy the units to apply it;
 - the bin: [delete the coder](#deleting-a-coder).
+
+### Coder sets
+
+Under each expert coder, their **coder sets** as small boxes, in the order
+they code them: the set's name, how many of its units they answered
+(**12 / 40**, with a fill), and a lock once they started it. Below the
+table, the sets **without a coder**.
+
+- **Give a set to a coder**: drag it to their row, or use its menu
+  (**Assign to…**). Drag it to **Sets without a coder** (or choose
+  **Nobody**) to take it back. This works right away: coders don't wait
+  for a deploy.
+- **A started set stays with its coder.** Its menu has **New set from
+  uncoded units**: the units the coder hasn't got yet become a new set
+  without a coder (named like `set01-2`), which you can give to someone
+  else.
+- A set named after a coder (their name or email address) goes to that
+  coder by itself.
+
+The units in each set are part of the draft (**Make coder sets**, or a
+CSV): **12 / 40 (draft: 45)** means the draft has other units for the set;
+deploy to apply it.
+
+The page has two tabs: **Coders** (who codes: live) and **Distribution**
+(which units coders get: a draft, which deploying applies).
 
 ### Units without a coder
 
 A notice says how many units **no coder has** (test units aside): among
 the deployed units, for instance after you deleted a coder, and in the
-draft. Nobody codes those. **Make coder set** → **Assign units without a
-value, keep the rest** gives them to the coders you select; then deploy
-the units. The same notice is on **Units** and **Deploy**.
+draft. Nobody codes those. **Make coder sets** → **Assign units without a
+value, keep the rest** puts them in the sets of the coders you select;
+then deploy the units. A set without a coder counts too: give it to a
+coder. The same notice is on **Units** and **Deploy**.
 
 ### A crowd's coders
 
@@ -218,9 +240,8 @@ The bin icon in a coder's row deletes the **coder**, for good:
 
 - every session of theirs and all their answers, as above;
 - the coder, with their name and email address;
-- **their units**: they leave the coder set, as deployed and in the draft.
-  From that moment those units have no coder: the page says how many.
-  Divide them again (**Make coder set**) and deploy the units.
+- **their coder sets** stay, without a coder: give them to someone else
+  (see [Coder sets](#coder-sets)).
 
 You can add a coder with the same name again afterwards: a new coder (a
 new id), without the earlier one's units or sessions.
