@@ -44,6 +44,7 @@ import { TreePanel } from "./designEditor/TreePanel";
 import { LiveUpdateBanner } from "./designEditor/LiveUpdateBanner";
 import { useStudyPresence } from "../../admin/presence";
 import { downloadFile } from "../../admin/download";
+import { NewLoopDialog } from "./designEditor/NewLoopDialog";
 import { ItemPanel, PreviewPanel } from "./designEditor/ItemPanel";
 import { StudyInviteContext } from "./session/studyInvite";
 import { CoderNamesContext } from "./coders/CoderNamesContext";
@@ -79,6 +80,8 @@ interface DesignEditorProps {
   wideLayout?: boolean;
   /** The item selected at the start, by name (`session`: the Study entry, on who codes). */
   initialSelect?: string;
+  /** To the Units page (a unit loop added without units). */
+  onOpenUnits?: () => void;
 }
 
 /** Wide enough for the tree, the form and the preview side by side. */
@@ -115,6 +118,7 @@ export function DesignEditor({
   onRestored,
   wideLayout = false,
   initialSelect,
+  onOpenUnits,
 }: DesignEditorProps) {
   const readOnly = mode === "history";
   // The deployed design's answer values: label edits don't change them (OptionsEditor)
@@ -339,6 +343,7 @@ export function DesignEditor({
                 {wide && <PreviewPanel client={client} draft={draft} />}
               </div>
             )}
+            {!readOnly && <NewLoopDialog client={client} draft={draft} onOpenUnits={onOpenUnits} />}
           </div>
         </DeployedValuesContext.Provider>
       </CoderNamesContext.Provider>

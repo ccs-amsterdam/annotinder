@@ -180,7 +180,7 @@ function screenoutEnds(items: DesignItem[]): string[] {
 }
 
 /** The selected item's form, with what it needs from the rest of the design. */
-function ItemEditForm({
+export function ItemEditForm({
   client,
   draft,
   item,

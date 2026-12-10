@@ -51,6 +51,7 @@ const PAGES: Record<TabId, (props: StudyPageProps) => ReactNode> = {
       onDirtyChange={design.onDirtyChange}
       registerSave={design.registerSave}
       onOpenDeploy={() => goTo("Deploy")}
+      onOpenUnits={() => goTo("Units")}
     />
   ),
   Deploy: ({ client, goTo }) => <DeployPage client={client} onOpen={goTo} />,

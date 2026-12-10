@@ -10,10 +10,9 @@ links. Upload them as a CSV file on **Units**. Each row is a
 unit; the columns you choose become **fields**, shown in a design as
 `$unit.headline`. Uploaded units are drafts until you deploy.
 
-A new study starts with its units: **Design** and **Coders** open once
-you upload them. A study without units (a survey) doesn't wait: click
-**This study has no units** on **Units**. **It has units after all**
-undoes it.
+A study without units (a survey) needs none: its design has no unit
+loop. Adding a unit loop to a study without units asks you to upload
+them first.
 
 ## Preparing the file
 
@@ -56,8 +55,10 @@ a002,Minister resigns,Morning Post,"The minister of finance stepped down after w
 
 1. **Upload CSV** → **Choose a CSV file** (or drop it).
 2. Check the id column: its **Type** is **unit id** (AnnoTinder picks
-   `id`, `externalid`, `external_id` or the first column). Shown as
-   `$unit.id`.
+   a column named `id`, `externalid` or `external_id`). Shown as
+   `$unit.id`. No id column? Click **Create ids for me**: AnnoTinder
+   adds an `id` column of random ids. We recommend your own ids: they
+   link the coded units to your own data.
 3. Under **Columns to upload**, give each column you want a name under
    **Upload as field**, or click **Use column names** (`Publication date`
    becomes `publication_date`).

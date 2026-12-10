@@ -5,6 +5,7 @@ import {
   UPLOAD_BATCH,
   csvUpload,
   detectColumns,
+  randomUnitIds,
   unitsLosingRole,
   unknownCodersText,
   unknownFileCoders,
@@ -174,7 +175,7 @@ describe("what a CSV makes", () => {
 
   it("finds the id column and the role columns by their names", () => {
     expect(detectColumns(csv.headers)).toEqual({ idColumn: 1, roles: { 2: "coder_set", 3: "test_set" } });
-    expect(detectColumns(["text", "source"])).toEqual({ idColumn: 0, roles: {} });
+    expect(detectColumns(["text", "source"])).toEqual({ idColumn: -1, roles: {} });
   });
 
   it("the units, and the role columns' cells by unit id", () => {
@@ -251,5 +252,13 @@ describe("a file's coder_set column", () => {
     expect(unknownCodersText(["bob@uni.nl", "dora@uni.nl"])).toContain(
       "email addresses without a coder in this study: bob@uni.nl, dora@uni.nl. Add these coders first",
     );
+  });
+});
+
+describe("randomUnitIds", () => {
+  it("makes unique ids of 12 letters and digits, none of them taken", () => {
+    const ids = randomUnitIds(500, new Set(["taken"]));
+    expect(new Set(ids).size).toBe(500);
+    expect(ids.every((id) => /^[a-z0-9]{12}$/.test(id))).toBe(true);
   });
 });

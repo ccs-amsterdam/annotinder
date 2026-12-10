@@ -5,6 +5,7 @@ import {
   type Invite,
   type DesignIssue,
   type DesignItem,
+  type InLoopItem,
   type StudyEnd,
   type DesignVersion,
   type DesignVersionMeta,
@@ -50,7 +51,7 @@ import {
 import { defaultItemForType } from "../../../design/newItem";
 import { deletedLoopWarning, newLoopId, rememberLoopIds } from "../../../design/loops";
 import { withOptional } from "../../../design/itemSettings";
-import type { ItemType } from "../designTree/utils";
+import { getItemKey, type ItemType } from "../designTree/utils";
 import { useConfirm } from "../../../hooks/useConfirm";
 
 /** Unsaved edits are copied to the browser's storage this long after the last change. */
@@ -199,10 +200,16 @@ export function useDesignDraft({
     return { ...defaultItemForType(type, name, loopId), _key: generateKey() };
   }
 
+  // A loop just added: its layout item, which the editor asks to set up first (NewLoopDialog)
+  const [newLoopLayout, setNewLoopLayout] = useState<string | null>(null);
+
   function insertAt(position: TreePosition, type: ItemType) {
-    const item = createItem(type);
+    const item = ensureKeys([createItem(type)] as InLoopItem[])[0] as DesignItem;
     setItems(ensureKeys(insertAtPosition(items, position, item)));
-    setSelected(item._key);
+    const layout = item.type === "unit_loop" ? item.children?.find((c) => c.type === "layout") : undefined;
+    const layoutKey = layout ? getItemKey(layout) : null;
+    setSelected(layoutKey ?? getItemKey(item));
+    setNewLoopLayout(layoutKey);
   }
 
   /** A branch's else items begin: its else part (codebook/tree.ts `ELSE`) with a first item of `type`, selected. */
@@ -319,6 +326,8 @@ export function useDesignDraft({
     saveError: conflict ? null : (createDesignVersion.error ?? updateDesignVersion.error),
     select: setSelected,
     insertAt,
+    newLoopLayout,
+    closeNewLoop: () => setNewLoopLayout(null),
     addElse,
     remove,
     move,

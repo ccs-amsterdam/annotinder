@@ -459,8 +459,7 @@ gets in.) The `name` is stored without spaces around it (`StudyNameSchema`:
 `createStudyFromExample` and a recipe), since deleting a study is
 confirmed by typing its name. The response's `coderKind` is who codes:
 `expert` (the researchers' expert coders), `crowd`, or `null` (not chosen
-yet, as in a new study). `crowd` holds a crowd's settings, and `noUnits`
-says whether the researcher said the study has no units. Who codes is the
+yet, as in a new study). `crowd` holds a crowd's settings. Who codes is the
 study's, set with [updateStudy](#updatestudy) (`docs/architecture.md`
 §6.1).
 
@@ -537,9 +536,8 @@ a crowd's settings: the participant id from a URL parameter of the link,
 and the most coders the link takes (`docs/architecture.md` §6.1). Both need
 `studies:deploy` for an API key. The kind can be changed until the study's
 first deploy; after it, another kind is refused (409 `coder_kind_fixed`).
-A crowd's settings apply at once, without a deploy. `noUnits` (boolean)
-says the study has no units (a survey): the web client then opens the
-Design and Coders pages without an upload. Left out, each field is kept.
+A crowd's settings apply at once, without a deploy. Left out, each field
+is kept.
 
 ### deleteStudy
 

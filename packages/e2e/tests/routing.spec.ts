@@ -27,8 +27,6 @@ test("a study that doesn't exist: an error page with the way back, no study page
 
 test("a study's pages are URLs: a reload stays; leaving unsaved edits asks first", async ({ page, request }) => {
   const study = await api<StudyResponse>(request, "POST", "/study", { name: "Routed study" });
-  // A survey: Design doesn't wait for units
-  await api(request, "PUT", `/study/${study.id}`, { name: "Routed study", noUnits: true });
   await page.goto("/research");
   await page.getByText("Routed study").click();
   await expect(page).toHaveURL(new RegExp(`/research/studies/${study.id}/overview$`));

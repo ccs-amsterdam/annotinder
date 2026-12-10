@@ -50,8 +50,6 @@ export const StudyWriteSchema = z.object({
   coderKind: CoderKindSchema.optional(),
   /** A crowd's settings: the participant id from the link, at most N coders (live). Left out: unchanged. */
   crowd: CrowdSettingsSchema.optional(),
-  /** The study has no units (a survey): its pages don't wait for an upload. Left out: unchanged. */
-  noUnits: z.boolean().optional(),
 });
 export type StudyWrite = z.infer<typeof StudyWriteSchema>;
 
@@ -72,7 +70,6 @@ export const StudyResponseSchema = StudyWriteSchema.extend({
   /** Who codes (`StudyWriteSchema`); null: not chosen yet. */
   coderKind: CoderKindSchema.nullable(),
   crowd: CrowdSettingsSchema,
-  noUnits: z.boolean(),
   id: IdSchema,
   publicId: PublicStudyIdSchema,
   created: z.coerce.date(),

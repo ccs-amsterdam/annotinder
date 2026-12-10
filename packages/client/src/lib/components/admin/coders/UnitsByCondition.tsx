@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 /**
- * "Coders see units based on experimental condition": ticked when an
+ * "Coders see units based on their assigned condition": ticked when an
  * experiment in the design selects units. Clicking it never ticks it: it
  * says where the condition is set, or how to make one, with a helper that
  * makes it right away.
@@ -34,7 +34,7 @@ export function UnitsByCondition({ client, latest }: { client: ResearcherApi; la
             setOpen(true);
           }}
         />
-        Coders see units based on experimental condition
+        Coders see units based on their assigned condition
       </label>
       {open && (
         <Dialog open onOpenChange={(o) => !o && setOpen(false)}>

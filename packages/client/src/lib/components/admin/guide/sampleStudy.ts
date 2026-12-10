@@ -158,7 +158,6 @@ const sampleStudy: StudyResponse = {
   archived: false,
   coderKind: "expert",
   crowd: {},
-  noUnits: false,
   created: now,
   reopenMinutes: 1440,
   redirectUrls: {},

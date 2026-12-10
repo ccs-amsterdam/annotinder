@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { RoleColumn, UnitField } from "@annotinder/contracts";
 import { assignAllColumns, initialMapping, mappingProblems, parseCsv, type ColumnMapping } from "../../../../admin/csv";
-import { csvUpload, detectColumns, type CsvFile, type CsvUpload } from "../../../../admin/uploadUnits";
+import { csvUpload, detectColumns, withRandomIds, type CsvFile, type CsvUpload } from "../../../../admin/uploadUnits";
 
 /** How the chosen file's columns are uploaded, and what that makes. */
 export interface CsvMapping {
@@ -29,6 +29,8 @@ export interface CsvMapping {
   setRole: (column: number, role: RoleColumn | null) => void;
   /** The column is (or is no longer) the units' ids. */
   setId: (column: number, isId: boolean) => void;
+  /** Adds an `id` column of random ids to the file, as the units' ids. */
+  createIds: () => void;
 }
 
 /**
@@ -99,6 +101,13 @@ export function useCsvMapping(studyFields: UnitField[]): CsvMapping {
       setIdColumn(column);
       setColumn(column, { field: "" });
       setRoles(withoutRole(column));
+    },
+    createIds: () => {
+      if (!csv) return;
+      setCsv(withRandomIds(csv));
+      setIdColumn(0);
+      setMapping([{ column: 0, field: "", type: "text" }, ...mapping.map((m) => ({ ...m, column: m.column + 1 }))]);
+      setRoles(Object.fromEntries(Object.entries(roles).map(([column, role]) => [Number(column) + 1, role])));
     },
   };
 }

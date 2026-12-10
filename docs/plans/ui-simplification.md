@@ -51,7 +51,7 @@ The model below is simpler: **one set per coder**.
   queue: each unit to 2–6 coders") and a **Change** button that opens a
   dialog with the modes and their settings.
 - **Units by condition**: the dialog has a checkbox **Coders see units
-  based on experimental condition**, ticked when an experiment selects
+  based on their assigned condition**, ticked when an experiment selects
   units (a condition set). Clicking it doesn't tick it: it opens a dialog
   explaining how to make the conditions, with a small helper that makes
   them right away (once made, the box is ticked). Ticked, clicking it says
@@ -91,9 +91,15 @@ Saving writes the draft; deploying applies it.
 
 ### 6.1 Tab order
 
-**Units → Design → Coders**. Design and Coders are disabled until the
-study has units, or the researcher chooses **This study has no units**
-(a survey).
+**Units → Design → Coders**. No page is disabled, and there is no "this
+study has no units" choice: a study without units simply has no unit loop.
+
+- **Adding a unit loop without units** opens a dialog: "This loop needs
+  units", with **Open Units** (and **Later**).
+- **Adding a unit loop with units** opens a dialog for its layout: "How
+  coders see a unit". It explains that this decides which fields coders
+  see and where, that it can be changed later, and that other layouts can
+  be added for different questions.
 
 ### 6.2 Coders page
 
@@ -103,6 +109,8 @@ study has units, or the researcher chooses **This study has no units**
     **Allow coders to register themselves** (expert coders).
   - **A set per coder**: the form of §4.1 (without units: disabled, with
     a link to the Units page).
+- Units by condition: "Coders see units based on their assigned
+  condition" (not "experimental condition").
 - **Coders per unit** is a number only ("Everyone codes everything" goes).
 - **The coders table**: one **Units** column, "done / assigned"; a
   **Units (draft)** column only while the draft differs.
@@ -134,6 +142,13 @@ study has units, or the researcher chooses **This study has no units**
 
 - API keys and MCP keys get their own tab.
 
+### 6.5 Units page: ids
+
+A CSV without an id column: no column is picked as the ids. The upload
+asks for one, or offers **Create ids for me**: an `id` column of random
+ids (12 letters and digits) is added. The text recommends uploading your
+own ids, which link the coded units to your own data.
+
 ## 7. Admin: making a researcher
 
 An admin can make a user and give them the researcher role right away,
@@ -148,4 +163,46 @@ before they first sign in.
 3. The new Coders page (§4, §6.2).
 4. The Deploy and Settings pages (§6.3, §6.4).
 5. The periodic check (§5), the conditions help page.
-6. Then coders-and-distribution.md §4.1–4.4, §4.9–4.12.
+6. The guide as tutorials (§9), once its open questions are answered.
+7. Then coders-and-distribution.md §4.1–4.4, §4.9–4.12.
+
+## 9. The guide as tutorials
+
+Instead of explaining each page, the guide is a set of short tutorials
+that build a study step by step.
+
+### 9.1 Introduction: a simple coding study
+
+1. Upload units (a headline and a body).
+2. Design: add a coder question (age).
+3. The question form and the preview.
+4. Add a unit loop.
+5. The unit layout (the dialog of §6.1).
+6. A unit question (topic).
+7. Coders page: expert or crowd coders; choose expert.
+8. The distribution options; choose **A set per coder**.
+9. Sets for 3 coders, with overlap units.
+10. Deploy.
+11. The Links page.
+12. What coding looks like for a coder.
+13. The results, after some (random) coding.
+14. The download, and what each file holds.
+
+### 9.2 Useful features
+
+- In the same study: a branch after the age question; too young ends the
+  session.
+- More to follow.
+
+### 9.3 Later sections
+
+- Crowd coding (with experiments, where they make most sense).
+- All question types.
+- Advanced layouts.
+
+### 9.4 Open questions
+
+- Does the tutorial run in a separate "Tutorial study" the guide creates,
+  with simulated coding for steps 12–13?
+- Does the researcher click each step with the guide pointing at it, or
+  do "Do it for me" buttons perform the steps?

@@ -36,6 +36,8 @@ interface DesignManagerProps {
   onVersionChange?: (version: number | undefined) => void;
   /** To the Deploy page (deploying happens there). */
   onOpenDeploy?: () => void;
+  /** To the Units page. */
+  onOpenUnits?: () => void;
 }
 
 /**
@@ -72,6 +74,7 @@ export function DesignManager({
   initialVersion,
   onVersionChange,
   onOpenDeploy,
+  onOpenUnits,
 }: DesignManagerProps) {
   const studyId = client.studyId ?? 0;
   const designVersionsQuery = useDesignVersionsQuery(client);
@@ -273,6 +276,7 @@ export function DesignManager({
           restore={pendingRestore}
           onRestored={() => setPendingRestore(null)}
           newerDraft={draftMadeMeanwhile(open, designVersions, versions)}
+          onOpenUnits={onOpenUnits}
           onReload={async () => {
             await openQuery.refetch();
             clearBackup(studyId);

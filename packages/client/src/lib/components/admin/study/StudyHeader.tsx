@@ -8,7 +8,6 @@ import { openHelp } from "../../../help/helpStore";
 import { GuideButton } from "../guide/GuideButton";
 import { PresenceIndicator } from "./PresenceIndicator";
 import { STUDY_PAGES } from "./studyPages";
-import { UNITS_FIRST } from "./pageLocks";
 
 /** The help topic the Help button opens on each page. */
 const TAB_HELP: Record<TabId, string> = {
@@ -32,7 +31,6 @@ export function StudyHeader({
   study,
   studies,
   tab,
-  locked,
   undeployed,
   present,
   onTabChange,
@@ -43,8 +41,6 @@ export function StudyHeader({
   /** The researcher's studies, to switch to. */
   studies: StudyResponse[];
   tab: TabId;
-  /** Pages that wait for the units (`useLockedPages`). */
-  locked: ReadonlySet<TabId>;
   /** Drafts that aren't deployed yet: a marker on the Deploy button. */
   undeployed: boolean;
   /** Who else is at work in the study (presence). */
@@ -84,7 +80,6 @@ export function StudyHeader({
                 key={page.id}
                 page={page}
                 active={page.id === tab}
-                locked={locked.has(page.id)}
                 marked={page.id === "Deploy" && undeployed}
                 onClick={() => onTabChange(page.id)}
               />
@@ -115,13 +110,11 @@ export function StudyHeader({
 function PageButton({
   page,
   active,
-  locked,
   marked,
   onClick,
 }: {
   page: (typeof STUDY_PAGES)[number];
   active: boolean;
-  locked: boolean;
   /** A dot: something waits here (undeployed drafts). */
   marked: boolean;
   onClick: () => void;
@@ -132,13 +125,11 @@ function PageButton({
       type="button"
       data-guide={`tab-${page.id}`}
       aria-current={active ? "page" : undefined}
-      disabled={locked}
-      title={locked ? UNITS_FIRST : undefined}
       onClick={onClick}
       className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
         active
           ? "bg-wood/15 text-foreground ring-1 ring-wood/30 ring-inset"
-          : "text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+          : "text-muted-foreground hover:bg-muted hover:text-foreground"
       }`}
     >
       <Icon className="h-3.5 w-3.5" />

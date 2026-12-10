@@ -11,11 +11,11 @@ import type { LeaveGuard } from "../AdminApp";
 import { GuideDialog } from "../guide/GuideDialog";
 import { GuidePrompt } from "../guide/GuidePrompt";
 import { ShowMe } from "../guide/ShowMe";
-import { PendingDeployBar, usePendingParts } from "../PendingDeployBar";
+import { PendingDeployBar } from "../PendingDeployBar";
+import { usePendingParts } from "../../../admin/pendingParts";
 import { UnsavedChangesDialog } from "../UnsavedChangesDialog";
 import { StudyHeader } from "./StudyHeader";
 import { StudyPage } from "./StudyPage";
-import { useLockedPages } from "./pageLocks";
 import { useSaveBeforeLeaving, type AskFirst } from "./useSaveBeforeLeaving";
 
 /** A study's pages: the header with its sections, and the current page. Navigation goes through the URL. */
@@ -55,7 +55,6 @@ export function StudyAdminView({
   usePresenceHeartbeat(client, tab);
   const present = useStudyPresence(client.studyId);
   const allStudiesQuery = useStudiesQuery(rootClient);
-  const locked = useLockedPages(client);
   const undeployed = usePendingParts(client).length > 0;
   const study = studyQuery.data;
   const unsaved = useSaveBeforeLeaving(useLeaveGuard, client.studyId!, tab === "Design");
@@ -77,7 +76,6 @@ export function StudyAdminView({
         study={study}
         studies={allStudiesQuery.data ?? []}
         tab={tab}
-        locked={locked}
         undeployed={undeployed}
         present={present}
         onTabChange={onTabChange}

@@ -49,7 +49,7 @@ describe("the unit distribution on the Coders page", () => {
   it("units by condition: clicking the box explains, and doesn't tick it", () => {
     section({ mode: "all" });
     fireEvent.click(screen.getByRole("button", { name: "Change" }));
-    const box = screen.getByLabelText<HTMLInputElement>(/Coders see units based on experimental condition/);
+    const box = screen.getByLabelText<HTMLInputElement>(/Coders see units based on their assigned condition/);
     expect(box.checked).toBe(false);
     fireEvent.click(box);
     expect(box.checked).toBe(false);

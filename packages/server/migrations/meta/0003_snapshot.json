@@ -1777,13 +1777,6 @@
           "notNull": true,
           "default": "'{}'::jsonb"
         },
-        "no_units": {
-          "name": "no_units",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "archived": {
           "name": "archived",
           "type": "boolean",

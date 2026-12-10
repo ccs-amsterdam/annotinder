@@ -28,9 +28,8 @@ On the **Studies** page, click **Create new study** and choose:
 
 The study opens on **Overview**. The other pages: **Units**, **Design**,
 **Coders**, **Deploy**, **Links**, **Results** and **Settings**;
-**Preview** is at the top right. A new study starts with its units:
-**Design** and **Coders** open once you upload units, or once you click
-**This study has no units** on **Units** (for a survey).
+**Preview** is at the top right. Start with the units: a unit loop in
+the design needs them.
 
 ## 2. Upload the units
 

@@ -27,7 +27,7 @@ export function study(server: Server): Hono<Env> {
   app.put("/study/:studyId", requireStudyUser(server, "ADMIN"), async (c) => {
     const body = await parseJson(c, StudyWriteSchema);
 
-    const { name, archived, reopenMinutes, redirectUrls, coderSignup, coderKind, crowd, noUnits } = body;
+    const { name, archived, reopenMinutes, redirectUrls, coderSignup, coderKind, crowd } = body;
     // Where coders go at the end, with their $session values (who they are), and who may code: as deploying, for an API key
     if (redirectUrls || coderSignup || coderKind || crowd) checkScope(c.get("researcher"), "studies:deploy");
     const studyId = c.get("studyId");
@@ -43,7 +43,6 @@ export function study(server: Server): Hono<Env> {
         ...(coderSignup ? { coderSignup } : {}),
         ...(coderKind ? { coderKind } : {}),
         ...(crowd ? { crowd } : {}),
-        ...(noUnits !== undefined ? { noUnits } : {}),
       })
       .where(eq(studies.id, studyId))
       .returning();
@@ -55,7 +54,6 @@ export function study(server: Server): Hono<Env> {
       coderSignup,
       coderKind,
       crowd,
-      noUnits,
     }).filter(([, v]) => v !== undefined);
     noteChange(c, "settings_changed", { fields: fields.map(([field]) => field) });
     // The runtime reads whether sessions stay open, the redirect URLs, who codes and sign-up with the deployment.

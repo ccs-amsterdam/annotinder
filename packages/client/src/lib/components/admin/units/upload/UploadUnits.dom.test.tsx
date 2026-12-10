@@ -68,11 +68,19 @@ describe("uploading units from a CSV", () => {
     ]);
   });
 
-  it("without a column named as an id, the first column is the units' ids", async () => {
-    const { open, uploaded } = uploadForm();
-    await open("code,headline\nA1,First");
-    const created = await uploaded();
-    expect(created[0].units).toEqual([expect.objectContaining({ externalId: "A1", data: { headline: "First" } })]);
+  it("without a column named as an id, asks for one, or creates random ids", async () => {
+    const { open, upload, uploaded } = uploadForm();
+    await open("code,headline\nA1,First\nA2,Second");
+    expect(screen.getByText(/Choose the column with each unit's id/)).toBeTruthy();
+    expect(upload().disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Create ids for me" }));
+    const units = (await uploaded())[0].units;
+    expect(units.map((u) => u.data)).toEqual([
+      { code: "A1", headline: "First" },
+      { code: "A2", headline: "Second" },
+    ]);
+    expect(units.map((u) => u.externalId)).toEqual([expect.stringMatching(/^[a-z0-9]{12}$/), expect.any(String)]);
+    expect(units[0].externalId).not.toBe(units[1].externalId);
   });
 
   it("a file without rows is not read as units, and says so", async () => {

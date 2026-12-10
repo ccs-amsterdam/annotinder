@@ -13,7 +13,6 @@ export function toStudyResponse(row: StudyRow): StudyResponse {
     archived: row.archived,
     coderKind: row.coderKind,
     crowd: row.crowd,
-    noUnits: row.noUnits,
     created: row.created,
     reopenMinutes: row.reopenMinutes,
     redirectUrls: row.redirectUrls ?? {},

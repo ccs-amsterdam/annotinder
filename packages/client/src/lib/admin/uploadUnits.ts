@@ -26,18 +26,46 @@ export interface CsvFile {
 
 /**
  * What the headers say: the column with the units' ids (named id,
- * externalid or external_id; else the first), and the columns named like a
+ * externalid or external_id; else none, -1), and the columns named like a
  * role column, which are that column.
  */
 export function detectColumns(headers: string[]): { idColumn: number; roles: Record<number, RoleColumn> } {
-  const named = headers.findIndex((h) => /^(id|externalid|external_id)$/i.test(h.trim()));
-  const idColumn = Math.max(0, named);
+  const idColumn = headers.findIndex((h) => /^(id|externalid|external_id)$/i.test(h.trim()));
   const roles: Record<number, RoleColumn> = {};
   headers.forEach((header, column) => {
     const name = header.trim();
     if (column !== idColumn && isRoleColumn(name)) roles[column] = name;
   });
   return { idColumn, roles };
+}
+
+/** The upload's error while no column is the units' ids. */
+export const NO_ID_COLUMN = "Choose the column with each unit's id: set its type to Unit id";
+
+/**
+ * Random unit ids, unique among themselves and not in `taken`: 12 letters
+ * and digits, for a CSV without ids.
+ */
+export function randomUnitIds(count: number, taken: Set<string> = new Set()): string[] {
+  const ids = new Set<string>();
+  while (ids.size < count) {
+    const bytes = crypto.getRandomValues(new Uint8Array(12));
+    const id = Array.from(bytes, (b) => ID_CHARS[b % ID_CHARS.length]).join("");
+    if (!taken.has(id)) ids.add(id);
+  }
+  return [...ids];
+}
+const ID_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789";
+
+/**
+ * The file with a column of random ids (`randomUnitIds`) before its other
+ * columns, named `id` (`random_id` if the file has an `id`): column n
+ * becomes n + 1.
+ */
+export function withRandomIds(csv: CsvFile): CsvFile {
+  const ids = randomUnitIds(csv.rows.length);
+  const header = csv.headers.includes("id") ? "random_id" : "id";
+  return { ...csv, headers: [header, ...csv.headers], rows: csv.rows.map((row, i) => [ids[i], ...row]) };
 }
 
 /**
@@ -55,7 +83,7 @@ export function csvUpload(
     return {
       fields: [],
       units: [],
-      errors: ["Choose the column with each unit's id: set its type to Unit id"],
+      errors: [NO_ID_COLUMN],
       setGroups: [],
     };
   const units = csvToUnits(csv.headers, csv.rows, idColumn, mapping, studyFields);

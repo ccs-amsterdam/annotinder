@@ -17,6 +17,14 @@ test("writing a design in the editor, as the help describes it, and saving it", 
   // (Form labels aren't tied to their fields yet: placeholders find them.)
   await page.getByRole("button", { name: /add item/i }).click();
   await page.getByRole("button", { name: /^Unit loop/ }).click();
+  // A new loop asks first how a unit is shown: its layout form, in a dialog
+  const layoutDialog = page.getByRole("dialog", { name: "How coders see a unit" });
+  await expect(layoutDialog).toBeVisible();
+  await layoutDialog.getByRole("button", { name: "Done" }).click();
+  await page
+    .getByRole("button", { name: /^Unit loop/ })
+    .first()
+    .click();
   await page.getByPlaceholder("e.g. News items").fill("News articles");
   // A new loop hands out all the session's units, once: nothing to specify
   await expect(page.getByText("to specify")).toHaveCount(0);
@@ -119,6 +127,10 @@ test("branches: a label and a condition, else items; questions and loops at the 
   await age.hover();
   await age.getByRole("button", { name: "Add an item below" }).click();
   await page.getByRole("button", { name: /^Unit loop/ }).click();
+  // No units yet: the loop needs them
+  const needs = page.getByRole("dialog", { name: "This loop needs units" });
+  await expect(needs.getByRole("button", { name: "Open Units" })).toBeVisible();
+  await needs.getByRole("button", { name: "Later" }).click();
 
   // A branch after the loop, with a label and a condition (a new branch's is empty until set): the +
   // of the loop's last item asks where, in the loop or after it

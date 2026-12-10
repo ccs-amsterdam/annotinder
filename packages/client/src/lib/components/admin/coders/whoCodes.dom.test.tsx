@@ -147,7 +147,6 @@ const study = (extra: Partial<StudyResponse> = {}): StudyResponse => ({
   archived: false,
   coderKind: null,
   crowd: {},
-  noUnits: false,
   created: new Date(0),
   reopenMinutes: 1440,
   redirectUrls: {},

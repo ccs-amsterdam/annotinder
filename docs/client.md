@@ -743,13 +743,6 @@ scope)` re-runs QuickJS only when the script or one of those values
 Coders, Deploy (with the deploy history), Links, Results, Settings. It uses a `ResearcherApi`
 (`api/httpResearcherApi.ts`).
 
-A new study starts with its units. While it has no units and no design
-version, Design and Coders are disabled (`study/pageLocks.ts`:
-"Upload units first, or say on the Units page that this study has no
-units"). They open once units are uploaded, or once the researcher clicks
-**This study has no units** on the Units page (`units/NoUnitsChoice.tsx`,
-the study's `noUnits`); **It has units after all** undoes that.
-
 **Where things are.** A component per file; a page's parts are in a folder
 named after it, next to the page's own file. Logic without React is in
 `lib/admin/` (downloads, uploads, queries) and `lib/design/` (the draft,
@@ -761,7 +754,7 @@ versions, the backup), each with its tests.
 | `studyList/` | The studies list's cards, the create menu and dialog, `DeleteStudyDialog.tsx` |
 | `account/` | `ResearcherGate.tsx`, `AccountMenu.tsx`, `ResearcherAccess.tsx`, `DeleteAccountDialog.tsx` |
 | `server/` | The server admin page, a tab per file (`UsersTab.tsx`, `PlansTab.tsx`, `RequestsTab.tsx`, `StudiesTab.tsx`) |
-| `designEditor/` | The editor's parts: `useDesignDraft.ts` (the draft, saving, the backup), `EditorToolbar.tsx`, `LiveUpdateBanner.tsx`, `TreePanel.tsx`, `ItemPanel.tsx`, `ItemPreview.tsx`, `ItemJsonEditor.tsx`, `SessionHeader.tsx` |
+| `designEditor/` | The editor's parts: `useDesignDraft.ts` (the draft, saving, the backup), `EditorToolbar.tsx`, `LiveUpdateBanner.tsx`, `TreePanel.tsx`, `ItemPanel.tsx`, `ItemPreview.tsx`, `ItemJsonEditor.tsx`, `SessionHeader.tsx`, `NewLoopDialog.tsx` (after adding a unit loop: its layout, or a link to Units when the study has none) |
 | `designTree/`, `itemForm/`, `variableType/`, `unitLoop/`, `session/` | The tree's rows, and the forms of an item, a question type, a unit loop and the Study entry |
 | `jsonEditor/` | Monaco: the JSON and template editors and their setup |
 | `units/`, `units/upload/` | The Units page; the CSV upload (`UploadUnits.tsx`, `CsvUnitsForm.tsx`, `ColumnsTable.tsx`, `UploadChoices.tsx`, `useCsvMapping.ts`) |
@@ -1134,7 +1127,9 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   fits its question stays and says why. Other scripts open in script mode with
   a cheat sheet and a syntax check.
 - **Units** (`units/`): CSV upload (`units/upload/UploadUnits.tsx`, own parser
-  `admin/csv.ts`, the mapping in `admin/uploadUnits.ts`): pick the id column, which columns to upload as which field,
+  `admin/csv.ts`, the mapping in `admin/uploadUnits.ts`): pick the id column (a column named
+  `id`, `externalid` or `external_id`; without one, **Create ids for me** adds an
+  `id` column of random ids), which columns to upload as which field,
   and their types (inferred and checked); columns named like a role column
   (`coder_set`, `condition_set`, `part_set`, `test_set`) are that column.
   The parser reads commas, or semicolons when the first line has semicolons

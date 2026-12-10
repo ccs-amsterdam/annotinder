@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import type { UnitField } from "@annotinder/contracts";
-import { AlertCircle, FileUp, Wand2 } from "lucide-react";
-import type { CsvFile, CsvUpload } from "../../../../admin/uploadUnits";
+import { AlertCircle, FileUp, KeyRound, Wand2 } from "lucide-react";
+import { NO_ID_COLUMN, type CsvFile, type CsvUpload } from "../../../../admin/uploadUnits";
 import { Button } from "@/components/ui/button";
 import { FieldBadge } from "../FieldBadge";
 import { FilePicker } from "./FilePicker";
@@ -33,8 +33,8 @@ export function CsvUnitsForm({
         <FilePicker onFile={(f) => void csv.openFile(f)} />
         {csv.fileError && <p className="text-sm text-destructive">{csv.fileError}</p>}
         <p className="text-xs text-muted-foreground">
-          A CSV file with a header row: one column with a unique id per unit, and the columns to code (e.g. a headline
-          and a text).
+          A CSV file with a header row: one column with a unique id per unit (or AnnoTinder makes them), and the columns
+          to code (e.g. a headline and a text).
         </p>
       </>
     );
@@ -44,7 +44,13 @@ export function CsvUnitsForm({
     <>
       <ChosenFile file={csv.csv} onClose={csv.closeFile} />
       <ColumnsToUpload csv={csv} studyFields={studyFields} />
-      {result.errors.length > 0 ? <UploadErrors errors={result.errors} /> : <UploadPreview result={result} />}
+      {csv.idColumn < 0 ? (
+        <NoIdColumn onCreate={csv.createIds} />
+      ) : result.errors.length > 0 ? (
+        <UploadErrors errors={result.errors} />
+      ) : (
+        <UploadPreview result={result} />
+      )}
     </>
   );
 }
@@ -110,6 +116,22 @@ function ColumnsToUpload({ csv, studyFields }: { csv: CsvMapping; studyFields: U
         <code>anna#3</code>); and <code>test_set</code> (<code>overlap</code>, <code>practice</code> or{" "}
         <code>gold</code>). A column with such a name is one; uploading it replaces what it had.
       </p>
+    </div>
+  );
+}
+
+/** No column is the units' ids: choose one, or let AnnoTinder make random ids. */
+function NoIdColumn({ onCreate }: { onCreate: () => void }) {
+  return (
+    <div className="flex flex-col items-start gap-2 rounded-md border p-3 text-sm">
+      <p>{NO_ID_COLUMN}.</p>
+      <p className="text-muted-foreground">
+        No id column? AnnoTinder can create random ids. We recommend uploading your own ids: they link the coded units
+        to your own data. Random ids are in the results download too.
+      </p>
+      <Button size="sm" variant="outline" onClick={onCreate}>
+        <KeyRound className="mr-1 h-3.5 w-3.5" /> Create ids for me
+      </Button>
     </div>
   );
 }
