@@ -31,6 +31,7 @@ function studyAnswers(state: SampleState): Answers {
   return {
     getStudy: () => state.study,
     listStudies: () => [state.study],
+    getStudyHistory: () => ({ changes: [] }),
     getDesignVersion: () => design,
     listDesignVersions: () => (design ? [design] : []),
     getUnitFields: () => state.fields,
@@ -115,8 +116,8 @@ function overview(state: SampleState): StudyOverview {
     answers: codings,
     codings,
     loops: [],
-    lastActivity: null,
-    activity: [],
+    lastActivity: state.activity.length ? new Date(`${state.activity.at(-1)!.day}T16:00:00Z`) : null,
+    activity: state.activity,
   };
 }
 

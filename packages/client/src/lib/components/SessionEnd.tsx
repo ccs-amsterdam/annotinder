@@ -67,17 +67,7 @@ export function SessionEnd({
             <a href={redirect}>{preview ? "Redirect (not followed in a preview)" : "Continue"}</a>
           </Button>
         )}
-        {reopen && onReopen && (
-          <button
-            type="button"
-            onClick={() => void onReopen()}
-            className="mt-4 cursor-pointer text-sm text-primary underline underline-offset-2 hover:text-primary/80"
-          >
-            Go back to my answers
-            {reopen.until &&
-              ` (until ${new Date(reopen.until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})`}
-          </button>
-        )}
+        {reopen && onReopen && <ReopenLine until={reopen.until} onReopen={onReopen} />}
         {deletionRequested && (
           <p className="mt-6 text-xs text-muted-foreground">
             Your request to delete your answers was sent to the researchers.
@@ -137,4 +127,31 @@ function endingText(ending: SessionEnding | null, quit: boolean): string {
   if (quit) return "Thank you for your time.";
   if (ending?.item.outcome === "screenout") return "This is the end of the study for you.";
   return "You've completed all available units. Thank you for your contributions!";
+}
+
+/** A time, with its date when it isn't today. */
+function whenText(at: Date): string {
+  const time = at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  if (at.toDateString() === new Date().toDateString()) return time;
+  return `${at.toLocaleDateString([], { day: "numeric", month: "long" })}, ${time}`;
+}
+
+/** Going back to the answers, and until when that is possible (after that the answers are locked). */
+function ReopenLine({ until, onReopen }: { until: Date | null; onReopen: () => Promise<void> }) {
+  return (
+    <div className="mt-4 flex flex-col items-center gap-1 text-sm">
+      {until && (
+        <p className="text-muted-foreground">
+          You can change your answers until {whenText(until)}. After that they are locked.
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={() => void onReopen()}
+        className="cursor-pointer text-primary underline underline-offset-2 hover:text-primary/80"
+      >
+        Go back to my answers
+      </button>
+    </div>
+  );
 }

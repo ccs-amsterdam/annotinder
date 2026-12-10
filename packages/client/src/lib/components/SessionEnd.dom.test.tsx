@@ -79,6 +79,13 @@ describe("what the end screen says and offers", () => {
     expect(screen.queryByText(/Go back to my answers/)).toBeNull();
   });
 
+  it("says until when answers can be changed, then locked", () => {
+    const until = new Date();
+    until.setHours(23, 59, 0, 0);
+    render(<SessionEnd ending={null} reopen={{ until }} onReopen={async () => {}} />);
+    expect(screen.getByText(/You can change your answers until .*\. After that they are locked\./)).toBeTruthy();
+  });
+
   it("asking to delete the answers: offered until asked, and not in a preview", () => {
     const onRequestDeletion = vi.fn(async () => {});
     render(<SessionEnd ending={null} onRequestDeletion={onRequestDeletion} />);

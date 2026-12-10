@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { deployErrors, studyInvite } from "@annotinder/contracts";
+import { deployErrors, designItems, studyInvite, validateDesignItems } from "@annotinder/contracts";
 import { findItem } from "../../../codebook/tree";
-import { stripKeys } from "../../../design/itemEdit";
+import { ensureKeys, stripKeys } from "../../../design/itemEdit";
 import { helpLink } from "../../../help/topicText";
 import { helpTopic } from "../../../help/topics";
 import { GUIDE_FLOW, GUIDE_SECTIONS, firstStepOn } from "./guideSteps";
@@ -84,7 +84,21 @@ describe("the guide's steps", () => {
           "download",
         ],
       ],
-      ["Useful features", ["screening", "screening-coding"]],
+      [
+        "A simple crowd study",
+        [
+          "crowd-start",
+          "crowd-age",
+          "crowd",
+          "crowd-queue",
+          "crowd-anonymous",
+          "crowd-continue",
+          "crowd-finished",
+          "crowd-progress",
+        ],
+      ],
+      ["Useful features", ["conditional", "screening", "url-params", "experiment", "condition-layout", "comments"]],
+      ["Advanced layouts", ["fields", "highlights", "two-layouts", "spans", "options-from-spans"]],
     ]);
   });
 
@@ -95,7 +109,8 @@ describe("the guide's steps", () => {
 
   it("select items the sample study has in that state", () => {
     for (const s of steps) {
-      if (!s.sample?.select) continue;
+      // `session`: the Study entry, there in every design
+      if (!s.sample?.select || s.sample.select === "session") continue;
       const items = SAMPLE[s.sample.state].items ?? [];
       expect(findItem(items, s.sample.select), `${s.id}: ${s.sample.select}`).not.toBeNull();
     }
@@ -112,6 +127,31 @@ describe("the guide's steps", () => {
 });
 
 describe("the sample study", () => {
+  it("never has a fixed key that is also an item's name (a step selects by either)", () => {
+    for (const [name, state] of Object.entries(SAMPLE)) {
+      const keys: string[] = [];
+      const names: string[] = [];
+      JSON.stringify(state.items, (k, v) => {
+        if (k === "_key") keys.push(v);
+        if (k === "name" && typeof v === "string") names.push(v);
+        return v;
+      });
+      expect(
+        keys.filter((k) => names.includes(k)),
+        name,
+      ).toEqual([]);
+    }
+  });
+
+  it("has a valid design in every state", () => {
+    for (const [name, state] of Object.entries(SAMPLE)) {
+      if (!state.items) continue;
+      const items = designItems({ items: stripKeys(ensureKeys(state.items)), session: state.session });
+      const invite = studyInvite(state.study.coderKind, state.study.crowd);
+      expect(validateDesignItems(items, invite), name).toEqual([]);
+    }
+  });
+
   it("could be deployed once it has a set per coder", () => {
     const { items, study } = SAMPLE.sets;
     // Without the fixed keys a step selects by (the editor's own, never saved)

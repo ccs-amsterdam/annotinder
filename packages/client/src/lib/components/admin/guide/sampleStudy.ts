@@ -6,34 +6,25 @@ import {
   type Distribution,
   type SetGroupResponse,
   type StudyResponse,
+  type SessionSpec,
+  type StudyOverview,
   type TopLevelItem,
   type UnitField,
   type UnitResponse,
 } from "@annotinder/contracts";
 import { SAMPLE_SETS, SAMPLE_HEADLINES } from "./sampleData";
+import * as I from "./sampleItems";
 
 // The guide's sample study (docs/client.md §7, "Guide"): a small news
 // headlines study as it grows, step by step. Each state is the study after
-// a step of the tutorial; the guide draws the real pages from it, read only
-// (`sampleClient.ts`).
+// a step of a tutorial: a state before it with one change. The tutorials
+// branch: the crowd study and the features start from the expert study's
+// design, the layouts from its units. The guide draws the real pages from a
+// state, read only (`sampleClient.ts`).
 
 export const SAMPLE_STUDY_ID = -1;
 export const SAMPLE_DESIGN_ID = -1;
 const now = new Date("2026-01-01T12:00:00Z");
-
-/** The tutorial's states, in order: each is the one before with one more step done. */
-export const SAMPLE_STATES = [
-  "start",
-  "units",
-  "loop",
-  "topic",
-  "expert",
-  "sets",
-  "deployed",
-  "coded",
-  "screening",
-] as const;
-export type SampleStateName = (typeof SAMPLE_STATES)[number];
 
 export interface SampleState {
   study: StudyResponse;
@@ -41,6 +32,8 @@ export interface SampleState {
   units: UnitResponse[];
   /** The design; null: none saved yet. */
   items: TopLevelItem[] | null;
+  /** The design's session: URL parameters, the end. */
+  session: SessionSpec;
   distribution: Distribution;
   /** Coders by name (ids in `SAMPLE_CODER_IDS`); empty: none yet. */
   coders: string[];
@@ -48,57 +41,9 @@ export interface SampleState {
   deployed: boolean;
   /** Units each coder coded, by name. */
   coded: Record<string, number>;
+  /** Answers per day (the overview's graph). */
+  activity: StudyOverview["activity"];
 }
-
-const AGE = {
-  type: "question",
-  name: "age",
-  variable: { type: "numeric", question: "How old are you?" },
-};
-
-const TOPIC = {
-  type: "question",
-  name: "topic",
-  variable: {
-    type: "nominal",
-    question: "What is this headline about?",
-    options: [
-      { value: "politics", label: "Politics" },
-      { value: "economy", label: "Economy" },
-      { value: "health", label: "Health" },
-      { value: "other", label: "Other" },
-    ],
-  },
-};
-
-const loop = (...questions: object[]) => ({
-  type: "unit_loop",
-  id: "loop_1",
-  label: "Headlines",
-  units: {},
-  // Fixed keys, so a step can select them
-  _key: "loop",
-  children: [
-    { type: "layout", _key: "layout", label: "Headline", template: "# $unit.headline\n\n$unit.body" },
-    ...questions,
-  ],
-});
-
-/** Too young: the session ends right after the age question. */
-const SCREENING = {
-  type: "branch",
-  _key: "screening",
-  label: "Too young",
-  condition: { script: "$var.age.value < 18" },
-  children: [
-    {
-      type: "end",
-      name: "too_young",
-      outcome: "screenout",
-      message: "Thank you! This study is for adults only.",
-    },
-  ],
-};
 
 const START: SampleState = {
   study: {
@@ -116,53 +61,110 @@ const START: SampleState = {
   fields: [],
   units: [],
   items: null,
+  session: {},
   distribution: { mode: "all" },
   coders: [],
   groups: [],
   deployed: false,
   coded: {},
+  activity: [],
 };
 
 const withKind = (state: SampleState, coderKind: CoderKind): SampleState => ({
   ...state,
   study: { ...state.study, coderKind },
 });
+const withItems = (state: SampleState, ...items: object[]): SampleState => ({
+  ...state,
+  items: items as unknown as TopLevelItem[],
+});
+const SOURCES = ["Daily Herald", "The Courier", "Morning Post"];
 
-/** What each step changes. */
-const STEPS: Record<Exclude<SampleStateName, "start">, (s: SampleState) => SampleState> = {
-  units: (s) => ({
-    ...s,
-    fields: [
-      { name: "headline", type: "text" },
-      { name: "body", type: "text" },
-    ],
-    units: SAMPLE_HEADLINES.map(([headline, body], i) => ({
-      id: i + 1,
-      externalId: `h${i + 1}`,
-      coded: false,
-      data: { headline, body },
-    })),
-  }),
-  loop: (s) => ({ ...s, items: [loop()] as unknown as TopLevelItem[] }),
-  topic: (s) => ({ ...s, items: [loop(TOPIC)] as unknown as TopLevelItem[] }),
-  expert: (s) => ({ ...withKind(s, "expert"), distribution: { mode: "own" } }),
-  sets: (s) => ({ ...s, coders: ["anna", "bob", "carla"], groups: SAMPLE_SETS }),
-  deployed: (s) => ({ ...s, deployed: true, study: { ...s.study, reopenMinutes: null } }),
-  coded: (s) => ({
-    ...s,
-    units: s.units.map((u) => ({ ...u, coded: true })),
-    coded: { anna: 6, bob: 4, carla: 2 },
-  }),
-  screening: (s) => ({ ...s, items: [AGE, SCREENING, loop(TOPIC)] as unknown as TopLevelItem[] }),
-};
+/** Forty crowd coders over ten days, a few units each. */
+function crowdCoding(state: SampleState): SampleState {
+  const coded = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`crowd${i + 1}`, 3 + (i % 4)]));
+  const activity = Array.from({ length: 30 }, (_, i) => {
+    const day = new Date(now.getTime() - (29 - i) * 86_400_000).toISOString().slice(0, 10);
+    const coders = i < 20 ? 0 : [2, 5, 6, 4, 7, 3, 5, 4, 2, 2][i - 20];
+    return { day, coders, answers: coders * 9 };
+  });
+  return { ...state, coded, activity, units: state.units.map((u) => ({ ...u, coded: true })) };
+}
+
+type Step = [from: string, change: (s: SampleState) => SampleState];
+
+/** Each state: the state it starts from, and what changes. In order: a state comes after the one it starts from. */
+const STEPS = {
+  // A simple expert coder study
+  units: [
+    "start",
+    (s) => ({
+      ...s,
+      fields: [
+        { name: "headline", type: "text" },
+        { name: "body", type: "text" },
+      ],
+      units: SAMPLE_HEADLINES.map(([headline, body], i) => ({
+        id: i + 1,
+        externalId: `h${i + 1}`,
+        coded: false,
+        data: { headline, body },
+      })),
+    }),
+  ],
+  loop: ["units", (s) => withItems(s, I.loop())],
+  topic: ["loop", (s) => withItems(s, I.loop(I.TOPIC))],
+  expert: ["topic", (s) => ({ ...withKind(s, "expert"), distribution: { mode: "own" } })],
+  sets: ["expert", (s) => ({ ...s, coders: ["anna", "bob", "carla"], groups: SAMPLE_SETS })],
+  deployed: ["sets", (s) => ({ ...s, deployed: true })],
+  coded: [
+    "deployed",
+    (s) => ({ ...s, units: s.units.map((u) => ({ ...u, coded: true })), coded: { anna: 6, bob: 4, carla: 2 } }),
+  ],
+  // A simple crowd study
+  "crowd-age": ["topic", (s) => withItems(s, I.AGE, I.loop(I.TOPIC))],
+  crowd: ["crowd-age", (s) => withKind(s, "crowd")],
+  "crowd-queue": [
+    "crowd",
+    (s) => ({ ...s, distribution: { mode: "divided", divide: { codersPerUnit: { min: 3, max: 5 } } } }),
+  ],
+  "crowd-deployed": ["crowd-queue", (s) => ({ ...s, deployed: true, study: { ...s.study, reopenMinutes: 180 } })],
+  "crowd-coded": ["crowd-deployed", crowdCoding],
+  // Useful features
+  conditional: ["crowd", (s) => withItems(s, I.AGE, I.RETIRED, I.loop(I.TOPIC))],
+  screening: [
+    "crowd",
+    (s) => ({ ...withItems(s, I.AGE, I.SCREENING, I.loop(I.TOPIC)), session: { urlParams: [I.PID_PARAM] } }),
+  ],
+  experiment: ["crowd", (s) => withItems(s, I.VERSION, I.loop(I.TOPIC))],
+  "condition-layout": ["crowd", (s) => withItems(s, I.VERSION, I.loop(I.VERSION_LAYOUTS, I.TOPIC))],
+  comments: ["topic", (s) => withItems(s, I.loop(I.TOPIC_WITH_COMMENTS))],
+  // Advanced layouts
+  fields: [
+    "topic",
+    (s) => ({
+      ...withItems(s, I.loop(I.FIELDS_LAYOUT, I.TOPIC)),
+      fields: [...s.fields, { name: "source", type: "text" }, { name: "date", type: "text" }],
+      units: s.units.map((u, i) => ({
+        ...u,
+        data: { ...u.data, source: SOURCES[i % SOURCES.length], date: `${(i % 28) + 1} March 2026` },
+      })),
+    }),
+  ],
+  highlights: ["fields", (s) => withItems(s, I.loop(I.HIGHLIGHT_LAYOUT, I.TOPIC))],
+  "two-layouts": ["fields", (s) => withItems(s, I.loop(I.FIELDS_LAYOUT, I.TOPIC, I.BODY_LAYOUT, I.TONE))],
+  spans: ["topic", (s) => withItems(s, I.loop(I.SPAN_LAYOUT, I.ACTORS))],
+  "options-from-spans": ["spans", (s) => withItems(s, I.loop(I.SPAN_LAYOUT, I.ACTORS, I.MAIN_ACTOR))],
+} satisfies Record<string, Step>;
+
+export type SampleStateName = "start" | keyof typeof STEPS;
+export const SAMPLE_STATES = ["start", ...Object.keys(STEPS)] as SampleStateName[];
 
 /** The study after each step. */
 export const SAMPLE: Record<SampleStateName, SampleState> = (() => {
   const states = { start: START } as Record<SampleStateName, SampleState>;
-  for (let i = 1; i < SAMPLE_STATES.length; i++) {
-    const name = SAMPLE_STATES[i] as Exclude<SampleStateName, "start">;
-    states[name] = STEPS[name](states[SAMPLE_STATES[i - 1]]);
-  }
+  for (const [name, [from, change]] of Object.entries(STEPS) as [SampleStateName, Step][])
+    states[name] = change(states[from as SampleStateName]);
   return states;
 })();
 
@@ -182,7 +184,7 @@ export function sampleDesign(state: SampleState): DesignVersion | null {
     valid: true,
     items: state.items,
     units: { fields: state.fields },
-    session: {},
+    session: state.session,
     public: { title: "News headlines" },
   };
 }

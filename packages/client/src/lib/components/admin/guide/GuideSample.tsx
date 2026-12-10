@@ -9,7 +9,9 @@ import { CodersPage } from "../coders/CodersPage";
 import { designLabels } from "../results/designLabels";
 import { DownloadView } from "../results/DownloadView";
 import { QuestionsView } from "../results/QuestionsView";
+import { StudyOverview } from "../overview/StudyOverview";
 import { UnitsPage } from "../units/UnitsPage";
+import { ContinuePicture, FinishedPicture } from "./CoderPictures";
 import type { GuidePage, GuideSample as Sample } from "./parseGuide";
 import { sampleClient } from "./sampleClient";
 import { SAMPLE_ANSWERS } from "./sampleData";
@@ -30,6 +32,9 @@ function sampleOf(state: SampleStateName) {
 
 /** The width each page is drawn at, as on a laptop: the editor wider, with its three panels side by side. */
 const DRAWN_WIDTH: Record<GuidePage, number> = {
+  Overview: 900,
+  Continue: 500,
+  Finished: 700,
   Units: 1100,
   Design: 1200,
   Coders: 1000,
@@ -74,6 +79,12 @@ function SamplePage({ sample, client }: { sample: Sample; client: ResearcherApi 
       return <QuestionsView questions={SAMPLE_ANSWERS} labels={designLabels(sampleDesign(state)!)} />;
     case "Download":
       return <DownloadView client={client} />;
+    case "Overview":
+      return <StudyOverview client={client} onNavigate={noop} onOpenDesign={noop} />;
+    case "Continue":
+      return <ContinuePicture />;
+    case "Finished":
+      return <FinishedPicture />;
     case "Coding":
       return null;
   }

@@ -139,3 +139,20 @@ test("on a phone the guide's text is above its picture, which fits the width", a
   expect(picture.x).toBeGreaterThanOrEqual(0);
   expect(picture.x + picture.width).toBeLessThanOrEqual(390);
 });
+
+test("every slide draws without an error", async ({ page, request }) => {
+  test.setTimeout(120_000);
+  const study = await api<StudyResponse>(request, "POST", "/study", { name: "Every slide" });
+  await page.goto(`/research/studies/${study.id}/units`);
+  await page.getByRole("button", { name: "Guide" }).click();
+  const guide = page.getByRole("dialog");
+  const crashed = page.getByText("Something went wrong");
+  const next = guide.locator("button").filter({ has: page.locator("svg.lucide-arrow-right") });
+  while ((await next.count()) > 0) {
+    const title = await guide.getByRole("heading").first().textContent();
+    await next.last().click();
+    await expect(guide.getByRole("heading").first()).not.toHaveText(title!);
+    await page.waitForTimeout(300);
+    await expect(crashed).toHaveCount(0);
+  }
+});

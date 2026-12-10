@@ -16,9 +16,24 @@ import { SAMPLE_STATES, type SampleStateName } from "./sampleStudy";
 
 /**
  * The pages a step can show: the study's pages (the Results page's answers
- * per question, or its download), and the coding screen as coders see it.
+ * per question, or its download), and what coders see: the coding screen,
+ * the continue link and the end of the study.
  */
-export const GUIDE_PAGES = ["Units", "Design", "Coders", "Deploy", "Links", "Results", "Download", "Coding"] as const;
+export const GUIDE_PAGES = [
+  "Overview",
+  "Units",
+  "Design",
+  "Coders",
+  "Deploy",
+  "Links",
+  "Results",
+  "Download",
+  "Coding",
+  "Continue",
+  "Finished",
+] as const;
+/** The pages coders see: not a page of the study. */
+const CODER_PAGES: readonly GuidePage[] = ["Coding", "Continue", "Finished"];
 export type GuidePage = (typeof GUIDE_PAGES)[number];
 
 /** What a step shows. */
@@ -75,7 +90,7 @@ function parseSample(text: string, where: string): GuideSample {
 
 /** The study page a step's page is on (the coding screen: none). */
 export const studyPageOf = (page: GuidePage): TabId | null =>
-  page === "Coding" ? null : page === "Download" ? "Results" : page;
+  CODER_PAGES.includes(page) ? null : page === "Download" ? "Results" : (page as TabId);
 
 /** A line that is a whole HTML comment (`<!-- ... -->`): its text, trimmed; else null. */
 function commentText(line: string | undefined): string | null {
