@@ -1,8 +1,8 @@
 # Plan: coders, sign-in and unit distribution
 
-Status: §2 (expert coders and a crowd), §3 (distribution), §6.1 and §9 are
-built; `docs/` describes them. §4 (invitations), the study report and §5
-are not.
+Status: §2 (expert coders and a crowd), §3 (distribution, with coder sets
+by coder id), §6.1 and §9 are built; `docs/` describes them. §4 and §5 are
+not.
 
 ## 1. Why
 
@@ -38,11 +38,10 @@ model for distribution that works the same for both.
 | Coders page | all their jobs, also ones not started | not listed |
 | Typical use | classic annotation | crowd annotation, experiments |
 
-**One kind per study.** Who codes (the kind, and for a crowd its coder
-details, §4.1) is set on the **Coders page**, not in the design: it is how
-the job is deployed. A design file therefore doesn't say who codes (a study
-export does), and checks between the two (the design refers to a coder
-detail the Coders page doesn't have) run at deploy.
+**One kind per study.** Who codes is set on the **Coders page**, not in
+the design: it is how the study is deployed. A design file therefore
+doesn't say who codes (a study export does), and checks between the two
+run at deploy.
 
 **Plan limit**: the number of signed-in (expert) coders a plan allows.
 
@@ -79,8 +78,8 @@ detail the Coders page doesn't have) run at deploy.
   **Remove** per device, and **New continue link** (the old one stops
   working). Enough for a leaked link.
 - **Opening the link again** on the same device: a different participant id
-  is a new session (so a shared lab computer works); other URL parameters
-  that differ are ignored. As now.
+  is a new session (so a shared lab computer works); other parameters
+  update the coder's details (§4.2).
 - **Goes**: crowd sign-in, the plan setting `crowdSignIn`, and the privacy
   rules around a crowd's email.
 
@@ -115,9 +114,10 @@ study, not per loop:
 | **Divided**: units are handed out while coders code | yes | yes |
 
 - **All units**: nothing is drawn or counted; every coder gets every unit.
-- **Own units**: a coder set belongs to one expert coder: the `coder_set`
-  column holds per unit the coders (their ids) it is for. Two coders code
-  the same units by having those units in both their sets (`anna;bob`).
+- **Own units**: each expert coder codes the units of their coder sets.
+  The `coder_set` column holds per unit the sets it is in (`set01;set04`);
+  which coder has a set is a live assignment (§4.5). Two coders code the
+  same units by having those units in two sets.
   There is no coder set for a crowd: fixed bundles of units for a crowd
   are an experiment that selects units (§3.4).
 - **Divided**: no column. Units are drawn while coders code, until each
@@ -246,111 +246,214 @@ One dialog (most of it exists):
 - **keep what has been coded** when redistributing;
 - any other pattern: upload the column in a CSV.
 
-**A CSV's `coder_set` column** holds coders by their name or email
-address, as on the Coders page (`Anna;bob@uni.nl`): the upload finds or
-makes those expert coders and stores their ids. A set has no name of its
-own; the researcher pages (Units, Coders) show the coder's name where a
-set is shown, not the id.
+**A CSV's `coder_set` column** holds set names. A value that matches a
+coder's name or email address on the Coders page assigns that set to the
+coder (§4.5).
 
-## 4. Invitations
+## 4. Invitations, sets and recruitment
 
-### 4.1 Coder details
+### 4.1 No URL parameters in the design
 
-URL parameters that only describe the coder (a panel's participant,
-study or session id) are **coder details**, set on the Coders page: the
-name it is stored under, the parameter in the link (`PROLIFIC_PID`, `d`),
-required or not, and optionally a pattern. Free text, stored with the
-coder; in downloads only with coder details, and the API and MCP see them
-only with that scope. The design can refer to them (e.g. a redirect to the
-panel at the end).
+The design has no URL parameter items: `session.urlParams` goes (format
+3), and with it `$session.<param>`. The one exception is an experiment's
+condition from the link (§4.4). What a panel knows about a participant
+(gender, age) is better asked again in the design; the panel's value can
+be kept as a coder detail to compare.
 
-**`participant_id`** is the one detail with a fixed name and its own
-column, unique within the study (the other details are one JSON column).
-It identifies the participant, as now: a different id on the same device
+Later, an item that computes a variable from coder details can be the
+escape hatch: not checked at deploy, computed from the details at the
+moment it runs.
+
+### 4.2 Coder details
+
+- **One JSON object of name–value pairs per coder** (`coders.details`).
+- **Links fill them**: a link's parameters update them as an upsert: new
+  keys are added, keys in the link overwrite, other keys stay. At most 20
+  keys per coder and 200 characters per value; more is ignored, and the
+  start log notes it. The parameters AnnoTinder uses itself (the
+  participant id, the condition) are not details.
+- **The researcher edits them** on the Coders page, for any coder.
+- **Used only in end items** (e.g. a panel's return link), never elsewhere
+  in the design. Deploy checks that an end item names details links can
+  give, or warns.
+- **`?source=`** is an ordinary detail.
+- **Personal data**: in downloads only with coder details, and the API
+  and MCP see them only with that scope.
+
+**`participant_id`** keeps its own column, unique within the study. It
+identifies the participant, as now: a different id on the same device
 starts a new session (a shared lab computer), and the same id on another
-device is the same coder (for a participant who can't use their old
-device). Crowd coders always also get a random coder id. A participant
-that only a combination of values identifies is the panel's problem.
+device is the same coder. Crowd coders always also get a random coder id.
 
-### 4.2 URL parameter items
+### 4.3 The start log
 
-A URL parameter that the design uses as a variable is an item directly
-under the start:
+One entry each time a coder starts or opens the study through a link, not
+on every reload:
 
-- the variable name, and the parameter in the link: **random by default**
-  (a letter and 4 letters or digits, e.g. `k3x9p`, so the name doesn't
-  give away what it is about), generated once and stored; a clash is
-  reported like any other (below); the researcher can overwrite it (`x`);
-- **fixed options only**, so links can be tested and nothing free-form
-  becomes a variable. Each option's value in the link is a **random value
-  by default**: 4 lowercase letters and digits (without look-alikes such
-  as `0`/`o` and `1`/`l`; about a million values), drawn again on a clash
-  within the parameter. Generated when the option is made and stored, so
-  it doesn't change with a rename or a new order; a participant can't
-  guess another value (another condition). The researcher can
-  overwrite it when a panel needs its own values (`x=gen`); that is their
-  choice;
-- required or not; a missing or unknown value refuses the link (default),
-  or, when not required, leaves the variable empty;
-- the **personal data** flag, which every variable gets; off by default:
-  the researcher decides.
+- the time;
+- how: the study link, the coder home, the continue link;
+- the link's parameters as JSON.
 
-### 4.3 Experiments assigned by the invitation
+It follows the rules of coder details: deleted with the coder's data, in
+downloads only with coder details. Together with "details take the latest
+values" it is the recruitment trail.
 
-An experiment is drawn Random or Balanced, with weights, as now. It is
-**assigned by the link** exactly when it has a parameter and a link value
-per option (the same fields as a URL parameter item), so there is no
-separate mode:
+### 4.4 Conditions
+
+An experiment is drawn Random or Balanced, with weights, as now, or
+**assigned by the link** when it has a parameter and a link value per
+option:
 
 - the form has a button **Assign from the link**, which generates the
   parameter and the values; only then do their inputs show. **Remove**
-  clears them, and the experiment is drawn again;
-- with a parameter: "If the link has no valid value: **Refuse link**
-  (default) / **Draw** (as set above)". With Refuse, the draw settings
-  say they are not used.
+  clears them, and the condition is drawn again;
+- the parameter is **random by default** (a letter and 4 letters or
+  digits, e.g. `k3x9p`, so its name doesn't give away what it is about);
+  each value too: 4 lowercase letters and digits, without look-alikes
+  (`0`/`o`, `1`/`l`), drawn again on a clash. Generated once and stored,
+  so a rename or a new order doesn't change them; a participant can't
+  guess another condition. The researcher can overwrite both (a panel
+  with its own values);
+- "If the link has no valid value: **Refuse link** (default) / **Draw**".
+  With Refuse, the draw settings say they are not used.
 
-**Unique parameters**: every parameter in the link (URL parameter items
-and experiments in the design, coder details on the Coders page) must be
-unique, and must not be one AnnoTinder uses itself. The editor checks the
-design's own; deploy checks all of them together.
+**Expert coders** can get their condition on the Coders page instead,
+per coder. A required condition a coder lacks is a deploy error.
 
-**Case**: parameter names and link values are stored as the researcher
-types them, and matched **without regard to case** (`MALE`, `male` and
-`Male` are one value; a link whose case was changed on the way still
-works). Uniqueness checks ignore case too (`x` and `X` clash). Generated
-names and values are lowercase.
+**Frozen once started**: the coder's condition is fixed when they start,
+whatever later links say. The Coders table shows it, and from then on it
+can't be changed.
 
-### 4.4 Testing a link
+**Case**: parameter names and link values are matched without regard to
+case (`MALE`, `male`, `Male` are one value); uniqueness checks ignore
+case too. Generated names and values are lowercase.
+
+**Wording**: the editor calls the experiment item a **Condition** item;
+the format keeps `experiment`.
+
+### 4.5 Named coder sets, assigned live
+
+With own units, sets have names of their own and the coder who has a set
+is a live assignment:
+
+- `coder_set` holds **set names** (`set01`), from a CSV or "Make coder
+  sets". They are deployed with the units, as now.
+- **A live table holds set → coder**: each set has at most one coder; a
+  coder can have several, in order. A set is never coded by two coders;
+  two coders code the same units by having them in two sets.
+- **Assigning is live**, no deploy: the set's units are deployed already.
+  The runtime picks it up the way it picks up a changed coder. A coder
+  who gets a set while coding gets its units appended to their list
+  (§4.8 shows them what is new).
+- **Taking a set back is live** while the coder hasn't started it.
+- **A started set** stays with its coder. Its uncoded units can be made
+  into a **new set, live**: units the coder holds right now (opened or
+  leased) stay with them, so no unit is coded twice. The coder's total
+  drops; if they come back, the new-units message tells them.
+- **A CSV** value that matches a coder's name or email address assigns
+  that set to them.
+
+Why not several coders with the same address: that splits one person into
+several coder ids, so results, agreement and progress count them as
+different coders, and signing in would need a "which set?" choice.
+
+### 4.6 Self-registration and more sets
+
+For expert coders, settings on the Coders page:
+
+- **Self-registration**: anyone who signs in through the study's link
+  becomes an expert coder (optionally only addresses of a domain), up to
+  a **maximum number of coders**. A link's parameters fill their details.
+- **With own units**, a coder without a set who opens the link (made by
+  the researcher or self-registered) gets the next unassigned set. No
+  unassigned set left: "This study is full". A coder with sets goes to
+  their sets.
+- **Coders can take another set**: the finish screen offers **Code
+  another set**; its units are appended (§4.8).
+- **Idle sets come back**: with either setting on, a set that is assigned
+  but not started goes back to the unassigned sets after a time without
+  activity (a study setting, 48 hours by default).
+
+### 4.7 The Coders page: what is live and what is a draft
+
+The rule: **about a person, live; about the study, a draft** that
+deploying applies.
+
+- **Coders** tab (live): the coders and their details, their sets, their
+  condition until they start. Each coder shows their sets as small boxes:
+  the name, "12 / 40", a gradient fill as progress, a lock once started.
+  An unstarted set has a handle to drag it to another coder and an
+  **Assign to…** menu (for the keyboard and long lists). Unassigned sets
+  are a compact, wrapping row of chips ("set07 · 40"); dropping a set
+  there unassigns it. Drag and drop is the browser's own.
+- **Distribution** tab (draft): which units coders get and its numbers,
+  a note when units are split by condition, and a link to the help on
+  giving groups of coders their own units. The sets themselves (which
+  units are in them) are in the Units page, a draft as now.
+
+### 4.8 Show unanswered
+
+A coder can have gaps: new units in a loop they already left, a question
+added to finished units, questions left empty. Resuming already goes to
+the first loop with new units; while coding, the coder only notices after
+a reload or at the finish. So:
+
+- **An icon in the menu bar**, shown while there are gaps. Tapping it
+  opens a popover: how many, and why where that is known ("6 new units in
+  Loop 1, 2 questions added to finished units"), one line of explanation
+  and the button **Show unanswered**.
+- **The mode** goes to the first gap; after each answer it jumps to the
+  next, and the icon stays lit. Navigating by hand ends it. It is the
+  resume mode (skip what is answered until something needs input), kept
+  on.
+- **The finish screen** says what is unanswered and points to the button.
+  Finishing anyway is possible, after a confirmation.
+- **New units while coding** are noticed after each unit (the counts the
+  session reports).
+
+The reasons: units never opened are new units (the server knows how many
+a loop expects); finished units that are open again had a question added;
+empty questions the client knows. Divided units have no fixed total: their
+gaps are only units the coder started and left.
+
+### 4.9 Testing a link
 
 - **`#test`** after any invitation link shows only whether it works, or
   which kind of problem it has (no participant id, an invalid value, the
-  job closed): no condition and no details, as a participant can add it
+  study closed): no condition and no details, as a participant can add it
   too. The fragment never reaches the server; the page asks it.
-- **Test runs** of a real link (the deployed job, its values, through to
+- **Test runs** of a real link (the deployed study, its values, through to
   the end redirect) store nothing, like previews.
 - Preview links (signed, expiring, the latest design, nothing stored) stay
   for test users.
 
-### 4.5 The Recruitment role and page
+### 4.10 The Recruitment role and page
 
 A study role **RECRUITMENT**, below READ, for a panel company or a lab
 assistant who hands out links. It gives one page of its own (researchers
 can open it too):
 
-- **links**: a link builder (a value per URL parameter and experiment, or
-  all combinations as a table);
-- **check a link**: works or not, the coder details, the values it sets,
-  problems, the job's end date;
-- **test run** (above);
+- **links**: a link builder (a value per condition, or all combinations as
+  a table);
+- **check a link**: works or not, the values it sets, problems, the end
+  date;
+- **test run** (§4.9);
 - **progress**: started and finished, per condition;
-- **participants**: per participant, started, finished, how it ended and
-  the condition; as CSV.
+- **participants**, per participant id: started and finished (by day
+  only), how it ended, the condition, the links they came in through
+  (from the start log, by day), and a **quality summary**: median seconds
+  per unit, the share of units faster than a limit, the gold score and
+  whether they were screened out (attention checks join it later). As
+  CSV.
 
-No answers, no units, no design. An API key scope gives the same data.
+No answers, no units, no design, no coder details, no names or addresses.
+The panel knows its participant ids already, so it learns how they did in
+this study, not who they are. The help says the study's information sheet
+should mention that this is shared. An API key scope gives the same data.
 The account needs no researcher role; their home page lists "Studies you
 recruit for".
 
-### 4.6 ANNOTINDER_SECRET
+### 4.11 ANNOTINDER_SECRET
 
 It signs only short-lived things (login cookie, session tokens, previews,
 deploy confirmations, download links): rotating it means everyone logs in
@@ -358,7 +461,7 @@ again, nothing lasting breaks. Rotate after a suspected leak or when
 someone with server access leaves; the hosting docs get the steps. Nothing
 long-lived may depend on it.
 
-### 4.7 The study report
+### 4.12 The study report
 
 Replication needs the design (the instrument: what one coder sees and
 answers, experiments and their conditions included) and how it was run.
@@ -366,9 +469,9 @@ The second only exists after running, so it is not in the design file: a
 **study report**, generated from the deployment settings and what
 happened:
 
-- **the settings**: the kind of coder, how units were distributed (fixed
-  or shared, the numbers), the invitations (without addresses, secrets or
-  link values);
+- **the settings**: the kind of coder, how units were distributed (the
+  mode, the numbers), the invitations (without addresses, secrets or link
+  values);
 - **the course**: deploy history and dates, coders started and finished
   per condition, units per coder, coders per unit, drop-outs, agreement;
 - a page and a download (Markdown or PDF, and JSON), to cite with the
@@ -379,8 +482,9 @@ brings them together.
 
 ## 5. Later
 
-- **Per-coder values for experts** (a group, a wave): a column on the
-  Coders page, as `$session.<name>`. Nothing needs it yet.
+- **Variables computed from coder details** (§4.1), not checked at
+  deploy.
+- **Attention checks**, in the quality summary (§4.10).
 - **Looking at other coders' answers**: a study setting (not allowed,
   researchers only, all coders of the study); reviewing is read-only;
   changing someone else's answers is for researchers, and each changed
@@ -431,14 +535,19 @@ Each step can be released on its own.
 2. **Crowd**: no sign-in, the continue link with devices and rotation, the
    researcher's notice, the welcome-back line.
 3. **Distribution**: the coder's list on the Coders page (all units, own
-   units, divided), coder sets by coder id, loops as filters, drawing per
-   part, counting per condition and part, until coders agree, experiment
-   options as `{value, weight}`.
-4. **Invitations**: coder details and who codes on the Coders page, URL
-   parameter items, experiments from the invitation, `#test`, test runs,
-   the Recruitment role and page.
-5. **The study report**.
-6. Later (§5).
+   units, divided), loops as filters, drawing per part, counting per
+   condition and part, until coders agree, experiment options as
+   `{value, weight}`.
+4. **Show unanswered** (§4.8).
+5. **Named coder sets, assigned live**, and the Coders and Distribution
+   tabs (§4.5, §4.7).
+6. **Self-registration and more sets** (§4.6).
+7. **Coder details, the start log and conditions**: no URL parameter
+   items, conditions from the link or per coder, frozen once started
+   (§4.1–4.4).
+8. **`#test`, test runs and the Recruitment page** (§4.9, §4.10).
+9. **The study report** (§4.12).
+10. Later (§5).
 
 ## 8. Open questions
 
