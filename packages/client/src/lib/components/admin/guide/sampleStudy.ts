@@ -2,6 +2,7 @@ import {
   DESIGN_FORMAT_VERSION,
   firstInvite,
   type DesignVersion,
+  type CoderSet,
   type SetGroupResponse,
   type StudyResponse,
   type TopLevelItem,
@@ -9,7 +10,7 @@ import {
   type UnitResponse,
 } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { SAMPLE_CODERS } from "./sampleData";
+import { SAMPLE_CODER_IDS, SAMPLE_CODERS } from "./sampleData";
 
 // The guide's sample study: a small job drawn with the real pages, read
 // only, from memory. Two questions about the coder, then a unit loop: each
@@ -173,6 +174,16 @@ const groups: SetGroupResponse[] = [
   },
 ];
 
+// Each set with the coder it is named after
+const coderSets: CoderSet[] = groups[0].sets.map((set) => ({
+  name: set.name,
+  units: set.unitIds.length,
+  draftUnits: set.unitIds.length,
+  coder: SAMPLE_CODER_IDS[set.name as keyof typeof SAMPLE_CODER_IDS],
+  started: set.name === "anna",
+  done: set.name === "anna" ? 2 : 1,
+}));
+
 /** What the sample's pages ask the API for; anything else gets nothing. */
 const sampleAnswers: Partial<Record<keyof ResearcherApi, (...args: never[]) => unknown>> = {
   getStudy: () => sampleStudy,
@@ -190,6 +201,7 @@ const sampleAnswers: Partial<Record<keyof ResearcherApi, (...args: never[]) => u
   listSetGroups: () => groups,
   listCoderUnits: () => ({ coders: [] }),
   listCoders: () => ({ coders: SAMPLE_CODERS, unassigned: { live: null, draft: 0 } }),
+  listCoderSets: () => coderSets,
   getPendingChanges: () => ({ units: { added: 0, changed: 0, removed: 0, sets: false }, designVersionId: null }),
   listDeploymentVersions: () => [],
 };

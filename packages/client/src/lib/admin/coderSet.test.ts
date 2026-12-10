@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { SetGroupResponse } from "@annotinder/contracts";
+import type { CoderResponse, SetGroupResponse } from "@annotinder/contracts";
 import {
   codedBy,
+  coderSetNames,
   coderSetProblem,
   currentTestCounts,
   planCoderSet,
@@ -34,15 +35,42 @@ const choices = (extra: Partial<CoderSetChoices> = {}): CoderSetChoices => ({
 const unitsOf = (sets: { name: string; unitIds: number[] }[], name: string) =>
   [...(sets.find((s) => s.name === name)?.unitIds ?? [])].sort((a, b) => a - b);
 
+const expert = (coder: string, sets: string[] = []) => ({ coder, sets }) as unknown as CoderResponse;
+
 describe("the coders the dialog starts with", () => {
-  it("are the draft coder set's, of the study's expert coders", () => {
-    const groups = [coderSet(set("anna", [1]), set("gone", [2]))];
-    expect(preselectedCoders(["anna", "bob"], groups)).toEqual(["anna"]);
+  it("are the expert coders with a set of the draft's coder set", () => {
+    const groups = [coderSet(set("set01", [1]), set("gone", [2]))];
+    expect(preselectedCoders([expert("anna", ["set01"]), expert("bob", ["old"])], groups)).toEqual(["anna"]);
   });
 
   it("are all expert coders when there is no coder set yet", () => {
-    expect(preselectedCoders(["anna", "bob"], [])).toEqual(["anna", "bob"]);
-    expect(preselectedCoders(["anna", "bob"], [testSet(set("overlap", [1]))])).toEqual(["anna", "bob"]);
+    const experts = [expert("anna"), expert("bob")];
+    expect(preselectedCoders(experts, [])).toEqual(["anna", "bob"]);
+    expect(preselectedCoders(experts, [testSet(set("overlap", [1]))])).toEqual(["anna", "bob"]);
+  });
+});
+
+describe("the sets the coders' units go to", () => {
+  it("are the set a coder has, else the first free setNN", () => {
+    const names = coderSetNames([expert("anna", ["mine"]), expert("bob"), expert("carl")], ["set01", "set03"]);
+    expect([...names]).toEqual([
+      ["anna", "mine"],
+      ["bob", "set02"],
+      ["carl", "set04"],
+    ]);
+  });
+
+  it("are given to the coders when the plan is saved", () => {
+    const setOf = new Map([
+      ["anna", "set01"],
+      ["bob", "set02"],
+    ]);
+    const plan = planCoderSet({ ...input(), setOf }, choices());
+    expect(plan.sets.map((s) => s.name)).toEqual(["set01", "set02"]);
+    expect(plan.owners).toEqual([
+      ["set01", "anna"],
+      ["set02", "bob"],
+    ]);
   });
 });
 
@@ -96,7 +124,7 @@ describe("dividing the units anew", () => {
   });
 
   it("makes nothing without coders", () => {
-    expect(planCoderSet(input(), choices({ coders: [] }))).toEqual({ sets: [], testSets: null, kept: 0 });
+    expect(planCoderSet(input(), choices({ coders: [] }))).toEqual({ sets: [], owners: [], testSets: null, kept: 0 });
   });
 });
 

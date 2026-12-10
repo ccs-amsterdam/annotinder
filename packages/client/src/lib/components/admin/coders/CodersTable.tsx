@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { coderLabel, type CoderKind, type CoderResponse } from "@annotinder/contracts";
 import {
@@ -27,6 +27,7 @@ export function CodersTable({
   sort,
   onSort,
   actions,
+  below,
 }: {
   kind: CoderKind;
   /** In the table's order. */
@@ -34,6 +35,8 @@ export function CodersTable({
   sort: CoderSort;
   onSort: (sort: CoderSort) => void;
   actions: (coder: CoderResponse) => ReactNode;
+  /** What a row shows below it, across the table (an expert coder's sets). */
+  below?: (coder: CoderResponse) => ReactNode;
 }) {
   const columns = coderColumns(kind);
   const { rows: pageRows, pager } = usePage(coders);
@@ -53,14 +56,23 @@ export function CodersTable({
           </thead>
           <tbody>
             {pageRows.map((coder) => (
-              <tr key={coder.coder} className="border-b last:border-0">
-                {columns.map((column) => (
-                  <td key={column} className={`p-2 ${align(column)}`}>
-                    <CoderCell coder={coder} column={column} />
-                  </td>
-                ))}
-                <td className="p-2 text-right whitespace-nowrap">{actions(coder)}</td>
-              </tr>
+              <Fragment key={coder.coder}>
+                <tr className={below ? "" : "border-b last:border-0"}>
+                  {columns.map((column) => (
+                    <td key={column} className={`p-2 ${align(column)}`}>
+                      <CoderCell coder={coder} column={column} />
+                    </td>
+                  ))}
+                  <td className="p-2 text-right whitespace-nowrap">{actions(coder)}</td>
+                </tr>
+                {below && (
+                  <tr className="border-b last:border-0">
+                    <td colSpan={columns.length + 1} className="px-2 pb-2">
+                      {below(coder)}
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             ))}
           </tbody>
         </table>

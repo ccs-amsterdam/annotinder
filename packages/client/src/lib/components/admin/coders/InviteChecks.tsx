@@ -1,32 +1,19 @@
 import { CircleAlert } from "lucide-react";
-import {
-  CODER_SET,
-  coderInviteChecks,
-  coderLabel,
-  deployIssueText,
-  listedCoders,
-  type Invite,
-} from "@annotinder/contracts";
+import { coderInviteChecks, coderLabel, deployIssueText, listedCoders, type Invite } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { useCodersQuery, useSetGroupsQuery } from "../../../admin/queries";
-import { columnValues } from "../../../design/assignment";
+import { useSetCoders } from "../../../admin/queries";
 
 /**
- * What an invitation asks of the coders of the draft's coder set, as the
+ * What an invitation asks of the coders with a coder set, as the
  * server checks it when the units are deployed (contracts
  * `coderInviteChecks`): coders without an email address (deploying is
  * refused), naming those coders.
  */
 export function InviteChecks({ client, invite }: { client: ResearcherApi; invite: Invite }) {
-  const groups = useSetGroupsQuery(client).data;
-  const coders = useCodersQuery(client).data?.coders;
-  // Nothing to say before both are known: a coder not read yet would count as one without an address
-  if (!groups || !coders) return null;
+  const coders = useSetCoders(client);
+  if (!coders) return null;
   const byId = new Map(coders.map((c) => [c.coder, c]));
-  const assigned = columnValues(groups, CODER_SET).map((coder) => {
-    const found = byId.get(coder);
-    return { coder, known: found !== undefined, name: found?.name ?? coder, email: found?.email ?? null };
-  });
+  const assigned = coders.map((c) => ({ coder: c.coder, known: true, email: c.email ?? null }));
   const issues = coderInviteChecks(invite, assigned);
   if (issues.length === 0) return null;
   // The researcher's own screen: the coders by name (the issues have their ids)

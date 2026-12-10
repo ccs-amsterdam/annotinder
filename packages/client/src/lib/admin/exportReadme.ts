@@ -54,14 +54,15 @@ sessions.csv     A row per coder session (session_id): the coder (their coder
 coders.csv       A row per coder of the study, also the ones who haven't
                  started: coder (their coder id), kind (expert: made by the
                  researchers, with their own units; crowd: made when they
-                 started), pseudonym (a readable id, e.g. fast blue heron),${detailsText(details)}
+                 started), pseudonym (a readable id, e.g. fast blue heron),
+                 coder_sets (the coder sets they code, e.g. set01;set04),${detailsText(details)}
                  and created. Join sessions on coder.
 units.csv        The units as deployed, a row per version: a unit replaced
                  after it was coded has a row per version (deployed: when).
                  Coders saw only the fields the design shows; the others
                  are for your analysis. Join annotations on unit_version_id.
                  A column per column with a role (coder_set,
-                 condition_set, part_set: e.g. anna or anna;bob, #n its
+                 condition_set, part_set: e.g. set01 or set01;set02, #n its
                  position in an ordered set; test_set: overlap,
                  practice or gold).
 variables.csv    Per design version (design_version), question and option: the

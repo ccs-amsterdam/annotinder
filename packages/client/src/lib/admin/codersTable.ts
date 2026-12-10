@@ -72,7 +72,7 @@ export function sortCoders(coders: readonly CoderResponse[], sort: CoderSort): C
   });
 }
 
-const DIVIDE = "Divide them over the coders (Make coder set), then deploy the units.";
+const DIVIDE = "Put them in coder sets (Make coder sets) and give those to coders.";
 
 /**
  * What to say about units without a coder, and what to do about it; null

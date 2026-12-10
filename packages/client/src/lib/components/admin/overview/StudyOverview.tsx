@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import { ChevronRight, CircleDot, FilePen, PauseCircle, CircleOff } from "lucide-react";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { CODER_SET } from "@annotinder/contracts";
 import {
   useDesignVersionsQuery,
   useDeploymentQuery,
   useLinksQuery,
   useOverviewQuery,
+  useSetCoders,
   useWhoCodes,
 } from "../../../admin/queries";
 import { describeVersions } from "../../../design/versions";
@@ -48,7 +48,7 @@ export function StudyOverview({ client, onNavigate, onOpenDesign }: StudyOvervie
   const openLinks = (linksQuery.data ?? []).filter(
     (link) => !link.revokedAt && !link.retiredAt && (link.maxUses === undefined || link.uses < link.maxUses),
   ).length;
-  const experts = overview?.groups.find((g) => g.name === CODER_SET)?.sets.length ?? 0;
+  const experts = useSetCoders(client)?.length;
   const count = (n: number | undefined, one: string, many = `${one}s`) =>
     n === undefined ? "…" : `${n.toLocaleString()} ${n === 1 ? one : many}`;
 

@@ -6,7 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ROLE_LABELS } from "../../../admin/setKinds";
 
 const CREATE_INFO: Record<RoleColumn, string> = {
-  coder_set: "Divide the units over named coders (expert coders).",
+  coder_set: "Divide the units into coder sets, one per expert coder.",
   condition_set: "Split the units over an experiment's conditions.",
   part_set: "Split the units into parts of the study, e.g. pre and post.",
   test_set: "Draw overlap, practice and gold units at random.",

@@ -88,7 +88,7 @@ describe("the table's order", () => {
 
 describe("the notice about units without a coder", () => {
   it("says where they are: deployed, in the draft, or both", () => {
-    const divide = "Divide them over the coders (Make coder set), then deploy the units.";
+    const divide = "Put them in coder sets (Make coder sets) and give those to coders.";
     expect(unassignedText({ live: 3, draft: 3 }, "expert")).toBe(
       `3 units have no coder, deployed and in the draft: nobody codes them. ${divide}`,
     );

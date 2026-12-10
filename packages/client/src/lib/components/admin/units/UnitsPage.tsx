@@ -1,14 +1,8 @@
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { CODER_SET, CONDITION_SET, PART_SET, TEST_SET, isSetType, type RoleColumn } from "@annotinder/contracts";
 import { Upload } from "lucide-react";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import {
-  useCoderNames,
-  useSetGroupsQuery,
-  useUnitFieldsQuery,
-  useUnitPageQuery,
-  useUnitsQuery,
-} from "../../../admin/queries";
+import { useSetGroupsQuery, useUnitFieldsQuery, useUnitPageQuery, useUnitsQuery } from "../../../admin/queries";
 import { Button } from "@/components/ui/button";
 import { FieldsPanel } from "./FieldsPanel";
 import { UploadUnits } from "./upload/UploadUnits";
@@ -66,10 +60,7 @@ export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onO
   // The last page's units were deleted: show the page that is the last one now
   if (pageQuery.data && !pageQuery.isPlaceholderData && offset !== clampOffset(offset, total, PAGE_SIZE))
     setOffset(clampOffset(offset, total, PAGE_SIZE));
-  // A coder set names coders by id: shown by name (or pseudonym)
-  const names = useCoderNames(client);
-  const setLabel = useCallback((group: string, set: string) => (group === CODER_SET ? names.label(set) : set), [names]);
-  const cells = useMemo(() => roleCells(groups, setLabel), [groups, setLabel]);
+  const cells = useMemo(() => roleCells(groups), [groups]);
 
   function selectSet(next: ShownSet | null) {
     setShownSet(next);
@@ -109,7 +100,7 @@ export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onO
 
       <UnassignedNotice client={client}>
         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setPanel(CODER_SET)}>
-          Make coder set…
+          Make coder sets…
         </Button>
       </UnassignedNotice>
 
@@ -118,7 +109,6 @@ export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onO
         groups={groups}
         allCount={unitsQuery.data?.length ?? 0}
         current={shownSet}
-        setLabel={setLabel}
         onSelect={selectSet}
         onCreate={setPanel}
         onOpenCoders={onOpenCoders}
@@ -128,7 +118,7 @@ export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onO
         <SplitIntoSets
           key={panel}
           client={client}
-          source={shownSet ? `${setLabel(shownSet.group, shownSet.set)} (${shownSet.group})` : null}
+          source={shownSet ? `${shownSet.set} (${shownSet.group})` : null}
           unitIds={currentSet ? currentSet.unitIds : (unitsQuery.data ?? []).map((u) => u.id)}
           groups={groups}
           column={panel satisfies SplitColumn}
