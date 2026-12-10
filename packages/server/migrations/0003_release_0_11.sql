@@ -30,4 +30,12 @@ ALTER TABLE "coders" DROP CONSTRAINT "coders_expert_check";--> statement-breakpo
 DROP INDEX "coders_name_lower";--> statement-breakpoint
 ALTER TABLE "coders" ADD CONSTRAINT "coders_expert_check" CHECK ("coders"."kind" <> 'expert' OR "coders"."participant_id" IS NULL);--> statement-breakpoint
 ALTER TABLE "studies" ADD COLUMN "coder_signup" jsonb DEFAULT '{"open":false,"emailDomain":null,"maxCoders":null}'::jsonb NOT NULL;--> statement-breakpoint
-ALTER TABLE "studies" ADD COLUMN "crowd" jsonb DEFAULT '{}'::jsonb NOT NULL;
+ALTER TABLE "studies" ADD COLUMN "crowd" jsonb DEFAULT '{}'::jsonb NOT NULL;--> statement-breakpoint
+CREATE TABLE "recruiter_pages" (
+	"study_id" integer PRIMARY KEY NOT NULL,
+	"secret" text NOT NULL,
+	"created" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+ALTER TABLE "studies" ALTER COLUMN "reopen_minutes" SET DEFAULT 180;--> statement-breakpoint
+ALTER TABLE "recruiter_pages" ADD CONSTRAINT "recruiter_pages_study_id_studies_id_fk" FOREIGN KEY ("study_id") REFERENCES "public"."studies"("id") ON DELETE cascade ON UPDATE no action;

@@ -20,6 +20,8 @@ export interface RateLimits {
   newSessions: number;
   /** Redeeming continue links (per IP): against guessing. */
   continueRedeem: number;
+  /** The recruiter page (`/recruit`, per IP): against guessing its secret. */
+  recruiter: number;
   /** Researcher login: starting it and coming back (per IP). */
   login: number;
   /**
@@ -46,6 +48,7 @@ export type RateLimitKind = keyof RateLimits;
 export const DEFAULT_RATE_LIMITS: RateLimits = {
   newSessions: 500,
   continueRedeem: 30,
+  recruiter: 60,
   login: 60,
   researcherAddress: 6000,
   researcher: 1200,
@@ -58,6 +61,7 @@ export const DEFAULT_RATE_LIMITS: RateLimits = {
 const WINDOW_MINUTES: Record<RateLimitKind, number> = {
   newSessions: 10,
   continueRedeem: 1,
+  recruiter: 1,
   login: 1,
   researcherAddress: 1,
   researcher: 1,

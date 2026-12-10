@@ -26,13 +26,16 @@ import { CodeHomePage } from "./pages/CodeHomePage";
 import { continueAfterLogout } from "./lib/session/coderSession";
 import { CodePage } from "./pages/CodePage";
 import { ConnectPage } from "./pages/ConnectPage";
+import { RecruiterPage } from "./pages/RecruiterPage";
+import { recruiterSecretOf } from "./lib/api/recruiterView";
 import { Logo, LogoSmoke } from "./components/Logo";
 import { Popover, PopoverContent, PopoverTrigger } from "./components/ui/popover";
 import { ConfirmProvider } from "./components/ui/confirm-dialog";
 
 // The app (docs/client.md): a welcome page, the researcher section
-// (/research), the coder section (/code) and what the server's operator
-// says about it (/about). The server serves it
+// (/research), the coder section (/code), a crowd study's recruiter page
+// (/recruit) and what the server's operator says about it (/about). The
+// server serves it
 // for every path outside /api (docs/hosting.md), on its own origin
 // (session cookies are same-origin only); in development Vite serves it
 // and forwards /api (vite.config.ts).
@@ -418,6 +421,16 @@ const codeRoute = createRoute({
     );
   },
 });
+/** The recruiter page: no header and no researcher asked for; the secret is the URL's fragment. */
+const recruitRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/recruit/$publicId",
+  component: function Recruit() {
+    const { publicId } = useParams({ from: "/recruit/$publicId" });
+    const hash = useLocation({ select: (location) => location.hash });
+    return <RecruiterPage apiUrl={API_URL} publicId={publicId} secret={recruiterSecretOf(hash)} />;
+  },
+});
 
 const routeTree = rootRoute.addChildren([
   researcherPagesRoute.addChildren([
@@ -434,6 +447,7 @@ const routeTree = rootRoute.addChildren([
     codeHomeRoute,
   ]),
   codeRoute,
+  recruitRoute,
 ]);
 
 const router = createRouter({

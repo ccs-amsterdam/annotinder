@@ -445,6 +445,7 @@ counted per address or per user, in windows of a fixed length
 | --- | --- | --- | --- |
 | New coder sessions: a device without a session in a study asking for one (also guessed links) | address | 10 minutes | 500 (`ANNOTINDER_NEW_SESSIONS_PER_ADDRESS`: a number, or `off`) |
 | Redeeming continue links | address | 1 minute | 30 |
+| The recruiter page (`/recruit`) | address | 1 minute | 60 |
 | Logging in: starting a login and coming back from the provider | address | 1 minute | 60 |
 | Researcher API (`/study`, `/me`, `/admin`; also a session's activity and logout, `/auth/activity`, `/auth/logout`), before the request is authenticated | address | 1 minute | 6000 |
 | Researcher API, once authenticated | user | 1 minute | 1200 |
@@ -529,6 +530,16 @@ coders' answers; who can get them, and when they are removed:
   token finds nothing. Study exports leave continue links out: an imported
   study's sessions have none until the coder asks again. Expert coders have
   none (they sign in).
+- **The recruiter page** (a crowd study's, `api/researcher.md`) is read
+  without signing in, by a secret as unguessable as a link's (128 random
+  bits). The secret is the address's fragment, which browsers don't send to
+  a server; the page sends it in the `x-recruiter-secret` header, and the
+  server compares it in constant time. A wrong secret, a page turned off or
+  renewed, and an unknown, suspended or expert-coders study get one 404;
+  requests are rate limited per address (§3). The page gives counts of
+  sessions, the study's link and its public title: no answers, coder ids,
+  participant ids or email addresses, nor the study's own name. Study
+  exports leave it out.
 - **Coders' personal data** (names, email addresses, participant ids) is
   kept apart from their random ids, which are all that sessions, links,
   sets, results and the deletion log name; it is shown only to who has a

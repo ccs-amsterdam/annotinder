@@ -3,8 +3,8 @@ import { z } from "zod";
 import { IdSchema, RoleSchema, SafeNameSchema } from "./common.js";
 import { CoderKindSchema, CrowdSettingsSchema } from "./design/session.js";
 
-/** The reopen time of new studies (`reopenMinutes`): a day. */
-export const DEFAULT_REOPEN_MINUTES = 24 * 60;
+/** The reopen time of new studies (`reopenMinutes`): three hours. */
+export const DEFAULT_REOPEN_MINUTES = 3 * 60;
 /** The longest reopen time short of "always": a year. */
 export const MAX_REOPEN_MINUTES = 365 * 24 * 60;
 
@@ -21,7 +21,7 @@ export const StudyWriteSchema = z.object({
    * when they last finished). null: always, the session stays open (coders
    * who get new units later pick them up). Once the time is up, the coder
    * gets only what the end screen shows (docs/coder-identity.md §9). New
-   * studies: a day. Left out: unchanged.
+   * studies: three hours. Left out: unchanged.
    */
   reopenMinutes: z.number().int().min(0).max(MAX_REOPEN_MINUTES).nullable().optional(),
   /**

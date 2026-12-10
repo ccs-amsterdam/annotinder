@@ -50,6 +50,7 @@ export * from "./session.js";
 export * from "./deployment.js";
 export * from "./deployIssues.js";
 export * from "./overview.js";
+export * from "./recruiter.js";
 export * from "./studyEvents.js";
 export * from "./account.js";
 export * from "./aiPolicy.js";

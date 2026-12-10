@@ -18,6 +18,7 @@ How the web client (`packages/client`) works and why. Server side:
 | `/about`                           | About this server: who runs it, where it is hosted, contact, privacy statement, terms and version, as its operator set them (`pages/AboutPage.tsx`, `GET /api/info`); linked under the start page and the coder home                                                                                                                                                                                                      |
 | `/code`                            | The coder home: studies on this device, and a logged-in coder's sessions on other devices (`pages/CodeHomePage.tsx`); those open with `?login=1` (`session/studies.ts`, `continueUrl`). An expert coder's studies they haven't opened show "Not started yet" with **Start**, which opens the study's link                                                                                                                 |
 | `/code/<deployment>?link=<secret>` | Coding (`pages/CodePage.tsx`; `<deployment>` is the study's public id), plus the link's URL parameters; `?continue=<token>` (a continue link) adds this device to the session first; without either, this device's session. `?login=1`: the coder chose to code with their account; read once, then taken out of the URL, like `continue` (`useLoginChoice`; the API then sends `x-use-login: 1`, `coder-identity.md` §5) |
+| `/recruit/<publicId>#<secret>`     | A crowd study's recruiter page (`pages/RecruiterPage.tsx`, `lib/components/recruiter/`, `GET /recruit/:publicId`): read-only, without the app's header or signing in; the secret is the fragment, which the browser never sends to a server, and the page sends it in a header (`lib/api/recruiterView.ts`) |
 
 - A reload stays where it was. The researcher section is one `AdminApp`
   whose place comes from the URL (`AdminLocation`). Leaving the editor with
@@ -1183,7 +1184,18 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   parameters they take (copied with placeholders). Per link: revoke,
   reopen, new secret; no settings of their own.
   Retired links are listed apart. There is no "create": deploying makes
-  the study's one link.
+  the study's one link. A crowd study also has the **Recruiter page**
+  (`links/RecruiterSection.tsx`): **Make a recruiter page**, then its
+  address with **Copy address**, **Open**, **New address** (after asking:
+  the old one stops working) and **Turn off**. The page
+  (`/recruit/<publicId>#<secret>`, `pages/RecruiterPage.tsx`) is for whoever
+  recruits participants: the public title and whether the study is open,
+  the open link with its required URL parameters as placeholders
+  (`codeLinkWithParams`, contracts `linkParams`, as on the Links page), each
+  URL parameter with what it takes, where each ending sends participants,
+  and the sessions started, completed, screened out, stopped and not ended,
+  in all and per day for the last 14 days, with **Refresh**. A wrong or old
+  address shows "Nothing here".
 - **Coders** (`coders/CodersPage.tsx`; `coder-identity.md` §2): two
   tabs, **Coders** and **Sessions** (the label counts deletion requests
   when there are any: "Sessions (2 deletion requests)"). On **Coders**,

@@ -249,11 +249,11 @@ message and an optional redirect to a panel.
 
 Opening the link after the end shows only the end screen: answers can't be
 seen or changed, so data doesn't change afterwards. For a while after
-finishing (a day, unless you set another time), **Go back to my answers**
+finishing (three hours, unless you set another time), **Go back to my answers**
 lets a coder fix a mistake. To keep sessions open, choose **Keep their
 session open** under **When coders finish** in the study's **Settings**. The
 first deploy asks: expert coders keep their session open by default, a
-crowd's coders get a day.
+crowd's coders get three hours.
 
 ### When you add units later
 

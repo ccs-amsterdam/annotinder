@@ -197,6 +197,10 @@ also has `requestId`):
 | [revokeLink](#revokelink) | `POST /study/:studyId/links/:id/revoke` | WRITE | – | `LinkResponseSchema` |
 | [reopenLink](#reopenlink) | `POST /study/:studyId/links/:id/reopen` | WRITE | – | `LinkResponseSchema` |
 | [renewLinkSecret](#renewlinksecret) | `POST /study/:studyId/links/:id/secret` | WRITE | – | `LinkResponseSchema` |
+| [getRecruiterPage](#the-recruiter-page) | `GET /study/:studyId/recruiter` | WRITE | – | `RecruiterPageSchema \| null` |
+| [createRecruiterPage](#the-recruiter-page) | `POST /study/:studyId/recruiter` | WRITE | – | `RecruiterPageSchema` |
+| [renewRecruiterSecret](#the-recruiter-page) | `POST /study/:studyId/recruiter/secret` | WRITE | – | `RecruiterPageSchema` |
+| [deleteRecruiterPage](#the-recruiter-page) | `DELETE /study/:studyId/recruiter` | WRITE | – | – |
 | [listCoders](#listcoders) | `GET /study/:studyId/coders` | READ | – | `CoderListSchema` (`{ coders, next?, unassigned }`) |
 | [createCoders](#createcoders) | `POST /study/:studyId/coders` | WRITE | `CodersCreateSchema` | `CodersCreatedSchema` |
 | [updateCoder](#updatecoder) | `PATCH /study/:studyId/coders/:coder` | WRITE | `CoderPatchSchema` | `CoderResponseSchema` |
@@ -519,7 +523,7 @@ deploy's errors ([putDeployment](#putdeployment); those as `deployIssues`); noth
 
 `PUT /study/:id` → `StudyResponseSchema`. Rename, set `archived` (hidden from
 active lists), `reopenMinutes`: how long coders can go back after
-finishing (null: always, the session stays open; a day by default:
+finishing (null: always, the session stays open; three hours by default:
 `docs/coder-identity.md` §9), or `redirectUrls`: the
 deployment settings end items' `redirectSetting` names, e.g. a panel's
 return links (`docs/architecture.md` §5); coders get them at once, without
@@ -984,6 +988,37 @@ revoke: new coders can join with the link again.
 `POST /study/:studyId/links/:id/secret` → `LinkResponseSchema`. A new
 secret: the old address stops working (e.g. it was shared too widely);
 coders who already started keep working.
+
+### The recruiter page
+
+A crowd study's recruiter page is a read-only page for whoever recruits its
+participants (a panel company, a research assistant), reached without
+signing in at `<server>/recruit/<publicId>#<secret>`. It shows the study's
+public title, its link with the URL parameters it takes, where participants
+are sent at the end, and how many sessions started and ended (in all, and
+per day for the last 14 days; the researchers' own sessions on the link
+left out). No answers, coder ids, participant ids or email addresses.
+Schemas: [`contracts/src/recruiter.ts`](../../packages/contracts/src/recruiter.ts);
+implementation: [`researcher/recruiter.ts`](../../packages/server/src/researcher/recruiter.ts),
+[`shared/recruiter.ts`](../../packages/server/src/shared/recruiter.ts). The
+page reads its data from the public `GET /recruit/:publicId`
+([README.md](README.md)). Like the link, managing it needs WRITE, and a key
+`results:read` (and `studies:write` to change it).
+
+- `GET /study/:studyId/recruiter` → `{ secret, created }`, or `null`
+  without a page.
+- `POST /study/:studyId/recruiter` → `{ secret, created }`: makes the page,
+  with a new secret (as unguessable as a link's); a page that exists stays
+  as it is. 409 `not_crowd` unless a crowd codes the study (its
+  `coderKind`).
+- `POST /study/:studyId/recruiter/secret` → `{ secret, created }`: a new
+  secret; the old address stops working. 404 without a page.
+- `DELETE /study/:studyId/recruiter` → 204: turns the page off; its address
+  stops working.
+
+The study's history records each change (`recruiter_page_made`,
+`recruiter_page_renewed`, `recruiter_page_off`). A study export leaves the
+page out.
 
 ### listCoders
 

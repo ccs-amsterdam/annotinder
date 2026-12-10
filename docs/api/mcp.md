@@ -94,7 +94,7 @@ agree to that plan, never in the same turn as the dry run: a request to
 deploy made before they saw it ("deploy as is") doesn't count. The first deploy fixes who codes for good; the dry run says so.
 `deploy_study` leaves the reopen time and the message for returning
 coders as they are (study settings; an expert-coders study keeps the
-default of a day, where the web client's first deploy suggests "stays
+default of three hours, where the web client's first deploy suggests "stays
 open"). The deploy history records the deploy as through MCP, with the
 AI assistant the MCP key was made for.
 

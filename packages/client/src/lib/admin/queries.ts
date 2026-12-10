@@ -29,6 +29,7 @@ import type {
   DesignVersion,
   DesignWrite,
   LinkResponse,
+  RecruiterPage,
   CoderProgress,
   CoderList,
   CoderPatch,
@@ -96,6 +97,7 @@ const keys = {
   pending: (studyId?: number) => ["admin", "study", studyId ?? "current", "deployment", "pending"] as const,
   deploymentVersions: (studyId?: number) => ["admin", "study", studyId ?? "current", "deployment", "versions"] as const,
   links: (studyId?: number) => ["admin", "study", studyId ?? "current", "links"] as const,
+  recruiter: (studyId?: number) => ["admin", "study", studyId ?? "current", "links", "recruiter"] as const,
   overview: (studyId?: number) => ["admin", "study", studyId ?? "current", "overview"] as const,
   results: (studyId: number | undefined, view: string) =>
     ["admin", "study", studyId ?? "current", "results", view] as const,
@@ -550,6 +552,21 @@ export function useReopenLinkMutation(client: ResearcherApi) {
 
 export function useRenewLinkSecretMutation(client: ResearcherApi) {
   return useLinkMutation(client, (id: number) => client.renewLinkSecret(id));
+}
+
+export function useRecruiterPageQuery(client: ResearcherApi): UseQueryResult<RecruiterPage | null> {
+  return useQuery({ queryKey: keys.recruiter(client.studyId), queryFn: () => client.getRecruiterPage() });
+}
+
+/** Make, renew or turn off the recruiter page; each refreshes it. */
+export function useRecruiterPageMutations(client: ResearcherApi) {
+  const queryClient = useQueryClient();
+  const onSuccess = () => queryClient.invalidateQueries({ queryKey: keys.recruiter(client.studyId) });
+  return {
+    create: useMutation({ mutationFn: () => client.createRecruiterPage(), onSuccess }),
+    renew: useMutation({ mutationFn: () => client.renewRecruiterSecret(), onSuccess }),
+    remove: useMutation({ mutationFn: () => client.deleteRecruiterPage(), onSuccess }),
+  };
 }
 
 export function useOverviewQuery(

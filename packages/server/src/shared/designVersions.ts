@@ -112,7 +112,7 @@ export function toDesignVersion(row: DesignVersionRow, invite: Invite | null): D
 /** The items of the design version a study has deployed (`designVersionItems`); null if it isn't deployed. */
 export async function deployedDesignItems(db: Db, studyId: number): Promise<TopLevelItem[] | null> {
   const [deployed] = await db
-    .select({ items: designVersions.items, session: designVersions.session })
+    .select({ items: designVersions.items, session: designVersions.session, public: designVersions.public })
     .from(deployments)
     .innerJoin(designVersions, eq(designVersions.id, deployments.designVersionId))
     .where(eq(deployments.studyId, studyId));
