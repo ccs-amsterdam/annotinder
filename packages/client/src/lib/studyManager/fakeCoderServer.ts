@@ -57,6 +57,8 @@ export interface FakeCoderServer extends CoderApi {
    * `design_changed` without storing anything, as the server does.
    */
   redeploy(items: TopLevelItem[]): void;
+  /** The researcher gives the coder more units in a loop, without a deploy: the next submitted unit says so. */
+  addUnits(loop: string, more: FakeUnit[]): void;
   /** The next request whose call name starts with `call` (e.g. `endSession`) fails, storing nothing. */
   fail(call: string, error?: Error): void;
 }
@@ -75,6 +77,8 @@ export function fakeCoderServer(options: FakeCoderServerOptions): FakeCoderServe
   let loops = unitLoops(items as never).map(({ key }) => key);
   /** The client's codebook is out of date: the next request is refused. */
   let stale = false;
+  /** Units were added since the last session load (`addUnits`): told with the next submitted unit. */
+  let unitsChanged = false;
   /** Requests to fail once (`fail`), by the start of their call name. */
   const failing = new Map<string, Error>();
   /** Logs a request, and refuses it if it was set to fail or the client's codebook is out of date. */
@@ -119,6 +123,11 @@ export function fakeCoderServer(options: FakeCoderServerOptions): FakeCoderServe
       stale = true;
     },
 
+    addUnits(loop: string, more: FakeUnit[]) {
+      units[loop] = [...(units[loop] ?? []), ...more];
+      unitsChanged = true;
+    },
+
     fail(call: string, error: Error = new CoderApiError(`${call} failed`, 400)) {
       failing.set(call, error);
     },
@@ -126,6 +135,7 @@ export function fakeCoderServer(options: FakeCoderServerOptions): FakeCoderServe
     async getSession(): Promise<SessionResponse> {
       server.calls.push("getSession");
       stale = false;
+      unitsChanged = false;
       return {
         sessionId: 1,
         version: 1,
@@ -138,6 +148,7 @@ export function fakeCoderServer(options: FakeCoderServerOptions): FakeCoderServe
           loop: key,
           doneUnitIds: [...(server.done.get(key) ?? [])],
           totalUnits: (units[key] ?? []).length,
+          openUnits: (units[key] ?? []).filter((u) => !(server.done.get(key) ?? []).includes(u.id)).length,
         })) as SessionResponse["progress"],
         variables: { ...server.coder },
         frozen: [],
@@ -172,6 +183,7 @@ export function fakeCoderServer(options: FakeCoderServerOptions): FakeCoderServe
       server.answers.set(`${loop}/${unitId}`, variables);
       const done = server.done.get(loop) ?? [];
       if (!done.includes(unitId)) server.done.set(loop, [...done, unitId]);
+      return unitsChanged ? { unitsChanged: true } : {};
     },
 
     async postCoderVariables(variables: Record<string, VariableValue>) {

@@ -36,6 +36,8 @@ export const INITIAL_SNAPSHOT: StudyManagerSnapshot = {
   practiceRight: 0,
   title: null,
   display: {},
+  unanswered: { count: 0, places: [] },
+  showingUnanswered: false,
   navigation: {
     canGoBack: false,
     canGoForward: false,

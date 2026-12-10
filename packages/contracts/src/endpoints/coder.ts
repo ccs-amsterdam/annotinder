@@ -33,6 +33,12 @@ export type NextUnitQuery = z.infer<typeof NextUnitQuerySchema>;
 export const SubmitUnitResponseSchema = z.object({
   /** Gold checks ended the session (health ran out) at this end item. */
   end: z.string().optional(),
+  /**
+   * The coder's units changed since they last loaded the session (the
+   * researcher gave them units or took some away): the client loads the
+   * session again to see what is open now.
+   */
+  unitsChanged: z.literal(true).optional(),
 });
 export type SubmitUnitResponse = z.infer<typeof SubmitUnitResponseSchema>;
 

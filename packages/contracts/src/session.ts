@@ -19,6 +19,12 @@ export const LoopProgressSchema = z.object({
    * without `unitsPerCoder.max`) or the coder isn't routed yet.
    */
   totalUnits: z.number().int().nonnegative().nullable().optional(),
+  /**
+   * The units of the loop the coder has and hasn't finished: new units, and
+   * units opened again by a design change. Null when that depends on other
+   * coders (divided units) or the coder isn't routed yet.
+   */
+  openUnits: z.number().int().nonnegative().nullable().optional(),
 });
 
 /** The unit an `end` item inside a unit loop was reached on: the loop's key and the unit id. */

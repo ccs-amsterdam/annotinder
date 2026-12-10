@@ -36,7 +36,8 @@ import { UnitDraftStore } from "./unitDraft";
 import { UnitHistories, type LoopHistory } from "./UnitHistory";
 import { UnitQueues } from "./UnitQueue";
 import { welcomeBack } from "./welcomeBack";
-import type { StudyManagerListener, StudyManagerNavigation, StudyManagerSnapshot } from "./types";
+import { findUnanswered } from "./unanswered";
+import type { StudyManagerListener, StudyManagerNavigation, StudyManagerSnapshot, Unanswered } from "./types";
 
 /** What a failed operation puts back: the step the coder is on, and the unit of each loop they are on. */
 interface Place {
@@ -109,6 +110,12 @@ export class StudyManager {
   private phaseBeforeError: StudyManagerSnapshot["phase"] = "loading";
   /** The session was loaded once: a coder coming back is welcomed on the first load only. */
   private visited = false;
+  /** The deployment's version the session was loaded under. */
+  private version = 0;
+  /** "Show unanswered" is on: answered steps are skipped, from one gap to the next (`showUnanswered`). */
+  private showingUnanswered = false;
+  /** The end the coder reached with questions or units left open (phase `unanswered`): `finishAnyway()` ends there. */
+  private pendingEnd: { item: EndItem | null } | null = null;
 
   constructor(
     coderApi: CoderApi,
@@ -197,6 +204,7 @@ export class StudyManager {
     this.drafts.sessionId = this.unsent.sessionId = session.sessionId;
     // With the units an earlier visit left unsent, the session is another one: finished units, what is next
     if (await this.sendUnsentUnits()) session = await this.coderApi.getSession();
+    this.version = session.version;
     this.design = new SessionDesign(session);
     this.frozen = new Set(session.frozen ?? []);
     // The coder-level answers so far (drawn conditions included), so conditions can use them
@@ -372,6 +380,7 @@ export class StudyManager {
   }
 
   async goBack(): Promise<void> {
+    this.showingUnanswered = false;
     await this.operations.guarded(() => this.goBackNow());
   }
 
@@ -422,6 +431,7 @@ export class StudyManager {
   }
 
   async goForward(): Promise<void> {
+    this.showingUnanswered = false;
     await this.operations.guarded(() => this.goForwardNow());
   }
 
@@ -460,6 +470,7 @@ export class StudyManager {
 
   /** Goes to a unit of the current loop's history. */
   async jumpToUnit(unitIndex: number): Promise<void> {
+    this.showingUnanswered = false;
     await this.operations.guarded(() => this.jumpToUnitNow(unitIndex));
   }
 
@@ -473,6 +484,7 @@ export class StudyManager {
 
   /** Goes to a question of the current unit: not past unanswered ones. */
   async jumpToLoopStep(stepIndex: number): Promise<void> {
+    this.showingUnanswered = false;
     await this.operations.guarded(() => this.jumpToLoopStepNow(stepIndex));
   }
 
@@ -488,6 +500,7 @@ export class StudyManager {
 
   /** Goes to a top-level step the coder reached. */
   async jumpToPhase(phaseIndex: number): Promise<void> {
+    this.showingUnanswered = false;
     await this.operations.guarded(() => this.jumpToPhaseNow(phaseIndex));
   }
 
@@ -835,6 +848,26 @@ export class StudyManager {
     }
   }
 
+  /**
+   * The coder's units changed while they were coding (`unitsChanged`): what
+   * is open is loaded again, without moving the coder; the study's message
+   * for new units shows. If it fails, the next unit or a reload tells again.
+   */
+  private async refreshUnits(): Promise<void> {
+    try {
+      const session = await this.coderApi.getSession();
+      // A new design version came with it: load the session as after a deploy
+      if (session.version !== this.version) {
+        void this.operations.guarded(() => this.reloadAfterPublish());
+        return;
+      }
+      this.histories.updateProgress(session.progress);
+      this.publish(session.newUnits ? { newUnits: session.newUnits.message } : {});
+    } catch {
+      // (Nothing to show: coding goes on)
+    }
+  }
+
   /** The coder read the new units message. */
   dismissNewUnits(): void {
     this.publish({ newUnits: null });
@@ -1003,6 +1036,67 @@ export class StudyManager {
     );
   }
 
+  // --- Unanswered questions and units ---
+
+  /**
+   * "Show unanswered": goes to the first question or unit the coder left
+   * open, and after each answer to the next (answered steps are skipped),
+   * until none are left or the coder navigates by hand.
+   */
+  async showUnanswered(): Promise<void> {
+    await this.operations.guarded(async () => {
+      const first = this.findUnanswered().places[0];
+      if (!first) return;
+      this.syncCurrentUnitAnswers();
+      this.showingUnanswered = true;
+      this.pendingEnd = null;
+      this.where.leaveLoop();
+      this.where.topIndex = first.phaseIndex - 1;
+      await this.operations.retryFrom(() => this.advanceTop());
+    });
+  }
+
+  /** Turns "Show unanswered" off: answering moves on as usual. */
+  stopShowingUnanswered(): void {
+    this.showingUnanswered = false;
+    this.publish({});
+  }
+
+  /** At the end with questions or units left open (phase `unanswered`): ends the session anyway. */
+  async finishAnyway(): Promise<void> {
+    await this.operations.guarded(async () => {
+      const pending = this.pendingEnd;
+      if (!pending || this.snapshot.phase !== "unanswered") return;
+      this.pendingEnd = null;
+      await this.reachEnd(pending.item, this.design.scope(this.where.coderVisible));
+    });
+  }
+
+  /**
+   * The coder reached the end (not a screen-out) with questions or units
+   * left open: they are asked first (phase `unanswered`). True: asked.
+   */
+  private askBeforeEnd(item: EndItem | null): boolean {
+    if (item?.outcome === "screenout" || this.findUnanswered().count === 0) return false;
+    this.pendingEnd = { item };
+    this.resuming = false;
+    this.showingUnanswered = false;
+    this.publish({ ...NO_STEP, phase: "unanswered", practiceWrong: null });
+    return true;
+  }
+
+  private findUnanswered(): Unanswered {
+    return findUnanswered({
+      topSteps: this.where.topSteps,
+      maxReachedTopIndex: this.where.maxReachedTopIndex,
+      isAnswered: (step) => this.hasValidAnswer(step),
+      loop: (loop) => {
+        const key = this.design.keyOf(loop);
+        return { open: this.histories.openUnits(key), started: this.histories.startedUnits(key) };
+      },
+    });
+  }
+
   // --- Moving on after an answer ---
 
   /** The next top-level step: skips answered questions while resuming, asks the server for experiments' conditions. */
@@ -1020,6 +1114,7 @@ export class StudyManager {
       return;
     }
     if (!next || next.type === "end") {
+      if (this.askBeforeEnd(next ?? null)) return;
       await this.reachEnd(next ?? null, this.design.scope(this.where.coderVisible));
       return;
     }
@@ -1031,7 +1126,7 @@ export class StudyManager {
       await this.assignCondition(next.name);
       return;
     }
-    if (this.resuming && this.hasValidAnswer(next)) {
+    if ((this.resuming || this.showingUnanswered) && this.hasValidAnswer(next)) {
       await this.advanceTop();
       return;
     }
@@ -1117,6 +1212,7 @@ export class StudyManager {
         this.drafts.clear(loop, unitId);
         // Gold checks ended the session (health ran out): it ends now, wherever the coder is.
         if (submitted?.end) this.endedByServer(submitted.end);
+        else if (submitted?.unitsChanged) void this.refreshUnits();
       },
       unit: post,
     });
@@ -1132,8 +1228,8 @@ export class StudyManager {
         await this.reachEnd(next, scope, { loop: this.loopKey, id: unit.unit.id });
         return;
       }
-      // Reviewing an earlier unit: on to the next unit in the history
-      if (await this.showNextHistoryUnit()) return;
+      // Reviewing an earlier unit: on to the next unit in the history (showing unanswered: the next open one)
+      if (!this.showingUnanswered && (await this.showNextHistoryUnit())) return;
       this.where.unit = null;
     }
     // The first unit the coder started and didn't finish (they went back from it), else a new one
@@ -1235,7 +1331,16 @@ export class StudyManager {
       return;
     // Navigation (canGoBack etc.) depends on the new phase, so set that first.
     this.snapshot = { ...this.snapshot, userVariableValues: { ...this.userVariableValues }, ...next };
-    this.snapshot = { ...this.snapshot, navigation: this.buildNavigation() };
+    const unanswered = this.findUnanswered();
+    // Nothing left: the mode ends on the step it got to (with nothing behind it, where the coder was)
+    if (unanswered.count === 0 && (next.phase === "user_variable" || next.phase === "unit_variable"))
+      this.showingUnanswered = false;
+    this.snapshot = {
+      ...this.snapshot,
+      navigation: this.buildNavigation(),
+      unanswered,
+      showingUnanswered: this.showingUnanswered,
+    };
     this.timeQuestionOnScreen();
     for (const listener of this.listeners) listener();
   }

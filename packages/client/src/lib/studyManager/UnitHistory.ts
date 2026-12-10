@@ -53,6 +53,11 @@ export class UnitHistories {
     this.progress = new Map(progress.map((p) => [p.loop, p]));
   }
 
+  /** The session was loaded again while the coder works (their units changed): its counts, the histories kept. */
+  updateProgress(progress: SessionResponse["progress"]): void {
+    this.progress = new Map(progress.map((p) => [p.loop, p]));
+  }
+
   of(loopKey: string): LoopHistory {
     let history = this.histories.get(loopKey);
     if (!history) {
@@ -70,6 +75,23 @@ export class UnitHistories {
   /** How many units the coder will get in a loop, if the server knows. */
   totalUnits(loopKey: string): number | undefined {
     return this.progress.get(loopKey)?.totalUnits ?? undefined;
+  }
+
+  /**
+   * Units of a loop the coder has and hasn't finished: what the session said,
+   * less those finished since. Null when that isn't known (divided units).
+   */
+  openUnits(loopKey: string): number | null {
+    const open = this.progress.get(loopKey)?.openUnits;
+    if (open === null || open === undefined) return null;
+    const before = new Set(this.doneUnitIds(loopKey));
+    const finishedSince = this.of(loopKey).entries.filter((e) => e.done && !before.has(e.unitId)).length;
+    return Math.max(0, open - finishedSince);
+  }
+
+  /** Units of a loop's history the coder started and didn't finish. */
+  startedUnits(loopKey: string): number {
+    return this.of(loopKey).entries.filter((entry) => !entry.done).length;
   }
 
   /**

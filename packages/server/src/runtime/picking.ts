@@ -5,7 +5,16 @@ import type { Store } from "./store.js";
 import type { Coder, Coding, Lease, Unit } from "./types.js";
 import { type LoopInfo } from "./designItems.js";
 import { codingsOf, type Deployed } from "./deployed.js";
-import { drawnUnits, fixedUnits, queueCodings, routeOf, routeQueues, testUnits, type Route } from "./shares.js";
+import {
+  drawnUnits,
+  expectedUnits,
+  fixedUnits,
+  queueCodings,
+  routeOf,
+  routeQueues,
+  testUnits,
+  type Route,
+} from "./shares.js";
 import { assignCondition } from "./experiments.js";
 import { coderUnit, getUnits, markServed } from "./coderUnit.js";
 import { assertOpen } from "./sessionEnd.js";
@@ -115,8 +124,17 @@ async function enterLoop(d: Deployed, coder: Coder, info: LoopInfo): Promise<Rou
   const assignment = { at: d.options.now(), ...drawn };
   await d.store.routeCoder(coder.sessionId, info.key, assignment);
   coder.assignments = { ...coder.assignments, [info.key]: assignment };
+  await knowLoopUnits(d, coder, info);
   // Units drawn in earlier loops are known now
   return info.divided ? routeOf(d, coder, info)! : route;
+}
+
+/** The units of a loop the coder enters are theirs from the start: not new units (`noticeNewUnits`). */
+async function knowLoopUnits(d: Deployed, coder: Coder, info: LoopInfo): Promise<void> {
+  const expected = expectedUnits(d, routeOf(d, coder, info)) ?? 0;
+  if (coder.knownUnits === null || expected === 0) return;
+  coder.knownUnits += expected;
+  await d.store.setKnownUnits(coder.sessionId, coder.knownUnits);
 }
 
 /**

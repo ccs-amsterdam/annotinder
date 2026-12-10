@@ -1,7 +1,7 @@
 import { ALL_UNITS_SET, loginRequired, sessionItem, type SessionResponse } from "@annotinder/contracts";
 import type { Coder } from "./types.js";
 import { plainValues, type Deployed } from "./deployed.js";
-import { expectedUnits, routeOf, routeUnits } from "./shares.js";
+import { expectedUnits, reachedUnits, routeOf, routeQueues, routeUnits, type Route } from "./shares.js";
 import { closed, endValues, reopen } from "./sessionEnd.js";
 
 // The session as the client loads it.
@@ -33,6 +33,7 @@ export async function sessionResponse(d: Deployed, coder: Coder): Promise<Sessio
         loop: info.key,
         doneUnitIds: done.map((c) => c.unitId),
         totalUnits: expected === null ? null : expected + elsewhere,
+        openUnits: openUnits(route, units, done),
       };
     }),
     // A closed session: only what its end screen shows.
@@ -49,6 +50,13 @@ export async function sessionResponse(d: Deployed, coder: Coder): Promise<Sessio
   };
 }
 
+/** The units of a route the coder hasn't finished, when they don't depend on other coders (no queues). */
+function openUnits(route: Route | null, units: Set<number>, done: { unitId: number }[]): number | null {
+  if (!route || route.share.pending || routeQueues(route).length > 0) return null;
+  const finished = new Set(done.map((c) => c.unitId));
+  return [...units].filter((id) => !finished.has(id)).length;
+}
+
 /**
  * Units the coder got since they last loaded the session (the researcher
  * added units or moved units to them): counted in the loops they reached,
@@ -57,10 +65,7 @@ export async function sessionResponse(d: Deployed, coder: Coder): Promise<Sessio
  * once, with the deployment's message.
  */
 async function noticeNewUnits(d: Deployed, coder: Coder): Promise<SessionResponse["newUnits"]> {
-  let total = 0;
-  for (const info of d.loops.values()) {
-    if (coder.assignments[info.key]) total += expectedUnits(d, routeOf(d, coder, info)) ?? 0;
-  }
+  const total = reachedUnits(d, coder);
   if (total === coder.knownUnits) return null;
   const count = coder.knownUnits === null ? 0 : total - coder.knownUnits;
   coder.knownUnits = total;

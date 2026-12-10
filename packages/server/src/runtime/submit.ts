@@ -15,7 +15,7 @@ import { HttpError } from "../shared/http.js";
 import type { Coder } from "./types.js";
 import { finishedLoops, type LoopInfo } from "./designItems.js";
 import { agreementKeys, type Deployed } from "./deployed.js";
-import { fixedUnits, routeOf, routeQueues, testUnitsOf, testUnits } from "./shares.js";
+import { fixedUnits, routeOf, routeQueues, testUnitsOf, testUnits, unitsChanged } from "./shares.js";
 import { getUnits, shownVersion } from "./coderUnit.js";
 import { assertOpen, endSession } from "./sessionEnd.js";
 
@@ -89,7 +89,8 @@ export async function submitUnit(
   await writeAnswers(d, coder, unitId, earlier, variables, deviceId, timings);
   // The coder-level answers this loop depends on can't change any more.
   await d.store.freezeCoderValues(coder.sessionId, d.dependencies.get(info.key) ?? []);
-  return checkGold(d, coder, info, unitId);
+  const result = await checkGold(d, coder, info, unitId);
+  return unitsChanged(d, coder) ? { ...result, unitsChanged: true } : result;
 }
 
 /**

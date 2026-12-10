@@ -51,7 +51,9 @@ describe("coder flow", () => {
     expect((await dbAnnotations())[0].variables.sentiment.values).toEqual([{ value: "positive" }]);
 
     expect((await c.next())?.externalId).toBe("unit-2");
-    expect((await c.session()).progress).toEqual([{ loop: "loop_1", doneUnitIds: [first!.id], totalUnits: 3 }]);
+    expect((await c.session()).progress).toEqual([
+      { loop: "loop_1", doneUnitIds: [first!.id], totalUnits: 3, openUnits: 2 },
+    ]);
   });
 
   it("stores coder-level answers and timings under names every object has (toString, __proto__)", async () => {

@@ -324,6 +324,44 @@ describe("coders", () => {
     expect((await anna.session()).newUnits).toEqual({ count: 1, message: "More: 1" });
   });
 
+  it("entering the next loop isn't new units", async () => {
+    const second = {
+      type: "unit_loop",
+      id: "loop_2",
+      label: "second",
+      children: [
+        { type: "layout", template: "" },
+        { type: "question", name: "other", variable: { type: "confirm", question: "?" } },
+      ],
+    };
+    await createSet("anna", ["unit-1", "unit-2"], "coder_set");
+    await redeploy({}, [coders, second]);
+    const anna = await expert("anna");
+    expect((await anna.session()).newUnits).toBeNull();
+    for (const loop of ["loop_1", "loop_2"]) {
+      await anna.next(loop);
+      expect((await anna.session()).newUnits).toBeNull();
+    }
+  });
+
+  it("a submitted unit tells the coder when their units changed", async () => {
+    await createSet("anna", ["unit-1", "unit-2"], "coder_set");
+    await redeploy({}, [coders]);
+    const anna = await expert("anna");
+    await anna.session();
+    const first = await anna.next();
+    expect(await (await anna.submit(first!.id, sentiment("neutral"))).json()).toEqual({});
+
+    await createSet("anna", ["unit-1", "unit-2", "unit-3"], "coder_set");
+    await deployDrafts();
+    const second = await anna.next();
+    expect(await (await anna.submit(second!.id, sentiment("neutral"))).json()).toEqual({ unitsChanged: true });
+    // Loading the session again tells them, once
+    expect((await anna.session()).newUnits).toMatchObject({ count: 1 });
+    const third = await anna.next();
+    expect(await (await anna.submit(third!.id, sentiment("neutral"))).json()).toEqual({});
+  });
+
   it("a session that can't be reopened any more isn't told of new units", async () => {
     let now = Date.now();
     useServer(restart({ now: () => now }));
@@ -479,7 +517,7 @@ describe("assignment edge cases (review of the unit assignment)", () => {
     expect((await anna.call(`/loop/loop_1/units/${unit1!.id}`)).status).toBe(200);
     expect((await anna.submit(unit1!.id, sentiment("negative"))).status).toBe(200);
     // It stays in anna's progress, next to her new unit
-    expect((await anna.session()).progress[0]).toMatchObject({ doneUnitIds: [unit1!.id], totalUnits: 2 });
+    expect((await anna.session()).progress[0]).toMatchObject({ doneUnitIds: [unit1!.id], totalUnits: 2, openUnits: 1 });
     const bob = await expert("bob");
     const bobs = (await bob.batch(10)).map((u) => u.externalId);
     expect(bobs).toContain("unit-1");

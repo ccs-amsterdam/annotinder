@@ -367,6 +367,24 @@ export function expectedUnits(d: Deployed, route: Route | null): number | null {
   return count + testUnits(route).reduce((n, s) => n + s.units.length, 0);
 }
 
+/** How many units the coder has in the loops they reached, where that doesn't depend on other coders. */
+export function reachedUnits(d: Deployed, coder: Coder): number {
+  let total = 0;
+  for (const info of d.loops.values()) {
+    if (coder.assignments[info.key]) total += expectedUnits(d, routeOf(d, coder, info)) ?? 0;
+  }
+  return total;
+}
+
+/**
+ * The coder's units changed since they last loaded the session (the
+ * researcher gave them units, or took some away): the client asks for the
+ * session again to see them (`SubmitUnitResponse.unitsChanged`).
+ */
+export function unitsChanged(d: Deployed, coder: Coder): boolean {
+  return coder.knownUnits !== null && reachedUnits(d, coder) !== coder.knownUnits;
+}
+
 /** What a route's pools hold, without building them: the coder's own units first, then the test units. */
 export function poolUnits(route: Route): { set: string; rule: SharedRule | null; unitIds: number[]; queue?: Queue }[] {
   const fixed = fixedUnits(route);

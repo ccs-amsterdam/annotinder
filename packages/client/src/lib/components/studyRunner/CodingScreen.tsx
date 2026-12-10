@@ -20,10 +20,12 @@ import { SessionErrorScreen } from "./SessionNotices";
 import type { CodingScreenProps } from "./types";
 import { useCurrentQuestion } from "./useCurrentQuestion";
 import { useUnitSlide } from "./useUnitSlide";
+import { UnansweredScreen } from "./unanswered/UnansweredScreen";
 
 /**
  * One session's coding screen: by the session's phase the loading screen,
- * an error, the end, or the current question (`QuestionScreen`).
+ * an error, the question whether to finish with questions unanswered, the
+ * end, or the current question (`QuestionScreen`).
  */
 export function CodingScreen(props: CodingScreenProps) {
   const coderApi = useCoderApi(props);
@@ -68,6 +70,15 @@ export function CodingScreen(props: CodingScreenProps) {
           onCodeAnyway={props.onCodeAnyway}
           baseUrl={props.baseUrl}
           linkSecret={props.linkSecret}
+        />
+      );
+    case "unanswered":
+      return (
+        <UnansweredScreen
+          unanswered={snapshot.unanswered}
+          onShow={() => void manager.showUnanswered()}
+          onFinish={() => void manager.finishAnyway()}
+          onBack={moves.back}
         />
       );
     case "finished":

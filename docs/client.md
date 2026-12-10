@@ -60,6 +60,7 @@ session together. What it works with is in the other files of
 | `unitDraft.ts` | Unfinished units' answers, kept in the browser |
 | `items.ts`, `navigationLabels.ts` | Codebook lookups; labels for the navigation |
 | `errors.ts` | Which failures are tried again |
+| `unanswered.ts` | Pure: what the coder left unanswered behind them (`findUnanswered`) |
 | `types.ts` | The snapshot the screen reads |
 
 **The screen** is `components/StudyRunner.tsx`: only the providers (the
@@ -69,7 +70,7 @@ coder's settings, the keyboard) around `CoderSessionGate`. Its parts are in
 | File | What |
 | --- | --- |
 | `CoderSessionGate.tsx` | Before coding: redeems a continue link, starts a new session on request, or a researcher's session (Code anyway) |
-| `CodingScreen.tsx` | One session: hooks, then a switch on the snapshot's phase: loading, error, finished, or the question |
+| `CodingScreen.tsx` | One session: hooks, then a switch on the snapshot's phase: loading, error, unanswered (at the end), finished, or the question |
 | `QuestionScreen.tsx` | The top bar, the connection notice, the lines under it, the new-units banner, and the question: `UnitQuestionLayout` in a unit loop, `CoderQuestionCard` outside one |
 | `UnitQuestionLayout.tsx` | The unit scrolling above, the question docked below. `UnitAnnotations` (spans and relations) is mounted once per unit, so the unit stays as it is (its frames, how far it is scrolled) from question to question |
 | `AnsweredQuestion.tsx`, `QuestionPanel.tsx`, `SwipeArea.tsx` | The question with the coder's earlier answer, practice feedback or a frozen answer's Continue, and the swipe |
@@ -77,6 +78,7 @@ coder's settings, the keyboard) around `CoderSessionGate`. Its parts are in
 | `SignedInAsLine.tsx` | The line an expert coder sees (`signIn: "required"`; `coder-identity.md` §5): "Signed in as X (N units)" with **Sign in with another account**, for a shared computer |
 | `WelcomeBackLine.tsx` | The line a crowd's coder sees on coming back to a session with finished units (not in previews): "Welcome back: you continue where you left off (12 of 40 done)", or "(12 done)" when the total isn't known (divided units without a maximum per coder). From the session's `progress` on the page's first load (`studyManager/welcomeBack.ts`; a reload after a deploy is the same visit), until dismissed |
 | `ConnectionNotices.tsx`, `NewUnitsBanner.tsx`, `PracticeCorrectFlash.tsx` | What shows over or under the top bar |
+| `unanswered/` (`UnansweredMenu.tsx`, `UnansweredScreen.tsx`) | What the coder left unanswered: the top bar's icon with its popover and **Show unanswered**, and the screen at the end that asks before finishing |
 | `SessionNotices.tsx`, `SessionNotice.tsx`, `CoderElsewhere.tsx`, `ResearcherLink.tsx` | What shows instead of a question: a notice per server error code, else the message with Retry. "You already started on another device" (409 `coder_has_session`, a crowd's participant id) offers starting a new session. "You're a researcher in this study" (409 `researcher_link`, `coder-identity.md` §5) offers **Preview instead** (the study's Preview page) and **Code anyway** (`x-researcher-codes`, once) |
 | `hooks.ts`, `useCurrentQuestion.ts`, `useUnitSlide.ts`, `practiceFeedback.ts` | The screen's hooks (display, leave warning, document title, slide direction) |
 
@@ -185,6 +187,23 @@ against `fakeCoderServer.ts`):
   twice.
 - Jumping to a loop returns to the unit the coder was on. Going back after an
   `end` inside a loop (`reopen`) opens that unit at its last question.
+- **Unanswered** (`snapshot.unanswered`, `unanswered.ts`): what lies
+  behind the furthest step the coder got to and isn't answered: coder-level
+  questions without an answer that fits, and units of loops they left that
+  they haven't finished (`openUnits` from the session, less the units
+  finished since; for divided units only the units they started). The step
+  they got to last isn't counted: its open units are what comes next. Units
+  arrive behind the coder when the researcher gives them units while they
+  code: a saved unit's response says so (`unitsChanged`), and the session's
+  counts are loaded again without moving the coder (the new-units banner
+  shows). A reload goes to the first open unit by itself (resuming).
+- **Show unanswered** (`showUnanswered()`): goes to the first unanswered
+  step, and from there on skips what is answered (as resuming does), so
+  each answer leads to the next gap and, with none left, back to where the
+  coder was. Navigating by hand ends it (`stopShowingUnanswered()` too).
+- **Reaching the end** (not a screen-out) with something unanswered shows
+  phase `unanswered`: Show unanswered, **Finish anyway**
+  (`finishAnyway()`), or Back.
 - Operations run **one at a time**, in order; an answer to a question no
   longer on screen is dropped. The screen also drops the second click of a
   double click in the answer area (`components/inputGuards.ts`) and the

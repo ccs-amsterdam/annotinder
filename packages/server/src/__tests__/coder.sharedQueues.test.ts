@@ -48,6 +48,8 @@ describe("shared queues", () => {
     const d = coder("d");
     const unit = await d.next();
     expect(unit!.id).not.toBe(firstUnits[0]);
+    // Divided units: what is still open for a coder depends on the others
+    expect((await d.session()).progress[0].openUnits).toBeNull();
 
     const status = (await (
       await server.request("/api/study/1/deployment/status", { headers: adminHeaders })

@@ -13,7 +13,8 @@ import type { RenderedTemplate } from "../codebook/renderTemplate";
 
 // What StudyManager publishes to the coding screen (docs/client.md §2 "StudyManager").
 
-export type StudyManagerPhase = "loading" | "user_variable" | "unit_variable" | "finished" | "error";
+/** `unanswered`: the coder reached the end with questions or units left open, and is asked whether to finish anyway. */
+export type StudyManagerPhase = "loading" | "user_variable" | "unit_variable" | "unanswered" | "finished" | "error";
 
 /** A question's texts, rendered as templates (docs/client.md §4 "Questions and instructions"). */
 export interface QuestionTexts {
@@ -72,6 +73,25 @@ export interface SessionEnding {
   redirectUrl: string | null;
 }
 
+/**
+ * A place where the coder left something unanswered: a coder-level
+ * question, units in a loop they left (new units, or units a design change
+ * opened again), or units they started and left (divided units).
+ */
+export interface UnansweredPlace {
+  /** The top-level step (`NavigationPhase.index`). */
+  phaseIndex: number;
+  label: string;
+  kind: "question" | "units" | "started_units";
+  count: number;
+}
+
+/** What the coder left unanswered behind them (`findUnanswered`). */
+export interface Unanswered {
+  count: number;
+  places: UnansweredPlace[];
+}
+
 /** Where a returning coder left off: the units they finished, of how many (null: it depends on other coders). */
 export interface WelcomeBack {
   done: number;
@@ -127,6 +147,10 @@ export interface StudyManagerSnapshot {
   /** Saving failed for lack of a connection (or a server hiccup): it is tried again. */
   retrying: boolean;
   navigation: StudyManagerNavigation;
+  /** What the coder left unanswered behind them. */
+  unanswered: Unanswered;
+  /** "Show unanswered" is on: each answer moves on to the next unanswered question (`showUnanswered()`). */
+  showingUnanswered: boolean;
   /**
    * A practice question answered wrongly (docs/architecture.md §6.2): the
    * feedback, shown with the question. With `retry` the coder answers again

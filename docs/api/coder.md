@@ -160,7 +160,10 @@ the session on first use, with its `$session` values: the coder
 `login`: the address an expert coder's session signed in with; null for a
 crowd. `progress` also tells a coder coming back where they left off: the
 client welcomes back a crowd's coder whose session has finished units on
-the page's first load (`docs/client.md`). `signIn`: how signing in stands in the study: `required` (expert
+the page's first load (`docs/client.md`). Per loop, `totalUnits` is how
+many units the coder gets and `openUnits` how many of them they haven't
+finished (both null when that depends on other coders): the client shows
+units left open in a loop the coder already left as unanswered. `signIn`: how signing in stands in the study: `required` (expert
 coders) or `none` (a crowd, and previews). `frozen`: the
 coder-level answers that can't change any more, because the coder coded
 units in a loop that depends on them (contracts `loopDependencies`).
@@ -258,6 +261,11 @@ The response is usually `{}`. On practice questions the timing has
 `tries`: the answers given until right. For a gold unit that brings the
 coder's health to 0: `end`, the screen-out end item the session ended at (the
 client shows it). A gold unit's response never says right or wrong.
+`unitsChanged: true`: the coder's units changed since they last loaded the
+session (the researcher gave them units or took some away); the client
+loads the session again to see what is open, without moving the coder. The
+units of a loop count as the coder's once they enter it, so entering the
+next loop is not a change.
 
 ### postCoderVariables
 

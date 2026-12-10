@@ -8,11 +8,13 @@ import { CoderSettingsMenu } from "./CoderSettingsMenu";
 import { UnsavedNotice } from "./ConnectionNotices";
 import { KeyboardMenu } from "./KeyboardMenu";
 import { ContinueMenu } from "./ContinueMenu";
+import { UnansweredMenu } from "./unanswered/UnansweredMenu";
 
 /**
  * The coding screen's top bar: navigation and progress on the left
- * (`CodingNav`); on the right whether saving waits for a connection, and
- * the menus to continue elsewhere, for settings and to stop.
+ * (`CodingNav`); on the right whether saving waits for a connection, what
+ * is left unanswered, and the menus to continue elsewhere, for settings and
+ * to stop.
  */
 export function CodingTopBar({
   snapshot,
@@ -45,6 +47,12 @@ export function CodingTopBar({
       />
       <div className="flex shrink-0 items-center gap-1">
         {snapshot.retrying && <UnsavedNotice unsavedUnits={snapshot.unsavedUnits} />}
+        <UnansweredMenu
+          unanswered={snapshot.unanswered}
+          showing={snapshot.showingUnanswered}
+          onShow={() => void manager.showUnanswered()}
+          onStop={() => manager.stopShowingUnanswered()}
+        />
         {canContinue && <ContinueMenu coderApi={coderApi} />}
         <KeyboardMenu />
         <CoderSettingsMenu />
