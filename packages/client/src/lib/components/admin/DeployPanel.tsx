@@ -101,7 +101,7 @@ export function DeployPanel({
     }
   }
 
-  // Which units coders get goes with every deploy (Coders page)
+  // The unit distribution goes with every deploy (Coders page)
   const distributionChanged = !firstDeploy && !!pending?.distribution;
   const nothing = !deployDesign && !deployUnits && !distributionChanged;
   return (
@@ -139,7 +139,7 @@ export function DeployPanel({
             </UnitsToDeploy>
             {distributionChanged && (
               <p>
-                <strong>Which units coders get</strong> changed on the Coders page: deploying applies it.
+                <strong>Unit distribution</strong> changed on the Coders page: deploying applies it.
               </p>
             )}
           </>

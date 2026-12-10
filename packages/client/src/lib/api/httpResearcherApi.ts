@@ -237,7 +237,7 @@ export interface ResearcherApi {
   listSetGroups(live?: boolean): Promise<SetGroupResponse[]>;
   /** Makes or replaces a column with a role. */
   putSetGroup(group: string, body: SetGroupWrite): Promise<SetGroupResponse>;
-  /** Which units coders get: the draft and what is deployed. */
+  /** Unit distribution: the draft and what is deployed. */
   getDistribution(): Promise<DistributionResponse>;
   /** Sets the draft of which units coders get (deploying applies it). */
   putDistribution(distribution: Distribution): Promise<void>;

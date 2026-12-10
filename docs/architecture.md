@@ -188,7 +188,7 @@ never which unit ids or which people.
 | Layer | Contains | Reproducible? |
 | --- | --- | --- |
 | Design | questions, experiments, branches (items only some coders get: a condition, optionally a label and else items; end items only in a branch), unit loops (optionally a condition; a part, placements of test units, checks, order), the session (URL parameters, the normal end, display). Refers to role columns' values (a part, conditions) by name, to coders only via `$session` values | yes |
-| Distribution | which units a coder gets: all, their own (`coder_set`) or divided while coding, with its numbers (§6.3). A study setting (the Coders page), next to the design | yes |
+| Distribution | which units a coder gets: all units, divided from a shared queue (with its numbers) or a set per coder (`coder_set`) (§6.3). A study setting (the Coders page), next to the design | yes |
 | Role columns | the units' `coder_set`, `condition_set`, `part_set` and `test_set`: per value, its units in order | data |
 | Links | made by the first deploy (one per study), with their secrets and uses | no (server only) |
 
@@ -208,8 +208,8 @@ Right answers of practice and gold units are in the unit columns
 `q` (§6.2).
 
 One idea, *who is this session for*, decides a session's units: the
-study's distribution (all units, the coder's own in `coder_set`, or units
-divided while coding; §6.3), narrowed to the condition of the experiment
+study's distribution (all units, units divided from a shared queue, or a
+set per coder in `coder_set`; §6.3), narrowed to the condition of the experiment
 that selects units (`condition_set`). Loops only select (a part) and place
 test units within those. "My three coders, each their own units, with
 some overlap" is then one setting and two columns (`coder_set`, and

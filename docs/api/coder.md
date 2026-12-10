@@ -228,8 +228,8 @@ look like any other (unless the design uses `$unit.test_set`); gold cells
 never leave the server.
 
 The server works out the units from the study's distribution and the
-session's values (`architecture.md` §6.3): all units, the coder's own in
-`coder_set`, or units divided while coding; narrowed to the condition's in
+session's values (`architecture.md` §6.3): all units, units divided from
+a shared queue, or a set per coder in `coder_set`; narrowed to the condition's in
 `condition_set` of the experiment that selects units (one the coder has no
 condition for yet is assigned now); plus the test units, within the loop's
 part and placements (§6.2). With divided units a coder draws a part's

@@ -2,14 +2,14 @@
 title: Handing out units
 section: Units and distribution
 order: 3
-summary: Which units a coder codes - all, their own or divided units, experiments, a loop's part, test units and the order of units.
+summary: Which units a coder codes - all units, a shared queue or a set per coder, experiments, a loop's part, test units and the order of units.
 ---
 
 Three things decide which units a coder gets:
 
-1. **Which units coders get**, a study setting on the **Coders** page:
-   all units, their own units (expert coders), or units divided among the
-   coders while they code.
+1. **Unit distribution**, a study setting on the **Coders** page: all
+   units, units divided from a shared queue while coders code, or a set
+   per coder (expert coders).
 2. **An experiment** that gives each condition its own units
    (`condition_set`) narrows this: a coder only gets their condition's
    units.
@@ -17,17 +17,17 @@ Three things decide which units a coder gets:
    (`part_set`), with the test units (overlap, practice, gold) placed among
    them.
 
-## Which units coders get
+## Unit distribution
 
-On the **Coders** page, under **Which units coders get**:
+On the **Coders** page, below who codes, under **Unit distribution**:
 
-| Choice                   | A coder gets                                                                                    |
-| ------------------------ | ----------------------------------------------------------------------------------------------- |
-| **All units**            | every unit (the default for a crowd)                                                            |
-| **Their own units**      | the units with the coder in `coder_set` (expert coders; the default for them, see [Giving each coder their own units](own-units.md)) |
-| **Divided while coding** | units drawn from a queue, until each unit has enough coders (see [Shared queues](shared-queues.md)) |
+| Choice                          | A coder gets                                                                                    |
+| ------------------------------- | ----------------------------------------------------------------------------------------------- |
+| **All units**                   | every unit of each unit loop (the default for a crowd)                                          |
+| **Divided from a shared queue** | units drawn from one queue while they code, until each unit has enough coders (see [Shared queues](shared-queues.md)) |
+| **A set per coder**             | the units of their set: those with the coder in `coder_set` (expert coders; the default for them, see [Giving each coder their own units](own-units.md)) |
 
-With **Their own units**, an expert coder without a coder set can't start.
+With **A set per coder**, an expert coder without a set can't start.
 With the other choices, every expert coder can. The setting is saved as a
 draft: deploying applies it.
 
@@ -45,10 +45,10 @@ Select the loop:
 - **Coding units**: **Include** (default) or **Leave out (only test
   units)**, e.g. for a practice round.
 
-With **Divided while coding**, a coder draws a part's units in the first
-loop that goes through it. A later loop through the same part gives each
-coder the units they finished there, in that order: e.g. a second round of
-questions on the same units.
+With **Divided from a shared queue**, a coder draws a part's units in the
+first loop that goes through it. A later loop through the same part gives
+each coder the units they finished there, in that order: e.g. a second
+round of questions on the same units.
 
 ## Overlap, practice and gold units
 

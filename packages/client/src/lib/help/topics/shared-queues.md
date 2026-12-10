@@ -5,12 +5,12 @@ order: 4
 summary: Units divided among coders while they code - how many codings a unit needs, agreement rules, parts, limits per coder, priority and what it means for analysis.
 ---
 
-With **Divided while coding**, coders draw units from a queue. Each unit
-is handed out until it is **done**: a number of coders coded it, or agreed
+With **Divided from a shared queue**, coders draw units from one queue
+while they code. Each unit is handed out until it is **done**: a number of coders coded it, or agreed
 on it. You don't need to know how many coders will come; those who do more
 code more.
 
-Choose it on the **Coders** page, under **Which units coders get**. It
+Choose it on the **Coders** page, under **Unit distribution**. It
 works for a crowd and for expert coders. The settings are for the whole
 study. Each condition of an experiment that gives each condition its own
 units has its own queue (see [Handing out units](unit-distribution.md)).

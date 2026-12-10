@@ -89,7 +89,7 @@ the two cards:
 - **Crowd (one link)**: one link for anyone. Without more settings,
   every coder codes all units. Optionally take a participant id from the
   URL (for a panel), or set a maximum number of coders. Whether coders divide
-  the units is set on **Coders** too, under **Which units coders get**.
+  the units is set on **Coders** too, under **Unit distribution**.
 - **Expert coders**: coders you know, each with their own units. You add
   them on **Coders**, and the units' coder set (`coder_set`) names them.
   They all open one link and sign in with their email address.

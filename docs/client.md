@@ -1066,7 +1066,7 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   study's distribution from the Coders page's draft, narrowed to the
   condition of the experiment that selects units; `design/assignment.ts`
   `shareSummary`) and the **Part** (a value of `part_set`; without a part
-  set, "Make a part set…"). Which units coders get is the Coders page's,
+  set, "Make a part set…"). The unit distribution is the Coders page's,
   not the loop's. Folded below
   (`FoldedSection` in `unitLoop/Section.tsx`: a button with `aria-expanded`,
   closed its header sums the settings up, an error opens it): "Test units"
@@ -1107,7 +1107,7 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   changed types). With expert coders it also says, before deploying, which
   coders lack an email address (`coders/InviteChecks.tsx`), and how many
   units have no coder (`coders/UnassignedNotice.tsx`), with the way to the
-  Coders page, and when **Which units coders get** changed on the Coders
+  Coders page, and when the **Unit distribution** changed on the Coders
   page, that deploying applies it (`pending.distribution`; the pending
   bar and the deploy history name it too). Below, it lists every deploy with its design version's note
   (`DeployHistory.tsx`). Coders switch to the new version on their next

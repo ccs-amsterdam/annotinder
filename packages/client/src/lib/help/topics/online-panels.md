@@ -106,8 +106,9 @@ with [conditions](conditions.md) on branches or loops, or
 
 ## How many coders?
 
-For crowd coding, choose **Divided while coding** on the **Coders** page
-(see [Shared queues](shared-queues.md)) and set **Max units per coder**:
+For crowd coding, choose **Divided from a shared queue** on the
+**Coders** page (see [Shared queues](shared-queues.md)) and set
+**Max units per coder**:
 
 ```text
 coders ≈ units × coders per unit ÷ units per coder

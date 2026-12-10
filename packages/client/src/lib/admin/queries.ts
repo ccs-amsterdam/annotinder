@@ -401,7 +401,7 @@ export function useDeleteSetGroupMutation(client: ResearcherApi): UseMutationRes
   return useSetGroupMutation(client, (group: string) => client.deleteSetGroup(group));
 }
 
-/** Which units coders get (the Coders page): the draft and what is deployed. */
+/** Unit distribution (the Coders page): the draft and what is deployed. */
 export function useDistributionQuery(client: ResearcherApi): UseQueryResult<DistributionResponse> {
   return useQuery({ queryKey: keys.distribution(client.studyId), queryFn: () => client.getDistribution() });
 }
