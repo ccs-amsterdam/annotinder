@@ -1170,8 +1170,8 @@ it ([putDeployment](#putdeployment)). One of:
   answer to the question chosen in the first loop through the units, at
   most one question per loop; requires `codersPerUnit.max`, without
   `codersPerUnit.min`), `unitsPerCoder: { min, max }` (per part),
-  `priority` (`cover`, the default, or `saturate`) and `leaseSeconds`
-  (default 900). A body that breaks these rules is refused, 400.
+  `priority` (`batch`, the default, `cover` or `saturate`), `batchSize`
+  (with `batch`, default 20) and `leaseSeconds` (default 900). A body that breaks these rules is refused, 400.
 
 An experiment that selects units narrows each mode to the coder's
 condition. Whether the agreement questions fit the design is checked at

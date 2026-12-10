@@ -94,7 +94,11 @@ export function formatSettings(design: WrittenDesign, formatVersion: number): Fo
   };
 }
 
-/** A crowd's loop that divided units, as the study's distribution (a loop with the previous loop's units didn't divide them again). */
+/**
+ * A crowd's loop that divided units, as the study's distribution (a loop
+ * with the previous loop's units didn't divide them again). Format 2's
+ * default priority was `cover`: it is written out.
+ */
 function formatDistribution(design: WrittenDesign): Distribution | null {
   let divide: Json | undefined;
   forEachItem<Json>(design.items, (item) => {
@@ -103,10 +107,14 @@ function formatDistribution(design: WrittenDesign): Distribution | null {
     if (item.type !== "branch") return "skip";
   });
   if (!divide) return null;
-  const { until, ...rest } = divide;
+  const { until, priority, ...rest } = divide;
   const upgraded = {
     mode: "divided",
-    divide: { ...rest, ...(isObject(until) ? { until: { agree: until.agree, questions: [until.on] } } : {}) },
+    divide: {
+      ...rest,
+      priority: priority ?? "cover",
+      ...(isObject(until) ? { until: { agree: until.agree, questions: [until.on] } } : {}),
+    },
   };
   const parsed = DistributionSchema.safeParse(upgraded);
   return parsed.success ? parsed.data : null;

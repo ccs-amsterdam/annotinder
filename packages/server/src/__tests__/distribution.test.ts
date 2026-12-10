@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { seededShuffle } from "@annotinder/contracts";
 import { Codings, UnitPool, pickNext, type TestUnitPlacement, type SharedRule } from "../runtime/distribution.js";
 
 const answer = (code: string) => ({ v: code });
@@ -7,7 +8,8 @@ const shared = (rule: Partial<SharedRule> = {}): SharedRule => ({
   minCoders: 1,
   agreement: undefined,
   maxCoders: undefined,
-  priority: "cover",
+  priority: "batch",
+  batchSize: 20,
   leaseSeconds: 900,
   ...rule,
 });
@@ -152,7 +154,7 @@ describe("shared queues", () => {
     const { pool, codeNext } = setup();
     const main = pool([1, 2], shared({ minCoders: 2 }));
     expect(codeNext(main, 1)).toBe(1);
-    expect(codeNext(main, 2)).toBe(2); // cover: least-coded first
+    expect(codeNext(main, 2)).toBe(2); // least-coded first
     expect(codeNext(main, 3)).toBe(1);
     expect(main.isComplete(1)).toBe(true);
   });
@@ -227,7 +229,7 @@ describe("shared queues", () => {
     const cover = setup();
     cover.codings.record(9, 1, answer("x"));
     expect(
-      pickNext([{ pool: cover.pool([1, 2], shared({ minCoders: 3 })) }], [], 1, cover.codings, {
+      pickNext([{ pool: cover.pool([1, 2], shared({ minCoders: 3, priority: "cover" })) }], [], 1, cover.codings, {
         order: "sequential",
         seed: 0,
         now: 0,
@@ -238,6 +240,40 @@ describe("shared queues", () => {
     saturate.codings.record(9, 2, answer("x"));
     const p = saturate.pool([1, 2], shared({ minCoders: 3, priority: "saturate" }));
     expect(pickNext([{ pool: p }], [], 1, saturate.codings, { order: "sequential", seed: 0, now: 0 })?.unitId).toBe(2);
+  });
+
+  it("batch hands out a rolling window of units that aren't done, least coded first", () => {
+    const { pool, codeNext } = setup();
+    // Two coders per unit, batches of 2: unit 3 waits until unit 1 is done
+    const main = pool([1, 2, 3, 4], shared({ minCoders: 2, batchSize: 2 }));
+    expect([codeNext(main, 1), codeNext(main, 2), codeNext(main, 3)]).toEqual([1, 2, 1]);
+    // Unit 1 is done and makes room: the window is 2 and 3, and 3 is the least coded
+    expect([codeNext(main, 4), codeNext(main, 5)]).toEqual([3, 2]);
+    // Unit 2 is done: the window is 3 and 4
+    expect([codeNext(main, 6), codeNext(main, 7), codeNext(main, 8)]).toEqual([4, 3, 4]);
+    expect([1, 2, 3, 4].every((id) => main.isComplete(id))).toBe(true);
+  });
+
+  it("batch gives a coder who can start nothing in the window the first unit past it", () => {
+    const { pool, codeNext } = setup();
+    const main = pool([1, 2, 3, 4], shared({ minCoders: 3, batchSize: 2 }));
+    expect([codeNext(main, 1), codeNext(main, 1)]).toEqual([1, 2]);
+    // Coder 1 coded the whole window: unit 3 next, while coder 2 stays in the window
+    expect(codeNext(main, 1)).toBe(3);
+    expect(codeNext(main, 2)).toBe(1);
+  });
+
+  it("batch shares one window among the coders of a random loop", () => {
+    const { codings, pool } = setup();
+    const ids = [1, 2, 3, 4, 5, 6, 7, 8];
+    const main = pool(ids, shared({ minCoders: 2, batchSize: 2 }));
+    // Four coders take a unit each without finishing it: they fill the loop's first two units
+    const taken = [1, 2, 3, 4].map((sessionId) => {
+      const next = pickNext([{ pool: main }], [], sessionId, codings, { order: "random", seed: 0, now: 0 })!;
+      main.take(sessionId, next.unitId, 0);
+      return next.unitId;
+    });
+    expect(new Set(taken)).toEqual(new Set(seededShuffle(ids, 0).slice(0, 2)));
   });
 
   it("hand out units up to maxCoders past others' leases, least coded first, and past maxCoders below minUnits", () => {

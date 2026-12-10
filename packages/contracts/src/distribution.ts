@@ -12,6 +12,9 @@ import type { AnyVariableType } from "./design/variableTypes.js";
 // units narrows the list to the coder's condition, and a unit loop shows
 // one part of it (unitLoop.ts). Saved as a draft; deploying applies it.
 
+/** How many units a rolling batch holds unless set (`DivideSchema` `batchSize`). */
+export const DEFAULT_BATCH_SIZE = 20;
+
 /**
  * How units are divided (`mode: "divided"`): drawn while coders code, per
  * part and counted per condition. A unit is done once `codersPerUnit.min`
@@ -37,11 +40,17 @@ export const DivideSchema = z
       .strictObject({ min: z.number().int().positive().optional(), max: z.number().int().positive().optional() })
       .optional(),
     /**
-     * `cover`: prefer the least-coded units (every unit gets coded before any
-     * is done). `saturate`: prefer units closest to done (done units arrive
-     * quickly). Default `cover`.
+     * The order units are handed out in. `batch` (default): a rolling batch,
+     * the next `batchSize` units in the loop's order that aren't done, least
+     * coded first; a done unit makes room for the next, so units are done
+     * steadily, each by a mix of coders. `cover`: the least-coded units
+     * first (every unit gets coded before any is done). `saturate`: the
+     * units closest to done first (done units arrive quickly, mostly from
+     * the first coders).
      */
-    priority: z.enum(["cover", "saturate"]).optional(),
+    priority: z.enum(["batch", "cover", "saturate"]).optional(),
+    /** With `batch`: how many units the batch holds (default `DEFAULT_BATCH_SIZE`). */
+    batchSize: z.number().int().positive().optional(),
     /** A unit handed to a coder is reserved for them this long (default 900), then others may get it too. */
     leaseSeconds: z.number().int().positive().optional(),
   })
@@ -99,7 +108,8 @@ export function divideRule(divide: Divide) {
     minCoders: divide.until?.agree ?? divide.codersPerUnit?.min ?? 1,
     agreeing: divide.until?.agree,
     maxCoders: divide.codersPerUnit?.max,
-    priority: divide.priority ?? "cover",
+    priority: divide.priority ?? "batch",
+    batchSize: divide.batchSize ?? DEFAULT_BATCH_SIZE,
     leaseSeconds: divide.leaseSeconds ?? 900,
   };
 }

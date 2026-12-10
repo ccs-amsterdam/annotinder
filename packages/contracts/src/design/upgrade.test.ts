@@ -142,7 +142,10 @@ describe("format 1 designs", () => {
       loop({}, "loop_2"),
     ]);
     expect(formatSettings(old, 2)).toEqual({
-      distribution: { mode: "divided", divide: { until: { agree: 2, questions: ["q"] }, codersPerUnit: { max: 4 } } },
+      distribution: {
+        mode: "divided",
+        divide: { until: { agree: 2, questions: ["q"] }, codersPerUnit: { max: 4 }, priority: "cover" },
+      },
     });
     expect(formatSettings({ items: [loop({})] }, 2)).toBeNull();
     // Expert coders' loops never divided; nor did a loop with the previous loop's units

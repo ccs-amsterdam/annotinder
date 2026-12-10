@@ -1,6 +1,6 @@
-import type { AgreementCandidate, Divide } from "@annotinder/contracts";
+import { DEFAULT_BATCH_SIZE, type AgreementCandidate, type Divide } from "@annotinder/contracts";
 import { Input } from "@/components/ui/input";
-import { labelClass, numberOrUndefined, range, selectClass } from "../unitLoop/helpers";
+import { numberOrUndefined, range, selectClass } from "../unitLoop/helpers";
 
 // The numbers of divided units (contracts `DivideSchema`): coders per unit
 // (or until coders agree), units per coder, and the priority.
@@ -42,17 +42,7 @@ export function DivideEditor({
           onChange={(questions) => set({ until: { ...divide.until!, questions } })}
         />
       )}
-      <label className={labelClass}>
-        Priority
-        <select
-          className={`${selectClass} w-fit`}
-          value={divide.priority ?? "cover"}
-          onChange={(e) => set({ priority: e.target.value as Divide["priority"] })}
-        >
-          <option value="cover">Cover all units first</option>
-          <option value="saturate">Finish units first</option>
-        </select>
-      </label>
+      <PriorityPicker divide={divide} set={set} />
     </div>
   );
 }
@@ -146,6 +136,56 @@ function CodersPerUnit({ divide, candidates, set }: { divide: Divide; candidates
         }
       />
     </>
+  );
+}
+
+type Priority = NonNullable<Divide["priority"]>;
+
+/** The orders units can be handed out in (contracts `DivideSchema` `priority`), the default first. */
+const PRIORITIES: { value: Priority; label: string; text: string }[] = [
+  {
+    value: "batch",
+    label: "Rolling batch",
+    text: "Coders work on a batch of units at a time; a finished unit makes room for the next.",
+  },
+  { value: "cover", label: "Cover all units first", text: "Every unit gets a first coder before any gets a second." },
+  { value: "saturate", label: "Finish units first", text: "Units are finished one by one, by the first coders." },
+];
+
+/** The priority, with the units in a batch for a rolling batch. */
+function PriorityPicker({ divide, set }: { divide: Divide; set: Set }) {
+  const priority = divide.priority ?? "batch";
+  return (
+    <fieldset className="flex flex-col gap-1.5">
+      <legend className="mb-1 font-semibold">Priority</legend>
+      {PRIORITIES.map((p) => (
+        <label key={p.value} className="flex items-start gap-2">
+          <input
+            type="radio"
+            name="priority"
+            className="mt-0.5"
+            checked={priority === p.value}
+            onChange={() => set({ priority: p.value, batchSize: undefined })}
+          />
+          <span>
+            <span className="font-semibold">{p.label}</span>: {p.text}
+          </span>
+        </label>
+      ))}
+      {priority === "batch" && (
+        <label className="ml-5 flex items-center gap-2">
+          Units in a batch
+          <Input
+            type="number"
+            min={1}
+            className="h-8 w-20 text-xs"
+            value={divide.batchSize ?? ""}
+            placeholder={String(DEFAULT_BATCH_SIZE)}
+            onChange={(e) => set({ batchSize: numberOrUndefined(e.target.value) })}
+          />
+        </label>
+      )}
+    </fieldset>
   );
 }
 
