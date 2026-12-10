@@ -1,4 +1,4 @@
-import { CODER_SET, nameOfEmail, signupAllows, uniqueName, type CoderSignup } from "@annotinder/contracts";
+import { CODER_SET, nameOfLogin, signupAllows, uniqueName, type CoderSignup } from "@annotinder/contracts";
 import { and, eq, sql } from "drizzle-orm";
 import { rows, type Db } from "../db/index.js";
 import { lockUnits } from "../db/locks.js";
@@ -18,9 +18,16 @@ export const studyFull = () => new HttpError(403, "This study is full", "study_f
  * Makes the address that signed in an expert coder of the study, if its
  * sign-up lets it (`signupAllows`; else 403 `email_not_allowed`) and the
  * study has fewer expert coders than its maximum (else 403 `study_full`).
- * Their name is the address, shortened (`k***@uni.nl`). Returns their id.
+ * Their name is their name at the login provider, else the address (made
+ * unique: "Kim Jansen 2"). Returns their id.
  */
-export async function signUpExpert(db: Db, studyId: number, email: string, signup: CoderSignup): Promise<string> {
+export async function signUpExpert(
+  db: Db,
+  studyId: number,
+  login: { email: string; name?: string | null },
+  signup: CoderSignup,
+): Promise<string> {
+  const { email } = login;
   if (!signupAllows(signup, email))
     throw new HttpError(403, "This email address has no access to this study", "email_not_allowed");
   await lockCoders(db, studyId);
@@ -30,7 +37,7 @@ export async function signUpExpert(db: Db, studyId: number, email: string, signu
     .where(and(eq(coders.studyId, studyId), eq(coders.kind, "expert")));
   if (signup.maxCoders !== null && experts.length >= signup.maxCoders) throw studyFull();
   const taken = new Set(experts.flatMap((c) => (c.name ? [c.name.toLowerCase()] : [])));
-  const name = uniqueName(nameOfEmail(email), taken);
+  const name = uniqueName(nameOfLogin(login.name, email), taken);
   const [made] = await insertCoders(db, studyId, [{ kind: "expert", name, email: email.toLowerCase() }]);
   return made!.coder;
 }
@@ -41,7 +48,7 @@ const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeri
 /**
  * Gives the coder the next deployed set of `coder_set` nobody has (with
  * units, in a natural order), after giving back the sets that waited too
- * long (`releaseIdleSets`). Returns it with its number of units, or null
+ * long (`releaseIdleSets`, when the study gives sets back). Returns it with its number of units, or null
  * when none is left. The caller bumps the deployment's revision.
  */
 export async function claimNextSet(
@@ -51,7 +58,7 @@ export async function claimNextSet(
   signup: CoderSignup,
 ): Promise<{ name: string; units: number } | null> {
   await lockUnits(db, studyId, "write");
-  await releaseIdleSets(db, studyId, signup.idleHours);
+  if (signup.idleHours !== null) await releaseIdleSets(db, studyId, signup.idleHours);
   const free = await rows<{ name: string; units: number }>(
     db,
     sql`
@@ -98,14 +105,15 @@ export async function releaseIdleSets(db: Db, studyId: number, idleHours: number
 
 /**
  * The hourly sweep: gives back idle sets in every study that hands sets out
- * (`handsOutSets`); `changed` gets the studies that gave any back (their
+ * (`handsOutSets`) and gives them back (`idleHours`); `changed` gets the studies that gave any back (their
  * coders' runtimes re-read who has which set).
  */
 export async function releaseIdleSetsEverywhere(db: Db, changed: (studyId: number) => Promise<unknown>): Promise<void> {
   const handing = await rows<{ id: number; idle: number }>(
     db,
     sql`SELECT id, (coder_signup->>'idleHours')::int AS idle FROM studies
-      WHERE (coder_signup->>'open')::boolean OR (coder_signup->>'moreSets')::boolean`,
+      WHERE ((coder_signup->>'open')::boolean OR (coder_signup->>'moreSets')::boolean)
+        AND coder_signup->>'idleHours' IS NOT NULL`,
   );
   for (const study of handing) {
     const released = await db.transaction(async (tx) => {

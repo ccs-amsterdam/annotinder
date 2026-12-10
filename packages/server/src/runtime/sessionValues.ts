@@ -43,6 +43,8 @@ export interface SessionRules {
 /** An expert coder's login as a new session reads it: its verified address, and the expert coder with that address (`coderOfEmail`), if any. */
 export interface SessionLogin {
   email: string;
+  /** The name at the login provider: a coder who signs up is named after it. */
+  name?: string | null;
   coder?: string | null;
 }
 

@@ -38,4 +38,4 @@ CREATE TABLE "coder_set_owners" (
 ALTER TABLE "coder_set_owners" ADD CONSTRAINT "coder_set_owners_coder_fkey" FOREIGN KEY ("study_id","coder") REFERENCES "public"."coders"("study_id","coder") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "coder_set_owners_coder" ON "coder_set_owners" USING btree ("study_id","coder","position");--> statement-breakpoint
 ALTER TABLE "coder_set_owners" ADD CONSTRAINT "coder_set_owners_study_id_studies_id_fk" FOREIGN KEY ("study_id") REFERENCES "public"."studies"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "studies" ADD COLUMN "coder_signup" jsonb DEFAULT '{"open":false,"emailDomain":null,"maxCoders":null,"moreSets":false,"idleHours":48}'::jsonb NOT NULL;
+ALTER TABLE "studies" ADD COLUMN "coder_signup" jsonb DEFAULT '{"open":false,"emailDomain":null,"maxCoders":null,"moreSets":false,"idleHours":null}'::jsonb NOT NULL;

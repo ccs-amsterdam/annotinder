@@ -23,7 +23,7 @@ const study: StudyResponse = {
 };
 
 describe("SignupSettings", () => {
-  it("saves sign-up with its domain and maximum, and the idle hours", async () => {
+  it("saves sign-up with its domain and maximum, and the idle hours once switched on", async () => {
     const updateStudy = vi.fn(async (_id: number, body: StudyWrite) => ({ ...study, ...body }) as StudyResponse);
     const client = { studyId: 1, getStudy: vi.fn(async () => study), updateStudy } as unknown as ResearcherApi;
     render(
@@ -34,6 +34,9 @@ describe("SignupSettings", () => {
     fireEvent.click(await screen.findByLabelText(/Let coders sign themselves up/));
     fireEvent.change(screen.getByLabelText("Email domain"), { target: { value: " Uni.NL" } });
     fireEvent.change(screen.getByLabelText("Most coders"), { target: { value: "20" } });
+    // Giving sets back is off until switched on
+    expect(screen.queryByLabelText("Hours")).toBeNull();
+    fireEvent.click(screen.getByLabelText(/Give back sets coders don't start/));
     fireEvent.change(screen.getByLabelText("Hours"), { target: { value: "24" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>

@@ -1802,7 +1802,7 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true,
-          "default": "'{\"open\":false,\"emailDomain\":null,\"maxCoders\":null,\"moreSets\":false,\"idleHours\":48}'::jsonb"
+          "default": "'{\"open\":false,\"emailDomain\":null,\"maxCoders\":null,\"moreSets\":false,\"idleHours\":null}'::jsonb"
         },
         "created": {
           "name": "created",

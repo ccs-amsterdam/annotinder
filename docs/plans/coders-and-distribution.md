@@ -373,7 +373,7 @@ For expert coders, settings on the Coders page:
   another set**; its units are appended (§4.8).
 - **Idle sets come back**: with either setting on, a set that is assigned
   but not started goes back to the unassigned sets after a time without
-  activity (a study setting, 48 hours by default).
+  activity (a study setting the researcher switches on, 48 hours when on).
 
 ### 4.7 The Coders page: what is live and what is a draft
 

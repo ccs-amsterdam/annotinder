@@ -85,7 +85,7 @@ type Started = { row: CoderRow; deviceId: number; admitted?: boolean };
 
 /** Who opened the link: an expert coder's login, and whether they are a researcher of the study (a crowd's link). */
 export interface Opener {
-  login: { email: string } | null;
+  login: { email: string; name?: string | null } | null;
   researcher: boolean;
 }
 
@@ -101,7 +101,11 @@ export async function findOrCreateCoder(
 ): Promise<Started> {
   const { coderKey, device } = request;
   // A login is an expert coder's: the coder with its address (which the login confirms)
-  const signedIn = login && { email: login.email, coder: await coderOfEmail(db, studyId, login.email) };
+  const signedIn = login && {
+    email: login.email,
+    name: login.name ?? null,
+    coder: await coderOfEmail(db, studyId, login.email),
+  };
   if (signedIn?.coder) await confirmCoderEmail(db, studyId, signedIn.coder, signedIn.email);
   const mine = signedIn?.coder ? await sessionOfCoder(db, studyId, signedIn.coder) : undefined;
   if (mine) return { row: mine, deviceId: await addDevice(db, studyId, mine.id, coderKey, device) };
@@ -146,7 +150,7 @@ async function admitExpert(
   if (!signup || !signedIn || runtimeInvite(rules.item).mode !== "coders") return null;
   let changed = false;
   if (!signedIn.coder && signup.open) {
-    signedIn.coder = await signUpExpert(db, studyId, signedIn.email, signup);
+    signedIn.coder = await signUpExpert(db, studyId, signedIn, signup);
     changed = true;
   }
   const coder = signedIn.coder;

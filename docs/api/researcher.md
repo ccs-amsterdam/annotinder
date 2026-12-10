@@ -529,8 +529,9 @@ return links (`docs/architecture.md` §5); coders get them at once, without
 a deploy. `coderSignup` (contracts `coderSignup.ts`): whether expert coders
 sign themselves up (`open`, `emailDomain`, `maxCoders`), are offered
 another coder set when they finish (`moreSets`), and after how many hours
-a set its coder didn't start comes back (`idleHours`;
-`docs/coder-identity.md` §5); live too. Since they can carry coders' `$session` values to another site,
+a set its coder didn't start comes back (`idleHours`, null: never, the default;
+`docs/coder-identity.md` §5); live too, and for an API key, as
+`redirectUrls`, only with `studies:deploy`. Since they can carry coders' `$session` values to another site,
 an API key needs `studies:deploy` to set them. `StudyResponseSchema` also has
 `suspendedAt` (a server admin suspended the study).
 

@@ -28,7 +28,8 @@ export function study(server: Server): Hono<Env> {
 
     const { name, archived, reopenMinutes, redirectUrls, coderSignup } = body;
     // Where coders go at the end, with their $session values (who they are): as deploying, for an API key
-    if (redirectUrls) checkScope(c.get("researcher"), "studies:deploy");
+    // Who can code (sign-up, sets handed out): as deploying, for an API key
+    if (redirectUrls || coderSignup) checkScope(c.get("researcher"), "studies:deploy");
     const studyId = c.get("studyId");
     const [row] = await db
       .update(studies)

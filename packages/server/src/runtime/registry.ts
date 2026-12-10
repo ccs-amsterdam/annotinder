@@ -32,7 +32,7 @@ export interface Proof {
    * The request's login, read only when nothing else shows it belongs: an
    * expert coder's address with a session in the study (`loginHasExpertSession`).
    */
-  login?: () => Promise<{ email: string } | null>;
+  login?: () => Promise<{ email: string; name?: string | null } | null>;
 }
 
 interface Loaded {

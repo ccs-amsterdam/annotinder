@@ -1,5 +1,11 @@
 import { useState } from "react";
-import { MAX_IDLE_HOURS, handsOutSets, type CoderSignup, type StudyResponse } from "@annotinder/contracts";
+import {
+  DEFAULT_IDLE_HOURS,
+  MAX_IDLE_HOURS,
+  handsOutSets,
+  type CoderSignup,
+  type StudyResponse,
+} from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useStudyQuery, useUpdateStudyMutation } from "../../../admin/queries";
 import { Button } from "@/components/ui/button";
@@ -84,22 +90,35 @@ function SignupFields({ signup, onChange }: { signup: CoderSignup; onChange: (ne
   );
 }
 
-/** How long a set nobody started stays its coder's. */
+/** Whether a set its coder didn't start comes back, and after how many hours (off by default). */
 function IdleHours({ signup, onChange }: { signup: CoderSignup; onChange: (next: Partial<CoderSignup>) => void }) {
+  const on = signup.idleHours !== null;
   return (
-    <label className="flex flex-wrap items-center gap-1.5">
-      Give back a set its coder didn&apos;t start after
-      <Input
-        type="number"
-        aria-label="Hours"
-        min={1}
-        max={MAX_IDLE_HOURS}
-        value={signup.idleHours}
-        onChange={(e) => onChange({ idleHours: Math.min(MAX_IDLE_HOURS, Math.max(1, Number(e.target.value) || 1)) })}
-        className="h-8 w-20"
+    <div className="flex flex-col gap-2">
+      <Check
+        checked={on}
+        onChange={(checked) => onChange({ idleHours: checked ? DEFAULT_IDLE_HOURS : null })}
+        label="Give back sets coders don't start"
+        info="A set its coder hasn't started goes back to the sets without a coder, for the next coder."
       />
-      hours
-    </label>
+      {on && (
+        <label className="ml-6 flex flex-wrap items-center gap-1.5">
+          After
+          <Input
+            type="number"
+            aria-label="Hours"
+            min={1}
+            max={MAX_IDLE_HOURS}
+            value={signup.idleHours ?? DEFAULT_IDLE_HOURS}
+            onChange={(e) =>
+              onChange({ idleHours: Math.min(MAX_IDLE_HOURS, Math.max(1, Number(e.target.value) || 1)) })
+            }
+            className="h-8 w-20"
+          />
+          hours without activity
+        </label>
+      )}
+    </div>
   );
 }
 

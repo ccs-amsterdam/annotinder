@@ -9,6 +9,7 @@ import { userForKey } from "../shared/accounts.js";
 import { recordedAddress } from "../shared/clientAddress.js";
 import { isActivity } from "../shared/sessions.js";
 import { registerDeployTools } from "./deployTools.js";
+import { registerCoderSetTools, registerSignupTool } from "./coderSetTools.js";
 import { registerResultTools } from "./resultTools.js";
 import { registerCreateTool, registerWriteTools } from "./writeTools.js";
 import { defaultGuideDir, loadGuide, type GuideDoc } from "./guide.js";
@@ -34,9 +35,9 @@ Reading: list_studies, then for a study get_study_overview (where it stands, in 
 
 Before writing or explaining a design, read the JSON Schema (resource annotinder://schema/design) and the help topics (annotinder://help/...); the glossary (annotinder://glossary) explains the terms. A study's design has versions (v1, v2, ...); the latest is a draft until the researcher deploys it, and coders get the deployed (live) version.
 
-Setting up a study (if the key allows writing): check the design with validate_design, then create_study (the design and up to 200 units), add_units for the rest (batches of at most 200, with stable ids; a failed batch can be sent again with overwrite: true), and set_sets for columns with a role. To change a design: get_design, change it, and save_design_draft with the revision get_design gave. Everything you write is a draft until it is deployed. Coders are added by the researcher in AnnoTinder; don't ask for coders' names or email addresses. coder_set's sets are named sets (e.g. set01); the researcher gives them to coders on the Coders page (a set named after a coder is theirs).
+Setting up a study (if the key allows writing): check the design with validate_design, then create_study (the design and up to 200 units), add_units for the rest (batches of at most 200, with stable ids; a failed batch can be sent again with overwrite: true), and set_sets for columns with a role. To change a design: get_design, change it, and save_design_draft with the revision get_design gave. Everything you write is a draft until it is deployed. Coders are added by the researcher in AnnoTinder; don't ask for coders' names or email addresses. coder_set's sets are named sets (e.g. set01), given to coders live: list_coder_sets shows who has which, assign_coder_set gives one to a coder (by coder id) or takes it back, and split_coder_set makes a new set of the units a coder who started a set hasn't got yet (a set named after a coder is theirs). These reach coders right away, without a deploy: ask the researcher first.
 
-Deploying (if the key allows it): deploy_study makes the draft live for coders. Call it first without confirm: a dry run that deploys nothing. Always show the researcher what it says will happen and every warning, explaining what each means for the coders, and deploy (the same call with confirm) only after the researcher explicitly agrees to the plan you showed; never on your own initiative, and never in the same turn as the dry run. A request to deploy made before the researcher saw the plan (also "deploy as is") is not that agreement. With no warnings, still say what happens and wait for their reply. The first deploy fixes for good who codes (expert coders or a crowd). If the deploy answers that things changed, show the new plan and ask again. The reopen time and the message for returning coders are study settings in AnnoTinder, which deploy_study leaves as they are. pause_study pauses or resumes a deployed study: ask first.`;
+Deploying (if the key allows it): deploy_study makes the draft live for coders. Call it first without confirm: a dry run that deploys nothing. Always show the researcher what it says will happen and every warning, explaining what each means for the coders, and deploy (the same call with confirm) only after the researcher explicitly agrees to the plan you showed; never on your own initiative, and never in the same turn as the dry run. A request to deploy made before the researcher saw the plan (also "deploy as is") is not that agreement. With no warnings, still say what happens and wait for their reply. The first deploy fixes for good who codes (expert coders or a crowd). If the deploy answers that things changed, show the new plan and ask again. The reopen time and the message for returning coders are study settings in AnnoTinder, which deploy_study leaves as they are. pause_study pauses or resumes a deployed study: ask first. set_coder_signup changes, right away, whether expert coders sign themselves up and get sets as they come: ask first.`;
 
 /** Why a request to the MCP endpoint has no access (401). */
 const UNAUTHORIZED = {
@@ -141,9 +142,15 @@ export function mcpRoutes(server: Server, internal: InternalFetch, guideDir: str
     );
     registerTools(mcp, api, user.scopes);
     if (user.scopes.includes("studies:read")) registerResultTools(mcp, api, user.scopes);
-    if (user.scopes.includes("studies:write")) registerWriteTools(mcp, api);
+    if (user.scopes.includes("studies:write")) {
+      registerWriteTools(mcp, api);
+      registerCoderSetTools(mcp, api);
+    }
     if (user.scopes.includes("studies:create")) registerCreateTool(mcp, api);
-    if (user.scopes.includes("studies:deploy")) registerDeployTools(mcp, api);
+    if (user.scopes.includes("studies:deploy")) {
+      registerDeployTools(mcp, api);
+      registerSignupTool(mcp, api);
+    }
     registerResources(mcp, guide);
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,

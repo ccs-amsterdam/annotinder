@@ -7,6 +7,7 @@ import {
   coder,
   codersInvite,
   coderId,
+  codersWithDetails,
   createSet,
   db,
   expert,
@@ -86,7 +87,10 @@ describe("coder sign-up and sets handed out", () => {
     await redeploy({}, [coders]);
 
     const kim = await newcomer("kim@dept.uni.nl");
+    await db.execute(sql`UPDATE users SET name = 'Kim Jansen' WHERE email = 'kim@dept.uni.nl'`);
     expect((await kim.call("/session")).status).toBe(200);
+    // Named after their login
+    expect((await codersWithDetails()).map((c) => [c.name, c.email])).toEqual([["Kim Jansen", "kim@dept.uni.nl"]]);
     expect(await code(kim)).toEqual(["unit-1"]);
     const sets = await coderSets();
     expect(sets.find((s) => s.name === "set01")?.coder).toBeTruthy();
@@ -107,6 +111,8 @@ describe("coder sign-up and sets handed out", () => {
     await setSignup({ open: true });
     await redeploy({}, [coders]);
     expect((await (await newcomer("a@example.org")).call("/session")).status).toBe(200);
+    // Without a name at the login: their address
+    expect((await codersWithDetails()).map((c) => c.name)).toEqual(["a@example.org"]);
     expect(await errorOf(await (await newcomer("b@example.org")).call("/session"))).toMatchObject({
       status: 403,
       code: "study_full",
@@ -147,10 +153,10 @@ describe("coder sign-up and sets handed out", () => {
     expect((await coderSets())[0]?.coder).toBe(await coderId("bob"));
   });
 
-  it("a set its coder didn't start comes back after the idle hours", async () => {
+  it("a set its coder didn't start comes back after the idle hours, when the study gives sets back", async () => {
     await addCoders([{ name: "bob", email: "bob@example.org" }]);
     await freeSets({ set01: ["unit-1"] });
-    await setSignup({ open: true, idleHours: 2 });
+    await setSignup({ open: true });
     await redeploy({}, [coders]);
     await server.request("/api/study/1/coder-sets/set01", {
       method: "PUT",
@@ -161,6 +167,9 @@ describe("coder sign-up and sets handed out", () => {
     expect((await kim.call("/session")).status).toBe(403);
 
     await db.execute(sql`UPDATE coder_set_owners SET assigned = now() - interval '3 hours'`);
+    // Off by default: the set stays bob's
+    expect((await (await newcomer("kai@example.org")).call("/session")).status).toBe(403);
+    await setSignup({ idleHours: 2 });
     const lee = await newcomer("lee@example.org");
     expect((await lee.call("/session")).status).toBe(200);
     expect(await code(lee)).toEqual(["unit-1"]);

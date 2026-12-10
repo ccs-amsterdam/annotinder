@@ -1277,8 +1277,8 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   (`coders/SignupSettings.tsx`, the study's `coderSignup`, saved with
   **Save** and live at once): **Let coders sign themselves up** (only
   addresses at a domain, at most N coders), **Offer another coder set when
-  coders finish**, and with either on, after how many hours a set its coder
-  didn't start comes back (`coder-identity.md` §5). The finish screen then
+  coders finish**, and with either on, **Give back sets coders don't
+  start** (off by default) with after how many hours (`coder-identity.md` §5). The finish screen then
   offers **Code another set** (`SessionEnd`, `StudyManager.anotherSet`), and
   a coder who can't get in sees "This study is full" (`study_full`).
   On the Coders tab, below, **Sessions** (`coders/SessionsPanel.tsx`, deletion in `coders/`): per coder session the link, started, last active, answers,

@@ -158,6 +158,19 @@ export function maskedText(text: string, { first, last, domain }: MaskOptions): 
   return `${head}***${tail}${at >= 0 && domain ? text.slice(at) : ""}`;
 }
 
+/** A name made to fit `coderNameProblem`, with room for `uniqueName`'s number. */
+const fitName = (text: string) =>
+  text
+    .replace(/[\p{Cc};#]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_CODER_NAME - 4)
+    .trim();
+
+/** The name of an expert coder who signs up: their name at the login provider, else their email address. */
+export const nameOfLogin = (name: string | null | undefined, email: string) =>
+  fitName(name ?? "") || fitName(email.toLowerCase());
+
 /** The name an email address gives an expert coder: `k***@uni.nl`. */
 export const nameOfEmail = (email: string) => maskedText(email, { first: 1, last: 0, domain: true });
 

@@ -410,8 +410,9 @@ coding. Code: `runtime/requestCoder.ts`, `DeploymentRuntime.resolveCoder`,
   `coderSignup.ts`, set on the Coders page). With `open`, a login whose
   address is no expert coder's becomes one when their session would start
   (`signUpExpert`, `shared/setHandout.ts`, in the transaction of
-  `findOrCreateCoder`): its address, and as name the address shortened
-  (`k***@uni.nl`, made unique). Only addresses at `emailDomain` or a
+  `findOrCreateCoder`): its address, and as name their name at the login
+  provider (`users.name`), else the address (contracts `nameOfLogin`; made
+  unique: "Kim Jansen 2"). Only addresses at `emailDomain` or a
   subdomain of it (else 403 `email_not_allowed`), and at most `maxCoders`
   expert coders in all (else 403 `study_full`, "This study is full").
 - **Sets handed out as coders come** (`open` or `moreSets`, where coders
@@ -423,7 +424,8 @@ coding. Code: `runtime/requestCoder.ts`, `DeploymentRuntime.resolveCoder`,
   theirs, in the same session, reopened without the new-units message.
   A set given out that its coder didn't start (got or answered none of its
   units) comes back after `idleHours` without activity of theirs (no
-  answer, no new session): at each handout and in the hourly sweep
+  answer, no new session), when the researchers switch that on (`idleHours`
+  null, the default: sets stay with their coder): at each handout and in the hourly sweep
   (`releaseIdleSets`). Each change bumps the deployment's revision, so the
   runtime reads who has which set again.
 - **Who codes here.** The coding screen shows "Signed in as X (N units)"

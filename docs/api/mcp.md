@@ -63,8 +63,12 @@ saying so.
 | `add_units` | `studies:write` | up to 200 units into the draft (`overwrite`, `overwriteCoded` as the API); returns counts and the unit fields, never the units |
 | `set_sets` | `studies:write` | a role column's sets by the researcher's unit ids (mapped with `GET /units`); `coder_set` names coders by their coder id, coders added in the web client. Returns units per set |
 | `set_distribution` | `studies:write` | which units coders get (the Coders page): all units, their own units (expert coders), or divided while coding with its numbers; in the draft, applied by the next deploy. Returns the draft and what is deployed |
+| `list_coder_sets` | `studies:write` | the sets of `coder_set` with their coder (coder id), units, whether started, units finished ([listCoderSets](researcher.md#listcodersets)) |
+| `assign_coder_set` | `studies:write` | gives a set to a coder (coder id) or takes it back (null), live; a started set stays its coder's (409 `set_started`) |
+| `split_coder_set` | `studies:write` | a started set's units its coder hasn't got yet become a new set without a coder, live |
 | `deploy_study` | `studies:deploy` | in two calls: a dry run ([checkDeployment](researcher.md#checkdeployment)) with what would happen, the warnings as texts and the coders they are about (coder ids), and a `confirm` token; then, with the token, the deploy. `design` and `units` (both default true) as the Deploy page's switches. Link counts, never links |
 | `pause_study` | `studies:deploy` | pauses or resumes a deployed study (`active`), without a dry run |
+| `set_coder_signup` | `studies:deploy` | the study's `coderSignup` (sign-up, its domain and maximum, more sets, idle hours), live; fields left out stay. Returns the settings |
 | `list_coders` | `studies:read` | the coders by coder id and pseudonym, with their kind, units and sessions (`listCoders` without details) |
 | `get_progress` | `studies:read` | per unit loop of the deployed study its units started and complete; per coder (id, pseudonym) units answered, median seconds per unit, practice tries |
 | `get_answer_counts` | `studies:read` | per question how often each option was chosen; values coders or units wrote (open answers, values from units) only where the study lets AI read answers |

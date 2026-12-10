@@ -15,8 +15,11 @@ const EmailDomainSchema = z
 /** The longest time a set may wait for its coder: a year, in hours. */
 export const MAX_IDLE_HOURS = 365 * 24;
 
+/** The hours a set waits for its coder when the researcher switches giving sets back on. */
+export const DEFAULT_IDLE_HOURS = 48;
+
 export const CoderSignupSchema = z.object({
-  /** Anyone who signs in on the study's link becomes an expert coder (their address their name, shortened). */
+  /** Anyone who signs in on the study's link becomes an expert coder (named after their login: `nameOfLogin`). */
   open: z.boolean(),
   /** With `open`: only addresses of this domain (and its subdomains). null: any address. */
   emailDomain: EmailDomainSchema.nullable(),
@@ -27,18 +30,19 @@ export const CoderSignupSchema = z.object({
   /**
    * With `open` or `moreSets`: a set its coder hasn't started goes back to
    * the sets without a coder after this many hours without activity.
+   * null: sets stay with their coder.
    */
-  idleHours: z.number().int().min(1).max(MAX_IDLE_HOURS),
+  idleHours: z.number().int().min(1).max(MAX_IDLE_HOURS).nullable(),
 });
 export type CoderSignup = z.infer<typeof CoderSignupSchema>;
 
-/** A study's sign-up settings until changed: nobody signs up, no more sets, 48 hours. */
+/** A study's sign-up settings until changed: nobody signs up, no more sets, sets stay with their coder. */
 export const DEFAULT_CODER_SIGNUP: CoderSignup = {
   open: false,
   emailDomain: null,
   maxCoders: null,
   moreSets: false,
-  idleHours: 48,
+  idleHours: null,
 };
 
 /** Whether sets are handed out as coders come: a coder without a set gets the next set nobody has. */

@@ -160,14 +160,15 @@ Above the table, for expert coders:
 - **Let coders sign themselves up**: anyone who signs in on the study's
   link becomes an expert coder. You can allow only addresses at one domain
   (`uni.nl`, also `dept.uni.nl`) and set a maximum number of coders. Their
-  name is their address, shortened.
+  name is the name of their account (else their address); you can change it.
 - **Offer another coder set when coders finish**: the finish screen shows
   **Code another set**. The next set nobody has is added to their units.
 
 With either on, a coder without a set gets the next set nobody has when
 they start (in the order of the set names). When none is left, they see
-"This study is full". A set given out that its coder didn't start comes
-back after the hours you set (48 by default), so someone else can code it.
+"This study is full". With **Give back sets coders don't start** (off
+unless you switch it on), a set its coder didn't start comes back after the
+hours you set, so someone else can code it.
 Changes reach coders right away.
 
 The page has two tabs: **Coders** (who codes: live) and **Distribution**
