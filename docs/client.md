@@ -75,7 +75,7 @@ coder's settings, the keyboard) around `CoderSessionGate`. Its parts are in
 | `AnsweredQuestion.tsx`, `QuestionPanel.tsx`, `SwipeArea.tsx` | The question with the coder's earlier answer, practice feedback or a frozen answer's Continue, and the swipe |
 | `CodingTopBar.tsx`, `KeyboardMenu.tsx`, `CoderSettingsMenu.tsx`, `ContinueMenu.tsx` (`ContinueLinkPanel.tsx`, `DeviceList.tsx`) | The top bar and its menus. "Continue on another device": the continue link (QR code, Copy, Email it to yourself, New continue link) and the session's devices with Remove; not where sign-in is required (expert coders sign in on the other device) nor in previews |
 | `SignedInAsLine.tsx` | The line an expert coder sees (`signIn: "required"`; `coder-identity.md` §5): "Signed in as X (N units)" with **Sign in with another account**, for a shared computer |
-| `WelcomeBackLine.tsx` | The line a crowd's coder sees on coming back to a session with finished units (not in previews): "Welcome back: you continue where you left off (12 of 40 done)", or "(12 done)" when the total isn't known (a shared queue). From the session's `progress` on the page's first load (`studyManager/welcomeBack.ts`; a reload after a deploy is the same visit), until dismissed |
+| `WelcomeBackLine.tsx` | The line a crowd's coder sees on coming back to a session with finished units (not in previews): "Welcome back: you continue where you left off (12 of 40 done)", or "(12 done)" when the total isn't known (divided units without a maximum per coder). From the session's `progress` on the page's first load (`studyManager/welcomeBack.ts`; a reload after a deploy is the same visit), until dismissed |
 | `ConnectionNotices.tsx`, `NewUnitsBanner.tsx`, `PracticeCorrectFlash.tsx` | What shows over or under the top bar |
 | `SessionNotices.tsx`, `SessionNotice.tsx`, `CoderElsewhere.tsx`, `ResearcherLink.tsx` | What shows instead of a question: a notice per server error code, else the message with Retry. "You already started on another device" (409 `coder_has_session`, a crowd's participant id) offers starting a new session. "You're a researcher in this study" (409 `researcher_link`, `coder-identity.md` §5) offers **Preview instead** (the study's Preview page) and **Code anyway** (`x-researcher-codes`, once) |
 | `hooks.ts`, `useCurrentQuestion.ts`, `useUnitSlide.ts`, `practiceFeedback.ts` | The screen's hooks (display, leave warning, document title, slide direction) |
@@ -1069,10 +1069,12 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
 
 - **Unit loops** (`UnitLoopForm.tsx`): besides its label and condition
   (`ItemForm.tsx`, as for branches), the loop's form holds, open, "Units and
-  coders" (`unitLoop/UnitsEditor.tsx`): what a coder gets, the previous loop's units
-  (`sameAsPrevious`), the **Part** (a value of `part_set`; without a part
-  set, "Make a part set…"), for a crowd who codes each unit (everyone codes
-  everything, or divide the units: the distribution criteria). Folded below
+  coders" (`unitLoop/UnitsEditor.tsx`): what a coder gets in one line (the
+  study's distribution from the Coders page's draft, narrowed to the
+  condition of the experiment that selects units; `design/assignment.ts`
+  `shareSummary`) and the **Part** (a value of `part_set`; without a part
+  set, "Make a part set…"). Which units coders get is the Coders page's,
+  not the loop's. Folded below
   (`FoldedSection` in `unitLoop/Section.tsx`: a button with `aria-expanded`,
   closed its header sums the settings up, an error opens it): "Test units"
   (`unitLoop/SpecialUnits.tsx`: the coding units and the test units, `test_set`:
@@ -1080,9 +1082,12 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   `answer_<q>`, "Create gold values…") and "Order" (`architecture.md` §6.2).
 - **Experiments** (`variableType/RandomConditionFields.tsx`): assigned at
   random, balanced or from a URL parameter (one with values, from the Study
-  entry); "Each condition gets its own units (condition_set)" (`units:
-  true`; "Make a condition set…" without one), optionally with
-  `condition_set`'s values as the conditions.
+  entry); the conditions (`variableType/ConditionsEditor.tsx`: a value
+  each, with a random draw also a weight, default 1); "Each condition gets
+  its own units (condition_set)" (`selectsUnits: true`; "Make a condition
+  set…" without one), then the conditions are `condition_set`'s values,
+  and "Also list conditions" lists some too (to give them weights, or a
+  condition without units).
 - **Layout items** (`unitLoop/LayoutForm.tsx`, opened by selecting the
   item): a simple form (title, byline, body) or **Advanced**: the template in Monaco
   (`jsonEditor/MonacoTemplate.tsx`) with highlighting and completions after
@@ -1109,7 +1114,9 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   changed types). With expert coders it also says, before deploying, which
   coders lack an email address (`coders/InviteChecks.tsx`), and how many
   units have no coder (`coders/UnassignedNotice.tsx`), with the way to the
-  Coders page. Below, it lists every deploy with its design version's note
+  Coders page, and when **Which units coders get** changed on the Coders
+  page, that deploying applies it (`pending.distribution`; the pending
+  bar and the deploy history name it too). Below, it lists every deploy with its design version's note
   (`DeployHistory.tsx`). Coders switch to the new version on their next
   request (§2).
 - **Question forms** (`VariableTypeForm.tsx` picks the form per type in
@@ -1229,6 +1236,15 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   **Make coder set** opens the coder set dialog (§4). A notice says how many
   units no coder has, deployed and in the draft (`UnassignedNotice.tsx`,
   also on Units and Deploy).
+  **Which units coders get** (`coders/DistributionSection.tsx`; contracts
+  `distribution.ts`, `GET`/`PUT /study/:id/distribution`): **All units**,
+  **Their own units** (expert coders only) or **Divided while coding**,
+  with its numbers (`coders/DivideEditor.tsx`): units per coder and coders
+  per unit (or coders who agree, with **Agree on**: a question per loop of
+  the latest design version, those that can't disabled with the reason,
+  contracts `agreementCandidates`) at least and at most, and the priority. The
+  problems of the draft (`distributionProblems`) show under it. **Save**
+  saves the draft; "Saved; deploy to apply it." until deployed.
   Below, **Sessions** (`coders/SessionsPanel.tsx`, deletion in `coders/`): per coder session the link, started, last active, answers,
   finished units per loop, and how it ended. Deletion requests come first
   (**Delete all requests** for all at once). Reset or delete data per

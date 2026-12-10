@@ -62,6 +62,7 @@ saying so.
 | `save_design_draft` | `studies:write` | saves the whole design as the draft (a new version if the latest is deployed). With a draft, the revision from `get_design` is required; saved since by someone else: refused, without saying by whom |
 | `add_units` | `studies:write` | up to 200 units into the draft (`overwrite`, `overwriteCoded` as the API); returns counts and the unit fields, never the units |
 | `set_sets` | `studies:write` | a role column's sets by the researcher's unit ids (mapped with `GET /units`); `coder_set` names coders by their coder id, coders added in the web client. Returns units per set |
+| `set_distribution` | `studies:write` | which units coders get (the Coders page): all units, their own units (expert coders), or divided while coding with its numbers; in the draft, applied by the next deploy. Returns the draft and what is deployed |
 | `deploy_study` | `studies:deploy` | in two calls: a dry run ([checkDeployment](researcher.md#checkdeployment)) with what would happen, the warnings as texts and the coders they are about (coder ids), and a `confirm` token; then, with the token, the deploy. `design` and `units` (both default true) as the Deploy page's switches. Link counts, never links |
 | `pause_study` | `studies:deploy` | pauses or resumes a deployed study (`active`), without a dry run |
 | `list_coders` | `studies:read` | the coders by coder id and pseudonym, with their kind, units and sessions (`listCoders` without details) |

@@ -70,7 +70,8 @@ or start it, and with `x-use-login: 1` (`coder-identity.md` §5). Never in
 previews. A new session without a login gets 401 `auth_required` (401
 means nothing else). The session's coder is the one whose email address
 the login has (`coder-identity.md` §2, §5); a login that isn't the address
-of a coder in the coder set gets 403 `email_not_allowed`.
+of an expert coder who may start (where coders code their own units, one
+in the deployed coder set) gets 403 `email_not_allowed`.
 
 A crowd's session is of the coder with the link's participant id
 (`participantParam`, ignoring case), made the first time; without one, of a
@@ -184,7 +185,8 @@ opened (`client/src/lib/session/studies.ts`) and asks each.
 `coderAccountEndpoints`): a logged-in expert coder's studies, on any
 device: the sessions they signed in to (`expertSessionsOf`; never a
 crowd's, which the coder home finds by device only), then the studies where the
-address is an expert coder's with units and no session yet (`started` and
+address is an expert coder's who may start (where coders code their own
+units: with units in the deployed `coder_set`) and has no session yet (`started` and
 `lastActive` null, `link`: the secret of the study's link, to start there;
 `unopenedStudies`, `shared/coderStudies.ts`). 401 `auth_required` without a
 login. To continue one on a device that has no session in that study, the
@@ -201,11 +203,11 @@ the server adds the device to the coder's session, without a link
 `loop` in `POST /variables/unit` and in the session's `progress`.
 
 The server picks the coder's next `count` units (default 1, at most
-`MAX_UNIT_BATCH`, 20): their own units in the loop (fixed, or a
-shared queue with leases) and the overlap, in order. The ones they haven't
+`MAX_UNIT_BATCH`, 20): their units in the loop (handed out whole, or
+drawn from a queue with leases) and the test units, in order. The ones they haven't
 finished come first, so asking again returns the same ones until they are
-answered: the client asks for a batch and again before it runs out. In a
-shared queue each is leased to the coder (a lease they hold is renewed).
+answered: the client asks for a batch and again before it runs out. A unit
+drawn from a queue is leased to the coder (a lease they hold is renewed).
 Empty: the coder is done with the loop. 409 while the study is paused
 (`active: false`).
 
@@ -222,14 +224,17 @@ feedback, and with `retry` asks again until right. Gold and overlap units
 look like any other (unless the design uses `$unit.test_set`); gold cells
 never leave the server.
 
-The server works out the units from the session's values: the session's
-units (its coder's in `coder_set`, and the condition's in `condition_set`
-of the experiment that selects units; one the coder has no condition for
-yet is assigned now), plus the test units, within the loop's part and
-placements, and a crowd loop's shared queue
-(`units.divide`), or the units the coder finished in the previous loop
-(`units.sameAsPrevious`; `architecture.md` §6.2). A session without a value it needs gets 409 `not_assigned`; a
-session whose values select no units gets none in the loop.
+The server works out the units from the study's distribution and the
+session's values (`architecture.md` §6.3): all units, the coder's own in
+`coder_set`, or units divided while coding; narrowed to the condition's in
+`condition_set` of the experiment that selects units (one the coder has no
+condition for yet is assigned now); plus the test units, within the loop's
+part and placements (§6.2). With divided units a coder draws a part's
+units from its queue in the first loop they reach that goes through that
+part; a later loop through the same part gives them the units they
+finished there, fixed when they first ask for it. A session without a
+value it needs gets 409 `not_assigned`; a session whose values select no
+units gets none in the loop.
 
 ### getLoopUnit
 

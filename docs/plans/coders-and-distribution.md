@@ -1,6 +1,8 @@
 # Plan: coders, sign-in and unit distribution
 
-Status: proposal, for discussion. Nothing of this is built.
+Status: §2 (expert coders and a crowd), §3 (distribution), §6.1 and §9 are
+built; `docs/` describes them. §4 (invitations), the study report and §5
+are not.
 
 ## 1. Why
 

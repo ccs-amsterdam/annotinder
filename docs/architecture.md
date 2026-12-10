@@ -91,10 +91,10 @@ and server share an origin; in development Vite proxies `/api`.
    ago is dropped, as is any unused for 6 hours (`deploymentIdleMs`).
    Dropping loses nothing: the next request that belongs loads it again
    from the database.
-3. **Decisions that count other coders run under a lock.** Picking from a
-   shared queue (and leasing the unit) and drawing a `balanced` value run in
-   one transaction holding a database lock on that queue or variable
-   (`Store.locked`, `pg_advisory_xact_lock`), so two coders never get the
+3. **Decisions that count other coders run under a lock.** Picking divided
+   units (and leasing them) and drawing a `balanced` value run in one
+   transaction holding a database lock: one per study for divided units
+   (`queue`), one per variable for a draw (`Store.locked`, `pg_advisory_xact_lock`), so two coders never get the
    same slot. Starting a session does too: a lock per device key (of two
    first requests of one device at once, the second finds the session the
    first made), per participant id (a crowd's coder is made once), per
@@ -133,9 +133,9 @@ is a possible later hardening (`plans/encryption.md`).
 
 **Deploy.** `PUT /study/:studyId/deployment` with
 `{ designVersionId, units, active }` deploys a design version, with the draft
-units and sets (new unit versions, §8.4) or the deployed ones. The server
-bumps the deployment `version` when either changed and freezes the design
-version. Other changes runtimes must see (study settings, resets) bump
+units and sets (new unit versions, §8.4) or the deployed ones, and the
+draft distribution (§6.3). The server bumps the deployment `version` when
+any of these changed and freezes the design version. Other changes runtimes must see (study settings, resets) bump
 `deployments.revision`. Coders' browsers send the version their codebook
 belongs to; an older one gets 409 `design_changed` and the client reloads
 the session (`api/coder.md`).
@@ -157,8 +157,8 @@ secret.
 3. **`GET /loop/:loop/next?count=k`** works out the coder's units from their
    session values (§6), drawing the condition of an experiment that selects units if the loop needs it,
    and marks the loop as reached (`coder_sessions.assignments`, for
-   progress). It picks the next k units (unfinished first); in a shared queue
-   it leases them; it records the versions shown (`unit_serves`). The client
+   progress). It picks the next k units (unfinished first); divided units it
+   draws from their queue and leases (§6.3); it records the versions shown (`unit_serves`). The client
    asks for 5 and again before it runs out.
 4. **`POST /variables/unit`** checks the unit was assigned to this coder,
    validates the answers and writes them, with the codings they finish. The
@@ -169,13 +169,15 @@ secret.
 `<publicId>.preview` and a token signed with `ANNOTINDER_SECRET` (random per
 process if unset, so previews end at a restart). The runtime runs the latest
 design version (checked on every request, so edits show at once) with the
-real units, but keeps coders and answers in memory: a preview stores nothing.
+draft units, sets and distribution, but keeps coders and answers in memory: a preview stores nothing.
 
 **Status.** `GET /study/:studyId/deployment/status`: units complete, started
 and leased; codings and coders (`runtime/status.ts`). One row per loop and
-set. Coders with the same share have the same units, so a share's units are
-counted once, however many coders have it; a unit in several shares is
-listed in the first row that has it.
+set, and one per queue of divided units, under the first loop where a coder
+draws from it; the units coders drew in earlier loops are one row per loop
+("drawn in earlier loops"). Coders with the same share have the same units,
+so a share's units are counted once, however many coders have it; a unit in
+several shares is listed in the first row of its loop that has it.
 
 ## 6. Distribution: the design describes the process
 
@@ -185,9 +187,10 @@ never which unit ids or which people.
 
 | Layer | Contains | Reproducible? |
 | --- | --- | --- |
-| Design | questions, experiments, branches (items only some coders get: a condition, optionally a label and else items; end items only in a branch), unit loops (optionally a condition; a part, placements of test units, checks, a crowd's distribution criteria), the session (who codes, URL parameters, the normal end). Refers to role columns' values (a part, conditions) by name, to coders only via `$session` values | yes |
+| Design | questions, experiments, branches (items only some coders get: a condition, optionally a label and else items; end items only in a branch), unit loops (optionally a condition; a part, placements of test units, checks, order), the session (who codes, URL parameters, the normal end). Refers to role columns' values (a part, conditions) by name, to coders only via `$session` values | yes |
+| Distribution | which units a coder gets: all, their own (`coder_set`) or divided while coding, with its numbers (§6.3). A study setting (the Coders page), next to the design | yes |
 | Role columns | the units' `coder_set`, `condition_set`, `part_set` and `test_set`: per value, its units in order | data |
-| Links | made from the who codes (one, or one per coder of `coder_set`), with their secrets and uses | no (server only) |
+| Links | made by the first deploy (one per study), with their secrets and uses | no (server only) |
 
 **Role columns** (contracts `sets.ts`). Four unit columns have a fixed name
 and meaning; any other column is data, and a column with one of these
@@ -195,7 +198,7 @@ names is always that role's column (uploads, the Units page, validation):
 
 | Column | Values | Used by |
 | --- | --- | --- |
-| `coder_set` | the study's expert coders, by their random id (stored), or as people write them in a CSV: an email address, a name or an id (`Anna;Bob`: several; `coder-identity.md` §2) | expert coders: who codes the unit |
+| `coder_set` | the study's expert coders, by their random id (stored), or as people write them in a CSV: an email address, a name or an id (`Anna;Bob`: several; `coder-identity.md` §2) | expert coders with their own units: who codes the unit |
 | `condition_set` | an experiment's conditions (several per unit) | the experiment that selects units |
 | `part_set` | parts of the study, e.g. `pre`, `post` (several per unit) | a loop shows one part |
 | `test_set` | one of `overlap`, `practice`, `gold`, or empty (a coding unit) | where loops place test units, and their checks |
@@ -204,17 +207,18 @@ Right answers of practice and gold units are in the unit columns
 `answer_<q>` (and practice feedback in `feedback_<q>`), one per question
 `q` (§6.2).
 
-One idea, *who is this session for*, decides a session's units: its coder
-(`coder_set`, expert coders) and the condition of the experiment that
-selects units (`condition_set`). Loops only select (a part) and place units
-within those, and for a crowd divide them. "Three links for my three
-coders, with some overlap" is then one setting and two columns
-(`coder_set`, and `test_set` with a few `overlap` units).
+One idea, *who is this session for*, decides a session's units: the
+study's distribution (all units, the coder's own in `coder_set`, or units
+divided while coding; §6.3), narrowed to the condition of the experiment
+that selects units (`condition_set`). Loops only select (a part) and place
+test units within those. "My three coders, each their own units, with
+some overlap" is then one setting and two columns (`coder_set`, and
+`test_set` with a few `overlap` units).
 
 ### 6.1 A session's units
 
 Decided per session, for the whole study (contracts `design/session.ts`,
-`shareOf` in the runtime).
+`distribution.ts`; `shareOf` in the runtime).
 
 **Who codes is the design's choice, which the first deploy fixes**: expert
 coders or a crowd. The design's **invitation** (`session.invite`) chooses:
@@ -257,16 +261,20 @@ session:
 ```
 
 **Expert coders** (`mode: "coders"`): the study's expert coders (the
-`coders` table, made by the researchers: `coder-identity.md` §2) with a set
-in the units' `coder_set` code; a session gets its coder's units plus the
-test units. Until the units have a `coder_set` nobody has units: the draft
-saves, deploying can't.
+`coders` table, made by the researchers: `coder-identity.md` §2) code.
+With their own units (distribution `own`, the default for expert coders)
+the coders with a set in the units' `coder_set` code, each their set; an
+expert coder without one can't start, and until the units have a
+`coder_set` deploying is refused (`no_coder_set`). With all units or
+divided units every expert coder of the study may start
+(`SessionRules.coders` null).
 
 Expert coders get in on the study's one link and sign in (required): the
 coder is the one whose email address (`coders.email`) the login has, and
-their id is the session's coder. Every coder of `coder_set` needs an
-address (deploying is refused otherwise: `coders_without_email`); other
-logins get 403 `email_not_allowed`. **Sign in with another account** on
+their id is the session's coder. Every coder who may start (of
+`coder_set`, or every expert coder) needs an address (deploying is refused
+otherwise: `coders_without_email`); other logins get 403
+`email_not_allowed`. **Sign in with another account** on
 the start screen moves the device to the new login's session, so coders
 can share a device. Expert coders have no continue link (403
 `continue_not_allowed`): they sign in on the other device.
@@ -281,8 +289,8 @@ link for everyone.
   random id). Without one, every session gets a new coder.
 - `maxCoders`: the link starts at most this many sessions (contracts
   `linkMaxCoders`).
-- Whether units are divided among the coders is each loop's (`divide`,
-  §6.2). Without it every coder codes all their units.
+- A crowd has no coder sets: every coder gets all units, or the units are
+  divided (§6.3).
 
 **Who the coder is** (`$session.coder`): the coder's random id, an expert
 coder's or a crowd's (`coder-identity.md` §2); every session is of one of
@@ -300,10 +308,10 @@ with `selectsUnits: true` they also select units for the loops after it: those
 with the condition in `condition_set`. At most one experiment selects units,
 and only with one link (validation errors).
 
-A session's units are the units with its coder in `coder_set` (specific
-coders) and its condition in `condition_set` (an experiment that selects
-units), plus the test units: test units are everyone's, not selected by
-`coder_set` or `condition_set`. Without either: all units.
+A session's units are those the distribution gives it (§6.3) with its
+condition in `condition_set` (an experiment that selects units), plus the
+test units: test units are everyone's, not selected by `coder_set` or
+`condition_set`.
 
 Expert coders must sign in (contracts `loginRequired`); only there do
 researchers see the email. A crowd never signs in: a login in the browser
@@ -327,47 +335,29 @@ units:
   gold: spread
   practiceCheck: { questions: [sentiment], retry: true }
   goldCheck: { questions: [sentiment], health: { start: 5, wrong: -1, end: screened_out } }
-  divide:                                      # a crowd only: a shared queue
-    until: { agree: 2, on: sentiment }         # or codersPerUnit: { min: 1 }
-    codersPerUnit: { max: 5 }
-    unitsPerCoder: { max: 100 }
 ```
 
 - **`part`**: only the units with this value in `part_set`, e.g. a pre and
   a post loop. One part per loop; without one, all parts. A test unit with
   a part is only in that part's loops; without one, in every loop.
 - **`coding: false`**: only the test units (e.g. a practice round).
-- **`sameAsPrevious: true`**: the units each coder finished in the previous
-  loop, in that order; fixed when the coder reaches this loop (stored in
-  their `assignments`). A third loop with it takes the second's (so the
-  first's). Not with `divide`; a coder who skipped the previous loop gets
-  none.
-- **Without `divide`** every coder codes all their units once.
-- **With `divide`** (only for a crowd; validation error otherwise), the
-  loop's units are a queue shared by sessions with the same units.
-  `effectiveLoopUnits` resolves the loop's settings. `until.on` must be a
-  question of the loop.
-  - A unit is **done** once `codersPerUnit.min` coders finished it, or
-    `until.agree` coders gave the same answer to `until.on` (a single
-    categorical question of the loop), or `codersPerUnit.max` coders finished
-    it (`max` is required with `until`).
-  - `unitsPerCoder.max` caps units per coder (test units aside);
-    `unitsPerCoder.min` lets the maximum give way while a coder has fewer.
-  - **Open slots** are codings still needed (capped by `codersPerUnit.max`)
-    minus active leases. Without open slots a coder gets any unit that isn't
-    **full**, least coded first; so a coder gets nothing only when every unit
-    is full (`Reach` in `runtime/distribution.ts`).
-  - **Leases** last `leaseSeconds` (default 900). Asking "next" while holding
-    leases returns the same units, so a reload is safe.
-  - **`priority`**: `cover` (default) prefers least-coded units, `saturate`
-    units closest to done.
+- Which units a coder codes, each once, is the distribution's (§6.3): a
+  loop has no setting for it. `effectiveLoopUnits(loop, openEnded)` resolves the loop's
+  settings (`openEnded`: divided units without `unitsPerCoder.max`).
+
+**Order.** The coder's units come in the order of the first ordered
+condition set (`condition_set`, values with a position `a#1`), else of
+their coder set if it is ordered (own units), else the units' order; the
+runtime's sets carry `ordered`. `order: random` shuffles them per coder
+(the same order on every reload). With divided units the `priority`
+comes first (§6.3).
 
 **Test units.** The units' `test_set` (`overlap`, `practice`, `gold`; one
 per unit) are placed among the coder's coding units: `ignore`, `before`,
 `after`, or `spread` (default). Overlap units are coded by every coder (to
 compare coders); practice units give feedback; gold units are checked
-silently. Spreading needs the number of units a coder gets; in a shared
-queue without `unitsPerCoder.max` it becomes a rate: about one in ten,
+silently. Spreading needs the number of units a coder gets; with divided
+units without `unitsPerCoder.max` it becomes a rate: about one in ten,
 seeded per coder, never more than twenty apart (`DEFAULT_RATE`). Positions
 (`practice#2`) give practice units an order. `$unit.test_set` is a unit's
 test set (null for a coding unit), e.g. for a note on practice units in the
@@ -392,9 +382,9 @@ layout: sent when the design uses it, and always with practice units.
 **Nothing to route.** A coder's units follow from their session values,
 recomputed per request; nothing about them is stored except which loops a
 coder reached (`assignments`, by loop key, `{ "<loop>": { "at": <ms> } }`,
-with `units` for a loop taking the previous loop's units).
-A coder keeps units they coded in a loop even if their values or the loop's
-settings change.
+with divided units also `drawn` and `units`, §6.3).
+A coder keeps units they coded in a loop even if their values, the loop's
+settings or the distribution change.
 
 **One `units` per loop.** Groups that need other units differ in session
 values, not per-group loop settings (those would duplicate a loop's
@@ -409,12 +399,99 @@ number says nothing about the loop's place, and a deleted loop's id is not
 given to another loop. Whoever creates the loop gives it the id (the editor
 does; a script must too): a loop without one is a validation error, the
 server never fills it in. The id is never changed; the optional `label` is
-for people. "The previous loop" (`units.sameAsPrevious`) is the loop before
-it in the design. Deploying a design without a loop that coders reached
+for people. Deploying a design without a loop that coders reached
 gives a warning. Answers and "finished" are keyed by the loop's questions
 (§8.2).
 
-### 6.3 Role columns are stored lists
+### 6.3 The distribution: which units a coder gets
+
+A study setting next to the design (contracts `distribution.ts`), the same
+for every loop. The draft is `studies.distribution`, saved on the Coders
+page (`GET`/`PUT /study/:studyId/distribution`, MCP `set_distribution`);
+deploying copies it to `deployments.distribution` and makes a new
+deployment version when it changed (`changes.distribution`). Unsaved, it
+is the default for the study's kind of coders (`defaultDistribution`:
+expert coders `own`, a crowd `all`; before the first deploy the kind the
+latest design invites).
+
+```yaml
+mode: divided                                # all | own | divided
+divide:
+  until: { agree: 2, questions: [sentiment] }  # or codersPerUnit: { min: 1 }
+  codersPerUnit: { max: 5 }
+  unitsPerCoder: { max: 100 }
+  priority: cover                              # cover (default) | saturate
+  leaseSeconds: 900                            # the default
+```
+
+- **`all`**: every coder gets every unit.
+- **`own`**: an expert coder gets the units of their set in `coder_set`
+  (expert coders only: for a crowd `distributionProblems` gives an error,
+  and `PUT` 400 once the study is a crowd's). An expert coder without one
+  can't start (403 `email_not_allowed`), and the coder home doesn't list
+  the study for them (`shared/coderStudies.ts` `unopenedStudies`).
+- **`divided`**: units are drawn while coders code, from queues every
+  coder's codings count in (below).
+
+**Experiments narrow every mode.** With an experiment that selects units,
+a coder gets only the units with their condition in `condition_set`. Its
+conditions are the values it lists (`options: [{ value, weight? }]`, or
+the values of its URL parameter with `draw: url_param`) and
+`condition_set`'s values; a listed value without units is a condition
+whose coders get none.
+
+A deploy checks the distribution against the design and the kind of
+coders (`distributionProblems`, error `distribution_invalid`): `own` for a
+crowd, and agreement questions that can't be (below). Until coders agree,
+a loop that draws units without an agreement question is a warning
+(`loopsWithoutAgreement`, `agreement_missing`): there a unit is done once
+`until.agree` coders coded it.
+
+**Divided units** (`runtime/shares.ts`, `picking.ts`, `distribution.ts`):
+
+- **Queues.** One per part group and condition: each value of `part_set`
+  and the units without a part (one group, all units, without a
+  `part_set`), for each condition of the experiment that selects units.
+  Its key names it: `all | divided`, `all | part pre | divided`,
+  `all | no part | divided`, `condition_set=a | divided`.
+- **Drawn in one loop, reused later.** A coder draws a part's units in the
+  first loop they reach that goes through that part (a loop with that
+  part, or without a part) with coding units (a loop with only test units
+  draws nothing); that loop's assignment lists the part groups drawn there
+  (`drawn`). A loop the coder entered before the units were divided counts
+  as drawing the groups it is the first loop through. A later loop through the same part gives the coder
+  the units they finished in the drawing loop, in that order, fixed when
+  they reach it (`assignment.units`, `drawnUnits`): e.g. a second round of
+  questions on the same units. Of those, a loop shows the ones of the
+  coder's current share (an experiment that selects units may have narrowed
+  it since).
+- **Counting.** A queue's codings are those of every loop through its
+  part, by sessions with its condition, once per session (`queueCodings`).
+- A unit is **done** once `codersPerUnit.min` coders finished it (default
+  1), or `until.agree` coders gave the same answer to the queue's
+  agreement question, or `codersPerUnit.max` coders finished it (`max` is
+  required with `until`). A queue's agreement question is the one chosen
+  in the first loop through its part. `until.questions` has at most one
+  per loop, each in a loop every coder gets (no condition, not in a
+  branch) that no earlier loop goes through the same part in, not in a
+  branch of the loop, with one categorical answer (`agreementCandidates`).
+  Finished codings keep its answer (`unit_codings`, §3).
+- `unitsPerCoder.max` caps a coder's units per queue (test units aside);
+  below `unitsPerCoder.min` a coder also gets units past
+  `codersPerUnit.max` (never units coders agreed on).
+- **Open slots** are codings still needed (capped by `codersPerUnit.max`)
+  minus active leases. Without open slots a coder gets any unit that isn't
+  **full**, least coded first; so a coder gets nothing only when every unit
+  is full (`Reach` in `runtime/distribution.ts`).
+- **Leases** (`unit_leases`) last `leaseSeconds` (default 900); a lease's
+  `set` is the queue's key, its `loop` the loop the coder asked in. Asking
+  "next" while holding leases returns the same units, so a reload is safe.
+- **`priority`**: `cover` (default) prefers least-coded units, `saturate`
+  units closest to done; within a priority the order applies (§6.2).
+- **One lock.** Divided units are picked under one lock per study
+  (`queue`, §3), in turns that serve every request waiting.
+
+### 6.4 Role columns are stored lists
 
 Sets are stored lists, not recipes, so adding units never changes an
 existing distribution. A role column is a unit field (`units.fields`; type
@@ -443,15 +520,16 @@ anew), and divides the rest over the coders. The Units page's split tooling make
 Deploy issues (contracts `deployIssues.ts`): data with a code, coders by
 their coder id and units by database id, never names or unit data.
 
-- errors: expert coders without `coder_set` values; coders of `coder_set`
-  without an email address (`coders_without_email`, contracts
-  `coderInviteChecks`); an experiment
-  that selects units without `condition_set`, or with listed conditions it
-  has no units for;
-- warnings: conditions of `condition_set` the experiment doesn't list; a
+- errors: expert coders with their own units without `coder_set` values
+  (`no_coder_set`); expert coders who may start without an email address
+  (`coders_without_email`, contracts `coderInviteChecks`); a distribution
+  that doesn't fit (`distribution_invalid`, §6.3); an experiment that
+  selects units without `condition_set` (`no_condition_set`);
+- warnings: listed conditions without units; conditions of `condition_set`
+  a URL parameter's values don't include; a
   loop's part `part_set` doesn't have; a part no loop shows (when every loop
-  has a part); units no coder gets (not test units, and without a coder, a
-  condition, or a part a loop shows); loops that check practice or gold
+  has a part); units no coder gets (not test units, and without a coder
+  with own units, a condition, or a part a loop shows); loops that check practice or gold
   units without such units, or without right answers (or with answers that
   can never be right).
 
@@ -472,8 +550,10 @@ condition. Coders screened out before one don't count.
   they are the conditions (with `options`, the same values). Nothing is
   drawn; weights and `stratify` don't apply.
 - With `selectsUnits: true`, the condition also selects the coder's units in later
-  loops: those with it in `condition_set` (`options` optional: then
-  `condition_set`'s values). At most one experiment selects units, only with
+  loops: those with it in `condition_set`. Its conditions are then the
+  listed ones (`options`, optional; or the URL parameter's values) and
+  `condition_set`'s values; a listed condition without units gives its
+  coders none. At most one experiment selects units, only with
   one link. Not yet reached when a loop needs it, it is assigned then.
 
 The client can't overwrite drawn values.
@@ -576,7 +656,7 @@ Answers are keyed by question name and always checked against the
 | Option value removed | stay finished; the answer is asked again if the coder goes back and resubmits | asked again |
 | Question renamed | = removed + added | = removed + added |
 | Conditions / order changed | stay finished | follow the new design |
-| Distribution changed | units follow the new settings; coded units stay the coder's (§6.2) | new rules |
+| Distribution changed (§6.3) | units follow the new settings; coded units stay the coder's (§6.2) | new rules |
 
 How:
 
@@ -603,12 +683,12 @@ How:
 Adding a question always reopens finished units. Still open: adding a
 question *without* reopening (e.g. naming the variables that define
 "finished" per loop). Wait for a real case. Also: `totalUnits` is unknown in
-a shared queue without `unitsPerCoder.max`; the client counts units seen.
+divided units without `unitsPerCoder.max`; the client counts units seen.
 
 ### 8.4 Units: drafts, versions and fields
 
-Everything is a draft until deployed: the design, the units and the set
-columns. A preview runs the draft; a deploy makes it live. The design
+Everything is a draft until deployed: the design, the units, the set
+columns and the distribution (§6.3). A preview runs the draft; a deploy makes it live. The design
 declares its unit fields (`units.fields`: name and type, e.g. `text`,
 `image`, `set`); uploads are checked against them, and deploying checks every
 field the design uses exists.
@@ -761,7 +841,8 @@ transaction.
 
 | Where | What |
 | --- | --- |
-| `contracts/src/design/unitLoop.ts` | a loop's `units`: part, placements of test units, practice and gold checks, distribution criteria, `sameAsPrevious` |
+| `contracts/src/design/unitLoop.ts` | a loop's `units`: part, coding units or not, placements of test units, practice and gold checks (`effectiveLoopUnits`) |
+| `contracts/src/distribution.ts` | which units coders get (`DistributionSchema`, `DivideSchema`), `defaultDistribution`, `agreementCandidates`, `distributionProblems` |
 | `contracts/src/design/session.ts` | the Study entry: who codes, URL parameters, normal end, display |
 | `contracts/src/design/references.ts`, `condition.ts` | `$unit`/`$var`/`$session` references, templates, conditions, helpers |
 | `contracts/src/sets.ts` | role columns (`coder_set`, `condition_set`, `part_set`, `test_set`), `distributeUnits`, `splitIntoSets` |
@@ -773,6 +854,7 @@ transaction.
 | `server/src/researcher/` | researcher API, one file per path; `auth.ts`, `login.ts`; the admin API in `admin.ts` with a file per section (`admin.*.ts`) |
 | `server/src/oidc.ts`, `shared/accounts.ts`, `shared/sessions.ts` | researcher login, users and API keys, sessions |
 | `server/src/shared/` | queries shared by the APIs; `results/` (the results summaries), `deployChecks.ts` (a design against the role columns) |
+| `server/src/shared/distribution.ts`, `researcher/distribution.ts` | the study's distribution (§6.3): the draft and its default, the deploy check, the route |
 | `server/src/shared/studyCoders.ts`, `pseudonyms.ts`, `coderDeletion.ts` | the study's coders (`coders`): random ids and pseudonyms, making expert coders by name, a crowd's coder for a new session, the list with their units (and details), the units without a coder; deleting coders and sessions, the deletion log and its search |
 | `server/src/shared/request.ts`, `http.ts` | reading a request (`parseJson`, `parseQuery`, `idParam`) and the one error shape |
 | `server/src/shared/studyEvents.ts`, `researcher/events.ts` | live updates (§8.5): the event bus and what a write changes; the event stream and the middleware that publishes researcher writes |
@@ -786,8 +868,8 @@ transaction.
 | `server/src/runtime/runtime.ts` | `DeploymentRuntime`, the facade: loading and refreshing the deployment, keeping codings in step, and one-line methods for what the modules below do |
 | `server/src/runtime/deployed.ts` | `Deployed`: the deployment as read (the spec and what is looked up in it per request); `RuntimeOptions` |
 | `server/src/runtime/startSession.ts`, `sessionValues.ts` | a device's session, or a new one from its link (an expert coder by login, a crowd's coder by participant id, the link's uses, at most 5 sessions per coder); a new session's `$session` values |
-| `server/src/runtime/shares.ts` | which units are a coder's in a loop (`Share`, `Route`, `shareOf`): pure lookups in the sets |
-| `server/src/runtime/picking.ts` | a coder's next units; in a shared queue under its lock, for every request waiting |
+| `server/src/runtime/shares.ts` | which units are a coder's in a loop (`Share`, `Route`, `shareOf`): pure lookups in the sets; the queues of divided units (`Queue`, `queueCodings`) and the units drawn in earlier loops (`drawnUnits`) |
+| `server/src/runtime/picking.ts` | a coder's next units; entering a loop (`drawn`, `units`); divided units under the study's lock, for every request waiting |
 | `server/src/runtime/submit.ts` | answers coming in: validation, the unit version seen, gold checks; coder-level answers |
 | `server/src/runtime/coderUnit.ts` | a unit as a coder gets it (practice checks, `$unit.test_set`) |
 | `server/src/runtime/experiments.ts` | an experiment's condition: fixed, random, or balanced under a lock |
@@ -795,7 +877,7 @@ transaction.
 | `server/src/runtime/status.ts` | a study's progress for its researchers |
 | `server/src/runtime/store.ts`, `dbStore.ts`, `types.ts` | `Store` (what the runtime reads and writes), `DbStore` (in the database), and the types they share |
 | `server/src/runtime/preview.ts` | previews: tokens, `PreviewStore` in memory |
-| `server/src/runtime/distribution.ts` | `UnitPool` (fixed or shared queue), `pickNext`, `Codings` |
+| `server/src/runtime/distribution.ts` | `UnitPool` (units handed out whole, or a queue), `pickNext`, `Codings` |
 | `server/src/runtime/designItems.ts` | loop and variable lookup, answer validation, agreement keys |
 
 Tests (`server/src/__tests__/`) run through the app's fetch handler on
@@ -840,8 +922,8 @@ the contract schemas), `login.test.ts` login against a mock provider. The
 10. **Semantic validation.** Running conditions on the server to
     reject answers to questions the coder never saw. Conditions now run in the
     client, which keeps client-side encryption possible.
-11. **Scale.** A turn of a shared queue's lock reads the loop's codings and
-    leases once and picks for every request waiting in that server process
+11. **Scale.** A turn of the lock on divided units reads the codings of the
+    loops its queues count and their leases once and picks for every request waiting in that server process
     (up to 50, one per coder). Reading ~15k codings takes tens of ms, so a
     busy queue is limited by submits, not picks (`hosting.md` "Capacity").
     For very large queues: a per-unit summary kept up to date on submit.

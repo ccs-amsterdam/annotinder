@@ -22,7 +22,7 @@ sessions (§9) and response times (§10). Complements `architecture.md`.
 | **Coder session** (`sessionId`) | One coder's run through a study: answers, progress. Everything is keyed by it | `coder_sessions` |
 | **Device id** | A random secret the server gives a browser once, for all studies, in the httpOnly cookie `annotinder_device`. Never stored by the server | the browser |
 | **Device key** | SHA-256 of device id, deployment and the crowd's participant id from the URL (if any): the device's key to its session in one study. Only this is stored, so a device's sessions in different studies can't be linked. One per device of a session; a device that joined with the continue link has two (without and with the participant id), one row pointing at the other (`same_device_as`) | `session_devices` |
-| **Coder** | Someone who codes in a study: an **expert coder** (made by the researchers, with their own units) or a **crowd's** coder (made when they start) | `coders` |
+| **Coder** | Someone who codes in a study: an **expert coder** (made by the researchers; with their own units where the study gives coders theirs) or a **crowd's** coder (made when they start) | `coders` |
 | **Coder id** (`coder`) | Who the coder is: `$session.coder`, the results' `coder` column, the values of the units' `coder_set`. Random, 8 characters, per study, never changed, and saying nothing about the person. Not personal data, except in studies from before 0.10.0 (below) | `coders.coder`, `coder_sessions.coder` |
 | **Pseudonym** | A readable id ("fast blue heron"), made with the coder; the researchers can change it. Unique per study. Not personal data, but see below | `coders.pseudonym` |
 | **Name** | An expert coder's name, given by the researchers, who can change it. Personal data | `coders.name` |
@@ -225,7 +225,7 @@ the study's kind of coders), decides how a session starts:
 
 | Invitation | Sign-in | The coder (`$session.coder`) |
 | --- | --- | --- |
-| expert coders | required (401 `auth_required`); only the email addresses of coders in the coder set (403 `email_not_allowed`) | the coder with the login's address (`coders.email`) |
+| expert coders | required (401 `auth_required`); only the email addresses of expert coders who may start: where coders code their own units those in the coder set, otherwise every expert coder (403 `email_not_allowed`) | the coder with the login's address (`coders.email`) |
 | one link (crowd) | never: a login in the browser has no effect (§5) | the coder with the participant id of `participantParam` (`?<param>=…`, required unless `optional: true`), else a new coder |
 
 Expert coders have no continue link (403
@@ -272,8 +272,8 @@ sessions in a study (§4).
   participant id. A coder coming back to a session with finished units
   (on this device or with the continue link) reads "Welcome back: you
   continue where you left off (12 of 40 done)" at the start of the coding
-  screen, or "(12 done)" when the total depends on other coders (a shared
-  queue); information only, until dismissed. The client tells it from the
+  screen, or "(12 done)" when the total depends on other coders (divided
+  units without a maximum per coder); information only, until dismissed. The client tells it from the
   session's `progress` on the page's first load (a session that this
   visit started has no finished units), not for expert coders (they see
   "Signed in as", §5) nor in previews (`client.md`).
@@ -432,8 +432,9 @@ coding. Code: `runtime/requestCoder.ts`, `DeploymentRuntime.resolveCoder`,
   it is a researcher of the study), and with `x-use-login: 1`. Never while
   coding, never in previews.
 - **Required**: without a login 401 `auth_required`; the client offers the
-  login and comes back to the same page. An address that isn't a coder's in
-  the coder set gets 403 `email_not_allowed`.
+  login and comes back to the same page. An address that isn't an expert
+  coder's who may start (where coders code their own units, one in the
+  coder set) gets 403 `email_not_allowed`.
 - **Another device**: on a device without a session in this study, the
   login finds the coder's session and adds the device, also without the
   link. A login with an expert coder's session in the study is also enough
@@ -458,7 +459,7 @@ with a short signed assertion, so coders don't log in twice.
 
 ## 6. Open points
 
-- **Duplicate work**: shared queues count per session, so two sessions of
+- **Duplicate work**: queues of divided units count per session, so two sessions of
   one person can code the same unit. Possibly treat sessions with the same
   coder as one person.
 

@@ -499,7 +499,9 @@ recipe (`contracts/src/recipe.ts`), as importing a design file writes one, like
   `coderKind` as usual. A draft's study has `coderKind: null`. `units`:
   the unit fields, declared (types, descriptions, in their order), as a
   design file has them; the units' values must fit them, and
-  fields only the units have are added after them.
+  fields only the units have are added after them;
+- `distribution` (optional, as [putDistribution](#putdistribution)): which
+  units coders get; left out, the default for the kind of coders.
 
 A recipe has no links: deploying its design makes them. 400
 `recipe_invalid` for a unit id used twice, a set naming an unknown unit, a
@@ -892,7 +894,7 @@ unit resets the fields.
 
 **Role columns.** Four unit columns have a fixed name and meaning
 (`docs/architecture.md` §6): `coder_set` (who
-codes a unit, expert coders), `condition_set` (the conditions of the
+codes a unit, expert coders with their own units), `condition_set` (the conditions of the
 experiment that selects units), `part_set` (a loop shows one part) and
 `test_set` (`overlap`, `practice` or `gold`). Their values are named sets
 of units (tables `unit_sets`, `unit_set_members`). The endpoints call a
@@ -1129,6 +1131,44 @@ deletedAt }], notFound }`. READ. Which of these participant ids the
 deletion log has: by the id kept (ignoring case) or by its hash (the
 server hashes each id as given).
 
+### getDistribution
+
+`GET /study/:studyId/distribution` → `DistributionResponseSchema`: `{ draft,
+deployed }`, which units coders get (contracts
+[`distribution.ts`](../../packages/contracts/src/distribution.ts),
+`docs/architecture.md` §6.3): the draft, which the next deploy applies,
+and the deployed one (null: not deployed). READ, scope `studies:read`. A
+study that never saved one has the default for its kind of coders as its
+draft: expert coders `own`, a crowd `all` (before the first deploy the
+kind the latest design invites).
+
+### putDistribution
+
+`PUT /study/:studyId/distribution` (`DistributionSchema`) →
+`DistributionResponseSchema`. WRITE. Saves the draft; deploying applies
+it ([putDeployment](#putdeployment)). One of:
+
+- `{ mode: "all" }`: every coder gets every unit;
+- `{ mode: "own" }`: an expert coder gets the units of their set in the
+  units' `coder_set`, and one without a set can't start. Expert coders
+  only: 400 once the study is a crowd's (before the first deploy a deploy
+  check, `distribution_invalid`);
+- `{ mode: "divided", divide }`: units are drawn while coders code.
+  `divide` (`DivideSchema`, all optional): `codersPerUnit: { min, max }`,
+  or `until: { agree, questions }` (done once `agree` coders gave the same
+  answer to the question chosen in the first loop through the units, at
+  most one question per loop; requires `codersPerUnit.max`, without
+  `codersPerUnit.min`), `unitsPerCoder: { min, max }` (per part),
+  `priority` (`cover`, the default, or `saturate`) and `leaseSeconds`
+  (default 900). A body that breaks these rules is refused, 400.
+
+An experiment that selects units narrows each mode to the coder's
+condition. Whether the agreement questions fit the design is checked at
+deploy (`agreementCandidates`, `distributionProblems`). MCP:
+`set_distribution`. Implementation:
+[`researcher/distribution.ts`](../../packages/server/src/researcher/distribution.ts),
+[`shared/distribution.ts`](../../packages/server/src/shared/distribution.ts).
+
 ## Deploying
 
 These change or read what coders get; status and preview go to the study's
@@ -1160,9 +1200,11 @@ out: unchanged, the first deploy: "{n} new units were added for you.";
    a crowd (one link)" at `[0, "invite"]`; after the first deploy an
    invitation for the other kind of coders is an issue too), that it
    declares the unit fields it uses (`undeclared_fields`), and
-   check it against the role columns (`no_coder_set`, `coders_without_email`
-   for expert coders, `no_condition_set` and `conditions_without_units`
-   for an experiment that selects units; `shared/deployChecks.ts`
+   check the draft distribution against the design and the kind of coders
+   (`distribution_invalid`), and the design against the role columns
+   (`no_coder_set` for expert coders with their own units,
+   `coders_without_email` for expert coders, `no_condition_set` for an
+   experiment that selects units; `shared/deployChecks.ts`
    `assignmentChecks`). Refused: 400 `deploy_invalid` with the errors as
    `deployIssues` (see [Deploy issues](#deploy-issues));
 2. the first deploy records who codes: the study's `coderKind` becomes the
@@ -1174,7 +1216,8 @@ out: unchanged, the first deploy: "{n} new units were added for you.";
 3. with `units`: new versions of the units the draft changed (versions
    they replace that no answer points to are deleted), and the draft's
    sets become the deployed ones;
-4. store it, bump `version` if the design version or the units changed (pausing
+4. store it with the draft distribution (`deployments.distribution`), bump
+   `version` if the design version, the units or the distribution changed (pausing
    and resuming don't: coders don't reload), record the version with what
    it changed ([listDeploymentVersions](#listdeploymentversions)), and make
    the design version immutable;
@@ -1190,7 +1233,9 @@ study is paused) until it is resumed.
 Return `warnings` the researcher should see, as deploy issues: a loop that
 gained questions, which makes units coders finished unfinished again
 (`loop_reopens`), a loop coders worked in that is gone (`loop_removed`),
-conditions of `condition_set` the experiment doesn't list, a loop's part
+listed conditions without units (`conditions_without_units`), conditions
+of `condition_set` an experiment's URL parameter can't be
+(`conditions_not_listed`), a loop's part
 `part_set` doesn't have, a part no loop shows, units no coder gets, practice or gold
 units a loop checks but doesn't have (or without right answers in
 `answer_<q>`), or an end item's redirect setting without a URL
@@ -1207,7 +1252,7 @@ database ids (`units.id`; at most 1000 units, `params.count` says how
 many), never coders' names, email addresses or participant ids, the
 researcher's unit ids or unit data. `deployIssueText` writes an issue as plain text; a refused
 deploy's `error` is its errors' texts. Codes: `design_invalid`,
-`undeclared_fields`, `no_coder_set`, `coders_without_email`,
+`undeclared_fields`, `no_coder_set`, `distribution_invalid`, `agreement_missing`, `coders_without_email`,
 `no_condition_set`, `conditions_without_units`,
 `conditions_not_listed`, `loop_part_empty`, `part_not_shown`,
 `units_unassigned`, `test_units_missing`, `answer_keys_unfit`,
@@ -1234,8 +1279,8 @@ scope `studies:read`) → `DeploymentPlanSchema`: what
 it. `errors` and `warnings` as deploy issues;
 `firstDeploy`: on the first deploy, who codes (fixed for good) and how
 many expert coders a crowd's first deploy deletes, null after it;
-`changes`: whether the design version changes, and the units (null:
-kept); `reopenMinutes` and `newUnitsMessage` in effect; `token`: confirms
+`changes`: whether the design version changes, the units (null:
+kept), and whether the distribution changes; `reopenMinutes` and `newUnitsMessage` in effect; `token`: confirms
 deploying exactly this (`confirm`), null when there are errors. Nothing is
 written; a study without errors is not refused here.
 
@@ -1243,14 +1288,17 @@ written; a study without errors is not refused here.
 
 `GET /study/:studyId/deployment/pending` → `PendingChangesSchema`: what
 deploying the drafts would change: `units` (`added`, `changed`, `removed`,
-and whether the `sets` differ; all added before the first deploy) and
-`designVersionId`, the latest design version if it isn't the deployed one.
+and whether the `sets` differ; all added before the first deploy),
+`designVersionId`, the latest design version if it isn't the deployed one,
+and `distribution`, whether the draft distribution differs from the
+deployed one.
 
 ### listDeploymentVersions
 
 `GET /study/:studyId/deployment/versions` → `DeploymentVersionSchema[]`,
 newest first: each deployed version with its design version and what it changed
-(`changes.design`, `changes.units`: null when the units stayed), and the
+(`changes.design`, `changes.units`: null when the units stayed,
+`changes.distribution`), and the
 client it ran on (`client: { release, commit }`; null for deployments
 before this was recorded), who deployed it (`deployedBy`: their email
 address; `deployedVia`: `web`, `key` or `mcp`; `keyName`: the
@@ -1262,8 +1310,15 @@ contracts `DesignFileSchema`) is built from `getDesignVersion` and this.
 ### getDeploymentStatus
 
 `GET /study/:studyId/deployment/status` → `DeploymentStatusSchema`: per loop (`loop`: its id, `title`)
-and set (`set`: `<role column>/<value>`, or `__all__` for all units; `queue`: `shared` when the coders divide the units, else `own`) the units complete, started and leased, codings and coders,
-computed on demand. 404 if not
+and source (`set`) the units complete, started and leased, codings and coders,
+computed on demand. A source is a share of the loop's units, named by the
+values that select them (`all`, `coder_set=<coder>`,
+`condition_set=<condition>`, with ` | part <part>`), a test unit type of
+it (`<share>/overlap`), a queue of divided units (`all | divided`,
+`all | part <part> | divided`, `condition_set=<condition> | divided`;
+one row, under the first loop where a coder draws from it, counting every
+loop through its part), or the units coders drew in earlier loops
+(`drawn in earlier loops`). `queue`: `shared` for a queue, else `own`. 404 if not
 deployed.
 
 ### createPreview
