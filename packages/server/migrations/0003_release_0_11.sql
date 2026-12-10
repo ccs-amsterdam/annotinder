@@ -25,4 +25,16 @@ ALTER TABLE "studies" ADD COLUMN "distribution" jsonb;--> statement-breakpoint
 ALTER TABLE "deployments" ADD COLUMN "distribution" jsonb;--> statement-breakpoint
 UPDATE "deployments" d SET "distribution" = CASE WHEN s."coder_kind" = 'crowd' THEN '{"mode":"all"}'::jsonb ELSE '{"mode":"own"}'::jsonb END FROM "studies" s WHERE s."id" = d."study_id";--> statement-breakpoint
 ALTER TABLE "deployments" ALTER COLUMN "distribution" SET NOT NULL;--> statement-breakpoint
-UPDATE "deployment_versions" SET "changes" = jsonb_set("changes", '{distribution}', 'false') WHERE NOT "changes" ? 'distribution';
+UPDATE "deployment_versions" SET "changes" = jsonb_set("changes", '{distribution}', 'false') WHERE NOT "changes" ? 'distribution';--> statement-breakpoint
+CREATE TABLE "coder_set_owners" (
+	"study_id" integer NOT NULL,
+	"set_name" text NOT NULL,
+	"coder" text NOT NULL,
+	"position" integer NOT NULL,
+	"assigned" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "coder_set_owners_pkey" PRIMARY KEY("study_id","set_name")
+);
+--> statement-breakpoint
+ALTER TABLE "coder_set_owners" ADD CONSTRAINT "coder_set_owners_coder_fkey" FOREIGN KEY ("study_id","coder") REFERENCES "public"."coders"("study_id","coder") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "coder_set_owners_coder" ON "coder_set_owners" USING btree ("study_id","coder","position");--> statement-breakpoint
+ALTER TABLE "coder_set_owners" ADD CONSTRAINT "coder_set_owners_study_id_studies_id_fk" FOREIGN KEY ("study_id") REFERENCES "public"."studies"("id") ON DELETE cascade ON UPDATE no action;

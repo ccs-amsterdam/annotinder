@@ -108,6 +108,7 @@ export class Deployed {
       reopenMinutes: spec.reopenMinutes,
       newUnitsMessage: spec.newUnitsMessage,
       sets: spec.sets,
+      coderSets: spec.coderSets,
       redirectUrls: spec.redirectUrls,
     };
     this.applySets(spec);

@@ -192,6 +192,9 @@ also has `requestId`):
 | [listSetGroups](#listsetgroups) | `GET /study/:studyId/sets` | READ | – | `SetGroupResponseSchema[]` |
 | [putSetGroup](#putsetgroup) | `PUT /study/:studyId/sets/:group` | WRITE | `SetGroupWriteSchema` | `SetGroupResponseSchema` |
 | [deleteSetGroup](#deletesetgroup) | `DELETE /study/:studyId/sets/:group` | WRITE | – | – |
+| [listCoderSets](#listcodersets) | `GET /study/:studyId/coder-sets` | READ | – | `CoderSetSchema[]` |
+| [assignCoderSet](#assigncoderset) | `PUT /study/:studyId/coder-sets/:name` | WRITE | `AssignCoderSetSchema` | `CoderSetSchema` |
+| [splitCoderSet](#splitcoderset) | `POST /study/:studyId/coder-sets/:name/split` | WRITE | – | `CoderSetSchema` |
 | **Links and coders** | | | | |
 | [listLinks](#listlinks) | `GET /study/:studyId/links` | WRITE | – | `{ links: LinkResponseSchema[], next? }` |
 | [revokeLink](#revokelink) | `POST /study/:studyId/links/:id/revoke` | WRITE | – | `LinkResponseSchema` |
@@ -489,8 +492,9 @@ recipe (`contracts/src/recipe.ts`), as importing a design file writes one, like
   `coders`: its expert coders by name (`[{ name, email? }]`, as
   [createCoders](#createcoders); each gets an id), and `sets`: role columns by the units' ids
   (`[{ group, sets: [{ name, units, ordered? }] }]`, `group` one of
-  `coder_set`, `condition_set`, `part_set`, `test_set`). A `coder_set` names
-  the recipe's `coders` only, by name, ignoring case (400 otherwise);
+  `coder_set`, `condition_set`, `part_set`, `test_set`). A set of
+  `coder_set` named after one of the recipe's `coders` (by name, ignoring
+  case) is theirs;
 - `design` (`{ formatVersion?, note?, public?, session?, units?, items }`; a design of
   an earlier format is converted, see [createDesignVersion](#createdesignversion)): the first version, saved as a draft that
   may have issues (e.g. questions without an answer type yet). With
@@ -561,8 +565,8 @@ left out unless the deployed design requires sign-in. See
 (201): a new study from it, owned by the importer (a researcher, within
 their limits). Query: `name` (else the exported one), `coders=false`
 (without coders' sessions, devices and answers, and without a crowd's
-coders; the expert coders come along, since the units' `coder_set` names
-them; links' uses start at 0). Without `studies:deploy` (a key) the
+coders; the expert coders come along with their sets of `coder_set`;
+links' uses start at 0). Without `studies:deploy` (a key) the
 deployment comes paused; else as exported. The
 export's rows are migrated to this release first; every id is new and
 links get new secrets. 400 `export_invalid` for a file that isn't an
@@ -893,8 +897,9 @@ is kept for those, and comes back when uploaded again. Deleting the last
 unit resets the fields.
 
 **Role columns.** Four unit columns have a fixed name and meaning
-(`docs/architecture.md` §6): `coder_set` (who
-codes a unit, expert coders with their own units), `condition_set` (the conditions of the
+(`docs/architecture.md` §6): `coder_set` (sets
+of units for expert coders with their own units, each given to one coder:
+see [listCoderSets](#listcodersets)), `condition_set` (the conditions of the
 experiment that selects units), `part_set` (a loop shows one part) and
 `test_set` (`overlap`, `practice` or `gold`). Their values are named sets
 of units (tables `unit_sets`, `unit_set_members`). The endpoints call a
@@ -919,15 +924,42 @@ declares it in the draft as a unit field (type `set`; `test_set`:
 a role column (400 otherwise); `test_set` takes only `overlap`,
 `practice` and `gold`, one per unit (400). The unit ids in order: the order coders get
 them in, for loops in set order. Only the study's own units (400
-otherwise). `coder_set`'s set names are ids of the study's expert coders
-([createCoders](#createcoders)), as written: with any other name the
-request is refused, 400 `unknown_coders`, listing them.
+otherwise). A set of `coder_set` nobody has yet that is named after an
+expert coder (their name or email address, ignoring case, or their id)
+becomes theirs, live. A coder no longer has a set that neither the draft
+nor the deployed units have.
 
 ### deleteSetGroup
 
 `DELETE /study/:studyId/sets/:group` → 204. 409 while the deployed or latest
 design uses the column (`coder_set` with expert coders, `condition_set`
 with an experiment that selects units, `part_set` with a loop's part).
+
+### listCoderSets
+
+`GET /study/:studyId/coder-sets` → `CoderSetSchema[]`: the sets of
+`coder_set`, the draft's and the deployed ones, by name: `units` (deployed;
+null: not deployed), `draftUnits` (null: not in the draft), `coder` (who
+has it, or null), `started` (the coder got one of its units) and `done`
+(its deployed units the coder answered). Who has a set is live, not a
+draft: coders get a change right away, without a deploy.
+
+### assignCoderSet
+
+`PUT /study/:studyId/coder-sets/:name` (`{ coder }`) → `CoderSetSchema`.
+Gives the set to an expert coder (by id), after their other sets: they
+code their sets in that order. `coder: null` takes it back. 409
+`set_started` once its coder got one of its units; 400 `unknown_coders`
+for a coder id that isn't an expert coder of the study; 404 for a name
+that is no set.
+
+### splitCoderSet
+
+`POST /study/:studyId/coder-sets/:name/split` → `CoderSetSchema`: moves the
+units of the set its coder hasn't got or answered yet into a new set
+without a coder (`<name>-2`, `-3`, ...), in the draft and the deployed sets
+alike, and returns it. 409 `nothing_to_split` when the coder hasn't
+started on the set (give the whole set instead) or got all of it.
 
 Filling a column is done by the client (`distributeUnits` for `coder_set`
 with its test units, `splitIntoSets` for `condition_set` and `part_set`, in
@@ -995,9 +1027,9 @@ order they were made: `created`, then `coder`; `?limit=`, and
   may see personal data (a role in the study; through an API key only with
   the scope `coders:details`, never through MCP), else 403
   (`docs/coder-identity.md` §2).
-- Their units, for expert coders (null for a crowd's): `assigned`, the units
-  of their set in the deployed `coder_set`; `assignedDraft`, in the
-  draft's; `draftDiffers`, whether those are other units (deploying the
+- Their units, for expert coders (null for a crowd's): `sets`, the sets of
+  `coder_set` they have, in the order they code them; `assigned`, the
+  units of those sets as deployed; `assignedDraft`, in the draft; `draftDiffers`, whether those are other units (deploying the
   units applies the draft); `remaining`, the deployed ones none of their
   sessions answered.
 - `done`: the units their sessions answered (also test units, and units
@@ -1095,9 +1127,9 @@ logged (listCoderDeletions); `deletedBy` is the researcher's email.
   `participant_ids_choice` without it.
 
 Deleting a coder (`coders` in the response) also removes their row (name,
-email address, participant id), takes them out of the units' `coder_set`
-in the draft and as deployed (their units then have no coder: `unassigned`
-of [listCoders](#listcoders)). The name can be given again afterwards: a
+email address, participant id); their sets of `coder_set` stay, without a
+coder (their units then have no coder: `unassigned` of
+[listCoders](#listcoders)). The name can be given again afterwards: a
 new coder with a new id.
 
 ### postponeDeletion
@@ -1149,8 +1181,8 @@ kind the latest design invites).
 it ([putDeployment](#putdeployment)). One of:
 
 - `{ mode: "all" }`: every coder gets every unit;
-- `{ mode: "own" }`: an expert coder gets the units of their set in the
-  units' `coder_set`, and one without a set can't start. Expert coders
+- `{ mode: "own" }`: an expert coder gets the units of their sets of
+  `coder_set`, in order, and one without a set can't start. Expert coders
   only: 400 once the study is a crowd's (before the first deploy a deploy
   check, `distribution_invalid`);
 - `{ mode: "divided", divide }`: units are drawn while coders code.
@@ -1211,7 +1243,7 @@ out: unchanged, the first deploy: "{n} new units were added for you.";
    kind the design invites (`expert` or `crowd`), fixed from then on. A
    first deploy as a crowd deletes the study's expert coders made before
    (they aren't used, and have no sessions yet): their rows with their
-   email addresses, and their units in the draft's `coder_set`. Later
+   email addresses (their sets of `coder_set` stay, without a coder). Later
    deploys delete no coders;
 3. with `units`: new versions of the units the draft changed (versions
    they replace that no answer points to are deleted), and the draft's
@@ -1312,7 +1344,7 @@ contracts `DesignFileSchema`) is built from `getDesignVersion` and this.
 `GET /study/:studyId/deployment/status` → `DeploymentStatusSchema`: per loop (`loop`: its id, `title`)
 and source (`set`) the units complete, started and leased, codings and coders,
 computed on demand. A source is a share of the loop's units, named by the
-values that select them (`all`, `coder_set=<coder>`,
+values that select them (`all`, `coder_set=<set>;<set>` (a coder's sets),
 `condition_set=<condition>`, with ` | part <part>`), a test unit type of
 it (`<share>/overlap`), a queue of divided units (`all | divided`,
 `all | part <part> | divided`, `condition_set=<condition> | divided`;
@@ -1469,7 +1501,7 @@ haven't started: `coder`, `kind`, `pseudonym`, `created`, and `name`,
 `email` and `participantId` for who may see personal data: a role in the
 study, through an API key with `coders:details`; otherwise a separate export without them, where `deletions.jsonl`
 has no participant ids and `sessions.jsonl` no `email` either), `design_versions.jsonl` (`DesignVersion` plus its
-`number`), `deployments.jsonl`, `sets.jsonl`, `devices.jsonl`,
+`number`), `deployments.jsonl`, `sets.jsonl`, `coder_sets.jsonl` (`CoderSet`), `devices.jsonl`,
 `deletions.jsonl`, and `manifest.json` (`ResultsExportManifestSchema`) with
 the rows per file. The manifest is written last: a zip without it, or with
 other counts, is incomplete. All files come from one snapshot of the study.

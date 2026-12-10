@@ -492,14 +492,13 @@ describe("the write tools", () => {
     const unknown = await call(key, "set_sets", { studyId, column: "part_set", sets: [{ name: "x", units: ["u9"] }] });
     expect(unknown.isError).toBe(true);
     expect(unknown.content[0]!.text).toContain("u9");
-    // coder_set names the study's coders, added in the web client
+    // coder_set's sets are named freely: the researcher gives them to coders in the web client
     const coders = await call(key, "set_sets", {
       studyId,
       column: "coder_set",
-      sets: [{ name: "anna", units: ["u1"] }],
+      sets: [{ name: "set01", units: ["u1"] }],
     });
-    expect(coders.isError).toBe(true);
-    expect(coders.content[0]!.text).toContain("Add them first");
+    expect(coders.isError).toBeFalsy();
 
     // Which units coders get: a draft, until deployed
     const divided = { mode: "divided", divide: { codersPerUnit: { min: 2, max: 2 } } };

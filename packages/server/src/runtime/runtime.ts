@@ -1,6 +1,7 @@
 import {
   type AnswerTiming,
   CODER_SET,
+  setKey,
   sessionItem,
   loginRequired,
   type SubmitUnitResponse,
@@ -162,10 +163,14 @@ export class DeploymentRuntime {
 
   /** What the design asks of a new session (its Study entry), and which expert coders may start one. */
   private get sessionRules(): SessionRules {
-    const { spec, groups } = this.deployed;
+    const { spec, sets } = this.deployed;
     const items = spec.design.items as TopLevelItem[];
-    const ownUnits = spec.distribution.mode === "own";
-    return { item: sessionItem(items), coders: ownUnits ? (groups.get(CODER_SET) ?? []) : null };
+    if (spec.distribution.mode !== "own") return { item: sessionItem(items), coders: null };
+    // The coders with a set that is deployed (or in a preview, in the draft)
+    const coders = Object.entries(spec.coderSets)
+      .filter(([, names]) => names.some((name) => sets.has(setKey(CODER_SET, name))))
+      .map(([coder]) => coder);
+    return { item: sessionItem(items), coders };
   }
 
   /** Whether the deployed design invites a crowd (the study's kind of coders, fixed by its first deploy). */

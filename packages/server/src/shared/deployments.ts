@@ -35,6 +35,7 @@ import { sha256Hex } from "./crypto.js";
 import { listFinished } from "./finished.js";
 import type { DeploymentSpec } from "../runtime/types.js";
 import { runtimeSets } from "./sets.js";
+import { coderSetsByCoder } from "./coderSets.js";
 import { anyUnitChanges, deployDraftUnits, unitChanges } from "./units.js";
 import { recordCoderKind, studyCoderKind } from "./coderKind.js";
 import { draftDistribution, sameDistribution } from "./distribution.js";
@@ -320,7 +321,7 @@ export async function getPreviewSpec(db: Db, studyId: number): Promise<Deploymen
     newUnitsMessage: null,
     distribution: await draftDistribution(db, studyId),
   });
-  const digest = sha256Hex(JSON.stringify([spec.design, spec.sets, spec.distribution]));
+  const digest = sha256Hex(JSON.stringify([spec.design, spec.sets, spec.coderSets, spec.distribution]));
   return { ...spec, version: (parseInt(digest.slice(0, 7), 16) % 2 ** 30) + 1 };
 }
 
@@ -346,5 +347,6 @@ async function buildSpec(
     // The runtime works on the items with the session first
     design: { ...toDesignVersion(versionRow, study?.coderKind ?? null), items: designVersionItems(versionRow) },
     sets: await runtimeSets(db, studyId, meta.liveUnits),
+    coderSets: await coderSetsByCoder(db, studyId),
   };
 }

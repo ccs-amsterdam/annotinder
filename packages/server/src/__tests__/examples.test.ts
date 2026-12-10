@@ -6,6 +6,7 @@ import {
   ExampleSummarySchema,
   StudyResponseSchema,
   type AnnotationRow,
+  type CoderSet,
 } from "@annotinder/contracts";
 import type { Db } from "../db/index.js";
 import { createApp } from "../app.js";
@@ -232,7 +233,7 @@ describe("studies from a recipe", () => {
     ).toEqual(["Open link"]);
   });
 
-  it("its coder_set names coders by name, ignoring case", async () => {
+  it("its sets of coder_set named after coders (ignoring case) are theirs", async () => {
     const res = await post({
       ...recipe,
       coders: [{ name: "Anna" }, { name: "bob" }],
@@ -253,12 +254,11 @@ describe("studies from a recipe", () => {
       "SELECT name, coder FROM coders WHERE study_id = $1 ORDER BY name",
       [id],
     );
-    const groups = (await (await researcher(`/api/study/${id}/sets`)).json()) as {
-      name: string;
-      sets: { name: string }[];
-    }[];
-    const coderSet = groups.find((g) => g.name === "coder_set")!;
-    expect(coderSet.sets.map((s) => s.name).sort()).toEqual(ids.map((c) => c.coder).sort());
+    const sets = (await (await researcher(`/api/study/${id}/coder-sets`)).json()) as CoderSet[];
+    expect(sets.map((s) => [s.name, s.coder]).sort()).toEqual([
+      ["BOB", ids.find((c) => c.name === "bob")!.coder],
+      ["anna", ids.find((c) => c.name === "Anna")!.coder],
+    ]);
   });
 
   it("a design of AnnoTinder 0.9 (format 1) is converted: coderParam, a crowd's $session.coder", async () => {

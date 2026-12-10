@@ -1,7 +1,6 @@
 import { and, desc, eq, exists, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm";
 import { sha256Hex } from "./crypto.js";
 import {
-  CODER_SET,
   type CoderDeletion,
   type DeleteCoders,
   type DeleteCodersResponse,
@@ -13,7 +12,7 @@ import { HttpError } from "./http.js";
 import { forgetCrowdCoders } from "./studyCoders.js";
 import { lockUnits } from "../db/locks.js";
 import { anyOf } from "../db/sql.js";
-import { annotationValues as a, coderSessions, coders, sessionDeletions, unitSets, units } from "../db/schema/index.js";
+import { annotationValues as a, coderSessions, coders, sessionDeletions, units } from "../db/schema/index.js";
 
 /**
  * A participant id's hash, as the deletion log and the results download
@@ -153,15 +152,12 @@ async function deleteSessions(
 
 /**
  * Removes coders from the study: their row (with their name and email
- * address), their units in the draft's and the deployed `coder_set` (those
- * units have no coder until the researchers divide them again).
+ * address); their sets of `coder_set` stay, without a coder, until the
+ * researchers give them to someone else.
  */
 export async function removeCoders(db: Db, studyId: number, ids: string[]): Promise<void> {
   if (ids.length === 0) return;
   await lockUnits(db, studyId, "write");
-  await db
-    .delete(unitSets)
-    .where(and(eq(unitSets.studyId, studyId), eq(unitSets.grp, CODER_SET), inArray(unitSets.name, ids)));
   await db.delete(coders).where(and(eq(coders.studyId, studyId), inArray(coders.coder, ids)));
 }
 

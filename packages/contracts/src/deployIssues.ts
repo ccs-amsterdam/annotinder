@@ -28,7 +28,7 @@ const PARAMS = {
   design_invalid: { issues: z.array(DesignIssueSchema) },
   /** The design uses unit fields it doesn't declare. */
   undeclared_fields: { fields: Names },
-  /** Expert coders code their own units, but there is no `coder_set` column. */
+  /** Expert coders code their own units, but no coder has a set of `coder_set`. */
   no_coder_set: {},
   /** The study's distribution doesn't fit the design or its coders (contracts `distributionProblems`). */
   distribution_invalid: { problems: Names },
@@ -147,7 +147,7 @@ export function deployIssueText(issue: DeployIssue): string {
     case "undeclared_fields":
       return `The design uses unit fields it doesn't declare: ${issue.params.fields.join(", ")}.`;
     case "no_coder_set":
-      return "Expert coders code their own units, but the units have no coder_set column yet, which says who codes which units: make one.";
+      return "Expert coders code their own units, but no coder has a set of units yet: make coder sets and give them to coders (Coders page).";
     case "distribution_invalid":
       return `Which units coders get (Coders page): ${issue.params.problems.join("; ")}.`;
     case "agreement_missing":

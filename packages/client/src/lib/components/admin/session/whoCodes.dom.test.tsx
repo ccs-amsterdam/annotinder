@@ -37,6 +37,7 @@ const expert = (coder: string, email: string | null = null): CoderResponse => ({
   name: coder,
   email,
   created: new Date(0),
+  sets: [],
   assigned: null,
   assignedDraft: 0,
   draftDiffers: false,

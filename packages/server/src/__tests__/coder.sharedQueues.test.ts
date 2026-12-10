@@ -650,6 +650,7 @@ describe("the status of a large study", () => {
                 { name: "coder_set/a", unitIds: ids(1) },
                 { name: "coder_set/b", unitIds: ids(UNITS + 1) },
               ],
+              coderSets: { a: ["a"], b: ["b"] },
             });
           const value = Reflect.get(target, prop, receiver) as unknown;
           return typeof value === "function" ? (value as (...a: unknown[]) => unknown).bind(target) : value;

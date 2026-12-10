@@ -23,6 +23,7 @@ const coder = (
   emailVerifiedAt: now,
   participantId: null,
   created: now,
+  sets: [name],
   assigned: 0,
   assignedDraft: 0,
   draftDiffers: false,

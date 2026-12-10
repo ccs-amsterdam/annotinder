@@ -84,4 +84,26 @@ describe("upgrading a database after its migrations", () => {
       { study_id: 2, secret: "y" },
     ]);
   });
+
+  it("names coder sets that had a coder's id after the coder, and gives them to the coder", async () => {
+    await query(db, "INSERT INTO studies (name, public_id) VALUES ('s', 'aaaaaaaaaaaa')");
+    await query(
+      db,
+      `INSERT INTO coders (study_id, coder, kind, pseudonym, name) VALUES (1, 'c1', 'expert', 'p1', 'anna')`,
+    );
+    await query(
+      db,
+      `INSERT INTO unit_sets (study_id, live, grp, name)
+       VALUES (1, false, 'coder_set', 'c1'), (1, true, 'coder_set', 'c1'), (1, false, 'part_set', 'c1')`,
+    );
+    await upgradeDatabase(db);
+    expect(await query(db, "SELECT live, grp, name FROM unit_sets ORDER BY id")).toEqual([
+      { live: false, grp: "coder_set", name: "anna" },
+      { live: true, grp: "coder_set", name: "anna" },
+      { live: false, grp: "part_set", name: "c1" },
+    ]);
+    expect(await query(db, "SELECT set_name, coder, position FROM coder_set_owners")).toEqual([
+      { set_name: "anna", coder: "c1", position: 0 },
+    ]);
+  });
 });

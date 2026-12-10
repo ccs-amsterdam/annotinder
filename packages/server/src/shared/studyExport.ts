@@ -31,6 +31,7 @@ import {
   sessionDevices,
   coderSessions,
   coders,
+  coderSetOwners,
   deploymentVersions,
   deployments,
   designVersions,
@@ -74,7 +75,7 @@ import type { StudyRow } from "./studies.js";
 /**
  * The study's tables, parents first. `coders`: coders' data, left out of an
  * import without coders (of the `coders` table only the crowd's: the expert
- * coders are the researchers', and the units' `coder_set` names them).
+ * coders are the researchers', and have the sets of `coder_set`).
  */
 const EXPORTED: { table: PgTable; coders?: true }[] = [
   { table: studies },
@@ -92,6 +93,7 @@ const EXPORTED: { table: PgTable; coders?: true }[] = [
   { table: unitSets },
   { table: unitSetMembers },
   { table: coders },
+  { table: coderSetOwners },
   { table: coderSessions, coders: true },
   { table: sessionDevices, coders: true },
   { table: sessionDeletions, coders: true },

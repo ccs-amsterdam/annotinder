@@ -23,6 +23,7 @@ import {
 } from "@annotinder/contracts";
 import type { Db } from "../db/index.js";
 import { listSetGroups } from "./sets.js";
+import { coderSetsByCoder } from "./coderSets.js";
 import { expertCoders } from "./studyCoders.js";
 import { servedUnits, unitIds } from "./units.js";
 
@@ -52,7 +53,7 @@ function columnsOf(groups: SetGroupResponse[]) {
 /**
  * Checks of a design about to be deployed, with the distribution, against
  * the units' columns with a role, as deploy issues. Errors: expert coders
- * who code their own units without `coder_set`, coders without an email
+ * who code their own units without sets of `coder_set`, coders without an email
  * address; an experiment that selects units without `condition_set`.
  * Warnings: conditions without units, conditions a URL parameter can't be,
  * parts no loop shows and loop parts no unit has, units no coder gets, and
@@ -68,7 +69,13 @@ export async function assignmentChecks(
   const columns = columnsOf(await listSetGroups(db, studyId, live));
   const session = sessionItem(items);
   const invite = inviteOf(session);
-  const coders = columns.valuesOf(CODER_SET);
+  // Who has a set of these units' coder_set, and those sets
+  const setNames = new Set(columns.valuesOf(CODER_SET));
+  const owned = Object.entries(await coderSetsByCoder(db, studyId)).map(
+    ([coder, names]) => [coder, names.filter((n) => setNames.has(n))] as const,
+  );
+  const coders = owned.filter(([, names]) => names.length > 0).map(([coder]) => coder);
+  const coderUnits = new Set(owned.flatMap(([, names]) => names.flatMap((n) => columns.unitsIn(CODER_SET, n))));
   const conditions = columns.valuesOf(CONDITION_SET);
   const parts = columns.valuesOf(PART_SET);
   const experiments = unitExperiments(items);
@@ -85,7 +92,7 @@ export async function assignmentChecks(
   // Units no coder gets: test units aside, those without a coder or condition, or a part a loop shows
   const selections: Selection[] = [];
   if (invite?.mode === "coders" && ownUnits && coders.length > 0)
-    selections.push({ label: "coder", units: columns.placed(CODER_SET) });
+    selections.push({ label: "coder", units: coderUnits });
   if (experiments.length > 0 && conditions.length > 0)
     selections.push({ label: "condition", units: columns.placed(CONDITION_SET) });
   if (everyLoopHasPart(loops) && parts.length > 0) {
@@ -103,9 +110,9 @@ export async function assignmentChecks(
 }
 
 /**
- * Expert coders who code their own units need a `coder_set` column; what
+ * Expert coders who code their own units need sets of `coder_set`; what
  * the invitation asks of its coders (contracts `coderInviteChecks`): an
- * email address each. `coders`: who codes (the coder set's, or every expert coder).
+ * email address each. `coders`: who codes (those with a set, or every expert coder).
  */
 function coderChecks(
   invite: Invite,

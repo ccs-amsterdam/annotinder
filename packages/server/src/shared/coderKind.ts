@@ -30,7 +30,7 @@ export async function recordCoderKind(db: Db, studyId: number, items: readonly u
   if (coderKind === "crowd") await deleteExpertCoders(db, studyId);
 }
 
-/** Deletes a study's expert coders (before its first deploy: they have no sessions), with their email addresses and their units in `coder_set`. */
+/** Deletes a study's expert coders (before its first deploy: they have no sessions), with their email addresses (their sets of `coder_set` stay, without a coder). */
 async function deleteExpertCoders(db: Db, studyId: number): Promise<void> {
   const experts = await db
     .select({ coder: coders.coder })

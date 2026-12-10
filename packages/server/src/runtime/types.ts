@@ -26,6 +26,8 @@ export interface DeploymentSpec {
   distribution: Distribution;
   /** All sets coders get, keyed `group/set` (contracts `setKey`), plus `__all__` (every unit); `ordered`: in position order. */
   sets: { name: string; unitIds: number[]; ordered: boolean }[];
+  /** Expert coder id -> the sets of `coder_set` they have (by name), in the order they code them: live, also in a preview. */
+  coderSets: Record<string, string[]>;
   /**
    * Bumped whenever annotations change outside the runtime (e.g. a
    * researcher resets units), so it reloads what it derived from them.

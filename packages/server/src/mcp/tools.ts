@@ -190,7 +190,6 @@ function getStudyOverviewTool(server: McpServer, api: ResearcherApi): void {
         const live = versions.find((v) => v.status === "live");
         return result({
           units: overview.units,
-          // A coder_set's sets are named by coder id
           sets: overview.groups,
           coders: overview.coders,
           answers: overview.answers,
@@ -407,7 +406,7 @@ function listCodersTool(server: McpServer, api: ResearcherApi): void {
     {
       title: "List coders",
       description:
-        "A study's coders by their coder id (random, the id coder_set uses) and pseudonym, never who they are: their kind (expert or crowd), their units (assigned in the deployed and the draft coder_set, done, remaining) and sessions.",
+        "A study's coders by their coder id (random) and pseudonym, never who they are: their kind (expert or crowd), their sets of coder_set and units (assigned in the deployed and the draft sets, done, remaining) and sessions.",
       inputSchema: { studyId },
       annotations: { readOnlyHint: true },
     },

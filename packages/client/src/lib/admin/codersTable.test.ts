@@ -9,6 +9,7 @@ const coder = (id: string, extra: Partial<CoderResponse> = {}): CoderResponse =>
   name: id,
   email: null,
   created: new Date("2026-01-01"),
+  sets: [],
   assigned: 0,
   assignedDraft: 0,
   draftDiffers: false,

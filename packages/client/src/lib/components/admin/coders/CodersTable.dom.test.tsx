@@ -16,6 +16,7 @@ const coder = (id: string, email: string | null, emailVerifiedAt: Date | null): 
   emailVerifiedAt,
   participantId: null,
   created: new Date("2026-11-01T10:00:00Z"),
+  sets: [],
   assigned: 0,
   assignedDraft: 0,
   draftDiffers: false,

@@ -3394,6 +3394,115 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.coder_set_owners": {
+      "name": "coder_set_owners",
+      "schema": "",
+      "columns": {
+        "study_id": {
+          "name": "study_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "set_name": {
+          "name": "set_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "coder": {
+          "name": "coder",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "assigned": {
+          "name": "assigned",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "coder_set_owners_coder": {
+          "name": "coder_set_owners_coder",
+          "columns": [
+            {
+              "expression": "study_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "coder",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "position",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "coder_set_owners_study_id_studies_id_fk": {
+          "name": "coder_set_owners_study_id_studies_id_fk",
+          "tableFrom": "coder_set_owners",
+          "tableTo": "studies",
+          "columnsFrom": [
+            "study_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "coder_set_owners_coder_fkey": {
+          "name": "coder_set_owners_coder_fkey",
+          "tableFrom": "coder_set_owners",
+          "tableTo": "coders",
+          "columnsFrom": [
+            "study_id",
+            "coder"
+          ],
+          "columnsTo": [
+            "study_id",
+            "coder"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "coder_set_owners_pkey": {
+          "name": "coder_set_owners_pkey",
+          "columns": [
+            "study_id",
+            "set_name"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.coders": {
       "name": "coders",
       "schema": "",

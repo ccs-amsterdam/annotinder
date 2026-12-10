@@ -304,28 +304,31 @@ describe("the units' coder_set", () => {
   const putSets = (names: string[]) =>
     request("PUT", "/sets/coder_set", { sets: names.map((name) => ({ name, unitIds: [] })) });
 
-  it("names expert coders by id only: unknown ids (names too) are refused, listed", async () => {
-    await addCoders(["anna"]);
-    const anna = await coderId("anna");
-    expect(await refusal(await putSets([anna, "bob", "anna"]))).toMatchObject({
-      status: 400,
-      code: "unknown_coders",
-      error: expect.stringContaining("coders who aren't an expert coder of this study: bob, anna."),
-    });
-    expect(await refusal(await putSets(["carl"]))).toMatchObject({
-      error: expect.stringContaining("a coder who isn't an expert coder of this study: carl."),
-    });
-    expect(await query(db, "SELECT name FROM unit_sets WHERE grp = 'coder_set'")).toEqual([]);
-    expect((await putSets([anna])).status).toBe(200);
+  const owners = () =>
+    query<{ set_name: string; coder: string }>(db, "SELECT set_name, coder FROM coder_set_owners ORDER BY set_name");
+
+  it("names sets freely; a set named after an expert coder (name, address or id) becomes theirs", async () => {
+    await addCoders([{ name: "anna", email: "anna@uni.nl" }, "bob", "carl"]);
+    const [anna, bob, carl] = [await coderId("anna"), await coderId("bob"), await coderId("carl")];
+    expect((await putSets(["ANNA@uni.nl", "Bob", carl, "set04"])).status).toBe(200);
+    expect(await owners()).toEqual([
+      { set_name: "ANNA@uni.nl", coder: anna },
+      { set_name: "Bob", coder: bob },
+      { set_name: carl, coder: carl },
+    ]);
+    // Removed from the draft (and never deployed): its coder has it no more
+    expect((await putSets(["Bob"])).status).toBe(200);
+    expect(await owners()).toEqual([{ set_name: "Bob", coder: bob }]);
   });
 
-  it("doesn't take a crowd's coder", async () => {
+  it("doesn't give a set to a crowd's coder", async () => {
     await panel();
     expect((await start("p1", "pid=P1")).status).toBe(200);
-    expect((await refusal(await putSets([(await byName()).get("P1")!.coder]))).status).toBe(400);
+    expect((await putSets([(await byName()).get("P1")!.coder])).status).toBe(200);
+    expect(await owners()).toEqual([]);
   });
 
-  it("a recipe brings its coders by name; one that names a coder it doesn't have is refused", async () => {
+  it("a recipe brings its coders by name, with the sets named after them", async () => {
     const recipe = (coders: object[]) =>
       server.request("/api/study/from-recipe", {
         method: "POST",
@@ -338,9 +341,6 @@ describe("the units' coder_set", () => {
           design: { items: [] },
         }),
       });
-    const refused = await recipe([]);
-    expect(refused.status).toBe(400);
-    expect(((await refused.json()) as { error: string }).error).toContain("isn't an expert coder of this study: anna");
     const made = await recipe([{ name: "anna", email: "anna@uni.nl" }]);
     expect(made.status, await made.clone().text()).toBe(201);
     const { id } = (await made.json()) as { id: number };
@@ -540,13 +540,15 @@ describe("deleting a coder", () => {
     expect(logged).not.toContain('"anna"');
   });
 
-  it("takes them out of the draft's and the deployed coder set: their units have no coder", async () => {
+  it("leaves their sets without a coder: their units have no coder", async () => {
     const { ids } = await setUp();
     expect((await coderList()).unassigned).toEqual({ live: 0, draft: 0 });
     await remove({ coders: [ids.anna] });
     expect(await coderSets()).toEqual([
-      { name: ids.bob, live: false },
-      { name: ids.bob, live: true },
+      { name: "anna", live: false },
+      { name: "anna", live: true },
+      { name: "bob", live: false },
+      { name: "bob", live: true },
     ]);
     expect((await coderList()).unassigned).toEqual({ live: 2, draft: 2 });
     // The other coders go on as before
@@ -592,7 +594,7 @@ describe("deleting a coder", () => {
     const ids = [await coderId("carl"), await coderId("dora")];
     const removed = await remove({ coders: ids });
     expect({ ...removed, coders: removed.coders.sort() }).toEqual({ sessionIds: [], answers: 0, coders: ids.sort() });
-    expect(await coderSets()).toEqual([]);
+    expect(await coderSets()).toEqual([{ name: "dora", live: false }]);
     expect((await coderList()).coders).toEqual([]);
   });
 

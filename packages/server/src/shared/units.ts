@@ -25,6 +25,7 @@ import {
 import { anyOf, unitDataHash, unitDraftData, unitValueHash, unitVersionData } from "../db/sql.js";
 import { designVersionUnits, type DesignVersionRow } from "./designVersions.js";
 import { newerThan } from "./paging.js";
+import { dropRemovedSets } from "./coderSets.js";
 
 // Units (docs/architecture.md §8.4): field values stored once per study
 // (unit_values). `unit_draft` is each unit's working copy; deploys make
@@ -402,6 +403,7 @@ export async function deployDraftUnits(db: Db, studyId: number, deploy: number):
     SELECT c.id, m.unit_id, m.position FROM copied c
     JOIN unit_sets s ON s.study_id = ${studyId} AND NOT s.live AND s.grp = c.grp AND s.name = c.name
     JOIN unit_set_members m ON m.set_id = s.id`);
+  await dropRemovedSets(db, studyId);
   // Replaced versions nobody coded, units nothing keeps, values nothing refers to
   await db.delete(unitVersions).where(
     and(

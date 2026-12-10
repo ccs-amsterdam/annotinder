@@ -79,6 +79,7 @@ describe("results export", () => {
     expect(names.sort()).toEqual(
       [
         "answers.jsonl",
+        "coder_sets.jsonl",
         "coders.jsonl",
         "deletions.jsonl",
         "deployments.jsonl",

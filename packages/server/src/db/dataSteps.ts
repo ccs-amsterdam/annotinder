@@ -80,4 +80,27 @@ export const DATA_STEPS: readonly DataStep[] = [
       }
     },
   },
+  {
+    // Coder sets had the coder's id as their name: they are named sets now, assigned to a coder (the
+    // set takes the coder's name); the draft's and the deployed sets alike
+    name: "0003_named_coder_sets",
+    after: 3,
+    run: async (db) => {
+      const owned = await rows<{ study_id: number; coder: string; name: string }>(
+        db,
+        sql`SELECT DISTINCT s."study_id", c."coder", c."name" FROM "unit_sets" s
+            JOIN "coders" c ON c."study_id" = s."study_id" AND c."coder" = s."name"
+            WHERE s."grp" = 'coder_set' AND c."name" IS NOT NULL
+            ORDER BY s."study_id", c."coder"`,
+      );
+      for (const { study_id, coder, name } of owned) {
+        await db.execute(
+          sql`UPDATE "unit_sets" SET "name" = ${name} WHERE "study_id" = ${study_id} AND "grp" = 'coder_set' AND "name" = ${coder}`,
+        );
+        await db.execute(
+          sql`INSERT INTO "coder_set_owners" ("study_id", "set_name", "coder", "position") VALUES (${study_id}, ${name}, ${coder}, 0)`,
+        );
+      }
+    },
+  },
 ];

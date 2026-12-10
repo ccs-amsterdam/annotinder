@@ -205,7 +205,7 @@ export const CoderErrorCodeSchema = z.enum([
   "device_current",
   /** A new design version was deployed since the session was loaded: load it again. */
   "design_changed",
-  /** The session has no units in this loop: an expert coder without units in `coder_set`. */
+  /** The session has no units in this loop: an expert coder without sets of `coder_set`, or units in them. */
   "not_assigned",
   /** The coder reached an `end` item or quit: no more units or answers. */
   "session_ended",
