@@ -122,6 +122,12 @@ export function changeText({ what, details }: StudyChange): string {
       return "Reopened a link";
     case "link_secret_changed":
       return "Gave a link a new address";
+    case "recruiter_page_made":
+      return "Made the recruiter page";
+    case "recruiter_page_renewed":
+      return "Gave the recruiter page a new address";
+    case "recruiter_page_off":
+      return "Turned the recruiter page off";
     case "deployed":
       return n("version") ? `Deployed version ${n("version")}` : "Deployed";
     case "paused":

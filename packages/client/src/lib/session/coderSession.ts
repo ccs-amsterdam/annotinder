@@ -139,3 +139,9 @@ function takeRemembered(): string | null {
 export function codeLinkUrl(publicId: string, secret: string): string {
   return `${window.location.origin}/code/${publicId}?link=${encodeURIComponent(secret)}`;
 }
+
+/** A coder link with its required URL parameters as placeholders (`KEY=<name>`, contracts `linkParamPlaceholders`). */
+export function codeLinkWithParams(publicId: string, secret: string, placeholders: readonly string[]): string {
+  const url = codeLinkUrl(publicId, secret);
+  return placeholders.length ? `${url}&${placeholders.join("&")}` : url;
+}

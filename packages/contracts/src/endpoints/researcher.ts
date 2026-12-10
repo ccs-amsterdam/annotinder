@@ -32,6 +32,7 @@ import {
   DeletionSearchResponseSchema,
 } from "../coder.js";
 import { StudyOverviewSchema } from "../overview.js";
+import { RecruiterPageSchema } from "../recruiter.js";
 import { PresenceLeaveSchema, PresenceWriteSchema, StudyEventSchema } from "../studyEvents.js";
 import { AccountActivityPageSchema, LogPageQuerySchema, StudyHistorySchema } from "../logs.js";
 import { OAuthApproveSchema, OAuthRedirectSchema, OAuthRequestInfoSchema } from "../oauth.js";
@@ -450,6 +451,34 @@ export const researcherEndpoints = {
     path: "/study/:studyId/links/:id/secret",
     request: z.void(),
     response: LinkResponseSchema,
+  },
+  /** The study's recruiter page (contracts recruiter.ts): its secret; null when it has none. */
+  getRecruiterPage: {
+    method: "GET",
+    path: "/study/:studyId/recruiter",
+    request: z.void(),
+    response: RecruiterPageSchema.nullable(),
+  },
+  /** Makes the recruiter page (a crowd study only; 409 `not_crowd` otherwise); one that exists stays as it is. */
+  createRecruiterPage: {
+    method: "POST",
+    path: "/study/:studyId/recruiter",
+    request: z.void(),
+    response: RecruiterPageSchema,
+  },
+  /** A new secret for the recruiter page: the old address stops working. 404 without a page. */
+  renewRecruiterSecret: {
+    method: "POST",
+    path: "/study/:studyId/recruiter/secret",
+    request: z.void(),
+    response: RecruiterPageSchema,
+  },
+  /** Turns the recruiter page off: its address stops working. 204. */
+  deleteRecruiterPage: {
+    method: "DELETE",
+    path: "/study/:studyId/recruiter",
+    request: z.void(),
+    response: z.void(),
   },
   getOverview: { method: "GET", path: "/study/:studyId/overview", request: z.void(), response: StudyOverviewSchema },
   /**

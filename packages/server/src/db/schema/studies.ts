@@ -240,3 +240,16 @@ export const links = pgTable(
   },
   (t) => [index("links_study").on(t.studyId)],
 );
+
+/**
+ * A crowd study's recruiter page (contracts recruiter.ts): read-only, for
+ * whoever recruits its participants, reached by its secret. At most one
+ * per study; turning it off deletes it.
+ */
+export const recruiterPages = pgTable("recruiter_pages", {
+  studyId: integer()
+    .primaryKey()
+    .references(() => studies.id, { onDelete: "cascade" }),
+  secret: text().notNull(),
+  created: timestamptz().notNull().defaultNow(),
+});

@@ -87,6 +87,19 @@ https://app.prolific.com/submissions/complete?cc=C1A2B3C4
 The outcome is in the `ended` column of `sessions.csv`, to check against the
 panel.
 
+## A page for the recruiter
+
+Whoever recruits for you (the panel company, a research assistant) can
+follow the study on a **recruiter page**, without an account. Under
+**Links**, **Make a recruiter page** and send them its address. It shows
+the study's public title, the link with its URL parameters, where
+participants are sent at the end (so they can check their return links),
+and how many started, completed, were screened out or stopped, per day
+too. No answers and nothing about who the participants are.
+
+Anyone with the address can open the page. **New address** gives it
+another one (the old one stops working); **Turn off** ends it.
+
 ## Screening and attention checks
 
 - **Screening**: screening questions first, each followed by a branch

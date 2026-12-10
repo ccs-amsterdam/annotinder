@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { CoderKind, CoderResponse, DeleteCoders, StudyResponse, StudyWrite } from "@annotinder/contracts";
-import { DEFAULT_CODER_SIGNUP } from "@annotinder/contracts";
+import { DEFAULT_CODER_SIGNUP, DEFAULT_REOPEN_MINUTES } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { UnusedExpertsNotice } from "./UnusedExpertsNotice";
 import { CreateStudyDialog } from "../studyList/CreateStudyDialog";
@@ -148,7 +148,7 @@ const study = (extra: Partial<StudyResponse> = {}): StudyResponse => ({
   coderKind: null,
   crowd: {},
   created: new Date(0),
-  reopenMinutes: 1440,
+  reopenMinutes: DEFAULT_REOPEN_MINUTES,
   redirectUrls: {},
   coderSignup: DEFAULT_CODER_SIGNUP,
   ...extra,

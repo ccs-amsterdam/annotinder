@@ -47,6 +47,7 @@ import {
   type CodersCreate,
   type CodersCreated,
   type LinkResponse,
+  type RecruiterPage,
   type PreviewSession,
   type DeploymentPlan,
   type DeploymentResponse,
@@ -274,6 +275,14 @@ export interface ResearcherApi {
   reopenLink(id: number): Promise<LinkResponse>;
   /** A new secret: the old link stops working. */
   renewLinkSecret(id: number): Promise<LinkResponse>;
+  /** The study's recruiter page (its secret); null when it has none. */
+  getRecruiterPage(): Promise<RecruiterPage | null>;
+  /** Makes the recruiter page (a crowd study); one that exists stays. */
+  createRecruiterPage(): Promise<RecruiterPage>;
+  /** A new secret for the recruiter page: the old address stops working. */
+  renewRecruiterSecret(): Promise<RecruiterPage>;
+  /** Turns the recruiter page off. */
+  deleteRecruiterPage(): Promise<void>;
 
   /** Counts and activity for the study's overview page. */
   getOverview(): Promise<StudyOverview>;
@@ -909,6 +918,22 @@ export class HttpResearcherApi implements ResearcherApi {
 
   async renewLinkSecret(id: number): Promise<LinkResponse> {
     return this.request(this.studyPath(researcherEndpoints.renewLinkSecret.path, id), { method: "POST" });
+  }
+
+  async getRecruiterPage(): Promise<RecruiterPage | null> {
+    return this.request(this.studyPath(researcherEndpoints.getRecruiterPage.path));
+  }
+
+  async createRecruiterPage(): Promise<RecruiterPage> {
+    return this.request(this.studyPath(researcherEndpoints.createRecruiterPage.path), { method: "POST" });
+  }
+
+  async renewRecruiterSecret(): Promise<RecruiterPage> {
+    return this.request(this.studyPath(researcherEndpoints.renewRecruiterSecret.path), { method: "POST" });
+  }
+
+  async deleteRecruiterPage(): Promise<void> {
+    await this.request(this.studyPath(researcherEndpoints.deleteRecruiterPage.path), { method: "DELETE" });
   }
 
   async getOverview(): Promise<StudyOverview> {

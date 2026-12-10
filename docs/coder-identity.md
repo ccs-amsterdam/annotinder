@@ -607,7 +607,7 @@ and a `deletion_requested` column.
 
 A session that ended (an `end` item, finishing the study, or quitting) is
 **closed** unless the study keeps sessions open (`studies.reopen_minutes`
-null; the first deploy suggests this for coder links, and a day for one link). So finished data won't change, and someone who later gets
+null; the first deploy suggests this for coder links, and three hours for one link). So finished data won't change, and someone who later gets
 into a coder's login or device doesn't see their answers.
 
 - A closed session gets only what its end screen shows: `GET /session`

@@ -86,7 +86,7 @@ describe("end items", () => {
     expect((await c.call(`/loop/loop_1/units/${unit!.id}`)).status).toBe(409);
   });
 
-  it("finishing without an end item ends the session too; the coder can go back for a day", async () => {
+  it("finishing without an end item ends the session too; the coder can go back for three hours", async () => {
     let now = Date.now();
     useServer(restart({ now: () => now }));
     await redeploy({}, [{ type: "question", name: "age", variable: { type: "numeric", question: "Age?" } }]);
@@ -109,7 +109,7 @@ describe("end items", () => {
     expect((await c.session()).variables).toMatchObject({ age: expect.anything() });
 
     await c.call("/end", { method: "POST", body: "{}" });
-    now += 25 * 60 * 60 * 1000;
+    now += 4 * 60 * 60 * 1000;
     expect((await c.session()).reopen).toBeNull();
     expect((await c.call("/reopen", { method: "POST" })).status).toBe(409);
   });

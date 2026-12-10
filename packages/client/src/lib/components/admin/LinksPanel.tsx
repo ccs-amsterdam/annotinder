@@ -1,5 +1,12 @@
 import { useState } from "react";
-import { designItems, sessionItem, urlParamKey, type LinkResponse, type TopLevelItem } from "@annotinder/contracts";
+import {
+  designItems,
+  linkParamPlaceholders,
+  linkParams,
+  sessionItem,
+  type LinkResponse,
+  type TopLevelItem,
+} from "@annotinder/contracts";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
 import {
   useDesignVersionQuery,
@@ -10,9 +17,10 @@ import {
 } from "../../admin/queries";
 import { HelpButton } from "../../help/HelpButton";
 import { InfoTip } from "@/components/ui/info-tip";
-import { codeLinkUrl } from "../../session/coderSession";
+import { codeLinkWithParams } from "../../session/coderSession";
 import { LinkTable } from "./links/LinkTable";
 import { LinksPerValue } from "./links/LinksPerValue";
+import { RecruiterSection } from "./links/RecruiterSection";
 
 interface LinksPanelProps {
   client: ResearcherApi;
@@ -20,8 +28,8 @@ interface LinksPanelProps {
 
 /**
  * The Links page (docs/architecture.md §7): the study's link, which the
- * first deploy makes, with revoking, reopening and renewing it. Retired
- * links are kept, never deleted: coders and their answers refer to the
+ * first deploy makes, with revoking, reopening and renewing it; for a
+ * crowd, the recruiter page. Retired links are kept, never deleted: coders and their answers refer to the
  * link they came from.
  */
 export function LinksPanel({ client }: LinksPanelProps) {
@@ -36,16 +44,8 @@ export function LinksPanel({ client }: LinksPanelProps) {
   const [showRetired, setShowRetired] = useState(false);
 
   // The URL parameters a link takes, with placeholders the panel (or the researcher) fills in.
-  const urlParams = [
-    ...(invite?.mode === "crowd" && invite.participantParam && !invite.participantParam.optional
-      ? [`${invite.participantParam.param}=<participant id>`]
-      : []),
-    ...(session?.urlParams ?? []).filter((p) => p.default === undefined).map((p) => `${urlParamKey(p)}=<${p.name}>`),
-  ];
-  const linkOf = (link: LinkResponse) => {
-    const url = codeLinkUrl(publicId, link.secret);
-    return urlParams.length ? `${url}${url.includes("?") ? "&" : "?"}${urlParams.join("&")}` : url;
-  };
+  const urlParams = linkParamPlaceholders(linkParams(session, invite));
+  const linkOf = (link: LinkResponse) => codeLinkWithParams(publicId, link.secret, urlParams);
   // Expert coders sign in: only the coders' addresses may code
   const emailCoders = invite?.mode === "coders";
   const links = linksQuery.data ?? [];
@@ -90,6 +90,8 @@ export function LinksPanel({ client }: LinksPanelProps) {
       {active.length > 0 && (
         <LinksPerValue session={session} links={active.map((l) => ({ label: l.label ?? "", link: linkOf(l) }))} />
       )}
+
+      {invite?.mode === "crowd" && <RecruiterSection client={client} publicId={publicId} />}
 
       {retired.length > 0 && (
         <section className="flex flex-col gap-2">

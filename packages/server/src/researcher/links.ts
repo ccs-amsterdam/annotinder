@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { pageOfRows } from "../shared/paging.js";
 import { Hono } from "hono";
 import { DEFAULT_LIST_LIMIT, ListQuerySchema } from "@annotinder/contracts";
@@ -7,7 +6,7 @@ import type { Db } from "../db/index.js";
 import { links as linksTable } from "../db/schema/index.js";
 import type { Server, Env } from "../context.js";
 import { requireStudyUser } from "./auth.js";
-import { forgetLink, toLinkResponse, type LinkRow } from "../shared/links.js";
+import { forgetLink, newLinkSecret, toLinkResponse, type LinkRow } from "../shared/links.js";
 import { deployedInvite } from "../shared/coderKind.js";
 import { idParam, parseQuery } from "../shared/request.js";
 
@@ -93,7 +92,7 @@ export function links(server: Server): Hono<Env> {
       if (!old) return c.json({ error: "Link not found" }, 404);
       const [row] = await db
         .update(linksTable)
-        .set({ secret: randomBytes(16).toString("hex") })
+        .set({ secret: newLinkSecret() })
         .where(eq(linksTable.id, old.id))
         .returning();
       forgetLink(old.secret);

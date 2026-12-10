@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -37,6 +36,7 @@ import {
   deployments,
   designVersions,
   links,
+  recruiterPages,
   roles,
   studies,
   studyAiConsents,
@@ -59,6 +59,7 @@ import { designVersionItems, designVersionUnits, itemsValid, type DesignVersionR
 import { HttpError, type RequestIssue } from "./http.js";
 import { randomToken, sha256Hex } from "./crypto.js";
 import { deployedInvite } from "./coderKind.js";
+import { newLinkSecret } from "./links.js";
 import type { StudyRow } from "./studies.js";
 
 // Study exports (contracts `StudyExportManifestSchema`, docs/hosting.md
@@ -104,11 +105,12 @@ const EXPORTED: { table: PgTable; coders?: true }[] = [
 /**
  * Tables that refer to a study but stay behind: roles (users are this
  * server's; the importer becomes the study's ADMIN), leases (short-lived),
- * and the codings (derived from the answers again,
- * `deployments.codings_basis` cleared). A test checks every table that
- * refers to a study is in one of these lists.
+ * the codings (derived from the answers again, `deployments.codings_basis`
+ * cleared) and the recruiter page (its address is this server's: the
+ * researchers make it again). A test checks every table that refers to a
+ * study is in one of these lists.
  */
-export const NOT_EXPORTED: readonly PgTable[] = [roles, unitLeases, unitCodings, studyAiConsents];
+export const NOT_EXPORTED: readonly PgTable[] = [roles, unitLeases, unitCodings, studyAiConsents, recruiterPages];
 export const EXPORTED_TABLES: readonly PgTable[] = EXPORTED.map((e) => e.table);
 
 /** A row as the database gives it (`to_jsonb`): column -> value. */
@@ -711,7 +713,7 @@ function transform(
       };
     case "links":
       // Links are this server's: new secrets (and no coders yet, without them)
-      return { ...r, secret: randomBytes(16).toString("hex"), ...(withCoders ? {} : { uses: 0 }) };
+      return { ...r, secret: newLinkSecret(), ...(withCoders ? {} : { uses: 0 }) };
     case "deployments":
       // The codings are derived from the answers again
       return { ...r, codings_basis: null, ...(options.paused ? { active: false } : {}) };

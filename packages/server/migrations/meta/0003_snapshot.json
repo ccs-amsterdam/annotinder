@@ -1719,6 +1719,52 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.recruiter_pages": {
+      "name": "recruiter_pages",
+      "schema": "",
+      "columns": {
+        "study_id": {
+          "name": "study_id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "secret": {
+          "name": "secret",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created": {
+          "name": "created",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "recruiter_pages_study_id_studies_id_fk": {
+          "name": "recruiter_pages_study_id_studies_id_fk",
+          "tableFrom": "recruiter_pages",
+          "tableTo": "studies",
+          "columnsFrom": [
+            "study_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.studies": {
       "name": "studies",
       "schema": "",
@@ -1789,7 +1835,7 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false,
-          "default": 1440
+          "default": 180
         },
         "redirect_urls": {
           "name": "redirect_urls",

@@ -612,6 +612,15 @@ revoked link stays revoked through a redeploy until reopened. A link has no
 settings of its own: its `maxUses` is the deployed design's crowd limit. The researcher can only revoke,
 reopen or renew its secret.
 
+**The recruiter page.** A crowd study can have one (`recruiter_pages`, a
+secret made like a link's): a read-only page for whoever recruits its
+participants, `GET /recruit/:publicId` with the secret in a header
+(`recruit.ts`, `shared/recruiter.ts`). The study is found by its public id
+and the secret compared in constant time; anything else is the same 404.
+It gives the study's public title, its links and their URL parameters, the
+endings' redirects and counts of the participants' sessions by outcome,
+never who the coders are or what they answered.
+
 **Sign-in** is required for expert coders; a crowd never signs in.
 Details: `coder-identity.md` §5.
 
@@ -849,6 +858,7 @@ transaction.
 | `server/src/app.ts` | the Hono app: all APIs under `/api`, the error response, `/api/health` and `/api/ready`, plus the built client (`ANNOTINDER_CLIENT_DIR`) |
 | `server/src/config.ts`, `index.ts` | the settings, read and checked at start (the server doesn't start on settings that only fit development); the Node entry point |
 | `server/src/coder.ts` | coder API routes: units, answers, the continue link and devices, the summary and names; each session route gets its runtime and coder from `runtime/requestCoder.ts` |
+| `server/src/recruit.ts`, `shared/recruiter.ts`, `researcher/recruiter.ts` | the recruiter page (§7): its public data by secret, and making, renewing and turning it off |
 | `server/src/researcher/` | researcher API, one file per path; `auth.ts`, `login.ts`; the admin API in `admin.ts` with a file per section (`admin.*.ts`) |
 | `server/src/oidc.ts`, `shared/accounts.ts`, `shared/sessions.ts` | researcher login, users and API keys, sessions |
 | `server/src/shared/` | queries shared by the APIs; `results/` (the results summaries), `deployChecks.ts` (a design against the role columns) |

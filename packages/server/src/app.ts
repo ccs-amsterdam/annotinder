@@ -8,6 +8,7 @@ import { cors } from "hono/cors";
 import type { Env, Server } from "./context.js";
 import { coderApi } from "./coder.js";
 import { coderAccount } from "./coderAccount.js";
+import { recruit } from "./recruit.js";
 import { databaseAnswers, type Db } from "./db/index.js";
 import { mcpRoutes, type InternalFetch } from "./mcp/index.js";
 import { oauth, oauthDiscovery } from "./oauth.js";
@@ -25,6 +26,7 @@ import { designVersions } from "./researcher/design.js";
 import { events, publishStudyChanges } from "./researcher/events.js";
 import { examples } from "./researcher/examples.js";
 import { links } from "./researcher/links.js";
+import { recruiter } from "./researcher/recruiter.js";
 import { login } from "./researcher/login.js";
 import { me } from "./researcher/me.js";
 import { overview } from "./researcher/overview.js";
@@ -235,6 +237,8 @@ function api(server: Server, options: AppOptions, internal: InternalFetch): Hono
   infoRoute(api, options.info);
   mountLimits(api, server);
   coderRoutes(api, server);
+  // The recruiter page (recruit.ts): no sign-in, its secret in a header
+  api.route("/", recruit(server));
   researcherRoutes(api, server);
   api.route("/", mcpRoutes(server, internal, options.guideDir));
   filesRoute(api, server);
@@ -278,6 +282,8 @@ function mountLimits(api: Hono<Env>, server: Server): void {
   const limiter = server.rateLimiter;
   for (const path of ["/d/*", "/coder/*"]) api.use(path, rateLimit(limiter, "coder", { memory: true }));
   api.use("/d/:deployment/continue/redeem", rateLimit(limiter, "continueRedeem"));
+  // The recruiter page (against guessing its secret)
+  api.use("/recruit/*", rateLimit(limiter, "recruiter"));
   // Logins and their callbacks (against guessing)
   for (const path of ["/auth/login", "/auth/callback"]) api.use(path, rateLimit(limiter, "login"));
   // ("/study/*" also matches "/study"); the session's activity and logout read the session as the API does
@@ -324,6 +330,7 @@ function researcherRoutes(api: Hono<Env>, server: Server): void {
     distribution,
     coders,
     links,
+    recruiter,
     overview,
     deployment,
     deploymentStatus,

@@ -4,6 +4,20 @@ What changed for the people who use AnnoTinder: researchers, coders and
 those who run a server. Server, client and contracts are released together
 under one version.
 
+## Unreleased
+
+### For researchers
+
+- **Recruiter page.** A crowd study can have a read-only page for whoever
+  recruits its participants (a panel company, a research assistant),
+  reached by a secret address without signing in: the public title, the
+  link and its URL parameters, where participants are sent at the end, and
+  how many started, completed, were screened out or stopped. Made, given a
+  new address or turned off under **Links**.
+- **Finished sessions close after three hours** in a new study, was a
+  day (**When coders finish** in the study's **Settings**; the first deploy
+  of a crowd study suggests it). Existing studies keep their setting.
+
 ## 0.10.0 (2026-12-04)
 
 **Licence: AGPL-3.0 (or later), was MIT.** A server running a changed version

@@ -5,6 +5,9 @@ import type { Db } from "../db/index.js";
 import { links as linksTable } from "../db/schema/index.js";
 import { deployedDesignItems } from "./designVersions.js";
 
+/** A new link secret: 128 random bits in hex (also the recruiter page's). */
+export const newLinkSecret = (): string => randomBytes(16).toString("hex");
+
 /** A row of `links`: a link (docs/architecture.md §7). */
 export type LinkRow = typeof linksTable.$inferSelect;
 
@@ -38,9 +41,7 @@ export async function ensureLink(db: Db, studyId: number, options: { secret?: st
     .where(and(eq(linksTable.studyId, studyId), isNull(linksTable.retiredAt)))
     .limit(1);
   if (active) return;
-  await db
-    .insert(linksTable)
-    .values({ studyId, label: "Open link", secret: options.secret ?? randomBytes(16).toString("hex") });
+  await db.insert(linksTable).values({ studyId, label: "Open link", secret: options.secret ?? newLinkSecret() });
 }
 
 /** What the coder API needs to know about a link on every request, by secret. */

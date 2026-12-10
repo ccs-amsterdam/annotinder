@@ -46,7 +46,7 @@ interface DeployPanelProps {
  * each with a checkbox; what is left out stays a draft. The first deploy
  * shows neither (everything goes, as the first version): it asks whether
  * coders lose access when they finish (recommended by the study's coders:
- * expert coders keep it, a crowd loses it after a day), and says which
+ * expert coders keep it, a crowd loses it after three hours), and says which
  * expert coders a crowd's first deploy deletes. Later deploys of units ask
  * what returning coders who get new ones are told. The Deploy page's
  * content; the page says when it was deployed.
