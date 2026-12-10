@@ -30,7 +30,7 @@ only some coders, write `anna;bob` in `coder_set` instead.
 | **Leave out**                   | none in this loop                    |
 
 Spread: 100 own units and 4 overlap gives one after every 20. In a
-[shared queue](shared-queues.md) (a divided crowd) without a maximum of units per coder,
+[shared queue](shared-queues.md) (divided units) without a maximum of units per coder,
 they come at random (about one in ten, at most twenty apart). Coders can't
 tell which units are overlap. Gold and practice units are placed the same
 way.

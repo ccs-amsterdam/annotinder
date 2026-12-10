@@ -105,8 +105,8 @@ with [conditions](conditions.md) on branches or loops, or
 
 ## How many coders?
 
-For crowd coding, divide the loop's units among the coders (see
-[Shared queues](shared-queues.md)) and set **Max units per coder**:
+For crowd coding, choose **Divided while coding** on the **Coders** page
+(see [Shared queues](shared-queues.md)) and set **Max units per coder**:
 
 ```text
 coders ≈ units × coders per unit ÷ units per coder
@@ -119,7 +119,7 @@ unit is full, later coders skip the loop (and with an end item
 [Following progress](coders-and-progress.md)).
 
 For an experiment where everyone judges the same few messages, keep
-**Everyone codes everything**; consider **Random** order.
+**All units**; consider **Random** order.
 
 ## Before you launch
 

@@ -22,6 +22,7 @@ export function DeployHistory({ client }: { client: ResearcherApi }) {
         const parts = [
           v.changes.design && `design v${versions.numberOf(v.designVersionId) ?? "?"}`,
           v.changes.units && `units: ${describeUnitChanges(v.changes.units)}`,
+          v.changes.distribution && "which units coders get",
         ].filter(Boolean);
         return (
           // The current deploy: a faint leaf tint

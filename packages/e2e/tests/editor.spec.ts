@@ -85,7 +85,8 @@ test("an experiment: balanced conditions, each with its own units (condition_set
   await page.getByLabel("Assigned").selectOption("balanced");
   await page.getByRole("checkbox", { name: /Each condition gets its own units/ }).check();
   await expect(page.getByText("condition_set has control (1), experiment (1).")).toBeVisible();
-  await page.getByRole("checkbox", { name: /The conditions are condition_set's values/ }).check();
+  // Not listed: the conditions are condition_set's values
+  await page.getByRole("checkbox", { name: /Also list conditions/ }).uncheck();
 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect

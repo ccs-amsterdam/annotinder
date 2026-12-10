@@ -194,7 +194,8 @@ function CodersForm({
       </div>
       {!known ? (
         <p className="text-[11px] text-amber-700 dark:text-amber-400">
-          A coder set is required: it says who codes which units. Create one here, or on the Coders page.
+          With their own units (the default for expert coders, see Coders), coders need a coder set: it says who codes
+          which units. Create one here, or on the Coders page.
         </p>
       ) : coders === 0 ? (
         <p className="text-[11px] text-amber-700 dark:text-amber-400">The coder set has no coders yet.</p>

@@ -10,7 +10,7 @@ import {
 import { issuesAt } from "./issues";
 import { type LoopUnitsContext } from "../../design/assignment";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
-import { selectClass, checkableQuestions, agreeableQuestions, testUnitsSummary } from "./unitLoop/helpers";
+import { selectClass, checkableQuestions, testUnitsSummary } from "./unitLoop/helpers";
 import { FoldedSection, Section } from "./unitLoop/Section";
 import { UnitsEditor } from "./unitLoop/UnitsEditor";
 import { TestUnitsEditor } from "./unitLoop/SpecialUnits";
@@ -27,11 +27,11 @@ export function UnitLoopForm({
   groups,
   screenouts = [],
   validationIssues,
-  unitsContext = { invite: CROWD_INVITE, sources: [], earlier: [] },
+  unitsContext = { invite: CROWD_INVITE, mode: "all", condition: null },
   onChange,
 }: {
   loop: UnitLoopItem;
-  /** The rest of the design as the units settings need it: the who codes, earlier loops. */
+  /** The study and the rest of the design as the units settings need them. */
   unitsContext?: LoopUnitsContext;
   /** The design's end items with outcome `screenout`: where gold checks can end a session. */
   screenouts?: string[];
@@ -45,7 +45,7 @@ export function UnitLoopForm({
   const setUnits = (units: LoopUnits) => onChange(withLoopUnits(loop, units));
   const units = loop.units ?? {};
   const unitsIssues = issuesAt(validationIssues, "units");
-  // The checks' issues go with the test units; the rest (part, dividing) with the units
+  // The checks' issues go with the test units; the rest (the part) with the units
   const testIssues = [...issuesAt(unitsIssues, "practiceCheck"), ...issuesAt(unitsIssues, "goldCheck")];
   const order = loop.order ?? "sequential";
   return (
@@ -62,7 +62,6 @@ export function UnitLoopForm({
         <UnitsEditor
           units={units}
           groups={groups}
-          agreeable={agreeableQuestions(loop.children as DesignItem[])}
           context={unitsContext}
           client={client}
           issues={unitsIssues.filter((issue) => !testIssues.includes(issue))}

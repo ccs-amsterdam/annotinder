@@ -1,5 +1,4 @@
 import {
-  supportsAgreement,
   CHECKABLE_TYPES,
   TEST_SET,
   type AnyVariableType,
@@ -39,14 +38,6 @@ export function checkableQuestions(items: DesignItem[]): AnswerKeyQuestion[] {
     return "variable" in i && (CHECKABLE_TYPES as readonly string[]).includes(i.variable.type)
       ? [{ name: i.name, variable: i.variable }]
       : [];
-  });
-}
-
-/** The questions of a loop an agreement rule can use: one categorical answer (contracts `supportsAgreement`). */
-export function agreeableQuestions(items: DesignItem[]): string[] {
-  return items.flatMap((i): string[] => {
-    if (branchInner(i)) return agreeableQuestions(branchInner(i)!);
-    return i.type === "question" && supportsAgreement(i.variable) ? [i.name] : [];
   });
 }
 

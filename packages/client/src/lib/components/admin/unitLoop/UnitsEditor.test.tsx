@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { Invite, LoopUnits, SetGroupResponse } from "@annotinder/contracts";
+import type { DistributionMode, LoopUnits, SetGroupResponse } from "@annotinder/contracts";
 import { UnitsEditor } from "./UnitsEditor";
 import { TestUnitsEditor } from "./SpecialUnits";
 import { testUnitsSummary } from "./helpers";
@@ -11,13 +11,12 @@ const groups: SetGroupResponse[] = [
   { name: "part_set", sets: [set("pre", [4]), set("post", [5])] },
 ];
 
-function render(units: LoopUnits, invite: Invite, earlier: { title: string }[] = [], withGroups = groups) {
+function render(units: LoopUnits, mode: DistributionMode, withGroups = groups) {
   return renderToStaticMarkup(
     <UnitsEditor
       units={units}
       groups={withGroups}
-      agreeable={[]}
-      context={{ invite, sources: [], earlier }}
+      context={{ invite: mode === "own" ? { mode: "coders" } : { mode: "crowd" }, mode, condition: null }}
       issues={[]}
       onChange={() => {}}
     />,
@@ -38,11 +37,10 @@ function renderTests(units: LoopUnits, withGroups = groups) {
 }
 
 describe("a loop's Units settings", () => {
-  it("for a crowd: a part, dividing or not", () => {
-    const html = render({ part: "pre" }, { mode: "crowd" });
+  it("which of the coder's units: a part, with whose units they are", () => {
+    const html = render({ part: "pre" }, "divided");
     expect(html).toContain('<option value="pre" selected="">pre (1)</option>');
-    expect(html).toContain("Everyone codes everything");
-    expect(html).toContain("Divide units among coders");
+    expect(html).toContain("Units are divided among the coders while they code; this loop only those of part “pre”.");
   });
 
   it("the test units (none of a type: disabled)", () => {
@@ -68,23 +66,14 @@ describe("a loop's Units settings", () => {
     expect(testUnitsSummary({}, [])).toBe("None in the units");
   });
 
-  it("for expert coders: no dividing", () => {
-    const html = render({}, { mode: "coders" });
-    expect(html).not.toContain("Divide units among coders");
+  it("for expert coders: their own units, all of them", () => {
+    const html = render({}, "own");
+    expect(html).toContain("An expert coder gets the units of their coder set.");
     expect(html).toContain('<option value="" selected="">All units</option>');
   });
 
   it("without a part set or test units: says so", () => {
-    expect(render({}, { mode: "crowd" }, [], [])).toContain("The units have no part set (part_set) yet.");
+    expect(render({}, "all", [])).toContain("The units have no part set (part_set) yet.");
     expect(renderTests({}, [])).toContain("The units have no test units (test_set) yet");
-  });
-
-  it("a loop can take the previous loop's units: then no part or dividing", () => {
-    const html = render({ sameAsPrevious: true }, { mode: "crowd" }, [{ title: "First pass" }]);
-    expect(html).toContain(
-      '<option value="previous" selected="">The units each coder got in the previous loop (First pass)</option>',
-    );
-    expect(html).not.toContain('aria-label="Part"');
-    expect(html).not.toContain("Divide units among coders");
   });
 });

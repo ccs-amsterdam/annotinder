@@ -1,31 +1,21 @@
-import {
-  PART_SET,
-  type Criteria,
-  type DesignIssue,
-  type SetGroupResponse,
-  type LoopUnits,
-} from "@annotinder/contracts";
+import { PART_SET, type DesignIssue, type SetGroupResponse, type LoopUnits } from "@annotinder/contracts";
 import { cn } from "cn";
-import { Input } from "@/components/ui/input";
 import { InfoTip } from "@/components/ui/info-tip";
 import { IssueList } from "../IssueList";
-import { HelpButton } from "../../../help/HelpButton";
 import { shareSummary, type LoopUnitsContext } from "../../../design/assignment";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { MakeSetColumnButton } from "../units/SplitIntoSets";
-import { selectClass, labelClass, numberOrUndefined, range } from "./helpers";
+import { selectClass, labelClass } from "./helpers";
 
-// A unit loop's units settings (contracts `LoopUnitsSchema`), within the
-// coder's units (who the coders are is the who codes's): an
-// earlier loop's units or one part of the study (`part_set`), and for a
-// crowd whether they are divided among the coders. The test units are
-// SpecialUnits.tsx's.
+// A unit loop's units (contracts `LoopUnitsSchema`): which of the coder's
+// units it shows, one part of the study (`part_set`) or all. Which units a
+// coder has is the Coders page's (the study's distribution); the test
+// units are SpecialUnits.tsx's.
 
-/** A loop's units and coders: which units, and dividing them among a crowd. */
+/** A loop's units: a summary of the coder's units, and the part. */
 export function UnitsEditor({
   units: settings,
   groups,
-  agreeable,
   context,
   issues,
   client,
@@ -34,55 +24,20 @@ export function UnitsEditor({
   units: LoopUnits;
   context: LoopUnitsContext;
   groups: SetGroupResponse[];
-  /** The loop's questions an agreement rule can use. */
-  agreeable: string[];
   issues: DesignIssue[];
   /** To make a part set (absent: not offered). */
   client?: ResearcherApi;
   onChange: (units: LoopUnits) => void;
 }) {
-  const { invite, earlier } = context;
-  const set = <K extends keyof LoopUnits>(key: K, value: LoopUnits[K] | undefined) => {
-    const next = { ...settings, [key]: value };
-    if (value === undefined) delete next[key];
+  const setPart = (part: string | undefined) => {
+    const next = { ...settings, part };
+    if (part === undefined) delete next.part;
     onChange(next);
   };
-  const sameAs = settings.sameAsPrevious ? true : undefined;
-  const previous = earlier[earlier.length - 1];
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-xs">{shareSummary(context.sources, settings.part)}</p>
-      {(previous || sameAs) && (
-        <label className={labelClass}>
-          Coding units
-          <select
-            className={`${selectClass} w-fit font-normal`}
-            value={sameAs ? "previous" : ""}
-            onChange={(e) => {
-              const next: LoopUnits = { ...settings, sameAsPrevious: true };
-              if (e.target.value !== "previous") delete next.sameAsPrevious;
-              else {
-                // The previous loop's units: not selected or divided again here
-                delete next.part;
-                delete next.divide;
-              }
-              onChange(next);
-            }}
-          >
-            <option value="">Selected for this loop</option>
-            <option value="previous">
-              The units each coder got in the previous loop{previous ? ` (${previous.title})` : ""}
-            </option>
-          </select>
-        </label>
-      )}
-      {sameAs === undefined && (
-        <PartEditor groups={groups} part={settings.part} client={client} onChange={(part) => set("part", part)} />
-      )}
-      {/* For a crowd; shown for expert coders only to undo a leftover divide (an error there) */}
-      {(invite.mode === "crowd" || settings.divide) && sameAs === undefined && (
-        <Divide criteria={settings.divide} agreeable={agreeable} onChange={(divide) => set("divide", divide)} />
-      )}
+      <p className="text-xs">{shareSummary(context, settings.part)}</p>
+      <PartEditor groups={groups} part={settings.part} client={client} onChange={setPart} />
       <IssueList issues={issues} />
     </div>
   );
@@ -139,200 +94,6 @@ function PartEditor({
       {!parts && (
         <span className="pb-2 text-[11px] text-muted-foreground">The units have no part set (part_set) yet.</span>
       )}
-    </div>
-  );
-}
-
-/** A crowd's loop: every coder codes all units, or they are divided among the coders (a shared queue). */
-function Divide({
-  criteria,
-  agreeable,
-  onChange,
-}: {
-  criteria: Criteria | undefined;
-  agreeable: string[];
-  onChange: (criteria: Criteria | undefined) => void;
-}) {
-  return (
-    <fieldset className="flex flex-col gap-1.5">
-      <legend className="mb-1 flex items-center gap-1 text-xs font-semibold">
-        Who codes each unit
-        <HelpButton topic="shared-queues" label="Help: dividing units" />
-      </legend>
-      <label className="flex items-center gap-2 text-xs">
-        <input type="radio" checked={criteria === undefined} onChange={() => onChange(undefined)} />
-        Everyone codes everything
-      </label>
-      <label className="flex items-center gap-2 text-xs">
-        <input
-          type="radio"
-          checked={criteria !== undefined}
-          onChange={() => criteria === undefined && onChange({ codersPerUnit: { min: 1 } })}
-        />
-        Divide units among coders
-        <InfoTip label="About dividing units">
-          The units are handed out until each has enough coders: coders get the units that still need them.
-        </InfoTip>
-      </label>
-      {criteria && (
-        <div className="mt-1 rounded-md border border-border p-3">
-          <SharedSettings
-            criteria={criteria}
-            agreeable={agreeable}
-            allowAgreement={agreeable.length > 0 || criteria.until !== undefined}
-            onChange={onChange}
-          />
-        </div>
-      )}
-    </fieldset>
-  );
-}
-
-/**
- * A shared queue's numbers (contracts Criteria) as a small grid: units per
- * coder (min, max), and coders per unit or agreement per unit.
- */
-export function SharedSettings({
-  criteria,
-  agreeable,
-  onChange,
-  allowAgreement = true,
-}: {
-  criteria: Criteria;
-  agreeable: string[];
-  onChange: (c: Criteria) => void;
-  /** Offer "agreement per unit" (it needs a question with options). */
-  allowAgreement?: boolean;
-}) {
-  const until = criteria.until;
-  const needed = until ? until.agree : (criteria.codersPerUnit?.min ?? 1);
-  const maxCoders = criteria.codersPerUnit?.max;
-  const numberInput = "h-8 w-full text-xs";
-  const set = (next: Partial<Criteria>) => {
-    const merged: Criteria = { ...criteria, ...next };
-    for (const key of Object.keys(merged) as (keyof Criteria)[]) if (merged[key] === undefined) delete merged[key];
-    onChange(merged);
-  };
-  return (
-    <div className="flex flex-col gap-3 text-xs">
-      <div className="grid grid-cols-[auto_5.5rem_5.5rem_1fr] items-center gap-x-2 gap-y-1.5">
-        <span />
-        <span className="font-semibold text-muted-foreground">at least</span>
-        <span className="font-semibold text-muted-foreground">at most</span>
-        <span />
-
-        <span className="font-semibold">Units per coder</span>
-        <Input
-          type="number"
-          min={1}
-          className={numberInput}
-          aria-label="Min units per coder"
-          title="While a coder has fewer, they also get units past the most coders per unit, as long as coders don't agree on them yet"
-          value={criteria.unitsPerCoder?.min ?? ""}
-          placeholder="none"
-          onChange={(e) =>
-            set({ unitsPerCoder: range(numberOrUndefined(e.target.value), criteria.unitsPerCoder?.max) })
-          }
-        />
-        <Input
-          type="number"
-          min={1}
-          className={numberInput}
-          aria-label="Max units per coder"
-          value={criteria.unitsPerCoder?.max ?? ""}
-          placeholder="no limit"
-          onChange={(e) =>
-            set({ unitsPerCoder: range(criteria.unitsPerCoder?.min, numberOrUndefined(e.target.value)) })
-          }
-        />
-        <span />
-
-        {!allowAgreement ? (
-          <span className="font-semibold">Coders per unit</span>
-        ) : (
-          <select
-            className={selectClass}
-            aria-label="Each unit is coded until"
-            value={until ? "agree" : "coders"}
-            onChange={(e) => {
-              const n = Math.max(2, needed);
-              if (e.target.value === "agree") {
-                // Agreement needs room for disagreement: at most is above the agreeing coders
-                set({
-                  until: { agree: n, on: agreeable[0] ?? "" },
-                  codersPerUnit: { max: maxCoders === undefined || maxCoders < n ? Math.max(3, n + 1) : maxCoders },
-                });
-              } else set({ until: undefined, codersPerUnit: range(needed, maxCoders) });
-            }}
-          >
-            <option value="coders">Coders per unit</option>
-            <option value="agree">Agreement per unit</option>
-          </select>
-        )}
-        <Input
-          type="number"
-          min={until ? 2 : 1}
-          className={numberInput}
-          aria-label={until ? "Coders who must agree" : "Coders per unit"}
-          value={needed}
-          onChange={(e) => {
-            const n = Number(e.target.value) || 1;
-            // The most coders can't be below the number needed: it follows upwards.
-            const max = maxCoders !== undefined && maxCoders < n ? n : maxCoders;
-            if (until) set({ until: { ...until, agree: n }, codersPerUnit: range(undefined, max) });
-            else set({ codersPerUnit: range(n, max) });
-          }}
-        />
-        <Input
-          type="number"
-          min={1}
-          className={numberInput}
-          aria-label="Max coders per unit"
-          value={maxCoders ?? ""}
-          placeholder={until ? "required" : "= at least"}
-          onChange={(e) =>
-            set({
-              codersPerUnit: range(until ? undefined : criteria.codersPerUnit?.min, numberOrUndefined(e.target.value)),
-            })
-          }
-        />
-        {until ? (
-          <span className="flex items-center gap-1.5">
-            agree on
-            <select
-              className={selectClass}
-              aria-label="Question coders agree on"
-              value={until.on}
-              onChange={(e) => set({ until: { ...until, on: e.target.value } })}
-            >
-              {!agreeable.includes(until.on) && <option value={until.on}>{until.on || "(choose a question)"}</option>}
-              {agreeable.map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </span>
-        ) : (
-          <span />
-        )}
-      </div>
-      <p className="text-[11px] text-muted-foreground">
-        {until
-          ? "A unit is done once the least number of coders agree on the question, or the most coders coded it."
-          : "A unit is done once the least number of coders coded it. When no unit needs more, coders get units up to the most."}
-      </p>
-      <label className={labelClass}>
-        Priority
-        <select
-          className={`${selectClass} w-fit`}
-          value={criteria.priority ?? "cover"}
-          onChange={(e) => set({ priority: e.target.value as Criteria["priority"] })}
-        >
-          <option value="cover">Cover all units first</option>
-          <option value="saturate">Finish units first</option>
-        </select>
-      </label>
     </div>
   );
 }

@@ -6,17 +6,18 @@ import {
   availableQuestions,
   itemName,
   sessionItem,
-  unitLoops,
-  loopTitle,
   CROWD_INVITE,
+  defaultDistribution,
+  inviteKind,
   inviteOf,
+  type DistributionMode,
   type DesignItem,
   type EndItem,
   type SessionItem,
 } from "@annotinder/contracts";
 import { AlertTriangle, ArrowLeft, Code2, Edit3, Eye } from "lucide-react";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { useSetGroupsQuery, useStudyQuery, useUnitFieldsQuery } from "../../../admin/queries";
+import { useDistributionQuery, useSetGroupsQuery, useStudyQuery, useUnitFieldsQuery } from "../../../admin/queries";
 import { enclosingLoop, flattenTree, issueIsAbout, itemPath } from "../../../codebook/tree";
 import { itemTitle } from "../../../codebook/conditions";
 import { ItemForm } from "../ItemForm";
@@ -27,7 +28,7 @@ import { getItemKey, STUDY_END_KEY } from "../designTree/utils";
 import { HelpButton } from "../../../help/HelpButton";
 import { ITEM_TYPES } from "../designTree/itemTypes";
 import { SegmentedToggle } from "./SegmentedToggle";
-import { shareSources, type LoopUnitsContext } from "../../../design/assignment";
+import { type LoopUnitsContext } from "../../../design/assignment";
 import { ItemJsonEditor } from "./ItemJsonEditor";
 import { SessionPartJson } from "../session/SessionPartJson";
 import { SessionPreview } from "../session/SessionPreview";
@@ -193,6 +194,7 @@ function ItemEditForm({
 }) {
   const groupsQuery = useSetGroupsQuery(client);
   const unitFieldsQuery = useUnitFieldsQuery(client);
+  const distribution = useDistributionQuery(client).data;
   const { items, cleanItems, validationIssues } = draft;
   const key = getItemKey(item);
 
@@ -225,7 +227,7 @@ function ItemEditForm({
         readOnly={readOnly}
         validationIssues={itemIssues}
         screenouts={item.type === "unit_loop" ? screenoutEnds(cleanItems) : undefined}
-        unitsContext={item.type === "unit_loop" ? loopUnitsContext(items, cleanItems, key) : undefined}
+        unitsContext={item.type === "unit_loop" ? loopUnitsContext(cleanItems, distribution?.draft.mode) : undefined}
         urlParams={sessionItem(cleanItems)?.urlParams}
         onChange={(next) => draft.update(key, next)}
       />
@@ -257,24 +259,18 @@ export function PreviewPanel({ client, draft }: { client: ResearcherApi; draft: 
 }
 
 /**
- * What a loop's Units settings need of the design (`LoopUnitsContext`): the
- * who codes, what selects a session's units (its coder, the
- * experiment that selects units), and the loops before this one.
+ * What a loop's Units settings need of the study and the design
+ * (`LoopUnitsContext`): the who codes, which units a coder gets (the
+ * draft distribution), and the experiment that selects units.
  */
-function loopUnitsContext(items: readonly DesignItem[], cleanItems: readonly unknown[], key: string): LoopUnitsContext {
+function loopUnitsContext(cleanItems: readonly unknown[], mode: DistributionMode | undefined): LoopUnitsContext {
   const { session, items: rest } = splitDesignItems(cleanItems);
-  const random = [...collectQuestions(rest as DesignItem[]).questions]
-    .filter(([, v]) => v.type === "experiment")
-    .map(([name, v]) => ({ name, selectsUnits: (v as { selectsUnits?: boolean }).selectsUnits === true }));
-  const loops = unitLoops(items);
-  const at = loops.findIndex((l) => getItemKey(l.loop as DesignItem) === key);
+  const condition = [...collectQuestions(rest as DesignItem[]).questions].find(
+    ([, v]) => v.type === "experiment" && v.selectsUnits === true,
+  );
   // Who codes not chosen yet: the loop's settings are a crowd's, as previews run it
   const invite = inviteOf(session) ?? CROWD_INVITE;
-  return {
-    invite,
-    sources: shareSources(invite, random),
-    earlier: loops.slice(0, Math.max(0, at)).map((l) => ({ title: loopTitle(l.loop) })),
-  };
+  return { invite, mode: mode ?? defaultDistribution(inviteKind(invite)).mode, condition: condition?.[0] ?? null };
 }
 
 /**

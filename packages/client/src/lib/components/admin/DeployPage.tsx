@@ -82,7 +82,8 @@ export function DeployPage({
     (candidateErrors.length > 0 || undeclaredFields(designItems(candidate), candidate.units.fields).length > 0);
   // Who codes isn't chosen: said as it is, not as "problems"
   const noInvite = candidateErrors.length === 1 && candidateErrors[0].message === NO_INVITE;
-  const unitsChanged = !!pending && hasUnitChanges(pending.units);
+  // Units or which units coders get: deployed with or without a new design
+  const otherChanges = !!pending && (hasUnitChanges(pending.units) || pending.distribution);
   // How coders get in, in what would be deployed: the candidate's invitation, else the live design's
   const toDeploy = candidate ?? live;
   const invite = toDeploy ? inviteOf(sessionItem(designItems(toDeploy))) : null;
@@ -123,10 +124,11 @@ export function DeployPage({
       {/* Also when everything is deployed: deleting a coder leaves deployed units without one */}
       {invite && <InviteChecks client={client} invite={invite} />}
       <UnassignedNotice client={client}>{openCoders}</UnassignedNotice>
-      {candidate === null && !unitsChanged && deployment ? (
+      {candidate === null && !otherChanges && deployment ? (
         <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-5 text-sm">
           <CircleDot className="h-4 w-4 text-ember" />
-          Everything is deployed: coders use v{liveNumber}. Edit the design or the units to change it.
+          Everything is deployed: coders use v{liveNumber}. Edit the design, the units or which units coders get to
+          change it.
         </div>
       ) : candidate === null && !deployment ? (
         <div className="rounded-xl border border-border bg-card p-5 text-sm">

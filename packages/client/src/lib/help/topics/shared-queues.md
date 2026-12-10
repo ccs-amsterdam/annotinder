@@ -1,21 +1,19 @@
 ---
-title: Shared queues: coding until enough coders agree
+title: Divided units: coding until enough coders agree
 section: Units and distribution
 order: 4
-summary: Crowd coding (units divided among coders, per unit loop) - how many codings a unit needs, agreement rules, limits per coder, priority and what it means for analysis.
+summary: Units divided among coders while they code - how many codings a unit needs, agreement rules, parts, limits per coder, priority and what it means for analysis.
 ---
 
-With **crowd coding**, coders draw from one queue. Each unit is handed out
-until it is **done**: a number of coders coded it, or agreed on it. You
-don't need to know how many coders will come; those who do more code more.
+With **Divided while coding**, coders draw units from a queue. Each unit
+is handed out until it is **done**: a number of coders coded it, or agreed
+on it. You don't need to know how many coders will come; those who do more
+code more.
 
-In a study with a **Crowd (one link)**, select a unit loop and
-choose **Divide units among coders** under **Units and
-coders** (the default is **Everyone codes everything**). The rules are
-set per loop, and each loop has its own queue of its units (per condition
-if an experiment gives each condition its own units, see
-[Handing out units](unit-distribution.md)). A loop that takes the units
-each coder got in the previous loop isn't divided again.
+Choose it on the **Coders** page, under **Which units coders get**. It
+works for a crowd and for expert coders. The settings are for the whole
+study. Each condition of an experiment that gives each condition its own
+units has its own queue (see [Handing out units](unit-distribution.md)).
 
 ## The settings
 
@@ -23,23 +21,38 @@ each coder got in the previous loop isn't divided again.
 | --------------------------- | -------------------------------------------------------------- | -------------------------------- |
 | **Units per coder**         | every coder gets this many (see [below](#a-minimum-per-coder)) | a coder never gets more          |
 | **Coders per unit**         | a unit is done after this many coders                          | extra codings allowed up to this |
-| _or_ **Agreement per unit** | done once this many agree on the chosen question               | never more coders than this      |
+| _or_ **Coders who agree**   | done once this many agree on the chosen question               | never more coders than this      |
 
 ## When a unit is done
 
 - **Coders per unit**: `1` is the cheapest; `2` or `3` give majority votes
   or reliability.
-- **Agreement per unit**, on a loop question with one categorical answer
+- **Coders who agree**, on a question with one categorical answer
   (categories, ordered options, swipe): done once _at least_ coders gave
   the same answer. Skipped answers don't count.
 
 _"Until 2 coders agree on `sentiment`, at most 5"_ gives easy units 2
 codings and hard ones up to 5. Only coders who **finished** a unit count.
 
+### Which question coders agree on
+
+The simple case is one unit loop: choose its question under **Agree on**.
+The question must be asked of everyone who gets the unit (not in a
+branch), in a loop every coder gets (no condition).
+
+With **parts** (`part_set`) it is more involved. A coder draws a part's
+units in the first loop that goes through that part, so the agreement on
+a part is counted on the question of that loop. Choose at most one
+question per loop. A loop later in the design that goes through the same
+part can't have one: its coders get the units they drew before. A first
+loop through a part without an agreement question counts coders instead:
+a unit is done once _at least_ coders coded it (deploying warns). A loop
+with only test units draws nothing.
+
 ## Limits
 
 **At most coders per unit** is required with an agreement rule. **At most
-units per coder** is worth setting: it limits fatigue, fixes the task size
+units per coder** (per part) is worth setting: it limits fatigue, fixes the task size
 for panel payment, lets coders see their progress (_unit 12 of 40_), and is
 needed to spread [overlap](overlap.md).
 
@@ -67,7 +80,7 @@ set it only as high as needed (e.g. a panel paying for 20 units).
 - **Finish units first**: units are completed one by one. Stopping early
   leaves part complete and the rest empty.
 
-Within a priority, the loop's [order](unit-distribution.md#order) applies.
+Within a priority, the [order](unit-distribution.md#order) applies.
 
 ## Units being coded right now
 
@@ -75,8 +88,8 @@ A unit handed out is **reserved** for that coder for 15 minutes (a browser
 loads up to five ahead), so the last needed coding doesn't go to five
 coders at once. A reload gets the same units; a coder who leaves frees
 them after 15 minutes. A unit occasionally gets one coding more than
-needed. The time is `leaseSeconds` in the loop's `units.divide` in the
-JSON view (default `900`).
+needed. The time is `leaseSeconds` in the distribution's `divide` (default
+`900`), set with the API or MCP tools (`set_distribution`).
 
 ## What this means for analysis
 
@@ -90,4 +103,4 @@ JSON view (default `900`).
 - **Coders differ in how much they coded**: check per coder (`coder`
   column of the [results](results.md)).
 
-> Follow progress per loop on the **Overview** page.
+> Follow each queue's progress on the **Overview** page.

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { UserPlus, Users } from "lucide-react";
-import { coderLabel, type CoderKind, type CoderResponse } from "@annotinder/contracts";
+import { type CoderKind, type CoderResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { DEFAULT_CODER_SORT, codersOfKind, sortCoders, type CoderSort } from "../../../admin/codersTable";
 import { useCoderDeletionMutations, useCodersQuery, useSetGroupsQuery, useWhoCodes } from "../../../admin/queries";
@@ -11,23 +11,25 @@ import { AddCodersDialog } from "./AddCodersDialog";
 import { CoderActions } from "./CoderActions";
 import { ConfirmDeleteDialog } from "./CoderDeletion";
 import { deletionTarget } from "./deletionTarget";
+import { DistributionSection } from "./DistributionSection";
 import { coderNames } from "../../../admin/coderNames";
 import { CodersTable } from "./CodersTable";
 import { EditCoderDialog } from "./EditCoderDialog";
+import { HandOverDialog } from "./HandOverDialog";
 import { SessionsPanel } from "./SessionsPanel";
 import { UnassignedNotice } from "./UnassignedNotice";
 import { UnusedExpertsNotice } from "./UnusedExpertsNotice";
 import { useHandOver } from "./useHandOver";
 
 /** What is open on top of the page. */
-type Open = { dialog: "add" | "set" } | { dialog: "edit" | "delete"; coder: CoderResponse } | null;
+type Open = { dialog: "add" | "set" } | { dialog: "edit" | "delete" | "give"; coder: CoderResponse } | null;
 
 /**
  * The Coders page (docs/client.md §7, "Coders"): the study's coders of the
  * kind that codes (`useWhoCodes`: the draft design's before the first
  * deploy, the study's fixed kind after), with their units and progress;
  * adding expert coders, dividing the units over them, and deleting a
- * coder. Expert coders the design doesn't use are never out of sight
+ * coder; which units coders get (`DistributionSection`). Expert coders the design doesn't use are never out of sight
  * (`UnusedExpertsNotice`). Below it, the coder sessions.
  */
 export function CodersPage({ client }: { client: ResearcherApi }) {
@@ -82,16 +84,22 @@ export function CodersPage({ client }: { client: ResearcherApi }) {
             coders={codersOfKind(all, kind)}
             onEdit={(coder) => setOpen({ dialog: "edit", coder })}
             onDelete={(coder) => setOpen({ dialog: "delete", coder })}
+            onHandOver={(coder) => setOpen({ dialog: "give", coder })}
           />
         ) : (
           <p className="text-sm text-muted-foreground">Loading coders…</p>
         )}
       </section>
 
+      {kind && <DistributionSection client={client} kind={kind} />}
+
       <SessionsPanel client={client} />
 
       {open?.dialog === "add" && <AddCodersDialog client={client} existing={all} onClose={close} />}
       {open?.dialog === "set" && <CoderSetDialog client={client} groups={groups} onDone={close} />}
+      {open?.dialog === "give" && (
+        <HandOverDialog client={client} coder={open.coder} coders={codersOfKind(all, "expert")} onClose={close} />
+      )}
       {open?.dialog === "edit" && <EditCoderDialog client={client} coder={open.coder} onClose={close} />}
       <DeleteCoder client={client} coder={open?.dialog === "delete" ? open.coder : null} onClose={close} />
     </div>
@@ -110,15 +118,17 @@ function KindCoders({
   coders,
   onEdit,
   onDelete,
+  onHandOver,
 }: {
   client: ResearcherApi;
   kind: CoderKind;
   coders: CoderResponse[];
   onEdit: (coder: CoderResponse) => void;
   onDelete: (coder: CoderResponse) => void;
+  onHandOver: (coder: CoderResponse) => void;
 }) {
   const [sort, setSort] = useState<CoderSort>(DEFAULT_CODER_SORT);
-  const { movable, handOver, error } = useHandOver(client);
+  const { counts } = useHandOver(client);
   if (coders.length === 0)
     return (
       <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{NO_CODERS[kind]}</p>
@@ -133,14 +143,13 @@ function KindCoders({
         actions={(coder) => (
           <CoderActions
             coder={coder}
-            movable={movable(coder.coder)}
+            units={counts(coder.coder).units}
             onEdit={() => onEdit(coder)}
-            onHandOver={() => handOver(coder.coder, coderLabel(coder))}
+            onHandOver={() => onHandOver(coder)}
             onDelete={() => onDelete(coder)}
           />
         )}
       />
-      {error && <p className="text-sm text-destructive">{error.message}</p>}
     </>
   );
 }

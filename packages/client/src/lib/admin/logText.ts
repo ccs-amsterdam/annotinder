@@ -106,6 +106,8 @@ export function changeText({ what, details }: StudyChange): string {
       return `Changed the sets of ${group}`;
     case "sets_deleted":
       return `Removed the sets of ${group}`;
+    case "distribution_changed":
+      return "Changed which units coders get";
     case "coders_added":
       return `Added ${count(n("count"), "coder")}`;
     case "coder_changed":

@@ -38,8 +38,8 @@ See [Giving each coder their own units](own-units.md).
 - **Max. nr of coders**: the sample size (see
   [Max. nr of coders](#max-nr-of-coders)).
 
-Whether its units are divided among the coders is set per unit loop
-(see [Shared queues](shared-queues.md)). Groups that should get other
+Whether its units are divided among the coders is set on the **Coders**
+page (see [Shared queues](shared-queues.md)). Groups that should get other
 links or units: an [experiment](experimental-conditions.md), optionally
 with its condition from a URL parameter.
 

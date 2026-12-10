@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SetGroupResponse } from "@annotinder/contracts";
-import { columnValues, shareSources, shareSummary } from "./assignment";
+import { columnValues, shareSummary } from "./assignment";
 
 const group = (name: SetGroupResponse["name"], sets: string[]): SetGroupResponse => ({
   name,
@@ -17,13 +17,9 @@ describe("who gets which units, in the editor", () => {
 
 describe("share summaries", () => {
   it("say whose units a loop hands out, with its part", () => {
-    const sources = shareSources({ mode: "coders" }, [{ name: "framing", selectsUnits: true }, { name: "lang" }]);
-    expect(sources.map((s) => s.label)).toEqual(["coder", "framing"]);
-    expect(sources[1]).toMatchObject({ column: "condition_set", inFlow: true });
-    expect(shareSources({ mode: "crowd" })).toEqual([]);
-    expect(shareSummary([], undefined)).toBe("A session gets all units.");
-    expect(shareSummary(sources, "post")).toBe(
-      "A session gets the units of its coder × framing; this loop only those of part “post”.",
+    expect(shareSummary({ mode: "all", condition: null })).toBe("Every coder gets all units.");
+    expect(shareSummary({ mode: "own", condition: "framing" }, "post")).toBe(
+      "An expert coder gets the units of their coder set, of their condition (framing); this loop only those of part “post”.",
     );
   });
 });

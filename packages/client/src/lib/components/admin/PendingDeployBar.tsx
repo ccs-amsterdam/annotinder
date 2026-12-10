@@ -21,10 +21,11 @@ export function PendingDeployBar({ client, onOpenDeploy }: { client: ResearcherA
 
   if (!deployment || !pending || !designVersionsQuery.data) return null;
   const unitsChanged = hasUnitChanges(pending.units);
-  if (!unitsChanged && draftId === null) return null;
+  if (!unitsChanged && draftId === null && !pending.distribution) return null;
   const parts = [
     unitsChanged && `units ${describeUnitChanges(pending.units)}`,
     draftId !== null && `design draft v${versions.numberOf(draftId)}`,
+    pending.distribution && "which units coders get",
   ].filter(Boolean);
   return (
     <div

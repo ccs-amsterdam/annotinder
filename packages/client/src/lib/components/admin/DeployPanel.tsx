@@ -107,7 +107,9 @@ export function DeployPanel({
     }
   }
 
-  const nothing = !deployDesign && !deployUnits;
+  // Which units coders get goes with every deploy (Coders page)
+  const distributionChanged = !firstDeploy && !!pending?.distribution;
+  const nothing = !deployDesign && !deployUnits && !distributionChanged;
   return (
     <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
       <div>
@@ -138,6 +140,11 @@ export function DeployPanel({
         >
           {!firstDeploy && <NewUnitsMessage value={newUnitsMessage} onChange={setMessage} />}
         </UnitsToDeploy>
+        {distributionChanged && (
+          <p>
+            <strong>Which units coders get</strong> changed on the Coders page: deploying applies it.
+          </p>
+        )}
         {firstDeploy && (
           <FirstDeploySettings
             reopenMinutes={reopenMinutes}

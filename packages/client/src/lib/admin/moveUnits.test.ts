@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coderCounts, spreadUnits, type CoderWork } from "./moveUnits";
+import { coderCounts, giveUnits, spreadUnits, type CoderWork } from "./moveUnits";
 
 const set = (name: string, unitIds: number[]) => ({ name, unitIds, ordered: false });
 const work: CoderWork = new Map([
@@ -27,5 +27,28 @@ describe("moving units between coders", () => {
     const { sets: without } = spreadUnits(sets, "b", work);
     expect(without.map((s) => s.name)).toEqual(["a", "c"]);
     expect(without.flatMap((s) => s.unitIds).sort((x, y) => x - y)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  });
+
+  it("moves a coder's uncoded units to one coder, after theirs, without units they have", () => {
+    const { sets: next, given } = giveUnits(sets, "a", "c", "move", work);
+    expect(given).toBe(3);
+    expect(next.find((s) => s.name === "a")!.unitIds).toEqual([1, 2]);
+    expect(next.find((s) => s.name === "c")!.unitIds).toEqual([8, 9, 10, 3, 4, 5]);
+    // Without coded units, the coder leaves the coder set
+    expect(giveUnits(sets, "b", "a", "move", work).sets.map((s) => s.name)).toEqual(["a", "c"]);
+    // A unit the other coder has already leaves the coder too
+    const shared = giveUnits([set("a", [1, 3, 4]), set("b", [3])], "a", "b", "move", work).sets;
+    expect(shared).toEqual([set("a", [1]), set("b", [3, 4])]);
+  });
+
+  it("copies all units or the uncoded ones, the coder keeping them; a new coder gets the order too", () => {
+    const ordered = [{ ...set("a", [5, 4, 3, 2, 1]), ordered: true }, set("c", [3])];
+    const all = giveUnits(ordered, "a", "new", "copy all", work);
+    expect(all.given).toBe(5);
+    expect(all.sets).toEqual([ordered[0], ordered[1], { name: "new", unitIds: [5, 4, 3, 2, 1], ordered: true }]);
+    const uncoded = giveUnits(ordered, "a", "c", "copy uncoded", work);
+    expect(uncoded.given).toBe(2);
+    expect(uncoded.sets.find((s) => s.name === "c")).toEqual({ name: "c", unitIds: [3, 5, 4], ordered: true });
+    expect(uncoded.sets.find((s) => s.name === "a")!.unitIds).toEqual([5, 4, 3, 2, 1]);
   });
 });

@@ -73,3 +73,38 @@ export function spreadUnits(
     moved,
   };
 }
+
+/** What to give another coder: move or copy, the units they haven't coded or all. */
+export type Handing = "move" | "copy uncoded" | "copy all";
+
+/**
+ * Gives `from`'s units to one coder, `to` (a new one: not in the coder set
+ * yet), added at the end of their list in `from`'s order (units they have
+ * already stay where they are). Moving takes the units `from` hasn't coded
+ * away from them (also those `to` has already) (without units left, they leave the coder set); copying
+ * keeps them. Answers stay with whoever gave them.
+ */
+export function giveUnits(
+  sets: readonly UnitSet[],
+  from: string,
+  to: string,
+  handing: Handing,
+  work: CoderWork,
+): { sets: UnitSet[]; given: number } {
+  const source = sets.find((s) => s.name === from);
+  if (!source || from === to) return { sets: [...sets], given: 0 };
+  const coded = work.get(from)?.coded;
+  const units = handing === "copy all" ? source.unitIds : source.unitIds.filter((id) => !coded?.has(id));
+  const target = sets.find((s) => s.name === to) ?? { name: to, unitIds: [], ordered: source.ordered };
+  const given = units.filter((id) => !target.unitIds.includes(id));
+  // Moving takes all of them, also those `to` has already
+  const taken = new Set(handing === "move" ? units : []);
+  const nextTarget = { ...target, unitIds: [...target.unitIds, ...given], ordered: target.ordered || source.ordered };
+  const next = sets.flatMap((s) => {
+    if (s.name === to) return [nextTarget];
+    if (s.name !== from) return [s];
+    const left = s.unitIds.filter((id) => !taken.has(id));
+    return left.length > 0 ? [{ ...s, unitIds: left }] : [];
+  });
+  return { sets: sets.some((s) => s.name === to) ? next : [...next, nextTarget], given: given.length };
+}

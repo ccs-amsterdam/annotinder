@@ -1,52 +1,33 @@
-import { CODER_SET, CONDITION_SET, type Invite, type RoleColumn, type SetGroupResponse } from "@annotinder/contracts";
+import { type DistributionMode, type Invite, type SetGroupResponse } from "@annotinder/contracts";
 
-// Who gets which units (docs/architecture.md §6),
-// as the editor shows it: expert coders by the units' `coder_set`, and the
-// experiment that selects units by `condition_set`, checked against the
-// draft units' columns with a role.
+// Who gets which units (docs/architecture.md §6), as the editor shows it:
+// the study's distribution (the Coders page), narrowed by the experiment
+// that selects units (`condition_set`).
 
 /** A role column's values (its sets). */
 export function columnValues(groups: readonly SetGroupResponse[], column: string): string[] {
   return (groups.find((g) => g.name === column)?.sets ?? []).map((s) => s.name);
 }
 
-/** What selects a session's units: its coder, and the experiment that selects units. */
-export interface ShareSource {
-  /** How the editor names it, e.g. "coder" or "framing". */
-  label: string;
-  column: RoleColumn;
-  /** Assigned in the flow (an experiment's condition), not at the start. */
-  inFlow?: boolean;
-}
-
-/** The share's sources: expert coders (`coder_set`), and the experiment that selects units (`condition_set`). */
-export function shareSources(
-  invite: Invite,
-  experiments: readonly { name: string; selectsUnits?: boolean }[] = [],
-): ShareSource[] {
-  const out: ShareSource[] = [];
-  if (invite.mode === "coders") out.push({ label: "coder", column: CODER_SET });
-  const selecting = experiments.find((c) => c.selectsUnits);
-  if (selecting) out.push({ label: selecting.name, column: CONDITION_SET, inFlow: true });
-  return out;
-}
-
-/** What the loop's Units settings need to know of the rest of the design. */
+/** What the loop's Units settings need to know of the study and the rest of the design. */
 export interface LoopUnitsContext {
   /** Who codes, and how they get in: the design's invitation. */
   invite: Invite;
-  /** What selects a session's units (its coder, the experiment's condition). */
-  sources: ShareSource[];
-  /** The loops before this one, in design order: the last is the one whose units this loop can take. */
-  earlier: { title: string }[];
+  /** Which units a coder gets (the Coders page's draft). */
+  mode: DistributionMode;
+  /** The experiment whose condition selects units (`condition_set`), if any. */
+  condition: string | null;
 }
 
-/** A loop's units in one line: whose they are, and the loop's part. */
-export function shareSummary(sources: readonly ShareSource[], part?: string): string {
-  const whose =
-    sources.length === 0
-      ? "A session gets all units"
-      : `A session gets the units of its ${sources.map((s) => s.label).join(" × ")}`;
+const WHOSE: Record<DistributionMode, string> = {
+  all: "Every coder gets all units",
+  own: "An expert coder gets the units of their coder set",
+  divided: "Units are divided among the coders while they code",
+};
+
+/** A loop's units in one line: whose they are (the study's distribution, narrowed to the condition), and the loop's part. */
+export function shareSummary({ mode, condition }: Pick<LoopUnitsContext, "mode" | "condition">, part?: string): string {
+  const whose = WHOSE[mode] + (condition ? `, of their condition (${condition})` : "");
   if (part === undefined) return `${whose}.`;
   return `${whose}; this loop only those of part “${part}”.`;
 }

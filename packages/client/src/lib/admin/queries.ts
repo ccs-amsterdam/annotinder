@@ -12,6 +12,8 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 import type {
+  Distribution,
+  DistributionResponse,
   AccountActivityPage,
   StudyHistory,
   CoderUnits,
@@ -87,6 +89,7 @@ const keys = {
   sets: (studyId?: number) => ["admin", "study", studyId ?? "current", "sets"] as const,
   coders: (studyId?: number) => ["admin", "study", studyId ?? "current", "coders"] as const,
   sessions: (studyId?: number) => ["admin", "study", studyId ?? "current", "sessions"] as const,
+  distribution: (studyId?: number) => ["admin", "study", studyId ?? "current", "coders", "distribution"] as const,
   coderDeletions: (studyId?: number) => ["admin", "study", studyId ?? "current", "coders", "deletions"] as const,
   deployment: (studyId?: number) => ["admin", "study", studyId ?? "current", "deployment"] as const,
   pending: (studyId?: number) => ["admin", "study", studyId ?? "current", "deployment", "pending"] as const,
@@ -399,6 +402,24 @@ export function usePutSetGroupMutation(
 
 export function useDeleteSetGroupMutation(client: ResearcherApi): UseMutationResult<void, Error, string> {
   return useSetGroupMutation(client, (group: string) => client.deleteSetGroup(group));
+}
+
+/** Which units coders get (the Coders page): the draft and what is deployed. */
+export function useDistributionQuery(client: ResearcherApi): UseQueryResult<DistributionResponse> {
+  return useQuery({ queryKey: keys.distribution(client.studyId), queryFn: () => client.getDistribution() });
+}
+
+/** Changes the draft distribution: what deploying would change too. */
+export function useDistributionMutation(client: ResearcherApi): UseMutationResult<void, Error, Distribution> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (distribution: Distribution) => client.putDistribution(distribution),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.distribution(client.studyId) }),
+        queryClient.invalidateQueries({ queryKey: keys.pending(client.studyId) }),
+      ]),
+  });
 }
 
 /** Sessions per page of the Sessions panel. */

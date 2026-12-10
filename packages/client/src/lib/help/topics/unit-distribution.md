@@ -2,25 +2,34 @@
 title: Handing out units
 section: Units and distribution
 order: 3
-summary: Which units a coder codes - the coder's units, a loop's part, test units, crowd coding, and the order of units.
+summary: Which units a coder codes - all, their own or divided units, experiments, a loop's part, test units and the order of units.
 ---
 
-Two things decide which units a coder gets:
+Three things decide which units a coder gets:
 
-1. **The coder's units**, for the whole study: all units, their own
-   (expert coders, `coder_set`), and their condition's (an experiment
-   that gives each condition its own units, `condition_set`).
-2. **Each unit loop** selects from those: all by default, or one part
+1. **Which units coders get**, a study setting on the **Coders** page:
+   all units, their own units (expert coders), or units divided among the
+   coders while they code.
+2. **An experiment** that gives each condition its own units
+   (`condition_set`) narrows this: a coder only gets their condition's
+   units.
+3. **Each unit loop** selects from those: all by default, or one part
    (`part_set`), with the test units (overlap, practice, gold) placed among
    them.
 
-## The coder's units
+## Which units coders get
 
-| The design says                                           | A coder gets                                                                                                  |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Crowd (one link)**                                      | all units                                                                                                     |
-| A study with **expert coders**                            | the units with the coder in `coder_set` (see [Giving each coder their own units](own-units.md))               |
-| an experiment where **each condition gets its own units** | the units with their condition in `condition_set` (see [Experimental conditions](experimental-conditions.md)) |
+On the **Coders** page, under **Which units coders get**:
+
+| Choice                   | A coder gets                                                                                    |
+| ------------------------ | ----------------------------------------------------------------------------------------------- |
+| **All units**            | every unit (the default for a crowd)                                                            |
+| **Their own units**      | the units with the coder in `coder_set` (expert coders; the default for them, see [Giving each coder their own units](own-units.md)) |
+| **Divided while coding** | units drawn from a queue, until each unit has enough coders (see [Shared queues](shared-queues.md)) |
+
+With **Their own units**, an expert coder without a coder set can't start.
+With the other choices, every expert coder can. The setting is saved as a
+draft: deploying applies it.
 
 Test units (`test_set`) are for everyone, besides these. The loop's form
 sums up what a coder gets.
@@ -35,16 +44,11 @@ Select the loop:
   part is only in that part's loops; without one, in every loop.
 - **Coding units**: **Include** (default) or **Leave out (only test
   units)**, e.g. for a practice round.
-- In a later loop, **Coding units: The units each coder got in the
-  previous loop**: the units each coder finished there, in that order, e.g.
-  a second round of questions on the same units. They are fixed when the
-  coder reaches the loop.
 
-## Crowd coding
-
-With **Crowd (one link)**, select a loop and choose **Divide units among
-coders**: the loop becomes a shared queue, and a unit is handed out
-until enough coders coded it (or agree). See [Shared queues](shared-queues.md).
+With **Divided while coding**, a coder draws a part's units in the first
+loop that goes through it. A later loop through the same part gives each
+coder the units they finished there, in that order: e.g. a second round of
+questions on the same units.
 
 ## Overlap, practice and gold units
 
@@ -66,11 +70,13 @@ Under **Order** (folded) in the loop's form:
 **Random** is safer for most content analysis: fatigue and learning
 average out. **In set order** when order matters (a thread, easy to
 hard); set it with `#` in a role column (`anna#1`, `anna#2` in
-`coder_set`). In a shared queue, priority comes first.
+`coder_set`). Which order counts: the condition set's (if it has
+one), else the coder set's (with their own units), else the upload order. With divided
+units, the priority comes first.
 
 ## When coders run out
 
 A coder with no units left in a loop continues with what comes after it.
 
 > Check the distribution in **Preview**: it uses your draft units, stores
-> nothing and doesn't use up a shared queue.
+> nothing and doesn't use up the queue.

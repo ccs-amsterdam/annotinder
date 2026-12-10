@@ -1,9 +1,8 @@
 import { CONDITION_SET, type AnyVariableType, type SetGroupResponse, type UrlParam } from "@annotinder/contracts";
 import { InfoTip } from "@/components/ui/info-tip";
-import { Input } from "@/components/ui/input";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { defaultRandomOptions } from "../../../design/answerTypes";
-import { OptionsEditor } from "../OptionsEditor";
+import { ConditionsEditor } from "./ConditionsEditor";
 import { MakeSetColumnButton } from "../units/SplitIntoSets";
 import { ToggleChip } from "./ToggleChip";
 
@@ -23,18 +22,15 @@ interface FieldsProps {
   onChange: (next: AnyVariableType) => void;
 }
 
-/** A URL parameter's values as the conditions (the labels the conditions have are kept). */
-function paramOptions(v: ExperimentVariable, param: UrlParam | undefined) {
-  return (param?.values ?? []).map((pv) => {
-    const old = v.options?.find((o) => String(o.value) === pv.value);
-    return { value: pv.value, ...(old?.label ? { label: old.label } : pv.label ? { label: pv.label } : {}) };
-  });
+/** A URL parameter's values as the conditions. */
+function paramOptions(param: UrlParam | undefined) {
+  return (param?.values ?? []).map((pv) => ({ value: pv.value }));
 }
 
 /** The conditions to list when they must be: the URL parameter's values, else two to start with. */
 function listedOptions(v: ExperimentVariable, experiment: ExperimentContext) {
   const param = experiment.urlParams.find((p) => p.name === v.param);
-  return param?.values?.length ? paramOptions(v, param) : defaultRandomOptions();
+  return param?.values?.length ? paramOptions(param) : defaultRandomOptions();
 }
 
 /** The variable taking its condition from a URL parameter (none: `param` removed): its values are the conditions. */
@@ -42,7 +38,7 @@ function withParam(v: ExperimentVariable, name: string | undefined, experiment: 
   const next: ExperimentVariable = { ...v, param: name };
   if (!name) delete next.param;
   const chosen = experiment.urlParams.find((p) => p.name === name);
-  if (next.options && chosen?.values?.length) next.options = paramOptions(v, chosen);
+  if (next.options && chosen?.values?.length) next.options = paramOptions(chosen);
   return next;
 }
 
@@ -58,7 +54,7 @@ function withDraw(
     const withValues = experiment.urlParams.filter((p) => p.values && p.values.length > 0);
     next.param = v.param ?? withValues[0]?.name ?? "";
     const chosen = experiment.urlParams.find((p) => p.name === next.param);
-    if (next.options && chosen?.values?.length) next.options = paramOptions(v, chosen);
+    if (next.options && chosen?.values?.length) next.options = paramOptions(chosen);
   } else delete next.param;
   if (draw !== "balanced") delete next.stratify;
   return next;
@@ -91,23 +87,10 @@ export function RandomConditionFields({
         <StratifyFields variable={v} choices={stratifyChoices} onChange={onChange} />
       )}
       {v.options && (
-        <OptionsEditor
+        <ConditionsEditor
           options={v.options}
+          weights={v.draw === "random"}
           onChange={(options) => onChange({ ...v, options })}
-          extra={
-            v.draw === "random"
-              ? (option, update) => (
-                  <Input
-                    placeholder="weight"
-                    type="number"
-                    title="Weight of this option in the random draw (default 1)"
-                    value={option.weight ?? ""}
-                    onChange={(e) => update({ weight: e.target.value === "" ? undefined : Number(e.target.value) })}
-                    className="h-8 w-16 text-xs"
-                  />
-                )
-              : undefined
-          }
         />
       )}
     </>
@@ -176,7 +159,11 @@ function ParamSelect({ variable: v, experiment, onChange }: FieldsProps) {
   );
 }
 
-/** Whether each condition gets its own units (the units' `condition_set`), and then whether its values are the conditions. */
+/**
+ * Whether each condition gets its own units (the units' `condition_set`),
+ * and then whether conditions are listed too (weights, or a condition
+ * without units).
+ */
 function ConditionUnitsFields({ variable: v, experiment, onChange }: FieldsProps) {
   const conditionSet = experiment.groups.find((g) => g.name === CONDITION_SET);
   const setUnits = (units: boolean) => {
@@ -202,7 +189,7 @@ function ConditionUnitsFields({ variable: v, experiment, onChange }: FieldsProps
         <InfoTip label="About conditions with units">
           The coder&apos;s condition also selects their units in the loops after this item: only units with it in the
           units&apos; <span className="font-mono">condition_set</span> (and test units). One experiment at most selects
-          units, and only with one link (not with expert coders).
+          units.
         </InfoTip>
       </label>
       {v.selectsUnits === true && conditionSet && (
@@ -211,8 +198,8 @@ function ConditionUnitsFields({ variable: v, experiment, onChange }: FieldsProps
             condition_set has {conditionSet.sets.map((s) => `${s.name} (${s.unitIds.length})`).join(", ")}.
           </p>
           <label className="flex items-center gap-2 text-xs">
-            <input type="checkbox" checked={!v.options} onChange={(e) => setFromSet(e.target.checked)} />
-            The conditions are condition_set&apos;s values (no fixed list)
+            <input type="checkbox" checked={!!v.options} onChange={(e) => setFromSet(!e.target.checked)} />
+            Also list conditions (to give them weights, or a condition without units)
           </label>
         </>
       )}

@@ -24,6 +24,8 @@ import {
   type UnitResponse,
   type UnitsCreateBody,
   type SetGroupResponse,
+  type Distribution,
+  type DistributionResponse,
   type SetGroupWrite,
   type CoderDeletion,
   type CoderDeletionsQuery,
@@ -234,6 +236,10 @@ export interface ResearcherApi {
   listSetGroups(live?: boolean): Promise<SetGroupResponse[]>;
   /** Makes or replaces a column with a role. */
   putSetGroup(group: string, body: SetGroupWrite): Promise<SetGroupResponse>;
+  /** Which units coders get: the draft and what is deployed. */
+  getDistribution(): Promise<DistributionResponse>;
+  /** Sets the draft of which units coders get (deploying applies it). */
+  putDistribution(distribution: Distribution): Promise<void>;
   /** Refused (409) while the design uses the column. */
   deleteSetGroup(group: string): Promise<void>;
 
@@ -803,6 +809,17 @@ export class HttpResearcherApi implements ResearcherApi {
         body: JSON.stringify(body),
       },
     );
+  }
+
+  async getDistribution(): Promise<DistributionResponse> {
+    return this.request(this.studyPath(researcherEndpoints.getDistribution.path));
+  }
+
+  async putDistribution(distribution: Distribution): Promise<void> {
+    await this.request(this.studyPath(researcherEndpoints.putDistribution.path), {
+      method: "PUT",
+      body: JSON.stringify(distribution),
+    });
   }
 
   async deleteSetGroup(group: string): Promise<void> {

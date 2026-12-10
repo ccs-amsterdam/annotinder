@@ -439,7 +439,7 @@ test("the first design hasn't chosen who codes; expert coders without a coder se
   await expect(page.getByRole("radio", { name: /^Crowd/ })).toHaveAttribute("aria-checked", "false");
   await page.getByRole("radio", { name: /^Expert coders/ }).click();
   await expect(page.getByText("expert coders, signing in").first()).toBeVisible();
-  await expect(page.getByText(/A coder set is required/)).toBeVisible();
+  await expect(page.getByText(/coders need a coder set/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Create coder set…" })).toBeVisible();
 });
 
