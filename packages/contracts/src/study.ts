@@ -1,7 +1,7 @@
 import { CoderSignupSchema } from "./coderSignup.js";
 import { z } from "zod";
 import { IdSchema, RoleSchema, SafeNameSchema } from "./common.js";
-import { CoderKindSchema } from "./design/session.js";
+import { CoderKindSchema, CrowdSettingsSchema } from "./design/session.js";
 
 /** The reopen time of new studies (`reopenMinutes`): a day. */
 export const DEFAULT_REOPEN_MINUTES = 24 * 60;
@@ -41,6 +41,17 @@ export const StudyWriteSchema = z.object({
     .optional(),
   /** Expert coders who register themselves (live). Left out: unchanged. */
   coderSignup: CoderSignupSchema.optional(),
+  /**
+   * Who codes: the researchers' expert coders, or a crowd
+   * (docs/architecture.md §6.1). Chosen on the Coders page; the study's
+   * first deploy fixes it (409 `coder_kind_fixed` for another kind after
+   * it). Left out: unchanged.
+   */
+  coderKind: CoderKindSchema.optional(),
+  /** A crowd's settings: the participant id from the link, at most N coders (live). Left out: unchanged. */
+  crowd: CrowdSettingsSchema.optional(),
+  /** The study has no units (a survey): its pages don't wait for an upload. Left out: unchanged. */
+  noUnits: z.boolean().optional(),
 });
 export type StudyWrite = z.infer<typeof StudyWriteSchema>;
 
@@ -58,13 +69,10 @@ export const PublicStudyIdSchema = z.string().regex(new RegExp(`^[a-z0-9]{${PUBL
 
 export const StudyResponseSchema = StudyWriteSchema.extend({
   archived: z.boolean(),
-  /**
-   * Who codes: the researchers' expert coders, or a crowd
-   * (docs/architecture.md §6.1). null until the study's first deploy, which
-   * records the kind the deployed design invites; fixed from then on (the
-   * study's designs invite this kind, `validateDesignItems`).
-   */
+  /** Who codes (`StudyWriteSchema`); null: not chosen yet. */
   coderKind: CoderKindSchema.nullable(),
+  crowd: CrowdSettingsSchema,
+  noUnits: z.boolean(),
   id: IdSchema,
   publicId: PublicStudyIdSchema,
   created: z.coerce.date(),

@@ -1,8 +1,8 @@
 import { WrittenDesignFormatSchema } from "./design/format.js";
-import { upgradeWrittenDesign } from "./design/upgrade.js";
+import { formatSettings, upgradeWrittenDesign, type WrittenDesign } from "./design/upgrade.js";
 import { z } from "zod";
 import { DraftItemsSchema } from "./design/designVersion.js";
-import { PublicInfoSchema, SessionSpecSchema } from "./design/session.js";
+import { CoderKindSchema, CrowdSettingsSchema, PublicInfoSchema, SessionSpecSchema } from "./design/session.js";
 import { UnitDataSchema } from "./common.js";
 import { StudyNameSchema } from "./study.js";
 import { RoleColumnSchema, SetNameSchema } from "./sets.js";
@@ -61,6 +61,10 @@ export const RecipeSchema = z.object({
     upgradeWrittenDesign,
     RecipeDesignSchema,
   ),
+  /** Who codes (the study's `coderKind`); required to deploy. Left out: not chosen yet. */
+  coderKind: CoderKindSchema.optional(),
+  /** A crowd's settings (the study's `crowd`). */
+  crowd: CrowdSettingsSchema.optional(),
   /** Which units coders get (contracts distribution.ts); left out: the default for the kind of coders. */
   distribution: DistributionSchema.optional(),
   /** Deploy the design, so coders can start right away (examples). Default: a draft. */
@@ -68,3 +72,15 @@ export const RecipeSchema = z.object({
 });
 export type Recipe = z.infer<typeof RecipeSchema>;
 export type RecipeInput = z.input<typeof RecipeSchema>;
+
+/**
+ * A recipe whose design is of an older format, with what that design said
+ * that is the study's now (`formatSettings`: who codes, the distribution)
+ * where the recipe leaves it out: for `z.preprocess` before `RecipeSchema`.
+ */
+export function withFormatSettings(raw: unknown): unknown {
+  const recipe = raw as { design?: { formatVersion?: unknown; items?: unknown } } | null;
+  const design = recipe?.design;
+  if (typeof design?.formatVersion !== "number" || !Array.isArray(design.items)) return raw;
+  return { ...formatSettings(design as WrittenDesign, design.formatVersion), ...(raw as object) };
+}

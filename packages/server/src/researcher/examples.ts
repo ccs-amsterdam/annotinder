@@ -1,5 +1,6 @@
 import { Hono, type Context } from "hono";
-import { StudyFromExampleSchema, RecipeSchema } from "@annotinder/contracts";
+import { StudyFromExampleSchema, RecipeSchema, withFormatSettings } from "@annotinder/contracts";
+import { z } from "zod";
 import type { Server, Env } from "../context.js";
 import { checkScope, requireResearcher } from "./auth.js";
 import { addToKeyStudies, checkNewStudy } from "./study.js";
@@ -46,7 +47,7 @@ export function examples(server: Server): Hono<Env> {
     "/study/from-recipe",
     requireResearcher(server, { role: "researcher", scope: "studies:create" }),
     async (c) => {
-      const body = await parseJson(c, RecipeSchema);
+      const body = await parseJson(c, z.preprocess(withFormatSettings, RecipeSchema));
       const researcher = c.get("researcher");
       // Deploying it at once: as deploying (a key with studies:deploy); never an assistant, as a
       // new study's AI policy doesn't let AI deploy (its admin allows that in the study's settings)

@@ -8,6 +8,7 @@ import {
   useDeploymentQuery,
   useSetGroupsQuery,
   useUnitsQuery,
+  useWhoCodes,
 } from "../../admin/queries";
 import { describeVersions } from "../../design/versions";
 import { StudyRunner } from "../StudyRunner";
@@ -46,6 +47,7 @@ export function StudyPreview({ client, coderApiUrl = "" }: StudyPreviewProps) {
     : null;
   const latestVersion = useDesignVersionQuery(client, latest?.id ?? null).data;
   const groups = useSetGroupsQuery(client).data ?? [];
+  const invite = useWhoCodes(client)?.invite ?? null;
   const hasDesign = designVersions.length > 0;
   const hasUnits = (unitsQuery.data?.length ?? 0) > 0;
 
@@ -71,6 +73,7 @@ export function StudyPreview({ client, coderApiUrl = "" }: StudyPreviewProps) {
         </PreviewToolbar>
         <PreviewAs
           session={latestVersion ? sessionItem(designItems(latestVersion)) : null}
+          invite={invite}
           groups={groups}
           coderLabel={names.label}
           value={session.as}

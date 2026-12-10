@@ -8,6 +8,9 @@ import {
   type DesignItem,
   DEFAULT_NEW_UNITS_MESSAGE,
   DEFAULT_REOPEN_MINUTES,
+  CROWD_INVITE,
+  defaultDistribution,
+  studyInvite,
   deployIssue,
   type DeployIssue,
   type DeploymentChanges,
@@ -37,7 +40,7 @@ import { listFinished } from "./finished.js";
 import type { DeploymentSpec } from "../runtime/types.js";
 import { runtimeSets } from "./sets.js";
 import { anyUnitChanges, deployDraftUnits, unitChanges } from "./units.js";
-import { recordCoderKind, studyCoderKind } from "./coderKind.js";
+import { deleteUnusedExperts, studyInviteOf } from "./coderKind.js";
 import { draftDistribution, sameDistribution } from "./distribution.js";
 
 /** A study's deployment row, if it is deployed. */
@@ -79,7 +82,7 @@ export interface Deployer {
 
 /**
  * Deploys: a design version, with the draft units and sets (`units`, always on
- * the first deploy, which also fixes who codes: `recordCoderKind`) or the
+ * the first deploy, which also fixes who codes) or the
  * deployed ones, and the draft distribution (which units coders get). A
  * new deployment version when the design version, the units or the
  * distribution change (docs/architecture.md §8.4), recorded with what
@@ -94,7 +97,7 @@ export async function putDeployment(
 ): Promise<DeploymentResponse> {
   const previous = await deploymentRow(db, studyId);
   // The first deploy fixes who codes, before the units are deployed: a crowd's leftover expert coders go
-  if (!previous) await recordFirstDeploy(db, studyId, body.designVersionId);
+  if (!previous) await deleteUnusedExperts(db, studyId);
   const units = !previous || body.units ? await unitChanges(db, studyId) : null;
   const newUnits = units !== null && (!previous || anyUnitChanges(units));
   const distribution = await draftDistribution(db, studyId);
@@ -143,13 +146,6 @@ export async function putDeployment(
     .set({ immutable: true })
     .where(and(eq(designVersions.studyId, studyId), eq(designVersions.id, body.designVersionId)));
   return (await getDeployment(db, studyId))!;
-}
-
-/** The first deploy records the kind of coders its design invites (`recordCoderKind`). */
-async function recordFirstDeploy(db: Db, studyId: number, designVersionId: number): Promise<void> {
-  const versionRow = await designVersion(db, studyId, designVersionId);
-  if (!versionRow) throw new HttpError(404, "Design version not found");
-  await recordCoderKind(db, studyId, designVersionItems(versionRow));
 }
 
 /** What deploying the drafts would change: the units, the latest design version if it isn't deployed, and the distribution. */
@@ -310,8 +306,12 @@ export async function getDeploymentSpec(db: Db, studyId: number): Promise<Deploy
 export async function getPreviewSpec(db: Db, studyId: number): Promise<DeploymentSpec | null> {
   const versionRow = await designVersion(db, studyId);
   if (!versionRow) return null;
-  if (!itemsValid(designVersionItems(versionRow), await studyCoderKind(db, studyId)))
+  const invite = await studyInviteOf(db, studyId);
+  if (!itemsValid(designVersionItems(versionRow), invite))
     throw new HttpError(409, "The latest design version has issues: fix them to preview it", "design_invalid");
+  // Before who codes is chosen the preview runs as a crowd, which has no units of its own
+  const draft = await draftDistribution(db, studyId);
+  const distribution = invite === null && draft.mode === "own" ? defaultDistribution("crowd") : draft;
   // The drafts: the latest design version with the draft units and sets.
   const spec = await buildSpec(db, studyId, versionRow, {
     version: 1,
@@ -319,7 +319,7 @@ export async function getPreviewSpec(db: Db, studyId: number): Promise<Deploymen
     annotationEpoch: 0,
     liveUnits: false,
     newUnitsMessage: null,
-    distribution: await draftDistribution(db, studyId),
+    distribution,
   });
   const digest = sha256Hex(JSON.stringify([spec.design, spec.sets, spec.distribution]));
   return { ...spec, version: (parseInt(digest.slice(0, 7), 16) % 2 ** 30) + 1 };
@@ -340,18 +340,22 @@ async function buildSpec(
       reopenMinutes: studies.reopenMinutes,
       redirectUrls: studies.redirectUrls,
       coderKind: studies.coderKind,
+      crowd: studies.crowd,
       coderSignup: studies.coderSignup,
     })
     .from(studies)
     .where(eq(studies.id, studyId));
+  const invite = study ? studyInvite(study.coderKind, study.crowd) : null;
   return {
     studyId,
     ...meta,
     reopenMinutes: study ? study.reopenMinutes : DEFAULT_REOPEN_MINUTES,
     redirectUrls: study?.redirectUrls ?? {},
     coderSignup: study?.coderSignup ?? DEFAULT_CODER_SIGNUP,
+    // Who codes: a preview before it is chosen runs as a crowd
+    invite: invite ?? CROWD_INVITE,
     // The runtime works on the items with the session first
-    design: { ...toDesignVersion(versionRow, study?.coderKind ?? null), items: designVersionItems(versionRow) },
+    design: { ...toDesignVersion(versionRow, invite), items: designVersionItems(versionRow) },
     sets: await runtimeSets(db, studyId, meta.liveUnits),
   };
 }

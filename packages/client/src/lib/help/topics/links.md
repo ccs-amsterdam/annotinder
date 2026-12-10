@@ -11,11 +11,11 @@ Every coder gets the same link.
 
 ## Who codes
 
-A study has **expert coders** or a **crowd**. You choose in the design:
-**Who codes**, above the item tree. A new design shows the two as cards;
+A study has **expert coders** or a **crowd**. You choose on the
+**Coders** page, from two cards. A new study has chosen neither, and
 deploying needs the choice. You can change it until the study's first
-deploy, which fixes it: from then on **Who codes** says "fixed since the
-first deploy" and shows only that kind's options.
+deploy, which fixes it: from then on the page says "Fixed since the first
+deploy".
 
 | Who codes            | For                                                                              | Links                    |
 | -------------------- | -------------------------------------------------------------------------------- | ------------------------ |
@@ -31,7 +31,8 @@ coder set has no address.
 
 See [Giving each coder their own units](own-units.md).
 
-**Crowd (one link)**, optionally with:
+**Crowd (one link)**, optionally with these settings, below the cards on
+**Coders**:
 
 - **Participant id from a URL parameter**, e.g. a panel's `PROLIFIC_PID`
   (see [Coder ids](#coder-ids));
@@ -112,9 +113,10 @@ sign in.
 
 ## Max. nr of coders
 
-One link's **Max. nr of coders** (in the design) is the most sessions it
-starts; after that it is _used up_ for new coders, and started coders
-continue. To change it, change the design and deploy again.
+One link's **Max. nr of coders** (on **Coders**, below **Crowd (one
+link)**) is the most sessions it starts; after that it is _used up_ for
+new coders, and started coders continue. A change applies at once, without
+deploying.
 
 ## The list of links
 
@@ -125,7 +127,8 @@ continue. To change it, change the design and deploy again.
 | **Uses**   | coders started (and the maximum)                         |
 | **Status** | _open_, _used up_, _revoked_ or _retired_                |
 
-A link has no settings of its own: they come from the design. **Revoke**
+A link has no settings of its own: they come from who codes (on
+**Coders**) and the design's URL parameters. **Revoke**
 stops new sessions (started coders keep working); **Reopen** undoes it.
 **New link** (key icon) gives a new address, e.g. when it was shared too
 widely; coders who started keep working.

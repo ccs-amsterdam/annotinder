@@ -623,11 +623,17 @@ describe("the deploy tools", () => {
     const text = (i: number) => `A secret unit text number ${i}`;
     const created = await call(key, "create_study", {
       name: "From the chat",
-      // A crowd: one link, no coders to add
-      design: { items: design.items, session: { ...(design.session as object), invite: { mode: "crowd" } } },
+      design,
       units: [1, 2].map((i) => ({ id: `u${i}`, data: { headline: text(i) } })),
     });
     const studyId = created.structuredContent!.studyId as number;
+    // The researcher chooses who codes in AnnoTinder: a crowd, one link, no coders to add
+    const chosen = await app.request(`/api/study/${studyId}`, {
+      method: "PUT",
+      headers: jane,
+      body: JSON.stringify({ name: "From the chat", coderKind: "crowd" }),
+    });
+    expect(chosen.status, await chosen.clone().text()).toBe(200);
 
     // Deploying only once the study's ADMIN let AI deploy (a new study: AI can design and manage)
     const refused = await call(key, "deploy_study", { studyId, confirm: "a token" });

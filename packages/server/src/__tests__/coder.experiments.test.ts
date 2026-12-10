@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { splitDesignItems } from "@annotinder/contracts";
-
 import {
   adminHeaders,
+  designFor,
   server,
   restart,
   send,
@@ -104,15 +103,15 @@ describe("conditions from a URL parameter", () => {
 
   it("must be the conditions: the design's, and condition_set's when deployed", async () => {
     const deploy = async (items: object[]) => {
+      const { invite: _invite, ...body } = await designFor([
+        ...items,
+        { type: "unit_loop", id: "loop_1", children: [{ type: "layout", template: "" }, sentimentQuestion] },
+      ]);
+      void _invite;
       const design = await server.request("/api/study/1/design", {
         method: "POST",
         headers: adminHeaders,
-        body: JSON.stringify(
-          splitDesignItems([
-            ...items,
-            { type: "unit_loop", id: "loop_1", children: [{ type: "layout", template: "" }, sentimentQuestion] },
-          ]),
-        ),
+        body: JSON.stringify(body),
       });
       expect(design.status).toBe(201);
       const { id } = (await design.json()) as { id: number };

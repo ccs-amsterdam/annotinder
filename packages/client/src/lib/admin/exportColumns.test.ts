@@ -62,7 +62,7 @@ const pick = (name: string) => ({
 });
 const design = (inLoop: object[], outside: object[] = []) =>
   [
-    { type: "session", invite: { mode: "crowd" } },
+    { type: "session" },
     ...outside,
     { type: "unit_loop", id: "loop_1", children: [{ type: "layout", template: "" }, ...inLoop] },
   ] as TopLevelItem[];

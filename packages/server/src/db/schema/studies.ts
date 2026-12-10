@@ -12,6 +12,7 @@ import {
   type ApiScope,
   type CoderKind,
   type CoderSignup,
+  type CrowdSettings,
   type DeploymentChanges,
   type Distribution,
   type Via,
@@ -25,8 +26,8 @@ import { bigId, timestamptz } from "./columns.js";
 /**
  * A study. owner_id: who created it (counts against their plan); origin: an
  * example or recipe it came from; coder_kind: who codes, the researchers'
- * `expert` coders or a `crowd` (null until the first deploy, which records
- * the deployed design's kind and fixes it); reopen_minutes: how long coders can go
+ * `expert` coders or a `crowd` (null: not chosen yet; the first deploy fixes
+ * it); no_units: the researcher said the study has no units; reopen_minutes: how long coders can go
  * back after finishing (null: always, the session stays open); redirect_urls: panel return links by
  * setting name; distribution: which units coders get, the draft (deploying applies it); suspended_at: blocked by an admin; key_scopes: what API
  * keys may do in it, ai_level and ai_data: what MCP keys may (its AI policy;
@@ -41,7 +42,12 @@ export const studies = pgTable(
     name: text().notNull(),
     ownerId: integer().references(() => users.id, { onDelete: "set null" }),
     origin: text(),
+    /** Who codes (expert coders or a crowd): chosen on the Coders page, fixed by the first deploy. NULL: not chosen yet. */
     coderKind: text().$type<CoderKind>(),
+    /** A crowd's settings (contracts `CrowdSettingsSchema`): the participant id from the link, at most N coders. Live. */
+    crowd: jsonb().$type<CrowdSettings>().notNull().default({}),
+    /** The researcher said the study has no units (a survey): its pages don't wait for an upload. */
+    noUnits: boolean().notNull().default(false),
     archived: boolean().notNull().default(false),
     reopenMinutes: integer().default(DEFAULT_REOPEN_MINUTES),
     redirectUrls: jsonb().$type<Record<string, string>>().notNull().default({}),

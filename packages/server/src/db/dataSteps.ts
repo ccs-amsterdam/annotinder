@@ -45,9 +45,10 @@ export const DATA_STEPS: readonly DataStep[] = [
     },
   },
   {
-    // Dividing units was a loop's setting (format 2): it is the study's now. Read from the designs before
-    // they are upgraded: the latest design for the draft, the deployed one for the deployment
-    name: "0003_distribution",
+    // Who codes and dividing units were the design's (format 2): they are the study's now. Read from the
+    // designs before they are upgraded: the latest design for the draft, the deployed one for the deployment
+    // (and for who codes, which coders have now)
+    name: "0003_study_settings",
     after: 3,
     run: async (db) => {
       type Design = {
@@ -67,10 +68,18 @@ export const DATA_STEPS: readonly DataStep[] = [
               FROM "design_versions" dv LEFT JOIN "deployments" d ON d."study_id" = dv."study_id"
             ) v WHERE deployed OR latest`,
       );
+      // The deployed design last: its who codes wins
+      designs.sort((a, b) => Number(a.deployed) - Number(b.deployed));
       for (const design of designs) {
         const settings = formatSettings({ items: design.items, session: design.session }, design.format_version);
         if (!settings) continue;
-        const value = JSON.stringify(settings.distribution);
+        const { coderKind, crowd, distribution } = settings;
+        if (coderKind)
+          await db.execute(
+            sql`UPDATE "studies" SET "coder_kind" = COALESCE("coder_kind", ${coderKind}), "crowd" = ${JSON.stringify(crowd ?? {})}::jsonb WHERE "id" = ${design.study_id}`,
+          );
+        if (!distribution) continue;
+        const value = JSON.stringify(distribution);
         if (design.deployed)
           await db.execute(
             sql`UPDATE "deployments" SET "distribution" = ${value}::jsonb WHERE "study_id" = ${design.study_id}`,

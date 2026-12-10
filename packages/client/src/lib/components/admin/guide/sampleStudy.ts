@@ -1,7 +1,6 @@
 import {
   DEFAULT_CODER_SIGNUP,
   DESIGN_FORMAT_VERSION,
-  firstInvite,
   type DesignVersion,
   type SetGroupResponse,
   type StudyResponse,
@@ -146,18 +145,20 @@ export function sampleDesign(): DesignVersion {
     valid: true,
     items,
     units: { fields },
-    session: { invite: firstInvite("expert") },
+    session: {},
     public: { title: "News headlines" },
   };
 }
 
-// Not deployed yet: who codes is the design's choice still
+// Expert coders, not deployed yet
 const sampleStudy: StudyResponse = {
   id: STUDY_ID,
   publicId: "samplestudy1",
   name: "Sample: news headlines",
   archived: false,
-  coderKind: null,
+  coderKind: "expert",
+  crowd: {},
+  noUnits: false,
   created: now,
   reopenMinutes: 1440,
   redirectUrls: {},

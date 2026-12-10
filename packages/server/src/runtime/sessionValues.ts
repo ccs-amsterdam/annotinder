@@ -1,7 +1,5 @@
 import {
   MAX_SESSION_VALUE,
-  CROWD_INVITE,
-  inviteOf,
   loginRequired,
   matchesUrlPattern,
   urlParamKey,
@@ -11,13 +9,6 @@ import {
   type SessionItem,
 } from "@annotinder/contracts";
 import { HttpError } from "../shared/http.js";
-
-/**
- * Who codes, as the runtime runs it: a deployed design always chose
- * (contracts `deployErrors`); a preview of a design that hasn't yet runs as
- * a crowd with one open link.
- */
-export const runtimeInvite = (item: SessionItem | null | undefined): Invite => inviteOf(item) ?? CROWD_INVITE;
 
 // A new session's `$session` values (docs/architecture.md §6-7): the URL
 // parameters the design declares, `source`, and who the coder is: an
@@ -30,13 +21,14 @@ export const runtimeInvite = (item: SessionItem | null | undefined): Invite => i
 // (`identityValues`), never stored with the session.
 
 /**
- * What the design asks of a new session, and which expert coders may start
- * one: with their own units only those with a coder set (`coder_set`'s
+ * What the design asks of a new session (its Study entry), who codes (the
+ * study's `invite`), and which expert coders may start one: with their own units only those with a coder set (`coder_set`'s
  * values); otherwise (null) any of the study's expert coders, and, where
  * the study lets them (`signup`), anyone who signs in registers.
  */
 export interface SessionRules {
   item: SessionItem | null;
+  invite: Invite;
   coders: readonly string[] | null;
   signup?: CoderSignup;
 }
@@ -92,8 +84,8 @@ export function sessionValues(
   const source = read("source");
   if (source !== undefined) session.source = source;
 
-  if (loginRequired(rules.item) && !email) throw new HttpError(401, "This study requires login", "auth_required");
-  const invite = runtimeInvite(rules.item);
+  if (loginRequired(rules.invite) && !email) throw new HttpError(401, "This study requires login", "auth_required");
+  const invite = rules.invite;
   if (invite.mode === "coders") {
     // The coder: the one who signs in with the login's address
     const coder = login?.coder;
@@ -122,7 +114,7 @@ export function previewSessionValues(rules: SessionRules, urlParams: Record<stri
     const value = given(urlParamKey(p)) ?? p.default ?? p.values?.[0]?.value;
     if (value !== undefined) session[p.name] = value;
   }
-  const invite = runtimeInvite(rules.item);
+  const invite = rules.invite;
   if (invite.mode === "coders") {
     const coder = given("coder") ?? rules.coders?.[0];
     if (coder !== undefined) session.coder = coder;

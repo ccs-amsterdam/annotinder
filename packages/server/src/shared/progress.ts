@@ -7,7 +7,6 @@ import {
   type TestSetType,
   type StudyOverview,
   loginRequired,
-  sessionItem,
 } from "@annotinder/contracts";
 import { designVersionItems } from "./designVersions.js";
 import {
@@ -40,6 +39,7 @@ import {
   units,
 } from "../db/schema/index.js";
 import { getDeployment, loopQuestions } from "./deployments.js";
+import { deployedInvite } from "./coderKind.js";
 import { coderValues } from "./coders.js";
 import { olderThan } from "./paging.js";
 import { holds, idIn } from "./search.js";
@@ -162,8 +162,7 @@ async function deployedItems(db: Db, studyId: number) {
  * no address (one from before isn't read).
  */
 export async function showsSessionEmails(db: Db, studyId: number): Promise<boolean> {
-  const items = await deployedItems(db, studyId);
-  return items ? loginRequired(sessionItem(items)) : false;
+  return loginRequired(await deployedInvite(db, studyId));
 }
 
 /** What the caller may find sessions by: coders' details, and the addresses sessions signed in with. */
@@ -238,7 +237,7 @@ export async function listCoderProgress(db: Db, studyId: number, page?: Sessions
   const finished = await finishedPerLoop(db, studyId, only);
   const values = await coderValues(db, studyId, only);
   const items = await deployedItems(db, studyId);
-  const showEmails = items ? loginRequired(sessionItem(items)) : false;
+  const showEmails = await showsSessionEmails(db, studyId);
   const testUnits = await testUnitProgress(db, studyId, items !== null, only);
 
   return sessions.map(({ coder: c, linkLabel }) => ({

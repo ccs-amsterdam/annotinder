@@ -36,7 +36,7 @@ export interface DraftStart {
  */
 export function startDraft(version: DesignVersion | null | undefined, restore?: DesignBackup | null): DraftStart {
   // The Study entry (session and public info) is edited as the first item (contracts designItems), stored next to the items.
-  // A new design has only that entry: who codes isn't chosen yet.
+  // A new design has only that entry.
   const versionItems = designItems(version ?? { items: [] }) as TopLevelItem[];
   if (!restore) {
     const items = ensureKeys(versionItems);

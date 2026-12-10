@@ -85,9 +85,7 @@ function ItemFields({
 
   switch (item.type) {
     case "session":
-      return (
-        <SessionItemForm item={item} groups={groups} issues={validationIssues} client={client} onChange={onChange} />
-      );
+      return <SessionItemForm item={item} issues={validationIssues} onChange={onChange} />;
     case "question":
       return (
         <>

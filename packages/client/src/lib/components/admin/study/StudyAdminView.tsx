@@ -15,6 +15,7 @@ import { PendingDeployBar } from "../PendingDeployBar";
 import { UnsavedChangesDialog } from "../UnsavedChangesDialog";
 import { StudyHeader } from "./StudyHeader";
 import { StudyPage } from "./StudyPage";
+import { useLockedPages } from "./pageLocks";
 import { useSaveBeforeLeaving, type AskFirst } from "./useSaveBeforeLeaving";
 
 /** A study's pages: the header with its sections, and the current page. Navigation goes through the URL. */
@@ -54,6 +55,7 @@ export function StudyAdminView({
   usePresenceHeartbeat(client, tab);
   const present = useStudyPresence(client.studyId);
   const allStudiesQuery = useStudiesQuery(rootClient);
+  const locked = useLockedPages(client);
   const study = studyQuery.data;
   const unsaved = useSaveBeforeLeaving(useLeaveGuard, client.studyId!, tab === "Design");
   // A design version to open, from the overview; `n` remounts the manager on each request
@@ -74,6 +76,7 @@ export function StudyAdminView({
         study={study}
         studies={allStudiesQuery.data ?? []}
         tab={tab}
+        locked={locked}
         present={present}
         onTabChange={onTabChange}
         onBackToStudies={onBackToStudies}

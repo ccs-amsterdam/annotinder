@@ -228,15 +228,13 @@
       ]
     }
   ],
+  "coderKind": "crowd",
   "design": {
     "note": "Example: practice and gold units",
     "public": {
       "title": "Sorting news headlines"
     },
     "session": {
-      "invite": {
-        "mode": "crowd"
-      },
       "end": {
         "message": "Thank you! Your answers have been saved."
       }

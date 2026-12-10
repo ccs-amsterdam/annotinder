@@ -9,7 +9,7 @@ import { answerWithoutUnitText, unitDataHash, unitVersionData } from "../db/sql.
 import { listCoderDeletions } from "./coderDeletion.js";
 import { deploymentVersions } from "./deployments.js";
 import { toDesignVersion } from "./designVersions.js";
-import { studyCoderKind } from "./coderKind.js";
+import { studyInviteOf } from "./coderKind.js";
 import type { FileStore } from "./files.js";
 import { listCoderProgress } from "./progress.js";
 import { listSetGroups } from "./sets.js";
@@ -190,7 +190,7 @@ async function* exportZip(
   yield* file("units.jsonl", batches(tx, "export_units", unitsQuery(studyId, unitData), batch));
   yield* file("sessions.jsonl", await sessionRows(tx, studyId, details));
   yield* file("coders.jsonl", await coderRows(tx, studyId, details));
-  const coderKind = await studyCoderKind(tx, studyId);
+  const invite = await studyInviteOf(tx, studyId);
   const versions = await tx
     .select()
     .from(designVersions)
@@ -199,7 +199,7 @@ async function* exportZip(
   // `number`: the version's number as researchers see it (its place among the study's versions)
   yield* file(
     "design_versions.jsonl",
-    versions.map((v, i) => ({ ...toDesignVersion(v, coderKind), number: i + 1 })),
+    versions.map((v, i) => ({ ...toDesignVersion(v, invite), number: i + 1 })),
   );
   yield* file("deployments.jsonl", await deploymentVersions(tx, studyId));
   yield* file("sets.jsonl", await listSetGroups(tx, studyId));

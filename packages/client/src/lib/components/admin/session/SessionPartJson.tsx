@@ -9,7 +9,7 @@ import { withSessionPart } from "../../../design/itemSettings";
 const show = (value: unknown) => JSON.stringify(value ?? null, null, 2);
 
 /**
- * One part of the Study entry as JSON: `invite`, `urlParams` or `display`
+ * One part of the Study entry as JSON: `urlParams` or `display`
  * (absent: null). Applied on every edit that parses; validation checks it.
  */
 export function SessionPartJson({

@@ -1,18 +1,17 @@
-import { Globe, Link2, Monitor, Users, type LucideIcon } from "lucide-react";
-import { inviteOf, sessionItem, type SessionItem } from "@annotinder/contracts";
+import { Link2, Monitor, type LucideIcon } from "lucide-react";
+import { sessionItem, type SessionItem } from "@annotinder/contracts";
 import { cn } from "cn";
 import { InfoTip } from "@/components/ui/info-tip";
 import { getItemKey } from "../designTree/utils";
 import type { DesignDraft } from "./useDesignDraft";
 import { useSessionTab, type SessionTab } from "../session/sessionTab";
-import { inviteSummary } from "../session/inviteSummary";
 import { withSessionTitle } from "../../../design/itemSettings";
 
 /**
  * Above the item tree: what the study is, rather than an item in it. The
  * public title (what coders see as the study's name), edited in place, and
- * the parts of the session, each a button that opens it: the coder
- * invitations, the URL parameters and the display. The design keeps these
+ * the parts of the session, each a button that opens it: the URL
+ * parameters and the display. Who codes is the study's (the Coders page). The design keeps these
  * apart from its items (`session`, `public`); the editor holds them as the
  * Study entry (contracts `designItems`), which the tree doesn't show.
  */
@@ -27,7 +26,6 @@ export function SessionHeader({ draft, readOnly }: { draft: DesignDraft; readOnl
   };
   const selected = draft.selected === key;
   const issuesOf = (part: string) => draft.validationErrors.filter((i) => i.path[0] === 0 && i.path[1] === part).length;
-  const invite = inviteOf(session);
   const params = session.urlParams ?? [];
 
   return (
@@ -47,34 +45,20 @@ export function SessionHeader({ draft, readOnly }: { draft: DesignDraft; readOnl
           stays private, so it can say what the study is about.
         </InfoTip>
       </div>
-      <div className="flex flex-col items-start gap-1 px-1">
-        <div className="flex w-full flex-auto justify-between">
-          <HeaderButton
-            guide="who-codes"
-            icon={invite?.mode === "coders" ? Users : Globe}
-            label="Who codes"
-            summary={inviteSummary(invite)}
-            selected={selected && tab === "invite"}
-            // Not chosen: needed to deploy
-            issues={issuesOf("invite") + (invite ? 0 : 1)}
-            title="Who codes, and how they get in. Open to edit"
-            onClick={() => open("invite")}
-          />
-
-          <HeaderButton
-            icon={Monitor}
-            label="Display"
-            summary={
-              session.display?.theme && session.display.theme !== "coder"
-                ? `always ${session.display.theme}`
-                : "coder's theme"
-            }
-            selected={selected && tab === "display"}
-            issues={issuesOf("display")}
-            title="How the coding screen looks: theme and answer keys. Open to edit"
-            onClick={() => open("display")}
-          />
-        </div>
+      <div className="flex flex-wrap items-start gap-1 px-1">
+        <HeaderButton
+          icon={Monitor}
+          label="Display"
+          summary={
+            session.display?.theme && session.display.theme !== "coder"
+              ? `always ${session.display.theme}`
+              : "coder's theme"
+          }
+          selected={selected && tab === "display"}
+          issues={issuesOf("display")}
+          title="How the coding screen looks: theme and answer keys. Open to edit"
+          onClick={() => open("display")}
+        />
         <HeaderButton
           icon={Link2}
           label="URL parameters"
@@ -91,7 +75,6 @@ export function SessionHeader({ draft, readOnly }: { draft: DesignDraft; readOnl
 
 /** A part of the session: its name and a summary; opens its form. */
 function HeaderButton({
-  guide,
   icon: Icon,
   label,
   summary,
@@ -100,8 +83,6 @@ function HeaderButton({
   title,
   onClick,
 }: {
-  /** Its name for the guide's "Show me". */
-  guide?: string;
   icon: LucideIcon;
   label: string;
   summary: string;
@@ -113,7 +94,6 @@ function HeaderButton({
   return (
     <button
       type="button"
-      data-guide={guide}
       onClick={onClick}
       title={title}
       className={cn(

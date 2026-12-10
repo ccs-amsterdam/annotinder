@@ -71,7 +71,7 @@ describe("fieldUsage", () => {
 
 describe("set columns", () => {
   const items = [
-    { type: "session", invite: { mode: "coders" } },
+    { type: "session" },
     { type: "unit_loop", id: "loop_1", children: [{ type: "layout", template: "" }] },
     {
       type: "branch",
@@ -88,24 +88,23 @@ describe("set columns", () => {
     },
   ];
 
-  it("are coder_set (expert coders), condition_set (an experiment that selects units) and part_set (loop parts)", () => {
-    expect(designSetColumns(items).sort()).toEqual(["coder_set", "condition_set", "part_set"]);
+  it("are condition_set (an experiment that selects units) and part_set (loop parts)", () => {
+    expect(designSetColumns(items).sort()).toEqual(["condition_set", "part_set"]);
     expect(Object.fromEntries(fieldUsage(items))).toEqual({
-      coder_set: "server",
       condition_set: "server",
       part_set: "server",
       test_set: "server",
     });
     // Deploying checks them against the units: never undeclared fields
     expect(undeclaredFields(items, [])).toEqual([]);
-    expect(designSetColumns([{ type: "session", invite: { mode: "crowd" } }])).toEqual([]);
+    expect(designSetColumns([{ type: "session" }])).toEqual([]);
   });
 
   it("use the test set in every unit loop, and only role columns the design selects by", () => {
     const loop = { type: "unit_loop", id: "loop_1", children: [{ type: "layout", template: "" }] };
     // No loop: a survey uses no unit columns
-    expect(fieldUsage([{ type: "session", invite: { mode: "crowd" } }]).size).toBe(0);
-    expect(Object.fromEntries(fieldUsage([{ type: "session", invite: { mode: "crowd" } }, loop]))).toEqual({
+    expect(fieldUsage([{ type: "session" }]).size).toBe(0);
+    expect(Object.fromEntries(fieldUsage([{ type: "session" }, loop]))).toEqual({
       test_set: "server",
     });
     // `$unit.test_set` in a layout: sent with the units

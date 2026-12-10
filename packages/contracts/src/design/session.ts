@@ -2,13 +2,12 @@ import { z } from "zod";
 import { SafeNameSchema } from "../common.js";
 import { urlPatternError } from "./urlPattern.js";
 
-// How coders come to a study (the Study entry, docs/architecture.md §6-7):
-// the who codes (`invite`: expert coders with a link each, a
-// login or names to pick, or a crowd with one link; the study's first deploy
-// records which of the two, `coderKind`, and fixes it), and the URL
-// parameters a link may
-// carry (context such as a distribution channel, or a panel's ids for its
-// return link). All are `$session.<name>` values, stored on the session
+// How coders come to a study (docs/architecture.md §6-7): who codes is the
+// study's (`coderKind` and its `crowd` settings, chosen on the Coders page
+// and fixed by the first deploy; `studyInvite` makes the two one
+// invitation), and the design's Study entry has the URL parameters a link
+// may carry (context such as a distribution channel, or a panel's ids for
+// its return link). All are `$session.<name>` values, stored on the session
 // when it starts.
 
 /**
@@ -92,10 +91,8 @@ export type ParticipantParam = z.infer<typeof ParticipantParamSchema>;
 
 /**
  * Who codes in a study, and who a coder is: the researchers' expert coders,
- * or a crowd. The design's invitation chooses (`inviteKind`); the study's
- * first deploy records the deployed design's kind (`StudyResponse.coderKind`,
- * null before it) and fixes it: from then on its designs' invitation is for
- * that kind (`coderKindProblem`).
+ * or a crowd. The study chooses (`StudyResponse.coderKind`, null until
+ * chosen); its first deploy fixes it.
  */
 export const CoderKindSchema = z.enum(["expert", "crowd"]);
 export type CoderKind = z.infer<typeof CoderKindSchema>;
@@ -116,19 +113,21 @@ export const CodersInviteSchema = z.strictObject({
 export type CodersInvite = z.infer<typeof CodersInviteSchema>;
 
 /**
- * A crowd (docs/architecture.md §6.1), also for surveys and survey
- * experiments: one link for everyone. Every session has a coder (a random
- * id, `$session.coder`): the coder with the participant id of the link
- * (`participantParam`) if one has it, else a new one. A crowd never has to
- * sign in. Whether the units are divided among the coders is each loop's
- * (unitLoop.ts `divide`). `maxCoders`: the link takes at most this many
- * sessions.
+ * A crowd's settings (the study's `crowd`, docs/architecture.md §6.1), also
+ * for surveys and survey experiments: one link for everyone. Every session
+ * has a coder (a random id, `$session.coder`): the coder with the
+ * participant id of the link (`participantParam`) if one has it, else a new
+ * one. A crowd never has to sign in. `maxCoders`: the link takes at most
+ * this many sessions.
  */
-export const CrowdInviteSchema = z.strictObject({
-  mode: z.literal("crowd"),
+export const CrowdSettingsSchema = z.strictObject({
   participantParam: ParticipantParamSchema.optional(),
   maxCoders: z.number().int().positive().optional(),
 });
+export type CrowdSettings = z.infer<typeof CrowdSettingsSchema>;
+
+/** A crowd's invitation: its settings. */
+export const CrowdInviteSchema = CrowdSettingsSchema.extend({ mode: z.literal("crowd") });
 export type CrowdInvite = z.infer<typeof CrowdInviteSchema>;
 
 /** How coders come to the study (who codes): expert coders, or a crowd (one link). */
@@ -138,8 +137,11 @@ export type Invite = z.infer<typeof InviteSchema>;
 /** A crowd's invitation with the defaults: one open link. */
 export const CROWD_INVITE: CrowdInvite = { mode: "crowd" };
 
-/** The invitation a kind of coders starts with. */
-export const firstInvite = (kind: CoderKind): Invite => (kind === "expert" ? { mode: "coders" } : CROWD_INVITE);
+/** A study's invitation: its kind of coders with the crowd's settings. null: who codes isn't chosen yet. */
+export function studyInvite(coderKind: CoderKind | null, crowd: CrowdSettings = {}): Invite | null {
+  if (coderKind === null) return null;
+  return coderKind === "expert" ? { mode: "coders" } : { mode: "crowd", ...crowd };
+}
 
 /** The kind of coders an invitation is for. */
 export const inviteKind = (invite: Invite): CoderKind => (invite.mode === "coders" ? "expert" : "crowd");
@@ -197,8 +199,8 @@ export const DisplaySchema = z.strictObject({
 export type Display = z.infer<typeof DisplaySchema>;
 
 /**
- * The Study entry: the design's `session` (the who codes, the URL
- * parameters and the normal end) and its `public` info, as
+ * The Study entry: the design's `session` (the URL parameters, the normal
+ * end and the display) and its `public` info, as
  * the first item of the design's items (`designItems`). Validation, the
  * runtime and the editor work on it there; it is stored as the design's
  * `session` and `public` (`splitDesignItems`).
@@ -206,8 +208,6 @@ export type Display = z.infer<typeof DisplaySchema>;
 export const SessionItemSchema = z.strictObject({
   type: z.literal("session"),
   label: z.string().optional(),
-  /** How coders come to the study (who codes). Absent: not chosen yet (`inviteOf`). */
-  invite: InviteSchema.optional(),
   /** The URL parameters a link may carry. */
   urlParams: z.array(UrlParamSchema).max(20).optional(),
   /** The study's normal end: its message and redirect. */
@@ -226,7 +226,7 @@ export type SessionItem = z.infer<typeof SessionItemSchema>;
 export const SessionSpecSchema = SessionItemSchema.omit({ type: true, public: true });
 export type SessionSpec = z.infer<typeof SessionSpecSchema>;
 
-/** A session with the defaults: who codes not chosen yet, no URL parameters. */
+/** A session with the defaults: no URL parameters. */
 export const EMPTY_SESSION: SessionSpec = {};
 
 /**
@@ -269,33 +269,9 @@ export function sessionItem(items: readonly unknown[]): SessionItem | null {
   return (found as SessionItem | undefined) ?? null;
 }
 
-/**
- * Who codes (the design's invitation): expert coders or a crowd. null: not
- * chosen yet. A design can't be deployed without it (`deployErrors`);
- * previews run it as a crowd.
- */
-export const inviteOf = (item: Pick<SessionItem, "invite"> | null | undefined): Invite | null => item?.invite ?? null;
-
 /** Whether coders must sign in to start: expert coders always do. A crowd never has to. */
-export function loginRequired(item: SessionItem | null | undefined): boolean {
-  return inviteOf(item)?.mode === "coders";
-}
-
-/**
- * What is wrong when a design's invitation isn't for the kind of coders the
- * study's first deploy fixed (`coderKind`), or null. A design that hasn't
- * chosen who codes yet has no such problem (deploying asks for the choice,
- * `deployErrors`).
- */
-export function coderKindProblem(
-  item: Pick<SessionItem, "invite"> | null | undefined,
-  coderKind: CoderKind,
-): string | null {
-  const invite = inviteOf(item);
-  if (invite === null || inviteKind(invite) === coderKind) return null;
-  return coderKind === "expert"
-    ? 'This study has expert coders since its first deploy, but the design invites a crowd: choose how the expert coders get in (session.invite with mode "coders")'
-    : 'This study has a crowd since its first deploy, but the design invites expert coders: use a crowd\'s invitation (session.invite with mode "crowd")';
+export function loginRequired(invite: Invite | null | undefined): boolean {
+  return invite?.mode === "coders";
 }
 
 /** The names `$session` has under a design: its URL parameters and the built-in ones. */
@@ -312,7 +288,6 @@ export function isEmail(value: string): boolean {
 }
 
 /** The most sessions a link takes: a crowd's limit. */
-export function linkMaxCoders(item: SessionItem | null | undefined): number | undefined {
-  const invite = inviteOf(item);
+export function linkMaxCoders(invite: Invite | null | undefined): number | undefined {
   return invite?.mode === "crowd" ? invite.maxCoders : undefined;
 }

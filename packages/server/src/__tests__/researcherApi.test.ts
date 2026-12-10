@@ -85,6 +85,7 @@ async function setUpStudy(
   key: string,
 ): Promise<{ studyId: number; publicId: string; unitIds: number[]; linkSecret: string }> {
   const study = (await call(key, "createStudy", {}, { name: "From R" })).data;
+  await call(key, "updateStudy", { id: study.id }, { name: "From R", coderKind: "crowd" });
   const units = (
     await call(
       key,
@@ -104,7 +105,6 @@ async function setUpStudy(
       "createDesignVersion",
       { studyId: study.id },
       {
-        session: { invite: { mode: "crowd" } },
         items: [
           {
             type: "unit_loop",
@@ -376,8 +376,9 @@ describe("what a key's scopes keep from it", () => {
   it("a coder's answers and session values only with results:read", async () => {
     const owner = await keyFor("r@uni.nl");
     const study = (await call(owner, "createStudy", {}, { name: "Panel" })).data;
+    await call(owner, "updateStudy", { id: study.id }, { name: "Panel", coderKind: "crowd" });
     const design = {
-      session: { invite: { mode: "crowd" }, urlParams: [{ name: "wave" }] },
+      session: { urlParams: [{ name: "wave" }] },
       items: [question("q")],
     };
     const version = (await call(owner, "createDesignVersion", { studyId: study.id }, design)).data;

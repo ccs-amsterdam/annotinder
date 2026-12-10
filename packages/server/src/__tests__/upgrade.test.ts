@@ -10,7 +10,7 @@ beforeEach(async () => {
 });
 
 describe("upgrading a database after its migrations", () => {
-  it("brings designs of an older format to the current one, deployed ones too", async () => {
+  it("brings designs of an older format to the current one, deployed ones too; their invitation is the study's who codes", async () => {
     await query(db, "INSERT INTO studies (name, public_id) VALUES ('s', 'aaaaaaaaaaaa')");
     await query(
       db,
@@ -18,12 +18,12 @@ describe("upgrading a database after its migrations", () => {
        VALUES (1, 1, '[]', '{"invite":{"mode":"crowd","coderParam":{"param":"pid"}}}', true)`,
     );
     await upgradeDatabase(db);
-    const [row] = await query<{ format: number; session: { invite: object } }>(
-      db,
-      "SELECT format_version AS format, session FROM design_versions",
-    );
-    expect(row!.format).toBe(DESIGN_FORMAT_VERSION);
-    expect(row!.session.invite).toEqual({ mode: "crowd", participantParam: { param: "pid" } });
+    expect(await query(db, "SELECT format_version AS format, session FROM design_versions")).toEqual([
+      { format: DESIGN_FORMAT_VERSION, session: {} },
+    ]);
+    expect(await query(db, `SELECT coder_kind AS "coderKind", crowd FROM studies`)).toEqual([
+      { coderKind: "crowd", crowd: { participantParam: { param: "pid" } } },
+    ]);
   });
 
   it("makes a loop's divided units of an older design the study's distribution, the draft's and the deployed one", async () => {

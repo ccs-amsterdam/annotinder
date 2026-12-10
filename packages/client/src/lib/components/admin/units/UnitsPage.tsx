@@ -10,6 +10,7 @@ import {
   useUnitsQuery,
 } from "../../../admin/queries";
 import { Button } from "@/components/ui/button";
+import { NoUnitsChoice } from "./NoUnitsChoice";
 import { FieldsPanel } from "./FieldsPanel";
 import { UploadUnits } from "./upload/UploadUnits";
 import { SplitIntoSets, type SplitColumn } from "./SplitIntoSets";
@@ -86,9 +87,7 @@ export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onO
           </h2>
           <div className="mt-1">
             {fields.length === 0 && (unitsQuery.data?.length ?? 0) === 0 ? (
-              <p className="text-xs text-muted-foreground">
-                No units yet: upload a CSV to start. Its columns become the units' fields.
-              </p>
+              <NoUnitsChoice client={client} />
             ) : (
               <FieldsPanel client={client} fields={fields} />
             )}

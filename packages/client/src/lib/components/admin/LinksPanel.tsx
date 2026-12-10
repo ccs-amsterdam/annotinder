@@ -1,14 +1,13 @@
 import { useState } from "react";
-import {
-  designItems,
-  inviteOf,
-  sessionItem,
-  urlParamKey,
-  type LinkResponse,
-  type TopLevelItem,
-} from "@annotinder/contracts";
+import { designItems, sessionItem, urlParamKey, type LinkResponse, type TopLevelItem } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
-import { useDesignVersionQuery, useDeploymentQuery, useLinksQuery, useStudyQuery } from "../../admin/queries";
+import {
+  useDesignVersionQuery,
+  useDeploymentQuery,
+  useLinksQuery,
+  useStudyQuery,
+  useWhoCodes,
+} from "../../admin/queries";
 import { HelpButton } from "../../help/HelpButton";
 import { InfoTip } from "@/components/ui/info-tip";
 import { codeLinkUrl } from "../../session/coderSession";
@@ -33,7 +32,7 @@ export function LinksPanel({ client }: LinksPanelProps) {
   const version = useDesignVersionQuery(client, deployment?.designVersionId ?? null).data;
   const items = (version ? designItems(version) : []) as TopLevelItem[];
   const session = sessionItem(items);
-  const invite = inviteOf(session);
+  const invite = useWhoCodes(client)?.invite ?? null;
   const [showRetired, setShowRetired] = useState(false);
 
   // The URL parameters a link takes, with placeholders the panel (or the researcher) fills in.

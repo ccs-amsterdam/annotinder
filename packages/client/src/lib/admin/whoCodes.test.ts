@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { CoderResponse, Invite } from "@annotinder/contracts";
+import type { CoderResponse } from "@annotinder/contracts";
 import { deployDeletesText, unusedExperts, unusedExpertsText, whoCodes } from "./whoCodes";
-
-const design = (invite?: Invite) => ({ session: invite ? { invite } : {} });
-const EXPERTS: Invite = { mode: "coders" };
-const CROWD: Invite = { mode: "crowd" };
 
 const coder = (coder: string, kind: CoderResponse["kind"], email: string | null = null): CoderResponse => ({
   coder,
@@ -23,27 +19,28 @@ const coder = (coder: string, kind: CoderResponse["kind"], email: string | null 
 });
 
 describe("whoCodes", () => {
-  it("before the first deploy: the kind the draft design invites, not fixed", () => {
-    expect(whoCodes({ coderKind: null }, design(EXPERTS))).toEqual({ kind: "expert", locked: false });
-    expect(whoCodes({ coderKind: null }, design(CROWD))).toEqual({ kind: "crowd", locked: false });
+  it("not chosen: no kind and no invitation", () => {
+    expect(whoCodes({ coderKind: null, crowd: {} }, false)).toEqual({ kind: null, invite: null, locked: false });
   });
 
-  it("no design yet, or one without an invitation: not chosen", () => {
-    expect(whoCodes({ coderKind: null }, null)).toEqual({ kind: null, locked: false });
-    expect(whoCodes({ coderKind: null }, undefined)).toEqual({ kind: null, locked: false });
-    expect(whoCodes({ coderKind: null }, design())).toEqual({ kind: null, locked: false });
-  });
-
-  it("after the first deploy: the study's kind, whatever a draft says", () => {
-    expect(whoCodes({ coderKind: "crowd" }, design(EXPERTS))).toEqual({ kind: "crowd", locked: true });
-    expect(whoCodes({ coderKind: "expert" }, design())).toEqual({ kind: "expert", locked: true });
+  it("the study's kind and invitation, fixed once deployed", () => {
+    expect(whoCodes({ coderKind: "expert", crowd: {} }, false)).toEqual({
+      kind: "expert",
+      invite: { mode: "coders" },
+      locked: false,
+    });
+    expect(whoCodes({ coderKind: "crowd", crowd: { maxCoders: 5 } }, true)).toEqual({
+      kind: "crowd",
+      invite: { mode: "crowd", maxCoders: 5 },
+      locked: true,
+    });
   });
 });
 
 describe("expert coders a design doesn't use", () => {
   const coders = [coder("anna", "expert", "anna@example.org"), coder("bob", "expert"), coder("P1", "crowd")];
 
-  it("are all expert coders when the design invites a crowd or hasn't chosen, none when it invites them", () => {
+  it("are all expert coders when a crowd codes or none is chosen, none when expert coders code", () => {
     expect(unusedExperts(coders, "crowd").map((c) => c.coder)).toEqual(["anna", "bob"]);
     expect(unusedExperts(coders, null).map((c) => c.coder)).toEqual(["anna", "bob"]);
     expect(unusedExperts(coders, "expert")).toEqual([]);
@@ -53,13 +50,13 @@ describe("expert coders a design doesn't use", () => {
   it("are named with their number, and their email addresses when they have any", () => {
     expect(unusedExpertsText([])).toBeNull();
     expect(unusedExpertsText(unusedExperts(coders, "crowd"))).toBe(
-      "2 expert coders (with email addresses) aren't used by this design",
+      "2 expert coders (with email addresses) aren't used by this study",
     );
     expect(unusedExpertsText([coder("anna", "expert", "anna@example.org")])).toBe(
-      "1 expert coder (with an email address) isn't used by this design",
+      "1 expert coder (with an email address) isn't used by this study",
     );
     expect(unusedExpertsText([coder("bob", "expert"), coder("carl", "expert")])).toBe(
-      "2 expert coders aren't used by this design",
+      "2 expert coders aren't used by this study",
     );
   });
 

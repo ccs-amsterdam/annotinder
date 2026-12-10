@@ -10,8 +10,8 @@ for reliability.
 
 ## In five steps
 
-1. **A design with expert coders**: in the design, **Who codes** →
-   **Expert coders** (until the study's first deploy, which fixes it).
+1. **Expert coders**: on **Coders**, choose **Expert coders** (you can
+   change it until the study's first deploy, which fixes it).
 2. **Your coders**: on **Coders**, **Add coders**: an email address per
    line, optionally with a name (`anna@uni.nl, Anna`); coders sign in
    with that address. Without a name, they get the name of their login
@@ -20,8 +20,8 @@ for reliability.
 3. **The coder set**: the units' `coder_set` column names the coder(s) of
    each unit. From your CSV (a column named
    `coder_set`, see [Uploading units](uploading-units.md)), or **Make
-   coder set** (on **Coders**; **Create coder set…** in **Who codes** and
-   on **Units** is the same dialog). Under **Select coders**, tick who
+   coder set** (on **Coders**; **Make coder set…** on **Units** is the
+   same dialog). Under **Select coders**, tick who
    gets units (the coders of the current coder set are ticked; without
    one, all of them), and choose **Coders per unit** (**Divide the units**
    with a number, or **Everyone codes everything**). The units are

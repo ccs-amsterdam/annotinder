@@ -26,9 +26,11 @@ On the **Studies** page, click **Create new study** and choose:
   steps below.
 - **From an example**: a ready study to look around in.
 
-The study opens on **Overview**. The other pages: **Design**, **Units**,
-**Deploy**, **Links**, **Results** (with **Coders**) and **Settings**;
-**Preview** is at the top right.
+The study opens on **Overview**. The other pages: **Units**, **Design**,
+**Coders**, **Deploy**, **Links**, **Results** and **Settings**;
+**Preview** is at the top right. A new study starts with its units:
+**Design** and **Coders** open once you upload units, or once you click
+**This study has no units** on **Units** (for a survey).
 
 ## 2. Upload the units
 
@@ -81,14 +83,14 @@ coder's units. More: [Layout templates](layout-templates.md).
 
 ## 5. Who codes
 
-A new design hasn't chosen who codes yet: the tree's **Start** row says
-so, and deploying needs the choice. Click **Who codes** above the tree and
-choose one of the two cards:
+A new study hasn't chosen who codes yet: the design tree's **Start** row
+says so, and deploying needs the choice. Open **Coders** and choose one of
+the two cards:
 
 - **Crowd (one link)**: one link for anyone. Without more settings,
   every coder codes all units. Optionally take a participant id from the
   URL (for a panel), or set a maximum number of coders. Whether coders divide
-  the units is set on each unit loop.
+  the units is set on **Coders** too, under **Which units coders get**.
 - **Expert coders**: coders you know, each with their own units. You add
   them on **Coders**, and the units' coder set (`coder_set`) names them.
   They all open one link and sign in with their email address.

@@ -6,8 +6,8 @@ import {
   ROLE_COLUMNS,
   UnitDataSchema,
   designItems,
+  studyInvite,
   validateDesignItems,
-  type CoderKind,
   type DesignVersion,
   type DistributionResponse,
   type SessionSpec,
@@ -35,7 +35,7 @@ const design = z
     session: z
       .record(z.string(), z.unknown())
       .optional()
-      .describe("Who codes (invite) and the URL parameters; left out: as it was (a new design: not chosen yet)"),
+      .describe("The URL parameters, the normal end and the display; left out: as it was"),
     public: z.record(z.string(), z.unknown()).nullable().optional().describe("What coders see about the study"),
     units: z
       .object({ fields: z.array(z.record(z.string(), z.unknown())) })
@@ -67,7 +67,7 @@ const setsInput = z
   .describe("The column's sets, replacing what it had");
 
 /** What validation says about a design: errors (block deploying) and warnings, by where they are. */
-function check(input: DesignInput, coderKind: CoderKind | null) {
+function check(input: DesignInput, study: StudyResponse | null) {
   const shape = DesignWriteSchema.safeParse({ ...input, items: [] });
   const issues: { path: string; message: string; warning?: true }[] = shape.success
     ? []
@@ -77,7 +77,7 @@ function check(input: DesignInput, coderKind: CoderKind | null) {
     session: (input.session as SessionSpec | undefined) ?? null,
     public: (input.public as PublicInfo | null | undefined) ?? null,
   });
-  for (const issue of validateDesignItems(items, coderKind)) {
+  for (const issue of validateDesignItems(items, study && studyInvite(study.coderKind, study.crowd))) {
     // The Study entry is first among the items validation sees
     const [at, ...rest] = issue.path;
     const path = at === 0 ? ["session", ...rest] : typeof at === "number" ? ["items", at - 1, ...rest] : issue.path;
@@ -114,14 +114,13 @@ function validateDesignTool(server: McpServer, api: ResearcherApi): void {
     {
       title: "Validate a design",
       description:
-        "Checks a design without saving it: the errors that keep it from being deployed and the warnings, each with where it is (e.g. items.2.variable). With a studyId, also whether its invitation fits the study's coders (fixed by its first deploy).",
+        "Checks a design without saving it: the errors that keep it from being deployed and the warnings, each with where it is (e.g. items.2.variable). With a studyId, also what depends on who codes in the study (its coders).",
       inputSchema: { design, studyId: studyId.optional() },
       annotations: { readOnlyHint: true },
     },
     async ({ design: input, studyId: study }) => {
       try {
-        const coderKind = study ? (await api<StudyResponse>(`/study/${study}`)).coderKind : null;
-        return result(check(input, coderKind));
+        return result(check(input, study ? await api<StudyResponse>(`/study/${study}`) : null));
       } catch (err) {
         return failure(err);
       }
@@ -151,10 +150,7 @@ function saveDesignDraftTool(server: McpServer, api: ResearcherApi): void {
     },
     async ({ studyId: study, design: input, revision, note }) => {
       try {
-        const [versions, { coderKind }] = await Promise.all([
-          versionsOf(api, study),
-          api<StudyResponse>(`/study/${study}`),
-        ]);
+        const [versions, studyNow] = await Promise.all([versionsOf(api, study), api<StudyResponse>(`/study/${study}`)]);
         const draft = versions.find((v) => v.status === "draft");
         if (draft && revision === undefined)
           return failure(
@@ -176,7 +172,7 @@ function saveDesignDraftTool(server: McpServer, api: ResearcherApi): void {
           version: draft?.version ?? versions.length + 1,
           status: "draft",
           revision: saved.revision,
-          ...check(input, coderKind),
+          ...check(input, studyNow),
         });
       } catch (err) {
         return failure(withoutWhoSaved(err));

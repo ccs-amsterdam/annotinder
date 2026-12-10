@@ -628,33 +628,23 @@ leader and held keys are handled once, before the scopes.
 ### Study entry
 
 The design's `session` item (always first, never shown to coders) holds the
-who codes (`architecture.md` §6.1), the URL parameters (§7), the
-normal end and the display. The server reads them when a session starts; the
-client sees only the values, as `$session.<name>`.
+URL parameters (§7), the normal end, the public title and the display. Who
+codes is the study's, not the design's (`architecture.md` §6.1). The server
+reads them when a session starts; the client sees only the values, as
+`$session.<name>`.
 
 In the editor it isn't a tree item: above the tree, `SessionHeader.tsx` edits
-the public title and has a button per part (**Who codes**, **URL
-parameters**, **Display**) that opens that part alone (`SessionItemForm.tsx`,
-the open part in `session/sessionTab.ts`); its JSON is that part only
+the public title and has a button per part (**URL parameters**,
+**Display**) that opens that part alone (`SessionItemForm.tsx`, the open
+part in `session/sessionTab.ts`); its JSON is that part only
 (`SessionPartJson.tsx`) and its preview shows what it means for coders
-(`SessionPreview.tsx`: the links, what a link must carry, the screen). Who
-codes (**Expert coders** or **Crowd (one link)**) is chosen in the form
-(`session/InvitationSettings.tsx`): two cards (`session/WhoCodesCards.tsx`),
-none chosen in a new design, and the chosen kind's options below them. The
-choice can be changed until the study's first deploy; switching to a crowd
-while the study has expert coders shows that they aren't used, with a way
-to delete them (`coders/UnusedExpertsNotice.tsx`). After the first deploy
-the kind is fixed (the study's `coderKind`, which the editor passes on,
-`session/coderKind.ts`): the form says "fixed since the first deploy" and
-shows that kind's options only. An invitation for the other kind is then a
-validation error; the form shows a button that replaces it. The
-expert coders form shows the units' coder set (`coder_set`: how many
-coders, or that one is required), that coders sign in with their email
-address on the study's one link, and what that asks of the coders
-(`coders/InviteChecks.tsx`, contracts `coderInviteChecks`: an email address
-each).
+(`SessionPreview.tsx`: the links, what a link must carry, the screen). The
+tree's Start row shows who codes as text, from the study
+(`coders/whoCodesText.ts` `inviteSummary`: "who codes: not chosen yet
+(Coders page)" before the choice).
+
 "Create coder set…" / "Update coder set…" opens the coder set dialog
-(`session/CoderSetDialog.tsx`, also on the Units and Coders pages), in two
+(`session/CoderSetDialog.tsx`, on the Units and Coders pages), in two
 tabs. **Select coders** (`session/coderSet/SelectCoders.tsx`, its plan as
 plain functions in `admin/coderSet.ts`): a checklist of the study's expert
 coders, those of the draft's coder set checked (all without one), then how
@@ -668,8 +658,7 @@ them by default (`GET /coders/units`, contracts `distributeUnits`).
 **Manage coders** (`session/coderSet/ManageCoders.tsx`): the add-coders form
 and the expert coders there are; the dialog opens on it while the study has
 none. No names are typed into the coder set: it names expert coders only.
-The One link form has
-the participant id URL parameter ("Participant id from a URL parameter (e.g. `PROLIFIC_PID`)") and "Max. nr of coders". **At the end**, a button below the tree, edits the normal end
+**At the end**, a button below the tree, edits the normal end
 (`session.end`).
 
 ## 5. Scripting sandbox: QuickJS
@@ -765,9 +754,16 @@ scope)` re-runs QuickJS only when the script or one of those values
 
 ## 7. Admin UI
 
-`components/admin/AdminApp.tsx` is a shell with the study's pages: Overview, Design, Units,
+`components/admin/AdminApp.tsx` is a shell with the study's pages: Overview, Units, Design,
 Coders, Deploy (with the deploy history), Links, Results, Settings. It uses a `ResearcherApi`
 (`api/httpResearcherApi.ts`).
+
+A new study starts with its units. While it has no units and no design
+version, Design and Coders are disabled (`study/pageLocks.ts`:
+"Upload units first, or say on the Units page that this study has no
+units"). They open once units are uploaded, or once the researcher clicks
+**This study has no units** on the Units page (`units/NoUnitsChoice.tsx`,
+the study's `noUnits`); **It has units after all** undoes that.
 
 **Where things are.** A component per file; a page's parts are in a folder
 named after it, next to the page's own file. Logic without React is in
@@ -930,7 +926,7 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   otherwise).
 
   **Its content is Markdown**, a file per section in `guide/content/`
-  (`start.md`, `design.md`, `units.md`, ...), read by `parseGuide.ts` into
+  (`start.md`, `units.md`, `design.md`, `coders.md`, ...), read by `parseGuide.ts` into
   the sections and steps (`guideSteps.ts`). To change the guide, edit these
   files; `guide.test.ts` checks them (below). A file looks like this:
 
@@ -948,12 +944,13 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   ```
 
   - The front matter: the section's `title` in the menu, the `page` it
-    belongs to (a page's name: Overview, Design, Units, Coders, Preview,
+    belongs to (a page's name: Overview, Units, Design, Coders, Preview,
     Deploy, Links, Results, Settings; one section per page) and its `order`
     among the sections. Text between the front matter and the first heading
     is ignored (each file has a note on the format there).
   - `## Title {#id}` starts a step. The id is unique in the whole guide; the
-    app opens some steps by it (`openGuide("Design", "modes")`), so keep the
+    app opens some steps by it (`openGuide("Coders", "modes")`: who codes,
+    in the Coders section), so keep the
     ids of existing steps. Steps show in the file's order.
   - The line right under the heading may be an HTML comment with what the
     step shows, where "Show me" goes, or both with a `;` between. Without
@@ -999,14 +996,13 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   of picture is a name in `parseGuide.ts` (`SAMPLE_PAGES`), the size it is
   drawn at in `pictures.ts` (which also has the editor's focuses and
   markers) and what it draws in `SamplePages.tsx`.
-- **Who codes** (`session/WhoCodesCards.tsx`, the two kinds as cards): chosen
-  in the design's Who codes, not when a study is made
-  (`studyList/CreateStudyDialog.tsx` asks for a name only) or in its
-  Settings. A new design has no invitation (`design/draft.ts` `startDraft`):
-  the tree's Start row says "who codes? Choose first", and deploying needs
-  the choice. Pages that depend on who codes (Coders, Units, the overview)
-  follow `admin/whoCodes.ts` (`useWhoCodes`): the kind the first deploy
-  fixed, before it the kind the draft design invites.
+- **Who codes** (`coders/WhoCodesSettings.tsx`, the two kinds as cards in
+  `coders/WhoCodesCards.tsx`): the study's, chosen on the Coders page, not
+  when a study is made (`studyList/CreateStudyDialog.tsx` asks for a name
+  only) and not in the design. Until it is chosen the tree's Start row says
+  so and deploying needs the choice. Pages that depend on who codes
+  (Coders, Units, the overview) follow `admin/whoCodes.ts` (`useWhoCodes`):
+  the study's `coderKind` and `crowd`, and whether a deploy fixed the kind.
 - **Tree** (`DesignTreeView.tsx`, `designTree/`): the top level holds
   questions, experiments, `branch`es and unit loops; validation refuses an
   end item there ("An end item goes in a branch") and a loop inside a
@@ -1216,17 +1212,23 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   list) says what goes (design versions, units, coders and their answers,
   sessions, results downloads) and asks to type the study's name.
 - **Links** (`LinksPanel.tsx`, `links/`): the links deploying made, with their
-  label ("Open link"), uses (of the design's maximum), status and the URL
+  label ("Open link"), uses (of the crowd's maximum), status and the URL
   parameters they take (copied with placeholders). Per link: revoke,
   reopen, new secret; no settings of their own.
-  Retired links are listed apart. There is no "create": the Study entry
-  declares the invitation.
-- **Coders** (`coders/CodersPage.tsx`; `coder-identity.md` §2): the coders
-  of the kind that codes (`useWhoCodes`: before the first deploy the draft
-  design's, after it the study's `coderKind`; not chosen yet: the page says
-  so), with a notice for expert coders the design doesn't use
-  (`coders/UnusedExpertsNotice.tsx`: "N expert coders … aren't used by this
-  design", **Delete them**), in a table
+  Retired links are listed apart. There is no "create": deploying makes
+  the study's one link.
+- **Coders** (`coders/CodersPage.tsx`; `coder-identity.md` §2): first,
+  who codes (`coders/WhoCodesSettings.tsx`): two cards, **Expert coders**
+  and **Crowd (one link)**, none chosen in a new study. The choice saves at
+  once (`PUT /study/:id`, `coderKind`) and can be changed until the study's
+  first deploy; after it the page says the kind, "Fixed since the first
+  deploy". For a crowd, its settings below the cards
+  (`coders/CrowdSettingsForm.tsx`): **Participant id from a URL parameter**
+  (the parameter, an optional pattern, **Required**) and **Max. nr of
+  coders**, saved with **Save** (`crowd`) and live without deploying. Then
+  the coders of the kind that codes (`useWhoCodes`), with a notice for
+  expert coders a crowd doesn't use (`coders/UnusedExpertsNotice.tsx`: "N
+  expert coders … aren't used by this study", **Delete them**), in a table
   (`coders/CodersTable.tsx`, its columns and order in
   `admin/codersTable.ts`) that sorts on every column, most left to do
   first: coder (`[id] name`, `coders/CoderName.tsx`: the first of name,

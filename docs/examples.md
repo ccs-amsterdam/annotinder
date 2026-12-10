@@ -1,14 +1,15 @@
 # Recipes and example studies
 
 A **recipe** (contracts `recipe.ts`) is everything a new study starts
-with, in one document: units, its expert coders (`coders`: ids, each with
-an email address or without), role columns (`sets`: `coder_set`,
+with, in one document: units, its expert coders (`coders`: each by email
+address, with a name or without), role columns (`sets`: `coder_set`,
 `condition_set`, `part_set`, `test_set`, by the units' ids; a `coder_set`
 names the recipe's coders only), the first
 design version (a draft, or deployed with `deploy`, with its declared unit
-fields). Who codes is the design's: its invitation (`session.invite`). A
-deployed recipe needs one, and deploying records the study's kind of
-coders as any first deploy does; a draft's study has none yet. `POST /study/from-recipe` makes a study from one in a
+fields), and who codes: the study's `coderKind` (`"expert"` or
+`"crowd"`) with an optional `crowd` (a crowd's settings: `participantParam`,
+`maxCoders`), at the top level, not in the design. A deployed recipe needs
+a `coderKind`; without one the study hasn't chosen yet. `POST /study/from-recipe` makes a study from one in a
 single transaction (`server/src/shared/recipes.ts`), with the same role,
 limits and ownership checks as creating a study. Afterwards it is an
 ordinary study: nothing records how it was made except `origin` for an
@@ -22,8 +23,10 @@ Two things make recipes:
 - **A design file** (`designs/v<n>.json` in the results download, or
   Export › Design file in the editor): **Create new study › From a file**
   makes a recipe of it in the browser (`client/src/lib/admin/designImport.ts`):
-  a study with that design, its declared unit fields, and no units. The
-  design's invitation says who codes, as in any design.
+  a study with that design, its declared unit fields, and no units. Who
+  codes isn't chosen yet, unless the file is of an older format (2) that
+  had `session.invite`: then the study gets it (contracts
+  `formatSettings`).
 
 ## Example studies
 
@@ -35,7 +38,7 @@ dismisses it.
 
 | Category | Example | Shows |
 | --- | --- | --- |
-| Simple annotation | Sentiment by swiping | a swipe question; a design for expert coders (`session.invite` with `mode: "coders"`; the other examples invite a crowd): 20 units divided over 3 expert coders (`coder_set`; anna, bob and carla, with email addresses `@example.org`, sign in on the one link, `invite: { mode: "coders" }`) plus 5 overlap units (`test_set`); example answers that disagree on some overlap units |
+| Simple annotation | Sentiment by swiping | a swipe question; a study with expert coders (`"coderKind": "expert"`; the other examples have `"coderKind": "crowd"`): 20 units divided over 3 expert coders (`coder_set`; anna, bob and carla, with email addresses `@example.org`, sign in on the one link) plus 5 overlap units (`test_set`); example answers that disagree on some overlap units |
 | Simple annotation | Labeling actors in texts | span annotation |
 | Surveys and experiments | A simple survey | survey question types, labelled branches (one holding an end item that screens out) |
 | Surveys and experiments | A simple experiment | an experiment whose condition chooses one of two versions of a text |

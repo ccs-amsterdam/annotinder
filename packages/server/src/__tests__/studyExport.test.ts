@@ -331,12 +331,9 @@ describe("study exports", { timeout: 60_000 }, () => {
       400,
       expect.objectContaining({ code: "export_invalid", error: expect.stringContaining("settings") }),
     ]);
-    // The study's kind of coders: the kind its deployed design invites, recorded by the first deploy
-    const kind = rowsOf(rows, "studies")[0]!.coder_kind;
-    expect(["expert", "crowd"]).toContain(kind);
-    const other = kind === "crowd" ? "expert" : "crowd";
+    // The study's kind of coders: a deployed study has one
+    expect(["expert", "crowd"]).toContain(rowsOf(rows, "studies")[0]!.coder_kind);
     for (const [coderKind, said] of [
-      [other, "deployed"],
       [null, "kind of coders"],
       ["panel", "studies_coder_kind_check"],
     ] as const)
@@ -499,7 +496,7 @@ describe("study exports", { timeout: 60_000 }, () => {
     expect(await marked(copy.id)).toContain(true);
   });
 
-  it("keeps the coders as they are; the addresses coders signed in with only where the design requires sign-in", async () => {
+  it("keeps the coders as they are; the addresses coders signed in with only where the study requires sign-in", async () => {
     const study = await exampleStudy();
     await query(db, "UPDATE coder_sessions SET email = 'coder' || id || '@uni.nl' WHERE study_id = $1", [study]);
     await query(db, "UPDATE coders SET email = 'coder' || coder || '@uni.nl' WHERE study_id = $1", [study]);
@@ -511,13 +508,8 @@ describe("study exports", { timeout: 60_000 }, () => {
     expect(coders.map((c) => c.name)).toContain("anna");
     // Expert coders sign in: the addresses their sessions have go along
     expect((await rowsOfTable("coder_sessions")).every((s) => /^coder\d+@uni\.nl$/.test(String(s.email)))).toBe(true);
-    // A session's address where the design doesn't require sign-in (a coder signing in for themselves) stays out
-    await query(
-      db,
-      `UPDATE design_versions SET session = jsonb_set(session, '{invite}', '{"mode": "crowd"}')
-       WHERE id = (SELECT design_version_id FROM deployments WHERE study_id = $1)`,
-      [study],
-    );
+    // A session's address where the study doesn't require sign-in (a coder signing in for themselves) stays out
+    await query(db, "UPDATE studies SET coder_kind = 'crowd' WHERE id = $1", [study]);
     expect((await rowsOfTable("coder_sessions")).every((s) => s.email === null)).toBe(true);
   });
 

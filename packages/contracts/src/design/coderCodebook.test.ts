@@ -5,7 +5,7 @@ import { toCoderItems } from "./coderCodebook.js";
 describe("the coder codebook", () => {
   it("leaves out how units are handed out, the Session item, and how experiments are drawn", () => {
     const items = [
-      { type: "session", invite: { mode: "crowd" } },
+      { type: "session" },
       {
         type: "experiment",
         name: "condition",

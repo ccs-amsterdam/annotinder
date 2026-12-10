@@ -7,7 +7,7 @@ sessions (§9) and response times (§10). Complements `architecture.md`.
 ## 1. Principles
 
 - **The login provider proves who someone is; the server decides whether
-  they get in** (study roles, the who codes). No passwords on the
+  they get in** (study roles, who codes). No passwords on the
   server.
 - **Only authentication unlocks earlier work from another device.** An id
   from a link (a participant id in a panel URL) is a
@@ -50,18 +50,16 @@ since have random ids. Crowd sessions without a coder got a random id.
 
 ### The study's coders
 
-A study has expert coders or a crowd. The design's invitation chooses
-(the editor's **Who codes**), freely until the study's first deploy, which
-records the kind (`studies.coder_kind`, the study's `coderKind`; NULL
-before it) and fixes it (`architecture.md` §6.1). The Coders page shows the
-coders of that kind: before the first deploy the kind the draft (latest)
-design invites, after it the fixed one.
+A study has expert coders or a crowd: the study's `coderKind`
+(`studies.coder_kind`; NULL: not chosen yet), chosen on the Coders page
+(`PUT /study/:id`, `coderKind`). It can be changed until the study's first
+deploy, which fixes it (`architecture.md` §6.1). The Coders page shows the
+coders of that kind.
 
-Expert coders a design doesn't use are never hidden. While the draft
-invites a crowd (or hasn't chosen) and the study has expert coders, the
-Coders page says "N expert coders (with email addresses) aren't used by
-this design", with **Delete them** (deleteCoders, after confirming); the
-editor's Who codes says the same when it is switched to a crowd. A first
+Expert coders a study doesn't use are never hidden. While the study has
+chosen a crowd (or hasn't chosen) and it has expert coders, the Coders page
+says "N expert coders (with email addresses) aren't used by this study",
+with **Delete them** (deleteCoders, after confirming). A first
 deploy as a crowd deletes them in the deploy's transaction (their rows
 with their names and email addresses, and their units in `coder_set`; they
 can have no sessions yet), and the Deploy page says so beforehand ("3
@@ -226,9 +224,9 @@ none (`shared/studyExport.ts`). Whether a session is a researcher's
 The first deploy makes the study's one link (`architecture.md` §7). A
 retired link takes no new sessions (403 `link_inactive`; started sessions
 go on). A
-revoked link (403 `link_revoked`) can be reopened. The invitation
-(`architecture.md` §6.1), which says who codes (after the first deploy:
-the study's kind of coders), decides how a session starts:
+revoked link (403 `link_revoked`) can be reopened. The study's invitation
+(`architecture.md` §6.1: who codes, the study's `coderKind` with a crowd's
+settings) decides how a session starts:
 
 | Invitation | Sign-in | The coder (`$session.coder`) |
 | --- | --- | --- |

@@ -1,8 +1,7 @@
 import { unitLoops, type UnitLoopItem } from "./item.js";
 import { forEachItem } from "./walk.js";
-import { inviteOf, sessionItem } from "./session.js";
 import { selectsUnits } from "./assignment.js";
-import { CODER_SET, CONDITION_SET, PART_SET, TEST_SET, isRoleColumn, type RoleColumn } from "../sets.js";
+import { CONDITION_SET, PART_SET, TEST_SET, isRoleColumn, type RoleColumn } from "../sets.js";
 import { UNIT_BUILTINS, answerColumn, feedbackColumn } from "../unitFields.js";
 import { extractReferences, type Reference } from "./references.js";
 import { expandSnippets } from "./snippets.js";
@@ -136,12 +135,12 @@ export function fieldUsage(items: readonly unknown[]): Map<string, FieldUse> {
 
 /**
  * The set columns a design selects units by (docs/architecture.md §6):
- * `coder_set` for expert coders, `condition_set` for an experiment that
- * selects units, `part_set` for loops that show a part.
+ * `condition_set` for an experiment that selects units, `part_set` for
+ * loops that show a part. (`coder_set` is the distribution's: a set per
+ * coder.)
  */
 export function designSetColumns(items: readonly unknown[]): RoleColumn[] {
   const columns = new Set<RoleColumn>();
-  if (inviteOf(sessionItem(items))?.mode === "coders") columns.add(CODER_SET);
   forEachItem<{ type?: unknown; units?: unknown }>(items, (it) => {
     if (selectsUnits(it)) columns.add(CONDITION_SET);
     if (it.type === "unit_loop" && typeof (it.units as { part?: unknown } | undefined)?.part === "string")

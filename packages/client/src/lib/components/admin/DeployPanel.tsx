@@ -1,12 +1,5 @@
 import { useState } from "react";
-import {
-  DEFAULT_NEW_UNITS_MESSAGE,
-  designItems,
-  inviteOf,
-  sessionItem,
-  type DesignVersion,
-  type TopLevelItem,
-} from "@annotinder/contracts";
+import { DEFAULT_NEW_UNITS_MESSAGE, designItems, type DesignVersion, type TopLevelItem } from "@annotinder/contracts";
 import { hasUnitChanges } from "../../admin/unitChanges";
 import { firstDeployReopenMinutes } from "../../admin/deploy";
 import { Loader2, Rocket } from "lucide-react";
@@ -15,7 +8,7 @@ import { diffDesigns, summarizeChanges, valueChanges, type DesignChange } from "
 import { InfoTip } from "@/components/ui/info-tip";
 import { HelpButton } from "../../help/HelpButton";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
-import { useCodersQuery, useDeploymentQuery, usePendingChangesQuery } from "../../admin/queries";
+import { useCodersQuery, useDeploymentQuery, usePendingChangesQuery, useStudyQuery } from "../../admin/queries";
 import { deployDeletesText, unusedExperts } from "../../admin/whoCodes";
 import { DesignToDeploy } from "./deploy/DesignToDeploy";
 import { FirstDeploySettings } from "./deploy/FirstDeploySettings";
@@ -80,7 +73,7 @@ export function DeployPanel({
   const [withUnits, setWithUnits] = useState(true);
   const deployDesign = version !== null && (withDesign || firstDeploy);
   const deployUnits = firstDeploy || (unitsChanged && withUnits);
-  const crowd = version !== null && inviteOf(sessionItem(designItems(version)))?.mode === "crowd";
+  const crowd = useStudyQuery(client).data?.coderKind === "crowd";
   const [reopenMinutes, setReopenMinutes] = useState(() => firstDeployReopenMinutes(studyReopenMinutes, crowd));
   // A crowd's first deploy fixes who codes: expert coders made before go (the server deletes them)
   const coders = useCodersQuery(client).data?.coders ?? [];

@@ -6,6 +6,7 @@ import { DbStore } from "../runtime/dbStore.js";
 import { HttpError } from "../shared/http.js";
 import {
   DESIGN_FORMAT_VERSION,
+  NO_INVITE,
   ServerInfoSchema,
   splitDesignItems,
   type DesignItem,
@@ -37,6 +38,17 @@ async function createStudy(name = "Test study") {
   });
   expect(res.status).toBe(201);
   return res.json() as Promise<{ id: number; name: string; coderKind: string | null }>;
+}
+
+/** Makes the study's coders a crowd (one open link). */
+async function chooseCrowd(studyId: number) {
+  const { name } = await json(await app.request(`/api/study/${studyId}`, { headers: adminHeaders }));
+  const res = await app.request(`/api/study/${studyId}`, {
+    method: "PUT",
+    headers: adminHeaders,
+    body: JSON.stringify({ name, coderKind: "crowd" }),
+  });
+  expect(res.status).toBe(200);
 }
 
 describe("responses", () => {
@@ -143,15 +155,14 @@ describe("study routes", () => {
         { type: "question", name: "q1", variable: { type: "confirm", question: "?" } },
       ],
     };
-    const EXPERTS = { invite: { mode: "coders" } };
-    const CROWD = { invite: { mode: "crowd" } };
     const call = (method: string, path: string, body?: object) =>
       app.request(`/api/study/${path}`, { method, headers: adminHeaders, body: body && JSON.stringify(body) });
     const read = async (path: string) => json(await call("GET", path));
-    const postDesign = async (studyId: number, session?: object) =>
-      json(await call("POST", `${studyId}/design`, { items: [loop], session }));
+    const postDesign = async (studyId: number) => json(await call("POST", `${studyId}/design`, { items: [loop] }));
     const deploy = (studyId: number, designVersionId: number) =>
       call("PUT", `${studyId}/deployment`, { designVersionId, units: true });
+    /** Saves the study's who codes (PUT study, as the Coders page does). */
+    const choose = (studyId: number, settings: object) => call("PUT", `${studyId}`, { name: "Who codes", ...settings });
     const coderKind = async (studyId: number) => (await read(`${studyId}`)).coderKind;
     /** A study with two units, each an expert coder's (anna has an email address). */
     const studyWithExperts = async (name: string) => {
@@ -176,50 +187,36 @@ describe("study routes", () => {
     const coderNames = async (studyId: number) =>
       (await read(`${studyId}/coders?details=true`)).coders.map((c: { name: string }) => c.name).sort();
 
-    it("isn't chosen when a study is made or changed: null until the first deploy", async () => {
+    it("isn't chosen when a study is made: the researcher chooses it, and may change it before the first deploy", async () => {
       const study = await createStudy("New");
       expect(study.coderKind).toBeNull();
-      // Not an input of the study any more: ignored
-      const made = await app.request("/api/study", {
-        method: "POST",
-        headers: adminHeaders,
-        body: JSON.stringify({ name: "With a kind", coderKind: "expert" }),
-      });
-      expect((await json(made)).coderKind).toBeNull();
-      const changed = await call("PUT", `${study.id}`, { name: "Renamed", coderKind: "expert" });
-      expect(changed.status).toBe(200);
-      expect(await json(changed)).toMatchObject({ name: "Renamed", coderKind: null });
-      // Saving designs records nothing
-      await postDesign(study.id, EXPERTS);
-      expect(await coderKind(study.id)).toBeNull();
-    });
-
-    it("before the first deploy a design is valid with any invitation, or without one", async () => {
-      const study = await createStudy("Draft");
+      // Saving a design doesn't choose
       expect((await postDesign(study.id)).valid).toBe(true);
-      expect((await postDesign(study.id, CROWD)).valid).toBe(true);
-      expect((await postDesign(study.id, EXPERTS)).valid).toBe(true);
-      const { versions } = await read(`${study.id}/design`);
-      expect(versions.map((v: { valid: boolean }) => v.valid)).toEqual([true, true, true]);
+      expect(await coderKind(study.id)).toBeNull();
+      const chosen = await choose(study.id, { coderKind: "expert" });
+      expect(chosen.status).toBe(200);
+      expect(await json(chosen)).toMatchObject({ coderKind: "expert" });
+      const crowd = { participantParam: { param: "PID" }, maxCoders: 50 };
+      expect(await json(await choose(study.id, { coderKind: "crowd", crowd }))).toMatchObject({
+        coderKind: "crowd",
+        crowd,
+      });
     });
 
-    it("deploying requires an invitation: a design that hasn't chosen who codes is refused", async () => {
-      const study = await createStudy("No invitation");
-      const none = await postDesign(study.id);
-      expect(none.session).toEqual({});
-      const refused = await deploy(study.id, none.id);
+    it("deploying requires who codes: a study that hasn't chosen is refused, its draft saves", async () => {
+      const study = await createStudy("Not chosen");
+      const draft = await postDesign(study.id);
+      expect(draft).toMatchObject({ valid: true, session: {} });
+      const refused = await deploy(study.id, draft.id);
       expect(refused.status).toBe(400);
       expect(await json(refused)).toEqual({
-        error:
-          "The design has 1 problem: fix it before deploying (Choose who codes first: expert coders or a crowd (one link)).",
+        error: `The design has 1 problem: fix it before deploying (${NO_INVITE}).`,
         code: "deploy_invalid",
         deployIssues: [
           {
             code: "design_invalid",
             severity: "error",
-            params: {
-              issues: [{ path: [0, "invite"], message: "Choose who codes first: expert coders or a crowd (one link)" }],
-            },
+            params: { issues: [{ path: [], message: NO_INVITE }] },
           },
         ],
       });
@@ -227,45 +224,21 @@ describe("study routes", () => {
       expect(await coderKind(study.id)).toBeNull();
     });
 
-    it("the first deploy records the kind of coders the deployed design invites", async () => {
-      const crowd = await createStudy("A crowd");
-      expect((await deploy(crowd.id, (await postDesign(crowd.id, CROWD)).id)).status).toBe(200);
-      expect(await coderKind(crowd.id)).toBe("crowd");
-
-      const experts = await studyWithExperts("Experts");
-      // A draft for the other kind saved before doesn't count: the deployed design does
-      await postDesign(experts.id, CROWD);
-      const deployed = await deploy(experts.id, (await postDesign(experts.id, EXPERTS)).id);
-      expect(deployed.status, await deployed.clone().text()).toBe(200);
-      expect(await coderKind(experts.id)).toBe("expert");
-    });
-
-    it("is locked after the first deploy: a design for the other kind isn't valid, but saves", async () => {
-      const study = await createStudy("Locked");
-      const first = await postDesign(study.id, CROWD);
-      expect((await deploy(study.id, first.id)).status).toBe(200);
-
-      const other = await call("POST", `${study.id}/design`, { items: [loop], session: EXPERTS });
-      expect(other.status).toBe(201);
-      const saved = await json(other);
-      expect(saved).toMatchObject({ valid: false, session: EXPERTS });
-      const refused = await deploy(study.id, saved.id);
-      expect(refused.status).toBe(400);
-      expect((await json(refused)).deployIssues[0].params.issues).toEqual([
-        { path: [0, "invite"], message: expect.stringContaining("This study has a crowd since its first deploy") },
-      ]);
-      // The kind's own invitation deploys, and the kind stays
-      const again = await postDesign(study.id, { invite: { mode: "crowd", maxCoders: 5 } });
-      expect(again.valid).toBe(true);
-      expect((await deploy(study.id, again.id)).status).toBe(200);
+    it("is fixed by the first deploy (409 coder_kind_fixed); a crowd's settings stay live", async () => {
+      const study = await createStudy("Fixed");
+      expect((await choose(study.id, { coderKind: "crowd" })).status).toBe(200);
+      expect((await deploy(study.id, (await postDesign(study.id)).id)).status).toBe(200);
+      const refused = await choose(study.id, { coderKind: "expert" });
+      expect(refused.status).toBe(409);
+      expect(await json(refused)).toMatchObject({ code: "coder_kind_fixed" });
       expect(await coderKind(study.id)).toBe("crowd");
-      // A draft that hasn't chosen: no kind problem, but it can't be deployed
-      const none = await postDesign(study.id);
-      expect(none.valid).toBe(true);
-      expect((await deploy(study.id, none.id)).status).toBe(400);
+      // The same kind, with other settings: saved, and a later deploy goes through
+      const changed = await choose(study.id, { coderKind: "crowd", crowd: { maxCoders: 5 } });
+      expect(await json(changed)).toMatchObject({ coderKind: "crowd", crowd: { maxCoders: 5 } });
+      expect((await deploy(study.id, (await postDesign(study.id)).id)).status).toBe(200);
     });
 
-    it("units uploaded before any design start a design without an invitation", async () => {
+    it("units uploaded before any design start a design without settings", async () => {
       const study = await createStudy("First units");
       const units = [{ externalId: "u1", data: { text: "A text" } }];
       expect((await call("POST", `${study.id}/units`, { units })).status).toBe(201);
@@ -277,8 +250,9 @@ describe("study routes", () => {
     it("a crowd's first deploy deletes the expert coders made before, with their units in coder_set", async () => {
       const study = await studyWithExperts("Crowd after all");
       expect(await coderNames(study.id)).toEqual(["anna", "bob"]);
-      const design = await postDesign(study.id, CROWD);
-      // Saving the crowd's design deletes nothing
+      // Choosing a crowd and saving a design deletes nothing
+      expect((await choose(study.id, { coderKind: "crowd" })).status).toBe(200);
+      const design = await postDesign(study.id);
       expect(await coderNames(study.id)).toEqual(["anna", "bob"]);
       expect((await deploy(study.id, design.id)).status).toBe(200);
       expect(await coderNames(study.id)).toEqual([]);
@@ -293,11 +267,10 @@ describe("study routes", () => {
 
     it("expert coders stay at a first deploy with expert coders, and at every later deploy", async () => {
       const study = await studyWithExperts("Experts stay");
-      const first = await postDesign(study.id, EXPERTS);
-      expect((await deploy(study.id, first.id)).status).toBe(200);
+      expect((await choose(study.id, { coderKind: "expert" })).status).toBe(200);
+      expect((await deploy(study.id, (await postDesign(study.id)).id)).status).toBe(200);
       expect(await coderNames(study.id)).toEqual(["anna", "bob"]);
-      const next = await postDesign(study.id, EXPERTS);
-      expect((await deploy(study.id, next.id)).status).toBe(200);
+      expect((await deploy(study.id, (await postDesign(study.id)).id)).status).toBe(200);
       expect(await coderNames(study.id)).toEqual(["anna", "bob"]);
       const anna = (await read(`${study.id}/coders?details=true`)).coders.find(
         (c: { name: string }) => c.name === "anna",
@@ -326,11 +299,11 @@ describe("codebook routes", () => {
     expect(made.formatVersion).toBe(DESIGN_FORMAT_VERSION);
     expect((await json(await save("PUT", `/${made.id}`, { note: "again" }))).formatVersion).toBe(DESIGN_FORMAT_VERSION);
     // A design of AnnoTinder 0.9 (format 1) is converted (contracts design/upgrade.ts), also on PUT
-    const old = { formatVersion: 1, session: { invite: { mode: "crowd", coderParam: { param: "pid" } } } };
+    const old = { formatVersion: 1, session: { urlParams: [{ name: "email" }] } };
     for (const saved of [await save("POST", "", old), await save("PUT", `/${made.id}`, old)])
       expect(await json(saved)).toMatchObject({
         formatVersion: DESIGN_FORMAT_VERSION,
-        session: { invite: { mode: "crowd", participantParam: { param: "pid" } } },
+        session: { urlParams: [{ name: "email_param", param: "email" }] },
       });
     const newer = { formatVersion: DESIGN_FORMAT_VERSION + 1 };
     expect((await save("POST", "", newer)).status).toBe(400);
@@ -357,11 +330,11 @@ describe("codebook routes", () => {
         ],
       },
     ];
-    const post = (items: unknown, session: object = { invite: { mode: "crowd" } }) =>
+    const post = (items: unknown) =>
       app.request(`/api/study/${study.id}/design`, {
         method: "POST",
         headers: adminHeaders,
-        body: JSON.stringify({ items, session }),
+        body: JSON.stringify({ items }),
       });
     const publish = (designVersionId: number) =>
       app.request(`/api/study/${study.id}/deployment`, {
@@ -387,15 +360,14 @@ describe("codebook routes", () => {
 
     expect((await post("not a list")).status).toBe(400);
 
-    // No invitation: saved without issues, but who codes isn't chosen, so not deployed
-    const open = await json(await post(validItems, {}));
+    // Saved without issues, but who codes isn't chosen, so not deployed
+    const open = await json(await post(validItems));
     expect(open.valid).toBe(true);
     const unchosen = await publish(open.id);
     expect(unchosen.status).toBe(400);
-    expect((await json(unchosen)).deployIssues[0].params.issues).toEqual([
-      { path: [0, "invite"], message: "Choose who codes first: expert coders or a crowd (one link)" },
-    ]);
+    expect((await json(unchosen)).deployIssues[0].params.issues).toEqual([{ path: [], message: NO_INVITE }]);
 
+    await chooseCrowd(study.id);
     const good = await json(await post(validItems));
     expect(good.valid).toBe(true);
     expect((await publish(good.id)).status).toBe(200);
@@ -623,9 +595,10 @@ async function deployConfirmLoop(studyId: number): Promise<number> {
     await app.request(`/api/study/${studyId}/design`, {
       method: "POST",
       headers: adminHeaders,
-      body: JSON.stringify({ items: [loop], session: { invite: { mode: "crowd" } } }),
+      body: JSON.stringify({ items: [loop] }),
     }),
   );
+  await chooseCrowd(studyId);
   const deployed = await app.request(`/api/study/${studyId}/deployment`, {
     method: "PUT",
     headers: adminHeaders,
@@ -724,10 +697,9 @@ describe("annotations: finished counts and resets", () => {
 describe("links, coder progress and overview", () => {
   const value = (code: string): VariableValue => ({ done: true, skip: false, values: [{ value: code }] });
 
-  const crowd = { type: "session", invite: { mode: "crowd" } };
-
   async function setup() {
     const study = await createStudy("Test study");
+    await chooseCrowd(study.id);
     const store = new DbStore(db, study.id);
     const units = (await json(
       await app.request(`/api/study/${study.id}/units`, {
@@ -765,7 +737,7 @@ describe("links, coder progress and overview", () => {
         body: JSON.stringify({ designVersionId: codebook.id, units: true }),
       });
     };
-    expect((await publish([crowd, loop])).status).toBe(200);
+    expect((await publish([loop])).status).toBe(200);
     const resolve = async (coderKey: string, linkSecret: string) =>
       (await store.resolveCoder({ coderKey, linkSecret })).coder;
     const put = (sessionId: number, unitId: number, variables: Record<string, VariableValue>) =>
@@ -804,7 +776,7 @@ describe("links, coder progress and overview", () => {
     expect(await status(resolve("c2", renewed.secret))).toBe(200);
 
     // Deploying again keeps the link
-    expect((await publish([crowd, loop])).status).toBe(200);
+    expect((await publish([loop])).status).toBe(200);
     expect((await get("/links")).links.map((l: { id: number }) => l.id)).toEqual([link.id]);
   });
 

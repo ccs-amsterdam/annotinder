@@ -9,7 +9,6 @@ import {
   collectQuestions,
   deployIssue,
   forEachItem,
-  inviteOf,
   loopTitle,
   loopUnits,
   parseAnswerKey,
@@ -18,6 +17,7 @@ import {
   unitLoops,
   type DeployIssue,
   type DesignItem,
+  type Invite,
   type Distribution,
   type SetGroupResponse,
 } from "@annotinder/contracts";
@@ -32,7 +32,6 @@ import { servedUnits, unitIds } from "./units.js";
 // shown with it. Coders by their coder ids and units by their database ids, never by name.
 
 type Session = ReturnType<typeof sessionItem>;
-type Invite = ReturnType<typeof inviteOf>;
 type Experiment = Extract<DesignItem, { type: "experiment" }>;
 /** A unit loop: its title and which units it shows. */
 type Loop = { title: string; units: ReturnType<typeof loopUnits> };
@@ -62,12 +61,12 @@ export async function assignmentChecks(
   db: Db,
   studyId: number,
   items: DesignItem[],
-  distribution: Distribution,
+  who: { invite: Invite; distribution: Distribution },
   live = false,
 ): Promise<DeployIssue[]> {
+  const { invite, distribution } = who;
   const columns = columnsOf(await listSetGroups(db, studyId, live));
   const session = sessionItem(items);
-  const invite = inviteOf(session);
   const coders = columns.valuesOf(CODER_SET);
   const conditions = columns.valuesOf(CONDITION_SET);
   const parts = columns.valuesOf(PART_SET);
@@ -84,7 +83,7 @@ export async function assignmentChecks(
 
   // Units no coder gets: test units aside, those without a coder or condition, or a part a loop shows
   const selections: Selection[] = [];
-  if (invite?.mode === "coders" && ownUnits && coders.length > 0)
+  if (invite.mode === "coders" && ownUnits && coders.length > 0)
     selections.push({ label: "coder", units: columns.placed(CODER_SET) });
   if (experiments.length > 0 && conditions.length > 0)
     selections.push({ label: "condition", units: columns.placed(CONDITION_SET) });
@@ -113,8 +112,6 @@ function coderChecks(
   experts: { coder: string; name: string | null; email: string | null }[],
   ownUnits: boolean,
 ): DeployIssue[] {
-  // Who codes not chosen yet: nothing to ask of coders
-  if (invite === null) return [];
   if (invite.mode === "coders" && ownUnits && coders.length === 0) return [deployIssue("no_coder_set", {})];
   const known = new Map(experts.map((c) => [c.coder, c]));
   return coderInviteChecks(

@@ -1,4 +1,4 @@
-import { CODER_SET, inviteOf, urlParamKey, type SessionItem } from "@annotinder/contracts";
+import { CODER_SET, urlParamKey, type Invite, type SessionItem } from "@annotinder/contracts";
 import { columnValues } from "../../../design/assignment";
 
 /**
@@ -9,19 +9,21 @@ import { columnValues } from "../../../design/assignment";
  */
 export function PreviewAs({
   session,
+  invite,
   groups,
   coderLabel,
   value,
   onChange,
 }: {
   session: SessionItem | null;
+  /** Who codes in the study (null: not chosen yet). */
+  invite: Invite | null;
   groups: Parameters<typeof columnValues>[0];
   /** How a coder (by id) is shown. */
   coderLabel: (id: string) => string;
   value: Record<string, string>;
   onChange: (key: string, value: string) => void;
 }) {
-  const invite = inviteOf(session);
   const coders = invite?.mode === "coders" ? columnValues(groups, CODER_SET) : [];
   const params = (session?.urlParams ?? []).filter((p) => p.values && p.values.length > 1);
   if (coders.length < 2 && params.length === 0) return null;

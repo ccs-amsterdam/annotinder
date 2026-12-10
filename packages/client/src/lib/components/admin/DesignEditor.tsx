@@ -4,7 +4,7 @@ import {
   RELEASE,
   designFile,
   splitDesignItems,
-  type CoderKind,
+  type Invite,
   type DesignVersion,
   type DesignVersionMeta,
 } from "@annotinder/contracts";
@@ -45,7 +45,7 @@ import { LiveUpdateBanner } from "./designEditor/LiveUpdateBanner";
 import { useStudyPresence } from "../../admin/presence";
 import { downloadFile } from "../../admin/download";
 import { ItemPanel, PreviewPanel } from "./designEditor/ItemPanel";
-import { CoderKindContext } from "./session/coderKind";
+import { StudyInviteContext } from "./session/studyInvite";
 import { CoderNamesContext } from "./coders/CoderNamesContext";
 
 /** The editor's save function, for a parent to save from e.g. an "unsaved changes" dialog. */
@@ -53,8 +53,8 @@ export type SaveFn = () => Promise<DesignVersion>;
 
 interface DesignEditorProps {
   client: ResearcherApi;
-  /** The kind of coders the study's first deploy fixed (null before it): the design's invitation is for it. */
-  coderKind: CoderKind | null;
+  /** Who codes in the study (contracts `studyInvite`; null: not chosen yet): the design is checked for it. */
+  invite: Invite | null;
   /** The version's number as people see it (v1, v2, ...): in an exported design file. */
   versionNumber?: number | null;
   /** The version to edit; null/undefined for a new design version. Mount with a `key` per version. */
@@ -100,7 +100,7 @@ const NARROW_SCREEN = "(max-width: 767px)";
  */
 export function DesignEditor({
   client,
-  coderKind,
+  invite,
   versionNumber,
   version,
   mode = "draft",
@@ -130,7 +130,7 @@ export function DesignEditor({
   const confirm = useConfirm();
   const draft = useDesignDraft({
     client,
-    coderKind,
+    invite,
     version,
     readOnly,
     onSaved,
@@ -227,7 +227,7 @@ export function DesignEditor({
   });
 
   return (
-    <CoderKindContext.Provider value={coderKind}>
+    <StudyInviteContext.Provider value={invite}>
       <CoderNamesContext.Provider value={coderNames}>
         <DeployedValuesContext.Provider value={deployedValues}>
           <div className="flex h-full min-h-[32rem] flex-col gap-2">
@@ -342,6 +342,6 @@ export function DesignEditor({
           </div>
         </DeployedValuesContext.Provider>
       </CoderNamesContext.Provider>
-    </CoderKindContext.Provider>
+    </StudyInviteContext.Provider>
   );
 }

@@ -32,12 +32,12 @@
       }
     }
   ],
+  "coderKind": "crowd",
   "design": {
     "note": "Demo: a tour of AnnoTinder's question types and features",
     "public": {
       "title": "A tour of AnnoTinder"
     },
-    "session": { "invite": { "mode": "crowd" } },
     "items": [
       {
         "type": "question",

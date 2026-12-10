@@ -15,6 +15,7 @@ import {
   splitDesignItems,
   type CoderKind,
   type Invite,
+  type SessionSpec,
 } from "@annotinder/contracts";
 import type { Db } from "../db/index.js";
 import { eq } from "drizzle-orm";
@@ -47,16 +48,24 @@ export async function setCoderKind(kind: CoderKind): Promise<void> {
   await query(db, "UPDATE studies SET coder_kind = $1 WHERE id = 1", [kind]);
 }
 
+/** Makes study 1's who codes this invitation: its kind of coders and a crowd's settings. */
+export async function setInvite(invite: Invite): Promise<void> {
+  const { mode: _mode, ...crowd } = invite;
+  void _mode;
+  await query(db, "UPDATE studies SET coder_kind = $1, crowd = $2 WHERE id = 1", [inviteKind(invite), crowd]);
+}
+
 /**
- * Design items as a design to save (their Session item as its `session`),
- * for study 1 made a study of the kind it invites (`setCoderKind`): a crowd
- * with one open link unless the items say who codes.
+ * Design items as a design to save (their Session item as its `session`).
+ * A test's Session item may say who codes (`invite`, the study's setting):
+ * study 1 gets it (`setInvite`), a crowd with one open link when it says
+ * nothing. Returns the design and the invitation.
  */
 export async function designFor(items: object[]) {
   const split = splitDesignItems(items);
-  const invite: Invite = split.session.invite ?? CROWD_INVITE;
-  await setCoderKind(inviteKind(invite));
-  return { ...split, session: { ...split.session, invite } };
+  const { invite = CROWD_INVITE, ...session } = split.session as SessionSpec & { invite?: Invite };
+  await setInvite(invite);
+  return { ...split, session, invite };
 }
 
 export const adminHeaders = { "content-type": "application/json", "x-dev-role": "ADMIN" };
@@ -263,8 +272,8 @@ export async function redeploy(
   };
   // A Session item among them goes into `session` (docs/architecture.md §6)
   const { items, distribution } = withDistribution([...extraItems, mainLoop]);
-  const design = await designFor(items);
-  await setDistribution(distribution ?? defaultDistribution(inviteKind(design.session.invite)));
+  const { invite, ...design } = await designFor(items);
+  await setDistribution(distribution ?? defaultDistribution(inviteKind(invite)));
   const res = await server.request("/api/study/1/design", {
     method: "POST",
     headers: adminHeaders,

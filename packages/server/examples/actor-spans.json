@@ -46,12 +46,12 @@
       }
     }
   ],
+  "coderKind": "crowd",
   "design": {
     "note": "Example: labeling actors",
     "public": {
       "title": "Who acts in the news?"
     },
-    "session": { "invite": { "mode": "crowd" } },
     "items": [
       {
         "type": "unit_loop",

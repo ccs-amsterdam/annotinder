@@ -142,7 +142,7 @@ function listStudiesTool(server: McpServer, api: ResearcherApi): void {
     {
       title: "List studies",
       description:
-        "The studies the researcher has a role in, newest first: id, name, whether it is archived, and who codes (expert coders or a crowd; null until its first deploy).",
+        "The studies the researcher has a role in, newest first: id, name, whether it is archived, and who codes (expert coders or a crowd; null until the researcher chooses).",
       inputSchema: { after: z.number().int().positive().optional().describe("For the next page: `next` of the last") },
       annotations: { readOnlyHint: true },
     },

@@ -2,6 +2,7 @@ import type { DeviceDetails } from "../shared/devices.js";
 import type { SessionRules } from "./sessionValues.js";
 import type {
   CoderSignup,
+  Invite,
   AnswerTiming,
   DesignVersion,
   DeletionRequest,
@@ -40,6 +41,8 @@ export interface DeploymentSpec {
   redirectUrls: Record<string, string>;
   /** Expert coders who register themselves: live (the study's setting). */
   coderSignup: CoderSignup;
+  /** Who codes: the study's kind of coders and a crowd's settings (live); a preview before it is chosen runs as a crowd. */
+  invite: Invite;
 }
 
 /** A unit's content, as the runtime reads it. */

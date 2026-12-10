@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFlip } from "../../hooks/useFlip";
 import { AlertCircle, CornerDownLeft, Flag, Move, Trash2, X } from "lucide-react";
-import { inviteOf, sessionItem, type DesignIssue, type DesignItem, type TopLevelItem } from "@annotinder/contracts";
+import { sessionItem, type DesignIssue, type DesignItem, type TopLevelItem } from "@annotinder/contracts";
 import {
   addPositions,
   canMoveAllTo,
@@ -16,7 +16,8 @@ import { DesignTreeProvider, useDesignTree, type DesignTreeState } from "./desig
 import { MainLine } from "./designTree/TreeList";
 import { Knot, Rails, TreeRow } from "./designTree/TreeRow";
 import { ITEM_TYPES } from "./designTree/itemTypes";
-import { inviteSummary } from "./session/inviteSummary";
+import { inviteSummary } from "./coders/whoCodesText";
+import { useStudyInvite } from "./session/studyInvite";
 import { useSessionTab } from "./session/sessionTab";
 import { AddItemMenu } from "./designTree/AddItemMenu";
 import { getItemKey, insertableTypesAt, STUDY_END_KEY, type ItemType } from "./designTree/utils";
@@ -236,6 +237,7 @@ function StartRow({
 }) {
   const tree = useDesignTree();
   const [, setTab] = useSessionTab();
+  const invite = useStudyInvite();
   const session = sessionItem(items);
   if (!session) return null;
   const key = getItemKey(session as DesignItem);
@@ -249,9 +251,9 @@ function StartRow({
     >
       <button
         type="button"
-        title="Where coders come in: who codes, and how they get in. Open to edit"
+        title="Where coders come in: who codes (the Coders page) and the values a link carries. Open to edit"
         onClick={() => {
-          setTab("invite");
+          setTab("urlParams");
           onSelect(key);
         }}
         className={cn(
@@ -260,10 +262,8 @@ function StartRow({
         )}
       >
         <span className={nameClass}>Start</span>
-        <span
-          className={cn("truncate px-1 text-[11px]", inviteOf(session) ? "text-muted-foreground" : "text-destructive")}
-        >
-          {inviteOf(session) ? inviteSummary(inviteOf(session)) : "who codes? Choose first"}
+        <span className={cn("truncate px-1 text-[11px]", invite ? "text-muted-foreground" : "text-destructive")}>
+          {inviteSummary(invite)}
         </span>
         {tree.isChanged(session as DesignItem) && (
           <span

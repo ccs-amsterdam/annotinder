@@ -171,8 +171,12 @@ export async function runtimeSets(db: Db, studyId: number, live: boolean): Promi
   ];
 }
 
-/** Whether the deployed or latest design selects units by a column (`designSetColumns`; `coder_set` only with own units). */
+/** Whether the deployed or latest design selects units by a column (`designSetColumns`), or the distribution by `coder_set` (own units). */
 export async function groupInUse(db: Db, studyId: number, group: string): Promise<boolean> {
+  if (group === CODER_SET) {
+    const distribution = await getDistribution(db, studyId);
+    return distribution.draft.mode === "own" || distribution.deployed?.mode === "own";
+  }
   const deployed = db
     .select({ id: deployments.designVersionId })
     .from(deployments)
@@ -187,9 +191,5 @@ export async function groupInUse(db: Db, studyId: number, group: string): Promis
     .where(
       and(eq(designVersions.studyId, studyId), or(eq(designVersions.id, deployed), eq(designVersions.id, latest))),
     );
-  if (!rows.some((row) => (designSetColumns(designVersionItems(row)) as string[]).includes(group))) return false;
-  if (group !== CODER_SET) return true;
-  // Expert coders use their coder set only with their own units, in the draft or deployed distribution
-  const distribution = await getDistribution(db, studyId);
-  return distribution.draft.mode === "own" || distribution.deployed?.mode === "own";
+  return rows.some((row) => (designSetColumns(designVersionItems(row)) as string[]).includes(group));
 }

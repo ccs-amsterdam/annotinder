@@ -8,29 +8,56 @@ export const DEV_HEADERS = {
   "content-type": "application/json",
 };
 
-/** A design a test writes invites a crowd (one open link) unless it says who codes: deploying needs the choice. */
-const withInvite = <T extends { session?: object }>(design: T) => ({
-  ...design,
-  session: { invite: { mode: "crowd" }, ...design.session },
-});
+type TestInvite = { mode: "coders" } | { mode: "crowd"; participantParam?: object; maxCoders?: number };
+type TestDesign = { session?: { invite?: TestInvite } & Record<string, unknown> };
+
+/** The study's who codes from a test's invite (the Coders page's choice). */
+const whoCodes = (invite: TestInvite) => {
+  const { mode, ...crowd } = invite;
+  return mode === "coders" ? { coderKind: "expert" } : { coderKind: "crowd", crowd };
+};
+
+/** A design a test writes, without the `invite` its session may have: who codes is the study's. */
+function withoutInvite<T extends TestDesign>(design: T): { design: T; invite?: TestInvite } {
+  const { invite, ...session } = design.session ?? {};
+  return { design: { ...design, session }, invite };
+}
+
+/**
+ * Before a test's design is saved: who codes, as the test's design says it
+ * (`session.invite`), else a crowd (one open link) when the study hasn't
+ * chosen. Deploying needs the choice.
+ */
+async function chooseWhoCodes(request: APIRequestContext, path: string, invite: TestInvite | undefined) {
+  const study = (await (await request.fetch(`/api${path}`, { headers: DEV_HEADERS })).json()) as StudyResponse;
+  if (!invite && study.coderKind !== null) return;
+  const res = await request.fetch(`/api${path}`, {
+    method: "PUT",
+    headers: DEV_HEADERS,
+    data: JSON.stringify({ name: study.name, ...whoCodes(invite ?? { mode: "crowd" }) }),
+  });
+  expect(res.ok(), `who codes: ${res.status()} ${await res.text()}`).toBe(true);
+}
 
 export async function api<T>(request: APIRequestContext, method: string, path: string, data?: unknown): Promise<T> {
   const items = (data as { items?: unknown })?.items;
   const newDesign = method === "POST" && /^\/study\/\d+\/design$/.test(path) && Array.isArray(items);
-  const recipeDesign = (data as { design?: { session?: object } })?.design;
-  // A design's top-level end items go in a branch
-  const body = newDesign
-    ? {
-        ...withInvite(data as { session?: object }),
-        items: (items as unknown[]).map((i) =>
-          (i as { type?: string }).type === "end"
-            ? { type: "branch", condition: { script: "true" }, children: [i] }
-            : i,
-        ),
-      }
-    : method === "POST" && path === "/study/from-recipe" && recipeDesign
-      ? { ...(data as object), design: withInvite(recipeDesign) }
-      : data;
+  const recipeDesign = (data as { design?: TestDesign })?.design;
+  let body = data;
+  if (newDesign) {
+    const { design, invite } = withoutInvite(data as TestDesign);
+    await chooseWhoCodes(request, path.replace(/\/design$/, ""), invite);
+    // A design's top-level end items go in a branch
+    body = {
+      ...design,
+      items: (items as unknown[]).map((i) =>
+        (i as { type?: string }).type === "end" ? { type: "branch", condition: { script: "true" }, children: [i] } : i,
+      ),
+    };
+  } else if (method === "POST" && path === "/study/from-recipe" && recipeDesign) {
+    const { design, invite } = withoutInvite(recipeDesign);
+    body = { ...whoCodes(invite ?? { mode: "crowd" }), ...(data as object), design };
+  }
   const res = await request.fetch(`/api${path}`, {
     method,
     headers: DEV_HEADERS,

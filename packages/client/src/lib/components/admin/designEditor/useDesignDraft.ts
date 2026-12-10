@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   undeclaredFields,
   validateDesignItems,
-  type CoderKind,
+  type Invite,
   type DesignIssue,
   type DesignItem,
   type StudyEnd,
@@ -58,8 +58,8 @@ const BACKUP_DELAY_MS = 1000;
 
 interface UseDesignDraftOptions {
   client: ResearcherApi;
-  /** The kind of coders the study's first deploy fixed (null before it): the invitation must be for it. */
-  coderKind: CoderKind | null;
+  /** Who codes in the study (null: not chosen yet): the design is checked for it. */
+  invite: Invite | null;
   /** The version being edited; null/undefined for a new design version. */
   version?: DesignVersion | null;
   readOnly: boolean;
@@ -85,7 +85,7 @@ interface UseDesignDraftOptions {
  */
 export function useDesignDraft({
   client,
-  coderKind,
+  invite,
   version,
   readOnly,
   onSaved,
@@ -126,7 +126,7 @@ export function useDesignDraft({
   }, [version, studyFields]);
   const undeclared = useMemo(() => (declared ? undeclaredFields(cleanItems, declared) : []), [cleanItems, declared]);
   const validationIssues = useMemo(() => {
-    const issues: DesignIssue[] = validateDesignItems(cleanItems, coderKind);
+    const issues: DesignIssue[] = validateDesignItems(cleanItems, invite);
     if (undeclared.length === 0) return issues;
     // At the items that use them, where they can be found; the rest (e.g. answer columns) in one issue
     const located = new Set<string>();
@@ -144,7 +144,7 @@ export function useDesignDraft({
       });
     }
     return issues;
-  }, [cleanItems, coderKind, declared, undeclared]);
+  }, [cleanItems, invite, declared, undeclared]);
   const validationErrors = useMemo(() => validationIssues.filter((i) => !i.warning), [validationIssues]);
   const dirty = useMemo(() => isDirty({ items, saved }), [items, saved]);
   const valid = items.length > 0 && validationErrors.length === 0;

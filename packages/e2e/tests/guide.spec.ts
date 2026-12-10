@@ -2,12 +2,12 @@ import { expect, test } from "./fixtures";
 import type { StudyResponse } from "@annotinder/contracts";
 import { DEV_HEADERS, addCoders, api, createStudy, list } from "./helpers";
 
-// The guide (docs/client.md §7, "Guide"), and who codes: chosen in the
-// design's Who codes, recorded and fixed by the study's first deploy.
+// The guide (docs/client.md §7, "Guide"), and who codes: chosen on the
+// Coders page, fixed by the study's first deploy.
 
 const QUESTION = { type: "question", name: "q", variable: { type: "confirm", question: "?" } };
 
-test("who codes is chosen in the design; a crowd's first deploy deletes leftover expert coders and fixes it", async ({
+test("who codes is chosen on the Coders page; a crowd's first deploy deletes leftover expert coders and fixes it", async ({
   page,
   request,
 }) => {
@@ -20,74 +20,75 @@ test("who codes is chosen in the design; a crowd's first deploy deletes leftover
   await expect(page.getByRole("button", { name: "Overview" })).toBeVisible();
   const study = (await list<StudyResponse>(request, "/study")).find((s) => s.name === "Who codes study")!;
   expect(study.coderKind).toBeNull();
+  // Design and Coders wait for the units
+  await expect(page.getByRole("button", { name: "Coders", exact: true })).toBeDisabled();
   await addCoders(request, study.id, ["anna", "bob", "carl"]);
   await api(request, "POST", `/study/${study.id}/units`, { units: [{ externalId: "u1", data: { text: "A text" } }] });
 
-  // A new design has no invitation: two cards to choose from, and the choice can be changed
-  await page.getByRole("button", { name: "Design", exact: true }).click();
-  await expect(page.getByText("who codes? Choose first")).toBeVisible();
-  await page.getByRole("button", { name: /^Who codes/ }).click();
+  // Not chosen: two cards, and the choice can be changed until the first deploy
+  await page.goto(`/research/studies/${study.id}/coders`);
   await page.getByRole("radio", { name: /^Expert coders/ }).click();
-  await expect(page.getByText("expert coders, signing in").first()).toBeVisible();
+  await expect
+    .poll(async () => (await api<StudyResponse>(request, "GET", `/study/${study.id}`)).coderKind)
+    .toBe("expert");
   await page.getByRole("radio", { name: /^Crowd/ }).click();
-  await expect(page.getByText("crowd, one link").first()).toBeVisible();
+  await expect
+    .poll(async () => (await api<StudyResponse>(request, "GET", `/study/${study.id}`)).coderKind)
+    .toBe("crowd");
   // A crowd while the study has expert coders: said, with the way to delete them
-  const unused = page.getByRole("status").filter({ hasText: "3 expert coders aren't used by this design" });
+  const unused = page.getByRole("status").filter({ hasText: "3 expert coders aren't used by this study" });
   await expect(unused).toBeVisible();
   await expect(unused.getByRole("button", { name: "Delete them" })).toBeVisible();
 
-  // The Coders page follows the draft design (here a crowd's, saved through the API), and says the same
+  // The first deploy says beforehand that it deletes them, and fixes who codes
   const design = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, { items: [QUESTION] });
-  page.once("dialog", (dialog) => void dialog.accept());
-  await page.goto(`/research/studies/${study.id}/coders`);
-  await expect(unused).toBeVisible();
-  expect((await api<StudyResponse>(request, "GET", `/study/${study.id}`)).coderKind).toBeNull();
-
-  // The first deploy says beforehand that it deletes them, records the kind, and fixes it
   await page.goto(`/research/studies/${study.id}/deploy`);
   await expect(page.getByText(/3 expert coders aren't used and will be deleted/)).toBeVisible();
   await page.getByRole("main").getByRole("button", { name: "Deploy", exact: true }).click();
   await expect
-    .poll(async () => (await api<StudyResponse>(request, "GET", `/study/${study.id}`)).coderKind)
-    .toBe("crowd");
+    .poll(
+      async () =>
+        (await api<{ designVersionId: number }>(request, "GET", `/study/${study.id}/deployment`)).designVersionId,
+    )
+    .toBe(design.id);
   expect(await list(request, `/study/${study.id}/coders`)).toEqual([]);
-  expect(
-    (await api<{ designVersionId: number }>(request, "GET", `/study/${study.id}/deployment`)).designVersionId,
-  ).toBe(design.id);
-  await page.goto(`/research/studies/${study.id}/design`);
-  await page.getByRole("button", { name: /^Who codes/ }).click();
+  await page.goto(`/research/studies/${study.id}/coders`);
   await expect(page.getByText(/Fixed since the first deploy/)).toBeVisible();
   await expect(page.getByRole("radio", { name: /^Expert coders/ })).toHaveCount(0);
 });
 
-test("deploying needs who codes; after the first deploy a design for the other kind can't be deployed", async ({
-  request,
-}) => {
+test("deploying needs who codes; after the first deploy it can't be changed", async ({ request }) => {
   const study = await api<StudyResponse>(request, "POST", "/study", { name: "A crowd's study" });
   /** Saves a design as it is given (the `api` helper would choose a crowd), and tries to deploy it. */
-  const deployed = async (session: object) => {
+  const deployed = async () => {
     const res = await request.fetch(`/api/study/${study.id}/design`, {
       method: "POST",
       headers: DEV_HEADERS,
-      data: JSON.stringify({ session, items: [QUESTION] }),
+      data: JSON.stringify({ items: [QUESTION] }),
     });
-    const version = (await res.json()) as { id: number; valid: boolean };
+    const version = (await res.json()) as { id: number };
     const deploy = await request.fetch(`/api/study/${study.id}/deployment`, {
       method: "PUT",
       headers: DEV_HEADERS,
       data: JSON.stringify({ designVersionId: version.id }),
     });
-    return { valid: version.valid, status: deploy.status(), text: await deploy.text() };
+    return { status: deploy.status(), text: await deploy.text() };
   };
-  const unchosen = await deployed({});
-  expect(unchosen).toMatchObject({ valid: true, status: 400 });
+  const whoCodes = (coderKind: string) =>
+    request.fetch(`/api/study/${study.id}`, {
+      method: "PUT",
+      headers: DEV_HEADERS,
+      data: JSON.stringify({ name: study.name, coderKind }),
+    });
+  const unchosen = await deployed();
+  expect(unchosen.status).toBe(400);
   expect(unchosen.text).toContain("Choose who codes first");
 
-  expect((await deployed({ invite: { mode: "crowd" } })).status).toBe(200);
-  expect((await api<StudyResponse>(request, "GET", `/study/${study.id}`)).coderKind).toBe("crowd");
-  const other = await deployed({ invite: { mode: "coders" } });
-  expect(other).toMatchObject({ valid: false, status: 400 });
-  expect(other.text).toContain("This study has a crowd since its first deploy, but the design invites expert coders");
+  expect((await whoCodes("crowd")).status()).toBe(200);
+  expect((await deployed()).status).toBe(200);
+  const other = await whoCodes("expert");
+  expect(other.status()).toBe(409);
+  expect(await other.text()).toContain("coder_kind_fixed");
 });
 
 test("the guide opens on the page's section, where it was; Show me points at the real button", async ({
@@ -119,7 +120,7 @@ test("the guide opens on the page's section, where it was; Show me points at the
     .click();
   await expect(guide.getByRole("heading", { name: "Who codes", exact: true })).toBeVisible();
   await guide.getByRole("button", { name: "Show me" }).click();
-  await expect(page).toHaveURL(/\/design$/);
+  await expect(page).toHaveURL(/\/coders$/);
   await expect(page.getByRole("status").filter({ hasText: "Who codes: expert coders or a crowd" })).toBeVisible();
   await page.getByRole("button", { name: "Got it" }).click();
   // Opened again on this page: where it was

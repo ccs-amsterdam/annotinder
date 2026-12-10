@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
+import { studyInvite } from "@annotinder/contracts";
 import {
   useDesignVersionsQuery,
   useDesignVersionQuery,
@@ -244,7 +245,7 @@ export function DesignManager({
         <DesignEditor
           key={`${openId ?? "new"}:${editorEpoch}`}
           client={client}
-          coderKind={study.coderKind}
+          invite={studyInvite(study.coderKind, study.crowd)}
           version={openVersion}
           versionNumber={openId === null ? null : versions.numberOf(openId)}
           mode={mode}

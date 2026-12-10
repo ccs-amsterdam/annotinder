@@ -23,15 +23,16 @@ expect them back when done.
 
 ## The link for the panel
 
-1. **Who codes** → **Crowd (one link)** → tick **Participant id from a
-   URL parameter**, with the panel's name for it (`PROLIFIC_PID`). Keep
-   **Required** on; optionally a **pattern** such as `[0-9a-f]{24}`.
+1. On **Coders**, choose **Crowd (one link)** → tick **Participant id
+   from a URL parameter**, with the panel's name for it (`PROLIFIC_PID`).
+   Keep **Required** on; optionally a **pattern** such as `[0-9a-f]{24}`.
+   Click **Save**.
 2. Deploy. The link under **Links** ends in
    `PROLIFIC_PID=<participant id>`.
 3. Replace `<participant id>` with the panel's placeholder (Prolific:
    `{{%PROLIFIC_PID%}}`) and give that link to the panel.
-4. Optionally set **Max. nr of coders** (in **Who codes**,
-   before deploying) a bit above the number of places.
+4. Optionally set **Max. nr of coders** (on **Coders**) a bit above the
+   number of places. It applies at once, also after deploying.
 
 The participant id shows on **Coders** and finds a returning participant;
 the results name the coder by their random `coder` id, and add the

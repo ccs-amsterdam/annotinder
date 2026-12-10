@@ -4,10 +4,8 @@ import {
   deployErrors,
   deployIssue,
   inviteKind,
-  inviteOf,
   own,
   redirectSettings,
-  sessionItem,
   splitIssues,
   undeclaredFields,
   type DeployIssue,
@@ -18,7 +16,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { coders, designVersions, studies } from "../db/schema/index.js";
-import { studyCoderKind } from "./coderKind.js";
+import { studyWho } from "./coderKind.js";
 import { hmacHex, sameText, sha256Hex } from "./crypto.js";
 import { stableJson } from "./stableJson.js";
 import { assignmentChecks } from "./deployChecks.js";
@@ -58,12 +56,11 @@ export async function planDeployment(db: Db, studyId: number, body: DeploymentWr
   const issues: DeployIssue[] = [];
   let firstDeploy: Plan["firstDeploy"] = null;
 
-  // Drafts may be saved with issues; coders only ever get a valid design version, with who codes chosen:
-  // for the study's kind of coders, once its first deploy fixed it.
-  const coderKind = await studyCoderKind(db, studyId);
-  const designIssues = deployErrors(items, coderKind);
+  // Drafts may be saved with issues; coders only ever get a valid design version, with who codes chosen
+  const { invite } = await studyWho(db, studyId);
+  const designIssues = deployErrors(items, invite);
   const undeclared = undeclaredFields(items, designVersionUnits(version).fields);
-  if (designIssues.length > 0 || !itemsValid(items, coderKind))
+  if (invite === null || designIssues.length > 0 || !itemsValid(items, invite))
     issues.push(deployIssue("design_invalid", { issues: designIssues }));
   // The unit fields it uses must be declared (docs/architecture.md §8.4)
   else if (undeclared.length > 0) issues.push(deployIssue("undeclared_fields", { fields: undeclared }));
@@ -71,15 +68,15 @@ export async function planDeployment(db: Db, studyId: number, body: DeploymentWr
     // The units it runs: the drafts (`units`, and always the first time), or the deployed ones.
     const live = !body.units && !!previous;
     // Who gets which units: the distribution, and the columns with a role (docs/architecture.md §6)
-    issues.push(...distributionIssues(distribution, items));
-    issues.push(...(await assignmentChecks(db, studyId, items, distribution, live)));
+    issues.push(...distributionIssues(distribution, items, inviteKind(invite)));
+    issues.push(...(await assignmentChecks(db, studyId, items, { invite, distribution }, live)));
     if (previous) issues.push(...(await designChangeWarnings(db, studyId, previous.designVersionId, version.id)));
     // Panel return links are deployment settings: say which ones are missing
     for (const setting of redirectSettings(items))
       if (!own(study?.redirectUrls, setting)) issues.push(deployIssue("redirect_unset", { setting }));
     if (!previous) {
       // The first deploy fixes who codes; a crowd's deletes the expert coders made before
-      const kind = inviteKind(inviteOf(sessionItem(items))!);
+      const kind = inviteKind(invite);
       const experts =
         kind === "crowd" ? await db.$count(coders, and(eq(coders.studyId, studyId), eq(coders.kind, "expert"))) : 0;
       firstDeploy = { coderKind: kind, expertCodersDeleted: experts };

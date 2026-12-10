@@ -769,7 +769,6 @@ describe("unit fields in the design", () => {
       method: "POST",
       headers: adminHeaders,
       body: JSON.stringify({
-        session: { invite: { mode: "crowd" } },
         items: [
           {
             type: "unit_loop",

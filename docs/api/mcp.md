@@ -51,7 +51,7 @@ saying so.
 
 | Tool | Scope | What it returns |
 | --- | --- | --- |
-| `list_studies` | `studies:read` | the researcher's studies the key reaches: id, name, archived, who codes |
+| `list_studies` | `studies:read` | the researcher's studies the key reaches: id, name, archived, who codes (`coderKind`: expert coders, a crowd, or null: not chosen yet) |
 | `get_study_overview` | `studies:read` | counts (units, sets, coders, answers, codings), the deployment, what is waiting to be deployed |
 | `list_design_versions` | `studies:read` | the versions (v1, v2, …) with their status (live, draft, history) |
 | `get_design` | `studies:read` | a version's design: items, session, public info, unit fields |
@@ -75,6 +75,12 @@ saying so.
 
 Everything the write tools change is a draft: coders get it when it is
 deployed. Coders are added in the web client.
+
+**Who codes.** No MCP tool sets who codes (expert coders or a crowd), or a
+crowd's settings. The researcher chooses it in AnnoTinder, on the Coders
+page. Until then the deploy's dry run has the error "Choose who codes
+first, on the Coders page: expert coders or a crowd (one link)", and
+nothing can be deployed.
 
 **Deploying.** The server checks that the assistant deploys what the dry
 run showed: a deploy through MCP needs the token (except pausing and

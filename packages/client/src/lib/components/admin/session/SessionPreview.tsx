@@ -1,12 +1,5 @@
 import type { ReactNode } from "react";
-import {
-  CODER_SET,
-  inviteOf,
-  urlParamKey,
-  type SessionItem,
-  type SetGroupResponse,
-  type UrlParam,
-} from "@annotinder/contracts";
+import { urlParamKey, type SessionItem, type UrlParam } from "@annotinder/contracts";
 import type { SessionTab } from "./sessionTab";
 
 /** A link as coders get it (the secret is made when deploying). */
@@ -34,19 +27,16 @@ const Code = ({ children }: { children: ReactNode }) => (
 );
 
 /**
- * What a part of the Study entry means for coders: the links they get
- * (invitations), what a link must carry (URL parameters), how the coding
- * screen looks (display).
+ * What a part of the Study entry means for coders: what a link must carry
+ * (URL parameters), how the coding screen looks (display).
  */
 export function SessionPreview({
   item,
   part,
-  groups,
   publicId,
 }: {
   item: SessionItem;
   part: SessionTab;
-  groups: SetGroupResponse[];
   /** The study's public id (in coder links); undefined until it is known. */
   publicId: string | undefined;
 }) {
@@ -54,48 +44,8 @@ export function SessionPreview({
   const base = linkBase(publicId) + paramPart(params);
   return (
     <div className="flex flex-col gap-3">
-      {part === "invite" && <InvitePreview item={item} groups={groups} base={base} />}
       {part === "urlParams" && <ParamsPreview params={params} base={base} />}
       {part === "display" && <DisplayPreview display={item.display} />}
-    </div>
-  );
-}
-
-function InvitePreview({ item, groups, base }: { item: SessionItem; groups: SetGroupResponse[]; base: string }) {
-  const invite = inviteOf(item);
-  if (!invite) return <p className="text-sm text-muted-foreground">Who codes isn&apos;t chosen yet.</p>;
-  if (invite.mode === "crowd") {
-    const id = invite.participantParam;
-    return (
-      <div>
-        <Row label="Links">
-          One link for everyone: <Code>{base + (id && !id.optional ? `&${id.param}=<participant id>` : "")}</Code>
-        </Row>
-        <Row label="Who the coder is">
-          {id
-            ? `The coder with the participant id in ?${id.param}=${id.optional ? " (optional)" : ""}, else a new coder`
-            : "A new coder per session, without a participant id"}
-        </Row>
-        <Row label="Units">Divided among the coders or not: per unit loop (its Units settings)</Row>
-        {invite.maxCoders !== undefined && <Row label="Max. nr of coders">{invite.maxCoders}</Row>}
-      </div>
-    );
-  }
-  const column = groups.find((g) => g.name === CODER_SET);
-  const names = column?.sets.map((s) => s.name) ?? [];
-  return (
-    <div>
-      <Row label="Coders">
-        {column ? (
-          `${names.length} in the coder set (coder_set)`
-        ) : (
-          <span className="text-destructive">No coder set yet</span>
-        )}
-      </Row>
-      <Row label="Links">One link; coders sign in, and get the units of the coder with their email address</Row>
-      <Row label="The link">
-        <Code>{base}</Code>
-      </Row>
     </div>
   );
 }

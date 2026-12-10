@@ -29,4 +29,6 @@ UPDATE "deployment_versions" SET "changes" = jsonb_set("changes", '{distribution
 ALTER TABLE "coders" DROP CONSTRAINT "coders_expert_check";--> statement-breakpoint
 DROP INDEX "coders_name_lower";--> statement-breakpoint
 ALTER TABLE "coders" ADD CONSTRAINT "coders_expert_check" CHECK ("coders"."kind" <> 'expert' OR "coders"."participant_id" IS NULL);--> statement-breakpoint
-ALTER TABLE "studies" ADD COLUMN "coder_signup" jsonb DEFAULT '{"open":false,"emailDomain":null,"maxCoders":null}'::jsonb NOT NULL;
+ALTER TABLE "studies" ADD COLUMN "coder_signup" jsonb DEFAULT '{"open":false,"emailDomain":null,"maxCoders":null}'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "studies" ADD COLUMN "crowd" jsonb DEFAULT '{}'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "studies" ADD COLUMN "no_units" boolean DEFAULT false NOT NULL;

@@ -1,11 +1,11 @@
 import type { DeviceDetails } from "../shared/devices.js";
-import { linkMaxCoders } from "@annotinder/contracts";
+import { CROWD_INVITE, linkMaxCoders } from "@annotinder/contracts";
 import { and, eq, lt, sql } from "drizzle-orm";
 import { type Db } from "../db/index.js";
 import { sessionDevices, coderSessions, links } from "../db/schema/index.js";
 import { type CoderRow } from "../shared/coders.js";
 import { HttpError } from "../shared/http.js";
-import { runtimeInvite, sessionValues, type SessionCoder } from "./sessionValues.js";
+import { sessionValues, type SessionCoder } from "./sessionValues.js";
 import { signUpExpert } from "../shared/coderSignup.js";
 import { coderOfEmail, confirmCoderEmail, crowdCoder } from "../shared/studyCoders.js";
 import { nothingHere } from "./session.js";
@@ -98,8 +98,8 @@ export async function findOrCreateCoder(
   const mine = signedIn?.coder ? await sessionOfCoder(db, studyId, signedIn.coder) : undefined;
   if (mine) return { row: mine, deviceId: await addDevice(db, studyId, mine.id, coderKey, device) };
   const link = await openLink(db, studyId, request);
-  const rules = request.sessionRules ?? { item: null, coders: [] };
-  if (login && signedIn && !signedIn.coder && rules.signup?.open && runtimeInvite(rules.item).mode === "coders") {
+  const rules = request.sessionRules ?? { item: null, invite: CROWD_INVITE, coders: [] };
+  if (login && signedIn && !signedIn.coder && rules.signup?.open && rules.invite.mode === "coders") {
     signedIn.coder = await signUpExpert(db, studyId, signedIn.email, rules.signup);
     await confirmCoderEmail(db, studyId, signedIn.coder, login);
   }
@@ -203,7 +203,7 @@ async function coderHasSessions(
  * docs/architecture.md §5).
  */
 async function countLinkUse(db: Db, linkId: number, request: ResolveCoderRequest): Promise<void> {
-  const maxCoders = linkMaxCoders(request.sessionRules?.item);
+  const maxCoders = linkMaxCoders(request.sessionRules?.invite);
   const used = await db
     .update(links)
     .set({ uses: sql`${links.uses} + 1` })

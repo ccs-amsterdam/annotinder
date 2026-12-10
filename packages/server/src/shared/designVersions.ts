@@ -3,7 +3,7 @@ import {
   designErrors,
   designItems,
   EMPTY_SESSION,
-  type CoderKind,
+  type Invite,
   type DesignVersionMeta,
   type DesignVersion,
   type PublicInfo,
@@ -52,13 +52,13 @@ export function designVersionUnits(row: Pick<DesignVersionRow, "units">): UnitsS
 
 /**
  * Whether a design's items (with the Study entry) pass validation and ask
- * something, as required to deploy or preview them. `coderKind`: the kind
- * of coders the study's first deploy fixed (null before it: any). Deploying
+ * something, as required to deploy or preview them. `invite`: who codes
+ * (the study's, `studyInvite`; null: not chosen yet). Deploying
  * also asks for who codes (contracts `deployErrors`).
  */
-export function itemsValid(items: unknown[], coderKind: CoderKind | null): boolean {
+export function itemsValid(items: unknown[], invite: Invite | null): boolean {
   const asks = items.some((i) => (i as { type?: unknown } | null)?.type !== "session");
-  return asks && designErrors(items, coderKind).length === 0;
+  return asks && designErrors(items, invite).length === 0;
 }
 
 /**
@@ -66,24 +66,24 @@ export function itemsValid(items: unknown[], coderKind: CoderKind | null): boole
  * takes milliseconds, and a study's list of versions asks for each of them
  * on every request. A version's items change only with its revision; the
  * time of the change is in the key too, since ids start again in an emptied
- * database (tests), and so is the study's kind of coders.
+ * database (tests), and so is who codes.
  */
 const knownValid = new Map<string, boolean>();
 const MAX_KNOWN_VALID = 5000;
 
 /** Whether a stored design version passes validation (see `itemsValid`). */
-function versionValid(row: DesignVersionRow, coderKind: CoderKind | null): boolean {
-  const key = `${row.id}/${row.revision}/${row.updated.getTime()}/${coderKind}`;
+function versionValid(row: DesignVersionRow, invite: Invite | null): boolean {
+  const key = `${row.id}/${row.revision}/${row.updated.getTime()}/${JSON.stringify(invite)}`;
   const known = knownValid.get(key);
   if (known !== undefined) return known;
-  const valid = itemsValid(designVersionItems(row), coderKind);
+  const valid = itemsValid(designVersionItems(row), invite);
   if (knownValid.size >= MAX_KNOWN_VALID) knownValid.delete(knownValid.keys().next().value!);
   knownValid.set(key, valid);
   return valid;
 }
 
-/** A stored design version as listed; `coderKind`: the kind of coders its study's first deploy fixed (null before it), which its invitation must be for. */
-export function toDesignVersionMeta(row: DesignVersionRow, coderKind: CoderKind | null): DesignVersionMeta {
+/** A stored design version as listed; `invite`: who codes in its study (`itemsValid`). */
+export function toDesignVersionMeta(row: DesignVersionRow, invite: Invite | null): DesignVersionMeta {
   return {
     id: row.id,
     note: row.note,
@@ -92,14 +92,14 @@ export function toDesignVersionMeta(row: DesignVersionRow, coderKind: CoderKind 
     updatedBy: row.updatedBy,
     revision: row.revision,
     immutable: row.immutable,
-    valid: versionValid(row, coderKind),
+    valid: versionValid(row, invite),
   };
 }
 
 /** A stored design version as served. */
-export function toDesignVersion(row: DesignVersionRow, coderKind: CoderKind | null): DesignVersion {
+export function toDesignVersion(row: DesignVersionRow, invite: Invite | null): DesignVersion {
   return {
-    ...toDesignVersionMeta(row, coderKind),
+    ...toDesignVersionMeta(row, invite),
     studyId: row.studyId,
     formatVersion: row.formatVersion,
     items: storedItems(row),

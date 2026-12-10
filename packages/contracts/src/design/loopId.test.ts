@@ -4,7 +4,7 @@ import { collectQuestions, validateDesignItems } from "./validation.js";
 import { loopDependencies } from "./shownFields.js";
 import { loopShareColumns } from "./assignment.js";
 
-const session = { type: "session", invite: { mode: "crowd" } };
+const session = { type: "session" };
 const question = (name: string) => ({ type: "question", name, variable: { type: "confirm", question: "?" } });
 /** A unit loop with one question; `id: undefined` leaves the id out. */
 const loop = (id: string | undefined, name: string, extra: object = {}) => ({

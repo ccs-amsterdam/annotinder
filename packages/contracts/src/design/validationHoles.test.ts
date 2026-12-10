@@ -236,7 +236,6 @@ describe("design validation: what a stored design can't hold", () => {
       ["loop units", [loop([question("q")], { units: { practise: "before" } })]],
       ["layout", [loop([question("q")], {}, { template: "", stile: {} })]],
       ["session", [session({ invit: {} }), question("q")]],
-      ["invite", [session({ invite: { mode: "crowd", maxcoders: 3 } }), question("q")]],
       ["URL parameter", [session({ urlParams: [{ name: "p", patern: "x" }] }), question("q")]],
       [
         "end",

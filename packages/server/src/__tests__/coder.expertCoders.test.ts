@@ -184,7 +184,6 @@ describe("coders", () => {
       headers: adminHeaders,
       body: JSON.stringify(
         splitDesignItems([
-          codersInvite(),
           {
             type: "unit_loop",
             id: "loop_1",
@@ -225,7 +224,6 @@ describe("coders", () => {
       headers: adminHeaders,
       body: JSON.stringify(
         splitDesignItems([
-          codersInvite(),
           {
             type: "unit_loop",
             id: "loop_1",

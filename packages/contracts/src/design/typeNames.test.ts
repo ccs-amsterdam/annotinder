@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { validateDesignItems } from "./validation.js";
 
-const session = { type: "session", invite: { mode: "crowd" } };
+const session = { type: "session" };
 const errors = (items: object[]) =>
   validateDesignItems(items as never)
     .filter((i) => !i.warning)

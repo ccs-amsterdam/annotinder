@@ -122,7 +122,8 @@ key has no second factor, so it can do less than its user:
   paused without `studies:deploy`), `studies:write` (drafts, units, sets,
   settings, adding coders), `studies:deploy` (deploying, pausing, and a
   study's redirect URLs, which can pass coders' `$session` values to
-  another site), `units:read` (unit content, wherever it appears: units,
+  another site, its expert coders' sign-up, and who codes: `coderKind` and
+  a crowd's settings), `units:read` (unit content, wherever it appears: units,
   unit versions, previews, a unit with its answers, the units' data in the
   results export), `results:read` (the answers themselves, coders'
   coder-level answers and `$session` values, annotations, links, the

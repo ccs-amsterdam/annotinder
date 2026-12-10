@@ -14,8 +14,7 @@ function SampleEditor({ select }: { select?: string }) {
   return (
     <DesignEditor
       client={client}
-      // Not deployed: who codes is the design's choice
-      coderKind={null}
+      invite={{ mode: "coders" }}
       version={sampleDesign()}
       mode="history"
       wideLayout

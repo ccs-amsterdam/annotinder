@@ -187,7 +187,7 @@ never which unit ids or which people.
 
 | Layer | Contains | Reproducible? |
 | --- | --- | --- |
-| Design | questions, experiments, branches (items only some coders get: a condition, optionally a label and else items; end items only in a branch), unit loops (optionally a condition; a part, placements of test units, checks, order), the session (who codes, URL parameters, the normal end). Refers to role columns' values (a part, conditions) by name, to coders only via `$session` values | yes |
+| Design | questions, experiments, branches (items only some coders get: a condition, optionally a label and else items; end items only in a branch), unit loops (optionally a condition; a part, placements of test units, checks, order), the session (URL parameters, the normal end, display). Refers to role columns' values (a part, conditions) by name, to coders only via `$session` values | yes |
 | Distribution | which units a coder gets: all, their own (`coder_set`) or divided while coding, with its numbers (§6.3). A study setting (the Coders page), next to the design | yes |
 | Role columns | the units' `coder_set`, `condition_set`, `part_set` and `test_set`: per value, its units in order | data |
 | Links | made by the first deploy (one per study), with their secrets and uses | no (server only) |
@@ -220,44 +220,41 @@ some overlap" is then one setting and two columns (`coder_set`, and
 Decided per session, for the whole study (contracts `design/session.ts`,
 `distribution.ts`; `shareOf` in the runtime).
 
-**Who codes is the design's choice, which the first deploy fixes**: expert
-coders or a crowd. The design's **invitation** (`session.invite`) chooses:
-`mode: "coders"` for expert coders, `mode: "crowd"` for a crowd. A new
-design has none (the editor's **Who codes** shows the two as cards): it
-saves and previews (as a crowd with one open link, the runtime's
-`runtimeInvite`), and deploying it is refused (contracts `deployErrors`,
-`NO_INVITE`). Until the study's first deploy the choice can be changed
-freely.
+**Who codes is the study's choice, which the first deploy fixes**: expert
+coders or a crowd. The study's `coderKind` (`studies.coder_kind`) is
+`expert`, `crowd`, or null (not chosen yet); a crowd's settings are the
+study's `crowd` (`studies.crowd`: the participant id from a URL parameter,
+`participantParam`, and the most coders, `maxCoders`). The researcher
+chooses on the Coders page (two cards: **Expert coders** and **Crowd (one
+link)**), or a client sets both with `PUT /study/:id` (`coderKind`,
+`crowd`). The kind can be changed until the study's first deploy; after it,
+another kind is refused (409 `coder_kind_fixed`, `shared/coderKind.ts`).
+A crowd's settings stay editable, and apply without deploying.
 
-The study only records it: `studies.coder_kind` (the study's `coderKind`)
-is NULL until the first deploy, which sets it to the kind the deployed
-design invites (`shared/coderKind.ts` `recordCoderKind`, in the deploy's
-transaction). From then on it is fixed: an invitation for the other kind
-is a validation error (contracts `coderKindProblem`: the version is not
-`valid`, and can't be deployed or previewed; drafts still save), also in a
-design written through the API, and the editor says "fixed since the first
-deploy" and offers only that kind's options. Both kinds stay in the data
-model (`coders.kind`).
+The runtime and design validation use the study's **invitation**, made from
+the two (contracts `studyInvite(coderKind, crowd)`): `{ mode: "coders" }`
+for expert coders, `{ mode: "crowd", ...crowd }` for a crowd, null while
+not chosen. Validation takes it as context (`validateDesignItems(items,
+invite)`, `deployErrors(items, invite)`): without it a design saves and
+previews (as a crowd with one open link), and deploying is refused
+("Choose who codes first, on the Coders page: expert coders or a crowd
+(one link)", `NO_INVITE`). The design itself says nothing about who codes.
+Both kinds stay in the data model (`coders.kind`). A design of format 2
+had `session.invite`; upgrading or importing it hands that to the study
+(contracts `design/upgrade.ts`, `formatSettings`).
 
 Expert coders made before a first deploy as a crowd aren't used: that
 deploy deletes them (their rows with their names and email addresses, and their
-units in `coder_set`; they have no sessions yet). Before that they are
-never out of sight: the Coders page and the editor's Who codes say "N
-expert coders (with email addresses) aren't used by this design", with a
-way to delete them, and the Deploy page says that deploying will. Units
-uploaded before any design start a design without an invitation.
+units in `coder_set`; they have no sessions yet; `deleteUnusedExperts`).
+Before that they are never out of sight: the Coders page says that N expert
+coders (with email addresses) aren't used by a crowd, with a way to delete
+them, and the Deploy page says that deploying will.
 
 ```yaml
-session:
-  invite: { mode: coders }
-```
-
-```yaml
-session:
-  invite:
-    mode: crowd                                   # "One link"; the default: { mode: crowd }
-    participantParam: { param: PROLIFIC_PID, pattern: "[0-9a-f]{24}" }   # optional: the panel's participant id
-    maxCoders: 200                                # optional: the link's sample size
+coderKind: crowd
+crowd:
+  participantParam: { param: PROLIFIC_PID, pattern: "[0-9a-f]{24}" }   # optional: the panel's participant id
+  maxCoders: 200                                                     # optional: the link's sample size
 ```
 
 **Expert coders** (`mode: "coders"`): the study's expert coders (the
@@ -411,8 +408,7 @@ page (`GET`/`PUT /study/:studyId/distribution`, MCP `set_distribution`);
 deploying copies it to `deployments.distribution` and makes a new
 deployment version when it changed (`changes.distribution`). Unsaved, it
 is the default for the study's kind of coders (`defaultDistribution`:
-expert coders `own`, a crowd `all`; before the first deploy the kind the
-latest design invites).
+expert coders `own`, a crowd `all`; not chosen yet: `own`).
 
 ```yaml
 mode: divided                                # all | own | divided
@@ -564,12 +560,11 @@ frozen once the coder coded a unit in that loop
 (`annotation_values.frozen`); the coding screen shows it read-only.
 
 **The session.** The design's `session` (the Study entry, edited above the
-item tree) holds the who codes (§6.1), the URL parameters, the normal
-end and the display settings:
+item tree) holds the URL parameters, the normal end, the public title and
+the display settings. Who codes is the study's (§6.1).
 
 ```yaml
 session:
-  invite: { mode: crowd, participantParam: { param: PROLIFIC_PID } }
   urlParams:
     - { name: study, param: STUDY_ID, pattern: "[0-9a-f]{24}" }
     - { name: wave, values: [{ value: "1" }, { value: "2" }], default: "1" }
@@ -843,7 +838,7 @@ transaction.
 | --- | --- |
 | `contracts/src/design/unitLoop.ts` | a loop's `units`: part, coding units or not, placements of test units, practice and gold checks (`effectiveLoopUnits`) |
 | `contracts/src/distribution.ts` | which units coders get (`DistributionSchema`, `DivideSchema`), `defaultDistribution`, `agreementCandidates`, `distributionProblems` |
-| `contracts/src/design/session.ts` | the Study entry: who codes, URL parameters, normal end, display |
+| `contracts/src/design/session.ts` | the Study entry: URL parameters, normal end, display; who codes (`CoderKindSchema`, `CrowdSettingsSchema`, `studyInvite`) |
 | `contracts/src/design/references.ts`, `condition.ts` | `$unit`/`$var`/`$session` references, templates, conditions, helpers |
 | `contracts/src/sets.ts` | role columns (`coder_set`, `condition_set`, `part_set`, `test_set`), `distributeUnits`, `splitIntoSets` |
 | `contracts/src/deployment.ts` | deployment, reset, status and preview schemas |

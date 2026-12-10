@@ -79,12 +79,10 @@ test("the who codes show the coders; a dialog makes or updates the coder set, ke
     items: [loop()],
   });
 
-  await page.goto(`/research/studies/${study.id}/design`);
-  await page.getByRole("button", { name: /^Who codes/ }).click();
-  await expect(page.getByText("2 coders in the coder set.", { exact: true })).toBeVisible();
+  await page.goto(`/research/studies/${study.id}/coders`);
 
   // Made again in the dialog: three new coders (added under Manage coders), two per unit
-  await page.getByRole("button", { name: "Update coder set…" }).click();
+  await page.getByRole("button", { name: "Make coder set" }).click();
   const dialog = page.getByRole("dialog");
   // It opens on Select coders, with the coder set's coders checked
   await expect(dialog.getByRole("tab", { name: "Select coders" })).toHaveAttribute("aria-selected", "true");
@@ -145,9 +143,8 @@ test("the coder set dialog draws test units anew when redistributing them", asyn
     session: { invite: { mode: "coders" } },
     items: [loop()],
   });
-  await page.goto(`/research/studies/${study.id}/design`);
-  await page.getByRole("button", { name: /^Who codes/ }).click();
-  await page.getByRole("button", { name: "Create coder set…" }).click();
+  await page.goto(`/research/studies/${study.id}/coders`);
+  await page.getByRole("button", { name: "Make coder set" }).click();
   const dialog = page.getByRole("dialog");
   // No expert coders yet: it opens on Manage coders
   await expect(dialog.getByRole("tab", { name: "Manage coders" })).toHaveAttribute("aria-selected", "true");
@@ -394,9 +391,8 @@ test("dividing units again keeps the units coders already coded", async ({ page,
     )
     .toBe(1);
 
-  await page.goto(`/research/studies/${study.id}/design`);
-  await page.getByRole("button", { name: /^Who codes/ }).click();
-  await page.getByRole("button", { name: "Update coder set…" }).click();
+  await page.goto(`/research/studies/${study.id}/coders`);
+  await page.getByRole("button", { name: "Make coder set" }).click();
   const dialog = page.getByRole("dialog");
   // A third coder joins anna and bob
   await dialog.getByRole("tab", { name: "Manage coders" }).click();
@@ -423,21 +419,19 @@ test("dividing units again keeps the units coders already coded", async ({ page,
   expect(column.sets.find((s) => s.name === named.anna)!.unitIds).toContain(annaUnit);
 });
 
-test("the first design hasn't chosen who codes; expert coders without a coder set: asked for one", async ({
+test("who codes isn't chosen in a new study: the design says so, the Coders page offers both", async ({
   page,
   request,
 }) => {
   const study = await api<StudyResponse>(request, "POST", "/study", { name: "No coder set yet" });
   await api(request, "POST", `/study/${study.id}/units`, { units: [{ externalId: "u1", data: { text: "A text" } }] });
-  // The upload's design has no invitation: Who codes offers the two kinds as cards, none chosen
   await page.goto(`/research/studies/${study.id}/design`);
-  await expect(page.getByText("who codes? Choose first")).toBeVisible();
-  await page.getByRole("button", { name: /^Who codes/ }).click();
+  await expect(page.getByText("who codes: not chosen yet (Coders page)")).toBeVisible();
+  await page.getByRole("button", { name: "Coders", exact: true }).click();
   await expect(page.getByRole("radio", { name: /^Crowd/ })).toHaveAttribute("aria-checked", "false");
   await page.getByRole("radio", { name: /^Expert coders/ }).click();
-  await expect(page.getByText("expert coders, signing in").first()).toBeVisible();
-  await expect(page.getByText(/coders need a coder set/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Create coder set…" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /^Expert coders/ })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("button", { name: "Make coder set" })).toBeVisible();
 });
 
 test("the Units page creates special sets: a part set anew (asking first), units without a value assigned, a test set", async ({

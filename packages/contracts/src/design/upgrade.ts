@@ -2,6 +2,7 @@ import { DESIGN_FORMAT_VERSION } from "./format.js";
 import { selectsUnits } from "./assignment.js";
 import { forEachItem } from "./walk.js";
 import { DistributionSchema, type Distribution } from "../distribution.js";
+import { CrowdSettingsSchema, type CoderKind, type CrowdSettings } from "./session.js";
 
 // Designs of an earlier format in the current one (`DESIGN_FORMAT_VERSION`):
 // the one place designs are converted, for a design file, a recipe, the
@@ -41,12 +42,11 @@ export function upgradeDesign<T extends WrittenDesign>(design: T, formatVersion 
 
 /**
  * Format 2 (AnnoTinder 0.10) to 3: the display setting `layouts` (fixed or
- * responsive) is gone: every design is laid out as a fixed one was. Expert
- * coders always sign in: their invitation has no `link` (a link per coder,
- * picking a name) or `nameDevices`. Which units a coder gets is the study's
- * distribution, not the loops': a loop's `divide` and `sameAsPrevious` go
- * (`formatSettings` reads a loop's `divide` as the study's setting). An
- * experiment's options are a value and a weight.
+ * responsive) is gone: every design is laid out as a fixed one was. Who
+ * codes (`session.invite`) is the study's, not the design's, and so is which
+ * units a coder gets (the distribution): the invitation goes, and a loop's
+ * `divide` and `sameAsPrevious` (`formatSettings` reads them as the study's
+ * settings). An experiment's options are a value and a weight.
  */
 function upgradeFormat2<T extends WrittenDesign>(design: T): T {
   const copy = JSON.parse(JSON.stringify(design)) as T;
@@ -54,7 +54,7 @@ function upgradeFormat2<T extends WrittenDesign>(design: T): T {
     const session = copy.session;
     if (isObject(session.display) && "layouts" in session.display)
       session.display = without(session.display, "layouts");
-    if (isObject(session.invite) && session.invite.mode === "coders") session.invite = { mode: "coders" };
+    delete session.invite;
   }
   forEachItem<Json>(copy.items, (item) => {
     if (item.type === "unit_loop" && isObject(item.units))
@@ -68,12 +68,34 @@ function upgradeFormat2<T extends WrittenDesign>(design: T): T {
   return copy;
 }
 
-/** What a design of an older format said that is a study setting now: the distribution (null: nothing). */
-export function formatSettings(design: WrittenDesign, formatVersion: number): { distribution: Distribution } | null {
+/** What a design of an older format said that are study settings now: who codes, and the distribution. */
+export interface FormatSettings {
+  coderKind?: CoderKind;
+  crowd?: CrowdSettings;
+  distribution?: Distribution;
+}
+
+/** The study settings a design of an older format had (`FormatSettings`; null: none). */
+export function formatSettings(design: WrittenDesign, formatVersion: number): FormatSettings | null {
   if (formatVersion >= 3) return null;
-  // Only a crowd's loops divided units; a loop with the previous loop's units didn't divide them again
   const { session } = formatVersion < 2 ? upgradeFormat1(design) : design;
-  if (isObject(session) && isObject(session.invite) && session.invite.mode === "coders") return null;
+  const invite = isObject(session) && isObject(session.invite) ? session.invite : null;
+  if (invite?.mode === "coders") return { coderKind: "expert" };
+  const distribution = formatDistribution(design);
+  if (invite?.mode !== "crowd") return distribution ? { distribution } : null;
+  const crowd = CrowdSettingsSchema.safeParse({
+    participantParam: invite.participantParam,
+    maxCoders: invite.maxCoders,
+  });
+  return {
+    coderKind: "crowd",
+    ...(crowd.success ? { crowd: crowd.data } : {}),
+    ...(distribution ? { distribution } : {}),
+  };
+}
+
+/** A crowd's loop that divided units, as the study's distribution (a loop with the previous loop's units didn't divide them again). */
+function formatDistribution(design: WrittenDesign): Distribution | null {
   let divide: Json | undefined;
   forEachItem<Json>(design.items, (item) => {
     const units = item.type === "unit_loop" && isObject(item.units) ? item.units : undefined;
@@ -87,7 +109,7 @@ export function formatSettings(design: WrittenDesign, formatVersion: number): { 
     divide: { ...rest, ...(isObject(until) ? { until: { agree: until.agree, questions: [until.on] } } : {}) },
   };
   const parsed = DistributionSchema.safeParse(upgraded);
-  return parsed.success ? { distribution: parsed.data } : null;
+  return parsed.success ? parsed.data : null;
 }
 
 /** An object without a key. */

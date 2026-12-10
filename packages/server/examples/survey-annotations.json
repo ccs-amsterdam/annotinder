@@ -58,13 +58,13 @@
       }
     }
   ],
+  "coderKind": "crowd",
   "design": {
     "note": "Example: survey with annotations",
     "public": {
       "title": "News and you"
     },
     "session": {
-      "invite": { "mode": "crowd" },
       "end": {
         "message": "Thank you for coding the headlines!"
       }

@@ -19,9 +19,6 @@ summary: The item tree, the item form, the preview, errors and warnings, saving,
 
 - **Title shown to coders**: edit it in place. The study's own name stays
   private.
-- **Who codes**: expert coders or a crowd, and how they get in. A new
-  design has two cards to choose from; the study's first deploy fixes the
-  choice (see [Links](links.md#who-codes)).
 - **URL parameters**: values a link carries (see
   [URL parameters](session-parameters.md)).
 - **Display**: light or dark, and on which questions coders may answer
@@ -41,8 +38,10 @@ The tree lists the **items**, in the order coders meet them:
 A loop can have a condition too, so only some coders get it. An
 [end item](end-items.md) goes in a branch, not at the top level.
 
-**add item +** on the **Start** row adds a **Question**, **Experiment**,
-**Branch** or **Unit loop** **At the start** or **At the end**. A new
+The **Start** row says who codes, as you chose it on **Coders** (see
+[Links](links.md#who-codes)). Its **add item +** adds a **Question**,
+**Experiment**, **Branch** or **Unit loop** **At the start** or **At the
+end**. A new
 branch starts empty, without a condition: set one in its form.
 
 ## The tree
@@ -169,5 +168,5 @@ Agree who edits when, and save often.
 **JSON** in the toolbar shows the whole design as one document, with
 completion and explanations on hover: for an overview, copying between
 studies, or renaming many things at once. Parts: `public` (title),
-`session` (invitations, URL parameters, display, the end) and `items`.
+`session` (URL parameters, display, the end) and `items`.
 **Fold details** shows only the structure; **Format** tidies it.

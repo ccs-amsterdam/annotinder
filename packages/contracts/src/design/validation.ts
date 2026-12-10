@@ -9,11 +9,9 @@ import {
   RESERVED_SESSION_NAMES,
   RESERVED_URL_KEYS,
   STUDY_END_NAME,
-  coderKindProblem,
-  inviteOf,
   sessionItem,
   sessionNames,
-  type CoderKind,
+  type Invite,
   type SessionItem,
   type UrlParam,
 } from "./session.js";
@@ -103,28 +101,12 @@ interface RefContext {
  * In simple conditions (condition.ts) the helper arguments are checked too.
  * Script syntax isn't checked here (no JS engine); the admin editor does that.
  *
- * `coderKind`: the kind of coders the study's first deploy fixed (none
- * before it). Given, an invitation must be for that kind (`coderKindIssues`).
+ * `invite`: who codes in the study (`studyInvite`; null or left out: not
+ * chosen yet), for what depends on it: a crowd's participant id parameter
+ * takes a URL key, expert coders need a unit loop.
  */
-export function validateDesignItems(items: unknown[], coderKind?: CoderKind | null): DesignIssue[] {
-  return [...schemaIssues(items), ...semanticIssues(items), ...(coderKind ? coderKindIssues(items, coderKind) : [])];
-}
-
-/**
- * A study's first deploy fixes its kind of coders (the study's
- * `coderKind`): from then on an invitation for the other kind is an error,
- * at the Study entry's `invite`.
- */
-export function coderKindIssues(items: unknown[], coderKind: CoderKind): DesignIssue[] {
-  const message = coderKindProblem(sessionItem(items), coderKind);
-  if (message === null) return [];
-  return [{ path: invitePath(items), message }];
-}
-
-/** Where an issue about who codes is: the Study entry's `invite`. */
-function invitePath(items: unknown[]): (string | number)[] {
-  const at = items.findIndex((i) => (i as { type?: unknown } | null)?.type === "session");
-  return at >= 0 ? [at, "invite"] : [];
+export function validateDesignItems(items: unknown[], invite?: Invite | null): DesignIssue[] {
+  return [...schemaIssues(items), ...semanticIssues(items, invite ?? null)];
 }
 
 /** Zod schema validation of each item. */
@@ -203,7 +185,7 @@ function valueAt(root: unknown, path: readonly (string | number)[]): unknown {
 type RuleEnd = { variable?: string; values?: string[] };
 
 /** What the item schemas can't check: names, structure, references (see validateDesignItems). */
-export function semanticIssues(items: unknown[]): DesignIssue[] {
+export function semanticIssues(items: unknown[], invite: Invite | null = null): DesignIssue[] {
   const issues: DesignIssue[] = [];
   const { questions, loopOf } = collectQuestions(items);
   /** Loop key -> how messages call it. */
@@ -627,7 +609,7 @@ export function semanticIssues(items: unknown[]): DesignIssue[] {
     }
   }
 
-  /** The Study entry: first, once, top level; its URL parameters' names and keys unique, and none the link's own; the invitation's agreement question. */
+  /** The Study entry: first, once, top level; its URL parameters' names and keys unique, and none the link's own or the participant id's. */
   function checkSession(item: RawItem, itemPath: Path, index: number, nested: boolean) {
     if (nested || index !== 0) issue([...itemPath, "type"], "The Session item comes first in the design, at the top");
     if (items.filter((i) => (i as { type?: unknown } | null)?.type === "session").length > 1)
@@ -639,11 +621,15 @@ export function semanticIssues(items: unknown[]): DesignIssue[] {
       if (name && names.indexOf(name) !== i)
         issue([...itemPath, "urlParams", i, "name"], `Two URL parameters are named '${name}'`);
     });
-    const invite = session.invite;
     const keys = params.map((p) => p?.param ?? p?.name);
-    if (invite?.mode === "crowd" && invite.participantParam) keys.push(invite.participantParam.param);
+    const participantKey = invite?.mode === "crowd" ? invite.participantParam?.param : undefined;
     keys.forEach((key, i) => {
       if (keys.indexOf(key) !== i) issue([...itemPath, "urlParams"], `Two URL parameters use the key '${key}'`);
+      if (key !== undefined && key === participantKey)
+        issue(
+          [...itemPath, "urlParams"],
+          `'${key}' is the crowd's participant id (on the Coders page): use another key`,
+        );
       if (key === "source")
         issue([...itemPath, "urlParams"], "'source' is always accepted as a URL parameter (tracking): use another key");
       if (key !== undefined && RESERVED_URL_KEYS.includes(key))
@@ -662,7 +648,7 @@ export function semanticIssues(items: unknown[]): DesignIssue[] {
     const hasLoop = items.some((i) => (i as { type?: unknown } | null)?.type === "unit_loop");
     if (!hasLoop && invite?.mode === "coders")
       issue(
-        [...itemPath, "invite"],
+        [...itemPath, "type"],
         "Expert coders each get their own units, but the design has no unit loop yet: until it has, coders get no units (their links work)",
         true,
       );
@@ -1018,21 +1004,19 @@ export function callArgumentProblems(
 
 /**
  * Validation errors only (warnings left out): what keeps a design from
- * being deployed or previewed. `coderKind`: the kind of coders the study's
- * first deploy fixed (`validateDesignItems`).
+ * being deployed or previewed. `invite`: who codes (`validateDesignItems`).
  */
-export function designErrors(items: unknown[], coderKind?: CoderKind | null): DesignIssue[] {
-  return validateDesignItems(items, coderKind).filter((i) => !i.warning);
+export function designErrors(items: unknown[], invite?: Invite | null): DesignIssue[] {
+  return validateDesignItems(items, invite).filter((i) => !i.warning);
 }
 
-/** What deploying asks of a design besides no errors: who codes chosen. */
-export const NO_INVITE = "Choose who codes first: expert coders or a crowd (one link)";
+/** What deploying asks besides a design without errors: who codes chosen. */
+export const NO_INVITE = "Choose who codes first, on the Coders page: expert coders or a crowd (one link)";
 
 /** The errors that keep a design from being deployed: `designErrors`, and who codes not chosen. */
-export function deployErrors(items: unknown[], coderKind?: CoderKind | null): DesignIssue[] {
-  const errors = designErrors(items, coderKind);
-  if (inviteOf(sessionItem(items)) !== null) return errors;
-  return [...errors, { path: invitePath(items), message: NO_INVITE }];
+export function deployErrors(items: unknown[], invite: Invite | null): DesignIssue[] {
+  const errors = designErrors(items, invite);
+  return invite === null ? [...errors, { path: [], message: NO_INVITE }] : errors;
 }
 
 /** Every question in the tree (name -> type), and the key of the loop it is in (`unitLoops`; null: coder-level). */

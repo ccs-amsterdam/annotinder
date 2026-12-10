@@ -10,6 +10,11 @@ links. Upload them as a CSV file on **Units**. Each row is a
 unit; the columns you choose become **fields**, shown in a design as
 `$unit.headline`. Uploaded units are drafts until you deploy.
 
+A new study starts with its units: **Design** and **Coders** open once
+you upload them. A study without units (a survey) doesn't wait: click
+**This study has no units** on **Units**. **It has units after all**
+undoes it.
+
 ## Preparing the file
 
 - first row: column names;

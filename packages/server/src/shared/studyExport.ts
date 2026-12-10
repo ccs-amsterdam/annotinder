@@ -14,6 +14,8 @@ import {
   StudyExportManifestSchema,
   StudyWriteSchema,
   deployErrors,
+  CrowdSettingsSchema,
+  studyInvite,
   type CoderKind,
   sessionItem,
   undeclaredFields,
@@ -56,7 +58,7 @@ import { effectiveLimits, getSettings, usage } from "./accounts.js";
 import { designVersionItems, designVersionUnits, itemsValid, type DesignVersionRow } from "./designVersions.js";
 import { HttpError, type RequestIssue } from "./http.js";
 import { randomToken, sha256Hex } from "./crypto.js";
-import { deployedSession } from "./links.js";
+import { deployedInvite } from "./coderKind.js";
 import type { StudyRow } from "./studies.js";
 
 // Study exports (contracts `StudyExportManifestSchema`, docs/hosting.md
@@ -294,7 +296,7 @@ export async function exportStudy(
         tables,
       };
       // Only expert coders sign in: a crowd's sessions have no address (one from before isn't read)
-      const signInRequired = loginRequired(await deployedSession(tx, studyId));
+      const signInRequired = loginRequired(await deployedInvite(tx, studyId));
       const file = gzippedLines();
       await file.write(JSON.stringify(manifest));
       for (const { table } of EXPORTED) {
@@ -578,8 +580,10 @@ function checkStudy(current: Rows, name: string | undefined): void {
  * checked again: those need the units in the database.)
  */
 function checkDesigns(current: Rows): void {
-  // The kind of coders the study's first deploy fixed (null: not deployed yet; the table's check saw to its values)
-  const coderKind = current.get("studies")![0]!.coder_kind as CoderKind | null;
+  // Who codes (null: not chosen yet; the table's check saw to its values)
+  const study = current.get("studies")![0]!;
+  const crowd = CrowdSettingsSchema.safeParse(study.crowd ?? {});
+  const invite = studyInvite(study.coder_kind as CoderKind | null, crowd.success ? crowd.data : {});
   const versions = current.get("design_versions") ?? [];
   for (const version of versions) {
     const saved = DesignWriteSchema.safeParse({
@@ -603,12 +607,12 @@ function checkDesigns(current: Rows): void {
       Pick<DesignVersionRow, "items" | "session" | "units" | "public"> | undefined;
     // A deployment without its design version: `checkReferences` refuses it
     if (!deployed) continue;
-    if (coderKind === null)
+    if (invite === null)
       throw invalid("This study export is deployed without its kind of coders (coder_kind): it can't be imported");
     const items = designVersionItems(deployed);
-    const errors = deployErrors(items, coderKind);
+    const errors = deployErrors(items, invite);
     const undeclared = undeclaredFields(items, designVersionUnits(deployed).fields);
-    if (errors.length > 0 || !itemsValid(items, coderKind) || undeclared.length > 0)
+    if (errors.length > 0 || !itemsValid(items, invite) || undeclared.length > 0)
       throw invalid("The deployed design in this study export has issues: it can't be imported", [
         ...issuesOf(errors),
         ...undeclared.map((field) => ({

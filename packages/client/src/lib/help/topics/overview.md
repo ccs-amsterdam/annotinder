@@ -17,11 +17,11 @@ New here? Follow [Your first study](first-study.md).
 
 | Part        | What it is                                                                         | Where   |
 | ----------- | ---------------------------------------------------------------------------------- | ------- |
-| **Design**  | The questions, how units are shown and handed out, who codes. Versions v1, v2, ... | Design  |
+| **Design**  | The questions, how units are shown and handed out. Versions v1, v2, ...            | Design  |
 | **Units**   | The material to code: rows with an id and fields such as `headline` and `text`     | Units   |
 | **Sets**    | Columns of the units that say which coder (or condition) gets which units          | Units   |
 | **Links**   | The links coders open to start, made when you deploy                               | Links   |
-| **Coders**  | Your expert coders, or a crowd's: who has which units, and how far they got        | Coders  |
+| **Coders**  | Who codes (expert coders or a crowd), who has which units, and how far they got    | Coders  |
 | **Results** | All answers, as a zip of CSV files                                                 | Results |
 
 ## How a design is built
@@ -39,9 +39,9 @@ In a loop and around it you add **questions** (see
 get, if a condition holds (see [Branches and conditions](conditions.md)),
 and, in a branch, **end items** (see
 [Ending a session](end-items.md)). A loop can have a condition too. Above
-the tree, **Who codes**
-says who codes (expert coders or a crowd) and how they get in, **URL parameters** what a link carries,
-and **Display** how the screen looks.
+the tree, **URL parameters** say what a link carries, and **Display** how
+the screen looks. Who codes (expert coders or a crowd) is the study's: you
+choose it on **Coders**.
 
 ```text
 Instructions          confirm

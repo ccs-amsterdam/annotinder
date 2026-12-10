@@ -29,7 +29,7 @@ const version = (id: number, immutable: boolean, items: object[], note: string |
     valid: true,
     items: items as TopLevelItem[],
     units: { fields: [] },
-    session: { invite: { mode: "crowd" } },
+    session: {},
     public: null,
   }) as DesignVersion;
 
@@ -46,7 +46,14 @@ type OnDeploy = Parameters<typeof DeployPanel>[0]["onDeploy"];
 
 /** The deploy panel of a study, with these draft unit changes waiting. */
 function panel(
-  props: { version?: DesignVersion | null; live?: DesignVersion | null; onDeploy?: OnDeploy; experts?: string[] },
+  props: {
+    version?: DesignVersion | null;
+    live?: DesignVersion | null;
+    onDeploy?: OnDeploy;
+    experts?: string[];
+    /** Who codes in the study (default: a crowd). */
+    kind?: "expert" | "crowd";
+  },
   units: Partial<typeof NO_UNIT_CHANGES> = {},
 ) {
   const { version: draft = DRAFT, live = LIVE } = props;
@@ -58,6 +65,7 @@ function panel(
     units: { ...NO_UNIT_CHANGES, ...units },
     designVersionId: draft?.id ?? null,
   });
+  queryClient.setQueryData(["admin", "study", 1], { id: 1, coderKind: props.kind ?? "crowd", crowd: {} });
   // The study's expert coders, as the Coders page lists them
   const coders = (props.experts ?? []).map((coder) => ({ coder, kind: "expert", email: null }));
   queryClient.setQueryData(["admin", "study", 1, "coders"], { coders, unassigned: { live: null, draft: 0 } });
@@ -182,7 +190,6 @@ describe("the deploy panel", () => {
 });
 
 describe("a crowd's first deploy with expert coders left", () => {
-  const EXPERTS = { ...DRAFT, session: { invite: { mode: "coders" } } } as DesignVersion;
   const said = () => screen.queryByText(/used and will be deleted/);
 
   it("says beforehand that they aren't used and will be deleted", () => {
@@ -190,11 +197,11 @@ describe("a crowd's first deploy with expert coders left", () => {
     expect(said()?.textContent).toContain("3 expert coders aren't used and will be deleted");
   });
 
-  it("says nothing without expert coders, with a design for expert coders, or at a later deploy", () => {
+  it("says nothing without expert coders, when expert coders code, or at a later deploy", () => {
     panel({ live: null });
     expect(said()).toBeNull();
     cleanup();
-    panel({ live: null, version: EXPERTS, experts: ["anna"] });
+    panel({ live: null, kind: "expert", experts: ["anna"] });
     expect(said()).toBeNull();
     cleanup();
     panel({ experts: ["anna"] });

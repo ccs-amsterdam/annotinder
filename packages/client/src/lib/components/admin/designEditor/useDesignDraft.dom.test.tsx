@@ -41,7 +41,7 @@ function editor() {
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
   return renderHook(
-    ({ version }) => useDesignDraft({ client, coderKind: null, version, readOnly: false, onSaved: () => {} }),
+    ({ version }) => useDesignDraft({ client, invite: null, version, readOnly: false, onSaved: () => {} }),
     { wrapper, initialProps: { version: version(1, "First?") } },
   );
 }

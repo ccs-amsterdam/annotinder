@@ -2,6 +2,7 @@ import {
   DESIGN_FORMAT_VERSION,
   STUDY_EXPORT_FORMAT_VERSION,
   StudyExportManifestSchema,
+  formatSettings,
   upgradeDesign,
   type RecipeInput,
 } from "@annotinder/contracts";
@@ -47,7 +48,10 @@ export function readDesignFile(bytes: Uint8Array): DesignImport {
   if (!file.design || !Array.isArray(file.design.items)) throw new Error("This design file has no design.");
   // A file of an earlier release: in this release's design format (left out: the current one)
   const format = typeof file.formatVersion === "number" ? file.formatVersion : DESIGN_FORMAT_VERSION;
-  const design = upgradeDesign({ ...file.design, items: file.design.items }, format);
+  const written = { ...file.design, items: file.design.items };
+  const design = upgradeDesign(written, format);
+  // What an earlier format's design said that is the study's now: who codes, the distribution
+  const settings = formatSettings(written, format) ?? {};
   const recipe = {
     name: typeof file.name === "string" && file.name.trim() ? file.name : "Imported design",
     design: {
@@ -57,6 +61,7 @@ export function readDesignFile(bytes: Uint8Array): DesignImport {
       ...(design.units ? { units: design.units } : {}),
       items: design.items,
     },
+    ...settings,
     deploy: false,
   } as RecipeInput;
   return { recipe, items: design.items.length, release };

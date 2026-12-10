@@ -245,19 +245,15 @@ export function useDesignVersionQuery(client: ResearcherApi, id: number | null):
 }
 
 /**
- * Who codes in the study (admin/whoCodes.ts): the kind its first deploy
- * fixed, before that the kind its draft (latest) design invites. Undefined
- * until the study, and before the first deploy its design, are read.
+ * Who codes in the study (admin/whoCodes.ts): its kind and invitation, and
+ * whether a deploy fixed the kind. Undefined until the study and its
+ * deployment are read.
  */
 export function useWhoCodes(client: ResearcherApi): WhoCodes | undefined {
   const study = useStudyQuery(client).data;
-  const versions = useDesignVersionsQuery(client).data;
-  const latestId = versions?.at(-1)?.id ?? null;
-  const latest = useDesignVersionQuery(client, study?.coderKind === null ? latestId : null).data;
-  if (!study) return undefined;
-  if (study.coderKind !== null) return whoCodes(study, null);
-  if (!versions || (latestId !== null && !latest)) return undefined;
-  return whoCodes(study, latest);
+  const deployment = useDeploymentQuery(client);
+  if (!study || deployment.isLoading) return undefined;
+  return whoCodes(study, !!deployment.data);
 }
 
 export function useCreateDesignVersionMutation(

@@ -1,12 +1,5 @@
 import { randomBytes } from "node:crypto";
-import {
-  DesignItemsSchema,
-  linkMaxCoders,
-  sessionItem,
-  type DesignItem,
-  type LinkResponse,
-  type SessionItem,
-} from "@annotinder/contracts";
+import { linkMaxCoders, type Invite, type LinkResponse } from "@annotinder/contracts";
 import { and, eq, isNull } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { links as linksTable } from "../db/schema/index.js";
@@ -15,9 +8,9 @@ import { deployedDesignItems } from "./designVersions.js";
 /** A row of `links`: a link (docs/architecture.md §7). */
 export type LinkRow = typeof linksTable.$inferSelect;
 
-/** A link for the researcher; `session`: the deployed design's Study entry (the most sessions a link starts). */
-export function toLinkResponse(row: LinkRow, session: SessionItem | null): LinkResponse {
-  const maxUses = linkMaxCoders(session);
+/** A link for the researcher; `invite`: who codes in the deployed study (a crowd's most sessions a link starts). */
+export function toLinkResponse(row: LinkRow, invite: Invite | null): LinkResponse {
+  const maxUses = linkMaxCoders(invite);
   return {
     id: row.id,
     studyId: row.studyId,
@@ -29,19 +22,6 @@ export function toLinkResponse(row: LinkRow, session: SessionItem | null): LinkR
     revokedAt: row.revokedAt,
     retiredAt: row.retiredAt,
   };
-}
-
-/** The deployed design's items, if deployed (and valid, as a deployed design is). */
-async function deployedItems(db: Db, studyId: number): Promise<DesignItem[] | null> {
-  const items = await deployedDesignItems(db, studyId);
-  const parsed = items ? DesignItemsSchema.safeParse(items) : null;
-  return parsed?.success ? parsed.data : null;
-}
-
-/** The deployed design's Study entry, if deployed. */
-export async function deployedSession(db: Db, studyId: number): Promise<SessionItem | null> {
-  const items = await deployedItems(db, studyId);
-  return items ? sessionItem(items) : null;
 }
 
 /**

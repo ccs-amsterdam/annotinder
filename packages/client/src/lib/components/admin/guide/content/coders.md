@@ -16,9 +16,16 @@ Both on one line, with ";" between: show: units; show me: Units / upload-units /
 The format is described in docs/client.md, section 7, "Guide".
 -->
 
+## Who codes {#modes}
+<!-- show: coders; show me: Coders / who-codes / Who codes: expert coders or a crowd -->
+- **Who codes** is chosen at the top of the Coders page. It decides how coders get in and how units are handed out.
+- **Expert coders**: trained coders you add on the Coders page. They all open one link and sign in with their email address.
+- **A crowd**: many one-time coders who all start from [one link](links.md), which a panel company can hand out.
+- You can change the choice until the study's first deploy, which fixes it.
+
 ## Adding expert coders {#add-coders}
-<!-- show: add-coders; show me: Coders / add-coders / Add coders: a name each, optionally an email address -->
-- Expert coders are added here, one per line: a name and the email address they sign in with. Each gets a random coder id (what your results call them) and a pseudonym.
+<!-- show: add-coders; show me: Coders / add-coders / Add coders: an email address each, optionally a name -->
+- Expert coders are added here, one per line: the email address they sign in with, and optionally a name. Each gets a random coder id (what your results call them) and a pseudonym.
 - A crowd's coders aren't added: they appear here when they start, one per participant id from their link.
 
 ## Making a coder set {#coder-set}

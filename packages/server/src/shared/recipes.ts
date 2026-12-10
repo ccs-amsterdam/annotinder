@@ -5,11 +5,10 @@ import {
   addedFields,
   collectQuestions,
   NO_INVITE,
-  sessionItem,
   reservedColumnError,
   designItems,
   checkUnitData,
-  inviteOf,
+  studyInvite,
   isSetType,
   roleColumnType,
   type DesignItem,
@@ -163,7 +162,7 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
     const parsed = DesignItemsSchema.safeParse(designItems(recipe.design));
     if (!parsed.success)
       throw invalid(`The design can't be deployed: ${parsed.error.issues.map((i) => i.message).join("; ")}`);
-    if (inviteOf(sessionItem(parsed.data)) === null) throw invalid(`The design can't be deployed: ${NO_INVITE}`);
+    if (!recipe.coderKind) throw invalid(`The design can't be deployed: ${NO_INVITE}`);
   }
 
   const [made] = await tx
@@ -173,6 +172,8 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
       ...(options.publicId ? { publicId: options.publicId } : {}),
       ownerId: options.ownerId,
       origin: options.origin ?? null,
+      coderKind: recipe.coderKind ?? null,
+      crowd: recipe.crowd ?? {},
       distribution: recipe.distribution ?? null,
     })
     .returning();
@@ -217,9 +218,10 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
     );
     const items = designItems(recipe.design) as DesignItem[];
     const distribution = await draftDistribution(tx, study.id);
+    const invite = studyInvite(recipe.coderKind!, recipe.crowd)!;
     const { errors } = splitIssues([
-      ...distributionIssues(distribution, items),
-      ...(await assignmentChecks(tx, study.id, items, distribution, true)),
+      ...distributionIssues(distribution, items, recipe.coderKind!),
+      ...(await assignmentChecks(tx, study.id, items, { invite, distribution }, true)),
     ]);
     if (errors.length > 0)
       throw new HttpError(400, deployIssuesText(errors), "recipe_invalid", undefined, { deployIssues: errors });

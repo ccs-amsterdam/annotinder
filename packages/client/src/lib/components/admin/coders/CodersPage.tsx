@@ -25,20 +25,20 @@ import { HandOverDialog } from "./HandOverDialog";
 import { SessionsPanel } from "./SessionsPanel";
 import { SignupSettings } from "./SignupSettings";
 import { UnassignedNotice } from "./UnassignedNotice";
-import { UnusedExpertsNotice } from "./UnusedExpertsNotice";
 import { useHandOver } from "./useHandOver";
+import { WhoCodesSettings } from "./WhoCodesSettings";
 
 /** What is open on top of the page. */
 type Open = { dialog: "add" | "set" } | { dialog: "edit" | "delete" | "give"; coder: CoderResponse } | null;
 
 /**
- * The Coders page (docs/client.md §7, "Coders"): the study's coders of the
- * kind that codes (`useWhoCodes`: the draft design's before the first
- * deploy, the study's fixed kind after), with their units and progress;
+ * The Coders page (docs/client.md §7, "Coders"): who codes
+ * (`WhoCodesSettings`: expert coders or a crowd, fixed by the first
+ * deploy), the study's coders of that kind, with their units and progress;
  * adding expert coders, dividing the units over them, and deleting a
  * coder; whether expert coders register themselves (`SignupSettings`, not
- * with a set per coder); which units coders get (`DistributionSection`). Expert coders the design doesn't use are never out of sight
- * (`UnusedExpertsNotice`). Below it, the coder sessions.
+ * with a set per coder); which units coders get (`DistributionSection`).
+ * Below it, the coder sessions.
  */
 export function CodersPage({ client }: { client: ResearcherApi }) {
   const who = useWhoCodes(client);
@@ -79,13 +79,12 @@ export function CodersPage({ client }: { client: ResearcherApi }) {
             </div>
           )}
         </header>
+        <WhoCodesSettings client={client} />
         {kind === "expert" && !ownSets && <SignupSettings client={client} />}
         <UnassignedNotice client={client} />
-        {who && who.kind !== "expert" && <UnusedExpertsNotice client={client} kind={who.kind} />}
         {kind === null ? (
           <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-            Who codes isn&apos;t chosen yet: choose expert coders or a crowd in the design (Who codes). The coders
-            appear here.
+            Who codes isn&apos;t chosen yet: choose expert coders or a crowd above. The coders appear here.
           </p>
         ) : kind && !codersQuery.isLoading ? (
           <KindCoders

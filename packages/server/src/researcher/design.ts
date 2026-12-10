@@ -10,7 +10,7 @@ import { toDesignVersionMeta, toDesignVersion } from "../shared/designVersions.j
 import { getUnitFields } from "../shared/units.js";
 import { parseJson } from "../shared/request.js";
 import { noteChange } from "../shared/studyChanges.js";
-import { studyCoderKind } from "../shared/coderKind.js";
+import { studyInviteOf } from "../shared/coderKind.js";
 
 export function designVersions(server: Server): Hono<Env> {
   const { db } = server;
@@ -22,12 +22,12 @@ export function designVersions(server: Server): Hono<Env> {
       .from(versions)
       .where(eq(versions.studyId, c.get("studyId")))
       .orderBy(asc(versions.id));
-    const coderKind = await studyCoderKind(db, c.get("studyId"));
+    const invite = await studyInviteOf(db, c.get("studyId"));
     return c.json(
       listPage(
         c,
         "versions",
-        rows.map((row) => toDesignVersionMeta(row, coderKind)),
+        rows.map((row) => toDesignVersionMeta(row, invite)),
       ),
     );
   });
@@ -53,7 +53,7 @@ export function designVersions(server: Server): Hono<Env> {
       })
       .returning();
     noteChange(c, "design_version_created", { designVersionId: row!.id });
-    return c.json(toDesignVersion(row!, await studyCoderKind(db, c.get("studyId"))), 201);
+    return c.json(toDesignVersion(row!, await studyInviteOf(db, c.get("studyId"))), 201);
   });
 
   return app;

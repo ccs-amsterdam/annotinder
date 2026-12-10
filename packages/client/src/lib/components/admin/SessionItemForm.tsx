@@ -1,22 +1,12 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import {
-  inviteOf,
-  urlParamKey,
-  type DesignIssue,
-  type SessionItem,
-  type SetGroupResponse,
-  type UrlParam,
-} from "@annotinder/contracts";
-import type { ResearcherApi } from "../../api/httpResearcherApi";
+import { urlParamKey, type DesignIssue, type SessionItem, type UrlParam } from "@annotinder/contracts";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { InfoTip } from "@/components/ui/info-tip";
 import { HelpButton } from "../../help/HelpButton";
 import { IssueList } from "./IssueList";
 import { issuesAt } from "./issues";
-import { InvitationSettings } from "./session/InvitationSettings";
-import { NoUnitsNotice } from "./session/NoUnitsNotice";
 import { useSessionTab } from "./session/sessionTab";
 import { DisplaySettings } from "./session/DisplaySettings";
 import { withOptional, withOptionals, withUrlParams } from "../../design/itemSettings";
@@ -25,48 +15,26 @@ const labelClass = "flex flex-col gap-1 text-xs font-semibold";
 
 /**
  * One part of the design's Study entry (docs/architecture.md §6), the one
- * opened from the buttons above the tree: the who codes (who codes,
- * and how they get in), the URL parameters (values a link carries, e.g.
+ * opened from the buttons above the tree: the URL parameters (values a link carries, e.g.
  * from a panel: `$session.<name>`) or the display. The public title is
  * edited above the tree, the normal end in its "At the end" row.
  */
 export function SessionItemForm({
   item,
-  groups,
   issues,
-  client,
   onChange,
 }: {
   item: SessionItem;
-  groups: SetGroupResponse[];
   issues: DesignIssue[];
-  /** To make a coders' column (absent: read only). */
-  client?: ResearcherApi;
   onChange: (item: SessionItem) => void;
 }) {
   const [tab] = useSessionTab();
   const setDisplay = (display: NonNullable<SessionItem["display"]>) =>
     onChange(withOptional(item, "display", Object.keys(display).length > 0 ? display : undefined));
-  const inviteForm = (
-    <InvitationSettings
-      invite={inviteOf(item)}
-      groups={groups}
-      issues={issues}
-      client={client}
-      onChange={(invite) => onChange(withOptional(item, "invite", invite))}
-    />
-  );
   return (
     <div className="flex flex-col gap-4">
       {tab === "display" ? (
         <DisplaySettings display={item.display} onChange={(display) => setDisplay(display)} />
-      ) : tab === "invite" ? (
-        // Who codes not chosen yet: the choice is never folded away
-        client && inviteOf(item) ? (
-          <NoUnitsNotice client={client}>{inviteForm}</NoUnitsNotice>
-        ) : (
-          inviteForm
-        )
       ) : (
         <UrlParamsSettings
           params={item.urlParams ?? []}
@@ -74,7 +42,7 @@ export function SessionItemForm({
           onChange={(params) => onChange(withUrlParams(item, params))}
         />
       )}
-      <IssueList issues={issues.filter((i) => !i.path.includes("invite") && !i.path.includes("urlParams"))} />
+      <IssueList issues={issues.filter((i) => !i.path.includes("urlParams"))} />
     </div>
   );
 }

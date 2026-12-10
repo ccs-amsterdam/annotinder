@@ -9,7 +9,7 @@ import {
   CROWD_INVITE,
   defaultDistribution,
   inviteKind,
-  inviteOf,
+  type Invite,
   type DistributionMode,
   type DesignItem,
   type EndItem,
@@ -31,6 +31,7 @@ import { SegmentedToggle } from "./SegmentedToggle";
 import { type LoopUnitsContext } from "../../../design/assignment";
 import { ItemJsonEditor } from "./ItemJsonEditor";
 import { SessionPartJson } from "../session/SessionPartJson";
+import { useStudyInvite } from "../session/studyInvite";
 import { SessionPreview } from "../session/SessionPreview";
 import { SESSION_PART_LABELS, useSessionTab } from "../session/sessionTab";
 import type { DesignDraft } from "./useDesignDraft";
@@ -155,13 +156,11 @@ function ItemPaneView(props: ItemPaneProps) {
   return <ItemEditForm client={client} draft={draft} item={item} readOnly={readOnly} />;
 }
 
-/** The Study entry's open part (who codes, URL parameters, display) in the chosen pane. */
+/** The Study entry's open part (URL parameters, display) in the chosen pane. */
 function SessionPaneView({ pane, client, draft, item, readOnly }: ItemPaneProps & { item: SessionItem }) {
   const [part] = useSessionTab();
-  const groupsQuery = useSetGroupsQuery(client);
   const publicId = useStudyQuery(client).data?.publicId;
-  if (pane === "preview")
-    return <SessionPreview item={item} part={part} groups={groupsQuery.data ?? []} publicId={publicId} />;
+  if (pane === "preview") return <SessionPreview item={item} part={part} publicId={publicId} />;
   if (pane === "json")
     return (
       <SessionPartJson
@@ -204,6 +203,7 @@ function ItemEditForm({
   // The loop as saved: its layout items follow the flow there (branches' else items as elseChildren)
   const saved = useMemo(() => (loop ? savedLoop(items, cleanItems, loop) : undefined), [items, cleanItems, loop]);
   const name = itemName(item);
+  const invite = useStudyInvite();
   const itemIssues = useMemo(
     () => validationIssues.filter((issue) => issueIsAbout(items, issue, item)),
     [item, validationIssues, items],
@@ -227,7 +227,9 @@ function ItemEditForm({
         readOnly={readOnly}
         validationIssues={itemIssues}
         screenouts={item.type === "unit_loop" ? screenoutEnds(cleanItems) : undefined}
-        unitsContext={item.type === "unit_loop" ? loopUnitsContext(cleanItems, distribution?.draft.mode) : undefined}
+        unitsContext={
+          item.type === "unit_loop" ? loopUnitsContext(cleanItems, invite, distribution?.draft.mode) : undefined
+        }
         urlParams={sessionItem(cleanItems)?.urlParams}
         onChange={(next) => draft.update(key, next)}
       />
@@ -239,13 +241,12 @@ function ItemEditForm({
 export function PreviewPanel({ client, draft }: { client: ResearcherApi; draft: DesignDraft }) {
   const item = draft.selectedItem;
   const [sessionPart] = useSessionTab();
-  const groupsQuery = useSetGroupsQuery(client);
   const publicId = useStudyQuery(client).data?.publicId;
   return (
     <div className="flex min-h-0 flex-col overflow-hidden">
       {item?.type === "session" ? (
         <div className="overflow-y-auto rounded-xl border border-border bg-card p-4">
-          <SessionPreview item={item} part={sessionPart} groups={groupsQuery.data ?? []} publicId={publicId} />
+          <SessionPreview item={item} part={sessionPart} publicId={publicId} />
         </div>
       ) : item ? (
         <ItemPreview key={getItemKey(item)} client={client} draft={draft} item={item} />
@@ -263,13 +264,17 @@ export function PreviewPanel({ client, draft }: { client: ResearcherApi; draft: 
  * (`LoopUnitsContext`): the who codes, which units a coder gets (the
  * draft distribution), and the experiment that selects units.
  */
-function loopUnitsContext(cleanItems: readonly unknown[], mode: DistributionMode | undefined): LoopUnitsContext {
-  const { session, items: rest } = splitDesignItems(cleanItems);
+function loopUnitsContext(
+  cleanItems: readonly unknown[],
+  studyInvite: Invite | null,
+  mode: DistributionMode | undefined,
+): LoopUnitsContext {
+  const { items: rest } = splitDesignItems(cleanItems);
   const condition = [...collectQuestions(rest as DesignItem[]).questions].find(
     ([, v]) => v.type === "experiment" && v.selectsUnits === true,
   );
   // Who codes not chosen yet: the loop's settings are a crowd's, as previews run it
-  const invite = inviteOf(session) ?? CROWD_INVITE;
+  const invite = studyInvite ?? CROWD_INVITE;
   return { invite, mode: mode ?? defaultDistribution(inviteKind(invite)).mode, condition: condition?.[0] ?? null };
 }
 

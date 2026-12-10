@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from "react";
 
-/** The Study entry form's parts (SessionItemForm): who codes, the URL parameters, how the coding screen looks. */
-export type SessionTab = "invite" | "urlParams" | "display";
+/** The Study entry form's parts (SessionItemForm): the URL parameters, how the coding screen looks. */
+export type SessionTab = "urlParams" | "display";
 
 // The open part, shared by the form and the buttons above the tree (SessionHeader), which open it on a part.
-let current: SessionTab = "invite";
+let current: SessionTab = "urlParams";
 const listeners = new Set<() => void>();
 
 function setSessionTab(tab: SessionTab): void {
@@ -26,7 +26,6 @@ export function useSessionTab(): [SessionTab, (tab: SessionTab) => void] {
 
 /** Each part's name, as the buttons above the tree and the panel's header call it. */
 export const SESSION_PART_LABELS: Record<SessionTab, string> = {
-  invite: "Who codes",
   urlParams: "URL parameters",
   display: "Display",
 };

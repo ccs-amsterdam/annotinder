@@ -35,6 +35,8 @@ function row(overrides: Partial<DesignVersionRow>): DesignVersionRow {
   };
 }
 
+const CROWD = { mode: "crowd" } as const;
+
 describe("whether a design version is valid", () => {
   beforeEach(() => {
     validations.count = 0;
@@ -42,41 +44,34 @@ describe("whether a design version is valid", () => {
 
   it("is found once per revision, not every time the version is listed", () => {
     const first = row({ id: 7001 });
-    expect(toDesignVersionMeta(first, "crowd").valid).toBe(true);
-    expect(toDesignVersionMeta({ ...first }, "crowd").valid).toBe(true);
+    expect(toDesignVersionMeta(first, CROWD).valid).toBe(true);
+    expect(toDesignVersionMeta({ ...first }, CROWD).valid).toBe(true);
     expect(validations.count).toBe(1);
 
     // Saved again: a new revision, now with a name used twice
     const saved = row({ id: 7001, revision: 2, updated: new Date(2000), items: [question("q"), question("q")] });
-    expect(toDesignVersionMeta(saved, "crowd").valid).toBe(false);
-    expect(toDesignVersionMeta(saved, "crowd").valid).toBe(false);
+    expect(toDesignVersionMeta(saved, CROWD).valid).toBe(false);
+    expect(toDesignVersionMeta(saved, CROWD).valid).toBe(false);
     expect(validations.count).toBe(2);
   });
 
-  it("is found for the kind of coders the first deploy fixed: the other kind's invitation isn't valid", () => {
-    const crowd = row({ id: 7003, session: { invite: { mode: "crowd" } } });
-    const experts = row({ id: 7004, session: { invite: { mode: "coders" } } });
-    const none = row({ id: 7005 });
-    // Before the first deploy: any invitation, or none
-    for (const version of [crowd, experts, none]) expect(toDesignVersionMeta(version, null).valid).toBe(true);
-    expect(toDesignVersionMeta(crowd, "crowd").valid).toBe(true);
-    expect(toDesignVersionMeta(crowd, "expert").valid).toBe(false);
-    expect(toDesignVersionMeta(experts, "expert").valid).toBe(true);
-    expect(toDesignVersionMeta(experts, "crowd").valid).toBe(false);
-    // Who codes not chosen: not the other kind's
-    expect(toDesignVersionMeta(none, "expert").valid).toBe(true);
+  it("is found for who codes: a crowd's participant id parameter takes a URL key", () => {
+    const version = row({ id: 7003, session: { urlParams: [{ name: "pid", param: "PID" }] } });
+    expect(toDesignVersionMeta(version, null).valid).toBe(true);
+    expect(toDesignVersionMeta(version, { mode: "crowd", participantParam: { param: "PID" } }).valid).toBe(false);
   });
 
   it("is found again for the same id and revision in an emptied database", () => {
-    expect(toDesignVersionMeta(row({ id: 7002 }), "crowd").valid).toBe(true);
+    expect(toDesignVersionMeta(row({ id: 7002 }), CROWD).valid).toBe(true);
     const other = row({ id: 7002, updated: new Date(5000), items: [question("q"), question("q")] });
-    expect(toDesignVersionMeta(other, "crowd").valid).toBe(false);
+    expect(toDesignVersionMeta(other, CROWD).valid).toBe(false);
   });
 });
 
 describe("a URL parameter's pattern", () => {
   const rules = (pattern: string) => ({
     item: { type: "session" as const, urlParams: [{ name: "panel", pattern }] },
+    invite: CROWD,
     coders: [],
   });
 

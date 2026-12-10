@@ -4,8 +4,7 @@ import {
   DesignItemsSchema,
   RecipeSchema,
   designItems,
-  inviteKind,
-  sessionItem,
+  studyInvite,
   VariableValueSchema,
   validateAnswer,
   validateDesignItems,
@@ -18,7 +17,6 @@ import { and, eq, isNull } from "drizzle-orm";
 import type { Db } from "./db/index.js";
 import { annotationValues, coderSessions, units, unitVersions } from "./db/schema/index.js";
 import { collectCoderVariables, collectLoops } from "./runtime/designItems.js";
-import { runtimeInvite } from "./runtime/sessionValues.js";
 import { putCoderValues } from "./shared/coders.js";
 import { HttpError } from "./shared/http.js";
 import type { StudyRow } from "./shared/studies.js";
@@ -126,10 +124,10 @@ export interface FromExampleOptions {
 export async function createStudyFromExample(db: Db, id: string, options: FromExampleOptions): Promise<StudyRow> {
   const example = examples().get(id);
   if (!example) throw new HttpError(404, `No example '${id}'`);
-  // Checked with its Study entry: what depends on the invite (dividing units among a crowd) is checked as deployed
+  // Checked with its Study entry and who codes
   const withSession = DesignItemsSchema.parse(designItems(example.design)) as TopLevelItem[];
   const items = withSession.filter((item) => item.type !== "session");
-  const issues = validateDesignItems(withSession);
+  const issues = validateDesignItems(withSession, studyInvite(example.coderKind ?? null, example.crowd));
   if (issues.length > 0) throw new Error(`examples/${id}.json: ${issues.map((i) => i.message).join("; ")}`);
 
   return db.transaction(async (tx) => {
@@ -174,7 +172,7 @@ export async function createStudyFromExample(db: Db, id: string, options: FromEx
       const linkId = firstLink;
       if (linkId === null) throw new Error(`examples/${id}.json: example coders need a deployed study (deploy)`);
       // A coder of the study's kind (not one of its expert coders with units: those are for real coders)
-      const kind = inviteKind(runtimeInvite(sessionItem(withSession)));
+      const kind = example.coderKind ?? "crowd";
       const name = kind === "expert" ? `Example coder ${i + 1}` : null;
       const [{ coder: exampleCoder }] = (await insertCoders(tx, study.id, [{ kind, name }])) as [StudyCoder];
       const [made] = await tx

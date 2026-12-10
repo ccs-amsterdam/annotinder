@@ -1,9 +1,9 @@
 import type { CoderKind } from "@annotinder/contracts";
-import { WHO_CODES } from "./whoCodes";
+import { WHO_CODES } from "./whoCodesText";
 import { cn } from "cn";
 
 /**
- * The choice of who codes (the design's Who codes): a card per kind of
+ * The choice of who codes (the Coders page): a card per kind of
  * coders, as radio buttons. `long`: the longer explanation (while nothing
  * is chosen yet).
  */

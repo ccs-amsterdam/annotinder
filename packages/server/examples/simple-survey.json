@@ -9,13 +9,13 @@
   ],
   "name": "A simple survey",
   "deploy": true,
+  "coderKind": "crowd",
   "design": {
     "note": "Example: a simple survey",
     "public": {
       "title": "A short survey"
     },
     "session": {
-      "invite": { "mode": "crowd" },
       "end": {
         "message": "Thank you for taking part!"
       }

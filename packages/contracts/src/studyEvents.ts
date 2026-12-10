@@ -37,8 +37,8 @@ export type ChangedVia = z.infer<typeof ChangedViaSchema>;
 /** A study's pages in the web client: where a researcher is (`presence`). */
 export const STUDY_PAGE_IDS = [
   "Overview",
-  "Design",
   "Units",
+  "Design",
   "Coders",
   "Deploy",
   "Links",

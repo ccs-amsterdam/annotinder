@@ -8,6 +8,7 @@ import { openHelp } from "../../../help/helpStore";
 import { GuideButton } from "../guide/GuideButton";
 import { PresenceIndicator } from "./PresenceIndicator";
 import { STUDY_PAGES } from "./studyPages";
+import { UNITS_FIRST } from "./pageLocks";
 
 /** The help topic the Help button opens on each page. */
 const TAB_HELP: Record<TabId, string> = {
@@ -31,6 +32,7 @@ export function StudyHeader({
   study,
   studies,
   tab,
+  locked,
   present,
   onTabChange,
   onBackToStudies,
@@ -40,6 +42,8 @@ export function StudyHeader({
   /** The researcher's studies, to switch to. */
   studies: StudyResponse[];
   tab: TabId;
+  /** Pages that wait for the units (`useLockedPages`). */
+  locked: ReadonlySet<TabId>;
   /** Who else is at work in the study (presence). */
   present: Present[];
   onTabChange: (tab: TabId) => void;
@@ -73,7 +77,13 @@ export function StudyHeader({
 
           <nav className="flex gap-0.5 overflow-x-auto" aria-label="Study">
             {STUDY_PAGES.map((page) => (
-              <PageButton key={page.id} page={page} active={page.id === tab} onClick={() => onTabChange(page.id)} />
+              <PageButton
+                key={page.id}
+                page={page}
+                active={page.id === tab}
+                locked={locked.has(page.id)}
+                onClick={() => onTabChange(page.id)}
+              />
             ))}
           </nav>
 
@@ -101,10 +111,12 @@ export function StudyHeader({
 function PageButton({
   page,
   active,
+  locked,
   onClick,
 }: {
   page: (typeof STUDY_PAGES)[number];
   active: boolean;
+  locked: boolean;
   onClick: () => void;
 }) {
   const Icon = page.icon;
@@ -113,11 +125,13 @@ function PageButton({
       type="button"
       data-guide={`tab-${page.id}`}
       aria-current={active ? "page" : undefined}
+      disabled={locked}
+      title={locked ? UNITS_FIRST : undefined}
       onClick={onClick}
       className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
         active
           ? "bg-wood/15 text-foreground ring-1 ring-wood/30 ring-inset"
-          : "text-muted-foreground hover:bg-muted hover:text-foreground"
+          : "text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
       }`}
     >
       <Icon className="h-3.5 w-3.5" />

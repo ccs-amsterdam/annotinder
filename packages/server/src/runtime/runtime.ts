@@ -18,7 +18,7 @@ import {
 import { HttpError } from "../shared/http.js";
 import type { DeviceDetails } from "../shared/devices.js";
 import type { Coder, Coding, ResolveCoderRequest, ResolvedCoder } from "./types.js";
-import { runtimeInvite, type SessionRules } from "./sessionValues.js";
+import type { SessionRules } from "./sessionValues.js";
 import { codingsSignature } from "./designItems.js";
 import { agreementKeys, Deployed, DEFAULT_RUNTIME_OPTIONS, type RuntimeOptions } from "./deployed.js";
 import { assignCondition } from "./experiments.js";
@@ -160,27 +160,28 @@ export class DeploymentRuntime {
 
   // --- starting a session -----------------------------------------------------
 
-  /** What the design asks of a new session (its Study entry), and which expert coders may start one. */
+  /** What the design asks of a new session (its Study entry), who codes, and which expert coders may start one. */
   private get sessionRules(): SessionRules {
     const { spec, groups } = this.deployed;
-    const items = spec.design.items as TopLevelItem[];
-    if (spec.distribution.mode === "own") return { item: sessionItem(items), coders: groups.get(CODER_SET) ?? [] };
-    return { item: sessionItem(items), coders: null, signup: spec.coderSignup };
+    const item = sessionItem(spec.design.items as TopLevelItem[]);
+    const invite = spec.invite;
+    if (spec.distribution.mode === "own") return { item, invite, coders: groups.get(CODER_SET) ?? [] };
+    return { item, invite, coders: null, signup: spec.coderSignup };
   }
 
-  /** Whether the deployed design invites a crowd (the study's kind of coders, fixed by its first deploy). */
+  /** Whether a crowd codes (the study's kind of coders, fixed by its first deploy). */
   get crowd(): boolean {
-    return runtimeInvite(this.sessionRules.item).mode === "crowd";
+    return this.deployed.spec.invite.mode === "crowd";
   }
 
   /** Whether coders must sign in to start (expert coders who sign in). */
   get loginRequired(): boolean {
-    return loginRequired(this.sessionRules.item);
+    return loginRequired(this.deployed.spec.invite);
   }
 
   /** The URL parameter with a crowd's participant id, if any: part of a device's session key. */
   get participantParam(): string | null {
-    const invite = runtimeInvite(this.sessionRules.item);
+    const invite = this.deployed.spec.invite;
     return invite.mode === "crowd" ? (invite.participantParam?.param ?? null) : null;
   }
 

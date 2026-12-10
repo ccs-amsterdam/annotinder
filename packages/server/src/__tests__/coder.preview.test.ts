@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CoderUnitResponse, SessionResponse } from "@annotinder/contracts";
+import { NO_INVITE, type CoderUnitResponse, type SessionResponse } from "@annotinder/contracts";
 import { query } from "./testDb.js";
 import { DEMO_PUBLIC_ID } from "../db/publicId.js";
 import { ensureUser } from "../shared/accounts.js";
@@ -72,14 +72,13 @@ describe("researcher preview", () => {
     expect(label((await (await call("/session")).json()) as SessionResponse)).toBe("draft 2");
   });
 
-  it("a design that hasn't chosen who codes previews as a crowd: units for anyone, though it can't be deployed", async () => {
+  it("a study that hasn't chosen who codes previews as a crowd: units for anyone, though it can't be deployed", async () => {
+    await query(db, "UPDATE studies SET coder_kind = NULL WHERE id = 1");
     await draft("no invitation");
     const { versions } = (await (await server.request("/api/study/1/design", { headers: adminHeaders })).json()) as {
       versions: { id: number }[];
     };
     const latest = versions.at(-1)!.id;
-    const saved = await server.request(`/api/study/1/design/${latest}`, { headers: adminHeaders });
-    expect(((await saved.json()) as { session: object }).session).toEqual({});
     const { deploymentId, token } = await openPreview();
     const call = previewer(deploymentId, token);
     const next = (await (await call("/loop/loop_1/next")).json()) as { units: CoderUnitResponse[] };
@@ -90,6 +89,7 @@ describe("researcher preview", () => {
       body: JSON.stringify({ designVersionId: latest }),
     });
     expect(deploy.status).toBe(400);
+    expect(((await deploy.json()) as { error: string }).error).toContain(NO_INVITE);
   });
 
   it("keeps the preview's coders and answers out of the database", async () => {

@@ -38,13 +38,6 @@ The tree shows the study steps from start to end. In the example:
 - The item editor shows you the settings for that item, and optionally a preview of how the item appears to the coder
 - On a wide screen they are side by side, so you can develop the right layout while seeing it. On a smaller screen you switch between them: Form, Preview.
 
-## Who codes {#modes}
-<!-- show: design, focus: form, select: session; show me: Design / who-codes / Who codes: expert coders or a crowd -->
-- **Who codes** is at the top of the tree. It decides how coders get in and how units are handed out.
-- **Expert coders**: trained coders you add on the Coders page. They all open one link and sign in with their email address.
-- **A crowd**: many one-time coders who all start from [one link](links.md), which a panel company can hand out.
-- You can change the choice until the study's first deploy, which fixes it.
-
 ## Questions about the coder {#coder-questions}
 <!-- show: design, focus: item, select: age; show me: Design / add-item / Add item: a question, a unit loop and more -->
 - Questions outside a unit loop are asked once: before the units (age, news use) or after them.

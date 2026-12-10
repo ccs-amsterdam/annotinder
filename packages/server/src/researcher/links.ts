@@ -7,7 +7,8 @@ import type { Db } from "../db/index.js";
 import { links as linksTable } from "../db/schema/index.js";
 import type { Server, Env } from "../context.js";
 import { requireStudyUser } from "./auth.js";
-import { deployedSession, forgetLink, toLinkResponse, type LinkRow } from "../shared/links.js";
+import { forgetLink, toLinkResponse, type LinkRow } from "../shared/links.js";
+import { deployedInvite } from "../shared/coderKind.js";
 import { idParam, parseQuery } from "../shared/request.js";
 
 // A study's link (docs/architecture.md §7): made at its first deploy
@@ -30,7 +31,7 @@ function linksAfter(db: Db, after: number | undefined): SQL | undefined {
 export function links(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
-  const respond = async (row: LinkRow) => Response.json(toLinkResponse(row, await deployedSession(db, row.studyId)));
+  const respond = async (row: LinkRow) => Response.json(toLinkResponse(row, await deployedInvite(db, row.studyId)));
 
   app.get("/study/:studyId/links", requireStudyUser(server, "WRITE", "results:read"), async (c) => {
     const { after, limit = DEFAULT_LIST_LIMIT } = parseQuery(c, ListQuerySchema);
@@ -40,11 +41,11 @@ export function links(server: Server): Hono<Env> {
       .where(and(eq(linksTable.studyId, c.get("studyId")), linksAfter(db, after)))
       .orderBy(retired, asc(linksTable.id))
       .limit(limit + 1);
-    const session = await deployedSession(db, c.get("studyId"));
+    const invite = await deployedInvite(db, c.get("studyId"));
     return c.json(
       pageOfRows(
         "links",
-        rows.map((row) => toLinkResponse(row, session)),
+        rows.map((row) => toLinkResponse(row, invite)),
         limit,
       ),
     );

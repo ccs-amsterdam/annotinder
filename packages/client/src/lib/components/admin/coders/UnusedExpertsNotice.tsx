@@ -10,9 +10,9 @@ import { deletionTarget } from "./deletionTarget";
 import { coderNames } from "../../../admin/coderNames";
 
 /**
- * Says that the study has expert coders its design doesn't use (`kind`: who
- * codes in the design, a crowd or not chosen yet), so they are never out of
- * sight, and offers to delete them (after confirming).
+ * Says that the study has expert coders it doesn't use (`kind`: who codes,
+ * a crowd or not chosen yet), so they are never out of sight, and offers to
+ * delete them (after confirming).
  */
 export function UnusedExpertsNotice({ client, kind }: { client: ResearcherApi; kind: CoderKind | null }) {
   const experts = unusedExperts(useCodersQuery(client).data?.coders ?? [], kind);

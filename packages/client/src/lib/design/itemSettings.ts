@@ -42,7 +42,7 @@ export function withUrlParams(session: SessionItem, params: UrlParam[]): Session
 }
 
 /** A part of the session set from its JSON, where null is "not set". */
-export function withSessionPart(session: SessionItem, part: "invite" | "urlParams" | "display", value: unknown) {
+export function withSessionPart(session: SessionItem, part: "urlParams" | "display", value: unknown) {
   return withOptional(session, part, (value ?? undefined) as SessionItem[typeof part]);
 }
 

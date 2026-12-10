@@ -11,7 +11,7 @@ export function columnValues(groups: readonly SetGroupResponse[], column: string
 
 /** What the loop's Units settings need to know of the study and the rest of the design. */
 export interface LoopUnitsContext {
-  /** Who codes, and how they get in: the design's invitation. */
+  /** Who codes, and how they get in: the study's (a crowd's while it isn't chosen). */
   invite: Invite;
   /** Which units a coder gets (the Coders page's draft). */
   mode: DistributionMode;
