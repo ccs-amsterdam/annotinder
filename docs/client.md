@@ -639,8 +639,8 @@ part in `session/sessionTab.ts`); its JSON is that part only
 (`SessionPartJson.tsx`) and its preview shows what it means for coders
 (`SessionPreview.tsx`: the links, what a link must carry, the screen). The
 tree's Start row shows who codes as text, from the study
-(`coders/whoCodesText.ts` `inviteSummary`: "who codes: not chosen yet
-(Coders page)" before the choice).
+(`coders/whoCodesText.ts` `inviteSummary`); before the choice it shows
+nothing: who codes is chosen after the design, on the Coders page.
 
 **At the end**, a button below the tree, edits the normal end
 (`session.end`).
@@ -901,14 +901,14 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   can't be dismissed otherwise).
 
   **Its content is Markdown**, a file per section in `guide/content/`
-  (`intro.md`: a simple coding study; `features.md`: useful features), read
+  (`intro.md`: a simple expert coder study; `features.md`: useful features), read
   by `parseGuide.ts` into the sections and steps (`guideSteps.ts`). To
   change the guide, edit these files; `guide.test.ts` checks them (below).
   A file looks like this:
 
   ```markdown
   ---
-  title: A simple coding study
+  title: A simple expert coder study
   order: 1
   ---
 
@@ -930,7 +930,7 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
       (the answers per question), `Download`, or `Coding` (the coding
       screen as a coder sees it, run in memory, so it can be used).
     - `state`: the sample study after a step of the tutorial
-      (`sampleStudy.ts`, `SAMPLE_STATES`): `start`, `units`, `age`, `loop`,
+      (`sampleStudy.ts`, `SAMPLE_STATES`): `start`, `units`, `loop`,
       `topic`, `expert`, `sets`, `deployed`, `coded`, `screening`.
     - `mark`: the `data-guide` name of the element outlined (`tree`,
       `item-form`, `item-preview`, `upload-units`, `who-codes`,

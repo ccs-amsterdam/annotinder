@@ -73,10 +73,10 @@ export function GuideDialog() {
 /** The sections and their steps: a click opens a step. */
 function GuideMenu({ current, onChosen }: { current: FlowStep; onChosen: () => void }) {
   return (
-    <nav aria-label="Guide" className="flex flex-col gap-3 text-sm">
+    <nav aria-label="Guide" className="flex flex-col gap-3 text-xs">
       {GUIDE_SECTIONS.map((section, s) => (
-        <div key={section.title} className="flex flex-col gap-0.5">
-          <span className="px-2 text-xs font-semibold text-primary">{section.title}</span>
+        <div key={section.title} className="flex flex-col">
+          <span className="px-2 pb-0.5 font-semibold text-primary">{section.title}</span>
           {GUIDE_FLOW.filter((f) => f.s === s).map((f) => (
             <button
               key={f.step.id}
@@ -87,10 +87,13 @@ function GuideMenu({ current, onChosen }: { current: FlowStep; onChosen: () => v
                 onChosen();
               }}
               className={cn(
-                "rounded-md px-2 py-1 text-left transition-colors",
+                "flex gap-1.5 rounded-md px-2 py-0.5 text-left transition-colors",
                 f === current ? "bg-leaf/15" : "text-muted-foreground hover:bg-muted",
               )}
             >
+              <span aria-hidden className="w-4 shrink-0 text-right tabular-nums opacity-60">
+                {f.i + 1}
+              </span>
               {f.step.title}
             </button>
           ))}

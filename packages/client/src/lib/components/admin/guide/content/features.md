@@ -7,7 +7,7 @@ order: 2
 
 <!-- page: Design, state: screening, select: screening, mark: tree -->
 
-A branch is asked only when its condition holds. With an **End** in it, the session ends there.
+Here the study first asks coders their age. A branch is asked only when its condition holds; with an **End** in it, the session ends there.
 
 - Click **+** under the age question and choose **Branch**.
 - Condition: `$var.age.value < 18`.

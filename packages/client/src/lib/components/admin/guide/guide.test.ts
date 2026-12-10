@@ -63,22 +63,22 @@ describe("a section's Markdown file", () => {
 });
 
 describe("the guide's steps", () => {
-  it("are a simple coding study from units to download, then useful features", () => {
+  it("are a simple expert coder study from units to download, then useful features", () => {
     expect(GUIDE_SECTIONS.map((s) => [s.title, s.steps.map((st) => st.id)])).toEqual([
       [
-        "A simple coding study",
+        "A simple expert coder study",
         [
           "upload",
-          "age",
-          "question-form",
           "loop",
           "layout",
           "topic",
+          "preview",
           "who-codes",
           "distribution",
           "sets",
           "deploy",
           "links",
+          "sign-in",
           "coding",
           "results",
           "download",

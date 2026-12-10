@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, waitFor } from "@testing-library/react";
 import { GuideSample } from "./GuideSample";
 import { GUIDE_FLOW } from "./guideSteps";
 
@@ -21,7 +21,8 @@ describe("the guide's pictures", () => {
       if (sample.mark) {
         await waitFor(() => expect(container.querySelector(`[data-guide="${sample.mark}"]`)).not.toBeNull());
       } else if (sample.page === "Coding") {
-        await waitFor(() => expect(screen.getByText("How old are you?")).toBeTruthy());
+        // The first question: the age, or the first headline
+        await waitFor(() => expect(container.textContent).toMatch(/How old are you\?|Parliament votes/));
       } else {
         await waitFor(() => expect(container.textContent).not.toBe(""));
       }

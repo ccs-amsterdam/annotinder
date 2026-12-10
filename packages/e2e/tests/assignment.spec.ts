@@ -378,14 +378,15 @@ test("dividing units again keeps the units coders already coded", async ({ page,
   expect(column.sets.find((s) => s.name === named.anna)!.unitIds).toContain(annaUnit);
 });
 
-test("who codes isn't chosen in a new study: the design says so, the Coders page offers both", async ({
+test("who codes isn't chosen in a new study: the design doesn't ask, the Coders page offers both", async ({
   page,
   request,
 }) => {
   const study = await api<StudyResponse>(request, "POST", "/study", { name: "No coder set yet" });
   await api(request, "POST", `/study/${study.id}/units`, { units: [{ externalId: "u1", data: { text: "A text" } }] });
   await page.goto(`/research/studies/${study.id}/design`);
-  await expect(page.getByText("who codes: not chosen yet (Coders page)")).toBeVisible();
+  await expect(page.getByText("Start", { exact: true })).toBeVisible();
+  await expect(page.getByText(/who codes/i)).toHaveCount(0);
   await page.getByRole("button", { name: "Coders", exact: true }).click();
   await expect(page.getByRole("radio", { name: /^Crowd/ })).toHaveAttribute("aria-checked", "false");
   await page.getByRole("radio", { name: /^Expert coders/ }).click();

@@ -80,19 +80,6 @@ export const SAMPLE_LINKS: LinkResponse[] = [
 
 export const SAMPLE_ANSWERS: QuestionAnswers[] = [
   {
-    question: "age",
-    item: null,
-    loop: null,
-    type: "numeric",
-    answered: 3,
-    skipped: 0,
-    counts: [
-      { value: 27, count: 1 },
-      { value: 34, count: 1 },
-      { value: 41, count: 1 },
-    ],
-  },
-  {
     question: "topic",
     item: null,
     loop: "loop_1",

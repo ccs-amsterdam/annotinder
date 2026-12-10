@@ -1,5 +1,5 @@
 ---
-title: A simple coding study
+title: A simple expert coder study
 order: 1
 ---
 
@@ -13,32 +13,13 @@ Units are what coders code: here, news headlines.
 - Each column becomes a field of the units: here **headline** and **body**.
 - A column with ids is useful, but not needed: AnnoTinder can create them.
 
-## Ask the coder a question {#age}
-
-<!-- page: Design, state: age, select: age, mark: tree -->
-
-The **Design** page holds what coders see, from top to bottom.
-
-- Click **+** under **Start** and choose **Question**.
-- A question at the top level is asked once per coder: here, their age.
-
-## The question form {#question-form}
-
-<!-- page: Design, state: age, select: age, mark: item-form -->
-
-Selecting an item opens its form.
-
-- Give the question a name: its answers get this name in the data.
-- Write the question and choose its type: here, a number.
-- The preview beside it shows the question as coders see it.
-
 ## Add a unit loop {#loop}
 
 <!-- page: Design, state: loop, select: loop, mark: tree -->
 
-A unit loop shows coders their units, one by one.
+The **Design** page holds what coders see, from top to bottom. A unit loop shows coders their units, one by one.
 
-- Click **+** under the age question and choose **Unit loop**.
+- Click **+** under **Start** and choose **Unit loop**.
 - What is inside the loop is asked for every unit.
 
 ## The unit layout {#layout}
@@ -53,11 +34,19 @@ The layout says how a unit looks.
 
 ## Ask about each unit {#topic}
 
-<!-- page: Design, state: topic, select: topic, mark: item-preview -->
+<!-- page: Design, state: topic, select: topic, mark: item-form -->
 
 Add a question inside the loop: coders answer it for every unit.
 
-- Here: what the headline is about, with four options.
+- Give the question a name: its answers get this name in the data.
+- Write the question and choose its type: here, one of four topics.
+
+## The preview {#preview}
+
+<!-- page: Design, state: topic, select: topic, mark: item-preview -->
+
+The preview beside the form shows the question as coders see it, with a unit.
+
 - Options get keys, so coders can answer with the keyboard.
 
 ## Who codes {#who-codes}
@@ -66,7 +55,7 @@ Add a question inside the loop: coders answer it for every unit.
 
 On the **Coders** page, choose who codes.
 
-- **Expert coders**: coders you know, who sign in with their email address. They can come back to their units.
+- **Expert coders**: coders you know, who sign in with their email address.
 - **Crowd**: one link for anyone, such as a panel or an experiment.
 
 This study has expert coders.
@@ -105,19 +94,23 @@ Coders see the study once it is deployed.
 
 <!-- page: Links, state: deployed, mark: links -->
 
-The **Links** page has the study's link.
+The **Links** page has the study's link: send it to your coders.
 
-- Send it to your coders.
-- They sign in with their email address and get their own units.
+## Expert coders sign in {#sign-in}
+
+<!-- page: Coders, state: coded, mark: coders-table -->
+
+Expert coders sign in with their email address, so you always know who coded what.
+
+- Their answers are theirs: you can follow each coder's progress.
+- They can come back at any time to change answers.
+- When you add units for them, they get them the next time they open the study.
 
 ## What coders see {#coding}
 
 <!-- page: Coding, state: deployed -->
 
-This is the study as Anna, one of the coders, sees it.
-
-- First the age question, then a headline at a time.
-- Coders can stop and come back later.
+This is the study as Anna, one of the coders, sees it: a headline at a time.
 
 ## Results {#results}
 
@@ -135,7 +128,7 @@ The **Results** page shows how far coders are, and their answers.
 **Download** gives a zip with a file per table, as CSV or one Excel workbook:
 
 - **annotations.csv**: a row per unit and coder, a column per question.
-- **sessions.csv**: a row per coder session, with the answers outside unit loops (here, age).
+- **sessions.csv**: a row per coder session, with how it ended.
 - **coders.csv**: the coders, also those who haven't started.
 - **units.csv**: the units as coders saw them.
 - **variables.csv**: each question's options and labels.

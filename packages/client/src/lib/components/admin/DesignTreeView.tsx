@@ -262,9 +262,7 @@ function StartRow({
         )}
       >
         <span className={nameClass}>Start</span>
-        <span className={cn("truncate px-1 text-[11px]", invite ? "text-muted-foreground" : "text-destructive")}>
-          {inviteSummary(invite)}
-        </span>
+        {invite && <span className="truncate px-1 text-[11px] text-muted-foreground">{inviteSummary(invite)}</span>}
         {tree.isChanged(session as DesignItem) && (
           <span
             title="Unsaved changes"

@@ -105,9 +105,9 @@ test("the guide opens on the page's first slide, or where it was; each slide dra
   await expect(guide.getByTestId("guide-mark")).toBeVisible();
 
   // Next goes through the slides: the design grows
-  await guide.getByRole("button", { name: "Ask the coder a question" }).last().click();
-  await expect(guide.getByRole("heading", { name: "Ask the coder a question" })).toBeVisible();
-  await expect(picture).toContainText("How old are you?");
+  await guide.getByRole("button", { name: "Add a unit loop" }).last().click();
+  await expect(guide.getByRole("heading", { name: "Add a unit loop" })).toBeVisible();
+  await expect(picture).toContainText("Headlines");
 
   // The menu goes to any slide; opened again on its page, the guide is where it was
   await guide.getByRole("navigation", { name: "Guide" }).getByRole("button", { name: "Unit distribution" }).click();
@@ -123,7 +123,7 @@ test("the guide opens on the page's first slide, or where it was; each slide dra
     .getByRole("button", { name: "What coders see" })
     .first()
     .click();
-  await expect(guide.getByText("How old are you?")).toBeVisible();
+  await expect(guide.getByText("Parliament votes to lower the voting age to sixteen")).toBeVisible();
 });
 
 test("on a phone the guide's text is above its picture, which fits the width", async ({ page, request }) => {
@@ -132,7 +132,7 @@ test("on a phone the guide's text is above its picture, which fits the width", a
   await page.goto(`/research/studies/${study.id}/design`);
   await page.getByRole("button", { name: "Guide" }).click();
   const guide = page.getByRole("dialog");
-  await expect(guide.getByRole("heading", { name: "Ask the coder a question" })).toBeVisible();
+  await expect(guide.getByRole("heading", { name: "Add a unit loop" })).toBeVisible();
   const text = (await guide.getByRole("listitem").first().boundingBox())!;
   const picture = (await guide.getByRole("img", { name: "The sample study" }).boundingBox())!;
   expect(text.y + text.height).toBeLessThanOrEqual(picture.y);
