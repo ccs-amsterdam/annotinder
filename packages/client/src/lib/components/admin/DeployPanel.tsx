@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DEFAULT_NEW_UNITS_MESSAGE, designItems, type DesignVersion, type TopLevelItem } from "@annotinder/contracts";
+import { designItems, type DesignVersion, type TopLevelItem } from "@annotinder/contracts";
 import { hasUnitChanges } from "../../admin/unitChanges";
 import { firstDeployReopenMinutes } from "../../admin/deploy";
 import { Loader2, Rocket } from "lucide-react";
@@ -44,11 +44,12 @@ interface DeployPanelProps {
  * deployed. Lists both parts, the design draft (what changed compared
  * with the live version, and a version note) and the draft units and sets,
  * each with a checkbox; what is left out stays a draft. The first deploy
- * also asks what happens when coders finish (by default: coder links stay
- * open, one link closes after a day), and says which expert coders a
- * crowd's first deploy deletes. Deploying units asks what returning
- * coders who get new ones are told. The Deploy page's content; the page
- * says when it was deployed.
+ * shows neither (everything goes, as the first version): it asks whether
+ * coders lose access when they finish (recommended by the study's coders:
+ * expert coders keep it, a crowd loses it after a day), and says which
+ * expert coders a crowd's first deploy deletes. Later deploys of units ask
+ * what returning coders who get new ones are told. The Deploy page's
+ * content; the page says when it was deployed.
  *
  * Mount it with a `key` per design version (`deployPanelKey`), so the note
  * starts fresh.
@@ -80,7 +81,7 @@ export function DeployPanel({
   const deletes = deployDeletesText(firstDeploy && crowd ? unusedExperts(coders, "crowd") : []);
   const currentMessage = useDeploymentQuery(client).data?.newUnitsMessage;
   const [message, setMessage] = useState<string | null>(null);
-  const newUnitsMessage = message ?? (firstDeploy ? DEFAULT_NEW_UNITS_MESSAGE : (currentMessage ?? ""));
+  const newUnitsMessage = message ?? currentMessage ?? "";
 
   const liveItems = live ? (designItems(live) as TopLevelItem[]) : [];
   const draftItems = version ? (designItems(version) as TopLevelItem[]) : [];
@@ -109,42 +110,39 @@ export function DeployPanel({
         <h2 className="text-lg font-medium">Deploy</h2>
         <p className="text-sm text-muted-foreground">
           {firstDeploy
-            ? "Nothing is deployed yet: after this, coders can start the study."
+            ? "This study is not deployed yet, so coders cannot see it. After deploying, you can still make changes. These will first be stored as a draft version, and won't be visible until you deploy again."
             : `Coders use v${liveNumber} now. Everything you edit is a draft until you deploy it; what you leave out stays a draft.`}
         </p>
       </div>
       <div className="space-y-4 text-sm">
-        <DesignToDeploy
-          versionNumber={version ? versionNumber : null}
-          liveNumber={liveNumber}
-          included={deployDesign}
-          onIncludedChange={setWithDesign}
-          changes={changes}
-          valueWarnings={valueWarnings}
-          note={note}
-          onNoteChange={setNote}
-        />
-        <UnitsToDeploy
-          changes={unitChanges}
-          changed={unitsChanged}
-          firstDeploy={firstDeploy}
-          included={deployUnits}
-          onIncludedChange={setWithUnits}
-        >
-          {!firstDeploy && <NewUnitsMessage value={newUnitsMessage} onChange={setMessage} />}
-        </UnitsToDeploy>
-        {distributionChanged && (
-          <p>
-            <strong>Which units coders get</strong> changed on the Coders page: deploying applies it.
-          </p>
-        )}
-        {firstDeploy && (
-          <FirstDeploySettings
-            reopenMinutes={reopenMinutes}
-            onReopenMinutesChange={setReopenMinutes}
-            newUnitsMessage={newUnitsMessage}
-            onNewUnitsMessageChange={setMessage}
-          />
+        {firstDeploy ? (
+          <FirstDeploySettings crowd={crowd} reopenMinutes={reopenMinutes} onReopenMinutesChange={setReopenMinutes} />
+        ) : (
+          <>
+            <DesignToDeploy
+              versionNumber={version ? versionNumber : null}
+              liveNumber={liveNumber}
+              included={deployDesign}
+              onIncludedChange={setWithDesign}
+              changes={changes}
+              valueWarnings={valueWarnings}
+              note={note}
+              onNoteChange={setNote}
+            />
+            <UnitsToDeploy
+              changes={unitChanges}
+              changed={unitsChanged}
+              included={deployUnits}
+              onIncludedChange={setWithUnits}
+            >
+              <NewUnitsMessage value={newUnitsMessage} onChange={setMessage} />
+            </UnitsToDeploy>
+            {distributionChanged && (
+              <p>
+                <strong>Which units coders get</strong> changed on the Coders page: deploying applies it.
+              </p>
+            )}
+          </>
         )}
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
           What happens when you deploy

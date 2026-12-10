@@ -15,7 +15,6 @@ import { FieldsPanel } from "./FieldsPanel";
 import { UploadUnits } from "./upload/UploadUnits";
 import { SplitIntoSets, type SplitColumn } from "./SplitIntoSets";
 import { TestSetDialog } from "./TestSetDialog";
-import { CoderSetDialog } from "../session/CoderSetDialog";
 import { CodersSummary } from "./CodersSummary";
 import { UnassignedNotice } from "../coders/UnassignedNotice";
 import { HelpButton } from "../../../help/HelpButton";
@@ -107,8 +106,8 @@ export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onO
       {panel === "upload" && <UploadUnits client={client} studyFields={fields} onDone={() => setPanel(null)} />}
 
       <UnassignedNotice client={client}>
-        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setPanel(CODER_SET)}>
-          Make coder set…
+        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onOpenCoders}>
+          Open Coders
         </Button>
       </UnassignedNotice>
 
@@ -119,7 +118,8 @@ export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onO
         current={shownSet}
         setLabel={setLabel}
         onSelect={selectSet}
-        onCreate={setPanel}
+        // The coder set is made on the Coders page
+        onCreate={(column) => (column === CODER_SET ? onOpenCoders() : setPanel(column))}
         onOpenCoders={onOpenCoders}
       />
 
@@ -134,7 +134,6 @@ export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onO
           onDone={() => setPanel(null)}
         />
       )}
-      {panel === CODER_SET && <CoderSetDialog client={client} groups={groups} onDone={() => setPanel(null)} />}
       {panel === TEST_SET && <TestSetDialog client={client} groups={groups} onDone={() => setPanel(null)} />}
 
       {selected.size > 0 && (

@@ -9,6 +9,7 @@ import {
   useResultsAnswersQuery,
 } from "../../../admin/queries";
 import { Button } from "@/components/ui/button";
+import { TabList } from "@/components/ui/tab-list";
 import { cn } from "cn";
 import { AgreementView } from "./AgreementView";
 import { DownloadView } from "./DownloadView";
@@ -31,25 +32,7 @@ export function ResultsPanel({ client }: { client: ResearcherApi }) {
   const names = useCoderNames(client);
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
-      <div role="tablist" aria-label="Results" className="flex gap-1 border-b border-border">
-        {RESULTS_VIEWS.map((v) => (
-          <button
-            key={v}
-            type="button"
-            role="tab"
-            aria-selected={view === v}
-            onClick={() => setView(v)}
-            className={cn(
-              "-mb-px cursor-pointer border-b-2 px-3 py-1.5 text-sm font-medium transition-colors",
-              view === v
-                ? "border-primary text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {v}
-          </button>
-        ))}
-      </div>
+      <TabList label="Results" tabs={RESULTS_VIEWS} tab={view} onChange={setView} />
       <CoderNamesContext.Provider value={names}>
         {view === "Download" ? <DownloadView client={client} /> : <Summary client={client} view={view} />}
       </CoderNamesContext.Provider>

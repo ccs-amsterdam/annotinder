@@ -6,7 +6,7 @@ summary: The Coders page and the Overview - your expert coders and their email a
 ---
 
 **Overview** shows the study as a whole; **Coders** shows every coder,
-and below them every session. Both refresh while open. For full data,
+and its **Sessions** tab every session. Both refresh while open. For full data,
 download the [results](results.md).
 
 ## The Overview page
@@ -55,8 +55,18 @@ Until you choose, the study can't be deployed. A crowd's settings
 (participant id from a URL parameter, **Max. nr of coders**) are below the
 cards; they apply at once, without deploying. See [Links](links.md#who-codes).
 
-The page lists the coders of that kind: your **expert coders**, or a
-**crowd's** coders.
+Below it, the **unit distribution** in one line, with **Change** (see
+[Unit distribution](unit-distribution.md)). What follows depends on it:
+
+- **A set per coder** (expert coders): the form that makes each coder's
+  set (see [Making the sets](#making-the-sets)).
+- **All units** or **Divided from a shared queue** (expert coders):
+  **Add coders**, above the coders table, and **Allow coders to register
+  themselves**.
+
+Then the coders of that kind: your **expert coders**, or a **crowd's**
+coders. The page has two tabs: **Coders**, and **Sessions** (see
+[Sessions](#sessions)).
 
 Expert coders a study doesn't use are never out of sight: when you chose a
 crowd (or haven't chosen) and the study has expert coders, a notice says
@@ -71,7 +81,8 @@ Expert coders are people you know, each with their own units. **You add
 them**, before or after you upload units; nobody becomes one by opening a
 link.
 
-**Add coders** takes a list, one coder per line:
+**Add coders** (with **All units** or **Divided from a shared queue**)
+takes a list, one coder per line:
 
 ```
 anna@uni.nl
@@ -106,33 +117,54 @@ holds a hint of who the coder is.
 > You enter these addresses before your coders ever log in. Tell them, and
 > mention it in your information to coders.
 
-Then **Make coder set** gives them units (see
-[Giving each coder their own units](own-units.md)).
+**Allow coders to register themselves** (with **All units** or
+**Divided from a shared queue**; its info button explains it): anyone who
+opens the study link and signs in becomes a coder. You can limit it to
+addresses of one domain (`uni.nl`) and to a maximum number of coders.
 
-**Allow coders to register themselves** (when each coder doesn't get
-their own units): anyone who opens the study link and signs in becomes a
-coder. You can limit it to addresses of one domain (`uni.nl`) and to a
-maximum number of coders.
+### Making the sets
 
-| Column                 | Shows                                                       |
-| ---------------------- | ----------------------------------------------------------- |
-| **Coder**              | the coder id, and their name                                |
-| **Email**              | the address they sign in with; confirmed?                   |
-| **Pseudonym**          | their pseudonym                                             |
-| **Assigned (current)** | their units as deployed: what they have now                 |
-| **Assigned (draft)**   | their units in the draft: what they get when you deploy     |
-| **Done**               | units they answered (test units and earlier units included) |
-| **Remaining**          | deployed units of theirs they haven't answered              |
-| **Last active**        | their last answer                                           |
+With **A set per coder**, one form makes each coder's set (see also
+[Giving each coder their own units](own-units.md)):
+
+- **Coders**: the coders' email addresses, one per line, optionally with
+  a name (`bob@uni.nl, Bob`). It starts with the study's expert coders. A
+  new address makes a new coder when you save. A coder whose address you
+  remove gets no units, but stays a coder.
+- **Coders per unit**: how many coders get each unit. 1 means no overlap
+  between coders.
+- **Test units**: per type (overlap, practice, gold) the current number,
+  and a number to change it. **Keep the current test units** is ticked at
+  first: the test units stay as they are. Untick it to add or remove units
+  of a type at random; the other test units stay.
+- **Units without a coder**: how many units get no coder, to give out
+  later, for instance to the coder who finishes first.
+
+**Save the sets** writes the draft's coder set; deploying applies it.
+Units a coder already coded always stay theirs. The other units are
+divided anew, at random, each time you save. Without units, the form says
+to upload them on the **Units** page first.
+
+### The coders table
+
+| Column            | Shows                                                         |
+| ----------------- | ------------------------------------------------------------- |
+| **Coder**         | the coder id, and their name                                  |
+| **Email**         | the address they sign in with; confirmed?                     |
+| **Pseudonym**     | their pseudonym                                               |
+| **Units**         | done / assigned: units they answered, of the units they have  |
+| **Units (draft)** | their units in the draft, what they get when you deploy       |
+| **Last active**   | their last answer                                             |
+
+**Units (draft)** shows only while the draft gives some coder other units
+than they have now.
 
 Next to an address, **confirmed** means the coder signed in with it (hover
 for when): the address is right. **Not confirmed**: they haven't yet, or
 you changed it since.
 
 Click a column's name to sort by it (again: the other way round). The table
-starts with who has the most left. A **≠** next to the draft's number
-means the draft gives this coder other units than they have now: click it
-to read _"The draft assigns different units; deploy to apply."_
+starts with who is least far: the smallest share of their units done.
 
 Per coder:
 
@@ -146,21 +178,23 @@ Per coder:
 
 A notice says how many units **no coder has** (test units aside): among
 the deployed units, for instance after you deleted a coder, and in the
-draft. Nobody codes those. **Make coder set** → **Assign units without a
-value, keep the rest** gives them to the coders you select; then deploy
-the units. The same notice is on **Units** and **Deploy**.
+draft. Nobody codes those. The notice says: _"Divide them over the coders
+(A set per coder), then deploy the units."_ Saving the sets
+([Making the sets](#making-the-sets)) gives them to the coders, apart
+from the number you leave without a coder. The same notice is on
+**Units** and **Deploy**, with **Open Coders**.
 
 ### A crowd's coders
 
 With **Crowd (one link)**, a coder appears here when someone starts: one
 per **participant id** (from a URL parameter such as a panel's
 `PROLIFIC_PID`), or one per session without one. You don't add them. The
-table shows the coder id with their participant id (or pseudonym), the
-units they answered and when they were last active.
+table shows the coder id with their participant id (or pseudonym),
+**Units** (the units they answered) and when they were last active.
 
 ## Sessions
 
-Below the coders, a row per **session**: one coder's run through the study
+The **Sessions** tab has a row per **session**: one coder's run through the study
 on a device. A coder who restarted on another device has two. The newest
 come first, a hundred at a time (**Show more** for the next); the search
 box finds sessions by their coder: pseudonym or coder id, and name, email
@@ -187,7 +221,8 @@ deletion.
 
 Coders can **ask**: **Quit and ask to delete my answers** (door icon) or
 **Ask to delete my answers** on the last screen. The request shows at the
-top of **Sessions**:
+top of the **Sessions** tab, and the tab's label counts them
+(_Sessions (2 deletion requests)_):
 
 - **Delete now**: deletes the session and its answers (**Delete all
   requests** does so for every open request at once);
@@ -201,7 +236,7 @@ name, email address, participant id, pseudonym or coder id.
 
 ### Deleting a session yourself
 
-Under **Sessions**: the bin icon in a row, or **Delete a coder's data…** to
+On the **Sessions** tab: the bin icon in a row, or **Delete a coder's data…** to
 find coders by name, email address, participant id, pseudonym or coder
 id (one per line), with all their sessions. This deletes for good the
 sessions and all their answers (also reset ones). Your own downloads aren't affected: **Deleted coders**
@@ -227,7 +262,8 @@ The bin icon in a coder's row deletes the **coder**, for good:
 - the coder, with their name and email address;
 - **their units**: they leave the coder set, as deployed and in the draft.
   From that moment those units have no coder: the page says how many.
-  Divide them again (**Make coder set**) and deploy the units.
+  Divide them again ([Making the sets](#making-the-sets)) and deploy the
+  units.
 
 You can add a coder with the same name again afterwards: a new coder (a
 new id), without the earlier one's units or sessions.

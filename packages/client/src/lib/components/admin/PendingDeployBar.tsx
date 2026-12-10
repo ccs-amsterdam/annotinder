@@ -5,12 +5,8 @@ import { describeVersions } from "../../design/versions";
 import { Button } from "@/components/ui/button";
 import { describeUnitChanges, hasUnitChanges } from "../../admin/unitChanges";
 
-/**
- * Everything is a draft until deployed (docs/architecture.md §8.4): when a
- * deployed study's drafts differ from what coders get, says what differs,
- * with the way to the Deploy page.
- */
-export function PendingDeployBar({ client, onOpenDeploy }: { client: ResearcherApi; onOpenDeploy: () => void }) {
+/** What a deployed study's drafts change compared with what coders get; empty: nothing (or not deployed). */
+export function usePendingParts(client: ResearcherApi): string[] {
   const deployment = useDeploymentQuery(client).data;
   const pending = usePendingChangesQuery(client, !!deployment).data;
   const designVersionsQuery = useDesignVersionsQuery(client);
@@ -19,14 +15,23 @@ export function PendingDeployBar({ client, onOpenDeploy }: { client: ResearcherA
   const draftId =
     pending?.designVersionId !== null && pending?.designVersionId === versions.draftId ? versions.draftId : null;
 
-  if (!deployment || !pending || !designVersionsQuery.data) return null;
+  if (!deployment || !pending || !designVersionsQuery.data) return [];
   const unitsChanged = hasUnitChanges(pending.units);
-  if (!unitsChanged && draftId === null && !pending.distribution) return null;
-  const parts = [
+  return [
     unitsChanged && `units ${describeUnitChanges(pending.units)}`,
     draftId !== null && `design draft v${versions.numberOf(draftId)}`,
-    pending.distribution && "which units coders get",
-  ].filter(Boolean);
+    pending.distribution && "the unit distribution",
+  ].filter((p): p is string => typeof p === "string");
+}
+
+/**
+ * Everything is a draft until deployed (docs/architecture.md §8.4): when a
+ * deployed study's drafts differ from what coders get, says what differs,
+ * with the way to the Deploy page.
+ */
+export function PendingDeployBar({ client, onOpenDeploy }: { client: ResearcherApi; onOpenDeploy: () => void }) {
+  const parts = usePendingParts(client);
+  if (parts.length === 0) return null;
   return (
     <div
       role="status"

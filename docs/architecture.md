@@ -505,10 +505,13 @@ anyone else is refused, listing them (400 `unknown_coders`,
 `checkCoderSet`); the researcher UI checks an uploaded file before it
 uploads anything.
 
-The coder set dialog makes `coder_set` (`distributeUnits`, contracts
-`sets.ts`) for the expert coders selected in it: it shuffles the units with
-a seed, keeps the existing test units (or draws a number of each type
-anew), and divides the rest over the coders. The Units page's split tooling makes `condition_set` or `part_set`
+The Coders page's form **A set per coder** makes `coder_set` (client
+`admin/coderSet.ts` `planCoderSet`, with `distributeUnits`, contracts
+`sets.ts`) for the coders listed in it: units a coder already coded stay
+theirs; the rest is shuffled with a seed and divided over the coders,
+with a number of coders per unit, leaving a number of units without a
+coder. It keeps the existing test units, or adds or removes units of each
+type at random. Saving writes the draft; deploying applies it. The Units page's split tooling makes `condition_set` or `part_set`
 (`splitIntoSets`).
 
 **Deploy checks** (server `shared/deployChecks.ts`, `assignmentChecks`):

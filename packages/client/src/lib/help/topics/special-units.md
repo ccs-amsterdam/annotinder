@@ -47,9 +47,9 @@ get the answer and feedback columns (_server only_).
 - **A number of test units**: **Create special set…** → **Test set** on
   **Units**: give a number of overlap, practice and gold units and they are
   drawn at random (an existing test set is overwritten, after asking). Or
-  **Make coder set** (Expert coders, on **Coders**), which shows the
-  current test units; with
-  **Redistribute test units** they are drawn anew.
+  the form **A set per coder** (on **Coders**), which shows the current
+  test units; untick **Keep the current test units** to add or remove
+  units of a type at random.
 - **Single units**: select units on **Units** → **Put in** `gold`,
   `practice` or `overlap` of `test_set`.
 - **Right answers**: in the loop's form, open **Test units**; under **Gold

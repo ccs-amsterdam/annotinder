@@ -178,11 +178,14 @@ describe("the deploy panel", () => {
     expect((await deployed())[3]).toEqual({ newUnitsMessage: null });
   });
 
-  it("the first deploy: design and units always go, and it asks when coders finish", async () => {
+  it("the first deploy: design and units go without asking; it asks whether coders lose access, recommended by kind", async () => {
     const { deployed } = panel({ live: null }, { added: 10 });
-    expect(screen.getByText(/Nothing is deployed yet/)).toBeTruthy();
-    expect(box(/Design v2/).disabled).toBe(true);
-    expect(box(/Units and sets: 10 units/).disabled).toBe(true);
+    expect(screen.getByText(/This study is not deployed yet, so coders cannot see it/)).toBeTruthy();
+    expect(screen.queryByText(/Design v2/)).toBeNull();
+    expect(screen.queryByText(/Units and sets/)).toBeNull();
+    expect(screen.getByText("When coders finish a study, should they lose access?")).toBeTruthy();
+    // A crowd: losing access is recommended
+    expect(screen.getByText(/Recommended because this study uses crowd coders/)).toBeTruthy();
     const [design, note, units, settings] = await deployed();
     expect([design, note, units]).toEqual([DRAFT, "First version", true]);
     expect(settings).toHaveProperty("reopenMinutes");

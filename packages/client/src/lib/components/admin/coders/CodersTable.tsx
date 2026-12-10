@@ -5,6 +5,7 @@ import {
   CODER_COLUMN_LABELS,
   coderColumns,
   nextSort,
+  unitsText,
   type CoderColumn,
   type CoderSort,
 } from "../../../admin/codersTable";
@@ -13,13 +14,13 @@ import { CoderName } from "./CoderName";
 import { DraftMarker } from "./DraftMarker";
 import { usePage } from "../usePage";
 
-const NUMBERS: CoderColumn[] = ["assigned", "assignedDraft", "done", "remaining"];
+const NUMBERS: CoderColumn[] = ["units", "unitsDraft"];
 const align = (column: CoderColumn) => (NUMBERS.includes(column) ? "text-right" : "text-left");
 
 /**
  * The study's coders of one kind, a row each: who they are, their units
- * (deployed and in the draft, with a marker where those differ), what they
- * did and what is left. Every column sorts; `actions`: a row's buttons.
+ * (done / assigned; the draft's while it differs, with a marker), and when
+ * they were last active. Every column sorts; `actions`: a row's buttons.
  */
 export function CodersTable({
   kind,
@@ -35,7 +36,7 @@ export function CodersTable({
   onSort: (sort: CoderSort) => void;
   actions: (coder: CoderResponse) => ReactNode;
 }) {
-  const columns = coderColumns(kind);
+  const columns = coderColumns(kind, coders);
   const { rows: pageRows, pager } = usePage(coders);
   return (
     <div className="flex flex-col gap-2">
@@ -106,10 +107,11 @@ function CoderCell({ coder, column }: { coder: CoderResponse; column: CoderColum
   if (column === "email") return <EmailCell coder={coder} />;
   if (column === "pseudonym") return <span className="text-muted-foreground">{coder.pseudonym}</span>;
   if (column === "lastActive") return <span className="whitespace-nowrap">{formatWhen(coder.lastActive)}</span>;
+  if (column === "units") return <span className="tabular-nums">{unitsText(coder)}</span>;
   return (
     <span className="tabular-nums">
-      {coder[column] ?? "–"}
-      {column === "assignedDraft" && coder.draftDiffers && <DraftMarker coder={coderLabel(coder)} />}
+      {coder.assignedDraft ?? "–"}
+      {coder.draftDiffers && <DraftMarker coder={coderLabel(coder)} />}
     </span>
   );
 }

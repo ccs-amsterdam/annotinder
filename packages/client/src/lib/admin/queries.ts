@@ -43,6 +43,7 @@ import type {
   StudyUserResponse,
   ResetAnnotations,
   UnitResponse,
+  DeploymentPlan,
   DeploymentResponse,
   StudyOverview,
   StudyResponse,
@@ -561,6 +562,22 @@ export function useOverviewQuery(
 /** What deploying the drafts would change (docs/architecture.md §8.4). */
 export function usePendingChangesQuery(client: ResearcherApi, enabled = true): UseQueryResult<PendingChanges> {
   return useQuery({ queryKey: keys.pending(client.studyId), queryFn: () => client.getPendingChanges(), enabled });
+}
+
+/**
+ * What deploying would do (the server's dry run), for the Deploy page's
+ * check when it opens: under the pending changes, so it is checked again
+ * whenever they change. Off without a design version.
+ */
+export function useDeployCheckQuery(
+  client: ResearcherApi,
+  designVersionId: number | null,
+): UseQueryResult<DeploymentPlan> {
+  return useQuery({
+    queryKey: [...keys.pending(client.studyId), "check", designVersionId],
+    queryFn: () => client.checkDeployment({ designVersionId: designVersionId!, units: true, active: true }),
+    enabled: designVersionId !== null,
+  });
 }
 
 /** The deployed versions, newest first. */

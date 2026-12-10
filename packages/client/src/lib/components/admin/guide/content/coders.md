@@ -28,11 +28,11 @@ The format is described in docs/client.md, section 7, "Guide".
 - Expert coders are added here, one per line: the email address they sign in with, and optionally a name. Each gets a random coder id (what your results call them) and a pseudonym.
 - A crowd's coders aren't added: they appear here when they start, one per participant id from their link.
 
-## Making a coder set {#coder-set}
-<!-- show: coders; show me: Coders / make-coder-set / Make coder set: Select coders, Manage coders -->
-- The [coder set](sets.md) says who codes which units.
-- **Make coder set** has two tabs: Select coders (who gets units, and how they are divided) and Manage coders (adding coders).
-- It is a draft until you deploy the units: the table shows the units assigned now and in the draft.
+## A set per coder {#coder-set}
+<!-- show: coders; show me: Coders / set-per-coder / A set per coder: the coders, coders per unit, test units -->
+- With the unit distribution **A set per coder**, one form gives each coder their units (the [coder set](sets.md)).
+- List the coders' email addresses, choose how many coders get each unit, and the test units.
+- Saving makes a draft; deploying applies it. Units a coder coded stay theirs.
 
 ## Following the coders {#coders-table}
 <!-- show: coders; show me: Coders / coders-table / Coders: units and progress per coder -->

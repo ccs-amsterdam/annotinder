@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { CoderResponse } from "@annotinder/contracts";
-import { DEFAULT_CODER_SORT, coderColumns, codersOfKind, nextSort, sortCoders, unassignedText } from "./codersTable";
+import {
+  DEFAULT_CODER_SORT,
+  coderColumns,
+  codersOfKind,
+  nextSort,
+  sortCoders,
+  unassignedText,
+  unitsText,
+} from "./codersTable";
 
 const coder = (id: string, extra: Partial<CoderResponse> = {}): CoderResponse => ({
   coder: id,
@@ -27,38 +35,41 @@ describe("which coders the table shows", () => {
     expect(ids(codersOfKind(coders, "crowd"))).toEqual(["P1"]);
   });
 
-  it("a crowd's coders have no address or units of their own: no columns for them", () => {
-    expect(coderColumns("expert")).toEqual([
+  it("expert coders: one Units column, and Units (draft) only while a draft differs; a crowd: no address", () => {
+    expect(coderColumns("expert", [coder("anna")])).toEqual(["coder", "email", "pseudonym", "units", "lastActive"]);
+    expect(coderColumns("expert", [coder("anna", { draftDiffers: true })])).toEqual([
       "coder",
       "email",
       "pseudonym",
-      "assigned",
-      "assignedDraft",
-      "done",
-      "remaining",
+      "units",
+      "unitsDraft",
       "lastActive",
     ]);
-    expect(coderColumns("crowd")).toEqual(["coder", "pseudonym", "done", "lastActive"]);
+    expect(coderColumns("crowd", [])).toEqual(["coder", "pseudonym", "units", "lastActive"]);
+  });
+
+  it("Units says done / assigned for expert coders, what they did for a crowd", () => {
+    expect(unitsText(coder("anna", { done: 3, assigned: 10 }))).toBe("3 / 10");
+    expect(unitsText(coder("P1", { kind: "crowd", done: 4, assigned: null }))).toBe("4");
   });
 });
 
 describe("the table's order", () => {
   const coders = [
-    coder("carl", { remaining: 2, done: 8, email: "c@uni.nl", lastActive: new Date("2026-03-02") }),
-    coder("Anna", { remaining: 10, done: 0, email: null, lastActive: null }),
-    coder("bob", { remaining: 2, done: 3, email: "B@uni.nl", lastActive: new Date("2026-03-05") }),
+    coder("carl", { assigned: 10, done: 8, email: "c@uni.nl", lastActive: new Date("2026-03-02") }),
+    coder("Anna", { assigned: 10, done: 0, email: null, lastActive: null }),
+    coder("bob", { assigned: 4, done: 3, email: "B@uni.nl", lastActive: new Date("2026-03-05") }),
   ];
 
-  it("starts with who has the most left to do; equal coders by their id", () => {
-    expect(DEFAULT_CODER_SORT).toEqual({ column: "remaining", descending: true });
+  it("starts with who is least far (the share of their units done); equal coders by their id", () => {
+    expect(DEFAULT_CODER_SORT).toEqual({ column: "units", descending: false });
     expect(ids(sortCoders(coders, DEFAULT_CODER_SORT))).toEqual(["Anna", "bob", "carl"]);
   });
 
   it("is by any column, both ways; texts ignore case", () => {
     expect(ids(sortCoders(coders, { column: "coder", descending: false }))).toEqual(["Anna", "bob", "carl"]);
     expect(ids(sortCoders(coders, { column: "coder", descending: true }))).toEqual(["carl", "bob", "Anna"]);
-    expect(ids(sortCoders(coders, { column: "done", descending: false }))).toEqual(["Anna", "bob", "carl"]);
-    expect(ids(sortCoders(coders, { column: "done", descending: true }))).toEqual(["carl", "bob", "Anna"]);
+    expect(ids(sortCoders(coders, { column: "units", descending: true }))).toEqual(["carl", "bob", "Anna"]);
   });
 
   it("puts coders without a value last, whichever way", () => {
@@ -74,10 +85,10 @@ describe("the table's order", () => {
   });
 
   it("a click on the sorted column turns it round; another column starts A to Z, or highest first", () => {
-    expect(nextSort(DEFAULT_CODER_SORT, "remaining")).toEqual({ column: "remaining", descending: false });
+    expect(nextSort(DEFAULT_CODER_SORT, "units")).toEqual({ column: "units", descending: true });
     expect(nextSort(DEFAULT_CODER_SORT, "coder")).toEqual({ column: "coder", descending: false });
     expect(nextSort(DEFAULT_CODER_SORT, "email")).toEqual({ column: "email", descending: false });
-    expect(nextSort({ column: "coder", descending: false }, "done")).toEqual({ column: "done", descending: true });
+    expect(nextSort({ column: "coder", descending: false }, "units")).toEqual({ column: "units", descending: true });
     expect(nextSort({ column: "coder", descending: false }, "lastActive")).toEqual({
       column: "lastActive",
       descending: true,
@@ -87,7 +98,7 @@ describe("the table's order", () => {
 
 describe("the notice about units without a coder", () => {
   it("says where they are: deployed, in the draft, or both", () => {
-    const divide = "Divide them over the coders (Make coder set), then deploy the units.";
+    const divide = "Divide them over the coders (A set per coder), then deploy the units.";
     expect(unassignedText({ live: 3, draft: 3 }, "expert")).toBe(
       `3 units have no coder, deployed and in the draft: nobody codes them. ${divide}`,
     );

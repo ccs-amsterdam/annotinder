@@ -3,17 +3,19 @@ import {
   TEST_SET,
   TEST_SET_TYPES,
   distributeUnits,
+  seededShuffle,
   type SetGroupResponse,
   type TestSetType,
   type UnitSet,
 } from "@annotinder/contracts";
-import { assignWithoutValue, testSetsOf, unitsWithoutValue } from "./setKinds";
+import { testSetsOf, unitsWithoutValue } from "./setKinds";
 
-// Making the units' coder set from the coder set dialog's choices
-// (docs/architecture.md §6): the selected expert coders get the units,
-// anew or only the units without a coder.
+// The units' coder set from the "A set per coder" form (docs/client.md §7,
+// "Coders"): the coders, how many coders per unit, the test units, and how
+// many units stay without a coder. Units a coder coded stay theirs; the
+// rest is divided anew.
 
-/** What the dialog works with: the units, the draft's role columns, and what coders already coded. */
+/** What the form works with: the units, the draft's role columns, and what coders already coded. */
 export interface CoderSetInput {
   unitIds: number[];
   groups: readonly SetGroupResponse[];
@@ -21,104 +23,154 @@ export interface CoderSetInput {
   coded: ReadonlyMap<string, readonly number[]>;
 }
 
-/** The dialog's choices. */
+/** The form's numbers. */
 export interface CoderSetChoices {
-  /** The coders who get units. */
-  coders: string[];
-  /** `anew`: overwrites the coder set; `empty`: gives the units without a coder to the coders, keeping the rest. */
-  mode: "anew" | "empty";
-  everyone: boolean;
   perUnit: number;
-  /** Draws the test units anew (`testCounts` of each type). */
-  redistribute: boolean;
+  /** The current test units stay as they are. */
+  keepTests: boolean;
+  /** Without `keepTests`: this many test units of each type, adding or removing units at random. */
   testCounts: Record<TestSetType, number>;
-  /** Coders keep the units they coded. */
-  keep: boolean;
+  /** Units that get no coder. */
+  leaveOpen: number;
   seed: number;
 }
 
-/** What saving writes: the coder set, and the test set if it is drawn anew (`[]`: none any more). */
+/** What saving writes: the coder set, and the test set when it changed (`[]`: none any more). */
 export interface CoderSetPlan {
   sets: UnitSet[];
   testSets: UnitSet[] | null;
   /** Unit assignments kept because a coder coded the unit. */
   kept: number;
+  /** Units left without a coder. */
+  open: number;
 }
 
 const groupSets = (groups: readonly SetGroupResponse[], name: string) => groups.find((g) => g.name === name)?.sets;
 
-/** How many test units of each type the draft has. */
-export function currentTestCounts(groups: readonly SetGroupResponse[]): Record<TestSetType, number> {
+/** The draft's test units per type. */
+function currentTests(groups: readonly SetGroupResponse[]): Record<TestSetType, number[]> {
   const tests = groupSets(groups, TEST_SET) ?? [];
-  return Object.fromEntries(
-    TEST_SET_TYPES.map((t) => [t, tests.find((s) => s.name === t)?.unitIds.length ?? 0]),
-  ) as Record<TestSetType, number>;
+  return Object.fromEntries(TEST_SET_TYPES.map((t) => [t, tests.find((s) => s.name === t)?.unitIds ?? []])) as Record<
+    TestSetType,
+    number[]
+  >;
 }
 
-/** The coders selected when the dialog opens: those of the draft's coder set, or every expert coder without one. */
-export function preselectedCoders(experts: readonly string[], groups: readonly SetGroupResponse[]): string[] {
-  const existing = groupSets(groups, CODER_SET);
-  if (!existing) return [...experts];
-  const inSet = new Set(existing.map((s) => s.name));
-  return experts.filter((coder) => inSet.has(coder));
+/** How many test units of each type the draft has. */
+export function currentTestCounts(groups: readonly SetGroupResponse[]): Record<TestSetType, number> {
+  const tests = currentTests(groups);
+  return Object.fromEntries(TEST_SET_TYPES.map((t) => [t, tests[t].length])) as Record<TestSetType, number>;
 }
 
 /** The units that have no coder and aren't test units. */
 export const unitsWithoutCoder = (input: CoderSetInput): number[] =>
   unitsWithoutValue(input.unitIds, [...input.groups], CODER_SET);
 
+/** The most coders a unit of the draft's coder set has (1 without one). */
+export function currentPerUnit(groups: readonly SetGroupResponse[]): number {
+  const count = new Map<number, number>();
+  for (const set of groupSets(groups, CODER_SET) ?? [])
+    for (const unit of set.unitIds) count.set(unit, (count.get(unit) ?? 0) + 1);
+  return Math.max(1, ...count.values());
+}
+
+/** The form's numbers when it opens: those of the draft. */
+export function initialChoices(input: CoderSetInput): CoderSetChoices {
+  const hasSet = groupSets(input.groups, CODER_SET) !== undefined;
+  return {
+    perUnit: currentPerUnit(input.groups),
+    keepTests: true,
+    testCounts: currentTestCounts(input.groups),
+    leaveOpen: hasSet ? unitsWithoutCoder(input).length : 0,
+    seed: Math.floor(Math.random() * 1_000_000),
+  };
+}
+
 /** The units these coders coded, for those who coded any. */
 export function codedBy(input: CoderSetInput, coders: readonly string[]): Map<string, readonly number[]> {
   return new Map(coders.flatMap((c) => (input.coded.get(c)?.length ? [[c, input.coded.get(c)!] as const] : [])));
 }
 
-/** Why the choices can't be saved, or null if they can. */
-export function coderSetProblem(input: CoderSetInput, choices: CoderSetChoices): string | null {
-  if (choices.coders.length === 0) return "Select at least one coder.";
-  if (input.unitIds.length === 0) return "The study has no units yet: upload them first.";
-  if (choices.mode === "empty")
-    return unitsWithoutCoder(input).length === 0 ? "Every unit has a coder or is a test unit." : null;
-  const tests = TEST_SET_TYPES.reduce((n, t) => n + choices.testCounts[t], 0);
-  if (choices.redistribute && tests >= input.unitIds.length)
-    return `There are ${input.unitIds.length} units: leave some for the coders.`;
-  return null;
-}
-
-/** The units without a coder go to the selected coders; every current assignment stays, also of coders not selected. */
-function assignEmpty(input: CoderSetInput, choices: CoderSetChoices): CoderSetPlan {
-  const existing = groupSets(input.groups, CODER_SET) ?? [];
-  const selected = choices.coders.map(
-    (name) => existing.find((s) => s.name === name) ?? { name, unitIds: [], ordered: false },
-  );
-  const given = assignWithoutValue(CODER_SET, selected, unitsWithoutCoder(input), {
-    perUnit: choices.everyone ? selected.length : choices.perUnit,
-    seed: choices.seed,
+/**
+ * Each type's test units brought to its count: units removed at random
+ * (the rest stay, in their order), or added at random from `candidates`.
+ */
+export function adjustTestUnits(
+  current: Record<TestSetType, readonly number[]>,
+  counts: Record<TestSetType, number>,
+  candidates: readonly number[],
+  seed: number,
+): { name: TestSetType; units: number[] }[] {
+  let pool = seededShuffle([...candidates], seed);
+  return TEST_SET_TYPES.flatMap((name) => {
+    const now = current[name];
+    const want = Math.max(0, Math.floor(counts[name]));
+    let units: number[];
+    if (want <= now.length) {
+      const stay = new Set(seededShuffle([...now], seed).slice(0, want));
+      units = now.filter((u) => stay.has(u));
+    } else {
+      units = [...now, ...pool.slice(0, want - now.length)];
+      pool = pool.slice(want - now.length);
+    }
+    return units.length > 0 ? [{ name, units }] : [];
   });
-  const others = existing.filter((s) => !choices.coders.includes(s.name));
-  return { sets: [...others, ...given], testSets: null, kept: 0 };
 }
 
-/** The units divided anew over the selected coders. */
-function divideAnew(input: CoderSetInput, choices: CoderSetChoices): CoderSetPlan {
-  const tests = groupSets(input.groups, TEST_SET);
-  const { sets, testUnits, kept } = distributeUnits(input.unitIds, choices.coders, {
-    perUnit: choices.everyone ? choices.coders.length : choices.perUnit,
+/** The test units the plan uses: the current ones, or adjusted to the counts. */
+function planTests(input: CoderSetInput, choices: CoderSetChoices) {
+  const current = currentTests(input.groups);
+  if (choices.keepTests) return { tests: TEST_SET_TYPES.flatMap((t) => current[t]), testSets: null };
+  const inTests = new Set(TEST_SET_TYPES.flatMap((t) => current[t]));
+  const drawn = adjustTestUnits(
+    current,
+    choices.testCounts,
+    input.unitIds.filter((u) => !inTests.has(u)),
+    choices.seed,
+  );
+  return { tests: drawn.flatMap((s) => s.units), testSets: testSetsOf(drawn) };
+}
+
+/**
+ * What the choices make of the units for these coders (ids, or keys for
+ * coders still to be made): the test units, `leaveOpen` units nobody
+ * coded without a coder, and the rest divided, each unit to `perUnit`
+ * coders, those with the fewest units first. A coder keeps the units
+ * they coded.
+ */
+export function planCoderSet(input: CoderSetInput, coders: readonly string[], choices: CoderSetChoices): CoderSetPlan {
+  const { tests, testSets } = planTests(input, choices);
+  const keep = codedBy(input, coders);
+  const notOpen = new Set([...tests, ...[...keep.values()].flat()]);
+  const open = seededShuffle(
+    input.unitIds.filter((u) => !notOpen.has(u)),
+    choices.seed + 1,
+  ).slice(0, Math.max(0, choices.leaveOpen));
+  if (coders.length === 0) return { sets: [], testSets, kept: 0, open: open.length };
+  const { sets, kept } = distributeUnits(input.unitIds, [...coders], {
+    perUnit: choices.perUnit,
     seed: choices.seed,
-    ...(choices.redistribute
-      ? { newTestUnits: choices.testCounts }
-      : { testUnits: tests?.flatMap((s) => s.unitIds) ?? [] }),
-    keep: choices.keep ? codedBy(input, choices.coders) : undefined,
+    testUnits: [...tests, ...open],
+    keep,
   });
   return {
     sets: sets.map((s) => ({ name: s.name, unitIds: s.units, ordered: false })),
-    testSets: choices.redistribute ? testSetsOf(testUnits) : null,
+    testSets,
     kept,
+    open: open.length,
   };
 }
 
-/** What the choices make of the units (without coders: nothing). */
-export function planCoderSet(input: CoderSetInput, choices: CoderSetChoices): CoderSetPlan {
-  if (choices.coders.length === 0) return { sets: [], testSets: null, kept: 0 };
-  const existing = groupSets(input.groups, CODER_SET) !== undefined;
-  return existing && choices.mode === "empty" ? assignEmpty(input, choices) : divideAnew(input, choices);
+/** Why the choices can't be saved, or null if they can. */
+export function coderSetProblem(input: CoderSetInput, coders: number, choices: CoderSetChoices): string | null {
+  if (input.unitIds.length === 0) return "The study has no units yet: upload them first.";
+  if (coders === 0) return "Add at least one coder.";
+  if (choices.perUnit < 1) return "Each unit needs at least 1 coder.";
+  if (choices.perUnit > coders) return `Coders per unit can be at most ${coders}, the number of coders.`;
+  const tests = choices.keepTests
+    ? TEST_SET_TYPES.reduce((n, t) => n + currentTestCounts(input.groups)[t], 0)
+    : TEST_SET_TYPES.reduce((n, t) => n + choices.testCounts[t], 0);
+  if (tests + choices.leaveOpen >= input.unitIds.length)
+    return `There are ${input.unitIds.length} units: leave some for the coders.`;
+  return null;
 }

@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
-import type { SetGroupResponse } from "@annotinder/contracts";
+import type { CoderResponse, SetGroupResponse } from "@annotinder/contracts";
 import {
-  codedBy,
+  adjustTestUnits,
   coderSetProblem,
+  currentPerUnit,
   currentTestCounts,
+  initialChoices,
   planCoderSet,
-  preselectedCoders,
   unitsWithoutCoder,
   type CoderSetChoices,
   type CoderSetInput,
 } from "./coderSet";
+import { coderKey, keysToIds, readCoderLines } from "./coderLines";
 
 const set = (name: string, unitIds: number[]) => ({ name, unitIds, ordered: false });
 const coderSet = (...sets: ReturnType<typeof set>[]): SetGroupResponse => ({ name: "coder_set", sets });
@@ -21,139 +23,88 @@ const input = (groups: SetGroupResponse[] = [], coded: [string, number[]][] = []
   coded: new Map(coded),
 });
 const choices = (extra: Partial<CoderSetChoices> = {}): CoderSetChoices => ({
-  coders: ["anna", "bob"],
-  mode: "anew",
-  everyone: false,
   perUnit: 1,
-  redistribute: false,
+  keepTests: true,
   testCounts: { overlap: 0, practice: 0, gold: 0 },
-  keep: true,
+  leaveOpen: 0,
   seed: 7,
   ...extra,
 });
 const unitsOf = (sets: { name: string; unitIds: number[] }[], name: string) =>
   [...(sets.find((s) => s.name === name)?.unitIds ?? [])].sort((a, b) => a - b);
+const all = (sets: { unitIds: number[] }[]) => sets.flatMap((s) => s.unitIds).sort((a, b) => a - b);
 
-describe("the coders the dialog starts with", () => {
-  it("are the draft coder set's, of the study's expert coders", () => {
-    const groups = [coderSet(set("anna", [1]), set("gone", [2]))];
-    expect(preselectedCoders(["anna", "bob"], groups)).toEqual(["anna"]);
+describe("dividing the units", () => {
+  it("gives every unit to one coder, about as many each", () => {
+    const plan = planCoderSet(input(), ["anna", "bob"], choices());
+    expect(plan.sets.map((s) => [s.name, s.unitIds.length])).toEqual([
+      ["anna", 3],
+      ["bob", 3],
+    ]);
+    expect(all(plan.sets)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(plan.testSets).toBeNull();
   });
 
-  it("are all expert coders when there is no coder set yet", () => {
-    expect(preselectedCoders(["anna", "bob"], [])).toEqual(["anna", "bob"]);
-    expect(preselectedCoders(["anna", "bob"], [testSet(set("overlap", [1]))])).toEqual(["anna", "bob"]);
+  it("gives each unit to several coders", () => {
+    const plan = planCoderSet(input(), ["anna", "bob", "carl"], choices({ perUnit: 2 }));
+    expect(plan.sets.map((s) => s.unitIds.length)).toEqual([4, 4, 4]);
+  });
+
+  it("leaves a coder out who isn't in the list", () => {
+    const groups = [coderSet(set("anna", [1, 2, 3]), set("bob", [4, 5, 6]))];
+    expect(planCoderSet(input(groups), ["anna"], choices()).sets.map((s) => s.name)).toEqual(["anna"]);
+  });
+
+  it("keeps the units a coder coded with them", () => {
+    const plan = planCoderSet(input([], [["bob", [1, 2, 3, 4]]]), ["anna", "bob"], choices());
+    expect(unitsOf(plan.sets, "bob")).toEqual([1, 2, 3, 4]);
+    expect(plan.kept).toBe(4);
+  });
+
+  it("leaves units without a coder, never units a coder coded", () => {
+    const plan = planCoderSet(input([], [["bob", [1, 2]]]), ["anna", "bob"], choices({ leaveOpen: 3 }));
+    expect(plan.open).toBe(3);
+    const given = all(plan.sets);
+    expect(given).toHaveLength(3);
+    expect(given).toEqual(expect.arrayContaining([1, 2]));
   });
 });
 
-describe("dividing the units anew", () => {
-  it("gives every unit to one of the selected coders, about as many each", () => {
-    const plan = planCoderSet(input(), choices());
-    expect(plan.sets.map((s) => s.name)).toEqual(["anna", "bob"]);
-    expect(plan.sets.map((s) => s.unitIds.length)).toEqual([3, 3]);
-    expect(plan.sets.flatMap((s) => s.unitIds).sort()).toEqual([1, 2, 3, 4, 5, 6]);
+describe("the test units", () => {
+  const groups = [testSet(set("overlap", [1, 2]))];
+
+  it("stay as they are by default, out of the coders' units", () => {
+    const plan = planCoderSet(input(groups), ["anna", "bob"], choices());
+    expect(all(plan.sets)).toEqual([3, 4, 5, 6]);
     expect(plan.testSets).toBeNull();
   });
 
-  it("everyone codes everything, or each unit goes to several coders", () => {
-    expect(planCoderSet(input(), choices({ everyone: true })).sets.map((s) => s.unitIds.length)).toEqual([6, 6]);
-    const two = planCoderSet(input(), choices({ coders: ["anna", "bob", "carl"], perUnit: 2 }));
-    expect(two.sets.map((s) => s.unitIds.length)).toEqual([4, 4, 4]);
-  });
-
-  it("leaves a coder who isn't selected out", () => {
-    const groups = [coderSet(set("anna", [1, 2, 3]), set("bob", [4, 5, 6]))];
-    expect(planCoderSet(input(groups), choices({ coders: ["anna"] })).sets.map((s) => s.name)).toEqual(["anna"]);
-  });
-
-  it("keeps the current test units out of the coders' units", () => {
-    const groups = [testSet(set("overlap", [1, 2]))];
-    const plan = planCoderSet(input(groups), choices());
-    expect(plan.sets.flatMap((s) => s.unitIds).sort()).toEqual([3, 4, 5, 6]);
-    expect(plan.testSets).toBeNull();
-  });
-
-  it("draws test units anew when asked: the test set is written again, or emptied", () => {
+  it("are brought to the counts: the test set is written again", () => {
     const plan = planCoderSet(
-      input(),
-      choices({ redistribute: true, testCounts: { overlap: 2, practice: 1, gold: 0 } }),
+      input(groups),
+      ["anna"],
+      choices({ keepTests: false, testCounts: { overlap: 1, practice: 2, gold: 0 } }),
     );
     expect(plan.testSets!.map((s) => [s.name, s.unitIds.length, s.ordered])).toEqual([
-      ["overlap", 2, false],
-      ["practice", 1, true],
+      ["overlap", 1, false],
+      ["practice", 2, true],
     ]);
-    expect(plan.sets.flatMap((s) => s.unitIds)).toHaveLength(3);
-    expect(planCoderSet(input(), choices({ redistribute: true })).testSets).toEqual([]);
+    expect(all(plan.sets)).toHaveLength(3);
+    expect(planCoderSet(input(groups), ["anna"], choices({ keepTests: false })).testSets).toEqual([]);
   });
 
-  it("coders keep the units they coded, unless that is switched off", () => {
-    const coded: [string, number[]][] = [["bob", [1, 2, 3, 4]]];
-    expect(codedBy(input([], coded), ["anna", "bob"])).toEqual(new Map([["bob", [1, 2, 3, 4]]]));
-    const kept = planCoderSet(input([], coded), choices());
-    expect(unitsOf(kept.sets, "bob")).toEqual([1, 2, 3, 4]);
-    expect(kept.kept).toBe(4);
-    expect(planCoderSet(input([], coded), choices({ keep: false })).kept).toBe(0);
+  it("change at random, keeping the rest", () => {
+    const current = { overlap: [1, 2, 3], practice: [4], gold: [] };
+    const out = adjustTestUnits(current, { overlap: 2, practice: 3, gold: 0 }, [5, 6, 7, 8], 1);
+    const overlap = out.find((s) => s.name === "overlap")!.units;
+    expect(overlap).toHaveLength(2);
+    expect([1, 2, 3]).toEqual(expect.arrayContaining(overlap));
+    const practice = out.find((s) => s.name === "practice")!.units;
+    expect(practice[0]).toBe(4);
+    expect(practice).toHaveLength(3);
+    expect(out.some((s) => s.name === "gold")).toBe(false);
   });
 
-  it("makes nothing without coders", () => {
-    expect(planCoderSet(input(), choices({ coders: [] }))).toEqual({ sets: [], testSets: null, kept: 0 });
-  });
-});
-
-describe("assigning the units without a coder", () => {
-  // anna was deleted: units 1 to 3 have no coder; 6 is a test unit
-  const groups = [coderSet(set("bob", [4, 5])), testSet(set("overlap", [6]))];
-
-  it("finds the units no coder has and that aren't test units", () => {
-    expect(unitsWithoutCoder(input(groups))).toEqual([1, 2, 3]);
-    expect(unitsWithoutCoder(input())).toEqual([1, 2, 3, 4, 5, 6]);
-  });
-
-  it("gives them to the selected coders, those with the fewest units first; assignments stay", () => {
-    const plan = planCoderSet(input(groups), choices({ mode: "empty", coders: ["bob", "carl"] }));
-    expect(unitsOf(plan.sets, "bob")).toEqual(expect.arrayContaining([4, 5]));
-    // bob has two already: carl gets two, and one of them the third
-    expect(plan.sets.map((s) => [s.name, s.unitIds.length]).sort()).toEqual([
-      ["bob", 3],
-      ["carl", 2],
-    ]);
-    expect(plan.sets.flatMap((s) => s.unitIds).sort()).toEqual([1, 2, 3, 4, 5]);
-    expect(plan.testSets).toBeNull();
-  });
-
-  it("a coder who isn't selected keeps their units and gets none", () => {
-    const plan = planCoderSet(input(groups), choices({ mode: "empty", coders: ["carl"] }));
-    expect(unitsOf(plan.sets, "bob")).toEqual([4, 5]);
-    expect(unitsOf(plan.sets, "carl")).toEqual([1, 2, 3]);
-  });
-
-  it("without a coder set yet, the units are divided anew", () => {
-    const plan = planCoderSet(input(), choices({ mode: "empty" }));
-    expect(plan.sets.flatMap((s) => s.unitIds)).toHaveLength(6);
-  });
-});
-
-describe("what keeps the coder set from being made", () => {
-  it("no coder selected, or no units", () => {
-    expect(coderSetProblem(input(), choices({ coders: [] }))).toBe("Select at least one coder.");
-    expect(coderSetProblem({ ...input(), unitIds: [] }, choices())).toBe(
-      "The study has no units yet: upload them first.",
-    );
-    expect(coderSetProblem(input(), choices())).toBeNull();
-  });
-
-  it("nothing to assign, or test units that leave no unit for the coders", () => {
-    const full = [coderSet(set("anna", [1, 2, 3, 4, 5, 6]))];
-    expect(coderSetProblem(input(full), choices({ mode: "empty" }))).toBe("Every unit has a coder or is a test unit.");
-    expect(
-      coderSetProblem(input(), choices({ redistribute: true, testCounts: { overlap: 3, practice: 2, gold: 1 } })),
-    ).toBe("There are 6 units: leave some for the coders.");
-    // The counts only matter when the test units are drawn anew
-    expect(coderSetProblem(input(), choices({ testCounts: { overlap: 6, practice: 0, gold: 0 } }))).toBeNull();
-  });
-});
-
-describe("the test units there are", () => {
   it("are counted per type", () => {
     expect(currentTestCounts([testSet(set("overlap", [1, 2]), set("gold", [3]))])).toEqual({
       overlap: 2,
@@ -161,5 +112,63 @@ describe("the test units there are", () => {
       gold: 1,
     });
     expect(currentTestCounts([])).toEqual({ overlap: 0, practice: 0, gold: 0 });
+  });
+});
+
+describe("the form's start", () => {
+  it("takes the draft's coders per unit and units without a coder", () => {
+    const groups = [coderSet(set("anna", [1, 2]), set("bob", [2, 3])), testSet(set("overlap", [6]))];
+    expect(currentPerUnit(groups)).toBe(2);
+    expect(currentPerUnit([])).toBe(1);
+    expect(unitsWithoutCoder(input(groups))).toEqual([4, 5]);
+    expect(initialChoices(input(groups))).toMatchObject({ perUnit: 2, keepTests: true, leaveOpen: 2 });
+    expect(initialChoices(input()).leaveOpen).toBe(0);
+  });
+});
+
+describe("what keeps the coder set from being made", () => {
+  it("no units, no coders, or too many coders per unit", () => {
+    expect(coderSetProblem({ ...input(), unitIds: [] }, 2, choices())).toBe(
+      "The study has no units yet: upload them first.",
+    );
+    expect(coderSetProblem(input(), 0, choices())).toBe("Add at least one coder.");
+    expect(coderSetProblem(input(), 2, choices({ perUnit: 3 }))).toBe(
+      "Coders per unit can be at most 2, the number of coders.",
+    );
+    expect(coderSetProblem(input(), 2, choices())).toBeNull();
+  });
+
+  it("no unit left for the coders", () => {
+    expect(coderSetProblem(input(), 2, choices({ leaveOpen: 6 }))).toBe(
+      "There are 6 units: leave some for the coders.",
+    );
+    expect(
+      coderSetProblem(input(), 2, choices({ keepTests: false, testCounts: { overlap: 3, practice: 2, gold: 1 } })),
+    ).toBe("There are 6 units: leave some for the coders.");
+    // Kept test units count as they are
+    expect(coderSetProblem(input(), 2, choices({ testCounts: { overlap: 6, practice: 0, gold: 0 } }))).toBeNull();
+  });
+});
+
+describe("the form's coders", () => {
+  const coders = [{ coder: "c1", email: "anna@uni.nl", name: "Anna" }] as CoderResponse[];
+
+  it("are the study's coders by address, or new ones", () => {
+    const lines = readCoderLines("ANNA@uni.nl\nbob@uni.nl, Bob", coders);
+    expect(lines.map((l) => [l.coder, l.name, l.error])).toEqual([
+      ["c1", null, null],
+      [null, "Bob", null],
+    ]);
+    expect(lines.map(coderKey)).toEqual(["c1", "new:bob@uni.nl"]);
+    const toId = keysToIds([{ coder: "c2", email: "Bob@uni.nl" } as CoderResponse]);
+    expect(lines.map(coderKey).map(toId)).toEqual(["c1", "c2"]);
+  });
+
+  it("an address twice, or no address, is an error", () => {
+    expect(readCoderLines("bob@uni.nl\nbob@uni.nl\nnot an address", []).map((l) => l.error !== null)).toEqual([
+      false,
+      true,
+      true,
+    ]);
   });
 });

@@ -33,6 +33,7 @@ export function StudyHeader({
   studies,
   tab,
   locked,
+  undeployed,
   present,
   onTabChange,
   onBackToStudies,
@@ -44,6 +45,8 @@ export function StudyHeader({
   tab: TabId;
   /** Pages that wait for the units (`useLockedPages`). */
   locked: ReadonlySet<TabId>;
+  /** Drafts that aren't deployed yet: a marker on the Deploy button. */
+  undeployed: boolean;
   /** Who else is at work in the study (presence). */
   present: Present[];
   onTabChange: (tab: TabId) => void;
@@ -82,6 +85,7 @@ export function StudyHeader({
                 page={page}
                 active={page.id === tab}
                 locked={locked.has(page.id)}
+                marked={page.id === "Deploy" && undeployed}
                 onClick={() => onTabChange(page.id)}
               />
             ))}
@@ -112,11 +116,14 @@ function PageButton({
   page,
   active,
   locked,
+  marked,
   onClick,
 }: {
   page: (typeof STUDY_PAGES)[number];
   active: boolean;
   locked: boolean;
+  /** A dot: something waits here (undeployed drafts). */
+  marked: boolean;
   onClick: () => void;
 }) {
   const Icon = page.icon;
@@ -136,6 +143,7 @@ function PageButton({
     >
       <Icon className="h-3.5 w-3.5" />
       {page.label}
+      {marked && <span className="h-1.5 w-1.5 rounded-full bg-sky-500" role="img" aria-label="not deployed yet" />}
     </button>
   );
 }

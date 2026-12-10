@@ -48,24 +48,22 @@ counts; click a value to see its units. The table shows each unit's cell.
 
 **Create special set…** on **Units** makes any of them:
 
-- **Coder set**: divides the units over the expert coders you tick (also
-  **Make coder set** on **Coders** and **Create coder set…** in **Who
-  codes**; see [Giving each coder their own units](own-units.md)).
+- **Coder set**: opens the **Coders** page, where the form **A set per
+  coder** divides the units over the expert coders (see
+  [Making the sets](coders-and-progress.md#making-the-sets)).
 - **Part set** or **condition set**: a number of values (`part1`,
   `part2`, ...) or names, one per line (`pre`, `post`). Units are shuffled
   and divided evenly (also **Make a part set…** in a loop's form, **Make a
   condition set…** in an experiment's).
 - **Test set**: a number of overlap, practice and gold units, drawn at
-  random (practice units in the order drawn). The coder set dialog can
-  draw them too (**Redistribute test units**), or put selected units in
+  random (practice units in the order drawn). The form **A set per
+  coder** can change their numbers too. Or put selected units in
   `overlap`, `practice` or `gold` of `test_set` on **Units**.
 
 If the column exists, making it again overwrites it, after asking. For a
-coder, part or condition set you can instead **Assign units without a
-value, keep the rest**: units with no value that aren't test units get
-one (a coder set gives them to the coders you tick, those with the fewest units
-first, with the coders per unit you give; a part or condition set spreads
-them evenly over its values, at random). Every current value stays.
+part or condition set you can instead **Assign units without a value,
+keep the rest**: units with no value that aren't test units get one,
+spread evenly over its values, at random. Every current value stays.
 
 ## Adding units later
 
@@ -82,22 +80,22 @@ closed (**When coders finish** in the study's **Settings**).
 ## Moving units between coders
 
 **Coders** in the coder set's row opens the
-[Coders page](coders-and-progress.md#the-coders-page): per coder their
-units as deployed and in the draft, what they did and what is left, and
-how many units no coder has. Units a coder coded always stay theirs.
+[Coders page](coders-and-progress.md#the-coders-page): per coder the
+units done of those they have (and their units in the draft, where it
+differs), and how many units no coder has. Units a coder coded always stay theirs.
 
 - The hand icon in a coder's row gives all the units they haven't coded to
   the others, those with the fewest left first (the ones never sent to
   them first: a unit they were sent may be on their screen). A coder who
   coded nothing leaves the coder set (they can't start a session).
-- **Make coder set** → **Assign units without a value, keep the rest**
-  gives the units without a coder to the coders you tick.
-- **Make coder set** → **Make it anew** divides everything again; **Keep
-  the units coders already coded** keeps coded units with their coders.
+- **Save the sets** in the form **A set per coder** divides the units
+  again: units a coder coded stay theirs, the others are divided anew at
+  random, apart from the number you leave without a coder (see
+  [Making the sets](coders-and-progress.md#making-the-sets)).
 
 Like every change to sets, these are drafts until you deploy the units;
-the Coders page marks the coders whose draft differs from what is
-deployed.
+the Coders page shows **Units (draft)** while the draft differs from what
+is deployed.
 
 ## Changing values by hand
 

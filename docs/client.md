@@ -643,21 +643,6 @@ tree's Start row shows who codes as text, from the study
 (`coders/whoCodesText.ts` `inviteSummary`: "who codes: not chosen yet
 (Coders page)" before the choice).
 
-"Create coder set…" / "Update coder set…" opens the coder set dialog
-(`session/CoderSetDialog.tsx`, on the Units and Coders pages), in two
-tabs. **Select coders** (`session/coderSet/SelectCoders.tsx`, its plan as
-plain functions in `admin/coderSet.ts`): a checklist of the study's expert
-coders, those of the draft's coder set checked (all without one), then how
-the units are divided: coders per unit or everyone codes everything; an
-existing coder set is replaced after asking, or its units without a coder
-(not test units) go to the selected coders and the rest stays. Its test
-units: the current ones (counts per type from `test_set`) are kept and
-shown disabled; with "Redistribute test units" that many overlap, practice
-and gold units are drawn anew. It keeps the units coders already coded with
-them by default (`GET /coders/units`, contracts `distributeUnits`).
-**Manage coders** (`session/coderSet/ManageCoders.tsx`): the add-coders form
-and the expert coders there are; the dialog opens on it while the study has
-none. No names are typed into the coder set: it names expert coders only.
 **At the end**, a button below the tree, edits the normal end
 (`session.end`).
 
@@ -1174,11 +1159,12 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   The role columns with their labels (Coder set, Condition set, Part set,
   Test set); a paged table of units, the role columns tinted and headed by
   their label; pick a value to see its units in order; "Create special
-  set…", a menu of the role columns: the coder set dialog, a split into a
-  part or condition set (`SplitIntoSets.tsx`), a test set
-  (`TestSetDialog.tsx`: counts per type, drawn at random, practice units
-  ordered). An existing column is overwritten after asking, or (coder,
-  part, condition set) its units without a value that aren't test units
+  set…", a menu of the role columns: the coder set (it opens the Coders
+  page), a split into a part or condition set (`SplitIntoSets.tsx`), a
+  test set (`TestSetDialog.tsx`: counts per type, drawn at random,
+  practice units ordered). The notice of units without a coder has
+  **Open Coders**. An existing column is overwritten after asking, or
+  (part, condition set) its units without a value that aren't test units
   get one and the rest stays (`AssignMode.tsx`, `admin/setKinds.ts`
   `assignWithoutValue`); put selected units in a value,
   remove them, or reset their answers. A coded unit is replaced only by
@@ -1217,8 +1203,10 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   reopen, new secret; no settings of their own.
   Retired links are listed apart. There is no "create": deploying makes
   the study's one link.
-- **Coders** (`coders/CodersPage.tsx`; `coder-identity.md` §2): first,
-  who codes (`coders/WhoCodesSettings.tsx`): two cards, **Expert coders**
+- **Coders** (`coders/CodersPage.tsx`; `coder-identity.md` §2): two
+  tabs, **Coders** and **Sessions** (the label counts deletion requests
+  when there are any: "Sessions (2 deletion requests)"). On **Coders**,
+  first, who codes (`coders/WhoCodesSettings.tsx`): two cards, **Expert coders**
   and **Crowd (one link)**, none chosen in a new study. The choice saves at
   once (`PUT /study/:id`, `coderKind`) and can be changed until the study's
   first deploy; after it the page says the kind, "Fixed since the first
@@ -1226,17 +1214,18 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   (`coders/CrowdSettingsForm.tsx`): **Participant id from a URL parameter**
   (the parameter, an optional pattern, **Required**) and **Max. nr of
   coders**, saved with **Save** (`crowd`) and live without deploying. Then
-  the coders of the kind that codes (`useWhoCodes`), with a notice for
+  the unit distribution and, for expert coders, the way they get units
+  (both below). Then the coders of the kind that codes (`useWhoCodes`), with a notice for
   expert coders a crowd doesn't use (`coders/UnusedExpertsNotice.tsx`: "N
   expert coders … aren't used by this study", **Delete them**), in a table
   (`coders/CodersTable.tsx`, its columns and order in
-  `admin/codersTable.ts`) that sorts on every column, most left to do
-  first: coder (`[id] name`, `coders/CoderName.tsx`: the first of name,
+  `admin/codersTable.ts`) that sorts on every column, least far first
+  (the share of their units done): coder (`[id] name`, `coders/CoderName.tsx`: the first of name,
   email address and participant id the researcher may see, else the
-  pseudonym), for expert coders their email address, the pseudonym, and
-  their units as deployed and in the draft, with a marker where those
-  differ (a click says: "The draft assigns different units; deploy to
-  apply."), done, remaining, last active. The coders come from one cached
+  pseudonym), for expert coders their email address, the pseudonym,
+  **Units** ("done / assigned"; a crowd's coders: units done), **Units
+  (draft)** only while the draft gives some coder other units, last
+  active. The coders come from one cached
   query with their details (`useCodersQuery`, `listCoders` with `details`;
   `useCoderNames` and `admin/coderNames.ts` join them to the ids wherever
   coders are shown, and `CoderNamesContext` hands them to the Results views
@@ -1247,27 +1236,45 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   `k***s@uni.nl`, saying it then holds a hint of who the coder is), moving the units
   they haven't coded to the other coders of the draft (`useHandOver.ts`,
   `admin/moveUnits.ts`), and deleting the coder (`coder-identity.md` §8).
-  **Add coders** (`AddCodersForm.tsx`, parsed by `admin/parseCoders.ts`):
-  one text box, a coder per line: an email address, optionally with a name
+  With **All units** or **Divided from a shared queue** (expert coders):
+  **Add coders** in the table's header (`AddCodersDialog.tsx`,
+  `AddCodersForm.tsx`, parsed by `admin/parseCoders.ts`): one text box, a coder per line: an email address, optionally with a name
   (a comma, semicolon or tab between them), an optional header line. What
   was read shows as a table, with what is wrong per line, before saving.
-  **Allow coders to register themselves** (`coders/SignupSettings.tsx`, for
-  expert coders when units aren't given per coder): the study's
-  `coderSignup`, with an optional email domain and a maximum number of
-  coders.
-  **Make coder set** opens the coder set dialog (§4). A notice says how many
-  units no coder has, deployed and in the draft (`UnassignedNotice.tsx`,
-  also on Units and Deploy).
-  **Which units coders get** (`coders/DistributionSection.tsx`; contracts
-  `distribution.ts`, `GET`/`PUT /study/:id/distribution`): **All units**,
-  **Their own units** (expert coders only) or **Divided while coding**,
-  with its numbers (`coders/DivideEditor.tsx`): units per coder and coders
+  **Allow coders to register themselves** (`coders/SignupSettings.tsx`,
+  its explanation behind an info button): the study's `coderSignup`, with
+  an optional email domain and a maximum number of coders.
+  With **A set per coder** (expert coders), the form **A set per coder**
+  (`coders/SetPerCoderForm.tsx`, `SetPerCoderFields.tsx`; the plan as
+  plain functions in `admin/coderSet.ts`, saved by
+  `useSaveSetPerCoder.ts`): **Coders**, a text area of email addresses,
+  one per line, optionally ", name" (`admin/coderLines.ts`), prefilled
+  with the study's expert coders; a new address makes a new coder on
+  save, and a coder whose address is removed gets no units but stays a
+  coder. **Coders per unit**, a number (1: no overlap between coders).
+  **Test units**: per type (overlap, practice, gold) the current number
+  and an input; **Keep the current test units**, ticked by default,
+  disables the inputs; unticked, units of a type are added or removed at
+  random and the other test units stay. **Units without a coder**: that
+  many units get no coder, to give out later. **Save the sets** writes the
+  draft's coder set (and the test set when it changed); deploying applies
+  it. Units a coder already coded always stay theirs; the other units are
+  divided anew at random on each save (contracts `distributeUnits`).
+  Without units, the form says to upload units on the Units page.
+  A notice says how many units no coder has, deployed and in the draft
+  (`UnassignedNotice.tsx`, also on Units and Deploy, there with **Open
+  Coders**): "Divide them over the coders (A set per coder), then deploy
+  the units."
+  **Unit distribution** (`coders/DistributionSection.tsx`; contracts
+  `distribution.ts`, `GET`/`PUT /study/:id/distribution`): one line and
+  **Change**, a dialog with **All units**, **A set per coder** (expert
+  coders only) or **Divided from a shared queue**, with its numbers (`coders/DivideEditor.tsx`): units per coder and coders
   per unit (or coders who agree, with **Agree on**: a question per loop of
   the latest design version, those that can't disabled with the reason,
   contracts `agreementCandidates`) at least and at most, and the priority. The
   problems of the draft (`distributionProblems`) show under it. **Save**
   saves the draft; "Saved; deploy to apply it." until deployed.
-  Below, **Sessions** (`coders/SessionsPanel.tsx`, deletion in `coders/`): per coder session the link, started, last active, answers,
+  The **Sessions** tab (`coders/SessionsPanel.tsx`, deletion in `coders/`): per coder session the link, started, last active, answers,
   finished units per loop, and how it ended. Deletion requests come first
   (**Delete all requests** for all at once). Reset or delete data per
   session, or find coders by name, email address, participant id,

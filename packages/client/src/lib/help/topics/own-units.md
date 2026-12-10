@@ -12,24 +12,26 @@ for reliability.
 
 1. **Expert coders**: on **Coders**, choose **Expert coders** (you can
    change it until the study's first deploy, which fixes it).
-2. **Your coders**: on **Coders**, **Add coders**: an email address per
-   line, optionally with a name (`anna@uni.nl, Anna`); coders sign in
-   with that address. Without a name, they get the name of their login
-   the first time they sign in. Each gets a random coder id (see
-   [The Coders page](coders-and-progress.md#the-coders-page)).
+2. **A set per coder**: on **Coders**, **Change** the unit distribution
+   to **A set per coder**.
 3. **The coder set**: the units' `coder_set` column names the coder(s) of
-   each unit. From your CSV (a column named
-   `coder_set`, see [Uploading units](uploading-units.md)), or **Make
-   coder set** (on **Coders**; **Make coder set…** on **Units** is the
-   same dialog). Under **Select coders**, tick who
-   gets units (the coders of the current coder set are ticked; without
-   one, all of them), and choose **Coders per unit** (**Divide the units**
-   with a number, or **Everyone codes everything**). The units are
-   shuffled and divided. **Test units**: the current ones (from
-   `test_set`) are kept; switch on **Redistribute test units** to draw a
-   number of overlap (and practice or gold) units anew. **Manage coders**,
-   the dialog's other tab, adds coders without leaving it; it is where the
-   dialog opens while you have none.
+   each unit. From your CSV (a column named `coder_set`, see
+   [Uploading units](uploading-units.md)), or the form **A set per coder**
+   on **Coders** (see
+   [Making the sets](coders-and-progress.md#making-the-sets)):
+   - **Coders**: an email address per line, optionally with a name
+     (`anna@uni.nl, Anna`); coders sign in with that address. It starts
+     with the study's expert coders; a new address makes a new coder.
+     Without a name, a coder gets the name of their login the first time
+     they sign in. Each gets a random coder id (see
+     [The Coders page](coders-and-progress.md#the-coders-page)).
+   - **Coders per unit**: 1 means no overlap between coders.
+   - **Test units**: **Keep the current test units** (ticked at first)
+     keeps those of `test_set`; untick it to set a number of overlap,
+     practice and gold units.
+   - **Units without a coder**: units to give out later.
+
+   **Save the sets** shuffles the units and divides them.
 4. **Deploy**. Deploying is refused while a coder in the coder set has no
    email address.
 5. **Links** has the study's one link: send it to all coders. They sign
@@ -70,10 +72,10 @@ Overlap units are spread throughout each coder's units by default (see
 
 ## More coders later
 
-**Add coders**, then give them units (**Make coder set**, ticking them
-too, or by uploading) and deploy: send the new coders the link, and **Keep the
-units coders already coded** keeps coded units with their coders. A coder
-who isn't in the coder set can't start a session.
+Add their addresses under **Coders** in the form **A set per coder**,
+**Save the sets** and deploy; then send the new coders the link. Units a
+coder already coded stay theirs; the other units are divided anew. A
+coder who isn't in the coder set can't start a session.
 
 ## A coder leaves
 
@@ -81,7 +83,7 @@ who isn't in the coder set can't start a session.
   **Coders** moves the units they haven't coded; then deploy.
 - To remove them and their data: the bin in their row (see
   [Deleting a coder](coders-and-progress.md#deleting-a-coder)). Their
-  units then have no coder until you divide them again.
+  units then have no coder until you save the sets again.
 
 ## When this isn't what you need
 

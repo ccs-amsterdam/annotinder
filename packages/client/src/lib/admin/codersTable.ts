@@ -8,27 +8,31 @@ import { coderLabel, type CoderKind, type CoderResponse, type UnassignedUnits } 
  * how researchers see the coder (`coderLabel`: name, email address,
  * participant id or pseudonym).
  */
-export type CoderColumn =
-  "coder" | "email" | "pseudonym" | "assigned" | "assignedDraft" | "done" | "remaining" | "lastActive";
+export type CoderColumn = "coder" | "email" | "pseudonym" | "units" | "unitsDraft" | "lastActive";
 
 export const CODER_COLUMN_LABELS: Record<CoderColumn, string> = {
   coder: "Coder",
   email: "Email",
   pseudonym: "Pseudonym",
-  assigned: "Assigned (current)",
-  assignedDraft: "Assigned (draft)",
-  done: "Done",
-  remaining: "Remaining",
+  units: "Units",
+  unitsDraft: "Units (draft)",
   lastActive: "Last active",
 };
 
-/** A crowd's coders have no address and no units of their own: those columns are the expert coders'. */
-const COLUMNS: Record<CoderKind, CoderColumn[]> = {
-  expert: ["coder", "email", "pseudonym", "assigned", "assignedDraft", "done", "remaining", "lastActive"],
-  crowd: ["coder", "pseudonym", "done", "lastActive"],
-};
+/**
+ * The columns: a crowd's coders have no address and no units of their own
+ * (Units is what they did); expert coders' Units is "done / assigned", and
+ * Units (draft) shows while the draft gives a coder other units.
+ */
+export function coderColumns(kind: CoderKind, coders: readonly CoderResponse[]): CoderColumn[] {
+  if (kind === "crowd") return ["coder", "pseudonym", "units", "lastActive"];
+  const draft = coders.some((c) => c.draftDiffers);
+  return ["coder", "email", "pseudonym", "units", ...(draft ? ["unitsDraft" as const] : []), "lastActive"];
+}
 
-export const coderColumns = (kind: CoderKind): CoderColumn[] => COLUMNS[kind];
+/** A coder's Units: "done / assigned" (an expert coder), or what they did. */
+export const unitsText = (coder: CoderResponse): string =>
+  coder.kind === "expert" ? `${coder.done} / ${coder.assigned ?? 0}` : `${coder.done}`;
 
 /** The coders of one kind. */
 export const codersOfKind = (coders: readonly CoderResponse[], kind: CoderKind): CoderResponse[] =>
@@ -40,8 +44,8 @@ export interface CoderSort {
   descending: boolean;
 }
 
-/** Who has the most left to do first. */
-export const DEFAULT_CODER_SORT: CoderSort = { column: "remaining", descending: true };
+/** Who is least far first. */
+export const DEFAULT_CODER_SORT: CoderSort = { column: "units", descending: false };
 
 const TEXT_COLUMNS: CoderColumn[] = ["coder", "email", "pseudonym"];
 
@@ -51,9 +55,14 @@ export function nextSort(current: CoderSort, column: CoderColumn): CoderSort {
   return { column, descending: !TEXT_COLUMNS.includes(column) };
 }
 
+/** How far a coder is: the share of their units done (an expert coder with units), or the units done. */
+const progress = (coder: CoderResponse) =>
+  coder.kind === "expert" && coder.assigned ? coder.done / coder.assigned : coder.done;
+
 /** A coder's value in a column, to compare: a text, a number, or null without one. */
 function sortValue(coder: CoderResponse, column: CoderColumn): string | number | null {
-  const value = column === "coder" ? coderLabel(coder) : coder[column];
+  if (column === "units") return progress(coder);
+  const value = column === "coder" ? coderLabel(coder) : column === "unitsDraft" ? coder.assignedDraft : coder[column];
   if (value === null || value === undefined) return null;
   if (column === "lastActive") return new Date(value).getTime();
   return typeof value === "string" ? value.toLowerCase() : (value as number);
@@ -72,7 +81,7 @@ export function sortCoders(coders: readonly CoderResponse[], sort: CoderSort): C
   });
 }
 
-const DIVIDE = "Divide them over the coders (Make coder set), then deploy the units.";
+const DIVIDE = "Divide them over the coders (A set per coder), then deploy the units.";
 
 /**
  * What to say about units without a coder, and what to do about it; null

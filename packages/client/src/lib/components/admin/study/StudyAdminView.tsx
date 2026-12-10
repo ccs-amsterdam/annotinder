@@ -11,7 +11,7 @@ import type { LeaveGuard } from "../AdminApp";
 import { GuideDialog } from "../guide/GuideDialog";
 import { GuidePrompt } from "../guide/GuidePrompt";
 import { ShowMe } from "../guide/ShowMe";
-import { PendingDeployBar } from "../PendingDeployBar";
+import { PendingDeployBar, usePendingParts } from "../PendingDeployBar";
 import { UnsavedChangesDialog } from "../UnsavedChangesDialog";
 import { StudyHeader } from "./StudyHeader";
 import { StudyPage } from "./StudyPage";
@@ -56,6 +56,7 @@ export function StudyAdminView({
   const present = useStudyPresence(client.studyId);
   const allStudiesQuery = useStudiesQuery(rootClient);
   const locked = useLockedPages(client);
+  const undeployed = usePendingParts(client).length > 0;
   const study = studyQuery.data;
   const unsaved = useSaveBeforeLeaving(useLeaveGuard, client.studyId!, tab === "Design");
   // A design version to open, from the overview; `n` remounts the manager on each request
@@ -77,6 +78,7 @@ export function StudyAdminView({
         studies={allStudiesQuery.data ?? []}
         tab={tab}
         locked={locked}
+        undeployed={undeployed}
         present={present}
         onTabChange={onTabChange}
         onBackToStudies={onBackToStudies}

@@ -3,6 +3,7 @@ import type { CoderSignup, StudyResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useStudyQuery, useUpdateStudyMutation } from "../../../admin/queries";
 import { Button } from "@/components/ui/button";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Input } from "@/components/ui/input";
 
 /**
@@ -25,20 +26,20 @@ function SignupForm({ client, study }: { client: ResearcherApi; study: StudyResp
 
   return (
     <section aria-label="Registering" className="flex flex-col gap-3 rounded-lg border p-4 text-sm">
-      <label className="flex cursor-pointer items-start gap-2">
-        <input
-          type="checkbox"
-          checked={signup.open}
-          onChange={(e) => change({ open: e.target.checked })}
-          className="mt-0.5 h-4 w-4 rounded border-input text-primary focus:ring-primary"
-        />
-        <span>
+      <div className="flex items-start gap-1">
+        <label className="flex cursor-pointer items-start gap-2">
+          <input
+            type="checkbox"
+            checked={signup.open}
+            onChange={(e) => change({ open: e.target.checked })}
+            className="mt-0.5 h-4 w-4 rounded border-input text-primary focus:ring-primary"
+          />
           Allow coders to register themselves
-          <span className="block text-xs text-muted-foreground">
-            Anyone who signs in on the study&apos;s link becomes an expert coder, named after their login.
-          </span>
-        </span>
-      </label>
+        </label>
+        <InfoTip label="About registering">
+          Anyone who signs in on the study&apos;s link becomes an expert coder, named after their login.
+        </InfoTip>
+      </div>
       {signup.open && <SignupLimits signup={signup} onChange={change} />}
       <div className="flex items-center gap-3">
         <Button size="sm" disabled={!dirty || update.isPending} onClick={save}>

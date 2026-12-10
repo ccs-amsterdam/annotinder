@@ -72,6 +72,7 @@ const stubClient: ResearcherApi = {
   resetAnnotations: () => new Promise(() => {}),
   getDeployment: () => new Promise(() => {}),
   putDeployment: () => new Promise(() => {}),
+  checkDeployment: () => new Promise(() => {}),
   getPendingChanges: () => new Promise(() => {}),
   listDeploymentVersions: () => new Promise(() => {}),
   getServerVersion: () => new Promise(() => {}),

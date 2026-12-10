@@ -16,7 +16,7 @@ identifier in code differs, §2 says what it means.
 | **Unit** | A thing coders code, with **unit fields** (declared in the design). | document, item |
 | **Unit version** | A unit's content as deployed; answers point to the version their coder saw. Draft edits make no versions. | |
 | **Role column** | A unit column with a fixed name and meaning: `coder_set`, `condition_set`, `part_set` (set columns: each cell lists the unit's values, `anna;bob`) and `test_set`. Any other column is data. Stored as a *set group* (`unit_sets`; the sets endpoints say `group`). | "set group" in UI text; a free-named "set column" |
-| **Coder set** | The units' `coder_set`: who codes each unit, by the ids of the study's **expert coders** (`anna`, `anna;bob`). Names only coders there are: add them first (the Coders page). Made in the coder set dialog (Units, Coders). | "coder distribution", "coders column" |
+| **Coder set** | The units' `coder_set`: who codes each unit, by the ids of the study's **expert coders** (`anna`, `anna;bob`). Names only coders there are. Made with the Coders page's form **A set per coder** (unit distribution "A set per coder"), which also makes new coders from their addresses. | "coder distribution", "coders column" |
 | **Condition set** | The units' `condition_set`: each condition's units, for the experiment that selects units (`selectsUnits: true`). | a "linked column" |
 | **Part set** | The units' `part_set`: parts of the study (e.g. `pre`, `post`); a unit loop shows one part (`units.part`). | "subset" |
 | **Set** | One value of a set column: the units whose cell holds it, in order (`anna#3`: with a position). | "unitset" |

@@ -48,6 +48,7 @@ import {
   type CodersCreated,
   type LinkResponse,
   type PreviewSession,
+  type DeploymentPlan,
   type DeploymentResponse,
   type DeploymentStatus,
   type DeploymentVersion,
@@ -290,6 +291,8 @@ export interface ResearcherApi {
   getDeployment(): Promise<DeploymentResponse | null>;
   /** Deploys a design version: coders switch to it, and it becomes read only. */
   putDeployment(body: DeploymentWrite): Promise<DeploymentResponse>;
+  /** What deploying this would do, without doing it: its errors and warnings. */
+  checkDeployment(body: DeploymentWrite): Promise<DeploymentPlan>;
   getPendingChanges(): Promise<PendingChanges>;
   listDeploymentVersions(): Promise<DeploymentVersion[]>;
   /** The server's (and its client's) release and commit (`GET /health`): what a design file exported now records. */
@@ -964,6 +967,13 @@ export class HttpResearcherApi implements ResearcherApi {
     const studyId = this.requireStudyId();
     return this.request(researcherEndpoints.putDeployment.path.replace(":studyId", String(studyId)), {
       method: "PUT",
+      body: JSON.stringify(body),
+    });
+  }
+
+  async checkDeployment(body: DeploymentWrite): Promise<DeploymentPlan> {
+    return this.request(this.studyPath(researcherEndpoints.checkDeployment.path), {
+      method: "POST",
       body: JSON.stringify(body),
     });
   }

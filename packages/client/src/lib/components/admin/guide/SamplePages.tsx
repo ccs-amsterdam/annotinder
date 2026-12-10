@@ -98,7 +98,6 @@ function SampleDeploy() {
         <UnitsToDeploy
           changes={{ added: 1, changed: 0, removed: 0, sets: true }}
           changed
-          firstDeploy={false}
           included
           onIncludedChange={noop}
         />

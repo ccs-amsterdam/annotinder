@@ -6,14 +6,13 @@ import { describeUnitChanges } from "../../../admin/unitChanges";
 type UnitChanges = PendingChanges["units"];
 
 /**
- * The units part of a deploy: the draft units and sets with a checkbox (the
- * first deploy always has them), or that nothing changed. `children`: what
- * is asked when they are deployed to a live study.
+ * The units part of a later deploy: the draft units and sets with a
+ * checkbox, or that nothing changed. `children`: what is asked when they
+ * are deployed.
  */
 export function UnitsToDeploy({
   changes,
   changed,
-  firstDeploy,
   included,
   onIncludedChange,
   children,
@@ -21,27 +20,21 @@ export function UnitsToDeploy({
   /** The draft units against the deployed ones; null: not known yet. */
   changes: UnitChanges | null;
   changed: boolean;
-  firstDeploy: boolean;
   included: boolean;
   onIncludedChange: (included: boolean) => void;
   children?: ReactNode;
 }) {
-  if (!firstDeploy && !changed)
+  if (!changed)
     return (
       <section className="space-y-1 rounded-md border border-border p-3">
         <p className="font-semibold text-foreground">Units and sets: no changes</p>
       </section>
     );
-  const summary = changes && (firstDeploy ? `${changes.added} units` : describeUnitChanges(changes));
+  const summary = changes && describeUnitChanges(changes);
   return (
     <section className="space-y-1 rounded-md border border-border p-3">
       <label className="flex items-center gap-2 font-semibold text-foreground">
-        <input
-          type="checkbox"
-          checked={included}
-          disabled={firstDeploy}
-          onChange={(e) => onIncludedChange(e.target.checked)}
-        />
+        <input type="checkbox" checked={included} onChange={(e) => onIncludedChange(e.target.checked)} />
         Units and sets
         {summary ? `: ${summary}` : ""}
       </label>
