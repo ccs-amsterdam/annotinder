@@ -116,14 +116,18 @@ describe("account roles", () => {
     const plan = (await call(admin, "createPlan", {}, { name: "Course", limits: { studies: 1 } })).data;
     const invited = (await call(admin, "createUser", {}, { email: "Jane@Uni.nl", role: "researcher", planId: plan.id }))
       .data;
-    // Not registered yet: no role applies until the owner of the address logs in (login.test.ts)
+    // Not registered yet: the role it was given, which applies once the owner of the address logs in (login.test.ts)
     expect(invited).toMatchObject({
       email: "jane@uni.nl",
       registered: false,
-      role: "user",
+      role: "researcher",
+      roleVia: "user",
       invitationExpired: false,
       planId: plan.id,
     });
+    // Its role can be changed before they log in
+    expect((await call(admin, "updateUser", { id: invited.id }, { role: "user" })).data.role).toBe("user");
+    expect((await call(admin, "updateUser", { id: invited.id }, { role: "researcher" })).data.role).toBe("researcher");
     // Inviting the same address again is the same invitation
     expect((await call(admin, "createUser", {}, { email: "jane@uni.nl", role: "researcher" })).data.id).toBe(
       invited.id,

@@ -71,7 +71,8 @@ Notes:
 - **listUsers**: `q` finds users by email address or name. Per user also
   their `name` at the login provider (for display), where their account role comes from
   (`roleVia`: their own role, their `domain`, or `everyone`), whether they
-  logged in yet (`registered`; else an invitation, `invitationExpired`
+  logged in yet (`registered`; else an invitation, whose `role` is the one
+  it was given and applies at their first login, `invitationExpired`
   after 3 months), roles the safeguards turned off (`rolesDisabled`),
   whether their latest login had the second factor (`hasMfa`), and, while
   the server moves to another login provider, whether they linked a login

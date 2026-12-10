@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import type { AdminUser } from "@annotinder/contracts";
+import type { AccountRole, AdminUser } from "@annotinder/contracts";
 import { and, desc, eq, exists, isNotNull, isNull, not, or, sql, type SQL } from "drizzle-orm";
 import type { Env } from "../context.js";
 import type { Db } from "../db/index.js";
@@ -30,15 +30,22 @@ export const serverRole = isNull(roles.studyId);
  * off, and whether they linked a login at the current provider (`issuer`).
  */
 export function selectUsers(db: Db, issuer: string) {
-  const role = accountRole(users.id);
   const registered = sql<boolean>`${users.registeredAt} IS NOT NULL`;
+  // An invitation: the role it was given, which applies once they log in
+  const invitedRole = db
+    .select({
+      role: sql`CASE max(CASE ${roles.role} WHEN 'admin' THEN 2 WHEN 'researcher' THEN 1 END) WHEN 2 THEN 'admin' WHEN 1 THEN 'researcher' END`,
+    })
+    .from(roles)
+    .where(and(serverRole, eq(roles.userId, users.id)));
+  const role = sql<AccountRole>`CASE WHEN ${registered} THEN ${accountRole(users.id)} ELSE COALESCE((${invitedRole}), 'user') END`;
   // Where their account role comes from: their own role, their domain's, or everyone's
   const roleVia = db
     .select({
       via: sql`CASE WHEN bool_or(${roles.userId} IS NOT NULL) THEN 'user' WHEN bool_or(${roles.emailDomain} IS NOT NULL) THEN 'domain' WHEN count(*) > 0 THEN 'everyone' END`,
     })
     .from(roles)
-    .where(and(serverRole, roleApplies(roles, users), eq(roles.role, role)));
+    .where(and(serverRole, or(not(registered), roleApplies(roles, users)), eq(roles.role, role)));
   const ownRoles = (where: SQL) =>
     db
       .select({ one: sql`1` })
