@@ -24,10 +24,20 @@ beforeEach(async () => {
   app = createApp(db, { secret: "test-secret", devMode: true, runtime: { random: Math.random } });
 });
 
-/** Deploys a design of one loop with one question (`sentiment`), with these other items and loop settings. */
-async function deploy(invite: object, distribution: object = { mode: "all" }, items: object[] = []) {
+/** Makes the study a crowd's, with these settings. */
+async function chooseCrowd(crowd: object) {
+  const res = await app.request("/api/study/1", {
+    method: "PUT",
+    headers: adminHeaders,
+    body: JSON.stringify({ name: "Concurrency", coderKind: "crowd", crowd }),
+  });
+  expect(res.status, await res.clone().text()).toBe(200);
+}
+
+/** Deploys a crowd's design of one loop with one question (`sentiment`), with these other items and loop settings. */
+async function deploy(crowd: object, distribution: object = { mode: "all" }, items: object[] = []) {
+  await chooseCrowd(crowd);
   const design = {
-    session: { invite },
     items: [
       ...items,
       {
@@ -84,7 +94,7 @@ const sessions = () => query<{ id: number; coder: string | null }>(db, "SELECT i
 
 describe.skipIf(!process.env.TEST_DATABASE_URL)("at the same time", () => {
   it("20 first requests on a link for 5 coders start exactly 5 sessions", async () => {
-    await deploy({ mode: "crowd", maxCoders: 5 });
+    await deploy({ maxCoders: 5 });
     const statuses = await Promise.all(devices(20).map(async (d) => (await request(d, "/session")).status));
     expect(statuses.filter((s) => s === 200)).toHaveLength(5);
     expect(statuses.filter((s) => s === 403)).toHaveLength(15);
@@ -105,7 +115,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("at the same time", () => {
   });
 
   it("new sessions asked for one coder id stop at the most a coder has", async () => {
-    await deploy({ mode: "crowd", participantParam: { param: "PID" } });
+    await deploy({ participantParam: { param: "PID" } });
     const statuses = await Promise.all(
       devices(12).map(
         async (d) => (await request(d, "/session", {}, { "x-url-params": "PID=p1", "x-new-session": "1" })).status,
@@ -121,7 +131,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("at the same time", () => {
       name: "group",
       variable: { type: "experiment", draw: "balanced", options: [{ value: "a" }, { value: "b" }] },
     };
-    await deploy({ mode: "crowd" }, undefined, [experiment]);
+    await deploy({}, undefined, [experiment]);
     const drawn = await Promise.all(
       devices(20).map(async (d) => {
         const res = await request(d, "/experiment/group", { method: "POST" });
@@ -144,7 +154,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("at the same time", () => {
       body: JSON.stringify({ units: more }),
     });
     expect(upload.status, await upload.clone().text()).toBe(201);
-    await deploy({ mode: "crowd" }, { mode: "divided", divide: { codersPerUnit: { min: 2, max: 2 } } });
+    await deploy({}, { mode: "divided", divide: { codersPerUnit: { min: 2, max: 2 } } });
     // Every coder takes three units, one request after the other; the coders all at once
     const taken = await Promise.all(
       devices(20).map(async (d) => {

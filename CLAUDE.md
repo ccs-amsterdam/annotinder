@@ -12,3 +12,6 @@
   - server: `cd packages/server && npx tsc --noEmit -p . && pnpm test`
   - client: `cd packages/client && npx tsc --noEmit -p tsconfig.app.json && pnpm test`
     (the client's root tsconfig checks no files; use `tsconfig.app.json`)
+  - server on Postgres, after a server change (CI runs it; the `*.pg.test.ts`
+    files run only there): start a scratch Postgres on port 5433, then
+    `cd packages/server && TEST_DATABASE_URL=postgres://postgres@localhost:5433/postgres pnpm test:pg`
