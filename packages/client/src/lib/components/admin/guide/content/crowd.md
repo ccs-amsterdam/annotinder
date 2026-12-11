@@ -37,6 +37,7 @@ With a crowd, units usually come from a **shared queue**.
 - Set how many coders each unit needs, at least and at most: here 3 to 5.
 - Then recruit coders. Each new coder gets the units that still need coders.
 - This codes many units with little work: you never divide units yourself.
+- Coders get units from a rolling batch of 20, so each unit gets its coders soon after one another. If you stop early, most units are done or not started, not half coded.
 
 ## No sign-in {#crowd-anonymous}
 
@@ -46,6 +47,15 @@ Crowd coders don't sign in: they open the link and start right away.
 
 - Their session is anonymous, and lives on the device they use.
 - Someone who gets hold of their link can't see their answers: the link starts a new session.
+
+## Recruiting {#crowd-recruit}
+
+<!-- page: Links, state: crowd-deployed, mark: recruiter -->
+
+The **Links** page has the study's link. Share it, or give it to whoever recruits your participants.
+
+- A **recruiter page** shows a recruiter, such as a panel company, what they need: the link with its URL parameters, where participants go at the end, and how many started and finished.
+- It shows no answers and nothing about who the participants are. Anyone with its address can open it.
 
 ## Another device {#crowd-continue}
 

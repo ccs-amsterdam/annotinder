@@ -893,7 +893,8 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
 - **Guide** (`guide/`): a dialog over the study's pages, like the help: a
   menu of sections and their steps beside the open step, at a fixed height.
   It is a slideshow that builds a sample study, a news headlines study, step
-  by step: each step is a title, a few lines of text and, below them, a
+  by step, in sections: a simple expert coder study, the same study for a
+  crowd, useful features and advanced layouts. Each step is a title, a few lines of text and, below them, a
   real page of the sample study in that step's state, with the part it is
   about outlined. Next and Back go through all steps in order. The
   header's **Guide** opens the step last open in this session if it is
@@ -902,7 +903,7 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   can't be dismissed otherwise).
 
   **Its content is Markdown**, a file per section in `guide/content/`
-  (`intro.md`: a simple expert coder study; `features.md`: useful features), read
+  (`intro.md`, `crowd.md`, `features.md`, `layouts.md`), read
   by `parseGuide.ts` into the sections and steps (`guideSteps.ts`). To
   change the guide, edit these files; `guide.test.ts` checks them (below).
   A file looks like this:
@@ -927,15 +928,21 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
     the ids of existing steps. Steps show in the file's order.
   - The first line under the heading may be an HTML comment with what the
     step shows; without it the step is text only.
-    - `page`: `Units`, `Design`, `Coders`, `Deploy`, `Links`, `Results`
-      (the answers per question), `Download`, or `Coding` (the coding
-      screen as a coder sees it, run in memory, so it can be used).
+    - `page`: `Overview`, `Units`, `Design`, `Coders`, `Deploy`, `Links`,
+      `Results` (the answers per question), `Download`, or a page coders
+      see: `Coding` (the coding screen, run in memory, so it can be used),
+      `Continue` (its "Continue on another device" panel) or `Finished`
+      (the end of the study).
     - `state`: the sample study after a step of the tutorial
-      (`sampleStudy.ts`, `SAMPLE_STATES`): `start`, `units`, `loop`,
-      `topic`, `expert`, `sets`, `deployed`, `coded`, `screening`.
+      (`sampleStudy.ts`, `SAMPLE_STATES`, each state built on an earlier
+      one): `start`, `units`, `loop`, `topic`, `expert`, `sets`,
+      `deployed`, `coded`; for a crowd `crowd-age`, `crowd`, `crowd-queue`,
+      `crowd-deployed`, `crowd-coded`; then the features' and layouts'
+      states (`screening`, `comments`, `highlights`, `spans`, ...).
     - `mark`: the `data-guide` name of the element outlined (`tree`,
       `item-form`, `item-preview`, `upload-units`, `who-codes`,
-      `distribution`, `set-per-coder`, `deploy`, `links`, `download`, ...).
+      `distribution`, `set-per-coder`, `coders-table`, `deploy`, `links`,
+      `recruiter`, `download`, ...).
     - `select` (with `page: Design`): the item selected, by name or by its
       fixed key (`loop`, `layout`, `screening`).
   - The rest is the step's text, in Markdown as the help topics have it

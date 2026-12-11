@@ -92,6 +92,7 @@ describe("the guide's steps", () => {
           "crowd",
           "crowd-queue",
           "crowd-anonymous",
+          "crowd-recruit",
           "crowd-continue",
           "crowd-finished",
           "crowd-progress",

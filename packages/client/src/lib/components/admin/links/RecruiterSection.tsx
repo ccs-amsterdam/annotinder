@@ -19,7 +19,7 @@ export function RecruiterSection({ client, publicId }: { client: ResearcherApi; 
   const { create, renew, remove } = useRecruiterPageMutations(client);
   const error = create.error ?? renew.error ?? remove.error;
   return (
-    <section className="flex flex-col gap-2">
+    <section data-guide="recruiter" className="flex flex-col gap-2">
       <h2 className="flex items-center gap-1.5 text-lg font-medium">
         Recruiter page
         <InfoTip label="About the recruiter page">
