@@ -188,17 +188,20 @@ that build a study step by step.
 13. The results, after some (random) coding.
 14. The download, and what each file holds.
 
-### 9.2 Useful features
+### 9.2 A simple crowd study
 
-- In the same study: a branch after the age question; too young ends the
-  session.
-- More to follow.
+The same study for a crowd: a question about the coder, **Crowd** on the
+Coders page, the shared queue (with its rolling batch), recruiting and the
+recruiter page, no sign-in, another device, the end of the study (answers
+can change for three hours), following progress on the Overview.
 
-### 9.3 Later sections
+### 9.3 Useful features and advanced layouts
 
-- Crowd coding (with experiments, where they make most sense).
-- All question types.
-- Advanced layouts.
+- Useful features: a branch after the age question (too young ends the
+  session), screening, an experiment, comments.
+- Advanced layouts: unit fields, highlights, a layout per condition, two
+  layouts, spans and options from spans.
+- Not yet: all question types.
 
 ### 9.4 How it works
 
