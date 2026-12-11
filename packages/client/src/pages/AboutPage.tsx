@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import type { ServerInfo } from "@annotinder/contracts";
 import { loadServerInfo } from "../lib/api/serverInfo";
+import { httpsUrl } from "../lib/admin/format";
 
 /**
  * About this server (`/about`): who runs it, where it is hosted, how to
@@ -37,6 +38,7 @@ export function AboutPage({ apiUrl }: { apiUrl: string }) {
   );
 }
 
+/** What the operator set about the server, as a list; the version and source code always. */
 export function ServerInfoList({ info }: { info: ServerInfo }) {
   return (
     <dl className="mt-6 divide-y divide-border rounded-xl border border-border bg-card px-4 text-sm">
@@ -75,9 +77,12 @@ function Contact({ contact }: { contact: string }) {
   );
 }
 
+/** A link from the server's settings: only an `https:` address becomes a link; anything else is shown as written. */
 function External({ url }: { url: string }) {
+  const safe = httpsUrl(url);
+  if (!safe) return url;
   return (
-    <a href={url} rel="noreferrer" className="underline">
+    <a href={safe} rel="noreferrer" className="underline">
       {url}
     </a>
   );
