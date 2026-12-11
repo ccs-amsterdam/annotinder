@@ -1,53 +1,29 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { codebookMarkdown } from "../../design/codebookMarkdown";
-import {
-  RELEASE,
-  designFile,
-  splitDesignItems,
-  type Invite,
-  type DesignVersion,
-  type DesignVersionMeta,
-} from "@annotinder/contracts";
+import type { Invite, DesignVersion, DesignVersionMeta } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
-import { finishedPerLoop } from "../../design/loops";
-import {
-  useCoderNames,
-  useOverviewQuery,
-  useDeploymentQuery,
-  useDesignVersionQuery,
-  useStudyQuery,
-  useUnitFieldsQuery,
-} from "../../admin/queries";
-import { DeployedValuesContext, deployedOptionValues } from "../../design/deployedValues";
-import { designItems } from "@annotinder/contracts";
-import { unknownUnitFields } from "../../design/unitFieldRefs";
+import { useCoderNames, useStudyQuery } from "../../admin/queries";
+import { DeployedValuesContext } from "../../design/deployedValues";
 import { DesignJsonEditor } from "./DesignJsonEditor";
-import { useDesignDraft } from "./designEditor/useDesignDraft";
-import { EditorToolbar, type ChangedItem, type EditorIssue, type EditorView } from "./designEditor/EditorToolbar";
-import { findItem, flattenTree, itemAtPath, keyOf } from "../../codebook/tree";
+import { useDesignDraft, type DesignDraft } from "./designEditor/useDesignDraft";
+import { EditorToolbar, type EditorIssue, type EditorView } from "./designEditor/EditorToolbar";
+import { findItem, itemAtPath, keyOf } from "../../codebook/tree";
 import { itemTitle } from "../../codebook/conditions";
 import type { DesignBackup } from "../../design/localBackup";
 import type { DesignEditorMode } from "../../design/versions";
-import { Button } from "@/components/ui/button";
+import type { UnitFieldWarning } from "../../design/unitFieldRefs";
 import { cn } from "cn";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
-import { useConfirm } from "../../hooks/useConfirm";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { TreePanel } from "./designEditor/TreePanel";
 import { LiveUpdateBanner } from "./designEditor/LiveUpdateBanner";
 import { useStudyPresence } from "../../admin/presence";
-import { downloadFile } from "../../admin/download";
 import { NewLoopDialog } from "./designEditor/NewLoopDialog";
 import { ItemPanel, PreviewPanel } from "./designEditor/ItemPanel";
 import { StudyInviteContext } from "./session/studyInvite";
 import { CoderNamesContext } from "./coders/CoderNamesContext";
+import { useEditorIssues } from "./designEditor/useEditorIssues";
+import { useDeployedDesign } from "./designEditor/useDeployedDesign";
+import { exportDesign } from "./designEditor/exportDesign";
+import { SaveConflictDialog } from "./designEditor/SaveConflictDialog";
 
 /** The editor's save function, for a parent to save from e.g. an "unsaved changes" dialog. */
 export type SaveFn = () => Promise<DesignVersion>;
@@ -121,17 +97,9 @@ export function DesignEditor({
   onOpenUnits,
 }: DesignEditorProps) {
   const readOnly = mode === "history";
-  // The deployed design's answer values: label edits don't change them (OptionsEditor)
-  const deployment = useDeploymentQuery(client).data ?? null;
-  const deployed = useDesignVersionQuery(client, deployment?.designVersionId ?? null).data ?? null;
-  const deployedItems = useMemo(() => (deployed ? designItems(deployed) : null), [deployed]);
-  const deployedValues = useMemo(() => deployedOptionValues(deployedItems), [deployedItems]);
-  // The units coders finished per loop: deleting a loop they worked in asks first
-  const overview = useOverviewQuery(client, { enabled: deployment !== null && !readOnly }).data;
-  const loopProgress = useMemo(() => finishedPerLoop(overview?.loops ?? []), [overview]);
+  const { deployedItems, deployedValues, loopProgress } = useDeployedDesign(client, readOnly);
   // Conditions on $session.coder hold ids: the editor shows the coders' names
   const coderNames = useCoderNames(client);
-  const confirm = useConfirm();
   const draft = useDesignDraft({
     client,
     invite,
@@ -143,65 +111,105 @@ export function DesignEditor({
     deployedItems,
     loopProgress,
   });
-  const wideScreen = useMediaQuery(WIDE_SCREEN);
-  const narrowScreen = useMediaQuery(NARROW_SCREEN);
-  const wide = wideLayout || wideScreen;
-  const narrow = !wideLayout && narrowScreen;
-  // On a narrow screen: the selected item, else the tree (Back deselects)
-  const showItemOnly = narrow && draft.selectedItem !== null;
   const [view, setView] = useState<EditorView>("tree");
-  const unitFieldsQuery = useUnitFieldsQuery(client);
   const studyName = useStudyQuery(client).data?.name;
   const present = useStudyPresence(client.studyId);
   const onDesignPage = useMemo(() => present.filter((p) => p.page === "Design"), [present]);
-  // Warnings, not errors: units may still be uploaded after the design is written
-  // (Fields the design doesn't declare are errors already, at the same items)
-  const warnings = useMemo(
-    () =>
-      unknownUnitFields(draft.cleanItems, unitFieldsQuery.data ?? []).filter(
-        (w) => !draft.undeclared.includes(w.field),
-      ),
-    [draft.cleanItems, unitFieldsQuery.data, draft.undeclared],
-  );
-
-  const errors = useMemo<EditorIssue[]>(
-    () =>
-      draft.validationErrors.map((issue) => ({
-        message: issue.message,
-        item: ((at) => (at ? itemTitle(at) : null))(itemAtPath(draft.items, issue.path)),
-        target: { path: issue.path },
-      })),
-    [draft.validationErrors, draft.items],
-  );
-  const warningIssues = useMemo<EditorIssue[]>(
-    () => warnings.map((w) => ({ message: w.message, item: w.item, target: { name: w.item } })),
-    [warnings],
-  );
-
-  const changedItems = useMemo<ChangedItem[]>(
-    () =>
-      flattenTree(draft.items).flatMap((item) => {
-        const key = keyOf(item);
-        return key && draft.changed.has(key)
-          ? [{ key, name: itemTitle(item), isNew: !findItem(draft.savedItems, key) }]
-          : [];
-      }),
-    [draft.items, draft.changed, draft.savedItems],
-  );
+  const { warnings, errors, warningIssues, changedItems } = useEditorIssues(client, draft);
+  useEditorMount(draft, { initialSelect, restored: Boolean(restore), onRestored, onDirtyChange, registerSave });
 
   /** Opens the item an issue is about, in the visual editor. */
   function openIssue(issue: EditorIssue) {
-    const target = issue.target;
-    const item = !target
-      ? null
-      : "path" in target
-        ? itemAtPath(draft.items, target.path)
-        : findItem(draft.items, target.name);
-    if (!item) return;
-    draft.select(keyOf(item) ?? itemTitle(item));
-    setView("tree");
+    if (selectIssue(draft, issue)) setView("tree");
   }
 
+  return (
+    <StudyInviteContext.Provider value={invite}>
+      <CoderNamesContext.Provider value={coderNames}>
+        <DeployedValuesContext.Provider value={deployedValues}>
+          <div className="flex h-full min-h-[32rem] flex-col gap-2">
+            <EditorToolbar
+              status={banner}
+              mode={mode}
+              view={view}
+              onViewChange={setView}
+              errors={errors}
+              warnings={warningIssues}
+              onOpenIssue={openIssue}
+              dirty={draft.dirty}
+              canSave={draft.canSave}
+              canUndo={draft.canUndo}
+              canRedo={draft.canRedo}
+              onUndo={draft.undo}
+              onRedo={draft.redo}
+              changedItems={changedItems}
+              onRevertItem={draft.revert}
+              onRevertAll={draft.revertAll}
+              saving={draft.saving}
+              onSave={() => void draft.save().catch(() => {})}
+              onOpenVersions={onOpenVersions}
+              onExport={(kind) =>
+                exportDesign(kind, { client, items: draft.cleanItems, version, versionNumber, studyName })
+              }
+            />
+
+            <LiveUpdateBanner newer={draft.newer} onDismiss={draft.dismissNewer} alsoHere={onDesignPage} />
+
+            {draft.saveError && <p className="text-sm text-destructive">{draft.saveError.message}</p>}
+
+            <SaveConflictDialog draft={draft} onReload={onReload} />
+
+            {view === "json" ? (
+              <div className="min-h-0 flex-1 overflow-hidden">
+                <DesignJsonEditor items={draft.cleanItems} onChange={draft.replaceAll} disabled={readOnly} />
+              </div>
+            ) : (
+              <EditorPanes
+                client={client}
+                draft={draft}
+                readOnly={readOnly}
+                warnings={warnings}
+                wideLayout={wideLayout}
+              />
+            )}
+            {!readOnly && <NewLoopDialog client={client} draft={draft} onOpenUnits={onOpenUnits} />}
+          </div>
+        </DeployedValuesContext.Provider>
+      </CoderNamesContext.Provider>
+    </StudyInviteContext.Provider>
+  );
+}
+
+/** Selects the item an issue is about; false if it isn't there (any more). */
+function selectIssue(draft: DesignDraft, issue: EditorIssue): boolean {
+  const target = issue.target;
+  const item = !target
+    ? null
+    : "path" in target
+      ? itemAtPath(draft.items, target.path)
+      : findItem(draft.items, target.name);
+  if (!item) return false;
+  draft.select(keyOf(item) ?? itemTitle(item));
+  return true;
+}
+
+/**
+ * What the editor does with its parent: on mount, selects `initialSelect`
+ * and reports that the backup was used (`restored`); then reports unsaved
+ * changes, and registers its save function.
+ */
+function useEditorMount(
+  draft: DesignDraft,
+  {
+    initialSelect,
+    restored,
+    onRestored,
+    onDirtyChange,
+    registerSave,
+  }: Pick<DesignEditorProps, "initialSelect" | "onRestored" | "onDirtyChange" | "registerSave"> & {
+    restored: boolean;
+  },
+) {
   useEffect(() => {
     if (initialSelect === undefined) return;
     const item =
@@ -213,7 +221,6 @@ export function DesignEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const restored = Boolean(restore);
   useEffect(() => {
     if (restored) onRestored?.();
     // Only on mount: the draft took the backup as its initial state
@@ -229,124 +236,51 @@ export function DesignEditor({
     registerSave?.(draft.save);
     return () => registerSave?.(null);
   });
+}
 
+/**
+ * The visual editor's panes: the tree, the selected item's form and, on wide
+ * screens, the preview. On phones one at a time: the tree, or the selected
+ * item with a way back.
+ */
+function EditorPanes({
+  client,
+  draft,
+  readOnly,
+  warnings,
+  wideLayout,
+}: {
+  client: ResearcherApi;
+  draft: DesignDraft;
+  readOnly: boolean;
+  warnings: UnitFieldWarning[];
+  wideLayout: boolean;
+}) {
+  const wideScreen = useMediaQuery(WIDE_SCREEN);
+  const narrowScreen = useMediaQuery(NARROW_SCREEN);
+  const wide = wideLayout || wideScreen;
+  const narrow = !wideLayout && narrowScreen;
+  // On a narrow screen: the selected item, else the tree (Back deselects)
+  const showItemOnly = narrow && draft.selectedItem !== null;
   return (
-    <StudyInviteContext.Provider value={invite}>
-      <CoderNamesContext.Provider value={coderNames}>
-        <DeployedValuesContext.Provider value={deployedValues}>
-          <div className="flex h-full min-h-[32rem] flex-col gap-2">
-            <EditorToolbar
-              status={banner}
-              mode={mode}
-              view={view}
-              onViewChange={setView}
-              errors={errors}
-              warnings={warningIssues}
-              onOpenIssue={openIssue}
-              dirty={dirty}
-              canSave={draft.canSave}
-              canUndo={draft.canUndo}
-              canRedo={draft.canRedo}
-              onUndo={draft.undo}
-              onRedo={draft.redo}
-              changedItems={changedItems}
-              onRevertItem={draft.revert}
-              onRevertAll={draft.revertAll}
-              saving={draft.saving}
-              onSave={() => void draft.save().catch(() => {})}
-              onOpenVersions={onOpenVersions}
-              onExport={async (kind) => {
-                if (kind === "codebook") {
-                  downloadFile(
-                    codebookMarkdown(draft.cleanItems, "Codebook", version?.note),
-                    "codebook.md",
-                    "text/markdown",
-                  );
-                  return;
-                }
-                // The whole design as a design file (contracts version.ts), as edited now, with this server's release
-                const server = await client.getServerVersion().catch(() => ({ release: RELEASE, commit: "unknown" }));
-                const { items, session, public: info } = splitDesignItems(draft.cleanItems);
-                const file = designFile(
-                  {
-                    items,
-                    session,
-                    public: info,
-                    units: version?.units ?? { fields: [] },
-                    note: version?.note ?? null,
-                  },
-                  { name: studyName ?? "design", version: versionNumber ?? null, client: server },
-                );
-                downloadFile(JSON.stringify(file, null, 2), "design.json", "application/json");
-              }}
-            />
-
-            <LiveUpdateBanner newer={draft.newer} onDismiss={draft.dismissNewer} alsoHere={onDesignPage} />
-
-            {draft.saveError && <p className="text-sm text-destructive">{draft.saveError.message}</p>}
-
-            <Dialog open={draft.conflict !== null} onOpenChange={(open) => !open && draft.dismissConflict()}>
-              <DialogContent className="sm:max-w-md">
-                <DialogHeader>
-                  <DialogTitle>Someone else saved a draft</DialogTitle>
-                  <DialogDescription>
-                    {draft.conflict?.updatedBy ?? "Someone"} saved it at{" "}
-                    {draft.conflict ? new Date(draft.conflict.updated).toLocaleTimeString() : ""}, while you were
-                    editing. Saving yours replaces their changes.
-                  </DialogDescription>
-                </DialogHeader>
-                <DialogFooter className="gap-2">
-                  {onReload && (
-                    <Button
-                      variant="outline"
-                      onClick={async () => {
-                        const yes = await confirm({
-                          title: "Throw away your unsaved changes and load the saved draft?",
-                          confirmLabel: "Load the saved draft",
-                          destructive: true,
-                        });
-                        if (yes) onReload();
-                      }}
-                    >
-                      Discard mine, load theirs
-                    </Button>
-                  )}
-                  <Button onClick={() => void draft.save({ overwrite: true }).catch(() => {})}>
-                    Save mine over theirs
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-
-            {view === "json" ? (
-              <div className="min-h-0 flex-1 overflow-hidden">
-                <DesignJsonEditor items={draft.cleanItems} onChange={draft.replaceAll} disabled={readOnly} />
-              </div>
-            ) : (
-              <div
-                className={cn(
-                  "grid min-h-0 flex-1 gap-3 overflow-hidden",
-                  narrow ? "grid-cols-1" : wide ? "grid-cols-[1fr_1.15fr_1fr]" : "grid-cols-2",
-                )}
-              >
-                {!showItemOnly && <TreePanel draft={draft} readOnly={readOnly} />}
-                {(!narrow || showItemOnly) && (
-                  <ItemPanel
-                    client={client}
-                    draft={draft}
-                    readOnly={readOnly}
-                    warnings={warnings}
-                    previewBeside={wide}
-                    onBack={narrow ? () => draft.select(null) : undefined}
-                  />
-                )}
-                {wide && <PreviewPanel client={client} draft={draft} />}
-              </div>
-            )}
-            {!readOnly && <NewLoopDialog client={client} draft={draft} onOpenUnits={onOpenUnits} />}
-          </div>
-        </DeployedValuesContext.Provider>
-      </CoderNamesContext.Provider>
-    </StudyInviteContext.Provider>
+    <div
+      className={cn(
+        "grid min-h-0 flex-1 gap-3 overflow-hidden",
+        narrow ? "grid-cols-1" : wide ? "grid-cols-[1fr_1.15fr_1fr]" : "grid-cols-2",
+      )}
+    >
+      {!showItemOnly && <TreePanel draft={draft} readOnly={readOnly} />}
+      {(!narrow || showItemOnly) && (
+        <ItemPanel
+          client={client}
+          draft={draft}
+          readOnly={readOnly}
+          warnings={warnings}
+          previewBeside={wide}
+          onBack={narrow ? () => draft.select(null) : undefined}
+        />
+      )}
+      {wide && <PreviewPanel client={client} draft={draft} />}
+    </div>
   );
 }
