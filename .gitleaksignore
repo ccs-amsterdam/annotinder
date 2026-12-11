@@ -1,2 +1,7 @@
 # Test placeholders, not secrets (gitleaks fingerprints: commit:file:rule:line)
 9dbc1be5a4bf6265791f13c0078acc87f78d6a45:packages/server/src/__tests__/config.test.ts:generic-api-key:11
+3e0423e1426f017c83357f1c634395c85d371b5c:packages/client/src/pages/CodeDeletionPage.dom.test.tsx:generic-api-key:11
+3bb9eabab4dffd059ee0a3205789ed82b3156ffe:packages/client/src/lib/components/SessionEnd.dom.test.tsx:generic-api-key:124
+afe44c1d87043339edfac1c54892a8e6e97d2640:packages/client/src/lib/api/httpCoderApi.test.ts:generic-api-key:207
+afe44c1d87043339edfac1c54892a8e6e97d2640:packages/client/src/lib/api/httpCoderApi.test.ts:generic-api-key:208
+afe44c1d87043339edfac1c54892a8e6e97d2640:packages/client/src/lib/api/httpCoderApi.test.ts:generic-api-key:218
