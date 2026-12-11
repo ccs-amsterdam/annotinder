@@ -95,14 +95,14 @@ already in gets back in the way they joined, whatever the setting is now:
 
 ### 3.1 Per coder
 
-Every coder has their own way of getting units (`coders.units`), given
+Every coder has their own way of getting units (`coders.distribution`), given
 when they join from the study's setting at that moment:
 
 | Value | The coder gets |
 | --- | --- |
 | `all` | every unit |
-| `set` | the units of their set (`coder_set`) |
-| `needed` | units that still need coders |
+| `own` | the units of their set (`coder_set`) |
+| `divided` | units that still need coders |
 
 The Coders table shows it in a column. The study's setting (**Unit
 distribution**) has the same three options and is what new coders get.
@@ -120,7 +120,7 @@ distribution**) has the same three options and is what new coders get.
 ### 3.2 Changing a coder's way later
 
 In the Coders table: select coders, **Change how they get units**. To
-`set` only for coders who have a set.
+`own` only for coders who sign in.
 
 ## 4. Changing a setting while coders are in
 
@@ -215,21 +215,21 @@ A migration, and one design upgrade (the next format):
 | Study with no kind yet | no answer yet; a deploy asks |
 | Expert coder | `joined_by`: `invited` (`signup` if they registered themselves) |
 | Crowd coder | `participant_id` if they have one, else `public` |
-| Every coder | `units`: the study's deployed distribution |
+| Every coder | `distribution`: the study's deployed distribution |
 | Experiment from a URL parameter | `balanced`, with the parameter |
 
 Nothing a coder can do changes by the upgrade.
 
 ## 9. Order of work
 
-1. **Contracts**: the join setting and its checks, `joined_by`, `units`
-   per coder, the change question, the experiment's `param`, the design
+1. **Contracts**: the join setting and its checks, `joined_by`,
+   `distribution` per coder, the change question, the experiment's `param`, the design
    upgrade, the new plan limit.
 2. **Server**: the migration; joining by the setting and getting back in
    by `joined_by`; per-coder units in the runtime, the queue counting
    every coding; block; `first_completed`; draft and deploy of both
    settings with the stored answer; conditions; results columns
-   (`joined_by`, `units`, blocked, first completed, how a condition was
+   (`joined_by`, `coder_units`, blocked, first completed, how a condition was
    assigned); API and MCP.
 3. **Coders page**: the two settings, the change dialog, the table's
    columns and actions.
