@@ -78,7 +78,7 @@ interface DesignEditorProps {
   onRestored?: () => void;
   /** Tree, form and preview side by side, whatever the window's width (the guide's sample). */
   wideLayout?: boolean;
-  /** The item selected at the start, by name (`session`: the Study entry, on who codes). */
+  /** The item selected at the start, by name (`session`: the Study entry, on the values a link carries). */
   initialSelect?: string;
   /** To the Units page (a unit loop added without units). */
   onOpenUnits?: () => void;

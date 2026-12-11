@@ -36,7 +36,7 @@ import { units, unitVersions } from "./units.js";
  * expert coder's, optional, needn't be unique), email (the address an
  * expert coder signs in with, one coder's per study) and participant_id (a
  * crowd's id from the link, unique per study). email_verified_at: when the
- * coder first signed in with that address where the study requires sign-in
+ * coder first signed in with that address
  * (cleared when the researchers change it). Lists go by created, then
  * coder.
  */

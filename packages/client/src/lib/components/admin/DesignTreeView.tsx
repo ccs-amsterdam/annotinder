@@ -219,9 +219,9 @@ export function DesignTreeView({
 }
 
 /**
- * The top of the main line, where coders come in: the Study entry (who
- * codes and how they get in; the buttons above the tree open its other
- * parts). Opens it on who codes.
+ * The top of the main line, where coders come in: the Study entry (the
+ * values a link carries; the buttons above the tree open its other parts).
+ * Opens it on those values.
  */
 function StartRow({
   items,

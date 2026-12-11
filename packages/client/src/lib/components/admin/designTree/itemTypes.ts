@@ -88,7 +88,7 @@ export const ITEM_TYPES: Record<ItemType, ItemTypeInfo> = {
   },
   session: {
     label: "Session",
-    description: "Who codes and URL parameters",
+    description: "URL parameters and display",
     // The Start row: a sprout where the main line begins
     icon: Sprout,
     color: "text-card",

@@ -39,7 +39,7 @@ coders.
 
 ### Progress
 
-Per loop and share (a coder, a link's set, a condition, or _all units_): **complete**
+Per loop and share (a coder's set, a condition, a test unit type, or _all units_): **complete**
 units out of all, and coders given units.
 
 - **Shared queue**: complete means coded (or agreed on) enough. A full bar
@@ -147,14 +147,14 @@ to upload them on the **Units** page first.
 
 ### The coders table
 
-| Column            | Shows                                                         |
-| ----------------- | ------------------------------------------------------------- |
-| **Coder**         | the coder id, and their name                                  |
-| **Email**         | the address they sign in with; confirmed?                     |
-| **Pseudonym**     | their pseudonym                                               |
-| **Units**         | done / assigned: units they answered, of the units they have  |
-| **Units (draft)** | their units in the draft, what they get when you deploy       |
-| **Last active**   | their last answer                                             |
+| Column            | Shows                                                        |
+| ----------------- | ------------------------------------------------------------ |
+| **Coder**         | the coder id, and their name                                 |
+| **Email**         | the address they sign in with; confirmed?                    |
+| **Pseudonym**     | their pseudonym                                              |
+| **Units**         | done / assigned: units they answered, of the units they have |
+| **Units (draft)** | their units in the draft, what they get when you deploy      |
+| **Last active**   | their last answer                                            |
 
 **Units (draft)** shows only while the draft gives some coder other units
 than they have now.
@@ -200,14 +200,14 @@ come first, a hundred at a time (**Show more** for the next); the search
 box finds sessions by their coder: pseudonym or coder id, and name, email
 address or participant id where you may see them.
 
-| Column            | Shows                                        |
-| ----------------- | -------------------------------------------- |
+| Column            | Shows                                                                                                                                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Coder**         | the coder id, and their name (or pseudonym); _researcher_ for a session a researcher of the study coded on the crowd link anyway ([What coders see](coder-experience.md)), to leave out of the results |
-| **Link**          | the link's label                             |
-| **Started**       | first opened the link                        |
-| **Last active**   | last answer                                  |
-| **Answers**       | all answers, skipped ones included           |
-| **Finished in …** | per loop, units with every question answered |
+| **Link**          | the link's label                                                                                                                                                                                       |
+| **Started**       | first opened the link                                                                                                                                                                                  |
+| **Last active**   | last answer                                                                                                                                                                                            |
+| **Answers**       | all answers, skipped ones included                                                                                                                                                                     |
+| **Finished in …** | per loop, units with every question answered                                                                                                                                                           |
 
 Give loops a label to make this readable. **Ended**: _Complete_ or
 _Screened out_ at an [end item](end-items.md), or _Quit_.

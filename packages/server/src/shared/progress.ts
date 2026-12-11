@@ -158,7 +158,7 @@ async function deployedItems(db: Db, studyId: number) {
 
 /**
  * Whether the sessions show the address their coder signed in with: only
- * where the study requires sign-in (expert coders). A crowd's sessions have
+ * for expert coders. A crowd's sessions have
  * no address (one from before isn't read).
  */
 export async function showsSessionEmails(db: Db, studyId: number): Promise<boolean> {

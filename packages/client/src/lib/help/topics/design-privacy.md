@@ -13,24 +13,22 @@ account, and nothing is shared outside the study.
 
 On the AnnoTinder server you use:
 
-| What                    | Includes                                                                                                                            |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| **Units**               | your upload, and each unit as coders saw it                                                                                         |
-| **Design versions**     | every saved and deployed version                                                                                                    |
-| **Links**               | label, the values it carries (a coder or set), uses                                                                                 |
+| What                    | Includes                                                                                                                                                                                                                                |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Units**               | your upload, and each unit as coders saw it                                                                                                                                                                                             |
+| **Design versions**     | every saved and deployed version                                                                                                                                                                                                        |
+| **Links**               | label, the values it carries (a coder or set), uses                                                                                                                                                                                     |
 | **Coders**              | a random coder id and a pseudonym each; an expert coder's name and email address, a crowd's participant id (personal data); per session: link, answers outside loops, URL parameters the design reads, units given, start, how it ended |
-| **Devices and display** | kind of device, browser, operating system; shortcut style, screen width, theme                                                      |
-| **Answers**             | per unit and question, with times, design version and unit version                                                                  |
-| **Response times**      | per question, measured in the browser; per unit, when the server handed it out. Always recorded: mention it to coders if it matters |
+| **Devices and display** | kind of device, browser, operating system; shortcut style, screen width, theme                                                                                                                                                          |
+| **Answers**             | per unit and question, with times, design version and unit version                                                                                                                                                                      |
+| **Response times**      | per question, measured in the browser; per unit, when the server handed it out. Always recorded: mention it to coders if it matters                                                                                                     |
 
-Not stored: coders' names, email addresses (unless you enter them for
-your expert coders on **Coders**, or coders
-[sign in](links.md#login) to your study: because it requires it (expert
-coders who sign in), or because they chose **Log in** there (expert
-coders; a crowd's coders only where your plan on the server allows). Being logged in on the server for
-something else stores nothing. You see the address a coder signed in
-with only where sign-in is required), IP addresses, other device details, or URL parameters the
-design doesn't declare. The web server or proxy in front may keep access
+Not stored: coders' names and email addresses (except those you enter
+for your expert coders on **Coders**, who
+[sign in](links.md#login) with them; a crowd's coders never sign in, and
+being logged in on the server for something else stores nothing), IP
+addresses, other device details, or URL parameters the design doesn't
+declare. The web server or proxy in front may keep access
 logs; ask whoever runs it.
 
 A browser has one random device id (a cookie), but per study only a code
@@ -74,10 +72,9 @@ year; even a copy of the database can't take over sessions.
 - **Shared computers**: give each coder a participant id in their link,
   or use private windows.
 
-Where the invitation requires sign-in, the email address is stored and
-visible to you: say so in your consent text. For expert coders who sign
-in you enter their addresses yourself, on **Coders**, before they ever
-log in: tell them so.
+Expert coders' email addresses are stored and visible to you: you enter
+them yourself, on **Coders**, before they ever sign in. Say so in your
+consent text, and tell them.
 
 ## What coders' browsers receive
 

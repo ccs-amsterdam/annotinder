@@ -116,18 +116,18 @@ See [Values and labels](design-values-and-labels.md).
 A row per session (`session_id`; a coder who restarted on another device
 has two):
 
-| Column                                                   | Meaning                                                                                                                      |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `session_id`, `coder`, `email`, `link`                   | who (`email` only with required [sign-in](links.md#login), and if you chose to include email addresses)                      |
+| Column                                                   | Meaning                                                                                                                                                        |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session_id`, `coder`, `email`, `link`                   | who (`email` only for expert coders, who [sign in](links.md#login), and if you chose to include email addresses)                                               |
 | `researcher`                                             | `true`: a researcher of the study coded it on the crowd link anyway ([What coders see](coder-experience.md)); leave it out if it doesn't belong in the results |
-| `started`, `last_active`                                 | start and last answer                                                                                                        |
-| `ended`, `ended_at`                                      | `complete`, `screenout` ([end items](end-items.md)) or `quit`                                                                |
-| `deletion_requested`                                     | when they asked for deletion (see [Deleting a coder's data](coders-and-progress.md#deleting-a-coders-data))                  |
-| `display`                                                | keys and theme, e.g. `numbers; letters, dark` |
-| `session.<name>`                                         | URL parameters and `source`                                                                                                  |
-| `finished_<loop id>`                                     | units finished per loop, e.g. `finished_loop_1` (see `variables.csv` for the loops' labels)                                  |
-| `overlap_finished`, `gold_finished`, `practice_finished` | test units finished (see [Overlap, gold and practice units](special-units.md))                                               |
-| one column per question                                  | answers outside loops and [experiments](random-condition.md)                                                                 |
+| `started`, `last_active`                                 | start and last answer                                                                                                                                          |
+| `ended`, `ended_at`                                      | `complete`, `screenout` ([end items](end-items.md)) or `quit`                                                                                                  |
+| `deletion_requested`                                     | when they asked for deletion (see [Deleting a coder's data](coders-and-progress.md#deleting-a-coders-data))                                                    |
+| `display`                                                | keys and theme, e.g. `numbers; letters, dark`                                                                                                                  |
+| `session.<name>`                                         | URL parameters and `source`                                                                                                                                    |
+| `finished_<loop id>`                                     | units finished per loop, e.g. `finished_loop_1` (see `variables.csv` for the loops' labels)                                                                    |
+| `overlap_finished`, `gold_finished`, `practice_finished` | test units finished (see [Overlap, gold and practice units](special-units.md))                                                                                 |
+| one column per question                                  | answers outside loops and [experiments](random-condition.md)                                                                                                   |
 
 ## coders.csv
 
@@ -135,17 +135,17 @@ A row per **coder** of the study (see
 [The Coders page](coders-and-progress.md#the-coders-page)), also coders
 who haven't started; join `sessions.csv` and `annotations.csv` on `coder`.
 
-| Column                | Meaning                                                                      |
-| --------------------- | ---------------------------------------------------------------------------- |
-| `coder`               | the coder id (random, the same in every download)                            |
-| `kind`                | `expert` (a coder you added) or `crowd` (made when they started)             |
-| `pseudonym`           | their pseudonym                                                              |
-| `name`                | an expert coder's name, if you chose to include it                           |
-| `email`               | an expert coder's email address, if you chose to include it                  |
-| `email_verified_at`   | with `email`: when the coder first signed in with it (required sign-in only) |
-| `participant_id`      | a crowd coder's participant id, if you chose to include it                   |
-| `participant_id_hash` | the SHA-256 of the participant id, if you chose to hash it                   |
-| `created`             | when the coder was added, or first started                                   |
+| Column                | Meaning                                                          |
+| --------------------- | ---------------------------------------------------------------- |
+| `coder`               | the coder id (random, the same in every download)                |
+| `kind`                | `expert` (a coder you added) or `crowd` (made when they started) |
+| `pseudonym`           | their pseudonym                                                  |
+| `name`                | an expert coder's name, if you chose to include it               |
+| `email`               | an expert coder's email address, if you chose to include it      |
+| `email_verified_at`   | with `email`: when the expert coder first signed in with it      |
+| `participant_id`      | a crowd coder's participant id, if you chose to include it       |
+| `participant_id_hash` | the SHA-256 of the participant id, if you chose to hash it       |
+| `created`             | when the coder was added, or first started                       |
 
 `participant_id_hash` is the SHA-256 of the participant id exactly as
 stored (as the panel spelled it), in hexadecimal: hash the panel's ids the

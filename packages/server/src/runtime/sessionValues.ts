@@ -49,10 +49,9 @@ export type SessionCoder = { expert: string } | { participantId: string | null }
  * Who the coder of a new session is, and its `$session` values. A missing
  * required URL parameter or one with a value the design doesn't accept is
  * refused (400 `url_param_missing` / `url_param_invalid`), so such a link
- * doesn't start. Where sign-in is required only logins (401
- * `auth_required`), and where expert coders sign in only the address of an
- * expert coder who may start (`SessionRules.coders`; 403
- * `email_not_allowed`). The coder: an expert coder's id, or a crowd's
+ * doesn't start. Expert coders must be signed in (401 `auth_required`),
+ * with the address of an expert coder who may start (`SessionRules.coders`;
+ * 403 `email_not_allowed`). The coder: an expert coder's id, or a crowd's
  * participant id from a URL parameter
  * (`participantParam`), which finds or makes their coder.
  */

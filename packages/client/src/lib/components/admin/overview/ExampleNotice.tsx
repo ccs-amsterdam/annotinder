@@ -60,8 +60,8 @@ export function ExampleNotice({ client }: { client: ResearcherApi }) {
           ))}
         </ul>
         <p className="mt-2 text-xs text-muted-foreground">
-          It is an ordinary study: change anything. Example answers are from coders named &ldquo;Example coder&rdquo;;
-          delete them on the Coders page before real coding starts.
+          It is an ordinary study: change anything. The answers are from example coders; delete them on the Coders page
+          before real coding starts.
         </p>
       </details>
     </section>

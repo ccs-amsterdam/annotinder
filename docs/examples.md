@@ -46,10 +46,10 @@ dismisses it.
 | Surveys and experiments | Experiment with annotations: a tour | the question types, labelled branches (one with else items), a condition that changes layout and questions, a unit loop |
 | Crowd coding | Practice and gold units | one link; headlines divided from a shared queue so each is coded by two coders (distribution `divided`); practice units (`test_set`, right answers and feedback in `answer_<q>` / `feedback_<q>`) with feedback first, gold units spread among them, a screen-out when too many gold answers are wrong |
 
-**Example answers** are written when the study is made: a few coders
-("Example coder 1..n": coders of their own, not the example's expert
-coders with units) with fixed answers, so results look the same every
-time. A researcher who adopts the study for real use removes them with a
+**Example answers** are written when the study is made, with fixed
+answers, so results look the same every time. In an expert study they are
+the expert coders' own (each answer names its coder in `session.coder`); in
+a crowd study each comes from a crowd coder of its own. A researcher who adopts the study for real use removes them with a
 reset or by deleting those coders.
 
 Units in examples are texts written for them, so there are no copyright

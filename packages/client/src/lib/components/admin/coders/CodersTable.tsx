@@ -118,7 +118,7 @@ function CoderCell({ coder, column }: { coder: CoderResponse; column: CoderColum
 
 /**
  * A coder's email address, and whether it is confirmed: the coder signed in
- * with it where the study requires sign-in (when: on hover).
+ * with it (when: on hover).
  */
 function EmailCell({ coder }: { coder: CoderResponse }) {
   if (!coder.email) return <span className="text-muted-foreground">–</span>;
@@ -136,7 +136,7 @@ function EmailCell({ coder }: { coder: CoderResponse }) {
       ) : (
         <span
           className="ml-1.5 text-xs whitespace-nowrap text-muted-foreground/70"
-          title="Not signed in with this address yet where the study requires sign-in"
+          title="Not signed in with this address yet"
         >
           not confirmed
         </span>

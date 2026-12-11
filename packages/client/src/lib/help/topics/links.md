@@ -146,8 +146,8 @@ Expert coders sign in with the server's login; a crowd never does:
   with the continue link (QR code or link) under **Continue on another
   device**.
 
-Where sign-in is required, the address a coder signed in with is stored
-(`email` in the results) and you can delete a coder's data by email.
+For expert coders, the address they sign in with is stored (`email` in
+the results) and you can delete a coder's data by email.
 
 Being logged in on the server is not the same as signing in to your
 study. Someone who opens a crowd's link while logged in (for another study,
