@@ -9,6 +9,7 @@ import {
   consentsOf,
   type AiConsentSetting,
   type AiPolicy,
+  type ApiScope,
   type SecurityEvent,
   type StudyKeySettings,
 } from "@annotinder/contracts";
@@ -55,6 +56,36 @@ async function keySettings(db: Db, studyId: number): Promise<StudyKeySettings> {
   };
 }
 
+/** The AI settings that need a statement which a policy change turns on (`consented`) and off (`dropped`). */
+interface ConsentChanges {
+  consented: AiConsentSetting[];
+  dropped: AiConsentSetting[];
+}
+
+/** Which settings that need a statement change from one AI policy to another (none without a new one). */
+function consentChanges(before: AiPolicy, after: AiPolicy | undefined): ConsentChanges {
+  const consentsBefore = consentsOf(before);
+  const consentsAfter = after ? consentsOf(after) : consentsBefore;
+  return {
+    consented: consentsAfter.filter((l) => !consentsBefore.includes(l)),
+    dropped: consentsBefore.filter((l) => !consentsAfter.includes(l)),
+  };
+}
+
+/** Refuses turning on a setting whose statement wasn't confirmed (400 `statement_required`). */
+function checkConfirmed(consented: AiConsentSetting[], confirmed: AiConsentSetting[] | undefined): void {
+  const unconfirmed = consented.filter((l) => !confirmed?.includes(l));
+  if (unconfirmed.length)
+    throw new HttpError(
+      400,
+      `Allowing this needs its statement confirmed: ${unconfirmed.join(", ")}`,
+      "statement_required",
+    );
+}
+
+/** The settings an AI policy turns on: its level's tiers (design, deploy), then its data settings. */
+const settingsOf = (p: AiPolicy) => [...AI_LEVELS.slice(1, AI_LEVELS.indexOf(p.level) + 1), ...p.data];
+
 export function studyKeys(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
@@ -78,68 +109,76 @@ export function studyKeys(server: Server): Hono<Env> {
     c.json(await keySettings(db, c.get("studyId"))),
   );
 
+  /** Saves the scopes API keys may use in the study, if they changed, and records the change. */
+  async function saveKeyScopes(c: Context<Env>, keyScopes: ApiScope[], before: ApiScope[]): Promise<void> {
+    if (keyScopes.join() === before.join()) return;
+    await db
+      .update(studies)
+      .set({ keyScopes })
+      .where(eq(studies.id, c.get("studyId")));
+    await log(c, "key_scopes_changed", { keyScopes, before });
+    noteChange(c, "key_scopes_changed", { scopes: keyScopes, before });
+  }
+
+  /** Saves a study's AI policy with the consents given (`consented`) and withdrawn (`dropped`). */
+  async function saveAiPolicy(c: Context<Env>, policy: AiPolicy, { consented, dropped }: ConsentChanges) {
+    const studyId = c.get("studyId");
+    const { userId } = c.get("researcher");
+    await db.transaction(async (tx) => {
+      await tx.update(studies).set({ aiLevel: policy.level, aiData: policy.data }).where(eq(studies.id, studyId));
+      if (dropped.length)
+        await tx
+          .delete(studyAiConsents)
+          .where(and(eq(studyAiConsents.studyId, studyId), inArray(studyAiConsents.setting, dropped)));
+      if (consented.length)
+        await tx
+          .insert(studyAiConsents)
+          .values(consented.map((setting) => ({ studyId, setting, userId })))
+          .onConflictDoNothing();
+    });
+  }
+
+  /**
+   * Records each AI setting turned on (with its statement, if it needed one)
+   * and then each turned off, the other way round (the data, then deploying,
+   * then designing).
+   */
+  async function logAiChanges(c: Context<Env>, before: AiPolicy, after: AiPolicy, consented: AiConsentSetting[]) {
+    const on = settingsOf(before);
+    const now = settingsOf(after);
+    for (const setting of now.filter((s) => !on.includes(s))) {
+      const statement = consented.includes(setting as AiConsentSetting)
+        ? { statement: AI_CONSENT_STATEMENTS[setting as AiConsentSetting] }
+        : {};
+      await log(c, "ai_access_allowed", { setting, ...statement });
+      noteChange(c, "ai_access_allowed", { setting });
+    }
+    for (const setting of on.filter((s) => !now.includes(s)).reverse()) {
+      await log(c, "ai_access_withdrawn", { setting });
+      noteChange(c, "ai_access_withdrawn", { setting });
+    }
+  }
+
   app.put("/study/:studyId/key-settings", requireStudyUser(server, "ADMIN"), webOnly, async (c) => {
     const body = await parseJson(c, StudyKeySettingsWriteSchema);
     const studyId = c.get("studyId");
-    const { userId } = c.get("researcher");
     noteNoChange(c);
     const before = await keySettings(db, studyId);
 
-    // The AI policy: the settings that need a statement turned on (each confirmed) and off
     const policy = body.ai;
     // What MCP keys may do changes (a policy with the same scopes is the same policy)
     const changed = policy !== undefined && aiScopesOf(policy).join() !== aiScopesOf(before.ai).join();
-    const consentsBefore = consentsOf(before.ai);
-    const consentsAfter = policy ? consentsOf(policy) : consentsBefore;
-    const consented = consentsAfter.filter((l) => !consentsBefore.includes(l));
-    const dropped = consentsBefore.filter((l) => !consentsAfter.includes(l));
-    const unconfirmed = consented.filter((l) => !body.confirmed?.includes(l));
-    if (unconfirmed.length)
-      throw new HttpError(
-        400,
-        `Allowing this needs its statement confirmed: ${unconfirmed.join(", ")}`,
-        "statement_required",
-      );
+    const consents = consentChanges(before.ai, policy);
+    checkConfirmed(consents.consented, body.confirmed);
     // Letting AI deploy or read data, and letting API keys do more, are sensitive (before anything changes)
     const keyScopes = body.keyScopes && STUDY_KEY_SCOPES.filter((s) => body.keyScopes!.includes(s));
     const widened = keyScopes?.some((s) => !before.keyScopes.includes(s)) ?? false;
-    if (consented.length || widened) await checkSensitive(server, c.get("researcher"));
+    if (consents.consented.length || widened) await checkSensitive(server, c.get("researcher"));
 
-    if (keyScopes && keyScopes.join() !== before.keyScopes.join()) {
-      await db.update(studies).set({ keyScopes }).where(eq(studies.id, studyId));
-      await log(c, "key_scopes_changed", { keyScopes, before: before.keyScopes });
-      noteChange(c, "key_scopes_changed", { scopes: keyScopes, before: before.keyScopes });
-    }
-
+    if (keyScopes) await saveKeyScopes(c, keyScopes, before.keyScopes);
     if (policy && changed) {
-      await db.transaction(async (tx) => {
-        await tx.update(studies).set({ aiLevel: policy.level, aiData: policy.data }).where(eq(studies.id, studyId));
-        if (dropped.length)
-          await tx
-            .delete(studyAiConsents)
-            .where(and(eq(studyAiConsents.studyId, studyId), inArray(studyAiConsents.setting, dropped)));
-        if (consented.length)
-          await tx
-            .insert(studyAiConsents)
-            .values(consented.map((setting) => ({ studyId, setting, userId })))
-            .onConflictDoNothing();
-      });
-      // Each setting turned on or off: the level's tiers (design, deploy), then the data settings
-      const settingsOf = (p: AiPolicy) => [...AI_LEVELS.slice(1, AI_LEVELS.indexOf(p.level) + 1), ...p.data];
-      const on = settingsOf(before.ai);
-      const after = settingsOf(policy);
-      for (const setting of after.filter((s) => !on.includes(s))) {
-        const statement = consented.includes(setting as AiConsentSetting)
-          ? { statement: AI_CONSENT_STATEMENTS[setting as AiConsentSetting] }
-          : {};
-        await log(c, "ai_access_allowed", { setting, ...statement });
-        noteChange(c, "ai_access_allowed", { setting });
-      }
-      // Off: the other way round (the data, then deploying, then designing)
-      for (const setting of on.filter((s) => !after.includes(s)).reverse()) {
-        await log(c, "ai_access_withdrawn", { setting });
-        noteChange(c, "ai_access_withdrawn", { setting });
-      }
+      await saveAiPolicy(c, policy, consents);
+      await logAiChanges(c, before.ai, policy, consents.consented);
     }
     return c.json(await keySettings(db, studyId));
   });
