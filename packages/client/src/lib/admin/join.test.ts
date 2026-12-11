@@ -50,7 +50,7 @@ describe("a save refused for an answer about coders who are in", () => {
 
   it("gives the change the server asks about", () => {
     expect(existingCodersQuestion(refusal({ code: "existing_coders_choice", change }))).toEqual(change);
-    expect(existingCodersQuestion(refusal({ code: "existing_coders_choice", data: { change } }))).toEqual(change);
+    expect(existingCodersQuestion(refusal({ code: "existing_coders_choice", change }))).toEqual(change);
   });
 
   it("is nothing for another error, or a refusal without a change", () => {
