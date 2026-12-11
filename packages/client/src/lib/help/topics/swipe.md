@@ -52,4 +52,4 @@ notice first).
 
 As a single category: `$var.relevant.value`, `$var.relevant.label`, and
 _is_ / _is one of_ in [conditions](conditions.md). It can also decide when
-a shared unit is done (see [Shared queues](shared-queues.md)).
+a unit is done (see [Units that still need coders](shared-queues.md)).

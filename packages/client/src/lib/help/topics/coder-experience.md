@@ -2,23 +2,34 @@
 title: What coders see
 section: Getting started
 order: 4
-summary: The coding screen, moving back and forward, saving and resuming, continuing on another device, keyboard shortcuts, phones, and light or dark mode.
+summary: The coding screen, moving back and forward, saving and resuming, continuing on another device, keyboard shortcuts, phones, light or dark mode, and stopping.
 ---
 
-Coders open a link and start right away, without an account. Expert
-coders [sign in](links.md#login) first: the screen then shows _"Signed in
-as … (N units)"_, with **Sign in with another account** for a shared
-computer. To see it yourself,
-use **Preview** (see
+Coders open the study's link. How they get in depends on how coders join
+the study (see [Links](links.md#how-coders-join)):
+
+- **By a link, without signing in**: they start right away, without an
+  account.
+- **Sign in by email**: they [sign in](links.md#login) first. The screen
+  then shows _"Signed in as … (N units)"_, with **Sign in with another
+  account** for a shared computer.
+
+To see it yourself, use **Preview** (see
 [Preview, save and deploy](previewing-and-publishing.md#previewing)).
 
-Opening your own study's crowd link while logged in as one of its
-researchers first says _"You're a researcher in this study. Answers here
-count as a real coder."_, with **Preview instead** and **Code anyway**. A
-session coded anyway is marked as a researcher's: _researcher_ in
-**Coders › Sessions** and a `researcher` column in the download's
-`sessions.csv`, so you can leave it out of the results (nothing is left
-out by itself).
+Someone who is logged in and opens the link of a study without sign-in
+takes part anonymously, like everyone else. A notice says so first: _"You
+take part anonymously"_, with **Start**. The session is not linked to
+their account. (A coder who signs in to the study continues as that
+coder.)
+
+Opening the link of your own study without sign-in, while logged in as
+one of its researchers, first says _"You're a researcher in this study"_:
+answers there count as a real coder. Choose **Preview instead** or **Code
+anyway**. A session coded anyway is marked as a researcher's:
+_researcher_ in **Coders › Sessions** and a `researcher` column in the
+download's `sessions.csv`, so you can leave it out of the results
+(nothing is left out by itself).
 
 ## The coding screen
 
@@ -51,9 +62,20 @@ several answers, sliders, numbers and scales have **Continue**. See
 | `3`                    | the 3rd question                                                  |
 | Stack icon and `4 · 2` | unit 4, its 2nd question (`4` with one question); the loop's menu |
 | **<** and **>**        | back and forward                                                  |
-| Monitor-and-phone icon | **Continue on another device** (not for expert coders)            |
-| Keyboard               | **Keyboard shortcuts**: the shortcuts, shortcut style, badges     |
-| Gear                   | **Settings**: light or dark                                       |
+| Monitor-and-phone icon | **Continue on another device** (coders who joined by a link)      |
+| Person icon            | **User menu** (below)                                             |
+
+### The user menu
+
+The **User menu** has, from top to bottom:
+
+- **who the coder is**: the email address they signed in with,
+  _"Participant 12345"_ (the participant id of their link), or
+  _"Anonymous"_;
+- **Settings**: light or dark, and the keyboard shortcuts (see
+  [Light or dark](#light-or-dark) and
+  [Keyboard shortcuts](#keyboard-shortcuts));
+- **Stop for now** and **Stop for good** (see [Stopping](#stopping)).
 
 The loop's menu shows **Unit 12 of 40**, with buttons for the first,
 previous, next and furthest unit, and a number pad to go to a unit.
@@ -86,12 +108,13 @@ Saving runs in the background, and without a connection answers wait in
 the page until it is back.
 
 Coders can close the page any time. Opening the link again **in the same
-browser** continues where they left off. A crowd's coder who comes back to
-units they already finished reads _"Welcome back: you continue where you
-left off (12 of 40 done)"_ at the top (or _"(12 done)"_ in a shared queue,
-where the total depends on the other coders). A unit left halfway is asked
-again from the start. (In a [shared queue](shared-queues.md), loaded units
-are held for a coder for 15 minutes.)
+browser** continues where they left off. A coder who joined by a link and
+comes back to units they already finished reads _"Welcome back: you
+continue where you left off (12 of 40 done)"_ at the top (or _"(12
+done)"_ when they get **Units that still need coders**, where the total
+depends on the other coders). A unit left halfway is asked again from the
+start. (With [Units that still need coders](shared-queues.md), loaded
+units are held for a coder for 15 minutes.)
 
 Another browser, a private window or cleared data means a new session,
 unless the coder takes it along (below). When AnnoTinder knows who the coder is
@@ -105,10 +128,11 @@ session** (see [Coder ids](links.md#coder-ids)).
 
 - **Code** (`/code`) lists the studies started in this browser (by
   their public title), to continue without the link. **Log in** there adds
-  an expert coder's studies on other devices, and the studies they have
-  units in and haven't opened yet (_"Not started yet"_, with **Start**).
-- **Continue on another device** (top bar; not for expert coders, who sign
-  in instead) shows the session's **continue link**: a QR code, the link
+  the studies a coder signs in to: those on other devices, and those they
+  have units in and haven't opened yet (_"Not started yet"_, with
+  **Start**).
+- **Continue on another device** (top bar; for coders who joined by a
+  link) shows the session's **continue link**: a QR code, the link
   with **Copy**, and **Email it to yourself** (the coder's own mail app
   sends it). The link works more than once, on any device, for as long as
   the session can be opened. Anyone with it can continue the coder's work,
@@ -117,11 +141,11 @@ session** (see [Coder ids](links.md#coder-ids)).
   one), with **Remove** for each other device: a removed device can't
   continue any more. **New continue link** makes a new one; the old link
   stops working. Together, enough for a link that got out.
-- Expert coders open the link on the other device and sign in. Or they
-  open **Code** (`/code`) and log in: the study is listed there as "on
-  another device", and **Continue** opens it with their account. A crowd
-  never signs in: being logged in has no effect on a crowd's study (except
-  for its own researchers, who are asked first, above).
+- Coders who sign in open the link on the other device and sign in. Or
+  they open **Code** (`/code`) and log in: the study is listed there as
+  "on another device", and **Continue** opens it with their account.
+- A coder gets back in the way they joined, whatever the study's setting
+  is at that moment: signed in, or with their device and continue link.
 - A login ends after 30 minutes without use, and 24 hours after logging in.
   Coding doesn't need it: the device continues its session.
 
@@ -194,15 +218,16 @@ again ends it. The labels then have focus: the arrows move between them,
 labelled word opens its spans, **Backspace** removes the last span, and
 **Ctrl + Enter** is **Done**.
 
-Choosing answers with keys (numbers, letters) is off until a coder turns on **Answer with keys** under
-the keyboard icon in the top bar, so stray keys answer nothing; the moving
+Choosing answers with keys (numbers, letters) is off until a coder turns on **Answer with keys** in
+the user menu's **Settings**, so stray keys answer nothing; the moving
 keys and the commands above always work. A study can keep answers to
 clicking for its questions about the coder or about units (the Study
 entry's **Display**: **Answering with keys**), where keys could affect the
 answers.
 
-The keyboard icon lists these shortcuts, and coders choose their
-**Shortcut style** there (remembered in their browser):
+**Settings** (in the user menu) lists these shortcuts under **Keyboard
+shortcuts**, and coders choose their **Shortcut style** there (remembered
+in their browser):
 
 | Shortcut style     | Choose an option with                                                                   |
 | ------------------ | --------------------------------------------------------------------------------------- |
@@ -225,24 +250,31 @@ many options with the **Mobile** preview before you deploy. See
 
 ## Light or dark
 
-Coders choose under **Settings** → **Appearance**; until then their
+Coders choose in the user menu, under **Settings** → **Appearance**; until then their
 device's setting is used. If your units only look right in one (images,
 coloured material), set **Display** → **Light or dark** to always light or
 dark. See [Light or dark](colours-and-styles.md#light-or-dark).
 
 ## Stopping
 
-The door icon at the top right:
+The **User menu** at the top right has two ways to stop:
 
-- **Stop for now** explains how to continue later. Nothing is lost.
-- **Quit this study** ends the session; answers are kept.
-- **Quit and ask to delete my answers** ends it and asks you to delete
-  them (see [Deleting a coder's data](coders-and-progress.md#deleting-a-coders-data)).
+- **Stop for now** says how to continue later; nothing is lost. A coder
+  who signs in reads _"Sign in on any device to continue."_ A coder who
+  joined by a link reads that the same link continues on this device, in
+  this browser, and gets their continue link with **Copy**, for another
+  device.
+- **Stop for good** ends the session, after confirming. The answers so
+  far are kept; answers to the item that is open and not finished are not
+  saved. The coder then sees _"You stopped this study"_ and a dialog with
+  their **deletion link**: with **Ask now** they ask you to delete their
+  answers, or they copy the link and keep it for later (see
+  [Deleting a coder's data](coders-and-progress.md#deleting-a-coders-data)).
 
 ## The end
 
 After the last item coders see **Study Complete!**, with **Ask to delete
-my answers**. An [end item](end-items.md) can end earlier, with your
+my answers**, which opens their deletion link. An [end item](end-items.md) can end earlier, with your
 message and an optional redirect to a panel.
 
 ### Finished sessions are closed
@@ -252,8 +284,8 @@ seen or changed, so data doesn't change afterwards. For a while after
 finishing (three hours, unless you set another time), **Go back to my answers**
 lets a coder fix a mistake. To keep sessions open, choose **Keep their
 session open** under **When coders finish** in the study's **Settings**. The
-first deploy asks: expert coders keep their session open by default, a
-crowd's coders get three hours.
+first deploy asks, and recommends by how coders join: keeping the session
+open for coders who sign in, three hours for coders who join by a link.
 
 ### When you add units later
 

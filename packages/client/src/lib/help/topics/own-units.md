@@ -2,7 +2,7 @@
 title: Giving each coder their own units
 section: Units and distribution
 order: 0.5
-summary: The most common setup - expert coders who sign in on one link, each with their own units, and some overlap for reliability - in five steps.
+summary: A common setup - coders who sign in on one link, each with their own units, and some overlap for reliability - in five steps.
 ---
 
 A few coders, each coding their own part, with some units everyone codes
@@ -10,8 +10,9 @@ for reliability.
 
 ## In five steps
 
-1. **Expert coders**: on **Coders**, choose **Expert coders** (you can
-   change it until the study's first deploy, which fixes it).
+1. **Coders sign in**: on **Coders**, set **How coders join** to **Sign
+   in by email**, and leave **Anyone with the link can sign up** unticked:
+   a set is for coders you add yourself.
 2. **A set per coder**: on **Coders**, **Change** the unit distribution
    to **A set per coder**.
 3. **The coder set**: the units' `coder_set` column names the coder(s) of
@@ -21,7 +22,7 @@ for reliability.
    [Making the sets](coders-and-progress.md#making-the-sets)):
    - **Coders**: an email address per line, optionally with a name
      (`anna@uni.nl, Anna`); coders sign in with that address. It starts
-     with the study's expert coders; a new address makes a new coder.
+     with the study's coders who sign in; a new address makes a new coder.
      Without a name, a coder gets the name of their login the first time
      they sign in. Each gets a random coder id (see
      [The Coders page](coders-and-progress.md#the-coders-page)).
@@ -79,16 +80,16 @@ coder who isn't in the coder set can't start a session.
 
 ## A coder leaves
 
-- To hand their open work to the others: the hand icon in their row on
-  **Coders** moves the units they haven't coded; then deploy.
+- To hand their open work to the others: the person-with-a-plus icon in
+  their row on **Coders** moves the units they haven't coded; then deploy.
 - To remove them and their data: the bin in their row (see
   [Deleting a coder](coders-and-progress.md#deleting-a-coder)). Their
   units then have no coder until you save the sets again.
 
 ## When this isn't what you need
 
-- Every coder codes **all** units: **Crowd (one link)**.
-- Coders come and go, each unit needs e.g. two codings: **Crowd (one link)**, with
-  the loop's units divided ([crowd coding](shared-queues.md)).
+- Every coder codes **all** units: the unit distribution **All units**.
+- Coders come and go, each unit needs e.g. two codings: the unit
+  distribution [Units that still need coders](shared-queues.md).
 - Units per experimental **condition**:
-  [Experimental conditions](experimental-conditions.md) (with one link).
+  [Experimental conditions](experimental-conditions.md).

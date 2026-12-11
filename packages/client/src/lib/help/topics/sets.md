@@ -10,7 +10,7 @@ is data (text to show, metadata).
 
 | Column          | Label         | Says                                                   | Used by                                                                                                 |
 | --------------- | ------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| `coder_set`     | Coder set     | who codes the unit, by email address: `anna@uni.nl`   | **Expert coders** (see [Giving each coder their own units](own-units.md))                               |
+| `coder_set`     | Coder set     | who codes the unit, by email address: `anna@uni.nl`   | **A set per coder** (see [Giving each coder their own units](own-units.md))                             |
 | `condition_set` | Condition set | the experiment's conditions the unit is for            | an [experiment](experimental-conditions.md) that gives each condition its own units                     |
 | `part_set`      | Part set      | the part of the study, e.g. `pre`, `post`              | a unit loop shows one part (see [Handing out units](unit-distribution.md))                              |
 | `test_set`      | Test set      | `overlap`, `practice` or `gold` (empty: a coding unit) | where loops put test units, and their checks (see [Overlap, gold and practice units](special-units.md)) |
@@ -33,7 +33,7 @@ Name a column like the role and it is that column (see
 `test_set` takes one of `overlap`, `practice` or `gold` per unit. Values
 can't contain `;` or `#`. Uploading a role column again replaces it.
 
-`coder_set` names **your expert coders** only (the **Coders** page, **Add
+`coder_set` names **your coders who sign in** only (the **Coders** page, **Add
 coders**): each value is looked up as an email address (ignoring
 capitals), then a coder id (as in a downloaded file); a value that
 names none of them is refused, and the message lists them. AnnoTinder keeps
@@ -49,7 +49,7 @@ counts; click a value to see its units. The table shows each unit's cell.
 **Create special set…** on **Units** makes any of them:
 
 - **Coder set**: opens the **Coders** page, where the form **A set per
-  coder** divides the units over the expert coders (see
+  coder** divides the units over the coders who sign in (see
   [Making the sets](coders-and-progress.md#making-the-sets)).
 - **Part set** or **condition set**: a number of values (`part1`,
   `part2`, ...) or names, one per line (`pre`, `post`). Units are shuffled
@@ -72,7 +72,7 @@ column: leave them out, spread them over existing values, or make new
 values (not for a coder set: new coders are added on **Coders**). Test
 units stay as they are.
 
-Expert coders keep their session: once you deploy the units, they pick up
+Coders with a set keep their session: once you deploy the units, they pick up
 their new units on their next visit, and are told how many (the message is
 set when you deploy). A finished session opens again for them, unless it has
 closed (**When coders finish** in the study's **Settings**).

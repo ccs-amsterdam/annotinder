@@ -36,7 +36,7 @@ changed types; afterwards it says how many codings became unfinished.
 
 They count as unfinished in progress and for handing out units. Coders
 get them back first, see their earlier answers and answer only what is
-new (in a [shared queue](shared-queues.md) they return to the queue).
+new (with [Units that still need coders](shared-queues.md) they return to the queue).
 Coders who stopped don't come back; the new question stays empty for
 them.
 

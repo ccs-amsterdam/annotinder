@@ -34,9 +34,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "./components/ui/popover
 import { ConfirmProvider } from "./components/ui/confirm-dialog";
 
 // The app (docs/client.md): a welcome page, the researcher section
-// (/research), the coder section (/code), a crowd study's recruiter page
-// (/recruit) and what the server's operator says about it (/about). The
-// server serves it
+// (/research), the coder section (/code), the recruiter page of a study
+// coders join by a link (/recruit) and what the server's operator says
+// about it (/about). The server serves it
 // for every path outside /api (docs/hosting.md), on its own origin
 // (session cookies are same-origin only); in development Vite serves it
 // and forwards /api (vite.config.ts).

@@ -18,14 +18,14 @@ On the AnnoTinder server you use:
 | **Units**               | your upload, and each unit as coders saw it                                                                                                                                                                                             |
 | **Design versions**     | every saved and deployed version                                                                                                                                                                                                        |
 | **Links**               | label, the values it carries (a coder or set), uses                                                                                                                                                                                     |
-| **Coders**              | a random coder id and a pseudonym each; an expert coder's name and email address, a crowd's participant id (personal data); per session: link, answers outside loops, URL parameters the design reads, units given, start, how it ended |
+| **Coders**              | a random coder id and a pseudonym each; the name and email address of a coder who signs in, a link's participant id (personal data); how they joined; per session: link, answers outside loops, URL parameters the design reads, units given, start, how it ended |
 | **Devices and display** | kind of device, browser, operating system; shortcut style, screen width, theme                                                                                                                                                          |
 | **Answers**             | per unit and question, with times, design version and unit version                                                                                                                                                                      |
 | **Response times**      | per question, measured in the browser; per unit, when the server handed it out. Always recorded: mention it to coders if it matters                                                                                                     |
 
-Not stored: coders' names and email addresses (except those you enter
-for your expert coders on **Coders**, who
-[sign in](links.md#login) with them; a crowd's coders never sign in, and
+Not stored: coders' names and email addresses (except those of coders
+who [sign in](links.md#login): the ones you enter on **Coders**, and the
+ones coders sign up with; coders who join by a link never sign in, and
 being logged in on the server for something else stores nothing), IP
 addresses, other device details, or URL parameters the design doesn't
 declare. The web server or proxy in front may keep access
@@ -64,17 +64,17 @@ earlier answers.
 The cookie lets the same browser continue its session for up to about a
 year; even a copy of the database can't take over sessions.
 
-- **Other devices**: via **Continue on another device**, a crowd's
-  continue link (one per session; the coder can remove devices and make a
-  new link).
+- **Other devices**: via **Continue on another device**, the continue
+  link of a coder who joined by a link (one per session; the coder can
+  remove devices and make a new link).
 - **Cleared cookies or private windows** lose the session (answers so far
   stay on the server).
 - **Shared computers**: give each coder a participant id in their link,
   or use private windows.
 
-Expert coders' email addresses are stored and visible to you: you enter
-them yourself, on **Coders**, before they ever sign in. Say so in your
-consent text, and tell them.
+The email addresses of coders who sign in are stored and visible to you:
+you enter them yourself, on **Coders**, before they ever sign in. Say so
+in your consent text, and tell them.
 
 ## What coders' browsers receive
 

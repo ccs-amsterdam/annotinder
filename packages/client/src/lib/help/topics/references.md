@@ -84,8 +84,8 @@ A [scale](scale.md) item: `$var.trust.items.media.value`.
 | Reference         | Gives                                                              |
 | ----------------- | ------------------------------------------------------------------ |
 | `$session.coder`  | the coder's id: random, the same as in the results' `coder` column |
-| `$session.coder_name` | an expert coder's name                                         |
-| `$session.participant_id` | a panel's participant id from the link (a crowd)           |
+| `$session.coder_name` | the name of a coder who signs in                               |
+| `$session.participant_id` | the participant id the link carries, e.g. a panel's        |
 | `$session.email`  | the address the session signed in with, if any                     |
 | `$session.pseudonym` | the coder's pseudonym                                           |
 | `$session.source` | the link's `?source=`                                              |

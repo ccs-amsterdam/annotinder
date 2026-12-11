@@ -38,8 +38,8 @@ The tree lists the **items**, in the order coders meet them:
 A loop can have a condition too, so only some coders get it. An
 [end item](end-items.md) goes in a branch, not at the top level.
 
-The **Start** row says who codes, as you chose it on **Coders** (see
-[Links](links.md#who-codes)). Its **add item +** adds a **Question**,
+The **Start** row says how coders join, as you chose it on **Coders** (see
+[Links](links.md#how-coders-join)). Its **add item +** adds a **Question**,
 **Experiment**, **Branch** or **Unit loop** **At the start** or **At the
 end**. A new
 branch starts empty, without a condition: set one in its form.

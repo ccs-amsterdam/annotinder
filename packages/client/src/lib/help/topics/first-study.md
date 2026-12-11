@@ -80,24 +80,24 @@ $unit.text
 Select the loop itself to see which units it codes: by default all the
 coder's units. More: [Layout templates](layout-templates.md).
 
-## 5. Who codes
+## 5. How coders join
 
-A new study hasn't chosen who codes yet: the design tree's **Start** row
-says so, and deploying needs the choice. Open **Coders** and choose one of
-the two cards:
+A new study hasn't chosen how coders join yet, and deploying needs the
+choice. Open **Coders**: the line **How coders join** says _"not chosen
+yet"_. Click **Choose** and pick one:
 
-- **Crowd (one link)**: one link for anyone. Without more settings,
-  every coder codes all units. Optionally take a participant id from the
-  URL (for a panel), or set a maximum number of coders. Whether coders divide
-  the units is set on **Coders** too, under **Unit distribution**.
-- **Expert coders**: coders you know, each with their own units. You add
-  them on **Coders**, and the units' coder set (`coder_set`) names them.
-  They all open one link and sign in with their email address.
+- **By a link, without signing in**: one link for anyone. Without more
+  settings, every coder codes all units. Optionally the link carries a
+  participant id (for a panel), or takes at most a number of coders.
+- **Sign in by email**: coders you know. You add them on **Coders** by
+  email address. They all open one link and sign in with that address.
 
-For this study, choose **Crowd (one link)**: its link needs no settings.
-You can change the choice until the study's first deploy, which fixes it.
+For this study, choose **By a link, without signing in** and click
+**Save**: its link needs no settings. Which units each coder gets is set
+on **Coders** too, under **Unit distribution**; here it stays **All
+units**.
 More:
-[Links](links.md#who-codes),
+[Links](links.md#how-coders-join),
 [Giving each coder their own units](own-units.md).
 
 ## 6. Save and preview

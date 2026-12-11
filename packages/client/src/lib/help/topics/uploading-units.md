@@ -97,11 +97,11 @@ test units (`overlap`, `practice`, `gold`). Their **Type** is **column with
 a role**; any column can be made one. See
 [Role columns in your CSV](sets.md#role-columns-in-your-csv).
 
-> **A `coder_set` column names your expert coders**: by email address or
+> **A `coder_set` column names your coders who sign in**: by email address or
 > coder id (capitals don't count). A file that names anyone else isn't
 > uploaded until they are coders: _The coder_set column has an email
 > address without a coder in this study: carl@uni.nl…_ Below it, **Add
-> this coder** (or **Add these 3 coders**) adds them as expert coders, by
+> this coder** (or **Add these 3 coders**) adds them as coders, by
 > the address in the file. They get the name of their login the first time
 > they sign in.
 

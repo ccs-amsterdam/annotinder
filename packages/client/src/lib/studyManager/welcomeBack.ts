@@ -4,7 +4,7 @@ import type { StudyManagerSnapshot, WelcomeBack } from "./types";
 /**
  * Where a coder coming back left off, from the session as loaded: the units
  * they finished in all loops, of how many (null when a loop's number isn't
- * known: a shared queue without a most per coder, or a loop not reached).
+ * known: units that still need coders without a most per coder, or a loop not reached).
  * Null for a session without finished units: nothing to come back to.
  */
 export function welcomeBack(progress: SessionResponse["progress"]): WelcomeBack | null {

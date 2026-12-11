@@ -23,16 +23,17 @@ expect them back when done.
 
 ## The link for the panel
 
-1. On **Coders**, choose **Crowd (one link)** → tick **Participant id
-   from a URL parameter**, with the panel's name for it (`PROLIFIC_PID`).
-   Keep **Required** on; optionally a **pattern** such as `[0-9a-f]{24}`.
+1. On **Coders**, set **How coders join** to **By a link, without signing
+   in** → tick **The link carries a participant id**, and type the panel's
+   name for it under **URL parameter** (`PROLIFIC_PID`). Keep
+   **Required** on; optionally a **Pattern** such as `[0-9a-f]{24}`.
    Click **Save**.
 2. Deploy. The link under **Links** ends in
    `PROLIFIC_PID=<participant id>`.
 3. Replace `<participant id>` with the panel's placeholder (Prolific:
    `{{%PROLIFIC_PID%}}`) and give that link to the panel.
-4. Optionally set **Max. nr of coders** (on **Coders**) a bit above the
-   number of places. It applies at once, also after deploying.
+4. Optionally set **At most … coders** (in the same dialog) a bit above
+   the number of places. Deploy to apply a change.
 
 The participant id shows on **Coders** and finds a returning participant;
 the results name the coder by their random `coder` id, and add the
@@ -90,8 +91,10 @@ panel.
 ## A page for the recruiter
 
 Whoever recruits for you (the panel company, a research assistant) can
-follow the study on a **recruiter page**, without an account. Under
-**Links**, **Make a recruiter page** and send them its address. It shows
+follow the study on a **recruiter page**, without an account. The page is
+there while coders join by a link, and counts the coders who joined by
+one. Under **Links**, **Make a recruiter page** and send them its
+address. It shows
 the study's public title, the link with its URL parameters, where
 participants are sent at the end (so they can check their return links),
 and how many started, completed, were screened out or stopped, per day
@@ -119,9 +122,10 @@ with [conditions](conditions.md) on branches or loops, or
 
 ## How many coders?
 
-For crowd coding, choose **Divided from a shared queue** on the
-**Coders** page (see [Shared queues](shared-queues.md)) and set
-**Max units per coder**:
+For crowd coding, set **Unit distribution** to **Units that still need
+coders** on the **Coders** page (see
+[Units that still need coders](shared-queues.md)) and set **Units per
+coder**, **at most**:
 
 ```text
 coders ≈ units × coders per unit ÷ units per coder

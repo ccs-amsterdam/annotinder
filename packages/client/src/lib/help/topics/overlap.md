@@ -30,8 +30,8 @@ only some coders, write `anna;bob` in `coder_set` instead.
 | **After coding units**          | overlap last                         |
 | **Leave out**                   | none in this loop                    |
 
-Spread: 100 own units and 4 overlap gives one after every 20. In a
-[shared queue](shared-queues.md) (divided units) without a maximum of units per coder,
+Spread: 100 own units and 4 overlap gives one after every 20. With
+[Units that still need coders](shared-queues.md) and no maximum of units per coder,
 they come at random (about one in ten, at most twenty apart). Coders can't
 tell which units are overlap. Gold and practice units are placed the same
 way.
@@ -52,7 +52,7 @@ way.
 3. **Report** reliability on the overlap, e.g. Krippendorff's alpha.
 
 Rare categories need a larger overlap: at 2% prevalence, 100 units hold
-about two. In a shared queue with an agreement rule, the overlap is the
+about two. With **Units that still need coders** and an agreement rule, the overlap is the
 honest place to measure reliability.
 
 ## Gold units

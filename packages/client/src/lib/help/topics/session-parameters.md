@@ -49,9 +49,9 @@ value filled in.
 | ----------------- | ------------------------------------------------------------------- |
 | `$session.source` | the `?source=` of any link: where a coder came from; never required |
 | `$session.coder`  | the coder's id: random (see [Links](links.md#coder-ids))            |
-| `$session.coder_name` | an expert coder's name                                          |
-| `$session.participant_id` | a crowd coder's participant id from the link                |
-| `$session.email`  | the address an expert coder signed in with                          |
+| `$session.coder_name` | the name of a coder who signs in                                |
+| `$session.participant_id` | the participant id the link carries                         |
+| `$session.email`  | the address a coder signed in with                                  |
 | `$session.pseudonym` | the coder's pseudonym                                            |
 
 ## Public title
@@ -63,8 +63,8 @@ study's own name stays private. Without one: "Untitled study".
 ## Experiments
 
 A value typed into a link isn't random: draw conditions with an
-[experiment](experimental-conditions.md). An experiment can still take its
-condition from a URL parameter with a list of values (**Assigned: From a
-URL parameter**), e.g. when a panel assigns the groups. A URL parameter
-can also steer the design directly, e.g. a `language` in a branch's
-condition.
+[experiment](experimental-conditions.md). A URL parameter with a list of
+values can set an experiment's condition instead of the draw (**A URL
+parameter can set the condition**), e.g. when a panel assigns the groups.
+A coder whose link has no value is drawn. A URL parameter can also steer
+the design directly, e.g. a `language` in a branch's condition.

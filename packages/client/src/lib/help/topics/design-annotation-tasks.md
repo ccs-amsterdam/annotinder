@@ -31,7 +31,7 @@ row of your CSV.
   coders don't pick "not applicable" over and over.
 - **General to specific**: politics? → which actor → which tone.
 
-For crowd coders, fewer and simpler questions per unit, and more coders
+For crowd coding, fewer and simpler questions per unit, and more coders
 per unit.
 
 ## Writing categories
@@ -105,8 +105,9 @@ Changing the codebook during coding: see
 - **Random order** spreads learning and fatigue over units (see
   [Order](unit-distribution.md#order)); keep set order when order matters.
 - **Limit work per coder**: quality drops after about an hour. Coders can
-  stop and resume. With divided units, cap **Max units per coder** (see
-  [Shared queues](shared-queues.md)).
+  stop and resume. With **Units that still need coders**, set **Units per
+  coder**, **at most** (see
+  [Units that still need coders](shared-queues.md)).
 - **Look at timing**: `timings.csv` shows implausibly fast coders.
 
 ## Crowd coding
@@ -115,7 +116,8 @@ Crowd coding (Benoit et al. 2016; Lind, Gruber and Boomgaarden 2017)
 combines many untrained coders.
 
 - **Simple tasks**: one or two questions, options anyone understands.
-- **Several coders per unit** with a [shared queue](shared-queues.md);
+- **Several coders per unit** with
+  [Units that still need coders](shared-queues.md);
   combine afterwards (e.g. majority), keep the individual answers.
 - **Gold units** with known answers, checked silently; coders who fail
   too many can be screened out (see [Gold units](overlap.md#gold-units)).

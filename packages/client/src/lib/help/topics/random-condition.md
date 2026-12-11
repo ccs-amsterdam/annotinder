@@ -2,12 +2,12 @@
 title: Experiments
 section: Question types
 order: 7
-summary: An item that assigns each coder one of its conditions when they reach it, without asking - drawn at random or balanced, or from a URL parameter, optionally with its own units per condition.
+summary: An item that assigns each coder one of its conditions when they reach it, without asking - drawn at random or balanced, optionally set by a URL parameter, optionally with its own units per condition.
 ---
 
 An **experiment** gives every coder one of its **conditions** when they
-reach it, without asking: drawn at random or balanced, or taken from a URL
-parameter of the link. Use the condition
+reach it, without asking: drawn at random or balanced. A URL parameter of
+the link can set it instead. Use the condition
 like any answer, to show different questions or texts, or to give each
 condition its own units (see
 [Experimental conditions](experimental-conditions.md)).
@@ -23,11 +23,10 @@ background questions to assign later.
 
 ## Assigned
 
-| Assigned                                    | The coder gets                                                                                                   |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| **At random**                               | a condition at random; **weights** 2 and 1 give about two thirds and one third                                   |
-| **Balanced (the value fewest coders have)** | the condition fewest coders have so far; ties at random                                                          |
-| **From a URL parameter**                    | their link's value of a [URL parameter](session-parameters.md) whose values are the conditions; nothing is drawn |
+| Assigned                                    | The coder gets                                                                 |
+| ------------------------------------------- | ------------------------------------------------------------------------------ |
+| **At random**                               | a condition at random; **weights** 2 and 1 give about two thirds and one third |
+| **Balanced (the value fewest coders have)** | the condition fewest coders have so far; ties at random                        |
 
 **At random** is what most experiments assume, but group sizes vary (with 40
 coders, 25/15 is quite possible). **Balanced** keeps groups equal; it
@@ -51,10 +50,22 @@ reach it afterwards.
 ### URL parameter
 
 A value from the link (`?wave=2`) is a [URL parameter](session-parameters.md):
-`$session.wave`. To make it the experiment's condition (e.g. a panel that
+`$session.wave`. To let it set the experiment's condition (e.g. a panel that
 assigns the groups and sends each its own link), list its values (the
-conditions) in the Study entry and choose **Assigned: From a URL
-parameter**. It isn't random: the randomisation is then the panel's.
+conditions) in the Study entry, tick **A URL parameter can set the
+condition** and choose the parameter.
+
+- A link that carries a value decides the condition. That isn't random:
+  the randomisation is then the panel's.
+- A coder without a value is drawn, as **Assigned** says: a link without
+  the parameter, a coder you added, a coder who started before the
+  experiment or the parameter was there.
+- A value that isn't one of the conditions is refused: the link doesn't
+  start.
+
+In `sessions.csv`, the column `<experiment>.assigned` says how each
+condition was assigned: `link` (the link's URL parameter set it) or
+`drawn`.
 
 ## Using the condition
 

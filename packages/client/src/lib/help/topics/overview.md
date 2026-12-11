@@ -21,7 +21,7 @@ New here? Follow [Your first study](first-study.md).
 | **Units**   | The material to code: rows with an id and fields such as `headline` and `text`     | Units   |
 | **Sets**    | Columns of the units that say which coder (or condition) gets which units          | Units   |
 | **Links**   | The links coders open to start, made when you deploy                               | Links   |
-| **Coders**  | Who codes (expert coders or a crowd), who has which units, and how far they got    | Coders  |
+| **Coders**  | How coders join, how each coder gets units, and how far they got                   | Coders  |
 | **Results** | All answers, as a zip of CSV files                                                 | Results |
 
 ## How a design is built
@@ -40,8 +40,8 @@ get, if a condition holds (see [Branches and conditions](conditions.md)),
 and, in a branch, **end items** (see
 [Ending a session](end-items.md)). A loop can have a condition too. Above
 the tree, **URL parameters** say what a link carries, and **Display** how
-the screen looks. Who codes (expert coders or a crowd) is the study's: you
-choose it on **Coders**.
+the screen looks. How coders join (signed in, or by a link) is the
+study's: you choose it on **Coders**.
 
 ```text
 Instructions          confirm

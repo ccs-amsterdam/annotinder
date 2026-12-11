@@ -1,5 +1,5 @@
 ---
-title: A simple expert coder study
+title: A simple study where coders sign in
 order: 1
 ---
 
@@ -49,16 +49,16 @@ The preview beside the form shows the question as coders see it, with a unit.
 
 - Options get keys, so coders can answer with the keyboard.
 
-## Who codes {#who-codes}
+## How coders join {#who-codes}
 
 <!-- page: Coders, state: topic, mark: who-codes -->
 
-On the **Coders** page, choose who codes.
+On the **Coders** page, click **Choose** beside **How coders join**.
 
-- **Expert coders**: coders you know, who sign in with their email address.
-- **Crowd**: one link for anyone, such as a panel or an experiment.
+- **Sign in by email**: you add coders by email address, and they sign in with it.
+- **By a link, without signing in**: anyone with the link takes part, such as a panel or a class.
 
-This study has expert coders.
+In this study, coders sign in.
 
 ## Unit distribution {#distribution}
 
@@ -67,7 +67,7 @@ This study has expert coders.
 The unit distribution says which units each coder gets.
 
 - **All units**: every coder codes everything.
-- **Divided from a shared queue**: coders take units from one queue, until each unit has enough coders.
+- **Units that still need coders**: coders get units while they code, until each unit has enough coders.
 - **A set per coder**: each coder gets their own set.
 
 This study gives each coder a set.
@@ -96,11 +96,11 @@ Coders see the study once it is deployed.
 
 The **Links** page has the study's link: send it to your coders.
 
-## Expert coders sign in {#sign-in}
+## Coders sign in {#sign-in}
 
 <!-- page: Coders, state: coded, mark: coders-table -->
 
-Expert coders sign in with their email address, so you always know who coded what.
+These coders sign in with their email address, so you always know who coded what.
 
 - Their answers are theirs: you can follow each coder's progress.
 - They can come back at any time to change answers.

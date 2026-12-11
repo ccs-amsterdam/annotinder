@@ -16,7 +16,7 @@ and coders.
 | ---------------- | ----------------------------------------------------------------------------- | ------------------------------- |
 | **Design**       | questions, conditions, layouts, distribution rules, URL parameters | yes: the instrument             |
 | **Role columns** | which coder, condition or part each unit is for, and the test units           | as data, if you may share units |
-| **Links**        | made for who codes (on **Coders**), with their secrets and uses | no: about your coders           |
+| **Links**        | made for how coders join (on **Coders**), with their secrets and uses | no: about your coders     |
 
 ## The design names, but never binds
 
@@ -60,7 +60,7 @@ it uses (a coder set, a condition set, a part set); deploying checks this.
 
 - **Random draws differ** in a new run (conditions, unit order); the data
   records what each coder got.
-- **Expert coders** move who codes what into the coders' column:
+- **A set per coder** moves who codes what into the coders' column:
   document how you divided units.
 - **Routing is a convenience, not a lock**: see
   [Privacy and where data lives](design-privacy.md).

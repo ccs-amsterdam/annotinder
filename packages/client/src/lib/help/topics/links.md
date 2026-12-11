@@ -2,50 +2,66 @@
 title: Links
 section: Coders
 order: 1
-summary: The link coders open to start - one per study, for its expert coders or its crowd, with coder ids, participant ids, sign-in and a maximum number of coders.
+summary: The link coders open to start - one per study - and how coders join by it, signed in or not, with coder ids, participant ids and a maximum number of coders.
 ---
 
 Coders start by opening a **link**, listed under **Links**.
 The first deploy makes the study's link: you don't create it by hand.
 Every coder gets the same link.
 
-## Who codes
+## How coders join
 
-A study has **expert coders** or a **crowd**. You choose on the
-**Coders** page, from two cards. A new study has chosen neither, and
-deploying needs the choice. You can change it until the study's first
-deploy, which fixes it: from then on the page says "Fixed since the first
-deploy".
+On the **Coders** page, **How coders join** asks one thing: do coders
+sign in? A new study has no answer yet (_"not chosen yet"_), and
+deploying needs one. Click **Choose** (later **Change**), pick one of the
+two and click **Save**:
 
-| Who codes            | For                                                                              | Links                    |
-| -------------------- | -------------------------------------------------------------------------------- | ------------------------ |
-| **Expert coders**    | coders you know, each with their own units (content analysis, trained coders)    | one link; coders sign in |
-| **Crowd (one link)** | anyone with the link (a panel, a newsletter; annotation at scale, an experiment) | one link                 |
+|                          | **Sign in by email**                                         | **By a link, without signing in**                          |
+| ------------------------ | ------------------------------------------------------------ | ---------------------------------------------------------- |
+| Coders are               | the people you add by email address                          | anyone who opens the link                                  |
+| For instance             | trained coders, each with their own units                    | a panel, a class, a newsletter, an experiment              |
+| Option                   | **Anyone with the link can sign up**                         | **The link carries a participant id**                      |
+| On the coder's **Code** page | listed, also before they start                           | listed in the browser where they started                   |
+| On another device        | they sign in there                                           | the continue link                                          |
+| At most N coders         | **At most … coders** (with signing up)                       | **At most … coders**                                       |
 
-**Expert coders**: you add your coders on **Coders**, each with their
-email address, and the units' **coder set** (`coder_set`) names the
-coder(s) of each unit; **Create coder set…** makes one. Send all coders
-the one link from **Links**. They sign in with the email address you gave
-them, and get their own units. Deploying is refused while a coder in the
-coder set has no address.
+The setting is saved as a draft: deploying applies it.
 
-See [Giving each coder their own units](own-units.md).
+**Sign in by email**: you add your coders on **Coders**, each with their
+email address. Send all coders the one link from **Links**. They sign in
+with the email address you gave them. With **Anyone with the link can
+sign up**, anyone who signs in on the link becomes a coder; limit it with
+**Only addresses at** (a domain) and **At most … coders**.
 
-**Crowd (one link)**, optionally with these settings, below the cards on
-**Coders**:
+To give each coder their own units, see
+[Giving each coder their own units](own-units.md).
 
-- **Participant id from a URL parameter**, e.g. a panel's `PROLIFIC_PID`
-  (see [Coder ids](#coder-ids));
-- **Max. nr of coders**: the sample size (see
-  [Max. nr of coders](#max-nr-of-coders)).
+**By a link, without signing in**, optionally with:
 
-Whether its units are divided among the coders is set on the **Coders**
-page (see [Shared queues](shared-queues.md)). Groups that should get other
-links or units: an [experiment](experimental-conditions.md), optionally
-with its condition from a URL parameter.
+- **The link carries a participant id**, e.g. a panel's `PROLIFIC_PID`
+  (see [Coder ids](#coder-ids)). A link without one is a public link:
+  anyone who opens it is a new coder;
+- **At most … coders**: the sample size (see
+  [At most N coders](#at-most-n-coders)).
 
-Unit settings only matter once the design has a unit loop; specific
-coders without units is fine (e.g. a survey of experts).
+Which units each coder gets is set on the **Coders** page too, under
+**Unit distribution** (see [Handing out units](unit-distribution.md)).
+Groups that should get other units: an
+[experiment](experimental-conditions.md).
+
+### Once in, always in
+
+The setting says how **new** coders get in. A coder who is in gets back
+in the way they joined, whatever the setting is at that moment:
+
+- a coder who signed in signs in again (from **Code**, or by opening the
+  link while signed in);
+- a coder who joined by the link continues on their device, or with
+  their continue link.
+
+When you turn sign-in on while coders joined without signing in, saving
+asks what happens to them: **Keep**, **Block** or **Cancel** (see
+[Changing a setting while coders are in](coders-and-progress.md#changing-a-setting-while-coders-are-in)).
 
 ## Retired links
 
@@ -67,15 +83,16 @@ holds it only if you choose so (see [Results](results.md)). In the design:
 `$session.coder_name`, `$session.participant_id`, `$session.email` and
 `$session.pseudonym`.
 
-| Invitation                                  | Who the coder is                                        |
-| ------------------------------------------- | ------------------------------------------------------- |
-| Expert coders                               | the coder with the address they sign in with            |
-| One link                                    | a new coder per session                                 |
-| One link, participant id from URL parameter | the coder with that participant id (new the first time) |
+| How coders join                        | Who the coder is                                        |
+| -------------------------------------- | ------------------------------------------------------- |
+| Sign in by email                       | the coder with the address they sign in with            |
+| By a link                              | a new coder per session                                 |
+| By a link that carries a participant id | the coder with that participant id (new the first time) |
 
-**Participant id from a URL parameter**: name the **URL parameter**,
+**The link carries a participant id**: name the **URL parameter**,
 optionally a **Pattern** (e.g. `[0-9]{6}`), and whether it is **Required**
-(default: a link without it doesn't start). Copied links end in
+(default: a link without it doesn't start; not required: a link without
+it starts a new coder). Copied links end in
 `PROLIFIC_PID=<participant id>`: fill it in, or let a panel do so (see
 [Online panels and crowd coding](online-panels.md)). The same participant
 id (also in other capitals) is the same coder. The parameter can't be
@@ -100,23 +117,24 @@ longer counts.
 Without sign-in, a session lives in the browser where it started: opening
 the link there continues it. **Continue on another device** takes it to
 another device with the session's continue link (see
-[What coders see](coder-experience.md)). Expert coders sign in, so their
-session follows their account: they open the link on another device and
+[What coders see](coder-experience.md)). Coders who sign in have their
+session with their account: they open the link on another device and
 sign in.
 
 > On a **shared computer** (a lab), a second person opening the same link
 > without a participant id continues the first person's session. Give
 > each person a participant id in their link, or use private windows.
-> Expert coders choose **Sign in with another account** at the top of the
-> coding screen, which shows who is signed in ("Signed in as … (N
+> Coders who sign in choose **Sign in with another account** at the top
+> of the coding screen, which shows who is signed in ("Signed in as … (N
 > units)").
 
-## Max. nr of coders
+## At most N coders
 
-One link's **Max. nr of coders** (on **Coders**, below **Crowd (one
-link)**) is the most sessions it starts; after that it is _used up_ for
-new coders, and started coders continue. A change applies at once, without
-deploying.
+**At most … coders** (on **Coders**, in the **How coders join** dialog,
+under **By a link, without signing in**) is the most coders the link
+takes: the sample size. After that the link is _used up_ for new coders,
+and started coders continue. Like the
+rest of the setting, a change is saved as a draft: deploying applies it.
 
 ## The list of links
 
@@ -127,7 +145,7 @@ deploying.
 | **Uses**   | coders started (and the maximum)                         |
 | **Status** | _open_, _used up_, _revoked_ or _retired_                |
 
-A link has no settings of its own: they come from who codes (on
+A link has no settings of its own: they come from how coders join (on
 **Coders**) and the design's URL parameters. **Revoke**
 stops new sessions (started coders keep working); **Reopen** undoes it.
 **New link** (key icon) gives a new address, e.g. when it was shared too
@@ -135,22 +153,27 @@ widely; coders who started keep working.
 
 ## Login
 
-Expert coders sign in with the server's login; a crowd never does:
+Whether coders sign in follows from how they join:
 
-- **Expert coders** must. Their address must be the email address of a
-  coder with units (others see _"This email address has no access to this
-  study"_). You enter the addresses on **Coders**; deploying is refused
-  while a coder with units has none. They continue on another device by
-  signing in there, not with a continue link;
-- **A crowd's coders** never sign in. They continue on another device
-  with the continue link (QR code or link) under **Continue on another
-  device**.
+- With **Sign in by email**, coders sign in with the server's login
+  (_"This study asks you to sign in"_, with **Sign in**). Their address
+  must be the email address of one of the study's coders; others see
+  _"This email address has no access to this study"_, unless anyone with
+  the link can sign up. You enter the addresses on **Coders**. They
+  continue on another device by signing in there, not with a continue
+  link;
+- With **By a link, without signing in**, coders never sign in. They
+  continue on another device with the continue link (QR code or link)
+  under **Continue on another device**.
 
-For expert coders, the address they sign in with is stored (`email` in
-the results) and you can delete a coder's data by email.
+For coders who sign in, the address they sign in with is stored (`email`
+in the results) and you can delete a coder's data by email.
 
 Being logged in on the server is not the same as signing in to your
-study. Someone who opens a crowd's link while logged in (for another study,
-or you testing your own link as a researcher) codes without an account: no
-address is stored, and a second link in the same browser starts its own
-session.
+study. Someone who opens the link of a study without sign-in while logged
+in (for another study) takes part anonymously, like everyone else. A
+notice says so before anything is stored: _"You're signed in as …, but in
+this study you take part anonymously"_, with **Start**. No address is
+stored, and the study isn't listed with their account. You, testing your
+own link as a researcher, are asked first whether to preview instead (see
+[What coders see](coder-experience.md)).

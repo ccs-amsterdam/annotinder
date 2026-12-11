@@ -1,18 +1,24 @@
 ---
-title: Divided units: coding until enough coders agree
+title: Units that still need coders
 section: Units and distribution
 order: 4
-summary: Units divided among coders while they code - how many codings a unit needs, agreement rules, parts, limits per coder, priority and what it means for analysis.
+summary: Coders get units while they code, until each unit has enough coders - how many codings a unit needs, agreement rules, parts, limits per coder, order and what it means for analysis.
 ---
 
-With **Divided from a shared queue**, coders draw units from one queue
+With **Units that still need coders**, coders get units from one queue
 while they code. Each unit is handed out until it is **done**: a number of coders coded it, or agreed
 on it. You don't need to know how many coders will come; those who do more
 code more.
 
-Choose it on the **Coders** page, under **Unit distribution**. It
-works for a crowd and for expert coders. The settings are for the whole
-study. Each condition of an experiment that gives each condition its own
+Choose it on the **Coders** page, under **Unit distribution**. It works
+for coders who sign in and for coders who join by a link. The numbers
+below are one set for the whole study.
+
+**Every coding of a unit counts**, whoever made it and however that coder
+got the unit: a unit that three coders with **All units** coded has three
+codings.
+
+Each condition of an experiment that gives each condition its own
 units has its own queue (see [Handing out units](unit-distribution.md)).
 
 ## The settings

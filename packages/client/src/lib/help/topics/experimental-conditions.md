@@ -7,16 +7,17 @@ summary: Experiments - how coders get a condition, using it in the design, and g
 
 A **condition** (such as `control` or `treatment`) is assigned by an
 [experiment](random-condition.md) item when the coder reaches it.
-Everyone uses the same link (**Crowd (one link)**); the draw, or the link's URL
-parameter, decides the condition.
+Everyone uses the same link. The condition is drawn, at random or
+balanced; a URL parameter of the link can set it instead.
 
 ## Adding an experiment
 
 1. Outside a loop: **+** → **Experiment**.
 2. **Item Name**, e.g. `framing` (used as `$var.framing`).
-3. **Assigned**: **Balanced** (equal groups), **At random** (independent,
-   as most experiments assume; optionally weighted), or **From a URL
-   parameter** (e.g. a panel that sends each group its own link).
+3. **Assigned**: **Balanced** (equal groups) or **At random**
+   (independent, as most experiments assume; optionally weighted).
+   Optionally tick **A URL parameter can set the condition** (e.g. a
+   panel that sends each group its own link).
 4. **Options**: the conditions, unless they come from the units (below).
 
 Put it first to assign at the start, or later, after screening or to balance on earlier answers.
@@ -51,15 +52,23 @@ With fixed options, deploying checks that every condition has units in
 values are the conditions, e.g. 100 sets drawn balanced for a multilevel
 design.
 
-One experiment at most gives its conditions their own units, and only
-with **Crowd (one link)** (expert coders get the units of their coder set).
+One experiment at most gives its conditions their own units.
 
 ## Conditions from a URL parameter
 
 Declare a [URL parameter](session-parameters.md) with a list of values
 (the conditions), e.g. `arm` with `control` and `treatment`. In the
-experiment, **Assigned: From a URL parameter** and choose it. A coder's
-condition is their link's value (`?arm=treatment`); nothing is drawn.
+experiment, tick **A URL parameter can set the condition** and choose it.
+
+- A coder whose link carries a value gets that condition
+  (`?arm=treatment`).
+- A coder without a value is drawn, at random or balanced, as
+  **Assigned** says: a link without the parameter, or a coder you added.
+- A value that isn't one of the conditions is refused: the link doesn't
+  start.
+
+The results say how each condition was assigned (see
+[Experiments](random-condition.md#url-parameter)).
 
 ## Two factors
 

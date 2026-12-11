@@ -61,8 +61,8 @@ real units:
 - **Mobile**, **Desktop** and **Full Width** switch the screen size;
   **Preset** picks a device.
 - **Reset preview session** starts over as a new coder.
-- **Preview as** chooses which coder you are (with expert coders) and
-  URL parameter values.
+- **Preview as** chooses which coder you are (with **A set per coder**)
+  and URL parameter values.
 - Redirects are shown, not followed.
 
 The preview needs a saved design without issues and uploaded units. The

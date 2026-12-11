@@ -2,7 +2,7 @@
 title: Coders and their progress
 section: Coders
 order: 3
-summary: The Coders page and the Overview - your expert coders and their email addresses, who has which units and how far they got, and deleting a coder.
+summary: The Coders page and the Overview - how coders join, how each coder gets units, who they are and how far they got, blocking and deleting a coder.
 ---
 
 **Overview** shows the study as a whole; **Coders** shows every coder,
@@ -42,47 +42,75 @@ coders.
 Per loop and share (a coder's set, a condition, a test unit type, or _all units_): **complete**
 units out of all, and coders given units.
 
-- **Shared queue**: complete means coded (or agreed on) enough. A full bar
-  means done.
+- **Units that still need coders**: complete means coded (or agreed on)
+  enough. A full bar means done.
 - **Otherwise**: every coder who got the unit finished it. A coder who
   stopped keeps the bar from filling, so check **Coders** too.
 
 ## The Coders page
 
-At the top you choose who codes: **Expert coders** or **Crowd (one
-link)**. You can change it until the study's first deploy, which fixes it.
-Until you choose, the study can't be deployed. A crowd's settings
-(participant id from a URL parameter, **Max. nr of coders**) are below the
-cards; they apply at once, without deploying. See [Links](links.md#who-codes).
-
-Below it, the **unit distribution** in one line, with **Change** (see
-[Unit distribution](unit-distribution.md)). What follows depends on it:
-
-- **A set per coder** (expert coders): the form that makes each coder's
-  set (see [Making the sets](#making-the-sets)).
-- **All units** or **Divided from a shared queue** (expert coders):
-  **Add coders**, above the coders table, and **Allow coders to register
-  themselves**.
-
-Then the coders of that kind: your **expert coders**, or a **crowd's**
-coders. The page has two tabs: **Coders**, and **Sessions** (see
+The page has two tabs: **Coders**, and **Sessions** (see
 [Sessions](#sessions)).
 
-Expert coders a study doesn't use are never out of sight: when you chose a
-crowd (or haven't chosen) and the study has expert coders, a notice says
-_"3 expert coders (with email addresses) aren't used by this study"_, with
-**Delete them**. A first deploy as a crowd deletes
-them, with their email addresses; the Deploy page says so before you
-deploy.
+At the top of **Coders** are two settings, a line each:
 
-### Expert coders
+- **How coders join**, with **Choose** (later **Change**): **Sign in by
+  email** or **By a link, without signing in**. Until you choose, the
+  line says _"not chosen yet"_ and the study can't be deployed. See
+  [Links](links.md#how-coders-join).
+- **Unit distribution**, with **Change**: **All units**, **Units that
+  still need coders** or **A set per coder** (see
+  [Unit distribution](unit-distribution.md)). With **A set per coder**,
+  the form that makes each coder's set is below it (see
+  [Making the sets](#making-the-sets)). A study without units has one
+  line instead: _"This study has no units: every coder answers the
+  questions."_
 
-Expert coders are people you know, each with their own units. **You add
-them**, before or after you upload units; nobody becomes one by opening a
-link.
+Both settings are for coders who join after the next deploy. Saving keeps
+a setting as a draft (_"Saved; deploy to apply it."_); deploying applies
+it.
 
-**Add coders** (with **All units** or **Divided from a shared queue**)
-takes a list, one coder per line:
+Below the settings, **The coders** lists every coder of the study,
+however they joined, with **Add coders**.
+
+### Changing a setting while coders are in
+
+A coder who is in keeps what they have. They get back in the way they
+joined, and they keep their own way of getting units.
+
+When a change affects coders who can still continue, saving asks what
+happens to them:
+
+| Change                                               | The question                             | Choices                                   |
+| ---------------------------------------------------- | ---------------------------------------- | ----------------------------------------- |
+| **Sign in by email**, while coders joined by a link  | **Coders who joined without signing in** | **Keep**, **Block**, **Cancel**           |
+| A unit distribution other than some coders have      | **Coders who get units another way**     | **Keep**, **Move**, **Block**, **Cancel** |
+
+- **Keep**: they continue as they were.
+- **Move**: they get the new way of getting units. It isn't offered when
+  the new way is **A set per coder**.
+- **Block**: they can't continue. Their answers stay, and you can undo it
+  per coder (see [The coders table](#the-coders-table)).
+- **Cancel**: the setting isn't changed.
+
+The question counts the coders who can still continue, also those who
+finished but can go back to their answers. Coders who finished for good
+are only mentioned: nothing changes for them.
+
+Your answer is kept with the draft. The setting's line repeats it (_"At
+the next deploy: 6 coders keep the units of their set."_), and so does
+the **Deploy** page, under **Coders who are in**. The next deploy applies
+it. Turning sign-in off asks nothing: coders who sign in keep doing so.
+
+A blocked coder sees _"You can't continue in this study"_, with _"Your
+answers are saved."_
+
+### Coders who sign in
+
+With **Sign in by email**, coders are people you know. **You add them**,
+before or after you upload units.
+
+**Add coders** takes a list, one coder per line:
 
 ```
 anna@uni.nl
@@ -117,10 +145,12 @@ holds a hint of who the coder is.
 > You enter these addresses before your coders ever log in. Tell them, and
 > mention it in your information to coders.
 
-**Allow coders to register themselves** (with **All units** or
-**Divided from a shared queue**; its info button explains it): anyone who
-opens the study link and signs in becomes a coder. You can limit it to
-addresses of one domain (`uni.nl`) and to a maximum number of coders.
+**Anyone with the link can sign up** (a tick box under **Sign in by
+email**, in the **How coders join** dialog): anyone who opens the study's
+link and signs in becomes a coder, named after their login. You can limit
+it with **Only addresses at** (one domain, `uni.nl`) and **At most …
+coders**. It doesn't go with **A set per coder**: a set is for coders you
+add yourself.
 
 ### Making the sets
 
@@ -128,7 +158,7 @@ With **A set per coder**, one form makes each coder's set (see also
 [Giving each coder their own units](own-units.md)):
 
 - **Coders**: the coders' email addresses, one per line, optionally with
-  a name (`bob@uni.nl, Bob`). It starts with the study's expert coders. A
+  a name (`bob@uni.nl, Bob`). It starts with the study's coders who sign in. A
   new address makes a new coder when you save. A coder whose address you
   remove gets no units, but stays a coder.
 - **Coders per unit**: how many coders get each unit. 1 means no overlap
@@ -147,32 +177,55 @@ to upload them on the **Units** page first.
 
 ### The coders table
 
-| Column            | Shows                                                        |
-| ----------------- | ------------------------------------------------------------ |
-| **Coder**         | the coder id, and their name                                 |
-| **Email**         | the address they sign in with; confirmed?                    |
-| **Pseudonym**     | their pseudonym                                              |
-| **Units**         | done / assigned: units they answered, of the units they have |
-| **Units (draft)** | their units in the draft, what they get when you deploy      |
-| **Last active**   | their last answer                                            |
+| Column          | Shows                                                                                              |
+| --------------- | -------------------------------------------------------------------------------------------------- |
+| **Coder**       | the coder id, and their name, email address, participant id or pseudonym; **Blocked** when they are |
+| **Email**       | the address they sign in with; confirmed?                                                          |
+| **Joined**      | how they joined: _Added by you_, _Signed up_, _Participant id_ or _Public link_                    |
+| **Pseudonym**   | their pseudonym                                                                                    |
+| **Units**       | how they get units: _All units_, _Their set_ or _Units that still need coders_                     |
+| **Coded**       | the units they coded; with a set, done / assigned                                                  |
+| **Set (draft)** | the units of their set in the draft, what they get when you deploy                                 |
+| **Last active** | their last answer                                                                                  |
 
-**Units (draft)** shows only while the draft gives some coder other units
-than they have now.
+**Email** shows when a coder signs in. **Set (draft)** shows only while
+the draft gives some coder other units than they have now.
 
 Next to an address, **confirmed** means the coder signed in with it (hover
 for when): the address is right. **Not confirmed**: they haven't yet, or
 you changed it since.
 
 Click a column's name to sort by it (again: the other way round). The table
-starts with who is least far: the smallest share of their units done.
+starts with who is least far.
 
 Per coder:
 
-- the pencil: their **name**, **email address** and **pseudonym**;
-- the hand icon: **move the units they haven't coded** to the other
-  coders, those with the fewest left first. Units they coded stay theirs.
-  It changes the draft: deploy the units to apply it;
+- the pencil: their **name**, **email address** and **pseudonym** (for a
+  coder who joined by a link: their pseudonym);
+- the person-with-a-plus icon (coders who sign in): **Give units**. Move
+  the units of their set they haven't coded to the other coders (those
+  with the fewest left first), to one coder or to a new coder; or copy
+  units. Units they coded stay theirs. It changes the draft: deploy the
+  units to apply it;
+- the stack icon: **Change how they get units** (below);
+- the block icon: **Block** the coder, or **Unblock** a blocked one. A
+  blocked coder can't continue; their answers stay;
 - the bin: [delete the coder](#deleting-a-coder).
+
+### How a coder gets units
+
+Every coder has their own way of getting units. They get it when they
+join: the study's **Unit distribution** at that moment.
+
+| The **Units** column             | The coder gets                |
+| -------------------------------- | ----------------------------- |
+| **All units**                    | every unit                    |
+| **Their set**                    | the units of their set        |
+| **Units that still need coders** | units that still need coders  |
+
+To change it for one coder, click the stack icon in their row, choose
+another way and click **Save**. It applies at once, without a deploy, and
+the answers they gave stay. **Their set** is only for coders who sign in.
 
 ### Units without a coder
 
@@ -184,13 +237,14 @@ draft. Nobody codes those. The notice says: _"Divide them over the coders
 from the number you leave without a coder. The same notice is on
 **Units** and **Deploy**, with **Open Coders**.
 
-### A crowd's coders
+### Coders who join by a link
 
-With **Crowd (one link)**, a coder appears here when someone starts: one
-per **participant id** (from a URL parameter such as a panel's
-`PROLIFIC_PID`), or one per session without one. You don't add them. The
-table shows the coder id with their participant id (or pseudonym),
-**Units** (the units they answered) and when they were last active.
+With **By a link, without signing in**, a coder appears here when someone
+starts: one per **participant id** (when the link carries one, such as a
+panel's `PROLIFIC_PID`), or one per session without one. You don't add
+them. The table shows the coder id with their participant id (or
+pseudonym), **Joined** (_Participant id_ or _Public link_), the units
+they coded and when they were last active.
 
 ## Sessions
 
@@ -202,7 +256,7 @@ address or participant id where you may see them.
 
 | Column            | Shows                                                                                                                                                                                                  |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Coder**         | the coder id, and their name (or pseudonym); _researcher_ for a session a researcher of the study coded on the crowd link anyway ([What coders see](coder-experience.md)), to leave out of the results |
+| **Coder**         | the coder id, and their name (or pseudonym); _researcher_ for a session a researcher of the study coded on the study's link anyway ([What coders see](coder-experience.md)), to leave out of the results       |
 | **Link**          | the link's label                                                                                                                                                                                       |
 | **Started**       | first opened the link                                                                                                                                                                                  |
 | **Last active**   | last answer                                                                                                                                                                                            |
@@ -219,8 +273,10 @@ deletion.
 
 ### When a coder asks
 
-Coders can **ask**: **Quit and ask to delete my answers** (door icon) or
-**Ask to delete my answers** on the last screen. The request shows at the
+Coders can **ask** with their **deletion link**. They get it on the last
+screen: at once after **Stop for good** (in the user menu), or with **Ask
+to delete my answers**. **Ask now** sends the request; the link also
+works later, on any device. The request shows at the
 top of the **Sessions** tab, and the tab's label counts them
 (_Sessions (2 deletion requests)_):
 
@@ -244,15 +300,16 @@ below the table (and `deleted_coders.csv`) lists what was deleted (the
 session and the coder id, never the units, a name or an email address), so
 you can delete copies too.
 
-For a crowd's coder the dialog asks what the log keeps of their
+For a coder with a participant id the dialog asks what the log keeps of their
 **participant ids**, and waits for your answer: the ids as they are (to
 pass on to the panel), or only their **hash** (SHA-256 of the id as
 stored), so the log names nobody. It lists the participant ids with a copy
 button. To check later whether a participant's data was deleted, paste
 their ids into the search under **Deleted coders**: it finds them either
 way.
-Their units are handed out again where needed. An expert coder stays, with
-their units; a crowd's coder goes with their last session.
+Their units are handed out again where needed. A coder who signs in
+stays, with their units; a coder who joined by a link goes with their
+last session.
 
 ### Deleting a coder
 

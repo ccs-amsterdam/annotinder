@@ -2,14 +2,14 @@
 title: Handing out units
 section: Units and distribution
 order: 3
-summary: Which units a coder codes - all units, a shared queue or a set per coder, experiments, a loop's part, test units and the order of units.
+summary: Which units a coder codes - all units, units that still need coders or a set per coder, experiments, a loop's part, test units and the order of units.
 ---
 
 Three things decide which units a coder gets:
 
-1. **Unit distribution**, a study setting on the **Coders** page: all
-   units, units divided from a shared queue while coders code, or a set
-   per coder (expert coders).
+1. **How the coder gets units**: all units, units that still need
+   coders, or the units of their set. Each coder has their own way, taken
+   from the study's **Unit distribution** when they join.
 2. **An experiment** that gives each condition its own units
    (`condition_set`) narrows this: a coder only gets their condition's
    units.
@@ -19,17 +19,44 @@ Three things decide which units a coder gets:
 
 ## Unit distribution
 
-On the **Coders** page, below who codes, under **Unit distribution**:
+On the **Coders** page, below **How coders join**, the line **Unit
+distribution** has **Change**:
 
-| Choice                          | A coder gets                                                                                    |
-| ------------------------------- | ----------------------------------------------------------------------------------------------- |
-| **All units**                   | every unit of each unit loop (the default for a crowd)                                          |
-| **Divided from a shared queue** | units drawn from one queue while they code, until each unit has enough coders (see [Shared queues](shared-queues.md)) |
-| **A set per coder**             | the units of their set: those with the coder in `coder_set` (expert coders; the default for them, see [Giving each coder their own units](own-units.md)) |
+| Choice                           | A coder gets                                                                                                                              |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| **All units**                    | every unit of each unit loop                                                                                                              |
+| **Units that still need coders** | units while they code, until each unit has enough coders (see [Units that still need coders](shared-queues.md))                           |
+| **A set per coder**              | the units of their set: those with the coder in `coder_set` (see [Giving each coder their own units](own-units.md))                       |
 
-With **A set per coder**, an expert coder without a set can't start.
-With the other choices, every expert coder can. The setting is saved as a
-draft: deploying applies it.
+**A set per coder** needs coders who sign in and whom you add yourself
+(**Sign in by email**, without **Anyone with the link can sign up**).
+With it, a coder without a set can't start.
+
+The setting is saved as a draft: deploying applies it. A study without
+units has one line instead of the setting: _"This study has no units:
+every coder answers the questions."_
+
+### Each coder has their own way
+
+The setting is what coders get **when they join**. A coder who is in
+keeps their way, also when you change the setting. The coders table shows
+it in the **Units** column: _All units_, _Their set_ or _Units that still
+need coders_.
+
+When you change the setting and coders who can still continue have
+another way, saving asks what happens to them:
+
+- **Keep**: they continue as they were.
+- **Move**: they get the new way too. It isn't offered when the new way
+  is **A set per coder**.
+- **Block**: they can't continue. Their answers stay, and you can undo
+  it per coder.
+- **Cancel**: the setting isn't changed.
+
+The next deploy applies your answer. To change one coder's way, click
+the stack icon in their row on **Coders** (see
+[How a coder gets units](coders-and-progress.md#how-a-coder-gets-units)):
+that applies at once.
 
 Test units (`test_set`) are for everyone, besides these. The loop's form
 sums up what a coder gets.
@@ -45,7 +72,7 @@ Select the loop:
 - **Coding units**: **Include** (default) or **Leave out (only test
   units)**, e.g. for a practice round.
 
-With **Divided from a shared queue**, a coder draws a part's units in the
+With **Units that still need coders**, a coder gets a part's units in the
 first loop that goes through it. A later loop through the same part gives
 each coder the units they finished there, in that order: e.g. a second
 round of questions on the same units.
@@ -71,8 +98,8 @@ Under **Order** (folded) in the loop's form:
 average out. **In set order** when order matters (a thread, easy to
 hard); set it with `#` in a role column (`anna#1`, `anna#2` in
 `coder_set`). Which order counts: the condition set's (if it has
-one), else the coder set's (with their own units), else the upload order. With divided
-units, the queue's [order](shared-queues.md#order) applies instead.
+one), else the coder set's (with their own units), else the upload order. With
+**Units that still need coders**, its own [order](shared-queues.md#order) applies instead.
 
 ## When coders run out
 

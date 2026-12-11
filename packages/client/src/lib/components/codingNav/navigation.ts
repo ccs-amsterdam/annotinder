@@ -23,7 +23,7 @@ function questionNumber(phases: NavigationPhase[], phase: NavigationPhase): numb
 /**
  * A loop's units: the coder's unit (the current one, else the furthest
  * they got), the furthest they reached, and how many they get, if known
- * (not in a shared queue without a maximum).
+ * (not with units that still need coders, without a maximum).
  */
 export function loopUnits(
   phase: NavigationPhase,
