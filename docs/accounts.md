@@ -29,8 +29,8 @@ that. Follows the lab's Authentication standard. See also `security.md`
   see the browsers they are logged in on and end them, and make and revoke
   their API keys, on one page (`security.md` §1, "The sessions page").
 
-Coders need no account unless they are expert coders, who log in
-(`coder-identity.md` §5). **A study's expert coders are not users**: they
+Coders need no account unless their study has coders sign in
+(`coder-identity.md` §5). **A study's coders are not users**: they
 are rows of the study's `coders` (`coder-identity.md` §2), with a random
 id, a name and, where the researchers gave one, an email address to sign in
 with. That
@@ -116,7 +116,10 @@ them.
 ## 3. Limits
 
 Per researcher, from a **plan** (`plans`: `studies`, `unitsPerStudy`, `units`,
-`codersPerStudy`, `answersPerStudy`; null is no limit):
+`codersPerStudy`, `signInCodersPerStudy` (of a study's coders, those who
+sign in: added by the researchers or signed up; set with the admin API,
+the admin pages' forms don't list it), `answersPerStudy`; null is
+no limit):
 
 1. their own plan (`users.plan_id`), else
 2. the most generous plan of their email domains (`domain_plans`), else
@@ -126,7 +129,9 @@ then their personal overrides (`users.limits`). A study counts against its
 owner's limits (`studies.owner_id`).
 
 Checked when something is added (`shared/limits.ts`): a study, new units, a
-new coder (`study_full`; existing coders go on), answers (counted at most once
+new coder (403 `limit_reached` for a researcher adding coders, 403
+`study_full` for someone signing up or opening the link; existing coders go
+on), answers (counted at most once
 a minute per process, so approximate). Nothing is removed when limits shrink.
 
 Server-wide (`server_settings`): the largest unit (default 256 KB) and answer

@@ -325,8 +325,10 @@ Read the release's entry in `CHANGELOG.md` first: a new minor version
 (it prints the new commit). The server is away for some seconds while its
 container is replaced: update at a quiet hour.
 
-- **From 0.10.0 to 0.11.0**: expert coders sign in and personal links stop
-  working; `plans/pilot-upgrade-0.11.md` has what changes for running
+- **From 0.10.0 to 0.11.0**: coders the researchers added sign in and
+  personal links stop working; each study gets a setting for how coders
+  join, and each coder their own way of getting units;
+  `plans/pilot-upgrade-0.11.md` has what changes for running
   studies and how to try the update on a copy first.
 - **From 0.9.0**: update straight to 0.11.0 or later; 0.10.0 doesn't start
   on a 0.9.0 database. Do the steps under "Before updating a 0.9.0
@@ -600,7 +602,7 @@ backups:
 | An update goes wrong | Restore the dump made before the update: 15 minutes |
 | The hardware under the VM fails | Depends on the platform: many restart the VM elsewhere within minutes (**ask your IT or the provider**). If not: a new VM and a restore, 1 to 4 hours |
 | The disk or the VM is lost | A new VM and a restore: 1 to 4 hours, minus what happened since the last dump that left the machine |
-| The login provider is down | Coders go on (expert coders who haven't signed in yet can't start); researchers who are logged in go on; nobody can log in |
+| The login provider is down | Coders go on (coders who sign in and haven't yet can't start); researchers who are logged in go on; nobody can log in |
 | Someone deletes a study by mistake | Restore the latest dump on a throwaway server, export the study there and import it on the real one ([Moving a study](#moving-a-study)) |
 | An attack floods the server | Rate limits ([security](security.md) §3) help against one source; a real flood needs a proxy in front ([Cloudflare](#behind-the-cloudflare-proxy)) |
 
@@ -787,7 +789,7 @@ Leave on: the default DDoS protection, the free managed WAF rules (but see
   behind one address is normal: don't block an address for many requests to
   `/api/d/`.
 - **Turnstile** (Cloudflare's "are you human" check) is not built. It would
-  help against scripts filling an open crowd link with sessions, but needs
+  help against scripts filling an open link with sessions, but needs
   code and a wider security policy, and the cookie reasoning above would
   have to be looked at again.
 
@@ -985,9 +987,9 @@ coders' data.
 - **Format** (`StudyExportManifestSchema`): gzipped JSON lines, a manifest
   (release, last migration), then each row as stored.
 - **Coders** go along as they are: names, the email addresses researchers
-  gave their expert coders, participant ids, pseudonyms. The address a
-  session signed in with is in the file only if the deployed design asks
-  coders to sign in (a crowd never signs in).
+  gave for their coders, participant ids, pseudonyms. The address a
+  session signed in with is in the file for the coders who sign in (coders
+  who join by a link never do).
 - **Import** loads the rows into an empty in-memory database at that
   migration, applies newer migrations, and copies the result in one
   transaction. Exports from older releases open on newer ones; from a newer
@@ -1077,9 +1079,9 @@ server on a fresh PGlite database, or on the Postgres of `DATABASE_URL`
 preset's studies and lets simulated coders code: each starts a session,
 answers a question about themselves, then fetches units five at a time and
 submits them one by one, waiting the time per unit (+-50%) in between. The
-studies are of three kinds, as coders meet them: a crowd sharing a queue
-(two coders per unit), a crowd where everyone codes all units, and experts
-with their own units, each signed in (development login) on the one link. Coders arrive at ten a second. It
+studies are of three kinds, as coders meet them: joined by a link with
+divided units (two coders per unit), joined by a link where everyone codes
+all units, and coders with a set of their own, each signed in (development login) on the one link. Coders arrive at ten a second. It
 prints, and writes to `bench/<date>-<preset>-<database>.json`, the latency
 percentiles per kind of request, the errors, a probe that calls
 `GET /api/health` every 100 ms (a slow answer means the one server process

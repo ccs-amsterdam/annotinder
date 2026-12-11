@@ -1,11 +1,14 @@
 # Plan: how coders join, and how each coder gets units
 
-Status: not built. Replaces "one kind of coder per study" (expert coders
-or a crowd) of [coders-and-distribution.md](coders-and-distribution.md) §2.
+Status: built (0.11). Replaces "one kind of coder per study" (expert
+coders or a crowd) of [coders-and-distribution.md](coders-and-distribution.md) §2.
+What exists is described in `../architecture.md` §6, `../coder-identity.md`
+and `../api/`; this file keeps the reasoning. Where what was built differs
+from the plan, the text below says so ("As built").
 
 ## 1. Why
 
-A study is now either for **expert coders** or for a **crowd**, chosen
+Before this plan a study was either for **expert coders** or for a **crowd**, chosen
 once and fixed by the first deploy. That one choice decides several things
 at once: whether coders sign in, how they get in, which distributions are
 possible, the reopen time, the recruiter page. A researcher who wants
@@ -122,6 +125,11 @@ distribution**) has the same three options and is what new coders get.
 In the Coders table: select coders, **Change how they get units**. To
 `own` only for coders who sign in.
 
+As built: an action per coder in the table (a dialog with the three ways);
+the API takes a list of coders (`POST /study/:studyId/coders/update`). To
+`divided` only in a study that has deployed a divided distribution, whose
+numbers the coder then uses (400 otherwise).
+
 ## 4. Changing a setting while coders are in
 
 Both settings are saved as a draft and applied by a deploy, as the
@@ -166,7 +174,7 @@ set (`draw: random | balanced`).
 
 - **A URL parameter can set the condition instead** (`param`, optional):
   the link's value is the condition. A value that isn't a condition is
-  refused, as now.
+  refused, as now (as built: 409 when the coder reaches the experiment).
 - **A coder without a value is drawn**: a link without the parameter, a
   coder the researcher added, a coder who started before the experiment or
   the parameter existed. They are drawn when they reach the experiment (a
@@ -212,13 +220,17 @@ A migration, and one design upgrade (the next format):
 | --- | --- |
 | Study for expert coders | sign-in on; sign-up as its `coderSignup` says |
 | Study for a crowd | sign-in off; participant id as its `crowd` says |
-| Study with no kind yet | no answer yet; a deploy asks |
-| Expert coder | `joined_by`: `invited` (`signup` if they registered themselves) |
+| Study with no kind yet | no answer yet; a deploy asks (as built: the deploy is refused until the researcher chooses on the Coders page) |
+| Expert coder | `joined_by`: `invited` (`signup` if they registered themselves; as built: always `invited`, since nothing recorded who registered themselves) |
 | Crowd coder | `participant_id` if they have one, else `public` |
-| Every coder | `distribution`: the study's deployed distribution |
+| Every coder | `distribution`: the study's deployed distribution (as built: else its draft, else `all`; a study for expert coders without a saved distribution gets the draft `own`) |
 | Experiment from a URL parameter | `balanced`, with the parameter |
 
-Nothing a coder can do changes by the upgrade.
+Nothing a coder can do changes by the upgrade. As built: migration
+`0004_joining`, the data step `0004_link_conditions` (conditions a link
+set are marked `link`) and design format 4;
+[pilot-upgrade-0.11.md](pilot-upgrade-0.11.md) has what it means for a
+running study.
 
 ## 9. Order of work
 
@@ -241,7 +253,7 @@ Nothing a coder can do changes by the upgrade.
 
 ## 10. Choices made while writing this
 
-To confirm or change before building:
+Built as written here:
 
 1. **Both settings apply at a deploy**, and the question is asked when
    saving the draft (§4); the deploy dialog lists the answer, it doesn't

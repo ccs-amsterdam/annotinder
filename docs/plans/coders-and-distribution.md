@@ -5,6 +5,22 @@ and §9 are built; `docs/` describes them. §4.5–4.7 (named coder sets,
 more sets) are replaced by ui-simplification.md (one set per coder). The
 rest of §4, and §5, are not built.
 
+**Superseded by [joining-and-distribution.md](joining-and-distribution.md)**
+(built): a study has no kind of coder. Where this plan says "expert
+coders" read "coders who sign in", and for "a crowd" read "coders who
+join by a link". In particular:
+
+- §2 "One kind per study", fixed by the first deploy: a study has a
+  setting for how coders join, which can change while it runs; a coder
+  keeps how they joined. §2.3 and §2.4 follow the coder, not the study.
+- §3.1 and §3.5: which units a coder gets is the coder's own, given from
+  the study's distribution when they join; the choices don't depend on a
+  kind of coder ("a set per coder" needs sign-in without sign-up), and
+  "Divided from a shared queue" is called "Units that still need coders".
+- §4.4 "assigned by the link": an experiment is always drawn at random
+  or balanced, and a URL parameter can set the condition instead.
+- §6: the upgrade of existing studies continues in that plan's §8.
+
 ## 1. Why
 
 Two problems a colleague ran into with expert coders invited by email

@@ -1,15 +1,16 @@
 # Recipes and example studies
 
 A **recipe** (contracts `recipe.ts`) is everything a new study starts
-with, in one document: units, its expert coders (`coders`: each by email
+with, in one document: units, the coders the researchers add (`coders`: each by email
 address, with a name or without), role columns (`sets`: `coder_set`,
 `condition_set`, `part_set`, `test_set`, by the units' ids; a `coder_set`
 names the recipe's coders only), the first
 design version (a draft, or deployed with `deploy`, with its declared unit
-fields), and who codes: the study's `coderKind` (`"expert"` or
-`"crowd"`) with an optional `crowd` (a crowd's settings: `participantParam`,
-`maxCoders`), at the top level, not in the design. A deployed recipe needs
-a `coderKind`; without one the study hasn't chosen yet. `POST /study/from-recipe` makes a study from one in a
+fields), how coders join (the study's `join`: `{ "signIn": true }`, or
+`{ "signIn": false }` with an optional `participantParam` and
+`maxCoders`) and the unit distribution (`distribution`; left out: all
+units), at the top level, not in the design. A deployed recipe needs
+a `join`; without one the study hasn't chosen yet. `POST /study/from-recipe` makes a study from one in a
 single transaction (`server/src/shared/recipes.ts`), with the same role,
 limits and ownership checks as creating a study. Afterwards it is an
 ordinary study: nothing records how it was made except `origin` for an
@@ -38,18 +39,19 @@ dismisses it.
 
 | Category | Example | Shows |
 | --- | --- | --- |
-| Simple annotation | Sentiment by swiping | a swipe question; a study with expert coders (`"coderKind": "expert"`; the other examples have `"coderKind": "crowd"`): 20 units divided over 3 expert coders (`coder_set`; anna, bob and carla, with email addresses `@example.org`, sign in on the one link) plus 5 overlap units (`test_set`); example answers that disagree on some overlap units |
+| Simple annotation | Sentiment by swiping | a swipe question; a study whose coders sign in (`"join": { "signIn": true }`; the other examples are joined by a link, `{ "signIn": false }`) with a set per coder (distribution `own`): 20 units divided over 3 coders (`coder_set`; anna, bob and carla, with email addresses `@example.org`, sign in on the one link) plus 5 overlap units (`test_set`); example answers that disagree on some overlap units |
 | Simple annotation | Labeling actors in texts | span annotation |
 | Surveys and experiments | A simple survey | survey question types, labelled branches (one holding an end item that screens out) |
 | Surveys and experiments | A simple experiment | an experiment whose condition chooses one of two versions of a text |
 | Surveys and experiments | Survey with annotations | survey questions, then a unit loop; both in one download |
 | Surveys and experiments | Experiment with annotations: a tour | the question types, labelled branches (one with else items), a condition that changes layout and questions, a unit loop |
-| Crowd coding | Practice and gold units | one link; headlines divided from a shared queue so each is coded by two coders (distribution `divided`); practice units (`test_set`, right answers and feedback in `answer_<q>` / `feedback_<q>`) with feedback first, gold units spread among them, a screen-out when too many gold answers are wrong |
+| Crowd coding | Practice and gold units | one link; headlines given to coders until each is coded by two (distribution `divided`); practice units (`test_set`, right answers and feedback in `answer_<q>` / `feedback_<q>`) with feedback first, gold units spread among them, a screen-out when too many gold answers are wrong |
 
 **Example answers** are written when the study is made, with fixed
-answers, so results look the same every time. In an expert study they are
-the expert coders' own (each answer names its coder in `session.coder`); in
-a crowd study each comes from a crowd coder of its own. A researcher who adopts the study for real use removes them with a
+answers, so results look the same every time. In a study whose coders
+sign in they are the recipe's coders' own (each answer names its coder in
+`session.coder`); in a study joined by a link each comes from a coder of
+its own. A researcher who adopts the study for real use removes them with a
 reset or by deleting those coders.
 
 Units in examples are texts written for them, so there are no copyright

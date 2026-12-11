@@ -87,7 +87,7 @@ logged at start and shown as hardening warnings.
   sensitive actions.
 - `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION=true`: users log in although the
   provider doesn't confirm their address. They can still claim invitations to
-  that address and code as the expert coder with that address in a study where coders sign in, so with a provider
+  that address and code as the coder with that address in a study where coders sign in, so with a provider
   where people choose their own address, someone could take another's roles.
   Domain roles and roles for everyone still need a verified address. Only for
   a provider that verifies but doesn't send the claim.
@@ -122,16 +122,16 @@ key has no second factor, so it can do less than its user:
   paused without `studies:deploy`), `studies:write` (drafts, units, sets,
   settings, adding coders), `studies:deploy` (deploying, pausing, and a
   study's redirect URLs, which can pass coders' `$session` values to
-  another site, its expert coders' sign-up, and who codes: `coderKind` and
-  a crowd's settings), `units:read` (unit content, wherever it appears: units,
+  another site, and how coders join: `join`, with sign-up and the link's
+  settings), `units:read` (unit content, wherever it appears: units,
   unit versions, previews, a unit with its answers, the units' data in the
   results export), `results:read` (the answers themselves, coders'
   coder-level answers and `$session` values, annotations, links, the
   results export: with the units' data only with `units:read`, and
   spans' text, which quotes the unit, too), and
   `coders:details` (coders' names, email addresses and participant ids,
-  only with `results:read`; also needed to change an expert coder's name
-  or email address, and to be told which one another coder has already),
+  only with `results:read`; also needed to change the name or email
+  address of a coder who signs in, and to be told which one another coder has already),
   which an MCP key never has: the MCP endpoint names coders only by their coder id and pseudonym. Through
   OAuth, an API key gets it only when its application asks for it (never
   by default) and the researcher ticks it on the consent page (unticked,
@@ -233,7 +233,7 @@ as a study that doesn't exist, so ids don't tell which studies a server has.
 **Development mode** (`AUTH_DEV_MODE=1`): `x-dev-role` / `x-dev-email`
 headers instead of a login, and `POST /api/auth/dev-login` (`{ email }`,
 with `x-annotinder: 1`), which logs in as that address without a provider
-(the e2e tests and the benchmark sign expert coders in with it). The server refuses to start in this mode unless
+(the e2e tests and the benchmark sign coders in with it). The server refuses to start in this mode unless
 it listens on localhost only. Never on a server others use.
 
 **Hardening warnings** (top of *Server admin*; `GET /admin/warnings`):
@@ -342,7 +342,7 @@ session logged in with, and keeps the new one (providers may rotate it):
   stored one (and claims its invitations, as at a login) only when the
   provider confirms it (or with `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION`);
   an unconfirmed new address leaves the stored address and its confirmation
-  as they were, so it never takes another's invitations or expert coder. The
+  as they were, so it never takes another's invitations or coder. The
   stored address the provider no longer confirms doesn't end the session; it
   stops the roles that need a verified address and signing in as a coder,
   and the next login is refused (unless
@@ -516,7 +516,7 @@ coders' answers; who can get them, and when they are removed:
 - **Sessions** are a device cookie (`coder-identity.md` §4): httpOnly, only a
   hash stored. A participant id is a label: a link with a known participant
   id on a new device doesn't continue that session.
-- **Continue links** (a crowd's, `coder-identity.md` §4) add a device to
+- **Continue links** (of coders who joined by the link, `coder-identity.md` §4) add a device to
   a session: 24 random bytes, one per session, usable more than once, with
   no expiry of their own (the session's own rules decide whether it can
   still be opened). The token is stored as it is
@@ -528,14 +528,25 @@ coders' answers; who can get them, and when they are removed:
   removes the ones that aren't theirs and makes a new link (the old one
   stops working). Redeeming is rate limited per address (§3); a guessed
   token finds nothing. Study exports leave continue links out: an imported
-  study's sessions have none until the coder asks again. Expert coders have
-  none (they sign in).
-- **The recruiter page** (a crowd study's, `api/researcher.md`) is read
+  study's sessions have none until the coder asks again. Coders who sign
+  in have none (they sign in on the other device).
+- **Deletion links** (`coder-identity.md` §8) carry a session's deletion
+  key: 24 random bytes, made when the coder stops for good or asks for it
+  on the end screen, stored as it is (`coder_sessions.deletion_key`), with
+  no expiry. Whoever holds the link can ask for that session's answers to
+  be deleted (`POST /deletion`), and nothing else: it shows no answers and
+  opens no session, and the researchers decide on the request. Asking is
+  counted per address as a new session is (§3); a guessed key finds
+  nothing.
+- **Blocked coders** (`coders.blocked_at`) get 403 `coder_blocked` on
+  every session request, whatever device, link or login they come with.
+- **The recruiter page** (of a study coders join by the link, `api/researcher.md`) is read
   without signing in, by a secret as unguessable as a link's (128 random
   bits). The secret is the address's fragment, which browsers don't send to
   a server; the page sends it in the `x-recruiter-secret` header, and the
   server compares it in constant time. A wrong secret, a page turned off or
-  renewed, and an unknown, suspended or expert-coders study get one 404;
+  renewed, and an unknown or suspended study, or one coders don't join by
+  the link, get one 404;
   requests are rate limited per address (§3). The page gives counts of
   sessions, the study's link and its public title: no answers, coder ids,
   participant ids or email addresses, nor the study's own name. Study
@@ -545,24 +556,26 @@ coders' answers; who can get them, and when they are removed:
   sets, results and the deletion log name; it is shown only to who has a
   role in the study, to an API key only with the scope `coders:details`,
   and never through MCP (`maySeeCoderDetails`, `coder-identity.md` §2).
-- **Expert coders' email addresses** (`coders.email`, entered by the
-  researchers; `coder-identity.md` §2) say who may sign in as which coder.
+- **The email addresses of coders who sign in** (`coders.email`, entered by the
+  researchers, or the coder's own login's when they signed up; `coder-identity.md` §2) say who may sign in as which coder.
   Everyone with a role in the study sees them (the Coders page); changing
   them needs WRITE. They are in a results download only when the researcher
   chooses, in study exports (the researchers' own data), and never in the
-  deletion log. The address an expert coder's session signed in with
-  (`coder_sessions.email`; a crowd's session has none) is only shown and
-  exported where the deployed design requires sign-in, and goes into a results download (`sessions.csv`;
+  deletion log. The address a session signed in with
+  (`coder_sessions.email`; a session started by the link has none) is only shown and
+  exported for coders who sign in, and goes into a results download (`sessions.csv`;
   the raw export's `sessions.jsonl`) only as coders' details do: when the
   researcher chooses to include email addresses.
 - **Logging in** on a link starts the session with the login's email only
-  where the study requires sign-in (expert coders, `coder-identity.md` §5).
-  A login that is just there in the browser never ends up on a crowd's
-  session, and never finds one; on a crowd's link the one thing asked of it,
-  when a session would start, is whether it is a researcher of the study
-  (who is asked first, and whose session is marked as theirs).
-- **Requests that show nothing of a study** (no link, device, continue link
-  or login of it) get one 404, the same whether the study exists, is
+  for a coder who signs in (`coder-identity.md` §5).
+  A login that is just there in the browser never ends up on a session
+  started by the link, and never finds one. When such a session would
+  start, a login whose address is one of the study's coders who sign in
+  continues as that coder; a researcher of the study is asked first (and
+  their session is marked as theirs); anyone else is told that they take
+  part anonymously, before anything is stored (409 `anonymous_start`).
+- **Requests that show nothing of a study** (no link, device, continue link,
+  deletion key or login of it) get one 404, the same whether the study exists, is
   deployed or is suspended, and the study isn't loaded for them
   (`api/coder.md`). A server process keeps at most 200 studies and
   previews loaded (`architecture.md` §3).

@@ -27,7 +27,7 @@ this server" page: `GET /info` (`ServerInfoSchema`, `contracts/src/serverInfo.ts
 what the server's operator set about who runs it, where it is hosted, the
 contact, privacy statement and terms (null where not set), and the version.
 
-And one for a crowd study's recruiter page (`researcher.md`, "The recruiter
+And one for the recruiter page of a study coders join by a link (`researcher.md`, "The recruiter
 page"): `GET /recruit/:publicId` with the page's secret in the
 `x-recruiter-secret` header → `RecruiterViewSchema`
 (`contracts/src/recruiter.ts`): the study's public title, whether coding is
@@ -36,8 +36,8 @@ on (`live`), its links (`secret`, `open`), the URL parameters a link takes
 and sessions started and ended per outcome (`complete`, `screenout`,
 `quit`), in all (`total`) and per UTC day for the last 14 days (`days`),
 the researchers' own sessions left out. Counts only. A wrong secret, a page
-turned off or renewed, an unknown or suspended study or one that isn't a
-crowd's: the same 404 `not_found`. Rate limited per address (`security.md`,
+turned off or renewed, an unknown or suspended study or one coders don't
+join by a link: the same 404 `not_found`. Rate limited per address (`security.md`,
 "Rate limits").
 
 ## Authentication

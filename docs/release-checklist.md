@@ -82,8 +82,9 @@ To do on the server (the guide's steps):
 6. **The smoke test with an API key**, and one full study (steps 6 and 7).
 7. **Backups:** copy the dumps off the machine, and run the restore test once
    (`hosting.md`, "Backups").
-8. **Coders who sign in, by hand.** Use a design with expert coders (one
-   link), each coder with an email address (the Coders page). Each coder gets
+8. **Coders who sign in, by hand.** Use a study whose coders sign in (**How
+   coders join**: **Sign in by email**), each coder added by email address
+   (the Coders page), with **A set per coder**. Each coder gets
    their own units, under their coder's id; any other address gets 403 `email_not_allowed`.
    The e2e tests sign coders in with the development login
    (`POST /api/auth/dev-login`), not through the login provider.

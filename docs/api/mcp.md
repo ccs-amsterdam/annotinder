@@ -51,7 +51,7 @@ saying so.
 
 | Tool | Scope | What it returns |
 | --- | --- | --- |
-| `list_studies` | `studies:read` | the researcher's studies the key reaches: id, name, archived, who codes (`coderKind`: expert coders, a crowd, or null: not chosen yet) |
+| `list_studies` | `studies:read` | the researcher's studies the key reaches: id, name, archived, how coders join (`join`: by signing in, or by a link without; null: not chosen yet) |
 | `get_study_overview` | `studies:read` | counts (units, sets, coders, answers, codings), the deployment, what is waiting to be deployed |
 | `list_design_versions` | `studies:read` | the versions (v1, v2, …) with their status (live, draft, history) |
 | `get_design` | `studies:read` | a version's design: items, session, public info, unit fields |
@@ -62,10 +62,10 @@ saying so.
 | `save_design_draft` | `studies:write` | saves the whole design as the draft (a new version if the latest is deployed). With a draft, the revision from `get_design` is required; saved since by someone else: refused, without saying by whom |
 | `add_units` | `studies:write` | up to 200 units into the draft (`overwrite`, `overwriteCoded` as the API); returns counts and the unit fields, never the units |
 | `set_sets` | `studies:write` | a role column's sets by the researcher's unit ids (mapped with `GET /units`); `coder_set` names coders by their coder id, coders added in the web client. Returns units per set |
-| `set_distribution` | `studies:write` | the unit distribution (the Coders page): all units, divided from a shared queue with its numbers, or a set per coder (expert coders); in the draft, applied by the next deploy. Returns the draft and what is deployed |
+| `set_distribution` | `studies:write` | the unit distribution (the Coders page): all units, divided among coders with its numbers, or a set per coder (only where coders sign in and can't sign up); in the draft, applied by the next deploy to coders who join from then on. Where coders are in who get units another way, it needs the researcher's choice for them (`existingCoders`: keep, move or block; without it 409 `existing_coders_choice` with how many coders it is about). Returns the draft and what is deployed |
 | `deploy_study` | `studies:deploy` | in two calls: a dry run ([checkDeployment](researcher.md#checkdeployment)) with what would happen, the warnings as texts and the coders they are about (coder ids), and a `confirm` token; then, with the token, the deploy. `design` and `units` (both default true) as the Deploy page's switches. Link counts, never links |
 | `pause_study` | `studies:deploy` | pauses or resumes a deployed study (`active`), without a dry run |
-| `list_coders` | `studies:read` | the coders by coder id and pseudonym, with their kind, units and sessions (`listCoders` without details) |
+| `list_coders` | `studies:read` | the coders by coder id and pseudonym, with how they joined, how they get units, whether they are blocked, their units and sessions (`listCoders` without details) |
 | `get_progress` | `studies:read` | per unit loop of the deployed study its units started and complete; per coder (id, pseudonym) units answered, median seconds per unit, practice tries |
 | `get_answer_counts` | `studies:read` | per question how often each option was chosen; values coders or units wrote (open answers, values from units) only where the study lets AI read answers |
 | `get_agreement` | `studies:read` | per question how much coders agree (Krippendorff's alpha, percent agreement), rounded |
@@ -76,10 +76,11 @@ saying so.
 Everything the write tools change is a draft: coders get it when it is
 deployed. Coders are added in the web client.
 
-**Who codes.** No MCP tool sets who codes (expert coders or a crowd), or a
-crowd's settings. The researcher chooses it in AnnoTinder, on the Coders
-page. Until then the deploy's dry run has the error "Choose who codes
-first, on the Coders page: expert coders or a crowd (one link)", and
+**How coders join.** No MCP tool sets how coders join (by signing in, or
+by a link without), or changes one coder's way of getting units or blocks
+a coder. The researcher does that in AnnoTinder, on the Coders page. Until
+how coders join is chosen the deploy's dry run has the error "Choose how
+coders join first, on the Coders page: signed in, or by a link", and
 nothing can be deployed.
 
 **Deploying.** The server checks that the assistant deploys what the dry
@@ -91,10 +92,12 @@ deploying. That the researcher agreed rests on the instructions:
 instructions say to show the researcher what happens and every warning,
 with what it means for coders, and to deploy only after they explicitly
 agree to that plan, never in the same turn as the dry run: a request to
-deploy made before they saw it ("deploy as is") doesn't count. The first deploy fixes who codes for good; the dry run says so.
+deploy made before they saw it ("deploy as is") doesn't count. The dry run says when it is the first deploy, when how coders join or
+which units they get changes, and what happens to the coders who are in
+(as the researcher chose on the Coders page).
 `deploy_study` leaves the reopen time and the message for returning
-coders as they are (study settings; an expert-coders study keeps the
-default of three hours, where the web client's first deploy suggests "stays
+coders as they are (study settings; a study whose coders sign in keeps the
+default of three hours, where the web client's first deploy recommends "stays
 open"). The deploy history records the deploy as through MCP, with the
 AI assistant the MCP key was made for.
 

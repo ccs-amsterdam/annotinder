@@ -25,7 +25,8 @@ are relative to `/api/d/<deploymentId>` (the study's public id), e.g. `/api/d/k3
 | [assignCondition](#assigncondition) | `POST /experiment/:name` | – | `{ value }` |
 | [endSession](#endsession) | `POST /end` | `EndSessionSchema` | `EndSessionResponseSchema` |
 | [reopenSession](#reopensession) | `POST /reopen` | – | – |
-| [quitSession](#quitsession) | `POST /quit` | `QuitSessionSchema` | – |
+| [quitSession](#quitsession) | `POST /quit` | – | `QuitSessionResponseSchema` |
+| [requestDeletion](#requestdeletion) | `POST /deletion` | `DeletionKeySchema` | – |
 | [getContinueLink](#getcontinuelink) | `GET /continue` | – | `ContinueLinkSchema` |
 | [newContinueLink](#newcontinuelink) | `POST /continue/new` | – | `ContinueLinkSchema` |
 | [redeemContinue](#redeemcontinue) | `POST /continue/redeem` | `RedeemContinueSchema` | `RedeemContinueResponseSchema` |
@@ -46,41 +47,55 @@ Request headers:
 |---|---|---|
 | `x-annotinder: 1` | always | CSRF: cross-site forms can't send it |
 | `x-link-secret` | from the URL (`/code/<deployment>?link=<secret>`) | starts a session on first use. Without a link or with an unknown one: 404 `link_not_found` ([below](#requests-that-dont-belong-to-the-study)); revoked: 403 `link_revoked`; at its maximum: 403 `link_used_up`; retired: 403 `link_inactive`. Started sessions go on |
-| `x-url-params` | the page's other query parameters | the declared URL parameters (`urlParams`), a crowd's participant id parameter (`participantParam`) and `source`, stored as `$session` values (at most 256 characters; missing or invalid: 400 `url_param_missing` / `url_param_invalid`). The participant id is part of the device key, so a device keeps a session per participant id |
+| `x-url-params` | the page's other query parameters | the declared URL parameters (`urlParams`), the participant id's parameter (`participantParam`, where the link carries one) and `source`, stored as `$session` values (at most 256 characters; missing or invalid: 400 `url_param_missing` / `url_param_invalid`). The participant id is part of the device key, so a device keeps a session per participant id |
 | `x-new-session: 1` | first request only | start another session for a coder who already has one (after 409 `coder_has_session`). A coder has at most 5 sessions in a study (`MAX_SESSIONS_PER_CODER`, `runtime/startSession.ts`): asking for a sixth with this header gets 403 `coder_session_limit` (without it, 409 `coder_has_session` as before) |
-| `x-researcher-codes: 1` | first request only | a researcher of the study codes on its crowd link anyway (after 409 `researcher_link`, [below](#login)): the session starts, marked as a researcher's |
-| `x-use-login: 1` | an expert coder's page that follows the login | the device moves to the login's session (after **Sign in with another account**, or a study opened from the coder home; [below](#login)). Ignored in a crowd's study |
+| `x-researcher-codes: 1` | first request only | a researcher of the study codes on its link without sign-in anyway (after 409 `researcher_link`, [below](#login)): the session starts, marked as a researcher's |
+| `x-anonymous-start: 1` | first request only | someone who is signed in starts on a link without sign-in (after 409 `anonymous_start`, [below](#login)): the session starts, without their address |
+| `x-use-login: 1` | the page of a coder who signs in, when it follows the login | the device moves to the login's session (after **Sign in with another account**, or a study opened from the coder home; [below](#login)). Ignored for a session of a coder who joined by the link |
 | `x-annotinder-version` | after `GET /session` | the loaded session's `version` (below) |
 
 ### Login
 
-Only expert coders sign in. The login cookie (`annotinder_session`) counts
-only where the deployed design requires sign-in (expert coders); in a
-crowd's study it never names a session: a browser that happens to be
-logged in (a researcher's, say) gets a session without an email, like any
-other, and a login never finds a crowd's session. The one thing read of it
-there, when a session would start (never in previews): whether it is a
-researcher of the study (a role in it). A researcher is asked first: 409
-`researcher_link`, with the study's id for its preview
-(`{ error, code, studyId }`); with `x-researcher-codes: 1` the session
-starts, marked as a researcher's (`coder_sessions.researcher`,
-`coder-identity.md` §5). Where it counts, it is
-read only on a device without a session here, to find the coder's session
-or start it, and with `x-use-login: 1` (`coder-identity.md` §5). Never in
-previews. A new session without a login gets 401 `auth_required` (401
-means nothing else). The session's coder is the one whose email address
-the login has (`coder-identity.md` §2, §5); a login that isn't the address
-of an expert coder who may start (where coders code their own units, one
-in the deployed coder set) gets 403 `email_not_allowed`.
+How a new coder gets in follows from how coders join as deployed (the
+study's `join`, `architecture.md` §6.1); a coder who is in gets back in
+the way they joined. The login cookie (`annotinder_session`) is read only
+on a device without a session here, to find the coder's session or start
+it, and with `x-use-login: 1` (`coder-identity.md` §5). Never in previews.
 
-A crowd's session is of the coder with the link's participant id
-(`participantParam`, ignoring case), made the first time; without one, of a
-new coder. Either way the coder has a random id (`$session.coder`). A
-crowd's coder who already has a session on another device gets 409
-`coder_has_session` (`{ error, code }`); with `x-new-session: 1` they
-start another session.
+**A login whose address is a coder of the study is that coder**
+(`coder-identity.md` §2, §5), however new coders join. A coder with a set
+of their own who has no units in the deployed coder set gets 403
+`email_not_allowed`.
 
-Expert coders always sign in. The start screen shows "Signed in as X (N
+**Where new coders sign in**, a new session without a login gets 401
+`auth_required` (401 means nothing else). A login that is no coder's
+becomes one where the study lets anyone sign up (within its email domain
+and its most coders: 403 `email_not_allowed`, 403 `study_full`); otherwise
+403 `email_not_allowed`.
+
+**Where new coders join by the link**, the session is of the coder with
+the link's participant id (`participantParam`, ignoring case), made the
+first time; without one, of a new coder. Either way the coder has a
+random id (`$session.coder`). A coder who already has a session on another
+device gets 409 `coder_has_session` (`{ error, code }`); with
+`x-new-session: 1` they start another session. A login never names such a
+session: it has no email, and a login never finds it. When one would
+start and the request is signed in, the person is asked first:
+
+- a researcher of the study (a role in it): 409 `researcher_link`, with
+  the study's id for its preview (`{ error, code, studyId }`); with
+  `x-researcher-codes: 1` the session starts, marked as a researcher's
+  (`coder_sessions.researcher`, `coder-identity.md` §5);
+- anyone else: 409 `anonymous_start`, with the login's address
+  (`{ error, code, email }`): they take part anonymously. With
+  `x-anonymous-start: 1` the session starts. Nothing is stored before
+  that.
+
+**A blocked coder** (the researchers blocked them) gets 403
+`coder_blocked` on every session request: "You can't continue in this
+study. Your answers are saved."
+
+Coders who sign in see "Signed in as X (N
 units)" with **Sign in with another account**, which returns with
 `?login=1`; so does a study opened from the coder home's list of the
 login's sessions on other devices. The page reads it once and takes it out
@@ -98,11 +113,12 @@ Before a study is loaded, a request must show that it belongs there
 - the secret of one of the study's links (`x-link-secret`);
 - a device cookie that has a session in the study;
 - a continue link of the study ([redeemContinue](#redeemcontinue));
-- a login with an expert coder's session in the study: the address the
+- a deletion key of the study ([requestDeletion](#requestdeletion));
+- a login with a session in the study as a coder who signs in: the address the
   session started with, or the coder's address now (the researchers changed
-  it since; `loginHasExpertSession`). This only loads the study (e.g. after
+  it since; `loginHasSession`). This only loads the study (e.g. after
   the server restarted): the session itself is found by the login as
-  described above. A login never shows a crowd's study.
+  described above. A login never finds the session of a coder who joined by the link.
 
 Anything else gets one answer, the same whether the study exists, is
 deployed or is suspended, and for a deployment id that isn't one. Status
@@ -157,14 +173,16 @@ checks); no Study entry, no researcher notes, and experiments only with
 their options (an invisible step: the client asks `assignCondition`). Creates
 the session on first use, with its `$session` values: the coder
 (`coder`: who the coder is, `coder-identity.md` §2), the URL parameters and `source`.
-`login`: the address an expert coder's session signed in with; null for a
-crowd. `progress` also tells a coder coming back where they left off: the
-client welcomes back a crowd's coder whose session has finished units on
+`login`: the address the session of a coder who signs in signed in with; null for a
+coder who joined by the link. `joinedBy`: how the session's coder joined
+(`invited`, `signup`, `participant_id` or `public`; absent in previews).
+`progress` also tells a coder coming back where they left off: the
+client welcomes back a coder who joined by the link and whose session has finished units on
 the page's first load (`docs/client.md`). Per loop, `totalUnits` is how
 many units the coder gets and `openUnits` how many of them they haven't
 finished (both null when that depends on other coders): the client shows
-units left open in a loop the coder already left as unanswered. `signIn`: how signing in stands in the study: `required` (expert
-coders) or `none` (a crowd, and previews). `frozen`: the
+units left open in a loop the coder already left as unanswered. `signIn`: how signing in stands in the session: `required` (its coder
+signs in) or `none` (a coder who joined by the link, and previews). `frozen`: the
 coder-level answers that can't change any more, because the coder coded
 units in a loop that depends on them (contracts `loopDependencies`).
 
@@ -177,7 +195,7 @@ never the study's name, which is private), when it
 started and was last active, how it ended (`ended`: `complete`,
 `screenout`, `quit`; null while it goes on) and the units answered. 404
 `link_not_found` without a session; never starts one. The device's key includes the
-crowd's participant id from the URL, so `x-url-params` with it finds the session of a link
+participant id from the URL, so `x-url-params` with it finds the session of a link
 that carries one. The server can't list a device's studies (its keys are
 per study, §4 of coder-identity.md): the browser remembers which it
 opened (`client/src/lib/session/studies.ts`) and asks each.
@@ -185,11 +203,11 @@ opened (`client/src/lib/session/studies.ts`) and asks each.
 ### listSessions (outside deployments)
 
 `GET /api/coder/sessions` → `CoderStudySchema[]` (contracts
-`coderAccountEndpoints`): a logged-in expert coder's studies, on any
-device: the sessions they signed in to (`expertSessionsOf`; never a
-crowd's, which the coder home finds by device only), then the studies where the
-address is an expert coder's who may start (where coders code their own
-units: with units in the deployed `coder_set`) and has no session yet (`started` and
+`coderAccountEndpoints`): the studies of a logged-in coder who signs in, on any
+device: the sessions they signed in to (`signedInSessionsOf`; never a
+session started by the link, which the coder home finds by device only), then the studies where the
+address is a coder's who may start (not blocked; with a set of their own:
+with units in the deployed `coder_set`) and has no session yet (`started` and
 `lastActive` null, `link`: the secret of the study's link, to start there;
 `unopenedStudies`, `shared/coderStudies.ts`). 401 `auth_required` without a
 login. To continue one on a device that has no session in that study, the
@@ -227,9 +245,9 @@ feedback, and with `retry` asks again until right. Gold and overlap units
 look like any other (unless the design uses `$unit.test_set`); gold cells
 never leave the server.
 
-The server works out the units from the study's distribution and the
-session's values (`architecture.md` §6.3): all units, units divided from
-a shared queue, or a set per coder in `coder_set`; narrowed to the condition's in
+The server works out the units from how the coder gets units and the
+session's values (`architecture.md` §6.3): all units, units that still
+need coders, or their set in `coder_set`; narrowed to the condition's in
 `condition_set` of the experiment that selects units (one the coder has no
 condition for yet is assigned now); plus the test units, within the loop's
 part and placements (§6.2). With divided units a coder draws a part's
@@ -284,14 +302,16 @@ answer that didn't change gets its timing updated.
 `POST /experiment/:name` → `{ value }` (a `VariableValue`)
 
 The coder reached the experiment `name` (`variable.type: "experiment"`) in
-the design's flow (the client evaluates conditions): the server draws its
+the design's flow (the client evaluates conditions): the server assigns its
 condition now, once, and
-returns it; reached again, the same value. `draw: "random"` draws by
+returns it; reached again, the same value. With `param`, a session whose
+link carried that URL parameter gets its value (409 if it isn't one of the
+conditions); a session without a value is drawn. `draw: "random"` draws by
 weight; `"balanced"` takes the option the fewest coders who reached it
 have (a tie broken at random), under a lock, counting with `stratify` only coders with the same
 answers to those questions (as saved: the client saves its answers first)
-and the same `session.<name>` values. `"url_param"` takes the session's
-URL parameter `param` (409 if it isn't one of the conditions). An
+and the same `session.<name>` values. How the condition was assigned is
+kept with the session (`link` or `drawn`). An
 experiment that selects units (`selectsUnits: true`) without `options` draws from
 `condition_set`'s values (409 while it has none).
 404 for a name that is no experiment.
@@ -320,12 +340,25 @@ answers.
 
 ### quitSession
 
-`POST /quit` (`QuitSessionSchema`: `{ requestDeletion }`) → 204
+`POST /quit` → `QuitSessionResponseSchema` (`{ deletionKey }`)
 
-The coder quits: if the session hadn't ended, it ends with outcome `quit`
-(no item). With `requestDeletion` the coder also asks for their answers to
-be deleted (also after the session ended): `GET /session` then returns
-`deletionRequest`. The researcher decides on it (docs/coder-identity.md §8).
+The coder stops for good: if the session hadn't ended, it ends with
+outcome `quit` (no item); a session that ended before stays as it ended.
+Returns the session's deletion key, made the first time and the same
+after that. The client shows it as the deletion link,
+`/code/<deployment>/delete?key=<deletion key>`
+(docs/coder-identity.md §8).
+
+### requestDeletion
+
+`POST /deletion` (`DeletionKeySchema`: `{ key }`) → 204
+
+No session needed: asks for the answers of the session with this deletion
+key to be deleted, on any device, also much later. `GET /session` of that
+session then returns `deletionRequest`, and the session can't be reopened.
+The researcher decides on the request (docs/coder-identity.md §8). A key
+that is no session's: 404 `deletion_key_invalid`. Counted as asking for a
+new session (the limit on new sessions per address).
 
 ### getContinueLink
 
@@ -335,7 +368,8 @@ The session's continue link ("Continue on another device",
 `docs/coder-identity.md` §4): made the first time, the same token after
 that. The client shows it as `/code/<deployment>?continue=<token>`. It has
 no expiry of its own: it works as long as the session can be opened.
-Continue links are a crowd's: expert coders sign in on the other device
+Continue links are for coders who joined by the link: coders who sign in
+do so on the other device
 instead, and get 403 `continue_not_allowed` here, as for
 [newContinueLink](#newcontinuelink), [listDevices](#listdevices) and
 [removeDevice](#removedevice).

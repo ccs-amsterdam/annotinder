@@ -13,10 +13,65 @@ under one version.
   applies the migrations of 0.10 and 0.11 to it.
 - What changes for running studies, and how to try the update on a copy
   of the database first: `docs/plans/pilot-upgrade-0.11.md`.
+- **A migration (`0004_joining`) and a data step replace the kind of
+  coders by how coders join.** A study with expert coders becomes one whose
+  coders sign in, a crowd study one joined by a link (with its participant
+  id parameter and maximum of coders); expert coders become coders "added
+  by you", a crowd's coders ones who joined by the link. Every coder gets
+  units as their study's deployed distribution says. No coder, session or
+  answer is deleted. Deployed designs are brought to format 4 at the
+  start; nothing needs a redeploy.
+- **A new limit, `signInCodersPerStudy`**, in plans and users' own limits:
+  the most coders who sign in a study can have (added by its researchers,
+  or signed up). `codersPerStudy` still counts all coders. No limit unless
+  set (with the admin API).
 
 ### For researchers
 
-- **Recruiter page.** A crowd study can have a read-only page for whoever
+- **No more expert studies and crowd studies.** A study has two settings
+  on the **Coders** page, which can both change while it runs:
+  - **How coders join**: **Sign in by email** (you add coders by email
+    address; optionally anyone with the link can sign up) or **By a link,
+    without signing in** (optionally with a panel's participant id and a
+    maximum of coders). The first deploy fixes nothing, and no deploy
+    deletes coders.
+  - **Unit distribution**: **All units** (the default), **Units that still
+    need coders** (was "Divided from a shared queue") or **A set per
+    coder** (only where coders sign in and can't sign up).
+- **A coder who is in stays in.** A coder keeps how they joined (the
+  Coders table: Added by you, Signed up, Participant id, Public link) and
+  gets back in that way, whatever the study's setting is by then. A new
+  setting is for coders who join after the deploy that applies it.
+- **Each coder has their own way of getting units**, given from the
+  study's distribution when they join, and shown in the Coders table. You
+  can change it per coder there, at once.
+- **A change that affects coders who are in asks what happens to them**
+  when you save it: keep them as they are, move them to the new
+  distribution, or block them. The deploy shows the answer and applies it.
+  Asked about coders who can still continue; coders who finished are only
+  counted.
+- **Blocking a coder** (the Coders table): they can't continue, their
+  answers stay; it can be undone.
+- **Units that still need coders counts every coding of a unit**, whoever
+  made it and however they got the unit.
+- **A signed-in person on a link without sign-in** takes part anonymously,
+  after a notice: the session isn't linked to their account. One of the
+  study's coders who sign in continues as that coder.
+- **Experiments: a URL parameter can set the condition** of an experiment
+  drawn at random or balanced; a coder whose link carries no value is
+  drawn one. "Condition from a URL parameter" as a way of drawing is gone:
+  such experiments become balanced ones with the parameter, where a link
+  without a value was refused.
+- **Results**: sessions and coders have `joined_by`, `coder_units` (how
+  the coder gets units) and `coder_blocked`; sessions have
+  `first_completed` (it stays when a coder reopens a finished session, so
+  later answers can be told apart); an experiment has `<name>.assigned`:
+  `link` or `drawn`.
+- **A deploy warns** when a return link uses the participant id and the
+  link coders join by carries none.
+- **Plans can limit the coders who sign in** per study, apart from all
+  coders.
+- **Recruiter page.** A study coders join by a link can have a read-only page for whoever
   recruits its participants (a panel company, a research assistant),
   reached by a secret address without signing in: the public title, the
   link and its URL parameters, where participants are sent at the end, and
@@ -24,13 +79,72 @@ under one version.
   new address or turned off under **Links**.
 - **Finished sessions close after three hours** in a new study, was a
   day (**When coders finish** in the study's **Settings**; the first deploy
-  of a crowd study suggests it). Existing studies keep their setting.
+  of a study joined by a link recommends it). Existing studies keep their setting.
 - **A shared queue's order is a required choice, and always random.**
   **Random** gives every unit a first coder before any gets a second (the
   least bias); **Random, in batches** finishes units steadily, in batches
   of a size you set. A queue holds its units in one random order, the
   same for all coders. Existing queues: "cover all units first" becomes
   **Random**, "finish units first" becomes batches of 1.
+
+### For coders
+
+- **A menu on the coding screen** with who you are (your email address,
+  your participant id, or "Anonymous"), the settings (theme, keyboard),
+  **Stop for now** and **Stop for good**.
+- **Stop for now** shows how to continue later: by signing in on any
+  device, or with your continue link.
+- **Stop for good gives a deletion link.** With it you can ask for your
+  answers to be deleted, then or later, on any device and without signing
+  in. It replaces "quit and ask to delete my answers".
+- **A blocked coder** sees "You can't continue in this study. Your answers
+  are saved."
+
+### Breaking changes (API)
+
+- **Studies**: `coderKind`, `crowd` and `coderSignup` are gone from
+  `GET` and `PUT /study/:id` and from recipes. `join` replaces them
+  (`{ "signIn": true, "signup"?: … }` or `{ "signIn": false,
+  "participantParam"?: …, "maxCoders"?: … }`): a draft that a deploy
+  applies, where a crowd's settings applied when saved. A study also has
+  `deployedJoin`. Setting `join` with an API key needs `studies:deploy`.
+  The 409 `coder_kind_fixed` is gone.
+- **The question about coders who are in**: `PUT /study/:id` (with
+  `join`) and `PUT /study/:studyId/distribution` answer 409
+  `existing_coders_choice`, with the change and its choices in the body,
+  until the request has `existingCoders` (`keep`, `move` or `block`).
+  New: `GET /study/:studyId/coder-changes`.
+- **Distribution**: the body of `PUT /study/:studyId/distribution` is
+  `{ "distribution": …, "existingCoders"?: … }`. `own` is refused where
+  coders don't sign in or can sign up (400; at a deploy
+  `distribution_invalid`).
+- **Coders**: a coder has `joinedBy` (`invited`, `signup`,
+  `participant_id`, `public`), `distribution` and `blockedAt` instead of
+  `kind`; `GET /study/:studyId/coders` takes `?signedIn=true|false`
+  instead of `?kind=`. New: `POST /study/:studyId/coders/update` (how
+  these coders get units, and whether they are blocked). Sessions have
+  `joinedBy`, `distribution`, `blocked`, `firstCompleted` and
+  `conditionSources`.
+- **Deploying**: the plan's `firstDeploy` is a boolean, and it has
+  `coderChanges`; `changes` and the pending changes have `join`; a new
+  warning `participant_id_unset`.
+- **Recruiter page**: 409 `no_link_join` replaces `not_crowd`.
+- **Designs** are format 4: an experiment's `draw` is `random` or
+  `balanced`, with an optional `param`; `url_param` is gone (a design of
+  an older format is converted).
+- **Coder API**: `POST /quit` takes no body and returns
+  `{ "deletionKey": … }`; `requestDeletion` is gone. New: `POST /deletion`
+  with `{ "key": … }`, which needs no session (404
+  `deletion_key_invalid`). Starting a session while logged in on a link
+  without sign-in answers 409 `anonymous_start` until the request has the
+  header `x-anonymous-start: 1`. A blocked coder's requests answer 403
+  `coder_blocked`. `GET /session` has `joinedBy`.
+- **Limits**: `signInCodersPerStudy`. A researcher adding coders over a
+  limit gets 403 `limit_reached`; someone signing up or opening the link
+  403 `study_full`.
+- **MCP**: `list_studies` gives `join` instead of `coderKind`;
+  `list_coders` gives how each coder joined and gets units and whether
+  they are blocked; `set_distribution` takes `existingCoders`.
 
 ## 0.10.0 (2026-12-04)
 
