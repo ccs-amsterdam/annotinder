@@ -3,14 +3,13 @@ import { eq } from "drizzle-orm";
 import { recruiterPages } from "../db/schema/index.js";
 import type { Server, Env } from "../context.js";
 import { requireStudyUser, type ScopeNeed } from "./auth.js";
-import { studyCoderKind } from "../shared/coderKind.js";
 import { HttpError } from "../shared/http.js";
 import { newLinkSecret } from "../shared/links.js";
-import { toRecruiterPage } from "../shared/recruiter.js";
+import { joinsByLink, toRecruiterPage } from "../shared/recruiter.js";
 import { noteNoChange } from "../shared/studyChanges.js";
 
-// A crowd study's recruiter page (contracts recruiter.ts): made, given a new
-// secret, turned off. Who may manage the study's link may manage it.
+// The recruiter page of a study coders join by the link (contracts
+// recruiter.ts): made, given a new secret, turned off. Who may manage the study's link may manage it.
 
 const MANAGE: ScopeNeed = ["studies:write", "results:read"];
 
@@ -24,11 +23,11 @@ export function recruiter(server: Server): Hono<Env> {
     return c.json(row ? toRecruiterPage(row) : null);
   });
 
-  // Only for a crowd; a page that exists stays as it is
+  // Only while coders join by the link; a page that exists stays as it is
   app.post("/study/:studyId/recruiter", requireStudyUser(server, "WRITE", MANAGE), async (c) => {
     const studyId = c.get("studyId");
-    if ((await studyCoderKind(db, studyId)) !== "crowd")
-      throw new HttpError(409, "A recruiter page is for a study a crowd codes", "not_crowd");
+    if (!(await joinsByLink(db, studyId)))
+      throw new HttpError(409, "A recruiter page is for a study coders join by the link", "no_link_join");
     const [made] = await db
       .insert(recruiterPages)
       .values({ studyId, secret: newLinkSecret() })

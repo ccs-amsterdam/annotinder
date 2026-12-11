@@ -10,7 +10,7 @@ import {
 } from "@annotinder/contracts";
 import type { Db } from "../db/index.js";
 import { HttpError } from "./http.js";
-import { forgetCrowdCoders } from "./studyCoders.js";
+import { forgetLinkCoders } from "./studyCoders.js";
 import { lockUnits } from "../db/locks.js";
 import { anyOf } from "../db/sql.js";
 import { annotationValues as a, coderSessions, coders, sessionDeletions, unitSets, units } from "../db/schema/index.js";
@@ -26,7 +26,7 @@ export const participantIdHash = (participantId: string): string => sha256Hex(pa
  * Deletes coders' sessions and everything they answered, for good (a coder
  * withdrew, docs/coder-identity.md §8), selected by session id or coder id
  * within the study. Named by coder id the coder goes too (`removeCoders`).
- * A crowd's coder whose last session is deleted is removed as well:
+ * A coder who joined by the link whose last session is deleted is removed as well:
  * nothing of them stays. Each deleted session is logged
  * (`session_deletions`), with the coder's participant id or its hash as the
  * researcher chose (`participantIds`, required when a coder has one: 400
@@ -43,7 +43,7 @@ export async function deleteCoders(
     const sessions = await selectedSessions(tx, studyId, select, named);
     const answers = await deleteSessions(tx, studyId, sessions, deletedBy, select.participantIds);
     await removeCoders(tx, studyId, named);
-    const left = await forgetCrowdCoders(tx, studyId, [...new Set(sessions.map((s) => s.coder))]);
+    const left = await forgetLinkCoders(tx, studyId, [...new Set(sessions.map((s) => s.coder))]);
     return { sessionIds: sessions.map((s) => s.id), answers, coders: [...named, ...left] };
   });
 }

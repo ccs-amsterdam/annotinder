@@ -1,12 +1,14 @@
 import type { DeviceDetails } from "../shared/devices.js";
 import type { SessionRules } from "./sessionValues.js";
 import type {
-  CoderSignup,
-  Invite,
   AnswerTiming,
   DesignVersion,
   DeletionRequest,
   Distribution,
+  DistributionMode,
+  Divide,
+  Join,
+  JoinedBy,
   SessionEnd,
   UnitData,
   VariableValue,
@@ -24,8 +26,16 @@ export interface DeploymentSpec {
   design: DesignVersion;
   /** The deployed units (docs/architecture.md §8.4); false: the drafts (a preview). */
   liveUnits: boolean;
-  /** Which units coders get (contracts distribution.ts): as deployed; a preview: the draft. */
+  /** Which units new coders get (contracts distribution.ts): as deployed; a preview: the draft. */
   distribution: Distribution;
+  /**
+   * The numbers divided units are handed out with: those of the last
+   * deployed `divided` distribution (null: none yet). Coders on `divided`
+   * draw with them, and every loop's agreement question comes from them.
+   */
+  divide: Divide | null;
+  /** How new coders join (contracts join.ts): as deployed; a preview: the draft, or a public link. */
+  join: Join;
   /** All sets coders get, keyed `group/set` (contracts `setKey`), plus `__all__` (every unit); `ordered`: in position order. */
   sets: { name: string; unitIds: number[]; ordered: boolean }[];
   /**
@@ -39,10 +49,6 @@ export interface DeploymentSpec {
   reopenMinutes: number | null;
   /** Deployment settings: the URL per `redirectSetting` name of end items (docs/architecture.md §5). */
   redirectUrls: Record<string, string>;
-  /** Expert coders who register themselves: live (the study's setting). */
-  coderSignup: CoderSignup;
-  /** Who codes: the study's kind of coders and a crowd's settings (live); a preview before it is chosen runs as a crowd. */
-  invite: Invite;
 }
 
 /** A unit's content, as the runtime reads it. */
@@ -77,6 +83,12 @@ export type CoderAssignments = Record<string, LoopAssignment>;
 /** A coder as the runtime sees it. No email or other identifying data. */
 export interface Coder {
   sessionId: number;
+  /** How the coder joined (`coders.joined_by`): how they get back in. */
+  joinedBy: JoinedBy;
+  /** How the coder gets units now (`coders.distribution`): the researchers can change it while they code. */
+  distribution: DistributionMode;
+  /** The researchers blocked the coder: they can't continue. */
+  blocked: boolean;
   assignments: CoderAssignments;
   /** Set once the coder reached an `end` item or quit: the session is over. */
   ended: SessionEnd | null;
@@ -86,7 +98,7 @@ export interface Coder {
   session: Record<string, string>;
   /** The link the coder joined with. */
   linkId: number | null;
-  /** The address the coder signed in with (expert coders, docs/coder-identity.md §5); null for a crowd. */
+  /** The address the coder signed in with (docs/coder-identity.md §5); null for a coder who joined by the link. */
   email: string | null;
   /** How many units the coder had in the loops they reached when they last loaded the session (null: not yet). */
   knownUnits: number | null;
@@ -96,11 +108,17 @@ export interface Coder {
 export interface ResolveCoderRequest {
   /** This device's key for its session in this deployment (session.ts `coderKey`). */
   coderKey: string;
+  /**
+   * Other keys the device may have a session under, tried after `coderKey`:
+   * where the link carries no participant id (any more), a coder who joined
+   * with one is still found on their device.
+   */
+  otherKeys?: string[];
   /** The device's details, stored when the device joins a session. */
   device?: DeviceDetails;
   /** Required the first time a coder key is seen, to create the coder from a link. */
   linkSecret?: string;
-  /** The page's URL parameters: a crowd's participant id and the design's URL parameters (`sessionValues`). */
+  /** The page's URL parameters: the link's participant id and the design's URL parameters (`sessionValues`). */
   urlParams?: Record<string, string>;
   /** What the deployed design asks of a new session (its Study entry; set by the runtime). */
   sessionRules?: SessionRules;
@@ -112,18 +130,18 @@ export interface ResolveCoderRequest {
    */
   newSession?: boolean;
   /**
-   * Reads the verified email of the device's login, if any: only where
-   * coders sign in (expert coders, docs/coder-identity.md §5), so a login in
-   * the browser alone (a researcher's, say) never ends up on a crowd's
-   * session. Asked only when it matters, so coding needs no login lookups:
-   * on a device without a session here, to find the coder's session in this
-   * study or start it; and to follow the login (`followLogin`).
+   * Reads the verified email of the device's login, if any (docs/coder-identity.md
+   * §5): it names a coder who signs in, and never ends up on the session of
+   * a coder who joined by the link. Asked only when it matters, so coding
+   * needs no login lookups: on a device without a session here, to find
+   * the coder's session in this study or start it; and to follow the login
+   * (`followLogin`).
    */
   login?: () => Promise<{ email: string; name?: string | null } | null>;
   /**
-   * Whether the device's login is a researcher of the study (a role in it):
-   * only on a crowd's link (docs/coder-identity.md §5), and asked only when
-   * a session would start. A researcher is asked first (409
+   * Whether the device's login is a researcher of the study (a role in it),
+   * asked only when a session would start by the link without signing in
+   * (docs/coder-identity.md §5). A researcher is asked first (409
    * `researcher_link`), unless `researcherCodes`; their session is marked
    * (`coder_sessions.researcher`). Their login never names the session.
    */
@@ -131,8 +149,14 @@ export interface ResolveCoderRequest {
   /** The researcher chose to code anyway (`x-researcher-codes: 1`). */
   researcherCodes?: boolean;
   /**
+   * A signed-in person chose to take part anonymously on a link without
+   * sign-in (`x-anonymous-start: 1`). Without it: 409 `anonymous_start`.
+   */
+  anonymousStart?: boolean;
+  /**
    * The login decides the session ("Sign in with another account"): a
-   * device whose session has another address moves to the login's session.
+   * device whose signed-in session has another address moves to the
+   * login's session.
    */
   followLogin?: boolean;
   /**
@@ -154,6 +178,8 @@ export interface ResolvedCoder {
 /** The session a continue link is of (docs/coder-identity.md §4). */
 export interface ContinuedSession {
   sessionId: number;
+  /** How the session's coder joined: a coder who signs in has no continue link. */
+  joinedBy: JoinedBy;
   /** The participant id of the session's coder: the new device gets a key for a link that carries it too. */
   participantId: string | null;
 }

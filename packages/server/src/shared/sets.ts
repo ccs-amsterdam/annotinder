@@ -70,7 +70,7 @@ export async function listSetGroups(db: Db, studyId: number, live = false): Prom
  * order (positions for ordered sets). Units must be the draft's;
  * `test_set` takes only the test sets, one per unit. The column is a
  * unit field of its type in the draft design (`declare`, the default).
- * `coder_set`'s values are expert coders of the study (400 naming the ones
+ * `coder_set`'s values are coders of the study who sign in (400 naming the ones
  * that aren't).
  */
 export async function putSetGroup(

@@ -29,6 +29,13 @@
       "when": 1796840885007,
       "tag": "0003_release_0_11",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797010024082,
+      "tag": "0004_joining",
+      "breakpoints": true
     }
   ]
 }

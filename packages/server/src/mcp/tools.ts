@@ -142,7 +142,7 @@ function listStudiesTool(server: McpServer, api: ResearcherApi): void {
     {
       title: "List studies",
       description:
-        "The studies the researcher has a role in, newest first: id, name, whether it is archived, and who codes (expert coders or a crowd; null until the researcher chooses).",
+        "The studies the researcher has a role in, newest first: id, name, whether it is archived, and how new coders join (join: by signing in, or by the link without; null until the researcher chooses).",
       inputSchema: { after: z.number().int().positive().optional().describe("For the next page: `next` of the last") },
       annotations: { readOnlyHint: true },
     },
@@ -156,7 +156,7 @@ function listStudiesTool(server: McpServer, api: ResearcherApi): void {
             id: s.id,
             name: s.name,
             archived: s.archived,
-            coderKind: s.coderKind,
+            join: s.join,
             created: s.created,
             ...(s.suspendedAt ? { suspended: true } : {}),
           })),
@@ -407,7 +407,7 @@ function listCodersTool(server: McpServer, api: ResearcherApi): void {
     {
       title: "List coders",
       description:
-        "A study's coders by their coder id (random, the id coder_set uses) and pseudonym, never who they are: their kind (expert or crowd), their units (assigned in the deployed and the draft coder_set, done, remaining) and sessions.",
+        "A study's coders by their coder id (random, the id coder_set uses) and pseudonym, never who they are: how they joined (invited or signup: they sign in; participant_id or public: by the link), how they get units (all, own, divided), whether they are blocked, their units (assigned in the deployed and the draft coder_set, done, remaining) and sessions.",
       inputSchema: { studyId },
       annotations: { readOnlyHint: true },
     },
@@ -418,7 +418,9 @@ function listCodersTool(server: McpServer, api: ResearcherApi): void {
           // Picked one by one: never names, email addresses or participant ids
           coders: list.coders.map((c) => ({
             coder: c.coder,
-            kind: c.kind,
+            joinedBy: c.joinedBy,
+            distribution: c.distribution,
+            blocked: c.blockedAt !== null,
             pseudonym: c.pseudonym,
             assigned: c.assigned,
             assignedDraft: c.assignedDraft,

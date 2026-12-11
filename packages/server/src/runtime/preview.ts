@@ -72,7 +72,7 @@ export class PreviewStore implements Store {
 
   getDeployment: Store["getDeployment"] = () => this.db.getDeployment();
   getUnits: Store["getUnits"] = (ids, live) => this.db.getUnits(ids, live);
-  /** An expert coder previewed is one of the study's: who they are comes from the database (a crowd's preview has no coder). */
+  /** A coder with a set of their own, previewed, is one of the study's: who they are comes from the database (else a preview has no coder). */
   sessionIdentity: Store["sessionIdentity"] = (coder) => this.db.sessionIdentity(coder);
 
   async listCoders(): Promise<StoredCoder[]> {
@@ -89,6 +89,10 @@ export class PreviewStore implements Store {
     if (!valid) throw new HttpError(401, "This preview link has expired; open the preview again");
     const coder: Coder = {
       sessionId: this.coders.size + 1,
+      // A preview shows the draft: how its new coders would get units
+      joinedBy: "public",
+      distribution: request.sessionRules?.distribution ?? "all",
+      blocked: false,
       assignments: {},
       ended: null,
       deletionRequest: null,
@@ -167,11 +171,36 @@ export class PreviewStore implements Store {
     this.continueKeys.set(key, sessionId);
   }
 
-  /** A crowd's preview has no coder, so no participant id. */
+  /** A preview's coder has no participant id. */
   async continuedSession(key: string): Promise<ContinuedSession | null> {
     const sessionId = this.continueKeys.get(key);
-    return sessionId === undefined ? null : { sessionId, participantId: null };
+    return sessionId === undefined ? null : { sessionId, participantId: null, joinedBy: "public" };
   }
+
+  /** Deletion keys -> session id. */
+  private deletionKeys = new Map<string, number>();
+
+  /** Whether a deletion key was made in this preview. */
+  hasDeletionKey(key: string): boolean {
+    return this.deletionKeys.has(key);
+  }
+
+  async deletionKey(sessionId: number, made: string): Promise<string> {
+    const found = [...this.deletionKeys].find(([, session]) => session === sessionId);
+    if (found) return found[0];
+    this.deletionKeys.set(made, sessionId);
+    return made;
+  }
+
+  async requestDeletionByKey(key: string, request: DeletionRequest): Promise<boolean> {
+    const sessionId = this.deletionKeys.get(key);
+    if (sessionId === undefined) return false;
+    await this.requestDeletion(sessionId, request);
+    return true;
+  }
+
+  /** Previews keep nothing. */
+  async setConditionSource(): Promise<void> {}
 
   async putCoderValues(write: CoderValuesWrite): Promise<void> {
     const values = this.coderAnswers(write.sessionId);

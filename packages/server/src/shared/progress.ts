@@ -6,7 +6,7 @@ import {
   type SessionsQuery,
   type TestSetType,
   type StudyOverview,
-  loginRequired,
+  signsIn,
 } from "@annotinder/contracts";
 import { designVersionItems } from "./designVersions.js";
 import {
@@ -39,10 +39,10 @@ import {
   units,
 } from "../db/schema/index.js";
 import { getDeployment, loopQuestions } from "./deployments.js";
-import { deployedInvite } from "./coderKind.js";
 import { coderValues } from "./coders.js";
 import { olderThan } from "./paging.js";
 import { holds, idIn } from "./search.js";
+import { signsInWhere } from "./studyCoders.js";
 
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -157,12 +157,11 @@ async function deployedItems(db: Db, studyId: number) {
 }
 
 /**
- * Whether the sessions show the address their coder signed in with: only
- * for expert coders. A crowd's sessions have
- * no address (one from before isn't read).
+ * Whether sessions show the address their coder signed in with: only those
+ * of coders who sign in. Whether the study has any.
  */
 export async function showsSessionEmails(db: Db, studyId: number): Promise<boolean> {
-  return loginRequired(await deployedInvite(db, studyId));
+  return (await db.$count(coders, and(eq(coders.studyId, studyId), signsInWhere))) > 0;
 }
 
 /** What the caller may find sessions by: coders' details, and the addresses sessions signed in with. */
@@ -206,7 +205,7 @@ export interface SessionsPage {
 /** The study's sessions with their link: all, oldest first; or a page, newest first. */
 function selectSessions(db: Db, studyId: number, page?: SessionsPage) {
   const query = db
-    .select({ coder: coderSessions, linkLabel: links.label })
+    .select({ coder: coderSessions, linkLabel: links.label, who: coders })
     .from(coderSessions)
     .innerJoin(links, eq(links.id, coderSessions.linkId))
     .innerJoin(coders, and(eq(coders.studyId, coderSessions.studyId), eq(coders.coder, coderSessions.coder)))
@@ -237,12 +236,11 @@ export async function listCoderProgress(db: Db, studyId: number, page?: Sessions
   const finished = await finishedPerLoop(db, studyId, only);
   const values = await coderValues(db, studyId, only);
   const items = await deployedItems(db, studyId);
-  const showEmails = await showsSessionEmails(db, studyId);
   const testUnits = await testUnitProgress(db, studyId, items !== null, only);
 
-  return sessions.map(({ coder: c, linkLabel }) => ({
+  return sessions.map(({ coder: c, linkLabel, who }) => ({
     id: c.id,
-    ...(c.email && showEmails ? { email: c.email } : {}),
+    ...(c.email && signsIn(who.joinedBy) ? { email: c.email } : {}),
     coder: c.coder,
     linkId: c.linkId,
     linkLabel,
@@ -253,7 +251,12 @@ export async function listCoderProgress(db: Db, studyId: number, page?: Sessions
     finished: finished.map(({ loop, title, perCoder }) => ({ loop, title, units: perCoder.get(c.id) ?? 0 })),
     testUnits: testUnits(c.id, c.assignments),
     variables: values.get(c.id) ?? {},
+    conditionSources: c.conditionSources,
+    joinedBy: who.joinedBy,
+    distribution: who.distribution,
+    blocked: who.blockedAt !== null,
     ended: c.ended,
+    firstCompleted: c.firstCompleted,
     deletionRequest: c.deletionRequest,
     session: c.session,
     display: c.display,

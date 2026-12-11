@@ -1,7 +1,7 @@
 import type { Limits } from "@annotinder/contracts";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { Db } from "../db/index.js";
-import { coderSessions, studies, units as unitsTable } from "../db/schema/index.js";
+import { coders, studies, units as unitsTable } from "../db/schema/index.js";
 import { effectiveLimits, getSettings, usage } from "./accounts.js";
 import { HttpError } from "./http.js";
 
@@ -57,12 +57,34 @@ export async function checkUnitUpload(
   }
 }
 
-/** Refuses a new coder past the study's limit. */
-export async function checkNewCoder(db: Db, studyId: number): Promise<void> {
+/**
+ * Refuses `added` new coders past the study's limits: on all its coders,
+ * and (`signIn`) on its coders who sign in. `code`: `limit_reached` for the
+ * researchers, with what the limit is; `study_full` for someone who opens
+ * the link or signs up.
+ */
+export async function checkNewCoders(
+  db: Db,
+  studyId: number,
+  { added, signIn, code }: { added: number; signIn: boolean; code: "limit_reached" | "study_full" },
+): Promise<void> {
   const { limits } = await studyLimits(db, studyId);
-  if (limits.codersPerStudy == null) return;
-  if ((await db.$count(coderSessions, eq(coderSessions.studyId, studyId))) >= limits.codersPerStudy)
-    throw new HttpError(403, "This study doesn't take new coders any more", "study_full");
+  const refuse = (most: number, what: string, has: number) =>
+    code === "study_full"
+      ? new HttpError(403, "This study doesn't take new coders any more", "study_full")
+      : limitReached(`A study can have at most ${most} ${what} (this one has ${has})`);
+  if (limits.codersPerStudy != null) {
+    const all = await db.$count(coders, eq(coders.studyId, studyId));
+    if (all + added > limits.codersPerStudy) throw refuse(limits.codersPerStudy, "coders", all);
+  }
+  if (signIn && limits.signInCodersPerStudy != null) {
+    const signedIn = await db.$count(
+      coders,
+      and(eq(coders.studyId, studyId), inArray(coders.joinedBy, ["invited", "signup"])),
+    );
+    if (signedIn + added > limits.signInCodersPerStudy)
+      throw refuse(limits.signInCodersPerStudy, "coders who sign in", signedIn);
+  }
 }
 
 /** Refuses an answer larger than the server allows. */

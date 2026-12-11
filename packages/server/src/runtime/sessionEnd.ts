@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { resolveRedirects, type EndUnit, type EndValues, type Reopen } from "@annotinder/contracts";
 import { HttpError } from "../shared/http.js";
 import type { Coder, CoderValue } from "./types.js";
@@ -102,17 +103,23 @@ export async function endValues(
 
 /**
  * The coder quits: the session ends (if it hadn't: an ending at an `end`
- * item stays). With `requestDeletion` they ask for their answers to be
- * deleted, also after the session ended; the researcher decides.
+ * item stays). Returns the session's deletion key, made the first time:
+ * with it they can ask for their answers to be deleted (`requestDeletion`).
  */
-export async function quitSession(d: Deployed, coder: Coder, requestDeletion: boolean): Promise<void> {
-  const at = new Date(d.options.now());
+export async function quitSession(d: Deployed, coder: Coder): Promise<string> {
   if (!coder.ended) {
-    coder.ended = { outcome: "quit", at };
+    coder.ended = { outcome: "quit", at: new Date(d.options.now()) };
     await d.store.setEnded(coder.sessionId, coder.ended);
   }
-  if (requestDeletion) {
-    coder.deletionRequest = { at };
-    await d.store.requestDeletion(coder.sessionId, coder.deletionRequest);
-  }
+  return d.store.deletionKey(coder.sessionId, randomBytes(24).toString("base64url"));
+}
+
+/**
+ * A coder who quit asks for their answers to be deleted, with the session's
+ * deletion key (404 `deletion_key_invalid`: no session has it); the
+ * researcher decides.
+ */
+export async function requestDeletion(d: Deployed, key: string): Promise<void> {
+  const known = await d.store.requestDeletionByKey(key, { at: new Date(d.options.now()) });
+  if (!known) throw new HttpError(404, "This link doesn't work", "deletion_key_invalid");
 }

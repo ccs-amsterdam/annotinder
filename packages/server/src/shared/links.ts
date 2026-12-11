@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { linkMaxCoders, type Invite, type LinkResponse } from "@annotinder/contracts";
+import { linkMaxCoders, type Join, type LinkResponse } from "@annotinder/contracts";
 import { and, eq, isNull } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { links as linksTable } from "../db/schema/index.js";
@@ -11,9 +11,9 @@ export const newLinkSecret = (): string => randomBytes(16).toString("hex");
 /** A row of `links`: a link (docs/architecture.md §7). */
 export type LinkRow = typeof linksTable.$inferSelect;
 
-/** A link for the researcher; `invite`: who codes in the deployed study (a crowd's most sessions a link starts). */
-export function toLinkResponse(row: LinkRow, invite: Invite | null): LinkResponse {
-  const maxUses = linkMaxCoders(invite);
+/** A link for the researcher; `join`: how coders join the deployed study (the most coders a link takes without sign-in). */
+export function toLinkResponse(row: LinkRow, join: Join | null): LinkResponse {
+  const maxUses = linkMaxCoders(join);
   return {
     id: row.id,
     studyId: row.studyId,

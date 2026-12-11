@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import { getCookie } from "hono/cookie";
-import { own, type Role, type SignIn } from "@annotinder/contracts";
+import { own, signsIn, type Role, type SignIn } from "@annotinder/contracts";
 import { sql } from "drizzle-orm";
 import { row } from "../db/index.js";
 import { studyRole } from "../db/sql.js";
@@ -74,8 +74,8 @@ function loginOf(
  * Reads the login of a coder's request, if it has a login cookie: the
  * request is activity, as a researcher's (shared/sessions.ts), and the
  * session is checked with the provider (shared/sessionTokens.ts). Coding
- * doesn't need the login once the session is linked to its email: the
- * device's session goes on when the login ends.
+ * doesn't need the login once the device has the coder's session: it goes
+ * on when the login ends.
  */
 export function loginReader(server: Server, c: Context): (() => Promise<SessionUser | null>) | undefined {
   const cookie = getCookie(c, SESSION_COOKIE);
@@ -95,8 +95,7 @@ export function withVerifiedEmail(server: Server, user: SessionUser | null): Ses
 
 /**
  * Whether the request's login (if it has a login cookie) has a role in the
- * study (docs/coder-identity.md §5): a researcher opening its crowd link.
- * Only this is read: the login never names a crowd's session.
+ * study (docs/coder-identity.md §5): a researcher opening its link.
  */
 function researcherReader(server: Server, c: Context, studyId: number): (() => Promise<boolean>) | undefined {
   const read = loginReader(server, c);
@@ -127,12 +126,12 @@ export function versionGuard(c: Context, runtime: DeploymentRuntime): void {
 
 /**
  * The coder a request is from: the device's session in this deployment
- * (docs/coder-identity.md §4), started from its link on the first request.
- * The login counts only where coders sign in (expert coders, §5): on a
- * crowd's link it never names the session, and is read only to ask a
- * researcher of the study first (`researcherReader`). `signIn`: how
- * signing in stands in this session (`GET /session`). `newSession`: this
- * request started the session.
+ * (docs/coder-identity.md §4), started on the first request. A login
+ * whose address is a coder of the study is that coder (§5); on a link
+ * without sign-in it never names the session, and the person is asked
+ * first (`researcherReader`, `x-anonymous-start`). `signIn`: how signing
+ * in stands in this session (`GET /session`): by how its coder joined.
+ * `newSession`: this request started the session.
  */
 export async function resolveRequestCoder(
   server: Server,
@@ -146,39 +145,45 @@ export async function resolveRequestCoder(
   // participant id the link carries (a device keeps a session per participant id).
   const existingDevice = readDevice(c);
   const device = existingDevice ?? newDeviceId();
-  const key = await coderKey(device, deploymentId, participantFromUrl(runtime, urlParams));
-  const signIn = runtime.loginRequired && !isPreviewId(deploymentId);
+  const participant = participantFromUrl(runtime, urlParams);
+  const key = await coderKey(device, deploymentId, participant);
+  // Without a participant id now: a coder who joined with one is still found on their device
+  const otherKeys = participant ? [] : await possibleCoderKeys(device, deploymentId, urlParams);
+  const preview = isPreviewId(deploymentId);
   let newSession = false;
   const resolved = await runtime.resolveCoder({
     coderKey: key,
+    otherKeys: otherKeys.filter((other) => other !== key),
     linkSecret,
     urlParams,
     // The coder asked for a new session (a coder who already has one elsewhere)
     newSession: c.req.header("x-new-session") === "1",
     device: deviceDetails(c.req.header("user-agent")),
     // Read only when it matters: on a device without a session here, or to follow the login
-    login: signIn ? loginOf(server, c) : undefined,
-    // A crowd's link: whether the login is a researcher of the study, read only when a session would start
-    researcher: signIn || isPreviewId(deploymentId) ? undefined : researcherReader(server, c, runtime.studyId),
+    login: loginOf(server, c),
+    // A link without sign-in: whether the login is a researcher of the study, read only when a session would start
+    researcher: runtime.loginRequired || preview ? undefined : researcherReader(server, c, runtime.studyId),
     researcherCodes: c.req.header("x-researcher-codes") === "1",
+    anonymousStart: c.req.header("x-anonymous-start") === "1",
     beforeNewSession: () => {
       newSession = true;
       return countNewSession(server, c);
     },
     // "Sign in with another account": the device follows the login's account
-    followLogin: signIn && c.req.header("x-use-login") === "1",
+    followLogin: !preview && c.req.header("x-use-login") === "1",
   });
   // Only once the coder was accepted (a link may be invalid or used up).
   if (device !== existingDevice) writeDevice(c, device);
+  const signIn = !preview && signsIn(resolved.coder.joinedBy);
   return { ...resolved, signIn: signIn ? "required" : "none", newSession };
 }
 
-/** The page's query parameters (`x-url-params`): a crowd's participant id and the design's URL parameters. */
+/** The page's query parameters (`x-url-params`): the link's participant id and the design's URL parameters. */
 export function urlParamsOf(c: Context): Record<string, string> {
   return Object.fromEntries(new URLSearchParams(c.req.header("x-url-params") ?? ""));
 }
 
-/** The participant id a crowd's URL parameter carries (`participantParam`), if any. */
+/** The participant id the link's URL parameter carries (`participantParam`), if any. */
 export function participantFromUrl(runtime: DeploymentRuntime, urlParams: Record<string, string>): string | undefined {
   const param = runtime.participantParam;
   return param ? own(urlParams, param)?.trim() || undefined : undefined;

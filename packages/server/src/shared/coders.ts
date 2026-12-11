@@ -3,15 +3,21 @@ import { own, type VariableValue } from "@annotinder/contracts";
 import type { Coder, CoderValue, CoderValuesWrite } from "../runtime/types.js";
 import type { Db } from "../db/index.js";
 import { anyOf } from "../db/sql.js";
-import { annotationValues as a, coderSessions } from "../db/schema/index.js";
+import { annotationValues as a, coderSessions, coders } from "../db/schema/index.js";
 
 /** A row of `coder_sessions`: one coder's session in a study. */
-export type CoderRow = typeof coderSessions.$inferSelect;
+export type SessionRow = typeof coderSessions.$inferSelect;
+
+/** What a session's coder says of how the runtime treats them (`coders`). */
+export type CoderStanding = Pick<typeof coders.$inferSelect, "joinedBy" | "distribution" | "blockedAt">;
 
 /** A coder as the runtime sees it: no identifying data, except the email the coder linked themselves. */
-export function toCoder(row: CoderRow): Coder {
+export function toCoder(row: SessionRow, who: CoderStanding): Coder {
   return {
     sessionId: row.id,
+    joinedBy: who.joinedBy,
+    distribution: who.distribution,
+    blocked: who.blockedAt !== null,
     assignments: row.assignments ?? {},
     ended: row.ended,
     deletionRequest: row.deletionRequest,

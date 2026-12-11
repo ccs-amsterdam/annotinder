@@ -3,22 +3,22 @@ import {
   DEPLOY_TOKEN_MINUTES,
   deployErrors,
   deployIssue,
-  inviteKind,
   own,
   redirectSettings,
   splitIssues,
   undeclaredFields,
-  type CoderKind,
   type DeployIssue,
   type Distribution,
+  type Join,
   type DeploymentChanges,
   type DeploymentPlan,
   type DeploymentWrite,
 } from "@annotinder/contracts";
 import { and, eq } from "drizzle-orm";
 import type { Db } from "../db/index.js";
-import { coders, designVersions, studies } from "../db/schema/index.js";
-import { studyWho } from "./coderKind.js";
+import { designVersions, studies } from "../db/schema/index.js";
+import { coderChanges } from "./coderChanges.js";
+import { draftJoin, sameJoin } from "./join.js";
 import { hmacHex, sameText, sha256Hex } from "./crypto.js";
 import { stableJson } from "./stableJson.js";
 import { assignmentChecks } from "./deployChecks.js";
@@ -42,7 +42,7 @@ export interface Plan extends Omit<DeploymentPlan, "token"> {
   onlyActive: boolean;
 }
 
-/** What a plan is made from: the request, the design version to deploy, the study's settings, its deployment and draft distribution. */
+/** What a plan is made from: the request, the design version to deploy, the study's settings, its deployment, and the draft distribution and way of joining. */
 interface PlanInputs {
   studyId: number;
   body: DeploymentWrite;
@@ -51,6 +51,7 @@ interface PlanInputs {
   /** The current deployment; undefined before the first deploy. */
   previous: Awaited<ReturnType<typeof deploymentRow>>;
   distribution: Distribution;
+  join: Join | null;
 }
 
 /** Loads what a plan is made from (404 for an unknown design version). */
@@ -66,7 +67,8 @@ async function planInputs(db: Db, studyId: number, body: DeploymentWrite): Promi
     .where(eq(studies.id, studyId));
   const previous = await deploymentRow(db, studyId);
   const distribution = await draftDistribution(db, studyId);
-  return { studyId, body, version, study, previous, distribution };
+  const join = await draftJoin(db, studyId);
+  return { studyId, body, version, study, previous, distribution, join };
 }
 
 /** What a deploy is for and changes: the plan as the API shows it, before its token. */
@@ -76,69 +78,64 @@ type PlanBody = Omit<Plan, "fingerprint" | "onlyActive">;
 export async function planDeployment(db: Db, studyId: number, body: DeploymentWrite): Promise<Plan> {
   const inputs = await planInputs(db, studyId, body);
   const { version, study, previous } = inputs;
-  const { issues, firstDeploy } = await planChecks(db, inputs);
+  const issues = await planChecks(db, inputs);
   const changes = await planChanges(db, inputs);
   const { errors, warnings } = splitIssues(issues);
   const plan: PlanBody = {
     designVersionId: version.id,
     errors,
     warnings,
-    firstDeploy,
+    firstDeploy: !previous,
+    coderChanges: await coderChanges(db, studyId),
     changes,
     reopenMinutes: study?.reopenMinutes ?? null,
     newUnitsMessage: newUnitsMessageOf(inputs),
   };
   const fingerprint = await planFingerprint(db, inputs, plan);
-  const onlyActive = !!previous && !changes.design && changes.units === null && !changes.distribution;
+  const onlyActive = !!previous && !changes.design && changes.units === null && !changes.distribution && !changes.join;
   return { ...plan, fingerprint, onlyActive };
 }
 
 /**
- * The checks that can refuse a deploy and the warnings it gives, and (the
- * first deploy) who it fixes as coders. Drafts may be saved with issues;
- * coders only ever get a valid design version, with who codes chosen, whose
- * unit fields are declared (docs/architecture.md §8.4).
+ * The checks that can refuse a deploy and the warnings it gives. Drafts
+ * may be saved with issues; coders only ever get a valid design version,
+ * with how coders join chosen, whose unit fields are declared
+ * (docs/architecture.md §8.4).
  */
 async function planChecks(
   db: Db,
-  { studyId, body, version, study, previous, distribution }: PlanInputs,
-): Promise<{ issues: DeployIssue[]; firstDeploy: Plan["firstDeploy"] }> {
+  { studyId, body, version, study, previous, distribution, join }: PlanInputs,
+): Promise<DeployIssue[]> {
   const items = designVersionItems(version);
-  const { invite } = await studyWho(db, studyId);
-  const designIssues = deployErrors(items, invite);
-  if (invite === null || designIssues.length > 0 || !itemsValid(items, invite))
-    return { issues: [deployIssue("design_invalid", { issues: designIssues })], firstDeploy: null };
+  const designIssues = deployErrors(items, join);
+  if (join === null || designIssues.length > 0 || !itemsValid(items, join))
+    return [deployIssue("design_invalid", { issues: designIssues })];
   const undeclared = undeclaredFields(items, designVersionUnits(version).fields);
-  if (undeclared.length > 0)
-    return { issues: [deployIssue("undeclared_fields", { fields: undeclared })], firstDeploy: null };
+  if (undeclared.length > 0) return [deployIssue("undeclared_fields", { fields: undeclared })];
 
   const issues: DeployIssue[] = [];
   // The units it runs: the drafts (`units`, and always the first time), or the deployed ones.
   const live = !body.units && !!previous;
   // Who gets which units: the distribution, and the columns with a role (docs/architecture.md §6)
-  issues.push(...distributionIssues(distribution, items, inviteKind(invite)));
-  issues.push(...(await assignmentChecks(db, studyId, items, { invite, distribution }, live)));
+  issues.push(...distributionIssues(distribution, items, join));
+  issues.push(
+    ...(await assignmentChecks(db, studyId, items, { join, distribution, redirectUrls: study?.redirectUrls }, live)),
+  );
   if (previous) issues.push(...(await designChangeWarnings(db, studyId, previous.designVersionId, version.id)));
   // Panel return links are deployment settings: say which ones are missing
   for (const setting of redirectSettings(items))
     if (!own(study?.redirectUrls, setting)) issues.push(deployIssue("redirect_unset", { setting }));
-  return { issues, firstDeploy: previous ? null : await firstDeployOf(db, studyId, inviteKind(invite)) };
+  return issues;
 }
 
-/** The first deploy fixes who codes; a crowd's deletes the expert coders made before. */
-async function firstDeployOf(db: Db, studyId: number, kind: CoderKind): Promise<Plan["firstDeploy"]> {
-  const experts =
-    kind === "crowd" ? await db.$count(coders, and(eq(coders.studyId, studyId), eq(coders.kind, "expert"))) : 0;
-  return { coderKind: kind, expertCodersDeleted: experts };
-}
-
-/** What a deploy changes: the design version, the units (when it deploys the drafts), the distribution. */
-async function planChanges(db: Db, { studyId, body, version, previous, distribution }: PlanInputs) {
+/** What a deploy changes: the design version, the units (when it deploys the drafts), the distribution, how coders join. */
+async function planChanges(db: Db, { studyId, body, version, previous, distribution, join }: PlanInputs) {
   const units = !previous || body.units ? await unitChanges(db, studyId) : null;
   const changes: DeploymentChanges = {
     design: previous?.designVersionId !== version.id,
     units: units !== null && (!previous || anyUnitChanges(units)) ? units : null,
     distribution: !previous || !sameDistribution(previous.distribution, distribution),
+    join: !previous || !sameJoin(previous.join, join),
   };
   return changes;
 }
@@ -152,7 +149,7 @@ function newUnitsMessageOf({ body, previous }: PlanInputs): string | null {
 /** A digest of the plan and everything deploying it depends on (a token covers it). */
 async function planFingerprint(
   db: Db,
-  { studyId, body, version, previous, distribution }: PlanInputs,
+  { studyId, body, version, previous, distribution, join }: PlanInputs,
   plan: PlanBody,
 ): Promise<string> {
   return sha256Hex(
@@ -162,8 +159,9 @@ async function planFingerprint(
       deployed: previous ? { version: previous.version, active: previous.active } : null,
       revision: version.revision,
       active: body.active,
-      // What deploying applies of which units coders get
+      // What deploying applies of which units coders get, and of how they join
       distribution,
+      join,
       // The draft units and sets matter when they are deployed
       draft: body.units || !previous ? await draftFingerprint(db, studyId) : null,
     }),

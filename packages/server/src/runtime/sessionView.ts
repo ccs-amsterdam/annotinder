@@ -1,4 +1,4 @@
-import { ALL_UNITS_SET, loginRequired, type SessionResponse } from "@annotinder/contracts";
+import { ALL_UNITS_SET, signsIn, type SessionResponse } from "@annotinder/contracts";
 import type { Coder } from "./types.js";
 import { plainValues, type Deployed } from "./deployed.js";
 import { expectedUnits, reachedUnits, routeOf, routeQueues, routeUnits, type Route } from "./shares.js";
@@ -8,8 +8,8 @@ import { closed, endValues, reopen } from "./sessionEnd.js";
 
 /** The session for the client. */
 export async function sessionResponse(d: Deployed, coder: Coder): Promise<SessionResponse> {
-  // Only expert coders sign in: a crowd's session has no address
-  const login = loginRequired(d.spec.invite) ? coder.email : null;
+  // Only a coder who signs in has an address
+  const login = signsIn(coder.joinedBy) ? coder.email : null;
   const newUnits = await noticeNewUnits(d, coder);
   const values = await d.store.coderValues(coder.sessionId);
   const [endScreen, codings] = await Promise.all([

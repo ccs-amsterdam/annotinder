@@ -1,13 +1,19 @@
 import { randomBytes } from "node:crypto";
-import { type ContinueLink, type SessionDevice } from "@annotinder/contracts";
+import { signsIn, type ContinueLink, type JoinedBy, type SessionDevice } from "@annotinder/contracts";
 import { HttpError } from "../shared/http.js";
 import type { DeviceDetails } from "../shared/devices.js";
 import type { Coder } from "./types.js";
 import { type Deployed } from "./deployed.js";
 
-// A crowd's continue link and devices (docs/coder-identity.md §4): one link
-// per session, usable more than once. It has no expiry of its own: whether
+// The continue link and devices of a coder who joined by the link
+// (docs/coder-identity.md §4): one link per session, usable more than once. It has no expiry of its own: whether
 // the session can still be opened is decided as for any device.
+
+/** Continue links and devices aren't for a coder who signs in: they sign in on the other device (403 `continue_not_allowed`). */
+export function noSignIn(joinedBy: JoinedBy): void {
+  if (signsIn(joinedBy))
+    throw new HttpError(403, "Sign in on the other device to continue there", "continue_not_allowed");
+}
 
 /** The session's continue link, made the first time it is asked for. */
 export async function continueLink(d: Deployed, coder: Coder): Promise<ContinueLink> {
@@ -33,6 +39,7 @@ export async function redeemContinueLink(
 ): Promise<void> {
   const found = await d.store.continuedSession(token);
   if (!found) throw new HttpError(404, "This link doesn't work (any more)", "continue_invalid");
+  noSignIn(found.joinedBy);
   await d.store.addDevice(found.sessionId, await keys(found.participantId), device);
 }
 

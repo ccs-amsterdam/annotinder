@@ -7,7 +7,7 @@ import { linkInfo } from "../shared/links.js";
 import { DeploymentRuntime, DEFAULT_RUNTIME_OPTIONS, type RuntimeOptions } from "./runtime.js";
 import { nothingHere } from "./session.js";
 import { DbStore } from "./dbStore.js";
-import { loginHasExpertSession } from "../shared/studyCoders.js";
+import { loginHasSession } from "../shared/studyCoders.js";
 import type { Store } from "./store.js";
 import { PreviewStore, previewToken, verifyPreviewToken } from "./preview.js";
 
@@ -20,16 +20,18 @@ export const isPreviewId = (deploymentId: string) => deploymentId.endsWith(".pre
 /**
  * What a coder request shows to belong to a deployment (`Deployments.admit`):
  * a link's secret (or a preview token), the keys its device may have a
- * session under (session.ts `possibleCoderKeys`), a continue link, or a
- * login (an expert coder opening their study on a new device, without the link).
+ * session under (session.ts `possibleCoderKeys`), a continue link, a
+ * deletion key, or a login (a coder who signs in opening their study on a
+ * new device, without the link).
  */
 export interface Proof {
   linkSecret?: string;
   deviceKeys?: string[];
   continueToken?: string;
+  deletionKey?: string;
   /**
-   * The request's login, read only when nothing else shows it belongs: an
-   * expert coder's address with a session in the study (`loginHasExpertSession`).
+   * The request's login, read only when nothing else shows it belongs: the
+   * address of a coder with a session in the study (`loginHasSession`).
    */
   login?: () => Promise<{ email: string; name?: string | null } | null>;
 }
@@ -103,9 +105,13 @@ export class Deployments {
       const continued = and(eq(coderSessions.studyId, studyId), eq(coderSessions.continueKey, proof.continueToken));
       if ((await this.db.$count(coderSessions, continued)) > 0) return true;
     }
+    if (proof.deletionKey) {
+      const quit = and(eq(coderSessions.studyId, studyId), eq(coderSessions.deletionKey, proof.deletionKey));
+      if ((await this.db.$count(coderSessions, quit)) > 0) return true;
+    }
     const login = await proof.login?.();
     if (!login) return false;
-    return loginHasExpertSession(this.db, studyId, login.email);
+    return loginHasSession(this.db, studyId, login.email);
   }
 
   private async studyId(publicId: string): Promise<number | null> {
@@ -189,8 +195,9 @@ export class Deployments {
   }
 }
 
-/** Whether a device or continue link of the request is one this preview handed out. */
+/** Whether a device, continue link or deletion key of the request is one this preview handed out. */
 function knownToPreview(preview: PreviewStore, proof: Proof): boolean {
   if (proof.deviceKeys?.some((key) => preview.hasDevice(key))) return true;
+  if (proof.deletionKey !== undefined && preview.hasDeletionKey(proof.deletionKey)) return true;
   return proof.continueToken !== undefined && preview.hasContinueKey(proof.continueToken);
 }

@@ -3,6 +3,7 @@ import type { Server, Env } from "../context.js";
 import { mayUse, requireResearcher, requireSensitive, requireStudyUser } from "./auth.js";
 import { addToKeyStudies, checkNewStudy } from "./study.js";
 import { toStudyResponse } from "../shared/studies.js";
+import { deployedJoin } from "../shared/join.js";
 import { exportStudy, importStudy } from "../shared/studyExport.js";
 import { securityLog } from "../shared/securityLog.js";
 import { recordedAddress } from "../shared/clientAddress.js";
@@ -35,7 +36,7 @@ export function studyExports(server: Server): Hono<Env> {
     );
     await addToKeyStudies(db, researcher, study.id);
     noteChange(c, "study_imported", { coders: c.req.query("coders") !== "false" }, study.id);
-    return c.json(toStudyResponse(study), 201);
+    return c.json(toStudyResponse(study, await deployedJoin(db, study.id)), 201);
   });
 
   app.get("/study/:studyId/export", requireStudyUser(server, "ADMIN"), requireSensitive(server), async (c) => {
