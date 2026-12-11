@@ -3,8 +3,14 @@ packages:
 allowBuilds:
   esbuild: true
 # Dependencies at least two weeks old: the newest @peculiar/asn1-* (from
-# @simplewebauthn/server) was too recent when it was added.
+# @simplewebauthn/server) was too recent when it was added. dompurify (in
+# monaco-editor), shell-quote, source-map-js and zod: patched versions of
+# what the packages that use them pin.
 overrides:
+  dompurify: 3.5.0
+  shell-quote: 1.12.0
+  source-map-js: 1.2.4
+  zod: 4.6.6
   seroval: 1.6.12
   seroval-plugins: 1.6.12
   "@peculiar/asn1-android": 2.11.0
