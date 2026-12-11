@@ -45,6 +45,7 @@ export * from "./study.js";
 export * from "./recipe.js";
 export * from "./coder.js";
 export * from "./coderSignup.js";
+export * from "./join.js";
 export * from "./variableValue.js";
 export * from "./session.js";
 export * from "./deployment.js";

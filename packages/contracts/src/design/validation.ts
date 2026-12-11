@@ -1,6 +1,6 @@
 import { TopLevelItemSchema } from "./item.js";
 import type { AnyVariableType } from "./variableTypes.js";
-import type { Invite } from "./session.js";
+import type { Join } from "../join.js";
 import { orList } from "./references.js";
 import { own } from "../common.js";
 import { semanticIssues, type Path, type RawItem } from "./semanticIssues.js";
@@ -30,12 +30,12 @@ export interface DesignIssue {
  * In simple conditions (condition.ts) the helper arguments are checked too.
  * Script syntax isn't checked here (no JS engine); the admin editor does that.
  *
- * `invite`: who codes in the study (`studyInvite`; null or left out: not
- * chosen yet), for what depends on it: a crowd's participant id parameter
- * takes a URL key, expert coders need a unit loop.
+ * `join`: how coders join the study (contracts join.ts; null or left out:
+ * not chosen yet), for what depends on it: the link's participant id
+ * parameter takes a URL key.
  */
-export function validateDesignItems(items: unknown[], invite?: Invite | null): DesignIssue[] {
-  return [...schemaIssues(items), ...semanticIssues(items, invite ?? null)];
+export function validateDesignItems(items: unknown[], join?: Join | null): DesignIssue[] {
+  return [...schemaIssues(items), ...semanticIssues(items, join ?? null)];
 }
 
 /** Zod schema validation of each item. */
@@ -112,19 +112,19 @@ function valueAt(root: unknown, path: readonly (string | number)[]): unknown {
 }
 /**
  * Validation errors only (warnings left out): what keeps a design from
- * being deployed or previewed. `invite`: who codes (`validateDesignItems`).
+ * being deployed or previewed. `join`: how coders join (`validateDesignItems`).
  */
-export function designErrors(items: unknown[], invite?: Invite | null): DesignIssue[] {
-  return validateDesignItems(items, invite).filter((i) => !i.warning);
+export function designErrors(items: unknown[], join?: Join | null): DesignIssue[] {
+  return validateDesignItems(items, join).filter((i) => !i.warning);
 }
 
-/** What deploying asks besides a design without errors: who codes chosen. */
-export const NO_INVITE = "Choose who codes first, on the Coders page: expert coders or a crowd (one link)";
+/** What deploying asks besides a design without errors: how coders join chosen. */
+export const NO_JOIN = "Choose how coders join first, on the Coders page: signed in, or by a link";
 
-/** The errors that keep a design from being deployed: `designErrors`, and who codes not chosen. */
-export function deployErrors(items: unknown[], invite: Invite | null): DesignIssue[] {
-  const errors = designErrors(items, invite);
-  return invite === null ? [...errors, { path: [], message: NO_INVITE }] : errors;
+/** The errors that keep a design from being deployed: `designErrors`, and how coders join not chosen. */
+export function deployErrors(items: unknown[], join: Join | null): DesignIssue[] {
+  const errors = designErrors(items, join);
+  return join === null ? [...errors, { path: [], message: NO_JOIN }] : errors;
 }
 
 /**

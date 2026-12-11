@@ -2,7 +2,8 @@ import { WrittenDesignFormatSchema } from "./design/format.js";
 import { formatSettings, upgradeWrittenDesign, type WrittenDesign } from "./design/upgrade.js";
 import { z } from "zod";
 import { DraftItemsSchema } from "./design/designVersion.js";
-import { CoderKindSchema, CrowdSettingsSchema, PublicInfoSchema, SessionSpecSchema } from "./design/session.js";
+import { PublicInfoSchema, SessionSpecSchema } from "./design/session.js";
+import { JoinSchema } from "./join.js";
 import { UnitDataSchema } from "./common.js";
 import { StudyNameSchema } from "./study.js";
 import { RoleColumnSchema, SetNameSchema } from "./sets.js";
@@ -39,7 +40,7 @@ export const RecipeSchema = z.object({
   name: StudyNameSchema,
   /** Units: your id, and the fields (the first unit's fields are the study's, as with an upload). */
   units: z.array(z.object({ id: z.string().min(1), data: UnitDataSchema })).default([]),
-  /** The expert coders by email address, each with a name or without: `coder_set` names only these (by address; the study gets their ids). */
+  /** The coders the researchers add, by email address, each with a name or without: `coder_set` names only these (by address; the study gets their ids). */
   coders: z.array(z.object({ email: CoderEmailSchema, name: CoderNameSchema.optional() })).default([]),
   /** The columns with a role (`coder_set`, `test_set`, ...: stored as sets), by the units' ids (a set's units in order; `ordered`: that order was given). */
   sets: z
@@ -61,11 +62,9 @@ export const RecipeSchema = z.object({
     upgradeWrittenDesign,
     RecipeDesignSchema,
   ),
-  /** Who codes (the study's `coderKind`); required to deploy. Left out: not chosen yet. */
-  coderKind: CoderKindSchema.optional(),
-  /** A crowd's settings (the study's `crowd`). */
-  crowd: CrowdSettingsSchema.optional(),
-  /** Which units coders get (contracts distribution.ts); left out: the default for the kind of coders. */
+  /** How coders join (the study's `join`); required to deploy. Left out: not chosen yet. */
+  join: JoinSchema.optional(),
+  /** Which units coders get (contracts distribution.ts); left out: all units. */
   distribution: DistributionSchema.optional(),
   /** Deploy the design, so coders can start right away (examples). Default: a draft. */
   deploy: z.boolean().default(false),

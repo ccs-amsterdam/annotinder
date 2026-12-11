@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   DistributionSchema,
   agreementCandidates,
-  defaultDistribution,
+  DEFAULT_DISTRIBUTION,
+  ownUnitsProblem,
   distributionProblems,
   loopsWithoutAgreement,
   divideRule,
@@ -27,9 +28,8 @@ const schemaErrors = (value: unknown) => {
 };
 
 describe("a study's distribution", () => {
-  it("starts as own units for expert coders and all units for a crowd", () => {
-    expect(defaultDistribution("expert")).toEqual({ mode: "own" });
-    expect(defaultDistribution("crowd")).toEqual({ mode: "all" });
+  it("starts as all units", () => {
+    expect(DEFAULT_DISTRIBUTION).toEqual({ mode: "all" });
   });
 
   it("checks the numbers of divided units", () => {
@@ -78,12 +78,15 @@ describe("a study's distribution", () => {
     });
   });
 
-  it("gives own units to expert coders only", () => {
-    expect(distributionProblems({ mode: "own" }, [], "expert")).toEqual([]);
-    expect(distributionProblems({ mode: "own" }, [], "crowd")).toEqual([
-      "A crowd has no coder sets: give every coder all units, or divide them",
+  it("gives own units only to coders who sign in and can't sign up", () => {
+    expect(distributionProblems({ mode: "own" }, [], { signIn: true })).toEqual([]);
+    expect(distributionProblems({ mode: "own" }, [], null)).toEqual([]);
+    const open = { open: true, emailDomain: null, maxCoders: null };
+    expect(ownUnitsProblem({ signIn: true, signup: open })).toMatch(/turn off signing up/);
+    expect(distributionProblems({ mode: "own" }, [], { signIn: false })).toEqual([
+      "A set per coder needs coders who sign in: give every coder all units, or units that still need coders",
     ]);
-    expect(distributionProblems({ mode: "all" }, [], "crowd")).toEqual([]);
+    expect(distributionProblems({ mode: "all" }, [], { signIn: false })).toEqual([]);
   });
 });
 
@@ -135,14 +138,14 @@ describe("agreement questions", () => {
 
   it("are checked against the design: candidates only, one per loop", () => {
     const items = [loop("loop_1", [question("q1"), question("q2")]), loop("loop_2", [question("q3")])];
-    expect(distributionProblems(divided({ questions: ["q1"] }), items, "crowd")).toEqual([]);
-    expect(distributionProblems(divided({ questions: ["q1", "q2"] }), items, "crowd")).toEqual([
+    expect(distributionProblems(divided({ questions: ["q1"] }), items, { signIn: false })).toEqual([]);
+    expect(distributionProblems(divided({ questions: ["q1", "q2"] }), items, { signIn: false })).toEqual([
       "'q1' and 'q2' are in the same loop: choose one agreement question per loop",
     ]);
-    expect(distributionProblems(divided({ questions: ["q3"] }), items, "expert")).toEqual([
+    expect(distributionProblems(divided({ questions: ["q3"] }), items, { signIn: true })).toEqual([
       "'q3' can't decide when coders agree: an earlier loop already goes through these units (the units are drawn there)",
     ]);
-    expect(distributionProblems(divided({ questions: ["nope"] }), items, "crowd")).toEqual([
+    expect(distributionProblems(divided({ questions: ["nope"] }), items, { signIn: false })).toEqual([
       "The agreement question 'nope' is not a question in a unit loop",
     ]);
   });
@@ -163,7 +166,7 @@ describe("agreement questions", () => {
     expect(loopsWithoutAgreement(divided({ questions: ["qa", "qb"] }), items)).toEqual([]);
     // Without agreement, no questions needed
     expect(loopsWithoutAgreement(divided(), items)).toEqual([]);
-    expect(distributionProblems(divided({ questions: [] }), items, "crowd")).toEqual([
+    expect(distributionProblems(divided({ questions: [] }), items, { signIn: false })).toEqual([
       "Choose the question coders agree on",
     ]);
   });

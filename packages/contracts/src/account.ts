@@ -28,7 +28,8 @@ const limit = z.number().int().nonnegative().nullable().optional();
 
 /**
  * Limits for a researcher: studies they own, units per study and in all their
- * studies, coders per study, answer rows per study. Missing or null: no limit.
+ * studies, coders per study (and of those, coders who sign in), answer rows
+ * per study. Missing or null: no limit.
  * They apply when something is created; nothing is deleted when they shrink.
  */
 export const LimitsSchema = z.object({
@@ -36,6 +37,7 @@ export const LimitsSchema = z.object({
   unitsPerStudy: limit,
   units: limit,
   codersPerStudy: limit,
+  signInCodersPerStudy: limit,
   answersPerStudy: limit,
 });
 export type Limits = z.infer<typeof LimitsSchema>;

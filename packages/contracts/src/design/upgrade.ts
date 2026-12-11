@@ -2,7 +2,7 @@ import { DESIGN_FORMAT_VERSION } from "./format.js";
 import { selectsUnits } from "./assignment.js";
 import { forEachItem } from "./walk.js";
 import { DistributionSchema, type Distribution } from "../distribution.js";
-import { CrowdSettingsSchema, type CoderKind, type CrowdSettings } from "./session.js";
+import { LinkJoinSchema, type Join } from "../join.js";
 
 // Designs of an earlier format in the current one (`DESIGN_FORMAT_VERSION`):
 // the one place designs are converted, for a design file, a recipe, the
@@ -37,7 +37,22 @@ export function upgradeDesign<T extends WrittenDesign>(design: T, formatVersion 
   let upgraded = design;
   if (formatVersion < 2) upgraded = upgradeFormat1(upgraded);
   if (formatVersion < 3) upgraded = upgradeFormat2(upgraded);
+  if (formatVersion < 4) upgraded = upgradeFormat3(upgraded);
   return upgraded;
+}
+
+/**
+ * Format 3 to 4: an experiment whose condition came from a URL parameter
+ * (`draw: url_param`) is a balanced one that the parameter sets (a coder
+ * without a value is drawn, where format 3 refused the link).
+ */
+function upgradeFormat3<T extends WrittenDesign>(design: T): T {
+  const copy = JSON.parse(JSON.stringify(design)) as T;
+  forEachItem<Json>(copy.items, (item) => {
+    const variable = item.variable;
+    if (item.type === "experiment" && isObject(variable) && variable.draw === "url_param") variable.draw = "balanced";
+  });
+  return copy;
 }
 
 /**
@@ -68,10 +83,9 @@ function upgradeFormat2<T extends WrittenDesign>(design: T): T {
   return copy;
 }
 
-/** What a design of an older format said that are study settings now: who codes, and the distribution. */
+/** What a design of an older format said that are study settings now: how coders join, and the distribution. */
 export interface FormatSettings {
-  coderKind?: CoderKind;
-  crowd?: CrowdSettings;
+  join?: Join;
   distribution?: Distribution;
 }
 
@@ -80,18 +94,15 @@ export function formatSettings(design: WrittenDesign, formatVersion: number): Fo
   if (formatVersion >= 3) return null;
   const { session } = formatVersion < 2 ? upgradeFormat1(design) : design;
   const invite = isObject(session) && isObject(session.invite) ? session.invite : null;
-  if (invite?.mode === "coders") return { coderKind: "expert" };
+  if (invite?.mode === "coders") return { join: { signIn: true }, distribution: { mode: "own" } };
   const distribution = formatDistribution(design);
   if (invite?.mode !== "crowd") return distribution ? { distribution } : null;
-  const crowd = CrowdSettingsSchema.safeParse({
-    participantParam: invite.participantParam,
-    maxCoders: invite.maxCoders,
+  const link = LinkJoinSchema.safeParse({
+    signIn: false,
+    ...(invite.participantParam !== undefined ? { participantParam: invite.participantParam } : {}),
+    ...(invite.maxCoders !== undefined ? { maxCoders: invite.maxCoders } : {}),
   });
-  return {
-    coderKind: "crowd",
-    ...(crowd.success ? { crowd: crowd.data } : {}),
-    ...(distribution ? { distribution } : {}),
-  };
+  return { join: link.success ? link.data : { signIn: false }, ...(distribution ? { distribution } : {}) };
 }
 
 /**

@@ -12,7 +12,7 @@ describe("linkParams", () => {
       ],
     };
     const params = linkParams(session, {
-      mode: "crowd",
+      signIn: false,
       participantParam: { param: "PROLIFIC_PID", pattern: "[0-9a-f]{24}" },
     });
     expect(params.map((p) => [p.key, p.required])).toEqual([
@@ -26,7 +26,7 @@ describe("linkParams", () => {
   });
 
   it("has no participant id for expert coders, nor without a design", () => {
-    expect(linkParams(null, { mode: "coders" })).toEqual([]);
+    expect(linkParams(null, { signIn: true })).toEqual([]);
     expect(linkParams(null, null)).toEqual([]);
   });
 });

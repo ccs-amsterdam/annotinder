@@ -244,7 +244,9 @@ Nothing a coder can do changes by the upgrade.
 To confirm or change before building:
 
 1. **Both settings apply at a deploy**, and the question is asked when
-   saving the draft (§4). Today the crowd's settings are live.
+   saving the draft (§4); the deploy dialog lists the answer, it doesn't
+   ask again. Today the link's settings (participant id, at most N
+   coders) apply when saved.
 2. **Four values of `joined_by`** (§2.2), so the results tell an added
    coder from one who signed up, and a participant id from a public link.
 3. **A set per coder excludes sign-up** (§3.1), as today.

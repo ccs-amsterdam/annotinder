@@ -27,7 +27,9 @@ const crowd = {
 describe("format 1 designs", () => {
   it("get participantParam (the study's, format 3), and a crowd's $session.coder is the participant id", () => {
     const upgraded = upgradeDesign(crowd, 1);
-    expect(formatSettings(crowd, 1)).toMatchObject({ crowd: { participantParam: { param: "PROLIFIC_PID" } } });
+    expect(formatSettings(crowd, 1)).toMatchObject({
+      join: { signIn: false, participantParam: { param: "PROLIFIC_PID" } },
+    });
     expect(upgraded.session).toEqual({
       end: { redirectUrl: "https://panel.example/done?id=$session.participant_id" },
     });
@@ -91,8 +93,17 @@ describe("format 1 designs", () => {
     expect(recipe.design.session).not.toHaveProperty("invite");
     // Its invitation goes to the study, unless the recipe says who codes itself
     const old = { name: "Old", design: { formatVersion: 2, items: [], session: { invite: { mode: "coders" } } } };
-    expect(RecipeSchema.parse(withFormatSettings(old)).coderKind).toBe("expert");
-    expect(RecipeSchema.parse(withFormatSettings({ ...old, coderKind: "crowd" })).coderKind).toBe("crowd");
+    expect(RecipeSchema.parse(withFormatSettings(old)).join).toEqual({ signIn: true });
+    expect(RecipeSchema.parse(withFormatSettings({ ...old, join: { signIn: false } })).join).toEqual({ signIn: false });
+  });
+
+  it("format 3 to 4: a condition from a URL parameter is a balanced one the parameter sets", () => {
+    const experiment = (draw: string) => ({
+      type: "experiment",
+      name: "arm",
+      variable: { type: "experiment", draw, param: "arm_param", options: [{ value: "a" }] },
+    });
+    expect(upgradeDesign({ items: [experiment("url_param")] }, 3)).toEqual({ items: [experiment("balanced")] });
   });
 
   it("format 2 to 3: the responsive layouts setting goes", () => {
@@ -105,13 +116,13 @@ describe("format 1 designs", () => {
   it("format 2 to 3: who codes is the study's setting", () => {
     const names = { items: [], session: { invite: { mode: "coders", link: "pick_name", nameDevices: "any" } } };
     expect(upgradeDesign(names, 2).session).toEqual({});
-    expect(formatSettings(names, 2)).toEqual({ coderKind: "expert" });
+    expect(formatSettings(names, 2)).toEqual({ join: { signIn: true }, distribution: { mode: "own" } });
     const crowd = { items: [], session: { invite: { mode: "crowd", maxCoders: 5 }, urlParams: [{ name: "s" }] } };
     expect(upgradeDesign(crowd, 2).session).toEqual({ urlParams: [{ name: "s" }] });
-    expect(formatSettings(crowd, 2)).toEqual({ coderKind: "crowd", crowd: { maxCoders: 5 } });
+    expect(formatSettings(crowd, 2)).toEqual({ join: { signIn: false, maxCoders: 5 } });
     // Format 1's coderParam is the participant id's
     const panel = { items: [], session: { invite: { mode: "crowd", coderParam: { param: "PID" } } } };
-    expect(formatSettings(panel, 1)).toEqual({ coderKind: "crowd", crowd: { participantParam: { param: "PID" } } });
+    expect(formatSettings(panel, 1)).toEqual({ join: { signIn: false, participantParam: { param: "PID" } } });
     expect(formatSettings({ items: [] }, 2)).toBeNull();
   });
 
@@ -155,7 +166,10 @@ describe("format 1 designs", () => {
     });
     expect(formatSettings({ items: [loop({})] }, 2)).toBeNull();
     // Expert coders' loops never divided; nor did a loop with the previous loop's units
-    expect(formatSettings({ ...old, session: { invite: { mode: "coders" } } }, 2)).toEqual({ coderKind: "expert" });
+    expect(formatSettings({ ...old, session: { invite: { mode: "coders" } } }, 2)).toEqual({
+      join: { signIn: true },
+      distribution: { mode: "own" },
+    });
     const reused = { items: [loop({ sameAsPrevious: true, divide: { codersPerUnit: { min: 2 } } })] };
     expect(formatSettings(reused, 2)).toBeNull();
     expect(formatSettings(old, 3)).toBeNull();

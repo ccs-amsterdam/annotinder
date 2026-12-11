@@ -27,12 +27,16 @@ export const CODER_COLUMNS = [
   "session_id",
   "coder",
   "email",
+  "joined_by",
+  "coder_units",
+  "coder_blocked",
   "link",
   "researcher",
   "started",
   "last_active",
   "ended",
   "ended_at",
+  "first_completed",
   "deletion_requested",
   "display",
 ] as const;
@@ -47,10 +51,12 @@ export const testUnitsColumn = (kind: string) => `${kind}_finished`;
  * What a question's extra columns are called, after the question's own
  * column (`q`, a scale's item `q.item`) and a dot: `q.label` (the answer's
  * label), `q.special` (the kind of special answer), `q.comment` (the
- * coder's comment) and `q.json` (an answer with several parts, as JSON).
- * A scale's items can't have these names.
+ * coder's comment), `q.json` (an answer with several parts, as JSON) and,
+ * for an experiment, `q.assigned` (how the condition was assigned: `link`,
+ * from the link's URL parameter, or `drawn`). A scale's items can't have
+ * these names.
  */
-export const DERIVED_COLUMNS = ["label", "special", "comment", "json"] as const;
+export const DERIVED_COLUMNS = ["label", "special", "comment", "json", "assigned"] as const;
 export type DerivedColumn = (typeof DERIVED_COLUMNS)[number];
 
 /** The name of a question's extra column: `q.label`, `q.item.special`, ... */

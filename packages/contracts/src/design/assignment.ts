@@ -3,8 +3,8 @@ import { forEachItem, loopKey } from "./walk.js";
 
 // Who gets which units (docs/architecture.md §6): a session's units are
 // those whose cells hold its values, in every set column a value is linked
-// to (its share). The coder (`coder_set`) holds for every loop where expert
-// coders code their own units (the study's distribution, added by the
+// to (its share). The coder (`coder_set`) holds for every loop of a coder
+// who codes their own units (how the coder gets units, added by the
 // server); the condition of the experiment that selects units
 // (`condition_set`) for the loops after it in the flow.
 
@@ -27,8 +27,21 @@ export function selectsUnits(item: unknown): item is { type: "experiment"; name:
   );
 }
 
-/** The coder's own units (`coder_set`): a share column where expert coders code their own units. */
+/** The coder's own units (`coder_set`): a share column for a coder who codes their own units. */
 export const CODER_SHARE: ShareColumn = { name: "coder", column: CODER_SET };
+
+/**
+ * The URL parameters (by name in the Study entry) that set an experiment's
+ * condition (`param`): a link may leave these out, the condition is then drawn.
+ */
+export function conditionParams(items: readonly unknown[]): Set<string> {
+  const params = new Set<string>();
+  forEachItem<{ type?: unknown; variable?: { type?: unknown; param?: unknown } }>(items, (it) => {
+    if (it.type === "experiment" && it.variable?.type === "experiment" && typeof it.variable.param === "string")
+      params.add(it.variable.param);
+  });
+  return params;
+}
 
 /**
  * Per loop (by key, as `unitLoops`), the experiment that selects its units

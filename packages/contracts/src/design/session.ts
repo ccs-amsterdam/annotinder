@@ -2,18 +2,16 @@ import { z } from "zod";
 import { SafeNameSchema } from "../common.js";
 import { urlPatternError } from "./urlPattern.js";
 
-// How coders come to a study (docs/architecture.md §6-7): who codes is the
-// study's (`coderKind` and its `crowd` settings, chosen on the Coders page
-// and fixed by the first deploy; `studyInvite` makes the two one
-// invitation), and the design's Study entry has the URL parameters a link
-// may carry (context such as a distribution channel, or a panel's ids for
-// its return link). All are `$session.<name>` values, stored on the session
-// when it starts.
+// What a session starts with (docs/architecture.md §6-7): how coders join
+// is the study's (contracts join.ts), and the design's Study entry has the
+// URL parameters a link may carry (context such as a distribution channel,
+// or a panel's ids for its return link). All are `$session.<name>` values,
+// stored on the session when it starts.
 
 /**
  * Session values that can't be declared: who the coder is (`coder`, their
- * random id; `coder_name`, an expert coder's name; `participant_id`, a
- * crowd's id from the link; `email`, the address the session signed in
+ * random id; `coder_name`, a signed-in coder's name; `participant_id`, the
+ * id from the link; `email`, the address the session signed in
  * with; `pseudonym`), and the `source` URL parameter.
  */
 export const RESERVED_SESSION_NAMES = [
@@ -52,7 +50,8 @@ export const UrlParamPatternSchema = z
  * A URL parameter (docs/architecture.md §7): added to the link as
  * `?<param>=<value>` by whoever shares it (default key: the name), e.g. a
  * distribution channel or a panel's id for its return link. Required unless
- * it has a `default`. Its value may be any (up to 256 characters), match a
+ * it has a `default` or sets an experiment's condition (`conditionParams`:
+ * a coder without a value is drawn). Its value may be any (up to 256 characters), match a
  * `pattern`, or be one of `values`.
  */
 export const UrlParamSchema = z
@@ -88,63 +87,6 @@ export const ParticipantParamSchema = z.strictObject({
   optional: z.boolean().optional(),
 });
 export type ParticipantParam = z.infer<typeof ParticipantParamSchema>;
-
-/**
- * Who codes in a study, and who a coder is: the researchers' expert coders,
- * or a crowd. The study chooses (`StudyResponse.coderKind`, null until
- * chosen); its first deploy fixes it.
- */
-export const CoderKindSchema = z.enum(["expert", "crowd"]);
-export type CoderKind = z.infer<typeof CoderKindSchema>;
-
-/**
- * Expert coders (docs/architecture.md §6.1): who codes which units is the
- * units' `coder_set` column; each of its values is one of the study's
- * expert coders, by their random id (`$session.coder`, also when the design
- * has no unit loop: e.g. a survey of known experts). Overlap units
- * (`test_set`) are everyone's. They always sign in: the study's one link
- * finds the coder with the login's (verified) email address, so each coder
- * with units has one. Until the units have a `coder_set` column there are
- * no coders: the draft saves, deploying can't.
- */
-export const CodersInviteSchema = z.strictObject({
-  mode: z.literal("coders"),
-});
-export type CodersInvite = z.infer<typeof CodersInviteSchema>;
-
-/**
- * A crowd's settings (the study's `crowd`, docs/architecture.md §6.1), also
- * for surveys and survey experiments: one link for everyone. Every session
- * has a coder (a random id, `$session.coder`): the coder with the
- * participant id of the link (`participantParam`) if one has it, else a new
- * one. A crowd never has to sign in. `maxCoders`: the link takes at most
- * this many sessions.
- */
-export const CrowdSettingsSchema = z.strictObject({
-  participantParam: ParticipantParamSchema.optional(),
-  maxCoders: z.number().int().positive().optional(),
-});
-export type CrowdSettings = z.infer<typeof CrowdSettingsSchema>;
-
-/** A crowd's invitation: its settings. */
-export const CrowdInviteSchema = CrowdSettingsSchema.extend({ mode: z.literal("crowd") });
-export type CrowdInvite = z.infer<typeof CrowdInviteSchema>;
-
-/** How coders come to the study (who codes): expert coders, or a crowd (one link). */
-export const InviteSchema = z.discriminatedUnion("mode", [CodersInviteSchema, CrowdInviteSchema]);
-export type Invite = z.infer<typeof InviteSchema>;
-
-/** A crowd's invitation with the defaults: one open link. */
-export const CROWD_INVITE: CrowdInvite = { mode: "crowd" };
-
-/** A study's invitation: its kind of coders with the crowd's settings. null: who codes isn't chosen yet. */
-export function studyInvite(coderKind: CoderKind | null, crowd: CrowdSettings = {}): Invite | null {
-  if (coderKind === null) return null;
-  return coderKind === "expert" ? { mode: "coders" } : { mode: "crowd", ...crowd };
-}
-
-/** The kind of coders an invitation is for. */
-export const inviteKind = (invite: Invite): CoderKind => (invite.mode === "coders" ? "expert" : "crowd");
 
 /**
  * What coders see about a study (the design's `public`, docs/glossary.md
@@ -269,11 +211,6 @@ export function sessionItem(items: readonly unknown[]): SessionItem | null {
   return (found as SessionItem | undefined) ?? null;
 }
 
-/** Whether coders must sign in to start: expert coders always do. A crowd never has to. */
-export function loginRequired(invite: Invite | null | undefined): boolean {
-  return invite?.mode === "coders";
-}
-
 /** The names `$session` has under a design: its URL parameters and the built-in ones. */
 export function sessionNames(items: readonly unknown[]): string[] {
   const named = (sessionItem(items)?.urlParams ?? []).map((p) => p?.name);
@@ -285,9 +222,4 @@ export function isEmail(value: string): boolean {
   if (/[\s;#]/.test(value)) return false;
   const [local, domain, ...rest] = value.split("@");
   return rest.length === 0 && local!.length > 0 && domain !== undefined && domain.slice(1, -1).includes(".");
-}
-
-/** The most sessions a link takes: a crowd's limit. */
-export function linkMaxCoders(invite: Invite | null | undefined): number | undefined {
-  return invite?.mode === "crowd" ? invite.maxCoders : undefined;
 }

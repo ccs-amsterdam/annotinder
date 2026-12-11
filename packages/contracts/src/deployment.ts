@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ClientVersionSchema } from "./version.js";
 import { IdSchema } from "./common.js";
 import { DeployIssueSchema } from "./deployIssues.js";
-import { CoderKindSchema } from "./design/session.js";
+import { CoderChangesSchema } from "./join.js";
 import { ViaSchema } from "./logs.js";
 
 // Deploying a study (researcher API): which design version coders get, its status,
@@ -21,11 +21,12 @@ export const UnitChangesSchema = z.object({
 });
 export type UnitChanges = z.infer<typeof UnitChangesSchema>;
 
-/** What a deployed version changed: the design version, the units (null: kept), and which units coders get (contracts distribution.ts). */
+/** What a deployed version changed: the design version, the units (null: kept), which units coders get (contracts distribution.ts) and how coders join (contracts join.ts). */
 export const DeploymentChangesSchema = z.object({
   design: z.boolean(),
   units: UnitChangesSchema.nullable(),
   distribution: z.boolean(),
+  join: z.boolean(),
 });
 export type DeploymentChanges = z.infer<typeof DeploymentChangesSchema>;
 
@@ -53,6 +54,8 @@ export const PendingChangesSchema = z.object({
   designVersionId: IdSchema.nullable(),
   /** Which units coders get differs from the deployed one (the Coders page's draft). */
   distribution: z.boolean(),
+  /** How coders join differs from the deployed one (the Coders page's draft). */
+  join: z.boolean(),
 });
 export type PendingChanges = z.infer<typeof PendingChangesSchema>;
 
@@ -98,11 +101,13 @@ export const DeploymentPlanSchema = z.object({
   errors: z.array(DeployIssueSchema),
   /** What the researcher should know before deploying (and agree to). */
   warnings: z.array(DeployIssueSchema),
+  /** The study's first deploy. */
+  firstDeploy: z.boolean(),
   /**
-   * The first deploy: it fixes who codes for good, and a crowd's deletes the
-   * expert coders made before (how many). null after the first deploy.
+   * What the deploy does to coders who are in, as answered when the
+   * settings were saved (`CoderChange.choice`), counted now.
    */
-  firstDeploy: z.object({ coderKind: CoderKindSchema, expertCodersDeleted: z.number().int().nonnegative() }).nullable(),
+  coderChanges: CoderChangesSchema,
   /** What it changes: the design version, and the units (null: kept). */
   changes: DeploymentChangesSchema,
   /** The study's reopen time in effect (null: stays open); changed in its Settings. */

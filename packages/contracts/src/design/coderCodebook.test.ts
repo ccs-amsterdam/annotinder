@@ -65,7 +65,7 @@ describe("the coder codebook", () => {
       {
         type: "experiment",
         name: "set",
-        variable: { type: "experiment", draw: "url_param", param: "arm", selectsUnits: true },
+        variable: { type: "experiment", draw: "balanced", param: "arm", selectsUnits: true },
       },
     ] as TopLevelItem[];
     expect(toCoderItems(items)).toEqual([

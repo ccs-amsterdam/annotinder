@@ -13,7 +13,8 @@ import { DesignWriteSchema, DesignVersionSchema, DesignVersionMetaSchema } from 
 import { UnitsCreateBodySchema, UnitMetaSchema, UnitPageSchema, UnitResponseSchema } from "../unit.js";
 import { UnitFieldSchema, UnitsSpecSchema } from "../unitFields.js";
 import { SetGroupResponseSchema, SetGroupWriteSchema } from "../sets.js";
-import { DistributionResponseSchema, DistributionSchema } from "../distribution.js";
+import { DistributionResponseSchema, DistributionWriteSchema } from "../distribution.js";
+import { CoderChangesSchema } from "../join.js";
 import {
   CoderProgressSchema,
   CoderDeletionsQuerySchema,
@@ -22,6 +23,7 @@ import {
   CoderPatchSchema,
   CoderResponseSchema,
   CodersCreateSchema,
+  CodersUpdateSchema,
   CodersCreatedSchema,
   LinkResponseSchema,
   CoderDeletionSchema,
@@ -345,17 +347,31 @@ export const researcherEndpoints = {
     request: z.void(),
     response: DistributionResponseSchema,
   },
-  /** Saves the draft distribution; deploying applies it. */
+  /**
+   * Saves the draft distribution; deploying applies it. When coders who can
+   * still continue get units another way: 409 `existing_coders_choice`
+   * (with the `CoderChange`) until `existingCoders` says what happens to them.
+   */
   putDistribution: {
     method: "PUT",
     path: "/study/:studyId/distribution",
-    request: DistributionSchema,
+    request: DistributionWriteSchema,
     response: DistributionResponseSchema,
+  },
+  /**
+   * The draft's changes that affect coders who are in (how coders join,
+   * which units they get), with what was answered and who they are about.
+   */
+  getCoderChanges: {
+    method: "GET",
+    path: "/study/:studyId/coder-changes",
+    request: z.void(),
+    response: CoderChangesSchema,
   },
 
   /**
-   * The study's coders (expert and crowd) by id, with their pseudonyms and units; `?kind=expert|crowd` for one
-   * kind; `?details=true` also their names, email addresses and participant ids (personal data: 403 for who
+   * The study's coders by id, with their pseudonyms and units; `?signedIn=true|false` for those who sign in or
+   * those who joined by the link; `?details=true` also their names, email addresses and participant ids (personal data: 403 for who
    * may not see it).
    */
   listCoders: {
@@ -364,11 +380,21 @@ export const researcherEndpoints = {
     request: z.void(),
     response: CoderListSchema,
   },
-  /** Creates expert coders by name, each with an email address or without (WRITE); returns them with their new ids. */
+  /** Creates coders by email address, each with a name or without (WRITE); returns them with their new ids. */
   createCoders: {
     method: "POST",
     path: "/study/:studyId/coders",
     request: CodersCreateSchema,
+    response: CodersCreatedSchema,
+  },
+  /**
+   * For these coders: how they get units, and whether they are blocked (WRITE). Applies at once. `own` only for
+   * coders who sign in (400 otherwise). Returns them as they are now.
+   */
+  updateCoders: {
+    method: "POST",
+    path: "/study/:studyId/coders/update",
+    request: CodersUpdateSchema,
     response: CodersCreatedSchema,
   },
   /** Changes a coder's name, email address or pseudonym, by their id (WRITE); the id never changes. */
@@ -459,7 +485,7 @@ export const researcherEndpoints = {
     request: z.void(),
     response: RecruiterPageSchema.nullable(),
   },
-  /** Makes the recruiter page (a crowd study only; 409 `not_crowd` otherwise); one that exists stays as it is. */
+  /** Makes the recruiter page (only while coders join by a link; 409 `no_link_join` otherwise); one that exists stays as it is. */
   createRecruiterPage: {
     method: "POST",
     path: "/study/:studyId/recruiter",

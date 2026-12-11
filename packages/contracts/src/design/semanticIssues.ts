@@ -10,10 +10,10 @@ import {
   STUDY_END_NAME,
   sessionItem,
   sessionNames,
-  type Invite,
   type SessionItem,
   type UrlParam,
 } from "./session.js";
+import { joinParticipantParam, type Join } from "../join.js";
 import { loopShareColumns, selectsUnits } from "./assignment.js";
 import { CONDITION_SET } from "../sets.js";
 import { forEachItem, loopKey } from "./walk.js";
@@ -116,8 +116,8 @@ type RawExperiment = {
 type RawUnitCheck = { questions?: unknown; health?: { end?: unknown } };
 
 /** What the item schemas can't check: names, structure, references (see validateDesignItems). */
-export function semanticIssues(items: unknown[], invite: Invite | null = null): DesignIssue[] {
-  return new SemanticChecker(items, invite).check();
+export function semanticIssues(items: unknown[], join: Join | null = null): DesignIssue[] {
+  return new SemanticChecker(items, join).check();
 }
 
 /** One check of a design: what it found so far, and what the walk has seen. */
@@ -147,7 +147,7 @@ class SemanticChecker {
 
   constructor(
     private readonly items: unknown[],
-    private readonly invite: Invite | null,
+    private readonly join: Join | null,
   ) {
     ({ questions: this.questions, loopOf: this.loopOf } = collectQuestions(items));
     this.loopTitles = new Map(unitLoops(items).map(({ key, loop }) => [key, loopTitle(loop)]));
@@ -552,14 +552,6 @@ class SemanticChecker {
     const params = Array.isArray(session.urlParams) ? session.urlParams : [];
     this.checkUrlParamNames(params, itemPath);
     this.checkUrlParamDefaults(params, itemPath);
-    // Unit settings without a unit loop: kept, but not used (yet)
-    const hasLoop = this.items.some((i) => (i as { type?: unknown } | null)?.type === "unit_loop");
-    if (!hasLoop && this.invite?.mode === "coders")
-      this.issue(
-        [...itemPath, "type"],
-        "Expert coders each get their own units, but the design has no unit loop yet: until it has, coders get no units (their links work)",
-        true,
-      );
   }
 
   /** URL parameters' names and keys: unique, and no key the link's own, tracking's or the participant id's. */
@@ -570,12 +562,12 @@ class SemanticChecker {
         this.issue([...itemPath, "urlParams", i, "name"], `Two URL parameters are named '${name}'`);
     });
     const keys = params.map((p) => p?.param ?? p?.name);
-    const participantKey = this.invite?.mode === "crowd" ? this.invite.participantParam?.param : undefined;
+    const participantKey = joinParticipantParam(this.join)?.param;
     const at = [...itemPath, "urlParams"];
     keys.forEach((key, i) => {
       if (keys.indexOf(key) !== i) this.issue(at, `Two URL parameters use the key '${key}'`);
       if (key !== undefined && key === participantKey)
-        this.issue(at, `'${key}' is the crowd's participant id (on the Coders page): use another key`);
+        this.issue(at, `'${key}' is the link's participant id (on the Coders page): use another key`);
       if (key === "source")
         this.issue(at, "'source' is always accepted as a URL parameter (tracking): use another key");
       if (key !== undefined && RESERVED_URL_KEYS.includes(key))
@@ -605,7 +597,7 @@ class SemanticChecker {
       return this.issue([...itemPath, "type"], `Experiment '${item.name}' can only be used outside a unit loop`);
     if (variable?.type !== "experiment") return;
     if (selectsUnits(item)) this.checkUnitsExperiment(item, itemPath);
-    if (variable.draw === "url_param" && typeof variable.param === "string")
+    if (typeof variable.param === "string")
       this.checkConditionParam(item, variable, variable.param, [...itemPath, "variable", "param"]);
     this.checkStratify(item, variable, [...itemPath, "variable", "stratify"], available);
   }

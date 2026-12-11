@@ -1,14 +1,16 @@
 import { z } from "zod";
 import { SafeNameSchema } from "./common.js";
-import type { CoderKind } from "./design/session.js";
+import { ExistingCodersSchema, joinSignup, type Join } from "./join.js";
 import { forEachItem, loopKey } from "./design/walk.js";
 import { supportsAgreement } from "./design/unitLoop.js";
 import type { AnyVariableType } from "./design/variableTypes.js";
 
 // Which units a coder gets (docs/architecture.md §6): a study setting on the
-// Coders page, not part of the design. Every coder has one list of units:
-// all units, their own units (an expert coder's `coder_set`), or units
-// divided among the coders while they code. An experiment that selects
+// Coders page, not part of the design, and what new coders get: a coder
+// keeps the way they had when they joined, until the researchers move them
+// (`CoderResponse.distribution`). Every coder has one list of units: all
+// units, their own units (the units of their `coder_set`), or units that
+// still need coders, divided while they code. An experiment that selects
 // units narrows the list to the coder's condition, and a unit loop shows
 // one part of it (unitLoop.ts). Saved as a draft; deploying applies it.
 
@@ -84,8 +86,9 @@ export const DivideSchema = z
 export type Divide = z.infer<typeof DivideSchema>;
 
 /**
- * Which units a coder gets: `all` units, their `own` units (expert coders:
- * the units of their coder set), or `divided` while coding.
+ * Which units a coder gets: `all` units, their `own` units (coders who sign
+ * in: the units of their coder set), or `divided` while coding (units that
+ * still need coders: a unit's codings count whoever made them).
  */
 export const DistributionSchema = z.discriminatedUnion("mode", [
   z.strictObject({ mode: z.literal("all") }),
@@ -93,11 +96,22 @@ export const DistributionSchema = z.discriminatedUnion("mode", [
   z.strictObject({ mode: z.literal("divided"), divide: DivideSchema }),
 ]);
 export type Distribution = z.infer<typeof DistributionSchema>;
-export type DistributionMode = Distribution["mode"];
+export const DistributionModeSchema = z.enum(["all", "own", "divided"]);
+export type DistributionMode = z.infer<typeof DistributionModeSchema>;
 
-/** What a study starts with: expert coders their own units, a crowd all units. */
-export const defaultDistribution = (kind: CoderKind): Distribution =>
-  kind === "expert" ? { mode: "own" } : { mode: "all" };
+/** What a study starts with: every coder all units. */
+export const DEFAULT_DISTRIBUTION: Distribution = { mode: "all" };
+
+/**
+ * Body of `PUT /study/:studyId/distribution`: the draft, and when coders
+ * who can still continue get units another way, what happens to them at
+ * the deploy (`existingCoders`; required then: 409 `existing_coders_choice`).
+ */
+export const DistributionWriteSchema = z.object({
+  distribution: DistributionSchema,
+  existingCoders: ExistingCodersSchema.optional(),
+});
+export type DistributionWrite = z.infer<typeof DistributionWriteSchema>;
 
 /** `GET /study/:studyId/distribution`: the draft (what deploying applies) and the deployed one (null: not deployed). */
 export const DistributionResponseSchema = z.object({
@@ -209,14 +223,26 @@ function loopQuestions(children: unknown): { name: string; variable: AnyVariable
   return found;
 }
 
+/** Why new coders can't each have a set of their own with this way of joining (null: they can). */
+export function ownUnitsProblem(join: Join | null): string | null {
+  if (join?.signIn === false)
+    return "A set per coder needs coders who sign in: give every coder all units, or units that still need coders";
+  if (joinSignup(join).open)
+    return "A set per coder needs coders you add yourself: turn off signing up, or choose another distribution";
+  return null;
+}
+
 /**
- * What is wrong with a distribution for a design and kind of coders: own
- * units are expert coders' only; each agreement question must be a
- * candidate (`agreementCandidates`), at most one per loop.
+ * What is wrong with a distribution for a design and a way of joining: own
+ * units need sign-in without sign-up (`ownUnitsProblem`); each agreement
+ * question must be a candidate (`agreementCandidates`), at most one per loop.
  */
-export function distributionProblems(distribution: Distribution, items: readonly unknown[], kind: CoderKind): string[] {
-  if (distribution.mode === "own")
-    return kind === "crowd" ? ["A crowd has no coder sets: give every coder all units, or divide them"] : [];
+export function distributionProblems(
+  distribution: Distribution,
+  items: readonly unknown[],
+  join: Join | null,
+): string[] {
+  if (distribution.mode === "own") return [ownUnitsProblem(join)].filter((p): p is string => p !== null);
   if (distribution.mode !== "divided") return [];
   const chosen = distribution.divide.until?.questions ?? [];
   const candidates = agreementCandidates(items);

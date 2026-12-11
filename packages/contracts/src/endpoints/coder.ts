@@ -7,7 +7,8 @@ import {
   CoderStudySchema,
   EndSessionSchema,
   EndSessionResponseSchema,
-  QuitSessionSchema,
+  QuitSessionResponseSchema,
+  DeletionKeySchema,
   ContinueLinkSchema,
   RedeemContinueSchema,
   RedeemContinueResponseSchema,
@@ -103,14 +104,19 @@ export const coderEndpoints = {
   /** Goes back after finishing (while the session's `reopen` allows it): the session is open again. */
   reopenSession: { method: "POST", path: "/reopen", request: z.void(), response: z.void() },
   /**
-   * The coder quits: the session ends (if it hadn't), and with
-   * `requestDeletion` they ask for their answers to be deleted (also after
-   * the session ended). The researcher decides on the request.
+   * The coder stops for good: the session ends (if it hadn't). Returns the
+   * session's deletion key, also for a session that ended before.
    */
-  quitSession: { method: "POST", path: "/quit", request: QuitSessionSchema, response: z.void() },
+  quitSession: { method: "POST", path: "/quit", request: z.void(), response: QuitSessionResponseSchema },
+  /**
+   * No session needed: asks for the answers of the session with this
+   * deletion key to be deleted (404 `deletion_key_invalid`). The researcher
+   * decides on the request.
+   */
+  requestDeletion: { method: "POST", path: "/deletion", request: DeletionKeySchema, response: z.void() },
   /** How the coder's screen looks now (keys, width class, theme): recorded when it changed. */
   postDisplay: { method: "POST", path: "/display", request: DisplayEntrySchema, response: z.void() },
-  /** The session's continue link (a crowd's: 403 `continue_not_allowed` for expert coders); made the first time. */
+  /** The session's continue link (403 `continue_not_allowed` for coders who sign in); made the first time. */
   getContinueLink: { method: "GET", path: "/continue", request: z.void(), response: ContinueLinkSchema },
   /** A new continue link: the old one stops working. */
   newContinueLink: { method: "POST", path: "/continue/new", request: z.void(), response: ContinueLinkSchema },
@@ -121,7 +127,7 @@ export const coderEndpoints = {
     request: RedeemContinueSchema,
     response: RedeemContinueResponseSchema,
   },
-  /** The session's devices (a crowd's: 403 `continue_not_allowed` for expert coders). */
+  /** The session's devices (403 `continue_not_allowed` for coders who sign in). */
   listDevices: { method: "GET", path: "/devices", request: z.void(), response: SessionDevicesSchema },
   /** Removes another device from the session (400 `device_current` for this one; 404 for one not in the session). */
   removeDevice: { method: "DELETE", path: "/devices/:deviceId", request: z.void(), response: z.void() },
@@ -130,7 +136,7 @@ export const coderEndpoints = {
 export type CoderEndpointName = keyof typeof coderEndpoints;
 
 /**
- * Outside a deployment (`/api/coder/...`): a logged-in expert coder's
+ * Outside a deployment (`/api/coder/...`): a signed-in coder's
  * studies on any device, by their login's email (401 without a login).
  */
 export const coderAccountEndpoints = {

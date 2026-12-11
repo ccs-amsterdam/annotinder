@@ -4,7 +4,7 @@ import {
   CodersCreateSchema,
   CodersQuerySchema,
   DeleteCodersSchema,
-  coderInviteChecks,
+  coderSetChecks,
   coderLabel,
   coderNameProblem,
   duplicateCoders,
@@ -14,7 +14,7 @@ import {
   unknownCoders,
 } from "./coder.js";
 
-describe("an expert coder's name", () => {
+describe("a coder's name", () => {
   it("is a name, a number or an email address of 1 to 64 characters", () => {
     for (const name of ["anna", "Anna de Vries", "17", "anna@uni.nl", "x".repeat(64)])
       expect(coderNameProblem(name)).toBeNull();
@@ -71,15 +71,15 @@ describe("changing a coder", () => {
 });
 
 describe("listing coders", () => {
-  it("takes one kind of coder, a page after a coder id, and whether to give details", () => {
-    expect(CodersQuerySchema.parse({ kind: "expert", limit: "10", after: "k7m2q9xt", details: "true" })).toEqual({
-      kind: "expert",
+  it("takes coders who sign in or not, a page after a coder id, and whether to give details", () => {
+    expect(CodersQuerySchema.parse({ signedIn: "true", limit: "10", after: "k7m2q9xt", details: "true" })).toEqual({
+      signedIn: true,
       limit: 10,
       after: "k7m2q9xt",
       details: true,
     });
     expect(CodersQuerySchema.parse({ details: "false" })).toEqual({ details: false });
-    expect(CodersQuerySchema.safeParse({ kind: "panel" }).success).toBe(false);
+    expect(CodersQuerySchema.safeParse({ signedIn: "panel" }).success).toBe(false);
   });
 });
 
@@ -140,15 +140,11 @@ describe("what the invitation asks of the assigned coders", () => {
   // Named in coder_set, but no coder of the study: counted, no id
   const carl = { coder: "carl@uni.nl", known: false, name: "carl@uni.nl", email: null };
 
-  it("expert coders sign in: every assigned coder needs an email address; those without by their database id", () => {
-    const issues = coderInviteChecks({ mode: "coders" }, [anna, bob, carl]);
+  it("coders with a set sign in: every assigned coder needs an email address; those without by their database id", () => {
+    const issues = coderSetChecks([anna, bob, carl]);
     expect(issues).toEqual([
       { code: "coders_without_email", severity: "error", params: { count: 2 }, coders: ["b2c3d4e5"] },
     ]);
-    expect(coderInviteChecks({ mode: "coders" }, [anna])).toEqual([]);
-  });
-
-  it("a crowd: nothing", () => {
-    expect(coderInviteChecks({ mode: "crowd" }, [bob, carl])).toEqual([]);
+    expect(coderSetChecks([anna])).toEqual([]);
   });
 });

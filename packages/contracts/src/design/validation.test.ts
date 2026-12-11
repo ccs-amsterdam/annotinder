@@ -6,10 +6,9 @@ import {
   type TopLevelQuestionItem,
   type InLoopQuestionItem,
 } from "./item.js";
-import { NO_INVITE, availableQuestions, deployErrors, designErrors, validateDesignItems } from "./validation.js";
+import { NO_JOIN, availableQuestions, deployErrors, designErrors, validateDesignItems } from "./validation.js";
 import { DesignItemsSchema, DesignWriteSchema } from "./designVersion.js";
 import type { Condition } from "./condition.js";
-import type { Invite } from "./session.js";
 
 const confirmVariable = { type: "confirm" as const, question: "Confirm?" };
 
@@ -109,7 +108,7 @@ describe("validateDesignItems", () => {
       expect.objectContaining({ warning: true, message: expect.stringContaining("comes before experiment 'set'") }),
     ]);
     // Expert coders too: an experiment narrows their units to their condition's
-    expect(validateDesignItems([random({ selectsUnits: true }), loop], { mode: "coders" })).toEqual([]);
+    expect(validateDesignItems([random({ selectsUnits: true }), loop], { signIn: true })).toEqual([]);
     const param = { type: "session", urlParams: [{ name: "set" }] };
     expect(messages([param, random({ selectsUnits: true })])).toEqual([
       "Experiment 'set' selects units: its name can't also be a session value",
@@ -125,7 +124,7 @@ describe("validateDesignItems", () => {
     const experiment = (variable: object) => ({
       type: "experiment",
       name: "arm",
-      variable: { type: "experiment", draw: "url_param", param: "arm_param", ...variable },
+      variable: { type: "experiment", draw: "balanced", param: "arm_param", ...variable },
     });
     const study = (values?: string[]) => ({
       type: "session",
@@ -143,15 +142,13 @@ describe("validateDesignItems", () => {
     expect(messages([study(["a", "c"]), experiment(ab)])).toEqual([
       "Experiment 'arm': the values of URL parameter 'arm_param' must be its conditions (not a condition: c) (not a value: b)",
     ]);
-    // A parameter only with url_param, and url_param needs one
-    expect(messages([study(["a", "b"]), experiment({ ...ab, param: undefined })])).toEqual([
-      "Choose the URL parameter with the condition",
-    ]);
+    // Any experiment can take its condition from a URL parameter
     expect(
       messages([
-        { type: "experiment", name: "x", variable: { type: "experiment", draw: "random", param: "p", ...ab } },
+        study(["a", "b"]),
+        { type: "experiment", name: "x", variable: { type: "experiment", draw: "random", param: "arm_param", ...ab } },
       ]),
-    ).toEqual(["Only a condition from a URL parameter has a parameter"]);
+    ).toEqual([]);
   });
 });
 
@@ -192,10 +189,10 @@ describe("the Session item", () => {
     expect(messages([session({ urlParams: [{ name: "a" }, { name: "b", param: "a" }] })])).toEqual([
       "Two URL parameters use the key 'a'",
     ]);
-    const panel = { mode: "crowd", participantParam: { param: "PID" } } as const;
+    const panel = { signIn: false, participantParam: { param: "PID" } } as const;
     expect(
       validateDesignItems([session({ urlParams: [{ name: "a", param: "PID" }] })], panel).map((i) => i.message),
-    ).toEqual(["'PID' is the crowd's participant id (on the Coders page): use another key"]);
+    ).toEqual(["'PID' is the link's participant id (on the Coders page): use another key"]);
     // The keys of the coder link itself (/code/<study>?link=...&continue=...&login=...)
     expect(messages([session({ urlParams: [{ name: "link" }, { name: "a", param: "continue" }] })])).toEqual([
       "'link' is part of every study link (link, continue, login): use another key",
@@ -212,23 +209,11 @@ describe("the Session item", () => {
     ]);
   });
 
-  it("checks what depends on who codes: expert coders need a unit loop", () => {
-    const loop = unitLoop("loop", [questionVar("q1", select(["a", "b"])), questionVar("c1")]);
-    expect(validateDesignItems([session({}), loop], { mode: "coders" })).toEqual([]);
-    // Without a unit loop: a warning
-    const warnings = (list: object[], invite: Invite) =>
-      validateDesignItems(list as never, invite)
-        .filter((i) => i.warning)
-        .map((i) => i.message);
-    expect(warnings([session({}), q], { mode: "coders" })).toEqual([expect.stringContaining("no unit loop yet")]);
-    expect(warnings([session({}), q], { mode: "crowd" })).toEqual([]);
-  });
-
-  it("deploying asks for who codes: without it, one error more", () => {
+  it("deploying asks for how coders join: without it, one error more", () => {
     const loop = unitLoop("loop", [questionVar("q1", select(["a", "b"]))]);
     expect(designErrors([session({}), loop])).toEqual([]);
-    expect(deployErrors([session({}), loop], null)).toEqual([{ path: [], message: NO_INVITE }]);
-    expect(deployErrors([session({}), loop], { mode: "crowd" })).toEqual([]);
+    expect(deployErrors([session({}), loop], null)).toEqual([{ path: [], message: NO_JOIN }]);
+    expect(deployErrors([session({}), loop], { signIn: false })).toEqual([]);
   });
 
   it("a loop shows a part of the coder's units", () => {

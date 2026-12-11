@@ -1,10 +1,9 @@
 import { z } from "zod";
 
-// Expert coders who register themselves (docs/coder-identity.md §5, the
-// Coders page): anyone who signs in on the study's link becomes an expert
-// coder. For studies where every coder gets all units or units from a
-// shared queue; a study where each coder has their own set makes the coders
-// with their sets. A study setting, live: it reaches coders without a deploy.
+// Coders who sign up themselves (docs/coder-identity.md §5, the Coders
+// page): with sign-in (contracts join.ts), anyone who signs in on the
+// study's link becomes a coder. Not for a study where each coder has their
+// own set: the researchers make those coders, with their sets.
 
 /** An email domain: `uni.nl`, `mail.uni.nl`. */
 const EmailDomainSchema = z
@@ -15,11 +14,11 @@ const EmailDomainSchema = z
   .regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/, "An email domain looks like uni.nl");
 
 export const CoderSignupSchema = z.object({
-  /** Anyone who signs in on the study's link becomes an expert coder (named after their login). */
+  /** Anyone who signs in on the study's link becomes a coder (named after their login). */
   open: z.boolean(),
   /** With `open`: only addresses at this domain (and its subdomains). null: any address. */
   emailDomain: EmailDomainSchema.nullable(),
-  /** With `open`: the most expert coders the study has; then "This study is full". null: no maximum. */
+  /** With `open`: the most coders who sign in the study has; then "This study is full". null: no maximum. */
   maxCoders: z.number().int().positive().max(100_000).nullable(),
 });
 export type CoderSignup = z.infer<typeof CoderSignupSchema>;

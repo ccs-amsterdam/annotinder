@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { IdSchema } from "./common.js";
 import { CoderCodebookSchema } from "./design/coderCodebook.js";
+import { JoinedBySchema } from "./join.js";
 import { VariableValueSchema } from "./variableValue.js";
 
 /**
@@ -46,8 +47,8 @@ export const SessionEndSchema = z.object({
 export type SessionEnd = z.infer<typeof SessionEndSchema>;
 
 /**
- * A coder's request to delete their answers (`POST /quit` with
- * `requestDeletion`). The researcher deletes the coder's data now, or
+ * A coder's request to delete their answers (`POST /deletion`, with the
+ * deletion key they got when they quit). The researcher deletes the coder's data now, or
  * later (the request is then no longer brought up, but stays). Not deleted automatically: the
  * researcher may already hold the data elsewhere, and a request could
  * otherwise undo paid panel work at once.
@@ -76,9 +77,17 @@ export type DisplayChange = z.infer<typeof DisplayChangeSchema>;
 /** At most this many changes are recorded per session (resizing can't flood it). */
 export const MAX_DISPLAY_CHANGES = 100;
 
-/** Body for `POST /quit`: the coder stops for good, optionally asking for their answers to be deleted. */
-export const QuitSessionSchema = z.object({ requestDeletion: z.boolean().default(false) });
-export type QuitSession = z.infer<typeof QuitSessionSchema>;
+/**
+ * Response of `POST /quit`: the session's deletion key. With it the coder
+ * can ask for their answers to be deleted, now or later, on any device
+ * (`POST /deletion`; the client's deletion link carries it).
+ */
+export const QuitSessionResponseSchema = z.object({ deletionKey: z.string() });
+export type QuitSessionResponse = z.infer<typeof QuitSessionResponseSchema>;
+
+/** Body for `POST /deletion`: the deletion key of a session that was quit. */
+export const DeletionKeySchema = z.object({ key: z.string().min(16).max(128) });
+export type DeletionKey = z.infer<typeof DeletionKeySchema>;
 
 /** Body for `POST /end`: the `end` item the coder reached; without one, they finished the study. */
 export const EndSessionSchema = z.object({ item: z.string().min(1).optional(), unit: EndUnitSchema.optional() });
@@ -95,7 +104,7 @@ export type Reopen = z.infer<typeof ReopenSchema>;
 export const EndSessionResponseSchema = z.object({ reopen: ReopenSchema });
 export type EndSessionResponse = z.infer<typeof EndSessionResponseSchema>;
 
-/** How signing in stands in a study (`SessionResponse.signIn`): `required` for expert coders, else `none`. */
+/** How signing in stands in a session (`SessionResponse.signIn`): `required` for a coder who signs in, else `none`. */
 export const SignInSchema = z.enum(["required", "none"]);
 export type SignIn = z.infer<typeof SignInSchema>;
 
@@ -143,13 +152,15 @@ export const SessionResponseSchema = z.object({
   deletionRequest: DeletionRequestSchema.nullable().optional(),
   /** `$session` values: the URL parameters, `coder` and `source` when the session has them. */
   session: z.record(z.string(), z.string()).default({}),
-  /** The address the coder signed in with (expert coders, docs/coder-identity.md §5); null for a crowd. Signed-in coders continue on any device by signing in there. */
+  /** The address the coder signed in with (docs/coder-identity.md §5); null for a coder who joined by the link. Signed-in coders continue on any device by signing in there. */
   login: z.string().nullable().optional(),
   /**
-   * Signing in, in this study: `required` to start (expert coders); `none`,
-   * there is no signing in here (a crowd, and previews). Absent: none.
+   * Signing in, in this session: `required` (a coder who signs in); `none`,
+   * a coder who joined by the link (and previews). Absent: none.
    */
   signIn: SignInSchema.optional(),
+  /** How the session's coder joined (contracts join.ts); absent in previews. */
+  joinedBy: JoinedBySchema.optional(),
   /** With `ended`: what its end screen shows. */
   endValues: EndValuesSchema.nullable().optional(),
   /** With `ended`: whether the coder can go back. */
@@ -174,16 +185,24 @@ export const CoderErrorCodeSchema = z.enum([
   /** The coder id has as many sessions in the study as one coder can have (5): no new one, also with `x-new-session` (403). */
   "coder_session_limit",
   /**
-   * The request's login is a researcher of the study, on its crowd link,
+   * The request's login is a researcher of the study, on a link without sign-in,
    * before a session starts (409, with the study's `studyId`, for its
    * preview): retry with `x-researcher-codes: 1` to code anyway, in a
    * session marked as a researcher's.
    */
   "researcher_link",
-  /** The study requires sign-in (expert coders who sign in). */
+  /** New coders sign in in this study. */
   "auth_required",
   /**
-   * The login's address isn't the email address of an expert coder with units (expert coders who sign in):
+   * The request is signed in, on a link without sign-in, before a session
+   * starts (409, with the login's `email`): the coder takes part
+   * anonymously. Retry with `x-anonymous-start: 1` to start.
+   */
+  "anonymous_start",
+  /** The researchers blocked the coder: they can't continue (403). Their answers are saved. */
+  "coder_blocked",
+  /**
+   * The login's address isn't the email address of a coder of the study (and it can't sign up):
    * "This email address has no access to this study".
    */
   "email_not_allowed",
@@ -199,13 +218,15 @@ export const CoderErrorCodeSchema = z.enum([
   "coder_key_invalid",
   /** Unknown continue link: a new one was made, or the session is gone (404). */
   "continue_invalid",
-  /** Expert coders have no continue link or device list: they sign in on the other device (403). */
+  /** Unknown deletion key (404). */
+  "deletion_key_invalid",
+  /** Coders who sign in have no continue link or device list: they sign in on the other device (403). */
   "continue_not_allowed",
   /** A coder can't remove the device they are on from their session (400). */
   "device_current",
   /** A new design version was deployed since the session was loaded: load it again. */
   "design_changed",
-  /** The session has no units in this loop: an expert coder without units in `coder_set`. */
+  /** The session has no units in this loop: a coder with a set of their own, without units in `coder_set`. */
   "not_assigned",
   /** The coder reached an `end` item or quit: no more units or answers. */
   "session_ended",
@@ -267,7 +288,7 @@ export type SessionDevices = z.infer<typeof SessionDevicesSchema>;
 /**
  * A study the coder takes part in, for the coder home (`/code`):
  * this device's session in a deployment (`GET /d/<id>/summary`), or a
- * logged-in expert coder's studies on any device (`GET /coder/sessions`):
+ * signed-in coder's studies on any device (`GET /coder/sessions`):
  * their sessions, and the studies they have units in but haven't opened yet (`link`: its secret, to start there; `started` and
  * `lastActive` null). `ended`: how it ended (null: still going); `units`:
  * units finished.

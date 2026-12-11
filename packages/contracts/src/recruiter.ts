@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { own } from "./common.js";
-import { sessionItem, urlParamKey, type Invite, type SessionItem } from "./design/session.js";
+import { sessionItem, urlParamKey, type SessionItem } from "./design/session.js";
+import { joinParticipantParam, type Join } from "./join.js";
 import { forEachItem } from "./design/walk.js";
 
 // The recruiter page (docs/client.md §7 "Links"): a read-only page for
-// whoever recruits a crowd study's participants (a panel company, a
+// whoever recruits the participants of a study coders join by a link (a panel company, a
 // research assistant), reached by a secret address without signing in. What
 // a recruiter needs, never answers or who the coders are.
 
@@ -25,7 +26,7 @@ export const RecruiterPageSchema = z.object({
 export type RecruiterPage = z.infer<typeof RecruiterPageSchema>;
 
 /**
- * A URL parameter a link takes (the design's `urlParams`, and a crowd's
+ * A URL parameter a link takes (the design's `urlParams`, and the link's
  * participant id). `required`: a link without it doesn't start; else it has
  * a default or may be left out. `values`: the values it takes, if listed;
  * `pattern`: a regular expression the value matches in full.
@@ -44,17 +45,18 @@ export const LinkParamSchema = z.object({
 });
 export type LinkParam = z.infer<typeof LinkParamSchema>;
 
-/** A crowd's participant id as a URL parameter (none for expert coders, or a crowd without one). */
-function participantParam(invite: Invite | null): LinkParam[] {
-  if (invite?.mode !== "crowd" || !invite.participantParam) return [];
-  const { param, pattern, optional } = invite.participantParam;
+/** The link's participant id as a URL parameter (none with sign-in, or a link without one). */
+function participantParam(join: Join | null): LinkParam[] {
+  const participant = joinParticipantParam(join);
+  if (!participant) return [];
+  const { param, pattern, optional } = participant;
   return [
     { key: param, name: "participant id", participantId: true, required: !optional, ...(pattern ? { pattern } : {}) },
   ];
 }
 
-/** The URL parameters a study's link takes (its Study entry, who codes): the participant id first. */
-export function linkParams(session: SessionItem | null, invite: Invite | null): LinkParam[] {
+/** The URL parameters a study's link takes (its Study entry, how coders join): the participant id first. */
+export function linkParams(session: SessionItem | null, join: Join | null): LinkParam[] {
   const declared = (session?.urlParams ?? []).map((p): LinkParam => ({
     key: urlParamKey(p),
     name: p.name,
@@ -65,7 +67,7 @@ export function linkParams(session: SessionItem | null, invite: Invite | null): 
     ...(p.default !== undefined ? { default: p.default } : {}),
     ...(p.description ? { description: p.description } : {}),
   }));
-  return [...participantParam(invite), ...declared];
+  return [...participantParam(join), ...declared];
 }
 
 /** A link's required URL parameters with placeholders, as `KEY=<name>` (filled in by whoever shares the link). */

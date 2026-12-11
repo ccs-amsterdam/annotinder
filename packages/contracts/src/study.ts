@@ -1,7 +1,6 @@
-import { CoderSignupSchema } from "./coderSignup.js";
 import { z } from "zod";
 import { IdSchema, RoleSchema, SafeNameSchema } from "./common.js";
-import { CoderKindSchema, CrowdSettingsSchema } from "./design/session.js";
+import { ExistingCodersSchema, JoinSchema } from "./join.js";
 
 /** The reopen time of new studies (`reopenMinutes`): three hours. */
 export const DEFAULT_REOPEN_MINUTES = 3 * 60;
@@ -39,17 +38,17 @@ export const StudyWriteSchema = z.object({
         .regex(/^https?:\/\//, "A redirect URL starts with https:// (or http://)"),
     )
     .optional(),
-  /** Expert coders who register themselves (live). Left out: unchanged. */
-  coderSignup: CoderSignupSchema.optional(),
   /**
-   * Who codes: the researchers' expert coders, or a crowd
-   * (docs/architecture.md §6.1). Chosen on the Coders page; the study's
-   * first deploy fixes it (409 `coder_kind_fixed` for another kind after
-   * it). Left out: unchanged.
+   * How coders join (contracts join.ts): signed in, or by the link. The
+   * draft: deploying applies it. Left out: unchanged.
    */
-  coderKind: CoderKindSchema.optional(),
-  /** A crowd's settings: the participant id from the link, at most N coders (live). Left out: unchanged. */
-  crowd: CrowdSettingsSchema.optional(),
+  join: JoinSchema.optional(),
+  /**
+   * With `join`, when it turns sign-in on while coders who joined without
+   * signing in can still continue: what happens to them at the deploy
+   * (`keep` or `block`). Required then (409 `existing_coders_choice`).
+   */
+  existingCoders: ExistingCodersSchema.optional(),
 });
 export type StudyWrite = z.infer<typeof StudyWriteSchema>;
 
@@ -65,17 +64,17 @@ export const PUBLIC_STUDY_ID_LENGTH = 12;
  */
 export const PublicStudyIdSchema = z.string().regex(new RegExp(`^[a-z0-9]{${PUBLIC_STUDY_ID_LENGTH}}$`));
 
-export const StudyResponseSchema = StudyWriteSchema.extend({
+export const StudyResponseSchema = StudyWriteSchema.omit({ existingCoders: true }).extend({
   archived: z.boolean(),
-  /** Who codes (`StudyWriteSchema`); null: not chosen yet. */
-  coderKind: CoderKindSchema.nullable(),
-  crowd: CrowdSettingsSchema,
+  /** How coders join, the draft (`StudyWriteSchema`); null: not chosen yet. */
+  join: JoinSchema.nullable(),
+  /** How coders join as deployed; null: not deployed, or deployed before it was chosen. */
+  deployedJoin: JoinSchema.nullable(),
   id: IdSchema,
   publicId: PublicStudyIdSchema,
   created: z.coerce.date(),
   reopenMinutes: z.number().int().nullable(),
   redirectUrls: z.record(z.string(), z.string()),
-  coderSignup: CoderSignupSchema,
   /** Set when a server admin suspended the study: no coding and no changes (reading and deleting data still work). */
   suspendedAt: z.coerce.date().nullable().optional(),
   /** The example the study was made from (`ExampleSummary.id`), if any. */

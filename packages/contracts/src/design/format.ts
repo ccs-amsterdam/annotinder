@@ -9,9 +9,10 @@ import { z } from "zod";
  * files open in the viewer of the release they name; a design of an older
  * format that comes in (a design file, a recipe, the design API) is
  * converted (upgrade.ts). 2: coders' random ids (AnnoTinder 0.10). 3: no
- * responsive layouts (AnnoTinder 0.11).
+ * responsive layouts (AnnoTinder 0.11). 4: an experiment's URL parameter
+ * sets the condition instead of a draw, it isn't a way of drawing.
  */
-export const DESIGN_FORMAT_VERSION = 3;
+export const DESIGN_FORMAT_VERSION = 4;
 
 /**
  * The format of a design someone sends (a design version, a recipe): left

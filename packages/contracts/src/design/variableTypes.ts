@@ -217,16 +217,19 @@ export type ExperimentOption = z.infer<typeof ExperimentOptionSchema>;
  * item's variable, item.ts): on the server, once, when the coder reaches the
  * item, and never changed afterwards.
  *
- * - `random`:    a (weighted) random draw from `options`
- * - `balanced`:  the option fewest coders have so far
- * - `url_param`: the value of the URL parameter `param` (a URL parameter of
- *   the Study entry, by name, whose values are the conditions); nothing is drawn
+ * - `random`:   a (weighted) random draw from `options`
+ * - `balanced`: the option fewest coders have so far
+ *
+ * `param`: a URL parameter of the Study entry (by name, whose values are
+ * the conditions) that sets the condition instead: a link that carries it
+ * decides, and nothing is drawn. A coder without a value (a link without
+ * the parameter, a coder who started before it existed) is drawn.
  */
 export const ExperimentVariableSchema = z
   .strictObject({
     type: z.literal("experiment"),
-    draw: z.enum(["random", "balanced", "url_param"]),
-    /** With `url_param`: the URL parameter (its name in the Study entry) whose value is the condition. */
+    draw: z.enum(["random", "balanced"]),
+    /** The URL parameter (its name in the Study entry) whose value, when the link carries it, is the condition. */
     param: SafeNameSchema.optional(),
     /**
      * The conditions, with their weight in a random draw (default 1).
@@ -255,14 +258,6 @@ export const ExperimentVariableSchema = z
         code: "custom",
         message: "List the values, or select units by the units' condition_set",
         path: ["options"],
-      });
-    if (v.draw === "url_param" && !v.param)
-      ctx.addIssue({ code: "custom", message: "Choose the URL parameter with the condition", path: ["param"] });
-    if (v.param && v.draw !== "url_param")
-      ctx.addIssue({
-        code: "custom",
-        message: "Only a condition from a URL parameter has a parameter",
-        path: ["param"],
       });
     if (v.stratify?.length && v.draw !== "balanced")
       ctx.addIssue({
