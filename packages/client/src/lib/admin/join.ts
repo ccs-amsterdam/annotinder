@@ -65,7 +65,7 @@ export function joinBrief(join: Join): string {
  */
 export function existingCodersQuestion(error: unknown): CoderChange | null {
   if (!(error instanceof ResearcherApiError) || error.code !== "existing_coders_choice") return null;
-  const body = error.body as { change?: unknown; data?: { change?: unknown } } | undefined;
-  const parsed = CoderChangeSchema.safeParse(body?.change ?? body?.data?.change);
+  const body = error.body as { change?: unknown } | undefined;
+  const parsed = CoderChangeSchema.safeParse(body?.change);
   return parsed.success ? parsed.data : null;
 }
