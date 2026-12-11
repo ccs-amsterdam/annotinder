@@ -18,8 +18,12 @@ const DEVICE_COOKIE = "annotinder_device";
 /** Cookies live for as long as browsers allow (400 days in Chrome). */
 const MAX_AGE_S = 400 * 24 * 60 * 60;
 
+/** Whether the request carries the client header (`CLIENT_HEADER: 1`). */
+export const hasClientHeader = (c: Context): boolean => c.req.header(CLIENT_HEADER) === "1";
+
+/** Refuses a request without the client header (403). */
 export function requireClientHeader(c: Context): void {
-  if (c.req.header(CLIENT_HEADER) !== "1") throw new HttpError(403, `Missing ${CLIENT_HEADER} header`);
+  if (!hasClientHeader(c)) throw new HttpError(403, `Missing ${CLIENT_HEADER} header`);
 }
 
 /** This browser's device id, if it has one. */

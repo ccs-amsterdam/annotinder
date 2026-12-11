@@ -47,6 +47,70 @@ const rolesOf = (db: Db, studyId: number) =>
     .where(userRolesOf(studyId))
     .orderBy(asc(users.email));
 
+/** A new list of a study's users, against the roles it has now. */
+interface TeamPlan {
+  /** The role each user on the list gets, by user id. */
+  wanted: Map<number, Role>;
+  /** The email address of each user who has or gets a role. */
+  emailOf: Map<number, string>;
+  /** Each user whose role changes (null: none). */
+  changes: { email: string; from: Role | null; to: Role | null }[];
+  /** The users whose role the safeguards turned off and that applies again (its date counts from now). */
+  restored: number[];
+}
+
+/** What a new list of users changes in the study's team; a user (an invitation) for each new email address. */
+async function planTeam(
+  tx: Db,
+  studyId: number,
+  list: { email: string; role: Role; restore?: boolean }[],
+): Promise<TeamPlan> {
+  const before = await rolesOf(tx, studyId);
+  const wanted = new Map<number, Role>();
+  const emailOf = new Map(before.map((r) => [r.userId, r.email]));
+  const restore = new Set<number>();
+  for (const user of list) {
+    const { id } = await userForEmail(tx, user.email);
+    wanted.set(id, user.role);
+    emailOf.set(id, user.email);
+    if (user.restore) restore.add(id);
+  }
+  const roleBefore = new Map(before.map((r) => [r.userId, r.role]));
+  const changes = [...emailOf]
+    .map(([id, email]) => ({ email, from: roleBefore.get(id) ?? null, to: wanted.get(id) ?? null }))
+    .filter((change) => change.from !== change.to);
+  const restored = before.filter((r) => restore.has(r.userId) && isDisabled(r)).map((r) => r.userId);
+  return { wanted, emailOf, changes, restored };
+}
+
+/**
+ * Saves a study's team: removes the roles of users not on the list, gives or
+ * changes the others' (a role given again or changed counts from now; an
+ * unchanged one keeps its date), and restores the `restored` ones.
+ */
+async function saveTeam(tx: Db, studyId: number, { wanted, restored }: TeamPlan, grantedBy: string): Promise<void> {
+  await tx.delete(roles).where(and(userRolesOf(studyId), notInArray(roles.userId, [...wanted.keys()])));
+  for (const [userId, role] of wanted) {
+    await tx
+      .insert(roles)
+      .values({ role, studyId, userId, grantedBy })
+      .onConflictDoUpdate({
+        target: roleTarget,
+        set: {
+          role: sql`excluded.role`,
+          grantedBy: sql`excluded.granted_by`,
+          grantedAt: sql`CASE WHEN ${roles.role} = excluded.role THEN ${roles.grantedAt} ELSE now() END`,
+        },
+      });
+  }
+  if (restored.length > 0) {
+    await tx
+      .update(roles)
+      .set({ grantedAt: sql`now()` })
+      .where(and(userRolesOf(studyId), inArray(roles.userId, restored)));
+  }
+}
+
 export function studyUsers(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
@@ -78,48 +142,13 @@ export function studyUsers(server: Server): Hono<Env> {
     const researcher = c.get("researcher");
     const address = recordedAddress(c, server.trustProxy);
     await db.transaction(async (tx) => {
-      const before = await rolesOf(tx, studyId);
-      const wanted = new Map<number, Role>();
-      const emailOf = new Map(before.map((r) => [r.userId, r.email]));
-      const restore = new Set<number>();
-      for (const user of users) {
-        const { id } = await userForEmail(tx, user.email);
-        wanted.set(id, user.role);
-        emailOf.set(id, user.email);
-        if (user.restore) restore.add(id);
-      }
-      const roleBefore = new Map(before.map((r) => [r.userId, r.role]));
-      const changes = [...emailOf]
-        .map(([id, email]) => ({ email, from: roleBefore.get(id) ?? null, to: wanted.get(id) ?? null }))
-        .filter((change) => change.from !== change.to);
-      // Restored: a role the safeguards turned off applies again (its date counts from now)
-      const restored = before.filter((r) => restore.has(r.userId) && isDisabled(r)).map((r) => r.userId);
+      const plan = await planTeam(tx, studyId, users);
+      const { changes, restored, emailOf } = plan;
+      const changed = changes.length + restored.length > 0;
       // Every change of the study's team is sensitive: not with an API key, and with a recent second factor
-      if (changes.length + restored.length > 0) await checkSensitive(server, researcher, tx);
-
-      await tx.delete(roles).where(and(userRolesOf(studyId), notInArray(roles.userId, [...wanted.keys()])));
-      // A role given again or changed counts from now (granted_at); an unchanged one keeps its date
-      for (const [userId, role] of wanted) {
-        await tx
-          .insert(roles)
-          .values({ role, studyId, userId, grantedBy: researcher.email })
-          .onConflictDoUpdate({
-            target: roleTarget,
-            set: {
-              role: sql`excluded.role`,
-              grantedBy: sql`excluded.granted_by`,
-              grantedAt: sql`CASE WHEN ${roles.role} = excluded.role THEN ${roles.grantedAt} ELSE now() END`,
-            },
-          });
-      }
-      if (restored.length > 0) {
-        await tx
-          .update(roles)
-          .set({ grantedAt: sql`now()` })
-          .where(and(userRolesOf(studyId), inArray(roles.userId, restored)));
-      }
-
-      if (changes.length + restored.length > 0)
+      if (changed) await checkSensitive(server, researcher, tx);
+      await saveTeam(tx, studyId, plan, researcher.email);
+      if (changed)
         await securityLog(
           tx,
           researcher.userId,
@@ -132,8 +161,7 @@ export function studyUsers(server: Server): Hono<Env> {
           address,
         );
       // The history counts who changed, never names them
-      if (changes.length + restored.length > 0)
-        noteChange(c, "team_changed", { changed: changes.length, restored: restored.length });
+      if (changed) noteChange(c, "team_changed", { changed: changes.length, restored: restored.length });
       else noteNoChange(c);
     });
     return c.body(null, 204);

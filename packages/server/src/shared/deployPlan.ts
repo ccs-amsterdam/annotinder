@@ -8,7 +8,9 @@ import {
   redirectSettings,
   splitIssues,
   undeclaredFields,
+  type CoderKind,
   type DeployIssue,
+  type Distribution,
   type DeploymentChanges,
   type DeploymentPlan,
   type DeploymentWrite,
@@ -40,7 +42,19 @@ export interface Plan extends Omit<DeploymentPlan, "token"> {
   onlyActive: boolean;
 }
 
-export async function planDeployment(db: Db, studyId: number, body: DeploymentWrite): Promise<Plan> {
+/** What a plan is made from: the request, the design version to deploy, the study's settings, its deployment and draft distribution. */
+interface PlanInputs {
+  studyId: number;
+  body: DeploymentWrite;
+  version: typeof designVersions.$inferSelect;
+  study: Pick<typeof studies.$inferSelect, "reopenMinutes" | "redirectUrls"> | undefined;
+  /** The current deployment; undefined before the first deploy. */
+  previous: Awaited<ReturnType<typeof deploymentRow>>;
+  distribution: Distribution;
+}
+
+/** Loads what a plan is made from (404 for an unknown design version). */
+async function planInputs(db: Db, studyId: number, body: DeploymentWrite): Promise<PlanInputs> {
   const [version] = await db
     .select()
     .from(designVersions)
@@ -52,60 +66,96 @@ export async function planDeployment(db: Db, studyId: number, body: DeploymentWr
     .where(eq(studies.id, studyId));
   const previous = await deploymentRow(db, studyId);
   const distribution = await draftDistribution(db, studyId);
-  const items = designVersionItems(version);
-  const issues: DeployIssue[] = [];
-  let firstDeploy: Plan["firstDeploy"] = null;
+  return { studyId, body, version, study, previous, distribution };
+}
 
-  // Drafts may be saved with issues; coders only ever get a valid design version, with who codes chosen
-  const { invite } = await studyWho(db, studyId);
-  const designIssues = deployErrors(items, invite);
-  const undeclared = undeclaredFields(items, designVersionUnits(version).fields);
-  if (invite === null || designIssues.length > 0 || !itemsValid(items, invite))
-    issues.push(deployIssue("design_invalid", { issues: designIssues }));
-  // The unit fields it uses must be declared (docs/architecture.md §8.4)
-  else if (undeclared.length > 0) issues.push(deployIssue("undeclared_fields", { fields: undeclared }));
-  else {
-    // The units it runs: the drafts (`units`, and always the first time), or the deployed ones.
-    const live = !body.units && !!previous;
-    // Who gets which units: the distribution, and the columns with a role (docs/architecture.md §6)
-    issues.push(...distributionIssues(distribution, items, inviteKind(invite)));
-    issues.push(...(await assignmentChecks(db, studyId, items, { invite, distribution }, live)));
-    if (previous) issues.push(...(await designChangeWarnings(db, studyId, previous.designVersionId, version.id)));
-    // Panel return links are deployment settings: say which ones are missing
-    for (const setting of redirectSettings(items))
-      if (!own(study?.redirectUrls, setting)) issues.push(deployIssue("redirect_unset", { setting }));
-    if (!previous) {
-      // The first deploy fixes who codes; a crowd's deletes the expert coders made before
-      const kind = inviteKind(invite);
-      const experts =
-        kind === "crowd" ? await db.$count(coders, and(eq(coders.studyId, studyId), eq(coders.kind, "expert"))) : 0;
-      firstDeploy = { coderKind: kind, expertCodersDeleted: experts };
-    }
-  }
+/** What a deploy is for and changes: the plan as the API shows it, before its token. */
+type PlanBody = Omit<Plan, "fingerprint" | "onlyActive">;
 
-  const units = !previous || body.units ? await unitChanges(db, studyId) : null;
-  const changes: DeploymentChanges = {
-    design: previous?.designVersionId !== version.id,
-    units: units !== null && (!previous || anyUnitChanges(units)) ? units : null,
-    distribution: !previous || !sameDistribution(previous.distribution, distribution),
-  };
-  const newUnitsMessage =
-    body.newUnitsMessage !== undefined
-      ? body.newUnitsMessage
-      : previous
-        ? previous.newUnitsMessage
-        : DEFAULT_NEW_UNITS_MESSAGE;
+/** Plans a deploy (`body`) of a study: its checks, what it changes, and a fingerprint of all it depends on. */
+export async function planDeployment(db: Db, studyId: number, body: DeploymentWrite): Promise<Plan> {
+  const inputs = await planInputs(db, studyId, body);
+  const { version, study, previous } = inputs;
+  const { issues, firstDeploy } = await planChecks(db, inputs);
+  const changes = await planChanges(db, inputs);
   const { errors, warnings } = splitIssues(issues);
-  const plan = {
+  const plan: PlanBody = {
     designVersionId: version.id,
     errors,
     warnings,
     firstDeploy,
     changes,
     reopenMinutes: study?.reopenMinutes ?? null,
-    newUnitsMessage,
+    newUnitsMessage: newUnitsMessageOf(inputs),
   };
-  const fingerprint = sha256Hex(
+  const fingerprint = await planFingerprint(db, inputs, plan);
+  const onlyActive = !!previous && !changes.design && changes.units === null && !changes.distribution;
+  return { ...plan, fingerprint, onlyActive };
+}
+
+/**
+ * The checks that can refuse a deploy and the warnings it gives, and (the
+ * first deploy) who it fixes as coders. Drafts may be saved with issues;
+ * coders only ever get a valid design version, with who codes chosen, whose
+ * unit fields are declared (docs/architecture.md §8.4).
+ */
+async function planChecks(
+  db: Db,
+  { studyId, body, version, study, previous, distribution }: PlanInputs,
+): Promise<{ issues: DeployIssue[]; firstDeploy: Plan["firstDeploy"] }> {
+  const items = designVersionItems(version);
+  const { invite } = await studyWho(db, studyId);
+  const designIssues = deployErrors(items, invite);
+  if (invite === null || designIssues.length > 0 || !itemsValid(items, invite))
+    return { issues: [deployIssue("design_invalid", { issues: designIssues })], firstDeploy: null };
+  const undeclared = undeclaredFields(items, designVersionUnits(version).fields);
+  if (undeclared.length > 0)
+    return { issues: [deployIssue("undeclared_fields", { fields: undeclared })], firstDeploy: null };
+
+  const issues: DeployIssue[] = [];
+  // The units it runs: the drafts (`units`, and always the first time), or the deployed ones.
+  const live = !body.units && !!previous;
+  // Who gets which units: the distribution, and the columns with a role (docs/architecture.md §6)
+  issues.push(...distributionIssues(distribution, items, inviteKind(invite)));
+  issues.push(...(await assignmentChecks(db, studyId, items, { invite, distribution }, live)));
+  if (previous) issues.push(...(await designChangeWarnings(db, studyId, previous.designVersionId, version.id)));
+  // Panel return links are deployment settings: say which ones are missing
+  for (const setting of redirectSettings(items))
+    if (!own(study?.redirectUrls, setting)) issues.push(deployIssue("redirect_unset", { setting }));
+  return { issues, firstDeploy: previous ? null : await firstDeployOf(db, studyId, inviteKind(invite)) };
+}
+
+/** The first deploy fixes who codes; a crowd's deletes the expert coders made before. */
+async function firstDeployOf(db: Db, studyId: number, kind: CoderKind): Promise<Plan["firstDeploy"]> {
+  const experts =
+    kind === "crowd" ? await db.$count(coders, and(eq(coders.studyId, studyId), eq(coders.kind, "expert"))) : 0;
+  return { coderKind: kind, expertCodersDeleted: experts };
+}
+
+/** What a deploy changes: the design version, the units (when it deploys the drafts), the distribution. */
+async function planChanges(db: Db, { studyId, body, version, previous, distribution }: PlanInputs) {
+  const units = !previous || body.units ? await unitChanges(db, studyId) : null;
+  const changes: DeploymentChanges = {
+    design: previous?.designVersionId !== version.id,
+    units: units !== null && (!previous || anyUnitChanges(units)) ? units : null,
+    distribution: !previous || !sameDistribution(previous.distribution, distribution),
+  };
+  return changes;
+}
+
+/** The message for coders when new units come: the request's, else the deployment's, else the default. */
+function newUnitsMessageOf({ body, previous }: PlanInputs): string | null {
+  if (body.newUnitsMessage !== undefined) return body.newUnitsMessage;
+  return previous ? previous.newUnitsMessage : DEFAULT_NEW_UNITS_MESSAGE;
+}
+
+/** A digest of the plan and everything deploying it depends on (a token covers it). */
+async function planFingerprint(
+  db: Db,
+  { studyId, body, version, previous, distribution }: PlanInputs,
+  plan: PlanBody,
+): Promise<string> {
+  return sha256Hex(
     stableJson({
       plan,
       studyId,
@@ -118,8 +168,6 @@ export async function planDeployment(db: Db, studyId: number, body: DeploymentWr
       draft: body.units || !previous ? await draftFingerprint(db, studyId) : null,
     }),
   );
-  const onlyActive = !!previous && !changes.design && changes.units === null && !changes.distribution;
-  return { ...plan, fingerprint, onlyActive };
 }
 
 /** The token that confirms deploying a plan, for `DEPLOY_TOKEN_MINUTES`: `<expires>.<signature>`. */

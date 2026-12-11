@@ -23,6 +23,10 @@ export function parseQuery<S extends z.ZodType>(c: Context, schema: S): z.output
   return parsed(schema, query, "Invalid query parameters");
 }
 
+/** The token of an `authorization: Bearer <token>` header, as sent (untrimmed); undefined without one. */
+export const bearerToken = (c: Context): string | undefined =>
+  /^Bearer (.+)$/.exec(c.req.header("authorization") ?? "")?.[1];
+
 function parsed<S extends z.ZodType>(schema: S, value: unknown, refused: string): z.output<S> {
   const result = schema.safeParse(value);
   if (result.success) return result.data;

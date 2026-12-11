@@ -9,6 +9,7 @@ import {
   ConfirmDeletionSchema,
   type AccountRole,
   type AdminUser,
+  type AdminUserUpdate,
 } from "@annotinder/contracts";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db/index.js";
@@ -35,6 +36,41 @@ import { pageOfRows } from "../shared/paging.js";
 import { forgetDeletedStudy } from "../shared/studies.js";
 import { endedSession } from "../shared/sessions.js";
 import { checkSensitive } from "./auth.js";
+
+/**
+ * Applies an admin's change to a user (`grantedBy`: the admin's email):
+ * server role, restored roles, plan, limits, blocking. Returns the
+ * sessions that blocking ended (their logins end now; API keys stop
+ * working too, shared/accounts.ts).
+ */
+async function applyUserUpdate(tx: Db, id: number, update: AdminUserUpdate, grantedBy: string) {
+  if (update.role) await setServerRole(tx, id, update.role, grantedBy);
+  // The safeguards turned their roles off: restored (their dates count from now)
+  if (update.restoreRoles)
+    await tx
+      .update(roles)
+      .set({ grantedAt: sql`now()` })
+      .where(eq(roles.userId, id));
+  const user = eq(users.id, id);
+  if (update.planId !== undefined) await tx.update(users).set({ planId: update.planId }).where(user);
+  if (update.limits) await tx.update(users).set({ limits: update.limits }).where(user);
+  if (update.blocked === true) {
+    await tx
+      .update(users)
+      .set({ blockedAt: sql`COALESCE(${users.blockedAt}, now())` })
+      .where(user);
+    return tx.delete(sessions).where(eq(sessions.userId, id)).returning(endedSession);
+  }
+  if (update.blocked === false) await tx.update(users).set({ blockedAt: null }).where(user);
+  return [];
+}
+
+/** What an admin's change to a user is called in the admin log. */
+function updateAction(update: AdminUserUpdate): string {
+  if (update.blocked === true) return "block user";
+  if (update.blocked === false) return "unblock user";
+  return update.restoreRoles ? "restore roles" : "update user";
+}
 
 function toAdminUser({ user, ...row }: UserRow, limitRules: LimitRules): AdminUser {
   return {
@@ -174,41 +210,9 @@ export function adminUsers(server: Server): Hono<Env> {
     }
     if (update.role) await checkAdminChange(c, id, { role: update.role });
     if (update.blocked !== undefined || update.restoreRoles) await checkAdminChange(c, id);
-    const ended = await db.transaction(async (tx) => {
-      if (update.role) await setServerRole(tx, id, update.role, c.get("researcher").email);
-      // The safeguards turned their roles off: restored (their dates count from now)
-      if (update.restoreRoles)
-        await tx
-          .update(roles)
-          .set({ grantedAt: sql`now()` })
-          .where(eq(roles.userId, id));
-      const user = eq(users.id, id);
-      if (update.planId !== undefined) await tx.update(users).set({ planId: update.planId }).where(user);
-      if (update.limits) await tx.update(users).set({ limits: update.limits }).where(user);
-      if (update.blocked === true) {
-        await tx
-          .update(users)
-          .set({ blockedAt: sql`COALESCE(${users.blockedAt}, now())` })
-          .where(user);
-        // Blocked: their logins end now (API keys stop working too, shared/accounts.ts).
-        return tx.delete(sessions).where(eq(sessions.userId, id)).returning(endedSession);
-      }
-      if (update.blocked === false) await tx.update(users).set({ blockedAt: null }).where(user);
-      return [];
-    });
+    const ended = await db.transaction((tx) => applyUserUpdate(tx, id, update, c.get("researcher").email));
     void server.login?.tokens.revoke(ended);
-    await log(
-      c,
-      update.blocked === true
-        ? "block user"
-        : update.blocked === false
-          ? "unblock user"
-          : update.restoreRoles
-            ? "restore roles"
-            : "update user",
-      before.email,
-      update,
-    );
+    await log(c, updateAction(update), before.email, update);
     return c.json(await adminUser(id));
   });
 

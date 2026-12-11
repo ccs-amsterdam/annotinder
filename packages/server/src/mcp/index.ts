@@ -8,6 +8,7 @@ import { baseUrl, resourceMetadataUrl } from "../oauth.js";
 import { userForKey } from "../shared/accounts.js";
 import { recordedAddress } from "../shared/clientAddress.js";
 import { isActivity } from "../shared/sessions.js";
+import { bearerToken } from "../shared/request.js";
 import { registerDeployTools } from "./deployTools.js";
 import { registerResultTools } from "./resultTools.js";
 import { registerCreateTool, registerWriteTools } from "./writeTools.js";
@@ -95,7 +96,7 @@ export function mcpRoutes(server: Server, internal: InternalFetch, guideDir: str
   };
 
   app.post("/mcp", async (c) => {
-    const key = /^Bearer (.+)$/.exec(c.req.header("authorization") ?? "")?.[1]?.trim();
+    const key = bearerToken(c)?.trim();
     const user = key ? await userForKey(server.db, key) : null;
     if (!key || !user) return unauthorized(c, key ? "invalid_token" : "invalid_request");
     // Only MCP keys: an API key (made by hand, or through OAuth for the API) is for the API

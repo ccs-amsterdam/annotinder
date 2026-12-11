@@ -1,4 +1,5 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac } from "node:crypto";
+import { sameText } from "../shared/crypto.js";
 import {
   own,
   type DeletionRequest,
@@ -38,7 +39,7 @@ export function previewToken(secret: string, studyId: number, expiresAt: number)
 export function verifyPreviewToken(secret: string, studyId: number, token: string, now: number): boolean {
   const match = /^preview\.(\d+)\.(\d+)\.([0-9a-f]{64})$/.exec(token);
   if (!match || Number(match[1]) !== studyId || Number(match[2]) <= now) return false;
-  return timingSafeEqual(Buffer.from(sign(secret, studyId, Number(match[2]))), Buffer.from(match[3]));
+  return sameText(sign(secret, studyId, Number(match[2])), match[3]);
 }
 
 function sign(secret: string, studyId: number, expiresAt: number): string {

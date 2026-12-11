@@ -1,4 +1,5 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac } from "node:crypto";
+import { sameText } from "./crypto.js";
 import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import { once } from "node:events";
@@ -113,9 +114,7 @@ export function readFileToken(
 ): { key: string; filename: string } | null {
   const [payload, signature] = token.split(".");
   if (!payload || !signature) return null;
-  const expected = Buffer.from(sign(secret, payload));
-  const given = Buffer.from(signature);
-  if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
+  if (!sameText(sign(secret, payload), signature)) return null;
   try {
     const { key, filename, expires } = JSON.parse(Buffer.from(payload, "base64url").toString()) as {
       key: string;
@@ -127,3 +126,9 @@ export function readFileToken(
     return null;
   }
 }
+
+/** A text as part of a file name: runs of characters other than letters, digits, `_` and `-` become `_`. */
+export const fileNamePart = (text: string): string => text.replace(/[^\w-]+/g, "_");
+
+/** Today's date (UTC) as `YYYY-MM-DD`, for a file name. */
+export const fileDate = (): string => new Date().toISOString().slice(0, 10);
