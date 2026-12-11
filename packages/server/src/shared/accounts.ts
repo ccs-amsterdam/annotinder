@@ -725,7 +725,14 @@ export async function getSettings(db: Db): Promise<ServerSettings> {
 
 // ---- limits ------------------------------------------------------------------
 
-const LIMIT_KEYS = ["studies", "unitsPerStudy", "units", "codersPerStudy", "answersPerStudy"] as const;
+const LIMIT_KEYS = [
+  "studies",
+  "unitsPerStudy",
+  "units",
+  "codersPerStudy",
+  "signInCodersPerStudy",
+  "answersPerStudy",
+] as const;
 
 /** The more generous of two limits (null: no limit). */
 const generous = (a: number | null, b: number | null) => (a === null || b === null ? null : Math.max(a, b));

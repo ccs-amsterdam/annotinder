@@ -3,10 +3,10 @@ import { z } from "zod";
 import {
   DesignWriteSchema,
   DistributionSchema,
+  ExistingCodersSchema,
   ROLE_COLUMNS,
   UnitDataSchema,
   designItems,
-  studyInvite,
   validateDesignItems,
   type DesignVersion,
   type DistributionResponse,
@@ -77,7 +77,7 @@ function check(input: DesignInput, study: StudyResponse | null) {
     session: (input.session as SessionSpec | undefined) ?? null,
     public: (input.public as PublicInfo | null | undefined) ?? null,
   });
-  for (const issue of validateDesignItems(items, study && studyInvite(study.coderKind, study.crowd))) {
+  for (const issue of validateDesignItems(items, study?.join ?? null)) {
     // The Study entry is first among the items validation sees
     const [at, ...rest] = issue.path;
     const path = at === 0 ? ["session", ...rest] : typeof at === "number" ? ["items", at - 1, ...rest] : issue.path;
@@ -274,13 +274,13 @@ function setDistributionTool(server: McpServer, api: ResearcherApi): void {
     {
       title: "Set which units coders get",
       description:
-        "Sets which units coders get (the Coders page), in the draft: the next deploy applies it. mode all: every coder codes every unit; own: expert coders code the units of their coder set (coder_set); divided: units are divided among coders while they code, with divide's numbers (codersPerUnit min/max, until {agree, questions}: coders agree on a question of the first loop through the units, unitsPerCoder min/max, priority (required) random|batch: units go out in a random order, random least coded first (every unit is coded before any is done; least biased), batch in a rolling batch of batchSize units (required with batch; units are done along the way, so stopping early leaves usable data), leaseSeconds). An experiment that selects units narrows each coder's units to their condition in every mode. Returns the draft and what is deployed.",
-      inputSchema: { studyId, distribution: DistributionSchema },
+        "Sets which units new coders get (the Coders page), in the draft: the next deploy applies it. mode all: every coder codes every unit; own: coders who sign in code the units of their coder set (coder_set; not where coders join by the link); divided: units are divided among coders while they code, with divide's numbers (codersPerUnit min/max, until {agree, questions}: coders agree on a question of the first loop through the units, unitsPerCoder min/max, priority (required) random|batch: units go out in a random order, random least coded first (every unit is coded before any is done; least biased), batch in a rolling batch of batchSize units (required with batch; units are done along the way, so stopping early leaves usable data), leaseSeconds). An experiment that selects units narrows each coder's units to their condition in every mode. In a deployed study with coders who can still continue and get units another way, the researcher chooses what the deploy does to them (existingCoders: keep as they are, move to the new mode, or block): without it the answer is a 409 that says how many coders it is about; ask the researcher, never choose for them. Returns the draft and what is deployed.",
+      inputSchema: { studyId, distribution: DistributionSchema, existingCoders: ExistingCodersSchema.optional() },
       annotations: { destructiveHint: false, idempotentHint: true },
     },
-    async ({ studyId: study, distribution }) => {
+    async ({ studyId: study, distribution, existingCoders }) => {
       try {
-        await api(`/study/${study}/distribution`, { method: "PUT", body: distribution });
+        await api(`/study/${study}/distribution`, { method: "PUT", body: { distribution, existingCoders } });
         return result(await api<DistributionResponse>(`/study/${study}/distribution`));
       } catch (err) {
         return failure(err);

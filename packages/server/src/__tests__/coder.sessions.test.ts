@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CoderProgress, CoderUnitResponse, SessionDevice, SessionResponse } from "@annotinder/contracts";
-import { query } from "./testDb.js";
+import { PUBLIC_LINK_RULES, query } from "./testDb.js";
 import { DEMO_PUBLIC_ID } from "../db/publicId.js";
 import { createApp } from "../app.js";
 import { DbStore } from "../runtime/dbStore.js";
@@ -21,20 +21,22 @@ import {
   demo,
   redeploy,
   listOf,
-  crowd,
-  codersInvite,
+  joinByLink,
+  joinSignedIn,
   addCoders,
   createSet,
   useServer,
   forgetStoreCalls,
   CODER_LOGIN,
   signIn,
-  expert,
+  signedInCoder,
+  quit,
+  requestDeletion,
 } from "./coderHarness.js";
 
 describe("quitting and deleting a coder's data", () => {
-  it("lets a coder quit and ask for deletion; the researcher deletes later, then now, and the deletion is logged", async () => {
-    await redeploy({}, [crowd(undefined, { participantParam: { param: "participant" } })]);
+  it("lets a coder quit and ask for deletion with the session's deletion key; the researcher deletes later, then now, and the deletion is logged", async () => {
+    await redeploy({}, [joinByLink(undefined, { participantParam: { param: "participant" } })]);
     const link = { "x-link-secret": "demo-secret", "x-url-params": "participant=P77" };
     const unit = (
       (await (await send("quitter", "/loop/loop_1/next", {}, link)).json()) as { units: CoderUnitResponse[] }
@@ -50,18 +52,24 @@ describe("quitting and deleting a coder's data", () => {
       ).status,
     ).toBe(200);
 
-    const quit = await send(
-      "quitter",
-      "/quit",
-      { method: "POST", body: JSON.stringify({ requestDeletion: true }) },
-      link,
-    );
-    expect(quit.status).toBe(204);
+    // Quitting ends the session and gives its deletion key: nothing is asked yet
+    const key = await quit("quitter", link);
+    expect(key.length).toBeGreaterThanOrEqual(16);
+    const quitted = (await (await send("quitter", "/session", {}, link)).json()) as SessionResponse;
+    expect(quitted.ended).toMatchObject({ outcome: "quit" });
+    expect(quitted.deletionRequest).toBeNull();
+    expect((await send("quitter", "/loop/loop_1/next", {}, link)).status).toBe(409);
+    // The same key again, also for a session that ended before
+    expect(await quit("quitter", link)).toBe(key);
+
+    // With the key, from any device, without a session: the deletion request
+    const unknown = await requestDeletion("not-a-key-of-any-session");
+    expect(unknown.status).toBe(404);
+    expect(await unknown.json()).toMatchObject({ code: "deletion_key_invalid" });
+    expect((await requestDeletion(key)).status).toBe(204);
     const ended = (await (await send("quitter", "/session", {}, link)).json()) as SessionResponse;
     const session = { coder: ended.session.coder };
-    expect(ended.ended).toMatchObject({ outcome: "quit" });
     expect(ended.deletionRequest).toMatchObject({ at: expect.any(String) });
-    expect((await send("quitter", "/loop/loop_1/next", {}, link)).status).toBe(409);
 
     const listed = async () => ((await listOf("sessions")) as CoderProgress[]).find((c) => c.coder === session.coder);
     const before = (await listed())!;
@@ -121,15 +129,15 @@ describe("coder login", () => {
     const res = await send(device, "/session", {}, { ...(secret ? { "x-link-secret": secret } : {}), ...headers });
     return { status: res.status, body: (await res.json()) as SessionResponse & { code?: string } };
   };
-  /** Expert coders who sign in: anna, with the address a@example.org and a unit. */
-  async function expertsSignIn() {
+  /** Coders sign in: anna, with the address a@example.org and a unit. */
+  async function codersSignIn() {
     await addCoders([{ name: "anna", email: "a@example.org" }]);
     await createSet("anna", ["unit-1"], "coder_set");
-    await redeploy({}, [codersInvite()]);
+    await redeploy({}, [joinSignedIn()]);
   }
 
-  it("an invitation that requires sign-in: the email is linked once; another device finds the session by logging in", async () => {
-    await expertsSignIn();
+  it("where coders sign in: the email is linked once; another device finds the session by logging in", async () => {
+    await codersSignIn();
     const secret = "demo-secret";
     expect(await session("anonymous", secret)).toMatchObject({ status: 401, body: { code: "auth_required" } });
 
@@ -180,7 +188,8 @@ describe("coder login", () => {
   });
 });
 
-describe("a login in the browser, on a crowd's link", () => {
+describe("a login in the browser, on a link without sign-in", () => {
+  const ANONYMOUS = { "x-link-secret": "demo-secret", "x-anonymous-start": "1" };
   /** A browser logged in as a researcher. */
   async function researcherBrowser(device: string) {
     const user = await ensureUser(db, "researcher@example.org");
@@ -192,24 +201,39 @@ describe("a login in the browser, on a crowd's link", () => {
   const emails = async () =>
     (await query<{ email: string | null }>(db, "SELECT email FROM coder_sessions ORDER BY id")).map((s) => s.email);
 
-  it("isn't stored on the session", async () => {
+  it("is told first that they take part anonymously (409 anonymous_start); it isn't stored on the session", async () => {
     await researcherBrowser("office");
     const opened = coder("office");
-    const first = await opened.session();
-    expect(first.login).toBeNull();
-    // Nor on a later request, or on another of their devices: that one has its own session
+    // Nothing starts until they choose to
+    const asked = await opened.call("/session");
+    expect(asked.status).toBe(409);
+    expect(await asked.json()).toMatchObject({ code: "anonymous_start", email: "researcher@example.org" });
+    expect(await emails()).toEqual([]);
+    const started = await send("office", "/session", {}, ANONYMOUS);
+    expect(started.status).toBe(200);
+    const first = (await started.json()) as SessionResponse;
+    expect(first).toMatchObject({ login: null, signIn: "none", joinedBy: "public" });
+    // Not asked again on the device, nor is the login stored on a later request
     expect((await opened.session()).login).toBeNull();
+    // Another of their devices has its own session
     await researcherBrowser("home");
-    expect((await coder("home").session()).sessionId).not.toBe(first.sessionId);
+    const home = (await (await send("home", "/session", {}, ANONYMOUS)).json()) as SessionResponse;
+    expect(home.sessionId).not.toBe(first.sessionId);
     expect(await emails()).toEqual([null, null]);
+    // The coders are nobody's address either
+    expect(
+      await query(db, "SELECT DISTINCT email, joined_by FROM coders WHERE coder = ANY($1)", [
+        [first.session.coder, home.session.coder],
+      ]),
+    ).toEqual([{ email: null, joined_by: "public" }]);
   });
 
   it("doesn't join a second panel link's session to the first", async () => {
-    await redeploy({}, [crowd(undefined, { participantParam: { param: "PID" } })]);
+    await redeploy({}, [joinByLink(undefined, { participantParam: { param: "PID" } })]);
     await researcherBrowser("shared");
     const open = async (pid: string) =>
       (await (
-        await send("shared", "/session", {}, { "x-link-secret": "demo-secret", "x-url-params": `PID=${pid}` })
+        await send("shared", "/session", {}, { ...ANONYMOUS, "x-url-params": `PID=${pid}` })
       ).json()) as SessionResponse;
     const one = await open("p1");
     const two = await open("p2");
@@ -232,7 +256,7 @@ describe("a login in the browser, on a crowd's link", () => {
   });
 });
 
-describe("a researcher of the study on its crowd link", () => {
+describe("a researcher of the study on its link without sign-in", () => {
   /** A browser logged in as `email`, with a role in study 1 unless `role` is false. */
   async function researcher(device: string, email = "researcher@example.org", role = true) {
     await signIn(device, email);
@@ -268,9 +292,12 @@ describe("a researcher of the study on its crowd link", () => {
     expect(listed.sessions.map((s) => s.researcher)).toEqual([true]);
   });
 
-  it("isn't asked of a login without a role in the study, or of coders", async () => {
+  it("isn't asked of a login without a role in the study (that one takes part anonymously), or of coders", async () => {
     await researcher("stranger", "someone@example.org", false);
-    expect((await coder("stranger").call("/session")).status).toBe(200);
+    const asked = await coder("stranger").call("/session");
+    expect(await asked.json()).toMatchObject({ code: "anonymous_start", email: "someone@example.org" });
+    const headers = { "x-link-secret": "demo-secret", "x-anonymous-start": "1" };
+    expect((await send("stranger", "/session", {}, headers)).status).toBe(200);
     expect((await coder("plain").call("/session")).status).toBe(200);
     expect(await marked()).toEqual([
       { researcher: false, email: null },
@@ -288,10 +315,10 @@ describe("a researcher of the study on its crowd link", () => {
     expect(await marked()).toEqual([{ researcher: false, email: null }]);
   });
 
-  it("isn't asked on the expert coders' link: there the researcher is a coder if their address is", async () => {
+  it("isn't asked where coders sign in: there the researcher is a coder if their address is", async () => {
     await createSet("anna", ["unit-1"], "coder_set");
-    await redeploy({}, [codersInvite()]);
-    const anna = await expert("anna");
+    await redeploy({}, [joinSignedIn()]);
+    const anna = await signedInCoder("anna");
     await query(db, "INSERT INTO roles (role, study_id, user_id) SELECT 'ADMIN', 1, id FROM users WHERE email = $1", [
       "anna@example.org",
     ]);
@@ -367,7 +394,7 @@ describe("sessions across devices", () => {
   });
 
   it("a device that continued is one device, also when it comes back with the participant's link", async () => {
-    await redeploy({}, [crowd(undefined, { participantParam: { param: "participant" } })]);
+    await redeploy({}, [joinByLink(undefined, { participantParam: { param: "participant" } })]);
     const link = { "x-link-secret": "demo-secret", "x-url-params": "participant=P5" };
     const started = (await (await send("phone", "/session", {}, link)).json()) as SessionResponse;
     const token = ((await (await send("phone", "/continue", {}, link)).json()) as { token: string }).token;
@@ -386,7 +413,7 @@ describe("sessions across devices", () => {
   });
 
   it("never resumes a participant's session from a link alone", async () => {
-    await redeploy({}, [crowd(undefined, { participantParam: { param: "participant" } })]);
+    await redeploy({}, [joinByLink(undefined, { participantParam: { param: "participant" } })]);
     const secret = "demo-secret";
     const link = { "x-link-secret": secret, "x-url-params": "participant=P123" };
 
@@ -431,6 +458,7 @@ describe("sessions across devices", () => {
       new DbStore(db, 1).resolveCoder({
         coderKey: "one-browser",
         linkSecret: "demo-secret",
+        sessionRules: PUBLIC_LINK_RULES,
         login: async () => {
           if (++waiting === 2) bothLooked();
           await looked;
@@ -444,7 +472,7 @@ describe("sessions across devices", () => {
   });
 
   it("gives one coder id at most five sessions, however many are asked for", async () => {
-    await redeploy({}, [crowd(undefined, { participantParam: { param: "participant" } })]);
+    await redeploy({}, [joinByLink(undefined, { participantParam: { param: "participant" } })]);
     const start = (device: string, participant = "P123") =>
       send(
         device,
@@ -499,7 +527,7 @@ describe("sessions across devices", () => {
   it("refuses sessions without a login when the invitation requires sign-in", async () => {
     await addCoders([{ name: "anna", email: "a@example.org" }]);
     await createSet("anna", ["unit-1"], "coder_set");
-    await redeploy({}, [codersInvite()]);
+    await redeploy({}, [joinSignedIn()]);
     const res = await send("login", "/session", {}, { "x-link-secret": "demo-secret" });
     expect(res.status).toBe(401);
     expect(await res.json()).toMatchObject({ code: "auth_required" });
@@ -532,10 +560,10 @@ describe("the coder home", () => {
     expect(await (await send("elsewhere", "/summary")).json()).toMatchObject({ units: 0 });
   });
 
-  it("lists a logged-in expert coder's sessions, by their login's email, on any device", async () => {
+  it("lists a signed-in coder's sessions, by their login's email, on any device", async () => {
     await addCoders([{ name: "anna", email: "coder@uni.nl" }]);
     await createSet("anna", ["unit-1"], "coder_set");
-    await redeploy({}, [codersInvite()]);
+    await redeploy({}, [joinSignedIn()]);
     const user = await ensureUser(db, "coder@uni.nl");
     devices.set("laptop", {
       cookies: new Map([[SESSION_COOKIE, await createSession(db, user.id, CODER_LOGIN)]]),

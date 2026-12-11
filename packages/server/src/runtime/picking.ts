@@ -81,8 +81,7 @@ interface TurnState {
 function pools(d: Deployed, request: PickRequest, state: TurnState): Routed {
   const { coder, info, route } = request;
   const codings = codingsOf(state.rows.filter((r) => r.loop === info.key && r.sessionId === coder.sessionId));
-  const { distribution } = d.spec;
-  const perCoder = distribution.mode === "divided" ? distribution.divide.unitsPerCoder : undefined;
+  const perCoder = d.spec.divide?.unitsPerCoder;
   const queues = routeQueues(route).map((queue): MainPool => {
     let shared = state.queueCodings.get(queue.key);
     if (!shared) state.queueCodings.set(queue.key, (shared = queueCodings(state.rows, queue)));
@@ -108,8 +107,8 @@ function pools(d: Deployed, request: PickRequest, state: TurnState): Routed {
  * coder as having reached the loop (`coder_sessions.assignments`, for the
  * progress counts), with, for divided units, which parts are drawn here and
  * the units drawn in earlier loops (`drawnUnits`). A session without a
- * value it needs (an expert coder without units in `coder_set`) gets 409
- * `not_assigned`.
+ * value it needs (a coder with a set of their own who has no units in
+ * `coder_set`) gets 409 `not_assigned`.
  */
 async function enterLoop(d: Deployed, coder: Coder, info: LoopInfo): Promise<Route> {
   for (const column of d.shareColumns.get(info.key) ?? []) {
@@ -118,15 +117,14 @@ async function enterLoop(d: Deployed, coder: Coder, info: LoopInfo): Promise<Rou
   const route = routeOf(d, coder, info);
   if (!route) throw new HttpError(409, "No units are assigned to you yet: ask the researcher", "not_assigned");
   if (coder.assignments[info.key]) return route;
-  const drawn = info.divided
-    ? drawnUnits(d, coder, info, await d.store.listCodings({ sessionId: coder.sessionId }))
-    : {};
+  const divided = coder.distribution === "divided";
+  const drawn = divided ? drawnUnits(d, coder, info, await d.store.listCodings({ sessionId: coder.sessionId })) : {};
   const assignment = { at: d.options.now(), ...drawn };
   await d.store.routeCoder(coder.sessionId, info.key, assignment);
   coder.assignments = { ...coder.assignments, [info.key]: assignment };
   await knowLoopUnits(d, coder, info);
   // Units drawn in earlier loops are known now
-  return info.divided ? routeOf(d, coder, info)! : route;
+  return divided ? routeOf(d, coder, info)! : route;
 }
 
 /** The units of a loop the coder enters are theirs from the start: not new units (`noticeNewUnits`). */

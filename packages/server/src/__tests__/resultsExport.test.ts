@@ -102,7 +102,9 @@ describe("results export", () => {
     expect([...coders].sort((a, b) => a.name.localeCompare(b.name))).toEqual(
       ["anna", "bob", "carla"].map((name) => ({
         coder: expect.stringMatching(/^[2-9a-z]{8}$/),
-        kind: "expert",
+        joinedBy: "invited",
+        distribution: "own",
+        blockedAt: null,
         pseudonym: expect.any(String),
         name,
         email: `${name}@example.org`,
@@ -197,7 +199,8 @@ describe("results export", () => {
       .trim()
       .split("\n")
       .map((l) => JSON.parse(l) as object);
-    for (const c of coders) expect(Object.keys(c).sort()).toEqual(["coder", "created", "kind", "pseudonym"]);
+    for (const c of coders)
+      expect(Object.keys(c).sort()).toEqual(["blockedAt", "coder", "created", "distribution", "joinedBy", "pseudonym"]);
   });
 
   it("has the units' data only for a key with units:read; without, their ids to join the answers", async () => {
@@ -277,8 +280,8 @@ describe("results export", () => {
     );
     const [hashed, kept] = sessions.map((s) => Number(s.id));
     await db.execute(
-      sql`INSERT INTO coders (study_id, coder, kind, pseudonym, participant_id)
-          VALUES (${study}, 'aaaa2222', 'crowd', 'p1', 'Ann@Uni.nl'), (${study}, 'bbbb3333', 'crowd', 'p2', 'P-7')`,
+      sql`INSERT INTO coders (study_id, coder, joined_by, distribution, pseudonym, participant_id)
+          VALUES (${study}, 'aaaa2222', 'participant_id', 'all', 'p1', 'Ann@Uni.nl'), (${study}, 'bbbb3333', 'participant_id', 'all', 'p2', 'P-7')`,
     );
     await db.execute(sql`UPDATE coder_sessions SET coder = 'aaaa2222' WHERE id = ${hashed}`);
     await db.execute(sql`UPDATE coder_sessions SET coder = 'bbbb3333' WHERE id = ${kept}`);

@@ -26,7 +26,7 @@ import {
   link,
   reach,
   sessionItem,
-  crowd,
+  joinByLink,
   useServer,
   forgetStoreCalls,
 } from "./coderHarness.js";
@@ -217,7 +217,7 @@ describe("sessions", () => {
     expect(b.sessionId).toBe(a.sessionId);
     expect(bare.sessionId).toBe(a.sessionId);
 
-    await redeploy({}, [crowd(undefined, { participantParam: { param: "participant" } })]);
+    await redeploy({}, [joinByLink(undefined, { participantParam: { param: "participant" } })]);
     const panel = "demo-secret";
     const p1 = (await (
       await send("shared", "/session", {}, { "x-link-secret": panel, "x-url-params": "participant=P1" })
@@ -250,7 +250,7 @@ describe("URL parameters", () => {
   it("start only with them (fitting their values), and keep them as $session values", async () => {
     await redeploy({}, [
       sessionItem({
-        invite: { mode: "crowd", participantParam: { param: "PROLIFIC_PID", pattern: "[0-9a-f]{4}" } },
+        join: { signIn: false, participantParam: { param: "PROLIFIC_PID", pattern: "[0-9a-f]{4}" } },
         urlParams: [
           { name: "study", param: "STUDY_ID" },
           { name: "src", values: [{ value: "panel" }, { value: "mail" }] },
@@ -330,7 +330,7 @@ describe("the coder's display", () => {
 
 describe("the participant id from the URL", () => {
   it("is $session.participant_id of a coder with a random id; optional: a link without it starts without one", async () => {
-    await redeploy({}, [crowd(undefined, { participantParam: { param: "PID", optional: true } })]);
+    await redeploy({}, [joinByLink(undefined, { participantParam: { param: "PID", optional: true } })]);
     const start = (device: string, params: string) =>
       send(device, "/session", {}, { "x-link-secret": "demo-secret", "x-url-params": params });
     const coder = expect.stringMatching(/^[2-9a-z]{8}$/);
@@ -343,7 +343,7 @@ describe("the participant id from the URL", () => {
     expect(without.status).toBe(200);
     expect(((await without.json()) as SessionResponse).session).toEqual({ coder, pseudonym: expect.any(String) });
     // Required (the default): refused without it
-    await redeploy({}, [crowd(undefined, { participantParam: { param: "PID" } })]);
+    await redeploy({}, [joinByLink(undefined, { participantParam: { param: "PID" } })]);
     expect(await (await start("o3", "")).json()).toMatchObject({ code: "url_param_missing" });
   });
 });
@@ -477,7 +477,7 @@ describe("names that every object has (constructor, toString)", () => {
   it("as URL parameters are missing until the link carries them", async () => {
     await redeploy({}, [
       sessionItem({
-        invite: { mode: "crowd", participantParam: { param: "constructor" } },
+        join: { signIn: false, participantParam: { param: "constructor" } },
         urlParams: [{ name: "wave", param: "__proto__" }],
       }),
     ]);

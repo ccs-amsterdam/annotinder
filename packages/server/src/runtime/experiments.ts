@@ -10,11 +10,12 @@ import { assertOpen } from "./sessionEnd.js";
 
 /**
  * The coder reached an experiment (a random variable): its value, assigned now if the
- * coder has none yet (random; balanced: the option the fewest coders
- * who reached it have, under a lock; with `stratify`, only among coders
- * with the same answers to those questions, or session values; or the
- * session's URL parameter `param`, which must be a condition). Once
- * assigned it never changes. Coders who never reach it (screened out
+ * coder has none yet. A coder whose link carried the experiment's URL
+ * parameter (`param`) has that value; anyone else is drawn (random;
+ * balanced: the option the fewest coders who reached it have, under a
+ * lock; with `stratify`, only among coders with the same answers to those
+ * questions, or session values). Where it came from is kept
+ * (`condition_sources`: `link` or `drawn`). Once assigned it never changes. Coders who never reach it (screened out
  * before) don't count. An experiment that selects units (`units`) draws
  * from `condition_set`'s values and the options it lists, and its value is
  * added to the session's values: it selects the units of the loops after it.
@@ -43,39 +44,44 @@ export async function assignCondition(d: Deployed, coder: Coder, name: string): 
 type ConditionOption = { value: string; weight?: number };
 
 /**
- * An experiment's conditions: its options (from a URL parameter, the
- * parameter's values); for one that selects units also `condition_set`'s
+ * An experiment's conditions: its options (without any, the values of its
+ * URL parameter); for one that selects units also `condition_set`'s
  * values (a listed option gives its weight, and a listed value without
  * units is a condition too: its coders get no units).
  */
 function conditionOptions(d: Deployed, variable: ExperimentVariable): ConditionOption[] {
-  const param =
-    variable.draw === "url_param"
-      ? sessionItem(d.spec.design.items)?.urlParams?.find((p) => p.name === variable.param)
-      : undefined;
-  const listed = param?.values?.map((v) => ({ value: v.value })) ?? variable.options ?? [];
+  const param = sessionItem(d.spec.design.items)?.urlParams?.find((p) => p.name === variable.param);
+  const listed = variable.options ?? param?.values?.map((v) => ({ value: v.value })) ?? [];
   if (!variable.selectsUnits) return listed;
   const sets = (d.groups.get(CONDITION_SET) ?? []).filter((value) => !listed.some((o) => o.value === value));
   return [...listed, ...sets.map((value) => ({ value }))];
 }
 
+/** A value that isn't drawn: where it comes from (`kept`: the session has it already). */
+interface Fixed {
+  value: string;
+  source: "link" | "kept";
+}
+
 /**
  * The value that isn't drawn, if any: the one already in the session (e.g.
  * its answers were reset: the same value again, not a new draw), or the
- * link's URL parameter, which must be a condition (409 otherwise).
+ * one the link's URL parameter gave, which must be a condition (409
+ * otherwise). A session without the parameter's value is drawn.
  */
 function fixedCondition(
   coder: Coder,
   name: string,
   variable: ExperimentVariable,
   options: ConditionOption[],
-): string | undefined {
+): Fixed | undefined {
   const kept = variable.selectsUnits ? own(coder.session, name) : undefined;
-  if (kept !== undefined || variable.draw !== "url_param") return kept;
-  const given = own(coder.session, variable.param ?? "");
+  if (kept !== undefined) return { value: kept, source: "kept" };
+  const given = variable.param === undefined ? undefined : own(coder.session, variable.param);
+  if (given === undefined) return undefined;
   if (!options.some((o) => o.value === given))
     throw new HttpError(409, `Experiment '${name}': the link's ${variable.param} is not one of its conditions`);
-  return given;
+  return { value: given, source: "link" };
 }
 
 /**
@@ -90,7 +96,7 @@ function drawUnderLock(
   name: string,
   variable: ExperimentVariable,
   options: ConditionOption[],
-  fixed: string | undefined,
+  fixed: Fixed | undefined,
 ): Promise<VariableValue> {
   const balanced = variable.draw === "balanced" && fixed === undefined;
   const lock = balanced ? `balanced/${name}` : `condition/${name}/${coder.sessionId}`;
@@ -100,8 +106,9 @@ function drawUnderLock(
     if (again) return again.value;
     const drawn = balanced
       ? await drawBalanced(d, store, coder, plainValues(mine), name, variable.stratify ?? [], options)
-      : (fixed ?? drawWeighted(d, options));
+      : (fixed?.value ?? drawWeighted(d, options));
     const value = singleValue(drawn);
+    if (fixed?.source !== "kept") await store.setConditionSource(coder.sessionId, name, fixed ? "link" : "drawn");
     await store.putCoderValues({
       sessionId: coder.sessionId,
       values: { [name]: value },

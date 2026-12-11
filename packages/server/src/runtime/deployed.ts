@@ -78,7 +78,7 @@ export class Deployed {
   applySpec(spec: DeploymentSpec): void {
     this.spec = spec;
     const items = spec.design.items as TopLevelItem[];
-    this.loops = new Map(collectLoops(items, spec.distribution).map((l) => [l.key, l]));
+    this.loops = new Map(collectLoops(items, spec.divide).map((l) => [l.key, l]));
     this.coderVariableTypes = collectCoderVariables(items);
     this.dependencies = new Map(
       [...loopDependencies(items)].map(([key, names]) => [

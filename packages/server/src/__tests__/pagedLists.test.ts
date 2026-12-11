@@ -9,7 +9,7 @@ import type {
 } from "@annotinder/contracts";
 import { createApiKey, ensureUser } from "../shared/accounts.js";
 import { query } from "./testDb.js";
-import { adminHeaders, crowd, db, link, redeploy, send, server } from "./coderHarness.js";
+import { adminHeaders, joinByLink, db, link, quit, redeploy, requestDeletion, send, server } from "./coderHarness.js";
 
 // The researcher's lists that grow with use, read in pages in the database
 // (shared/paging.ts): the studies, units, links, sessions, the deletion
@@ -36,8 +36,8 @@ async function inPages<T>(path: string, key: string, limit: number, headers?: Re
   }
 }
 
-/** A crowd whose participant id comes from the URL (`?pid=`). */
-const panel = () => redeploy({}, [crowd(undefined, { participantParam: { param: "pid", optional: true } })]);
+/** Coders join by the link, their participant id from the URL (`?pid=`). */
+const panel = () => redeploy({}, [joinByLink(undefined, { participantParam: { param: "pid", optional: true } })]);
 /** A session from the demo link with these URL parameters. */
 async function start(device: string, params = ""): Promise<SessionResponse> {
   const res = await send(device, "/session", {}, { "x-link-secret": "demo-secret", "x-url-params": params });
@@ -95,7 +95,7 @@ describe("the units and links", () => {
 });
 
 describe("the sessions", () => {
-  /** Three sessions of a crowd: P-1, P-2 and one without a participant id, in that order. */
+  /** Three sessions of coders who joined by the link: P-1, P-2 and one without a participant id, in that order. */
   async function threeSessions() {
     await panel();
     return [await start("a", "pid=P-1"), await start("b", "pid=P-2"), await start("c")];
@@ -132,13 +132,8 @@ describe("the sessions", () => {
 
   it("with a deletion request only, when asked", async () => {
     const [, p2] = await threeSessions();
-    const quit = await send(
-      "b",
-      "/quit",
-      { method: "POST", body: JSON.stringify({ requestDeletion: true }) },
-      { "x-link-secret": "demo-secret", "x-url-params": "pid=P-2" },
-    );
-    expect(quit.status).toBe(204);
+    const key = await quit("b", { "x-link-secret": "demo-secret", "x-url-params": "pid=P-2" });
+    expect((await requestDeletion(key)).status).toBe(204);
     const requested = await page<CoderProgress>("/study/1/sessions?requested=true", "sessions");
     expect(requested.items.map((s) => s.id)).toEqual([p2!.sessionId]);
     // No session signed in

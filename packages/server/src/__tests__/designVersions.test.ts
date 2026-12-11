@@ -35,7 +35,7 @@ function row(overrides: Partial<DesignVersionRow>): DesignVersionRow {
   };
 }
 
-const CROWD = { mode: "crowd" } as const;
+const BY_LINK = { signIn: false } as const;
 
 describe("whether a design version is valid", () => {
   beforeEach(() => {
@@ -44,45 +44,47 @@ describe("whether a design version is valid", () => {
 
   it("is found once per revision, not every time the version is listed", () => {
     const first = row({ id: 7001 });
-    expect(toDesignVersionMeta(first, CROWD).valid).toBe(true);
-    expect(toDesignVersionMeta({ ...first }, CROWD).valid).toBe(true);
+    expect(toDesignVersionMeta(first, BY_LINK).valid).toBe(true);
+    expect(toDesignVersionMeta({ ...first }, BY_LINK).valid).toBe(true);
     expect(validations.count).toBe(1);
 
     // Saved again: a new revision, now with a name used twice
     const saved = row({ id: 7001, revision: 2, updated: new Date(2000), items: [question("q"), question("q")] });
-    expect(toDesignVersionMeta(saved, CROWD).valid).toBe(false);
-    expect(toDesignVersionMeta(saved, CROWD).valid).toBe(false);
+    expect(toDesignVersionMeta(saved, BY_LINK).valid).toBe(false);
+    expect(toDesignVersionMeta(saved, BY_LINK).valid).toBe(false);
     expect(validations.count).toBe(2);
   });
 
-  it("is found for who codes: a crowd's participant id parameter takes a URL key", () => {
+  it("is found for how coders join: the link's participant id parameter takes a URL key", () => {
     const version = row({ id: 7003, session: { urlParams: [{ name: "pid", param: "PID" }] } });
     expect(toDesignVersionMeta(version, null).valid).toBe(true);
-    expect(toDesignVersionMeta(version, { mode: "crowd", participantParam: { param: "PID" } }).valid).toBe(false);
+    expect(toDesignVersionMeta(version, { signIn: false, participantParam: { param: "PID" } }).valid).toBe(false);
   });
 
   it("is found again for the same id and revision in an emptied database", () => {
-    expect(toDesignVersionMeta(row({ id: 7002 }), CROWD).valid).toBe(true);
+    expect(toDesignVersionMeta(row({ id: 7002 }), BY_LINK).valid).toBe(true);
     const other = row({ id: 7002, updated: new Date(5000), items: [question("q"), question("q")] });
-    expect(toDesignVersionMeta(other, CROWD).valid).toBe(false);
+    expect(toDesignVersionMeta(other, BY_LINK).valid).toBe(false);
   });
 });
 
 describe("a URL parameter's pattern", () => {
   const rules = (pattern: string) => ({
     item: { type: "session" as const, urlParams: [{ name: "panel", pattern }] },
-    invite: CROWD,
-    coders: [],
+    join: BY_LINK,
+    distribution: "all" as const,
+    ownCoders: [],
+    conditionParams: new Set<string>(),
   });
 
   it("is matched in full", () => {
-    expect(sessionValues(rules("[0-9a-f]{4}"), { panel: "12ab" }, null).session).toEqual({ panel: "12ab" });
-    expect(() => sessionValues(rules("[0-9a-f]{4}"), { panel: "12abc" }, null)).toThrow(/doesn't accept/);
+    expect(sessionValues(rules("[0-9a-f]{4}"), { panel: "12ab" })).toEqual({ panel: "12ab" });
+    expect(() => sessionValues(rules("[0-9a-f]{4}"), { panel: "12abc" })).toThrow(/doesn't accept/);
   });
 
   it("can't stall the server: a pattern that backtracks is matched in linear time", () => {
     const start = Date.now();
-    expect(() => sessionValues(rules("a*a*a*a*a*a*b"), { panel: "a".repeat(256) }, null)).toThrow(/doesn't accept/);
+    expect(() => sessionValues(rules("a*a*a*a*a*a*b"), { panel: "a".repeat(256) })).toThrow(/doesn't accept/);
     expect(Date.now() - start).toBeLessThan(200);
   });
 });

@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import { isPreviewId } from "./runtime/registry.js";
 import {
+  DeletionKeySchema,
   EndSessionSchema,
-  QuitSessionSchema,
   DisplayEntrySchema,
   NextUnitQuerySchema,
   PostCoderVariablesSchema,
@@ -11,6 +11,7 @@ import {
   type SignIn,
 } from "@annotinder/contracts";
 import type { Server } from "./context.js";
+import { HttpError } from "./shared/http.js";
 import { deviceDetails } from "./shared/devices.js";
 import { coderStudies } from "./shared/coderStudies.js";
 import { and, eq } from "drizzle-orm";
@@ -26,6 +27,19 @@ import {
 } from "./runtime/requestCoder.js";
 import type { Coder, DeploymentRuntime } from "./runtime/runtime.js";
 import { idParam, parseJson } from "./shared/request.js";
+
+/** The runtime of the deployment a deletion key is of (404 `deletion_key_invalid`: of none here). */
+async function admitDeletion(server: Server, deploymentId: string, key: string): Promise<DeploymentRuntime> {
+  try {
+    const runtime = await server.deployments.admit(deploymentId, { deletionKey: key });
+    await runtime.refresh();
+    return runtime;
+  } catch (error) {
+    if (error instanceof HttpError && [401, 404].includes(error.status))
+      throw new HttpError(404, "This link doesn't work", "deletion_key_invalid");
+    throw error;
+  }
+}
 
 interface Env {
   /** `deviceId`: the device's row (`session_devices`; null in previews). `signIn`: how signing in stands in the session. */
@@ -70,6 +84,17 @@ export function coderApi(server: Server): Hono {
     return c.json({});
   });
 
+  // A coder who quit asks for their answers to be deleted, with the session's
+  // deletion key: no session needed. Counted as asking for a new session.
+  app.post("/deletion", async (c) => {
+    requireClientHeader(c);
+    const body = await parseJson(c, DeletionKeySchema);
+    await server.rateLimiter?.countAddress("newSessions", c);
+    const runtime = await admitDeletion(server, c.req.param("deployment")!, body.key);
+    await runtime.requestDeletion(body.key);
+    return c.body(null, 204);
+  });
+
   // This device's session here, for the coder home: never starts one (docs/api/coder.md).
   app.get("/summary", async (c) => {
     requireClientHeader(c);
@@ -112,7 +137,7 @@ export function coderApi(server: Server): Hono {
       server.studyEvents.coderActivity(runtime.studyId);
   });
 
-  // A crowd's continue link and devices (docs/coder-identity.md §4)
+  // The continue link and devices of a coder who joined by the link (docs/coder-identity.md §4)
   session.get("/continue", async (c) => c.json(await c.get("runtime").continueLink(c.get("coder"))));
   session.post("/continue/new", async (c) => c.json(await c.get("runtime").newContinueLink(c.get("coder"))));
   session.get("/devices", async (c) =>
@@ -123,9 +148,11 @@ export function coderApi(server: Server): Hono {
     return c.body(null, 204);
   });
 
-  session.get("/session", async (c) =>
-    c.json({ ...(await c.get("runtime").session(c.get("coder"))), signIn: c.get("signIn") }),
-  );
+  session.get("/session", async (c) => {
+    const coder = c.get("coder");
+    const joinedBy = isPreviewId(c.req.param("deployment")!) ? {} : { joinedBy: coder.joinedBy };
+    return c.json({ ...(await c.get("runtime").session(coder)), signIn: c.get("signIn"), ...joinedBy });
+  });
 
   session.get("/loop/:loop/next", async (c) => {
     const query = NextUnitQuerySchema.safeParse({ count: c.req.query("count") });
@@ -167,9 +194,7 @@ export function coderApi(server: Server): Hono {
   });
 
   session.post("/quit", async (c) => {
-    const body = await parseJson(c, QuitSessionSchema);
-    await c.get("runtime").quitSession(c.get("coder"), body.requestDeletion);
-    return c.body(null, 204);
+    return c.json({ deletionKey: await c.get("runtime").quitSession(c.get("coder")) });
   });
 
   session.post("/variables/coder", async (c) => {

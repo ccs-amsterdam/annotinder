@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { checkCoderKindChange } from "../shared/coderKind.js";
+import { deployedJoin, putJoin } from "../shared/join.js";
 import { ConfirmDeletionSchema, StudyWriteSchema } from "@annotinder/contracts";
 import { and, eq } from "drizzle-orm";
 import { studies } from "../db/schema/index.js";
@@ -21,44 +21,39 @@ export function study(server: Server): Hono<Env> {
       .select()
       .from(studies)
       .where(eq(studies.id, c.get("studyId")));
-    return c.json(toStudyResponse(row!));
+    return c.json(toStudyResponse(row!, await deployedJoin(db, row!.id)));
   });
 
   app.put("/study/:studyId", requireStudyUser(server, "ADMIN"), async (c) => {
     const body = await parseJson(c, StudyWriteSchema);
 
-    const { name, archived, reopenMinutes, redirectUrls, coderSignup, coderKind, crowd } = body;
-    // Where coders go at the end, with their $session values (who they are), and who may code: as deploying, for an API key
-    if (redirectUrls || coderSignup || coderKind || crowd) checkScope(c.get("researcher"), "studies:deploy");
+    const { name, archived, reopenMinutes, redirectUrls, join, existingCoders } = body;
+    // Where coders go at the end, with their $session values (who they are), and how coders join: as deploying, for an API key
+    if (redirectUrls || join) checkScope(c.get("researcher"), "studies:deploy");
     const studyId = c.get("studyId");
-    if (coderKind) await checkCoderKindChange(db, studyId, coderKind);
-    const [row] = await db
-      .update(studies)
-      // Left out: kept
-      .set({
-        name,
-        ...(archived !== undefined ? { archived } : {}),
-        ...(reopenMinutes !== undefined ? { reopenMinutes } : {}),
-        ...(redirectUrls ? { redirectUrls } : {}),
-        ...(coderSignup ? { coderSignup } : {}),
-        ...(coderKind ? { coderKind } : {}),
-        ...(crowd ? { crowd } : {}),
-      })
-      .where(eq(studies.id, studyId))
-      .returning();
-    const fields = Object.entries({
-      name,
-      archived,
-      reopenMinutes,
-      redirectUrls,
-      coderSignup,
-      coderKind,
-      crowd,
-    }).filter(([, v]) => v !== undefined);
+    const row = await db.transaction(async (tx) => {
+      // The draft way of joining: deploying applies it
+      if (join) await putJoin(tx, studyId, join, existingCoders);
+      const [updated] = await tx
+        .update(studies)
+        // Left out: kept
+        .set({
+          name,
+          ...(archived !== undefined ? { archived } : {}),
+          ...(reopenMinutes !== undefined ? { reopenMinutes } : {}),
+          ...(redirectUrls ? { redirectUrls } : {}),
+        })
+        .where(eq(studies.id, studyId))
+        .returning();
+      return updated!;
+    });
+    const fields = Object.entries({ name, archived, reopenMinutes, redirectUrls, join }).filter(
+      ([, v]) => v !== undefined,
+    );
     noteChange(c, "settings_changed", { fields: fields.map(([field]) => field) });
-    // The runtime reads whether sessions stay open, the redirect URLs, who codes and sign-up with the deployment.
-    await server.deployments.bumpRevision(c.get("studyId"));
-    return c.json(toStudyResponse(row!));
+    // The runtime reads whether sessions stay open and the redirect URLs with the deployment.
+    await server.deployments.bumpRevision(studyId);
+    return c.json(toStudyResponse(row, await deployedJoin(db, studyId)));
   });
 
   // Deleting the study cascades to all of its rows (src/db/schema). It can't be undone, so it

@@ -14,9 +14,11 @@ import {
 } from "drizzle-orm/pg-core";
 import type {
   AnswerTiming,
-  CoderKind,
+  ConditionSource,
   DeletionRequest,
   DisplayChange,
+  DistributionMode,
+  JoinedBy,
   SessionEnd,
   VariableValue,
 } from "@annotinder/contracts";
@@ -30,15 +32,18 @@ import { units, unitVersions } from "./units.js";
 /**
  * The study's coders (docs/coder-identity.md §2), by their id (`coder`):
  * random, per study, never changed, and saying nothing about the person.
- * kind: `expert` (made by the researchers; the values of the units'
- * `coder_set`) or `crowd` (made when a session starts). pseudonym: a
- * readable id, changeable, unique per study. Personal data: name (an
- * expert coder's, optional, needn't be unique), email (the address an
- * expert coder signs in with, one coder's per study) and participant_id (a
- * crowd's id from the link, unique per study). email_verified_at: when the
- * coder first signed in with that address
- * (cleared when the researchers change it). Lists go by created, then
- * coder.
+ * joined_by: how the coder came in, never changed (contracts join.ts):
+ * `invited` (the researchers added their address) or `signup` (they signed
+ * up by the link), who sign in; `participant_id` or `public` (made when a
+ * session starts on the link). distribution: how the coder gets units
+ * (`all`, `own`: the units of their `coder_set`, `divided`). blocked_at:
+ * the researchers blocked the coder, who can't continue. pseudonym: a
+ * readable id, changeable, unique per study. Personal data: name (of a
+ * coder who signs in, optional, needn't be unique), email (the address a
+ * coder signs in with, one coder's per study) and participant_id (the id
+ * from the link, unique per study). email_verified_at: when the coder
+ * first signed in with that address (cleared when the researchers change
+ * it). Lists go by created, then coder.
  */
 export const coders = pgTable(
   "coders",
@@ -47,7 +52,9 @@ export const coders = pgTable(
       .notNull()
       .references(() => studies.id, { onDelete: "cascade" }),
     coder: text().notNull(),
-    kind: text().$type<CoderKind>().notNull(),
+    joinedBy: text().$type<JoinedBy>().notNull(),
+    distribution: text().$type<DistributionMode>().notNull(),
+    blockedAt: timestamptz(),
     pseudonym: text().notNull(),
     name: text(),
     email: text(),
@@ -58,17 +65,21 @@ export const coders = pgTable(
   (t) => [
     primaryKey({ name: "coders_pkey", columns: [t.studyId, t.coder] }),
     uniqueIndex("coders_email_lower").on(t.studyId, sql`lower(${t.email})`),
-    // An expert coder's studies, by their address (the coder home)
+    // A signed-in coder's studies, by their address (the coder home)
     index("coders_email")
       .on(sql`lower(${t.email})`)
       .where(sql`${t.email} IS NOT NULL`),
     uniqueIndex("coders_participant_id_lower").on(t.studyId, sql`lower(${t.participantId})`),
     uniqueIndex("coders_pseudonym_lower").on(t.studyId, sql`lower(${t.pseudonym})`),
     index("coders_created").on(t.studyId, t.created, t.coder),
-    check("coders_kind_check", sql`${t.kind} IN ('expert', 'crowd')`),
-    // An expert coder has no participant id; a crowd's coder no name and no email address
-    check("coders_expert_check", sql`${t.kind} <> 'expert' OR ${t.participantId} IS NULL`),
-    check("coders_crowd_check", sql`${t.kind} <> 'crowd' OR (${t.name} IS NULL AND ${t.email} IS NULL)`),
+    check("coders_joined_by_check", sql`${t.joinedBy} IN ('invited', 'signup', 'participant_id', 'public')`),
+    check("coders_distribution_check", sql`${t.distribution} IN ('all', 'own', 'divided')`),
+    // A coder who signs in has no participant id; one who joined by a link no name and no email address
+    check("coders_sign_in_check", sql`${t.joinedBy} NOT IN ('invited', 'signup') OR ${t.participantId} IS NULL`),
+    check(
+      "coders_link_check",
+      sql`${t.joinedBy} NOT IN ('participant_id', 'public') OR (${t.name} IS NULL AND ${t.email} IS NULL)`,
+    ),
   ],
 );
 
@@ -78,8 +89,12 @@ export const coders = pgTable(
  * (`$session.coder`), one of the study's coders; session: its stored
  * `$session` values (the coder's id, URL parameters, linked random
  * conditions); assignments: the loops they reached; ended: how the session
- * ended; deletion_request: they asked for their answers to be deleted.
- * continue_key: the session's continue link (a crowd's, docs/coder-identity.md
+ * ended; first_completed: when it was first completed (it stays when the
+ * coder reopens it); condition_sources: per experiment, whether the link's
+ * URL parameter set its condition (`link`) or it was `drawn`;
+ * deletion_request: they asked for their answers to be deleted;
+ * deletion_key: what a coder who quit asks that with (made when they quit).
+ * continue_key: the session's continue link (docs/coder-identity.md
  * §4), made when the coder first asks for it. Stored as it is, not as a
  * hash: the coder can see it again any time, and nothing long-lived may
  * depend on ANNOTINDER_SECRET. Whoever reads the database can read the
@@ -101,13 +116,16 @@ export const coderSessions = pgTable(
     assignments: jsonb().$type<CoderAssignments>().notNull().default({}),
     created: timestamptz().notNull().defaultNow(),
     ended: jsonb().$type<SessionEnd>(),
+    firstCompleted: timestamptz(),
+    conditionSources: jsonb().$type<Record<string, ConditionSource>>().notNull().default({}),
     deletionRequest: jsonb().$type<DeletionRequest>(),
+    deletionKey: text().unique("coder_sessions_deletion_key_key"),
     /** How the coder's screen looked, and when it changed (keys, width class, theme), at most 100. */
     display: jsonb().$type<DisplayChange[]>().notNull().default([]),
     /** How many units the coder had in the loops they reached, when they last loaded the session (for "new units" notices). */
     knownUnits: integer(),
     continueKey: text().unique("coder_sessions_continue_key_key"),
-    /** A researcher of the study coded on its crowd link anyway (docs/coder-identity.md §5): marked, never left out by itself. */
+    /** A researcher of the study coded on its link anyway (docs/coder-identity.md §5): marked, never left out by itself. */
     researcher: boolean().notNull().default(false),
   },
   (t) => [
@@ -163,7 +181,7 @@ export const sessionDevices = pgTable(
 /**
  * Sessions whose data was deleted: the ids downloaded results use (the
  * session's and the coder's), and when (no foreign key to the session: it
- * is gone). Of a crowd's participant id what the researcher chose to keep,
+ * is gone). Of a participant id what the researcher chose to keep,
  * to pass on to the panel: the id (participant_id) or its hash
  * (participant_id_hash: SHA-256 of the id as stored, hex). Nothing else
  * that identifies the person: no email address, no name.

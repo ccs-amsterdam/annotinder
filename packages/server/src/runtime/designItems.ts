@@ -12,7 +12,7 @@ import {
   type TopLevelItem,
   type UnitLoopItem,
   type VariableValue,
-  type Distribution,
+  type Divide,
   own,
 } from "@annotinder/contracts";
 
@@ -25,21 +25,23 @@ export interface LoopInfo {
   variables: Map<string, AnyVariableType>;
   /** Which of the coder's units the loop shows, and where the test units go (contracts `effectiveLoopUnits`). */
   units: ResolvedLoopUnits;
-  /** The study divides units among coders (`Distribution` mode `divided`): drawn from queues, counting every coder. */
-  divided: boolean;
-  /** The agreement question asked in this loop (`Divide.until.questions`), if any: what finished codings keep. */
+  /** The same for a coder whose number of units isn't known (`openEnded`): divided units without a maximum per coder. */
+  openUnits: ResolvedLoopUnits;
+  /**
+   * The agreement question asked in this loop (`Divide.until.questions`), if
+   * any: what finished codings keep, of every coder however they get units.
+   */
   agreement: string[];
 }
 
-export function collectLoops(items: TopLevelItem[], distribution: Distribution): LoopInfo[] {
-  const divide = distribution.mode === "divided" ? distribution.divide : null;
-  // Divided without a maximum per coder: how many units a coder gets isn't known
-  const openEnded = !!divide && divide.unitsPerCoder?.max === undefined;
+/** The design's unit loops; `divide`: the numbers divided units are handed out with (`DeploymentSpec.divide`). */
+export function collectLoops(items: TopLevelItem[], divide: Divide | null): LoopInfo[] {
   return unitLoops(items).map(({ key, loop }) => {
     const variables = new Map<string, AnyVariableType>();
     collectQuestions(loop.children as DesignItem[], variables);
     const agreement = (divide?.until?.questions ?? []).filter((q) => variables.has(q));
-    return { key, loop, variables, units: effectiveLoopUnits(loop, openEnded), divided: !!divide, agreement };
+    const [units, openUnits] = [effectiveLoopUnits(loop, false), effectiveLoopUnits(loop, true)];
+    return { key, loop, variables, units, openUnits, agreement };
   });
 }
 
@@ -53,13 +55,11 @@ export function finishedLoops(variables: Record<string, VariableValue>, loops: I
 
 /**
  * What finished codings derived from annotations depend on: per loop, its
- * questions, whether units are divided, and its agreement question. If
+ * questions and its agreement question. If
  * this doesn't change between deployments, codings can be kept.
  */
 export function codingsSignature(loops: Iterable<LoopInfo>): string {
-  return JSON.stringify(
-    [...loops].map((info) => [info.key, [...info.variables.keys()].sort(), info.divided, info.agreement]).sort(),
-  );
+  return JSON.stringify([...loops].map((info) => [info.key, [...info.variables.keys()].sort(), info.agreement]).sort());
 }
 
 /** Coder-level (non-unit) variables: questions and experiments outside any unit_loop. */

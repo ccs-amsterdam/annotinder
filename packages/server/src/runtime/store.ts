@@ -1,5 +1,6 @@
 import type { DeviceDetails } from "../shared/devices.js";
 import {
+  type ConditionSource,
   type DeletionRequest,
   type DisplayEntry,
   type SessionDevice,
@@ -67,7 +68,10 @@ export interface Store {
    * value it has. A session value never changes, so its units don't either.
    */
   setSessionValue(sessionId: number, name: string, value: string): Promise<string>;
-  /** Stores how the session ended (null: reopened). */
+  /**
+   * Stores how the session ended (null: reopened). The first time it is
+   * complete stays (`coder_sessions.first_completed`), also once reopened.
+   */
   setEnded(sessionId: number, ended: SessionEnd | null): Promise<void>;
   /** Stores how many units the coder has in the loops they reached (`Coder.knownUnits`). */
   setKnownUnits(sessionId: number, count: number): Promise<void>;
@@ -85,6 +89,15 @@ export interface Store {
   freezeCoderValues(sessionId: number, names: string[]): Promise<void>;
   /** Records the coder's request to delete their answers (a new request replaces a postponed one). */
   requestDeletion(sessionId: number, request: DeletionRequest): Promise<void>;
+  /** The session's deletion key (what a coder who quit asks for deletion with): `made` becomes it if it has none. */
+  deletionKey(sessionId: number, made: string): Promise<string>;
+  /** Records the deletion request of the session with this deletion key; false: no session has it. */
+  requestDeletionByKey(key: string, request: DeletionRequest): Promise<boolean>;
+  /**
+   * Stores where the coder's condition in an experiment came from (the
+   * link, or a draw), unless stored already.
+   */
+  setConditionSource(sessionId: number, name: string, source: ConditionSource): Promise<void>;
   /** Records how the coder's screen looks now, if it changed (at most MAX_DISPLAY_CHANGES). */
   recordDisplay(sessionId: number, entry: DisplayEntry): Promise<void>;
   listFinished(request: FinishedRequest): Promise<Finished[]>;

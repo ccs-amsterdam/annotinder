@@ -4,11 +4,10 @@ import {
   EMPTY_SESSION,
   addedFields,
   collectQuestions,
-  NO_INVITE,
+  NO_JOIN,
   reservedColumnError,
   designItems,
   checkUnitData,
-  studyInvite,
   isSetType,
   roleColumnType,
   type DesignItem,
@@ -56,7 +55,7 @@ export interface MadeStudy {
   designVersionId: number;
   /** Database ids of the recipe's units, by their ids in the recipe. */
   unitIds: Map<string, number>;
-  /** The expert coders' ids, by their email addresses in the recipe (lower case). */
+  /** The ids of the coders the recipe adds, by their email addresses in the recipe (lower case). */
   coderIds: Map<string, string>;
   /** The first link's id, if deployed. */
   firstLink: number | null;
@@ -162,7 +161,7 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
     const parsed = DesignItemsSchema.safeParse(designItems(recipe.design));
     if (!parsed.success)
       throw invalid(`The design can't be deployed: ${parsed.error.issues.map((i) => i.message).join("; ")}`);
-    if (!recipe.coderKind) throw invalid(`The design can't be deployed: ${NO_INVITE}`);
+    if (!recipe.join) throw invalid(`The design can't be deployed: ${NO_JOIN}`);
   }
 
   const [made] = await tx
@@ -172,12 +171,11 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
       ...(options.publicId ? { publicId: options.publicId } : {}),
       ownerId: options.ownerId,
       origin: options.origin ?? null,
-      coderKind: recipe.coderKind ?? null,
-      crowd: recipe.crowd ?? {},
+      join: recipe.join ?? null,
       distribution: recipe.distribution ?? null,
     })
     .returning();
-  let study = made!;
+  const study = made!;
   if (options.ownerId !== null && options.ownerIsAdmin)
     await tx.insert(roles).values({ role: "ADMIN", studyId: study.id, userId: options.ownerId });
 
@@ -218,10 +216,10 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
     );
     const items = designItems(recipe.design) as DesignItem[];
     const distribution = await draftDistribution(tx, study.id);
-    const invite = studyInvite(recipe.coderKind!, recipe.crowd)!;
+    const join = recipe.join!;
     const { errors } = splitIssues([
-      ...distributionIssues(distribution, items, recipe.coderKind!),
-      ...(await assignmentChecks(tx, study.id, items, { invite, distribution }, true)),
+      ...distributionIssues(distribution, items, join),
+      ...(await assignmentChecks(tx, study.id, items, { join, distribution }, true)),
     ]);
     if (errors.length > 0)
       throw new HttpError(400, deployIssuesText(errors), "recipe_invalid", undefined, { deployIssues: errors });
@@ -233,8 +231,6 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
       .orderBy(asc(links.id))
       .limit(1);
     firstLink = first?.id ?? null;
-    // Deploying recorded the study's kind of coders
-    [study] = (await tx.select().from(studies).where(eq(studies.id, study.id))) as [typeof study];
   }
   return { study, designVersionId, unitIds, coderIds, firstLink };
 }

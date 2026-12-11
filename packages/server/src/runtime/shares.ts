@@ -5,6 +5,7 @@ import {
   TEST_SET,
   divideRule,
   setKey,
+  type Divide,
   type ResolvedLoopUnits,
   type TestSetType,
   own,
@@ -32,13 +33,14 @@ export interface Queue {
 }
 
 /**
- * A coder's units in a loop (docs/architecture.md §6): all units, or with
- * expert coders' own units those of their coder set; narrowed to their
- * condition (an experiment that selects units: `condition_set`) and to the
- * loop's part (`part_set`). Divided units come from queues (`queues`) in
- * the first loop the coder reaches that goes through a part; later loops
- * show the units they finished there (`fixed`). Shared by every coder with
- * the same values: `key` names it. The test units (`test_set`) come apart,
+ * A coder's units in a loop (docs/architecture.md §6), by how the coder
+ * gets units (`Coder.distribution`): all units, or for a coder with a set
+ * of their own those of their coder set; narrowed to their condition (an
+ * experiment that selects units: `condition_set`) and to the loop's part
+ * (`part_set`). Divided units come from queues (`queues`) in the first
+ * loop the coder reaches that goes through a part; later loops show the
+ * units they finished there (`fixed`). Shared by every coder who gets
+ * units the same way with the same values: `key` names it. The test units (`test_set`) come apart,
  * for everyone: overlap, practice and gold (those with a part only in that
  * part's loops).
  */
@@ -71,6 +73,18 @@ const TEST_UNITS = [
   },
   { set: "gold", units: (s: Share) => s.gold, settings: (u: ResolvedLoopUnits) => u.gold },
 ] as const;
+
+/** How divided units are handed out where no divided distribution was deployed: at random, each to one coder. */
+const UNDIVIDED: Divide = { priority: "random" };
+
+/**
+ * The loop's settings for a coder: with divided units without a maximum
+ * per coder, how many they get isn't known (`LoopInfo.openUnits`).
+ */
+function unitsFor(d: Deployed, coder: Coder, info: LoopInfo): ResolvedLoopUnits {
+  const openEnded = coder.distribution === "divided" && d.spec.divide?.unitsPerCoder?.max === undefined;
+  return openEnded ? info.openUnits : info.units;
+}
 
 /** The part group of units without a part, in a study with parts. */
 const NO_PART = "#none";
@@ -119,7 +133,7 @@ function allTestUnits(d: Deployed): Set<number> {
 /** The coder's session values a loop's units depend on: [session name, set column, value]; null while one is missing. */
 function shareValues(d: Deployed, coder: Coder, info: LoopInfo): [string, string, string][] | null {
   const conditions = d.shareColumns.get(info.key) ?? [];
-  const columns = d.spec.distribution.mode === "own" ? [...conditions, CODER_SHARE] : conditions;
+  const columns = coder.distribution === "own" ? [...conditions, CODER_SHARE] : conditions;
   const values: [string, string, string][] = [];
   for (const c of columns) {
     const value = own(coder.session, c.name);
@@ -131,26 +145,30 @@ function shareValues(d: Deployed, coder: Coder, info: LoopInfo): [string, string
 
 /**
  * The share of a coder in a loop, from their session values (an
- * experiment's condition; with own units, the coder), or null while one of
- * them has no value (an experiment not reached yet, a coder without a
- * coder set). Cached by key until the sets change, except units drawn in
- * earlier loops (those are the coder's own).
+ * experiment's condition; with a set of their own, the coder), or null
+ * while one of them has no value (an experiment not reached yet, a coder
+ * without a coder set). Cached by how the coder gets units and the key,
+ * until the sets change, except units drawn in earlier loops (those are
+ * the coder's own).
  */
 function shareOf(d: Deployed, coder: Coder, info: LoopInfo): Share | null {
   const values = shareValues(d, coder, info);
   if (!values) return null;
-  const { part } = info.units;
+  const loopUnits = unitsFor(d, coder, info);
+  const { part } = loopUnits;
+  const divided = coder.distribution === "divided";
   const valueKey = values.map(([, column, value]) => `${column}=${value}`).join(",") || "all";
   const groups = loopGroups(d, part);
-  const reused = info.divided ? groups.filter((g) => drawnElsewhere(d, coder, info.key, g)) : [];
+  const reused = divided ? groups.filter((g) => drawnElsewhere(d, coder, info.key, g)) : [];
   // Everything the units depend on: the values, the part, and the overlap's settings (its count, how it's picked)
   const key =
     (reused.length > 0 ? `session ${coder.sessionId} in ${info.key}` : valueKey) +
     (part !== undefined ? ` | part ${part}` : "") +
-    (info.units.overlap && !["spread", "rate"].includes(info.units.overlap.placement)
-      ? ` | overlap ${info.units.overlap.placement}`
+    (loopUnits.overlap && !["spread", "rate"].includes(loopUnits.overlap.placement)
+      ? ` | overlap ${loopUnits.overlap.placement}`
       : "");
-  const cached = reused.length === 0 ? d.shares.get(key) : undefined;
+  const cacheKey = `${coder.distribution} | ${key}`;
+  const cached = reused.length === 0 ? d.shares.get(cacheKey) : undefined;
   if (cached) return cached;
 
   const tests = allTestUnits(d);
@@ -162,14 +180,12 @@ function shareOf(d: Deployed, coder: Coder, info: LoopInfo): Share | null {
   const share: Share = {
     key,
     // Units drawn before: of those, the ones of the coder's current share (an experiment may have narrowed it since)
-    fixed: !info.divided ? inGroups(d, units, groups) : inShare(assignment?.units ?? [], units),
-    queues: info.divided
-      ? groups.filter((g) => !reused.includes(g)).map((g) => queueOf(d, values, valueKey, g, units))
-      : [],
+    fixed: !divided ? inGroups(d, units, groups) : inShare(assignment?.units ?? [], units),
+    queues: divided ? groups.filter((g) => !reused.includes(g)).map((g) => queueOf(d, values, valueKey, g, units)) : [],
     ...testUnitsIn(d, part),
     ...(reused.length > 0 && !assignment ? { pending: true } : {}),
   };
-  if (reused.length === 0) d.shares.set(key, share);
+  if (reused.length === 0) d.shares.set(cacheKey, share);
   return share;
 }
 
@@ -242,10 +258,9 @@ function queueOf(
   const cached = d.queues.get(key);
   if (cached) return cached;
   const loops = loopsThrough(d, group);
-  const divide = d.spec.distribution.mode === "divided" ? d.spec.distribution.divide : { priority: "random" as const };
   const queue: Queue = {
     key,
-    rule: queueRule(divideRule(divide), loops[0]?.agreement[0]),
+    rule: queueRule(divideRule(d.spec.divide ?? UNDIVIDED), loops[0]?.agreement[0]),
     units: randomOrder(inGroups(d, units, [group]), d.spec.studyId),
     values: values.map(([name, , value]) => [name, value]),
     loops: loops.map((l) => l.key),
@@ -357,8 +372,7 @@ export function routeUnits(route: Route | null): Set<number> {
 /** How many units the coder will get in a loop, if that doesn't depend on other coders. */
 export function expectedUnits(d: Deployed, route: Route | null): number | null {
   if (!route || route.share.pending) return null;
-  const { distribution } = d.spec;
-  const max = distribution.mode === "divided" ? distribution.divide.unitsPerCoder?.max : undefined;
+  const max = d.spec.divide?.unitsPerCoder?.max;
   let count = fixedUnits(route).length;
   for (const queue of routeQueues(route)) {
     if (max === undefined) return null;
@@ -406,5 +420,5 @@ export function poolUnits(route: Route): { set: string; rule: SharedRule | null;
  */
 export function routeOf(d: Deployed, coder: Coder, info: LoopInfo): Route | null {
   const share = shareOf(d, coder, info);
-  return share ? { units: info.units, share } : null;
+  return share ? { units: unitsFor(d, coder, info), share } : null;
 }

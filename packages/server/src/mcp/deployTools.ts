@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import {
   deployIssueText,
+  type CoderChange,
   type DeployIssue,
   type DeploymentPlan,
   type DeploymentResponse,
@@ -25,29 +26,41 @@ const issueFor = (issue: DeployIssue) => ({
 /** What a deploy does, in plain sentences, besides the warnings. */
 function whatHappens(plan: DeploymentPlan, live: boolean): string[] {
   const said: string[] = [];
-  if (plan.firstDeploy) {
-    const kind = plan.firstDeploy.coderKind === "crowd" ? "a crowd (anyone with the link)" : "expert coders";
-    said.push(
-      `This is the first deploy: it fixes for good that ${kind} code this study (a study for the other kind is a new study).`,
-    );
-    if (plan.firstDeploy.expertCodersDeleted > 0)
-      said.push(
-        `As a crowd study, its ${plan.firstDeploy.expertCodersDeleted} expert coders made before are deleted (they have no answers yet).`,
-      );
-  }
+  if (plan.firstDeploy) said.push("This is the first deploy: coders can start with the study's link.");
   if (plan.changes.design) said.push("Coders get the new design version.");
-  if (plan.changes.distribution) said.push("Which units coders get changes (the Coders page).");
+  if (plan.changes.join) said.push("How new coders join changes (the Coders page).");
+  if (plan.changes.distribution) said.push("Which units new coders get changes (the Coders page).");
+  said.push(
+    ...existingCoders("join", plan.coderChanges.join),
+    ...existingCoders("units", plan.coderChanges.distribution),
+  );
   const u = plan.changes.units;
   if (u)
     said.push(`Units: ${u.added} added, ${u.changed} changed, ${u.removed} removed${u.sets ? ", sets changed" : ""}.`);
-  if (live && !plan.changes.design && !u && !plan.changes.distribution)
-    said.push("Nothing changes: the design, units and which units coders get are deployed already.");
+  if (live && !plan.changes.design && !u && !plan.changes.distribution && !plan.changes.join)
+    said.push("Nothing changes: the design, units, how coders join and which units they get are deployed already.");
   said.push(
     plan.reopenMinutes === null
       ? "Coders can go back to their session at any time (the reopen time, in the study's Settings)."
       : `Coders can go back to their session for ${plan.reopenMinutes} minutes after finishing (the reopen time, in the study's Settings).`,
   );
   return said;
+}
+
+/** What a deploy does to the coders who are in and whom a changed setting affects, as the researchers chose. */
+function existingCoders(setting: "join" | "units", change: CoderChange | null): string[] {
+  if (!change) return [];
+  const { canContinue, reopenable } = change.affected;
+  const who =
+    setting === "join"
+      ? `${canContinue} coders who joined by the link can still continue (${reopenable} of them by going back to a finished session)`
+      : `${canContinue} coders who can still continue (${reopenable} of them by going back to a finished session) get units another way`;
+  const does = {
+    keep: "they go on as they are",
+    move: "they get units the new way from now on",
+    block: "they are blocked: they can't continue (their answers stay)",
+  };
+  return [`${who}: ${does[change.choice ?? "keep"]} (chosen on the Coders page).`];
 }
 
 /** A plan as the dry run reports it. */

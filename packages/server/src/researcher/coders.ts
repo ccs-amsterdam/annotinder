@@ -5,6 +5,7 @@ import {
   CodersCreateSchema,
   CoderDeletionsQuerySchema,
   CodersQuerySchema,
+  CodersUpdateSchema,
   DEFAULT_LIST_LIMIT,
   SessionsQuerySchema,
   DeleteCodersSchema,
@@ -27,6 +28,7 @@ import {
   listCoders,
   unassignedUnits,
   updateCoder,
+  updateCoders,
 } from "../shared/studyCoders.js";
 import { idParam, parseJson, parseQuery } from "../shared/request.js";
 import { noteChange } from "../shared/studyChanges.js";
@@ -67,8 +69,8 @@ async function namingTakenWithDetails<T>(c: Context<Env>, work: () => Promise<T>
 }
 
 /**
- * Changing a coder's name or email address (personal data, and what an
- * expert coder signs in with) needs coders' details (403
+ * Changing a coder's name or email address (personal data, and what a
+ * coder signs in with) needs coders' details (403
  * `insufficient_scope`); a pseudonym only `studies:write`.
  */
 function checkMayChangeDetails(c: Context<Env>, patch: CoderPatch): void {
@@ -91,18 +93,18 @@ function coderPage(rows: CoderResponse[], limit: number) {
   return { coders: page, ...(more ? { next: page[page.length - 1]!.coder } : {}) };
 }
 
-/** The study's coders (expert and crowd), their sessions' progress, and deleting them. */
+/** The study's coders (however they joined), their sessions' progress, and deleting them. */
 export function coders(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
 
   app.get("/study/:studyId/coders", requireStudyUser(server, "READ", "studies:read"), async (c) => {
     const studyId = c.get("studyId");
-    const { kind, details = false, after, limit = DEFAULT_LIST_LIMIT } = parseQuery(c, CodersQuerySchema);
+    const { signedIn, details = false, after, limit = DEFAULT_LIST_LIMIT } = parseQuery(c, CodersQuerySchema);
     if (details && !maySeeCoderDetails(c)) return c.json({ error: "You can't see coders' personal data" }, 403);
     if (after !== undefined && !(await findCoder(db, studyId, after)))
       throw new HttpError(400, `after: no coder ${after} in this list (start again without after)`);
-    const rows = await listCoders(db, studyId, { kind, details, after, limit: limit + 1 });
+    const rows = await listCoders(db, studyId, { signedIn, details, after, limit: limit + 1 });
     return c.json({ ...coderPage(rows, limit), unassigned: await unassignedUnits(db, studyId) });
   });
 
@@ -115,6 +117,16 @@ export function coders(server: Server): Hono<Env> {
       (await listCoders(db, studyId, { ids, details: maySeeCoderDetails(c) })).map((m) => [m.coder, m]),
     );
     return c.json({ coders: ids.map((id) => made.get(id)!) }, 201);
+  });
+
+  // How these coders get units, and whether they are blocked: at once, also while they code
+  app.post("/study/:studyId/coders/update", requireStudyUser(server, "WRITE", "studies:write"), async (c) => {
+    const body = await parseJson(c, CodersUpdateSchema);
+    const studyId = c.get("studyId");
+    await db.transaction((tx) => updateCoders(tx, studyId, body));
+    noteChange(c, "coder_changed", { count: body.coders.length });
+    const ids = [...new Set(body.coders)];
+    return c.json({ coders: await listCoders(db, studyId, { ids, details: maySeeCoderDetails(c) }) });
   });
 
   app.patch("/study/:studyId/coders/:coder", requireStudyUser(server, "WRITE", "studies:write"), async (c) => {

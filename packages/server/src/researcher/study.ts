@@ -3,7 +3,7 @@ import { olderThan, pageOfRows } from "../shared/paging.js";
 import { DEFAULT_LIST_LIMIT, SearchListQuerySchema, StudyWriteSchema } from "@annotinder/contracts";
 import { and, desc, eq, inArray, isNotNull, ne, or, sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/index.js";
-import { apiKeys, roles, studies as studiesTable } from "../db/schema/index.js";
+import { apiKeys, deployments, roles, studies as studiesTable } from "../db/schema/index.js";
 import { studyRole } from "../db/sql.js";
 import type { Server, Env } from "../context.js";
 import { requireResearcher, type Researcher } from "./auth.js";
@@ -25,12 +25,14 @@ export function studies(server: Server): Hono<Env> {
   app.get("/study", requireResearcher(server, { scope: "studies:read" }), async (c) => {
     const { q = "", after, limit = DEFAULT_LIST_LIMIT } = parseQuery(c, SearchListQuerySchema);
     const rows = await db
-      .select()
+      .select({ study: studiesTable, deployedJoin: deployments.join })
       .from(studiesTable)
+      .leftJoin(deployments, eq(deployments.studyId, studiesTable.id))
       .where(and(reachable(c.get("researcher")), studiesMatching(q), olderThan(studiesTable.id, after)))
       .orderBy(desc(studiesTable.id))
       .limit(limit + 1);
-    return c.json(pageOfRows("studies", rows.map(toStudyResponse), limit));
+    const found = rows.map((row) => toStudyResponse(row.study, row.deployedJoin));
+    return c.json(pageOfRows("studies", found, limit));
   });
 
   app.post("/study", requireResearcher(server, { role: "researcher", scope: "studies:create" }), async (c) => {

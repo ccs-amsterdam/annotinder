@@ -154,7 +154,7 @@ describe("the read tools", () => {
     const { key } = await connect(app, jane);
 
     const studies = (await call(key, "list_studies")).structuredContent!;
-    expect(studies).toEqual({ studies: [expect.objectContaining({ id: studyId, name: "Pilot", coderKind: null })] });
+    expect(studies).toEqual({ studies: [expect.objectContaining({ id: studyId, name: "Pilot", join: null })] });
 
     const overview = (await call(key, "get_study_overview", { studyId })).structuredContent!;
     expect(overview).toMatchObject({ units: 0, sets: [], coders: { total: 0 }, deployment: null });
@@ -627,11 +627,11 @@ describe("the deploy tools", () => {
       units: [1, 2].map((i) => ({ id: `u${i}`, data: { headline: text(i) } })),
     });
     const studyId = created.structuredContent!.studyId as number;
-    // The researcher chooses who codes in AnnoTinder: a crowd, one link, no coders to add
+    // The researcher chooses how coders join in AnnoTinder: by the link, no coders to add
     const chosen = await app.request(`/api/study/${studyId}`, {
       method: "PUT",
       headers: jane,
-      body: JSON.stringify({ name: "From the chat", coderKind: "crowd" }),
+      body: JSON.stringify({ name: "From the chat", join: { signIn: false } }),
     });
     expect(chosen.status, await chosen.clone().text()).toBe(200);
 
@@ -649,7 +649,7 @@ describe("the deploy tools", () => {
       dryRun: true,
       canDeploy: true,
       errors: [],
-      firstDeploy: { coderKind: "crowd", expertCodersDeleted: 0 },
+      firstDeploy: true,
       changes: { design: true, units: { added: 2 } },
       confirm: expect.any(String),
     });

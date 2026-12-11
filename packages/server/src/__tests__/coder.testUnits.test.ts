@@ -4,7 +4,7 @@ import type { CoderProgress } from "@annotinder/contracts";
 import {
   adminHeaders,
   server,
-  expert,
+  signedInCoder,
   coder,
   sentiment,
   unitByExternalId,
@@ -12,8 +12,8 @@ import {
   draftUnit,
   createSet,
   listOf,
-  crowd,
-  codersInvite,
+  joinByLink,
+  joinSignedIn,
 } from "./coderHarness.js";
 
 describe("practice and gold units", () => {
@@ -59,7 +59,7 @@ describe("practice and gold units", () => {
           goldCheck: { questions: ["sentiment"], health: { start: 2, wrong: -1, end: "low_quality" } },
         },
       },
-      [crowd(), end],
+      [joinByLink(), end],
     );
     const c = coder("trainee");
     const submit = async (unitId: number, code: string) => {
@@ -104,7 +104,7 @@ describe("practice and gold units", () => {
     // A design that uses `$unit.test_set` gets it with every unit (null for a coding unit)
     await redeploy(
       { units: { part: "s1", practice: "before", gold: "after" }, layout: { template: "$unit.test_set" } },
-      [crowd()],
+      [joinByLink()],
     );
     const d = coder("designer");
     const types: unknown[] = [];
@@ -132,9 +132,9 @@ describe("test units per coder", () => {
     await createSet("overlap", ["unit-2"], "test_set");
     await createSet("gold", ["g1"], "test_set");
     await redeploy({ units: { overlap: "after", gold: "after", goldCheck: { questions: ["sentiment"] } } }, [
-      codersInvite(),
+      joinSignedIn(),
     ]);
-    const c = await expert("s1");
+    const c = await signedInCoder("s1");
     const seen: string[] = [];
     for (let unit = await c.next(); unit; unit = await c.next()) {
       seen.push(unit.externalId);
@@ -142,7 +142,7 @@ describe("test units per coder", () => {
     }
     expect(seen).toEqual(["unit-1", "unit-2", "g1"]);
     // A coder who never asked for units: not routed, so no test units yet
-    await (await expert("s2")).session();
+    await (await signedInCoder("s2")).session();
     const coders = (await listOf("sessions")) as CoderProgress[];
     const routed = coders.find((x) => x.finished.some((f) => f.title === "main_loop" && f.units === 3))!;
     expect(routed.testUnits).toEqual({ overlap: { done: 1, total: 1 }, gold: { done: 1, total: 1 } });

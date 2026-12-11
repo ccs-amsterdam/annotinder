@@ -8,19 +8,20 @@ import { PGlite } from "@electric-sql/pglite";
 import {
   AI_DEFAULT_POLICY,
   DesignWriteSchema,
-  loginRequired,
   STUDY_EXPORT_FORMAT_VERSION,
   StudyExportManifestSchema,
   StudyWriteSchema,
   deployErrors,
-  CrowdSettingsSchema,
-  studyInvite,
-  type CoderKind,
+  JoinSchema,
+  signsIn,
+  type Join,
+  type JoinedBy,
   sessionItem,
   undeclaredFields,
   type StudyExportManifest,
 } from "@annotinder/contracts";
-import { eq, sql, type SQL } from "drizzle-orm";
+import { and, eq, not, sql, type SQL } from "drizzle-orm";
+import { signsInWhere } from "./studyCoders.js";
 import { toSnakeCase } from "drizzle-orm/casing";
 import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
 import { migrationsFolder, onPglite, rows, withoutTimeLimits, type Db } from "../db/index.js";
@@ -58,7 +59,6 @@ import { effectiveLimits, getSettings, usage } from "./accounts.js";
 import { designVersionItems, designVersionUnits, itemsValid, type DesignVersionRow } from "./designVersions.js";
 import { HttpError, type RequestIssue } from "./http.js";
 import { randomToken, sha256Hex } from "./crypto.js";
-import { deployedInvite } from "./coderKind.js";
 import { newLinkSecret } from "./links.js";
 import type { StudyRow } from "./studies.js";
 
@@ -76,8 +76,9 @@ import type { StudyRow } from "./studies.js";
 
 /**
  * The study's tables, parents first. `coders`: coders' data, left out of an
- * import without coders (of the `coders` table only the crowd's: the expert
- * coders are the researchers', and the units' `coder_set` names them).
+ * import without coders (of the `coders` table only those who joined by
+ * the link: the coders who sign in are the researchers', and the units'
+ * `coder_set` names them).
  */
 const EXPORTED: { table: PgTable; coders?: true }[] = [
   { table: studies },
@@ -297,8 +298,15 @@ export async function exportStudy(
         study: { name: study!.name },
         tables,
       };
-      // Only expert coders sign in: a crowd's sessions have no address (one from before isn't read)
-      const signInRequired = loginRequired(await deployedInvite(tx, studyId));
+      // Only the session of a coder who signs in has an address (another's, from before, isn't read)
+      const byLink = new Set(
+        (
+          await tx
+            .select({ coder: coders.coder })
+            .from(coders)
+            .where(and(eq(coders.studyId, studyId), not(signsInWhere)))
+        ).map((c) => c.coder),
+      );
       const file = gzippedLines();
       await file.write(JSON.stringify(manifest));
       for (const { table } of EXPORTED) {
@@ -307,9 +315,9 @@ export async function exportStudy(
             // The owner is this server's user: the importer becomes the owner. So is who allowed
             // AI more than designing: an import starts with a new study's AI policy (API keys' scopes go along)
             if (table === studies) Object.assign(row, { owner_id: null, ...NO_AI_CONSENT });
-            if (!signInRequired && table === coderSessions) row.email = null;
-            // A continue link opens the session: it stays here (the browsers are on this server)
-            if (table === coderSessions) row.continue_key = null;
+            if (table === coderSessions && byLink.has(row.coder as string)) row.email = null;
+            // A continue link opens the session, a deletion key names it: they stay here (the browsers are on this server)
+            if (table === coderSessions) row.continue_key = row.deletion_key = null;
             // Who deployed or changed what: this server's users and keys (how stays)
             if (table === deploymentVersions) row.deployed_by = row.api_key_id = null;
             if (table === studyChanges) row.user_id = row.api_key_id = null;
@@ -505,7 +513,9 @@ export async function importStudy(tx: Db, bytes: Buffer, options: ImportOptions)
   const imported = EXPORTED.filter((e) => withCoders || !e.coders).map(({ table }) => ({
     table,
     name: nameOf(table),
-    found: (migrated.get(nameOf(table)) ?? []).filter((r) => withCoders || table !== coders || r.kind === "expert"),
+    found: (migrated.get(nameOf(table)) ?? []).filter(
+      (r) => withCoders || table !== coders || signsIn(r.joined_by as JoinedBy),
+    ),
   }));
   const current: Rows = new Map(imported.map(({ name, found }) => [name, found]));
   const name = options.name?.trim() || undefined;
@@ -568,7 +578,7 @@ function checkStudy(current: Rows, name: string | undefined): void {
     name: name ?? study.name,
     reopenMinutes: study.reopen_minutes,
     redirectUrls: study.redirect_urls,
-    coderSignup: study.coder_signup,
+    join: study.join ?? undefined,
   });
   if (!settings.success)
     throw invalid("This study export's settings aren't valid: it can't be imported", issuesOf(settings.error.issues));
@@ -582,10 +592,7 @@ function checkStudy(current: Rows, name: string | undefined): void {
  * checked again: those need the units in the database.)
  */
 function checkDesigns(current: Rows): void {
-  // Who codes (null: not chosen yet; the table's check saw to its values)
   const study = current.get("studies")![0]!;
-  const crowd = CrowdSettingsSchema.safeParse(study.crowd ?? {});
-  const invite = studyInvite(study.coder_kind as CoderKind | null, crowd.success ? crowd.data : {});
   const versions = current.get("design_versions") ?? [];
   for (const version of versions) {
     const saved = DesignWriteSchema.safeParse({
@@ -609,12 +616,13 @@ function checkDesigns(current: Rows): void {
       Pick<DesignVersionRow, "items" | "session" | "units" | "public"> | undefined;
     // A deployment without its design version: `checkReferences` refuses it
     if (!deployed) continue;
-    if (invite === null)
-      throw invalid("This study export is deployed without its kind of coders (coder_kind): it can't be imported");
+    // How coders join, as deployed (else as the study says)
+    const join = storedJoin(deployment.join ?? study.join);
+    if (join === null) throw invalid("This study export is deployed without how coders join: it can't be imported");
     const items = designVersionItems(deployed);
-    const errors = deployErrors(items, invite);
+    const errors = deployErrors(items, join);
     const undeclared = undeclaredFields(items, designVersionUnits(deployed).fields);
-    if (errors.length > 0 || !itemsValid(items, invite) || undeclared.length > 0)
+    if (errors.length > 0 || !itemsValid(items, join) || undeclared.length > 0)
       throw invalid("The deployed design in this study export has issues: it can't be imported", [
         ...issuesOf(errors),
         ...undeclared.map((field) => ({
@@ -623,6 +631,12 @@ function checkDesigns(current: Rows): void {
         })),
       ]);
   }
+}
+
+/** A stored way of joining, if it is one (null: none, or not valid). */
+function storedJoin(value: unknown): Join | null {
+  const parsed = JoinSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
 }
 
 /**
@@ -679,9 +693,12 @@ async function checkLimits(tx: Db, current: Rows, ownerId: number | null): Promi
         `You can have at most ${limits.units} units in all your studies; with this one, ${owned + draftUnits}`,
       );
   }
-  if (limits.codersPerStudy != null && count("coder_sessions") > limits.codersPerStudy)
+  if (limits.codersPerStudy != null && count("coders") > limits.codersPerStudy)
+    throw limitReached(`A study can have at most ${limits.codersPerStudy} coders; this one has ${count("coders")}`);
+  const signedIn = (current.get("coders") ?? []).filter((c) => signsIn(c.joined_by as JoinedBy)).length;
+  if (limits.signInCodersPerStudy != null && signedIn > limits.signInCodersPerStudy)
     throw limitReached(
-      `A study can have at most ${limits.codersPerStudy} coders; this one has ${count("coder_sessions")}`,
+      `A study can have at most ${limits.signInCodersPerStudy} coders who sign in; this one has ${signedIn}`,
     );
   if (limits.answersPerStudy != null && count("annotation_values") > limits.answersPerStudy)
     throw limitReached(
@@ -721,8 +738,8 @@ function transform(
       // A device's key is a hash of its cookie: the browsers are on the old server (a removed device has none)
       return { ...r, key_hash: r.key_hash === null ? null : sha256Hex(randomToken()) };
     case "coder_sessions":
-      // Continue links are this server's
-      return { ...r, ...sessionWithUnitIds(r, unitIds), continue_key: null };
+      // Continue links and deletion keys are this server's
+      return { ...r, ...sessionWithUnitIds(r, unitIds), continue_key: null, deletion_key: null };
     default:
       return r;
   }

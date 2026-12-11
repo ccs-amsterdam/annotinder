@@ -1,126 +1,116 @@
 import {
   MAX_SESSION_VALUE,
-  loginRequired,
+  joinParticipantParam,
   matchesUrlPattern,
   urlParamKey,
   own,
-  type Invite,
-  type CoderSignup,
+  type DistributionMode,
+  type Join,
   type SessionItem,
 } from "@annotinder/contracts";
 import { HttpError } from "../shared/http.js";
 
 // A new session's `$session` values (docs/architecture.md §6-7): the URL
-// parameters the design declares, `source`, and who the coder is: an
-// expert coder's id, their value in the units' `coder_set` (by their link,
-// the name they picked, or the expert coder whose email address their login
-// has), or a crowd's participant id from a URL parameter, which finds or
-// makes the crowd's coder (startSession.ts). Fixed when the session starts.
-// The coder's name, participant id, pseudonym and email address are
-// `$session` values too, read from the coder for their own session
-// (`identityValues`), never stored with the session.
+// parameters the design declares, and `source`. Fixed when the session
+// starts. Who the coder is follows from how they come in (startSession.ts):
+// the coder who signs in with the login's address, or the coder with the
+// participant id of the link. The coder's id is a `$session` value too
+// (`coder`); their name, participant id, pseudonym and email address are
+// read from the coder for their own session (`identityValues`), never
+// stored with the session.
 
 /**
- * What the design asks of a new session (its Study entry), who codes (the
- * study's `invite`), and which expert coders may start one: with their own units only those with a coder set (`coder_set`'s
- * values); otherwise (null) any of the study's expert coders, and, where
- * the study lets them (`signup`), anyone who signs in registers.
+ * What a new session goes by: the design's Study entry, how new coders
+ * join and get units (as deployed), the coders with a set of their own
+ * (`coder_set`'s values), and the URL parameters that set an experiment's
+ * condition (a link may leave those out).
  */
 export interface SessionRules {
   item: SessionItem | null;
-  invite: Invite;
-  coders: readonly string[] | null;
-  signup?: CoderSignup;
-}
-
-/** An expert coder's login as a new session reads it: its verified address, and the expert coder with that address (`coderOfEmail`), if any. */
-export interface SessionLogin {
-  email: string;
-  coder?: string | null;
+  join: Join;
+  distribution: DistributionMode;
+  ownCoders: readonly string[];
+  conditionParams: ReadonlySet<string>;
 }
 
 /** Whether a value fits a pattern (in full). */
 const fits = (value: string, pattern?: string) => !pattern || matchesUrlPattern(value, pattern);
 
-/** Who a new session's coder is: an expert coder (their id), or a crowd's coder with this participant id (null: none). */
-export type SessionCoder = { expert: string } | { participantId: string | null };
+const invalid = (key: string) =>
+  new HttpError(400, `The URL parameter "${key}" has a value this link doesn't accept`, "url_param_invalid");
+
+const missing = (key: string) => new HttpError(400, `This link needs the URL parameter "${key}"`, "url_param_missing");
+
+/** A URL parameter's value, trimmed (none when empty; 400 when too long). */
+function read(urlParams: Record<string, string>, key: string): string | undefined {
+  const value = own(urlParams, key)?.trim();
+  if (value && value.length > MAX_SESSION_VALUE)
+    throw new HttpError(400, `The URL parameter "${key}" is too long`, "url_param_invalid");
+  return value || undefined;
+}
 
 /**
- * Who the coder of a new session is, and its `$session` values. A missing
- * required URL parameter or one with a value the design doesn't accept is
- * refused (400 `url_param_missing` / `url_param_invalid`), so such a link
- * doesn't start. Expert coders must be signed in (401 `auth_required`),
- * with the address of an expert coder who may start (`SessionRules.coders`;
- * 403 `email_not_allowed`). The coder: an expert coder's id, or a crowd's
- * participant id from a URL parameter
- * (`participantParam`), which finds or makes their coder.
+ * A new session's `$session` values from its link. A missing required URL
+ * parameter or one with a value the design doesn't accept is refused (400
+ * `url_param_missing` / `url_param_invalid`), so such a link doesn't start.
+ * A parameter that sets an experiment's condition may be left out: the
+ * condition is drawn then.
  */
-export function sessionValues(
-  rules: SessionRules,
-  urlParams: Record<string, string>,
-  login: SessionLogin | null,
-): { coder: SessionCoder; session: Record<string, string> } {
-  const email = login?.email ?? null;
-  const read = (key: string) => {
-    const value = own(urlParams, key)?.trim();
-    if (value && value.length > MAX_SESSION_VALUE)
-      throw new HttpError(400, `The URL parameter "${key}" is too long`, "url_param_invalid");
-    return value || undefined;
-  };
-  const invalid = (key: string) =>
-    new HttpError(400, `The URL parameter "${key}" has a value this link doesn't accept`, "url_param_invalid");
-
+export function sessionValues(rules: SessionRules, urlParams: Record<string, string>): Record<string, string> {
   const session: Record<string, string> = {};
   for (const p of rules.item?.urlParams ?? []) {
     const key = urlParamKey(p);
-    const value = read(key) ?? p.default;
-    if (value === undefined)
-      throw new HttpError(400, `This link needs the URL parameter "${key}"`, "url_param_missing");
+    const value = read(urlParams, key) ?? p.default;
+    if (value === undefined) {
+      if (rules.conditionParams.has(p.name)) continue;
+      throw missing(key);
+    }
     const ok = p.values ? p.values.some((v) => v.value === value) : fits(value, p.pattern);
     if (!ok) throw invalid(key);
     session[p.name] = value;
   }
-  const source = read("source");
+  const source = read(urlParams, "source");
   if (source !== undefined) session.source = source;
+  return session;
+}
 
-  if (loginRequired(rules.invite) && !email) throw new HttpError(401, "This study requires login", "auth_required");
-  const invite = rules.invite;
-  if (invite.mode === "coders") {
-    // The coder: the one who signs in with the login's address
-    const coder = login?.coder;
-    if (coder && (rules.coders === null || rules.coders.includes(coder))) return { coder: { expert: coder }, session };
-    throw new HttpError(403, "This email address has no access to this study", "email_not_allowed");
-  }
-  // A crowd: the participant id from a URL parameter, if the design has one
-  const param = invite.participantParam;
-  const value = param ? read(param.param) : undefined;
-  if (param && value === undefined && !param.optional)
-    throw new HttpError(400, `This link needs the URL parameter "${param.param}"`, "url_param_missing");
-  if (param && value !== undefined && !fits(value, param.pattern)) throw invalid(param.param);
-  return { coder: { participantId: value ?? null }, session };
+/**
+ * The participant id a link carries, where coders join by a link with one
+ * (null: none). A link without a required one, or with one that doesn't
+ * fit, is refused as any URL parameter.
+ */
+export function linkParticipantId(join: Join, urlParams: Record<string, string>): string | null {
+  const param = joinParticipantParam(join);
+  if (!param) return null;
+  const value = read(urlParams, param.param);
+  if (value === undefined && !param.optional) throw missing(param.param);
+  if (value !== undefined && !fits(value, param.pattern)) throw invalid(param.param);
+  return value ?? null;
 }
 
 /**
  * A preview session's values: like a link's, but never refused. Values come
- * from the preview page's URL parameters (an expert coder by their id in
- * `coder`, a crowd's participant id by its parameter), else the default or
- * first value. A preview's crowd has no coder (nothing is stored).
+ * from the preview page's URL parameters (a coder with a set of their own
+ * by their id in `coder`, the participant id by its parameter), else the
+ * default or first value. Without a set per coder a preview has no coder
+ * (nothing is stored).
  */
 export function previewSessionValues(rules: SessionRules, urlParams: Record<string, string>): Record<string, string> {
   const session: Record<string, string> = {};
   const given = (key: string) => own(urlParams, key)?.trim().slice(0, MAX_SESSION_VALUE) || undefined;
   for (const p of rules.item?.urlParams ?? []) {
-    const value = given(urlParamKey(p)) ?? p.default ?? p.values?.[0]?.value;
+    // A parameter that sets a condition is left out unless given: the condition is drawn
+    const first = rules.conditionParams.has(p.name) ? undefined : p.values?.[0]?.value;
+    const value = given(urlParamKey(p)) ?? p.default ?? first;
     if (value !== undefined) session[p.name] = value;
   }
-  const invite = rules.invite;
-  if (invite.mode === "coders") {
-    const coder = given("coder") ?? rules.coders?.[0];
+  if (rules.distribution === "own") {
+    const coder = given("coder") ?? rules.ownCoders[0];
     if (coder !== undefined) session.coder = coder;
-  } else {
-    const participantId = invite.participantParam ? given(invite.participantParam.param) : undefined;
-    if (participantId) session.participant_id = participantId;
   }
+  const participant = joinParticipantParam(rules.join);
+  const participantId = participant ? given(participant.param) : undefined;
+  if (participantId) session.participant_id = participantId;
   return session;
 }
 

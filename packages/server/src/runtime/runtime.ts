@@ -1,6 +1,8 @@
 import {
   type AnswerTiming,
   CODER_SET,
+  conditionParams,
+  joinParticipantParam,
   sessionItem,
   loginRequired,
   type SubmitUnitResponse,
@@ -15,7 +17,6 @@ import {
   type VariableValue,
   type DisplayEntry,
 } from "@annotinder/contracts";
-import { HttpError } from "../shared/http.js";
 import type { DeviceDetails } from "../shared/devices.js";
 import type { Coder, Coding, ResolveCoderRequest, ResolvedCoder } from "./types.js";
 import type { SessionRules } from "./sessionValues.js";
@@ -24,11 +25,19 @@ import { agreementKeys, Deployed, DEFAULT_RUNTIME_OPTIONS, type RuntimeOptions }
 import { assignCondition } from "./experiments.js";
 import { loopUnit } from "./coderUnit.js";
 import { nextUnits } from "./picking.js";
-import { endSession, quitSession, reopenSession } from "./sessionEnd.js";
+import { endSession, quitSession, reopenSession, requestDeletion } from "./sessionEnd.js";
+import { coderBlocked } from "./startSession.js";
 import { sessionResponse } from "./sessionView.js";
 import { deploymentStatus } from "./status.js";
 import { submitCoderVariables, submitUnit } from "./submit.js";
-import { continueLink, newContinueLink, redeemContinueLink, removeDevice, sessionDevices } from "./continueLinks.js";
+import {
+  continueLink,
+  newContinueLink,
+  noSignIn,
+  redeemContinueLink,
+  removeDevice,
+  sessionDevices,
+} from "./continueLinks.js";
 import type { Store } from "./store.js";
 
 export { DEFAULT_RUNTIME_OPTIONS, type RuntimeOptions };
@@ -160,46 +169,43 @@ export class DeploymentRuntime {
 
   // --- starting a session -----------------------------------------------------
 
-  /** What the design asks of a new session (its Study entry), who codes, and which expert coders may start one. */
+  /** What a new session goes by: the design's Study entry, and how new coders join and get units. */
   private get sessionRules(): SessionRules {
     const { spec, groups } = this.deployed;
-    const item = sessionItem(spec.design.items as TopLevelItem[]);
-    const invite = spec.invite;
-    if (spec.distribution.mode === "own") return { item, invite, coders: groups.get(CODER_SET) ?? [] };
-    return { item, invite, coders: null, signup: spec.coderSignup };
+    const items = spec.design.items as TopLevelItem[];
+    return {
+      item: sessionItem(items),
+      join: spec.join,
+      distribution: spec.distribution.mode,
+      ownCoders: groups.get(CODER_SET) ?? [],
+      conditionParams: conditionParams(items),
+    };
   }
 
-  /** Whether a crowd codes (the study's kind of coders, fixed by its first deploy). */
-  get crowd(): boolean {
-    return this.deployed.spec.invite.mode === "crowd";
-  }
-
-  /** Whether coders must sign in to start (expert coders who sign in). */
+  /** Whether new coders must sign in to start. */
   get loginRequired(): boolean {
-    return loginRequired(this.deployed.spec.invite);
+    return loginRequired(this.deployed.spec.join);
   }
 
-  /** The URL parameter with a crowd's participant id, if any: part of a device's session key. */
+  /** The URL parameter with the participant id of a coder who joins by the link, if any: part of a device's session key. */
   get participantParam(): string | null {
-    const invite = this.deployed.spec.invite;
-    return invite.mode === "crowd" ? (invite.participantParam?.param ?? null) : null;
+    return joinParticipantParam(this.deployed.spec.join)?.param ?? null;
   }
 
   /**
    * The coder for a coder key, created on first use (from the link, with
    * coder id / new-session confirmation, see docs/coder-identity.md).
-   * Read from the database on every request: one indexed query.
+   * Read from the database on every request: one indexed query. A coder
+   * the researchers blocked gets 403 `coder_blocked`, whatever they ask.
    */
-  resolveCoder(request: ResolveCoderRequest): Promise<ResolvedCoder> {
-    return this.store.resolveCoder({
+  async resolveCoder(request: ResolveCoderRequest): Promise<ResolvedCoder> {
+    const resolved = await this.store.resolveCoder({
       ...request,
-      // Only expert coders sign in: a login never names a crowd's session
-      login: this.loginRequired ? request.login : undefined,
-      // On a crowd's link only: whether it is a researcher's (expert coders are who their address is)
-      researcher: this.loginRequired ? undefined : request.researcher,
       paused: !this.deployed.spec.active,
       sessionRules: this.sessionRules,
     });
+    if (resolved.coder.blocked) throw coderBlocked();
+    return resolved;
   }
 
   // --- what coders do (see each module) ---------------------------------------
@@ -248,8 +254,14 @@ export class DeploymentRuntime {
     return reopenSession(this.deployed, coder);
   }
 
-  quitSession(coder: Coder, requestDeletion: boolean): Promise<void> {
-    return quitSession(this.deployed, coder, requestDeletion);
+  /** The coder quits: returns the session's deletion key. */
+  quitSession(coder: Coder): Promise<string> {
+    return quitSession(this.deployed, coder);
+  }
+
+  /** A coder who quit asks for their answers to be deleted, with their session's deletion key. */
+  requestDeletion(key: string): Promise<void> {
+    return requestDeletion(this.deployed, key);
   }
 
   /** How the coder's screen looks now (docs/client.md §4 "Display"): recorded when it changed. */
@@ -257,15 +269,15 @@ export class DeploymentRuntime {
     await this.store.recordDisplay(coder.sessionId, entry);
   }
 
-  /** The session's continue link (a crowd's: docs/coder-identity.md §4). */
+  /** The session's continue link (of a coder who joined by the link: docs/coder-identity.md §4). */
   continueLink(coder: Coder): Promise<ContinueLink> {
-    this.crowdOnly();
+    noSignIn(coder.joinedBy);
     return continueLink(this.deployed, coder);
   }
 
   /** A new continue link: the old one stops working. */
   newContinueLink(coder: Coder): Promise<ContinueLink> {
-    this.crowdOnly();
+    noSignIn(coder.joinedBy);
     return newContinueLink(this.deployed, coder);
   }
 
@@ -274,26 +286,19 @@ export class DeploymentRuntime {
     keys: (participantId: string | null) => Promise<string[]>,
     device: DeviceDetails,
   ): Promise<void> {
-    this.crowdOnly();
     return redeemContinueLink(this.deployed, token, keys, device);
   }
 
   /** The session's devices; `currentRow`: the request's device row. */
   devices(coder: Coder, currentRow: number | null): Promise<SessionDevice[]> {
-    this.crowdOnly();
+    noSignIn(coder.joinedBy);
     return sessionDevices(this.deployed, coder, currentRow);
   }
 
   /** Removes another device from the session. */
   removeDevice(coder: Coder, deviceId: number, currentRow: number | null): Promise<void> {
-    this.crowdOnly();
+    noSignIn(coder.joinedBy);
     return removeDevice(this.deployed, coder, deviceId, currentRow);
-  }
-
-  /** Continue links and devices are a crowd's: expert coders sign in on another device. */
-  private crowdOnly(): void {
-    if (this.loginRequired)
-      throw new HttpError(403, "Sign in on the other device to continue there", "continue_not_allowed");
   }
 
   /** Progress per loop and set, for the researchers. */

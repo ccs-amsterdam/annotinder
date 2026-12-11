@@ -4,7 +4,6 @@ import {
   DesignItemsSchema,
   RecipeSchema,
   designItems,
-  studyInvite,
   VariableValueSchema,
   validateAnswer,
   validateDesignItems,
@@ -48,13 +47,13 @@ const ExampleFileSchema = RecipeSchema.extend({
   title: z.string(),
   description: z.string(),
   tryThis: z.array(z.string()),
-  /** Example answers: who answered (an expert coder of the example, or a new crowd coder) and what, outside loops and per unit. */
+  /** Example answers: who answered (a coder the example adds, or a new coder who joined by the link) and what, outside loops and per unit. */
   answers: z
     .array(
       z.object({
         variables: z.record(z.string(), ShortAnswerSchema).default({}),
         units: z.record(z.string(), z.record(z.string(), ShortAnswerSchema)).default({}),
-        /** The coder's `$session` values; `coder` is an expert coder's email. */
+        /** The coder's `$session` values; `coder` is the email address of a coder the example adds. */
         session: z.record(z.string(), z.string()).default({}),
       }),
     )
@@ -116,10 +115,10 @@ export interface FromExampleOptions {
   publicId?: string;
 }
 
-/** An example's design items without its Study entry, checked with it and who codes (an error names the file). */
+/** An example's design items without its Study entry, checked with it and how coders join (an error names the file). */
 function checkedExampleItems(id: string, example: ExampleFile): TopLevelItem[] {
   const withSession = DesignItemsSchema.parse(designItems(example.design)) as TopLevelItem[];
-  const issues = validateDesignItems(withSession, studyInvite(example.coderKind ?? null, example.crowd));
+  const issues = validateDesignItems(withSession, example.join ?? null);
   if (issues.length > 0) throw new Error(`examples/${id}.json: ${issues.map((i) => i.message).join("; ")}`);
   return withSession.filter((item) => item.type !== "session");
 }
@@ -146,7 +145,7 @@ export async function createStudyFromExample(db: Db, id: string, options: FromEx
         publicId: options.publicId,
       },
     );
-    const loops = collectLoops(items, { mode: "all" });
+    const loops = collectLoops(items, null);
     const study: ExampleStudy = {
       tx,
       id,
@@ -196,9 +195,10 @@ function checkAnswer(id: string, name: string, type: AnyVariableType | undefined
 }
 
 /**
- * Adds an example coder's session, complete, through the first link: an
- * expert coder named in the session values answers as that coder; anyone
- * else is a new crowd coder. Returns the session's id.
+ * Adds an example coder's session, complete, through the first link: a
+ * coder named in the session values (one the example adds) answers as that
+ * coder; anyone else is a new coder who joined by the link. Returns the
+ * session's id.
  */
 async function insertExampleSession(
   { tx, id, example, made }: ExampleStudy,
@@ -209,11 +209,11 @@ async function insertExampleSession(
   const linkId = made.firstLink;
   if (linkId === null) throw new Error(`examples/${id}.json: example coders need a deployed study (deploy)`);
   const named = coder.session.coder;
-  if (!named && example.coderKind === "expert")
-    throw new Error(`examples/${id}.json: an expert study's example answers name their coder`);
+  if (!named && example.join?.signIn !== false)
+    throw new Error(`examples/${id}.json: where coders sign in, example answers name their coder`);
   const exampleCoder = named
     ? made.coderIds.get(named.toLowerCase())
-    : ((await insertCoders(tx, made.study.id, [{ kind: "crowd", name: null }])) as [StudyCoder])[0].coder;
+    : ((await insertCoders(tx, made.study.id, [{ joinedBy: "public" }])) as [StudyCoder])[0].coder;
   if (!exampleCoder) throw new Error(`examples/${id}.json: no coder ${named}`);
   const [session] = await tx
     .insert(coderSessions)
@@ -224,6 +224,7 @@ async function insertExampleSession(
       session: { ...coder.session, coder: exampleCoder },
       created: at(0),
       ended: { outcome: "complete", at: at(unitCount) },
+      firstCompleted: at(unitCount),
     })
     .returning({ id: coderSessions.id });
   return session!.id;
@@ -245,6 +246,8 @@ async function insertCoderAnswers(
   const assigned = Object.fromEntries(Object.entries(values).filter(([name]) => isRandom(name)));
   const answered = Object.fromEntries(Object.entries(values).filter(([name]) => !isRandom(name)));
   await putCoderValues(tx, study.id, { sessionId, values: assigned, assigned: true, designVersionId });
+  const conditionSources = Object.fromEntries(Object.keys(assigned).map((name) => [name, "drawn" as const]));
+  await tx.update(coderSessions).set({ conditionSources }).where(eq(coderSessions.id, sessionId));
   await putCoderValues(tx, study.id, { sessionId, values: answered, designVersionId });
   await tx
     .update(annotationValues)

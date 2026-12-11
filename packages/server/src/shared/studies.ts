@@ -1,22 +1,22 @@
-import type { StudyResponse } from "@annotinder/contracts";
+import type { Join, StudyResponse } from "@annotinder/contracts";
 import type { Server } from "../context.js";
 import type { studies } from "../db/schema/index.js";
 import { removeResultsExports } from "./resultsExport.js";
 
 export type StudyRow = typeof studies.$inferSelect;
 
-export function toStudyResponse(row: StudyRow): StudyResponse {
+/** A study for its researchers; `deployedJoin`: how coders join now (null: not deployed). */
+export function toStudyResponse(row: StudyRow, deployedJoin: Join | null = null): StudyResponse {
   return {
     id: row.id,
     publicId: row.publicId,
     name: row.name,
     archived: row.archived,
-    coderKind: row.coderKind,
-    crowd: row.crowd,
+    join: row.join,
+    deployedJoin,
     created: row.created,
     reopenMinutes: row.reopenMinutes,
     redirectUrls: row.redirectUrls ?? {},
-    coderSignup: row.coderSignup,
     suspendedAt: row.suspendedAt,
     origin: row.origin,
   };

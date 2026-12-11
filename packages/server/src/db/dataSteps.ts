@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { formatSettings } from "@annotinder/contracts";
+import { forEachItem, formatSettings, type Distribution, type Join } from "@annotinder/contracts";
 import { rows, type Db } from "./index.js";
 
 // Data steps (db/upgrade.ts): conversions of stored data that SQL says
@@ -45,48 +45,102 @@ export const DATA_STEPS: readonly DataStep[] = [
     },
   },
   {
-    // Who codes and dividing units were the design's (format 2): they are the study's now. Read from the
+    // How coders join and dividing units were the design's (format 2): they are the study's now. Read from the
     // designs before they are upgraded: the latest design for the draft, the deployed one for the deployment
-    // (and for who codes, which coders have now)
     name: "0003_study_settings",
     after: 3,
     run: async (db) => {
-      type Design = {
-        study_id: number;
-        deployed: boolean;
-        latest: boolean;
-        format_version: number;
-        items: unknown[];
-        session: unknown;
-      };
-      const designs = await rows<Design>(
-        db,
-        sql`SELECT * FROM (
-              SELECT dv."study_id", dv."format_version", dv."items", dv."session",
-                dv."id" IS NOT DISTINCT FROM d."design_version_id" AS deployed,
-                dv."id" = (SELECT max("id") FROM "design_versions" l WHERE l."study_id" = dv."study_id") AS latest
-              FROM "design_versions" dv LEFT JOIN "deployments" d ON d."study_id" = dv."study_id"
-            ) v WHERE deployed OR latest`,
-      );
-      // The deployed design last: its who codes wins
-      designs.sort((a, b) => Number(a.deployed) - Number(b.deployed));
+      // The deployed design last: its way of joining wins
+      const designs = (await settingDesigns(db)).sort((a, b) => Number(a.deployed) - Number(b.deployed));
       for (const design of designs) {
         const settings = formatSettings({ items: design.items, session: design.session }, design.format_version);
-        if (!settings) continue;
-        const { coderKind, crowd, distribution } = settings;
-        if (coderKind)
-          await db.execute(
-            sql`UPDATE "studies" SET "coder_kind" = COALESCE("coder_kind", ${coderKind}), "crowd" = ${JSON.stringify(crowd ?? {})}::jsonb WHERE "id" = ${design.study_id}`,
-          );
-        if (!distribution) continue;
-        const value = JSON.stringify(distribution);
-        if (design.deployed)
-          await db.execute(
-            sql`UPDATE "deployments" SET "distribution" = ${value}::jsonb WHERE "study_id" = ${design.study_id}`,
-          );
-        if (design.latest)
-          await db.execute(sql`UPDATE "studies" SET "distribution" = ${value}::jsonb WHERE "id" = ${design.study_id}`);
+        if (settings?.join) await applyJoin(db, design, settings.join);
+        if (settings?.distribution) await applyDistribution(db, design, settings.distribution);
       }
     },
   },
+  {
+    // An experiment whose condition came from a URL parameter (format 3: `draw: url_param`): its coders'
+    // conditions were set by the link, not drawn
+    name: "0004_link_conditions",
+    after: 4,
+    run: async (db) => {
+      const designs = await rows<{ study_id: number; items: unknown[] }>(
+        db,
+        sql`SELECT dv."study_id", dv."items" FROM "design_versions" dv
+            JOIN "deployments" d ON d."design_version_id" = dv."id" WHERE dv."format_version" < 4`,
+      );
+      for (const { study_id, items } of designs)
+        for (const name of linkExperiments(items))
+          await db.execute(
+            sql`UPDATE "coder_sessions" SET "condition_sources" = "condition_sources" || jsonb_build_object(${name}::text, 'link')
+                WHERE "study_id" = ${study_id} AND "condition_sources" ? ${name}::text`,
+          );
+    },
+  },
 ];
+
+/** A design a study's settings are read from: its latest (the draft's) or its deployed one. */
+interface SettingDesign {
+  study_id: number;
+  deployed: boolean;
+  latest: boolean;
+  format_version: number;
+  items: unknown[];
+  session: unknown;
+}
+
+function settingDesigns(db: Db): Promise<SettingDesign[]> {
+  return rows<SettingDesign>(
+    db,
+    sql`SELECT * FROM (
+          SELECT dv."study_id", dv."format_version", dv."items", dv."session",
+            dv."id" IS NOT DISTINCT FROM d."design_version_id" AS deployed,
+            dv."id" = (SELECT max("id") FROM "design_versions" l WHERE l."study_id" = dv."study_id") AS latest
+          FROM "design_versions" dv LEFT JOIN "deployments" d ON d."study_id" = dv."study_id"
+        ) v WHERE deployed OR latest`,
+  );
+}
+
+/**
+ * A design's way of joining as the study's: where the study has none yet,
+ * or for a link, where the study joins by a link too (the design has the
+ * link's participant id and most coders).
+ */
+async function applyJoin(db: Db, design: SettingDesign, join: Join): Promise<void> {
+  const value = JSON.stringify(join);
+  const link = join.signIn ? sql`false` : sql`"join"->>'signIn' = 'false'`;
+  const merged = sql`CASE WHEN "join" IS NULL OR ${link} THEN ${value}::jsonb ELSE "join" END`;
+  await db.execute(sql`UPDATE "studies" SET "join" = ${merged} WHERE "id" = ${design.study_id}`);
+  if (design.deployed)
+    await db.execute(sql`UPDATE "deployments" SET "join" = ${merged} WHERE "study_id" = ${design.study_id}`);
+}
+
+/** A design's distribution as the study's: the deployed design's as deployed (its coders get units that way), the latest as the draft. */
+async function applyDistribution(db: Db, design: SettingDesign, distribution: Distribution): Promise<void> {
+  const value = JSON.stringify(distribution);
+  const divide = distribution.mode === "divided" ? JSON.stringify(distribution.divide) : null;
+  const study = design.study_id;
+  if (design.deployed) {
+    await db.execute(
+      sql`UPDATE "deployments" SET "distribution" = ${value}::jsonb, "divide" = ${divide}::jsonb WHERE "study_id" = ${study}`,
+    );
+    await db.execute(sql`UPDATE "coders" SET "distribution" = ${distribution.mode} WHERE "study_id" = ${study}`);
+  }
+  if (!design.latest) return;
+  await db.execute(sql`UPDATE "studies" SET "distribution" = ${value}::jsonb WHERE "id" = ${study}`);
+  await db.execute(
+    sql`UPDATE "coders" SET "distribution" = ${distribution.mode}
+        WHERE "study_id" = ${study} AND NOT EXISTS (SELECT 1 FROM "deployments" d WHERE d."study_id" = ${study})`,
+  );
+}
+
+/** The experiments of a format 3 design whose condition came from a URL parameter, by name. */
+function linkExperiments(items: unknown[]): string[] {
+  const names: string[] = [];
+  forEachItem<{ type?: unknown; name?: unknown; variable?: { draw?: unknown } }>(items, (item) => {
+    if (item.type === "experiment" && item.variable?.draw === "url_param" && typeof item.name === "string")
+      names.push(item.name);
+  });
+  return names;
+}

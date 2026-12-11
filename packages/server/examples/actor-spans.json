@@ -46,7 +46,7 @@
       }
     }
   ],
-  "coderKind": "crowd",
+  "join": { "signIn": false },
   "design": {
     "note": "Example: labeling actors",
     "public": {

@@ -9,7 +9,7 @@ import { answerWithoutUnitText, unitDataHash, unitVersionData } from "../db/sql.
 import { listCoderDeletions } from "./coderDeletion.js";
 import { deploymentVersions } from "./deployments.js";
 import { toDesignVersion } from "./designVersions.js";
-import { studyInviteOf } from "./coderKind.js";
+import { draftJoin } from "./join.js";
 import { fileDate, fileNamePart, type FileStore } from "./files.js";
 import { listCoderProgress } from "./progress.js";
 import { listSetGroups } from "./sets.js";
@@ -93,8 +93,8 @@ const unitsQuery = (studyId: number, withData: boolean): SQL => sql`
   ) versions ORDER BY id`;
 
 /**
- * The study's coders (expert and crowd), also ones who haven't started, by
- * id, with their pseudonyms. Their names, email addresses (with when each
+ * The study's coders (however they joined), also ones who haven't started,
+ * by id, with how they joined and get units and their pseudonyms. Their names, email addresses (with when each
  * was confirmed) and participant ids (personal data) only with `details`:
  * the download then asks which to include (docs/coder-identity.md,
  * "Results").
@@ -103,7 +103,9 @@ async function coderRows(tx: Db, studyId: number, details: boolean) {
   const found = await tx
     .select({
       coder: coders.coder,
-      kind: coders.kind,
+      joinedBy: coders.joinedBy,
+      distribution: coders.distribution,
+      blockedAt: coders.blockedAt,
       pseudonym: coders.pseudonym,
       name: coders.name,
       email: coders.email,
@@ -196,13 +198,13 @@ class JsonLinesZip {
 
 /** The design versions; `number`: the version's number as researchers see it (its place among the study's versions). */
 async function designVersionRows(tx: Db, studyId: number) {
-  const invite = await studyInviteOf(tx, studyId);
+  const join = await draftJoin(tx, studyId);
   const versions = await tx
     .select()
     .from(designVersions)
     .where(eq(designVersions.studyId, studyId))
     .orderBy(asc(designVersions.id));
-  return versions.map((v, i) => ({ ...toDesignVersion(v, invite), number: i + 1 }));
+  return versions.map((v, i) => ({ ...toDesignVersion(v, join), number: i + 1 }));
 }
 
 /** The devices coders' sessions ran on. */

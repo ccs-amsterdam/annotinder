@@ -7,6 +7,7 @@ import { addToKeyStudies, checkNewStudy } from "./study.js";
 import { HttpError } from "../shared/http.js";
 import { createStudyFromExample, listExamples } from "../examples.js";
 import { toStudyResponse } from "../shared/studies.js";
+import { deployedJoin } from "../shared/join.js";
 import { createStudyFromRecipe } from "../shared/recipes.js";
 import { parseJson } from "../shared/request.js";
 import { noteChange } from "../shared/studyChanges.js";
@@ -39,7 +40,7 @@ export function examples(server: Server): Hono<Env> {
       });
       await addToKeyStudies(db, c.get("researcher"), study.id);
       noteChange(c, "study_created", { example: body.example }, study.id);
-      return c.json(toStudyResponse(study), 201);
+      return c.json(toStudyResponse(study, await deployedJoin(db, study.id)), 201);
     },
   );
 
@@ -62,7 +63,7 @@ export function examples(server: Server): Hono<Env> {
       const { study } = await db.transaction((tx) => createStudyFromRecipe(tx, body, options));
       await addToKeyStudies(db, researcher, study.id);
       noteChange(c, "study_created", { recipe: true }, study.id);
-      return c.json(toStudyResponse(study), 201);
+      return c.json(toStudyResponse(study, await deployedJoin(db, study.id)), 201);
     },
   );
 

@@ -24,19 +24,19 @@ beforeEach(async () => {
   app = createApp(db, { secret: "test-secret", devMode: true, runtime: { random: Math.random } });
 });
 
-/** Makes the study a crowd's, with these settings. */
-async function chooseCrowd(crowd: object) {
+/** Coders join the study by the link, with these settings (contracts `LinkJoin`). */
+async function joinByLink(settings: object) {
   const res = await app.request("/api/study/1", {
     method: "PUT",
     headers: adminHeaders,
-    body: JSON.stringify({ name: "Concurrency", coderKind: "crowd", crowd }),
+    body: JSON.stringify({ name: "Concurrency", join: { signIn: false, ...settings }, existingCoders: "keep" }),
   });
   expect(res.status, await res.clone().text()).toBe(200);
 }
 
-/** Deploys a crowd's design of one loop with one question (`sentiment`), with these other items and loop settings. */
-async function deploy(crowd: object, distribution: object = { mode: "all" }, items: object[] = []) {
-  await chooseCrowd(crowd);
+/** Deploys a design of one loop with one question (`sentiment`) for coders who join by the link, with these other items. */
+async function deploy(join: object, distribution: object = { mode: "all" }, items: object[] = []) {
+  await joinByLink(join);
   const design = {
     items: [
       ...items,
@@ -65,7 +65,7 @@ async function deploy(crowd: object, distribution: object = { mode: "all" }, ite
   const put = await app.request("/api/study/1/distribution", {
     method: "PUT",
     headers: adminHeaders,
-    body: JSON.stringify(distribution),
+    body: JSON.stringify({ distribution, existingCoders: "keep" }),
   });
   expect(put.status, await put.clone().text()).toBe(200);
   const deployed = await app.request("/api/study/1/deployment", {

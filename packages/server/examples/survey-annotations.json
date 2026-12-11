@@ -58,7 +58,7 @@
       }
     }
   ],
-  "coderKind": "crowd",
+  "join": { "signIn": false },
   "design": {
     "note": "Example: survey with annotations",
     "public": {

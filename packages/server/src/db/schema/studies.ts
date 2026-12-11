@@ -5,16 +5,15 @@ import {
   AI_DEFAULT_POLICY,
   STUDY_KEY_SCOPES,
   DEFAULT_REOPEN_MINUTES,
-  DEFAULT_CODER_SIGNUP,
   type AiConsentSetting,
   type AiData,
   type AiLevel,
   type ApiScope,
-  type CoderKind,
-  type CoderSignup,
-  type CrowdSettings,
   type DeploymentChanges,
   type Distribution,
+  type Divide,
+  type ExistingCoders,
+  type Join,
   type Via,
 } from "@annotinder/contracts";
 import { apiKeys, users } from "./accounts.js";
@@ -25,14 +24,21 @@ import { bigId, timestamptz } from "./columns.js";
 
 /**
  * A study. owner_id: who created it (counts against their plan); origin: an
- * example or recipe it came from; coder_kind: who codes, the researchers'
- * `expert` coders or a `crowd` (null: not chosen yet; the first deploy fixes
- * it); reopen_minutes: how long coders can go
+ * example or recipe it came from; join: how coders join, the draft (null:
+ * not chosen yet; deploying applies it); coder_choices: what the
+ * researchers answered about the coders who are in when the draft changed
+ * a setting; reopen_minutes: how long coders can go
  * back after finishing (null: always, the session stays open); redirect_urls: panel return links by
  * setting name; distribution: which units coders get, the draft (deploying applies it); suspended_at: blocked by an admin; key_scopes: what API
  * keys may do in it, ai_level and ai_data: what MCP keys may (its AI policy;
  * docs/security.md "Keys").
  */
+/** The stored answers about the coders who are in, per setting. */
+export interface CoderChoices {
+  join?: ExistingCoders;
+  distribution?: ExistingCoders;
+}
+
 export const studies = pgTable(
   "studies",
   {
@@ -42,18 +48,16 @@ export const studies = pgTable(
     name: text().notNull(),
     ownerId: integer().references(() => users.id, { onDelete: "set null" }),
     origin: text(),
-    /** Who codes (expert coders or a crowd): chosen on the Coders page, fixed by the first deploy. NULL: not chosen yet. */
-    coderKind: text().$type<CoderKind>(),
-    /** A crowd's settings (contracts `CrowdSettingsSchema`): the participant id from the link, at most N coders. Live. */
-    crowd: jsonb().$type<CrowdSettings>().notNull().default({}),
+    /** How coders join (contracts join.ts), as the Coders page saves it: deploying applies it. NULL: not chosen yet. */
+    join: jsonb().$type<Join>(),
+    /** What happens at the next deploy to the coders who are in, per setting the draft changes (contracts `ExistingCoders`). */
+    coderChoices: jsonb().$type<CoderChoices>().notNull().default({}),
     /** The researcher said the study has no units (a survey): its pages don't wait for an upload. */
     archived: boolean().notNull().default(false),
     reopenMinutes: integer().default(DEFAULT_REOPEN_MINUTES),
     redirectUrls: jsonb().$type<Record<string, string>>().notNull().default({}),
-    /** Which units coders get (contracts distribution.ts), as the Coders page saves it: deploying applies it. NULL: the default for the kind of coders. */
+    /** Which units coders get (contracts distribution.ts), as the Coders page saves it: deploying applies it. NULL: every coder all units. */
     distribution: jsonb().$type<Distribution>(),
-    /** Expert coders who register themselves (contracts coderSignup.ts): live. */
-    coderSignup: jsonb().$type<CoderSignup>().notNull().default(DEFAULT_CODER_SIGNUP),
     created: timestamptz().notNull().defaultNow(),
     suspendedAt: timestamptz(),
     /** The most API keys may use in this study (contracts `STUDY_KEY_SCOPES`), set by its ADMINs. */
@@ -75,7 +79,6 @@ export const studies = pgTable(
       .default(sql`'{}'::text[]`),
   },
   (t) => [
-    check("studies_coder_kind_check", sql`${t.coderKind} IN ('expert', 'crowd')`),
     check("studies_ai_level_check", sql`${t.aiLevel} IN ('none', 'design', 'deploy')`),
     check(
       "studies_ai_data_check",
@@ -143,7 +146,10 @@ export const designVersions = pgTable(
  * change coders' sessions must notice; codings_basis: what the stored
  * codings (unit_codings) were counted under; new_units_message: what
  * returning coders who got new units are told (null: nothing);
- * distribution: which units coders get (contracts distribution.ts), as deployed.
+ * distribution: which units coders get (contracts distribution.ts), as
+ * deployed; join: how coders join, as deployed; divide: the numbers of the
+ * last deployed `divided` distribution (they stay when the distribution
+ * moves to another mode: coders kept on `divided` still need them).
  */
 export const deployments = pgTable("deployments", {
   studyId: integer()
@@ -159,6 +165,8 @@ export const deployments = pgTable("deployments", {
   codingsBasis: text(),
   newUnitsMessage: text(),
   distribution: jsonb().$type<Distribution>().notNull(),
+  join: jsonb().$type<Join>(),
+  divide: jsonb().$type<Divide>(),
   updated: timestamptz().notNull(),
 });
 
@@ -222,7 +230,7 @@ export const studyChanges = pgTable(
 /**
  * Links: how coders join a study (docs/coder-identity.md). A deployed study
  * has one active link (not retired); researchers can revoke it.
- * uses: the sessions it started (a crowd's most coders, per link).
+ * uses: the coders it started (the link's most coders).
  */
 export const links = pgTable(
   "links",
@@ -242,7 +250,7 @@ export const links = pgTable(
 );
 
 /**
- * A crowd study's recruiter page (contracts recruiter.ts): read-only, for
+ * The recruiter page of a study coders join by a link (contracts recruiter.ts): read-only, for
  * whoever recruits its participants, reached by its secret. At most one
  * per study; turning it off deletes it.
  */

@@ -24,20 +24,21 @@ import {
   coderId,
   coderIds,
   studyLink,
-  expert,
+  signedInCoder,
   signIn,
   listOf,
   links,
   reach,
-  crowd,
-  codersInvite,
-  setCoderKind,
+  joinByLink,
+  joinSignedIn,
+  setJoin,
+  setDistribution,
   useServer,
   devices,
 } from "./coderHarness.js";
 
 describe("coders", () => {
-  const coders = codersInvite();
+  const coders = joinSignedIn();
   /** The units a coder gets, finishing each. */
   const order = async (c: ReturnType<typeof coder>, loop = "loop_1") => {
     const seen: string[] = [];
@@ -54,14 +55,14 @@ describe("coders", () => {
     await createSet("overlap", ["unit-3"], "test_set");
     await redeploy({ units: { overlap: "before" } }, [coders]);
     const secret = await studyLink();
-    const anna = await expert("anna");
+    const anna = await signedInCoder("anna");
     // Who the coder is: their id, and for their own session their name and pseudonym
     const { session, sessionId } = await anna.session();
     expect(session).toMatchObject({ coder: await coderId("anna"), coder_name: "anna", pseudonym: expect.any(String) });
     expect(await order(anna)).toEqual(["unit-3", "unit-1"]);
-    expect(await order(await expert("bob"))).toEqual(["unit-3", "unit-1", "unit-2"]);
+    expect(await order(await signedInCoder("bob"))).toEqual(["unit-3", "unit-1", "unit-2"]);
     // Signing in on another device continues the coder's session
-    expect((await (await expert("anna", "anna-2")).session()).sessionId).toBe(sessionId);
+    expect((await (await signedInCoder("anna", "anna-2")).session()).sessionId).toBe(sessionId);
 
     // Signing in is enough on any device: no continue link, no device list
     for (const [path, method] of [
@@ -79,7 +80,7 @@ describe("coders", () => {
     await createSet("carol", ["unit-3"], "coder_set");
     await deployDrafts();
     expect(await studyLink()).toBe(secret);
-    expect(await order(await expert("carol"))).toEqual(["unit-3"]);
+    expect(await order(await signedInCoder("carol"))).toEqual(["unit-3"]);
     // A column the design uses can't be deleted
     expect(
       (await server.request("/api/study/1/sets/coder_set", { method: "DELETE", headers: adminHeaders })).status,
@@ -91,7 +92,7 @@ describe("coders", () => {
     await createSet("bob", ["unit-2"], "coder_set");
     await redeploy({}, [coders]);
     const secret = await studyLink();
-    const anna = await (await expert("anna", "shared")).session();
+    const anna = await (await signedInCoder("anna", "shared")).session();
     // bob signs in on the same device: its session stays anna's until the page asks to follow the login
     const annaDevice = devices.get("shared")!.cookies.get("annotinder_device")!;
     await signIn("shared", "bob@example.org");
@@ -124,26 +125,26 @@ describe("coders", () => {
     // Without units, nothing to open
     expect(await home("bob@example.org")).toEqual([]);
     // Once opened, it is a session: listed once, without the link
-    await (await expert("anna")).session();
+    await (await signedInCoder("anna")).session();
     const opened = await home("anna@example.org");
     expect(opened).toHaveLength(1);
     expect(opened[0]!.started).not.toBeNull();
     expect(opened[0]).not.toHaveProperty("link");
   });
 
-  it("with all units, every expert coder starts without a coder set and gets every unit", async () => {
+  it("with all units, every coder who signs in starts without a coder set and gets every unit", async () => {
     await addCoders([
       { name: "anna", email: "anna@example.org" },
       { name: "bob", email: "bob@example.org" },
     ]);
-    await redeploy({}, [codersInvite({ mode: "all" })]);
-    // The coder home offers it to every expert coder
+    await redeploy({}, [joinSignedIn({ mode: "all" })]);
+    // The coder home offers it to every coder who signs in
     await signIn("home", "bob@example.org");
     const cookie = [...devices.get("home")!.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
     const home = await server.request("/api/coder/sessions", { headers: { "x-annotinder": "1", cookie } });
     expect(await home.json()).toEqual([expect.objectContaining({ deployment: "demostudy001", started: null })]);
-    expect(await order(await expert("anna"))).toEqual(["unit-1", "unit-2", "unit-3"]);
-    expect(await order(await expert("bob"))).toEqual(["unit-1", "unit-2", "unit-3"]);
+    expect(await order(await signedInCoder("anna"))).toEqual(["unit-1", "unit-2", "unit-3"]);
+    expect(await order(await signedInCoder("bob"))).toEqual(["unit-1", "unit-2", "unit-3"]);
   });
 
   it("only the coders' addresses: without a login, or with another address, the link doesn't start", async () => {
@@ -153,7 +154,7 @@ describe("coders", () => {
     ]);
     await createSet("anna", ["unit-1"], "coder_set");
     await createSet("bob", ["unit-2"], "coder_set");
-    await redeploy({}, [codersInvite()]);
+    await redeploy({}, [joinSignedIn()]);
     const secret = await studyLink();
     expect(await (await send("anon", "/session", {}, { "x-link-secret": secret })).json()).toMatchObject({
       code: "auth_required",
@@ -172,13 +173,14 @@ describe("coders", () => {
     ]);
   });
 
-  it("signing in needs an email address for every coder with units; expert coders need coder_set", async () => {
+  it("signing in needs an email address for every coder with units; a set per coder needs coder_set", async () => {
     await addCoders(["anna", { name: "bob", email: "b@example.org" }, "carl"]);
     await createSet("anna", ["unit-1"], "coder_set");
     await createSet("bob", ["unit-2"], "coder_set");
     // Coders made before an address was required: anna and carl have none
     await db.execute(sql`UPDATE coders SET email = NULL WHERE name IN ('anna', 'carl')`);
-    await setCoderKind("expert");
+    await setJoin({ signIn: true });
+    await setDistribution({ mode: "own" });
     const design = await server.request("/api/study/1/design", {
       method: "POST",
       headers: adminHeaders,
@@ -217,8 +219,9 @@ describe("coders", () => {
     ).toBe(400);
   });
 
-  it("without coder_set there are no coders: the draft saves, deploying is refused", async () => {
-    await setCoderKind("expert");
+  it("a set per coder without coder_set gives nobody units: the draft saves, deploying is refused", async () => {
+    await setJoin({ signIn: true });
+    await setDistribution({ mode: "own" });
     const design = await server.request("/api/study/1/design", {
       method: "POST",
       headers: adminHeaders,
@@ -249,7 +252,7 @@ describe("coders", () => {
   it("no units yet: none, until the next deploy brings them, as it brings new units", async () => {
     await createSet("anna", [], "coder_set");
     await redeploy({}, [coders]);
-    const anna = await expert("anna");
+    const anna = await signedInCoder("anna");
     expect(await anna.next()).toBeNull();
     const set = await createSet("anna", ["unit-2"], "coder_set");
     expect(await anna.next()).toBeNull();
@@ -294,7 +297,7 @@ describe("coders", () => {
     });
     await createSet("anna", ["unit-1"], "coder_set");
     await redeploy({}, [coders]);
-    const anna = await expert("anna");
+    const anna = await signedInCoder("anna");
     const first = await anna.next();
     await anna.submit(first!.id, sentiment("neutral"));
     expect(await anna.next()).toBeNull();
@@ -337,7 +340,7 @@ describe("coders", () => {
     };
     await createSet("anna", ["unit-1", "unit-2"], "coder_set");
     await redeploy({}, [coders, second]);
-    const anna = await expert("anna");
+    const anna = await signedInCoder("anna");
     expect((await anna.session()).newUnits).toBeNull();
     for (const loop of ["loop_1", "loop_2"]) {
       await anna.next(loop);
@@ -348,7 +351,7 @@ describe("coders", () => {
   it("a submitted unit tells the coder when their units changed", async () => {
     await createSet("anna", ["unit-1", "unit-2"], "coder_set");
     await redeploy({}, [coders]);
-    const anna = await expert("anna");
+    const anna = await signedInCoder("anna");
     await anna.session();
     const first = await anna.next();
     expect(await (await anna.submit(first!.id, sentiment("neutral"))).json()).toEqual({});
@@ -368,7 +371,7 @@ describe("coders", () => {
     useServer(restart({ now: () => now }));
     await createSet("anna", ["unit-1"], "coder_set");
     await redeploy({}, [coders]);
-    const anna = await expert("anna");
+    const anna = await signedInCoder("anna");
     await anna.submit((await anna.next())!.id, sentiment("neutral"));
     await anna.call("/end", { method: "POST", body: "{}" });
     await anna.session();
@@ -391,7 +394,7 @@ describe("assignment edge cases (review of the unit assignment)", () => {
       name: "framing",
       variable: { type: "experiment", draw: "balanced", selectsUnits: true },
     };
-    await redeploy({}, [crowd({ codersPerUnit: { max: 1 } }), framing]);
+    await redeploy({}, [joinByLink({ codersPerUnit: { max: 1 } }), framing]);
     const x = coder("x");
     const y = coder("y");
     const values = [...(await reach(x, "framing")), ...(await reach(y, "framing"))].map((v) => v.value).sort();
@@ -421,7 +424,7 @@ describe("assignment edge cases (review of the unit assignment)", () => {
         { type: "question", name: "other", variable: { type: "confirm", question: "?" } },
       ],
     };
-    await redeploy({ units: { overlap: "before" } }, [crowd(), first]);
+    await redeploy({ units: { overlap: "before" } }, [joinByLink(), first]);
     const c = coder("c");
     // Loop 2 first: the order in which a server computes them doesn't matter
     const second = (await c.batch(20, "loop_2")).length;
@@ -508,8 +511,8 @@ describe("assignment edge cases (review of the unit assignment)", () => {
   it("coders keep the units they coded when the column changes; the new coder gets them too", async () => {
     await createSet("anna", ["unit-1"], "coder_set");
     await createSet("bob", ["unit-2"], "coder_set");
-    await redeploy({}, [codersInvite()]);
-    const anna = await expert("anna");
+    await redeploy({}, [joinSignedIn()]);
+    const anna = await signedInCoder("anna");
     const unit1 = await anna.next();
     expect((await anna.submit(unit1!.id, sentiment("positive"))).status).toBe(200);
     // unit-1 moves from anna to bob
@@ -520,7 +523,7 @@ describe("assignment edge cases (review of the unit assignment)", () => {
     expect((await anna.submit(unit1!.id, sentiment("negative"))).status).toBe(200);
     // It stays in anna's progress, next to her new unit
     expect((await anna.session()).progress[0]).toMatchObject({ doneUnitIds: [unit1!.id], totalUnits: 2, openUnits: 1 });
-    const bob = await expert("bob");
+    const bob = await signedInCoder("bob");
     const bobs = (await bob.batch(10)).map((u) => u.externalId);
     expect(bobs).toContain("unit-1");
   });
@@ -528,7 +531,7 @@ describe("assignment edge cases (review of the unit assignment)", () => {
   it("an email coder asking for a new session continues their own", async () => {
     await addCoders([{ name: "anna", email: "a@example.org" }]);
     await createSet("anna", ["unit-1"], "coder_set");
-    await redeploy({}, [codersInvite()]);
+    await redeploy({}, [joinSignedIn()]);
     const [{ secret }] = (await links()).filter((l) => !l.retiredAt);
     await signIn("a", "a@example.org");
     const first = (await (await send("a", "/session", {}, { "x-link-secret": secret })).json()) as SessionResponse;
@@ -538,20 +541,21 @@ describe("assignment edge cases (review of the unit assignment)", () => {
     expect(again.sessionId).toBe(first.sessionId);
   });
 
-  it("a session whose coder isn't in coder_set has no units", async () => {
+  it("a coder who joined by the link keeps all units when new coders get a set of their own", async () => {
     const early = coder("early");
     await early.session();
     await createSet("anna", ["unit-1"], "coder_set");
-    await redeploy({}, [codersInvite()]);
-    expect(await early.next()).toBeNull();
+    await redeploy({}, [joinSignedIn()]);
+    expect((await early.batch(10)).length).toBeGreaterThan(1);
+    expect((await (await signedInCoder("anna")).batch(10)).map((u) => u.externalId)).toEqual(["unit-1"]);
   });
 });
 
 describe("loop parts and the overlap", () => {
-  const coders = codersInvite();
-  /** The units coder `name` gets, finishing each: an expert coder of that name, else a crowd's coder. */
+  const coders = joinSignedIn();
+  /** The units coder `name` gets, finishing each: the coder of that name (signed in), else a coder who joins by the link. */
   const order = async (name: string) => {
-    const c = name in (await coderIds()) ? await expert(name) : coder(name, await studyLink());
+    const c = name in (await coderIds()) ? await signedInCoder(name) : coder(name, await studyLink());
     const seen: string[] = [];
     for (let u = await c.next(); u; u = await c.next()) {
       seen.push(u.externalId);
@@ -581,9 +585,9 @@ describe("loop parts and the overlap", () => {
     expect(await order("special")).toEqual(["unit-2", "unit-3"]);
   });
 
-  it("a crowd's overlap units: the queue divides the rest, every coder gets the overlap", async () => {
+  it("overlap units of coders who join by the link: the queue divides the rest, every coder gets the overlap", async () => {
     await createSet("overlap", ["unit-3"], "test_set");
-    await redeploy({ units: { overlap: "after" } }, [crowd({ codersPerUnit: { min: 1, max: 1 } })]);
+    await redeploy({ units: { overlap: "after" } }, [joinByLink({ codersPerUnit: { min: 1, max: 1 } })]);
     const first = await order("first-coder");
     expect([...first.slice(0, 2)].sort()).toEqual(["unit-1", "unit-2"]);
     expect(first[2]).toBe("unit-3");
@@ -706,9 +710,9 @@ describe("columns with a role", () => {
   });
 });
 
-describe("a crowd", () => {
+describe("joining by the link", () => {
   it("has one link, which takes at most the most coders", async () => {
-    await redeploy({}, [crowd(undefined, { maxCoders: 1 })]);
+    await redeploy({}, [joinByLink(undefined, { maxCoders: 1 })]);
     const active = (await links()).filter((l) => !l.retiredAt);
     expect(active).toHaveLength(1);
     const listed = (await listOf("links")) as {

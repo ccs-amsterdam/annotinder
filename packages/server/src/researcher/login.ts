@@ -137,7 +137,7 @@ export function login(server: Server): Hono<Env> {
 
   // Development mode only (on this machine, index.ts): a login as `{ email }`
   // without a provider, so the end-to-end tests and the benchmark can sign
-  // expert coders in
+  // coders in
   if (server.devMode) {
     app.post("/auth/dev-login", async (c) => {
       if (!hasClientHeader(c)) return missingClientHeader(c);

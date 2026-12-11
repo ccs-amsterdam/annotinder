@@ -4,21 +4,21 @@ import {
   linkMaxCoders,
   linkParams,
   sessionItem,
-  studyInvite,
   type RecruiterCounts,
   type RecruiterPage,
   type RecruiterView,
 } from "@annotinder/contracts";
 import { and, count, eq, gte, isNull, sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/index.js";
-import { coderSessions, links, recruiterPages, studies } from "../db/schema/index.js";
+import { coderSessions, coders, links, recruiterPages, studies } from "../db/schema/index.js";
 import { sameText } from "./crypto.js";
 import { deploymentRow } from "./deployments.js";
 import { deployedDesignItems } from "./designVersions.js";
+import { deployedJoin, draftJoin } from "./join.js";
 
-// The recruiter page (contracts recruiter.ts): what a crowd study's
-// recruiter sees. Counts of sessions only: nothing of who the coders are or
-// what they answered.
+// The recruiter page (contracts recruiter.ts): what the recruiter of a
+// study coders join by the link sees. Counts of sessions only: nothing of
+// who the coders are or what they answered.
 
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -28,18 +28,25 @@ export const toRecruiterPage = (row: typeof recruiterPages.$inferSelect): Recrui
   created: row.created,
 });
 
+/** Whether coders join the study by the link: as drafted, or as deployed. */
+export async function joinsByLink(db: Db, studyId: number): Promise<boolean> {
+  const joins = [await draftJoin(db, studyId), await deployedJoin(db, studyId)];
+  return joins.some((join) => join?.signIn === false);
+}
+
 /**
- * The crowd study whose recruiter page has this secret, by the study's
- * public id; null for any other secret, a suspended study or one without a
- * page. The secret is compared in constant time.
+ * The study whose recruiter page has this secret, by the study's public id;
+ * null for any other secret, a suspended study, one without a page or one
+ * coders don't join by the link. The secret is compared in constant time.
  */
 export async function recruiterStudy(db: Db, publicId: string, secret: string): Promise<number | null> {
   const [row] = await db
     .select({ studyId: recruiterPages.studyId, secret: recruiterPages.secret })
     .from(recruiterPages)
     .innerJoin(studies, eq(studies.id, recruiterPages.studyId))
-    .where(and(eq(studies.publicId, publicId), eq(studies.coderKind, "crowd"), isNull(studies.suspendedAt)));
-  return row && sameText(row.secret, secret) ? row.studyId : null;
+    .where(and(eq(studies.publicId, publicId), isNull(studies.suspendedAt)));
+  if (!row || !sameText(row.secret, secret)) return null;
+  return (await joinsByLink(db, row.studyId)) ? row.studyId : null;
 }
 
 const outcome = sql<string | null>`${coderSessions.ended}->>'outcome'`;
@@ -47,9 +54,13 @@ const endedAt = sql`(${coderSessions.ended}->>'at')::timestamptz`;
 const ended = (value: string) => sql<number>`count(*) FILTER (WHERE ${outcome} = ${value})`.mapWith(Number);
 const tally = { started: count(), complete: ended("complete"), screenout: ended("screenout"), quit: ended("quit") };
 
-/** The study's participants' sessions: not a researcher's own on the link. */
+/** The sessions of the study's coders who joined by the link: not a researcher's own on it. */
 const participantsOf = (studyId: number) =>
-  and(eq(coderSessions.studyId, studyId), eq(coderSessions.researcher, false));
+  and(
+    eq(coderSessions.studyId, studyId),
+    eq(coderSessions.researcher, false),
+    sql`EXISTS (SELECT 1 FROM ${coders} WHERE ${coders.studyId} = ${coderSessions.studyId} AND ${coders.coder} = ${coderSessions.coder} AND ${coders.joinedBy} IN ('participant_id', 'public'))`,
+  );
 
 /** Sessions started and ended per outcome, of those `where` selects, per UTC day of `at`. */
 function perDay(db: Db, where: SQL | undefined, at: SQL) {
@@ -109,16 +120,14 @@ async function studyLinks(db: Db, studyId: number, maxUses: number | undefined) 
 export async function recruiterView(db: Db, studyId: number, now = new Date()): Promise<RecruiterView> {
   const items = (await deployedDesignItems(db, studyId)) ?? [];
   const session = sessionItem(items);
-  const [study] = await db
-    .select({ coderKind: studies.coderKind, crowd: studies.crowd, redirectUrls: studies.redirectUrls })
-    .from(studies)
-    .where(eq(studies.id, studyId));
-  const invite = studyInvite(study?.coderKind ?? null, study?.crowd);
+  const [study] = await db.select({ redirectUrls: studies.redirectUrls }).from(studies).where(eq(studies.id, studyId));
+  // How coders join now; before a deploy, as drafted
+  const join = (await deployedJoin(db, studyId)) ?? (await draftJoin(db, studyId));
   return {
     title: session?.public?.title ?? null,
     live: (await deploymentRow(db, studyId))?.active ?? false,
-    links: await studyLinks(db, studyId, linkMaxCoders(invite)),
-    params: linkParams(session, invite),
+    links: await studyLinks(db, studyId, linkMaxCoders(join)),
+    params: linkParams(session, join),
     endings: items.length ? designEndings(items, study?.redirectUrls ?? {}) : [],
     ...(await sessionCounts(db, studyId, now)),
   };

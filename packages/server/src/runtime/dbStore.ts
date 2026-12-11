@@ -1,6 +1,8 @@
 import type { DeviceDetails } from "../shared/devices.js";
 import {
   MAX_DISPLAY_CHANGES,
+  signsIn,
+  type ConditionSource,
   type DeletionRequest,
   type DisplayEntry,
   type SessionDevice,
@@ -47,7 +49,7 @@ import type {
 } from "./types.js";
 import { advisoryLock, inTurn, lockUnits } from "../db/locks.js";
 import { insertCodings, putAnnotation } from "../shared/annotations.js";
-import { addDevice, findOrCreateCoder, knownCoder } from "./startSession.js";
+import { addDevice, findOrCreateCoder, knownCoder, type Started } from "./startSession.js";
 import { identityValues } from "./sessionValues.js";
 import { coderIdentity } from "../shared/studyCoders.js";
 import { abandonedBefore, type Store } from "./store.js";
@@ -96,13 +98,13 @@ export class DbStore implements Store {
   }
 
   async listCoders(): Promise<Coder[]> {
-    return (
-      await this.db
-        .select()
-        .from(coderSessions)
-        .where(eq(coderSessions.studyId, this.studyId))
-        .orderBy(asc(coderSessions.id))
-    ).map(toCoder);
+    const found = await this.db
+      .select({ session: coderSessions, coder: coders })
+      .from(coderSessions)
+      .innerJoin(coders, and(eq(coders.studyId, coderSessions.studyId), eq(coders.coder, coderSessions.coder)))
+      .where(eq(coderSessions.studyId, this.studyId))
+      .orderBy(asc(coderSessions.id));
+    return found.map((row) => toCoder(row.session, row.coder));
   }
 
   async sessionIdentity(coder: Coder): Promise<Record<string, string>> {
@@ -111,28 +113,29 @@ export class DbStore implements Store {
   }
 
   async resolveCoder(request: ResolveCoderRequest): Promise<ResolvedCoder> {
+    const keys = [request.coderKey, ...(request.otherKeys ?? [])];
+    const resolved = (found: Started) => ({ coder: toCoder(found.session, found.coder), deviceId: found.deviceId });
     // The common case, a device that has a session here: one query.
-    const known = request.newSession ? null : await knownCoder(this.db, this.studyId, request.coderKey);
-    if (known && !request.followLogin) return { coder: toCoder(known.coder), deviceId: known.deviceId };
+    const known = request.newSession ? null : await knownCoder(this.db, this.studyId, keys);
+    // Only a coder who signs in follows the login
+    if (known && !(request.followLogin && signsIn(known.coder.joinedBy))) return resolved(known);
     // The login only where it matters (read before the transaction: it is another query).
     const login = (await request.login?.()) ?? null;
     if (known) {
       // Following the login: a session of another address is left for the login's
-      const same = login && known.coder.email?.toLowerCase() === login.email.toLowerCase();
-      if (!login || same) return { coder: toCoder(known.coder), deviceId: known.deviceId };
+      const same = login && known.session.email?.toLowerCase() === login.email.toLowerCase();
+      if (!login || same) return resolved(known);
       request = { ...request, newSession: true };
     }
-    // A researcher of the study on its crowd link (read as the login: before the transaction)
+    // A researcher of the study on its link (read as the login: before the transaction)
     const researcher = (await request.researcher?.()) ?? false;
     await request.beforeNewSession?.();
-    const { row: coder, deviceId } = await this.db.transaction(async (tx) => {
+    return this.db.transaction(async (tx) => {
       // One at a time per device: of two first requests at once, the second finds the session the first made
       await advisoryLock(tx, `device:${request.coderKey}`);
-      const started = request.newSession ? null : await knownCoder(tx, this.studyId, request.coderKey);
-      if (started) return { row: started.coder, deviceId: started.deviceId };
-      return findOrCreateCoder(tx, this.studyId, request, { login, researcher });
+      const started = request.newSession ? null : await knownCoder(tx, this.studyId, keys);
+      return resolved(started ?? (await findOrCreateCoder(tx, this.studyId, request, { login, researcher })));
     });
-    return { coder: toCoder(coder), deviceId };
   }
 
   coderValues(sessionId: number): Promise<Record<string, CoderValue>> {
@@ -261,7 +264,14 @@ export class DbStore implements Store {
   async setEnded(sessionId: number, ended: SessionEnd | null): Promise<void> {
     const updated = await this.db
       .update(coderSessions)
-      .set({ ended })
+      .set({
+        ended,
+        ...(ended?.outcome === "complete"
+          ? {
+              firstCompleted: sql`coalesce(${coderSessions.firstCompleted}, ${new Date(ended.at).toISOString()}::timestamptz)`,
+            }
+          : {}),
+      })
       .where(this.sessionWhere(sessionId))
       .returning({ id: coderSessions.id });
     if (updated.length === 0) throw new HttpError(404, "Coder not found");
@@ -287,15 +297,43 @@ export class DbStore implements Store {
 
   async continuedSession(key: string): Promise<ContinuedSession | null> {
     const [found] = await this.db
-      .select({ sessionId: coderSessions.id, participantId: coders.participantId })
+      .select({ sessionId: coderSessions.id, participantId: coders.participantId, joinedBy: coders.joinedBy })
       .from(coderSessions)
-      .leftJoin(coders, and(eq(coders.studyId, coderSessions.studyId), eq(coders.coder, coderSessions.coder)))
+      .innerJoin(coders, and(eq(coders.studyId, coderSessions.studyId), eq(coders.coder, coderSessions.coder)))
       .where(and(eq(coderSessions.studyId, this.studyId), eq(coderSessions.continueKey, key)));
     return found ?? null;
   }
 
   async requestDeletion(sessionId: number, request: DeletionRequest): Promise<void> {
     await this.db.update(coderSessions).set({ deletionRequest: request }).where(this.sessionWhere(sessionId));
+  }
+
+  async deletionKey(sessionId: number, made: string): Promise<string> {
+    const [found] = await this.db
+      .update(coderSessions)
+      .set({ deletionKey: sql`coalesce(${coderSessions.deletionKey}, ${made})` })
+      .where(this.sessionWhere(sessionId))
+      .returning({ key: coderSessions.deletionKey });
+    if (!found?.key) throw new HttpError(404, "Coder not found");
+    return found.key;
+  }
+
+  async requestDeletionByKey(key: string, request: DeletionRequest): Promise<boolean> {
+    const updated = await this.db
+      .update(coderSessions)
+      .set({ deletionRequest: request })
+      .where(and(eq(coderSessions.studyId, this.studyId), eq(coderSessions.deletionKey, key)))
+      .returning({ id: coderSessions.id });
+    return updated.length > 0;
+  }
+
+  async setConditionSource(sessionId: number, name: string, source: ConditionSource): Promise<void> {
+    await this.db
+      .update(coderSessions)
+      .set({
+        conditionSources: sql`jsonb_build_object(${name}::text, ${source}::text) || ${coderSessions.conditionSources}`,
+      })
+      .where(this.sessionWhere(sessionId));
   }
 
   async recordDisplay(sessionId: number, entry: DisplayEntry): Promise<void> {

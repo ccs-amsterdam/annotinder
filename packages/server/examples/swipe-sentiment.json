@@ -1,7 +1,7 @@
 {
   "category": "Simple annotation",
   "title": "Sentiment by swiping",
-  "description": "Coders swipe news headlines left (negative), right (positive) or up (neutral). The 20 units are divided over 3 expert coders (Anna, Bob and Carla), plus 5 overlap units every coder gets, to compare their answers. Anna, Bob and Carla have coded their units; they disagree on some overlap units.",
+  "description": "Coders swipe news headlines left (negative), right (positive) or up (neutral). The 20 units are divided over 3 coders who sign in (Anna, Bob and Carla), a set per coder, plus 5 overlap units every coder gets, to compare their answers. Anna, Bob and Carla have coded their units; they disagree on some overlap units.",
   "tryThis": [
     "Click Preview to swipe through the units as a coder would.",
     "Download the results (Results page): the coder column says who coded what.",
@@ -174,7 +174,8 @@
       ]
     }
   ],
-  "coderKind": "expert",
+  "join": { "signIn": true },
+  "distribution": { "mode": "own" },
   "design": {
     "note": "Example: sentiment by swiping",
     "public": {
