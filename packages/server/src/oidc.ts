@@ -1,4 +1,5 @@
 import * as client from "openid-client";
+import { isLoopbackUrl } from "./shared/loopback.js";
 
 // Researcher login with an OpenID Connect provider, following the lab's
 // Authentication standard (docs/security.md "Login"): any provider that
@@ -123,7 +124,7 @@ export class Oidc {
     const { issuer, clientId, clientSecret } = this.options;
     const url = new URL(issuer);
     // Plain http only for a provider on this machine (development).
-    const local = url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+    const local = url.protocol === "http:" && isLoopbackUrl(url);
     this.config ??= client
       .discovery(url, clientId, undefined, client.ClientSecretPost(clientSecret), {
         ...(this.options.fetch ? { [client.customFetch]: this.options.fetch as client.CustomFetch } : {}),

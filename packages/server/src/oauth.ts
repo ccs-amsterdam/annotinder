@@ -21,6 +21,7 @@ import { createApiKey, revokeApiKeyById } from "./shared/accounts.js";
 import { randomToken, sha256Hex } from "./shared/crypto.js";
 import { HttpError } from "./shared/http.js";
 import { parseJson } from "./shared/request.js";
+import { isLoopbackUrl } from "./shared/loopback.js";
 import { securityLog } from "./shared/securityLog.js";
 import { recordedAddress } from "./shared/clientAddress.js";
 import {
@@ -95,9 +96,8 @@ export const resourceMetadataUrl = (base: string, audience: KeyAudience) =>
 type ClientRow = typeof oauthClients.$inferSelect;
 
 const BAD_SCHEMES = new Set(["javascript:", "data:", "file:", "vbscript:", "blob:", "about:"]);
-const isLoopback = (url: URL) => ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
 /** An http redirect to this computer: the client runs on it (RFC 8252 §7.3). */
-const isLoopbackRedirect = (url: URL) => url.protocol === "http:" && isLoopback(url);
+const isLoopbackRedirect = (url: URL) => url.protocol === "http:" && isLoopbackUrl(url);
 
 /**
  * Whether a redirect URI may be registered: https, http on this machine
@@ -114,7 +114,7 @@ export function validRedirectUri(raw: unknown): raw is string {
   }
   if (url.hash) return false;
   if (url.protocol === "https:") return true;
-  if (url.protocol === "http:") return isLoopback(url);
+  if (url.protocol === "http:") return isLoopbackUrl(url);
   return !BAD_SCHEMES.has(url.protocol);
 }
 

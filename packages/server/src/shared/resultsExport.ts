@@ -10,7 +10,7 @@ import { listCoderDeletions } from "./coderDeletion.js";
 import { deploymentVersions } from "./deployments.js";
 import { toDesignVersion } from "./designVersions.js";
 import { studyInviteOf } from "./coderKind.js";
-import type { FileStore } from "./files.js";
+import { fileDate, fileNamePart, type FileStore } from "./files.js";
 import { listCoderProgress } from "./progress.js";
 import { listSetGroups } from "./sets.js";
 
@@ -280,7 +280,7 @@ export async function ensureResultsExport(
 ): Promise<{ key: string; size: number; filename: string }> {
   const [study] = await db.select({ name: studies.name }).from(studies).where(eq(studies.id, studyId));
   const name = study?.name ?? `study ${studyId}`;
-  const filename = `${name.replace(/[^\w-]+/g, "_")}_results_${new Date().toISOString().slice(0, 10)}.zip`;
+  const filename = `${fileNamePart(name)}_results_${fileDate()}.zip`;
   const stamp = await exportStamp(db, studyId);
   const key = `${exportPrefix(studyId)}/${stamp}${details ? "" : "-pseudonyms"}${unitData ? "" : "-no-units"}.zip`;
   const stored = await files.size(key);

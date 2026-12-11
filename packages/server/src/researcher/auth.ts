@@ -17,9 +17,9 @@ import { getCookie } from "hono/cookie";
 import { ensureUser, studiesOutOfReach, userForKey } from "../shared/accounts.js";
 import { isActivity, recordStepUp } from "../shared/sessions.js";
 import { sessionUser } from "../shared/sessionTokens.js";
-import { CLIENT_HEADER } from "../runtime/session.js";
+import { hasClientHeader } from "../runtime/session.js";
 import { SESSION_COOKIE, stepUpUntil } from "./login.js";
-import { idParam } from "../shared/request.js";
+import { bearerToken, idParam } from "../shared/request.js";
 import { recordedAddress } from "../shared/clientAddress.js";
 
 // Researcher authentication (docs/api/researcher.md).
@@ -110,86 +110,95 @@ export interface Researcher {
   adminOff?: boolean;
 }
 
+/** Who a request is from: by API or MCP key, else by session, else (development) by headers; null if none. */
 async function authenticate(c: Context, server: Server): Promise<Researcher | null> {
-  const bearer = /^Bearer (.+)$/.exec(c.req.header("authorization") ?? "")?.[1];
-  if (bearer) {
-    const user = await userForKey(server.db, bearer.trim());
-    if (!user) return null;
-    // A key is no admin: an admin's key works as a researcher's
-    const accountRole = user.role === "admin" || server.devMode ? "researcher" : user.role;
-    // Set only by the MCP endpoint's internal calls (mcp/), never by a request from outside
-    const via = (c.env as { mcp?: boolean } | undefined)?.mcp ? "mcp" : "key";
-    // The MCP endpoint lets only MCP keys in (mcp/index.ts)
-    if (user.audience === "mcp" && via !== "mcp")
-      throw new HttpError(
-        403,
-        "This is an MCP key (an AI assistant's): it works only through /api/mcp. Use an API key here",
-        "wrong_audience",
-      );
-    return {
-      email: user.email,
-      name: user.name,
-      userId: user.id,
-      accountRole,
-      // Development (localhost only): a key works as the development headers do,
-      // e.g. a key made on the consent page by dev@localhost, who has no roles
-      // (a researcher, in every study without user roles); its scopes still apply
-      ...(server.devMode ? { devRole: "ADMIN" as const } : {}),
-      via,
-      keyId: user.keyId,
-      scopes: user.scopes,
-      studies: user.studies,
-      ...(user.client ? { client: user.client } : {}),
-      mfa: true,
-      authTime: null,
-      stepUpAt: null,
-    };
-  }
+  const bearer = bearerToken(c);
+  if (bearer) return byKey(c, server, bearer.trim());
+  return (await bySession(c, server)) ?? (await byDevHeaders(c, server));
+}
+
+/** The researcher an API or MCP key acts for; null for an unknown, expired or revoked key. */
+async function byKey(c: Context, server: Server, key: string): Promise<Researcher | null> {
+  const user = await userForKey(server.db, key);
+  if (!user) return null;
+  // A key is no admin: an admin's key works as a researcher's
+  const accountRole = user.role === "admin" || server.devMode ? "researcher" : user.role;
+  // Set only by the MCP endpoint's internal calls (mcp/), never by a request from outside
+  const via = (c.env as { mcp?: boolean } | undefined)?.mcp ? "mcp" : "key";
+  // The MCP endpoint lets only MCP keys in (mcp/index.ts)
+  if (user.audience === "mcp" && via !== "mcp")
+    throw new HttpError(
+      403,
+      "This is an MCP key (an AI assistant's): it works only through /api/mcp. Use an API key here",
+      "wrong_audience",
+    );
+  return {
+    email: user.email,
+    name: user.name,
+    userId: user.id,
+    accountRole,
+    // Development (localhost only): a key works as the development headers do,
+    // e.g. a key made on the consent page by dev@localhost, who has no roles
+    // (a researcher, in every study without user roles); its scopes still apply
+    ...(server.devMode ? { devRole: "ADMIN" as const } : {}),
+    via,
+    keyId: user.keyId,
+    scopes: user.scopes,
+    studies: user.studies,
+    ...(user.client ? { client: user.client } : {}),
+    mfa: true,
+    authTime: null,
+    stepUpAt: null,
+  };
+}
+
+/** The researcher of the session cookie, on a request with the client header; null without a live session. */
+async function bySession(c: Context, server: Server): Promise<Researcher | null> {
   const session = getCookie(c, SESSION_COOKIE);
-  if (session && c.req.header(CLIENT_HEADER) === "1") {
-    const active = isActivity(c.req.method) && !PRESENCE_PATH.test(c.req.path);
-    const user = await sessionUser(server, session, { active, address: recordedAddress(c, server.trustProxy) });
-    if (user) {
-      // Server admin access needs a login with a second factor (unless AUTH_INSECURE_DISABLE_2FA)
-      const adminOff = user.role === "admin" && !user.mfa && !server.insecure.disable2fa;
-      return {
-        email: user.email,
-        name: user.name,
-        userId: user.id,
-        accountRole: adminOff ? "researcher" : user.role,
-        via: "web",
-        scopes: null,
-        studies: null,
-        mfa: user.mfa,
-        authTime: user.authTime,
-        stepUpAt: user.stepUpAt,
-        sessionId: user.sessionId,
-        ...(adminOff ? { adminOff } : {}),
-      };
-    }
-  }
+  if (!session || !hasClientHeader(c)) return null;
+  const active = isActivity(c.req.method) && !PRESENCE_PATH.test(c.req.path);
+  const user = await sessionUser(server, session, { active, address: recordedAddress(c, server.trustProxy) });
+  if (!user) return null;
+  // Server admin access needs a login with a second factor (unless AUTH_INSECURE_DISABLE_2FA)
+  const adminOff = user.role === "admin" && !user.mfa && !server.insecure.disable2fa;
+  return {
+    email: user.email,
+    name: user.name,
+    userId: user.id,
+    accountRole: adminOff ? "researcher" : user.role,
+    via: "web",
+    scopes: null,
+    studies: null,
+    mfa: user.mfa,
+    authTime: user.authTime,
+    stepUpAt: user.stepUpAt,
+    sessionId: user.sessionId,
+    ...(adminOff ? { adminOff } : {}),
+  };
+}
+
+/** Development mode only: the researcher the `x-dev-*` headers name; null without them. */
+async function byDevHeaders(c: Context, server: Server): Promise<Researcher | null> {
   const devRole = c.req.header("x-dev-role") as Role | undefined;
   // Never from another website: with CORS open, any page the developer visits could send these headers
   const crossSite = c.req.header("sec-fetch-site") === "cross-site";
-  if (server.devMode && devRole && devRole in ROLE_RANK && !crossSite) {
-    const accountRole = (c.req.header("x-dev-account-role") as AccountRole | undefined) ?? "admin";
-    const user = await ensureUser(server.db, c.req.header("x-dev-email") ?? "dev@localhost");
-    return {
-      email: user.email,
-      name: user.name,
-      userId: user.id,
-      devRole,
-      accountRole,
-      via: "web",
-      devHeaders: true,
-      scopes: null,
-      studies: null,
-      mfa: true,
-      authTime: null,
-      stepUpAt: null,
-    };
-  }
-  return null;
+  if (!server.devMode || !devRole || !(devRole in ROLE_RANK) || crossSite) return null;
+  const accountRole = (c.req.header("x-dev-account-role") as AccountRole | undefined) ?? "admin";
+  const user = await ensureUser(server.db, c.req.header("x-dev-email") ?? "dev@localhost");
+  return {
+    email: user.email,
+    name: user.name,
+    userId: user.id,
+    devRole,
+    accountRole,
+    via: "web",
+    devHeaders: true,
+    scopes: null,
+    studies: null,
+    mfa: true,
+    authTime: null,
+    stepUpAt: null,
+  };
 }
 
 /**

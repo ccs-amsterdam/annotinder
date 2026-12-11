@@ -4,7 +4,7 @@ import type { LoginError } from "@annotinder/contracts";
 import type { Server, Env } from "../context.js";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { identities, users } from "../db/schema/index.js";
-import { sameIssuer, type LoginState } from "../oidc.js";
+import { sameIssuer, type LoginResult, type LoginState } from "../oidc.js";
 import { ensureUser, loginUser } from "../shared/accounts.js";
 import {
   createSession,
@@ -18,7 +18,7 @@ import { isSecure } from "../shared/cookies.js";
 import { deviceDescription } from "../shared/devices.js";
 import { securityLog } from "../shared/securityLog.js";
 import { recordedAddress } from "../shared/clientAddress.js";
-import { CLIENT_HEADER } from "../runtime/session.js";
+import { CLIENT_HEADER, hasClientHeader } from "../runtime/session.js";
 
 // Researcher login (oidc.ts): `/api/auth/login` sends the browser to the
 // provider, `/api/auth/callback` takes it back and starts our own session: an
@@ -49,6 +49,9 @@ import { CLIENT_HEADER } from "../runtime/session.js";
 // publishes an `end_session_endpoint`, tells the client to send the browser
 // there (OIDC RP-Initiated Logout, with the latest ID token), so the
 // provider's session ends too and the next login asks again.
+
+/** A login the provider confirmed. */
+type ProviderLogin = Exclude<LoginResult, { error: string }>;
 
 export const SESSION_COOKIE = "annotinder_session";
 const LOGIN_COOKIE = "annotinder_login";
@@ -87,6 +90,9 @@ function parseLoginState(raw: string | false | undefined): LoginState | null {
 function setSessionCookie(c: Context, key: string, maxAge: number): void {
   setCookie(c, SESSION_COOKIE, key, { path: "/", httpOnly: true, sameSite: "Lax", secure: isSecure(c), maxAge });
 }
+
+/** 403 for a request without the client header (CSRF, runtime/session.ts). */
+const missingClientHeader = (c: Context) => c.json({ error: `Missing ${CLIENT_HEADER} header` }, 403);
 
 /** Clock difference with the provider we allow when checking `auth_time`. */
 const CLOCK_SKEW_MS = 60_000;
@@ -134,7 +140,7 @@ export function login(server: Server): Hono<Env> {
   // expert coders in
   if (server.devMode) {
     app.post("/auth/dev-login", async (c) => {
-      if (c.req.header(CLIENT_HEADER) !== "1") return c.json({ error: `Missing ${CLIENT_HEADER} header` }, 403);
+      if (!hasClientHeader(c)) return missingClientHeader(c);
       const { email } = (await c.req.json()) as { email?: unknown };
       if (typeof email !== "string" || !email.includes("@"))
         return c.json({ error: "An email address is needed" }, 400);
@@ -212,51 +218,51 @@ export function login(server: Server): Hono<Env> {
     return c.redirect(url.href);
   });
 
-  app.get("/auth/callback", async (c) => {
-    if (!oidc || !tokens) return c.json({ error: "Login is not configured on this server" }, 404);
+  /** The login this browser started (its signed cookie, removed now); null if it expired or was not started here. */
+  async function takeLoginState(c: Context): Promise<LoginState | null> {
     const raw = await getSignedCookie(c, server.secret, LOGIN_COOKIE);
     deleteCookie(c, LOGIN_COOKIE, { path: "/api/auth" });
-    const state = parseLoginState(raw);
-    const back = (path: string, error?: LoginError) => backTo(c, path, error);
-    // No (valid) login cookie: expired, or not started here.
-    if (!state) return back("/", "login_failed");
+    return parseLoginState(raw);
+  }
 
-    // The URL as the provider redirected to it (behind a proxy, ours differs).
-    const callbackUrl = new URL(redirectUri);
-    callbackUrl.search = new URL(c.req.url).search;
-    const provider = state.provider === "previous" ? previousOidc() : oidc;
-    if (!provider) return back(state.returnTo, "login_failed");
-    const result = await provider.finish(callbackUrl, state);
-    if ("error" in result) return back(state.returnTo, result.error);
-    /** A refused login: its offline session at the provider ends too. */
-    const refuse = (error: LoginError) => {
-      void tokens.revokeToken(result.iss, result.refreshToken);
-      return back(state.returnTo, error);
-    };
-    // An address the provider didn't confirm: refused, unless AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION
-    if (!result.emailVerified && !server.insecure.disableEmailVerification) return refuse("email_unverified");
-    const address = recordedAddress(c, server.trustProxy);
+  /** The callback URL as the provider redirected to it (behind a proxy, ours differs). */
+  function providerCallbackUrl(c: Context): URL {
+    const url = new URL(redirectUri);
+    url.search = new URL(c.req.url).search;
+    return url;
+  }
 
-    if (state.linkUserId !== undefined) {
-      // Account linking: this identity joins the user who was logged in. Not
-      // if it is someone's already, nor if the user has a login here (the
-      // issuer is the token's now, not the configured one).
-      const [owner] = await server.db
-        .select({ userId: identities.userId })
-        .from(identities)
-        .where(and(eq(identities.iss, result.iss), eq(identities.sub, result.sub)));
-      if (owner || (await hasIdentityAt(state.linkUserId, result.iss))) return refuse("link_failed");
-      await server.db.insert(identities).values({ iss: result.iss, sub: result.sub, userId: state.linkUserId });
-      await securityLog(server.db, state.linkUserId, "identity_linked", { issuer: result.iss }, address);
-    }
-    const user = await loginUser(server.db, result, server.admins);
-    if ((await server.db.$count(users, and(eq(users.id, user.id), isNotNull(users.blockedAt)))) > 0)
-      return refuse("blocked");
-    const login = { mfa: result.mfa, authTime: result.authTime, issuer: result.iss };
-    const device = deviceDescription(c.req.header("user-agent"));
-    await securityLog(
+  /**
+   * Account linking: the login's identity joins the user who was logged in.
+   * Not if it is someone's already, nor if the user has a login here (the
+   * issuer is the token's now, not the configured one). False: refused.
+   */
+  async function linkIdentity(userId: number, result: ProviderLogin, address: string | null): Promise<boolean> {
+    const [owner] = await server.db
+      .select({ userId: identities.userId })
+      .from(identities)
+      .where(and(eq(identities.iss, result.iss), eq(identities.sub, result.sub)));
+    if (owner || (await hasIdentityAt(userId, result.iss))) return false;
+    await server.db.insert(identities).values({ iss: result.iss, sub: result.sub, userId });
+    await securityLog(server.db, userId, "identity_linked", { issuer: result.iss }, address);
+    return true;
+  }
+
+  /** Whether a server admin blocked the user. */
+  const isBlocked = async (userId: number) =>
+    (await server.db.$count(users, and(eq(users.id, userId), isNotNull(users.blockedAt)))) > 0;
+
+  /** Records the login in the user's security log. */
+  const logLogin = (
+    userId: number,
+    result: ProviderLogin,
+    state: LoginState,
+    device: string | null,
+    address: string | null,
+  ) =>
+    securityLog(
       server.db,
-      user.id,
+      userId,
       "login",
       {
         issuer: result.iss,
@@ -267,11 +273,42 @@ export function login(server: Server): Hono<Env> {
       },
       address,
     );
-    // The session this login replaces ends now, not when it expires
+
+  /** Ends the session a new login replaces now, not when it expires, along with every expired one. */
+  async function endReplacedSessions(c: Context): Promise<void> {
     const replaced = getCookie(c, SESSION_COOKIE);
     const ended = [replaced ? await deleteSession(server.db, replaced) : null];
     ended.push(...(await deleteExpiredSessions(server.db, server.loginLimits)));
-    void tokens.revoke(ended);
+    void tokens?.revoke(ended);
+  }
+
+  app.get("/auth/callback", async (c) => {
+    if (!oidc || !tokens) return c.json({ error: "Login is not configured on this server" }, 404);
+    const state = await takeLoginState(c);
+    const back = (path: string, error?: LoginError) => backTo(c, path, error);
+    if (!state) return back("/", "login_failed");
+
+    const provider = state.provider === "previous" ? previousOidc() : oidc;
+    if (!provider) return back(state.returnTo, "login_failed");
+    const result = await provider.finish(providerCallbackUrl(c), state);
+    if ("error" in result) return back(state.returnTo, result.error);
+    /** A refused login: its offline session at the provider ends too. */
+    const refuse = (error: LoginError) => {
+      void tokens.revokeToken(result.iss, result.refreshToken);
+      return back(state.returnTo, error);
+    };
+    // An address the provider didn't confirm: refused, unless AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION
+    if (!result.emailVerified && !server.insecure.disableEmailVerification) return refuse("email_unverified");
+    const address = recordedAddress(c, server.trustProxy);
+
+    if (state.linkUserId !== undefined && !(await linkIdentity(state.linkUserId, result, address)))
+      return refuse("link_failed");
+    const user = await loginUser(server.db, result, server.admins);
+    if (await isBlocked(user.id)) return refuse("blocked");
+    const login = { mfa: result.mfa, authTime: result.authTime, issuer: result.iss };
+    const device = deviceDescription(c.req.header("user-agent"));
+    await logLogin(user.id, result, state, device, address);
+    await endReplacedSessions(c);
     const key = await createSession(server.db, user.id, { ...login, device, address }, tokens.seal(result));
     setSessionCookie(c, key, server.loginLimits.sessionMax);
     // A step-up login must bring a recent second factor (checked here, whatever the provider did with max_age)
@@ -302,7 +339,7 @@ export function login(server: Server): Hono<Env> {
   // The user works in the client (types, clicks) without making requests: their session goes on.
   // 401 when it has ended.
   app.post("/auth/activity", async (c) => {
-    if (c.req.header(CLIENT_HEADER) !== "1") return c.json({ error: `Missing ${CLIENT_HEADER} header` }, 403);
+    if (!hasClientHeader(c)) return missingClientHeader(c);
     const key = getCookie(c, SESSION_COOKIE);
     const user = key ? await sessionUser(server, key, { active: true }) : null;
     if (!user) return c.json({ error: "Unauthorized" }, 401);
@@ -311,7 +348,7 @@ export function login(server: Server): Hono<Env> {
 
   // Ends our session; `redirect`: where the browser ends the provider's too (contracts `LogoutResponse`)
   app.post("/auth/logout", async (c) => {
-    if (c.req.header(CLIENT_HEADER) !== "1") return c.json({ error: `Missing ${CLIENT_HEADER} header` }, 403);
+    if (!hasClientHeader(c)) return missingClientHeader(c);
     const key = getCookie(c, SESSION_COOKIE);
     const ended = key ? await deleteSession(server.db, key) : null;
     deleteCookie(c, SESSION_COOKIE, { path: "/" });
