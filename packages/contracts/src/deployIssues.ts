@@ -66,6 +66,8 @@ const PARAMS = {
   loop_reopens: { loop: z.string(), id: z.string(), questions: Names, codings: Count },
   /** End items send coders on with a return link setting that has no URL. */
   redirect_unset: { setting: z.string() },
+  /** A return link uses the participant id (`$session.participant_id`), and the link coders join by carries none. */
+  participant_id_unset: {},
 } satisfies Record<string, z.ZodRawShape>;
 
 export type DeployIssueCode = keyof typeof PARAMS;
@@ -191,6 +193,8 @@ export function deployIssueText(issue: DeployIssue): string {
     }
     case "redirect_unset":
       return `End items send coders on with the setting '${issue.params.setting}', which has no URL yet: set it in the study's Settings.`;
+    case "participant_id_unset":
+      return "A return link uses the participant id ($session.participant_id), but coders don't join by a link that carries one: it stays empty. Let the link carry a participant id (Coders page), or take it out of the return link.";
   }
 }
 
