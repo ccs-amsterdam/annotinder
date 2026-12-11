@@ -155,7 +155,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("at the same time", () => {
       body: JSON.stringify({ units: more }),
     });
     expect(upload.status, await upload.clone().text()).toBe(201);
-    await deploy({}, { mode: "divided", divide: { codersPerUnit: { min: 2, max: 2 } } });
+    await deploy({}, { mode: "divided", divide: { priority: "random", codersPerUnit: { min: 2, max: 2 } } });
     // Every coder takes three units, one request after the other; the coders all at once
     const taken = await Promise.all(
       devices(20).map(async (d) => {

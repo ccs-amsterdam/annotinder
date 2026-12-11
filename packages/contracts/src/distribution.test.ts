@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_BATCH_SIZE,
   DistributionSchema,
   agreementCandidates,
   defaultDistribution,
@@ -14,7 +13,11 @@ const question = (name: string, variable: object = nominal) => ({ type: "questio
 const loop = (id: string, children: object[], extra: object = {}) => ({ type: "unit_loop", id, children, ...extra });
 const divided = (until?: { questions: string[] }) => ({
   mode: "divided" as const,
-  divide: { codersPerUnit: { max: 5 }, ...(until ? { until: { agree: 2, ...until } } : {}) },
+  divide: {
+    priority: "random" as const,
+    codersPerUnit: { max: 5 },
+    ...(until ? { until: { agree: 2, ...until } } : {}),
+  },
 });
 
 /** The schema's messages for a distribution. */
@@ -31,33 +34,44 @@ describe("a study's distribution", () => {
 
   it("checks the numbers of divided units", () => {
     expect(schemaErrors(divided({ questions: ["q"] }))).toEqual([]);
-    expect(schemaErrors({ mode: "divided", divide: { until: { agree: 2, questions: ["q"] } } })).toEqual([
-      expect.stringContaining("most coders per unit when coding until coders agree"),
-    ]);
-    expect(schemaErrors({ mode: "divided", divide: { codersPerUnit: { min: 3, max: 2 } } })).toEqual([
-      "The most coders per unit must be at least the coders (or agreeing coders) a unit needs",
-    ]);
-    expect(schemaErrors({ mode: "divided", divide: { unitsPerCoder: { min: 5, max: 2 } } })).toEqual([
-      "The minimum units per coder can't be more than the maximum",
-    ]);
+    expect(
+      schemaErrors({ mode: "divided", divide: { priority: "random", until: { agree: 2, questions: ["q"] } } }),
+    ).toEqual([expect.stringContaining("most coders per unit when coding until coders agree")]);
+    expect(
+      schemaErrors({ mode: "divided", divide: { priority: "random", codersPerUnit: { min: 3, max: 2 } } }),
+    ).toEqual(["The most coders per unit must be at least the coders (or agreeing coders) a unit needs"]);
+    expect(
+      schemaErrors({ mode: "divided", divide: { priority: "random", unitsPerCoder: { min: 5, max: 2 } } }),
+    ).toEqual(["The minimum units per coder can't be more than the maximum"]);
     expect(schemaErrors(divided({ questions: [] }))).toEqual(["Choose the question coders should agree on"]);
     expect(schemaErrors({ mode: "divided", divide: { priority: "batch", batchSize: 10 } })).toEqual([]);
-    expect(schemaErrors({ mode: "divided", divide: { batchSize: 0 } })).not.toEqual([]);
-    expect(schemaErrors({ mode: "divided", divide: { batchSize: 2.5 } })).not.toEqual([]);
+    expect(schemaErrors({ mode: "divided", divide: { priority: "batch", batchSize: 0 } })).not.toEqual([]);
+    expect(schemaErrors({ mode: "divided", divide: { priority: "batch", batchSize: 2.5 } })).not.toEqual([]);
+    // No default order, and a batch size goes with batches only
+    expect(schemaErrors({ mode: "divided", divide: {} })).toEqual([
+      "Choose the order units are handed out in: at random, or in batches",
+    ]);
+    expect(schemaErrors({ mode: "divided", divide: { priority: "batch" } })).toEqual([
+      "Set how many units a batch holds (and only for batches)",
+    ]);
+    expect(schemaErrors({ mode: "divided", divide: { priority: "random", batchSize: 5 } })).toEqual([
+      "Set how many units a batch holds (and only for batches)",
+    ]);
   });
 
   it("fills in the defaults of divided units", () => {
-    expect(divideRule({})).toEqual({
+    expect(divideRule({ priority: "random" })).toEqual({
       minCoders: 1,
       agreeing: undefined,
       maxCoders: undefined,
-      priority: "batch",
-      batchSize: DEFAULT_BATCH_SIZE,
+      priority: "random",
+      batchSize: 1,
       leaseSeconds: 900,
     });
     expect(divideRule({ priority: "batch", batchSize: 5 })).toMatchObject({ priority: "batch", batchSize: 5 });
-    expect(divideRule({ priority: "saturate" }).priority).toBe("saturate");
-    expect(divideRule({ until: { agree: 3, questions: ["q"] }, codersPerUnit: { max: 5 } })).toMatchObject({
+    expect(
+      divideRule({ priority: "random", until: { agree: 3, questions: ["q"] }, codersPerUnit: { max: 5 } }),
+    ).toMatchObject({
       minCoders: 3,
       agreeing: 3,
       maxCoders: 5,

@@ -27,12 +27,13 @@ function coders(min: number, max: number | undefined): string {
   return `${n} coder${n === "1" ? "" : "s"}`;
 }
 
-/** The distribution in one line: "Divided from a shared queue: each unit to 2–6 coders". */
+/** The distribution in one line: "Divided from a shared queue: each unit to 2–6 coders, random". */
 export function distributionSummary(distribution: Distribution): string {
   if (distribution.mode !== "divided") return label(distribution.mode);
-  const { codersPerUnit, until } = distribution.divide;
+  const { codersPerUnit, until, priority, batchSize } = distribution.divide;
   const each = until
     ? `each unit until ${until.agree} coders agree${codersPerUnit?.max ? ` (at most ${codersPerUnit.max})` : ""}`
     : `each unit to ${coders(codersPerUnit?.min ?? 1, codersPerUnit?.max)}`;
-  return `${label("divided")}: ${each}`;
+  const order = priority === "batch" ? `random, in batches of ${batchSize}` : "random";
+  return `${label("divided")}: ${each}, ${order}`;
 }

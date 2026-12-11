@@ -114,9 +114,11 @@ export class UnitPool {
 
   /**
    * The unit this coder should get next, if any. The coder sees the units
-   * in the set order, or (`shuffle`, random loops) in their own random
-   * order; among equally good units the first in that order wins. Has no
-   * side effects; call `take` for the unit actually handed out.
+   * in the set order (a queue's is random, `randomOrder`), or (`shuffle`,
+   * random loops) in their own random order; among equally good units the
+   * first in that order wins. A queue hands out by its `priority`:
+   * `random`, the least coded first; `batch`, a rolling batch. Has no side
+   * effects; call `take` for the unit actually handed out.
    */
   best(
     sessionId: number,
@@ -128,14 +130,13 @@ export class UnitPool {
     const rule = this.rule;
     if (!rule) return order.find((id) => !this.codings.has(sessionId, id));
     if (reach !== "slots") return this.bestPastSlots(sessionId, order, now, reach);
-    if (rule.priority === "saturate") return this.leastCoded(order, (id) => this.canStart(sessionId, id, now), -1);
-    if (rule.priority === "cover") return this.leastCoded(order, (id) => this.canStart(sessionId, id, now));
-    const loopOrder = shuffle ? seededShuffle(this.units, shuffle.loop) : this.units;
-    return this.bestInBatch(sessionId, loopOrder, order, now, rule.batchSize);
+    if (rule.priority === "random") return this.leastCoded(order, (id) => this.canStart(sessionId, id, now));
+    const queueOrder = shuffle ? seededShuffle(this.units, shuffle.loop) : this.units;
+    return this.bestInBatch(sessionId, queueOrder, order, now, rule.batchSize);
   }
 
   /**
-   * `batch`: the window is the first `size` units in the loop's order that
+   * `batch`: the window is the first `size` units in the queue's order that
    * aren't done (`isComplete`), the same for every coder; within its open
    * slots, least coded first. When the window has nothing this coder can
    * start (they coded it, or others hold it), the first unit past it they
@@ -143,16 +144,16 @@ export class UnitPool {
    */
   private bestInBatch(
     sessionId: number,
-    loopOrder: readonly number[],
+    queueOrder: readonly number[],
     order: readonly number[],
     now: number,
     size: number,
   ): number | undefined {
     const canStart = (id: number) => this.canStart(sessionId, id, now);
-    const window = new Set(this.firstNotDone(loopOrder, size));
+    const window = new Set(this.firstNotDone(queueOrder, size));
     return (
       this.leastCoded(order, (id) => window.has(id) && canStart(id)) ??
-      loopOrder.find((id) => !window.has(id) && canStart(id))
+      queueOrder.find((id) => !window.has(id) && canStart(id))
     );
   }
 
@@ -172,26 +173,24 @@ export class UnitPool {
   }
 
   /**
-   * Of the units in `order` that pass `allowed`, the least coded (`sign`
-   * -1: the most coded); ties go to the first in `order`. `extra` adds to a
-   * unit's count.
+   * Of the units in `order` that pass `allowed`, the least coded; ties go to
+   * the first in `order`. `extra` adds to a unit's count.
    */
   private leastCoded(
     order: readonly number[],
     allowed: (id: number) => boolean,
-    sign: 1 | -1 = 1,
     extra: (id: number) => number = () => 0,
   ): number | undefined {
     let found: number | undefined;
     let lowest = Infinity;
     for (const id of order) {
       if (!allowed(id)) continue;
-      const score = sign * (this.codings.forUnit(id).size + extra(id));
+      const score = this.codings.forUnit(id).size + extra(id);
       if (score < lowest) {
         found = id;
         lowest = score;
-        // Nothing beats a unit nobody has yet (least coded first).
-        if (score === 0 && sign === 1) break;
+        // Nothing beats a unit nobody has yet.
+        if (score === 0) break;
       }
     }
     return found;
@@ -210,7 +209,7 @@ export class UnitPool {
       !(reach === "full"
         ? this.isFull(id) || this.overLeased(id, this.activeLeases(id, now))
         : agreement && this.topAgreement(id) >= agreement.minAgree);
-    return this.leastCoded(order, reachable, 1, (id) => this.activeLeases(id, now));
+    return this.leastCoded(order, reachable, (id) => this.activeLeases(id, now));
   }
 
   /** Leases as stored (also expired ones: an expired lease is still the coder's own unit, `heldLease`). */
@@ -359,6 +358,16 @@ export class UnitPool {
 export interface Shuffle {
   loop: number;
   coder: number;
+}
+
+/**
+ * A queue's units in a random order that stays: each unit's place follows
+ * from its id and the seed, so the order is the same after a restart, and
+ * units added later fall in at random without moving the others.
+ */
+export function randomOrder(unitIds: readonly number[], seed: number): number[] {
+  const place = new Map(unitIds.map((id) => [id, seededRandom(hashString(`${seed}:${id}`))()]));
+  return [...unitIds].sort((a, b) => place.get(a)! - place.get(b)! || a - b);
 }
 
 /**

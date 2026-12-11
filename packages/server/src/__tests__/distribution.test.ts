@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { seededShuffle } from "@annotinder/contracts";
-import { Codings, UnitPool, pickNext, type TestUnitPlacement, type SharedRule } from "../runtime/distribution.js";
+import {
+  Codings,
+  UnitPool,
+  pickNext,
+  randomOrder,
+  type TestUnitPlacement,
+  type SharedRule,
+} from "../runtime/distribution.js";
 
 const answer = (code: string) => ({ v: code });
 /** A queue's rule, with the defaults of contracts `divideRule`. */
@@ -209,7 +216,7 @@ describe("shared queues", () => {
     const { pool, codeNext } = setup();
     const main = pool(
       [1, 2],
-      shared({ minCoders: 2, maxCoders: 3, agreement: { variable: "v", minAgree: 2 }, priority: "saturate" }),
+      shared({ minCoders: 2, maxCoders: 3, agreement: { variable: "v", minAgree: 2 }, batchSize: 1 }),
     );
     expect(codeNext(main, 1, { code: "yes" })).toBe(1);
     expect(codeNext(main, 2, { code: "no" })).toBe(1);
@@ -225,21 +232,22 @@ describe("shared queues", () => {
     expect(gaveUp.isComplete(1)).toBe(true);
   });
 
-  it("cover prefers the least-coded unit, saturate the most-coded", () => {
-    const cover = setup();
-    cover.codings.record(9, 1, answer("x"));
-    expect(
-      pickNext([{ pool: cover.pool([1, 2], shared({ minCoders: 3, priority: "cover" })) }], [], 1, cover.codings, {
-        order: "sequential",
-        seed: 0,
-        now: 0,
-      })?.unitId,
-    ).toBe(2);
+  it("random prefers the least-coded unit", () => {
+    const { pool, codings } = setup();
+    codings.record(9, 1, answer("x"));
+    const p = pool([1, 2], shared({ minCoders: 3, priority: "random" }));
+    expect(pickNext([{ pool: p }], [], 1, codings, { order: "sequential", seed: 0, now: 0 })?.unitId).toBe(2);
+  });
 
-    const saturate = setup();
-    saturate.codings.record(9, 2, answer("x"));
-    const p = saturate.pool([1, 2], shared({ minCoders: 3, priority: "saturate" }));
-    expect(pickNext([{ pool: p }], [], 1, saturate.codings, { order: "sequential", seed: 0, now: 0 })?.unitId).toBe(2);
+  it("a queue's random order stays: the same for the same units, and units added fall in without moving the others", () => {
+    const ids = Array.from({ length: 50 }, (_, i) => i + 1);
+    const order = randomOrder(ids, 7);
+    expect(order).not.toEqual(ids);
+    expect([...order].sort((a, b) => a - b)).toEqual(ids);
+    expect(randomOrder([...ids].reverse(), 7)).toEqual(order);
+    expect(randomOrder(ids, 8)).not.toEqual(order);
+    const more = randomOrder([...ids, 51, 52, 53], 7);
+    expect(more.filter((id) => id <= 50)).toEqual(order);
   });
 
   it("batch hands out a rolling window of units that aren't done, least coded first", () => {

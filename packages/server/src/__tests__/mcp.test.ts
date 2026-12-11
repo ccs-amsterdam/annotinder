@@ -502,7 +502,7 @@ describe("the write tools", () => {
     expect(coders.content[0]!.text).toContain("Add them first");
 
     // Which units coders get: a draft, until deployed
-    const divided = { mode: "divided", divide: { codersPerUnit: { min: 2, max: 2 } } };
+    const divided = { mode: "divided", divide: { priority: "random", codersPerUnit: { min: 2, max: 2 } } };
     const distribution = await call(key, "set_distribution", { studyId, distribution: divided });
     expect(distribution.isError, distribution.content[0]!.text).toBeFalsy();
     expect(distribution.structuredContent).toEqual({ draft: divided, deployed: null });

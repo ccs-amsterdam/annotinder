@@ -126,7 +126,13 @@ const STEPS = {
   crowd: ["crowd-age", (s) => withKind(s, "crowd")],
   "crowd-queue": [
     "crowd",
-    (s) => ({ ...s, distribution: { mode: "divided", divide: { codersPerUnit: { min: 3, max: 5 } } } }),
+    (s) => ({
+      ...s,
+      distribution: {
+        mode: "divided",
+        divide: { priority: "batch", batchSize: 50, codersPerUnit: { min: 3, max: 5 } },
+      },
+    }),
   ],
   "crowd-deployed": ["crowd-queue", (s) => ({ ...s, deployed: true, study: { ...s.study, reopenMinutes: 180 } })],
   "crowd-coded": ["crowd-deployed", crowdCoding],

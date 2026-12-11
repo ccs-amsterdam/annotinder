@@ -144,8 +144,14 @@ describe("format 1 designs", () => {
     expect(formatSettings(old, 2)).toEqual({
       distribution: {
         mode: "divided",
-        divide: { until: { agree: 2, questions: ["q"] }, codersPerUnit: { max: 4 }, priority: "cover" },
+        divide: { until: { agree: 2, questions: ["q"] }, codersPerUnit: { max: 4 }, priority: "random" },
       },
+    });
+    // Format 2's saturate (units closest to done first): a batch of one unit
+    const saturate = { items: [loop({ divide: { codersPerUnit: { min: 2 }, priority: "saturate" } })] };
+    expect(formatSettings(saturate, 2)?.distribution).toEqual({
+      mode: "divided",
+      divide: { codersPerUnit: { min: 2 }, priority: "batch", batchSize: 1 },
     });
     expect(formatSettings({ items: [loop({})] }, 2)).toBeNull();
     // Expert coders' loops never divided; nor did a loop with the previous loop's units

@@ -346,8 +346,8 @@ units:
 condition set (`condition_set`, values with a position `a#1`), else of
 their coder set if it is ordered (own units), else the units' order; the
 runtime's sets carry `ordered`. `order: random` shuffles them per coder
-(the same order on every reload). With divided units the `priority`
-comes first (§6.3).
+(the same order on every reload). With divided units the queue's order
+applies instead (§6.3).
 
 **Test units.** The units' `test_set` (`overlap`, `practice`, `gold`; one
 per unit) are placed among the coder's coding units: `ignore`, `before`,
@@ -416,8 +416,8 @@ divide:
   until: { agree: 2, questions: [sentiment] }  # or codersPerUnit: { min: 1 }
   codersPerUnit: { max: 5 }
   unitsPerCoder: { max: 100 }
-  priority: batch                              # batch (default) | cover | saturate
-  batchSize: 20                                # with batch; the default
+  priority: batch                              # random | batch (required)
+  batchSize: 20                                # required with batch, only then
   leaseSeconds: 900                            # the default
 ```
 
@@ -483,13 +483,14 @@ a loop that draws units without an agreement question is a warning
 - **Leases** (`unit_leases`) last `leaseSeconds` (default 900); a lease's
   `set` is the queue's key, its `loop` the loop the coder asked in. Asking
   "next" while holding leases returns the same units, so a reload is safe.
-- **`priority`**: `batch` (default) works on a rolling batch: the first
-  `batchSize` (default 20, `DEFAULT_BATCH_SIZE`) units that aren't done,
-  in the loop's order (in a random loop one shuffle shared by all its
-  coders), least coded first; a done unit makes room for the next. A coder
-  who can start nothing in the batch gets the first unit past it they can
-  start. `cover` prefers least-coded units, `saturate` units closest to
-  done; within a priority the coder's order applies (§6.2).
+- **`priority`** (required, no default): a queue holds its units in one
+  random order (`randomOrder`, seeded by the study id: stable across
+  restarts, added units fall in without moving the others). `random`
+  hands out the least-coded unit first, in that order. `batch` works on a
+  rolling batch: the first `batchSize` units that aren't done, least coded
+  first; a done unit makes room for the next. A coder who can start
+  nothing in the batch gets the first unit past it they can start. A fixed
+  set (`own`) keeps the coder's order (§6.2).
 - **One lock.** Divided units are picked under one lock per study
   (`queue`, §3), in turns that serve every request waiting.
 

@@ -25,6 +25,12 @@ under one version.
 - **Finished sessions close after three hours** in a new study, was a
   day (**When coders finish** in the study's **Settings**; the first deploy
   of a crowd study suggests it). Existing studies keep their setting.
+- **A shared queue's order is a required choice, and always random.**
+  **Random** gives every unit a first coder before any gets a second (the
+  least bias); **Random, in batches** finishes units steadily, in batches
+  of a size you set. A queue holds its units in one random order, the
+  same for all coders. Existing queues: "cover all units first" becomes
+  **Random**, "finish units first" becomes batches of 1.
 
 ## 0.10.0 (2026-12-04)
 

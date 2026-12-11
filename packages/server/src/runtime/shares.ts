@@ -9,7 +9,7 @@ import {
   type TestSetType,
   own,
 } from "@annotinder/contracts";
-import { Codings, queueRule, type SharedRule } from "./distribution.js";
+import { Codings, queueRule, randomOrder, type SharedRule } from "./distribution.js";
 import type { Coder, Coding } from "./types.js";
 import { type LoopInfo } from "./designItems.js";
 import { type Deployed } from "./deployed.js";
@@ -242,11 +242,11 @@ function queueOf(
   const cached = d.queues.get(key);
   if (cached) return cached;
   const loops = loopsThrough(d, group);
-  const divide = d.spec.distribution.mode === "divided" ? d.spec.distribution.divide : {};
+  const divide = d.spec.distribution.mode === "divided" ? d.spec.distribution.divide : { priority: "random" as const };
   const queue: Queue = {
     key,
     rule: queueRule(divideRule(divide), loops[0]?.agreement[0]),
-    units: inGroups(d, units, [group]),
+    units: randomOrder(inGroups(d, units, [group]), d.spec.studyId),
     values: values.map(([name, , value]) => [name, value]),
     loops: loops.map((l) => l.key),
   };

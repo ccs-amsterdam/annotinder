@@ -88,7 +88,7 @@ describe("a deploy's dry run", () => {
 
   it("refuses a token when which units coders get changed since", async () => {
     const id = await saveDesign();
-    const divided = (min: number) => ({ mode: "divided", divide: { codersPerUnit: { min } } });
+    const divided = (min: number) => ({ mode: "divided", divide: { priority: "random", codersPerUnit: { min } } });
     await setDistribution(divided(1));
     const { token } = (await (await check({ designVersionId: id, units: false })).json()) as DeploymentPlan;
     await setDistribution(divided(3));

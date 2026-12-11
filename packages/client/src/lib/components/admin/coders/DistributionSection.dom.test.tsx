@@ -30,12 +30,32 @@ function section(draft: Distribution, deployed: Distribution | null = null) {
 
 describe("the unit distribution on the Coders page", () => {
   it("is one line; Change opens the modes, and Save saves the chosen one", async () => {
-    const put = section({ mode: "divided", divide: { codersPerUnit: { min: 2, max: 6 } } });
-    expect(screen.getByText("Divided from a shared queue: each unit to 2–6 coders")).toBeTruthy();
+    const put = section({ mode: "divided", divide: { priority: "random", codersPerUnit: { min: 2, max: 6 } } });
+    expect(screen.getByText("Divided from a shared queue: each unit to 2–6 coders, random")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Change" }));
     fireEvent.click(screen.getByLabelText(/A set per coder/));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(put).toHaveBeenCalledWith({ mode: "own" }));
+  });
+
+  it("a shared queue can't be saved until its order is chosen, and a batch's size set", () => {
+    const put = section({ mode: "all" });
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    fireEvent.click(screen.getByLabelText(/Divided from a shared queue/));
+    const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save" });
+    expect(save.disabled).toBe(true);
+    expect(screen.getByText(/Choose the order units are handed out in/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /Random, in batches/ }));
+    expect(save.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Units in a batch"), { target: { value: "30" } });
+    expect(save.disabled).toBe(false);
+    fireEvent.click(save);
+    return waitFor(() =>
+      expect(put).toHaveBeenCalledWith({
+        mode: "divided",
+        divide: { codersPerUnit: { min: 1 }, priority: "batch", batchSize: 30 },
+      }),
+    );
   });
 
   it("after deploying, a new mode says what happens to the units", () => {

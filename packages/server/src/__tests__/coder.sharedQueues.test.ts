@@ -31,7 +31,12 @@ describe("shared queues", () => {
   it("pick up a redeploy and code each unit until coders agree", async () => {
     await coder("warmup").session(); // the server has the old version loaded
     await redeploy({}, [
-      crowd({ until: { agree: 2, questions: ["sentiment"] }, codersPerUnit: { max: 3 }, priority: "saturate" }),
+      crowd({
+        until: { agree: 2, questions: ["sentiment"] },
+        codersPerUnit: { max: 3 },
+        priority: "batch",
+        batchSize: 1,
+      }),
     ]);
 
     const answers: Record<string, string> = { a: "positive", b: "negative", c: "positive" };
@@ -83,7 +88,12 @@ describe("shared queues", () => {
     await createSet("pair", ["unit-1", "unit-2"], "part_set");
     await createSet("rest", ["unit-3"], "part_set");
     await redeploy({ units: { part: "rest" } }, [
-      crowd({ until: { agree: 2, questions: ["sentiment"] }, codersPerUnit: { max: 3 }, priority: "saturate" }),
+      crowd({
+        until: { agree: 2, questions: ["sentiment"] },
+        codersPerUnit: { max: 3 },
+        priority: "batch",
+        batchSize: 1,
+      }),
       other,
     ]);
     // Loop 1 (part "pair", no agreement question there): a unit is done once 2 coders coded it
@@ -250,7 +260,8 @@ describe("shared queues", () => {
       order.push(unit.externalId);
       expect((await a.submit(unit.id, sentiment("neutral"), "loop_2")).status).toBe(200);
     }
-    expect(order).toEqual(["unit-1", "unit-2", "unit-3"]);
+    expect([...order.slice(0, 2)].sort()).toEqual(["unit-1", "unit-2"]);
+    expect(order[2]).toBe("unit-3");
     // Every unit is taken: another coder gets none, in either loop
     const b = coder("b");
     expect(await b.next("loop_1")).toBeNull();
@@ -410,7 +421,12 @@ describe("rebuilding from the database", () => {
 
   it("keeps saturation the same across a restart with an agreement rule", async () => {
     await redeploy({}, [
-      crowd({ until: { agree: 2, questions: ["sentiment"] }, codersPerUnit: { max: 3 }, priority: "saturate" }),
+      crowd({
+        until: { agree: 2, questions: ["sentiment"] },
+        codersPerUnit: { max: 3 },
+        priority: "batch",
+        batchSize: 1,
+      }),
     ]);
     // two codings that disagree: the unit still needs a third coder
     const a = coder("a");
@@ -562,7 +578,8 @@ describe("state in the database, not in memory", () => {
     const held = await a.batch(2);
     expect(held).toHaveLength(2);
     // the other coder gets what is left first (leased units are taken)
-    expect((await b.next())!.externalId).toBe("unit-3");
+    const rest = ["unit-1", "unit-2", "unit-3"].filter((id) => !held.some((u) => u.externalId === id));
+    expect((await b.next())!.externalId).toBe(rest[0]);
     // a submits from the batch, in any order
     expect((await a.submit(held[1].id, sentiment("positive"))).status).toBe(200);
     expect((await a.submit(held[0].id, sentiment("positive"))).status).toBe(200);
@@ -579,16 +596,18 @@ describe("state in the database, not in memory", () => {
          FROM unit_leases l JOIN units u ON u.id = l.unit_id ORDER BY 1, 2`,
       );
     const [a, b, c, d] = ["a", "b", "c", "d"].map((name) => coder(`${name}-lease`));
+    // The queue's order is random: x and y are its first two units
     const abandoned = (await a.next())!;
-    expect(abandoned.externalId).toBe("unit-1");
-    expect((await b.next())!.externalId).toBe("unit-2");
+    const x = abandoned.externalId;
+    const y = (await b.next())!.externalId;
+    expect(y).not.toBe(x);
     // While a's lease lasts the unit is theirs; once it expired it goes to the next coder
     now += 61_000;
-    expect((await c.next())!.externalId).toBe("unit-1");
+    expect((await c.next())!.externalId).toBe(x);
     expect(await leases()).toEqual([
-      { sessionId: 1, externalId: "unit-1" },
-      { sessionId: 2, externalId: "unit-2" },
-      { sessionId: 3, externalId: "unit-1" },
+      { sessionId: 1, externalId: x },
+      { sessionId: 2, externalId: y },
+      { sessionId: 3, externalId: x },
     ]);
     // a comes back and can still submit it: a coding more than asked for, and their lease is done
     expect((await a.submit(abandoned.id, sentiment("positive"))).status).toBe(200);
@@ -596,15 +615,16 @@ describe("state in the database, not in memory", () => {
     expect((await b.call("/quit", { method: "POST", body: JSON.stringify({ requestDeletion: false }) })).status).toBe(
       204,
     );
-    expect((await d.next())!.externalId).toBe("unit-2");
+    expect((await d.next())!.externalId).toBe(y);
     expect(await leases()).toEqual([
-      { sessionId: 3, externalId: "unit-1" },
-      { sessionId: 4, externalId: "unit-2" },
+      { sessionId: 3, externalId: x },
+      { sessionId: 4, externalId: y },
     ]);
-    // More than a day after they expired, c's and d's are gone too
+    // More than a day after they expired, c's and d's are gone too: a gets a unit nobody coded
     now += 25 * 60 * 60_000;
-    expect((await a.next())!.externalId).toBe("unit-2");
-    expect(await leases()).toEqual([{ sessionId: 1, externalId: "unit-2" }]);
+    const next = (await a.next())!.externalId;
+    expect(next).not.toBe(x);
+    expect(await leases()).toEqual([{ sessionId: 1, externalId: next }]);
     expect((await c.submit(abandoned.id, sentiment("negative"))).status).toBe(409);
   });
 

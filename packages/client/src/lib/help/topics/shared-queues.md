@@ -72,21 +72,23 @@ lets such a coder exceed _at most coders per unit_ (with an agreement
 rule, never on agreed units), least-coded first. It costs extra codings:
 set it only as high as needed (e.g. a panel paying for 20 units).
 
-## Priority
+## Order
 
-- **Rolling batch** (default): coders work on a batch of units (20 unless
-  you set **Units in a batch**), the least-coded first; a finished unit
-  makes room for the next. Units are finished steadily from the start,
-  each by a mix of coders. A coder who can start nothing in the batch (they
-  coded it all, or others are coding it) gets the next unit after it.
-- **Cover all units first**: every unit gets a first coding before any
-  gets a second. Stopping early leaves codings spread over the sample.
-- **Finish units first**: units are completed one by one. Stopping early
-  leaves part complete and the rest empty; the first units are all coded
-  by the first coders.
+You choose the order; there is no default. Both are random: the queue is
+one random order of the units, the same for all coders.
 
-Within a priority, the [order](unit-distribution.md#order) applies. In a
-random loop, the batch comes from one random order shared by all coders.
+- **Random**: every unit gets a first coder before any gets a second, the
+  least-coded first. Each unit is coded by a mix of coders who worked at
+  different times: the least bias. Plan enough coders: if you stop early,
+  many units are half coded.
+- **Random, in batches**: coders work on a batch of units (**Units in a
+  batch**), the least-coded first; a finished unit makes room for the
+  next. Units are finished steadily from the start, so if you stop early,
+  most units are done or not started. Units coded early are coded by the
+  coders who came early. Make a batch at least as large as the number of
+  coders who work at the same time. A coder who can start nothing in the
+  batch (they coded it all, or others are coding it) gets the next unit
+  after it.
 
 ## Units being coded right now
 

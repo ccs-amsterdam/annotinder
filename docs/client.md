@@ -1271,9 +1271,10 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   coders only) or **Divided from a shared queue**, with its numbers (`coders/DivideEditor.tsx`): units per coder and coders
   per unit (or coders who agree, with **Agree on**: a question per loop of
   the latest design version, those that can't disabled with the reason,
-  contracts `agreementCandidates`) at least and at most, and the priority
-  (**Rolling batch** with **Units in a batch**, **Cover all units first**,
-  **Finish units first**). The
+  contracts `agreementCandidates`) at least and at most, and the order, required
+  (**Random**, or **Random, in batches** with **Units in a batch**, with
+  the share of the units it is). Save stays off until the draft parses
+  (`DistributionSchema`); its messages show. The
   problems of the draft (`distributionProblems`) show under it. **Save**
   saves the draft; "Saved; deploy to apply it." until deployed.
   The **Sessions** tab (`coders/SessionsPanel.tsx`, deletion in `coders/`): per coder session the link, started, last active, answers,

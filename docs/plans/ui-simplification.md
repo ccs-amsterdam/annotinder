@@ -191,7 +191,7 @@ that build a study step by step.
 ### 9.2 A simple crowd study
 
 The same study for a crowd: a question about the coder, **Crowd** on the
-Coders page, the shared queue (with its rolling batch), recruiting and the
+Coders page, the shared queue (and its order), recruiting and the
 recruiter page, no sign-in, another device, the end of the study (answers
 can change for three hours), following progress on the Overview.
 

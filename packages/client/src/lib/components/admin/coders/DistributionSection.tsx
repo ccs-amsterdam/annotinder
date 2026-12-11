@@ -3,6 +3,7 @@ import {
   agreementCandidates,
   designItems,
   distributionProblems,
+  DistributionSchema,
   loopsWithoutAgreement,
   type CoderKind,
   type Distribution,
@@ -17,17 +18,21 @@ import {
   useDeploymentQuery,
   useDistributionMutation,
   useDistributionQuery,
+  useUnitsQuery,
 } from "../../../admin/queries";
 import { canonicalJson } from "../../../design/jsonFormat";
 import { HelpButton } from "../../../help/HelpButton";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DivideEditor } from "./DivideEditor";
+import { DivideEditor, type DivideDraft } from "./DivideEditor";
 import { UnitsByCondition } from "./UnitsByCondition";
 import { distributionSummary, modesFor } from "./distributionText";
 
-/** A divided distribution's numbers when one is first chosen: one coder per unit. */
-const NEW_DIVIDE: Distribution = { mode: "divided", divide: { codersPerUnit: { min: 1 } } };
+/** A distribution as the form holds it: a divided one may lack its order yet. */
+type DistributionDraft = Exclude<Distribution, { mode: "divided" }> | { mode: "divided"; divide: DivideDraft };
+
+/** A divided distribution's numbers when one is first chosen: one coder per unit, the order still to choose. */
+const NEW_DIVIDE: DistributionDraft = { mode: "divided", divide: { codersPerUnit: { min: 1 } } };
 
 /**
  * Which units each coder gets (contracts `DistributionSchema`): a study
@@ -89,10 +94,14 @@ function DistributionForm({
   const latest = useLatestVersion(client);
   const items = useMemo(() => (latest ? designItems(latest) : []), [latest]);
   const candidates = useMemo(() => agreementCandidates(items), [items]);
-  const [draft, setDraft] = useState<Distribution>(data.draft);
+  const units = useUnitsQuery(client).data?.length;
+  const [draft, setDraft] = useState<DistributionDraft>(data.draft);
   const changed = canonicalJson(draft) !== canonicalJson(data.draft);
-  const problems = distributionProblems(draft, items, kind);
-  const withoutAgreement = loopsWithoutAgreement(draft, items);
+  const parsed = DistributionSchema.safeParse(draft);
+  const problems = parsed.success
+    ? distributionProblems(parsed.data, items, kind)
+    : [...new Set(parsed.error.issues.map((i) => i.message))];
+  const withoutAgreement = parsed.success ? loopsWithoutAgreement(parsed.data, items) : [];
   const choose = (mode: DistributionMode) =>
     setDraft(mode === "divided" ? (data.draft.mode === "divided" ? data.draft : NEW_DIVIDE) : { mode });
 
@@ -119,6 +128,7 @@ function DistributionForm({
         <DivideEditor
           divide={draft.divide}
           candidates={candidates}
+          units={units}
           onChange={(divide) => setDraft({ mode: "divided", divide })}
         />
       )}
@@ -147,8 +157,8 @@ function DistributionForm({
         </Button>
         <Button
           size="sm"
-          disabled={!changed || problems.length > 0 || save.isPending}
-          onClick={() => save.mutate(draft, { onSuccess: onDone })}
+          disabled={!changed || !parsed.success || problems.length > 0 || save.isPending}
+          onClick={() => parsed.success && save.mutate(parsed.data, { onSuccess: onDone })}
         >
           Save
         </Button>

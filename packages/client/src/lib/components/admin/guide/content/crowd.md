@@ -37,7 +37,7 @@ With a crowd, units usually come from a **shared queue**.
 - Set how many coders each unit needs, at least and at most: here 3 to 5.
 - Then recruit coders. Each new coder gets the units that still need coders.
 - This codes many units with little work: you never divide units yourself.
-- Coders get units from a rolling batch of 20, so each unit gets its coders soon after one another. If you stop early, most units are done or not started, not half coded.
+- Choose the order: **Random** gives every unit its first coder before any gets a second (the least bias). **Random, in batches** finishes units steadily, so if you stop early, most units are done or not started. Here: batches of 50.
 
 ## No sign-in {#crowd-anonymous}
 

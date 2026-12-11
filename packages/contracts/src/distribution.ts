@@ -12,9 +12,6 @@ import type { AnyVariableType } from "./design/variableTypes.js";
 // units narrows the list to the coder's condition, and a unit loop shows
 // one part of it (unitLoop.ts). Saved as a draft; deploying applies it.
 
-/** How many units a rolling batch holds unless set (`DivideSchema` `batchSize`). */
-export const DEFAULT_BATCH_SIZE = 20;
-
 /**
  * How units are divided (`mode: "divided"`): drawn while coders code, per
  * part and counted per condition. A unit is done once `codersPerUnit.min`
@@ -40,19 +37,26 @@ export const DivideSchema = z
       .strictObject({ min: z.number().int().positive().optional(), max: z.number().int().positive().optional() })
       .optional(),
     /**
-     * The order units are handed out in. `batch` (default): a rolling batch,
-     * the next `batchSize` units in the loop's order that aren't done, least
-     * coded first; a done unit makes room for the next, so units are done
-     * steadily, each by a mix of coders. `cover`: the least-coded units
-     * first (every unit gets coded before any is done). `saturate`: the
-     * units closest to done first (done units arrive quickly, mostly from
-     * the first coders).
+     * The order units are handed out in, always at random (the same random
+     * order for every coder of a part): `random`: the least-coded units
+     * first, so every unit gets coded before any is done; least biased,
+     * but units are done only near the end. `batch`: a rolling batch of the
+     * next `batchSize` units that aren't done, least coded first; a done
+     * unit makes room for the next, so units are done along the way and
+     * stopping early leaves at most about `batchSize` half-coded units.
+     * No default: the researchers choose.
      */
-    priority: z.enum(["batch", "cover", "saturate"]).optional(),
-    /** With `batch`: how many units the batch holds (default `DEFAULT_BATCH_SIZE`). */
+    priority: z.enum(["random", "batch"], {
+      error: "Choose the order units are handed out in: at random, or in batches",
+    }),
+    /** With `batch` (required there): how many units the batch holds. */
     batchSize: z.number().int().positive().optional(),
     /** A unit handed to a coder is reserved for them this long (default 900), then others may get it too. */
     leaseSeconds: z.number().int().positive().optional(),
+  })
+  .refine((c) => (c.priority === "batch") === (c.batchSize !== undefined), {
+    message: "Set how many units a batch holds (and only for batches)",
+    path: ["batchSize"],
   })
   .refine((c) => !c.until || c.codersPerUnit?.max !== undefined, {
     message:
@@ -108,8 +112,8 @@ export function divideRule(divide: Divide) {
     minCoders: divide.until?.agree ?? divide.codersPerUnit?.min ?? 1,
     agreeing: divide.until?.agree,
     maxCoders: divide.codersPerUnit?.max,
-    priority: divide.priority ?? "batch",
-    batchSize: divide.batchSize ?? DEFAULT_BATCH_SIZE,
+    priority: divide.priority,
+    batchSize: divide.batchSize ?? 1,
     leaseSeconds: divide.leaseSeconds ?? 900,
   };
 }

@@ -97,7 +97,8 @@ export function formatSettings(design: WrittenDesign, formatVersion: number): Fo
 /**
  * A crowd's loop that divided units, as the study's distribution (a loop
  * with the previous loop's units didn't divide them again). Format 2's
- * default priority was `cover`: it is written out.
+ * `cover` (its default) is `random`; its `saturate` (units closest to done
+ * first) is a batch of one unit.
  */
 function formatDistribution(design: WrittenDesign): Distribution | null {
   let divide: Json | undefined;
@@ -112,7 +113,7 @@ function formatDistribution(design: WrittenDesign): Distribution | null {
     mode: "divided",
     divide: {
       ...rest,
-      priority: priority ?? "cover",
+      ...(priority === "saturate" ? { priority: "batch", batchSize: 1 } : { priority: "random" }),
       ...(isObject(until) ? { until: { agree: until.agree, questions: [until.on] } } : {}),
     },
   };

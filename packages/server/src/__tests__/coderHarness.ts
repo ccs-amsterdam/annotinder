@@ -423,12 +423,12 @@ export const sessionItem = (extra: object) => ({ type: "session", ...extra });
 /**
  * A crowd invitation (contracts CrowdInviteSchema); `divide`: the units are
  * divided among the coders with these numbers (the study's distribution,
- * set by `redeploy`).
+ * set by `redeploy`), at random unless they say otherwise.
  */
 export const crowd = (divide?: object, extra: object = {}) =>
   sessionItem({
     invite: { mode: "crowd", ...extra },
-    ...(divide ? { [DISTRIBUTION]: { mode: "divided", divide } } : {}),
+    ...(divide ? { [DISTRIBUTION]: { mode: "divided", divide: { priority: "random", ...divide } } } : {}),
   });
 /** Expert coders: the values of `coder_set`, who sign in with their email address; `distribution`: other than their own units. */
 export const codersInvite = (distribution?: object) =>

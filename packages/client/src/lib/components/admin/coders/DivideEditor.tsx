@@ -1,25 +1,31 @@
-import { DEFAULT_BATCH_SIZE, type AgreementCandidate, type Divide } from "@annotinder/contracts";
+import type { AgreementCandidate, Divide } from "@annotinder/contracts";
 import { Input } from "@/components/ui/input";
 import { numberOrUndefined, range } from "../unitLoop/helpers";
 import { selectClass } from "@/components/ui/select-class";
 
 // The numbers of divided units (contracts `DivideSchema`): coders per unit
-// (or until coders agree), units per coder, and the priority.
+// (or until coders agree), units per coder, and the order.
 
-/** Divided units' numbers as a small grid, then the agreement questions and the priority. */
+/** Divided units as the form holds them: the order is chosen by hand, so it may be missing yet. */
+export type DivideDraft = Omit<Divide, "priority"> & { priority?: Divide["priority"] };
+
+/** Divided units' numbers as a small grid, then the agreement questions and the order. */
 export function DivideEditor({
   divide,
   candidates,
+  units,
   onChange,
 }: {
-  divide: Divide;
+  divide: DivideDraft;
   /** The questions an agreement could be on (contracts `agreementCandidates`). */
   candidates: AgreementCandidate[];
-  onChange: (divide: Divide) => void;
+  /** How many units the study has (to show a batch as a share of them); undefined while unknown. */
+  units: number | undefined;
+  onChange: (divide: DivideDraft) => void;
 }) {
-  const set = (next: Partial<Divide>) => {
-    const merged: Divide = { ...divide, ...next };
-    for (const key of Object.keys(merged) as (keyof Divide)[]) if (merged[key] === undefined) delete merged[key];
+  const set = (next: Partial<DivideDraft>) => {
+    const merged: DivideDraft = { ...divide, ...next };
+    for (const key of Object.keys(merged) as (keyof DivideDraft)[]) if (merged[key] === undefined) delete merged[key];
     onChange(merged);
   };
   return (
@@ -43,16 +49,16 @@ export function DivideEditor({
           onChange={(questions) => set({ until: { ...divide.until!, questions } })}
         />
       )}
-      <PriorityPicker divide={divide} set={set} />
+      <OrderPicker divide={divide} units={units} set={set} />
     </div>
   );
 }
 
-type Set = (next: Partial<Divide>) => void;
+type Set = (next: Partial<DivideDraft>) => void;
 const numberInput = "h-8 w-full text-xs";
 
 /** The row of units per coder (per part of the study). */
-function UnitsPerCoder({ divide, set }: { divide: Divide; set: Set }) {
+function UnitsPerCoder({ divide, set }: { divide: DivideDraft; set: Set }) {
   const { min, max } = divide.unitsPerCoder ?? {};
   return (
     <>
@@ -81,7 +87,15 @@ function UnitsPerCoder({ divide, set }: { divide: Divide; set: Set }) {
 }
 
 /** The row of coders per unit: how many code it, or how many must agree. */
-function CodersPerUnit({ divide, candidates, set }: { divide: Divide; candidates: AgreementCandidate[]; set: Set }) {
+function CodersPerUnit({
+  divide,
+  candidates,
+  set,
+}: {
+  divide: DivideDraft;
+  candidates: AgreementCandidate[];
+  set: Set;
+}) {
   const until = divide.until;
   const needed = until ? until.agree : (divide.codersPerUnit?.min ?? 1);
   const maxCoders = divide.codersPerUnit?.max;
@@ -140,53 +154,83 @@ function CodersPerUnit({ divide, candidates, set }: { divide: Divide; candidates
   );
 }
 
-type Priority = NonNullable<Divide["priority"]>;
-
-/** The orders units can be handed out in (contracts `DivideSchema` `priority`), the default first. */
-const PRIORITIES: { value: Priority; label: string; text: string }[] = [
+/** The orders units can be handed out in (contracts `DivideSchema` `priority`); both random. */
+const ORDERS: { value: Divide["priority"]; label: string; text: string }[] = [
+  {
+    value: "random",
+    label: "Random",
+    text: "Every unit gets its first coder before any unit gets a second. The least biased: each unit's coders code it at different moments. But units are done only near the end: stop early, and few units have all their coders.",
+  },
   {
     value: "batch",
-    label: "Rolling batch",
-    text: "Coders work on a batch of units at a time; a finished unit makes room for the next.",
+    label: "Random, in batches",
+    text: "Coders finish the units of a batch before new units come in. Units are done along the way, so stopping early still gives usable data. But a unit's coders all code it at about the same time.",
   },
-  { value: "cover", label: "Cover all units first", text: "Every unit gets a first coder before any gets a second." },
-  { value: "saturate", label: "Finish units first", text: "Units are finished one by one, by the first coders." },
 ];
 
-/** The priority, with the units in a batch for a rolling batch. */
-function PriorityPicker({ divide, set }: { divide: Divide; set: Set }) {
-  const priority = divide.priority ?? "batch";
+/** The order units go out in (no default: the researcher chooses), and a batch's size. */
+function OrderPicker({ divide, units, set }: { divide: DivideDraft; units: number | undefined; set: Set }) {
   return (
     <fieldset className="flex flex-col gap-1.5">
-      <legend className="mb-1 font-semibold">Priority</legend>
-      {PRIORITIES.map((p) => (
-        <label key={p.value} className="flex items-start gap-2">
+      <legend className="mb-1 font-semibold">Order</legend>
+      <p className="text-[11px] text-muted-foreground">
+        Units go out in a random order. Choose how: this decides what you have if you stop early.
+      </p>
+      {ORDERS.map((o) => (
+        <label key={o.value} className="flex items-start gap-2">
           <input
             type="radio"
-            name="priority"
+            name="order"
             className="mt-0.5"
-            checked={priority === p.value}
-            onChange={() => set({ priority: p.value, batchSize: undefined })}
+            checked={divide.priority === o.value}
+            onChange={() => set({ priority: o.value, batchSize: undefined })}
           />
           <span>
-            <span className="font-semibold">{p.label}</span>: {p.text}
+            <span className="font-semibold">{o.label}</span>: {o.text}
           </span>
         </label>
       ))}
-      {priority === "batch" && (
-        <label className="ml-5 flex items-center gap-2">
-          Units in a batch
-          <Input
-            type="number"
-            min={1}
-            className="h-8 w-20 text-xs"
-            value={divide.batchSize ?? ""}
-            placeholder={String(DEFAULT_BATCH_SIZE)}
-            onChange={(e) => set({ batchSize: numberOrUndefined(e.target.value) })}
-          />
-        </label>
+      {divide.priority === "batch" && (
+        <BatchSize size={divide.batchSize} units={units} onChange={(batchSize) => set({ batchSize })} />
       )}
     </fieldset>
+  );
+}
+
+/** A batch's size: required, with what it means for this study. */
+function BatchSize({
+  size,
+  units,
+  onChange,
+}: {
+  size: number | undefined;
+  units: number | undefined;
+  onChange: (size: number | undefined) => void;
+}) {
+  return (
+    <div className="ml-5 flex flex-col gap-1">
+      <label className="flex items-center gap-2">
+        Units in a batch
+        <Input
+          type="number"
+          min={1}
+          className="h-8 w-20 text-xs"
+          aria-label="Units in a batch"
+          value={size ?? ""}
+          placeholder="required"
+          onChange={(e) => onChange(numberOrUndefined(e.target.value))}
+        />
+        {size !== undefined && units !== undefined && units > 0 && (
+          <span className="text-muted-foreground">
+            {size} of {units} units ({Math.round((Math.min(size, units) / units) * 100)}%)
+          </span>
+        )}
+      </label>
+      <p className="text-[11px] text-muted-foreground">
+        At least as many as the coders who work at the same time; more is fine. If you stop early, about this many units
+        are half coded.
+      </p>
+    </div>
   );
 }
 

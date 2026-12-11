@@ -60,8 +60,10 @@ on the day. The general steps for an update are in `hosting.md`,
   0.11 has one distribution per study. A design with more than one loop
   that divided units keeps the first loop's settings for all loops. The
   query below finds such designs.
-- **Shared queues keep their order** ("cover all units first"); new studies
-  get the rolling batch.
+- **Shared queues become random**: "cover all units first" becomes
+  **Random** (every unit a first coder, in a random order instead of the
+  set order); "finish units first" becomes **Random, in batches** of 1.
+  New studies choose one of the two.
 
 ### Scripts and AI assistants
 
