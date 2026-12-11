@@ -23,12 +23,12 @@ describe("the welcome back line", () => {
     expect(screen.getByRole("status").textContent).toContain("(12 done)");
   });
 
-  it("is for a crowd's coder only: not for expert coders, nor in previews", () => {
+  it("is for a coder who joined by a link only: not for coders who sign in, nor in previews", () => {
     const welcomeBack = { done: 3, total: 10 };
-    const crowd = { ...INITIAL_SNAPSHOT, welcomeBack };
-    expect(welcomeBackShown(crowd)).toEqual(welcomeBack);
-    expect(welcomeBackShown(crowd, true)).toBeNull();
-    expect(welcomeBackShown({ ...crowd, signIn: "required" })).toBeNull();
+    const byLink = { ...INITIAL_SNAPSHOT, welcomeBack };
+    expect(welcomeBackShown(byLink)).toEqual(welcomeBack);
+    expect(welcomeBackShown(byLink, true)).toBeNull();
+    expect(welcomeBackShown({ ...byLink, signIn: "required" })).toBeNull();
     expect(welcomeBackShown(INITIAL_SNAPSHOT)).toBeNull();
   });
 });

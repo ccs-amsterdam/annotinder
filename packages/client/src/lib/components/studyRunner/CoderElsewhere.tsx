@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { SessionNotice } from "./SessionNotice";
 
 /**
- * A crowd's coder (by the participant id of the link) who already has a
+ * A coder who joined by a link with a participant id and already has a
  * session on another device or browser (docs/coder-identity.md §4).
  * Normally the coder continues there, or here with the continue link; a new
  * session is only for a coder who can't get back to the earlier one (a lost

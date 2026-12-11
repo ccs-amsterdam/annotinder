@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { coderLoginUrl } from "../lib/session/coderSession";
 import { continueUrl, loadStudies, type StudyEntry } from "../lib/session/studies";
 
-const ENDED: Record<string, string> = { complete: "Finished", screenout: "Ended", quit: "Quit" };
+const ENDED: Record<string, string> = { complete: "Finished", screenout: "Ended", quit: "Stopped" };
 
 function when(date: Date): string {
   return date.toLocaleDateString(undefined, {
@@ -17,10 +17,10 @@ function when(date: Date): string {
 
 /**
  * The coder section's home (`/code`): the studies this browser (or the
- * logged-in expert coder, on any device) takes part in, to continue them,
- * and those an expert coder has units in but hasn't opened, to start; how
- * to start one: from the link a researcher gives you; and logging in, for
- * an expert coder's studies.
+ * signed-in person, on any device) takes part in, to continue them, and
+ * those a signed-in coder has units in but hasn't opened, to start; how to
+ * start one: from the link a researcher gives you; and logging in, for the
+ * studies a coder signs in to.
  */
 export function CodeHomePage({
   apiUrl,
@@ -89,12 +89,12 @@ export function CodeHomePage({
   );
 }
 
-/** For an expert coder: logs in and comes back here, where their studies are listed. */
+/** For a coder who signs in: logs in and comes back here, where their studies are listed. */
 function LogInCard() {
   return (
     <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
       <p className="text-sm text-muted-foreground">
-        Coding for researchers who invited you by email address? Log in to see your studies.
+        Taking part in a study you sign in to? Log in to see your studies.
       </p>
       <Button type="button" variant="outline" onClick={() => window.location.assign(coderLoginUrl())}>
         Log in

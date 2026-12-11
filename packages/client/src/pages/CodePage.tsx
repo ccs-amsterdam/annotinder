@@ -8,7 +8,7 @@ import { rememberStudy } from "../lib/session/studies";
  * parameters (the coder id, the design's URL parameters); "Continue on
  * another device" links add `?continue=<token>`; without either, this
  * device's session for the deployment continues (the device cookie).
- * `?login=1`: an expert coder's page follows their login (`useLoginChoice`).
+ * `?login=1`: the page of a coder who signs in follows their login (`useLoginChoice`).
  */
 export function CodePage({
   deployment,

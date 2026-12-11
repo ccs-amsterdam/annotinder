@@ -7,7 +7,7 @@ function welcomeBackText({ done, total }: WelcomeBack): string {
   return `Welcome back: you continue where you left off (${count})`;
 }
 
-/** A crowd's coder coming back to their session: where they left off, until dismissed. Information only. */
+/** A coder who joined by a link coming back to their session: where they left off, until dismissed. Information only. */
 export function WelcomeBackLine({ welcome, onDismiss }: { welcome: WelcomeBack; onDismiss: () => void }) {
   return (
     <div

@@ -25,6 +25,7 @@ import { WelcomePage } from "./pages/WelcomePage";
 import { CodeHomePage } from "./pages/CodeHomePage";
 import { continueAfterLogout } from "./lib/session/coderSession";
 import { CodePage } from "./pages/CodePage";
+import { CodeDeletionPage } from "./pages/CodeDeletionPage";
 import { ConnectPage } from "./pages/ConnectPage";
 import { RecruiterPage } from "./pages/RecruiterPage";
 import { recruiterSecretOf } from "./lib/api/recruiterView";
@@ -421,6 +422,18 @@ const codeRoute = createRoute({
     );
   },
 });
+/** A coder's deletion link: no header, and no session or researcher asked for. */
+const codeDeletionRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/code/$deployment/delete",
+  validateSearch: (search: Record<string, unknown>): { key?: string } =>
+    typeof search.key === "string" ? { key: search.key } : {},
+  component: function CodeDeletion() {
+    const { deployment } = useParams({ from: "/code/$deployment/delete" });
+    const { key } = useSearch({ from: "/code/$deployment/delete" });
+    return <CodeDeletionPage deployment={deployment} apiUrl={API_URL} deletionKey={key} />;
+  },
+});
 /** The recruiter page: no header and no researcher asked for; the secret is the URL's fragment. */
 const recruitRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -447,6 +460,7 @@ const routeTree = rootRoute.addChildren([
     codeHomeRoute,
   ]),
   codeRoute,
+  codeDeletionRoute,
   recruitRoute,
 ]);
 

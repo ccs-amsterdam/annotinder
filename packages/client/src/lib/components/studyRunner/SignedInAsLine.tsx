@@ -3,9 +3,8 @@ import { useState } from "react";
 import { logInWithAnotherAccount } from "../../session/coderSession";
 
 /**
- * Who an expert coder codes as (they always sign in): their address and
- * how many units they have, with signing in as someone else (a shared
- * computer). Until dismissed.
+ * Who a coder who signs in codes as: their address and how many units they
+ * have, with signing in as someone else (a shared computer). Until dismissed.
  */
 export function SignedInAsLine({ login, units }: { login: string; units: number | null }) {
   const [dismissed, setDismissed] = useState(false);
