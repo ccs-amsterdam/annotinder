@@ -65,16 +65,6 @@ export async function listSetGroups(db: Db, studyId: number, live = false): Prom
   return [...groups].map(([name, sets]) => ({ name: name as SetGroupResponse["name"], sets: [...sets.values()] }));
 }
 
-/** The values (sets) of a column: the draft's, or the deployed ones (`live`). */
-export async function groupSets(db: Db, studyId: number, group: string, live = false): Promise<string[]> {
-  const rows = await db
-    .select({ name: unitSets.name })
-    .from(unitSets)
-    .where(and(eq(unitSets.studyId, studyId), eq(unitSets.live, live), eq(unitSets.grp, group)))
-    .orderBy(asc(unitSets.name));
-  return rows.map((r) => r.name);
-}
-
 /**
  * Makes or replaces a column with a role of the draft: its sets' units, in
  * order (positions for ordered sets). Units must be the draft's;

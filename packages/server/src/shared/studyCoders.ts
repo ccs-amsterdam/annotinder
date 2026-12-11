@@ -493,14 +493,6 @@ export async function unassignedUnits(db: Db, studyId: number): Promise<Unassign
   return { live: deployed ? counted!.live : null, draft: counted!.draft };
 }
 
-/** The study's coders with these ids (for removing them). */
-export function codersById(db: Db, studyId: number, ids: string[]): Promise<StudyCoder[]> {
-  return db
-    .select()
-    .from(coders)
-    .where(and(eq(coders.studyId, studyId), inArray(coders.coder, ids)));
-}
-
 /**
  * Who a session's coder is, for their own session (`$session`): an expert
  * coder's name, a crowd's participant id, and the pseudonym.

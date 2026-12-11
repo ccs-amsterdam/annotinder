@@ -195,9 +195,6 @@ export const isSetType = (type: UnitFieldType) => type === "set" || type === "te
 /** The type a role column has (`test_set` for `test_set`, else `set`). */
 export const roleColumnType = (name: string): UnitFieldType => (name === TEST_SET ? "test_set" : "set");
 
-/** The role columns among the unit fields (stored as sets, not data). */
-export const setColumns = (fields: readonly UnitField[]) => fields.filter((f) => isSetType(f.type)).map((f) => f.name);
-
 /** Why a unit's data doesn't fit the study's fields, or null if it does: the same fields (role columns aside), with fitting values. */
 export function checkUnitData(data: UnitData, fields: UnitField[]): string | null {
   const known = new Map(fields.map((f) => [f.name, f.type]));

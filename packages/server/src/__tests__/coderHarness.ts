@@ -3,7 +3,6 @@ import type {
   CoderResponse,
   CoderUnitResponse,
   DeploymentResponse,
-  Limits,
   SessionResponse,
   UnitData,
   VariableValue,
@@ -109,17 +108,6 @@ export function restart(runtime: Partial<RuntimeOptions> = {}, options: Partial<
 export function restartWithLogin() {
   const oidc = { issuer: ISSUER, clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, fetch: mockIssuer().fetch };
   return restart({}, { login: { oidc, publicUrl: "http://annotinder.test" } });
-}
-
-/**
- * Gives study 1 an owner (it is seeded without one), with these limits of
- * their own.
- */
-export async function ownedBy(email: string, limits: Limits = {}): Promise<number> {
-  const owner = await ensureUser(db, email);
-  await query(db, "UPDATE users SET limits = $1 WHERE id = $2", [JSON.stringify(limits), owner.id]);
-  await query(db, "UPDATE studies SET owner_id = $1 WHERE id = 1", [owner.id]);
-  return owner.id;
 }
 
 beforeEach(async () => {
