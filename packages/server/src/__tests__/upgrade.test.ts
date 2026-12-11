@@ -10,7 +10,7 @@ beforeEach(async () => {
 });
 
 describe("upgrading a database after its migrations", () => {
-  it("brings designs of an older format to the current one, deployed ones too; their invitation is the study's who codes", async () => {
+  it("brings designs of an older format to the current one, deployed ones too; their invitation is how coders join the study", async () => {
     await query(db, "INSERT INTO studies (name, public_id) VALUES ('s', 'aaaaaaaaaaaa')");
     await query(
       db,
@@ -21,8 +21,8 @@ describe("upgrading a database after its migrations", () => {
     expect(await query(db, "SELECT format_version AS format, session FROM design_versions")).toEqual([
       { format: DESIGN_FORMAT_VERSION, session: {} },
     ]);
-    expect(await query(db, `SELECT coder_kind AS "coderKind", crowd FROM studies`)).toEqual([
-      { coderKind: "crowd", crowd: { participantParam: { param: "pid" } } },
+    expect(await query(db, `SELECT "join" FROM studies`)).toEqual([
+      { join: { signIn: false, participantParam: { param: "pid" } } },
     ]);
   });
 

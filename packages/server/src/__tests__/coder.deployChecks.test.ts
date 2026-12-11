@@ -12,9 +12,11 @@ import {
   createSet,
   addCoders,
   sessionItem,
-  crowd,
-  codersInvite,
+  joinByLink,
+  joinSignedIn,
   designFor,
+  withDistribution,
+  setDistribution,
   coderIds,
 } from "./coderHarness.js";
 
@@ -34,7 +36,9 @@ describe("deploy checks of the columns with a role", () => {
   let issues: DeployIssue[] = [];
   /** Deploys these items (no other loop); the warnings, or the error, as text. */
   const deploy = async (items: object[]) => {
-    const split = await designFor(items);
+    const { items: plain, distribution } = withDistribution(items);
+    const { join, ...split } = await designFor(plain);
+    await setDistribution(distribution ?? { mode: join.signIn ? "own" : "all" });
     const design = await server.request("/api/study/1/design", {
       method: "POST",
       headers: adminHeaders,
@@ -72,7 +76,7 @@ describe("deploy checks of the columns with a role", () => {
   it("warn about units in no coder set; an experiment that selects units needs condition_set", async () => {
     await createSet("anna", ["unit-1"], "coder_set");
     await createSet("overlap", ["unit-2"], "test_set");
-    expect(await deploy([codersInvite(), loop({})])).toEqual([
+    expect(await deploy([joinSignedIn(), loop({})])).toEqual([
       "1 unit is in no coder set and isn't a test unit: no coder gets it.",
     ]);
     const experiment = {
@@ -80,19 +84,28 @@ describe("deploy checks of the columns with a role", () => {
       name: "framing",
       variable: { type: "experiment", draw: "balanced", selectsUnits: true },
     };
-    expect(await deploy([crowd(), experiment, loop({})])).toEqual({
+    expect(await deploy([joinByLink(), experiment, loop({})])).toEqual({
       error:
         "Experiment 'framing' selects units by condition_set, but the units have no condition_set column yet: make one.",
     });
     await createSet("a", ["unit-1"], "condition_set");
-    expect(await deploy([crowd(), experiment, loop({})])).toEqual([
+    expect(await deploy([joinByLink(), experiment, loop({})])).toEqual([
       "1 unit is in no condition set and isn't a test unit: no coder gets it.",
     ]);
     const listed = { ...experiment, variable: { ...experiment.variable, options: [{ value: "a" }, { value: "b" }] } };
-    expect(await deploy([crowd(), listed, loop({})])).toEqual([
+    expect(await deploy([joinByLink(), listed, loop({})])).toEqual([
       "Experiment 'framing': condition_set has no units for 'b': coders in that condition get no units.",
       "1 unit is in no condition set and isn't a test unit: no coder gets it.",
     ]);
+  });
+
+  it("warn about a return link with the participant id while the link carries none", async () => {
+    const end = { redirectUrl: "https://panel.example/done?id=$session.participant_id" };
+    const warnings = await deploy([sessionItem({ join: { signIn: false }, end }), loop({})]);
+    expect(issues).toEqual([{ code: "participant_id_unset", severity: "warning", params: {} }]);
+    expect(warnings).toEqual([expect.stringContaining("participant id")]);
+    const withParam = { signIn: false, participantParam: { param: "pid" } };
+    expect(await deploy([sessionItem({ join: withParam, end }), loop({})])).toEqual([]);
   });
 
   it("coders with units need an email address to sign in with", async () => {
@@ -103,7 +116,7 @@ describe("deploy checks of the columns with a role", () => {
     await db.execute(sql`UPDATE coders SET email = NULL WHERE name IN ('anna', 'carl')`);
     // carl has no units: he isn't asked for one
     const ids = await coderIds();
-    expect(await deploy([sessionItem({ invite: { mode: "coders" } }), loop({})])).toEqual({
+    expect(await deploy([joinSignedIn(), loop({})])).toEqual({
       error: "Coders sign in with their email address, but 1 coder has none. Give them an email address (Coders).",
     });
     // By their coder id, never their name or address

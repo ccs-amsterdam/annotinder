@@ -85,7 +85,7 @@ async function setUpStudy(
   key: string,
 ): Promise<{ studyId: number; publicId: string; unitIds: number[]; linkSecret: string }> {
   const study = (await call(key, "createStudy", {}, { name: "From R" })).data;
-  await call(key, "updateStudy", { id: study.id }, { name: "From R", coderKind: "crowd" });
+  await call(key, "updateStudy", { id: study.id }, { name: "From R", join: { signIn: false } });
   const units = (
     await call(
       key,
@@ -376,7 +376,7 @@ describe("what a key's scopes keep from it", () => {
   it("a coder's answers and session values only with results:read", async () => {
     const owner = await keyFor("r@uni.nl");
     const study = (await call(owner, "createStudy", {}, { name: "Panel" })).data;
-    await call(owner, "updateStudy", { id: study.id }, { name: "Panel", coderKind: "crowd" });
+    await call(owner, "updateStudy", { id: study.id }, { name: "Panel", join: { signIn: false } });
     const design = {
       session: { urlParams: [{ name: "wave" }] },
       items: [question("q")],
@@ -442,7 +442,7 @@ describe("what a key's scopes keep from it", () => {
 
   it("coders' names and email addresses: a taken one named, and changed, only with coders:details", async () => {
     const owner = await keyFor("r@uni.nl");
-    const study = (await call(owner, "createStudy", {}, { name: "Experts" })).data;
+    const study = (await call(owner, "createStudy", {}, { name: "Signed in" })).data;
     const coders = `/study/${study.id}/coders`;
     const anna = { coders: [{ name: "anna", email: "anna@uni.nl" }] };
     const made = (await (await as(owner, coders, sent("POST", anna))).json()) as { coders: { coder: string }[] };

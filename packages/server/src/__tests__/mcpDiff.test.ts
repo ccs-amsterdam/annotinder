@@ -11,7 +11,7 @@ describe("diffDesigns", () => {
     const live = { items: [q("age"), q("gender"), loop("main", [q("topic"), q("tone")]), q("done")] };
     const draft = {
       items: [q("intro"), q("gender"), q("age"), loop("main", [q("tone", "How negative?")]), q("topic")],
-      session: { invite: { kind: "expert" } },
+      session: { urlParams: [{ name: "wave" }] },
     };
     expect(diffDesigns(live, draft)).toEqual({
       added: ["question intro"],

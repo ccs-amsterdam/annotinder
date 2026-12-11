@@ -7,15 +7,7 @@ import type {
   UnitData,
   VariableValue,
 } from "@annotinder/contracts";
-import {
-  CROWD_INVITE,
-  defaultDistribution,
-  inviteKind,
-  splitDesignItems,
-  type CoderKind,
-  type Invite,
-  type SessionSpec,
-} from "@annotinder/contracts";
+import { PUBLIC_JOIN, splitDesignItems, type Distribution, type Join, type SessionSpec } from "@annotinder/contracts";
 import type { Db } from "../db/index.js";
 import { eq } from "drizzle-orm";
 import { units } from "../db/schema/index.js";
@@ -39,32 +31,29 @@ import type { Store } from "../runtime/store.js";
 export const CODER_LOGIN = { mfa: false, authTime: null, issuer: "https://idp.test" };
 
 /**
- * Makes study 1 one with expert coders or a crowd, whatever it has
- * deployed: the tests run both kinds on the seeded study (a study's own
- * kind is fixed by its first deploy).
+ * Makes this how coders join study 1: the draft (the next deploy applies
+ * it), set without asking about the coders who are in. `deployed`: also
+ * what is deployed now, as if a deploy had applied it.
  */
-export async function setCoderKind(kind: CoderKind): Promise<void> {
-  await query(db, "UPDATE studies SET coder_kind = $1 WHERE id = 1", [kind]);
-}
-
-/** Makes study 1's who codes this invitation: its kind of coders and a crowd's settings. */
-export async function setInvite(invite: Invite): Promise<void> {
-  const { mode: _mode, ...crowd } = invite;
-  void _mode;
-  await query(db, "UPDATE studies SET coder_kind = $1, crowd = $2 WHERE id = 1", [inviteKind(invite), crowd]);
+export async function setJoin(join: Join, { deployed = false } = {}): Promise<void> {
+  await query(db, 'UPDATE studies SET "join" = $1 WHERE id = 1', [JSON.stringify(join)]);
+  if (deployed)
+    await query(db, 'UPDATE deployments SET "join" = $1, revision = revision + 1 WHERE study_id = 1', [
+      JSON.stringify(join),
+    ]);
 }
 
 /**
  * Design items as a design to save (their Session item as its `session`).
- * A test's Session item may say who codes (`invite`, the study's setting):
- * study 1 gets it (`setInvite`), a crowd with one open link when it says
- * nothing. Returns the design and the invitation.
+ * A test's Session item may say how coders join (`join`, the study's
+ * setting): study 1 gets it (`setJoin`), by a public link when it says
+ * nothing. Returns the design and the way of joining.
  */
 export async function designFor(items: object[]) {
   const split = splitDesignItems(items);
-  const { invite = CROWD_INVITE, ...session } = split.session as SessionSpec & { invite?: Invite };
-  await setInvite(invite);
-  return { ...split, session, invite };
+  const { join = PUBLIC_JOIN, ...session } = split.session as SessionSpec & { join?: Join };
+  await setJoin(join);
+  return { ...split, session, join };
 }
 
 export const adminHeaders = { "content-type": "application/json", "x-dev-role": "ADMIN" };
@@ -239,11 +228,11 @@ export function mainLoopId(extraItems: object[]): string {
 
 /**
  * Creates a design with the given unit_loop settings (by default with one
- * question, `sentiment`) and deploys it as a new version, in a study of the
- * kind the design invites (`setCoderKind`), with the distribution its
- * Session item asks for (`withDistribution`; else the default for the
- * kind of coders). Returns the
- * deployment response.
+ * question, `sentiment`) and deploys it as a new version, with the way of
+ * joining its Session item asks for (`setJoin`) and its distribution
+ * (`withDistribution`; else a set per coder where coders sign in, and all
+ * units where they join by the link). The coders who are in get units the
+ * deployed way too (`moveCoders`). Returns the deployment response.
  */
 export async function redeploy(
   { layout, ...loop }: { layout?: object } & Record<string, unknown>,
@@ -260,8 +249,8 @@ export async function redeploy(
   };
   // A Session item among them goes into `session` (docs/architecture.md §6)
   const { items, distribution } = withDistribution([...extraItems, mainLoop]);
-  const { invite, ...design } = await designFor(items);
-  await setDistribution(distribution ?? defaultDistribution(inviteKind(invite)));
+  const { join, ...design } = await designFor(items);
+  await setDistribution(distribution ?? { mode: join.signIn ? "own" : "all" });
   const res = await server.request("/api/study/1/design", {
     method: "POST",
     headers: adminHeaders,
@@ -275,7 +264,23 @@ export async function redeploy(
     body: JSON.stringify({ designVersionId: codebook.id, units: true }),
   });
   expect(deploy.status, await deploy.clone().text()).toBe(200);
+  await moveCoders();
   return (await deploy.json()) as DeploymentResponse;
+}
+
+/**
+ * Gives study 1's coders the deployed way of getting units (a set per coder
+ * only those who sign in): the tests run every way on the one seeded study,
+ * so the coders it has follow each deploy. What a deploy itself does to the
+ * coders who are in has tests of its own (coder.coderChanges.test.ts).
+ */
+export async function moveCoders(): Promise<void> {
+  await query(
+    db,
+    `UPDATE coders c SET distribution = d.distribution->>'mode' FROM deployments d
+     WHERE d.study_id = c.study_id AND c.study_id = 1
+       AND (d.distribution->>'mode' <> 'own' OR c.joined_by IN ('invited', 'signup'))`,
+  );
 }
 
 /** Deploys the draft units and sets with the deployed design version (docs/architecture.md §8.4). */
@@ -301,7 +306,7 @@ export async function draftUnit(id: number): Promise<{ externalId: string; data:
   return row!;
 }
 
-/** Makes expert coders of study 1 by name (those there already stay as they are); `email`: what they sign in with (default name@example.org). */
+/** Adds coders who sign in to study 1 by name (those there already stay as they are); `email`: what they sign in with (default name@example.org). */
 export async function addCoders(coders: (string | { name: string; email?: string })[]): Promise<void> {
   const known = await coderIds();
   const fresh = coders
@@ -323,20 +328,20 @@ export async function codersWithDetails(): Promise<CoderResponse[]> {
   return ((await res.json()) as { coders: CoderResponse[] }).coders;
 }
 
-/** Study 1's expert coders' ids, by name. */
+/** The ids of study 1's coders with a name, by name. */
 export async function coderIds(): Promise<Record<string, string>> {
   const all = await codersWithDetails();
   return Object.fromEntries(all.flatMap((c) => (c.name ? [[c.name, c.coder]] : [])));
 }
 
-/** The id of study 1's expert coder with this name. */
+/** The id of study 1's coder with this name. */
 export async function coderId(name: string): Promise<string> {
   const id = (await coderIds())[name];
   if (id === undefined) throw new Error(`No coder named ${name}`);
   return id;
 }
 
-/** Study 1's coders' names (expert coders) or participant ids (a crowd's), by id. */
+/** Study 1's coders' names (coders who sign in) or participant ids (coders who joined by the link), by id. */
 export async function coderNames(): Promise<Record<string, string | null>> {
   return Object.fromEntries((await codersWithDetails()).map((c) => [c.coder, c.name ?? c.participantId ?? null]));
 }
@@ -357,8 +362,8 @@ export async function signIn(device: string, email: string): Promise<void> {
   });
 }
 
-/** Expert coder `name` on device `device` (default: their name): signed in with their address, on the study's link. */
-export async function expert(name: string, device = name) {
+/** The coder named `name` on device `device` (default: their name): signed in with their address, on the study's link. */
+export async function signedInCoder(name: string, device = name) {
   const email = (await codersWithDetails()).find((c) => c.name === name)?.email;
   if (!email) throw new Error(`No coder named ${name} with an email address`);
   await signIn(device, email);
@@ -367,8 +372,8 @@ export async function expert(name: string, device = name) {
 
 /**
  * Adds a set to a column with a role, replacing a set of that name. Returns
- * its unit ids. A set of `coder_set` is a coder's, by name: made an expert
- * coder first (signing in with name@example.org, or the name if it is an
+ * its unit ids. A set of `coder_set` is a coder's, by name: added first as
+ * a coder who signs in (with name@example.org, or the name if it is an
  * address), and named by their id.
  */
 export async function createSet(name: string, externalIds: string[], group: string) {
@@ -421,29 +426,38 @@ export async function reach(c: ReturnType<typeof coder>, name: string) {
 /** A Session item (contracts SessionItemSchema). */
 export const sessionItem = (extra: object) => ({ type: "session", ...extra });
 /**
- * A crowd invitation (contracts CrowdInviteSchema); `divide`: the units are
- * divided among the coders with these numbers (the study's distribution,
- * set by `redeploy`), at random unless they say otherwise.
+ * A Session item for coders who join by the link without signing in
+ * (contracts `LinkJoin`; `extra`: its participant id parameter or most
+ * coders); `divide`: the units are divided among the coders with these
+ * numbers (the study's distribution, set by `redeploy`), at random unless
+ * they say otherwise.
  */
-export const crowd = (divide?: object, extra: object = {}) =>
+export const joinByLink = (divide?: object, extra: object = {}) =>
   sessionItem({
-    invite: { mode: "crowd", ...extra },
+    join: { signIn: false, ...extra },
     ...(divide ? { [DISTRIBUTION]: { mode: "divided", divide: { priority: "random", ...divide } } } : {}),
   });
-/** Expert coders: the values of `coder_set`, who sign in with their email address; `distribution`: other than their own units. */
-export const codersInvite = (distribution?: object) =>
-  sessionItem({ invite: { mode: "coders" }, ...(distribution ? { [DISTRIBUTION]: distribution } : {}) });
-/** Where `crowd` and `codersInvite` keep the distribution they ask for (`withDistribution`). */
+/**
+ * A Session item for coders who sign in with their email address;
+ * `distribution`: other than a set per coder (`coder_set`); `signup`: who
+ * may register themselves (contracts `CoderSignup`).
+ */
+export const joinSignedIn = (distribution?: object, signup?: object) =>
+  sessionItem({
+    join: { signIn: true, ...(signup ? { signup } : {}) },
+    ...(distribution ? { [DISTRIBUTION]: distribution } : {}),
+  });
+/** Where `joinByLink` and `joinSignedIn` keep the distribution they ask for (`withDistribution`). */
 const DISTRIBUTION = "__distribution";
 
 /**
  * The items without the distribution their Session item asks for
- * (`crowd`, `codersInvite`), and that distribution; top-level end items in
- * a branch.
+ * (`joinByLink`, `joinSignedIn`), and that distribution; top-level end
+ * items in a branch.
  */
-export function withDistribution(items: object[]): { items: object[]; distribution?: object } {
+export function withDistribution(items: object[]): { items: object[]; distribution?: Distribution } {
   const session = items.find((i) => (i as { type?: string }).type === "session") as Record<string, unknown> | undefined;
-  const distribution = session?.[DISTRIBUTION] as object | undefined;
+  const distribution = session?.[DISTRIBUTION] as Distribution | undefined;
   const stripped = items.map((raw) => {
     const it = raw as { type?: string } & Record<string, unknown>;
     if (it.type === "session") {
@@ -457,14 +471,30 @@ export function withDistribution(items: object[]): { items: object[]; distributi
   return { items: stripped, distribution };
 }
 
-/** Sets study 1's distribution (contracts `Distribution`): which units coders get, applied by the next deploy. */
-export async function setDistribution(distribution: object): Promise<void> {
+/**
+ * Sets study 1's distribution (contracts `Distribution`): which units
+ * coders get, applied by the next deploy. The coders who are in stay as
+ * they are (`existingCoders`), unless the test says otherwise.
+ */
+export async function setDistribution(distribution: object, existingCoders = "keep"): Promise<void> {
   const res = await server.request("/api/study/1/distribution", {
     method: "PUT",
     headers: adminHeaders,
-    body: JSON.stringify(distribution),
+    body: JSON.stringify({ distribution, existingCoders }),
   });
   expect(res.status, await res.clone().text()).toBe(200);
+}
+
+/** Device `name` quits its session: the session's deletion key. */
+export async function quit(name: string, headers: Record<string, string> = {}): Promise<string> {
+  const res = await send(name, "/quit", { method: "POST" }, headers);
+  expect(res.status, await res.clone().text()).toBe(200);
+  return ((await res.json()) as { deletionKey: string }).deletionKey;
+}
+
+/** Asks for the answers of the session with this deletion key to be deleted, from a device without a session. */
+export function requestDeletion(key: string) {
+  return send(`deletion ${key}`, "/deletion", { method: "POST", body: JSON.stringify({ key }) });
 }
 
 /** Runs the tests on this server from now on (a restart, or another process on the same database). */

@@ -150,7 +150,7 @@ describe("study exports", { timeout: 60_000 }, () => {
     await query(
       db,
       `UPDATE coders SET email = 'anna@uni.nl', email_verified_at = '2026-11-03T09:00:00Z'
-       WHERE coder = (SELECT min(coder) FROM coders WHERE study_id = $1 AND kind = 'expert')`,
+       WHERE coder = (SELECT min(coder) FROM coders WHERE study_id = $1 AND joined_by = 'invited')`,
       [original],
     );
     const bytes = await exported(original);
@@ -195,9 +195,9 @@ describe("study exports", { timeout: 60_000 }, () => {
     const before = await contents(original);
     expect(copy.coders).toEqual([]);
     expect(copy.answers).toEqual([]);
-    // The expert coders come along (the units' coder_set names them), without what they did
-    expect(copy.coderList.map((c) => [c.coder, c.kind, c.assigned, c.done, c.sessions])).toEqual(
-      before.coderList.map((c) => [c.coder, c.kind, c.assigned, 0, 0]),
+    // The coders who sign in come along (the units' coder_set names them), without what they did
+    expect(copy.coderList.map((c) => [c.coder, c.joinedBy, c.assigned, c.done, c.sessions])).toEqual(
+      before.coderList.map((c) => [c.coder, c.joinedBy, c.assigned, 0, 0]),
     );
     expect(copy.sets).toEqual(before.sets);
     expect(copy.units).toEqual(before.units);
@@ -232,13 +232,14 @@ describe("study exports", { timeout: 60_000 }, () => {
   it("an export from an earlier migration is migrated on import", async () => {
     const { manifest, rows } = unpacked(await exported(await exampleStudy()));
     // As if exported by 0.9.0 (its last migration, 0001): the migrations since run on its rows
-    expect((manifest.migration as { idx: number }).idx).toBe(3);
+    expect((manifest.migration as { idx: number }).idx).toBe(4);
     const older = rows.map(({ table, row }, i) => {
       // Before keys had limits in a study and studies an AI policy
       if (table === "studies") {
         const { key_scopes, ai_level, ai_data, ...rest } = row;
         void [key_scopes, ai_level, ai_data];
-        return { table, row: rest };
+        // A study had a kind of coders
+        return { table, row: { ...rest, coder_kind: (row.join as { signIn: boolean }).signIn ? "expert" : "crowd" } };
       }
       // Before the study had a history
       if (table === "study_changes") return null;
@@ -254,7 +255,10 @@ describe("study exports", { timeout: 60_000 }, () => {
       // Before coders had names, pseudonyms and confirmed addresses
       const { pseudonym, name, participant_id, email_verified_at, ...rest } = row;
       void [pseudonym, participant_id, email_verified_at];
-      return { table, row: { ...rest, id: i + 1, coder: name } };
+      return {
+        table,
+        row: { ...rest, id: i + 1, coder: name, kind: row.joined_by === "invited" ? "expert" : "crowd" },
+      };
     });
     const kept = older.filter((r) => r !== null);
     const sessions = kept.filter((r) => r.table === "coder_sessions");
@@ -331,16 +335,19 @@ describe("study exports", { timeout: 60_000 }, () => {
       400,
       expect.objectContaining({ code: "export_invalid", error: expect.stringContaining("settings") }),
     ]);
-    // The study's kind of coders: a deployed study has one
-    expect(["expert", "crowd"]).toContain(rowsOf(rows, "studies")[0]!.coder_kind);
-    for (const [coderKind, said] of [
-      [null, "kind of coders"],
-      ["panel", "studies_coder_kind_check"],
-    ] as const)
-      expect(await refusal(changed("studies", () => true, { coder_kind: coderKind }))).toEqual([
-        400,
-        expect.objectContaining({ code: "export_invalid", error: expect.stringContaining(said) }),
-      ]);
+    // How coders join: a deployed study has it, and it is one of the ways
+    expect(rowsOf(rows, "deployments")[0]!.join).toEqual({ signIn: true });
+    const joinless = rows.map((r) =>
+      r.table === "studies" || r.table === "deployments" ? { table: r.table, row: { ...r.row, join: null } } : r,
+    );
+    expect(await refusal(packed(manifest, joinless))).toEqual([
+      400,
+      expect.objectContaining({ code: "export_invalid", error: expect.stringContaining("how coders join") }),
+    ]);
+    expect(await refusal(changed("studies", () => true, { join: { signIn: "panel" } }))).toEqual([
+      400,
+      expect.objectContaining({ code: "export_invalid", error: expect.stringContaining("settings") }),
+    ]);
     // A line that isn't a row, and a row that doesn't fit its table
     const damaged = gzipSync(Buffer.from([JSON.stringify(manifest), '{"table":"units"}', ""].join("\n")));
     expect(await refusal(damaged)).toEqual([400, expect.objectContaining({ code: "export_invalid" })]);
@@ -417,10 +424,10 @@ describe("study exports", { timeout: 60_000 }, () => {
     expect(moved!.ids).not.toEqual([first.id, second.id]);
   });
 
-  it("without coders, a crowd's coders stay behind", async () => {
+  it("without coders, the coders who joined by the link stay behind", async () => {
     const original = await exampleStudy("simple-survey");
     const before = await contents(original);
-    expect(before.coderList.map((c) => c.kind)).toContain("crowd");
+    expect(before.coderList.map((c) => c.joinedBy)).toContain("public");
     const res = await imported(await exported(original), "?coders=false");
     expect(res.status, await res.clone().text()).toBe(201);
     expect((await contents(StudyResponseSchema.parse(await res.json()).id)).coderList).toEqual([]);
@@ -496,7 +503,7 @@ describe("study exports", { timeout: 60_000 }, () => {
     expect(await marked(copy.id)).toContain(true);
   });
 
-  it("keeps the coders as they are; the addresses coders signed in with only where the study requires sign-in", async () => {
+  it("keeps the coders as they are; the addresses coders signed in with only of coders who sign in", async () => {
     const study = await exampleStudy();
     await query(db, "UPDATE coder_sessions SET email = 'coder' || id || '@uni.nl' WHERE study_id = $1", [study]);
     await query(db, "UPDATE coders SET email = 'coder' || coder || '@uni.nl' WHERE study_id = $1", [study]);
@@ -506,10 +513,10 @@ describe("study exports", { timeout: 60_000 }, () => {
     expect(coders.length).toBeGreaterThan(0);
     for (const c of coders) expect(String(c.email)).toMatch(/^coder\w+@uni\.nl$/);
     expect(coders.map((c) => c.name)).toContain("anna");
-    // Expert coders sign in: the addresses their sessions have go along
+    // Coders who sign in: the addresses their sessions have go along
     expect((await rowsOfTable("coder_sessions")).every((s) => /^coder\d+@uni\.nl$/.test(String(s.email)))).toBe(true);
-    // A session's address where the study doesn't require sign-in (a coder signing in for themselves) stays out
-    await query(db, "UPDATE studies SET coder_kind = 'crowd' WHERE id = $1", [study]);
+    // The session of a coder who joined by the link has no address to take along
+    await query(db, "UPDATE coders SET joined_by = 'public', name = NULL, email = NULL WHERE study_id = $1", [study]);
     expect((await rowsOfTable("coder_sessions")).every((s) => s.email === null)).toBe(true);
   });
 

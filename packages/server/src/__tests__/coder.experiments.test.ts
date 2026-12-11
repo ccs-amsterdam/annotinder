@@ -1,3 +1,4 @@
+import type { CoderProgress } from "@annotinder/contracts";
 import { describe, expect, it } from "vitest";
 import {
   adminHeaders,
@@ -75,13 +76,13 @@ describe("balanced draws", () => {
 
 describe("conditions from a URL parameter", () => {
   const study = sessionItem({
-    invite: { mode: "crowd" },
+    join: { signIn: false },
     urlParams: [{ name: "arm", values: [{ value: "a" }, { value: "b" }], default: "a" }],
   });
   const experiment = (extra: object) => ({
     type: "experiment",
     name: "condition",
-    variable: { type: "experiment", draw: "url_param", param: "arm", ...extra },
+    variable: { type: "experiment", draw: "balanced", param: "arm", ...extra },
   });
   const start = async (device: string, arm: string) => {
     await send(device, "/session", {}, { "x-link-secret": "demo-secret", "x-url-params": `arm=${arm}` });
@@ -101,13 +102,33 @@ describe("conditions from a URL parameter", () => {
     expect((await a.session()).variables.condition).toMatchObject({ values: [{ value: "a" }] });
   });
 
+  it("a link without the parameter starts all the same: the condition is drawn, and the session says which it was", async () => {
+    const open = sessionItem({
+      join: { signIn: false },
+      urlParams: [{ name: "arm", values: [{ value: "a" }, { value: "b" }] }],
+    });
+    await redeploy({}, [open, experiment({ options: [{ value: "a" }, { value: "b" }] })]);
+    const set = await start("set", "b");
+    expect(await reach(set, "condition")).toEqual([{ value: "b" }]);
+    const started = await send("drawn", "/session", {}, { "x-link-secret": "demo-secret" });
+    expect(started.status, await started.clone().text()).toBe(200);
+    expect(await reach(coder("drawn", null), "condition")).toEqual([{ value: "a" }]);
+    // A value that isn't a condition is still refused
+    const wrong = await send("wrong", "/session", {}, { "x-link-secret": "demo-secret", "x-url-params": "arm=c" });
+    expect(wrong.status).toBe(400);
+    const res = await server.request("/api/study/1/sessions", { headers: adminHeaders });
+    const { sessions } = (await res.json()) as { sessions: CoderProgress[] };
+    // The newest session first
+    expect(sessions.map((s) => s.conditionSources)).toEqual([{ condition: "drawn" }, { condition: "link" }]);
+  });
+
   it("must be the conditions: the design's, and condition_set's when deployed", async () => {
     const deploy = async (items: object[]) => {
-      const { invite: _invite, ...body } = await designFor([
+      const { join: _join, ...body } = await designFor([
         ...items,
         { type: "unit_loop", id: "loop_1", children: [{ type: "layout", template: "" }, sentimentQuestion] },
       ]);
-      void _invite;
+      void _join;
       const design = await server.request("/api/study/1/design", {
         method: "POST",
         headers: adminHeaders,

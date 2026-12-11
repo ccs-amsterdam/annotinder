@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate as runMigrations } from "drizzle-orm/pglite/migrator";
+import { DESIGN_FORMAT_VERSION } from "@annotinder/contracts";
 import { describe, expect, it } from "vitest";
 import { migrationsFolder, onPglite, openPglite } from "../db/index.js";
 import { upgradeDatabase } from "../db/upgrade.js";
@@ -60,14 +61,12 @@ describe("migrations", () => {
     await runMigrations(db, { migrationsFolder });
     await upgradeDatabase(onPglite(client));
     expect((await client.query("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations")).rows).toEqual([
-      { n: 4 },
+      { n: 5 },
     ]);
-    expect((await client.query("SELECT coder_kind FROM studies")).rows).toEqual([{ coder_kind: "expert" }]);
-    // A new study hasn't chosen who codes
+    expect((await client.query(`SELECT "join" FROM studies`)).rows).toEqual([{ join: { signIn: true } }]);
+    // A new study hasn't chosen how coders join
     await client.exec(`INSERT INTO studies (name, public_id) VALUES ('new', 'bbbbbbbbbbbb')`);
-    expect((await client.query("SELECT coder_kind FROM studies WHERE name = 'new'")).rows).toEqual([
-      { coder_kind: null },
-    ]);
+    expect((await client.query(`SELECT "join" FROM studies WHERE name = 'new'`)).rows).toEqual([{ join: null }]);
     await client.close();
   }, 60_000);
 
@@ -166,7 +165,10 @@ describe("migrations", () => {
     await query(db, "INSERT INTO studies (name, public_id) VALUES ('s', 'abcdefghijkl')");
     await query(db, "INSERT INTO design_versions (study_id, format_version, items) VALUES (1, 2, '[]')");
     await query(db, "INSERT INTO links (study_id, label, secret) VALUES (1, 'l', 'x')");
-    await query(db, "INSERT INTO coders (study_id, coder, kind, pseudonym) VALUES (1, 'c', 'crowd', 'p')");
+    await query(
+      db,
+      "INSERT INTO coders (study_id, coder, joined_by, distribution, pseudonym) VALUES (1, 'c', 'public', 'all', 'p')",
+    );
     await query(db, "INSERT INTO coder_sessions (study_id, link_id, coder) VALUES (1, 1, 'c')");
     await query(db, "INSERT INTO units (study_id, external_id) VALUES (1, 'u')");
     await query(db, "INSERT INTO unit_versions (study_id, unit_id, from_deploy) VALUES (1, 1, 1)");
@@ -344,6 +346,89 @@ describe("migrations", () => {
     ]);
     await db.close();
   }, 30_000);
+
+  it("0.10's kinds of coders become how coders join, and each coder's own way of getting units", async () => {
+    const db = await at090();
+    await migrate(db, TO_0_10);
+    const loop = { type: "unit_loop", id: "l", children: [], units: { divide: { codersPerUnit: { max: 2 } } } };
+    const experiment = (name: string, variable: object) => ({
+      type: "experiment",
+      name,
+      variable: { type: "experiment", options: [{ value: "a" }, { value: "b" }], ...variable },
+    });
+    const crowdItems = [
+      experiment("arm", { draw: "url_param", param: "arm" }),
+      experiment("frame", { draw: "random" }),
+      loop,
+    ];
+    const crowdSession = {
+      invite: { mode: "crowd", participantParam: { param: "PID" }, maxCoders: 50 },
+      urlParams: [{ name: "arm", values: [{ value: "a" }, { value: "b" }] }],
+    };
+    const assigned = (session: number, variable: string) =>
+      `(2, ${session}, 2, '${variable}', '{"values": [{"value": "a"}]}', true, now(), now())`;
+    await db.exec(`
+      INSERT INTO studies (name, public_id, coder_kind) VALUES
+        ('experts', 'aaaaaaaaaaaa', 'expert'), ('crowd', 'bbbbbbbbbbbb', 'crowd'), ('draft', 'cccccccccccc', 'crowd');
+      INSERT INTO design_versions (study_id, format_version, items, session) VALUES
+        (1, 2, '[]', '{"invite": {"mode": "coders", "link": "login"}}'),
+        (2, 2, '${JSON.stringify(crowdItems)}', '${JSON.stringify(crowdSession)}'),
+        (3, 2, '[]', '{"invite": {"mode": "crowd"}}');
+      INSERT INTO deployments (study_id, design_version_id, version, updated) VALUES (1, 1, 1, now()), (2, 2, 1, now());
+      INSERT INTO links (study_id, label, secret) VALUES (1, 'l', 'x'), (2, 'l', 'y');
+      INSERT INTO coders (study_id, coder, kind, pseudonym, name, email, participant_id) VALUES
+        (1, 'anna1234', 'expert', 'p1', 'Anna', 'anna@uni.nl', NULL),
+        (2, 'panel123', 'crowd', 'p1', NULL, NULL, 'P1'), (2, 'anon1234', 'crowd', 'p2', NULL, NULL, NULL);
+      INSERT INTO coder_sessions (study_id, link_id, coder, ended) VALUES
+        (1, 1, 'anna1234', '{"outcome": "complete", "at": "2026-10-01T10:00:00.000Z"}'),
+        (2, 2, 'panel123', '{"outcome": "screenout", "at": "2026-10-01T10:00:00.000Z"}'), (2, 2, 'anon1234', NULL);
+      INSERT INTO annotation_values (study_id, session_id, design_version_id, variable, value, assigned, created, updated)
+        VALUES ${assigned(2, "arm")}, ${assigned(2, "frame")}, ${assigned(3, "frame")};
+    `);
+    for (const tag of ["0003_release_0_11", "0004_joining"]) await migrate(db, tag);
+    await upgradeDatabase(onPglite(db));
+    const all = async (text: string) => (await db.query(text)).rows;
+    // The kind of coders and the design's invitation are the study's way of joining, the draft's and the deployed one
+    const link = { signIn: false, participantParam: { param: "PID" }, maxCoders: 50 };
+    expect(await all(`SELECT "join", distribution->>'mode' AS distribution FROM studies ORDER BY id`)).toEqual([
+      { join: { signIn: true }, distribution: "own" },
+      { join: link, distribution: "divided" },
+      { join: { signIn: false }, distribution: null },
+    ]);
+    const divide = { codersPerUnit: { max: 2 }, priority: "random" };
+    expect(await all(`SELECT "join", distribution, divide FROM deployments ORDER BY study_id`)).toEqual([
+      { join: { signIn: true }, distribution: { mode: "own" }, divide: null },
+      { join: link, distribution: { mode: "divided", divide }, divide },
+    ]);
+    // A coder joined as their kind said, and gets units as the study gave them
+    expect(
+      await all("SELECT coder, joined_by, distribution, blocked_at FROM coders ORDER BY study_id, coder DESC"),
+    ).toEqual([
+      { coder: "anna1234", joined_by: "invited", distribution: "own", blocked_at: null },
+      { coder: "panel123", joined_by: "participant_id", distribution: "divided", blocked_at: null },
+      { coder: "anon1234", joined_by: "public", distribution: "divided", blocked_at: null },
+    ]);
+    // A complete session was first complete when it ended; a condition was the link's or drawn
+    const sessions = await all(
+      `SELECT coder, first_completed AS first, condition_sources AS sources, deletion_key AS key FROM coder_sessions ORDER BY id`,
+    );
+    expect(sessions).toEqual([
+      { coder: "anna1234", first: new Date("2026-10-01T10:00:00.000Z"), sources: {}, key: null },
+      { coder: "panel123", first: null, sources: { arm: "link", frame: "drawn" }, key: null },
+      { coder: "anon1234", first: null, sources: { frame: "drawn" }, key: null },
+    ]);
+    // The designs are in the current format: no invitation, the experiment drawn unless the link says
+    const [design] = (
+      await db.query<{ items: { variable?: object }[]; session: object; format: number }>(
+        "SELECT items, session, format_version AS format FROM design_versions WHERE study_id = 2",
+      )
+    ).rows;
+    expect(design!.format).toBe(DESIGN_FORMAT_VERSION);
+    expect(design!.session).toEqual({ urlParams: crowdSession.urlParams });
+    expect(design!.items[0]!.variable).toMatchObject({ draw: "balanced", param: "arm" });
+    await db.close();
+  }, 60_000);
+
   it("one role per target: a user, a domain or everyone, on the server or on a study", async () => {
     const db = await openPglite();
     await query(db, "INSERT INTO studies (name, public_id) VALUES ('s', 'abcdefghijkl')");

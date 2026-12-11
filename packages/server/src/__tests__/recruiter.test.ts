@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { RecruiterPageSchema, RecruiterViewSchema, type RecruiterPage } from "@annotinder/contracts";
 import { DEMO_PUBLIC_ID } from "../db/publicId.js";
-import { adminHeaders, crowd, redeploy, restart, send, server, setCoderKind, useServer } from "./coderHarness.js";
+import { adminHeaders, joinByLink, redeploy, restart, send, server, setJoin, useServer } from "./coderHarness.js";
 
 // The recruiter page (contracts recruiter.ts): made, renewed and turned off
 // by the researchers; read without sign-in by its secret, counts only.
@@ -13,7 +13,6 @@ function researcher(method: string, path = PAGE) {
 }
 
 async function makePage(): Promise<RecruiterPage> {
-  await setCoderKind("crowd");
   const res = await researcher("POST");
   expect(res.status, await res.clone().text()).toBe(200);
   return RecruiterPageSchema.parse(await res.json());
@@ -61,15 +60,17 @@ describe("the recruiter page, for the researchers", () => {
     );
   });
 
-  it("is for a crowd study only", async () => {
-    await setCoderKind("expert");
+  it("is only for a study whose coders join by the link, in the draft or as deployed", async () => {
+    await setJoin({ signIn: true }, { deployed: true });
     const res = await researcher("POST");
     expect(res.status).toBe(409);
-    expect(await res.json()).toMatchObject({ code: "not_crowd" });
+    expect(await res.json()).toMatchObject({ code: "no_link_join" });
+    // The draft is enough: the page can be made before the deploy
+    await setJoin({ signIn: false });
+    expect((await researcher("POST")).status).toBe(200);
   });
 
   it("needs the role that manages the link", async () => {
-    await setCoderKind("crowd");
     const res = await server.request(PAGE, { method: "POST", headers: { ...adminHeaders, "x-dev-role": "READ" } });
     expect(res.status).toBe(403);
   });
@@ -84,7 +85,7 @@ describe("the recruiter page, for the recruiter", () => {
     });
     await redeploy({}, [
       {
-        ...crowd(undefined, { participantParam: { param: "PROLIFIC_PID" } }),
+        ...joinByLink(undefined, { participantParam: { param: "PROLIFIC_PID" } }),
         urlParams: [{ name: "wave", values: [{ value: "1" }, { value: "2" }], default: "1" }],
         end: { redirectSetting: "done" },
         public: { title: "News and you" },
@@ -132,14 +133,14 @@ describe("the recruiter page, for the recruiter", () => {
       expect(text).not.toContain(hidden);
   });
 
-  it("is not found with a wrong secret, another study's id, no secret, or once the study isn't a crowd's", async () => {
+  it("is not found with a wrong secret, another study's id, no secret, or once coders don't join by the link", async () => {
     const { secret } = await makePage();
     const oneOff = `${secret.slice(0, -1)}${secret.endsWith("0") ? "1" : "0"}`;
     expect((await view(oneOff)).status).toBe(404);
     expect((await view(secret, "zzzzzzzzzzzz")).status).toBe(404);
     expect((await view("")).status).toBe(404);
     expect(await (await view("nope")).json()).toMatchObject({ code: "not_found" });
-    await setCoderKind("expert");
+    await setJoin({ signIn: true }, { deployed: true });
     expect((await view(secret)).status).toBe(404);
   });
 

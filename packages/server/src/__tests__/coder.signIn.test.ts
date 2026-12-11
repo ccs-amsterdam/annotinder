@@ -11,9 +11,9 @@ import {
   coderId,
   studyLink,
   coder,
-  codersInvite,
+  joinSignedIn,
   createSet,
-  crowd,
+  joinByLink,
   db,
   devices,
   redeploy,
@@ -25,16 +25,22 @@ import {
   useServer,
 } from "./coderHarness.js";
 
-// Signing in (docs/coder-identity.md §5): expert coders always sign in; a
-// crowd never does, and a login in the browser has no effect on it.
+// Signing in (docs/coder-identity.md §5): a coder the researchers added or
+// who signed up always signs in; one who joined by the link never does, and
+// a login in the browser never names their session.
 
 const LINK = "demo-secret";
 type Session = SessionResponse & { code?: string };
 
-/** A device's session on the study's link; `signIn`: sent as "Sign in with another account" (`x-use-login`). */
-async function session(device: string, { signIn = false, params = "" } = {}) {
+/**
+ * A device's session on the study's link; `signIn`: sent as "Sign in with
+ * another account" (`x-use-login`); `anonymous`: a signed-in person chose
+ * to take part anonymously (`x-anonymous-start`).
+ */
+async function session(device: string, { signIn = false, anonymous = false, params = "" } = {}) {
   const headers: Record<string, string> = { "x-link-secret": LINK };
   if (signIn) headers["x-use-login"] = "1";
+  if (anonymous) headers["x-anonymous-start"] = "1";
   if (params) headers["x-url-params"] = params;
   const res = await send(device, "/session", {}, headers);
   return { status: res.status, body: (await res.json()) as Session };
@@ -71,18 +77,20 @@ const changeEmail = async (email: string | null) =>
 
 beforeEach(() => useServer(restartWithLogin()));
 
-describe("a crowd's coders never sign in", () => {
+describe("coders who join by the link never sign in", () => {
   it("aren't offered to sign in", async () => {
     expect((await session("phone")).body).toMatchObject({ login: null, signIn: "none" });
   });
 
   it("a signed-in browser gets a session without an email, which another signed-in device doesn't find", async () => {
     await logIn("phone", "c@example.org");
-    const phone = await session("phone", { signIn: true });
-    expect(phone.body).toMatchObject({ login: null, signIn: "none" });
+    // Told first that they take part anonymously, also when they ask to follow the login
+    expect(await session("phone", { signIn: true })).toMatchObject({ status: 409, body: { code: "anonymous_start" } });
+    const phone = await session("phone", { signIn: true, anonymous: true });
+    expect(phone.body).toMatchObject({ login: null, signIn: "none", joinedBy: "public" });
     expect(phone.body.session.email).toBeUndefined();
     await logIn("laptop", "c@example.org");
-    const laptop = await session("laptop", { signIn: true });
+    const laptop = await session("laptop", { signIn: true, anonymous: true });
     expect(laptop.body.sessionId).not.toBe(phone.body.sessionId);
     expect(await emails()).toEqual([null, null]);
     // Nor does the coder home, nor a signed-in device without the link
@@ -96,39 +104,39 @@ describe("a crowd's coders never sign in", () => {
     await query(db, "UPDATE coder_sessions SET email = 'c@example.org'");
     expect((await session("phone")).body).toMatchObject({ sessionId: before.body.sessionId, login: null });
     await logIn("laptop", "c@example.org");
-    expect((await session("laptop")).body.sessionId).not.toBe(before.body.sessionId);
+    expect((await session("laptop", { anonymous: true })).body.sessionId).not.toBe(before.body.sessionId);
     expect(await home("laptop")).toEqual([]);
     await logIn("tablet", "c@example.org");
     expect((await send("tablet", "/session")).status).toBe(404);
   });
 
   it("a coder id that started elsewhere, signed in or not, can only start another session", async () => {
-    await redeploy({}, [crowd(undefined, { participantParam: { param: "pid" } })]);
+    await redeploy({}, [joinByLink(undefined, { participantParam: { param: "pid" } })]);
     expect((await session("first", { params: "pid=P1" })).status).toBe(200);
     await logIn("second", "c@example.org");
     const elsewhere = await session("second", { params: "pid=P1" });
     expect(elsewhere).toEqual({ status: 409, body: { error: expect.any(String), code: "coder_has_session" } });
-    const headers = { "x-link-secret": LINK, "x-url-params": "pid=P1", "x-new-session": "1" };
+    const headers = { "x-link-secret": LINK, "x-url-params": "pid=P1", "x-new-session": "1", "x-anonymous-start": "1" };
     const another = (await (await send("second", "/session", {}, headers)).json()) as Session;
     expect(another).toMatchObject({ login: null, signIn: "none" });
     expect(await emails()).toEqual([null, null]);
   });
 });
 
-describe("expert coders", () => {
+describe("coders the researchers added", () => {
   beforeEach(async () => {
     await addCoders([{ name: "anna", email: "anna@uni.nl" }]);
     await createSet("anna", ["unit-1"], "coder_set");
   });
 
   it("who must sign in: the session says so, and has nothing more to offer", async () => {
-    await redeploy({}, [codersInvite()]);
+    await redeploy({}, [joinSignedIn()]);
     await logIn("laptop", "anna@uni.nl");
     expect((await session("laptop")).body).toMatchObject({ login: "anna@uni.nl", signIn: "required" });
   });
 
   it("who must sign in confirm their address the first time; changing it makes it unconfirmed", async () => {
-    await redeploy({}, [codersInvite()]);
+    await redeploy({}, [joinSignedIn()]);
     expect(await confirmedAt()).toBeNull();
     await logIn("laptop", "Anna@uni.nl");
     await session("laptop");
@@ -149,7 +157,7 @@ describe("expert coders", () => {
   });
 
   it("don't sign in with a login whose address the provider doesn't confirm", async () => {
-    await redeploy({}, [codersInvite()]);
+    await redeploy({}, [joinSignedIn()]);
     await logIn("laptop", "anna@uni.nl");
     await query(db, "UPDATE users SET email_verified = false");
     expect(await session("laptop")).toMatchObject({ status: 401, body: { code: "auth_required" } });
@@ -158,7 +166,7 @@ describe("expert coders", () => {
   });
 
   it("on a server without a login: the link doesn't start", async () => {
-    await redeploy({}, [codersInvite()]);
+    await redeploy({}, [joinSignedIn()]);
     useServer(restart());
     const res = await send("laptop", "/session", {}, { "x-link-secret": await studyLink() });
     expect(await res.json()).toMatchObject({ code: "auth_required" });
@@ -172,7 +180,7 @@ describe("a coder whose login ends while coding", () => {
   });
 
   it("goes on coding on the device: its session is linked to the email, and no longer needs the login", async () => {
-    await redeploy({}, [codersInvite()]);
+    await redeploy({}, [joinSignedIn()]);
     await logIn("laptop", "anna@uni.nl");
     const laptop = coder("laptop", LINK);
     const started = await laptop.session();
