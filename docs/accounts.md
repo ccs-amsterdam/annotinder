@@ -117,8 +117,7 @@ them.
 
 Per researcher, from a **plan** (`plans`: `studies`, `unitsPerStudy`, `units`,
 `codersPerStudy`, `signInCodersPerStudy` (of a study's coders, those who
-sign in: added by the researchers or signed up; set with the admin API,
-the admin pages' forms don't list it), `answersPerStudy`; null is
+sign in: added by the researchers or signed up), `answersPerStudy`; null is
 no limit):
 
 1. their own plan (`users.plan_id`), else

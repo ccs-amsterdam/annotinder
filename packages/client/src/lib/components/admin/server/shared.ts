@@ -12,6 +12,7 @@ export const LIMITS: { key: keyof Limits; label: string }[] = [
   { key: "unitsPerStudy", label: "Units per study" },
   { key: "units", label: "Units in all studies" },
   { key: "codersPerStudy", label: "Coders per study" },
+  { key: "signInCodersPerStudy", label: "Coders who sign in, per study" },
   { key: "answersPerStudy", label: "Answers per study" },
 ];
 

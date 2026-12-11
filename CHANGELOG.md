@@ -24,7 +24,7 @@ under one version.
 - **A new limit, `signInCodersPerStudy`**, in plans and users' own limits:
   the most coders who sign in a study can have (added by its researchers,
   or signed up). `codersPerStudy` still counts all coders. No limit unless
-  set (with the admin API).
+  set.
 
 ### For researchers
 
