@@ -421,7 +421,7 @@ test("the Units page creates special sets: a part set anew (asking first), units
   await expect(page.getByText("The part set exists (pre): overwrite it?")).toBeVisible();
   await page.getByRole("button", { name: "Overwrite" }).click();
   // The panel closes once the saved sets are read again: wait for it, or its closing closes the next one
-  await expect(page.getByRole("button", { name: /^Make the part set/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^(Make the part set|Creating)/ })).toHaveCount(0);
   await expect
     .poll(async () => (await sets("part_set")).map((s) => [s.name, s.unitIds.length]).sort())
     .toEqual([
@@ -430,9 +430,12 @@ test("the Units page creates special sets: a part set anew (asking first), units
     ]);
 
   // Now every unit has a part: nothing to assign
-  await create("Part set");
-  await expect(page.getByLabel(/Assign units without a value/)).toBeDisabled();
-  await expect(page.getByText(/Every unit has a value or is a test unit/)).toBeVisible();
+  // (right after a save the page may still redraw once and close a panel just opened: open it again)
+  await expect(async () => {
+    if ((await page.getByLabel(/Assign units without a value/).count()) === 0) await create("Part set");
+    await expect(page.getByText(/Every unit has a value or is a test unit/)).toBeVisible({ timeout: 2000 });
+    await expect(page.getByLabel(/Assign units without a value/)).toBeDisabled({ timeout: 1000 });
+  }).toPass();
   await page.getByRole("button", { name: "Cancel" }).click();
 
   // The coder set is made on the Coders page (A set per coder)
@@ -522,7 +525,7 @@ test("the Coders page: adding coders from a list, their units deployed and in th
 
   // Deleting a coder: gone from the table, and their deployed units have no coder
   await row("bob").getByRole("button", { name: "Delete bob" }).click();
-  await expect(dialog.getByText(/leaves the coder set, deployed and in the draft/)).toBeVisible();
+  await expect(dialog.getByText(/leaves the study with their name and email address/)).toBeVisible();
   await dialog.getByRole("button", { name: "Delete for good" }).click();
   await expect(dialog).toBeHidden();
   await expect(row("bob")).toHaveCount(0);
