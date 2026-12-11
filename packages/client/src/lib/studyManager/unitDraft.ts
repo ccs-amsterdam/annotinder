@@ -1,4 +1,5 @@
 import type { VariableValue } from "@annotinder/contracts";
+import { readStoredJson, writeStored } from "../utils/browserStorage";
 
 /** The answers given so far to a unit the coder hasn't finished. */
 export interface UnitDraft {
@@ -57,22 +58,13 @@ export class UnitDraftStore {
   private readAll(): Record<string, Record<string, VariableValue>> {
     const key = this.key;
     if (!key) return {};
-    try {
-      const drafts: unknown = JSON.parse(localStorage.getItem(key) ?? "{}");
-      return drafts && typeof drafts === "object" ? (drafts as Record<string, Record<string, VariableValue>>) : {};
-    } catch {
-      return {};
-    }
+    const drafts = readStoredJson(key);
+    return drafts && typeof drafts === "object" ? (drafts as Record<string, Record<string, VariableValue>>) : {};
   }
 
   private writeAll(drafts: Record<string, Record<string, VariableValue>>): void {
     const key = this.key;
     if (!key) return;
-    try {
-      if (Object.keys(drafts).length === 0) localStorage.removeItem(key);
-      else localStorage.setItem(key, JSON.stringify(drafts));
-    } catch {
-      // No drafts then
-    }
+    writeStored(key, Object.keys(drafts).length === 0 ? null : JSON.stringify(drafts));
   }
 }

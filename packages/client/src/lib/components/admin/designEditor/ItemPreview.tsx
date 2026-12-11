@@ -9,7 +9,6 @@ import {
   templateReferences,
   type AnyVariableType,
   type DesignItem,
-  type OptionValue,
   type TemplateNode,
   type UnitLayout,
   type UnitLoopItem,
@@ -21,6 +20,7 @@ import { enclosingLoop, flattenTree } from "../../../codebook/tree";
 import { layoutForPreview, savedLoop } from "../../../design/loopLayouts";
 import { QuestionPreview } from "../QuestionPreview";
 import type { DesignDraft } from "./useDesignDraft";
+import { optionsOf } from "../../../design/variableOptions";
 
 const selectClass = "h-7 rounded-md border border-input bg-background px-1.5 text-xs";
 
@@ -47,11 +47,6 @@ function referencedQuestions(template: string): string[] {
   };
   walk(parseTemplateBlocks(template).nodes);
   return [...new Set(names)];
-}
-
-/** The options of a question to pick a preview answer from, if it has any. */
-function optionsOf(variable: AnyVariableType | undefined): { value: OptionValue; label?: string }[] | null {
-  return variable && "options" in variable && Array.isArray(variable.options) ? variable.options : null;
 }
 
 /** The layout to show the unit with: the selected layout; for a loop its first; else the last before the item. */

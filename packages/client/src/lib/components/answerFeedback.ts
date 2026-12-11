@@ -6,6 +6,7 @@ import {
   type VariableValue,
 } from "@annotinder/contracts";
 import { recentKeyChoice, showKeyChoice } from "../keyboard/keyChoice";
+import { optionsOf } from "../design/variableOptions";
 
 // Every answer shows what was chosen (docs/client.md §4 "Answer feedback"):
 // the badge at the bottom of the screen (KeyChoiceFlash), with the key when
@@ -26,8 +27,7 @@ function valueLabel(variable: AnyVariableType, answer: ValueAnswer): string {
     const special = "specials" in variable ? variable.specials?.find((s) => s.kind === answer.special) : undefined;
     return special ? specialLabel(special) : answer.special;
   }
-  const options = "options" in variable && Array.isArray(variable.options) ? variable.options : [];
-  const option = options.find((o) => o.value === answer.value);
+  const option = (optionsOf(variable) ?? []).find((o) => o.value === answer.value);
   return option ? optionLabel(option) : String(answer.value);
 }
 

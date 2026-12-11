@@ -1,15 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
 import { studyInvite } from "@annotinder/contracts";
-import {
-  useDesignVersionsQuery,
-  useDesignVersionQuery,
-  useCreateDesignVersionMutation,
-  useDeleteDesignVersionMutation,
-  useDeploymentQuery,
-  useUpdateDesignVersionMutation,
-  useStudyQuery,
-} from "../../admin/queries";
+import { useDesignVersionsQuery, useDesignVersionQuery, useDeploymentQuery, useStudyQuery } from "../../admin/queries";
 import { describeVersions, draftMadeMeanwhile, editorMode, type OpenVersion } from "../../design/versions";
 import { DesignEditor, type SaveFn } from "./DesignEditor";
 import { DesignStatusBanner } from "./DesignStatusBanner";
@@ -18,7 +10,9 @@ import { UnsavedChangesDialog } from "./UnsavedChangesDialog";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { clearBackup, type DesignBackup } from "../../design/localBackup";
-import { useConfirm } from "../../hooks/useConfirm";
+import { useOpenVersion } from "./useOpenVersion";
+import { useUnsavedGuard } from "./useUnsavedGuard";
+import { useVersionActions } from "./useVersionActions";
 
 interface DesignManagerProps {
   client: ResearcherApi;
@@ -38,22 +32,6 @@ interface DesignManagerProps {
   onOpenDeploy?: () => void;
   /** To the Units page. */
   onOpenUnits?: () => void;
-}
-
-/**
- * The version to open first: a number is its id, null follows the current
- * version (the draft, else the latest), undefined is the URL's version
- * number (`initialVersion`), known once the versions are. Unsaved edits to
- * continue with go on the current version.
- */
-function firstChosen({
-  restore,
-  initialVersionId,
-  initialVersion,
-}: Pick<DesignManagerProps, "restore" | "initialVersionId" | "initialVersion">): number | null | undefined {
-  if (restore) return null;
-  if (initialVersionId != null) return initialVersionId;
-  return initialVersion !== undefined ? undefined : null;
 }
 
 /**
@@ -81,28 +59,15 @@ export function DesignManager({
   const deploymentQuery = useDeploymentQuery(client);
   const designVersions = designVersionsQuery.data ?? [];
   const versions = describeVersions(designVersions, deploymentQuery.data?.designVersionId ?? null);
-
-  // The version shown in the editor (see `firstChosen`)
-  const [chosenId, setChosenId] = useState(() => firstChosen({ restore, initialVersionId, initialVersion }));
-  // The URL's version by its number: undefined until the versions are known, null if there is none (or it is the current one)
-  const urlId = designVersionsQuery.data
-    ? (designVersionsQuery.data[(initialVersion ?? 0) - 1]?.id ?? null)
-    : undefined;
-  const fromUrl = chosenId === undefined && urlId === undefined;
-  const selectedId = chosenId !== undefined ? chosenId : urlId === versions.currentId ? null : (urlId ?? null);
+  const shown = useOpenVersion(
+    designVersionsQuery.data,
+    versions,
+    { restore, initialVersionId, initialVersion },
+    onVersionChange,
+  );
+  const { openId } = shown;
   // The backup is used by the first editor only: later ones start from what is saved
   const [pendingRestore, setPendingRestore] = useState(restore);
-  // The open version, in the URL (the current one: none)
-  const shownNumber = selectedId === null ? undefined : (versions.numberOf(selectedId) ?? undefined);
-  useEffect(() => {
-    if (!fromUrl) onVersionChange?.(shownNumber);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the open version changes
-  }, [shownNumber, fromUrl]);
-  // Unsaved edits stay on the version they are of, whatever becomes the current one meanwhile
-  // (a draft made by a colleague, or by an upload in another tab)
-  const [pinned, setPinned] = useState<{ id: number | null } | null>(null);
-  const followedId = fromUrl ? null : (selectedId ?? versions.currentId);
-  const openId = pinned ? pinned.id : followedId;
   const openQuery = useDesignVersionQuery(client, openId);
   const studyQuery = useStudyQuery(client);
   const study = studyQuery.data ?? null;
@@ -111,108 +76,50 @@ export function DesignManager({
   const [editorEpoch, setEditorEpoch] = useState(0);
   const [versionsDialogOpen, setVersionsDialogOpen] = useState(false);
 
-  const createDesignVersion = useCreateDesignVersionMutation(client);
-  const updateDesignVersion = useUpdateDesignVersionMutation(client);
-  const deleteDesignVersion = useDeleteDesignVersionMutation(client);
-  const confirm = useConfirm();
-
   // Unsaved changes tracking
   const saveRef = useRef<SaveFn | null>(null);
   const [isDirty, setIsDirtyInternal] = useState(false);
-  const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
-  const [pendingSaving, setPendingSaving] = useState(false);
-  const [pendingError, setPendingError] = useState<string | null>(null);
-
   function setIsDirty(dirty: boolean) {
     setIsDirtyInternal(dirty);
-    setPinned((p) => (dirty ? (p ?? { id: openId }) : null));
+    shown.pin(dirty);
     onDirtyChange?.(dirty);
   }
-
-  function requestNavigation(action: () => void) {
-    if (isDirty) setPendingAction(() => action);
-    else action();
+  const guard = useUnsavedGuard(
+    isDirty,
+    () => saveRef.current?.(),
+    () => {
+      clearBackup(studyId);
+      setIsDirty(false);
+    },
+  );
+  /** Opens a version (null: the current one) in a new editor: what was open was replaced or is gone. */
+  function reopen(id: number | null) {
+    setIsDirty(false);
+    shown.choose(id);
+    setEditorEpoch((n) => n + 1);
   }
-
-  async function saveAndContinue() {
-    setPendingSaving(true);
-    setPendingError(null);
-    try {
-      await saveRef.current?.();
-      const action = pendingAction;
-      setPendingAction(null);
-      action?.();
-    } catch (e) {
-      setPendingError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setPendingSaving(false);
-    }
-  }
+  const { restoreVersion, deleteDraft } = useVersionActions({
+    client,
+    versions,
+    request: guard.request,
+    unsavedDraft: isDirty && openId === versions.draftId,
+    onRestored: reopen,
+    onDraftDeleted: () => {
+      setVersionsDialogOpen(false);
+      clearBackup(studyId);
+      reopen(null);
+    },
+  });
 
   const openVersion = openId === null ? null : (openQuery.data ?? null);
-  const open: OpenVersion = { id: openId, immutable: openVersion?.immutable, pinned: pinned !== null };
+  const open: OpenVersion = { id: openId, immutable: openVersion?.immutable, pinned: shown.pinned };
   const mode = editorMode(open, versions);
   const openNumber = openId === null ? null : (versions.numberOf(openId) ?? designVersions.length + 1);
   const liveNumber = versions.liveId === null ? null : versions.numberOf(versions.liveId);
   const draftNumber = versions.draftId === null ? null : versions.numberOf(versions.draftId);
 
-  /** Something that went wrong, shown until acknowledged. */
-  function tell(title: string, e: unknown) {
-    void confirm({ title, text: e instanceof Error ? e.message : String(e), confirmLabel: "OK", cancelLabel: null });
-  }
-
   function viewVersion(id: number) {
-    requestNavigation(() => setChosenId(id === versions.currentId ? null : id));
-  }
-
-  /** Copies a version into the draft (replacing the draft's content, if there is one). */
-  async function restoreVersion(id: number) {
-    // Asked first: cancelling it after unsaved edits were discarded would leave them untracked
-    const replace = {
-      title: `Replace the draft (v${draftNumber}) with the content of v${versions.numberOf(id)}?`,
-      confirmLabel: "Replace",
-      destructive: true,
-    };
-    if (versions.draftId !== null && !(await confirm(replace))) return;
-    requestNavigation(async () => {
-      try {
-        const source = await client.getDesignVersion(id);
-        const body = { items: source.items, session: source.session, public: source.public };
-        if (versions.draftId !== null) {
-          await updateDesignVersion.mutateAsync({ id: versions.draftId, body });
-          setChosenId(null);
-        } else {
-          const created = await createDesignVersion.mutateAsync(body);
-          setChosenId(created.id);
-        }
-        setIsDirty(false);
-        setEditorEpoch((n) => n + 1);
-      } catch (e) {
-        tell(`Could not restore v${versions.numberOf(id)}`, e);
-      }
-    });
-  }
-
-  /** Deletes the draft: its saved changes are gone, for everyone. Only from the versions dialog. */
-  async function deleteDraft() {
-    if (versions.draftId === null) return;
-    const text =
-      `Everything saved in it since v${liveNumber ?? draftNumber} is deleted, ` +
-      `for everyone who edits this design. This can't be undone.` +
-      (isDirty && openId === versions.draftId ? " Your unsaved changes are lost too." : "");
-    if (!(await confirm({ title: `Delete draft v${draftNumber}?`, text, confirmLabel: "Delete", destructive: true })))
-      return;
-    try {
-      await deleteDesignVersion.mutateAsync(versions.draftId);
-    } catch (e) {
-      tell("Could not delete the draft", e);
-      return;
-    }
-    setVersionsDialogOpen(false);
-    clearBackup(studyId);
-    setIsDirty(false);
-    setChosenId(null);
-    setEditorEpoch((n) => n + 1);
+    guard.request(() => shown.choose(id === versions.currentId ? null : id));
   }
 
   const loadError =
@@ -222,24 +129,19 @@ export function DesignManager({
     (openId !== null && !openVersion ? openQuery.error : null);
   if (loadError) {
     // A version that can't be opened (e.g. deleted since): the current one can
-    const toCurrent = selectedId !== null ? () => setChosenId(null) : undefined;
+    const toCurrent = shown.selectedId !== null ? () => shown.choose(null) : undefined;
     return <LoadError error={loadError} onOpenCurrent={toCurrent} />;
   }
 
   // The study too: once its first deploy fixed who codes, the editor shows that kind only
   if (
     !study ||
-    fromUrl ||
+    shown.fromUrl ||
     designVersionsQuery.isLoading ||
     deploymentQuery.isLoading ||
     (openId !== null && !openVersion)
   ) {
-    return (
-      <div className="flex h-64 items-center justify-center gap-2 text-sm text-muted-foreground">
-        <Loader2 className="h-5 w-5 animate-spin text-primary" />
-        Loading design...
-      </div>
-    );
+    return <DesignLoading />;
   }
 
   return (
@@ -271,7 +173,7 @@ export function DesignManager({
           onOpenVersions={() => setVersionsDialogOpen(true)}
           onSaved={(saved) => {
             setIsDirty(false);
-            setChosenId(saved.id);
+            shown.choose(saved.id);
           }}
           restore={pendingRestore}
           onRestored={() => setPendingRestore(null)}
@@ -297,24 +199,17 @@ export function DesignManager({
         onDeleteDraft={() => void deleteDraft()}
       />
 
-      <UnsavedChangesDialog
-        open={pendingAction !== null}
-        isSaving={pendingSaving}
-        error={pendingError}
-        onCancel={() => {
-          setPendingAction(null);
-          setPendingError(null);
-        }}
-        onDiscard={() => {
-          clearBackup(studyId);
-          setIsDirty(false);
-          const action = pendingAction;
-          setPendingAction(null);
-          setPendingError(null);
-          action?.();
-        }}
-        onSave={saveAndContinue}
-      />
+      <UnsavedChangesDialog {...guard.dialog} />
+    </div>
+  );
+}
+
+/** The Design page while the design loads. */
+function DesignLoading() {
+  return (
+    <div className="flex h-64 items-center justify-center gap-2 text-sm text-muted-foreground">
+      <Loader2 className="h-5 w-5 animate-spin text-primary" />
+      Loading design...
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import type { TopLevelItem } from "@annotinder/contracts";
+import { readStoredJson, writeStored } from "../utils/browserStorage";
 
 // A copy of unsaved design edits in the browser's localStorage, so a
 // closed tab or crashed browser doesn't lose them (docs/client.md §7). There
@@ -24,16 +25,10 @@ export interface DesignBackup {
 
 /** The backup stored under a key; null if there is none, or it isn't one. */
 function backupAt(key: string): DesignBackup | null {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return null;
-    const backup = JSON.parse(raw) as DesignBackup;
-    return typeof backup.studyId === "number" && Array.isArray(backup.items) && Array.isArray(backup.saved)
-      ? backup
-      : null;
-  } catch {
-    return null;
-  }
+  const backup = readStoredJson(key) as Partial<DesignBackup> | null | undefined;
+  return backup && typeof backup.studyId === "number" && Array.isArray(backup.items) && Array.isArray(backup.saved)
+    ? (backup as DesignBackup)
+    : null;
 }
 
 /** The keys of every study's backup in this browser. */
@@ -53,13 +48,9 @@ export function readBackup(studyId?: number): DesignBackup | null {
   return backups.sort((a, b) => b.at - a.at)[0] ?? null;
 }
 
+/** Keeps a study's backup; where it can't be kept (storage full or off), clears the outdated one. */
 export function writeBackup(backup: DesignBackup): void {
-  try {
-    localStorage.setItem(storageKey(backup.studyId), JSON.stringify(backup));
-  } catch {
-    // Full or unavailable (e.g. private mode): no backup, and don't keep an outdated one.
-    clearBackup(backup.studyId);
-  }
+  if (!writeStored(storageKey(backup.studyId), JSON.stringify(backup))) clearBackup(backup.studyId);
 }
 
 /** Clears a study's backup; without a study, every backup in this browser. */

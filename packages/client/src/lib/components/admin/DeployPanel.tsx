@@ -15,7 +15,7 @@ import { FirstDeploySettings } from "./deploy/FirstDeploySettings";
 import { NewUnitsMessage, UnitsToDeploy } from "./deploy/UnitsToDeploy";
 
 /** Settings deployed with this deploy: left out, unchanged. */
-interface DeploySettings {
+export interface DeploySettings {
   /** The study's `reopenMinutes` (the first deploy asks). */
   reopenMinutes?: number | null;
   /** What returning coders who got new units are told; null: nothing. */

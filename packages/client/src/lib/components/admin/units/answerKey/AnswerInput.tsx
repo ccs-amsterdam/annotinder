@@ -1,6 +1,7 @@
 import { formatAnswerKey, parseAnswerKey, type AnswerAlternative, type AnyVariableType } from "@annotinder/contracts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { optionsOf } from "../../../../design/variableOptions";
 
 export interface AnswerKeyQuestion {
   name: string;
@@ -13,12 +14,8 @@ interface Option {
 }
 
 /** The option values of a choice question; undefined for numbers and confirm. */
-function optionsOf(variable: AnyVariableType): Option[] | undefined {
-  if (!("options" in variable) || !Array.isArray(variable.options)) return undefined;
-  return (variable.options as { value: unknown; label?: string }[]).map((o) => ({
-    value: String(o.value),
-    label: o.label ?? String(o.value),
-  }));
+function choicesOf(variable: AnyVariableType): Option[] | undefined {
+  return optionsOf(variable)?.map((o) => ({ value: String(o.value), label: o.label ?? String(o.value) }));
 }
 
 interface AnswerInputProps {
@@ -30,7 +27,7 @@ interface AnswerInputProps {
 /** One question's right answer: option chips, a range or a checkbox, plus the cell as text. */
 export function AnswerInput({ question, cell, onChange }: AnswerInputProps) {
   const key = parseAnswerKey(cell) ?? [];
-  const options = optionsOf(question.variable);
+  const options = choicesOf(question.variable);
   const multiple = question.variable.type === "nominal" && question.variable.multiple === true;
   return (
     <div className="flex flex-col gap-1.5">

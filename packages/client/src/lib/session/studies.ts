@@ -2,6 +2,7 @@ import { CoderStudySchema, type CoderStudy } from "@annotinder/contracts";
 import { z } from "zod";
 import { CLIENT_HEADERS } from "../api/httpCoderApi";
 import { codeLinkUrl, withLoginChoice } from "./coderSession";
+import { readStoredJson, writeStored } from "../utils/browserStorage";
 
 // The studies this browser took part in, for the coder home (`/code`):
 // the server keeps a device's sessions apart per study (docs/coder-identity.md
@@ -19,23 +20,17 @@ export interface OpenedStudy {
   params: Record<string, string>;
 }
 
+const OpenedStudiesSchema = z.array(z.object({ deployment: z.string(), params: z.record(z.string(), z.string()) }));
+
+/** The studies kept in this browser (none if storage is off or holds something else). */
 function read(): OpenedStudy[] {
-  try {
-    const parsed = z
-      .array(z.object({ deployment: z.string(), params: z.record(z.string(), z.string()) }))
-      .safeParse(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]"));
-    return parsed.success ? parsed.data : [];
-  } catch {
-    return [];
-  }
+  const parsed = OpenedStudiesSchema.safeParse(readStoredJson(STORAGE_KEY) ?? []);
+  return parsed.success ? parsed.data : [];
 }
 
+/** Keeps the most recent studies (storage full or off: the home page just lists fewer). */
 function write(studies: OpenedStudy[]): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(studies.slice(0, MAX_STUDIES)));
-  } catch {
-    // Storage full or off: the home page just lists fewer studies
-  }
+  writeStored(STORAGE_KEY, JSON.stringify(studies.slice(0, MAX_STUDIES)));
 }
 
 const same = (a: OpenedStudy, b: OpenedStudy) =>

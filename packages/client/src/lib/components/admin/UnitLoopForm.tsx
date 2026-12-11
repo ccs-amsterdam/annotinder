@@ -10,11 +10,12 @@ import {
 import { issuesAt } from "./issues";
 import { type LoopUnitsContext } from "../../design/assignment";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
-import { selectClass, checkableQuestions, testUnitsSummary } from "./unitLoop/helpers";
+import { checkableQuestions, testUnitsSummary } from "./unitLoop/helpers";
 import { FoldedSection, Section } from "./unitLoop/Section";
 import { UnitsEditor } from "./unitLoop/UnitsEditor";
 import { TestUnitsEditor } from "./unitLoop/SpecialUnits";
 import { withLoopUnits } from "../../design/itemSettings";
+import { selectClass } from "@/components/ui/select-class";
 
 /**
  * Edits a unit_loop: which units coders get (contracts unitLoop.ts: the

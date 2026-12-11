@@ -7,6 +7,7 @@ import { ShortcutBadge } from "./ShortcutBadge";
 import { PRIORITY } from "../keyboard/controller";
 import { useKeyScope, useMenuKeys } from "../keyboard/hooks";
 import type { RenderedTemplate } from "../codebook/renderTemplate";
+import { readStored, writeStored } from "../utils/browserStorage";
 
 // A question's instruction (docs/client.md §4 "Questions and instructions"):
 // how to apply the question to units, looked up while coding. A ? button by
@@ -16,20 +17,9 @@ import type { RenderedTemplate } from "../codebook/renderTemplate";
 
 /** The instructions this browser opened, per study page and question: no dot after that. */
 const seenKey = (name: string) => `annotinder:instruction-seen:${window.location.pathname}:${name}`;
-function wasSeen(name: string): boolean {
-  try {
-    return localStorage.getItem(seenKey(name)) === "1";
-  } catch {
-    return false;
-  }
-}
-function markSeen(name: string): void {
-  try {
-    localStorage.setItem(seenKey(name), "1");
-  } catch {
-    // Not remembered: the dot shows again next time
-  }
-}
+const wasSeen = (name: string) => readStored(seenKey(name)) === "1";
+/** Remembers the instruction was opened (where storage is unavailable, the dot shows again next time). */
+const markSeen = (name: string) => writeStored(seenKey(name), "1");
 
 export function QuestionInstruction({
   name,

@@ -6,6 +6,7 @@ import { ScaleItemsEditor } from "../ScaleItemsEditor";
 import { LayoutSelect } from "./LayoutSelect";
 import { RelationRules, type SpanQuestion } from "./RelationRules";
 import { SpanFieldsPicker } from "./SpanFields";
+import { formSelectClass } from "@/components/ui/select-class";
 
 // What the answer types without a file of their own need besides the
 // question text: scale, swipe, text, span and relation.
@@ -113,7 +114,7 @@ export function SpanQuestionFields({
       <div className="flex flex-col gap-1">
         <label className="text-sm font-medium">Default Selection Mode</label>
         <select
-          className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+          className={formSelectClass}
           value={v.selectionMode ?? "word"}
           onChange={(e) => onChange({ ...v, selectionMode: e.target.value as "word" | "character" })}
         >

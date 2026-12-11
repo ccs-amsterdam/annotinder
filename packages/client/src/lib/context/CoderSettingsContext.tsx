@@ -4,6 +4,7 @@ import { CLIENT_HEADERS } from "../api/httpCoderApi";
 import { CoderSettingsContext } from "./coderSettings";
 import { useTheme } from "./theme";
 import { mappingById } from "../keyboard/mappings";
+import { readStored, writeStored } from "../utils/browserStorage";
 
 /** Where each setting is kept in this browser (as all the app's keys: `annotinder:<name>`). */
 const STORAGE_KEYS = {
@@ -12,24 +13,8 @@ const STORAGE_KEYS = {
   answerKeys: "annotinder:answer-keys",
 } as const;
 
-/** The browser's storage can be unavailable (private windows, blocked site data): settings then last the visit. */
-function read(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-function write(key: string, value: string): void {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // kept for this visit only
-  }
-}
-
 /**
- * A setting kept in this browser. Returns its value, `set` (for this visit:
+ * A setting kept in this browser (without storage: for this visit). Returns its value, `set` (for this visit:
  * a value that comes from the account) and `store` (set, and saved in the
  * browser).
  */
@@ -37,10 +22,10 @@ function usePersistedSetting<T extends string | boolean>(
   key: string,
   initial: (saved: string | null) => T,
 ): { value: T; set: (value: T) => void; store: (value: T) => void } {
-  const [value, set] = useState<T>(() => initial(read(key)));
+  const [value, set] = useState<T>(() => initial(readStored(key)));
   const store = (next: T) => {
     set(next);
-    write(key, String(next));
+    writeStored(key, String(next));
   };
   return { value, set, store };
 }

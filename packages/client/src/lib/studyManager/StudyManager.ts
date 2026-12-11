@@ -147,10 +147,12 @@ export class StudyManager {
     });
   }
 
+  /** What the coding screen shows now. */
   getSnapshot(): StudyManagerSnapshot {
     return this.snapshot;
   }
 
+  /** Calls `listener` on every new snapshot; returns the unsubscribe. */
   subscribe(listener: StudyManagerListener): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -186,6 +188,7 @@ export class StudyManager {
     return this.starting;
   }
 
+  /** Loads the session and shows the ended session's ending, or where the coder left off. */
   private async doStart(): Promise<void> {
     try {
       this.publish({ phase: "loading", error: null, errorCode: null, errorStudyId: null });
@@ -355,11 +358,13 @@ export class StudyManager {
 
   // --- Navigation (docs/client.md §2: the rules are tested in navigation.test.ts) ---
 
+  /** Whether a step is on screen to navigate from (not loading, an error or the end). */
   private get navigable(): boolean {
     const { phase } = this.snapshot;
     return phase !== "loading" && phase !== "error" && phase !== "finished";
   }
 
+  /** Whether there is a question, unit or top-level step before the one on screen. */
   canGoBack(): boolean {
     if (!this.navigable) return false;
     const { unit } = this.where;
@@ -367,6 +372,7 @@ export class StudyManager {
     return this.previousTopIndex() >= 0;
   }
 
+  /** Whether the coder can go on to a step they reached before (the one on screen answered). */
   canGoForward(): boolean {
     if (!this.navigable) return false;
     const { unit } = this.where;
@@ -379,6 +385,7 @@ export class StudyManager {
     return this.where.topIndex < this.where.maxReachedTopIndex;
   }
 
+  /** Back to the previous question, unit or top-level step. */
   async goBack(): Promise<void> {
     this.showingUnanswered = false;
     await this.operations.guarded(() => this.goBackNow());
@@ -430,11 +437,13 @@ export class StudyManager {
     return -1;
   }
 
+  /** On to the next question, unit or top-level step the coder reached before. */
   async goForward(): Promise<void> {
     this.showingUnanswered = false;
     await this.operations.guarded(() => this.goForwardNow());
   }
 
+  /** The next question of this unit, the next unit in the history, or the next top-level step. */
   private async goForwardNow(): Promise<void> {
     if (!this.canGoForward()) return;
     this.syncCurrentUnitAnswers();
@@ -474,6 +483,7 @@ export class StudyManager {
     await this.operations.guarded(() => this.jumpToUnitNow(unitIndex));
   }
 
+  /** Shows a unit of the current loop's history at its first question. */
   private async jumpToUnitNow(unitIndex: number): Promise<void> {
     if (!this.where.activeLoop) return;
     this.syncCurrentUnitAnswers();
@@ -488,6 +498,7 @@ export class StudyManager {
     await this.operations.guarded(() => this.jumpToLoopStepNow(stepIndex));
   }
 
+  /** Shows a question of the current unit, unless an earlier one is unanswered. */
   private async jumpToLoopStepNow(stepIndex: number): Promise<void> {
     const { unit } = this.where;
     if (!unit || stepIndex < 0 || stepIndex >= unit.steps.length) return;
@@ -504,6 +515,7 @@ export class StudyManager {
     await this.operations.guarded(() => this.jumpToPhaseNow(phaseIndex));
   }
 
+  /** Shows a reached top-level step; for a loop, the unit the coder was on there. */
   private async jumpToPhaseNow(phaseIndex: number): Promise<void> {
     const { where } = this;
     if (phaseIndex < 0 || phaseIndex >= where.topSteps.length) return;
@@ -531,6 +543,7 @@ export class StudyManager {
 
   // --- Answering ---
 
+  /** Answers the question on screen, and moves on. */
   async answer(value: VariableValue): Promise<void> {
     const item = this.snapshot.currentItem;
     if (!item || item.type !== "question") return;
@@ -563,6 +576,7 @@ export class StudyManager {
     this.timer.leave();
   }
 
+  /** Keeps and saves a coder-level answer, then the next top-level step. */
   private async answerCoderQuestion(name: string, value: VariableValue): Promise<void> {
     // A frozen answer stays as it is (the server ignores another one).
     if (!this.frozen.has(name)) this.userVariableValues[name] = value;
@@ -572,6 +586,7 @@ export class StudyManager {
     await this.operations.retryFrom(() => this.advanceTop());
   }
 
+  /** Keeps a unit's answer (in the draft), checks a practice unit's, then the unit's next question. */
   private async answerUnitQuestion(name: string, value: VariableValue): Promise<void> {
     const { unit } = this.where;
     if (!unit) return;
@@ -601,6 +616,7 @@ export class StudyManager {
     });
   }
 
+  /** Saves a coder-level answer with its changed comment (not a frozen one). */
   private async commentOnCoderAnswer(name: string, answer: VariableValue): Promise<void> {
     if (this.frozen.has(name)) return;
     this.userVariableValues[name] = answer;
@@ -608,6 +624,7 @@ export class StudyManager {
     this.save({ key: "coder", send: () => this.coderApi.postCoderVariables(values, {}) });
   }
 
+  /** Keeps a unit's answer with its changed comment; a finished unit is saved again. */
   private commentOnUnitAnswer(unit: OpenUnit, name: string, answer: VariableValue): void {
     unit.answers[name] = answer;
     if (unit.visible[name]) unit.visible[name] = answer;
@@ -759,6 +776,7 @@ export class StudyManager {
     else this.showError(err, repeat);
   }
 
+  /** Puts the coder back where a failed operation started. */
   private restore(place: Place): void {
     this.where.restore(place.position);
     this.histories.restoreIndexes(place.units);
@@ -900,10 +918,12 @@ export class StudyManager {
 
   // --- Steps and rendering ---
 
+  /** What computing the steps needs: the questions, the expression cache, the session's values. */
   private get stepContext(): StepContext {
     return { questions: this.design.questions, cache: this.expressionCache, session: this.design.session };
   }
 
+  /** The top-level steps, as the coder-level answers show them now. */
   private async refreshTopSteps(): Promise<void> {
     const { steps, visible } = await computeTopLevelSteps(
       this.design.stepItems,
@@ -1105,6 +1125,7 @@ export class StudyManager {
     return true;
   }
 
+  /** The questions and units the coder left open so far. */
   private findUnanswered(): Unanswered {
     return findUnanswered({
       topSteps: this.where.topSteps,
@@ -1125,33 +1146,30 @@ export class StudyManager {
     this.where.topIndex += 1;
     this.where.reachTopStep(this.where.topIndex);
     const next = this.where.topSteps[this.where.topIndex];
+    if (!next || next.type === "end") await this.arriveAtEnd(next ?? null);
+    else if (next.type === "unit_loop") await this.enterLoop(next as CoderUnitLoopItem);
+    else if (next.type === "experiment") await this.assignCondition(next.name);
+    else if ((this.resuming || this.showingUnanswered) && this.hasValidAnswer(next)) await this.advanceTop();
+    else {
+      this.resuming = false;
+      await this.publishTopStep(next);
+    }
+  }
 
-    // Back from the end (`reopen`): the last question instead of ending again.
-    if (this.backFromEnd && (!next || next.type === "end")) {
+  /**
+   * The top-level steps ran out, or reached an `end` (`item`): the session
+   * ends there, unless the coder left questions open (asked first), or came
+   * back from the end (`reopen`: the last question instead of ending again).
+   */
+  private async arriveAtEnd(item: EndItem | null): Promise<void> {
+    if (this.backFromEnd) {
       this.backFromEnd = false;
       this.resuming = false;
       await this.goBackNow(true);
       return;
     }
-    if (!next || next.type === "end") {
-      if (this.askBeforeEnd(next ?? null)) return;
-      await this.reachEnd(next ?? null, this.design.scope(this.where.coderVisible));
-      return;
-    }
-    if (next.type === "unit_loop") {
-      await this.enterLoop(next as CoderUnitLoopItem);
-      return;
-    }
-    if (next.type === "experiment") {
-      await this.assignCondition(next.name);
-      return;
-    }
-    if ((this.resuming || this.showingUnanswered) && this.hasValidAnswer(next)) {
-      await this.advanceTop();
-      return;
-    }
-    this.resuming = false;
-    await this.publishTopStep(next);
+    if (this.askBeforeEnd(item)) return;
+    await this.reachEnd(item, this.design.scope(this.where.coderVisible));
   }
 
   /**
@@ -1327,6 +1345,7 @@ export class StudyManager {
 
   // --- Publishing ---
 
+  /** The navigation (steps, units, questions; back and forward) for the snapshot. */
   private buildNavigation(): StudyManagerNavigation {
     const { where } = this;
     return navigationSnapshot({
@@ -1345,6 +1364,7 @@ export class StudyManager {
     });
   }
 
+  /** Sets the snapshot, with the navigation and what is unanswered, and tells the listeners. */
   private publish(next: Partial<StudyManagerSnapshot>): void {
     // After the server ended the session, its ending stays on screen
     if (this.serverEnded && this.snapshot.phase === "finished" && next.phase !== undefined && next.phase !== "finished")

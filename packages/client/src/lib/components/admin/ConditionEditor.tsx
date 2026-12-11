@@ -22,7 +22,7 @@ import {
   type RuleRows,
   type RuleTarget,
 } from "../../design/conditionRules";
-import { selectClass } from "./conditionEditor/classes";
+
 import { RuleRowEditor } from "./conditionEditor/RuleRowEditor";
 import { SegmentedToggle } from "./designEditor/SegmentedToggle";
 import { IssueList } from "./IssueList";
@@ -30,6 +30,7 @@ import { HelpButton } from "../../help/HelpButton";
 import { CoderNamesContext } from "./coders/CoderNamesContext";
 import type { CoderNames } from "../../admin/coderNames";
 import { useConfirm } from "../../hooks/useConfirm";
+import { selectClass } from "@/components/ui/select-class";
 
 type Mode = "rules" | "script";
 

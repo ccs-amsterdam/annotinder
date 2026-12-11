@@ -6,8 +6,6 @@ import { usePagedList } from "../../../admin/usePagedList";
 
 // Shared by the server admin's pages (ServerAdmin.tsx).
 
-export const selectClass = "h-8 rounded-md border border-input bg-background px-2 text-xs";
-
 /** A user's or plan's limits, as the forms list them. */
 export const LIMITS: { key: keyof Limits; label: string }[] = [
   { key: "studies", label: "Studies" },

@@ -1,6 +1,5 @@
 import { layoutWarning, resolveLayout, type AnyVariableType } from "@annotinder/contracts";
-
-export const selectClass = "h-9 rounded-md border border-input bg-background px-3 text-sm";
+import { formSelectClass } from "@/components/ui/select-class";
 
 const LAYOUT_LABELS: Record<string, string> = {
   flex: "Flex (buttons wrap)",
@@ -36,7 +35,7 @@ export function LayoutSelect({
   return (
     <div className="flex flex-col gap-1">
       <label className="text-sm font-medium">Layout</label>
-      <select className={selectClass} value={variable.layout ?? "auto"} onChange={(e) => onChange(e.target.value)}>
+      <select className={formSelectClass} value={variable.layout ?? "auto"} onChange={(e) => onChange(e.target.value)}>
         {layouts.map((l) => (
           <option key={l} value={l}>
             {l === "auto" ? `Auto (${describeLayout(auto)})` : LAYOUT_LABELS[l]}

@@ -1,6 +1,7 @@
 import { NOMINAL_LAYOUTS, ORDINAL_LAYOUTS, type AnyVariableType, type CategoricalType } from "@annotinder/contracts";
 import { OptionsEditor, type OptionSource } from "../OptionsEditor";
-import { LayoutSelect, selectClass } from "./LayoutSelect";
+import { LayoutSelect } from "./LayoutSelect";
+import { formSelectClass } from "@/components/ui/select-class";
 
 /** Options, several answers (nominal) and layout of a nominal or ordinal question. */
 export function CategoricalFields({
@@ -62,7 +63,7 @@ export function CategoricalFields({
         <div className="flex flex-col gap-1">
           <label className="text-sm font-medium">Columns</label>
           <select
-            className={selectClass}
+            className={formSelectClass}
             value={v.columns ?? 1}
             onChange={(e) => onChange({ ...v, columns: Number(e.target.value) })}
           >

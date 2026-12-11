@@ -1,8 +1,9 @@
 import { NUMERIC_LAYOUTS, type AnyVariableType, type NumericType } from "@annotinder/contracts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { LayoutSelect, selectClass } from "./LayoutSelect";
+import { LayoutSelect } from "./LayoutSelect";
 import { SpecialAnswersFields } from "./SpecialAnswersFields";
+import { formSelectClass } from "@/components/ui/select-class";
 
 const STEP_PRESETS = [
   { step: 1, label: "Whole numbers" },
@@ -46,7 +47,7 @@ export function NumericFields({
         <label className="text-sm font-medium">Steps</label>
         <div className="flex gap-2">
           <select
-            className={`${selectClass} flex-1`}
+            className={`${formSelectClass} flex-1`}
             value={preset ? String(step) : "custom"}
             onChange={(e) =>
               onChange({

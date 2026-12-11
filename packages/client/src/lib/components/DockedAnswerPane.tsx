@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { RotateCcw } from "lucide-react";
+import { readStored, writeStored } from "../utils/browserStorage";
 
 const STORAGE_KEY = "annotinder:docked-pane-height";
 const MIN_HEIGHT = 100;
@@ -9,22 +10,13 @@ const SLACK = 8;
 /** The saved height, kept in localStorage (which can be blocked: then nothing is kept). */
 function savedHeight(): number | null {
   if (typeof window === "undefined") return null;
-  let num: number;
-  try {
-    num = parseInt(localStorage.getItem(STORAGE_KEY) ?? "", 10);
-  } catch {
-    return null;
-  }
+  const num = parseInt(readStored(STORAGE_KEY) ?? "", 10);
   return Number.isNaN(num) || num < MIN_HEIGHT ? null : num;
 }
 
+/** Saves the height (null: back to automatic); with blocked storage it lasts until the page reloads. */
 function saveHeight(height: number | null): void {
-  try {
-    if (height === null) localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, String(height));
-  } catch {
-    // Blocked storage: the height lasts until the page reloads
-  }
+  writeStored(STORAGE_KEY, height === null ? null : String(height));
 }
 
 /**

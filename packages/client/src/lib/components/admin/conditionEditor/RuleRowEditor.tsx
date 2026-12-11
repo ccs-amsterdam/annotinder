@@ -12,8 +12,9 @@ import {
   type RuleRow,
   type RuleTarget,
 } from "../../../design/conditionRules";
-import { invalidClass, selectClass } from "./classes";
+import { invalidClass } from "./classes";
 import { RuleArguments } from "./RuleArguments";
+import { selectClass } from "@/components/ui/select-class";
 
 /** A rule target as one select value: `question` or `question.item`. */
 const targetKey = (t: { question: string; item?: string }) => (t.item ? `${t.question}.${t.item}` : t.question);

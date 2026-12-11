@@ -17,9 +17,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { selectClass } from "../server/shared";
+
 import { useCopied } from "../links/useCopied";
 import { ScopeChecks, StudyPicker, type StudyChoice } from "./KeyFields";
+import { selectClass } from "@/components/ui/select-class";
 
 /**
  * A dialog to make an API key: label, scopes, studies and expiry; then the

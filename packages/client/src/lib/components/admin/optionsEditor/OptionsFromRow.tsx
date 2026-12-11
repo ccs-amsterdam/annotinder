@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Database, X } from "lucide-react";
 import type { OptionsFrom } from "@annotinder/contracts";
 import { RowButton } from "./RowButton";
+import { selectClass } from "@/components/ui/select-class";
 
 /** A place options from data can come from: `$unit.<list field>` or `$var.<span question>`. */
 export interface OptionSource {
@@ -62,7 +63,7 @@ export function OptionsFromSelect({ sources, onPick }: { sources: OptionSource[]
   return (
     <select
       aria-label="Add options from data"
-      className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+      className={selectClass}
       value=""
       onChange={(e) => e.target.value && onPick(e.target.value)}
     >

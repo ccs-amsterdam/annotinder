@@ -15,13 +15,15 @@ import {
 import type { ServerApi } from "../../../api/serverApi";
 import { useConfirm } from "../../../hooks/useConfirm";
 import { formatWhen } from "../../../admin/format";
-import { LIMITS, limitText, selectClass, useAdminList, usePlans, useInvalidate } from "./shared";
+import { LIMITS, limitText, useAdminList, usePlans, useInvalidate } from "./shared";
 import { Table, ErrorLine } from "./ui";
 import { MoreButton, SearchBox } from "../listControls";
 import { DeleteAccountDialog } from "../account/DeleteAccountDialog";
+import { selectClass } from "@/components/ui/select-class";
 
 // The server admin's Users page: accounts, their roles and limits, and adding users.
 
+/** The server admin's Users page: the accounts (searchable), adding one, and the dialogs to delete one or set its limits. */
 export function UsersTab({ server, migrating }: { server: ServerApi; migrating: boolean }) {
   const [q, setQ] = useState("");
   const users = useAdminList("users", q, "users", (query) => server.listUsers(query));
@@ -45,80 +47,16 @@ export function UsersTab({ server, migrating }: { server: ServerApi; migrating: 
       <ErrorLine error={update.error ?? withdraw.error} />
       <Table head={["User", "Role", "Plan", "Limits", "Studies", "Last login", ""]}>
         {users.items.map((u) => (
-          <tr key={u.id} className={`border-b last:border-0 ${u.blockedAt ? "opacity-60" : ""}`}>
-            <td className="p-2">
-              {u.name ? (
-                <>
-                  {u.name} <span className="text-muted-foreground">{u.email}</span>
-                </>
-              ) : (
-                u.email
-              )}
-              {u.blockedAt && <span className="ml-1.5 text-xs text-destructive">blocked</span>}
-              <UserStatus
-                user={u}
-                migrating={migrating}
-                onRestore={() => update.mutate({ id: u.id, body: { restoreRoles: true } })}
-              />
-            </td>
-            <td className="p-2">
-              <select
-                className={selectClass}
-                value={u.role}
-                title={
-                  u.roleVia === "domain"
-                    ? "Researcher by their email domain"
-                    : u.roleVia === "everyone"
-                      ? "Researcher by open registration"
-                      : undefined
-                }
-                onChange={(e) => update.mutate({ id: u.id, body: { role: e.target.value as AccountRole } })}
-              >
-                <option value="user">User</option>
-                <option value="researcher">Researcher</option>
-                <option value="admin">Admin</option>
-              </select>
-              {u.roleVia === "domain" && <span className="ml-1 text-xs text-muted-foreground">(domain)</span>}
-              {u.roleVia === "everyone" && <span className="ml-1 text-xs text-muted-foreground">(open)</span>}
-            </td>
-            <td className="p-2">
-              <select
-                className={selectClass}
-                value={u.planId ?? ""}
-                onChange={(e) =>
-                  update.mutate({ id: u.id, body: { planId: e.target.value === "" ? null : Number(e.target.value) } })
-                }
-              >
-                <option value="">Default (or domain)</option>
-                {(plans.data ?? []).map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </td>
-            <td className="p-2">
-              <button
-                type="button"
-                className="cursor-pointer text-xs text-primary underline underline-offset-2"
-                onClick={() => setLimitsOf(u)}
-              >
-                {Object.keys(u.limits).length > 0
-                  ? "Own limits…"
-                  : `${u.effectiveLimits.studies == null ? "∞" : u.effectiveLimits.studies} studies…`}
-              </button>
-            </td>
-            <td className="p-2 tabular-nums">{u.studies}</td>
-            <td className="p-2 whitespace-nowrap text-muted-foreground">{formatWhen(u.lastLogin)}</td>
-            <td className="p-2 text-right whitespace-nowrap">
-              <UserActions
-                user={u}
-                onWithdraw={() => withdraw.mutate(u.id)}
-                onBlock={(blocked) => update.mutate({ id: u.id, body: { blocked } })}
-                onDelete={() => setDeleting(u)}
-              />
-            </td>
-          </tr>
+          <UserRow
+            key={u.id}
+            user={u}
+            plans={plans.data ?? []}
+            migrating={migrating}
+            onUpdate={(body) => update.mutate({ id: u.id, body })}
+            onLimits={() => setLimitsOf(u)}
+            onWithdraw={() => withdraw.mutate(u.id)}
+            onDelete={() => setDeleting(u)}
+          />
         ))}
       </Table>
       <MoreButton list={users.list} />
@@ -142,6 +80,137 @@ export function UsersTab({ server, migrating }: { server: ServerApi; migrating: 
         />
       )}
     </div>
+  );
+}
+
+/** One account: who, their role and plan, limits, studies, last login, and what can be done with it. */
+function UserRow({
+  user: u,
+  plans,
+  migrating,
+  onUpdate,
+  onLimits,
+  onWithdraw,
+  onDelete,
+}: {
+  user: AdminUser;
+  plans: Plan[];
+  migrating: boolean;
+  onUpdate: (body: Parameters<ServerApi["updateUser"]>[1]) => void;
+  onLimits: () => void;
+  onWithdraw: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <tr className={`border-b last:border-0 ${u.blockedAt ? "opacity-60" : ""}`}>
+      <td className="p-2">
+        {u.name ? (
+          <>
+            {u.name} <span className="text-muted-foreground">{u.email}</span>
+          </>
+        ) : (
+          u.email
+        )}
+        {u.blockedAt && <span className="ml-1.5 text-xs text-destructive">blocked</span>}
+        <UserStatus user={u} migrating={migrating} onRestore={() => onUpdate({ restoreRoles: true })} />
+      </td>
+      <td className="p-2">
+        <RoleSelect
+          value={u.role}
+          title={
+            u.roleVia === "domain"
+              ? "Researcher by their email domain"
+              : u.roleVia === "everyone"
+                ? "Researcher by open registration"
+                : undefined
+          }
+          onChange={(role) => onUpdate({ role })}
+        />
+        {u.roleVia === "domain" && <span className="ml-1 text-xs text-muted-foreground">(domain)</span>}
+        {u.roleVia === "everyone" && <span className="ml-1 text-xs text-muted-foreground">(open)</span>}
+      </td>
+      <td className="p-2">
+        <PlanSelect
+          value={u.planId}
+          plans={plans}
+          none="Default (or domain)"
+          onChange={(planId) => onUpdate({ planId })}
+        />
+      </td>
+      <td className="p-2">
+        <button
+          type="button"
+          className="cursor-pointer text-xs text-primary underline underline-offset-2"
+          onClick={onLimits}
+        >
+          {Object.keys(u.limits).length > 0
+            ? "Own limits…"
+            : `${u.effectiveLimits.studies == null ? "∞" : u.effectiveLimits.studies} studies…`}
+        </button>
+      </td>
+      <td className="p-2 tabular-nums">{u.studies}</td>
+      <td className="p-2 whitespace-nowrap text-muted-foreground">{formatWhen(u.lastLogin)}</td>
+      <td className="p-2 text-right whitespace-nowrap">
+        <UserActions
+          user={u}
+          onWithdraw={onWithdraw}
+          onBlock={(blocked) => onUpdate({ blocked })}
+          onDelete={onDelete}
+        />
+      </td>
+    </tr>
+  );
+}
+
+/** A select of the account roles. */
+function RoleSelect({
+  value,
+  title,
+  onChange,
+}: {
+  value: AccountRole;
+  title?: string;
+  onChange: (role: AccountRole) => void;
+}) {
+  return (
+    <select
+      className={selectClass}
+      value={value}
+      title={title}
+      onChange={(e) => onChange(e.target.value as AccountRole)}
+    >
+      <option value="user">User</option>
+      <option value="researcher">Researcher</option>
+      <option value="admin">Admin</option>
+    </select>
+  );
+}
+
+/** A select of the plans; `none`: the label of no plan of one's own. */
+function PlanSelect({
+  value,
+  plans,
+  none,
+  onChange,
+}: {
+  value: number | null;
+  plans: Plan[];
+  none: string;
+  onChange: (planId: number | null) => void;
+}) {
+  return (
+    <select
+      className={selectClass}
+      value={value ?? ""}
+      onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
+    >
+      <option value="">{none}</option>
+      {plans.map((p) => (
+        <option key={p.id} value={p.id}>
+          {p.name}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -276,6 +345,7 @@ function UserStatus({ user, migrating, onRestore }: { user: AdminUser; migrating
   );
 }
 
+/** Adds an account by email address, with a role and a plan. */
 function AddUser({ server, plans }: { server: ServerApi; plans: Plan[] }) {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<AccountRole>("researcher");
@@ -300,23 +370,8 @@ function AddUser({ server, plans }: { server: ServerApi; plans: Plan[] }) {
         value={email}
         onChange={(e) => setEmail(e.target.value)}
       />
-      <select className={selectClass} value={role} onChange={(e) => setRole(e.target.value as AccountRole)}>
-        <option value="user">User</option>
-        <option value="researcher">Researcher</option>
-        <option value="admin">Admin</option>
-      </select>
-      <select
-        className={selectClass}
-        value={planId ?? ""}
-        onChange={(e) => setPlanId(e.target.value === "" ? null : Number(e.target.value))}
-      >
-        <option value="">Default plan</option>
-        {plans.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name}
-          </option>
-        ))}
-      </select>
+      <RoleSelect value={role} onChange={setRole} />
+      <PlanSelect value={planId} plans={plans} none="Default plan" onChange={setPlanId} />
       <Button size="sm" type="submit" disabled={!email || add.isPending}>
         <Plus className="h-3.5 w-3.5" /> Add user
       </Button>

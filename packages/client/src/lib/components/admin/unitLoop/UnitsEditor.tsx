@@ -5,7 +5,8 @@ import { IssueList } from "../IssueList";
 import { shareSummary, type LoopUnitsContext } from "../../../design/assignment";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { MakeSetColumnButton } from "../units/SplitIntoSets";
-import { selectClass, labelClass } from "./helpers";
+import { labelClass } from "./helpers";
+import { selectClass } from "@/components/ui/select-class";
 
 // A unit loop's units (contracts `LoopUnitsSchema`): which of the coder's
 // units it shows, one part of the study (`part_set`) or all. Which units a

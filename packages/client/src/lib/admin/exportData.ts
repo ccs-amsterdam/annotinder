@@ -19,7 +19,8 @@ import {
 } from "@annotinder/contracts";
 import type { ExportedCoder, ExportedUnitVersion } from "./rawExport";
 import type { CoderDetailChoices } from "./coderDetails";
-import { answerColumns, answerJson, answerText, cellOf, header, optionsOf, type Labels } from "./exportAnswers";
+import { answerColumns, answerJson, answerText, cellOf, header, type Labels } from "./exportAnswers";
+import { optionsOf } from "../design/variableOptions";
 
 // The researcher UI's data download (docs/client.md §7, "Results"): one zip
 // with the researcher API's data as wide tables, the way people analyse
