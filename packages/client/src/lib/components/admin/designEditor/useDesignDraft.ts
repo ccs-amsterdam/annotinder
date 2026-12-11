@@ -1,9 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
-  undeclaredFields,
-  validateDesignItems,
   type Invite,
-  type DesignIssue,
   type DesignItem,
   type InLoopItem,
   type StudyEnd,
@@ -12,11 +9,7 @@ import {
   type TopLevelItem,
 } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import {
-  useCreateDesignVersionMutation,
-  useUnitFieldsQuery,
-  useUpdateDesignVersionMutation,
-} from "../../../admin/queries";
+import { useCreateDesignVersionMutation, useUpdateDesignVersionMutation } from "../../../admin/queries";
 import {
   deleteItems,
   ensureKeys,
@@ -29,10 +22,11 @@ import {
   type TreePosition,
 } from "../../../design/itemEdit";
 import { ELSE, findItem } from "../../../codebook/tree";
-import { pathOfItem, unknownUnitFields } from "../../../design/unitFieldRefs";
 import { carryKeys } from "../../../design/itemShape";
 import { changedKeys, revertItem } from "../../../design/editHistory";
-import { backupKeeper, type DesignBackup } from "../../../design/localBackup";
+import type { DesignBackup } from "../../../design/localBackup";
+import { useDraftValidation } from "./useDraftValidation";
+import { useDraftBackup, useWarnBeforeUnload } from "./useDraftBackup";
 import {
   conflictOf,
   isDirty,
@@ -53,9 +47,6 @@ import { deletedLoopWarning, newLoopId, rememberLoopIds } from "../../../design/
 import { withOptional } from "../../../design/itemSettings";
 import { getItemKey, type ItemType } from "../designTree/utils";
 import { useConfirm } from "../../../hooks/useConfirm";
-
-/** Unsaved edits are copied to the browser's storage this long after the last change. */
-const BACKUP_DELAY_MS = 1000;
 
 interface UseDesignDraftOptions {
   client: ResearcherApi;
@@ -114,39 +105,7 @@ export function useDesignDraft({
   const updateDesignVersion = useUpdateDesignVersionMutation(client);
 
   const cleanItems = useMemo(() => stripKeys(items), [items]);
-  // Errors and warnings; drafts can be saved with errors, deploying needs none. Plus unit fields the
-  // design uses but doesn't declare (docs/architecture.md §8.4), against the open version's fields as the
-  // server checks them at deploy (a new design: the study's current fields). Also the study's current
-  // fields: a set column made while editing (e.g. the coders') is declared on the latest version, and
-  // saving takes it along.
-  const studyFields = useUnitFieldsQuery(client).data;
-  const declared = useMemo(() => {
-    if (!version) return studyFields;
-    const extra = (studyFields ?? []).filter((f) => !version.units.fields.some((v) => v.name === f.name));
-    return [...version.units.fields, ...extra];
-  }, [version, studyFields]);
-  const undeclared = useMemo(() => (declared ? undeclaredFields(cleanItems, declared) : []), [cleanItems, declared]);
-  const validationIssues = useMemo(() => {
-    const issues: DesignIssue[] = validateDesignItems(cleanItems, invite);
-    if (undeclared.length === 0) return issues;
-    // At the items that use them, where they can be found; the rest (e.g. answer columns) in one issue
-    const located = new Set<string>();
-    for (const use of unknownUnitFields(cleanItems as TopLevelItem[], declared ?? [], true)) {
-      if (!undeclared.includes(use.field)) continue;
-      located.add(use.field);
-      const message = `${use.item}: the design doesn't declare the unit field '${use.field}'. Upload units with it, or declare it on the Units page.`;
-      issues.push({ path: pathOfItem(cleanItems as TopLevelItem[], use.item) ?? [], message });
-    }
-    const rest = undeclared.filter((f) => !located.has(f));
-    if (rest.length > 0) {
-      issues.push({
-        path: [],
-        message: `Uses unit fields the design doesn't declare: ${rest.join(", ")}. Upload units with them, or declare them on the Units page.`,
-      });
-    }
-    return issues;
-  }, [cleanItems, invite, declared, undeclared]);
-  const validationErrors = useMemo(() => validationIssues.filter((i) => !i.warning), [validationIssues]);
+  const { undeclared, validationIssues, validationErrors } = useDraftValidation(client, version, invite, cleanItems);
   const dirty = useMemo(() => isDirty({ items, saved }), [items, saved]);
   const valid = items.length > 0 && validationErrors.length === 0;
   const canSave = !readOnly && dirty;
@@ -155,23 +114,16 @@ export function useDesignDraft({
 
   useWarnBeforeUnload(dirty);
 
-  // A copy of unsaved edits in the browser, in case it closes (localBackup.ts). Without edits this
-  // editor's own backup goes; one of an earlier session that is still on offer stays.
-  const studyId = client.studyId ?? 0;
-  const designVersionId = version?.id ?? null;
-  const [backup] = useState(() => backupKeeper(studyId, Boolean(restore)));
-  useEffect(() => {
-    if (readOnly) return;
-    if (!dirty) {
-      backup.clear();
-      return;
-    }
-    const timer = setTimeout(
-      () => backup.write({ studyId, designVersionId, revision, items, saved, at: Date.now() }),
-      BACKUP_DELAY_MS,
-    );
-    return () => clearTimeout(timer);
-  }, [readOnly, dirty, backup, studyId, designVersionId, revision, items, saved]);
+  const backup = useDraftBackup({
+    studyId: client.studyId ?? 0,
+    designVersionId: version?.id ?? null,
+    restoring: Boolean(restore),
+    active: !readOnly,
+    dirty,
+    revision,
+    items,
+    saved,
+  });
 
   /** Every edit goes through here: it becomes an undo step (see editHistory.ts). */
   function setItems(next: TopLevelItem[]) {
@@ -343,16 +295,3 @@ export function useDesignDraft({
 }
 
 export type DesignDraft = ReturnType<typeof useDesignDraft>;
-
-/** Asks the browser to confirm closing or reloading the tab while there are unsaved changes. */
-function useWarnBeforeUnload(active: boolean) {
-  useEffect(() => {
-    if (!active) return;
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = "";
-    };
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [active]);
-}
