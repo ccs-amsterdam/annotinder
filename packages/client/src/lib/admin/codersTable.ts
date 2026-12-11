@@ -1,42 +1,54 @@
-import { coderLabel, type CoderKind, type CoderResponse, type UnassignedUnits } from "@annotinder/contracts";
+import { coderLabel, signsIn, type CoderResponse, type UnassignedUnits } from "@annotinder/contracts";
+import { CODER_UNITS_LABELS, JOINED_BY_LABELS } from "./join";
 
 // The Coders page's table (docs/client.md §7, "Coders"): which coders and
 // columns it shows, and its order.
 
 /**
- * The table's columns, by the coder's field they show. `coder`: the id, and
- * how researchers see the coder (`coderLabel`: name, email address,
- * participant id or pseudonym).
+ * The table's columns, by what they show. `coder`: the id, and how
+ * researchers see the coder (`coderLabel`: name, email address, participant
+ * id or pseudonym). `joined`: how they joined; `distribution`: how they get
+ * units; `units`: the units they did (of their set's, with one).
  */
-export type CoderColumn = "coder" | "email" | "pseudonym" | "units" | "unitsDraft" | "lastActive";
+export type CoderColumn =
+  "coder" | "email" | "joined" | "pseudonym" | "distribution" | "units" | "unitsDraft" | "lastActive";
 
 export const CODER_COLUMN_LABELS: Record<CoderColumn, string> = {
   coder: "Coder",
   email: "Email",
+  joined: "Joined",
   pseudonym: "Pseudonym",
-  units: "Units",
-  unitsDraft: "Units (draft)",
+  distribution: "Units",
+  units: "Coded",
+  unitsDraft: "Set (draft)",
   lastActive: "Last active",
 };
 
 /**
- * The columns: a crowd's coders have no address and no units of their own
- * (Units is what they did); expert coders' Units is "done / assigned", and
- * Units (draft) shows while the draft gives a coder other units.
+ * The columns: Email shows when a coder signs in, and Set (draft) while the
+ * draft gives a coder other units than the deployed set.
  */
-export function coderColumns(kind: CoderKind, coders: readonly CoderResponse[]): CoderColumn[] {
-  if (kind === "crowd") return ["coder", "pseudonym", "units", "lastActive"];
+export function coderColumns(coders: readonly CoderResponse[]): CoderColumn[] {
+  const email = coders.some((c) => signsIn(c.joinedBy));
   const draft = coders.some((c) => c.draftDiffers);
-  return ["coder", "email", "pseudonym", "units", ...(draft ? ["unitsDraft" as const] : []), "lastActive"];
+  return [
+    "coder",
+    ...(email ? ["email" as const] : []),
+    "joined",
+    "pseudonym",
+    "distribution",
+    "units",
+    ...(draft ? ["unitsDraft" as const] : []),
+    "lastActive",
+  ];
 }
 
-/** A coder's Units: "done / assigned" (an expert coder), or what they did. */
-export const unitsText = (coder: CoderResponse): string =>
-  coder.kind === "expert" ? `${coder.done} / ${coder.assigned ?? 0}` : `${coder.done}`;
+/** Whether a coder codes the units of their set: their progress is a share of it. */
+const hasSet = (coder: CoderResponse) => coder.distribution === "own";
 
-/** The coders of one kind. */
-export const codersOfKind = (coders: readonly CoderResponse[], kind: CoderKind): CoderResponse[] =>
-  coders.filter((c) => c.kind === kind);
+/** A coder's Coded: "done / assigned" (the units of their set), or what they did. */
+export const unitsText = (coder: CoderResponse): string =>
+  hasSet(coder) ? `${coder.done} / ${coder.assigned ?? 0}` : `${coder.done}`;
 
 /** The table's order: a column, upwards or downwards. */
 export interface CoderSort {
@@ -47,7 +59,7 @@ export interface CoderSort {
 /** Who is least far first. */
 export const DEFAULT_CODER_SORT: CoderSort = { column: "units", descending: false };
 
-const TEXT_COLUMNS: CoderColumn[] = ["coder", "email", "pseudonym"];
+const TEXT_COLUMNS: CoderColumn[] = ["coder", "email", "joined", "pseudonym", "distribution"];
 
 /** The order after a click on a column's header: the other way round, or a new column (texts A to Z, numbers and dates highest first). */
 export function nextSort(current: CoderSort, column: CoderColumn): CoderSort {
@@ -55,13 +67,14 @@ export function nextSort(current: CoderSort, column: CoderColumn): CoderSort {
   return { column, descending: !TEXT_COLUMNS.includes(column) };
 }
 
-/** How far a coder is: the share of their units done (an expert coder with units), or the units done. */
-const progress = (coder: CoderResponse) =>
-  coder.kind === "expert" && coder.assigned ? coder.done / coder.assigned : coder.done;
+/** How far a coder is: the share of their set done (a coder with a set), or the units done. */
+const progress = (coder: CoderResponse) => (hasSet(coder) && coder.assigned ? coder.done / coder.assigned : coder.done);
 
 /** A coder's value in a column, to compare: a text, a number, or null without one. */
 function sortValue(coder: CoderResponse, column: CoderColumn): string | number | null {
   if (column === "units") return progress(coder);
+  if (column === "joined") return JOINED_BY_LABELS[coder.joinedBy];
+  if (column === "distribution") return CODER_UNITS_LABELS[coder.distribution];
   const value = column === "coder" ? coderLabel(coder) : column === "unitsDraft" ? coder.assignedDraft : coder[column];
   if (value === null || value === undefined) return null;
   if (column === "lastActive") return new Date(value).getTime();
@@ -84,11 +97,12 @@ export function sortCoders(coders: readonly CoderResponse[], sort: CoderSort): C
 const DIVIDE = "Divide them over the coders (A set per coder), then deploy the units.";
 
 /**
- * What to say about units without a coder, and what to do about it; null
- * when every unit has one (or the study has no expert coders).
+ * What to say about units in no coder's set, and what to do about it; null
+ * when every unit is in one. `ownSets`: coders get the units of their set
+ * (the draft distribution); otherwise nothing is said.
  */
-export function unassignedText(unassigned: UnassignedUnits, kind: CoderKind): string | null {
-  if (kind !== "expert") return null;
+export function unassignedText(unassigned: UnassignedUnits, ownSets: boolean): string | null {
+  if (!ownSets) return null;
   const units = (n: number) => `${n} unit${n === 1 ? " has" : "s have"} no coder`;
   const live = unassigned.live ?? 0;
   if (live > 0 && unassigned.draft > 0) {

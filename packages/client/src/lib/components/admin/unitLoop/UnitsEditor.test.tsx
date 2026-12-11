@@ -16,7 +16,7 @@ function render(units: LoopUnits, mode: DistributionMode, withGroups = groups) {
     <UnitsEditor
       units={units}
       groups={withGroups}
-      context={{ invite: mode === "own" ? { mode: "coders" } : { mode: "crowd" }, mode, condition: null }}
+      context={{ mode, condition: null }}
       issues={[]}
       onChange={() => {}}
     />,
@@ -28,7 +28,7 @@ function renderTests(units: LoopUnits, withGroups = groups) {
     <TestUnitsEditor
       units={units}
       groups={withGroups}
-      invite={{ mode: "crowd" }}
+      ownSets={false}
       checkable={[]}
       screenouts={[]}
       onChange={() => {}}
@@ -40,7 +40,7 @@ describe("a loop's Units settings", () => {
   it("which of the coder's units: a part, with whose units they are", () => {
     const html = render({ part: "pre" }, "divided");
     expect(html).toContain('<option value="pre" selected="">pre (1)</option>');
-    expect(html).toContain("Units are divided among the coders while they code; this loop only those of part “pre”.");
+    expect(html).toContain("Coders get units that still need coders; this loop only those of part “pre”.");
   });
 
   it("the test units (none of a type: disabled)", () => {
@@ -66,9 +66,9 @@ describe("a loop's Units settings", () => {
     expect(testUnitsSummary({}, [])).toBe("None in the units");
   });
 
-  it("for expert coders: their own units, all of them", () => {
+  it("with a set per coder: their own units, all of them", () => {
     const html = render({}, "own");
-    expect(html).toContain("An expert coder gets the units of their coder set.");
+    expect(html).toContain("Each coder gets the units of their set.");
     expect(html).toContain('<option value="" selected="">All units</option>');
   });
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { coderNameProblem, isEmail, type CoderPatch, type CoderResponse } from "@annotinder/contracts";
+import { coderNameProblem, isEmail, signsIn, type CoderPatch, type CoderResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useCoderMutations } from "../../../admin/queries";
 import { Button } from "@/components/ui/button";
@@ -15,8 +15,8 @@ import {
 import { PseudonymFrom } from "./PseudonymFrom";
 
 /**
- * Changes a coder: an expert coder's name and the email address they sign
- * in with, and any coder's pseudonym (also made from the name or address,
+ * Changes a coder: the name and email address of a coder who signs in, and
+ * any coder's pseudonym (also made from the name or address,
  * `PseudonymFrom`). The id never changes.
  */
 export function EditCoderDialog({
@@ -29,12 +29,12 @@ export function EditCoderDialog({
   onClose: () => void;
 }) {
   const { update } = useCoderMutations(client);
-  const expert = coder.kind === "expert";
+  const signedIn = signsIn(coder.joinedBy);
   const [name, setName] = useState(coder.name ?? "");
   const [email, setEmail] = useState(coder.email ?? "");
   const [pseudonym, setPseudonym] = useState(coder.pseudonym);
   const body = changes(coder, { name: name.trim(), email: email.trim(), pseudonym: pseudonym.trim() });
-  const problem = problemOf(expert, { name: name.trim(), email: email.trim(), pseudonym: pseudonym.trim() });
+  const problem = problemOf(signedIn, { name: name.trim(), email: email.trim(), pseudonym: pseudonym.trim() });
   const save = () => body && update.mutate({ coder: coder.coder, body }, { onSuccess: onClose });
 
   return (
@@ -43,9 +43,9 @@ export function EditCoderDialog({
         <DialogHeader>
           <DialogTitle>Coder {coder.coder}</DialogTitle>
           <DialogDescription>
-            {expert
+            {signedIn
               ? "The coder signs in with the email address (a session that started keeps its address). The name is optional: without one, the coder gets the name of their login."
-              : "A crowd's coder is known by their id and their pseudonym."}{" "}
+              : "A coder who joined by the link is known by their id and their pseudonym."}{" "}
             The id never changes.
           </DialogDescription>
         </DialogHeader>
@@ -56,7 +56,7 @@ export function EditCoderDialog({
             if (!problem) save();
           }}
         >
-          {expert && (
+          {signedIn && (
             <>
               <Field label="Email address" value={email} onChange={setEmail} placeholder="name@example.org" />
               <Field label="Name (optional)" value={name} onChange={setName} />
@@ -106,9 +106,9 @@ interface Typed {
 }
 
 /** What is wrong with what was typed, or null. */
-function problemOf(expert: boolean, typed: Typed): string | null {
-  if (expert && typed.name !== "" && coderNameProblem(typed.name)) return `Name: ${coderNameProblem(typed.name)}`;
-  if (expert && !isEmail(typed.email)) return "Not an email address.";
+function problemOf(signedIn: boolean, typed: Typed): string | null {
+  if (signedIn && typed.name !== "" && coderNameProblem(typed.name)) return `Name: ${coderNameProblem(typed.name)}`;
+  if (signedIn && !isEmail(typed.email)) return "Not an email address.";
   const pseudonym = coderNameProblem(typed.pseudonym);
   return pseudonym ? `Pseudonym: ${pseudonym}` : null;
 }
@@ -116,8 +116,9 @@ function problemOf(expert: boolean, typed: Typed): string | null {
 /** The fields that changed, or null when nothing did. */
 function changes(coder: CoderResponse, typed: Typed): CoderPatch | null {
   const body: CoderPatch = {};
-  if (coder.kind === "expert" && typed.name !== (coder.name ?? "")) body.name = typed.name || null;
-  if (coder.kind === "expert" && typed.email !== (coder.email ?? "")) body.email = typed.email;
+  const signedIn = signsIn(coder.joinedBy);
+  if (signedIn && typed.name !== (coder.name ?? "")) body.name = typed.name || null;
+  if (signedIn && typed.email !== (coder.email ?? "")) body.email = typed.email;
   if (typed.pseudonym !== coder.pseudonym) body.pseudonym = typed.pseudonym;
   return Object.keys(body).length > 0 ? body : null;
 }

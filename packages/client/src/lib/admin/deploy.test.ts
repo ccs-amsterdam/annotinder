@@ -24,7 +24,7 @@ describe("when coders finish, at the first deploy", () => {
     expect(firstDeployReopenMinutes(null, true)).toBeNull();
   });
 
-  it("for a study still on the default: closed after three hours for a crowd, open for expert coders", () => {
+  it("for a study still on the default: closed after three hours for coders who join by a link, open for coders who sign in", () => {
     expect(firstDeployReopenMinutes(DEFAULT_REOPEN_MINUTES, true)).toBe(DEFAULT_REOPEN_MINUTES);
     expect(firstDeployReopenMinutes(DEFAULT_REOPEN_MINUTES, false)).toBeNull();
   });

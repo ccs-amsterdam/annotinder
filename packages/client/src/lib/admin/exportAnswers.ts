@@ -164,8 +164,8 @@ export class Labels {
 
 /**
  * An answer column: a question (a scale: one of its items), its labels, its
- * special answers (`special`: not_applicable, dont_know), or its full answer
- * as JSON.
+ * special answers (`special`: not_applicable, dont_know), its full answer
+ * as JSON, or how an experiment's condition was assigned.
  */
 export interface Column {
   variable: string;
@@ -175,6 +175,8 @@ export interface Column {
   /** The coder's comment on the answer (spans and relations: in the `.json` column). */
   comment?: boolean;
   json?: boolean;
+  /** How the experiment's condition was assigned (`link` or `drawn`): the sessions table's. */
+  assigned?: boolean;
 }
 
 /** The answer columns for some values: per question a column (a scale one per item), in design order, with label columns. */
@@ -219,13 +221,23 @@ export function answerColumns(
 
 /**
  * A column's header: `question` or `question.item`, and for its extra
- * columns `.label`, `.special`, `.comment` or `.json` after it (contracts
+ * columns `.label`, `.special`, `.comment`, `.json` or `.assigned` after it (contracts
  * exportColumns.ts: a question or scale item can't have a name that makes
  * two columns the same).
  */
 export const header = (c: Column) => {
   const column = c.item ? `${c.variable}.${c.item}` : c.variable;
-  const derived = c.label ? "label" : c.special ? "special" : c.comment ? "comment" : c.json ? "json" : null;
+  const derived = c.label
+    ? "label"
+    : c.special
+      ? "special"
+      : c.comment
+        ? "comment"
+        : c.json
+          ? "json"
+          : c.assigned
+            ? "assigned"
+            : null;
   return derived ? derivedColumn(column, derived) : column;
 };
 /** The cell of an answer in a column. */

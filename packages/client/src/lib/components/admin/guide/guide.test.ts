@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deployErrors, designItems, studyInvite, validateDesignItems } from "@annotinder/contracts";
+import { deployErrors, designItems, validateDesignItems } from "@annotinder/contracts";
 import { findItem } from "../../../codebook/tree";
 import { ensureKeys, stripKeys } from "../../../design/itemEdit";
 import { helpLink } from "../../../help/topicText";
@@ -148,22 +148,24 @@ describe("the sample study", () => {
     for (const [name, state] of Object.entries(SAMPLE)) {
       if (!state.items) continue;
       const items = designItems({ items: stripKeys(ensureKeys(state.items)), session: state.session });
-      const invite = studyInvite(state.study.coderKind, state.study.crowd);
-      expect(validateDesignItems(items, invite), name).toEqual([]);
+      expect(validateDesignItems(items, state.study.join), name).toEqual([]);
     }
   });
 
   it("could be deployed once it has a set per coder", () => {
     const { items, study } = SAMPLE.sets;
     // Without the fixed keys a step selects by (the editor's own, never saved)
-    expect(deployErrors(stripKeys(items!), studyInvite(study.coderKind, study.crowd))).toEqual([]);
+    expect(deployErrors(stripKeys(items!), study.join)).toEqual([]);
   });
 
-  it("grows step by step: units, a design, expert coders with their sets, a deploy, answers", () => {
+  it("grows step by step: units, a design, coders who sign in with their sets, a deploy, answers", () => {
     expect(SAMPLE.start.units).toEqual([]);
     expect(SAMPLE.units.units).toHaveLength(12);
-    expect(SAMPLE.topic.study.coderKind).toBeNull();
-    expect(SAMPLE.expert.study.coderKind).toBe("expert");
+    expect(SAMPLE.topic.study.join).toBeNull();
+    expect(SAMPLE.expert.study.join).toEqual({ signIn: true });
+    expect(SAMPLE.crowd.study.join).toEqual({ signIn: false });
+    expect(SAMPLE.sets.study.deployedJoin).toBeNull();
+    expect(SAMPLE.deployed.study.deployedJoin).toEqual({ signIn: true });
     expect(SAMPLE.sets.deployed).toBe(false);
     expect(SAMPLE.deployed.deployed).toBe(true);
     expect(SAMPLE.coded.coded).toEqual({ anna: 6, bob: 4, carla: 2 });

@@ -45,8 +45,8 @@ describe("a new study from a design file", () => {
       end: { redirectUrl: "https://p.example/?id=$session.coder&m=$session.email" },
     } as never;
     const { recipe } = readDesignFile(bytes(old));
-    // Who codes is the study's now
-    expect(recipe).toMatchObject({ coderKind: "crowd", crowd: { participantParam: { param: "PID" } } });
+    // How coders join is the study's
+    expect(recipe).toMatchObject({ join: { signIn: false, participantParam: { param: "PID" } } });
     expect(recipe.design.session).toEqual({
       urlParams: [{ name: "email_param", param: "email" }],
       end: { redirectUrl: "https://p.example/?id=$session.participant_id&m=$session.email_param" },

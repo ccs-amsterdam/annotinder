@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { studyInvite } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { DesignEditor } from "../DesignEditor";
 import { DeployPage } from "../DeployPage";
@@ -60,7 +59,7 @@ function SamplePage({ sample, client }: { sample: Sample; client: ResearcherApi 
         <div style={{ height: EDITOR_HEIGHT }}>
           <DesignEditor
             client={client}
-            invite={studyInvite(state.study.coderKind, state.study.crowd)}
+            join={state.study.join}
             version={sampleDesign(state)}
             mode="history"
             wideLayout

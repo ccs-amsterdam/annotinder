@@ -6,10 +6,7 @@ import {
   availableQuestions,
   itemName,
   sessionItem,
-  CROWD_INVITE,
-  defaultDistribution,
-  inviteKind,
-  type Invite,
+  DEFAULT_DISTRIBUTION,
   type DistributionMode,
   type DesignItem,
   type EndItem,
@@ -31,7 +28,6 @@ import { SegmentedToggle } from "./SegmentedToggle";
 import { type LoopUnitsContext } from "../../../design/assignment";
 import { ItemJsonEditor } from "./ItemJsonEditor";
 import { SessionPartJson } from "../session/SessionPartJson";
-import { useStudyInvite } from "../session/studyInvite";
 import { SessionPreview } from "../session/SessionPreview";
 import { SESSION_PART_LABELS, useSessionTab } from "../session/sessionTab";
 import type { DesignDraft } from "./useDesignDraft";
@@ -206,7 +202,6 @@ export function ItemEditForm({
   // The loop as saved: its layout items follow the flow there (branches' else items as elseChildren)
   const saved = useMemo(() => (loop ? savedLoop(items, cleanItems, loop) : undefined), [items, cleanItems, loop]);
   const name = itemName(item);
-  const invite = useStudyInvite();
   const itemIssues = useMemo(
     () => validationIssues.filter((issue) => issueIsAbout(items, issue, item)),
     [item, validationIssues, items],
@@ -230,9 +225,7 @@ export function ItemEditForm({
         readOnly={readOnly}
         validationIssues={itemIssues}
         screenouts={item.type === "unit_loop" ? screenoutEnds(cleanItems) : undefined}
-        unitsContext={
-          item.type === "unit_loop" ? loopUnitsContext(cleanItems, invite, distribution?.draft.mode) : undefined
-        }
+        unitsContext={item.type === "unit_loop" ? loopUnitsContext(cleanItems, distribution?.draft.mode) : undefined}
         urlParams={sessionItem(cleanItems)?.urlParams}
         onChange={(next) => draft.update(key, next)}
       />
@@ -264,21 +257,15 @@ export function PreviewPanel({ client, draft }: { client: ResearcherApi; draft: 
 
 /**
  * What a loop's Units settings need of the study and the design
- * (`LoopUnitsContext`): the who codes, which units a coder gets (the
- * draft distribution), and the experiment that selects units.
+ * (`LoopUnitsContext`): which units a coder gets (the draft
+ * distribution), and the experiment that selects units.
  */
-function loopUnitsContext(
-  cleanItems: readonly unknown[],
-  studyInvite: Invite | null,
-  mode: DistributionMode | undefined,
-): LoopUnitsContext {
+function loopUnitsContext(cleanItems: readonly unknown[], mode: DistributionMode | undefined): LoopUnitsContext {
   const { items: rest } = splitDesignItems(cleanItems);
   const condition = [...collectQuestions(rest as DesignItem[]).questions].find(
     ([, v]) => v.type === "experiment" && v.selectsUnits === true,
   );
-  // Who codes not chosen yet: the loop's settings are a crowd's, as previews run it
-  const invite = studyInvite ?? CROWD_INVITE;
-  return { invite, mode: mode ?? defaultDistribution(inviteKind(invite)).mode, condition: condition?.[0] ?? null };
+  return { mode: mode ?? DEFAULT_DISTRIBUTION.mode, condition: condition?.[0] ?? null };
 }
 
 /**

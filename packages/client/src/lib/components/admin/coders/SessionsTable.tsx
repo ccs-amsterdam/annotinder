@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { formatWhen } from "../../../admin/format";
 import type { CoderNames } from "../../../admin/coderNames";
 import { coderName } from "./coderName";
+import { continuedAfter } from "./continuedAfter";
 import { CoderName } from "./CoderName";
 
 const SPECIAL_KINDS = ["overlap", "gold", "practice"] as const;
@@ -17,12 +18,12 @@ function endedText(ended: CoderProgress["ended"]): string {
   return ended ? labelOf(ENDED_TEXT, ended.outcome) : "–";
 }
 
-/** A session a researcher of the study coded on its crowd link anyway: to leave out of the results. */
+/** A session a researcher of the study coded on its link anyway: to leave out of the results. */
 function ResearcherBadge() {
   return (
     <span
       className="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground"
-      title="A researcher of this study coded this session on the crowd link. Leave it out of the results if needed."
+      title="A researcher of this study coded this session on the study's link. Leave it out of the results if needed."
     >
       researcher
     </span>
@@ -31,7 +32,8 @@ function ResearcherBadge() {
 
 /**
  * The coder sessions: when each started and was last active, its
- * answers, how it ended, the units finished per loop of the live design
+ * answers, how it ended (and when it was first completed, if the coder
+ * continued after), the units finished per loop of the live design
  * version and of the special sets the study has, and per session resetting
  * its answers or deleting its data.
  */
@@ -112,6 +114,7 @@ function CoderSessionRow({
   onReset: () => void;
   onDelete: () => void;
 }) {
+  const continued = continuedAfter(coder);
   const special = (kind: SpecialKind) => {
     const progress = coder.testUnits?.[kind];
     return progress ? `${progress.done} of ${progress.total}` : "–";
@@ -130,6 +133,7 @@ function CoderSessionRow({
         title={coder.ended?.item ? `At ${coder.ended.item}` : undefined}
       >
         {endedText(coder.ended)}
+        {continued && <span className="ml-1 text-xs">({continued})</span>}
         {coder.deletionRequest && (
           <span
             className="ml-1 text-xs text-amber-700 dark:text-amber-400"

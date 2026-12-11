@@ -11,13 +11,13 @@ afterEach(cleanup);
 const names = coderNames([
   {
     coder: "k7m2q9xt",
-    kind: "crowd",
+    joinedBy: "participant_id",
     pseudonym: "fast blue heron",
     participantId: "P77",
     sessions: 1,
   } as CoderResponse,
-  { coder: "b3n8q4wz", kind: "expert", pseudonym: "old red fox", name: "Anna", sessions: 2 } as CoderResponse,
-  { coder: "x3x3x3x3", kind: "expert", pseudonym: "calm green owl", name: "Bob", sessions: 0 } as CoderResponse,
+  { coder: "b3n8q4wz", joinedBy: "invited", pseudonym: "old red fox", name: "Anna", sessions: 2 } as CoderResponse,
+  { coder: "x3x3x3x3", joinedBy: "invited", pseudonym: "calm green owl", name: "Bob", sessions: 0 } as CoderResponse,
 ]);
 
 /** The dialog for deleting these coders; returns what was confirmed. */
@@ -38,7 +38,7 @@ function dialog(ids: string[]) {
 const deleteButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Delete for good" });
 
 describe("deleting coders", () => {
-  it("a crowd's coder: asks what the log keeps of participant ids, and lists them to copy", () => {
+  it("a coder who joined by the link: asks what the log keeps of participant ids, and lists them to copy", () => {
     const confirmed = dialog(["k7m2q9xt"]);
     expect(screen.getByText("P77")).toBeTruthy();
     expect(deleteButton().disabled).toBe(true);
@@ -47,7 +47,7 @@ describe("deleting coders", () => {
     expect(confirmed).toEqual([{ participantIds: "hash" }]);
   });
 
-  it("expert coders only: no such question", () => {
+  it("coders who sign in only: no such question", () => {
     const confirmed = dialog(["b3n8q4wz"]);
     expect(screen.queryByText(/keeps their participant ids/)).toBeNull();
     fireEvent.click(deleteButton());
@@ -79,15 +79,15 @@ describe("finding coders to delete", () => {
 
   it("deletes each coder found by id, with all their sessions", () => {
     const [target] = find("anna\nP77");
-    expect(target).toMatchObject({ select: { coders: ["k7m2q9xt", "b3n8q4wz"] }, expert: true, crowd: true });
+    expect(target).toMatchObject({ select: { coders: ["k7m2q9xt", "b3n8q4wz"] }, signedIn: true, byLink: true });
   });
 
-  it("finds an expert coder without sessions", () => {
+  it("finds a coder who signs in, without sessions", () => {
     const [target] = find("Bob");
-    expect(target).toMatchObject({ select: { coders: ["x3x3x3x3"] }, names: ["Bob"], expert: true });
+    expect(target).toMatchObject({ select: { coders: ["x3x3x3x3"] }, names: ["Bob"], signedIn: true });
   });
 
-  it("deletes a row's expert coder, not only that session", () => {
+  it("deletes a row's signed-in coder, not only that session", () => {
     expect(sessionsTarget([sessions[1]!], names).select).toEqual({ coders: ["b3n8q4wz"] });
     expect(sessionsTarget([sessions[0]!], names).select).toEqual({ sessionIds: [1] });
   });

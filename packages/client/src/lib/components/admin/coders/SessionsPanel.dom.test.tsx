@@ -12,9 +12,9 @@ import { SessionsPanel } from "./SessionsPanel";
 afterEach(cleanup);
 
 const coders = [
-  { coder: "aaaa2222", kind: "expert", pseudonym: "fast blue heron", name: "Anna", sessions: 1 },
-  { coder: "bbbb3333", kind: "expert", pseudonym: "old red fox", name: "Bob", sessions: 1 },
-  { coder: "cccc4444", kind: "expert", pseudonym: "calm green owl", name: "Cleo", sessions: 1 },
+  { coder: "aaaa2222", joinedBy: "invited", pseudonym: "fast blue heron", name: "Anna", sessions: 1 },
+  { coder: "bbbb3333", joinedBy: "invited", pseudonym: "old red fox", name: "Bob", sessions: 1 },
+  { coder: "cccc4444", joinedBy: "invited", pseudonym: "calm green owl", name: "Cleo", sessions: 1 },
 ] as CoderResponse[];
 
 const session = (id: number, coder: string, extra: Partial<CoderProgress> = {}) =>
@@ -74,7 +74,7 @@ describe("the Sessions panel", () => {
     await waitFor(() => expect(screen.queryByText("Cleo")).toBeNull());
   });
 
-  it("marks a session a researcher coded on the crowd link", async () => {
+  it("marks a session a researcher coded on the study's link", async () => {
     renderPanel({
       listSessions: async () => ({
         sessions: [session(2, "bbbb3333", { researcher: true }), session(1, "aaaa2222")],

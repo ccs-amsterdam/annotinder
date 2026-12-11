@@ -3,7 +3,16 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { DeploymentResponse, DeploymentWrite, DesignVersion, TopLevelItem } from "@annotinder/contracts";
+import type {
+  CoderChange,
+  CoderChanges,
+  DeploymentResponse,
+  DeploymentWrite,
+  DesignVersion,
+  PendingChanges,
+  TopLevelItem,
+} from "@annotinder/contracts";
+import { DEFAULT_REOPEN_MINUTES } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
 import { useDeploy } from "../../admin/queries";
 import { DeployPanel } from "./DeployPanel";
@@ -50,9 +59,12 @@ function panel(
     version?: DesignVersion | null;
     live?: DesignVersion | null;
     onDeploy?: OnDeploy;
-    experts?: string[];
-    /** Who codes in the study (default: a crowd). */
-    kind?: "expert" | "crowd";
+    /** Coders join by a link, without signing in (the default); else they sign in. */
+    byLink?: boolean;
+    /** What the deploy does to coders who are in. */
+    coderChanges?: CoderChanges;
+    /** The Coders page's settings that differ from the deployed ones. */
+    settings?: Partial<Pick<PendingChanges, "distribution" | "join">>;
   },
   units: Partial<typeof NO_UNIT_CHANGES> = {},
 ) {
@@ -64,16 +76,17 @@ function panel(
   queryClient.setQueryData([...study, "pending"], {
     units: { ...NO_UNIT_CHANGES, ...units },
     designVersionId: draft?.id ?? null,
+    distribution: false,
+    join: false,
+    ...props.settings,
   });
-  queryClient.setQueryData(["admin", "study", 1], { id: 1, coderKind: props.kind ?? "crowd", crowd: {} });
-  // The study's expert coders, as the Coders page lists them
-  const coders = (props.experts ?? []).map((coder) => ({ coder, kind: "expert", email: null }));
-  queryClient.setQueryData(["admin", "study", 1, "coders"], { coders, unassigned: { live: null, draft: 0 } });
   render(
     <QueryClientProvider client={queryClient}>
       <DeployPanel
         client={silent}
-        studyReopenMinutes={null}
+        studyReopenMinutes={DEFAULT_REOPEN_MINUTES}
+        byLink={props.byLink ?? true}
+        coderChanges={props.coderChanges ?? null}
         version={draft}
         versionNumber={2}
         live={live}
@@ -178,37 +191,66 @@ describe("the deploy panel", () => {
     expect((await deployed())[3]).toEqual({ newUnitsMessage: null });
   });
 
-  it("the first deploy: design and units go without asking; it asks whether coders lose access, recommended by kind", async () => {
+  it("the first deploy: design and units go without asking; it asks whether coders lose access, recommended by how they join", async () => {
     const { deployed } = panel({ live: null }, { added: 10 });
     expect(screen.getByText(/This study is not deployed yet, so coders cannot see it/)).toBeTruthy();
     expect(screen.queryByText(/Design v2/)).toBeNull();
     expect(screen.queryByText(/Units and sets/)).toBeNull();
     expect(screen.getByText("When coders finish a study, should they lose access?")).toBeTruthy();
-    // A crowd: losing access is recommended
-    expect(screen.getByText(/Recommended because this study uses crowd coders/)).toBeTruthy();
+    // Coders join by a link: losing access is recommended
+    expect(
+      screen.getByText(/Recommended because coders join by a link, without signing in\. This protects/),
+    ).toBeTruthy();
     const [design, note, units, settings] = await deployed();
     expect([design, note, units]).toEqual([DRAFT, "First version", true]);
-    expect(settings).toHaveProperty("reopenMinutes");
+    expect(settings).toEqual({ reopenMinutes: DEFAULT_REOPEN_MINUTES });
+  });
+
+  it("the first deploy with coders who sign in: keeping access is recommended", async () => {
+    const { deployed } = panel({ live: null, byLink: false });
+    expect(screen.getByText(/Recommended because coders sign in\. They can review/)).toBeTruthy();
+    expect((await deployed())[3]).toEqual({ reopenMinutes: null });
   });
 });
 
-describe("a crowd's first deploy with expert coders left", () => {
-  const said = () => screen.queryByText(/used and will be deleted/);
-
-  it("says beforehand that they aren't used and will be deleted", () => {
-    panel({ live: null, experts: ["anna", "bob", "carl"] });
-    expect(said()?.textContent).toContain("3 expert coders aren't used and will be deleted");
+describe("the Coders page's settings in a deploy", () => {
+  const change = (choice: CoderChange["choice"], canContinue: number): CoderChange => ({
+    choice,
+    choices: ["keep", "move", "block"],
+    affected: { canContinue, reopenable: 0, finished: 0 },
   });
 
-  it("says nothing without expert coders, when expert coders code, or at a later deploy", () => {
-    panel({ live: null });
-    expect(said()).toBeNull();
+  it("says which settings it applies; with only those changed, Deploy is on", () => {
+    const { deploy } = panel({ version: null, settings: { join: true, distribution: true } });
+    expect(screen.getByText("How coders join").parentElement!.textContent).toContain("deploying applies it");
+    expect(screen.getByText("Unit distribution").parentElement!.textContent).toContain("deploying applies it");
+    expect(deploy().disabled).toBe(false);
     cleanup();
-    panel({ live: null, kind: "expert", experts: ["anna"] });
-    expect(said()).toBeNull();
+    panel({ version: null });
+    expect(screen.queryByText("How coders join")).toBeNull();
+    expect(screen.queryByText("Unit distribution")).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Deploy" }).disabled).toBe(true);
+  });
+
+  it("lists what it does to coders who are in, as answered on the Coders page, without asking again", () => {
+    panel({
+      settings: { join: true, distribution: true },
+      coderChanges: { join: change("block", 14), distribution: change("keep", 6) },
+    });
+    const said = screen.getByRole("status").textContent;
+    expect(said).toContain("14 coders who joined without signing in are blocked.");
+    expect(said).toContain("6 coders keep the way they get units.");
+    expect(screen.queryByRole("button", { name: /Keep|Block|Move/ })).toBeNull();
+  });
+
+  it("a moved coder gets units the new way; a change about nobody who can continue isn't listed", () => {
+    panel({ coderChanges: { join: change("block", 0), distribution: change("move", 1) } });
+    const said = screen.getByRole("status").textContent;
+    expect(said).toContain("1 coder gets units the new way.");
+    expect(said).not.toContain("signing in");
     cleanup();
-    panel({ experts: ["anna"] });
-    expect(said()).toBeNull();
+    panel({ coderChanges: { join: null, distribution: null } });
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });
 

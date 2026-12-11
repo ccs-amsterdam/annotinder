@@ -1,11 +1,10 @@
-import { studyInvite } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
 import { hasUnitChanges } from "../../admin/unitChanges";
 import { deployPanelKey } from "../../admin/deploy";
 import { deployErrorLines, type FixPage } from "../../admin/deployErrors";
 import { Button } from "@/components/ui/button";
 import { DeployPanel } from "./DeployPanel";
-import { InviteChecks } from "./coders/InviteChecks";
+import { CoderSetChecks } from "./coders/CoderSetChecks";
 import { UnassignedNotice } from "./coders/UnassignedNotice";
 import { DeployErrors } from "./deploy/DeployErrors";
 import { useDeployAction, useDeployPageData } from "./deploy/useDeployPage";
@@ -24,8 +23,8 @@ import {
  * deploying it. The editor only saves; deploying happens here. The deploy
  * check (the server's dry run) runs when the page opens: with errors, the
  * page shows them, each with the way to the page that fixes it, and
- * nothing else. With expert coders, also what deploying asks of them (an
- * email address where they sign in) and the units no coder has.
+ * nothing else. With a set per coder, also what deploying asks of the
+ * coders (an email address to sign in with) and the units in no coder's set.
  */
 export function DeployPage({ client, onOpen }: { client: ResearcherApi; onOpen: (page: FixPage) => void }) {
   const { loading, deployment, versions, pending, candidateId, candidate, live, study, check } =
@@ -35,11 +34,9 @@ export function DeployPage({ client, onOpen }: { client: ResearcherApi; onOpen: 
 
   const liveNumber = deployment ? versions.numberOf(deployment.designVersionId) : null;
   const candidateNumber = candidateId !== null ? (versions.numberOf(candidateId) ?? 0) : 0;
-  // Who codes, and how they get in: the study's (the Coders page)
-  const invite = studyInvite(study.coderKind, study.crowd);
   const errors = deployErrorLines(check.data?.errors ?? []);
-  // Units or which units coders get: deployed with or without a new design
-  const otherChanges = !!pending && (hasUnitChanges(pending.units) || pending.distribution);
+  // Units, which units coders get or how they join: deployed with or without a new design
+  const otherChanges = !!pending && (hasUnitChanges(pending.units) || pending.distribution || pending.join);
   const openCoders = (
     <Button variant="link" className="h-auto p-0" onClick={() => onOpen("Coders")}>
       Open Coders
@@ -57,7 +54,7 @@ export function DeployPage({ client, onOpen }: { client: ResearcherApi; onOpen: 
       ) : (
         <>
           {/* Also when everything is deployed: deleting a coder leaves deployed units without one */}
-          {invite && <InviteChecks client={client} invite={invite} />}
+          <CoderSetChecks client={client} />
           <UnassignedNotice client={client}>{openCoders}</UnassignedNotice>
           {candidate === null && !otherChanges && deployment ? (
             <AllDeployed liveNumber={liveNumber} />
@@ -68,6 +65,8 @@ export function DeployPage({ client, onOpen }: { client: ResearcherApi; onOpen: 
               key={deployPanelKey(candidate)}
               client={client}
               studyReopenMinutes={study.reopenMinutes}
+              byLink={study.join?.signIn === false}
+              coderChanges={check.data?.coderChanges ?? null}
               version={candidate}
               versionNumber={candidateNumber}
               live={live}

@@ -29,6 +29,7 @@ import { IssueList } from "./IssueList";
 import { HelpButton } from "../../help/HelpButton";
 import { CoderNamesContext } from "./coders/CoderNamesContext";
 import type { CoderNames } from "../../admin/coderNames";
+import { signedInCoders } from "../../admin/join";
 import { useConfirm } from "../../hooks/useConfirm";
 import { selectClass } from "@/components/ui/select-class";
 
@@ -186,7 +187,7 @@ function ScriptEditor({
   });
   const insert = (text: string) => onChange(script.trim() ? `${script} ${text}` : text);
   const names = useContext(CoderNamesContext);
-  const experts = expertCoders(names);
+  const coders = namedCoders(names);
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -214,7 +215,7 @@ function ScriptEditor({
             </button>
           ))}
           {loop && <code className="rounded bg-muted px-1.5 py-0.5">$unit.&lt;field&gt;</code>}
-          {experts.map((c) => (
+          {coders.map((c) => (
             <button
               key={c.coder}
               type="button"
@@ -265,8 +266,8 @@ function CodersInScript({ script, names }: { script: string; names: CoderNames }
   );
 }
 
-/** The study's expert coders, to compare `$session.coder` with. */
-const expertCoders = (names: CoderNames) => names.all().filter((c) => c.kind === "expert");
+/** The study's coders who sign in (those with a name), to compare `$session.coder` with. */
+const namedCoders = (names: CoderNames) => signedInCoders(names.all());
 
 /** QuickJS syntax check of a script, debounced. */
 function useSyntaxError(script: string): string | null {

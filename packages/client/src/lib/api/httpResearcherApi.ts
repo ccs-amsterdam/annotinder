@@ -24,8 +24,10 @@ import {
   type UnitResponse,
   type UnitsCreateBody,
   type SetGroupResponse,
-  type Distribution,
+  type CoderChanges,
+  type CodersUpdate,
   type DistributionResponse,
+  type DistributionWrite,
   type SetGroupWrite,
   type CoderDeletion,
   type CoderDeletionsQuery,
@@ -240,18 +242,25 @@ export interface ResearcherApi {
   putSetGroup(group: string, body: SetGroupWrite): Promise<SetGroupResponse>;
   /** Unit distribution: the draft and what is deployed. */
   getDistribution(): Promise<DistributionResponse>;
-  /** Sets the draft of which units coders get (deploying applies it). */
-  putDistribution(distribution: Distribution): Promise<void>;
+  /**
+   * Sets the draft of which units coders get (deploying applies it). 409
+   * `existing_coders_choice` until `existingCoders` says what happens to coders who are in.
+   */
+  putDistribution(body: DistributionWrite): Promise<void>;
+  /** The draft's changes that affect coders who are in (how coders join, which units they get), with what was answered. */
+  getCoderChanges(): Promise<CoderChanges>;
   /** Refused (409) while the design uses the column. */
   deleteSetGroup(group: string): Promise<void>;
 
   /**
-   * The study's coders (expert and crowd) by id, with their pseudonyms and units, and the units no expert
-   * coder has; `details`: also their names, email addresses and participant ids (403 for who may not see them).
+   * The study's coders by id, with their pseudonyms and units, and the units in no
+   * coder's set; `details`: also their names, email addresses and participant ids (403 for who may not see them).
    */
   listCoders(options?: { details?: boolean }): Promise<CoderList>;
-  /** Makes expert coders by name; refused as a whole when a name or address is taken. */
+  /** Makes coders by email address; refused as a whole when an address is taken. */
   createCoders(body: CodersCreate): Promise<CodersCreated>;
+  /** For these coders: how they get units, and whether they are blocked. Applies at once. */
+  updateCoders(body: CodersUpdate): Promise<CodersCreated>;
   /** Changes a coder's name, email address or pseudonym, by id. */
   updateCoder(coder: string, body: CoderPatch): Promise<CoderResponse>;
   /** A page of the coder sessions with their progress, newest first; `q` finds them by their coder (contracts `SessionsQuery`). */
@@ -277,7 +286,7 @@ export interface ResearcherApi {
   renewLinkSecret(id: number): Promise<LinkResponse>;
   /** The study's recruiter page (its secret); null when it has none. */
   getRecruiterPage(): Promise<RecruiterPage | null>;
-  /** Makes the recruiter page (a crowd study); one that exists stays. */
+  /** Makes the recruiter page (a study coders join by a link); one that exists stays. */
   createRecruiterPage(): Promise<RecruiterPage>;
   /** A new secret for the recruiter page: the old address stops working. */
   renewRecruiterSecret(): Promise<RecruiterPage>;
@@ -827,11 +836,17 @@ export class HttpResearcherApi implements ResearcherApi {
     return this.request(this.studyPath(researcherEndpoints.getDistribution.path));
   }
 
-  async putDistribution(distribution: Distribution): Promise<void> {
+  /** Saves the draft distribution; 409 `existing_coders_choice` until `existingCoders` says what happens to coders who are in. */
+  async putDistribution(body: DistributionWrite): Promise<void> {
     await this.request(this.studyPath(researcherEndpoints.putDistribution.path), {
       method: "PUT",
-      body: JSON.stringify(distribution),
+      body: JSON.stringify(body),
     });
+  }
+
+  /** The draft's changes that affect coders who are in, with what was answered. */
+  async getCoderChanges(): Promise<CoderChanges> {
+    return this.request(this.studyPath(researcherEndpoints.getCoderChanges.path));
   }
 
   async deleteSetGroup(group: string): Promise<void> {
@@ -856,6 +871,14 @@ export class HttpResearcherApi implements ResearcherApi {
 
   async createCoders(body: CodersCreate): Promise<CodersCreated> {
     return this.request(this.studyPath(researcherEndpoints.createCoders.path), {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  /** How these coders get units, and whether they are blocked; applies at once. */
+  async updateCoders(body: CodersUpdate): Promise<CodersCreated> {
+    return this.request(this.studyPath(researcherEndpoints.updateCoders.path), {
       method: "POST",
       body: JSON.stringify(body),
     });

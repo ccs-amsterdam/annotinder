@@ -121,8 +121,8 @@ interface CsvSetGroup {
 }
 
 /**
- * The values of a file's `coder_set` column that name no expert coder of the
- * study (`idOf`: an expert coder's email address or id, admin/coderNames.ts),
+ * The values of a file's `coder_set` column that name no coder of the
+ * study who signs in (`idOf`: such a coder's email address or id, admin/coderNames.ts),
  * each once, ignoring case (as addresses are matched): the upload doesn't
  * start until they are added. Cells that can't be read are left to their
  * own error.
@@ -184,7 +184,7 @@ export interface UnitsUpload {
   addedIds: string[];
   /** For shuffling the new units over sets. */
   seed: number;
-  /** The id of the expert coder a `coder_set` value names (by email address or id). */
+  /** The id of the coder a `coder_set` value names (by email address or id). */
   coderIdOf: (value: string) => string | undefined;
 }
 

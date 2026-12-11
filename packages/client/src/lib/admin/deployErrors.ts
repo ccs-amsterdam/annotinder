@@ -1,4 +1,4 @@
-import { NO_INVITE, deployIssueText, type DeployIssue } from "@annotinder/contracts";
+import { NO_JOIN, deployIssueText, type DeployIssue } from "@annotinder/contracts";
 
 // The Deploy page's errors (docs/client.md §7, "Versions and deploying"):
 // each a sentence, with the page where it is fixed.
@@ -28,8 +28,8 @@ export function deployErrorLines(errors: readonly DeployIssue[]): DeployErrorLin
   return errors.flatMap((issue): DeployErrorLine[] => {
     if (issue.code === "design_invalid")
       return issue.params.issues.map((i) =>
-        i.message === NO_INVITE
-          ? { text: "Choose who codes: expert coders or a crowd.", page: "Coders" }
+        i.message === NO_JOIN
+          ? { text: "Choose how coders join: signed in, or by a link.", page: "Coders" }
           : { text: sentence(`The design: ${i.message}`), page: "Design" },
       );
     if (issue.code === "no_coder_set")

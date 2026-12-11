@@ -51,7 +51,12 @@ const coder = (variables: Record<string, VariableValue> = {}): CoderProgress => 
   finished: [{ loop: "loop_1", title: "main", units: 1 }],
   testUnits: { gold: { done: 1, total: 2 } },
   variables,
+  conditionSources: {},
+  joinedBy: "public",
+  distribution: "all",
+  blocked: false,
   ended: null,
+  firstCompleted: null,
   deletionRequest: null,
   session: {},
 });
@@ -139,8 +144,8 @@ describe("the download's column names", () => {
       "The item names 'fair' and 'Fair' differ only in capitals: give one another name",
     ]);
     expect(errors(design([scale(["label", "Json"])]))).toEqual([
-      "A scale item can't be called 'label': media.label is a column of the data download (label, special, comment, json)",
-      "A scale item can't be called 'Json': media.json is a column of the data download (label, special, comment, json)",
+      "A scale item can't be called 'label': media.label is a column of the data download (label, special, comment, json, assigned)",
+      "A scale item can't be called 'Json': media.json is a column of the data download (label, special, comment, json, assigned)",
     ]);
   });
 });

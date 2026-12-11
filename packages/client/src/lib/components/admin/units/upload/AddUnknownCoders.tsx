@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 
 /**
  * The email addresses a file's coder_set names that the study has no coder
- * for: adds them as expert coders (without a name: they get their login's).
+ * for: adds them as coders (without a name: they get their login's).
  * A value that isn't an address says so and adds nothing. Once added, the
  * file's values find them.
  */

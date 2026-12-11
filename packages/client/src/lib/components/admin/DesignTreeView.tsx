@@ -16,8 +16,8 @@ import { DesignTreeProvider, useDesignTree, type DesignTreeState } from "./desig
 import { MainLine } from "./designTree/TreeList";
 import { Knot, Rails, TreeRow } from "./designTree/TreeRow";
 import { ITEM_TYPES } from "./designTree/itemTypes";
-import { inviteSummary } from "./coders/whoCodesText";
-import { useStudyInvite } from "./session/studyInvite";
+import { joinBrief } from "../../admin/join";
+import { useStudyJoin } from "./session/studyJoin";
 import { useSessionTab } from "./session/sessionTab";
 import { AddItemMenu } from "./designTree/AddItemMenu";
 import { getItemKey, insertableTypesAt, STUDY_END_KEY, type ItemType } from "./designTree/utils";
@@ -237,7 +237,7 @@ function StartRow({
 }) {
   const tree = useDesignTree();
   const [, setTab] = useSessionTab();
-  const invite = useStudyInvite();
+  const join = useStudyJoin();
   const session = sessionItem(items);
   if (!session) return null;
   const key = getItemKey(session as DesignItem);
@@ -251,7 +251,7 @@ function StartRow({
     >
       <button
         type="button"
-        title="Where coders come in: who codes (the Coders page) and the values a link carries. Open to edit"
+        title="Where coders come in: how they join (the Coders page) and the values a link carries. Open to edit"
         onClick={() => {
           setTab("urlParams");
           onSelect(key);
@@ -262,7 +262,7 @@ function StartRow({
         )}
       >
         <span className={nameClass}>Start</span>
-        {invite && <span className="truncate px-1 text-[11px] text-muted-foreground">{inviteSummary(invite)}</span>}
+        {join && <span className="truncate px-1 text-[11px] text-muted-foreground">{joinBrief(join)}</span>}
         {tree.isChanged(session as DesignItem) && (
           <span
             title="Unsaved changes"

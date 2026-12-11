@@ -50,7 +50,12 @@ const coder = (id: number, extra: Partial<CoderProgress> = {}): CoderProgress =>
   finished: [{ loop: "loop_1", title: "main", units: 1 }],
   testUnits: {},
   variables: {},
+  conditionSources: {},
+  joinedBy: "public",
+  distribution: "all",
+  blocked: false,
   ended: null,
+  firstCompleted: null,
   deletionRequest: null,
   session: {},
   ...extra,
@@ -188,12 +193,16 @@ describe("data download", () => {
     expect(table.headers).toEqual([
       "session_id",
       "coder",
+      "joined_by",
+      "coder_units",
+      "coder_blocked",
       "link",
       "researcher",
       "started",
       "last_active",
       "ended",
       "ended_at",
+      "first_completed",
       "deletion_requested",
       "display",
       "finished_loop_1",
@@ -202,6 +211,9 @@ describe("data download", () => {
     expect(table.rows[0]).toEqual([
       "1",
       "p1",
+      "public",
+      "all",
+      "false",
       "Open link",
       "false",
       at.toISOString(),
@@ -209,13 +221,48 @@ describe("data download", () => {
       "complete",
       at.toISOString(),
       "",
+      "",
       "numbers; letters",
       "1",
       "42",
     ]);
   });
 
-  it("marks the sessions a researcher coded on the crowd link anyway", () => {
+  it("says how the coder joined, how they get units, whether they are blocked, and when the session was first completed", () => {
+    const first = new Date("2026-01-02T09:00:00Z");
+    const table = codersTable([
+      coder(1, { joinedBy: "invited", distribution: "own", blocked: true, firstCompleted: first }),
+      coder(2, { joinedBy: "participant_id", distribution: "divided" }),
+    ]);
+    const cells = (name: string) => table.rows.map((row) => row[table.headers.indexOf(name)]);
+    expect(cells("joined_by")).toEqual(["invited", "participant_id"]);
+    expect(cells("coder_units")).toEqual(["own", "divided"]);
+    expect(cells("coder_blocked")).toEqual(["true", "false"]);
+    expect(cells("first_completed")).toEqual([first.toISOString(), ""]);
+  });
+
+  it("follows an experiment's condition with how it was assigned: from the link, or drawn", () => {
+    const condition = (value: string) => ({ done: true, skip: false, values: [{ value }] });
+    const table = codersTable(
+      [
+        coder(1, {
+          variables: { age: condition("42"), frame: condition("gain") },
+          conditionSources: { frame: "link" },
+        }),
+        coder(2, { variables: { frame: condition("loss") }, conditionSources: { frame: "drawn" } }),
+        coder(3),
+      ],
+      ["age", "frame"],
+    );
+    expect(table.headers.slice(-3)).toEqual(["age", "frame", "frame.assigned"]);
+    expect(table.rows.map((row) => row.slice(-2))).toEqual([
+      ["gain", "link"],
+      ["loss", "drawn"],
+      ["", ""],
+    ]);
+  });
+
+  it("marks the sessions a researcher coded on the link anyway", () => {
     const table = codersTable([coder(1), coder(2, { researcher: true })], []);
     expect(table.rows.map((row) => row[table.headers.indexOf("researcher")])).toEqual(["false", "true"]);
   });
@@ -570,7 +617,9 @@ describe("the coders table of the download", () => {
   const coders: ExportedCoder[] = [
     {
       coder: "k7m2q9xt",
-      kind: "expert",
+      joinedBy: "invited",
+      distribution: "own",
+      blockedAt: null,
       pseudonym: "fast blue heron",
       name: "Anna",
       email: "anna@uni.nl",
@@ -580,7 +629,9 @@ describe("the coders table of the download", () => {
     },
     {
       coder: "x3x3x3x3",
-      kind: "crowd",
+      joinedBy: "participant_id",
+      distribution: "divided",
+      blockedAt: "2026-11-04T10:00:00.000Z",
       pseudonym: "old red fox",
       name: null,
       email: null,
@@ -589,12 +640,12 @@ describe("the coders table of the download", () => {
     },
   ];
 
-  it("is a row per coder of the study: id, kind and pseudonym, without details unless chosen", () => {
+  it("is a row per coder of the study: id, how they joined and get units, blocked or not, and pseudonym, without details unless chosen", () => {
     const table = coderListTable(coders);
-    expect(table.headers).toEqual(["coder", "kind", "pseudonym", "created"]);
+    expect(table.headers).toEqual(["coder", "joined_by", "coder_units", "coder_blocked", "pseudonym", "created"]);
     expect(table.rows).toEqual([
-      ["k7m2q9xt", "expert", "fast blue heron", "2026-11-01T10:00:00.000Z"],
-      ["x3x3x3x3", "crowd", "old red fox", "2026-11-02T10:00:00.000Z"],
+      ["k7m2q9xt", "invited", "own", "false", "fast blue heron", "2026-11-01T10:00:00.000Z"],
+      ["x3x3x3x3", "participant_id", "divided", "true", "old red fox", "2026-11-02T10:00:00.000Z"],
     ]);
   });
 
@@ -606,7 +657,9 @@ describe("the coders table of the download", () => {
     });
     expect(all.headers).toEqual([
       "coder",
-      "kind",
+      "joined_by",
+      "coder_units",
+      "coder_blocked",
       "pseudonym",
       "name",
       "email",
@@ -614,13 +667,21 @@ describe("the coders table of the download", () => {
       "participant_id",
       "created",
     ]);
-    expect(all.rows[0]!.slice(3, 7)).toEqual(["Anna", "anna@uni.nl", "2026-11-03T09:00:00.000Z", ""]);
-    expect(all.rows[1]!.slice(3, 7)).toEqual(["", "", "", "P77"]);
+    expect(all.rows[0]!.slice(5, 9)).toEqual(["Anna", "anna@uni.nl", "2026-11-03T09:00:00.000Z", ""]);
+    expect(all.rows[1]!.slice(5, 9)).toEqual(["", "", "", "P77"]);
     const hashed = coderListTable(coders, {
       choices: { name: "leave", email: "leave", participantId: "hash" },
       hashes,
     });
-    expect(hashed.headers).toEqual(["coder", "kind", "pseudonym", "participant_id_hash", "created"]);
-    expect(hashed.rows.map((r) => r[3])).toEqual(["", "abc123"]);
+    expect(hashed.headers).toEqual([
+      "coder",
+      "joined_by",
+      "coder_units",
+      "coder_blocked",
+      "pseudonym",
+      "participant_id_hash",
+      "created",
+    ]);
+    expect(hashed.rows.map((r) => r[5])).toEqual(["", "abc123"]);
   });
 });

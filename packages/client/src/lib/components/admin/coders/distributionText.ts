@@ -1,23 +1,28 @@
-import type { CoderKind, Distribution, DistributionMode } from "@annotinder/contracts";
+import type { CoderResponse, Distribution, DistributionMode } from "@annotinder/contracts";
 
-/** The modes, in order, with what each means; `expertOnly`: not for a crowd. */
-export const MODES: { mode: DistributionMode; label: string; text: string; expertOnly?: boolean }[] = [
+/** The modes, in order, with what each means. */
+export const MODES: { mode: DistributionMode; label: string; text: string }[] = [
   { mode: "all", label: "All units", text: "Every coder gets every unit of each unit loop." },
   {
     mode: "divided",
-    label: "Divided from a shared queue",
-    text: "Coders draw units from one queue while they code, until each unit has enough coders.",
+    label: "Units that still need coders",
+    text: "Coders get units while they code, until each unit has enough coders. Every coding of a unit counts, whoever made it.",
   },
   {
     mode: "own",
     label: "A set per coder",
     text: "Each coder gets the units of their set. A coder without one can't start.",
-    expertOnly: true,
   },
 ];
 
-/** The modes a kind of coders can have. */
-export const modesFor = (kind: CoderKind) => MODES.filter((m) => !m.expertOnly || kind === "expert");
+/**
+ * The way of getting units the study's coders have that isn't `to`, when
+ * they share one; null: several ways, or none.
+ */
+export function otherWay(coders: readonly CoderResponse[], to: DistributionMode): DistributionMode | null {
+  const ways = new Set(coders.map((c) => c.distribution).filter((mode) => mode !== to));
+  return ways.size === 1 ? [...ways][0]! : null;
+}
 
 const label = (mode: DistributionMode) => MODES.find((m) => m.mode === mode)!.label;
 
@@ -27,7 +32,7 @@ function coders(min: number, max: number | undefined): string {
   return `${n} coder${n === "1" ? "" : "s"}`;
 }
 
-/** The distribution in one line: "Divided from a shared queue: each unit to 2–6 coders, random". */
+/** The distribution in one line: "Units that still need coders: each unit to 2–6 coders, random". */
 export function distributionSummary(distribution: Distribution): string {
   if (distribution.mode !== "divided") return label(distribution.mode);
   const { codersPerUnit, until, priority, batchSize } = distribution.divide;

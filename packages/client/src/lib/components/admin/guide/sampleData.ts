@@ -7,7 +7,7 @@ import type {
 } from "@annotinder/contracts";
 
 // The data of the guide's sample study (`sampleStudy.ts`): its units, its
-// three expert coders with their sets, its link and results (made up).
+// three coders who sign in with their sets, its link and results (made up).
 
 const now = new Date("2026-01-01T12:00:00Z");
 
@@ -47,7 +47,9 @@ export function sampleCoder(name: string, done: number, deployed: boolean): Code
   const assigned = SETS[name]!.length + OVERLAP.length;
   return {
     coder: SAMPLE_CODER_IDS[name]!,
-    kind: "expert",
+    joinedBy: "invited",
+    distribution: "own",
+    blockedAt: null,
     pseudonym: { anna: "fast blue heron", bob: "old red fox", carla: "spotted grey owl" }[name]!,
     name: name[0]!.toUpperCase() + name.slice(1),
     email: `${name}@uni.example`,

@@ -12,7 +12,7 @@ import {
   type CoderSetInput,
   type CoderSetPlan,
 } from "../../../admin/coderSet";
-import { codersOfKind } from "../../../admin/codersTable";
+import { signedInCoders } from "../../../admin/join";
 import { useCoderUnitsQuery, useCodersQuery, useSetGroupsQuery, useUnitsQuery } from "../../../admin/queries";
 import { Button } from "@/components/ui/button";
 import { CoderEmailsField, NumberField, TestUnitsField } from "./SetPerCoderFields";
@@ -55,7 +55,7 @@ function SetForm({
   input: CoderSetInput;
   coders: readonly CoderResponse[];
 }) {
-  const [text, setText] = useState(() => coderEmailsText(codersOfKind(coders, "expert")));
+  const [text, setText] = useState(() => coderEmailsText(signedInCoders(coders)));
   const [choices, setChoices] = useState<CoderSetChoices>(() => initialChoices(input));
   const [saved, setSaved] = useState(false);
   const change = (patch: Partial<CoderSetChoices>) => {

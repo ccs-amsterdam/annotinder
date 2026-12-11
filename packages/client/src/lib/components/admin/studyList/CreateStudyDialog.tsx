@@ -5,7 +5,7 @@ import { useCreateStudyMutation } from "../../../admin/queries";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-/** An empty study: its name. Who codes is chosen on its Coders page. */
+/** An empty study: its name. How coders join is chosen on its Coders page. */
 export function CreateStudyDialog({
   client,
   onClose,
