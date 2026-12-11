@@ -3,18 +3,18 @@ import type { StudyManager } from "../../studyManager/StudyManager";
 import type { StudyManagerSnapshot } from "../../studyManager/types";
 import { CodingNav } from "../CodingNav";
 import { CodingProgress } from "../codingNav/CodingProgress";
-import { QuitMenu } from "../QuitMenu";
-import { CoderSettingsMenu } from "./CoderSettingsMenu";
 import { UnsavedNotice } from "./ConnectionNotices";
-import { KeyboardMenu } from "./KeyboardMenu";
 import { ContinueMenu } from "./ContinueMenu";
 import { UnansweredMenu } from "./unanswered/UnansweredMenu";
+import { coderIdentity } from "./userMenu/coderIdentity";
+import type { WayBack } from "./userMenu/StopForNowDialog";
+import { UserMenu } from "./userMenu/UserMenu";
 
 /**
  * The coding screen's top bar: navigation and progress on the left
  * (`CodingNav`); on the right whether saving waits for a connection, what
- * is left unanswered, and the menus to continue elsewhere, for settings and
- * to stop.
+ * is left unanswered, the menu to continue on another device (a coder who
+ * joined by a link), and the user menu.
  */
 export function CodingTopBar({
   snapshot,
@@ -31,8 +31,7 @@ export function CodingTopBar({
   onBack: () => void;
   onForward: () => void;
 }) {
-  // Expert coders sign in on another device: no continue link
-  const canContinue = !preview && snapshot.signIn !== "required" && offersContinue(coderApi);
+  const wayBack = wayBackOf(snapshot, coderApi, preview);
   return (
     <header className="relative flex h-11 shrink-0 items-center justify-between border-b border-bar-foreground/10 bg-bar px-3 text-bar-foreground shadow-sm sm:px-4">
       <CodingProgress navigation={snapshot.navigation} />
@@ -53,16 +52,24 @@ export function CodingTopBar({
           onShow={() => void manager.showUnanswered()}
           onStop={() => manager.stopShowingUnanswered()}
         />
-        {canContinue && <ContinueMenu coderApi={coderApi} />}
-        <KeyboardMenu />
-        <CoderSettingsMenu />
-        <QuitMenu
-          onQuit={(requestDeletion) => manager.quit(requestDeletion)}
-          canContinue={canContinue}
-          login={snapshot.login}
+        {wayBack?.signIn === false && <ContinueMenu coderApi={wayBack.continueApi} />}
+        <UserMenu
+          identity={coderIdentity(snapshot)}
+          wayBack={wayBack}
+          onStopForGood={() => manager.quit()}
           waitingForConnection={snapshot.retrying}
         />
       </div>
     </header>
   );
+}
+
+/**
+ * How the session's coder gets back in: a coder who signs in does so on any
+ * device; a coder who joined by a link has a continue link. Neither in a preview.
+ */
+function wayBackOf(snapshot: StudyManagerSnapshot, coderApi: CoderApi, preview?: boolean): WayBack {
+  if (preview) return null;
+  if (snapshot.signIn === "required") return { signIn: true };
+  return offersContinue(coderApi) ? { signIn: false, continueApi: coderApi } : null;
 }

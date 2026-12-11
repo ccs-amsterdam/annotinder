@@ -22,7 +22,7 @@ function notice(onCodeAnyway = () => {}, errorStudyId: number | null = 12) {
   );
 }
 
-describe("a researcher on their study's crowd link", () => {
+describe("a researcher on their study's link without sign-in", () => {
   it("is told their answers count as a real coder, and can code anyway", () => {
     const onCodeAnyway = vi.fn();
     notice(onCodeAnyway);

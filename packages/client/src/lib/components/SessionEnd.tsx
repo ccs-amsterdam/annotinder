@@ -4,21 +4,32 @@ import { Button } from "@/components/ui/button";
 import type { Reopen } from "@annotinder/contracts";
 import type { SessionEnding } from "../studyManager/types";
 import { TemplateMarkdown } from "./TemplateMarkdown";
-import { QuitDialog } from "./QuitMenu";
+import { deletionUrl } from "../session/coderSession";
+import { DeletionLinkDialog } from "./DeletionLinkDialog";
 import { webRedirect } from "./redirect";
 
 /** Seconds before an ending's redirect happens on its own. */
 const REDIRECT_DELAY = 3;
+
+/** Asking for the session's answers to be deleted, with its deletion link. */
+export interface SessionDeletion {
+  /** The session's deletion key: known once the coder stopped for good, or asked for it here. */
+  deletionKey: string | null;
+  /** The coder asked for their answers to be deleted. */
+  requested: boolean;
+  /** Gets the deletion key. */
+  onLoadKey: () => Promise<void>;
+  /** Asks for deletion now. */
+  onRequest: () => Promise<void>;
+}
 
 interface SessionEndProps {
   /** The `end` item the session ended at; null when the coder simply finished the study. */
   ending: SessionEnding | null;
   /** The coder quit (instead of finishing or reaching an `end` item). */
   quit?: boolean;
-  /** The coder asked for their answers to be deleted. */
-  deletionRequested?: boolean;
-  /** Asks for deletion after the session ended; without it the option isn't offered. */
-  onRequestDeletion?: () => Promise<void>;
+  /** What the coder needs to ask for deletion; without it (and in a preview) the option isn't offered. */
+  deletion?: SessionDeletion;
   /** Whether the coder can still go back to their answers (after finishing). */
   reopen?: Reopen;
   onReopen?: () => Promise<void>;
@@ -30,22 +41,21 @@ interface SessionEndProps {
 
 /**
  * The last screen: done, quit, or ended by an `end` item (screened out or
- * complete) with its message and redirect. Coders can still ask for their
- * answers to be deleted here, and go back for a few minutes after finishing
- * (`reopen`; afterwards the session is closed, docs/coder-identity.md §9).
+ * complete) with its message and redirect. Coders get their deletion link
+ * here (at once after stopping for good), and can go back for a few minutes
+ * after finishing (`reopen`; afterwards the session is closed,
+ * docs/coder-identity.md §9).
  */
 export function SessionEnd({
   ending,
   quit = false,
-  deletionRequested = false,
-  onRequestDeletion,
+  deletion,
   reopen = null,
   onReopen,
   preview,
   homeUrl,
 }: SessionEndProps) {
   const redirect = webRedirect(ending?.redirectUrl);
-  const [asking, setAsking] = useState(false);
 
   useEffect(() => {
     if (!redirect || preview) return;
@@ -68,20 +78,7 @@ export function SessionEnd({
           </Button>
         )}
         {reopen && onReopen && <ReopenLine until={reopen.until} onReopen={onReopen} />}
-        {deletionRequested && (
-          <p className="mt-6 text-xs text-muted-foreground">
-            Your request to delete your answers was sent to the researchers.
-          </p>
-        )}
-        {!deletionRequested && onRequestDeletion && !preview && (
-          <button
-            type="button"
-            onClick={() => setAsking(true)}
-            className="mt-6 cursor-pointer text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
-          >
-            Ask to delete my answers
-          </button>
-        )}
+        {deletion && !preview && <DeletionLine deletion={deletion} />}
         {/* Done here: where to go next, unless a redirect takes the coder back (e.g. to a panel) */}
         {!redirect && !preview && (
           <div className="mt-6 flex w-full flex-col items-center gap-2 border-t border-border/60 pt-4 text-sm text-muted-foreground">
@@ -93,21 +90,58 @@ export function SessionEnd({
             )}
           </div>
         )}
-        {onRequestDeletion && (
-          <QuitDialog
-            choice={asking ? "delete" : null}
-            onClose={() => setAsking(false)}
-            onQuit={() => onRequestDeletion()}
-          />
-        )}
       </div>
     </div>
   );
 }
 
+/**
+ * Asking to delete the answers: opens the session's deletion link, to copy
+ * or to ask now. Open at once for a coder who just stopped for good (their
+ * key is known). Once asked, says so.
+ */
+function DeletionLine({ deletion }: { deletion: SessionDeletion }) {
+  const { deletionKey, requested, onLoadKey, onRequest } = deletion;
+  const [open, setOpen] = useState(deletionKey !== null && !requested);
+  const [error, setError] = useState<string | null>(null);
+  const show = () => {
+    setError(null);
+    onLoadKey()
+      .then(() => setOpen(true))
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
+  };
+  return (
+    <>
+      {requested ? (
+        <p className="mt-6 text-xs text-muted-foreground">
+          Your request to delete your answers was sent to the researchers.
+        </p>
+      ) : (
+        <button
+          type="button"
+          onClick={deletionKey === null ? show : () => setOpen(true)}
+          className="mt-6 cursor-pointer text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+        >
+          Ask to delete my answers
+        </button>
+      )}
+      {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
+      {deletionKey !== null && (
+        <DeletionLinkDialog
+          open={open}
+          url={deletionUrl(deletionKey)}
+          requested={requested}
+          onAskNow={onRequest}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
 /** The end screen's title: how the session ended. */
 function endingTitle(ending: SessionEnding | null, quit: boolean): string {
-  if (quit) return "You quit this study";
+  if (quit) return "You stopped this study";
   return ending?.item.outcome === "screenout" ? "Thank you" : "Study Complete!";
 }
 

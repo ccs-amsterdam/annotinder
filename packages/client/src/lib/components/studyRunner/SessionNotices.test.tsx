@@ -39,6 +39,13 @@ describe("SessionErrorScreen", () => {
     expect(html).toContain("I can&#x27;t get back to my earlier session");
   });
 
+  it("tells a blocked coder that they can't continue and that their answers are saved", () => {
+    const html = renderToStaticMarkup(<SessionErrorScreen {...props} errorCode="coder_blocked" />);
+    expect(html).toContain("You can&#x27;t continue in this study");
+    expect(html).toContain("Your answers are saved.");
+    expect(html).not.toContain("Retry");
+  });
+
   it("treats a code that is a property of every object as any unknown code", () => {
     for (const errorCode of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
       const html = renderToStaticMarkup(<SessionErrorScreen {...props} errorCode={errorCode} />);

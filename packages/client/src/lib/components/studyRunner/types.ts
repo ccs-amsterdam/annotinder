@@ -6,7 +6,7 @@ export interface StudyRunnerProps {
   linkSecret?: string;
   /** The page's other query parameters: a panel's participant id and the design's URL parameters (the server stores the ones it needs when the coder starts). */
   urlParams?: Record<string, string>;
-  /** An expert coder signed in with another account: the device follows the login to its session (`x-use-login`). */
+  /** A coder who signs in did so with another account: the device follows the login to its session (`x-use-login`). */
   useLogin?: boolean;
   /** The token of a continue link (`?continue=`): redeemed first, so this device joins its session. */
   continueToken?: string;
@@ -22,9 +22,16 @@ export interface StudyRunnerProps {
 export interface CodingScreenProps extends StudyRunnerProps {
   newSession: boolean;
   onStartNewSession: () => void;
-  /** A researcher of the study chose to code on its crowd link (`x-researcher-codes`). */
+  /** A researcher of the study chose to code on a link without sign-in (`x-researcher-codes`). */
   researcherCodes: boolean;
   onCodeAnyway: () => void;
+  /**
+   * A signed-in person chose to start on a link without sign-in, anonymously
+   * (`x-anonymous-start`). Only the server asks for that choice: an API of
+   * its own needs neither.
+   */
+  anonymousStart?: boolean;
+  onStartAnonymous?: () => void;
   /** An API of its own instead of the server's (the guide's sample session, in memory). */
   coderApi?: CoderApi;
 }

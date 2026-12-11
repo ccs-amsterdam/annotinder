@@ -5,8 +5,8 @@ import { SessionNotice } from "./SessionNotice";
 const previewUrl = (studyId: number) => `/research/studies/${studyId}/preview`;
 
 /**
- * A researcher of the study who opened its crowd link (docs/coder-identity.md
- * §5): asked once, before a session starts. Coding anyway starts a session
+ * A researcher of the study who opened its link without sign-in
+ * (docs/coder-identity.md §5): asked once, before a session starts. Coding anyway starts a session
  * marked as a researcher's, easy to leave out of the results.
  */
 export function ResearcherLink({ studyId, onCodeAnyway }: { studyId: number | null; onCodeAnyway: () => void }) {

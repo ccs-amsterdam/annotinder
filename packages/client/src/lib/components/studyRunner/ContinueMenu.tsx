@@ -2,16 +2,14 @@ import { useEffect, useState } from "react";
 import { Loader2, MonitorSmartphone } from "lucide-react";
 import type { SessionDevice } from "@annotinder/contracts";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import type { CoderApi, ContinueApi } from "../../api/httpCoderApi";
+import type { ContinueApi } from "../../api/httpCoderApi";
 import { useMenuKeys } from "../../keyboard/hooks";
 import { continueUrl } from "../../session/coderSession";
 import { ContinueLinkPanel } from "./ContinueLinkPanel";
 import { DeviceList } from "./DeviceList";
 
-type Api = CoderApi & ContinueApi;
-
-/** "Continue on another device": the session's continue link, and the devices it is on (a crowd's). */
-export function ContinueMenu({ coderApi }: { coderApi: Api }) {
+/** "Continue on another device", for a coder who joined by a link: the session's continue link, and the devices it is on. */
+export function ContinueMenu({ coderApi }: { coderApi: ContinueApi }) {
   const [isOpen, setIsOpen] = useState(false);
   useMenuKeys(isOpen);
   return (
@@ -37,7 +35,7 @@ export function ContinueMenu({ coderApi }: { coderApi: Api }) {
 }
 
 /** The menu's content, loaded each time it opens. */
-function ContinueMenuBody({ coderApi }: { coderApi: Api }) {
+function ContinueMenuBody({ coderApi }: { coderApi: ContinueApi }) {
   const [token, setToken] = useState<string | null>(null);
   const [devices, setDevices] = useState<SessionDevice[]>([]);
   const [error, setError] = useState<string | null>(null);

@@ -19,8 +19,12 @@ interface SessionErrorProps {
   /** The server refused a finished unit's answers: back to that unit, to answer again. Not offered without. */
   onBackToUnit?: () => void;
   onStartNewSession: () => void;
-  /** A researcher of the study codes on its crowd link anyway. */
+  /** With `anonymous_start`: the address the coder is signed in with. */
+  errorEmail?: string | null;
+  /** A researcher of the study codes on a link without sign-in anyway. */
   onCodeAnyway: () => void;
+  /** A signed-in person starts on a link without sign-in, anonymously. */
+  onStartAnonymous?: () => void;
   baseUrl: string;
   linkSecret?: string;
 }
@@ -31,6 +35,8 @@ const ERROR_NOTICES: Record<string, ComponentType<SessionErrorProps>> = {
   researcher_link: ({ errorStudyId, onCodeAnyway }) => (
     <ResearcherLink studyId={errorStudyId ?? null} onCodeAnyway={onCodeAnyway} />
   ),
+  anonymous_start: AnonymousStartNotice,
+  coder_blocked: BlockedNotice,
   study_paused: StudyPausedNotice,
   auth_required: LoginNotice,
   email_not_allowed: EmailNotAllowedNotice,
@@ -87,6 +93,33 @@ function StudyPausedNotice({ onRetry }: SessionErrorProps) {
       <Button type="button" variant="outline" className="mt-2" onClick={onRetry}>
         Check again
       </Button>
+    </SessionNotice>
+  );
+}
+
+/**
+ * A signed-in person on a link without sign-in, before anything is stored:
+ * they take part anonymously, and start by confirming that.
+ */
+function AnonymousStartNotice({ errorEmail, onStartAnonymous }: SessionErrorProps) {
+  return (
+    <SessionNotice title="You take part anonymously">
+      <p>
+        You&apos;re signed in as <strong className="text-foreground">{errorEmail}</strong>, but in this study you take
+        part anonymously. The study is not linked to your account.
+      </p>
+      <Button type="button" className="mt-2" onClick={onStartAnonymous}>
+        Start
+      </Button>
+    </SessionNotice>
+  );
+}
+
+/** The researchers blocked the coder, before or while they code. */
+function BlockedNotice() {
+  return (
+    <SessionNotice title="You can't continue in this study">
+      <p>Your answers are saved.</p>
     </SessionNotice>
   );
 }

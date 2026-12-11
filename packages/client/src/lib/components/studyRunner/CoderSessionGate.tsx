@@ -12,6 +12,8 @@ interface GateSession {
   newSession: boolean;
   /** A researcher of the study chose to code anyway (docs/coder-identity.md §5). */
   researcherCodes: boolean;
+  /** A signed-in person chose to start anonymously (plan §2.4). */
+  anonymousStart: boolean;
   error: string | null;
 }
 
@@ -29,6 +31,7 @@ export function CoderSessionGate(props: StudyRunnerProps) {
     generation: 0,
     newSession,
     researcherCodes: false,
+    anonymousStart: false,
     error: null,
   }));
 
@@ -56,6 +59,8 @@ export function CoderSessionGate(props: StudyRunnerProps) {
   const startNewSession = () => setSession((s) => ({ ...s, generation: s.generation + 1, newSession: true }));
   // The first request starts the session, marked as a researcher's.
   const codeAnyway = () => setSession((s) => ({ ...s, generation: s.generation + 1, researcherCodes: true }));
+  // The first request starts the session, not linked to the account that is signed in.
+  const startAnonymous = () => setSession((s) => ({ ...s, generation: s.generation + 1, anonymousStart: true }));
 
   return (
     <CodingScreen
@@ -65,6 +70,8 @@ export function CoderSessionGate(props: StudyRunnerProps) {
       onStartNewSession={startNewSession}
       researcherCodes={session.researcherCodes}
       onCodeAnyway={codeAnyway}
+      anonymousStart={session.anonymousStart}
+      onStartAnonymous={startAnonymous}
     />
   );
 }

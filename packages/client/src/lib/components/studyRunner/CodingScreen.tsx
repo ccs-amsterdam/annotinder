@@ -66,10 +66,12 @@ export function CodingScreen(props: CodingScreenProps) {
           error={snapshot.error}
           errorCode={snapshot.errorCode}
           errorStudyId={snapshot.errorStudyId}
+          errorEmail={snapshot.errorEmail}
           onRetry={() => void manager.retry()}
           onBackToUnit={snapshot.refusedUnit ? () => void manager.backToRefusedUnit() : undefined}
           onStartNewSession={props.onStartNewSession}
           onCodeAnyway={props.onCodeAnyway}
+          onStartAnonymous={props.onStartAnonymous}
           baseUrl={props.baseUrl}
           linkSecret={props.linkSecret}
         />
@@ -88,8 +90,12 @@ export function CodingScreen(props: CodingScreenProps) {
         <SessionEnd
           ending={snapshot.ending}
           quit={snapshot.quit}
-          deletionRequested={snapshot.deletionRequested}
-          onRequestDeletion={() => manager.quit(true)}
+          deletion={{
+            deletionKey: snapshot.deletionKey,
+            requested: snapshot.deletionRequested,
+            onLoadKey: () => manager.loadDeletionKey(),
+            onRequest: () => manager.requestDeletion(),
+          }}
           reopen={snapshot.reopen}
           onReopen={() => manager.reopen()}
           preview={props.preview}
@@ -117,7 +123,7 @@ export function CodingScreen(props: CodingScreenProps) {
 
 /** The session's API: the same one until what starts the session changes. */
 function useCoderApi(props: CodingScreenProps): CoderApi {
-  const { baseUrl, linkSecret, urlParams, newSession, useLogin, researcherCodes, coderApi } = props;
+  const { baseUrl, linkSecret, urlParams, newSession, useLogin, researcherCodes, anonymousStart, coderApi } = props;
   // By content: a new object with the same params must not restart the session.
   const urlParamsKey = JSON.stringify(urlParams ?? {});
   return useMemo(
@@ -130,8 +136,9 @@ function useCoderApi(props: CodingScreenProps): CoderApi {
         newSession,
         useLogin,
         researcherCodes,
+        anonymousStart,
       }),
-    [baseUrl, linkSecret, urlParamsKey, newSession, useLogin, researcherCodes, coderApi],
+    [baseUrl, linkSecret, urlParamsKey, newSession, useLogin, researcherCodes, anonymousStart, coderApi],
   );
 }
 

@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { SessionDevice } from "@annotinder/contracts";
-import type { CoderApi, ContinueApi } from "../../api/httpCoderApi";
+import type { ContinueApi } from "../../api/httpCoderApi";
 import { ContinueMenu } from "./ContinueMenu";
 import { deviceName, emailLink } from "./continueMenuText";
 
@@ -26,7 +26,7 @@ function fakeApi(devices: SessionDevice[]) {
     listDevices: vi.fn(async () => devices),
     removeDevice: vi.fn(async () => {}),
   };
-  return api as typeof api & CoderApi & ContinueApi;
+  return api as typeof api & ContinueApi;
 }
 
 async function opened(devices: SessionDevice[]) {
