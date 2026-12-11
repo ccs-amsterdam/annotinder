@@ -10,9 +10,9 @@ export interface CoderLine extends ParsedCoder {
   coder: string | null;
 }
 
-/** The text the form starts with: the expert coders' addresses. */
-export const coderEmailsText = (experts: readonly CoderResponse[]): string =>
-  experts.flatMap((c) => (c.email ? [c.email] : [])).join("\n");
+/** The text the form starts with: the addresses of the coders who sign in. */
+export const coderEmailsText = (coders: readonly CoderResponse[]): string =>
+  coders.flatMap((c) => (c.email ? [c.email] : [])).join("\n");
 
 /** The lines, each with the study's coder that has its address. */
 export function readCoderLines(text: string, coders: readonly CoderResponse[]): CoderLine[] {

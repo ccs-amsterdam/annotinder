@@ -9,12 +9,12 @@ import { SetPerCoderForm } from "./SetPerCoderForm";
 afterEach(cleanup);
 
 const STUDY = ["admin", "study", 1];
-const anna = { coder: "c1", kind: "expert", email: "anna@uni.nl", name: "Anna" } as CoderResponse;
+const anna = { coder: "c1", joinedBy: "invited", email: "anna@uni.nl", name: "Anna" } as CoderResponse;
 
 /** The form with these units and the coder anna, and a client that saves. */
 function form(unitIds: number[]) {
   const createCoders = vi.fn(async (body: CodersCreate) => ({
-    coders: body.coders.map((c, i) => ({ ...c, coder: `new${i}`, kind: "expert" })),
+    coders: body.coders.map((c, i) => ({ ...c, coder: `new${i}`, joinedBy: "invited" })),
   }));
   const putSetGroup = vi.fn(async (_group: string, body: SetGroupWrite) => body);
   const coderList = { coders: [anna], unassigned: { live: null, draft: 0 } };

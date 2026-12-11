@@ -34,7 +34,7 @@ export function HandOverDialog({
 }: {
   client: ResearcherApi;
   coder: CoderResponse;
-  /** The study's expert coders (who can get units). */
+  /** The study's coders who sign in (who can have a set of units). */
   coders: CoderResponse[];
   onClose: () => void;
 }) {

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { coderLabel, type CoderKind, type CoderResponse } from "@annotinder/contracts";
+import { coderLabel, type CoderResponse } from "@annotinder/contracts";
 import {
   CODER_COLUMN_LABELS,
   coderColumns,
@@ -10,6 +10,7 @@ import {
   type CoderSort,
 } from "../../../admin/codersTable";
 import { formatWhen } from "../../../admin/format";
+import { CODER_UNITS_LABELS, JOINED_BY_LABELS } from "../../../admin/join";
 import { CoderName } from "./CoderName";
 import { DraftMarker } from "./DraftMarker";
 import { usePage } from "../usePage";
@@ -18,25 +19,24 @@ const NUMBERS: CoderColumn[] = ["units", "unitsDraft"];
 const align = (column: CoderColumn) => (NUMBERS.includes(column) ? "text-right" : "text-left");
 
 /**
- * The study's coders of one kind, a row each: who they are, their units
- * (done / assigned; the draft's while it differs, with a marker), and when
+ * The study's coders, a row each: who they are (with a badge when they are
+ * blocked), how they joined, how they get units, the units they coded (of
+ * their set's; the draft's set while it differs, with a marker), and when
  * they were last active. Every column sorts; `actions`: a row's buttons.
  */
 export function CodersTable({
-  kind,
   coders,
   sort,
   onSort,
   actions,
 }: {
-  kind: CoderKind;
   /** In the table's order. */
   coders: CoderResponse[];
   sort: CoderSort;
   onSort: (sort: CoderSort) => void;
   actions: (coder: CoderResponse) => ReactNode;
 }) {
-  const columns = coderColumns(kind, coders);
+  const columns = coderColumns(coders);
   const { rows: pageRows, pager } = usePage(coders);
   return (
     <div className="flex flex-col gap-2">
@@ -103,7 +103,15 @@ function ColumnHeader({
 
 /** A coder's value in a column, as the table shows it. */
 function CoderCell({ coder, column }: { coder: CoderResponse; column: CoderColumn }) {
-  if (column === "coder") return <CoderName id={coder.coder} label={coderLabel(coder)} />;
+  if (column === "coder")
+    return (
+      <>
+        <CoderName id={coder.coder} label={coderLabel(coder)} />
+        {coder.blockedAt && <BlockedBadge at={coder.blockedAt} />}
+      </>
+    );
+  if (column === "joined") return <span className="whitespace-nowrap">{JOINED_BY_LABELS[coder.joinedBy]}</span>;
+  if (column === "distribution") return <span>{CODER_UNITS_LABELS[coder.distribution]}</span>;
   if (column === "email") return <EmailCell coder={coder} />;
   if (column === "pseudonym") return <span className="text-muted-foreground">{coder.pseudonym}</span>;
   if (column === "lastActive") return <span className="whitespace-nowrap">{formatWhen(coder.lastActive)}</span>;
@@ -112,6 +120,18 @@ function CoderCell({ coder, column }: { coder: CoderResponse; column: CoderColum
     <span className="tabular-nums">
       {coder.assignedDraft ?? "–"}
       {coder.draftDiffers && <DraftMarker coder={coderLabel(coder)} />}
+    </span>
+  );
+}
+
+/** Marks a coder the researchers blocked: they can't continue (when: on hover). */
+function BlockedBadge({ at }: { at: Date }) {
+  return (
+    <span
+      className="ml-1.5 rounded bg-destructive/15 px-1.5 py-0.5 text-xs text-destructive"
+      title={`Blocked on ${new Date(at).toLocaleString()}: they can't continue. Their answers stay.`}
+    >
+      Blocked
     </span>
   );
 }

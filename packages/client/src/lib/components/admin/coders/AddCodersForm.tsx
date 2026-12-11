@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
 /**
- * Adds expert coders from a text: one per line, an email address,
+ * Adds coders from a text: one per line, an email address,
  * optionally with a name (comma, semicolon or tab between them; a header
  * line is skipped). What was read shows below, with what is wrong per line,
  * before anything is saved. Each coder gets a random id.

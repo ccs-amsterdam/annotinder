@@ -3,13 +3,13 @@ import type { CoderResponse } from "@annotinder/contracts";
 import { coderNames } from "./coderNames";
 
 const coder = (c: string, extra: Partial<CoderResponse>): CoderResponse =>
-  ({ coder: c, kind: "expert", pseudonym: `pseudonym ${c}`, ...extra }) as CoderResponse;
+  ({ coder: c, joinedBy: "invited", pseudonym: `pseudonym ${c}`, ...extra }) as CoderResponse;
 
 const names = coderNames([
   coder("k7m2q9xt", { name: "Anna", email: "anna@uni.nl" }),
   coder("b3n8q4wz", { name: "anna@uni.nl" }),
-  coder("x3x3x3x3", { kind: "crowd", name: null, participantId: "P77" }),
-  coder("z9z9z9z9", { kind: "crowd" }),
+  coder("x3x3x3x3", { joinedBy: "participant_id", name: null, participantId: "P77" }),
+  coder("z9z9z9z9", { joinedBy: "public" }),
 ]);
 
 describe("the study's coders by id", () => {

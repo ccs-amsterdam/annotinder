@@ -5,7 +5,8 @@ import type { ExportedCoder } from "./rawExport";
 
 const coder = (extra: Partial<ExportedCoder>): ExportedCoder => ({
   coder: "k7m2q9xt",
-  kind: "expert",
+  joinedBy: "invited",
+  distribution: "own",
   pseudonym: "fast blue heron",
   created: "2026-01-01T00:00:00.000Z",
   ...extra,
@@ -14,7 +15,7 @@ const coder = (extra: Partial<ExportedCoder>): ExportedCoder => ({
 describe("coders' details in the download", () => {
   it("are asked about for the details the coders have", () => {
     expect(detailsOf([coder({ name: "Anna" }), coder({ email: "a@uni.nl" })])).toEqual(["name", "email"]);
-    expect(detailsOf([coder({ kind: "crowd", participantId: "P1" })])).toEqual(["participantId"]);
+    expect(detailsOf([coder({ joinedBy: "participant_id", participantId: "P1" })])).toEqual(["participantId"]);
     expect(detailsOf([coder({})])).toEqual([]);
     const logged = [{ participantId: "P9" } as CoderDeletion];
     expect(detailsOf([coder({})], logged)).toEqual(["participantId"]);

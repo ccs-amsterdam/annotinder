@@ -2,17 +2,19 @@ import type { ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { unassignedText } from "../../../admin/codersTable";
-import { useCodersQuery, useWhoCodes } from "../../../admin/queries";
+import { useCodersQuery, useDistributionQuery } from "../../../admin/queries";
 
 /**
- * Says how many units no expert coder has (deployed, e.g. after a coder was
- * deleted, and in the draft), where the study has expert coders. `children`:
+ * Says how many units are in no coder's set (deployed, e.g. after a coder was
+ * deleted, and in the draft), where coders get the units of their set (the
+ * draft distribution, or a coder who is in). `children`:
  * what to do about it from this page (a button, a link).
  */
 export function UnassignedNotice({ client, children }: { client: ResearcherApi; children?: ReactNode }) {
-  const kind = useWhoCodes(client)?.kind;
-  const unassigned = useCodersQuery(client).data?.unassigned;
-  const text = unassigned && kind ? unassignedText(unassigned, kind) : null;
+  const draftOwn = useDistributionQuery(client).data?.draft.mode === "own";
+  const { unassigned, coders = [] } = useCodersQuery(client).data ?? {};
+  const ownSets = draftOwn || coders.some((c) => c.distribution === "own");
+  const text = unassigned ? unassignedText(unassigned, ownSets) : null;
   if (text === null) return null;
   return (
     <div

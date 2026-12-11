@@ -1,18 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { CoderResponse } from "@annotinder/contracts";
-import {
-  DEFAULT_CODER_SORT,
-  coderColumns,
-  codersOfKind,
-  nextSort,
-  sortCoders,
-  unassignedText,
-  unitsText,
-} from "./codersTable";
+import { DEFAULT_CODER_SORT, coderColumns, nextSort, sortCoders, unassignedText, unitsText } from "./codersTable";
 
 const coder = (id: string, extra: Partial<CoderResponse> = {}): CoderResponse => ({
   coder: id,
-  kind: "expert",
+  joinedBy: "invited",
+  distribution: "own",
+  blockedAt: null,
   pseudonym: `p ${id}`,
   name: id,
   email: null,
@@ -28,29 +22,36 @@ const coder = (id: string, extra: Partial<CoderResponse> = {}): CoderResponse =>
 });
 const ids = (coders: CoderResponse[]) => coders.map((c) => c.coder);
 
-describe("which coders the table shows", () => {
-  it("those of the study's kind", () => {
-    const coders = [coder("anna"), coder("P1", { kind: "crowd" }), coder("bob")];
-    expect(ids(codersOfKind(coders, "expert"))).toEqual(["anna", "bob"]);
-    expect(ids(codersOfKind(coders, "crowd"))).toEqual(["P1"]);
-  });
+const byLink = (id: string, extra: Partial<CoderResponse> = {}) =>
+  coder(id, { joinedBy: "public", distribution: "all", assigned: null, ...extra });
 
-  it("expert coders: one Units column, and Units (draft) only while a draft differs; a crowd: no address", () => {
-    expect(coderColumns("expert", [coder("anna")])).toEqual(["coder", "email", "pseudonym", "units", "lastActive"]);
-    expect(coderColumns("expert", [coder("anna", { draftDiffers: true })])).toEqual([
+describe("the table's columns", () => {
+  it("Joined and Units always; Email when a coder signs in; Set (draft) only while a draft differs", () => {
+    expect(coderColumns([coder("anna")])).toEqual([
       "coder",
       "email",
+      "joined",
       "pseudonym",
+      "distribution",
       "units",
-      "unitsDraft",
       "lastActive",
     ]);
-    expect(coderColumns("crowd", [])).toEqual(["coder", "pseudonym", "units", "lastActive"]);
+    expect(coderColumns([coder("anna", { draftDiffers: true })])).toContain("unitsDraft");
+    expect(coderColumns([byLink("p1")])).toEqual([
+      "coder",
+      "joined",
+      "pseudonym",
+      "distribution",
+      "units",
+      "lastActive",
+    ]);
+    expect(coderColumns([byLink("p1"), coder("anna")])).toContain("email");
   });
 
-  it("Units says done / assigned for expert coders, what they did for a crowd", () => {
+  it("Coded says done / assigned for a coder with a set, what they did for others", () => {
     expect(unitsText(coder("anna", { done: 3, assigned: 10 }))).toBe("3 / 10");
-    expect(unitsText(coder("P1", { kind: "crowd", done: 4, assigned: null }))).toBe("4");
+    expect(unitsText(coder("bob", { distribution: "divided", done: 3, assigned: 10 }))).toBe("3");
+    expect(unitsText(byLink("p1", { done: 4 }))).toBe("4");
   });
 });
 
@@ -70,6 +71,12 @@ describe("the table's order", () => {
     expect(ids(sortCoders(coders, { column: "coder", descending: false }))).toEqual(["Anna", "bob", "carl"]);
     expect(ids(sortCoders(coders, { column: "coder", descending: true }))).toEqual(["carl", "bob", "Anna"]);
     expect(ids(sortCoders(coders, { column: "units", descending: true }))).toEqual(["carl", "bob", "Anna"]);
+  });
+
+  it("is by how coders joined and how they get units, as the table words them", () => {
+    const mixed = [byLink("p1"), coder("anna"), byLink("p2", { joinedBy: "participant_id", distribution: "divided" })];
+    expect(ids(sortCoders(mixed, { column: "joined", descending: false }))).toEqual(["anna", "p2", "p1"]);
+    expect(ids(sortCoders(mixed, { column: "distribution", descending: false }))).toEqual(["p1", "anna", "p2"]);
   });
 
   it("puts coders without a value last, whichever way", () => {
@@ -99,22 +106,22 @@ describe("the table's order", () => {
 describe("the notice about units without a coder", () => {
   it("says where they are: deployed, in the draft, or both", () => {
     const divide = "Divide them over the coders (A set per coder), then deploy the units.";
-    expect(unassignedText({ live: 3, draft: 3 }, "expert")).toBe(
+    expect(unassignedText({ live: 3, draft: 3 }, true)).toBe(
       `3 units have no coder, deployed and in the draft: nobody codes them. ${divide}`,
     );
-    expect(unassignedText({ live: 3, draft: 1 }, "expert")).toBe(
+    expect(unassignedText({ live: 3, draft: 1 }, true)).toBe(
       `3 units have no coder among the deployed units, and 1 in the draft: nobody codes them. ${divide}`,
     );
-    expect(unassignedText({ live: 1, draft: 0 }, "expert")).toBe(
+    expect(unassignedText({ live: 1, draft: 0 }, true)).toBe(
       "1 unit has no coder among the deployed units: nobody codes them. The draft gives every unit a coder: deploy the units to apply it.",
     );
-    expect(unassignedText({ live: 0, draft: 2 }, "expert")).toBe(`2 units have no coder in the draft. ${divide}`);
-    expect(unassignedText({ live: null, draft: 1 }, "expert")).toBe(`1 unit has no coder in the draft. ${divide}`);
+    expect(unassignedText({ live: 0, draft: 2 }, true)).toBe(`2 units have no coder in the draft. ${divide}`);
+    expect(unassignedText({ live: null, draft: 1 }, true)).toBe(`1 unit has no coder in the draft. ${divide}`);
   });
 
-  it("isn't there when every unit has a coder, or for a crowd", () => {
-    expect(unassignedText({ live: 0, draft: 0 }, "expert")).toBeNull();
-    expect(unassignedText({ live: null, draft: 0 }, "expert")).toBeNull();
-    expect(unassignedText({ live: 5, draft: 5 }, "crowd")).toBeNull();
+  it("isn't there when every unit has a coder, or when no coder has a set", () => {
+    expect(unassignedText({ live: 0, draft: 0 }, true)).toBeNull();
+    expect(unassignedText({ live: null, draft: 0 }, true)).toBeNull();
+    expect(unassignedText({ live: 5, draft: 5 }, false)).toBeNull();
   });
 });

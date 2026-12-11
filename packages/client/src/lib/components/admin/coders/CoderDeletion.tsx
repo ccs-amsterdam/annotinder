@@ -128,7 +128,7 @@ const splitIds = (text: string) =>
 /**
  * Finds coders by name, email address, participant id, pseudonym or coder
  * id (one per line), for deleting their data: each coder with all their
- * sessions (also an expert coder without any).
+ * sessions (also a coder who signs in without any).
  */
 export function DeleteByIdDialog({
   open,
@@ -195,8 +195,8 @@ export function DeleteByIdDialog({
 }
 
 /**
- * The last step before deleting coders' data for good. Where a crowd's
- * coder is among them, it asks what the deletion log keeps of their
+ * The last step before deleting coders' data for good. Where a coder who
+ * joined by the link is among them, it asks what the deletion log keeps of their
  * participant ids (the ids, or only their hashes), and needs an answer;
  * the participant ids it knows are listed with a copy button, to pass on
  * to the panel.
@@ -215,7 +215,7 @@ export function ConfirmDeleteDialog({
   onConfirm: (kept: { participantIds?: ParticipantIdsKept }) => void;
 }) {
   const [kept, setKept] = useState<ParticipantIdsKept | null>(null);
-  const asks = target?.crowd ?? false;
+  const asks = target?.byLink ?? false;
   const close = () => {
     setKept(null);
     onClose();
@@ -236,7 +236,7 @@ export function ConfirmDeleteDialog({
             before are not affected: delete those yourself. The deletion is logged (Deleted coders, below, and
             deleted_coders.csv in the download) with the session id and coder id, so you can.
           </p>
-          {target?.expert ? (
+          {target?.signedIn ? (
             <p className="text-muted-foreground">
               The coder leaves the study with their name and email address, and their units, deployed and in the draft,
               have no coder until you divide them again (A set per coder). The email address can be added again

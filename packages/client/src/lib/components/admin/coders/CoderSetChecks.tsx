@@ -1,33 +1,27 @@
 import { CircleAlert } from "lucide-react";
-import {
-  CODER_SET,
-  coderInviteChecks,
-  coderLabel,
-  deployIssueText,
-  listedCoders,
-  type Invite,
-} from "@annotinder/contracts";
+import { CODER_SET, coderLabel, coderSetChecks, deployIssueText, listedCoders } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { useCodersQuery, useSetGroupsQuery } from "../../../admin/queries";
+import { useCodersQuery, useDistributionQuery, useSetGroupsQuery } from "../../../admin/queries";
 import { columnValues } from "../../../design/assignment";
 
 /**
- * What an invitation asks of the coders of the draft's coder set, as the
+ * What a set per coder asks of the coders of the draft's coder set, as the
  * server checks it when the units are deployed (contracts
- * `coderInviteChecks`): coders without an email address (deploying is
- * refused), naming those coders.
+ * `coderSetChecks`): coders without an email address (deploying is
+ * refused), naming those coders. Nothing with another unit distribution.
  */
-export function InviteChecks({ client, invite }: { client: ResearcherApi; invite: Invite }) {
+export function CoderSetChecks({ client }: { client: ResearcherApi }) {
+  const ownSets = useDistributionQuery(client).data?.draft.mode === "own";
   const groups = useSetGroupsQuery(client).data;
   const coders = useCodersQuery(client).data?.coders;
   // Nothing to say before both are known: a coder not read yet would count as one without an address
-  if (!groups || !coders) return null;
+  if (!ownSets || !groups || !coders) return null;
   const byId = new Map(coders.map((c) => [c.coder, c]));
   const assigned = columnValues(groups, CODER_SET).map((coder) => {
     const found = byId.get(coder);
     return { coder, known: found !== undefined, name: found?.name ?? coder, email: found?.email ?? null };
   });
-  const issues = coderInviteChecks(invite, assigned);
+  const issues = coderSetChecks(assigned);
   if (issues.length === 0) return null;
   // The researcher's own screen: the coders by name (the issues have their ids)
   const named = (ids: string[] = []) => {

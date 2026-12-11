@@ -12,8 +12,11 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 import type {
-  Distribution,
+  CoderChanges,
+  CodersUpdate,
   DistributionResponse,
+  DistributionWrite,
+  Join,
   AccountActivityPage,
   StudyHistory,
   CoderUnits,
@@ -62,7 +65,6 @@ import type {
   StudyTopic,
 } from "@annotinder/contracts";
 import { ResearcherApiError, type ResearcherApi } from "../api/httpResearcherApi";
-import { whoCodes, type WhoCodes } from "./whoCodes";
 import { coderNames, type CoderNames } from "./coderNames";
 import { usePagedList } from "./usePagedList";
 
@@ -92,6 +94,7 @@ const keys = {
   coders: (studyId?: number) => ["admin", "study", studyId ?? "current", "coders"] as const,
   sessions: (studyId?: number) => ["admin", "study", studyId ?? "current", "sessions"] as const,
   distribution: (studyId?: number) => ["admin", "study", studyId ?? "current", "coders", "distribution"] as const,
+  coderChanges: (studyId?: number) => ["admin", "study", studyId ?? "current", "coders", "changes"] as const,
   coderDeletions: (studyId?: number) => ["admin", "study", studyId ?? "current", "coders", "deletions"] as const,
   deployment: (studyId?: number) => ["admin", "study", studyId ?? "current", "deployment"] as const,
   pending: (studyId?: number) => ["admin", "study", studyId ?? "current", "deployment", "pending"] as const,
@@ -218,6 +221,9 @@ export function useUpdateStudyMutation(
     onSuccess: (study) => {
       queryClient.setQueryData(keys.study(study.id), study);
       void queryClient.invalidateQueries({ queryKey: keys.studies });
+      // How coders join is a draft: what a deploy would change, and for which coders
+      void queryClient.invalidateQueries({ queryKey: keys.pending(study.id) });
+      void queryClient.invalidateQueries({ queryKey: keys.coderChanges(study.id) });
     },
   });
 }
@@ -248,15 +254,20 @@ export function useDesignVersionQuery(client: ResearcherApi, id: number | null):
 }
 
 /**
- * Who codes in the study (admin/whoCodes.ts): its kind and invitation, and
- * whether a deploy fixed the kind. Undefined until the study and its
- * deployment are read.
+ * How coders join the study, the draft (contracts join.ts; null: not chosen
+ * yet). Undefined until the study is read.
  */
-export function useWhoCodes(client: ResearcherApi): WhoCodes | undefined {
+export function useDraftJoin(client: ResearcherApi): Join | null | undefined {
+  return useStudyQuery(client).data?.join;
+}
+
+/**
+ * How coders join the study now: as deployed, or the draft before the
+ * first deploy (null: not chosen yet). Undefined until the study is read.
+ */
+export function useLiveJoin(client: ResearcherApi): Join | null | undefined {
   const study = useStudyQuery(client).data;
-  const deployment = useDeploymentQuery(client);
-  if (!study || deployment.isLoading) return undefined;
-  return whoCodes(study, !!deployment.data);
+  return study ? (study.deployedJoin ?? study.join) : undefined;
 }
 
 export function useCreateDesignVersionMutation(
@@ -408,17 +419,26 @@ export function useDistributionQuery(client: ResearcherApi): UseQueryResult<Dist
   return useQuery({ queryKey: keys.distribution(client.studyId), queryFn: () => client.getDistribution() });
 }
 
-/** Changes the draft distribution: what deploying would change too. */
-export function useDistributionMutation(client: ResearcherApi): UseMutationResult<void, Error, Distribution> {
+/** Changes the draft distribution: what deploying would change too, and for which coders. */
+export function useDistributionMutation(client: ResearcherApi): UseMutationResult<void, Error, DistributionWrite> {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (distribution: Distribution) => client.putDistribution(distribution),
+    mutationFn: (body: DistributionWrite) => client.putDistribution(body),
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: keys.distribution(client.studyId) }),
+        queryClient.invalidateQueries({ queryKey: keys.coderChanges(client.studyId) }),
         queryClient.invalidateQueries({ queryKey: keys.pending(client.studyId) }),
       ]),
   });
+}
+
+/**
+ * The draft's changes that affect coders who are in (how coders join, which
+ * units they get), with what was answered when they were saved.
+ */
+export function useCoderChangesQuery(client: ResearcherApi): UseQueryResult<CoderChanges> {
+  return useQuery({ queryKey: keys.coderChanges(client.studyId), queryFn: () => client.getCoderChanges() });
 }
 
 /** Sessions per page of the Sessions panel. */
@@ -443,7 +463,7 @@ export function useDeletionRequestsQuery(client: ResearcherApi): UseQueryResult<
 }
 
 /**
- * The study's coders with their units, and the units no expert coder has:
+ * The study's coders with their units, and the units in no coder's set:
  * with their names, email addresses and participant ids where the
  * researcher may see them, else by id and pseudonym.
  */
@@ -467,10 +487,15 @@ export function useCoderNames(client: ResearcherApi): CoderNames {
   return useMemo(() => coderNames(coders ?? []), [coders]);
 }
 
-/** Making expert coders and changing a coder's name, email address or pseudonym; both refresh the coders. */
+/**
+ * Making coders, changing a coder's name, email address or pseudonym
+ * (`update`), and how coders get units or whether they are blocked
+ * (`change`); each refreshes the coders.
+ */
 export function useCoderMutations(client: ResearcherApi): {
   create: UseMutationResult<CodersCreated, Error, CodersCreate>;
   update: UseMutationResult<CoderResponse, Error, { coder: string; body: CoderPatch }>;
+  change: UseMutationResult<CodersCreated, Error, CodersUpdate>;
 } {
   const queryClient = useQueryClient();
   const onSuccess = () => queryClient.invalidateQueries({ queryKey: keys.coders(client.studyId) });
@@ -480,6 +505,7 @@ export function useCoderMutations(client: ResearcherApi): {
       mutationFn: ({ coder, body }: { coder: string; body: CoderPatch }) => client.updateCoder(coder, body),
       onSuccess,
     }),
+    change: useMutation({ mutationFn: (body: CodersUpdate) => client.updateCoders(body), onSuccess }),
   };
 }
 
@@ -738,9 +764,9 @@ function useDeployMutation(client: ResearcherApi): UseMutationResult<DeploymentR
       void queryClient.invalidateQueries({ queryKey: keys.overview(client.studyId) });
       void queryClient.invalidateQueries({ queryKey: keys.links(client.studyId) });
       void queryClient.invalidateQueries({ queryKey: keys.sets(client.studyId) });
-      // The coders' deployed units (and a crowd's first deploy deletes leftover expert coders)
+      // The coders' deployed units, how they get units and who is blocked
       void queryClient.invalidateQueries({ queryKey: keys.coders(client.studyId) });
-      // The first deploy records who codes (the study's coderKind)
+      // The deploy applies how coders join (the study's deployedJoin)
       void queryClient.invalidateQueries({ queryKey: keys.study(client.studyId), exact: true });
       void queryClient.invalidateQueries({
         queryKey: ["admin", "study", client.studyId ?? "current", "designVersion"],

@@ -7,9 +7,16 @@ import { CodersTable } from "./CodersTable";
 
 afterEach(cleanup);
 
-const coder = (id: string, email: string | null, emailVerifiedAt: Date | null): CoderResponse => ({
+const coder = (
+  id: string,
+  email: string | null,
+  emailVerifiedAt: Date | null,
+  extra: Partial<CoderResponse> = {},
+): CoderResponse => ({
   coder: id,
-  kind: "expert",
+  joinedBy: "invited",
+  distribution: "own",
+  blockedAt: null,
   pseudonym: `pseudonym ${id}`,
   name: `Coder ${id}`,
   email,
@@ -23,19 +30,53 @@ const coder = (id: string, email: string | null, emailVerifiedAt: Date | null): 
   remaining: 0,
   sessions: 0,
   lastActive: null,
+  ...extra,
 });
+
+/** The table with these coders; `row`: the row with this text. */
+function table(coders: CoderResponse[]) {
+  render(<CodersTable coders={coders} sort={DEFAULT_CODER_SORT} onSort={() => {}} actions={() => null} />);
+  return (text: string) => within(screen.getByText(text).closest("tr")!);
+}
+const headers = () => screen.getAllByRole("columnheader").map((th) => th.textContent);
 
 describe("the coders table", () => {
   it("marks an email address the coder signed in with as confirmed, with when; others as not confirmed", () => {
     const confirmedAt = new Date("2026-11-03T09:00:00Z");
     const coders = [coder("a1", "anna@uni.nl", confirmedAt), coder("b2", "bob@uni.nl", null), coder("c3", null, null)];
-    render(
-      <CodersTable kind="expert" coders={coders} sort={DEFAULT_CODER_SORT} onSort={() => {}} actions={() => null} />,
-    );
-    const row = (text: string) => within(screen.getByText(text).closest("tr")!);
+    const row = table(coders);
     expect(row("anna@uni.nl").getByText("confirmed").title).toContain(confirmedAt.toLocaleString());
     expect(row("anna@uni.nl").queryByText("not confirmed")).toBeNull();
     expect(row("bob@uni.nl").getByText("not confirmed")).toBeTruthy();
     expect(row("Coder c3").queryByText(/confirmed/)).toBeNull();
+  });
+
+  it("says how each coder joined and how they get units", () => {
+    const row = table([
+      coder("a1", "anna@uni.nl", null),
+      coder("b2", "bob@uni.nl", null, { joinedBy: "signup", distribution: "all" }),
+      coder("c3", null, null, { joinedBy: "participant_id", distribution: "divided", name: null, participantId: "P7" }),
+      coder("d4", null, null, { joinedBy: "public", distribution: "all", name: null }),
+    ]);
+    expect(headers()).toEqual(["Coder", "Email", "Joined", "Pseudonym", "Units", "Coded", "Last active", "Actions"]);
+    expect(row("anna@uni.nl").getByText("Added by you")).toBeTruthy();
+    expect(row("anna@uni.nl").getByText("Their set")).toBeTruthy();
+    expect(row("bob@uni.nl").getByText("Signed up")).toBeTruthy();
+    expect(row("bob@uni.nl").getByText("All units")).toBeTruthy();
+    expect(row("P7").getByText("Participant id")).toBeTruthy();
+    expect(row("P7").getByText("Units that still need coders")).toBeTruthy();
+    expect(row("Public link").getByText("All units")).toBeTruthy();
+  });
+
+  it("has no Email column when no coder signs in", () => {
+    table([coder("d4", null, null, { joinedBy: "public", distribution: "all" })]);
+    expect(headers()).not.toContain("Email");
+  });
+
+  it("marks a blocked coder, with when", () => {
+    const blockedAt = new Date("2026-11-05T09:00:00Z");
+    const row = table([coder("a1", "anna@uni.nl", null, { blockedAt }), coder("b2", "bob@uni.nl", null)]);
+    expect(row("anna@uni.nl").getByText("Blocked").title).toContain(blockedAt.toLocaleString());
+    expect(row("bob@uni.nl").queryByText("Blocked")).toBeNull();
   });
 });
