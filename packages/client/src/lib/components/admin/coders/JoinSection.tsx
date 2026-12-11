@@ -126,7 +126,7 @@ function JoinForm({
       <div role="radiogroup" aria-label="How coders join" className="flex flex-col gap-3">
         <JoinOption
           label="Sign in by email"
-          text="You add coders by email address. The study is listed on their 'My studies' page."
+          text="You add coders by email address. They find the study on their Code page."
           checked={draft.signIn === true}
           onChoose={() => setDraft({ ...draft, signIn: true })}
         >
