@@ -1,5 +1,11 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
-import type { AnnotationRow, CoderProgress, StudyResponse } from "@annotinder/contracts";
+import {
+  PUBLIC_JOIN,
+  type AnnotationRow,
+  type CoderProgress,
+  type Join,
+  type StudyResponse,
+} from "@annotinder/contracts";
 
 /** The researcher API, as the development user (the test server takes development auth headers). */
 export const DEV_HEADERS = {
@@ -8,55 +14,46 @@ export const DEV_HEADERS = {
   "content-type": "application/json",
 };
 
-type TestInvite = { mode: "coders" } | { mode: "crowd"; participantParam?: object; maxCoders?: number };
-type TestDesign = { session?: { invite?: TestInvite } & Record<string, unknown> };
-
-/** The study's who codes from a test's invite (the Coders page's choice). */
-const whoCodes = (invite: TestInvite) => {
-  const { mode, ...crowd } = invite;
-  return mode === "coders" ? { coderKind: "expert" } : { coderKind: "crowd", crowd };
-};
-
-/** A design a test writes, without the `invite` its session may have: who codes is the study's. */
-function withoutInvite<T extends TestDesign>(design: T): { design: T; invite?: TestInvite } {
-  const { invite, ...session } = design.session ?? {};
-  return { design: { ...design, session }, invite };
+/** Sets how coders join a study (the Coders page's setting, a draft the next deploy applies). */
+export async function setJoin(request: APIRequestContext, studyId: number, join: Join): Promise<void> {
+  const study = await api<StudyResponse>(request, "GET", `/study/${studyId}`);
+  await api(request, "PUT", `/study/${studyId}`, { name: study.name, join });
 }
+
+/** Coders sign in: the researchers add them by email address. */
+export const SIGN_IN: Join = { signIn: true };
 
 /**
- * Before a test's design is saved: who codes, as the test's design says it
- * (`session.invite`), else a crowd (one open link) when the study hasn't
- * chosen. Deploying needs the choice.
+ * A set per coder: coders sign in, and each gets the units of their set
+ * (`coder_set`). Before the coders are made: a coder gets units the way the
+ * study says when they are made.
  */
-async function chooseWhoCodes(request: APIRequestContext, path: string, invite: TestInvite | undefined) {
-  const study = (await (await request.fetch(`/api${path}`, { headers: DEV_HEADERS })).json()) as StudyResponse;
-  if (!invite && study.coderKind !== null) return;
-  const res = await request.fetch(`/api${path}`, {
-    method: "PUT",
-    headers: DEV_HEADERS,
-    data: JSON.stringify({ name: study.name, ...whoCodes(invite ?? { mode: "crowd" }) }),
-  });
-  expect(res.ok(), `who codes: ${res.status()} ${await res.text()}`).toBe(true);
+export async function setPerCoder(request: APIRequestContext, studyId: number): Promise<void> {
+  await setJoin(request, studyId, SIGN_IN);
+  await api(request, "PUT", `/study/${studyId}/distribution`, { distribution: { mode: "own" } });
 }
+
+/** Before a test's design is saved: a public link when the study hasn't chosen how coders join (deploying needs it). */
+async function chooseJoin(request: APIRequestContext, studyId: number): Promise<void> {
+  const study = await api<StudyResponse>(request, "GET", `/study/${studyId}`);
+  if (study.join === null) await setJoin(request, studyId, PUBLIC_JOIN);
+}
+
+/** A design's top-level end items go in a branch. */
+const endsInBranches = (items: unknown[]) =>
+  items.map((i) =>
+    (i as { type?: string }).type === "end" ? { type: "branch", condition: { script: "true" }, children: [i] } : i,
+  );
 
 export async function api<T>(request: APIRequestContext, method: string, path: string, data?: unknown): Promise<T> {
   const items = (data as { items?: unknown })?.items;
-  const newDesign = method === "POST" && /^\/study\/\d+\/design$/.test(path) && Array.isArray(items);
-  const recipeDesign = (data as { design?: TestDesign })?.design;
+  const newDesign = method === "POST" && /^\/study\/(\d+)\/design$/.exec(path);
   let body = data;
-  if (newDesign) {
-    const { design, invite } = withoutInvite(data as TestDesign);
-    await chooseWhoCodes(request, path.replace(/\/design$/, ""), invite);
-    // A design's top-level end items go in a branch
-    body = {
-      ...design,
-      items: (items as unknown[]).map((i) =>
-        (i as { type?: string }).type === "end" ? { type: "branch", condition: { script: "true" }, children: [i] } : i,
-      ),
-    };
-  } else if (method === "POST" && path === "/study/from-recipe" && recipeDesign) {
-    const { design, invite } = withoutInvite(recipeDesign);
-    body = { ...whoCodes(invite ?? { mode: "crowd" }), ...(data as object), design };
+  if (newDesign && Array.isArray(items)) {
+    await chooseJoin(request, Number(newDesign[1]));
+    body = { ...(data as object), items: endsInBranches(items) };
+  } else if (method === "POST" && path === "/study/from-recipe") {
+    body = { join: PUBLIC_JOIN, ...(data as object) };
   }
   const res = await request.fetch(`/api${path}`, {
     method,
@@ -90,7 +87,7 @@ export async function fromExample(
 }
 
 /**
- * The swipe example (expert coders) with a new coder, dana, who has carla's
+ * The swipe example (coders sign in) with a new coder, dana, who has carla's
  * units: the example's coders already coded theirs. Signs `page` in as dana.
  */
 export async function swipeExample(
@@ -116,12 +113,12 @@ export async function swipeExample(
   return example;
 }
 
-/** A crowd's study (one open link) with the swipe example's question, on `count` headlines. */
-export async function crowdSwipe(
+/** A study with a public link with the swipe example's question, on `count` headlines. */
+export async function publicSwipe(
   request: APIRequestContext,
   count = 5,
 ): Promise<{ study: StudyResponse; link: string }> {
-  const study = await api<StudyResponse>(request, "POST", "/study", { name: "Crowd swipe" });
+  const study = await api<StudyResponse>(request, "POST", "/study", { name: "Public swipe" });
   await api(request, "POST", `/study/${study.id}/units`, {
     units: Array.from({ length: count }, (_, i) => ({
       externalId: `h${i + 1}`,
@@ -164,7 +161,7 @@ export async function coders(request: APIRequestContext, studyId: number): Promi
 }
 
 /**
- * Makes expert coders of a study by name, with an email address each
+ * Makes coders who sign in of a study by name, with an email address each
  * (`coderEmail`). Returns their ids (random) by
  * name: what a coder set (`coder_set`) holds.
  */
@@ -182,10 +179,10 @@ export async function addCoders(
   return Object.fromEntries(made.coders.map((c) => [c.name!, c.coder]));
 }
 
-/** The address expert coder `name` signs in with (`addCoders`). */
+/** The address coder `name` signs in with (`addCoders`). */
 export const coderEmail = (name: string) => `${name.toLowerCase()}@example.org`;
 
-/** Signs the page's browser in as expert coder `name` (the test server's development login). */
+/** Signs the page's browser in as coder `name` (the test server's development login). */
 export async function signIn(page: Page, name: string): Promise<void> {
   const res = await page.request.post("/api/auth/dev-login", {
     headers: { "x-annotinder": "1", "content-type": "application/json" },
@@ -200,7 +197,7 @@ export async function studyLink(request: APIRequestContext, study: { id: number;
   return `/code/${study.publicId}?link=${link.secret}`;
 }
 
-/** A study's expert coders' ids, by name. */
+/** A study's named coders' ids, by name. */
 export async function coderIds(request: APIRequestContext, studyId: number): Promise<Record<string, string>> {
   const { coders } = await api<{ coders: { coder: string; name?: string | null }[] }>(
     request,
@@ -215,9 +212,15 @@ export async function question(page: Page, text: string | RegExp): Promise<void>
   await expect(page.getByText(text).first()).toBeVisible();
 }
 
-/** Chooses a shortcut style in the coding screen's keyboard menu (`Fast type`, `Numpad`, ...). */
+/** Opens one of the coding screen's user menu items (`Settings`, `Stop for now`, `Stop for good`). */
+export async function userMenu(page: Page, item: string): Promise<void> {
+  await page.getByRole("button", { name: "User menu" }).click();
+  await page.getByRole("button", { name: new RegExp(`^${item}`) }).click();
+}
+
+/** Chooses a shortcut style in the coder's settings (`Fast type`, `Numpad`, ...). */
 export async function shortcutStyle(page: Page, name: string): Promise<void> {
-  await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+  await userMenu(page, "Settings");
   await page.getByRole("button", { name: /^Shortcut style/ }).click();
   await page.getByRole("option", { name: new RegExp(`^${name}`) }).click();
   await page.keyboard.press("Escape");

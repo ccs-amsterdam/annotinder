@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { StudyResponse, UnitResponse } from "@annotinder/contracts";
 import { expect, test } from "./fixtures";
-import { answers, api, coders, list, question, shortcutStyle } from "./helpers";
+import { answers, api, coders, list, question, shortcutStyle, userMenu } from "./helpers";
 
 // Navigating while coding, in a real browser against the real server:
 // Previous and Next, the menu, changing an earlier answer, a reload, and
@@ -239,7 +239,7 @@ test("answer keys are off until the coder turns them on; a study can turn them o
   // Off: no badges, and a number answers nothing; the arrows and Space still do
   await page.keyboard.press("1");
   await at(page, TEXTS[0], "Topic?");
-  await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+  await userMenu(page, "Settings");
   await page.getByRole("switch", { name: "Answer with keys" }).click();
   await page.keyboard.press("Escape");
   await page.keyboard.press("1");
@@ -254,7 +254,7 @@ test("answer keys are off until the coder turns them on; a study can turn them o
   await page.reload();
   await at(page, TEXTS[0], "Tone?");
   // (This test's start turns them off on every load: on again)
-  await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+  await userMenu(page, "Settings");
   await page.getByRole("switch", { name: "Answer with keys" }).click();
   await expect(page.getByText("This study answers these questions by clicking only.")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -406,7 +406,7 @@ test("the numpad layout: three columns, 7 8 9 at the top, . for the second speci
   await page.goto(`/code/${created.publicId}?link=${link.secret}`);
   await question(page, "Topic?");
   await expect(page.locator("html")).toHaveClass(/dark/);
-  await page.getByRole("button", { name: "Coder Settings" }).click();
+  await userMenu(page, "Settings");
   await expect(page.getByText("This study is shown dark for everyone.")).toBeVisible();
   await page.keyboard.press("Escape");
 

@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 import type { StudyResponse } from "@annotinder/contracts";
-import { answers, api, coders, crowdSwipe, fromExample, question } from "./helpers";
+import { answers, api, coders, publicSwipe, fromExample, question } from "./helpers";
 
 // The app's pages have URLs (docs/client.md §1): a reload stays where it
 // was, and leaving the editor with unsaved edits asks first.
@@ -50,7 +50,7 @@ test("a study's pages are URLs: a reload stays; leaving unsaved edits asks first
 });
 
 test("the coder home lists the studies this browser takes part in, to continue them", async ({ page, request }) => {
-  const { study, link } = await crowdSwipe(request);
+  const { study, link } = await publicSwipe(request);
   const examples = (await coders(request, study.id)).map((c) => c.id);
   await page.goto("/code");
   await expect(page.getByText("Start from a link")).toBeVisible();

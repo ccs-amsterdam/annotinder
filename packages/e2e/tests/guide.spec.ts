@@ -1,93 +1,108 @@
 import { expect, test } from "./fixtures";
-import type { StudyResponse } from "@annotinder/contracts";
-import { DEV_HEADERS, addCoders, api, createStudy, list } from "./helpers";
+import type { APIRequestContext } from "@playwright/test";
+import { PUBLIC_JOIN, type StudyResponse } from "@annotinder/contracts";
+import { DEV_HEADERS, SIGN_IN, api, createStudy, list, question, setJoin, studyLink } from "./helpers";
 
-// The guide (docs/client.md §7, "Guide"), and who codes: chosen on the
-// Coders page, fixed by the study's first deploy.
+// The guide (docs/client.md §7, "Guide"), and how coders join: chosen on
+// the Coders page, a draft that deploying applies.
 
-const QUESTION = { type: "question", name: "q", variable: { type: "confirm", question: "?" } };
+const QUESTION = { type: "question", name: "q", variable: { type: "confirm", question: "Seen it?" } };
 
-test("who codes is chosen on the Coders page; a crowd's first deploy deletes leftover expert coders and fixes it", async ({
+/** Saves a one-question design as it is (the `api` helper would choose how coders join). */
+async function saveDesign(request: APIRequestContext, studyId: number): Promise<{ id: number }> {
+  const res = await request.fetch(`/api/study/${studyId}/design`, {
+    method: "POST",
+    headers: DEV_HEADERS,
+    data: JSON.stringify({ items: [QUESTION] }),
+  });
+  expect(res.ok(), `design: ${res.status()}`).toBe(true);
+  return (await res.json()) as { id: number };
+}
+
+test("how coders join is chosen on the Coders page; turning sign-in on asks what happens to coders who joined by the link", async ({
   page,
   request,
+  browser,
 }) => {
   await page.goto("/research");
   await page.getByRole("button", { name: /Create new study/ }).click();
   await page.getByRole("menuitem", { name: /Empty study/ }).click();
-  // Making a study doesn't ask who codes
+  // Making a study doesn't ask how coders join
   await expect(page.getByRole("radio")).toHaveCount(0);
-  await createStudy(page, "Who codes study");
+  await createStudy(page, "Join study");
   await expect(page.getByRole("button", { name: "Overview" })).toBeVisible();
-  const study = (await list<StudyResponse>(request, "/study")).find((s) => s.name === "Who codes study")!;
-  expect(study.coderKind).toBeNull();
-  await addCoders(request, study.id, ["anna", "bob", "carl"]);
-  await api(request, "POST", `/study/${study.id}/units`, { units: [{ externalId: "u1", data: { text: "A text" } }] });
+  const study = (await list<StudyResponse>(request, "/study")).find((s) => s.name === "Join study")!;
+  expect(study.join).toBeNull();
+  const join = async () => (await api<StudyResponse>(request, "GET", `/study/${study.id}`)).join;
 
-  // Not chosen: two cards, and the choice can be changed until the first deploy
+  // Not chosen yet: the Coders page asks, and a link without sign-in is one of the two answers
   await page.goto(`/research/studies/${study.id}/coders`);
-  await page.getByRole("radio", { name: /^Expert coders/ }).click();
-  await expect
-    .poll(async () => (await api<StudyResponse>(request, "GET", `/study/${study.id}`)).coderKind)
-    .toBe("expert");
-  await page.getByRole("radio", { name: /^Crowd/ }).click();
-  await expect
-    .poll(async () => (await api<StudyResponse>(request, "GET", `/study/${study.id}`)).coderKind)
-    .toBe("crowd");
-  // A crowd while the study has expert coders: said, with the way to delete them
-  const unused = page.getByRole("status").filter({ hasText: /3 expert coders.* aren't used by this study/ });
-  await expect(unused).toBeVisible();
-  await expect(unused.getByRole("button", { name: "Delete them" })).toBeVisible();
+  await expect(page.getByText("The study can be deployed once you have chosen.")).toBeVisible();
+  await page.getByRole("button", { name: "Choose" }).click();
+  await page.getByRole("radio", { name: /^By a link, without signing in/ }).check();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("By a link, without signing in")).toBeVisible();
+  expect(await join()).toEqual({ signIn: false });
 
-  // The first deploy says beforehand that it deletes them, and fixes who codes
-  const design = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, { items: [QUESTION] });
-  await page.goto(`/research/studies/${study.id}/deploy`);
-  await expect(page.getByText(/3 expert coders aren't used and will be deleted/)).toBeVisible();
-  await page.getByRole("main").getByRole("button", { name: "Deploy", exact: true }).click();
-  await expect
-    .poll(
-      async () =>
-        (await api<{ designVersionId: number } | null>(request, "GET", `/study/${study.id}/deployment`))
-          ?.designVersionId,
-    )
-    .toBe(design.id);
-  expect(await list(request, `/study/${study.id}/coders`)).toEqual([]);
-  await page.goto(`/research/studies/${study.id}/coders`);
-  await expect(page.getByText(/Fixed since the first deploy/)).toBeVisible();
-  await expect(page.getByRole("radio", { name: /^Expert coders/ })).toHaveCount(0);
+  // Deployed, and a coder joins by the link
+  const design = await saveDesign(request, study.id);
+  await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: design.id });
+  const coder = await (await browser.newContext()).newPage();
+  await coder.goto(await studyLink(request, study));
+  await question(coder, "Seen it?");
+
+  // Sign-in turned on: what happens to that coder is asked; Cancel changes nothing
+  const turnSignInOn = async () => {
+    await page.locator("[data-guide=who-codes]").getByRole("button", { name: "Change" }).click();
+    await page.getByRole("radio", { name: /^Sign in by email/ }).check();
+    await page.getByRole("button", { name: "Save" }).click();
+    return page.getByRole("dialog", { name: "Coders who joined without signing in" });
+  };
+  await page.reload();
+  let asked = await turnSignInOn();
+  await expect(asked.getByText(/1 coder can still continue\. They joined by the link/)).toBeVisible();
+  await expect(asked.getByRole("button", { name: "Keep" })).toBeVisible();
+  await expect(asked.getByRole("button", { name: "Move" })).toHaveCount(0);
+  await asked.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("dialog", { name: "How coders join" }).getByRole("button", { name: "Cancel" }).click();
+  expect(await join()).toEqual({ signIn: false });
+
+  // Block: saved with the draft, said under the setting, applied by the deploy
+  asked = await turnSignInOn();
+  await asked.getByRole("button", { name: "Block" }).click();
+  await expect(page.getByText("At the next deploy: 1 coder is blocked.")).toBeVisible();
+  await expect(page.getByText("Saved; deploy to apply it.")).toBeVisible();
+  expect(await join()).toEqual({ signIn: true });
+  await coder.reload();
+  await question(coder, "Seen it?");
+  await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: design.id });
+  await coder.reload();
+  await expect(coder.getByRole("heading", { name: "You can't continue in this study" })).toBeVisible();
 });
 
-test("deploying needs who codes; after the first deploy it can't be changed", async ({ request }) => {
-  const study = await api<StudyResponse>(request, "POST", "/study", { name: "A crowd's study" });
-  /** Saves a design as it is given (the `api` helper would choose a crowd), and tries to deploy it. */
-  const deployed = async () => {
-    const res = await request.fetch(`/api/study/${study.id}/design`, {
-      method: "POST",
-      headers: DEV_HEADERS,
-      data: JSON.stringify({ items: [QUESTION] }),
-    });
-    const version = (await res.json()) as { id: number };
-    const deploy = await request.fetch(`/api/study/${study.id}/deployment`, {
+test("deploying needs how coders join; it can be changed after the first deploy, and the next deploy applies it", async ({
+  request,
+}) => {
+  const study = await api<StudyResponse>(request, "POST", "/study", { name: "A study with a link" });
+  const { id } = await saveDesign(request, study.id);
+  const deploy = () =>
+    request.fetch(`/api/study/${study.id}/deployment`, {
       method: "PUT",
       headers: DEV_HEADERS,
-      data: JSON.stringify({ designVersionId: version.id }),
+      data: JSON.stringify({ designVersionId: id }),
     });
-    return { status: deploy.status(), text: await deploy.text() };
-  };
-  const whoCodes = (coderKind: string) =>
-    request.fetch(`/api/study/${study.id}`, {
-      method: "PUT",
-      headers: DEV_HEADERS,
-      data: JSON.stringify({ name: study.name, coderKind }),
-    });
-  const unchosen = await deployed();
-  expect(unchosen.status).toBe(400);
-  expect(unchosen.text).toContain("Choose who codes first");
+  const unchosen = await deploy();
+  expect(unchosen.status()).toBe(400);
+  expect(await unchosen.text()).toContain("Choose how coders join first");
 
-  expect((await whoCodes("crowd")).status()).toBe(200);
-  expect((await deployed()).status).toBe(200);
-  const other = await whoCodes("expert");
-  expect(other.status()).toBe(409);
-  expect(await other.text()).toContain("coder_kind_fixed");
+  await setJoin(request, study.id, PUBLIC_JOIN);
+  expect((await deploy()).status()).toBe(200);
+  // No coders are in: sign-in is turned on without a question, as a draft
+  await setJoin(request, study.id, SIGN_IN);
+  const drafted = await api<StudyResponse>(request, "GET", `/study/${study.id}`);
+  expect([drafted.join, drafted.deployedJoin]).toEqual([SIGN_IN, PUBLIC_JOIN]);
+  expect((await deploy()).status()).toBe(200);
+  expect((await api<StudyResponse>(request, "GET", `/study/${study.id}`)).deployedJoin).toEqual(SIGN_IN);
 });
 
 test("the guide opens on the page's first slide, or where it was; each slide draws the sample study with a part marked", async ({

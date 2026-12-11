@@ -1,9 +1,9 @@
 import { expect, test } from "./fixtures";
 import type { StudyResponse, SetGroupResponse } from "@annotinder/contracts";
-import { addCoders, answers, api, createStudy, list, question, signIn, studyLink } from "./helpers";
+import { addCoders, answers, api, createStudy, list, question, setPerCoder, signIn, studyLink } from "./helpers";
 
 // Sets (docs/architecture.md §6): columns of the CSV named like a role
-// column (coder_set, test_set) are that column; an expert coder signs in on
+// column (coder_set, test_set) are that column; a coder signs in on
 // the study's link and gets their units, with the overlap units (test_set).
 
 type Groups = SetGroupResponse[];
@@ -18,10 +18,11 @@ test("a coder_set column makes the coder set; a signed-in coder codes their unit
   await page.goto("/research");
   await page.getByRole("button", { name: /Create new study/ }).click();
   await page.getByRole("menuitem", { name: /Empty study/ }).click();
-  await createStudy(page, "Expert coders");
+  await createStudy(page, "Signed-in coders");
   await expect(page.getByRole("button", { name: "Overview" })).toBeVisible();
-  const study = (await list<StudyResponse>(request, "/study")).find((j) => j.name === "Expert coders")!;
+  const study = (await list<StudyResponse>(request, "/study")).find((j) => j.name === "Signed-in coders")!;
   // The coders the file's coder_set column names
+  await setPerCoder(request, study.id);
   const ids = await addCoders(request, study.id, ["s1", "s2"]);
   // The coder set holds the coders' ids; the page shows their names
   const names: Record<string, string> = { [ids.s1!]: "s1", [ids.s2!]: "s2" };
@@ -50,9 +51,8 @@ test("a coder_set column makes the coder set; a signed-in coder codes their unit
   ]);
   expect(counts(groups, "test_set")).toEqual([["overlap", 1]]);
 
-  // Expert coders, with the overlap units first
+  // Coders sign in, with the overlap units first
   const codebook = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
-    session: { invite: { mode: "coders" } },
     items: [
       {
         type: "unit_loop",

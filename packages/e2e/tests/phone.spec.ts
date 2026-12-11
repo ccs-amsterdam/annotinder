@@ -12,6 +12,7 @@ import {
   signIn,
   studyLink,
   swipeExample,
+  setPerCoder,
 } from "./helpers";
 
 // The main coding flows on a phone: a touch screen, a narrow viewport.
@@ -198,14 +199,15 @@ test("on a phone: a scale, special answers and the instruction fit and work by t
   expect((topic.value as { values: { value: string }[] }).values[0].value).toBe("dk");
 });
 
-test("on a phone, an expert coder signs in and codes their units", async ({ request, browser }) => {
-  const study = await api<StudyResponse>(request, "POST", "/study", { name: "Expert on a phone" });
+test("on a phone, a coder signs in and codes their units", async ({ request, browser }) => {
+  const study = await api<StudyResponse>(request, "POST", "/study", { name: "Signed in on a phone" });
   const units = await api<UnitResponse[]>(request, "POST", `/study/${study.id}/units`, {
     units: [
       { externalId: "a1", data: { text: "Anna's text" } },
       { externalId: "b1", data: { text: "Bob's text" } },
     ],
   });
+  await setPerCoder(request, study.id);
   const ids = await addCoders(request, study.id, ["anna", "bob"]);
   await api(request, "PUT", `/study/${study.id}/sets/coder_set`, {
     sets: [
@@ -214,7 +216,6 @@ test("on a phone, an expert coder signs in and codes their units", async ({ requ
     ],
   });
   const design = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
-    session: { invite: { mode: "coders" } },
     items: [
       {
         type: "unit_loop",

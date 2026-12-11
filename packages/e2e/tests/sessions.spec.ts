@@ -1,13 +1,24 @@
 import { expect, test } from "./fixtures";
 import type { DesignVersion, DeploymentResponse } from "@annotinder/contracts";
-import { answers, api, coders, crowdSwipe, fromExample, question, swipeExample } from "./helpers";
+import {
+  answers,
+  api,
+  coderEmail,
+  coders,
+  fromExample,
+  publicSwipe,
+  question,
+  signIn,
+  swipeExample,
+  userMenu,
+} from "./helpers";
 
-// A coder's session over time: quitting, another device, pausing, and a
+// A coder's session over time: stopping for good, another device, pausing, and a
 // new design version while they code.
 
 const SWIPE_QUESTION = "Is this headline good news or bad news?";
 
-test("a coder quits and asks for their answers to be deleted; the researcher sees the request", async ({
+test("a coder stops for good and asks for their answers to be deleted; the researcher sees the request", async ({
   page,
   request,
 }) => {
@@ -20,24 +31,87 @@ test("a coder quits and asks for their answers to be deleted; the researcher see
   const own = async () =>
     (await answers(request, study.id)).filter((a) => !examples.includes(a.sessionId) && a.unitId !== null);
   await expect.poll(async () => (await own()).length).toBe(1);
-  await page.getByRole("button", { name: "Stop" }).click();
-  await page.getByRole("button", { name: /Quit and ask to delete my answers/ }).click();
-  await page.getByRole("textbox").fill("delete");
-  await page.getByRole("button", { name: "Quit and ask to delete" }).click();
-  await expect(page.getByText(/asked|deleted|request/i).first()).toBeVisible();
+  await userMenu(page, "Stop for good");
+  await page.getByRole("dialog").getByRole("button", { name: "Stop for good" }).click();
+  // The end screen opens the deletion link, to keep or to ask now
+  await expect(page.getByText("You stopped this study")).toBeVisible();
+  const deletion = page.getByRole("dialog", { name: "Your deletion link" });
+  expect(await deletion.getByLabel("Deletion link").inputValue()).toContain(`/code/${study.publicId}/delete?key=`);
+  await deletion.getByRole("button", { name: "Ask now" }).click();
+  await expect(deletion.getByText("Your request was sent to the researchers.")).toBeVisible();
 
   const mine = (await coders(request, study.id)).filter((c) => !examples.includes(c.id));
   expect(mine).toHaveLength(1);
   expect(mine[0].ended?.outcome).toBe("quit");
   expect(mine[0].deletionRequest).toBeTruthy();
-  // The answer given before quitting was saved
+  // The answer given before stopping was saved
   expect(
     (await answers(request, study.id)).filter((a) => a.sessionId === mine[0].id && a.unitId !== null),
   ).toHaveLength(1);
 });
 
-test("a crowd coder continues on another device with the continue link", async ({ page, request, browser }) => {
-  const { study, link } = await crowdSwipe(request);
+test("a coder who joined by the link stops for good, and asks for deletion later on the deletion page", async ({
+  request,
+  browser,
+}) => {
+  const { study, link } = await publicSwipe(request);
+  const coder = await (await browser.newContext()).newPage();
+  await coder.goto(link);
+  await question(coder, SWIPE_QUESTION);
+  await coder.keyboard.press("ArrowRight");
+  await expect.poll(async () => (await answers(request, study.id)).length).toBe(1);
+  // Stop for now only says how to continue; stop for good ends the session
+  await userMenu(coder, "Stop for now");
+  await expect(coder.getByLabel("Continue link")).toHaveValue(/continue=/);
+  await coder.getByRole("button", { name: "OK" }).click();
+  await userMenu(coder, "Stop for good");
+  await coder.getByRole("dialog").getByRole("button", { name: "Stop for good" }).click();
+  await expect(coder.getByText("You stopped this study")).toBeVisible();
+  const deletionLink = await coder.getByRole("textbox", { name: "Deletion link" }).inputValue();
+  await coder.getByRole("button", { name: "Close" }).first().click();
+  const [session] = await coders(request, study.id);
+  expect(session.ended?.outcome).toBe("quit");
+  expect(session.deletionRequest).toBeFalsy();
+
+  // The deletion link works on any device, without the session
+  const later = await (await browser.newContext()).newPage();
+  await later.goto(deletionLink);
+  await expect(later.getByRole("heading", { name: "Delete your answers" })).toBeVisible();
+  await later.getByRole("button", { name: "Ask to delete my answers" }).click();
+  await expect(later.getByRole("heading", { name: "Your request was sent to the researchers." })).toBeVisible();
+  await expect.poll(async () => (await coders(request, study.id))[0].deletionRequest).toBeTruthy();
+});
+
+test("a signed-in person at a study without sign-in is told they take part anonymously, and starts by confirming", async ({
+  request,
+  browser,
+}) => {
+  const { study, link } = await publicSwipe(request);
+  const visitor = await (await browser.newContext()).newPage();
+  await signIn(visitor, "zoe");
+  await visitor.goto(link);
+  // Nothing is stored before Start
+  await expect(visitor.getByRole("heading", { name: "You take part anonymously" })).toBeVisible();
+  await expect(visitor.getByText(coderEmail("zoe"))).toBeVisible();
+  expect(await coders(request, study.id)).toHaveLength(0);
+  await visitor.getByRole("button", { name: "Start" }).click();
+  await question(visitor, SWIPE_QUESTION);
+  // The coder joined by the public link: not linked to the account
+  const { coders: made } = await api<{ coders: { joinedBy: string; email?: string | null }[] }>(
+    request,
+    "GET",
+    `/study/${study.id}/coders?details=true`,
+  );
+  expect(made).toMatchObject([{ joinedBy: "public" }]);
+  expect(made[0].email ?? null).toBeNull();
+});
+
+test("a coder who joined by the link continues on another device with the continue link", async ({
+  page,
+  request,
+  browser,
+}) => {
+  const { study, link } = await publicSwipe(request);
   const examples = (await coders(request, study.id)).map((c) => c.id);
   await page.goto(link);
   await question(page, SWIPE_QUESTION);

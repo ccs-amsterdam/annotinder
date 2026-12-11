@@ -31,11 +31,10 @@ for (const scheme of ["light", "dark"] as const) {
     await swipe.getByRole("button", { name: "Instruction" }).click();
     found.instruction = await violations(swipe);
     await swipe.keyboard.press("Escape");
-    await swipe.getByRole("button", { name: "Coder Settings" }).click();
+    await swipe.getByRole("button", { name: "User menu" }).click();
+    found.menu = await violations(swipe);
+    await swipe.getByRole("button", { name: /^Settings/ }).click();
     found.settings = await violations(swipe);
-    await swipe.keyboard.press("Escape");
-    await swipe.getByRole("button", { name: "Keyboard shortcuts" }).click();
-    found.keyboard = await violations(swipe);
 
     const spans = await coder(browser, scheme);
     await spans.goto((await fromExample(request, "actor-spans")).link);

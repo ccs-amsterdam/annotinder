@@ -62,7 +62,7 @@ test("a study from an example: the dialog, the overview note, and its results in
   // The study's coders, by id, with their names as chosen
   const coders = csvRows(files["coders.csv"]);
   expect(coders).toHaveLength(1 + 3);
-  expect(coders[0]).toBe("coder,kind,pseudonym,name,created");
+  expect(coders[0]).toBe("coder,joined_by,coder_units,coder_blocked,pseudonym,name,created");
   expect(coders.some((row) => row.includes(",anna,"))).toBe(true);
 
   // For spreadsheets: one workbook, a sheet per table
@@ -133,7 +133,8 @@ test("your first study, as the help describes it: units, a design, deploy, a lin
   const study = (await list<StudyResponse>(request, "/study")).find((j) => j.name === "News pilot")!;
 
   // 2. Upload the units
-  await page.getByRole("button", { name: "Units", exact: true }).click();
+  const nav = page.getByRole("navigation", { name: "Study" });
+  await nav.getByRole("button", { name: "Units", exact: true }).click();
   await page.getByRole("button", { name: /Upload CSV/ }).click();
   await page.locator("input[type=file]").setInputFiles({
     name: "articles.csv",
@@ -148,6 +149,15 @@ test("your first study, as the help describes it: units, a design, deploy, a lin
   await page.getByRole("button", { name: /Use column names/ }).click();
   await page.getByRole("button", { name: /Upload 3 units/ }).click();
   await expect.poll(async () => (await list<unknown>(request, `/study/${study.id}/units`)).length).toBe(3);
+
+  // How coders join: by a link, without signing in
+  await nav.getByRole("button", { name: "Coders", exact: true }).click();
+  await page.getByRole("button", { name: "Choose" }).click();
+  await page.getByRole("radio", { name: /^By a link, without signing in/ }).check();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect
+    .poll(async () => (await api<StudyResponse>(request, "GET", `/study/${study.id}`)).join)
+    .toEqual({ signIn: false });
 
   // 3-6. A design (written through the API: the editor has its own unit tests), published
   const codebook = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
@@ -176,13 +186,6 @@ test("your first study, as the help describes it: units, a design, deploy, a lin
       },
     ],
   });
-  // Who codes: a crowd, with one link
-  const nav = page.getByRole("navigation", { name: "Study" });
-  await nav.getByRole("button", { name: "Coders", exact: true }).click();
-  await page.getByRole("radio", { name: /^Crowd/ }).click();
-  await expect
-    .poll(async () => (await api<StudyResponse>(request, "GET", `/study/${study.id}`)).coderKind)
-    .toBe("crowd");
   await nav.getByRole("button", { name: "Deploy", exact: true }).click();
   await page.getByRole("main").getByRole("button", { name: "Deploy", exact: true }).click();
   await expect
