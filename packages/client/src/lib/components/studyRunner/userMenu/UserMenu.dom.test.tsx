@@ -78,12 +78,12 @@ describe("the user menu", () => {
     expect(button.getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("gives the focus back to its button when a dialog it opened closes", async () => {
+  it("leaves the focus off its button when a dialog it opened closes (the keys go to the question)", async () => {
     const { button } = menu();
     choose("Stop for now");
     fireEvent.click(screen.getByRole("button", { name: "OK" }));
-    await vi.waitFor(() => expect(document.activeElement).toBe(button));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).not.toBe(button);
   });
 });
 

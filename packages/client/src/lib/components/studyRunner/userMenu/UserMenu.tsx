@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { CircleUserRound } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useMenuKeys } from "../../../keyboard/hooks";
@@ -33,7 +33,6 @@ export function UserMenu({
 }) {
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState<Choice | null>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
   useMenuKeys(open || choice !== null);
 
   const choose = (next: Choice) => {
@@ -43,11 +42,8 @@ export function UserMenu({
   const dialog = (of: Choice) => ({
     open: choice === of,
     onClose: () => setChoice(null),
-    // A closed dialog gives the focus back to the menu's button
-    onClosed: (event: Event) => {
-      event.preventDefault();
-      trigger.current?.focus();
-    },
+    // Closed: the keys go back to the question, not to the menu's button (Space would open it again)
+    onClosed: (event: Event) => event.preventDefault(),
   });
 
   return (
@@ -55,7 +51,6 @@ export function UserMenu({
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <button
-            ref={trigger}
             type="button"
             className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-bar-foreground transition-colors hover:bg-bar-foreground/15"
             title="User menu"

@@ -175,8 +175,6 @@ test("spans by keyboard: the arrows move over the words, Space selects from ther
   await question(page, "Select every person and organisation mentioned in the text.");
   await page.waitForTimeout(800);
   await shortcutStyle(page, "Fast type");
-  // (Closing the settings gives the focus to the User menu's button: a click on the question takes it back)
-  await page.getByText("Select every person and organisation mentioned in the text.").click();
   // "Mayor Anna de Wit met the board of the Harbour Company ...": the first arrow is on Mayor, the next on Anna
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
