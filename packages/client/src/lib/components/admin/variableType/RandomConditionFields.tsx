@@ -33,38 +33,31 @@ function listedOptions(v: ExperimentVariable, experiment: ExperimentContext) {
   return param?.values?.length ? paramOptions(param) : defaultRandomOptions();
 }
 
-/** The variable taking its condition from a URL parameter (none: `param` removed): its values are the conditions. */
+/** The variable with this URL parameter setting its condition (none: `param` removed): its values are the conditions. */
 function withParam(v: ExperimentVariable, name: string | undefined, experiment: ExperimentContext): ExperimentVariable {
   const next: ExperimentVariable = { ...v, param: name };
-  if (!name) delete next.param;
+  if (name === undefined) delete next.param;
   const chosen = experiment.urlParams.find((p) => p.name === name);
   if (next.options && chosen?.values?.length) next.options = paramOptions(chosen);
   return next;
 }
 
-/** The variable assigned another way: what only the other ways have is removed. */
-function withDraw(
-  v: ExperimentVariable,
-  draw: ExperimentVariable["draw"],
-  experiment: ExperimentContext,
-): ExperimentVariable {
+/** The variable drawn another way: what only a balanced draw has is removed. */
+function withDraw(v: ExperimentVariable, draw: ExperimentVariable["draw"]): ExperimentVariable {
   const next: ExperimentVariable = { ...v, draw };
-  if (draw === "url_param") {
-    // The parameter it had, else the first that lists values (none: to choose)
-    const withValues = experiment.urlParams.filter((p) => p.values && p.values.length > 0);
-    next.param = v.param ?? withValues[0]?.name ?? "";
-    const chosen = experiment.urlParams.find((p) => p.name === next.param);
-    if (next.options && chosen?.values?.length) next.options = paramOptions(chosen);
-  } else delete next.param;
   if (draw !== "balanced") delete next.stratify;
   return next;
 }
 
+/** The URL parameters that list values: the ones that can set a condition. */
+const paramsWithValues = (experiment: ExperimentContext) =>
+  experiment.urlParams.filter((p) => p.values && p.values.length > 0);
+
 /**
- * An experiment's conditions: how they are assigned (at random, balanced,
- * or a URL parameter's value), whether each condition gets its own units
- * (`selectsUnits`: the units' `condition_set`), what a balanced draw balances
- * within, and its values.
+ * An experiment's conditions: how they are drawn (at random or balanced),
+ * whether a URL parameter can set the condition instead, whether each
+ * condition gets its own units (`selectsUnits`: the units'
+ * `condition_set`), what a balanced draw balances within, and its values.
  */
 export function RandomConditionFields({
   variable: v,
@@ -81,7 +74,7 @@ export function RandomConditionFields({
   return (
     <>
       <AssignedSelect {...fields} />
-      {v.draw === "url_param" && <ParamSelect {...fields} />}
+      <ParamFields {...fields} />
       <ConditionUnitsFields {...fields} />
       {v.draw === "balanced" && stratifyChoices.length > 0 && (
         <StratifyFields variable={v} choices={stratifyChoices} onChange={onChange} />
@@ -97,27 +90,25 @@ export function RandomConditionFields({
   );
 }
 
-/** How coders get their condition: at random, balanced, or from a URL parameter. */
-function AssignedSelect({ variable: v, experiment, onChange }: FieldsProps) {
+/** How coders are drawn into a condition: at random, or balanced. */
+function AssignedSelect({ variable: v, onChange }: FieldsProps) {
   return (
     <div className="flex flex-col gap-1">
       <label className="flex items-center gap-1 text-sm font-medium">
         Assigned
         <InfoTip label="About experiments">
           Assigned when a coder reaches this item, so earlier questions can come first (coders screened out before
-          don&apos;t count). Use it as <span className="font-mono">$var.name</span>. From a URL parameter: the condition
-          is the link&apos;s value of it (e.g. set by a panel), nothing is drawn.
+          don&apos;t count). Use it as <span className="font-mono">$var.name</span>.
         </InfoTip>
       </label>
       <select
         aria-label="Assigned"
         className="h-10 rounded-md border border-input bg-background px-3 text-sm"
         value={v.draw}
-        onChange={(e) => onChange(withDraw(v, e.target.value as ExperimentVariable["draw"], experiment))}
+        onChange={(e) => onChange(withDraw(v, e.target.value as ExperimentVariable["draw"]))}
       >
         <option value="random">At random</option>
         <option value="balanced">Balanced (the value fewest coders have)</option>
-        <option value="url_param">From a URL parameter</option>
       </select>
     </div>
   );
@@ -129,32 +120,39 @@ function paramHint(withValues: UrlParam[], param: UrlParam | undefined): string 
     return "Add a URL parameter with a list of values (the conditions) in the Study entry's URL parameters.";
   if (param && !param.values?.length)
     return "This parameter lists no values: list the conditions as its values in the Study entry.";
-  return "The parameter's values are the conditions.";
+  return "A link that carries it decides the condition. Coders without a value are drawn.";
 }
 
-/** The URL parameter whose value is the coder's condition. */
-function ParamSelect({ variable: v, experiment, onChange }: FieldsProps) {
-  const withValues = experiment.urlParams.filter((p) => p.values && p.values.length > 0);
+/** Whether a URL parameter can set the condition instead of the draw, and which one. */
+function ParamFields({ variable: v, experiment, onChange }: FieldsProps) {
+  const withValues = paramsWithValues(experiment);
   const param = experiment.urlParams.find((p) => p.name === v.param);
+  const on = v.param !== undefined;
+  // Turned on: the first parameter that lists values (none: to choose)
+  const toggle = (checked: boolean) =>
+    onChange(withParam(v, checked ? (withValues[0]?.name ?? "") : undefined, experiment));
   return (
     <div className="flex flex-col gap-1">
-      <label className="text-sm font-medium" htmlFor="experiment-param">
-        URL parameter
+      <label className="flex items-center gap-2 text-sm font-medium">
+        <input type="checkbox" checked={on} onChange={(e) => toggle(e.target.checked)} />A URL parameter can set the
+        condition
       </label>
-      <select
-        id="experiment-param"
-        className="h-10 rounded-md border border-input bg-background px-3 text-sm"
-        value={v.param ?? ""}
-        onChange={(e) => onChange(withParam(v, e.target.value || undefined, experiment))}
-      >
-        {!param && <option value={v.param ?? ""}>{v.param ? `${v.param} (no such parameter)` : "(choose)"}</option>}
-        {withValues.map((p) => (
-          <option key={p.name} value={p.name}>
-            {p.name} ({(p.values ?? []).map((pv) => pv.value).join(", ")})
-          </option>
-        ))}
-      </select>
-      <p className="text-xs text-muted-foreground">{paramHint(withValues, param)}</p>
+      {on && (
+        <select
+          aria-label="URL parameter"
+          className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+          value={v.param}
+          onChange={(e) => onChange(withParam(v, e.target.value, experiment))}
+        >
+          {!param && <option value={v.param}>{v.param ? `${v.param} (no such parameter)` : "(choose)"}</option>}
+          {withValues.map((p) => (
+            <option key={p.name} value={p.name}>
+              {p.name} ({(p.values ?? []).map((pv) => pv.value).join(", ")})
+            </option>
+          ))}
+        </select>
+      )}
+      {on && <p className="text-xs text-muted-foreground">{paramHint(withValues, param)}</p>}
     </div>
   );
 }

@@ -20,9 +20,9 @@ describe("the download's README", () => {
   it("says how coders are named, the details chosen, and how the participant id's hash is made (R, Python)", () => {
     const text = readme("Framing", at, true, "csv", { name: "include", participantId: "hash" });
     expect(text).toContain("pseudonym");
-    expect(text).toContain("name (an expert coder's)");
+    expect(text).toContain("name (of a coder who signs in)");
     expect(text).toContain("participant_id_hash");
-    expect(text).not.toContain("email (an expert coder's address)");
+    expect(text).not.toContain("email (the address a coder signs in with)");
     expect(text).not.toContain("email_verified_at");
     expect(text).toContain('digest::digest(participant_id, algo = "sha256", serialize = FALSE)');
     expect(text).toContain('hashlib.sha256(participant_id.encode("utf-8")).hexdigest()');
@@ -31,7 +31,13 @@ describe("the download's README", () => {
 
   it("with the email addresses, says when each was confirmed (email_verified_at)", () => {
     const text = readme("Framing", at, true, "csv", { email: "include" });
-    expect(text).toContain("email (an expert coder's address), email_verified_at");
+    expect(text).toContain("email (the address a coder signs in with), email_verified_at");
+  });
+
+  it("says what the columns about joining, units, blocking and conditions mean", () => {
+    const text = readme("Framing", at, true);
+    for (const column of ["joined_by", "coder_units", "coder_blocked", "first_completed", "<experiment>.assigned"])
+      expect(text).toContain(column);
   });
 
   it("names every file of the download", () => {

@@ -3,9 +3,10 @@ import {
   ResultsExportManifestSchema,
   type AnnotationRow,
   type CoderDeletion,
-  type CoderKind,
   type CoderProgress,
   type DeploymentVersion,
+  type DistributionMode,
+  type JoinedBy,
   type DesignVersion,
   type Device,
   type ResultsExportManifest,
@@ -19,12 +20,15 @@ import {
 
 /**
  * A coder as the export lists them (the server's `coders.jsonl`): by id,
- * with their pseudonym; their name, email address (and when it was
+ * with how they joined, how they get units, when they were blocked (null:
+ * not), and their pseudonym; their name, email address (and when it was
  * confirmed) and participant id where the researcher may see them.
  */
 export interface ExportedCoder {
   coder: string;
-  kind: CoderKind;
+  joinedBy: JoinedBy;
+  distribution: DistributionMode;
+  blockedAt?: string | null;
   pseudonym: string;
   name?: string | null;
   email?: string | null;

@@ -19,7 +19,7 @@ import {
 } from "@annotinder/contracts";
 import type { ExportedCoder, ExportedUnitVersion } from "./rawExport";
 import type { CoderDetailChoices } from "./coderDetails";
-import { answerColumns, answerJson, answerText, cellOf, header, type Labels } from "./exportAnswers";
+import { answerColumns, answerJson, answerText, cellOf, header, type Column, type Labels } from "./exportAnswers";
 import { optionsOf } from "../design/variableOptions";
 
 // The researcher UI's data download (docs/client.md §7, "Results"): one zip
@@ -184,12 +184,24 @@ export function resetAnswersTable(
   };
 }
 
+/** The columns with a column after each experiment's: how its condition was assigned (`<experiment>.assigned`). */
+function withAssigned(columns: Column[], experiments: ReadonlySet<string>): Column[] {
+  return columns.flatMap((column, i) => {
+    const last = columns[i + 1]?.variable !== column.variable;
+    return last && experiments.has(column.variable)
+      ? [column, { variable: column.variable, assigned: true }]
+      : [column];
+  });
+}
+
 /**
  * Coders as a table: who they are (link, coder; the address they signed in
- * with only when the researcher chose to include email addresses), when they
- * started and were last active, how their session ended, units finished
- * per loop, and their coder-level answers (survey questions, `auto` groups;
- * labels from the live design version).
+ * with only when the researcher chose to include email addresses), how they
+ * joined, how they get units and whether they are blocked, when they
+ * started and were last active, how their session ended and when it was
+ * first completed, units finished per loop, and their coder-level answers
+ * (survey questions, `auto` groups; labels from the live design version),
+ * each experiment's condition with how it was assigned.
  */
 export function codersTable(
   coders: CoderProgress[],
@@ -209,11 +221,15 @@ export function codersTable(
   const sessionNames = [...new Set(coders.flatMap((c) => Object.keys(c.session ?? {})))]
     .filter((n) => n !== "coder")
     .sort();
-  const columns = answerColumns(
-    coders.flatMap((c) => Object.entries(c.variables)),
-    order,
-    labels,
-    nested,
+  const experiments = new Set(coders.flatMap((c) => Object.keys(c.conditionSources ?? {})));
+  const columns = withAssigned(
+    answerColumns(
+      coders.flatMap((c) => Object.entries(c.variables)),
+      order,
+      labels,
+      nested,
+    ),
+    experiments,
   );
   return {
     headers: [
@@ -227,18 +243,26 @@ export function codersTable(
       String(c.id),
       c.coder ?? "",
       ...(withEmail ? [c.email ?? ""] : []),
+      c.joinedBy ?? "",
+      c.distribution ?? "",
+      String(c.blocked ?? false),
       c.linkLabel ?? "",
       String(c.researcher),
       time(c.started),
       time(c.lastActive),
       c.ended?.outcome ?? "",
       time(c.ended?.at),
+      time(c.firstCompleted),
       time(c.deletionRequest?.at),
       displaySummary(c.display ?? []),
       ...sessionNames.map((n) => c.session?.[n] ?? ""),
       ...loops.map((loop) => String(c.finished.find((f) => f.loop === loop)?.units ?? 0)),
       ...specials.map((kind) => String(c.testUnits?.[kind]?.done ?? 0)),
-      ...columns.map((col) => cellOf(c.variables[col.variable], col, labels, null, numeric)),
+      ...columns.map((col) =>
+        col.assigned
+          ? (c.conditionSources?.[col.variable] ?? "")
+          : cellOf(c.variables[col.variable], col, labels, null, numeric),
+      ),
     ]),
   };
 }
@@ -484,13 +508,22 @@ function detailCells(
 }
 
 /**
- * The study's coders, also ones who haven't started: their id, kind and
- * pseudonym, and the details the researcher chose (`DetailsOut`).
+ * The study's coders, also ones who haven't started: their id, how they
+ * joined, how they get units, whether they are blocked, their pseudonym,
+ * and the details the researcher chose (`DetailsOut`).
  */
 export function coderListTable(coders: ExportedCoder[], details: DetailsOut = NO_DETAILS): Table {
   return {
-    headers: ["coder", "kind", "pseudonym", ...detailColumns(details), "created"],
-    rows: coders.map((c) => [c.coder, c.kind, c.pseudonym, ...detailCells(c, details), time(c.created)]),
+    headers: ["coder", "joined_by", "coder_units", "coder_blocked", "pseudonym", ...detailColumns(details), "created"],
+    rows: coders.map((c) => [
+      c.coder,
+      c.joinedBy ?? "",
+      c.distribution ?? "",
+      String(!!c.blockedAt),
+      c.pseudonym,
+      ...detailCells(c, details),
+      time(c.created),
+    ]),
   };
 }
 

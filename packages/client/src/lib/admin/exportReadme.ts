@@ -41,20 +41,29 @@ annotations.csv  A row per unit and coder: the unit's id (unit_id), the unit
                      : ""
                  }
 sessions.csv     A row per coder session (session_id): the coder (their coder
-                 id), email (where signing in was required), link,
+                 id), email (where the coder signed in), joined_by (invited:
+                 added by the researchers; signup: signed up by the link;
+                 participant_id: a link with a participant id; public: a
+                 link without one), coder_units (how the coder gets units
+                 now: all, own, the units of their set, or divided, units
+                 that still need coders), coder_blocked (true: the
+                 researchers blocked the coder), link,
                  researcher (true: a researcher of the study coded it on
-                 the crowd link anyway; leave it out of the results if it
+                 the study's link anyway; leave it out of the results if it
                  doesn't belong there), started, last active, how their session ended (complete, screenout or
-                 quit), when they asked for their answers to be deleted
+                 quit), first_completed (when the session was first
+                 completed: a coder who reopened it gave later answers
+                 after that), when they asked for their answers to be deleted
                  (deletion_requested; not done yet), their session values
                  (session.<name>: URL parameters and source),
                  units finished per loop (finished_<loop id>, e.g.
                  finished_loop_1), and their answers outside unit
-                 loops (random conditions included).
+                 loops. An experiment's condition is followed by
+                 <experiment>.assigned: link (the link's URL parameter set
+                 it) or drawn.
 coders.csv       A row per coder of the study, also the ones who haven't
-                 started: coder (their coder id), kind (expert: made by the
-                 researchers, with their own units; crowd: made when they
-                 started), pseudonym (a readable id, e.g. fast blue heron),${detailsText(details)}
+                 started: coder (their coder id), joined_by, coder_units and
+                 coder_blocked (as in sessions.csv), pseudonym (a readable id, e.g. fast blue heron),${detailsText(details)}
                  and created. Join sessions on coder.
 units.csv        The units as deployed, a row per version: a unit replaced
                  after it was coded has a row per version (deployed: when).
@@ -99,7 +108,7 @@ timings.csv      Response times, a row per answer: as the coder's browser
                  for answers outside unit loops.
 deleted_coders.csv  Coders whose data was deleted from AnnoTinder (for
                  instance a coder who withdrew), by session_id and coder:
-                 delete them from earlier downloads too. A crowd coder's
+                 delete them from earlier downloads too. A coder's
                  participant id as the deletion log kept it: the id
                  (participant_id, where this download includes them) or
                  its hash (participant_id_hash, see below).
@@ -126,12 +135,12 @@ Join annotations and sessions on session_id. Times are UTC (ISO 8601).
 /** What coders.csv says of the coders' details, as chosen. */
 function detailsText(details: CoderDetailChoices): string {
   const parts = [
-    details.name === "include" ? "name (an expert coder's)" : null,
+    details.name === "include" ? "name (of a coder who signs in)" : null,
     details.email === "include"
-      ? "email (an expert coder's address), email_verified_at (when the coder first\n                 signed in with it where the study required sign-in; empty: not\n                 confirmed)"
+      ? "email (the address a coder signs in with), email_verified_at (when the coder first\n                 signed in with it where the study required sign-in; empty: not\n                 confirmed)"
       : null,
-    details.participantId === "include" ? "participant_id (a crowd coder's id from the panel's link)" : null,
-    details.participantId === "hash" ? "participant_id_hash (the hash of a crowd coder's participant id, below)" : null,
+    details.participantId === "include" ? "participant_id (the coder's id from the panel's link)" : null,
+    details.participantId === "hash" ? "participant_id_hash (the hash of the coder's participant id, below)" : null,
   ].filter((p): p is string => p !== null);
   if (parts.length === 0) return "";
   return `\n                 ${parts.join(",\n                 ")},`;

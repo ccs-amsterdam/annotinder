@@ -16,8 +16,9 @@ export function ZipContents() {
           unit loops
         </li>
         <li>
-          <strong>coders.csv</strong>: the study&apos;s coders, also the ones who haven&apos;t started: coder id, expert
-          or crowd, pseudonym, and the details you chose (name, email address, participant id or its hash)
+          <strong>coders.csv</strong>: the study&apos;s coders, also the ones who haven&apos;t started: coder id, how
+          they joined and get units, pseudonym, and the details you chose (name, email address, participant id or its
+          hash)
         </li>
         <li>
           <strong>devices.csv</strong>: the devices coders used (phone, tablet or desktop, browser, operating system)
