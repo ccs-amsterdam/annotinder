@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CoderApiError, HttpCoderApi, type HttpCoderApiConfig } from "./httpCoderApi";
+import { CoderApiError, HttpCoderApi, requestDeletion, type HttpCoderApiConfig } from "./httpCoderApi";
 
 afterEach(() => vi.unstubAllGlobals());
 
 interface Request {
   url: string;
   method: string;
+  body?: string;
   headers: Record<string, string>;
   credentials?: string;
 }
@@ -17,6 +18,7 @@ function server(respond: () => Response = () => Response.json({ version: 3 })): 
     requests.push({
       url,
       method: init.method ?? "GET",
+      body: typeof init.body === "string" ? init.body : undefined,
       headers: init.headers as Record<string, string>,
       credentials: init.credentials,
     });
@@ -95,6 +97,17 @@ describe("the headers of a coder API request", () => {
     expect(requests.map((r) => r.headers["x-researcher-codes"])).toEqual(["1", "1", undefined]);
   });
 
+  it("a signed-in person starting anonymously until a request succeeded, so the session starts once", async () => {
+    let ok = false;
+    const requests = server(() => (ok ? Response.json({ version: 1 }) : new Response("down", { status: 503 })));
+    const coder = api({ anonymousStart: true });
+    await coder.getSession().catch(() => {});
+    ok = true;
+    await coder.getSession();
+    await coder.getSession();
+    expect(requests.map((r) => r.headers["x-anonymous-start"])).toEqual(["1", "1", undefined]);
+  });
+
   it("a loop's key and a unit's id are part of the path, encoded", async () => {
     const requests = server();
     await api().getLoopUnit("my loop/1", 42);
@@ -115,6 +128,13 @@ describe("a failed coder API request", () => {
     server(() => Response.json({ error: "A researcher", code: "researcher_link", studyId: 12 }, { status: 409 }));
     const err = await failure(api().getSession());
     expect(err).toMatchObject({ code: "researcher_link", studyId: 12 });
+  });
+
+  it("names the address a signed-in person is told they start anonymously with", async () => {
+    const body = { error: "Signed in", code: "anonymous_start", email: "ada@example.org" };
+    server(() => Response.json(body, { status: 409 }));
+    const err = await failure(api().getSession());
+    expect(err).toMatchObject({ code: "anonymous_start", email: "ada@example.org" });
   });
 
   it("has no code when the server gives none, or one that is no text", async () => {
@@ -179,6 +199,31 @@ describe("the continue link and devices", () => {
   it("removing the current device fails with the server's code", async () => {
     server(() => Response.json({ error: "This device", code: "device_current" }, { status: 400 }));
     expect((await failure(api().removeDevice(4))).code).toBe("device_current");
+  });
+});
+
+describe("stopping for good and asking for deletion", () => {
+  it("quits without a body, and gets the session's deletion key", async () => {
+    const requests = server(() => Response.json({ deletionKey: "key-0123456789abcdef" }));
+    expect(await api().quitSession()).toEqual({ deletionKey: "key-0123456789abcdef" });
+    expect(requests[0]).toMatchObject({ url: "/d/abc/quit", method: "POST", body: undefined });
+  });
+
+  it("asks for deletion with the key alone: no session, link or URL parameters", async () => {
+    const requests = server(() => new Response(null, { status: 204 }));
+    await requestDeletion("/d/abc", "key-0123456789abcdef");
+    await api({ linkSecret: "s1" }).requestDeletion("key-0123456789abcdef");
+    for (const request of requests) {
+      expect(request).toMatchObject({ url: "/d/abc/deletion", method: "POST", credentials: "same-origin" });
+      expect(JSON.parse(request.body!)).toEqual({ key: "key-0123456789abcdef" });
+      expect(request.headers).toEqual({ "content-type": "application/json", "x-annotinder": "1" });
+    }
+  });
+
+  it("an unknown deletion key fails with the server's code", async () => {
+    server(() => Response.json({ error: "Unknown key", code: "deletion_key_invalid" }, { status: 404 }));
+    const err = await failure(requestDeletion("/d/abc", "key-0123456789abcdef"));
+    expect(err).toMatchObject({ status: 404, code: "deletion_key_invalid" });
   });
 });
 

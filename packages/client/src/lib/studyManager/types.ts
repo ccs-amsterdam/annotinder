@@ -4,6 +4,7 @@ import type {
   DesignItem,
   Display,
   EndItem,
+  JoinedBy,
   Reopen,
   SignIn,
   UnitLayout,
@@ -118,6 +119,8 @@ export interface StudyManagerSnapshot {
   errorCode: string | null;
   /** With `researcher_link`: the study, for its preview. */
   errorStudyId: number | null;
+  /** With `anonymous_start`: the address the coder is signed in with. */
+  errorEmail: string | null;
   /**
    * With phase `error`: the finished unit whose answers the server refused
    * (400). Besides `retry()`, the coder can go back to it and answer again
@@ -128,12 +131,18 @@ export interface StudyManagerSnapshot {
   ending: SessionEnding | null;
   /** With phase `finished`: the coder quit (`quit`). */
   quit: boolean;
-  /** The coder asked for their answers to be deleted (`quit(true)`, also after the session ended). */
+  /** The session's deletion key, once the coder stopped for good or asked for it (`quit()`, `loadDeletionKey()`). */
+  deletionKey: string | null;
+  /** The coder asked for their answers to be deleted (`requestDeletion()`, or on the deletion page). */
   deletionRequested: boolean;
-  /** The address an expert coder signed in with (their session is found by it on any device); null for a crowd. */
+  /** The address the coder signed in with (their session is found by it on any device); null for a coder who joined by a link. */
   login: string | null;
-  /** How signing in stands in the study (contracts `SessionResponse.signIn`): required (expert coders) or none. */
+  /** How signing in stands in the session (contracts `SessionResponse.signIn`): required (a coder who signs in) or none. */
   signIn: SignIn;
+  /** How the session's coder joined; null in previews. */
+  joinedBy: JoinedBy | null;
+  /** The participant id of the coder's link (`$session.participant_id`), if it carries one. */
+  participantId: string | null;
   /** With phase `finished`: whether the coder can go back (`reopen()`); `until` null: always. */
   reopen: Reopen;
   /** The coder got new units since they were last here: the study's message for it, until dismissed (`dismissNewUnits()`). */

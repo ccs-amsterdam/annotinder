@@ -70,7 +70,9 @@ function makeFlakyServer({
     assignCondition: vi.fn(async () => ({ done: true, skip: false, values: [{ value: "a" }] })),
     quitSession: vi.fn(async () => {
       calls.quitSession = (calls.quitSession ?? 0) + 1;
+      return { deletionKey: "key-of-the-session" };
     }),
+    requestDeletion: vi.fn(async () => {}),
     endSession: vi.fn(async () => {
       calls.endSession = (calls.endSession ?? 0) + 1;
       return { reopen: null };
@@ -243,18 +245,25 @@ describe("StudyManager error-handling, rollback, and retry contract", () => {
     expect(names()).toEqual(["q1", "q2"]);
   });
 
-  it("quits: the session ends; asking for deletion works also after the end", async () => {
-    const quitSession = vi.fn(async () => {});
+  it("stops for good: the session ends with its deletion key, which asks for deletion", async () => {
+    const requestDeletion = vi.fn(async () => {});
     const server = makeFlakyServer({
       getSession: vi.fn(async () => session([confirm("a"), confirm("b")])),
-      quitSession,
+      requestDeletion,
     });
     const manager = new StudyManager(server);
     await manager.start();
-    await manager.quit(false);
-    expect(manager.getSnapshot()).toMatchObject({ phase: "finished", quit: true, deletionRequested: false });
-    await manager.quit(true);
-    expect(quitSession).toHaveBeenLastCalledWith(true);
+    await manager.requestDeletion();
+    expect(requestDeletion).not.toHaveBeenCalled();
+    await manager.quit();
+    expect(manager.getSnapshot()).toMatchObject({
+      phase: "finished",
+      quit: true,
+      deletionKey: "key-of-the-session",
+      deletionRequested: false,
+    });
+    await manager.requestDeletion();
+    expect(requestDeletion).toHaveBeenCalledWith("key-of-the-session");
     expect(manager.getSnapshot()).toMatchObject({ phase: "finished", quit: true, deletionRequested: true });
 
     // Reloaded: the ending again, with the request
@@ -271,6 +280,39 @@ describe("StudyManager error-handling, rollback, and retry contract", () => {
     const again = new StudyManager(reloaded);
     await again.start();
     expect(again.getSnapshot()).toMatchObject({ phase: "finished", quit: true, deletionRequested: true, ending: null });
+  });
+
+  it("gets an ended session's deletion key on the end screen, not while coding", async () => {
+    const ended = { ...session([confirm("a")]), ended: { outcome: "complete", at: new Date() } } as SessionResponse;
+    const server = makeFlakyServer({ getSession: vi.fn(async () => ended) });
+    const manager = new StudyManager(server);
+    await manager.start();
+    await manager.loadDeletionKey();
+    expect(manager.getSnapshot()).toMatchObject({ phase: "finished", quit: false, deletionKey: "key-of-the-session" });
+
+    const coding = new StudyManager(makeFlakyServer({ getSession: vi.fn(async () => session([confirm("a")])) }));
+    await coding.start();
+    await coding.loadDeletionKey();
+    expect(coding.getSnapshot()).toMatchObject({ phase: "user_variable", deletionKey: null });
+  });
+
+  it("knows who the coder is: how they joined, their address or the link's participant id", async () => {
+    const joined = (fields: Partial<SessionResponse>) =>
+      new StudyManager(makeFlakyServer({ getSession: vi.fn(async () => ({ ...session([confirm("a")]), ...fields })) }));
+    const signedIn = joined({ joinedBy: "invited", login: "ada@example.org", signIn: "required" });
+    await signedIn.start();
+    expect(signedIn.getSnapshot()).toMatchObject({
+      joinedBy: "invited",
+      login: "ada@example.org",
+      participantId: null,
+    });
+    const participant = joined({ joinedBy: "participant_id", session: { participant_id: "12345" } });
+    await participant.start();
+    expect(participant.getSnapshot()).toMatchObject({
+      joinedBy: "participant_id",
+      login: null,
+      participantId: "12345",
+    });
   });
 
   it("asks the server for the next unit by loop name", async () => {

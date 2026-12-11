@@ -67,6 +67,9 @@ export interface FakeCoderServer extends CoderApi {
   fail(call: string, error?: Error): void;
 }
 
+/** The deletion key of the fake server's one session. */
+export const FAKE_DELETION_KEY = "fake-deletion-key-0001";
+
 const unitResponse = (unit: FakeUnit, variables: Record<string, VariableValue>): CoderUnitResponse => ({
   id: unit.id,
   externalId: unit.externalId ?? `unit-${unit.id}`,
@@ -220,7 +223,12 @@ export function fakeCoderServer(options: FakeCoderServerOptions): FakeCoderServe
 
     async quitSession() {
       request("quitSession");
-      server.ended = { outcome: "quit" };
+      server.ended ??= { outcome: "quit" };
+      return { deletionKey: FAKE_DELETION_KEY };
+    },
+
+    async requestDeletion(key: string) {
+      request(`requestDeletion:${key}`);
     },
   };
   return server;

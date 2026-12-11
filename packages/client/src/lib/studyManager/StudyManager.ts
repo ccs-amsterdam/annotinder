@@ -191,7 +191,7 @@ export class StudyManager {
   /** Loads the session and shows the ended session's ending, or where the coder left off. */
   private async doStart(): Promise<void> {
     try {
-      this.publish({ phase: "loading", error: null, errorCode: null, errorStudyId: null });
+      this.publish({ phase: "loading", error: null, errorCode: null, errorStudyId: null, errorEmail: null });
       const session = await this.loadSession();
       if (session.ended) await this.showEndedSession(session, session.ended);
       else await this.resume();
@@ -220,6 +220,8 @@ export class StudyManager {
       display: session.codebook.display ?? {},
       login: session.login ?? null,
       signIn: session.signIn ?? "none",
+      joinedBy: session.joinedBy ?? null,
+      participantId: session.session?.participant_id ?? null,
       ...(session.deletionRequest ? { deletionRequested: true } : {}),
       // Told once (the server doesn't repeat it): kept until dismissed
       ...(session.newUnits ? { newUnits: session.newUnits.message } : {}),
@@ -1034,20 +1036,34 @@ export class StudyManager {
   }
 
   /**
-   * The coder quits: the session ends for good (answers given so far are
-   * kept); with `requestDeletion` they ask the researcher to delete their
-   * answers, which also works after the session ended. Answers to a unit
-   * that weren't saved yet are dropped.
+   * The coder stops for good: the session ends (answers given so far are
+   * kept), and its deletion key is published, for the deletion link.
+   * Answers to a unit that weren't saved yet are dropped.
    */
-  async quit(requestDeletion: boolean): Promise<void> {
+  async quit(): Promise<void> {
     await this.operations.guarded(async () => {
       await this.outbox.flush();
-      await this.coderApi.quitSession(requestDeletion);
-      if (requestDeletion) this.publish({ deletionRequested: true });
+      const { deletionKey } = await this.coderApi.quitSession();
+      this.publish({ deletionKey });
       if (this.snapshot.phase !== "finished") {
         await this.publishEnding(null, this.design.scope(this.where.coderVisible), true);
       }
     });
+  }
+
+  /** On the end screen: gets the ended session's deletion key, for the deletion link. */
+  async loadDeletionKey(): Promise<void> {
+    if (this.snapshot.phase !== "finished") return;
+    const { deletionKey } = await this.coderApi.quitSession();
+    this.publish({ deletionKey });
+  }
+
+  /** Asks the researchers to delete the coder's answers, with the session's deletion key. */
+  async requestDeletion(): Promise<void> {
+    const key = this.snapshot.deletionKey;
+    if (key === null) return;
+    await this.coderApi.requestDeletion(key);
+    this.publish({ deletionRequested: true });
   }
 
   /** Publishes the finished phase; with an `end` item, its message and redirect. */

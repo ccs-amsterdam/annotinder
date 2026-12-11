@@ -47,13 +47,28 @@ export function continueUrl(token: string): string {
   return url.toString();
 }
 
+/**
+ * The deletion link of the session this page shows (`/code/<study>/delete?key=`):
+ * with it the coder asks for their answers to be deleted, now or later, on
+ * any device.
+ */
+export function deletionUrl(deletionKey: string): string {
+  const url = new URL(window.location.href);
+  url.pathname = `${url.pathname.replace(/\/$/, "")}/delete`;
+  url.search = "";
+  url.hash = "";
+  url.searchParams.set("key", deletionKey);
+  return url.toString();
+}
+
 // Coder login (docs/coder-identity.md §5): the same login as researchers',
-// on this origin. Expert coders sign in, and continue on another device by
-// signing in there, without a continue link. A crowd never signs in.
+// on this origin. Coders who sign in continue on another device by signing
+// in there, without a continue link. A coder who joined by a link never
+// signs in.
 
 /**
  * A study page's address (path and query) that follows the login: `login=1`
- * (an expert coder's study from the coder home, or signing in with another
+ * (a signed-in coder's study from the coder home, or signing in with another
  * account). The page reads it once, sends `x-use-login` from then on, and
  * takes it out of the address (CodePage), so a copied link never carries it
  * to someone else.

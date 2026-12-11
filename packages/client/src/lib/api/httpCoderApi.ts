@@ -13,6 +13,7 @@ import {
   type SessionDevice,
   type SessionDevices,
   type VariableValue,
+  type QuitSessionResponse,
   ReopenSchema,
 } from "@annotinder/contracts";
 
@@ -27,6 +28,8 @@ export class CoderApiError extends Error {
     readonly code?: string,
     /** With `researcher_link`: the study, for its preview. */
     readonly studyId?: number,
+    /** With `anonymous_start`: the address the request is signed in with. */
+    readonly email?: string,
   ) {
     super(message);
   }
@@ -35,11 +38,12 @@ export class CoderApiError extends Error {
 async function toError(res: Response, path: string): Promise<CoderApiError> {
   const text = await res.text();
   try {
-    const body = JSON.parse(text) as { error?: unknown; code?: unknown; studyId?: unknown };
+    const body = JSON.parse(text) as { error?: unknown; code?: unknown; studyId?: unknown; email?: unknown };
     const message = typeof body.error === "string" ? body.error : text;
     const code = typeof body.code === "string" ? body.code : undefined;
     const studyId = typeof body.studyId === "number" ? body.studyId : undefined;
-    return new CoderApiError(message, res.status, code, studyId);
+    const email = typeof body.email === "string" ? body.email : undefined;
+    return new CoderApiError(message, res.status, code, studyId, email);
   } catch {
     return new CoderApiError(`Request to ${path} failed (${res.status}): ${text}`, res.status);
   }
@@ -75,13 +79,18 @@ export interface CoderApi {
   endSession(item?: string, unit?: EndUnit): Promise<EndSessionResponse>;
   /** Goes back after finishing, while the server allows it (`reopen`). */
   reopenSession(): Promise<void>;
-  /** The coder quits (the session ends, if it hadn't); with `requestDeletion` they ask for their answers to be deleted. */
-  quitSession(requestDeletion: boolean): Promise<void>;
+  /**
+   * The coder stops for good (the session ends, if it hadn't). Returns the
+   * session's deletion key, also for a session that ended before.
+   */
+  quitSession(): Promise<QuitSessionResponse>;
+  /** Asks for the answers of the session with this deletion key to be deleted. */
+  requestDeletion(key: string): Promise<void>;
   /** How the coder's screen looks now (keys, width class, theme): recorded when it changed. */
   postDisplay?(entry: DisplayEntry): Promise<void>;
 }
 
-/** A crowd's continue link and devices (docs/coder-identity.md §4): not offered in previews. */
+/** The continue link and devices of a coder who joined by a link (docs/coder-identity.md §4): not offered in previews. */
 export interface ContinueApi {
   /** The session's continue link (made the first time). */
   getContinueLink(): Promise<ContinueLink>;
@@ -113,17 +122,23 @@ export interface HttpCoderApiConfig {
    */
   newSession?: boolean;
   /**
-   * An expert coder signed in with another account (sent as `x-use-login`
+   * A coder who signs in did so with another account (sent as `x-use-login`
    * until a request succeeded): the device follows the login to its
-   * session. A login never names a crowd's session.
+   * session. A login never names the session of a coder who joined by a link.
    */
   useLogin?: boolean;
   /**
-   * A researcher of the study codes on its crowd link anyway (sent as
-   * `x-researcher-codes` until a request succeeded): the session starts,
+   * A researcher of the study codes on a link without sign-in anyway (sent
+   * as `x-researcher-codes` until a request succeeded): the session starts,
    * marked as a researcher's.
    */
   researcherCodes?: boolean;
+  /**
+   * A signed-in person starts on a link without sign-in (sent as
+   * `x-anonymous-start` until a request succeeded): the session starts,
+   * not linked to their account.
+   */
+  anonymousStart?: boolean;
 }
 
 /** Required on every coder API request: cross-site forms can't send it (CSRF). */
@@ -135,6 +150,21 @@ function scopeHeaders(scope: { linkSecret?: string }): Record<string, string> {
   return headers;
 }
 
+/**
+ * Asks for the answers of the session with this deletion key to be deleted
+ * (`baseUrl` includes the deployment). Needs no session: the key names it.
+ */
+export async function requestDeletion(baseUrl: string, key: string): Promise<void> {
+  const path = coderEndpoints.requestDeletion.path;
+  const res = await fetch(`${baseUrl}${path}`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json", ...CLIENT_HEADERS },
+    body: JSON.stringify({ key }),
+  });
+  if (!res.ok) throw await toError(res, path);
+}
+
 /** Talks to a real server implementing the `@annotinder/contracts` endpoint registry over HTTP. */
 export class HttpCoderApi implements CoderApi, ContinueApi {
   /** Still to be sent: cleared once a request succeeded, so only one new session is made. */
@@ -143,6 +173,8 @@ export class HttpCoderApi implements CoderApi, ContinueApi {
   private useLogin: boolean;
   /** Still to be sent, as `newSession`: it starts the session. */
   private researcherCodes: boolean;
+  /** Still to be sent, as `newSession`: it starts the session. */
+  private anonymousStart: boolean;
   /** The deployment version of the loaded session, sent with every request (`design_changed` after a deploy). */
   private version: number | null = null;
 
@@ -150,6 +182,7 @@ export class HttpCoderApi implements CoderApi, ContinueApi {
     this.newSession = config.newSession ?? false;
     this.useLogin = config.useLogin ?? false;
     this.researcherCodes = config.researcherCodes ?? false;
+    this.anonymousStart = config.anonymousStart ?? false;
   }
 
   private headers(): Record<string, string> {
@@ -161,6 +194,7 @@ export class HttpCoderApi implements CoderApi, ContinueApi {
     if (this.newSession) headers["x-new-session"] = "1";
     if (this.useLogin) headers["x-use-login"] = "1";
     if (this.researcherCodes) headers["x-researcher-codes"] = "1";
+    if (this.anonymousStart) headers["x-anonymous-start"] = "1";
     if (this.version !== null) headers["x-annotinder-version"] = String(this.version);
     const query = new URLSearchParams(this.config.urlParams ?? {}).toString();
     if (query) headers["x-url-params"] = query.slice(0, 2000);
@@ -189,6 +223,7 @@ export class HttpCoderApi implements CoderApi, ContinueApi {
     this.newSession = false;
     this.useLogin = false;
     this.researcherCodes = false;
+    this.anonymousStart = false;
     if (res.status === 204) return undefined as T;
     return res.json() as Promise<T>;
   }
@@ -249,8 +284,12 @@ export class HttpCoderApi implements CoderApi, ContinueApi {
     await this.request(coderEndpoints.reopenSession.path, { method: "POST" });
   }
 
-  async quitSession(requestDeletion: boolean): Promise<void> {
-    await this.request(coderEndpoints.quitSession.path, { method: "POST", body: JSON.stringify({ requestDeletion }) });
+  async quitSession(): Promise<QuitSessionResponse> {
+    return this.request(coderEndpoints.quitSession.path, { method: "POST" });
+  }
+
+  requestDeletion(key: string): Promise<void> {
+    return requestDeletion(this.config.baseUrl, key);
   }
 
   async postDisplay(entry: DisplayEntry): Promise<void> {

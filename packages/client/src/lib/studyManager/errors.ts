@@ -16,12 +16,21 @@ export function errorCodeOf(err: unknown): string | null {
   return typeof code === "string" ? code : null;
 }
 
-/** An error as the snapshot shows it: its message and code, and the study it names (`researcher_link`). */
-export function errorFields(err: unknown): { error: string; errorCode: string | null; errorStudyId: number | null } {
-  const studyId = (err as { studyId?: unknown } | null)?.studyId;
+/** An error as the snapshot shows it. */
+export interface ErrorFields {
+  error: string;
+  errorCode: string | null;
+  errorStudyId: number | null;
+  errorEmail: string | null;
+}
+
+/** An error's message and code, the study it names (`researcher_link`) and the address (`anonymous_start`). */
+export function errorFields(err: unknown): ErrorFields {
+  const { studyId, email } = (err ?? {}) as { studyId?: unknown; email?: unknown };
   return {
     error: err instanceof Error ? err.message : String(err),
     errorCode: errorCodeOf(err),
     errorStudyId: typeof studyId === "number" ? studyId : null,
+    errorEmail: typeof email === "string" ? email : null,
   };
 }

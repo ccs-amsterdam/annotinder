@@ -15,7 +15,7 @@ export function welcomeBack(progress: SessionResponse["progress"]): WelcomeBack 
   return { done, total: known ? totals.reduce<number>((n, total) => n + (total ?? 0), 0) : null };
 }
 
-/** Where a crowd's coder coming back left off, if shown: not to expert coders (they see who they code as), nor in previews. */
+/** Where a coder who joined by a link left off, if shown: not to coders who sign in (they see who they code as), nor in previews. */
 export function welcomeBackShown(snapshot: StudyManagerSnapshot, preview = false): WelcomeBack | null {
   return snapshot.signIn === "required" || preview ? null : snapshot.welcomeBack;
 }

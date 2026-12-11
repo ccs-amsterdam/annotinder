@@ -1,7 +1,8 @@
 import type { InLoopItem, TopLevelItem, VariableValue } from "@annotinder/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
 import { StudyManager } from "./StudyManager";
-import { fakeCoderServer, type FakeCoderServer, type FakeUnit } from "./fakeCoderServer";
+import { CoderApiError } from "../api/httpCoderApi";
+import { FAKE_DELETION_KEY, fakeCoderServer, type FakeCoderServer, type FakeUnit } from "./fakeCoderServer";
 import {
   answerUntil,
   basic,
@@ -938,13 +939,22 @@ describe("end items and quitting", () => {
     expect(where(m)).toBe("3:ok");
   });
 
+  it("a coder the researchers blocked while coding sees that at their next step", async () => {
+    server = fakeCoderServer({ items: basic(), units: { loop_1: units(1, 2) } });
+    const m = await started(server);
+    server.fail("postCoderVariables", new CoderApiError("You can't continue in this study", 403, "coder_blocked"));
+    await m.answer(yes);
+    await settle();
+    expect(m.getSnapshot()).toMatchObject({ phase: "error", errorCode: "coder_blocked", refusedUnit: null });
+  });
+
   it("quitting ends the session where the coder is; the end stays after a reload", async () => {
     server = fakeCoderServer({ items: basic(), units: { loop_1: units(1, 2) } });
     const m = await started(server);
     await m.answer(yes);
-    await m.quit(false);
+    await m.quit();
     expect(where(m)).toBe("finished");
-    expect(m.getSnapshot().quit).toBe(true);
+    expect(m.getSnapshot()).toMatchObject({ quit: true, deletionKey: FAKE_DELETION_KEY });
     const again = await started(server);
     expect(where(again)).toBe("finished");
     expect(again.getSnapshot().quit).toBe(true);
