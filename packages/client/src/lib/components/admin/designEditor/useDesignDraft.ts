@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import {
-  type Invite,
+  type Join,
   type DesignItem,
   type InLoopItem,
   type StudyEnd,
@@ -50,8 +50,8 @@ import { useConfirm } from "../../../hooks/useConfirm";
 
 interface UseDesignDraftOptions {
   client: ResearcherApi;
-  /** Who codes in the study (null: not chosen yet): the design is checked for it. */
-  invite: Invite | null;
+  /** How coders join the study (null: not chosen yet): the design is checked for it. */
+  join: Join | null;
   /** The version being edited; null/undefined for a new design version. */
   version?: DesignVersion | null;
   readOnly: boolean;
@@ -77,7 +77,7 @@ interface UseDesignDraftOptions {
  */
 export function useDesignDraft({
   client,
-  invite,
+  join,
   version,
   readOnly,
   onSaved,
@@ -105,7 +105,7 @@ export function useDesignDraft({
   const updateDesignVersion = useUpdateDesignVersionMutation(client);
 
   const cleanItems = useMemo(() => stripKeys(items), [items]);
-  const { undeclared, validationIssues, validationErrors } = useDraftValidation(client, version, invite, cleanItems);
+  const { undeclared, validationIssues, validationErrors } = useDraftValidation(client, version, join, cleanItems);
   const dirty = useMemo(() => isDirty({ items, saved }), [items, saved]);
   const valid = items.length > 0 && validationErrors.length === 0;
   const canSave = !readOnly && dirty;

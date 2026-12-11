@@ -4,7 +4,7 @@ import {
   validateDesignItems,
   type DesignIssue,
   type DesignVersion,
-  type Invite,
+  type Join,
   type TopLevelItem,
   type UnitField,
 } from "@annotinder/contracts";
@@ -21,16 +21,16 @@ import { pathOfItem, unknownUnitFields } from "../../../design/unitFieldRefs";
 export function useDraftValidation(
   client: ResearcherApi,
   version: DesignVersion | null | undefined,
-  invite: Invite | null,
+  join: Join | null,
   cleanItems: TopLevelItem[],
 ) {
   const declared = useDeclaredFields(client, version);
   const undeclared = useMemo(() => (declared ? undeclaredFields(cleanItems, declared) : []), [cleanItems, declared]);
   const validationIssues = useMemo(() => {
-    const issues: DesignIssue[] = validateDesignItems(cleanItems, invite);
+    const issues: DesignIssue[] = validateDesignItems(cleanItems, join);
     if (undeclared.length === 0) return issues;
     return [...issues, ...undeclaredFieldIssues(cleanItems, declared ?? [], undeclared)];
-  }, [cleanItems, invite, declared, undeclared]);
+  }, [cleanItems, join, declared, undeclared]);
   const validationErrors = useMemo(() => validationIssues.filter((i) => !i.warning), [validationIssues]);
   return { undeclared, validationIssues, validationErrors };
 }

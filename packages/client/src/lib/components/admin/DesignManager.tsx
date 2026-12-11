@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
-import { studyInvite } from "@annotinder/contracts";
 import { useDesignVersionsQuery, useDesignVersionQuery, useDeploymentQuery, useStudyQuery } from "../../admin/queries";
 import { describeVersions, draftMadeMeanwhile, editorMode, type OpenVersion } from "../../design/versions";
 import { DesignEditor, type SaveFn } from "./DesignEditor";
@@ -133,7 +132,7 @@ export function DesignManager({
     return <LoadError error={loadError} onOpenCurrent={toCurrent} />;
   }
 
-  // The study too: once its first deploy fixed who codes, the editor shows that kind only
+  // The study too: the editor checks the design for how its coders join
   if (
     !study ||
     shown.fromUrl ||
@@ -150,7 +149,7 @@ export function DesignManager({
         <DesignEditor
           key={`${openId ?? "new"}:${editorEpoch}`}
           client={client}
-          invite={studyInvite(study.coderKind, study.crowd)}
+          join={study.join}
           version={openVersion}
           versionNumber={openId === null ? null : versions.numberOf(openId)}
           mode={mode}

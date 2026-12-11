@@ -13,12 +13,12 @@ export function deployPanelKey(candidate: Pick<DesignVersion, "id"> | null): str
 /**
  * "When coders finish" as the first deploy offers it: what the study's
  * Settings say if changed there (a new study has the default); otherwise open
- * for coders with their own link, who usually come back, and closed after
- * three hours for a crowd.
+ * for coders who sign in, who usually come back, and closed after three
+ * hours for coders who join by a link (`byLink`).
  */
-export function firstDeployReopenMinutes(studyReopenMinutes: number | null, crowd: boolean): number | null {
+export function firstDeployReopenMinutes(studyReopenMinutes: number | null, byLink: boolean): number | null {
   if (studyReopenMinutes !== DEFAULT_REOPEN_MINUTES) return studyReopenMinutes;
-  return crowd ? DEFAULT_REOPEN_MINUTES : null;
+  return byLink ? DEFAULT_REOPEN_MINUTES : null;
 }
 
 /** A React key per change: items without a name (two "Branch"es, two "Layout"s) share kind and name. */

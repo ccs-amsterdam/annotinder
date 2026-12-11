@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { designItems, type DesignVersion, type TopLevelItem } from "@annotinder/contracts";
+import { designItems, type CoderChanges, type DesignVersion, type TopLevelItem } from "@annotinder/contracts";
 import { hasUnitChanges } from "../../admin/unitChanges";
 import { firstDeployReopenMinutes } from "../../admin/deploy";
 import { Loader2, Rocket } from "lucide-react";
@@ -8,8 +8,8 @@ import { diffDesigns, summarizeChanges, valueChanges, type DesignChange } from "
 import { InfoTip } from "@/components/ui/info-tip";
 import { HelpButton } from "../../help/HelpButton";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
-import { useCodersQuery, useDeploymentQuery, usePendingChangesQuery, useStudyQuery } from "../../admin/queries";
-import { deployDeletesText, unusedExperts } from "../../admin/whoCodes";
+import { useDeploymentQuery, usePendingChangesQuery } from "../../admin/queries";
+import { CoderChangeLines } from "./deploy/CoderChangeLines";
 import { DesignToDeploy } from "./deploy/DesignToDeploy";
 import { FirstDeploySettings } from "./deploy/FirstDeploySettings";
 import { NewUnitsMessage, UnitsToDeploy } from "./deploy/UnitsToDeploy";
@@ -26,6 +26,10 @@ interface DeployPanelProps {
   client: ResearcherApi;
   /** "When coders finish" in the study's Settings: where the first deploy's choice starts. */
   studyReopenMinutes: number | null;
+  /** Coders join by a link, without signing in (the draft): what the first deploy recommends goes by it. */
+  byLink: boolean;
+  /** What the deploy does to coders who are in (the deploy check's `coderChanges`); null: not known. */
+  coderChanges: CoderChanges | null;
   /** A design version to deploy (a draft that isn't live); null: none, the live one stays. */
   version: DesignVersion | null;
   versionNumber: number;
@@ -45,10 +49,12 @@ interface DeployPanelProps {
  * with the live version, and a version note) and the draft units and sets,
  * each with a checkbox; what is left out stays a draft. The first deploy
  * shows neither (everything goes, as the first version): it asks whether
- * coders lose access when they finish (recommended by the study's coders:
- * expert coders keep it, a crowd loses it after three hours), and says which
- * expert coders a crowd's first deploy deletes. Later deploys of units ask
- * what returning coders who get new ones are told. The Deploy page's
+ * coders lose access when they finish (recommended by how coders join: those
+ * who sign in keep it, those who join by a link lose it after three hours).
+ * Later deploys say which settings of the Coders page they apply, and what
+ * that does to coders who are in (as answered when the settings were
+ * saved; it isn't asked again). Later deploys of units ask what returning
+ * coders who get new ones are told. The Deploy page's
  * content; the page says when it was deployed.
  *
  * Mount it with a `key` per design version (`deployPanelKey`), so the note
@@ -57,6 +63,8 @@ interface DeployPanelProps {
 export function DeployPanel({
   client,
   studyReopenMinutes,
+  byLink,
+  coderChanges,
   version,
   versionNumber,
   live,
@@ -74,11 +82,7 @@ export function DeployPanel({
   const [withUnits, setWithUnits] = useState(true);
   const deployDesign = version !== null && (withDesign || firstDeploy);
   const deployUnits = firstDeploy || (unitsChanged && withUnits);
-  const crowd = useStudyQuery(client).data?.coderKind === "crowd";
-  const [reopenMinutes, setReopenMinutes] = useState(() => firstDeployReopenMinutes(studyReopenMinutes, crowd));
-  // A crowd's first deploy fixes who codes: expert coders made before go (the server deletes them)
-  const coders = useCodersQuery(client).data?.coders ?? [];
-  const deletes = deployDeletesText(firstDeploy && crowd ? unusedExperts(coders, "crowd") : []);
+  const [reopenMinutes, setReopenMinutes] = useState(() => firstDeployReopenMinutes(studyReopenMinutes, byLink));
   const currentMessage = useDeploymentQuery(client).data?.newUnitsMessage;
   const [message, setMessage] = useState<string | null>(null);
   const newUnitsMessage = message ?? currentMessage ?? "";
@@ -101,9 +105,10 @@ export function DeployPanel({
     }
   }
 
-  // The unit distribution goes with every deploy (Coders page)
+  // The Coders page's settings go with every deploy
   const distributionChanged = !firstDeploy && !!pending?.distribution;
-  const nothing = !deployDesign && !deployUnits && !distributionChanged;
+  const joinChanged = !firstDeploy && !!pending?.join;
+  const nothing = !deployDesign && !deployUnits && !distributionChanged && !joinChanged;
   return (
     <div data-guide="deploy" className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
       <div>
@@ -116,7 +121,7 @@ export function DeployPanel({
       </div>
       <div className="space-y-4 text-sm">
         {firstDeploy ? (
-          <FirstDeploySettings crowd={crowd} reopenMinutes={reopenMinutes} onReopenMinutesChange={setReopenMinutes} />
+          <FirstDeploySettings byLink={byLink} reopenMinutes={reopenMinutes} onReopenMinutesChange={setReopenMinutes} />
         ) : (
           <>
             <DesignToDeploy
@@ -137,11 +142,17 @@ export function DeployPanel({
             >
               <NewUnitsMessage value={newUnitsMessage} onChange={setMessage} />
             </UnitsToDeploy>
+            {joinChanged && (
+              <p>
+                <strong>How coders join</strong> changed on the Coders page: deploying applies it.
+              </p>
+            )}
             {distributionChanged && (
               <p>
                 <strong>Unit distribution</strong> changed on the Coders page: deploying applies it.
               </p>
             )}
+            {coderChanges && <CoderChangeLines changes={coderChanges} />}
           </>
         )}
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -166,11 +177,6 @@ export function DeployPanel({
           <HelpButton topic="changing-a-live-design" label="Help: changing a live design" />
         </div>
 
-        {deletes && (
-          <p role="status" className="rounded-md border border-amber-500/50 bg-amber-500/10 p-2.5">
-            {deletes}: this first deploy fixes who codes as a crowd, which has no expert coders.
-          </p>
-        )}
         {state.step === "error" && <p className="text-destructive">{state.message}</p>}
       </div>
 

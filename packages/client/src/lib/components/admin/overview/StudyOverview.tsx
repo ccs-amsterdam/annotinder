@@ -1,13 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { ChevronRight, CircleDot, FilePen, PauseCircle, CircleOff } from "lucide-react";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { CODER_SET } from "@annotinder/contracts";
 import {
   useDesignVersionsQuery,
   useDeploymentQuery,
   useLinksQuery,
   useOverviewQuery,
-  useWhoCodes,
+  useLiveJoin,
 } from "../../../admin/queries";
 import { describeVersions } from "../../../design/versions";
 import { formatWhen } from "../../../admin/format";
@@ -31,7 +30,7 @@ interface StudyOverviewProps {
 /**
  * The study's front page (docs/client.md §7), kept simple: whether it's
  * live (and which design versions are live and in draft), the study in a
- * few facts (who codes, units, coded, last activity, links), the answers
+ * few facts (how coders join, units, coded, last activity, links), the answers
  * per day, and its history (who changed what). The study's settings are on
  * their own page (`StudySettingsPage`).
  */
@@ -44,12 +43,11 @@ export function StudyOverview({ client, onNavigate, onOpenDesign }: StudyOvervie
 
   const designVersions = designVersionsQuery.data ?? [];
   const versions = describeVersions(designVersions, deployment?.designVersionId ?? null);
-  const who = useWhoCodes(client);
+  const join = useLiveJoin(client);
   const overview = overviewQuery.data;
   const openLinks = (linksQuery.data ?? []).filter(
     (link) => !link.revokedAt && !link.retiredAt && (link.maxUses === undefined || link.uses < link.maxUses),
   ).length;
-  const experts = overview?.groups.find((g) => g.name === CODER_SET)?.sets.length ?? 0;
   const count = (n: number | undefined, one: string, many = `${one}s`) =>
     n === undefined ? "…" : `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
@@ -88,16 +86,14 @@ export function StudyOverview({ client, onNavigate, onOpenDesign }: StudyOvervie
       <Card title="The study">
         <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
           <Fact
-            label="Who codes"
+            label="Coders"
             onClick={() => onNavigate("Coders")}
             value={
-              who === undefined
+              join === undefined
                 ? "…"
-                : who.kind === null
-                  ? "not chosen yet"
-                  : who.kind === "expert"
-                    ? `${count(experts, "expert coder")} · ${overview ? overview.coders.started : "…"} started`
-                    : `${count(overview?.coders.started, "crowd coder")} started`
+                : join === null
+                  ? "how they join isn't chosen yet"
+                  : `${join.signIn ? "sign in by email" : "join by a link"} · ${count(overview?.coders.started, "coder")} started`
             }
           />
           <Fact label="Units" value={count(overview?.units, "unit")} onClick={() => onNavigate("Units")} />

@@ -19,5 +19,6 @@ export function usePendingParts(client: ResearcherApi): string[] {
     unitsChanged && `units ${describeUnitChanges(pending.units)}`,
     draftId !== null && `design draft v${versions.numberOf(draftId)}`,
     pending.distribution && "the unit distribution",
+    pending.join && "how coders join",
   ].filter((p): p is string => typeof p === "string");
 }

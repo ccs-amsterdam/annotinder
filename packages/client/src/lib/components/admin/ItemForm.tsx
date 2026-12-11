@@ -35,7 +35,7 @@ interface ItemFormProps {
   validationIssues?: DesignIssue[];
   /** The design's screen-out end items (a loop's gold checks can end there). */
   screenouts?: string[];
-  /** For a unit loop: the who codes, what selects a session's units, the loops before it. */
+  /** For a unit loop: how coders get units, what selects a session's units, the loops before it. */
   unitsContext?: LoopUnitsContext;
   /** The Study entry's URL parameters (an experiment can take its condition from one). */
   urlParams?: UrlParam[];

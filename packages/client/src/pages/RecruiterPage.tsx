@@ -8,8 +8,8 @@ type Loaded = RecruiterView | "not found" | "failed" | null;
 
 /**
  * The recruiter page (`/recruit/<publicId>#<secret>`, contracts
- * recruiter.ts): read-only, for whoever recruits a crowd study's
- * participants, without signing in. The secret is the URL's fragment.
+ * recruiter.ts): read-only, for whoever recruits the participants of a
+ * study coders join by a link, without signing in. The secret is the URL's fragment.
  */
 export function RecruiterPage({ apiUrl, publicId, secret }: { apiUrl: string; publicId: string; secret: string }) {
   const [view, setView] = useState<Loaded>(null);

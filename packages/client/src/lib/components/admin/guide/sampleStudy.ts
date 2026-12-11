@@ -1,9 +1,8 @@
 import {
-  DEFAULT_CODER_SIGNUP,
   DESIGN_FORMAT_VERSION,
-  type CoderKind,
   type DesignVersion,
   type Distribution,
+  type Join,
   type SetGroupResponse,
   type StudyResponse,
   type SessionSpec,
@@ -18,8 +17,8 @@ import * as I from "./sampleItems";
 // The guide's sample study (docs/client.md §7, "Guide"): a small news
 // headlines study as it grows, step by step. Each state is the study after
 // a step of a tutorial: a state before it with one change. The tutorials
-// branch: the crowd study and the features start from the expert study's
-// design, the layouts from its units. The guide draws the real pages from a
+// branch: the study coders join by a link and the features start from the
+// first study's design, the layouts from its units. The guide draws the real pages from a
 // state, read only (`sampleClient.ts`).
 
 export const SAMPLE_STUDY_ID = -1;
@@ -51,12 +50,11 @@ const START: SampleState = {
     publicId: "samplestudy1",
     name: "News headlines",
     archived: false,
-    coderKind: null,
-    crowd: {},
+    join: null,
+    deployedJoin: null,
     created: now,
     reopenMinutes: null,
     redirectUrls: {},
-    coderSignup: DEFAULT_CODER_SIGNUP,
   },
   fields: [],
   units: [],
@@ -70,9 +68,15 @@ const START: SampleState = {
   activity: [],
 };
 
-const withKind = (state: SampleState, coderKind: CoderKind): SampleState => ({
+const withJoin = (state: SampleState, join: Join): SampleState => ({
   ...state,
-  study: { ...state.study, coderKind },
+  study: { ...state.study, join },
+});
+/** The state deployed: its settings are the deployed ones. */
+const deployed = (state: SampleState): SampleState => ({
+  ...state,
+  deployed: true,
+  study: { ...state.study, deployedJoin: state.study.join },
 });
 const withItems = (state: SampleState, ...items: object[]): SampleState => ({
   ...state,
@@ -80,7 +84,7 @@ const withItems = (state: SampleState, ...items: object[]): SampleState => ({
 });
 const SOURCES = ["Daily Herald", "The Courier", "Morning Post"];
 
-/** Forty crowd coders over ten days, a few units each. */
+/** Forty coders who joined by the link, over ten days, a few units each. */
 function crowdCoding(state: SampleState): SampleState {
   const coded = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`crowd${i + 1}`, 3 + (i % 4)]));
   const activity = Array.from({ length: 30 }, (_, i) => {
@@ -95,7 +99,7 @@ type Step = [from: string, change: (s: SampleState) => SampleState];
 
 /** Each state: the state it starts from, and what changes. In order: a state comes after the one it starts from. */
 const STEPS = {
-  // A simple expert coder study
+  // A simple study with coders who sign in, each with a set of units
   units: [
     "start",
     (s) => ({
@@ -114,16 +118,16 @@ const STEPS = {
   ],
   loop: ["units", (s) => withItems(s, I.loop())],
   topic: ["loop", (s) => withItems(s, I.loop(I.TOPIC))],
-  expert: ["topic", (s) => ({ ...withKind(s, "expert"), distribution: { mode: "own" } })],
+  expert: ["topic", (s) => ({ ...withJoin(s, { signIn: true }), distribution: { mode: "own" } })],
   sets: ["expert", (s) => ({ ...s, coders: ["anna", "bob", "carla"], groups: SAMPLE_SETS })],
-  deployed: ["sets", (s) => ({ ...s, deployed: true })],
+  deployed: ["sets", deployed],
   coded: [
     "deployed",
     (s) => ({ ...s, units: s.units.map((u) => ({ ...u, coded: true })), coded: { anna: 6, bob: 4, carla: 2 } }),
   ],
-  // A simple crowd study
+  // A simple study coders join by a link
   "crowd-age": ["topic", (s) => withItems(s, I.AGE, I.loop(I.TOPIC))],
-  crowd: ["crowd-age", (s) => withKind(s, "crowd")],
+  crowd: ["crowd-age", (s) => withJoin(s, { signIn: false })],
   "crowd-queue": [
     "crowd",
     (s) => ({
@@ -134,7 +138,7 @@ const STEPS = {
       },
     }),
   ],
-  "crowd-deployed": ["crowd-queue", (s) => ({ ...s, deployed: true, study: { ...s.study, reopenMinutes: 180 } })],
+  "crowd-deployed": ["crowd-queue", (s) => deployed({ ...s, study: { ...s.study, reopenMinutes: 180 } })],
   "crowd-coded": ["crowd-deployed", crowdCoding],
   // Useful features
   conditional: ["crowd", (s) => withItems(s, I.AGE, I.RETIRED, I.loop(I.TOPIC))],

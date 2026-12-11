@@ -5,7 +5,6 @@ import {
   answerColumn,
   feedbackColumn,
   type GoldCheck,
-  type Invite,
   type LoopUnits,
   type Placement,
   type PracticeCheck,
@@ -30,7 +29,7 @@ import { selectClass } from "@/components/ui/select-class";
 export function TestUnitsEditor({
   units: settings,
   groups,
-  invite,
+  ownSets,
   checkable,
   answerKey,
   screenouts,
@@ -38,7 +37,8 @@ export function TestUnitsEditor({
 }: {
   units: LoopUnits;
   groups: SetGroupResponse[];
-  invite: Invite;
+  /** Each coder gets the units of their set (the draft distribution). */
+  ownSets: boolean;
   checkable: AnswerKeyQuestion[];
   answerKey?: AnswerKeyContext;
   /** The design's end items with outcome `screenout`: where gold checks can end a session. */
@@ -54,8 +54,8 @@ export function TestUnitsEditor({
   };
   const shows = (kind: "practice" | "gold", check: unknown) =>
     settings[kind] !== "ignore" && (count(kind) > 0 || check !== undefined);
-  // Expert coders: the units in the coder set; otherwise all units (test units aside)
-  const coders = invite.mode === "coders" ? groups.find((g) => g.name === CODER_SET) : undefined;
+  // A set per coder: the units in the coder set; otherwise all units (test units aside)
+  const coders = ownSets ? groups.find((g) => g.name === CODER_SET) : undefined;
   const codingCount = coders ? new Set(coders.sets.flatMap((s) => s.unitIds)).size : null;
   return (
     <>
@@ -63,7 +63,7 @@ export function TestUnitsEditor({
         {tests ? (
           <>
             Where the units&apos; test units (<span className="font-mono">test_set</span>) go among the coding units.
-            Spread throughout a divided crowd&apos;s units without a maximum of units per coder: about one in ten.
+            Spread throughout units that still need coders, without a maximum of units per coder: about one in ten.
           </>
         ) : (
           "The units have no test units (test_set) yet: mark them on the Units page, or with the coder set dialog."

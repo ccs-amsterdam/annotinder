@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   designItems,
+  joinSignup,
   linkParamPlaceholders,
   linkParams,
   sessionItem,
@@ -13,7 +14,7 @@ import {
   useDeploymentQuery,
   useLinksQuery,
   useStudyQuery,
-  useWhoCodes,
+  useLiveJoin,
 } from "../../admin/queries";
 import { HelpButton } from "../../help/HelpButton";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -28,8 +29,8 @@ interface LinksPanelProps {
 
 /**
  * The Links page (docs/architecture.md §7): the study's link, which the
- * first deploy makes, with revoking, reopening and renewing it; for a
- * crowd, the recruiter page. Retired links are kept, never deleted: coders and their answers refer to the
+ * first deploy makes, with revoking, reopening and renewing it; while
+ * coders join by a link, the recruiter page. Retired links are kept, never deleted: coders and their answers refer to the
  * link they came from.
  */
 export function LinksPanel({ client }: LinksPanelProps) {
@@ -40,14 +41,16 @@ export function LinksPanel({ client }: LinksPanelProps) {
   const version = useDesignVersionQuery(client, deployment?.designVersionId ?? null).data;
   const items = (version ? designItems(version) : []) as TopLevelItem[];
   const session = sessionItem(items);
-  const invite = useWhoCodes(client)?.invite ?? null;
+  // How coders join now: what the link does
+  const join = useLiveJoin(client) ?? null;
   const [showRetired, setShowRetired] = useState(false);
 
   // The URL parameters a link takes, with placeholders the panel (or the researcher) fills in.
-  const urlParams = linkParamPlaceholders(linkParams(session, invite));
+  const urlParams = linkParamPlaceholders(linkParams(session, join));
   const linkOf = (link: LinkResponse) => codeLinkWithParams(publicId, link.secret, urlParams);
-  // Expert coders sign in: only the coders' addresses may code
-  const emailCoders = invite?.mode === "coders";
+  // Coders sign in: only the coders' addresses may code, unless anyone can sign up
+  const signIn = join?.signIn === true;
+  const signup = joinSignup(join).open;
   const links = linksQuery.data ?? [];
   const active = links.filter((l) => !l.retiredAt);
   const retired = links.filter((l) => l.retiredAt);
@@ -70,10 +73,11 @@ export function LinksPanel({ client }: LinksPanelProps) {
             <span className="font-mono">source=…</span> ($session.source).
           </p>
         )}
-        {emailCoders && (
+        {signIn && (
           <div className="rounded-md border border-amber-500 bg-amber-500/10 p-2.5 text-xs">
-            Coders sign in: each gets the units of the coder with their email address (the Coders page has the
-            addresses). Other email addresses get &quot;This email address has no access to this study&quot;.
+            {signup
+              ? "Coders sign in: anyone with the link can sign up (the Coders page says who)."
+              : 'Coders sign in with the email address you added them by (the Coders page has the addresses). Other email addresses get "This email address has no access to this study".'}
           </div>
         )}
         {linksQuery.isLoading ? (
@@ -91,7 +95,7 @@ export function LinksPanel({ client }: LinksPanelProps) {
         <LinksPerValue session={session} links={active.map((l) => ({ label: l.label ?? "", link: linkOf(l) }))} />
       )}
 
-      {invite?.mode === "crowd" && <RecruiterSection client={client} publicId={publicId} />}
+      {join?.signIn === false && <RecruiterSection client={client} publicId={publicId} />}
 
       {retired.length > 0 && (
         <section className="flex flex-col gap-2">

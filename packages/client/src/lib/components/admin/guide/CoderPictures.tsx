@@ -4,7 +4,7 @@ import { SessionEnd } from "../../SessionEnd";
 import { ContinueLinkPanel } from "../../studyRunner/ContinueLinkPanel";
 import { DeviceList } from "../../studyRunner/DeviceList";
 
-// What a crowd coder sees, drawn for the guide: the continue link on
+// What a coder who joined by the link sees, drawn for the guide: the continue link on
 // another device, and the end of the study.
 
 const noop = () => {};
@@ -28,7 +28,7 @@ export function ContinuePicture() {
   );
 }
 
-/** The end of the study for a crowd coder, who can change their answers for three hours. */
+/** The end of the study for a coder who joined by the link, who can change their answers for three hours. */
 export function FinishedPicture() {
   const [until] = useState(() => new Date(Date.now() + 3 * 60 * 60 * 1000));
   return <SessionEnd ending={null} reopen={{ until }} onReopen={asyncNoop} />;

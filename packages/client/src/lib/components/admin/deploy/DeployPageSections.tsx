@@ -53,8 +53,8 @@ export function AllDeployed({ liveNumber }: { liveNumber: number | null }) {
   return (
     <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-5 text-sm">
       <CircleDot className="h-4 w-4 text-ember" />
-      Everything is deployed: coders use v{liveNumber}. Edit the design, the units or which units coders get to change
-      it.
+      Everything is deployed: coders use v{liveNumber}. Edit the design, the units, how coders join or which units they
+      get to change it.
     </div>
   );
 }

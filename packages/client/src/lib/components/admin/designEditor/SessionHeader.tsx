@@ -11,7 +11,7 @@ import { withSessionTitle } from "../../../design/itemSettings";
  * Above the item tree: what the study is, rather than an item in it. The
  * public title (what coders see as the study's name), edited in place, and
  * the parts of the session, each a button that opens it: the URL
- * parameters and the display. Who codes is the study's (the Coders page). The design keeps these
+ * parameters and the display. How coders join is the study's (the Coders page). The design keeps these
  * apart from its items (`session`, `public`); the editor holds them as the
  * Study entry (contracts `designItems`), which the tree doesn't show.
  */

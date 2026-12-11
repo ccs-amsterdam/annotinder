@@ -1,4 +1,4 @@
-import { type DistributionMode, type Invite, type SetGroupResponse } from "@annotinder/contracts";
+import { type DistributionMode, type SetGroupResponse } from "@annotinder/contracts";
 
 // Who gets which units (docs/architecture.md §6), as the editor shows it:
 // the study's distribution (the Coders page), narrowed by the experiment
@@ -11,8 +11,6 @@ export function columnValues(groups: readonly SetGroupResponse[], column: string
 
 /** What the loop's Units settings need to know of the study and the rest of the design. */
 export interface LoopUnitsContext {
-  /** Who codes, and how they get in: the study's (a crowd's while it isn't chosen). */
-  invite: Invite;
   /** Which units a coder gets (the Coders page's draft). */
   mode: DistributionMode;
   /** The experiment whose condition selects units (`condition_set`), if any. */
@@ -21,8 +19,8 @@ export interface LoopUnitsContext {
 
 const WHOSE: Record<DistributionMode, string> = {
   all: "Every coder gets all units",
-  own: "An expert coder gets the units of their coder set",
-  divided: "Units are divided among the coders while they code",
+  own: "Each coder gets the units of their set",
+  divided: "Coders get units that still need coders",
 };
 
 /** A loop's units in one line: whose they are (the study's distribution, narrowed to the condition), and the loop's part. */

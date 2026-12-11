@@ -18,7 +18,7 @@ import {
 } from "../../../../admin/uploadUnits";
 import { Button } from "@/components/ui/button";
 import { HelpButton } from "../../../../help/HelpButton";
-import { codersOfKind } from "../../../../admin/codersTable";
+import { signedInCoders } from "../../../../admin/join";
 import { coderNames } from "../../../../admin/coderNames";
 import { AddUnknownCoders } from "./AddUnknownCoders";
 import { CsvUnitsForm } from "./CsvUnitsForm";
@@ -30,7 +30,7 @@ import { JoinSets, LosingRoles, ReplaceExisting } from "./UploadChoices";
  * Columns named like a field of the study are linked to it (and keep its
  * type); "Use column names" gives every other column its own (valid) name.
  * Values are checked against the types before anything is uploaded, and a
- * coder_set column against the study's expert coders: a file that names
+ * coder_set column against the study's coders who sign in: a file that names
  * another coder isn't uploaded until those coders are added (here, or on
  * the Coders page).
  */
@@ -69,8 +69,8 @@ export function UploadUnits({
 
   const losing = result ? unitsLosingRole(result.setGroups, groups, existingUnits) : [];
   // Coders the file's coder_set names that the study doesn't have (unknown until the coders are read)
-  const experts = coderNames(codersOfKind(coders ?? [], "expert"));
-  const unknown = result && coders ? unknownFileCoders(result.setGroups, experts.idOf) : [];
+  const signedIn = coderNames(signedInCoders(coders ?? []));
+  const unknown = result && coders ? unknownFileCoders(result.setGroups, signedIn.idOf) : [];
 
   async function upload() {
     if (!result) return;
@@ -87,7 +87,7 @@ export function UploadUnits({
         }),
         addedIds: added.map((u) => u.externalId),
         seed,
-        coderIdOf: experts.idOf,
+        coderIdOf: signedIn.idOf,
       },
       {
         createUnits: (body) => createUnits.mutateAsync(body),

@@ -50,7 +50,7 @@ export function readDesignFile(bytes: Uint8Array): DesignImport {
   const format = typeof file.formatVersion === "number" ? file.formatVersion : DESIGN_FORMAT_VERSION;
   const written = { ...file.design, items: file.design.items };
   const design = upgradeDesign(written, format);
-  // What an earlier format's design said that is the study's now: who codes, the distribution
+  // What an earlier format's design said that is the study's: how coders join, the distribution
   const settings = formatSettings(written, format) ?? {};
   const recipe = {
     name: typeof file.name === "string" && file.name.trim() ? file.name : "Imported design",

@@ -1,5 +1,4 @@
 import {
-  CROWD_INVITE,
   loopLayouts,
   type DesignItem,
   type DesignIssue,
@@ -28,7 +27,7 @@ export function UnitLoopForm({
   groups,
   screenouts = [],
   validationIssues,
-  unitsContext = { invite: CROWD_INVITE, mode: "all", condition: null },
+  unitsContext = { mode: "all", condition: null },
   onChange,
 }: {
   loop: UnitLoopItem;
@@ -79,7 +78,7 @@ export function UnitLoopForm({
         <TestUnitsEditor
           units={units}
           groups={groups}
-          invite={unitsContext.invite}
+          ownSets={unitsContext.mode === "own"}
           checkable={checkableQuestions(loop.children as DesignItem[])}
           // Right answers are given with the units as the loop's first layout shows them
           answerKey={client ? { client, layout: loopLayouts(loop.children)[0] ?? { template: "" } } : undefined}
