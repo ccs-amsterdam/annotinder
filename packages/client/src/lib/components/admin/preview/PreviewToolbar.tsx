@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Maximize2, Monitor, Smartphone } from "lucide-react";
 import { PRESETS, presetOf, withSize, type DeviceView } from "./devices";
+import { selectClass } from "@/components/ui/select-class";
 
 /** The preview's frame: phone, desktop or full width, and for a frame its preset and size. */
 export function PreviewToolbar({
@@ -69,7 +70,7 @@ function FrameSize({ view, onChange }: { view: DeviceView; onChange: (view: Devi
     <div className="flex flex-wrap items-center gap-2 text-xs">
       <span className="font-medium text-muted-foreground">Preset:</span>
       <select
-        className="h-8 rounded-md border border-input bg-background px-2 text-xs font-medium"
+        className={`${selectClass} font-medium`}
         value={presetOf(view)?.label ?? ""}
         onChange={(e) => choosePreset(e.target.value)}
       >

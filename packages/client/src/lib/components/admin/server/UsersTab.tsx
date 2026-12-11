@@ -15,10 +15,11 @@ import {
 import type { ServerApi } from "../../../api/serverApi";
 import { useConfirm } from "../../../hooks/useConfirm";
 import { formatWhen } from "../../../admin/format";
-import { LIMITS, limitText, selectClass, useAdminList, usePlans, useInvalidate } from "./shared";
+import { LIMITS, limitText, useAdminList, usePlans, useInvalidate } from "./shared";
 import { Table, ErrorLine } from "./ui";
 import { MoreButton, SearchBox } from "../listControls";
 import { DeleteAccountDialog } from "../account/DeleteAccountDialog";
+import { selectClass } from "@/components/ui/select-class";
 
 // The server admin's Users page: accounts, their roles and limits, and adding users.
 

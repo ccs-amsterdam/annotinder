@@ -2,7 +2,7 @@ import { CODER_SET, type RoleColumn, type SetGroupResponse } from "@annotinder/c
 import { AlertCircle } from "lucide-react";
 import type { JoinMode } from "../../../../admin/uploadUnits";
 import { ROLE_LABELS } from "../../../../admin/setKinds";
-import { selectClass } from "./ColumnsTable";
+import { selectClass } from "@/components/ui/select-class";
 
 const plural = (n: number) => (n === 1 ? "" : "s");
 

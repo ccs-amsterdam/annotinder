@@ -5,6 +5,7 @@ import { HelpButton } from "../../../help/HelpButton";
 import { IssueList } from "../IssueList";
 import { issuesAt } from "../issues";
 import { redirectKind, withOptional, withRedirect, type RedirectKind } from "../../../design/itemSettings";
+import { selectClass } from "@/components/ui/select-class";
 
 /**
  * An end item's outcome, message and where coders are sent next. With
@@ -51,7 +52,7 @@ export function EndItemFields({
         <label className="text-xs font-semibold text-foreground">Then send coders to</label>
         <select
           aria-label="Redirect"
-          className="h-8 w-fit rounded-md border border-input bg-background px-2 text-xs"
+          className={`${selectClass} w-fit`}
           value={redirectKind(item)}
           onChange={(e) => onChange(withRedirect(item, e.target.value as RedirectKind))}
         >

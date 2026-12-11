@@ -7,6 +7,7 @@ import { InfoTip } from "@/components/ui/info-tip";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useStudyUsersMutation, useStudyUsersQuery } from "../../../admin/queries";
 import { useConfirm } from "../../../hooks/useConfirm";
+import { selectClass } from "@/components/ui/select-class";
 
 const ROLES: { value: Role; label: string; help: string }[] = [
   { value: "READ", label: "Read", help: "sees the study and downloads the results" },
@@ -93,7 +94,7 @@ export function TeamSettings({ client }: { client: ResearcherApi }) {
               )}
               <select
                 aria-label={`Role of ${u.email}`}
-                className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+                className={selectClass}
                 value={u.role}
                 disabled={save.isPending || lastAdmin}
                 title={lastAdmin ? "A study needs at least one admin" : undefined}
@@ -144,11 +145,7 @@ export function TeamSettings({ client }: { client: ResearcherApi }) {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
-        <select
-          className="h-8 rounded-md border border-input bg-background px-2 text-xs"
-          value={role}
-          onChange={(e) => setRole(e.target.value as Role)}
-        >
+        <select className={selectClass} value={role} onChange={(e) => setRole(e.target.value as Role)}>
           {ROLES.map((r) => (
             <option key={r.value} value={r.value}>
               {r.label}

@@ -1,8 +1,8 @@
 import type { Display } from "@annotinder/contracts";
 import { withOptional } from "../../../design/itemSettings";
+import { selectClass } from "@/components/ui/select-class";
 
 const labelClass = "flex flex-col gap-1 text-xs font-semibold";
-const selectClass = "h-8 w-fit rounded-md border border-input bg-background px-2 text-xs font-normal";
 
 /**
  * How the coding screen looks (the Study entry's `display`, docs/client.md
@@ -22,7 +22,7 @@ export function DisplaySettings({
       <label className={labelClass}>
         Light or dark
         <select
-          className={selectClass}
+          className={`${selectClass} w-fit font-normal`}
           value={display.theme ?? "coder"}
           onChange={(e) => set("theme", e.target.value === "coder" ? undefined : (e.target.value as Display["theme"]))}
         >

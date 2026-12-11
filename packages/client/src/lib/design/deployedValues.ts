@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import { collectQuestions, type DesignItem } from "@annotinder/contracts";
+import { optionsOf } from "./variableOptions";
 
 // The answer values of the deployed design, per question: once coders may
 // have given a value, editing its option's label in a draft doesn't change
@@ -12,8 +13,7 @@ export function deployedOptionValues(items: readonly DesignItem[] | null): Map<s
   const out = new Map<string, Set<string>>();
   if (!items) return out;
   for (const [name, variable] of collectQuestions(items as DesignItem[]).questions) {
-    const options = "options" in variable && Array.isArray(variable.options) ? variable.options : [];
-    out.set(name, new Set(options.map((o: { value: unknown }) => String(o.value))));
+    out.set(name, new Set((optionsOf(variable) ?? []).map((o) => String(o.value))));
   }
   return out;
 }

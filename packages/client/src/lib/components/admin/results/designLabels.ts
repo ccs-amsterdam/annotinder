@@ -12,6 +12,7 @@ import {
 } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useDeploymentQuery, useDesignVersionQuery } from "../../../admin/queries";
+import { optionsOf } from "../../../design/variableOptions";
 
 /** What the results views show for names and values: the deployed design's texts. */
 export interface DesignLabels {
@@ -37,10 +38,6 @@ export function designLabels(design: Pick<DesignVersion, "items"> | undefined): 
   const designLoops = unitLoops(items);
   const loops = new Map(designLoops.map(({ key, loop }) => [key, loopTitle(loop)]));
   const layouts = new Map(designLoops.map(({ key, loop }) => [key, loopLayouts(loop.children)[0] ?? { template: "" }]));
-  const optionsOf = (name: string): { value: string | number; label?: string }[] => {
-    const type: AnyVariableType | undefined = questions.get(name);
-    return type && "options" in type && Array.isArray(type.options) ? type.options : [];
-  };
   return {
     ready: design !== undefined,
     loopTitle: (key) => (key === null ? "Questions" : (loops.get(key) ?? `Loop ${key}`)),
@@ -58,7 +55,7 @@ export function designLabels(design: Pick<DesignVersion, "items"> | undefined): 
       const found = type?.type === "scale" ? type.items.find((i) => i.name === item) : undefined;
       return found?.label || item;
     },
-    options: (question) => optionsOf(question).map((o) => o.value),
+    options: (question) => (optionsOf(questions.get(question)) ?? []).map((o) => o.value),
     questions,
     loop: (key) => {
       const layout = layouts.get(key);

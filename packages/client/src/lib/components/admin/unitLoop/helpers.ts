@@ -15,8 +15,6 @@ import type { ResearcherApi } from "../../../api/httpResearcherApi";
 
 // Shared by the unit loop form's parts: classes, the loop's questions, number fields, the test units' summary.
 
-export const selectClass = "h-8 rounded-md border border-input bg-background px-2 text-xs";
-
 export const labelClass = "flex flex-col gap-1 text-xs font-semibold";
 
 /** The names of a loop's questions, in order (through branches). */

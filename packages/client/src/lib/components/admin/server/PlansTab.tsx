@@ -6,8 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { ServerApi } from "../../../api/serverApi";
 import { useConfirm } from "../../../hooks/useConfirm";
-import { LIMITS, selectClass, usePlans, useInvalidate } from "./shared";
+import { LIMITS, usePlans, useInvalidate } from "./shared";
 import { Table, ErrorLine } from "./ui";
+import { selectClass } from "@/components/ui/select-class";
 
 // The server admin's Plans and Registration pages: plans with their limits, and who may register.
 

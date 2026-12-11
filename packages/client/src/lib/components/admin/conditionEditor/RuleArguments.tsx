@@ -1,7 +1,8 @@
 import { optionLabel, type Option, type OptionValue } from "@annotinder/contracts";
 import { Input } from "@/components/ui/input";
 import type { RuleOperator } from "../../../design/conditionRules";
-import { invalidClass, selectClass } from "./classes";
+import { invalidClass } from "./classes";
+import { selectClass } from "@/components/ui/select-class";
 
 interface ArgumentsProps {
   args: OptionValue[];

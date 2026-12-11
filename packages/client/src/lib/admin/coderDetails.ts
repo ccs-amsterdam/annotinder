@@ -1,5 +1,6 @@
 import type { CoderDeletion } from "@annotinder/contracts";
 import type { ExportedCoder } from "./rawExport";
+import { readStoredJson, writeStored } from "../utils/browserStorage";
 
 // Coders' details in the data download (docs/coder-identity.md, "Results"):
 // files name coders by id, with their pseudonym. Their name, email address
@@ -71,19 +72,11 @@ const storageKey = (studyId: number) => `annotinder.download.coderDetails.${stud
 
 /** The choices last made for this study in this browser (none if it can't remember). */
 export function rememberedChoices(studyId: number): CoderDetailChoices {
-  try {
-    const stored = JSON.parse(localStorage.getItem(storageKey(studyId)) ?? "{}") as unknown;
-    return stored && typeof stored === "object" ? (stored as CoderDetailChoices) : {};
-  } catch {
-    return {};
-  }
+  const stored = readStoredJson(storageKey(studyId));
+  return stored && typeof stored === "object" ? (stored as CoderDetailChoices) : {};
 }
 
 /** Remembers the choices for this study in this browser, where it can. */
 export function rememberChoices(studyId: number, choices: CoderDetailChoices): void {
-  try {
-    localStorage.setItem(storageKey(studyId), JSON.stringify(choices));
-  } catch {
-    // Not remembered: asked again next time
-  }
+  writeStored(storageKey(studyId), JSON.stringify(choices));
 }

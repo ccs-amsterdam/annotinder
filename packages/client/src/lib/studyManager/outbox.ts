@@ -1,5 +1,6 @@
 import type { AnswerTiming, VariableValue } from "@annotinder/contracts";
 import { isTransient } from "./errors";
+import { readStoredJson, writeStored } from "../utils/browserStorage";
 
 /** A finished unit as it is posted: its answers, and how long they took. */
 export interface UnitPost {
@@ -37,23 +38,14 @@ export class UnsentUnits {
   write(posts: UnitPost[]): void {
     const key = this.key;
     if (!key) return;
-    try {
-      if (posts.length === 0) localStorage.removeItem(key);
-      else localStorage.setItem(key, JSON.stringify(posts));
-    } catch {
-      // Not kept then
-    }
+    writeStored(key, posts.length === 0 ? null : JSON.stringify(posts));
   }
 
   read(): UnitPost[] {
     const key = this.key;
     if (!key) return [];
-    try {
-      const posts: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
-      return Array.isArray(posts) ? (posts as UnitPost[]) : [];
-    } catch {
-      return [];
-    }
+    const posts = readStoredJson(key);
+    return Array.isArray(posts) ? (posts as UnitPost[]) : [];
   }
 }
 

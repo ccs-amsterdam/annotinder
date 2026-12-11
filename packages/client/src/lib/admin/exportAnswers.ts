@@ -4,12 +4,12 @@ import {
   hasNumericCodes,
   optionLabel,
   specialLabel,
-  type AnyVariableType,
   type SpanAnswer,
   type OptionValue,
   type TopLevelItem,
   type VariableValue,
 } from "@annotinder/contracts";
+import { optionsOf } from "../design/variableOptions";
 
 // Answers as cells of the data download's tables (exportData.ts): the
 // stored option values, or with labels the label in the design version the
@@ -160,11 +160,6 @@ export class Labels {
       return String(value);
     };
   }
-}
-
-/** A question's options (with labels), if it has any. */
-export function optionsOf(variable: AnyVariableType): { value: OptionValue; label?: string }[] | undefined {
-  return "options" in variable && Array.isArray(variable.options) ? variable.options : undefined;
 }
 
 /**

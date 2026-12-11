@@ -1,6 +1,7 @@
 import { DEFAULT_BATCH_SIZE, type AgreementCandidate, type Divide } from "@annotinder/contracts";
 import { Input } from "@/components/ui/input";
-import { numberOrUndefined, range, selectClass } from "../unitLoop/helpers";
+import { numberOrUndefined, range } from "../unitLoop/helpers";
+import { selectClass } from "@/components/ui/select-class";
 
 // The numbers of divided units (contracts `DivideSchema`): coders per unit
 // (or until coders agree), units per coder, and the priority.

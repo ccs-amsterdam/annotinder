@@ -16,7 +16,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { HelpButton } from "../../../help/HelpButton";
 import { AnswerKeyDialog, type AnswerKeyQuestion } from "../units/AnswerKeyDialog";
-import { selectClass, labelClass, testCount, type AnswerKeyContext } from "./helpers";
+import { labelClass, testCount, type AnswerKeyContext } from "./helpers";
+import { selectClass } from "@/components/ui/select-class";
 
 // The test units of a unit loop (`test_set`: overlap, practice, gold):
 // where they go among the coder's own units, and the checks on practice and

@@ -4,8 +4,7 @@ import type { ColumnMapping } from "../../../../admin/csv";
 import { Input } from "@/components/ui/input";
 import { ROLE_LABELS } from "../../../../admin/setKinds";
 import type { CsvMapping } from "./useCsvMapping";
-
-export const selectClass = "h-8 rounded-md border border-input bg-background px-2 text-xs";
+import { selectClass } from "@/components/ui/select-class";
 
 const TYPES: UnitFieldType[] = ["text", "number", "boolean", "list"];
 

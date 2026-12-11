@@ -10,6 +10,7 @@ import { issuesAt } from "./issues";
 import { useSessionTab } from "./session/sessionTab";
 import { DisplaySettings } from "./session/DisplaySettings";
 import { withOptional, withOptionals, withUrlParams } from "../../design/itemSettings";
+import { selectClass } from "@/components/ui/select-class";
 
 const labelClass = "flex flex-col gap-1 text-xs font-semibold";
 
@@ -137,7 +138,7 @@ function ParamEditor({
         <label className={labelClass}>
           Values
           <select
-            className="h-8 rounded-md border border-input bg-background px-2 text-xs font-normal"
+            className={`${selectClass} font-normal`}
             value={kind}
             onChange={(e) => setKind(e.target.value as ValuesKind)}
           >

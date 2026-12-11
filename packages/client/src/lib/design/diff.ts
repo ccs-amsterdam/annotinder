@@ -8,6 +8,7 @@ import {
   type TopLevelItem,
 } from "@annotinder/contracts";
 import { itemTitle } from "../codebook/conditions";
+import { optionsOf } from "./variableOptions";
 
 type DesignChangeKind = "added" | "removed" | "changed" | "moved";
 
@@ -151,6 +152,5 @@ export function valueChanges(before: (TopLevelItem | InLoopItem)[], after: (TopL
 
 /** A question's options: value -> label. */
 function labels(variable: AnyVariableType): Map<unknown, string> {
-  const options = "options" in variable && Array.isArray(variable.options) ? variable.options : [];
-  return new Map(options.map((o) => [o.value, optionLabel(o)]));
+  return new Map((optionsOf(variable) ?? []).map((o) => [o.value, optionLabel(o)]));
 }

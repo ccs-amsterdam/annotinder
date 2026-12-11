@@ -7,6 +7,7 @@ import {
   type TopLevelItem,
   type UnitLoopItem,
 } from "@annotinder/contracts";
+import { optionsOf } from "./variableOptions";
 
 // The codebook as a document (docs/glossary.md): what coders see,
 // for a paper's appendix or a colleague: questions with their instructions
@@ -32,12 +33,10 @@ const TYPE: Record<AnyVariableType["type"], string> = {
 /** A question's options, range, scale items or span fields, as list lines. */
 function optionLines(variable: AnyVariableType): string[] {
   const lines: string[] = [];
-  if ("options" in variable && Array.isArray(variable.options)) {
-    for (const o of variable.options as { value: unknown; label?: string }[]) {
-      lines.push(
-        o.label && o.label !== String(o.value) ? `- \`${String(o.value)}\`: ${o.label}` : `- \`${String(o.value)}\``,
-      );
-    }
+  for (const o of optionsOf(variable) ?? []) {
+    lines.push(
+      o.label && o.label !== String(o.value) ? `- \`${String(o.value)}\`: ${o.label}` : `- \`${String(o.value)}\``,
+    );
   }
   if (variable.type === "numeric") {
     const range = [

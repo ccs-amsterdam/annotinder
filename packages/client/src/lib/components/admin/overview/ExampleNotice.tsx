@@ -2,16 +2,12 @@ import { useState } from "react";
 import { ChevronDown, Sparkles, X } from "lucide-react";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useExamplesQuery, useStudyQuery } from "../../../admin/queries";
+import { readStored, writeStored } from "../../../utils/browserStorage";
 
 const dismissedKey = (studyId: number) => `annotinder.exampleNotice.${studyId}`;
 
-function isDismissed(studyId: number): boolean {
-  try {
-    return localStorage.getItem(dismissedKey(studyId)) === "1";
-  } catch {
-    return false;
-  }
-}
+/** Whether the researcher closed the notice for this study, in this browser. */
+const isDismissed = (studyId: number) => readStored(dismissedKey(studyId)) === "1";
 
 /**
  * On a study made from an example (docs/examples.md): which example,
@@ -33,11 +29,8 @@ export function ExampleNotice({ client }: { client: ResearcherApi }) {
         className="absolute top-2 right-2 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
         aria-label="Close"
         onClick={() => {
-          try {
-            localStorage.setItem(dismissedKey(study.id), "1");
-          } catch {
-            // Not remembered: it comes back next time
-          }
+          // Not remembered when storage is unavailable: it comes back next time
+          writeStored(dismissedKey(study.id), "1");
           setDismissed(true);
         }}
       >
