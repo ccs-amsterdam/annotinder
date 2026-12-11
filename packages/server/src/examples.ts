@@ -16,11 +16,11 @@ import {
 import { and, eq, isNull } from "drizzle-orm";
 import type { Db } from "./db/index.js";
 import { annotationValues, coderSessions, units, unitVersions } from "./db/schema/index.js";
-import { collectCoderVariables, collectLoops } from "./runtime/designItems.js";
+import { collectCoderVariables, collectLoops, type LoopInfo } from "./runtime/designItems.js";
 import { putCoderValues } from "./shared/coders.js";
 import { HttpError } from "./shared/http.js";
 import type { StudyRow } from "./shared/studies.js";
-import { createStudyFromRecipe } from "./shared/recipes.js";
+import { createStudyFromRecipe, type MadeStudy } from "./shared/recipes.js";
 import { insertCoders, type StudyCoder } from "./shared/studyCoders.js";
 
 // Example studies (docs/examples.md): recipes (shared/recipes.ts) that
@@ -116,6 +116,14 @@ export interface FromExampleOptions {
   publicId?: string;
 }
 
+/** An example's design items without its Study entry, checked with it and who codes (an error names the file). */
+function checkedExampleItems(id: string, example: ExampleFile): TopLevelItem[] {
+  const withSession = DesignItemsSchema.parse(designItems(example.design)) as TopLevelItem[];
+  const issues = validateDesignItems(withSession, studyInvite(example.coderKind ?? null, example.crowd));
+  if (issues.length > 0) throw new Error(`examples/${id}.json: ${issues.map((i) => i.message).join("; ")}`);
+  return withSession.filter((item) => item.type !== "session");
+}
+
 /**
  * Makes a study from an example (its recipe), with its example answers, in
  * one transaction: within the owner's limits on units (the caller checks
@@ -124,14 +132,10 @@ export interface FromExampleOptions {
 export async function createStudyFromExample(db: Db, id: string, options: FromExampleOptions): Promise<StudyRow> {
   const example = examples().get(id);
   if (!example) throw new HttpError(404, `No example '${id}'`);
-  // Checked with its Study entry and who codes
-  const withSession = DesignItemsSchema.parse(designItems(example.design)) as TopLevelItem[];
-  const items = withSession.filter((item) => item.type !== "session");
-  const issues = validateDesignItems(withSession, studyInvite(example.coderKind ?? null, example.crowd));
-  if (issues.length > 0) throw new Error(`examples/${id}.json: ${issues.map((i) => i.message).join("; ")}`);
+  const items = checkedExampleItems(id, example);
 
   return db.transaction(async (tx) => {
-    const { study, designVersionId, unitIds, coderIds, firstLink } = await createStudyFromRecipe(
+    const made = await createStudyFromRecipe(
       tx,
       { ...example, name: options.name ?? example.name },
       {
@@ -142,97 +146,153 @@ export async function createStudyFromExample(db: Db, id: string, options: FromEx
         publicId: options.publicId,
       },
     );
-    const unitId = (externalId: string) => {
-      const found = unitIds.get(externalId);
-      if (found === undefined) throw new Error(`examples/${id}.json: no unit '${externalId}'`);
-      return found;
-    };
-
-    // Example answers
-    const coderTypes = collectCoderVariables(items);
     const loops = collectLoops(items, { mode: "all" });
-    const unitTypes = new Map<string, AnyVariableType>(loops.flatMap((loop) => [...loop.variables]));
-    const check = (name: string, type: AnyVariableType | undefined, value: VariableValue) => {
-      if (!type) throw new Error(`examples/${id}.json: no question '${name}'`);
-      const errors = validateAnswer(name, type, value);
-      if (errors.length > 0) throw new Error(`examples/${id}.json: ${errors.join("; ")}`);
+    const study: ExampleStudy = {
+      tx,
+      id,
+      example,
+      made,
+      coderTypes: collectCoderVariables(items),
+      loops,
+      unitTypes: new Map<string, AnyVariableType>(loops.flatMap((loop) => [...loop.variables])),
     };
     // The example coders worked over the past days, as real ones would: each starts on another day
     // and codes a few units a day (`exampleTime`), so the overview's activity looks like a study's
     const started = Date.now();
     for (const [i, coder] of example.answers.entries()) {
       const at = (unit: number) => exampleTime(started, i, example.answers.length, unit);
-      const unitCount = Object.keys(coder.units).length;
-      const linkId = firstLink;
-      if (linkId === null) throw new Error(`examples/${id}.json: example coders need a deployed study (deploy)`);
-      // An expert coder named in the session values answers as that coder; anyone else is a new crowd coder
-      const named = coder.session.coder;
-      if (!named && example.coderKind === "expert")
-        throw new Error(`examples/${id}.json: an expert study's example answers name their coder`);
-      const exampleCoder = named
-        ? coderIds.get(named.toLowerCase())
-        : ((await insertCoders(tx, study.id, [{ kind: "crowd", name: null }])) as [StudyCoder])[0].coder;
-      if (!exampleCoder) throw new Error(`examples/${id}.json: no coder ${named}`);
-      const [made] = await tx
-        .insert(coderSessions)
-        .values({
-          studyId: study.id,
-          coder: exampleCoder,
-          linkId,
-          session: { ...coder.session, coder: exampleCoder },
-          created: at(0),
-          ended: { outcome: "complete", at: at(unitCount) },
-        })
-        .returning({ id: coderSessions.id });
-      const sessionId = made!.id;
-      const values = Object.fromEntries(
-        Object.entries(coder.variables).map(([name, short]) => [name, answerValue(short)]),
-      );
-      for (const [name, value] of Object.entries(values))
-        check(name, coderTypes.get(name) as AnyVariableType | undefined, value);
-      // Random conditions are drawn by the server: stored as assigned values
-      const isRandom = (name: string) => coderTypes.get(name)?.type === "experiment";
-      const assigned = Object.fromEntries(Object.entries(values).filter(([name]) => isRandom(name)));
-      const answered = Object.fromEntries(Object.entries(values).filter(([name]) => !isRandom(name)));
-      await putCoderValues(tx, study.id, { sessionId, values: assigned, assigned: true, designVersionId });
-      await putCoderValues(tx, study.id, { sessionId, values: answered, designVersionId });
-      await tx
-        .update(annotationValues)
-        .set({ created: at(0), updated: at(0) })
-        .where(and(eq(annotationValues.sessionId, sessionId), isNull(annotationValues.unitId)));
-
-      for (const [n, [externalId, answers]] of Object.entries(coder.units).entries()) {
-        // A finished unit: every question of a loop answered (`skip` for hidden ones)
-        if (!loops.some((loop) => [...loop.variables.keys()].every((name) => name in answers))) {
-          throw new Error(`examples/${id}.json: example coder ${i + 1}'s answers to ${externalId} don't finish a loop`);
-        }
-        const uid = unitId(externalId);
-        // The deployed version of the unit, as coders' answers point to theirs
-        const [version] = await tx
-          .select({ id: unitVersions.id })
-          .from(unitVersions)
-          .where(and(eq(unitVersions.unitId, uid), isNull(unitVersions.toDeploy)));
-        const now = at(n + 1);
-        for (const [name, short] of Object.entries(answers)) {
-          const value = answerValue(short);
-          check(name, unitTypes.get(name), value);
-          await tx.insert(annotationValues).values({
-            studyId: study.id,
-            unitId: uid,
-            sessionId,
-            variable: name,
-            value,
-            designVersionId,
-            unitVersionId: version!.id,
-            created: now,
-            updated: now,
-          });
-        }
-        await tx.update(units).set({ coded: true }).where(eq(units.id, uid));
-      }
+      const sessionId = await insertExampleSession(study, coder, at);
+      await insertCoderAnswers(study, sessionId, coder, at);
+      await insertUnitAnswers(study, sessionId, i, coder, at);
     }
-    return study;
+    return made.study;
   });
+}
+
+/** A study being made from an example: what adding its example answers needs. */
+interface ExampleStudy {
+  tx: Db;
+  /** The example's id. */
+  id: string;
+  example: ExampleFile;
+  made: MadeStudy;
+  /** The questions outside loops, and those in loops (per unit), by name. */
+  coderTypes: Map<string, AnyVariableType>;
+  loops: LoopInfo[];
+  unitTypes: Map<string, AnyVariableType>;
+}
+
+/** An example coder's answers. */
+type ExampleCoder = ExampleFile["answers"][number];
+
+/** When an example coder gave their `unit`th answer (`exampleTime`). */
+type AnswerTime = (unit: number) => Date;
+
+/** Checks an example answer against its question (an error names the file). */
+function checkAnswer(id: string, name: string, type: AnyVariableType | undefined, value: VariableValue): void {
+  if (!type) throw new Error(`examples/${id}.json: no question '${name}'`);
+  const errors = validateAnswer(name, type, value);
+  if (errors.length > 0) throw new Error(`examples/${id}.json: ${errors.join("; ")}`);
+}
+
+/**
+ * Adds an example coder's session, complete, through the first link: an
+ * expert coder named in the session values answers as that coder; anyone
+ * else is a new crowd coder. Returns the session's id.
+ */
+async function insertExampleSession(
+  { tx, id, example, made }: ExampleStudy,
+  coder: ExampleCoder,
+  at: AnswerTime,
+): Promise<number> {
+  const unitCount = Object.keys(coder.units).length;
+  const linkId = made.firstLink;
+  if (linkId === null) throw new Error(`examples/${id}.json: example coders need a deployed study (deploy)`);
+  const named = coder.session.coder;
+  if (!named && example.coderKind === "expert")
+    throw new Error(`examples/${id}.json: an expert study's example answers name their coder`);
+  const exampleCoder = named
+    ? made.coderIds.get(named.toLowerCase())
+    : ((await insertCoders(tx, made.study.id, [{ kind: "crowd", name: null }])) as [StudyCoder])[0].coder;
+  if (!exampleCoder) throw new Error(`examples/${id}.json: no coder ${named}`);
+  const [session] = await tx
+    .insert(coderSessions)
+    .values({
+      studyId: made.study.id,
+      coder: exampleCoder,
+      linkId,
+      session: { ...coder.session, coder: exampleCoder },
+      created: at(0),
+      ended: { outcome: "complete", at: at(unitCount) },
+    })
+    .returning({ id: coderSessions.id });
+  return session!.id;
+}
+
+/** Adds an example coder's answers outside loops; random conditions as values the server assigned. */
+async function insertCoderAnswers(
+  { tx, id, made, coderTypes }: ExampleStudy,
+  sessionId: number,
+  coder: ExampleCoder,
+  at: AnswerTime,
+): Promise<void> {
+  const { study, designVersionId } = made;
+  const values = Object.fromEntries(Object.entries(coder.variables).map(([name, short]) => [name, answerValue(short)]));
+  for (const [name, value] of Object.entries(values))
+    checkAnswer(id, name, coderTypes.get(name) as AnyVariableType | undefined, value);
+  // Random conditions are drawn by the server: stored as assigned values
+  const isRandom = (name: string) => coderTypes.get(name)?.type === "experiment";
+  const assigned = Object.fromEntries(Object.entries(values).filter(([name]) => isRandom(name)));
+  const answered = Object.fromEntries(Object.entries(values).filter(([name]) => !isRandom(name)));
+  await putCoderValues(tx, study.id, { sessionId, values: assigned, assigned: true, designVersionId });
+  await putCoderValues(tx, study.id, { sessionId, values: answered, designVersionId });
+  await tx
+    .update(annotationValues)
+    .set({ created: at(0), updated: at(0) })
+    .where(and(eq(annotationValues.sessionId, sessionId), isNull(annotationValues.unitId)));
+}
+
+/**
+ * Adds example coder `i`'s answers to units, each finishing a loop, to the
+ * unit's deployed version (as coders' answers point to theirs), and marks
+ * the units coded.
+ */
+async function insertUnitAnswers(
+  { tx, id, made, loops, unitTypes }: ExampleStudy,
+  sessionId: number,
+  i: number,
+  coder: ExampleCoder,
+  at: AnswerTime,
+): Promise<void> {
+  for (const [n, [externalId, answers]] of Object.entries(coder.units).entries()) {
+    // A finished unit: every question of a loop answered (`skip` for hidden ones)
+    if (!loops.some((loop) => [...loop.variables.keys()].every((name) => name in answers))) {
+      throw new Error(`examples/${id}.json: example coder ${i + 1}'s answers to ${externalId} don't finish a loop`);
+    }
+    const uid = made.unitIds.get(externalId);
+    if (uid === undefined) throw new Error(`examples/${id}.json: no unit '${externalId}'`);
+    const [version] = await tx
+      .select({ id: unitVersions.id })
+      .from(unitVersions)
+      .where(and(eq(unitVersions.unitId, uid), isNull(unitVersions.toDeploy)));
+    const now = at(n + 1);
+    for (const [name, short] of Object.entries(answers)) {
+      const value = answerValue(short);
+      checkAnswer(id, name, unitTypes.get(name), value);
+      await tx.insert(annotationValues).values({
+        studyId: made.study.id,
+        unitId: uid,
+        sessionId,
+        variable: name,
+        value,
+        designVersionId: made.designVersionId,
+        unitVersionId: version!.id,
+        created: now,
+        updated: now,
+      });
+    }
+    await tx.update(units).set({ coded: true }).where(eq(units.id, uid));
+  }
 }
 
 /**

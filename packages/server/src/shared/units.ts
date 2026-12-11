@@ -356,6 +356,17 @@ export const anyUnitChanges = (c: UnitChanges) => c.added > 0 || c.changed > 0 |
  */
 export async function deployDraftUnits(db: Db, studyId: number, deploy: number): Promise<void> {
   await lockUnits(db, studyId, "write");
+  await deployUnitVersions(db, studyId, deploy);
+  await deployDraftSets(db, studyId);
+  await deleteReplacedUnits(db, studyId);
+}
+
+/**
+ * Closes the current versions of changed and removed units (as of the
+ * deployment before `deploy`) and opens a new version, with the draft's
+ * fields, for every added or changed unit.
+ */
+async function deployUnitVersions(db: Db, studyId: number, deploy: number): Promise<void> {
   // Added or changed units (with the version they replace, if any), and removed ones
   const changed = await rows<{ unitId: number; versionId: number | null }>(
     db,
@@ -371,7 +382,6 @@ export async function deployDraftUnits(db: Db, studyId: number, deploy: number):
       .update(unitVersions)
       .set({ toDeploy: deploy - 1 })
       .where(anyOf(unitVersions.id, closing));
-  // New versions of the added and changed units, with the draft's fields
   const opening = await rows<{ id: number }>(
     db,
     sql`INSERT INTO unit_versions (study_id, unit_id, from_deploy)
@@ -390,7 +400,10 @@ export async function deployDraftUnits(db: Db, studyId: number, deploy: number):
         opening.map((o) => o.id),
       )}`);
   }
-  // The draft's sets become the live ones
+}
+
+/** Makes the draft's sets the live ones. */
+async function deployDraftSets(db: Db, studyId: number): Promise<void> {
   await db.delete(unitSets).where(and(eq(unitSets.studyId, studyId), eq(unitSets.live, true)));
   await db.execute(sql`
     WITH copied AS (
@@ -402,7 +415,10 @@ export async function deployDraftUnits(db: Db, studyId: number, deploy: number):
     SELECT c.id, m.unit_id, m.position FROM copied c
     JOIN unit_sets s ON s.study_id = ${studyId} AND NOT s.live AND s.grp = c.grp AND s.name = c.name
     JOIN unit_set_members m ON m.set_id = s.id`);
-  // Replaced versions nobody coded, units nothing keeps, values nothing refers to
+}
+
+/** Deletes replaced unit versions nobody coded, units nothing keeps, and values nothing refers to. */
+async function deleteReplacedUnits(db: Db, studyId: number): Promise<void> {
   await db.delete(unitVersions).where(
     and(
       eq(unitVersions.studyId, studyId),

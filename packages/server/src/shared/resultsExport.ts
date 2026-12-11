@@ -152,6 +152,89 @@ async function* batches(tx: Db, name: string, query: SQL, batch: number): AsyncG
   await tx.execute(sql`CLOSE ${sql.identifier(name)}`);
 }
 
+/** A zip of JSON-lines files, made as it is read: its bytes come out of `file` and `end`; it counts each file's rows. */
+class JsonLinesZip {
+  /** Rows per file, by file name. */
+  readonly counts: Record<string, number> = {};
+  private readonly out: Uint8Array[] = [];
+  private failed: Error | null = null;
+  private readonly zip = new Zip((error, chunk) => {
+    if (error) this.failed = error;
+    else this.out.push(chunk);
+  });
+
+  /** A file of JSON lines, from batches of rows. */
+  async *file(name: string, source: AsyncIterable<unknown[]> | unknown[]): AsyncGenerator<Uint8Array> {
+    const entry = new ZipDeflate(name, { level: 6 });
+    this.zip.add(entry);
+    this.counts[name] = 0;
+    for await (const batch of Array.isArray(source) ? [source] : source) {
+      if (batch.length === 0) continue;
+      this.counts[name] += batch.length;
+      entry.push(strToU8(batch.map((row) => JSON.stringify(row)).join("\n") + "\n"));
+      yield* this.take();
+    }
+    entry.push(new Uint8Array(0), true);
+    yield* this.take();
+  }
+
+  /** The last file, a text, and the end of the zip. */
+  *end(name: string, text: string): Generator<Uint8Array> {
+    const entry = new ZipDeflate(name, { level: 6 });
+    this.zip.add(entry);
+    entry.push(strToU8(text), true);
+    this.zip.end();
+    yield* this.take();
+  }
+
+  /** The bytes made so far. */
+  private *take(): Generator<Uint8Array> {
+    if (this.failed) throw this.failed;
+    while (this.out.length > 0) yield this.out.shift()!;
+  }
+}
+
+/** The design versions; `number`: the version's number as researchers see it (its place among the study's versions). */
+async function designVersionRows(tx: Db, studyId: number) {
+  const invite = await studyInviteOf(tx, studyId);
+  const versions = await tx
+    .select()
+    .from(designVersions)
+    .where(eq(designVersions.studyId, studyId))
+    .orderBy(asc(designVersions.id));
+  return versions.map((v, i) => ({ ...toDesignVersion(v, invite), number: i + 1 }));
+}
+
+/** The devices coders' sessions ran on. */
+const deviceRows = (tx: Db, studyId: number) =>
+  tx
+    .select({
+      id: sessionDevices.id,
+      sessionId: sessionDevices.sessionId,
+      type: sessionDevices.deviceType,
+      browser: sessionDevices.browser,
+      os: sessionDevices.os,
+      created: sessionDevices.created,
+    })
+    .from(sessionDevices)
+    .where(eq(sessionDevices.studyId, studyId))
+    .orderBy(asc(sessionDevices.id));
+
+/** The export's manifest: its format, the study, when and by which release, and each file's rows. */
+const manifestJson = (studyId: number, studyName: string, counts: Record<string, number>) =>
+  JSON.stringify(
+    {
+      format: "annotinder-results-export",
+      formatVersion: RESULTS_EXPORT_FORMAT_VERSION,
+      study: { id: studyId, name: studyName },
+      exported: new Date(),
+      release: RELEASE,
+      counts,
+    },
+    null,
+    2,
+  );
+
 /** The zip's bytes as they are made, from the study's tables in one snapshot. */
 async function* exportZip(
   tx: Db,
@@ -159,89 +242,18 @@ async function* exportZip(
   studyName: string,
   { batch, details, unitData }: Required<ExportOptions>,
 ): AsyncGenerator<Uint8Array> {
-  const out: Uint8Array[] = [];
-  let failed: Error | null = null;
-  const zip = new Zip((error, chunk) => {
-    if (error) failed = error;
-    else out.push(chunk);
-  });
-  const take = function* () {
-    if (failed) throw failed;
-    while (out.length > 0) yield out.shift()!;
-  };
-  const counts: Record<string, number> = {};
-
-  // A file of JSON lines, from batches of rows
-  async function* file(name: string, source: AsyncIterable<unknown[]> | unknown[]) {
-    const entry = new ZipDeflate(name, { level: 6 });
-    zip.add(entry);
-    counts[name] = 0;
-    for await (const batch of Array.isArray(source) ? [source] : source) {
-      if (batch.length === 0) continue;
-      counts[name] += batch.length;
-      entry.push(strToU8(batch.map((row) => JSON.stringify(row)).join("\n") + "\n"));
-      yield* take();
-    }
-    entry.push(new Uint8Array(0), true);
-    yield* take();
-  }
-
-  yield* file("answers.jsonl", batches(tx, "export_answers", answersQuery(studyId, unitData), batch));
-  yield* file("units.jsonl", batches(tx, "export_units", unitsQuery(studyId, unitData), batch));
-  yield* file("sessions.jsonl", await sessionRows(tx, studyId, details));
-  yield* file("coders.jsonl", await coderRows(tx, studyId, details));
-  const invite = await studyInviteOf(tx, studyId);
-  const versions = await tx
-    .select()
-    .from(designVersions)
-    .where(eq(designVersions.studyId, studyId))
-    .orderBy(asc(designVersions.id));
-  // `number`: the version's number as researchers see it (its place among the study's versions)
-  yield* file(
-    "design_versions.jsonl",
-    versions.map((v, i) => ({ ...toDesignVersion(v, invite), number: i + 1 })),
-  );
-  yield* file("deployments.jsonl", await deploymentVersions(tx, studyId));
-  yield* file("sets.jsonl", await listSetGroups(tx, studyId));
-  yield* file(
-    "devices.jsonl",
-    await tx
-      .select({
-        id: sessionDevices.id,
-        sessionId: sessionDevices.sessionId,
-        type: sessionDevices.deviceType,
-        browser: sessionDevices.browser,
-        os: sessionDevices.os,
-        created: sessionDevices.created,
-      })
-      .from(sessionDevices)
-      .where(eq(sessionDevices.studyId, studyId))
-      .orderBy(asc(sessionDevices.id)),
-  );
-  yield* file("deletions.jsonl", await deletionRows(tx, studyId, details));
-
+  const zip = new JsonLinesZip();
+  yield* zip.file("answers.jsonl", batches(tx, "export_answers", answersQuery(studyId, unitData), batch));
+  yield* zip.file("units.jsonl", batches(tx, "export_units", unitsQuery(studyId, unitData), batch));
+  yield* zip.file("sessions.jsonl", await sessionRows(tx, studyId, details));
+  yield* zip.file("coders.jsonl", await coderRows(tx, studyId, details));
+  yield* zip.file("design_versions.jsonl", await designVersionRows(tx, studyId));
+  yield* zip.file("deployments.jsonl", await deploymentVersions(tx, studyId));
+  yield* zip.file("sets.jsonl", await listSetGroups(tx, studyId));
+  yield* zip.file("devices.jsonl", await deviceRows(tx, studyId));
+  yield* zip.file("deletions.jsonl", await deletionRows(tx, studyId, details));
   // Last: a file without it (or with other counts) is incomplete
-  const manifest = new ZipDeflate("manifest.json", { level: 6 });
-  zip.add(manifest);
-  manifest.push(
-    strToU8(
-      JSON.stringify(
-        {
-          format: "annotinder-results-export",
-          formatVersion: RESULTS_EXPORT_FORMAT_VERSION,
-          study: { id: studyId, name: studyName },
-          exported: new Date(),
-          release: RELEASE,
-          counts,
-        },
-        null,
-        2,
-      ),
-    ),
-    true,
-  );
-  zip.end();
-  yield* take();
+  yield* zip.end("manifest.json", manifestJson(studyId, studyName, zip.counts));
 }
 
 /** Where exports go: a folder per study. */
