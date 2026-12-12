@@ -1,5 +1,6 @@
 import { NOMINAL_LAYOUTS, ORDINAL_LAYOUTS, type AnyVariableType, type CategoricalType } from "@annotinder/contracts";
 import { OptionsEditor, type OptionSource } from "../OptionsEditor";
+import { withOptional } from "../../../design/itemSettings";
 import { LayoutSelect } from "./LayoutSelect";
 import { formSelectClass } from "@/components/ui/select-class";
 
@@ -35,17 +36,15 @@ export function CategoricalFields({
         <OptionsEditor
           key="nominal"
           options={v.options}
-          onChange={(options) => onChange({ ...v, options })}
+          onChange={(options, optionsFrom = v.optionsFrom) =>
+            onChange(withOptional({ ...v, options }, "optionsFrom", optionsFrom))
+          }
           specials={v.specials}
           onSpecials={(specials) => onChange({ ...v, specials })}
           specialsText
           from={v.optionsFrom}
           sources={sources}
-          onFrom={(optionsFrom) => {
-            const next = { ...v, optionsFrom };
-            if (!optionsFrom) delete next.optionsFrom;
-            onChange(next);
-          }}
+          onFrom={(optionsFrom) => onChange(withOptional(v, "optionsFrom", optionsFrom))}
         />
       )}
       {v.type === "nominal" && (
