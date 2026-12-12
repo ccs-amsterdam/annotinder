@@ -220,13 +220,17 @@ menu). It is logged in `admin_log` with the studies that went.
 
 Coders' data is deleted per study (`coder-identity.md` §8), not here.
 
-## 6. Second factor
+## 6. Second factor, step-up and the PIN
 
-Researchers work without it; server admin access needs it, and `GET /me`
-says how things stand (`twoFactor`). The session records it (`sessions.mfa`,
-`sessions.auth_time`), and the last sensitive action (`sessions.step_up_at`).
-Sensitive actions need it recent (an hour, and 15 minutes after the login or
-the last sensitive action, by default) and never work with an API key
+Server admin access needs a second factor; everything else works without
+it, and `GET /me` says how things stand (`twoFactor`). The session records
+it (`sessions.mfa`, `sessions.auth_time`), the last step-up with the PIN
+(`sessions.pin_at`) and the last sensitive action (`sessions.step_up_at`).
+Sensitive actions need a recent login or PIN (an hour, and 15 minutes after
+it or the last sensitive action, by default; `GET /me`: `stepUp`) and never
+work with an API key. The PIN is the user's (`users.pin_hash`, an scrypt
+hash; `users.pin_failures`, wrong tries in a row; `users.pin_declined_at`,
+**Not now**), set in the user menu, and deleted with the account
 (`security.md` §1).
 
 ## 7. Open points

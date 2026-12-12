@@ -15,8 +15,8 @@ import { deleteUnusedOAuthClients } from "./oauthClients.js";
 // a page) don't keep a session. The time of the last activity is written
 // at most once a minute. A session remembers whether its login used a
 // second factor (`mfa`), when the provider authenticated the user
-// (`authTime`) and the last sensitive action (`stepUpAt`): step-up,
-// researcher/auth.ts. It keeps the provider's tokens, encrypted, for the
+// (`authTime`), the last step-up with the PIN (`pinAt`) and the last
+// sensitive action (`stepUpAt`): step-up, researcher/auth.ts. It keeps the provider's tokens, encrypted, for the
 // session check and to end the provider's sessions with ours
 // (shared/sessionTokens.ts): functions that end sessions return them. The
 // user sees their live sessions, with the browser of each (`device`), and
@@ -28,9 +28,9 @@ export interface LoginLimits {
   sessionIdle: number;
   /** In total, before the user logs in again (`AUTH_SESSION_MAX`). */
   sessionMax: number;
-  /** How old the login with a second factor may be for sensitive actions (`AUTH_STEP_UP_MAX_AGE`). */
+  /** How old the login (or the last PIN) may be for sensitive actions (`AUTH_STEP_UP_MAX_AGE`). */
   stepUpMaxAge: number;
-  /** How long after that login, or the last sensitive action, the next one may come (`AUTH_STEP_UP_IDLE`). */
+  /** How long after that login or PIN, or the last sensitive action, the next one may come (`AUTH_STEP_UP_IDLE`). */
   stepUpIdle: number;
 }
 
@@ -102,13 +102,14 @@ const live = ({ sessionIdle, sessionMax }: LoginLimits) =>
 
 /**
  * A live session's user, whether the provider confirmed their address, its
- * login, its last sensitive action, and its last session check
+ * login, its last PIN and sensitive action, and its last session check
  * (`checkable`: it has a refresh token).
  */
 export type SessionUser = User &
   SessionLogin & {
     emailVerified: boolean;
     sessionId: number;
+    pinAt: Date | null;
     stepUpAt: Date | null;
     checkedAt: Date;
     checkable: boolean;
@@ -136,6 +137,7 @@ export async function userForSession(
       sessionId: sessions.id,
       mfa: sessions.mfa,
       authTime: sessions.authTime,
+      pinAt: sessions.pinAt,
       stepUpAt: sessions.stepUpAt,
       issuer: sessions.issuer,
       checkedAt: sessions.checkedAt,
@@ -158,6 +160,11 @@ export async function userForSession(
 /** A sensitive action now: the step-up's idle time starts again (researcher/auth.ts). */
 export async function recordStepUp(db: Db, sessionId: number): Promise<void> {
   await db.update(sessions).set({ stepUpAt: new Date() }).where(eq(sessions.id, sessionId));
+}
+
+/** A step-up with the PIN at `at`: it counts as a new login for sensitive actions (researcher/auth.ts). */
+export async function recordPinStepUp(db: Db, sessionId: number, at: Date): Promise<void> {
+  await db.update(sessions).set({ pinAt: at }).where(eq(sessions.id, sessionId));
 }
 
 /** Ends a session; null if there was no such session. */

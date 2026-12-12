@@ -48,6 +48,10 @@ export const SECURITY_EVENTS = [
   "answers_reset",
   "study_deleted",
   "study_users_changed",
+  "pin_set",
+  "pin_removed",
+  "pin_used",
+  "pin_failed",
 ] as const;
 export type SecurityEvent = (typeof SECURITY_EVENTS)[number];
 

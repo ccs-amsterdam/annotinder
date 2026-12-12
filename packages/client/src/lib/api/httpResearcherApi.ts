@@ -1,6 +1,7 @@
 import {
   researcherEndpoints,
   type AccountActivityPage,
+  type PinConfirmed,
   type ApiKeyListed,
   type LogPageQuery,
   type StudyHistory,
@@ -157,8 +158,8 @@ export interface ResearcherApi {
   logout(): Promise<string | null>;
   /**
    * Where the browser goes to log in; it comes back to `returnTo` (a path on
-   * this origin). `stepUp`: a login for a sensitive action, with a fresh
-   * second factor (docs/security.md "Step-up"). While the server moves to
+   * this origin). `stepUp`: a login for a sensitive action: the provider
+   * authenticates the user again (docs/security.md "Step-up"). While the server moves to
    * another login provider (docs/accounts.md "Changing providers"):
    * `previous`, log in with the old one; `link`, add a login at the new
    * one to the logged-in account.
@@ -190,6 +191,14 @@ export interface ResearcherApi {
   getAccountDeletion(): Promise<AccountDeletion>;
   /** Deletes one's account for good and logs out; `confirm` is its email address. Sensitive. */
   deleteAccount(confirm: string): Promise<void>;
+  /** Sets or changes the user's PIN, for step-up (sensitive: `step_up_required` without a recent one). */
+  setPin(pin: string): Promise<void>;
+  /** Removes the user's PIN (sensitive, as `setPin`). */
+  removePin(): Promise<void>;
+  /** Step-up with the PIN: until when sensitive actions work now (`pin_wrong`, `pin_locked`, `no_pin` otherwise). */
+  confirmPin(pin: string): Promise<PinConfirmed>;
+  /** The user chose not to set a PIN when asked: they aren't asked again. */
+  declinePin(): Promise<void>;
 
   /** Every study the researcher reaches, newest first. */
   listStudies(): Promise<StudyResponse[]>;
@@ -405,8 +414,8 @@ export class HttpResearcherApi implements ResearcherApi {
 
   /**
    * Calls `listener` whenever the server refuses a sensitive action for want
-   * of a recent login (`step_up_required`): the UI offers to log in again
-   * (`loginUrl` with `stepUp`). Returns how to stop.
+   * of a recent login (`step_up_required`): the UI asks for the PIN, or
+   * offers to log in again (`loginUrl` with `stepUp`). Returns how to stop.
    */
   onStepUpRequired(listener: () => void): () => void {
     this.listeners.stepUpRequired.add(listener);
@@ -483,7 +492,7 @@ export class HttpResearcherApi implements ResearcherApi {
       const error = new ResearcherApiError(res.status, `Request to ${path} failed (${res.status}): ${body}`, parsed);
       if (res.status === 401 && !this.config.apiKey && !this.config.devRole)
         for (const listener of this.listeners.loginEnded) listener();
-      // A sensitive action needs a recent login (with a second factor, unless the server turned that off)
+      // A sensitive action needs a recent login or the PIN
       if (error.code === "step_up_required" && !this.config.devRole)
         for (const listener of this.listeners.stepUpRequired) listener();
       throw error;
@@ -570,6 +579,22 @@ export class HttpResearcherApi implements ResearcherApi {
 
   async deleteAccount(confirm: string): Promise<void> {
     await this.request(researcherEndpoints.deleteAccount.path, { method: "DELETE", body: JSON.stringify({ confirm }) });
+  }
+
+  async setPin(pin: string): Promise<void> {
+    await this.request(researcherEndpoints.setPin.path, { method: "PUT", body: JSON.stringify({ pin }) });
+  }
+
+  async removePin(): Promise<void> {
+    await this.request(researcherEndpoints.removePin.path, { method: "DELETE" });
+  }
+
+  async confirmPin(pin: string): Promise<PinConfirmed> {
+    return this.request(researcherEndpoints.confirmPin.path, { method: "POST", body: JSON.stringify({ pin }) });
+  }
+
+  async declinePin(): Promise<void> {
+    await this.request(researcherEndpoints.declinePin.path, { method: "POST" });
   }
 
   async listAnnotations(query: AnnotationsQuery = {}): Promise<AnnotationPage> {

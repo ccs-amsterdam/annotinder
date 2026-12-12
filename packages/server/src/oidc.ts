@@ -52,7 +52,7 @@ export interface LoginState {
   returnTo: string;
   /** Which provider: the current one, or the previous one during a migration. */
   provider: "current" | "previous";
-  /** A login for a sensitive action: it must come with a fresh second factor (`max_age=0`, `prompt=login`). */
+  /** A login for a sensitive action: the provider authenticates the user again (`max_age=0`, `prompt=login`). */
   stepUp?: boolean;
   /** A step-up login at the previous provider that linking asked for: after it, linking goes on. */
   thenLink?: boolean;

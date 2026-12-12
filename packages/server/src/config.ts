@@ -25,8 +25,8 @@ import { DEFAULT_SESSION_CHECK } from "./shared/sessionTokens.js";
 // unless AUTH_INSECURE_DISABLE_2FA), AUTH_SESSION_IDLE and AUTH_SESSION_MAX
 // (how long a login lasts without activity and in total: seconds, default
 // 1800 and 86400), AUTH_STEP_UP_MAX_AGE and AUTH_STEP_UP_IDLE (how old the
-// login with a second factor may be for a sensitive action, and how long
-// after it or the last sensitive action: seconds, default 3600 and 900),
+// login or the PIN may be for a sensitive action, and how long after it or
+// the last sensitive action: seconds, default 3600 and 900),
 // OIDC_SESSION_CHECK=false (no session check with the provider: without
 // `offline_access`) and OIDC_SESSION_CHECK_INTERVAL (seconds between checks
 // of a session in use, default 300), and during a move to another provider
@@ -327,7 +327,7 @@ export function describeConfig(config: Config): { lines: string[]; warnings: str
   const warnings: string[] = [];
   if (insecure.disable2fa)
     warnings.push(
-      "AUTH_INSECURE_DISABLE_2FA: sensitive actions don't need a second factor. Not for sensitive research data.",
+      "AUTH_INSECURE_DISABLE_2FA: server admin access doesn't need a second factor. Not for sensitive research data.",
     );
   if (insecure.disableEmailVerification)
     warnings.push(

@@ -44,7 +44,7 @@ never a server admin, also when you are one.
 
 An application such as an R package can get its own key without you
 copying one: it opens AnnoTinder's **connect** page in your browser (OAuth,
-for the API). You confirm it's you with your second factor, tick what it
+for the API). You confirm it's you (your PIN, or signing in again), tick what it
 may do, choose its studies and for how long (30 or 90 days), and click
 **Allow**; it then gets an **API key**, listed with your other keys.
 Coders' names, email addresses and participant ids

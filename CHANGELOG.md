@@ -25,6 +25,12 @@ under one version.
   the most coders who sign in a study can have (added by its researchers,
   or signed up). `codersPerStudy` still counts all coders. No limit unless
   set.
+- **The second factor is needed only for server admin access.** Sensitive
+  actions in a study or of an account (API keys, exporting, deleting,
+  resetting answers, who is a study's admin, key settings and AI policy)
+  need a recent login without a second factor, or the researcher's PIN.
+  `AUTH_INSECURE_DISABLE_2FA` turns off the second factor for admin access.
+  A migration (`0005_step_up_pin`) adds the PIN's columns.
 
 ### For researchers
 
@@ -35,6 +41,15 @@ under one version.
   groups**, an end item **End here**, a layout **How the unit looks**, and
   overlap units **Units everyone codes**. The design format (JSON) keeps
   its names.
+- **A PIN to confirm it's you.** Sensitive actions (API keys, exporting,
+  deleting, resetting answers) ask you to sign in again, without a second
+  factor; with a PIN you enter it instead. Set it in your account menu
+  (**Set a PIN**, **Change PIN**, **Remove PIN**): 6 digits or more; after
+  5 wrong tries it stops working until you sign in again. The first time
+  you are asked to confirm it's you, AnnoTinder offers to set one;
+  **Not now** isn't asked again. Your recent account activity shows the
+  PIN set, removed, used and entered wrongly.
+
 - **No more expert studies and crowd studies.** A study has two settings
   on the **Coders** page, which can both change while it runs:
   - **How coders join**: **Sign in by email** (you add coders by email

@@ -821,7 +821,9 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   in (with the previous provider while the server changes providers, and a
   banner asking to link the new login). `account/AccountMenu.tsx`: email (an
   orange shield when the login had no second factor), **Account settings**
-  (the provider's account page), **Sessions and API keys**, theme,
+  (the provider's account page), **Sessions and API keys**, theme, **Set a
+  PIN**, or **Change PIN** and **Remove PIN** (`account/PinDialog.tsx`:
+  after a recent login, or with the current PIN),
   **Delete account**, log out (then on to the login provider to end its
   session too, when the server answers with where: `afterLogout.ts`). On a
   development server, development headers
@@ -858,9 +860,13 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   it and asks to type the email address. Admins delete a registered user the
   same way from the Users tab.
 - **Sensitive actions**: on 403 `step_up_required` the API client
-  (`HttpResearcherApi`) asks to confirm, sends the browser to log in again
-  (`/auth/login?stepUp=1`) and back to the same page; the researcher then
-  does the action again. An internal error (500) shows with its request id
+  (`HttpResearcherApi`) tells `ResearcherGate`, which opens
+  `account/StepUpDialog.tsx`: with a PIN, the researcher enters it; else
+  the browser logs in again (`/auth/login?stepUp=1`) and comes back to the
+  same page; then they do the action again. The first time, without a PIN,
+  the dialog says what this is and offers **Sign in and set a PIN** (back
+  with `?setPin=1`, which opens the account menu's PIN dialog) or **Not
+  now** (kept with the account, `declinePin`). An internal error (500) shows with its request id
   ("Internal error (request id …)"), to report to the server's operator.
 - **Accounts**: only researchers create studies; `account/ResearcherAccess.tsx`
   handles requests to become one. Admins get the server admin page
@@ -879,9 +885,9 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   `confirmation` (`pages/ConnectConfirmation.tsx`:
   the server's message and checkbox; **Continue** once ticked; the tick is
   kept in sessionStorage for that request, so it survives the step-up, and
-  **Allow** sends `confirmed`). Then it asks for a login with a second
-  factor when sensitive actions don't work now (a step-up that comes back
-  to this page). `pages/ConnectClient.tsx` shows who the client is: its
+  **Allow** sends `confirmed`). Then it asks to confirm it's them when
+  sensitive actions don't work now (the PIN, or a step-up login that comes
+  back to this page). `pages/ConnectClient.tsx` shows who the client is: its
   name (and for a known client its logo), who vouches for it ("Published
   by" a metadata document's host, or "unverified (registered by itself)"),
   and where the browser goes back to. The

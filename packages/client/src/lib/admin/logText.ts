@@ -59,6 +59,14 @@ export function activityText({ event, details }: AccountActivity): string {
       return `${capital(study)} deleted`;
     case "study_users_changed":
       return `Who has access to ${study} changed`;
+    case "pin_set":
+      return "PIN set";
+    case "pin_removed":
+      return "PIN removed";
+    case "pin_used":
+      return "Confirmed it's you with your PIN";
+    case "pin_failed":
+      return "A wrong PIN was entered";
     default:
       return named(event);
   }
