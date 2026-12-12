@@ -1,16 +1,18 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFlip } from "../../hooks/useFlip";
-import { AlertCircle, CornerDownLeft, Flag, Move, Trash2, X } from "lucide-react";
+import { AlertCircle, ArrowDown, ArrowUp, CornerDownLeft, Flag, Move, Trash2 } from "lucide-react";
 import { sessionItem, type DesignIssue, type DesignItem, type TopLevelItem } from "@annotinder/contracts";
 import {
   addPositions,
   canMoveAllTo,
+  dropPosition,
   isInSelection,
+  levelMoves,
   moveChanges,
   topmostSelected,
   type TreePosition,
 } from "../../design/itemEdit";
-import { issueIsAbout } from "../../codebook/tree";
+import { flattenTree, isElse, issueIsAbout } from "../../codebook/tree";
 import { Button } from "@/components/ui/button";
 import { DesignTreeProvider, useDesignTree, type DesignTreeState } from "./designTree/context";
 import { MainLine } from "./designTree/TreeList";
@@ -21,6 +23,10 @@ import { useStudyJoin } from "./session/studyJoin";
 import { useSessionTab } from "./session/sessionTab";
 import { AddItemMenu } from "./designTree/AddItemMenu";
 import { getItemKey, insertableTypesAt, STUDY_END_KEY, type ItemType } from "./designTree/utils";
+import type { ListAction } from "../lists/listAction";
+import { useDragMove } from "../lists/moving";
+import { SelectionBar } from "../lists/SelectionBar";
+import { useSelection } from "../lists/useSelection";
 import { cn } from "cn";
 
 interface DesignTreeViewProps {
@@ -40,16 +46,24 @@ interface DesignTreeViewProps {
   readOnly?: boolean;
 }
 
+/** The drag data type of the tree's items (docs/client.md, "Lists"). */
+const DRAG_TYPE = "application/x-annotinder-item";
+
 /**
- * Hierarchical view of the design items.
+ * Hierarchical view of the design items, a list as docs/client.md,
+ * "Lists", describes.
  *
  * - Adding: each row has a + (on hover) that adds below it. Where "below"
  *   is ambiguous (the last item of a loop: inside or after the loop; an
  *   empty loop or branch: inside or after it) its menu asks where first.
- * - Moving and deleting: tick items (a container brings its children),
- *   then Move or Delete in the toolbar. While moving, each row's + becomes
- *   "move below this item" (asking where if ambiguous, like adding), on
- *   rows where all ticked items may go; nothing else in the tree changes.
+ * - An item's menu (its ⋯, a right-click, Shift+F10): Move up and Move
+ *   down at its own level, Move… and Delete…. Its drag handle drops it in
+ *   another item's place.
+ * - Selecting items (a container brings its children): Move… and Delete…
+ *   in the bar above the tree for all of them.
+ * - Move… : each row's + becomes "move below this item" (asking where if
+ *   ambiguous, like adding), on rows where all moved items may go; nothing
+ *   else in the tree changes.
  *
  * The tree is drawn as one: a main line from the Start row (the Study
  * entry) to the "At the end" row, the items hanging off it on twigs, a
@@ -57,7 +71,7 @@ interface DesignTreeViewProps {
  *
  * Components (in ./designTree):
  * - TreeList     the main line, a branch's list of items, a loop's card
- * - TreeItemRow  an item row: item, tick box, +
+ * - TreeItemRow  an item row: item, checkbox, drag handle, +, menu
  * - TreeRow      shared fixed-height row layout: the lines (rails), insertion line
  * - itemTypes    how each item type looks (classes to tune)
  * - AddItemMenu  "+" button: where (if ambiguous), then item type; or where to move
@@ -74,30 +88,46 @@ export function DesignTreeView({
   changed,
   readOnly = false,
 }: DesignTreeViewProps) {
-  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
-  const [moving, setMoving] = useState(false);
-  const [preview, setPreview] = useState<TreePosition[]>([]);
+  const keys = useMemo(
+    () =>
+      flattenTree(items)
+        .filter((item) => item.type !== "session" && !isElse(item))
+        .map(getItemKey),
+    [items],
+  );
+  const selection = useSelection(keys);
+  // The items being moved: picked in the bar or an item's menu
+  const [moving, setMoving] = useState<string[] | null>(null);
+  const [addPreview, setPreview] = useState<TreePosition[]>([]);
   // Moved items glide to their new place
   const list = useRef<HTMLDivElement>(null);
   useFlip(list);
+  useStopMovingOnEscape(moving !== null, () => setMoving(null));
 
-  // Ticked items that still exist (undo can remove them), not inside another ticked one.
-  const ticked = topmostSelected(items, checked);
-  const clear = () => {
-    setChecked(new Set());
-    setMoving(false);
+  // Selected items not inside another selected one; moved items that still exist (undo can remove them)
+  const ticked = topmostSelected(items, new Set(selection.selected));
+  const moved = moving ? topmostSelected(items, new Set(moving)) : [];
+  const canMove = (sources: string[], position: TreePosition) =>
+    canMoveAllTo(items, sources, position) && moveChanges(items, sources, position);
+  const drag = useDragMove<string>(
+    DRAG_TYPE,
+    (from, onto) => onMove([from], dropPosition(items, from, onto)),
+    (from, onto) => canMove([from], dropPosition(items, from, onto)),
+  );
+
+  const actions = (key: string): ListAction[] => {
+    const { up, down } = levelMoves(items, key);
+    return [
+      { label: "Move up", icon: ArrowUp, disabled: !up, onSelect: () => up && onMove([key], up) },
+      { label: "Move down", icon: ArrowDown, disabled: !down, onSelect: () => down && onMove([key], down) },
+      { label: "Move…", icon: Move, onSelect: () => setMoving([key]) },
+      { label: "Delete…", icon: Trash2, destructive: true, onSelect: () => void onDelete([key]) },
+    ];
   };
-
-  useEffect(() => {
-    if (!moving && checked.size === 0) return;
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key !== "Escape") return;
-      if (moving) setMoving(false);
-      else setChecked(new Set());
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [moving, checked.size]);
+  const selectedActions: ListAction[] = [
+    { label: "Move…", icon: Move, onSelect: () => setMoving(ticked) },
+    { label: "Delete…", icon: Trash2, destructive: true, onSelect: () => void onDelete(ticked) },
+  ];
 
   const state: DesignTreeState = {
     items,
@@ -105,14 +135,10 @@ export function DesignTreeView({
     readOnly,
     select: onSelect,
 
-    checked,
-    toggleChecked: (key) => {
-      const next = new Set(checked);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      setChecked(next);
-    },
-    isChecked: (key) => isInSelection(items, checked, key),
+    selection,
+    isChecked: (key) => isInSelection(items, new Set(selection.selected), key),
+    actions,
+    drag,
 
     addPositions: (key) => addPositions(items, key),
     addElse: onAddElse,
@@ -121,15 +147,17 @@ export function DesignTreeView({
       onAdd(position, type);
     },
 
-    moving,
-    canMoveTo: (position) => canMoveAllTo(items, ticked, position) && moveChanges(items, ticked, position),
+    moving: moving !== null,
+    isMoving: (key) => moving !== null && isInSelection(items, new Set(moved), key),
+    canMoveTo: (position) => canMove(moved, position),
     moveTo: (position) => {
-      onMove(ticked, position);
+      onMove(moved, position);
       setPreview([]);
-      clear();
+      setMoving(null);
     },
 
-    preview,
+    // While dragging: where the item would go
+    preview: drag.dragging && drag.over ? [dropPosition(items, drag.dragging, drag.over)] : addPreview,
     setPreview,
 
     isChanged: (item) => changed?.has(getItemKey(item)) ?? false,
@@ -140,15 +168,15 @@ export function DesignTreeView({
   // The Study entry (always first) is the Start row, not an item
   const shown = items.filter((item) => item.type !== "session");
   const top: TreePosition | null = shown.length > 0 ? { before: getItemKey(shown[0]) } : null;
-  const count = ticked.length === 1 ? "1 item" : `${ticked.length} items`;
+  const count = moved.length === 1 ? "1 item" : `${moved.length} items`;
 
   return (
     <DesignTreeProvider value={state}>
-      {/* One bar, always there, so the tree doesn't move: empty; with items ticked, Move and Delete; while moving, where to */}
+      {/* One bar, always there, so the tree doesn't move: empty; with items selected, their actions; while moving, where to */}
       {!readOnly && (
-        <div className="sticky top-0 z-30 flex min-h-9 flex-wrap items-center gap-2 bg-card px-1 pb-1 text-xs text-muted-foreground">
+        <div className="sticky top-0 z-30 flex min-h-9 flex-col justify-center bg-card px-1 pb-1 text-xs text-muted-foreground">
           {moving ? (
-            <>
+            <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium text-primary">
                 Click <CornerDownLeft className="inline h-3.5 w-3.5" /> on a row to move {count} below it
               </span>
@@ -157,29 +185,13 @@ export function DesignTreeView({
                   Move to the top
                 </Button>
               )}
-              <Button size="sm" variant="ghost" className="ml-auto h-7" onClick={() => setMoving(false)}>
+              <Button size="sm" variant="ghost" className="ml-auto h-7" onClick={() => setMoving(null)}>
                 Cancel
               </Button>
-            </>
-          ) : ticked.length > 0 ? (
-            <>
-              <span className="px-2 font-medium text-foreground">{count} selected</span>
-              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setMoving(true)}>
-                <Move className="mr-1 h-3.5 w-3.5" /> Move
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 text-xs text-destructive hover:text-destructive"
-                onClick={async () => (await onDelete(ticked)) && clear()}
-              >
-                <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete
-              </Button>
-              <Button size="sm" variant="ghost" className="ml-auto h-7" title="Clear selection (Esc)" onClick={clear}>
-                <X className="h-3.5 w-3.5" />
-              </Button>
-            </>
-          ) : null}
+            </div>
+          ) : (
+            <SelectionBar count={ticked.length} actions={selectedActions} onClear={selection.clear} />
+          )}
         </div>
       )}
       <div ref={list} className="flex flex-col px-1.5 pt-1 pb-3">
@@ -216,6 +228,20 @@ export function DesignTreeView({
       </div>
     </DesignTreeProvider>
   );
+}
+
+/** Escape while moving stops moving (before it would clear the selection). */
+function useStopMovingOnEscape(moving: boolean, stop: () => void) {
+  useEffect(() => {
+    if (!moving) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      stop();
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  });
 }
 
 /**

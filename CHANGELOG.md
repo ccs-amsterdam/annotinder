@@ -93,6 +93,14 @@ under one version.
   Ctrl- or Cmd-click for one, a long press on a phone) to change how they
   get units, block, unblock or delete them all at once from the bar above
   the table; Escape clears the selection.
+- **The same menus and selection in the design tree, the options of a
+  question, the units and the links.** Each item, option, unit and link
+  has a "⋯" menu (also a right-click, Shift+F10 or the menu key) with its
+  actions; the old buttons on the rows are in it. Design items and
+  options get **Move up** and **Move down** and a drag handle; tick items,
+  options or units to act on several at once from the bar above the
+  list: move or delete items, remove options, and reset, delete or put
+  units in a set. Units can be deleted several at once.
 - **The Coders page starts simple**: once coders are in, one line says how
   many, and how many can still continue. The table's Units column shows
   only when coders get units in different ways.

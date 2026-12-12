@@ -1,6 +1,9 @@
 import { createContext, useContext } from "react";
 import type { DesignItem, TopLevelItem } from "@annotinder/contracts";
 import type { TreePosition } from "../../../design/itemEdit";
+import type { ListAction } from "../../lists/listAction";
+import type { useDragMove } from "../../lists/moving";
+import type { Selection } from "../../lists/useSelection";
 import type { ItemType } from "./utils";
 
 /**
@@ -15,11 +18,14 @@ export interface DesignTreeState {
   readOnly: boolean;
   select: (key: string) => void;
 
-  /** Items ticked for moving or deleting (a ticked container brings its children). */
-  checked: ReadonlySet<string>;
-  toggleChecked: (key: string) => void;
-  /** Whether the item is ticked itself or is inside a ticked item. */
+  /** The selected items (docs/client.md, "Lists"): a selected container brings its children. */
+  selection: Selection;
+  /** Whether the item is selected itself or is inside a selected item. */
   isChecked: (key: string) => boolean;
+  /** An item's menu. */
+  actions: (key: string) => ListAction[];
+  /** Dragging an item onto another's place. */
+  drag: ReturnType<typeof useDragMove<string>>;
 
   /** Where a row's + can add (after it; more than one where that is ambiguous). */
   addPositions: (key: string) => TreePosition[];
@@ -27,8 +33,9 @@ export interface DesignTreeState {
   /** A branch's else items begin (with a first question). */
   addElse: (branchKey: string, type: ItemType) => void;
 
-  /** While moving the ticked items: whether, and moving them to, a position. */
+  /** While moving items (to a place picked in the tree): whether, which, and moving them to a position. */
   moving: boolean;
+  isMoving: (key: string) => boolean;
   canMoveTo: (position: TreePosition) => boolean;
   moveTo: (position: TreePosition) => void;
 

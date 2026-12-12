@@ -15,12 +15,6 @@ export function clampOffset(offset: number, total: number, pageSize: number): nu
   return Math.min(Math.max(0, offset), lastPage);
 }
 
-/** The selected units that still exist (a deleted unit is no longer selected). */
-export function existingSelection(selected: ReadonlySet<number>, unitIds: Iterable<number>): Set<number> {
-  const existing = new Set(unitIds);
-  return new Set([...selected].filter((id) => existing.has(id)));
-}
-
 /**
  * Per role column, each unit's cell as in a CSV (its sets in the column, with
  * its position in an ordered set). `label`: how a set is shown (a coder set's

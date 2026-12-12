@@ -24,14 +24,6 @@ export function newOptionValue(options: Option[], ordinal: boolean): string | nu
   return typeof last === "number" ? last + 1 : 1;
 }
 
-/** The options with the one at `index` moved `by` places. */
-export function moveOption<T>(options: T[], index: number, by: number): T[] {
-  const next = [...options];
-  const [moved] = next.splice(index, 1);
-  next.splice(index + by, 0, moved);
-  return next;
-}
-
 /**
  * What a new label changes. A nominal option's value follows its label
  * while it was derived from it (or is empty), unless it is in the deployed

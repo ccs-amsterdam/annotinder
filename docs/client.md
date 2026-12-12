@@ -838,19 +838,29 @@ confirmLabel, destructive })) ) return;`. Closing the dialog cancels;
   the focused row (rows take focus). On a touch screen a long press opens
   it, in a list without selection (`useRowMenu.ts`, `useLongPress.ts`:
   half a second, a moving finger scrolls instead). The menu is for that one
-  item.
+  item. In a text box of the row, a right-click, Shift+F10 and a long press
+  are the box's own (copy, paste, selecting text).
 - **Selection** (`useSelection.ts`): a checkbox per row (`SelectBox.tsx`)
-  and one above the list for all or none. Shift-click selects the range
-  from the last one clicked, Ctrl- or Cmd-click on a row adds or removes
-  one. On a touch screen a long press starts selecting (`useRowMenu`'s
+  and one above the list for all or none (of the page shown, in a paged
+  list; the selection keeps the items of other pages). Shift-click selects
+  the range from the last one clicked, Ctrl- or Cmd-click on a row adds or
+  removes one; on the row's own button (an item's name that opens it) too
+  (`selectByClick`). On a touch screen a long press starts selecting (`useRowMenu`'s
   `onLongPress`), then a tap adds or removes. Escape clears. While items are
   selected, `SelectionBar.tsx` above the list says how many and has the
-  actions for all of them, and **Clear selection**. The selection stays
+  actions for all of them (and what an action needs besides a button, such
+  as the set to put units in), and **Clear selection**. The selection stays
   after an action; items that leave the list leave it.
 - **Moving**, where order matters (`moving.ts`, `DragHandle.tsx`): a drag
   handle (the browser's own drag and drop, with the list's own data type,
-  as the layout designer does), and **Move up** and **Move down** in the
-  row's menu (`moveActions`) for the keyboard and phones.
+  as the layout designer does; `useDragMove` takes the places an item may
+  go; on a touch screen the handle is left out), and **Move up** and **Move
+  down** in the row's menu (`moveActions`) for the keyboard and phones.
+
+The lists: the Coders table (`coders/CodersTable.tsx`), the design tree
+(`DesignTreeView.tsx`), the options of a question (`OptionsEditor.tsx`),
+the units (`units/UnitsList.tsx`) and the links (`links/LinkTable.tsx`).
+The links have no selection (a study has one or a few).
 
 An action (`listAction.ts`, `ListAction`) is a label, an optional icon,
 whether it is off, and whether it deletes (red); the same action list fills
@@ -1064,8 +1074,17 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
     study's units, a picker for the question on screen, answer pickers for
     `::: if`). On screens at least 1500 px wide the preview is a third column.
     Branches, loops and layout items have no name; loops show their label or
-    "Unit questions", layout items their label or "How the unit looks". Moving and deleting work on ticked items from the toolbar; where a
-    place is ambiguous (the end of a container) the menu asks where.
+    "Unit questions", layout items their label or "How the unit looks".
+    The tree is a list as **Lists** (§7) describes. An item's menu: **Move
+    up** and **Move down** (past the item before or after it at its own
+    level, `levelMoves`), **Move…** and **Delete…**; the selected items
+    (a selected container brings its children, `topmostSelected`) have
+    **Move…** and **Delete…** in the bar above the tree. **Move…** turns
+    each row's + into "move below this item", on the rows where all the
+    items may go (`canMoveAllTo`), with **Move to the top**; where a place
+    is ambiguous (the end of a container) its menu asks where; Escape
+    stops. An item dragged by its handle onto another takes that one's
+    place (`dropPosition`), shown by the insertion line.
   - **JSON**: the whole design (`DesignJsonEditor.tsx`), in Monaco (loaded
     with the editor) with completion and checks from the design's JSON Schema
     (`designJsonSchema`). JSON, not YAML: no indentation to get right.
@@ -1179,7 +1198,11 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   `variableType/`; `ItemForm.tsx`, with end items and loop-question fields in
   `itemForm/`): the options editor
   (`OptionsEditor.tsx`: label, value, colour, order; ordinal values renumber
-  unless "Custom values"), special answers (a "+ Add special option" menu next to "+ Add option", rows under the options: `specialAnswers/`; `variableType/SpecialAnswersFields.tsx` where there are no options), `multiple`, a layout select whose `auto` entry
+  unless "Custom values"; a list as **Lists**, §7, describes: an option's
+  menu has Move up, Move down and Remove, the bar removes the selected
+  options; options have no ids, so the selection is by place and clears
+  when options move or go; the options from data row has its own menu:
+  Move up, Move down, Remove), special answers (a "+ Add special option" menu next to "+ Add option", rows under the options: `specialAnswers/`; `variableType/SpecialAnswersFields.tsx` where there are no options), `multiple`, a layout select whose `auto` entry
   names its choice, numeric range, step and labels. Switching nominal ↔
   ordinal keeps the options. A branch's or loop's condition
   ("Only show these items if…", always there for a branch; for a loop
@@ -1224,8 +1247,12 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   **Open Coders**. An existing column is overwritten after asking, or
   (part, condition set) its units without a value that aren't test units
   get one and the rest stays (`AssignMode.tsx`, `admin/setKinds.ts`
-  `assignWithoutValue`); put selected units in a value,
-  remove them, or reset their answers. A coded unit is replaced only by
+  `assignWithoutValue`). The table is a list as **Lists** (§7) describes
+  (`units/UnitsList.tsx`, `units/UnitActions.ts`): a unit's menu has
+  **Show**, **Remove from** the set shown, **Reset answers…** and
+  **Delete…** (not for a coded unit); the selected units have the last
+  three, and **Put in set** (`units/PutInSet.tsx`), in the bar. Deleting
+  several sends a request per unit; coded ones stay. A coded unit is replaced only by
   uploading it again, after a warning.
 - **Overview** (`overview/`), kept simple: live/paused/not deployed with
   the live and draft versions; the study in one card of facts (how coders join, "sign in by email" or
@@ -1257,8 +1284,9 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   sessions, results downloads) and asks to type the study's name.
 - **Links** (`LinksPanel.tsx`, `links/`): the links deploying made, with their
   label ("Open link"), uses (of the link's most coders), status and the URL
-  parameters they take (copied with placeholders). Per link: revoke,
-  reopen, new secret; no settings of their own.
+  parameters they take (copied with placeholders). Per link, **Copy link**
+  on its row, and in its menu (§7, **Lists**) **New link…** (a new secret),
+  **Revoke…** and **Reopen**; no settings of their own.
   Retired links are listed apart. There is no "create": deploying makes
   the study's one link. A study coders join by the link also has the **Recruiter page**
   (`links/RecruiterSection.tsx`): **Make a recruiter page**, then its

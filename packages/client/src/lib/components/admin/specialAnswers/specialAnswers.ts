@@ -1,7 +1,7 @@
 import type { SpecialAnswer, SpecialKind } from "@annotinder/contracts";
 
 /** The grid of a list of options and special answers: key, label, code, (colour), buttons. */
-export const SPECIAL_GRID = "grid grid-cols-[auto_1fr_8rem_auto_auto] items-center gap-1.5";
+export const SPECIAL_GRID = "grid grid-cols-[auto_auto_1fr_8rem_auto_auto] items-center gap-1.5";
 
 /** Special answers as stored: none is undefined. */
 export function withSpecials(list: SpecialAnswer[]): SpecialAnswer[] | undefined {

@@ -1,19 +1,23 @@
+import type { ReactNode } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ListAction } from "./listAction";
 
 /**
  * Above a list while items are selected: how many, the actions for all of
- * them, and clearing the selection (as Escape does).
+ * them, and clearing the selection (as Escape does). `children`: what an
+ * action needs besides a button (e.g. the set to put units in).
  */
 export function SelectionBar({
   count,
   actions,
   onClear,
+  children,
 }: {
   count: number;
   actions: readonly ListAction[];
   onClear: () => void;
+  children?: ReactNode;
 }) {
   if (count === 0) return null;
   return (
@@ -36,6 +40,7 @@ export function SelectionBar({
           {action.label}
         </Button>
       ))}
+      {children}
       <Button size="xs" variant="ghost" className="ml-auto gap-1" onClick={onClear}>
         <X className="h-3.5 w-3.5" aria-hidden="true" /> Clear selection
       </Button>

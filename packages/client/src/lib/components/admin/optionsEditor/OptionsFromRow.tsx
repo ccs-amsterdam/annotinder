@@ -1,7 +1,11 @@
-import { ArrowDown, ArrowUp, Database, X } from "lucide-react";
+import { Database, Trash2 } from "lucide-react";
 import type { OptionsFrom } from "@annotinder/contracts";
-import { RowButton } from "./RowButton";
 import { selectClass } from "@/components/ui/select-class";
+import { cn } from "cn";
+import { moveActions } from "../../lists/moving";
+import { RowMenu } from "../../lists/RowMenu";
+import { useRowMenu } from "../../lists/useRowMenu";
+import { OPTION_ROW } from "./OptionRow";
 
 /** A place options from data can come from: `$unit.<list field>` or `$var.<span question>`. */
 export interface OptionSource {
@@ -9,7 +13,7 @@ export interface OptionSource {
   label: string;
 }
 
-/** The options from data, as one fixed row among the options: move it, or remove it. */
+/** The options from data, as one fixed row among the options; its menu moves or removes it. */
 export function OptionsFromRow({
   from,
   at,
@@ -25,9 +29,15 @@ export function OptionsFromRow({
   onPlace: (at: number) => void;
   onRemove: () => void;
 }) {
+  const { rowProps, menu } = useRowMenu();
+  const actions = [
+    ...moveActions(at, count + 1, (_, to) => onPlace(to)),
+    { label: "Remove", icon: Trash2, destructive: true, onSelect: onRemove },
+  ];
   return (
-    <div className="contents">
-      <span className="flex w-5 justify-center text-muted-foreground">
+    <div {...rowProps} className={cn(OPTION_ROW, "focus-visible:outline-2 focus-visible:outline-ring")}>
+      <span />
+      <span className="flex w-5 justify-center justify-self-end text-muted-foreground">
         <Database className="size-3.5" />
       </span>
       <div
@@ -39,20 +49,8 @@ export function OptionsFromRow({
           {from.from.startsWith("$var.") ? "(one per span; the span's id is stored)" : "(the unit's list)"}
         </span>
       </div>
-      <span className="flex items-center">
-        <RowButton
-          icon={ArrowUp}
-          label="Move options from data up"
-          disabled={at === 0}
-          onClick={() => onPlace(at - 1)}
-        />
-        <RowButton
-          icon={ArrowDown}
-          label="Move options from data down"
-          disabled={at >= count}
-          onClick={() => onPlace(at + 1)}
-        />
-        <RowButton icon={X} label="Remove options from data" onClick={onRemove} />
+      <span className="flex justify-end">
+        <RowMenu label="Actions for options from data" actions={actions} {...menu} />
       </span>
     </div>
   );

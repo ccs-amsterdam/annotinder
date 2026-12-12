@@ -6,7 +6,7 @@ import {
   type UnitLoopItem,
   type BranchItem,
 } from "@annotinder/contracts";
-import { ELSE, childrenOf, findItem, findParent, flattenTree, isInsideUnitLoop, keyOf } from "../codebook/tree";
+import { ELSE, childrenOf, findItem, findParent, flattenTree, isElse, isInsideUnitLoop, keyOf } from "../codebook/tree";
 
 // Pure edits of the design tree for the editor: keys, inserting, moving and
 // deleting items. Items are found by their editor `_key`, or by name.
@@ -515,4 +515,30 @@ export function moveAllTo(items: TopLevelItem[], sources: string[], position: Tr
 /** Items (and what is inside them) deleted. */
 export function deleteItems(items: TopLevelItem[], keys: string[]): TopLevelItem[] {
   return keys.reduce(deleteItem, items);
+}
+
+/** An item's own level: its parent's items (the design's at the top), without the Study entry and the else stand-in. */
+function levelOf(items: TopLevelItem[], key: string): (TopLevelItem | InLoopItem)[] {
+  const parent = findParent(items, key);
+  const level = parent ? (childrenOf(parent) ?? []) : items;
+  return level.filter((item) => item.type !== "session" && !isElse(item));
+}
+
+/**
+ * Move up and Move down of an item: past the item before or after it at
+ * its own level (null: it is first or last there). Moving to another level
+ * is the tree's Move.
+ */
+export function levelMoves(items: TopLevelItem[], key: string): { up: TreePosition | null; down: TreePosition | null } {
+  const level = levelOf(items, key);
+  const index = level.findIndex((item) => idOf(item) === key);
+  const before = index > 0 ? level[index - 1] : undefined;
+  const after = index >= 0 ? level[index + 1] : undefined;
+  return { up: before ? { before: idOf(before) } : null, down: after ? { after: idOf(after) } : null };
+}
+
+/** Where an item dragged onto another goes: in that one's place, which moves down (dragged up) or up (dragged down). */
+export function dropPosition(items: TopLevelItem[], from: string, onto: string): TreePosition {
+  const order = flattenTree(items).map(idOf);
+  return order.indexOf(from) < order.indexOf(onto) ? { after: onto } : { before: onto };
 }

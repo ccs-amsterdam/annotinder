@@ -90,13 +90,24 @@ questions can't be nested or put in **Only for some coders**.
 
 ## Moving and deleting
 
-Tick the box in front of items (it appears on hover); unit questions
-and **Only for some coders** take their contents along. Then:
+Each item has a menu: the **⋯** at the end of its row, or a right-click
+on the row (with the keyboard: Shift+F10 or the menu key on the row):
 
-- **Delete**: after asking once.
-- **Move**: click the arrow on the row to move them below, or **Move to
-  the top**. Arrows only show where the items may go.
-- **×** or **Esc** clears the selection; **Cancel** stops moving.
+- **Move up**, **Move down**: past the item before or after it, inside
+  the same unit questions or **Only for some coders**.
+- **Move…**: click the arrow on a row to move it below that row, or
+  **Move to the top**. Arrows only show where the item may go. **Cancel**
+  or **Esc** stops moving.
+- **Delete…**: after asking once.
+
+With a mouse, drag an item by its handle (the dots) onto another item's
+place; a line shows where it goes.
+
+For several items at once, tick them (the box appears on hover; Shift
+ticks a range, Ctrl or Cmd one more; on a phone, press an item long,
+then tap the others). Unit questions and **Only for some coders** take
+their contents along. The bar above the tree has **Move…** and
+**Delete…** for all of them; **Clear selection** or **Esc** clears it.
 
 Undo takes back a move or delete.
 

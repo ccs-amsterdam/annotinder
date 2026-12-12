@@ -154,8 +154,11 @@ Avoid this in a running study, and report it if you do.
 
 ## Looking at and deleting units
 
-Click a unit's id to see all its fields. The bin icon deletes a unit;
-coded units can't be deleted (a lock shows).
+Click a unit's id to see all its fields. Each unit has a menu (**⋯**, or
+a right-click on the row): **Show**, **Reset answers…** and **Delete…**;
+coded units can't be deleted (a lock shows). Tick units (Shift for a
+range; on a phone, press a row long, then tap others) to reset or delete
+them all from the bar above the table.
 
 ## What coders get
 

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { Trash2 } from "lucide-react";
 import type { Option, OptionsFrom, SpecialAnswer } from "@annotinder/contracts";
 import { Button } from "@/components/ui/button";
 import { useDeployedOptionValues } from "../../design/deployedValues";
@@ -7,8 +8,12 @@ import { AddSpecialButton } from "./specialAnswers/AddSpecialButton";
 import { SpecialAnswerRows } from "./specialAnswers/SpecialAnswerRows";
 import { OptionRow } from "./optionsEditor/OptionRow";
 import { OptionsFromRow, OptionsFromSelect, type OptionSource } from "./optionsEditor/OptionsFromRow";
-import { isRising, isSequence, labelPatch, moveOption, newOptionValue, renumber } from "./optionsEditor/optionValues";
+import { isRising, isSequence, labelPatch, newOptionValue, renumber } from "./optionsEditor/optionValues";
 import { useSwapAnimation } from "./optionsEditor/useSwapAnimation";
+import { moveItem, useDragMove } from "../lists/moving";
+import { SelectBox } from "../lists/SelectBox";
+import { SelectionBar } from "../lists/SelectionBar";
+import { useSelection } from "../lists/useSelection";
 
 export type { OptionSource };
 
@@ -43,6 +48,11 @@ export interface OptionsEditorProps<T extends Option> {
  * added, removed or moved; with "Custom values" they are set by hand (any
  * numbers rising in order). Custom isn't stored: options that aren't 1..n
  * open as custom.
+ *
+ * A list as docs/client.md, "Lists", describes: each option's menu (Move
+ * up, Move down, Remove), its drag handle, and removing the selected
+ * options. Options have no ids: the selection is by place, and clears when
+ * options move or go.
  */
 export function OptionsEditor<T extends Option>({
   options,
@@ -65,6 +75,8 @@ export function OptionsEditor<T extends Option>({
   const { grid, swapped } = useSwapAnimation(options);
   // The options from data row: before option `fromAt` (none: after the last)
   const fromAt = from ? Math.min(from.at ?? options.length, options.length) : -1;
+  const ids = useMemo(() => options.map((_, i) => String(i)), [options]);
+  const selection = useSelection(ids);
 
   /** Changes to the list of options: renumbered while values follow the order. */
   const commit = (next: T[]) => onChange(valuesFollowOrder ? renumber(next) : next);
@@ -75,13 +87,18 @@ export function OptionsEditor<T extends Option>({
     const followLabel = !ordinal && !deployed.has(String(option.value));
     update(index, labelPatch(option, label, followLabel) as Partial<T>);
   };
-  const move = (index: number, by: number) => {
-    swapped(index + by, index);
-    commit(moveOption(options, index, by));
+  const move = (index: number, to: number) => {
+    if (Math.abs(to - index) === 1) swapped(to, index);
+    selection.clear();
+    commit(moveItem(options, index, to));
   };
-  const remove = (index: number) => {
-    if (from && index < fromAt) onFrom?.({ ...from, at: fromAt - 1 });
-    commit(options.filter((_, i) => i !== index));
+  const drag = useDragMove<number>("application/x-annotinder-option", move);
+  /** The options at these places go; the options from data stay between the same options. */
+  const remove = (indexes: number[]) => {
+    const before = indexes.filter((i) => i < fromAt).length;
+    if (from && before > 0) onFrom?.({ ...from, at: fromAt - before });
+    selection.clear();
+    commit(options.filter((_, i) => !indexes.includes(i)));
   };
   const add = () => commit([...options, { value: newOptionValue(options, ordinal) } as T]);
   const setCustomValues = (on: boolean) => {
@@ -106,26 +123,37 @@ export function OptionsEditor<T extends Option>({
         <label className="text-sm font-medium">Options</label>
         {ordinal ? <CustomValuesToggle checked={custom} onChange={setCustomValues} /> : <NumericCodesHelp />}
       </div>
+      <SelectionBar
+        count={selection.selected.length}
+        actions={[
+          { label: "Remove", icon: Trash2, destructive: true, onSelect: () => remove(selection.selected.map(Number)) },
+        ]}
+        onClear={selection.clear}
+      />
       <div
         ref={grid}
-        className="grid grid-cols-[auto_1fr_8rem_auto_auto] items-center gap-1.5 text-[11px] text-muted-foreground"
+        className="grid grid-cols-[auto_auto_1fr_8rem_auto_auto] items-center gap-1.5 text-[11px] text-muted-foreground"
       >
-        <ColumnHeaders />
+        <ColumnHeaders
+          all={options.length > 1 && <SelectBox aria-label="Select all options" {...selection.allCheckboxProps()} />}
+        />
         {options.map((option, i) => (
           <div key={i} className="contents">
             {i === fromAt && fromRow}
             <OptionRow
               option={option}
               index={i}
-              last={i === options.length - 1}
+              count={options.length}
               swipe={swipe}
               ordinal={ordinal}
               valuesFollowOrder={valuesFollowOrder}
               extra={extra?.(option, (patch) => update(i, patch))}
+              selection={selection}
+              drag={drag}
               onLabel={(label) => setLabel(i, label)}
               onPatch={(patch) => update(i, patch)}
-              onMove={(by) => move(i, by)}
-              onRemove={() => remove(i)}
+              onMove={(to) => move(i, to)}
+              onRemove={() => remove([i])}
             />
           </div>
         ))}
@@ -150,9 +178,10 @@ export function OptionsEditor<T extends Option>({
   );
 }
 
-function ColumnHeaders() {
+function ColumnHeaders({ all }: { all: React.ReactNode }) {
   return (
     <>
+      <span className="flex">{all}</span>
       <span />
       <span>Label (shown)</span>
       <span>Value (stored)</span>

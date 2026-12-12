@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampOffset, existingSelection, unitFieldText } from "./unitsTable";
+import { clampOffset, unitFieldText } from "./unitsTable";
 
 describe("a unit's field as text", () => {
   it("writes a list as its labels", () => {
@@ -21,11 +21,5 @@ describe("the page of units shown", () => {
     expect(clampOffset(100, 101, 50)).toBe(100);
     expect(clampOffset(50, 0, 50)).toBe(0);
     expect(clampOffset(0, 10, 50)).toBe(0);
-  });
-});
-
-describe("the selected units", () => {
-  it("leave out units that were deleted", () => {
-    expect([...existingSelection(new Set([1, 2, 3]), [1, 3, 4])]).toEqual([1, 3]);
   });
 });

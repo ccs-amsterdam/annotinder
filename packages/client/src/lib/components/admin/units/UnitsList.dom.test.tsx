@@ -3,10 +3,10 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { UnitField, UnitResponse } from "@annotinder/contracts";
+import type { SetGroupResponse, UnitField, UnitResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { Pager } from "../Pager";
-import { UnitTable } from "./UnitTable";
+import { UnitsList } from "./UnitsList";
 import { ConfirmProvider } from "@/components/ui/confirm-dialog";
 
 afterEach(() => {
@@ -27,67 +27,73 @@ const unit = (id: number, data: UnitResponse["data"] = {}, coded = false): UnitR
   coded,
 });
 
-/** The units table on one page of units, with a selection that may hold units of other pages. */
-function table(units: UnitResponse[], selectedBefore: number[] = []) {
-  let selection = new Set(selectedBefore);
+/** A menu item of a unit's row ("⋯": "Actions for <id>"). */
+function menuItem(externalId: string, item: string) {
+  fireEvent.keyDown(screen.getByRole("button", { name: `Actions for ${externalId}` }), { key: "Enter" });
+  return within(screen.getByRole("menu")).getByRole("menuitem", { name: item });
+}
+
+/** The units list on one page of units (`page`), of all the study's (`all`, default: the page). */
+function list(page: UnitResponse[], all: UnitResponse[] = page) {
   const deleted: number[] = [];
   const client = {
     studyId: 1,
     deleteUnit: async (id: number) => void deleted.push(id),
-    getUnit: async (id: number) => units.find((u) => u.id === id),
+    getUnit: async (id: number) => all.find((u) => u.id === id),
   } as unknown as ResearcherApi;
-  function Table() {
-    const [selected, setSelected] = useState(selection);
-    selection = selected;
-    return (
-      <UnitTable
-        client={client}
-        units={units}
-        fields={FIELDS}
-        groups={["test_set"]}
-        cells={new Map([["test_set", new Map([[2, "practice # intro"]])]])}
-        selected={selected}
-        onSelectedChange={setSelected}
-        loading={false}
-      />
-    );
-  }
-  render(
+  const ui = (units: UnitResponse[]) => (
     <QueryClientProvider client={new QueryClient()}>
       <ConfirmProvider>
-        <Table />
+        <UnitsList
+          client={client}
+          units={units}
+          allUnits={all}
+          fields={FIELDS}
+          groups={
+            [{ name: "test_set", sets: [{ name: "practice", unitIds: [2], ordered: false }] }] as SetGroupResponse[]
+          }
+          cells={new Map([["test_set", new Map([[2, "practice # intro"]])]])}
+          current={null}
+          loading={false}
+        />
       </ConfirmProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const { rerender } = render(ui(page));
   const row = (externalId: string) => within(screen.getByText(externalId).closest("tr")!);
-  return { selected: () => [...selection].sort((a, b) => a - b), deleted, row };
+  const selected = () =>
+    screen.queryByRole("toolbar", { name: "Selected items" })?.textContent?.match(/(\d+) selected/)?.[1] ?? "0";
+  return { deleted, row, selected, showPage: (units: UnitResponse[]) => rerender(ui(units)) };
 }
 
-describe("the units table", () => {
+describe("the units list", () => {
   it("selects units one by one, and all of the page at once", () => {
-    const { selected } = table([unit(1), unit(2), unit(3)]);
+    const { selected } = list([unit(1), unit(2), unit(3)]);
     const all = screen.getByLabelText<HTMLInputElement>("Select all units on this page");
     fireEvent.click(screen.getByLabelText("Select u2"));
-    expect(selected()).toEqual([2]);
+    expect(selected()).toBe("1");
     expect(all.checked).toBe(false);
     fireEvent.click(all);
-    expect(selected()).toEqual([1, 2, 3]);
+    expect(selected()).toBe("3");
     expect(screen.getByLabelText<HTMLInputElement>("Select all units on this page").checked).toBe(true);
     fireEvent.click(screen.getByLabelText("Select u1"));
-    expect(selected()).toEqual([2, 3]);
+    expect(selected()).toBe("2");
   });
 
-  it("selecting or clearing a page keeps the units selected on other pages", () => {
-    const { selected } = table([unit(1), unit(2)], [7, 8]);
+  it("keeps the units selected on other pages", () => {
+    const units = [unit(1), unit(2), unit(7), unit(8)];
+    const { selected, showPage } = list(units.slice(2), units);
+    fireEvent.click(screen.getByLabelText("Select all units on this page"));
+    showPage(units.slice(0, 2));
     const all = () => screen.getByLabelText("Select all units on this page");
     fireEvent.click(all());
-    expect(selected()).toEqual([1, 2, 7, 8]);
+    expect(selected()).toBe("4");
     fireEvent.click(all());
-    expect(selected()).toEqual([7, 8]);
+    expect(selected()).toBe("2");
   });
 
   it("shows a list field as its labels, a missing value as –, and a unit's role column", () => {
-    const { row } = table([
+    const { row } = list([
       unit(1, { headline: "Storm hits coast", words: 120, people: ["Lena", { value: "p2", label: "Tom" }] }),
       unit(2, { headline: "Quiet day" }),
     ]);
@@ -99,46 +105,58 @@ describe("the units table", () => {
     expect(cells("u2").slice(2, 6)).toEqual(["practice # intro", "Quiet day", "–", "–"]);
   });
 
-  it("a coded unit can't be deleted; another is deleted after asking", async () => {
-    const { deleted, row } = table([unit(1, {}, true), unit(2)]);
-    expect(row("u1").queryByTitle("Delete unit")).toBeNull();
+  it("a coded unit can't be deleted; another is deleted from its menu after asking", async () => {
+    const { deleted, row } = list([unit(1, {}, true), unit(2)]);
     expect(row("u1").getByTitle(/^Coded: it can't be deleted/)).toBeTruthy();
-    fireEvent.click(row("u2").getByTitle("Delete unit"));
+    expect(menuItem("u1", "Delete…").hasAttribute("data-disabled")).toBe(true);
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    fireEvent.click(menuItem("u2", "Delete…"));
     let dialog = within(await screen.findByRole("dialog", { name: 'Delete unit "u2"?' }));
     fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(deleted).toEqual([]);
-    fireEvent.click(row("u2").getByTitle("Delete unit"));
+    fireEvent.click(menuItem("u2", "Delete…"));
     dialog = within(await screen.findByRole("dialog", { name: 'Delete unit "u2"?' }));
     fireEvent.click(dialog.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(deleted).toEqual([2]));
   });
 
-  it("a click on a unit's id shows the unit with its fields in full", async () => {
-    table([unit(1, { headline: "Storm hits coast", people: ["Lena"] }, true)]);
+  it("deletes the selected units that aren't coded, from the bar", async () => {
+    const { deleted } = list([unit(1, {}, true), unit(2), unit(3)]);
+    fireEvent.click(screen.getByLabelText("Select all units on this page"));
+    const bar = within(screen.getByRole("toolbar", { name: "Selected items" }));
+    expect(bar.getByRole("button", { name: "Put in" })).toBeTruthy();
+    fireEvent.click(bar.getByRole("button", { name: "Delete…" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Delete 2 units?" }));
+    expect(dialog.getByText("1 coded unit stays: coded units can't be deleted.")).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(deleted).toEqual([2, 3]));
+  });
+
+  it("a click on a unit's id shows the unit with its fields in full; so does Show in its menu", async () => {
+    list([unit(1, { headline: "Storm hits coast", people: ["Lena"] }, true)]);
     fireEvent.click(screen.getByTitle("Show this unit"));
-    const dialog = within(await screen.findByRole("dialog"));
+    let dialog = within(await screen.findByRole("dialog"));
     expect(await dialog.findByText("Storm hits coast")).toBeTruthy();
     expect(dialog.getByText(/^Coded: replace it by uploading it again/)).toBeTruthy();
     expect(dialog.getByText("Lena")).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(menuItem("u1", "Show"));
+    dialog = within(await screen.findByRole("dialog"));
+    expect(await dialog.findByText("Storm hits coast")).toBeTruthy();
+  });
+
+  it("Ctrl-click on a unit's id selects it instead of showing it", () => {
+    const { selected } = list([unit(1), unit(2)]);
+    fireEvent.click(screen.getByText("u2"), { ctrlKey: true });
+    expect(selected()).toBe("1");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("shows nothing without units", () => {
-    const { container } = render(
-      <QueryClientProvider client={new QueryClient()}>
-        <UnitTable
-          client={{ studyId: 1 } as ResearcherApi}
-          units={[]}
-          fields={FIELDS}
-          groups={[]}
-          cells={new Map()}
-          selected={new Set()}
-          onSelectedChange={() => {}}
-          loading={false}
-        />
-      </QueryClientProvider>,
-    );
-    expect(container.querySelector("table")).toBeNull();
+    list([]);
+    expect(document.querySelector("table")).toBeNull();
   });
 });
 

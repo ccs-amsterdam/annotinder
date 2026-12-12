@@ -102,6 +102,26 @@ describe("a row's menu", () => {
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
+  it("leaves a right-click, Shift+F10 and a long press in a text field to the field", () => {
+    vi.useFakeTimers();
+    function WithField() {
+      const { rowProps, menu: props } = useRowMenu();
+      return (
+        <div {...rowProps}>
+          <input aria-label="Label" />
+          <RowMenu label="Actions" actions={[{ label: "Edit…", onSelect: () => {} }]} {...props} />
+        </div>
+      );
+    }
+    render(<WithField />);
+    const field = screen.getByRole("textbox", { name: "Label" });
+    expect(fireEvent.contextMenu(field)).toBe(true);
+    fireEvent.keyDown(field, { key: "F10", shiftKey: true });
+    fireEvent.pointerDown(field, { pointerType: "touch" });
+    act(() => vi.advanceTimersByTime(LONG_PRESS_MS));
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
   it("opens on a long press where the list has no selection", () => {
     vi.useFakeTimers();
     function One() {
@@ -141,6 +161,50 @@ describe("selecting", () => {
     fireEvent.click(row("Anna"), { ctrlKey: true });
     fireEvent.click(row("Carla"), { shiftKey: true });
     expect(checked()).toEqual(["Anna", "Bob", "Carla"]);
+  });
+
+  it("a row's own button selects with Shift, Ctrl or Cmd (selectByClick), else does its own", () => {
+    const opened: string[] = [];
+    function Named() {
+      const selection = useSelection(NAMES);
+      return (
+        <>
+          <SelectionBar count={selection.selected.length} actions={[]} onClear={selection.clear} />
+          {NAMES.map((name) => (
+            <button key={name} type="button" onClick={(e) => selection.selectByClick(name, e) || opened.push(name)}>
+              {name}
+            </button>
+          ))}
+        </>
+      );
+    }
+    render(<Named />);
+    fireEvent.click(screen.getByText("Anna"));
+    fireEvent.click(screen.getByText("Bob"), { ctrlKey: true });
+    fireEvent.click(screen.getByText("Dirk"), { shiftKey: true });
+    expect(opened).toEqual(["Anna"]);
+    expect(screen.getByText("3 selected")).toBeTruthy();
+  });
+
+  it("keeps items of other pages selected (`kept`); the checkbox above is for the page shown", () => {
+    function Paged({ page }: { page: string[] }) {
+      const selection = useSelection(page, { kept: NAMES });
+      return (
+        <>
+          <SelectionBar count={selection.selected.length} actions={[]} onClear={selection.clear} />
+          <SelectBox aria-label="Select all" {...selection.allCheckboxProps()} />
+        </>
+      );
+    }
+    const { rerender } = render(<Paged page={["Anna", "Bob"]} />);
+    const all = () => screen.getByRole<HTMLInputElement>("checkbox", { name: "Select all" });
+    fireEvent.click(all());
+    rerender(<Paged page={["Carla", "Dirk"]} />);
+    expect(all().checked).toBe(false);
+    fireEvent.click(all());
+    expect(screen.getByText("4 selected")).toBeTruthy();
+    fireEvent.click(all());
+    expect(screen.getByText("2 selected")).toBeTruthy();
   });
 
   it("the checkbox above selects all, or none", () => {
@@ -228,10 +292,15 @@ describe("moving", () => {
     expect(moveActions(2, 3, onMove)[1]!.disabled).toBe(true);
   });
 
-  it("drags a row by its handle onto another row's place", () => {
+  it("drags a row by its handle onto another row's place, where it may go", () => {
     function Sortable() {
       const [items, setItems] = useState(["a", "b", "c"]);
-      const drag = useDragMove("application/x-test", (from, to) => setItems(moveItem(items, from, to)));
+      const drag = useDragMove<number>(
+        "application/x-test",
+        (from, to) => setItems(moveItem(items, from, to)),
+        // Nothing goes first
+        (_, to) => to > 0,
+      );
       return (
         <ul>
           {items.map((item, i) => (
@@ -254,10 +323,15 @@ describe("moving", () => {
       setDragImage: () => {},
       effectAllowed: "",
     };
+    const order = () => screen.getAllByRole("listitem").map((li) => li.textContent);
     fireEvent.dragStart(screen.getByTestId("a").querySelector("[draggable]")!, { dataTransfer });
     fireEvent.dragOver(screen.getByTestId("c"), { dataTransfer });
     fireEvent.drop(screen.getByTestId("c"), { dataTransfer });
-    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["b", "c", "a"]);
+    expect(order()).toEqual(["b", "c", "a"]);
+    fireEvent.dragStart(screen.getByTestId("c").querySelector("[draggable]")!, { dataTransfer });
+    expect(fireEvent.dragOver(screen.getByTestId("b"), { dataTransfer })).toBe(true);
+    fireEvent.drop(screen.getByTestId("b"), { dataTransfer });
+    expect(order()).toEqual(["b", "c", "a"]);
   });
 });
 

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { AnyVariableType, Condition, Option, OptionsFrom } from "@annotinder/contracts";
 import { DeployedValuesContext, EditedQuestionContext } from "../../design/deployedValues";
 import { ConditionEditor } from "./ConditionEditor";
@@ -36,6 +36,20 @@ function optionsEditor(start: Option[], props: Partial<OptionsEditorProps<Option
   return { options: () => latest, from: () => latestFrom, labels, values };
 }
 
+/** An item of a row's menu (its "⋯" button: "Actions for <row>"). */
+function menuItem(row: string, item: string) {
+  fireEvent.keyDown(screen.getByRole("button", { name: `Actions for ${row}` }), { key: "Enter" });
+  return within(screen.getByRole("menu")).getByRole("menuitem", { name: item });
+}
+/** Whether an item of a row's menu is off (the menu closes again). */
+function isOff(item: HTMLElement) {
+  const off = item.hasAttribute("data-disabled");
+  fireEvent.keyDown(item, { key: "Escape" });
+  return off;
+}
+/** Picks an item of a row's menu. */
+const pick = (row: string, item: string) => fireEvent.click(menuItem(row, item));
+
 describe("OptionsEditor", () => {
   it("a nominal option's value follows its label, until the value is edited by hand", () => {
     const { options, labels, values } = optionsEditor([{ value: "" }]);
@@ -61,19 +75,47 @@ describe("OptionsEditor", () => {
     expect(JSON.stringify(options())).toBe('[{"value":"x"}]');
   });
 
-  it("adds, moves and removes options; the first can't move up, the last not down", () => {
+  it("adds, moves and removes options from their menus; the first can't move up, the last not down", () => {
     const { options } = optionsEditor([{ value: "a" }, { value: "b" }]);
     fireEvent.click(screen.getByText("+ Add option"));
     expect(options()).toEqual([{ value: "a" }, { value: "b" }, { value: "" }]);
-    const up = () => screen.getAllByLabelText<HTMLButtonElement>("Move up");
-    const down = () => screen.getAllByLabelText<HTMLButtonElement>("Move down");
-    expect([up()[0].disabled, down()[2].disabled, up()[1].disabled]).toEqual([true, true, false]);
-    fireEvent.click(down()[0]);
-    expect(options().map((o) => o.value)).toEqual(["b", "a", ""]);
-    fireEvent.click(up()[2]);
-    expect(options().map((o) => o.value)).toEqual(["b", "", "a"]);
-    fireEvent.click(screen.getAllByLabelText("Remove option")[1]);
+    expect(isOff(menuItem("a", "Move up"))).toBe(true);
+    cleanup();
+    optionsEditor([{ value: "a" }, { value: "b" }, { value: "c" }]);
+    expect(isOff(menuItem("c", "Move down"))).toBe(true);
+    expect(isOff(menuItem("b", "Move up"))).toBe(false);
+  });
+
+  it("moves an option down and up, and removes one", () => {
+    const { options } = optionsEditor([{ value: "a" }, { value: "b" }, { value: "c" }]);
+    pick("a", "Move down");
+    expect(options().map((o) => o.value)).toEqual(["b", "a", "c"]);
+    pick("c", "Move up");
+    expect(options().map((o) => o.value)).toEqual(["b", "c", "a"]);
+    pick("c", "Remove");
     expect(options().map((o) => o.value)).toEqual(["b", "a"]);
+  });
+
+  it("drags an option by its handle onto another's place", () => {
+    const { options } = optionsEditor([{ value: "a" }, { value: "b" }, { value: "c" }]);
+    const dataTransfer = fakeDataTransfer();
+    const row = (value: string) =>
+      screen.getByRole("button", { name: `Actions for ${value}` }).closest("[data-drag-row]")!;
+    fireEvent.dragStart(row("a").querySelector("[draggable]")!, { dataTransfer });
+    fireEvent.dragOver(row("c"), { dataTransfer });
+    fireEvent.drop(row("c"), { dataTransfer });
+    expect(options().map((o) => o.value)).toEqual(["b", "c", "a"]);
+  });
+
+  it("removes the selected options at once, from the bar", () => {
+    const { options } = optionsEditor([{ value: "a" }, { value: "b" }, { value: "c" }]);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select a" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select c" }));
+    const bar = within(screen.getByRole("toolbar", { name: "Selected items" }));
+    expect(bar.getByText("2 selected")).toBeTruthy();
+    fireEvent.click(bar.getByRole("button", { name: "Remove" }));
+    expect(options().map((o) => o.value)).toEqual(["b"]);
+    expect(screen.queryByRole("toolbar")).toBeNull();
   });
 
   it("no more options than the most a question takes", () => {
@@ -93,13 +135,13 @@ describe("OptionsEditor", () => {
       { level: "ordinal" },
     );
     expect(values()[0].readOnly).toBe(true);
-    fireEvent.click(screen.getAllByLabelText("Move down")[0]);
+    pick("Low", "Move down");
     expect(options().map((o) => [o.label, o.value])).toEqual([
       ["Mid", 1],
       ["Low", 2],
       ["High", 3],
     ]);
-    fireEvent.click(screen.getAllByLabelText("Remove option")[0]);
+    pick("Mid", "Remove");
     fireEvent.click(screen.getByText("+ Add option"));
     expect(options().map((o) => o.value)).toEqual([1, 2, 3]);
   });
@@ -125,21 +167,36 @@ describe("OptionsEditor", () => {
     type(screen.getByLabelText("Add options from data"), "$unit.people");
     // After the last option: no place is stored
     expect(from()).toEqual({ from: "$unit.people" });
-    expect(screen.getByLabelText<HTMLButtonElement>("Move options from data down").disabled).toBe(true);
-    fireEvent.click(screen.getByLabelText("Move options from data up"));
-    fireEvent.click(screen.getByLabelText("Move options from data up"));
+    const data = "options from data";
+    expect(isOff(menuItem(data, "Move down"))).toBe(true);
+    pick(data, "Move up");
+    pick(data, "Move up");
     expect(from()).toEqual({ from: "$unit.people", at: 0 });
-    expect(screen.getByLabelText<HTMLButtonElement>("Move options from data up").disabled).toBe(true);
-    fireEvent.click(screen.getByLabelText("Move options from data down"));
+    expect(isOff(menuItem(data, "Move up"))).toBe(true);
+    pick(data, "Move down");
     expect(from()).toEqual({ from: "$unit.people", at: 1 });
     // The option before it goes: it stays between the same options
-    fireEvent.click(screen.getAllByLabelText("Remove option")[0]);
+    pick("a", "Remove");
     expect(from()).toEqual({ from: "$unit.people", at: 0 });
-    fireEvent.click(screen.getByLabelText("Remove options from data"));
+    pick(data, "Remove");
     expect(from()).toBeUndefined();
     expect(screen.getByLabelText("Add options from data")).toBeTruthy();
   });
 });
+
+/** A drag's data, as the browser has it. */
+function fakeDataTransfer() {
+  const data = new Map<string, string>();
+  return {
+    get types() {
+      return [...data.keys()];
+    },
+    setData: (type: string, value: string) => data.set(type, value),
+    getData: (type: string) => data.get(type) ?? "",
+    setDragImage: () => {},
+    effectAllowed: "",
+  };
+}
 
 const QUESTIONS: { name: string; variable: AnyVariableType }[] = [
   {

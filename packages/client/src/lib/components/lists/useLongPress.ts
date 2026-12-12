@@ -1,4 +1,5 @@
 import { useRef, type MouseEvent, type PointerEvent } from "react";
+import { inField } from "./fromRow";
 
 /** How long a finger stays down for a long press. */
 export const LONG_PRESS_MS = 500;
@@ -6,7 +7,8 @@ export const LONG_PRESS_MS = 500;
 const MOVE_PX = 10;
 
 /**
- * A long press on a touch screen (mice and pens are left alone): the
+ * A long press on a touch screen (mice and pens are left alone, and so are
+ * fields, where a long press selects text): the
  * handlers to spread on the element. The click that follows a long press
  * is swallowed, so it does not count as a tap too.
  */
@@ -20,7 +22,7 @@ export function useLongPress(onLongPress: () => void) {
   };
   return {
     onPointerDown: (e: PointerEvent) => {
-      if (e.pointerType !== "touch") return;
+      if (e.pointerType !== "touch" || inField(e)) return;
       fired.current = false;
       start.current = { x: e.clientX, y: e.clientY };
       cancel();

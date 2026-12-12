@@ -99,8 +99,9 @@ is deployed.
 
 ## Changing values by hand
 
-Tick units, then **Put in set**: a value and the column → **Put in**.
-While a value is shown, **Remove from** takes units out. These are drafts
+Tick units, then in the bar above the table **Put in set**: a value and
+the column → **Put in**. While a value is shown, **Remove from** (in the
+bar, or a unit's **⋯** menu) takes units out. These are drafts
 until you deploy; units a coder already got stay theirs.
 
 ## Sets are lists, not rules

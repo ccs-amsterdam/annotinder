@@ -360,10 +360,13 @@ export function useCreateUnitsMutation(client: ResearcherApi) {
   });
 }
 
-export function useDeleteUnitMutation(client: ResearcherApi): UseMutationResult<void, Error, number> {
+/** Deletes units (not coded ones), one request each. */
+export function useDeleteUnitsMutation(client: ResearcherApi): UseMutationResult<void, Error, number[]> {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => client.deleteUnit(id),
+    mutationFn: async (ids: number[]) => {
+      for (const id of ids) await client.deleteUnit(id);
+    },
     // The unit also leaves the draft's sets
     onSuccess: () =>
       Promise.all([

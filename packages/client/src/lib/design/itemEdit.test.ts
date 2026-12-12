@@ -4,7 +4,9 @@ import {
   addPositions,
   canMoveAllTo,
   canMoveItemTo,
+  dropPosition,
   insertAt,
+  levelMoves,
   moveAllTo,
   moveChanges,
   topmostSelected,
@@ -254,6 +256,28 @@ describe("itemEdit", () => {
       expect(canMoveAllTo(tree(), [], { into: null })).toBe(false);
     });
 
+    it("Move up and Move down: past the item before or after at its own level, none at the ends", () => {
+      expect(levelMoves(tree(), "loop")).toEqual({ up: { before: "a" }, down: { after: "b" } });
+      expect(levelMoves(tree(), "a")).toEqual({ up: null, down: { after: "loop" } });
+      expect(levelMoves(tree(), "empty")).toEqual({ up: { before: "b" }, down: null });
+      expect(levelMoves(tree(), "x")).toEqual({ up: null, down: null });
+      // The Study entry stays first: the first item can't move up past it
+      expect(levelMoves([{ type: "session" } as TopLevelItem, ...tree()], "a").up).toBeNull();
+    });
+
+    it("an item dragged onto another takes its place", () => {
+      expect(dropPosition(tree(), "a", "b")).toEqual({ after: "b" });
+      expect(dropPosition(tree(), "b", "x")).toEqual({ before: "x" });
+      expect(order(moveAllTo(tree(), ["a"], dropPosition(tree(), "a", "b")))).toEqual([
+        "loop",
+        "c",
+        "x",
+        "b",
+        "a",
+        "empty",
+      ]);
+    });
+
     it("knows a move right after the items themselves changes nothing", () => {
       expect(moveChanges(tree(), ["a"], { before: "loop" })).toBe(false);
       expect(moveChanges(tree(), ["a"], { before: "b" })).toBe(true);
@@ -288,5 +312,19 @@ describe("a branch's else items in the editor", () => {
     // An emptied else part is dropped
     branch.children[1].children = [];
     expect((stripKeys(editing)[0] as { elseChildren?: unknown }).elseChildren).toBeUndefined();
+  });
+
+  it("stay after the branch's items: its last item can't move down past them", async () => {
+    const { ensureKeys } = await import("./itemEdit");
+    const editing = ensureKeys([
+      {
+        type: "branch",
+        condition: { script: "true" },
+        children: [{ type: "question", name: "a", variable: { type: "confirm", question: "?" } }],
+        elseChildren: [{ type: "question", name: "b", variable: { type: "confirm", question: "?" } }],
+      },
+    ] as unknown as TopLevelItem[]);
+    expect(levelMoves(editing, "a")).toEqual({ up: null, down: null });
+    expect(levelMoves(editing, "b")).toEqual({ up: null, down: null });
   });
 });

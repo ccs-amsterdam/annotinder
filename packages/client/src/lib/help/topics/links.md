@@ -146,10 +146,10 @@ rest of the setting, a change is saved as a draft: deploying applies it.
 | **Status** | _open_, _used up_, _revoked_ or _retired_                |
 
 A link has no settings of its own: they come from how coders join (on
-**Coders**) and the design's URL parameters. **Revoke**
-stops new sessions (started coders keep working); **Reopen** undoes it.
-**New link** (key icon) gives a new address, e.g. when it was shared too
-widely; coders who started keep working.
+**Coders**) and the design's URL parameters. The link's menu (**⋯**, or a
+right-click on the row): **Revoke…** stops new sessions (started coders
+keep working); **Reopen** undoes it. **New link…** gives a new address,
+e.g. when it was shared too widely; coders who started keep working.
 
 ## Login
 

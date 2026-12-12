@@ -18,7 +18,9 @@ summary: Questions where coders pick from a list of options - with or without an
 | **Value (stored)** | what is saved and exported, e.g. `human_interest`              |
 | **Color**          | optional: a swatch opens a palette, **Any colour** or **None** |
 
-**+ Add option** adds one; the arrows move it, the cross removes it. Coders
+**+ Add option** adds one. Each option's menu (**⋯**, or a right-click on
+the row) has **Move up**, **Move down** and **Remove**; with a mouse, drag
+an option by its handle. Tick options to remove several at once. Coders
 see them in this order.
 
 Labels can be reworded any time; values are what your analysis and
@@ -93,7 +95,7 @@ A category question can also offer options that differ per unit. Choose
   value is the span's id, so the answer links to that exact span in the
   download (`.json` columns).
 
-They appear as one fixed row among the options: move it to put them
+They appear as one fixed row among the options: move it (its **⋯**) to put them
 before, between or after the question's own options (e.g. _None of
 these_ last). Conditions can't check these values ahead (they differ per
 unit), and the download shows them as values.

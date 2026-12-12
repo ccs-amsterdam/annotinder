@@ -17,11 +17,10 @@ import { TestSetDialog } from "./TestSetDialog";
 import { CodersSummary } from "./CodersSummary";
 import { UnassignedNotice } from "../coders/UnassignedNotice";
 import { HelpButton } from "../../../help/HelpButton";
-import { clampOffset, existingSelection, roleCells } from "../../../admin/unitsTable";
+import { clampOffset, roleCells } from "../../../admin/unitsTable";
 import { Pager } from "../Pager";
 import { SetsBar, type ShownSet } from "./SetsBar";
-import { SelectionBar } from "./SelectionBar";
-import { UnitTable } from "./UnitTable";
+import { UnitsList } from "./UnitsList";
 
 const PAGE_SIZE = 50;
 
@@ -30,7 +29,7 @@ const PAGE_SIZE = 50;
  * docs/architecture.md §6): a table of units with a column per field and
  * per role column (coder set, condition set, part set, test set; its cell
  * as in a CSV). Pick a value to see its units in its order; select units to
- * put them in a set, or create a role column ("Create special set": the
+ * put them in a set (UnitsList), or create a role column ("Create special set": the
  * coder set dialog, a split into a part or condition set, a test set). The
  * coders themselves are on the Coders page (`onOpenCoders`): here a line
  * about them, and the units without a coder.
@@ -41,18 +40,6 @@ export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onO
   const unitsQuery = useUnitsQuery(client);
   const [shownSet, setShownSet] = useState<ShownSet | null>(null);
   const [offset, setOffset] = useState(0);
-  const [everSelected, setSelected] = useState<Set<number>>(new Set());
-  // A deleted unit is no longer selected
-  const selected = useMemo(
-    () =>
-      unitsQuery.data
-        ? existingSelection(
-            everSelected,
-            unitsQuery.data.map((u) => u.id),
-          )
-        : everSelected,
-    [everSelected, unitsQuery.data],
-  );
   const [panel, setPanel] = useState<"upload" | RoleColumn | null>(null);
 
   const pageQuery = useUnitPageQuery(client, { offset, limit: PAGE_SIZE, column: shownSet?.group, set: shownSet?.set });
@@ -137,25 +124,15 @@ export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onO
       )}
       {panel === TEST_SET && <TestSetDialog client={client} groups={groups} onDone={() => setPanel(null)} />}
 
-      {selected.size > 0 && (
-        <SelectionBar
-          client={client}
-          selected={selected}
-          groups={groups}
-          current={shownSet}
-          onClear={() => setSelected(new Set())}
-        />
-      )}
-
-      <UnitTable
+      <UnitsList
         client={client}
         units={pageQuery.data?.units ?? []}
+        allUnits={unitsQuery.data ?? []}
         // Role columns show as their own columns (their cells), not again as fields
         fields={fields.filter((f) => !isSetType(f.type))}
-        groups={groups.map((g) => g.name)}
+        groups={groups}
         cells={cells}
-        selected={selected}
-        onSelectedChange={setSelected}
+        current={shownSet}
         loading={pageQuery.isLoading}
       />
 

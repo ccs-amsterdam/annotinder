@@ -28,6 +28,7 @@ export function SpecialAnswerRows({
       <span className="col-span-full border-t border-dashed border-border" />
       {specials.map(({ kind, label, value }, i) => (
         <div key={kind} className="contents">
+          <span />
           <kbd
             className="rounded border border-border px-1 font-mono text-[10px] text-muted-foreground"
             title="Its key for coders (the second shows as . in the numpad layout)"

@@ -23,39 +23,54 @@ export function moveActions(index: number, count: number, onMove: (from: number,
 }
 
 /**
- * Dragging items of one list onto each other's place. `type`: the list's
- * own drag data type, so a drag from elsewhere is not taken for a move.
- * `handleProps` go on the handle, `targetProps` on each row; `over`: the
- * row a drag is over, to mark it.
+ * Dragging items of one list onto each other's place, by id (an index, or
+ * a key). `type`: the list's own drag data type, so a drag from elsewhere
+ * is not taken for a move. `canMove`: whether the item may go to another's
+ * place (default: any). `handleProps` go on the handle, `targetProps` on
+ * each row; `dragging` is the item being dragged, `over` the row it is
+ * over, to mark them.
  */
-export function useDragMove(type: string, onMove: (from: number, to: number) => void) {
-  const [over, setOver] = useState<number | null>(null);
-  const ours = (e: DragEvent) => e.dataTransfer.types.includes(type);
+export function useDragMove<Id extends string | number>(
+  type: string,
+  onMove: (from: Id, to: Id) => void,
+  canMove: (from: Id, to: Id) => boolean = () => true,
+) {
+  const [dragging, setDragging] = useState<Id | null>(null);
+  const [over, setOver] = useState<Id | null>(null);
+  const takes = (e: DragEvent, id: Id) =>
+    e.dataTransfer.types.includes(type) && dragging !== null && dragging !== id && canMove(dragging, id);
+  const end = () => {
+    setDragging(null);
+    setOver(null);
+  };
   return {
+    dragging,
     over,
-    handleProps: (index: number) => ({
+    handleProps: (id: Id) => ({
       draggable: true,
       onDragStart: (e: DragEvent<HTMLElement>) => {
-        e.dataTransfer.setData(type, String(index));
+        e.dataTransfer.setData(type, String(id));
         e.dataTransfer.effectAllowed = "move";
-        const row = e.currentTarget.closest("tr, li");
+        const row = e.currentTarget.closest("[data-drag-row]");
         if (row) e.dataTransfer.setDragImage(row, 0, 0);
+        setDragging(id);
       },
-      onDragEnd: () => setOver(null),
+      onDragEnd: end,
     }),
-    targetProps: (index: number) => ({
+    targetProps: (id: Id) => ({
+      "data-drag-row": "",
       onDragOver: (e: DragEvent) => {
-        if (!ours(e)) return;
+        if (!takes(e, id)) return;
         e.preventDefault();
-        setOver(index);
+        setOver(id);
       },
-      onDragLeave: () => setOver((o) => (o === index ? null : o)),
+      onDragLeave: () => setOver((o) => (o === id ? null : o)),
       onDrop: (e: DragEvent) => {
-        if (!ours(e)) return;
+        const from = dragging;
+        if (from === null || !takes(e, id)) return;
         e.preventDefault();
-        setOver(null);
-        const from = Number(e.dataTransfer.getData(type));
-        if (Number.isInteger(from) && from !== index) onMove(from, index);
+        end();
+        onMove(from, id);
       },
     }),
   };

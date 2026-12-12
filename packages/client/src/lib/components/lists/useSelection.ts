@@ -3,22 +3,24 @@ import { fromRow } from "./fromRow";
 
 /**
  * The selected items of a list (docs/client.md, "Lists"), by id. `ids`:
- * the list's items in the order shown; an item that leaves the list leaves
- * the selection too.
+ * the items shown, in their order (for ranges and the checkbox above).
+ * `kept`: all the list's items, also those on other pages (default: `ids`);
+ * an item that leaves it leaves the selection too.
  *
  * - A row's checkbox (`checkboxProps`) adds or removes it; with Shift, it
  *   selects the range from the last one clicked.
  * - On the row (`rowProps`): Shift-click selects a range, Ctrl- or
- *   Cmd-click adds or removes one.
+ *   Cmd-click adds or removes one. A row's own button (e.g. the item's
+ *   name, which opens it) does the same with `selectByClick`.
  * - On a touch screen a long press starts selecting (`startSelecting`, as
  *   `useRowMenu`'s `onLongPress`); then a tap on a row adds or removes it.
  * - Escape clears the selection.
  */
-export function useSelection(ids: readonly string[]) {
+export function useSelection(ids: readonly string[], { kept = ids }: { kept?: readonly string[] } = {}) {
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
   const [anchor, setAnchor] = useState<string | null>(null);
   const [tapping, setTapping] = useState(false);
-  const selected = useMemo(() => ids.filter((id) => picked.has(id)), [ids, picked]);
+  const selected = useMemo(() => kept.filter((id) => picked.has(id)), [kept, picked]);
 
   const choose = (next: Set<string>) => {
     setPicked(next);
@@ -42,12 +44,23 @@ export function useSelection(ids: readonly string[]) {
   };
   useEscape(selected.length > 0, clear);
 
-  const all = ids.length > 0 && selected.length === ids.length;
+  /** A click with Shift, Ctrl or Cmd, or a tap while selecting: selects. Whether it did. */
+  const selectByClick = (id: string, e: MouseEvent) => {
+    if (e.shiftKey) selectRange(id);
+    else if (e.ctrlKey || e.metaKey || tapping) toggle(id);
+    else return false;
+    e.preventDefault();
+    return true;
+  };
+
+  const allShown = ids.length > 0 && ids.every((id) => picked.has(id));
+  const someShown = ids.some((id) => picked.has(id));
   return {
-    /** The selected ids, in the list's order. */
+    /** The selected ids, in the order of `kept`. */
     selected,
     isSelected: (id: string) => picked.has(id),
     clear,
+    selectByClick,
     /** A long press on a touch screen: selects the item, and later taps add or remove. */
     startSelecting: (id: string) => {
       setTapping(true);
@@ -63,26 +76,32 @@ export function useSelection(ids: readonly string[]) {
         else toggle(id);
       },
     }),
-    /** The checkbox above the list: all items, or none. */
+    /** The checkbox above the list: all items shown, or none of them. */
     allCheckboxProps: () => ({
-      checked: all,
-      indeterminate: selected.length > 0 && !all,
-      onChange: () => (all ? clear() : choose(new Set(ids))),
+      checked: allShown,
+      indeterminate: someShown && !allShown,
+      onChange: () => {
+        const next = new Set(selected);
+        for (const id of ids) {
+          if (allShown) next.delete(id);
+          else next.add(id);
+        }
+        choose(next);
+      },
     }),
+    // (Whether a row is selected, its checkbox says: `aria-selected` is for grids and lists of options)
     rowProps: (id: string) => ({
-      "aria-selected": picked.has(id),
       // Shift-click would select the row's text as well
       onMouseDown: (e: MouseEvent) => e.shiftKey && e.preventDefault(),
       onClick: (e: MouseEvent) => {
         if (!fromRow(e) || (e.target as HTMLElement).closest("button, a, input, label")) return;
-        if (e.shiftKey) selectRange(id);
-        else if (e.ctrlKey || e.metaKey || tapping) toggle(id);
+        selectByClick(id, e);
       },
     }),
   };
 }
 
-/** Escape clears, unless something on top (a dialog, a menu) used it. */
+/** Escape clears, unless something on top (a dialog, a menu, moving) used it. */
 function useEscape(active: boolean, clear: () => void) {
   useEffect(() => {
     if (!active) return;

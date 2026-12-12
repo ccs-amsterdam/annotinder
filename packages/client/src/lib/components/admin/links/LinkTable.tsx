@@ -4,11 +4,13 @@ import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useRenewLinkSecretMutation, useRevokeLinkMutation, useReopenLinkMutation } from "../../../admin/queries";
 import { formatWhen } from "../../../admin/format";
 import { useConfirm } from "../../../hooks/useConfirm";
-import { IconButton } from "@/components/ui/icon-button";
+import { listActions } from "../../lists/listAction";
+import { RowMenu } from "../../lists/RowMenu";
+import { useRowMenu } from "../../lists/useRowMenu";
 import { useCopied } from "./useCopied";
 import { usePage } from "../usePage";
 
-/** The links, a row each. */
+/** The links, a row each, with its menu (docs/client.md, "Lists"). */
 export function LinkTable({
   client,
   links,
@@ -30,7 +32,9 @@ export function LinkTable({
               <th className="p-2 font-medium">Uses</th>
               <th className="p-2 font-medium">Status</th>
               <th className="p-2 font-medium">Created</th>
-              <th className="p-2" />
+              <th className="p-2">
+                <span className="sr-only">Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -61,79 +65,80 @@ const STATUS_STYLE: Record<LinkStatus, string> = {
   retired: "bg-muted text-muted-foreground",
 };
 
-/** A link: its URL, uses (of at most) and status, with renewing, revoking and reopening. */
+/**
+ * A link: its URL, uses (of at most) and status, and its menu: a new link
+ * (a new secret), revoking, reopening. The menu opens by right-click and
+ * keyboard too.
+ */
 function LinkRow({ client, link, url }: { client: ResearcherApi; link: LinkResponse; url: string }) {
   const revoke = useRevokeLinkMutation(client);
   const reopen = useReopenLinkMutation(client);
   const renew = useRenewLinkSecretMutation(client);
   const confirm = useConfirm();
+  const { rowProps, menu } = useRowMenu();
   const status = statusOf(link);
   const error = revoke.error ?? reopen.error ?? renew.error;
+  const open = status !== "revoked" && status !== "retired";
+  const actions = listActions([
+    {
+      label: "New link…",
+      icon: KeyRound,
+      disabled: renew.isPending || status === "retired",
+      onSelect: async () => {
+        const ask = {
+          title: `Make a new link for "${link.label}"?`,
+          text: "The current link stops working; coders who started keep working.",
+          confirmLabel: "Make a new link",
+          destructive: true,
+        };
+        if (await confirm(ask)) renew.mutate(link.id);
+      },
+    },
+    open && {
+      label: "Revoke…",
+      icon: Ban,
+      destructive: true,
+      disabled: revoke.isPending,
+      onSelect: async () => {
+        const ask = {
+          title: `Revoke "${link.label}"?`,
+          text: "New coders can't join with it; started coders keep working.",
+          confirmLabel: "Revoke",
+          destructive: true,
+        };
+        if (await confirm(ask)) revoke.mutate(link.id);
+      },
+    },
+    status === "revoked" && {
+      label: "Reopen",
+      icon: RotateCcw,
+      disabled: reopen.isPending,
+      onSelect: () => reopen.mutate(link.id),
+    },
+  ]);
 
   return (
-    <>
-      <tr className="border-b align-top last:border-0">
-        <td className="p-2 font-medium">{link.label}</td>
-        <td className="p-2">
-          <CopyLink link={url} disabled={status === "revoked" || status === "retired"} />
-        </td>
-        <td className="p-2 tabular-nums">
-          {link.uses}
-          {link.maxUses !== undefined && <span className="text-muted-foreground"> / {link.maxUses}</span>}
-        </td>
-        <td className="p-2">
-          <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${STATUS_STYLE[status]}`}>{status}</span>
-        </td>
-        <td className="p-2 whitespace-nowrap text-muted-foreground">{formatWhen(link.created)}</td>
-        <td className="p-2">
-          <div className="flex justify-end gap-1">
-            <IconButton
-              icon={KeyRound}
-              iconClassName="h-3.5 w-3.5"
-              label="New link (the old one stops working; coders who started keep working)"
-              disabled={renew.isPending || status === "retired"}
-              onClick={async () => {
-                const ask = {
-                  title: `Make a new link for "${link.label}"?`,
-                  text: "The current link stops working.",
-                  confirmLabel: "Make a new link",
-                  destructive: true,
-                };
-                if (await confirm(ask)) renew.mutate(link.id);
-              }}
-            />
-            {status !== "revoked" && status !== "retired" && (
-              <IconButton
-                icon={Ban}
-                iconClassName="h-3.5 w-3.5"
-                label="Revoke: stop new coders from joining with this link"
-                className="hover:text-destructive"
-                disabled={revoke.isPending}
-                onClick={async () => {
-                  const ask = {
-                    title: `Revoke "${link.label}"?`,
-                    text: "New coders can't join with it; started coders keep working.",
-                    confirmLabel: "Revoke",
-                    destructive: true,
-                  };
-                  if (await confirm(ask)) revoke.mutate(link.id);
-                }}
-              />
-            )}
-            {status === "revoked" && (
-              <IconButton
-                icon={RotateCcw}
-                iconClassName="h-3.5 w-3.5"
-                label="Reopen: new coders can join with this link again"
-                disabled={reopen.isPending}
-                onClick={() => reopen.mutate(link.id)}
-              />
-            )}
-          </div>
-          {error && <p className="mt-1 text-xs text-destructive">{error.message}</p>}
-        </td>
-      </tr>
-    </>
+    <tr
+      {...rowProps}
+      className="border-b align-top last:border-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+    >
+      <td className="p-2 font-medium">{link.label}</td>
+      <td className="p-2">
+        <CopyLink link={url} disabled={!open} />
+      </td>
+      <td className="p-2 tabular-nums">
+        {link.uses}
+        {link.maxUses !== undefined && <span className="text-muted-foreground"> / {link.maxUses}</span>}
+      </td>
+      <td className="p-2">
+        <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${STATUS_STYLE[status]}`}>{status}</span>
+      </td>
+      <td className="p-2 whitespace-nowrap text-muted-foreground">{formatWhen(link.created)}</td>
+      <td className="p-2 text-right">
+        <RowMenu label={`Actions for ${link.label || "the link"}`} actions={actions} {...menu} />
+        {error && <p className="mt-1 text-xs text-destructive">{error.message}</p>}
+      </td>
+    </tr>
   );
 }
 

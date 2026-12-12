@@ -35,7 +35,7 @@ export function Knot({
   );
 }
 
-interface TreeRowProps {
+interface TreeRowProps extends Omit<ComponentProps<"div">, "children"> {
   /** The lines on the left, a column per level. */
   rails?: Rail[];
   knot?: ReactNode;
@@ -51,19 +51,31 @@ interface TreeRowProps {
 /**
  * Layout primitive shared by every row in the tree, so all rows have the
  * same height and action column, and the lines of rows above and below
- * meet. Rows never change size, so nothing shifts on hover or when
+ * meet. Other props go on the row (an item row's menu, selection and drag). Rows never change size, so nothing shifts on hover or when
  * entering move mode.
  */
-export function TreeRow({ rails = [], knot, children, actions, dimActions = false, className }: TreeRowProps) {
+export function TreeRow({
+  rails = [],
+  knot,
+  children,
+  actions,
+  dimActions = false,
+  className,
+  ...props
+}: TreeRowProps) {
   return (
-    <div className={cn("group relative flex h-8 items-center rounded px-2 text-sm transition-colors", className)}>
+    <div
+      {...props}
+      className={cn("group relative flex h-8 items-center rounded px-2 text-sm transition-colors", className)}
+    >
       <Rails rails={rails} knot={knot} />
       <div className="flex min-w-0 flex-1 items-center gap-1">{children}</div>
       {actions && (
         <div
           className={cn(
             "ml-1 flex shrink-0 items-center gap-0.5 transition-opacity",
-            dimActions && "opacity-30 group-hover:opacity-100 focus-within:opacity-100 has-[[data-open]]:opacity-100",
+            dimActions &&
+              "opacity-30 group-hover:opacity-100 focus-within:opacity-100 has-[[data-open]]:opacity-100 has-[[data-state=open]]:opacity-100",
           )}
         >
           {actions}
