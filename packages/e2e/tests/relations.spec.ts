@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { answers, api, list, question } from "./helpers";
+import { answers, api, question, studyLink } from "./helpers";
 
 // Relations between spans: click where one starts, then where it goes; the
 // rules decide which spans can be clicked and which relation types fit.
@@ -58,8 +58,7 @@ async function study(request: Parameters<typeof api>[0]) {
     },
     deploy: true,
   });
-  const [link] = await list<{ secret: string }>(request, `/study/${created.id}/links`);
-  return { id: created.id, link: `/code/${created.publicId}?link=${link.secret}` };
+  return { id: created.id, link: await studyLink(request, created) };
 }
 
 /** Drags over a phrase in the selectable text, then labels it. */

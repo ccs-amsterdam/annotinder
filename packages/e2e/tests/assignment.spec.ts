@@ -239,10 +239,10 @@ test("two loops each show one part: first the pre units, then the post units", a
     items: [filtered("pre", "before", "Before?"), filtered("post", "after", "After?")],
   });
   await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: design.id });
-  const [link] = await list<{ secret: string }>(request, `/study/${study.id}/links`);
+  const link = await studyLink(request, study);
 
   const coder = await (await browser.newContext()).newPage();
-  await coder.goto(`/code/${study.publicId}?link=${link.secret}`);
+  await coder.goto(link);
   await question(coder, "Before?");
   await expect(coder.getByText("Before text")).toBeVisible();
   await coder.getByRole("button", { name: /yes/ }).click();

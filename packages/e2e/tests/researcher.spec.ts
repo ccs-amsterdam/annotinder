@@ -2,7 +2,7 @@ import { type Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { unzipSync, strFromU8 } from "fflate";
 import type { StudyResponse } from "@annotinder/contracts";
-import { answers, api, createStudy, fromExample, list, question } from "./helpers";
+import { answers, api, createStudy, fromExample, list, question, studyLink } from "./helpers";
 
 // The researcher UI, in a real browser (development login).
 
@@ -202,11 +202,11 @@ test("your first study, as the help describes it: units, a design, deploy, a lin
   // 7. Link coders: deploying made the study's link
   await page.getByRole("button", { name: "Links", exact: true }).click();
   await expect(page.getByText("Open link")).toBeVisible();
-  const [link] = await list<{ secret: string }>(request, `/study/${study.id}/links`);
+  const link = await studyLink(request, study);
 
   // A coder codes the three articles
   const coder = await (await browser.newContext()).newPage();
-  await coder.goto(`/code/${study.publicId}?link=${link.secret}`);
+  await coder.goto(link);
   for (const [i, topic] of ["Disasters", "Politics", "Sports"].entries()) {
     await question(coder, "What is this article mainly about?");
     await coder.getByRole("button", { name: new RegExp(topic) }).click();

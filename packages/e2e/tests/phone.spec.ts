@@ -7,12 +7,11 @@ import {
   api,
   coders,
   fromExample,
-  list,
   question,
+  setPerCoder,
   signIn,
   studyLink,
   swipeExample,
-  setPerCoder,
 } from "./helpers";
 
 // The main coding flows on a phone: a touch screen, a narrow viewport.
@@ -83,8 +82,7 @@ async function deploy(request: Parameters<typeof api>[0], name: string, units: s
   });
   const design = await api<{ id: number }>(request, "POST", `/study/${created.id}/design`, { items });
   await api(request, "PUT", `/study/${created.id}/deployment`, { designVersionId: design.id });
-  const [link] = await list<{ secret: string }>(request, `/study/${created.id}/links`);
-  return { id: created.id, link: `/code/${created.publicId}?link=${link.secret}` };
+  return { id: created.id, link: await studyLink(request, created) };
 }
 
 test("on a phone, a swipe with a finger answers", async ({ request, browser }) => {

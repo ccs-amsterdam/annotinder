@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { answers, api, coders, fromExample, list, question, shortcutStyle, swipeExample } from "./helpers";
+import { answers, api, coders, fromExample, question, shortcutStyle, studyLink, swipeExample } from "./helpers";
 import type { StudyResponse, UnitResponse } from "@annotinder/contracts";
 
 // Coders at work, in a real browser, on studies made from the examples.
@@ -234,8 +234,7 @@ test("an ::html field shows in its sandboxed frame, sized by its script, within 
     },
     deploy: true,
   });
-  const [link] = await list<{ secret: string }>(request, `/study/${study.id}/links`);
-  await page.goto(`/code/${study.publicId}?link=${link.secret}`);
+  await page.goto(await studyLink(request, study));
   await question(page, "Seen it?");
   const frame = page.locator("iframe[sandbox]");
   await expect(frame).toBeVisible();
@@ -291,8 +290,7 @@ test("open answers: one line continues with Enter, a text area with Ctrl + Enter
     ],
   });
   await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: design.id });
-  const [link] = await list<{ secret: string }>(request, `/study/${study.id}/links`);
-  await page.goto(`/code/${study.publicId}?link=${link.secret}`);
+  await page.goto(await studyLink(request, study));
 
   await question(page, "Your nickname?");
   await page.getByRole("textbox", { name: "Your answer" }).fill("Kit");
@@ -346,8 +344,7 @@ test("options from data: each unit's own list of topics, among the question's ow
     ],
   });
   await api(request, "PUT", `/study/${created.id}/deployment`, { designVersionId: design.id });
-  const [link] = await list<{ secret: string }>(request, `/study/${created.id}/links`);
-  await page.goto(`/code/${created.publicId}?link=${link.secret}`);
+  await page.goto(await studyLink(request, created));
   await question(page, "Topic?");
   const buttons = page.locator("[data-key-target]");
   // Each unit's list first (its row is at 0), then the question's own option

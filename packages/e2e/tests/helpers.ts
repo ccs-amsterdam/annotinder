@@ -82,8 +82,7 @@ export async function fromExample(
   example: string,
 ): Promise<{ study: StudyResponse; link: string }> {
   const study = await api<StudyResponse>(request, "POST", "/study/from-example", { example });
-  const [link] = await list<{ secret: string }>(request, `/study/${study.id}/links`);
-  return { study, link: `/code/${study.publicId}?link=${link.secret}` };
+  return { study, link: await studyLink(request, study) };
 }
 
 /**
