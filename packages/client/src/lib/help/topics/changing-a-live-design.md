@@ -9,24 +9,24 @@ You can deploy a new version while coders work. Nothing they answered is
 overwritten. Two rules explain the effects:
 
 - **Answers are stored per question name**, with the design version.
-- **A unit is finished when every question of its loop has an answer** in
+- **A unit is finished when every question of its unit questions has an answer** in
   the current version (skipped counts). Add a question and finished units
   lack it.
 
 ## What each change does
 
-| Change                                  | Units already finished                                                  | Units to come            |
-| --------------------------------------- | ----------------------------------------------------------------------- | ------------------------ |
-| **Question added** to a loop            | unfinished again: coders get them back and answer only the new question | asked                    |
-| **Question added** outside a loop       | asked once coders switch to the new version                             | asked                    |
-| **Question removed**                    | answers stay in the data                                                | not asked                |
-| **Option value** removed or changed     | stay finished; old answers no longer fit (answer again on going back)   | current options          |
-| **Option label** changed                | nothing changes                                                         | new label                |
-| **Answer type** changed                 | as a removed value                                                      | new type                 |
-| **Question renamed**                    | as removing it and adding a new one                                     | asked under the new name |
-| **Text, instruction or layout** changed | stay finished                                                           | new text                 |
-| **Conditions or order** changed         | stay finished                                                           | new design               |
-| **Units settings** of a loop changed    | coded units stay the coder's                                            | new rules                |
+| Change                                              | Units already finished                                                  | Units to come            |
+| --------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------ |
+| **Annotation question added**                       | unfinished again: coders get them back and answer only the new question | asked                    |
+| **Survey question added**                           | asked once coders switch to the new version                             | asked                    |
+| **Question removed**                                | answers stay in the data                                                | not asked                |
+| **Option value** removed or changed                 | stay finished; old answers no longer fit (answer again on going back)   | current options          |
+| **Option label** changed                            | nothing changes                                                         | new label                |
+| **Answer type** changed                             | as a removed value                                                      | new type                 |
+| **Question renamed**                                | as removing it and adding a new one                                     | asked under the new name |
+| **Text, instruction or How the unit looks** changed | stay finished                                                           | new text                 |
+| **Conditions or order** changed                     | stay finished                                                           | new design               |
+| **Units settings** of unit questions changed        | coded units stay the coder's                                            | new rules                |
 
 Units and sets you change are drafts until deployed (see
 [Coder, condition and part sets](sets.md)). The deploy dialog warns about removed values and
@@ -62,8 +62,8 @@ longer count: the units are unfinished again, also for the same coders.
 - the reset icon in a session's row: that session;
 - **Units**: select units → **Reset answers…**.
 
-Then choose the questions (a whole loop, or some). Only loop answers can
-be reset. To download them, tick **Include answers that were reset** on
+Then choose the questions (all unit questions, or some). Only answers to
+annotation questions can be reset. To download them, tick **Include answers that were reset** on
 **Results**.
 
 ## Advice

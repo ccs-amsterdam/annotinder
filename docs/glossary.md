@@ -5,6 +5,20 @@ identifier in code differs, §2 says what it means.
 
 ## 1. Terms
 
+The design format and the code keep their names for the items; the
+editor, the help and the guide call them differently:
+
+| In the format | In the editor |
+| --- | --- |
+| unit loop (`unit_loop`) | **Unit questions** (the add menu: **Questions about units**) |
+| a question outside a unit loop | **Survey question** |
+| a question inside a unit loop | **Annotation question** |
+| branch (`branch`) | **Only for some coders** |
+| experiment (`experiment`) | **Random groups** |
+| end item (`end`) | **End here** |
+| layout item (`layout`) | **How the unit looks** |
+| overlap units (`overlap` in `test_set`) | **Units everyone codes** |
+
 | Term | Meaning | Not |
 | --- | --- | --- |
 | **Study** | What a researcher runs in AnnoTinder: its design, units, deployments, links and results. Coders take part in it. | job, project |
@@ -26,8 +40,8 @@ identifier in code differs, §2 says what it means.
 | **Joined by** | How a coder came into the study (`coders.joined_by`, the results' `joined_by`): `invited` (added by the researchers), `signup` (signed up by the link), `participant_id` (by the link, with a participant id) or `public` (by the link, without one). Never changes: a coder who is in stays in when the study's way of joining changes. In the Coders table: **Added by you**, **Signed up**, **Participant id**, **Public link**. | "kind" of a coder; "expert" or "crowd" coder |
 | **Blocked coder** | A coder the researchers stopped (`coders.blocked_at`): they can't continue (403 `coder_blocked`), their answers stay. Set per coder on the Coders page, or by the answer to a change of settings (**existing coders**). | |
 | **URL parameter** | A value a link carries in its URL, declared in `session.urlParams`; `$session.<name>`. Required unless it has a default. In the editor: **URL parameters**. | "session parameter", "link parameter" |
-| **Branch** | An item (`type: "branch"`, "Branch" in the editor): items only some coders get. Its `condition` (required) decides: its `children` show only when it holds, its optional `elseChildren` instead when it doesn't. Holds questions, experiments, end items and other branches (in a loop also layout items, but no experiments), with an optional `label` for the editor (e.g. "Screen-out"). Works the same at any level; a unit loop can't go in one (give the loop a condition). | "Block", "Questions block", "Show if", a group of items without a condition |
-| **Experiment** | An item (`type: "experiment"`) that assigns each coder one of its **conditions** when they reach it, never asked: drawn at random or balanced, or the value the link gives in a URL parameter (`variable: { type: "experiment", draw: "random" \| "balanced", param?, options?, selectsUnits?, stratify? }`; with `param`, a coder whose link has no value is drawn one). The results' `<experiment>.assigned` says which: `link` or `drawn`. Outside unit loops only. `$var.<name>` is the coder's condition. | "random condition", "computed variable", "auto question" |
+| **Branch** | An item (`type: "branch"`, **Only for some coders** in the editor): items only some coders get. Its `condition` (required) decides: its `children` show only when it holds, its optional `elseChildren` instead when it doesn't. Holds questions, experiments, end items and other branches (in a loop also layout items, but no experiments), with an optional `label` for the editor (e.g. "Screen-out"). Works the same at any level; a unit loop can't go in one (give the loop a condition). | "Block", "Questions block", "Show if", a group of items without a condition |
+| **Experiment** | An item (`type: "experiment"`, **Random groups** in the editor) that assigns each coder one of its **conditions** when they reach it, never asked: drawn at random or balanced, or the value the link gives in a URL parameter (`variable: { type: "experiment", draw: "random" \| "balanced", param?, options?, selectsUnits?, stratify? }`; with `param`, a coder whose link has no value is drawn one). The results' `<experiment>.assigned` says which: `link` or `drawn`. Outside unit loops only. `$var.<name>` is the coder's condition. | "random condition", "computed variable", "auto question" |
 | **Condition** (of an experiment) | One of an experiment's values (e.g. `control`, `treatment`); a coder is assigned one. Not to be confused with a branch's or loop's **condition** (when it is shown). | group, arm |
 | **Selects units** | An experiment with `selectsUnits: true`: its condition also selects units, those with that condition in the **condition set**, whatever the **distribution**. Its conditions are the listed ones (`options`, each a value with an optional weight) and the condition set's values. At most one, only with one link. | "linked to units", `units: "<column>"` |
 | **Distribution** | Which units a coder gets (the Coders page, **Unit distribution**): **All units** (`all`, the default), **Units that still need coders** (`divided`, with its numbers in `divide`) or **A set per coder** (`own`: the units with the coder in `coder_set`; only when coders sign in and can't sign up). The study has one (`studies.distribution`), a draft until deployed, for coders who join from then on; each coder keeps their own (`coders.distribution`), which the researchers can change per coder. The same for every loop. An experiment that selects units narrows it to the coder's condition. | a loop setting, `units.divide` |

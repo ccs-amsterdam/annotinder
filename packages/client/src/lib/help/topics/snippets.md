@@ -1,12 +1,12 @@
 ---
 title: Snippets
-section: Unit layouts
+section: Unit questions
 order: 6
-summary: Name a piece of a layout's template and use it anywhere with [[name]] - for long instructions, banners and repeated conditions.
+summary: Name a piece of the template of How the unit looks and use it anywhere with [[name]] - for long instructions, banners and repeated conditions.
 ---
 
-A **snippet** is a named piece of template text. Write it once below a
-layout's template and use it with `[[name]]`: it is pasted in as if you had
+A **snippet** is a named piece of template text. Write it once below the
+template of How the unit looks and use it with `[[name]]`: it is pasted in as if you had
 typed it there. Good for long instructions, a banner per group, or a
 condition used in several places.
 
@@ -30,7 +30,7 @@ $unit.text
 
 ## Making a snippet
 
-Select the loop's **Layout** item; below the template (in
+Select a **How the unit looks** item; below the template (in
 **Advanced**):
 
 1. Click **+ Snippet**.
@@ -44,10 +44,11 @@ editor reports those places.
 
 ## Where snippets work
 
-Anywhere in the layout's template (a line, inside a sentence, a fence
+Anywhere in the template of How the unit looks (a line, inside a sentence, a fence
 line `::: if [[is_viral]]`, a script `{{ [[reactions]] * 2 }}`). Question
-and instruction texts and end messages in the loop can use the snippets of
-all the loop's layouts. Not outside loops or in conditions.
+and instruction texts and end messages in the unit questions can use the
+snippets of all their How the unit looks items. Not outside unit questions
+or in conditions.
 
 A snippet is text, not a value: it takes no suffix, may use other snippets
 but not itself.
@@ -100,5 +101,5 @@ $unit.text
 Mind the brackets: without them `[[reactions]] * 2` would become
 `$unit.likes + $unit.shares * 2`.
 
-Snippets belong to their loop (another loop needs its own copy) and come
+Snippets belong to their unit questions (other unit questions need their own copy) and come
 along when you share the design.

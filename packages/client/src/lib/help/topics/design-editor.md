@@ -28,35 +28,41 @@ summary: The item tree, the item form, the preview, errors and warnings, saving,
 
 The tree lists the **items**, in the order coders meet them:
 
-- a **Question** or **Experiment** (see
-  [Experiments](random-condition.md)), asked or drawn once per coder;
-- a **Branch**: items only some coders get, if a condition holds (else
-  its else items; see [Branches and conditions](conditions.md));
-- a **Unit loop**: questions asked for every unit (see
-  [Unit loops](unit-loops.md)).
+- a **Survey question** or **Random groups** (see
+  [Random groups](random-condition.md)), asked or drawn once per coder;
+- **Only for some coders**: items only some coders get, if a condition
+  holds (else its otherwise items; see
+  [Only for some coders, and conditions](conditions.md));
+- **Unit questions**: annotation questions asked for every unit (see
+  [Unit questions](unit-loops.md)).
 
-A loop can have a condition too, so only some coders get it. An
-[end item](end-items.md) goes in a branch, not at the top level.
+Unit questions can have a condition too, so only some coders get them.
+[End here](end-items.md) goes in **Only for some coders**, not at the top
+level.
+
+In the design format (JSON) these are a `unit_loop`, a `branch`, an
+`experiment`, an `end` and a `layout` (How the unit looks).
 
 The **Start** row says how coders join, as you chose it on **Coders** (see
-[Links](links.md#how-coders-join)). Its **add item +** adds a **Question**,
-**Experiment**, **Branch** or **Unit loop** **At the start** or **At the
-end**. A new
-branch starts empty, without a condition: set one in its form.
+[Links](links.md#how-coders-join)). Its **add item +** adds a **Survey
+question**, **Random groups**, **Only for some coders** or **Questions
+about units** **At the start** or **At the end**. A new **Only for some
+coders** starts empty, without a condition: set one in its form.
 
 ## The tree
 
-The items before, between and after unit loops are grouped in a lightly
-tinted card; each unit loop is its own card. A branch lines up with the
-items around it, its items one step in; its else items follow under an
-**Else** row, as far in as its other items.
-
-Each item shows an icon for its type (a question: its answer type). A loop
-shows its label and which units it hands out. A branch shows its label
-and/or its condition (_if age < 18_); without either it says **Branch**. A
-branch's **+** asks where: its items (**If …**) or, while it has none,
-**Otherwise**; its **otherwise** part shows under its items once it has
+The items before, between and after unit questions are grouped in a
+lightly tinted card; unit questions are a card of their own. **Only for
+some coders** lines up with the items around it, its items one step in;
+its otherwise items follow under an **Else** row, as far in as its other
 items.
+
+Each item shows an icon for its type (a question: its answer type). Unit
+questions show their label and which units they hand out. **Only for some
+coders** shows its label and/or its condition (_if age < 18_); without
+either it says **Only for some coders**. Its **+** asks where: its items
+(**If …**) or, while it has none, **Otherwise**; its **otherwise** part
+shows under its items once it has items.
 
 Below the tree, **At the end** is what coders see after the whole study,
 and where they go next (see [Ending a session](end-items.md)).
@@ -67,22 +73,25 @@ for an issue (hover to read it).
 ## Adding items
 
 1. Hover over a row and click **+** at its right.
-2. Where there is more than one place (e.g. below the last item of a
-   loop), choose **Where?**, by level: **In "News articles"**, **At the
-   top level**, ... A line in the tree shows the place.
-3. Choose the type: at the top level **Question**, **Experiment**,
-   **Branch** or **Unit loop**; in a branch **Question**,
-   **Experiment**, **Branch** or **End**; in a loop **Question**,
-   **Layout**, **Branch** or **End**.
+2. Where there is more than one place (e.g. below the last item of unit
+   questions), choose **Where?**, by level: **In "News articles"**, **At
+   the top level**, ... A line in the tree shows the place.
+3. Choose the type: at the top level **Survey question**, **Random
+   groups**, **Only for some coders** or **Questions about units**; in
+   **Only for some coders** **Survey question**, **Random groups**, **Only
+   for some coders** or **End here**; in unit questions **Annotation
+   question**, **How the unit looks**, **Only for some coders** or **End
+   here**.
 
-The new item goes below the row (for a loop or branch: at the top inside
-it). New questions are `question_1`, ... and need an answer type; new end
-items start as **Screened out**. Loops can't be nested or put in a branch.
+The new item goes below the row (for unit questions or **Only for some
+coders**: at the top inside it). New questions are `question_1`, ... and
+need an answer type; a new **End here** starts as **Screened out**. Unit
+questions can't be nested or put in **Only for some coders**.
 
 ## Moving and deleting
 
-Tick the box in front of items (it appears on hover); a loop or branch
-takes its contents along. Then:
+Tick the box in front of items (it appears on hover); unit questions
+and **Only for some coders** take their contents along. Then:
 
 - **Delete**: after asking once.
 - **Move**: click the arrow on the row to move them below, or **Move to
@@ -104,14 +113,15 @@ Three views:
 
 ### The preview
 
-For a loop, a layout item or a question in a loop, the preview shows a
-unit: a layout item with itself, a question with the last layout before it
-(none: without the unit), a loop with its first layout. Above it:
+For unit questions, How the unit looks or an annotation question, the
+preview shows a unit: How the unit looks with itself, a question with the
+last How the unit looks before it (none: without the unit), unit questions
+with their first. Above it:
 
 - **Unit** with arrows: step through units (try short, long and odd ones);
-- **On screen**: which question coders are at (for layouts that change,
+- **On screen**: which question coders are at (for a unit that changes,
   see [Showing parts conditionally](template-blocks.md));
-- a picker per question the layout uses, to try each answer.
+- a picker per question How the unit looks uses, to try each answer.
 
 To try the whole study, use **Preview** at the top right.
 
@@ -120,7 +130,7 @@ To try the whole study, use **Preview** at the top right.
 The toolbar counts:
 
 - **issues** (red): must be fixed before preview or deploy, e.g. a
-  duplicate name, an empty loop, a reference to a question that isn't
+  duplicate name, empty unit questions, a reference to a question that isn't
   asked yet, a unit field the design doesn't declare;
 - **warnings** (amber): worth checking, block nothing.
 

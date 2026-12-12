@@ -28,24 +28,25 @@ New here? Follow [Your first study](first-study.md).
 
 A design is a list of items:
 
-- **Questions** asked once per coder (consent, background questions,
-  instructions).
-- **Unit loops**: questions asked for every unit a coder gets. The loop
-  also says how a unit is shown and which units a coder gets. See
-  [Unit loops](unit-loops.md).
+- **Survey questions** asked once per coder (consent, background
+  questions, instructions).
+- **Unit questions**: annotation questions asked for every unit a coder
+  gets. They also say how a unit is shown and which units a coder gets.
+  See [Unit questions](unit-loops.md).
 
-In a loop and around it you add **questions** (see
-[Question types](question-types.md)), **branches**: items only some coders
-get, if a condition holds (see [Branches and conditions](conditions.md)),
-and, in a branch, **end items** (see
-[Ending a session](end-items.md)). A loop can have a condition too. Above
+In unit questions and around them you add **questions** (see
+[Question types](question-types.md)), **Only for some coders**: items
+only some coders get, if a condition holds (see
+[Only for some coders, and conditions](conditions.md)), and in it **End
+here** (see [Ending a session](end-items.md)). Unit questions can have a
+condition too. Above
 the tree, **URL parameters** say what a link carries, and **Display** how
 the screen looks. How coders join (signed in, or by a link) is the
 study's: you choose it on **Coders**.
 
 ```text
 Instructions          confirm
-Unit loop             every coder gets 100 news articles
+Unit questions        every coder gets 100 news articles
   ├ Topic             categories: politics, economy, sports, ...
   ├ Tone              ordered options: negative, neutral, positive
   └ Actors            mark text: the people mentioned

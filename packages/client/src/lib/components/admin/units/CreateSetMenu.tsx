@@ -7,9 +7,9 @@ import { ROLE_LABELS } from "../../../admin/setKinds";
 
 const CREATE_INFO: Record<RoleColumn, string> = {
   coder_set: "Give each coder a set of units (on the Coders page).",
-  condition_set: "Split the units over an experiment's conditions.",
+  condition_set: "Split the units over the groups of Random groups.",
   part_set: "Split the units into parts of the study, e.g. pre and post.",
-  test_set: "Draw overlap, practice and gold units at random.",
+  test_set: "Draw units everyone codes, practice and gold units at random.",
 };
 
 /** "Create special set…": which role column to make (each opens its tooling). */

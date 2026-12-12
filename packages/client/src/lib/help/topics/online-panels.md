@@ -16,7 +16,7 @@ expect them back when done.
    (`$session.participant_id`), plus other values from the link if you
    like. The coder gets a random coder id of their own (`$session.coder`).
 3. The coder answers and codes.
-4. An **end item** sends them to the panel's return link, with the
+4. **End here** sends them to the panel's return link, with the
    participant id in it.
 5. You match the panel's records to the results by participant id: choose
    to include it (or its hash) when you download.
@@ -58,20 +58,20 @@ which, so a broken link shows in your first test.
 
 ## Sending coders back
 
-Use [end items](end-items.md), one per return link:
+Use [End here](end-items.md), one per return link:
 
 ```text
 Consent                   categories: yes, no
 if consent is "no"
-  └ End: no_consent       screened out → panel's "no consent" link
+  └ End here: no_consent  screened out → panel's "no consent" link
 Age                       number
 if age < 18
-  └ End: too_young        screened out → panel's screenout link
-Unit loop                 10 news articles
+  └ End here: too_young   screened out → panel's screenout link
+Unit questions            10 news articles
 At the end                complete → panel's completion link
 ```
 
-In each end item (and **At the end**), **Then send coders to** → _A panel's return link_, with a
+In each **End here** (and **At the end**), **Then send coders to** → _A panel's return link_, with a
 name (e.g. `panel_complete`). Put the actual links in the study's
 **Settings** under **Panel return links**: they apply at once, without
 deploying, and each run fills in its own. (A fixed link can go in the end
@@ -105,18 +105,20 @@ another one (the old one stops working); **Turn off** ends it.
 
 ## Screening and attention checks
 
-- **Screening**: screening questions first, each followed by a branch
-  with a condition and a screened-out end item. Pre-screen on the panel where you can.
-- **Attention checks**: a question with one right answer and a branch
-  with a condition on other answers.
+- **Screening**: screening questions first, each followed by **Only for
+  some coders** with a condition and a screened-out **End here**.
+  Pre-screen on the panel where you can.
+- **Attention checks**: a question with one right answer and **Only for
+  some coders** with a condition on other answers.
 
 > Follow the panel's rules on screening out and rejecting (e.g. whether
 > screened-out participants are paid).
 
 ## Experimental conditions
 
-Add an [experiment](random-condition.md) and show different material
-with [conditions](conditions.md) on branches or loops, or
+Add [Random groups](random-condition.md) and show different material
+with [conditions](conditions.md) on **Only for some coders** or unit
+questions, or
 `::: if`. See
 [Experimental conditions](experimental-conditions.md).
 
@@ -132,8 +134,8 @@ coders ≈ units × coders per unit ÷ units per coder
 ```
 
 600 units × 3 ÷ 20 = 90 coders, plus a few for those who stop. When every
-unit is full, later coders skip the loop (and with an end item
-**Complete** after it, go straight back): stop recruiting when
+unit is full, later coders skip the unit questions (and with **End here**
+set to **Complete** after them, go straight back): stop recruiting when
 **Overview** shows the units complete (see
 [Following progress](coders-and-progress.md)).
 

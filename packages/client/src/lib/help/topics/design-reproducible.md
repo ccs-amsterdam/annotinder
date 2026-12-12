@@ -31,7 +31,7 @@ nothing about your coders.
 
 A set is a stored list of units, not a rule (**Create coder set…** or
 **Create special set…** draws it once and stores the result). Uploading more units never changes it, and
-the list is the record of who got what. Loops over **All units** do
+the list is the record of who got what. Unit questions over **All units** do
 include new units once deployed.
 
 ## Links hold who may take part

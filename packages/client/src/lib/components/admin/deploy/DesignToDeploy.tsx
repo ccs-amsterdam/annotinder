@@ -1,6 +1,7 @@
 import { AlertTriangle } from "lucide-react";
 import { changeKeys } from "../../../admin/deploy";
 import type { DesignChange } from "../../../design/diff";
+import { ITEM_TYPES } from "../designTree/itemTypes";
 
 /**
  * The design part of a deploy: the draft version with a checkbox (the first
@@ -107,6 +108,12 @@ const KIND_LABEL: Record<DesignChange["kind"], { label: string; className: strin
   moved: { label: "Moved", className: "bg-violet-500/15 text-violet-700 dark:text-violet-400" },
 };
 
+/** The item's type in the editor's words, after its name (a question in either place: "question"). */
+function typeText(type: DesignChange["type"]): string {
+  if (type === "question") return "question";
+  return ITEM_TYPES[type]?.label.toLowerCase() ?? type;
+}
+
 /** Where a changed item is (or moved to), after its name. */
 function whereText(change: DesignChange): string {
   if (change.kind === "moved") return change.parent ? ` to ${change.parent}` : " to the top level";
@@ -125,7 +132,7 @@ function ChangeLine({ change }: { change: DesignChange }) {
         <span className="font-mono">{change.name}</span>
         <span className="text-muted-foreground">
           {" "}
-          ({change.type.replace("_", " ")}){whereText(change)}
+          ({typeText(change.type)}){whereText(change)}
         </span>
       </span>
     </li>

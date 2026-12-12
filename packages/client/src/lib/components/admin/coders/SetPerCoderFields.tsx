@@ -99,9 +99,10 @@ export function TestUnitsField({
       <legend className="flex items-center gap-1 text-xs font-semibold">
         Test units
         <InfoTip label="About test units">
-          Units every coder codes, besides their own. Overlap units are for comparing coders (agreement). Practice units
-          give coders feedback on the correct answers; gold units check those answers without coders noticing. Practice
-          and gold units need a column <span className="font-mono">answer_&lt;question&gt;</span> in the units.
+          Units every coder codes, besides their own. Units everyone codes are for comparing coders (agreement).
+          Practice units give coders feedback on the correct answers; gold units check those answers without coders
+          noticing. Practice and gold units need a column <span className="font-mono">answer_&lt;question&gt;</span> in
+          the units.
         </InfoTip>
       </legend>
       <label className="flex items-center gap-2 text-xs">

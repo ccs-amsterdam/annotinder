@@ -7,8 +7,9 @@ summary: What a question item is - its name, its text and instruction, where it 
 
 Add a question with the **+** in the tree (see
 [The design editor](design-editor.md#adding-items)). It has a **name**, a
-**question text**, an **answer type** and, in a unit loop, optional
-**instructions**.
+**question text**, an **answer type** and, as an annotation question (in
+unit questions), optional **instructions**. A question outside unit
+questions is a **survey question**: asked once per coder.
 
 ## The name
 
@@ -18,7 +19,7 @@ refer to it (`$var.topic`, see
 
 - letters, digits and `_` only (`topic`, `q3_actor`); at most 128
   characters;
-- unique in the design, including end items.
+- unique in the design, including **End here** items.
 
 Use short names that say what is measured: `tone`, not `question_4`.
 
@@ -33,7 +34,7 @@ the question text. See
 ## The question text
 
 **Question** is what coders read above the answers. It is a template:
-markdown, earlier answers (`$var.role.label`), in a loop the unit's data
+markdown, earlier answers (`$var.role.label`), in unit questions the unit's data
 (`$unit.headline`) and [snippets](snippets.md), and `{{ }}`
 [scripts](scripts.md).
 
@@ -47,8 +48,8 @@ You said you are a **$var.role.label**.
 Is *$unit.headline* about politics?
 ```
 
-A question can only use questions asked **before** it, and only questions
-in a loop can use `$unit`; the editor says when something is wrong.
+A question can only use questions asked **before** it, and only
+annotation questions can use `$unit`; the editor says when something is wrong.
 
 A short one-paragraph question (up to about 150 characters) is shown as a
 heading; longer texts are shown as written. Keep the first line short: the
@@ -56,7 +57,7 @@ coder's menu lists questions by it.
 
 ## Instructions
 
-A question in a unit loop can have an instruction (tick **Add
+An annotation question can have an instruction (tick **Add
 instruction**): how to
 apply the question, for coders to look up while coding. It is your
 codebook text for this question, as long as needed.
@@ -73,7 +74,7 @@ dot marks the button until it was opened once. **Also opens by itself**:
 the first time a coder gets the question, or on
 [practice units](special-units.md).
 
-Questions outside loops have no instruction: write everything in the
+Survey questions have no instruction: write everything in the
 question text.
 
 ## Comments
@@ -91,27 +92,27 @@ and relations are. The results download has a
 
 ## Focus on
 
-For a loop question, **Focus on (optional)** picks the part of the unit
+For an annotation question, **Focus on (optional)** picks the part of the unit
 the question is about: the unit scrolls there and highlights it; **Dim the
-rest of the unit** fades the rest. The list offers what the layouts before
-the question show (`unit.headline`, or a named block, see
+rest of the unit** fades the rest. The list offers what How the unit looks
+before the question shows (`unit.headline`, or a named block, see
 [Typed blocks and names](typed-blocks.md#ids)).
 
 ## Where a question goes
 
-| Where               | Asked                         | Results                                     |
-| ------------------- | ----------------------------- | ------------------------------------------- |
-| Outside a unit loop | once per coder                | `sessions.csv`: a row per coder session     |
-| A unit loop         | once per unit                 | `annotations.csv`: a row per unit and coder |
-| In a branch         | only when the condition holds | as above; empty when skipped                |
+| Where                                      | Asked                         | Results                                     |
+| ------------------------------------------ | ----------------------------- | ------------------------------------------- |
+| Outside unit questions (survey question)   | once per coder                | `sessions.csv`: a row per coder session     |
+| In unit questions (annotation question)    | once per unit                 | `annotations.csv`: a row per unit and coder |
+| In **Only for some coders**                | only when the condition holds | as above; empty when skipped                |
 
-Texts, layouts and conditions can only use earlier answers, and a loop's
-answers can't be used in another loop.
+Texts, How the unit looks and conditions can only use earlier answers, and
+the answers of unit questions can't be used in other unit questions.
 
 ## The answer type
 
 A new question asks you to **choose an answer type**: categories, ordered
-options, a number, a scale, swipe, confirm, and in a loop also mark text
+options, a number, a scale, swipe, confirm, and for annotation questions also mark text
 and relations. Its settings appear below. See
 [Choosing a question type](question-types.md).
 

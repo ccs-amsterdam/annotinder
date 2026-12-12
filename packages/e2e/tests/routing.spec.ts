@@ -37,7 +37,7 @@ test("a study's pages are URLs: a reload stays; leaving unsaved edits asks first
 
   // An unsaved edit: going elsewhere (another page, the browser's back button) asks first
   await page.getByRole("button", { name: /add item/i }).click();
-  await page.getByRole("button", { name: /^Question\b/ }).click();
+  await page.getByRole("button", { name: /^Survey question/ }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Unsaved Changes" })).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();

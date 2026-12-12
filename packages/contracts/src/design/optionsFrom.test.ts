@@ -81,7 +81,7 @@ describe("options from data", () => {
     const fromUnit = { ...fromSpans, variable: { ...fromSpans.variable, optionsFrom: { from: "$unit.topics" } } };
     expect(shownUnitFields(loop([fromUnit]))).toContain("topics");
     expect(messages(loop([fromSpans, spanQ]))).toContain(
-      "$var.actors: options come from a span question before this one in the same unit loop",
+      "$var.actors: options come from a span question before this one in the same unit questions",
     );
   });
 });

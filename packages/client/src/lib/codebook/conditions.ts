@@ -99,17 +99,22 @@ function readableCondition(condition: SimpleCondition, nested = false): string {
 
 /**
  * How an item is called in the editor: its name; for a branch (which has
- * none) its label, or else its condition, or "Branch"; for a unit loop its
- * label, or "Unit loop"; for a layout "Layout" with its label after it, or "Unit layout".
+ * none) its label, or else its condition, or "Only for some coders"; for a
+ * unit loop its label, or "Unit questions"; for a layout "How the unit looks",
+ * with its label after it.
  */
 export function itemTitle(item: DesignItem): string {
   // The editor's stand-in for a branch's else items (codebook/tree.ts `ELSE`)
   if ((item as { type: string }).type === "else") return "Else";
   if (item.type === "branch")
-    return item.label?.trim() || (item.condition?.script.trim() ? `if ${describeCondition(item.condition)}` : "Branch");
-  if (item.type === "unit_loop") return item.label?.trim() || "Unit loop";
+    return (
+      item.label?.trim() ||
+      (item.condition?.script.trim() ? `if ${describeCondition(item.condition)}` : "Only for some coders")
+    );
+  if (item.type === "unit_loop") return item.label?.trim() || "Unit questions";
   if (item.type === "session") return "Study entry";
-  // "Layout" always, so a labelled one still reads as a layout
-  if (item.type === "layout") return item.label?.trim() ? `Layout – ${item.label.trim()}` : "Unit layout";
+  // "How the unit looks" always, so a labelled one still reads as a layout
+  if (item.type === "layout")
+    return item.label?.trim() ? `How the unit looks – ${item.label.trim()}` : "How the unit looks";
   return item.name;
 }

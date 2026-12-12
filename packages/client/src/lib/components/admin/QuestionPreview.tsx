@@ -148,7 +148,7 @@ export function QuestionPreview({
           {/* Experiments are drawn, never asked */}
           {isExperiment && (
             <div className="p-4 text-sm">
-              <span className="text-xs font-semibold text-primary">Experiment</span>
+              <span className="text-xs font-semibold text-primary">Random groups</span>
               <p className="mt-1 text-xs text-muted-foreground">
                 Coders never see this item. The server draws its value when a coder reaches it; use it as
                 <code className="mx-1 rounded bg-muted px-1 font-mono">$var.{item.name}</code> in conditions and texts.
@@ -158,7 +158,7 @@ export function QuestionPreview({
 
           {isLayout && (
             <div className="p-4 text-xs text-muted-foreground">
-              The questions after this layout show the unit like this, until the next layout.
+              The questions after this show the unit like this, until the next How the unit looks.
             </div>
           )}
 

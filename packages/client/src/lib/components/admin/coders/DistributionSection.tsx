@@ -183,8 +183,8 @@ function DistributionForm({
         ))}
       {withoutAgreement.length > 0 && draft.mode === "divided" && (
         <p className="text-xs text-amber-700 dark:text-amber-400">
-          {withoutAgreement.map((l) => `'${l}'`).join(", ")}: the first loop through its units, without a question to
-          agree on. There a unit is done once {draft.divide.until?.agree} coders coded it, agreeing or not.
+          {withoutAgreement.map((l) => `'${l}'`).join(", ")}: the first unit questions through their units, without a
+          question to agree on. There a unit is done once {draft.divide.until?.agree} coders coded it, agreeing or not.
         </p>
       )}
       {error && <p className="text-xs text-destructive">{error}</p>}

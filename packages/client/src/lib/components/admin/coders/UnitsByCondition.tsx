@@ -60,12 +60,13 @@ function ConditionSet({ name }: { name: string }) {
   return (
     <div className="flex flex-col gap-2 text-sm">
       <p>
-        The experiment <span className="font-mono">{name}</span> in the design (Design page) gives each coder a
-        condition.
+        Random groups <span className="font-mono">{name}</span> in the design (Design page) put each coder in a group (a
+        condition).
       </p>
       <p>
         The units of each condition are in the <span className="font-mono">{CONDITION_SET}</span> on the Units page. To
-        stop, remove the experiment from the design, or switch off its &quot;Each condition gets its own units&quot;.
+        stop, remove the Random groups from the design, or switch off their &quot;Each condition gets its own
+        units&quot;.
       </p>
       <HelpButton
         topic="experimental-conditions#giving-each-condition-its-own-units"
@@ -106,11 +107,11 @@ function MakeCondition({
         <li>
           A <span className="font-mono">{CONDITION_SET}</span> on the Units page: which units belong to which condition.
         </li>
-        <li>An experiment at the start of the design that gives each coder a condition and selects its units.</li>
+        <li>Random groups at the start of the design that put each coder in a condition and select its units.</li>
       </ol>
       {existing ? (
         <p>
-          The study has a {CONDITION_SET} ({existing.sets.map((s) => s.name).join(", ")}). Make the experiment now?
+          The study has a {CONDITION_SET} ({existing.sets.map((s) => s.name).join(", ")}). Make the Random groups now?
         </p>
       ) : (
         <label className="flex flex-col gap-1 text-xs font-semibold">

@@ -28,6 +28,13 @@ under one version.
 
 ### For researchers
 
+- **Plainer words in the design editor, the help and the guide.** A unit
+  loop is **Unit questions** (added with **Questions about units**), a
+  question outside it a **Survey question** and inside it an **Annotation
+  question**, a branch **Only for some coders**, an experiment **Random
+  groups**, an end item **End here**, a layout **How the unit looks**, and
+  overlap units **Units everyone codes**. The design format (JSON) keeps
+  its names.
 - **No more expert studies and crowd studies.** A study has two settings
   on the **Coders** page, which can both change while it runs:
   - **How coders join**: **Sign in by email** (you add coders by email

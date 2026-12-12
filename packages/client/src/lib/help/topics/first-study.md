@@ -28,8 +28,8 @@ On the **Studies** page, click **Create new study** and choose:
 
 The study opens on **Overview**. The other pages: **Units**, **Design**,
 **Coders**, **Deploy**, **Links**, **Results** and **Settings**;
-**Preview** is at the top right. Start with the units: a unit loop in
-the design needs them.
+**Preview** is at the top right. Start with the units: unit questions in
+the design need them.
 
 ## 2. Upload the units
 
@@ -45,26 +45,28 @@ More: [Uploading units](uploading-units.md).
 Open **Design**. Left: the design as a tree of items. Right: the
 form of what you select.
 
-1. Click **add item +** on the **Start** row → **Unit loop**. A unit loop asks its questions for
-   every unit. Give it a **Label**, e.g. _News articles_.
-2. Hover over the loop, click **+** → **Inside News articles** →
-   **Question**.
+1. Click **add item +** on the **Start** row → **Questions about units**.
+   Unit questions ask their questions for every unit. Give them a
+   **Label**, e.g. _News articles_.
+2. Hover over the last row inside them, click **+** → **In "News
+   articles"** → **Annotation question**.
 3. **Item Name**: `topic` (its column in the results). Choose the answer
    type **Categories**. **Question**: _What is this article mainly
    about?_ **Options**: _Politics_, _Disasters_, _Sports_.
-4. Hover over `topic`, click **+** → **After topic** → **Question**. Name
+4. Hover over `topic`, click **+** → **Annotation question**. Name
    it `tone`, choose **Ordered options**, ask _How positive is the
    article?_ with _Negative_, _Neutral_, _Positive_ (stored as 1, 2, 3).
 
-Questions asked once per coder, such as consent or background questions,
-go before or after the loop (**add item +** → **Question**).
+Survey questions, asked once per coder, such as consent or background
+questions, go before or after the unit questions (**add item +** →
+**Survey question**).
 
 More: [The design editor](design-editor.md), [Questions](questions.md),
 [Choosing a question type](question-types.md).
 
 ## 4. Show the units
 
-Select the loop's **Unit layout** item (the first item in the loop).
+Select **How the unit looks** (the first item in the unit questions).
 Click **Title** and choose `headline`, then **Body** and choose `text`:
 
 ```example
@@ -77,8 +79,8 @@ unit:
 $unit.text
 ```
 
-Select the loop itself to see which units it codes: by default all the
-coder's units. More: [Layout templates](layout-templates.md).
+Select the unit questions themselves to see which units they code: by default all the
+coder's units. More: [How the unit looks](layout-templates.md).
 
 ## 5. How coders join
 
@@ -124,7 +126,7 @@ More: [Links](links.md), [What coders see](coder-experience.md).
 ## 8. Follow progress and download results
 
 - **Overview** shows coders started, answers per day and progress per
-  loop; **Coders** has a row per coder and per session. See
+  unit questions; **Coders** has a row per coder and per session. See
   [Following progress](coders-and-progress.md).
 - **Results › Download** → **Download**: CSV files (or one Excel workbook), with a row per unit and coder
   in `annotations.csv`. See [Downloading results](results.md).

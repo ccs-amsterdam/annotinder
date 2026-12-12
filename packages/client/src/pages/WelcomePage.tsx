@@ -13,7 +13,7 @@ const FEATURES: { icon: LucideIcon; title: string; text: string }[] = [
   {
     icon: Users,
     title: "Coders, crowds and panels",
-    text: "Hand out units to your team or to a crowd, with overlap, practice and gold units to check quality.",
+    text: "Hand out units to your team or to a crowd, with units everyone codes, practice and gold units to check quality.",
   },
   {
     icon: FileCheck2,

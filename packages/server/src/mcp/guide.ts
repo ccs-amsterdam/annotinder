@@ -18,7 +18,7 @@ const DESIGN_SECTIONS = new Set([
   "Getting started",
   "Editor",
   "Question types",
-  "Unit layouts",
+  "Unit questions",
   "Units and distribution",
   "Design notes",
 ]);

@@ -1,39 +1,39 @@
 ---
-title: Overlap: units every coder codes
+title: Units everyone codes
 section: Units and distribution
 order: 6
-summary: Overlap units that every coder codes besides their own units - for intercoder reliability.
+summary: Units that every coder codes besides their own units - for intercoder reliability.
 ---
 
-**Overlap units** are units every coder codes, besides their own: when
-coders divide the work, they give units all of them coded, for
-intercoder reliability. They are the units with `overlap` in the units'
+**Units everyone codes** are units every coder codes, besides their own:
+when coders divide the work, they give units all of them coded, for
+intercoder reliability (overlap). They are the units with `overlap` in the units'
 `test_set` column (see [Coder, condition and part sets](sets.md)). For
 only some coders, write `anna;bob` in `coder_set` instead.
 
 ## Setting it up
 
-1. Mark the overlap units: in the form **A set per coder** on **Coders**,
-   untick **Keep the current test units** and give a number of overlap
-   units; or **Create special set…** → **Test set** on **Units**; or
+1. Mark the units: in the form **A set per coder** on **Coders**, untick
+   **Keep the current test units** and give a number of **Units everyone
+   codes**; or **Create special set…** → **Test set** on **Units**; or
    write `overlap` in a `test_set` column of your CSV; or put selected
    units in `overlap` on **Units**.
-2. Select the loop: the **Overlap units** row shows the count;
+2. Select the unit questions: the **Units everyone codes** row shows the count;
    choose where they go.
 
 ## Placement
 
 | Placed                          | Coders get                           |
 | ------------------------------- | ------------------------------------ |
-| **Spread throughout** (default) | overlap units evenly among their own |
-| **Before coding units**         | overlap first                        |
-| **After coding units**          | overlap last                         |
-| **Leave out**                   | none in this loop                    |
+| **Spread throughout** (default) | these units evenly among their own   |
+| **Before coding units**         | these first                          |
+| **After coding units**          | these last                           |
+| **Leave out**                   | none in these unit questions         |
 
-Spread: 100 own units and 4 overlap gives one after every 20. With
+Spread: 100 own units and 4 that everyone codes gives one after every 20. With
 [Units that still need coders](shared-queues.md) and no maximum of units per coder,
 they come at random (about one in ten, at most twenty apart). Coders can't
-tell which units are overlap. Gold and practice units are placed the same
+tell which units everyone codes. Gold and practice units are placed the same
 way.
 
 - **Spread** (best practice): coded fresh and tired alike, and coders
@@ -59,4 +59,4 @@ honest place to measure reliability.
 
 Units with a known answer: `gold` in `test_set`; answers are checked and
 coders who fail can be stopped. See
-[Overlap, gold and practice units](special-units.md).
+[Test units](special-units.md).

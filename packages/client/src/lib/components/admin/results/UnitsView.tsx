@@ -35,7 +35,7 @@ export function UnitsView({
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted-foreground">
         Units two or more coders answered. Disagreement: per question the share of pairs of coders who answered
-        differently, averaged over the loop&apos;s questions.
+        differently, averaged over the unit questions.
       </p>
       <div className="overflow-x-auto rounded-lg border border-border bg-card">
         <table className="w-full text-sm">
@@ -139,8 +139,8 @@ function UnitDetailBody({
   if (!loop)
     return (
       <p className="text-sm text-muted-foreground">
-        This unit was coded in a unit loop that is no longer in the deployed design, so it can&apos;t be shown here. Its
-        answers are in the download.
+        This unit was coded in unit questions that aren&apos;t in the deployed design, so it can&apos;t be shown here.
+        Its answers are in the download.
       </p>
     );
   return (

@@ -2,7 +2,7 @@ import type { CoderResponse, Distribution, DistributionMode } from "@annotinder/
 
 /** The modes, in order, with what each means. */
 export const MODES: { mode: DistributionMode; label: string; text: string }[] = [
-  { mode: "all", label: "All units", text: "Every coder gets every unit of each unit loop." },
+  { mode: "all", label: "All units", text: "Every coder gets every unit in all unit questions." },
   {
     mode: "divided",
     label: "Units that still need coders",

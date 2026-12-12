@@ -86,7 +86,7 @@ function expand(
     const suffix = /^::([A-Za-z]+)/.exec(source.slice(last));
     if (suffix)
       errors.push(`[[${name}]]::${suffix[1]}: a snippet takes no suffix (it is pasted into the template as it is)`);
-    if (text === undefined) errors.push(`[[${name}]]: there is no snippet '${name}' in this loop's layout`);
+    if (text === undefined) errors.push(`[[${name}]]: there is no snippet '${name}' in How the unit looks`);
     else if (using.includes(name))
       errors.push(`[[${name}]]: the snippet includes itself (${[...using, name].join(" → ")})`);
     else {

@@ -1,13 +1,14 @@
 ---
 title: Showing parts conditionally
-section: Unit layouts
+section: Unit questions
 order: 3
-summary: Show part of a layout only to some coders or for some units, or from a question of the loop on.
+summary: Show part of how the unit looks only to some coders or for some units, or from one of the unit questions on.
 ---
 
-With **blocks** a part of the layout shows only when a condition holds (a
-warning for the experiment group, a badge for viral posts), or only from a
-question of the loop on (the full article after a first impression). A
+With **blocks** a part of How the unit looks shows only when a condition
+holds (a warning for the experiment group, a badge for viral posts), or
+only from one of the unit questions on (the full article after a first
+impression). A
 block sits between **fence lines** starting with `:::`; a bare `:::`
 closes it. Fence lines are never shown.
 
@@ -17,7 +18,7 @@ above the template writes the block around the selected text.
 ## Show if a condition holds
 
 `::: if <condition>` shows its lines only when the condition holds (the
-same conditions as a [branch](conditions.md)):
+same conditions as [Only for some coders](conditions.md)):
 
 ```example
 unit:
@@ -36,7 +37,7 @@ $unit.text
 ```
 
 Switch `group` above the result to see each group's version: with a
-[experiment](random-condition.md) item, this is a survey experiment.
+[Random groups](random-condition.md) item, this is a survey experiment.
 
 ### Else if and else
 
@@ -62,8 +63,8 @@ Code as you normally would.
 ### What a condition can use
 
 - the unit's data: `::: if $unit.likes > 1000`;
-- answers to questions before the loop;
-- inside a `::: from` block, the loop's questions before that block's
+- answers to questions before the unit questions;
+- inside a `::: from` block, the unit questions before that block's
   question.
 
 ```example
@@ -103,7 +104,7 @@ $unit.text
 
 ## Show from a question on
 
-`::: from <question>` shows its lines once that loop question is on
+`::: from <question>` shows its lines once that annotation question is on
 screen, for the rest of the unit: the headline first and the article
 later, the source after a first rating.
 
@@ -122,7 +123,7 @@ $unit.text
 
 Use **Question on screen** above the result to step through. Going back
 hides the block again; a skipped question counts as reached once passed.
-Only in a layout item, with its loop's questions.
+Only in How the unit looks, with the unit questions it is in.
 
 ### Stages
 
@@ -149,7 +150,7 @@ $unit.text
 
 ### Earlier answers in a stage
 
-Outside `::: from`, the layout can't use the loop's own answers (it is
+Outside `::: from`, How the unit looks can't use the answers of its unit questions (it is
 shown before they are given). Inside, it can use the questions before the
 block's question:
 

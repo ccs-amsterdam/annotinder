@@ -98,11 +98,11 @@ describe("agreement questions", () => {
     ];
     expect(agreementCandidates(items)).toEqual([
       { question: "q1", loop: "loop_1", problem: null },
-      { question: "q2", loop: "loop_1", problem: "it is in a branch: not every coder is asked it" },
+      { question: "q2", loop: "loop_1", problem: "it is in “Only for some coders”: not every coder is asked it" },
       {
         question: "q3",
         loop: "loop_2",
-        problem: "an earlier loop already goes through these units (the units are drawn there)",
+        problem: "earlier unit questions already go through these units (the units are drawn there)",
       },
     ]);
   });
@@ -131,8 +131,8 @@ describe("agreement questions", () => {
     ];
     expect(agreementCandidates(items).map((c) => c.problem)).toEqual([
       expect.stringContaining("it doesn't have one categorical answer"),
-      "its loop isn't one every coder gets (it has a condition or is in a branch)",
-      "its loop isn't one every coder gets (it has a condition or is in a branch)",
+      "its unit questions aren't ones every coder gets (they have a condition or are in “Only for some coders”)",
+      "its unit questions aren't ones every coder gets (they have a condition or are in “Only for some coders”)",
     ]);
   });
 
@@ -140,13 +140,13 @@ describe("agreement questions", () => {
     const items = [loop("loop_1", [question("q1"), question("q2")]), loop("loop_2", [question("q3")])];
     expect(distributionProblems(divided({ questions: ["q1"] }), items, { signIn: false })).toEqual([]);
     expect(distributionProblems(divided({ questions: ["q1", "q2"] }), items, { signIn: false })).toEqual([
-      "'q1' and 'q2' are in the same loop: choose one agreement question per loop",
+      "'q1' and 'q2' are in the same unit questions: choose one agreement question for each",
     ]);
     expect(distributionProblems(divided({ questions: ["q3"] }), items, { signIn: true })).toEqual([
-      "'q3' can't decide when coders agree: an earlier loop already goes through these units (the units are drawn there)",
+      "'q3' can't decide when coders agree: earlier unit questions already go through these units (the units are drawn there)",
     ]);
     expect(distributionProblems(divided({ questions: ["nope"] }), items, { signIn: false })).toEqual([
-      "The agreement question 'nope' is not a question in a unit loop",
+      "The agreement question 'nope' is not an annotation question",
     ]);
   });
 

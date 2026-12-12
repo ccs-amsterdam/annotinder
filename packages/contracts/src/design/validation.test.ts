@@ -102,19 +102,19 @@ describe("validateDesignItems", () => {
       messages([
         unitLoop("loop", [questionVar("q1"), random({ options: [{ value: "a" }] }, "inner") as unknown as InLoopItem]),
       ]),
-    ).toContain("Experiment 'inner' can only be used outside a unit loop");
+    ).toContain("Random groups 'inner' can only be used outside unit questions");
     // A loop before it doesn't use it: a warning
     expect(validateDesignItems([loop, random({ selectsUnits: true })])).toEqual([
-      expect.objectContaining({ warning: true, message: expect.stringContaining("comes before experiment 'set'") }),
+      expect.objectContaining({ warning: true, message: expect.stringContaining("comes before Random groups 'set'") }),
     ]);
     // Expert coders too: an experiment narrows their units to their condition's
     expect(validateDesignItems([random({ selectsUnits: true }), loop], { signIn: true })).toEqual([]);
     const param = { type: "session", urlParams: [{ name: "set" }] };
     expect(messages([param, random({ selectsUnits: true })])).toEqual([
-      "Experiment 'set' selects units: its name can't also be a session value",
+      "Random groups 'set' select units: their name can't also be a session value",
     ]);
     expect(messages([random({ selectsUnits: true }), random({ selectsUnits: true }, "other")])).toEqual([
-      "Experiment 'set' already selects units: only one experiment can select units",
+      "Random groups 'set' already select units: only one Random groups item can select units",
     ]);
     // One that doesn't select units can sit next to it
     expect(messages([random({ selectsUnits: true }), random({ options: [{ value: "a" }] }, "other")])).toEqual([]);
@@ -134,13 +134,13 @@ describe("validateDesignItems", () => {
     expect(messages([study(["a", "b"]), experiment(ab)])).toEqual([]);
     expect(messages([study(["a", "b"]), experiment({ selectsUnits: true })])).toEqual([]);
     expect(messages([experiment(ab)])).toEqual([
-      "Experiment 'arm': no URL parameter 'arm_param' (declare it in the Study entry)",
+      "Random groups 'arm': no URL parameter 'arm_param' (declare it in the Study entry)",
     ]);
     expect(messages([study(), experiment(ab)])).toEqual([
-      "Experiment 'arm': list the values of URL parameter 'arm_param' (its values are the conditions)",
+      "Random groups 'arm': list the values of URL parameter 'arm_param' (its values are the groups)",
     ]);
     expect(messages([study(["a", "c"]), experiment(ab)])).toEqual([
-      "Experiment 'arm': the values of URL parameter 'arm_param' must be its conditions (not a condition: c) (not a value: b)",
+      "Random groups 'arm': the values of URL parameter 'arm_param' must be its conditions (not a condition: c) (not a value: b)",
     ]);
     // Any experiment can take its condition from a URL parameter
     expect(
@@ -406,12 +406,12 @@ describe("reference validation", () => {
       questionVar("after", { ...confirmVariable, question: "$unit.headline and [[x]]" }),
     ];
     expect(messages(items)).toEqual([
-      "$var.qa.answered: 'qa' is a question of another unit loop (a)",
-      "Snippets ([[name]]) can only be used in a unit loop's layout and its questions' texts",
-      "$unit.headline can only be used inside a unit loop",
+      "$var.qa.answered: 'qa' belongs to other unit questions (a)",
+      "Snippets ([[name]]) can only be used in How the unit looks and the texts of annotation questions",
+      "$unit.headline can only be used in unit questions",
     ]);
     expect(messages([unitLoop("l", [questionVar("q")], "[[nope]]")])).toEqual([
-      "[[nope]]: there is no snippet 'nope' in this loop's layout",
+      "[[nope]]: there is no snippet 'nope' in How the unit looks",
     ]);
   });
 
@@ -465,7 +465,7 @@ describe("reference validation", () => {
     expect(check(`$var.interest.items.tech.is(3)`)).toEqual([`3 is not an answer option of "interest › tech" (1, 5)`]);
     expect(check(`$var.topics.count() > 1 && $var.age.between(18, 65)`)).toEqual([]);
     // Advanced scripts: references are checked, values not.
-    expect(check(`$var.role.is("prof") || $unit.x`)).toEqual(["$unit.x can only be used inside a unit loop"]);
+    expect(check(`$var.role.is("prof") || $unit.x`)).toEqual(["$unit.x can only be used in unit questions"]);
   });
 
   it("flags unknown properties", () => {
@@ -478,14 +478,14 @@ describe("reference validation", () => {
     const span = (...fields: string[]) =>
       questionVar("s", { type: "span", question: "?", fields, options: [{ value: "x" }] });
     expect(messages([unitLoop("l", [span("text")], "$unit.text::markdown")])).toEqual([
-      "Span question 's' selects text in the unit field 'text', but the layout doesn't show it as plain text ($unit.text)",
+      "Span question 's' selects text in the unit field 'text', but How the unit looks doesn't show it as plain text ($unit.text)",
     ]);
     expect(messages([unitLoop("l", [span("headline", "text")], "# $unit.headline\n\n{{$unit.text}}")])).toEqual([]);
     // A text block isn't a unit field: its text isn't kept as it was shown
     expect(
       messages([unitLoop("l", [span("summary")], "::: text summary\n{{ $unit.text.slice(0, 100) }}\n:::")]),
     ).toEqual([
-      "Span question 's' selects text in the unit field 'summary', but the layout doesn't show it as plain text ($unit.summary)",
+      "Span question 's' selects text in the unit field 'summary', but How the unit looks doesn't show it as plain text ($unit.summary)",
     ]);
   });
 
@@ -554,9 +554,9 @@ describe("reference validation", () => {
     ).toEqual([]);
     expect(messages([unitLoop("l", [q("intro")], "::: markdown intro\nhi\n:::")])).toEqual([]);
     expect(messages([unitLoop("l", [q("unit.body")], "$unit.text")])).toEqual([
-      "'unit.body' is not shown in the layout (as $unit.body)",
+      "'unit.body' is not shown in How the unit looks (as $unit.body)",
     ]);
-    expect(messages([q("unit.text")])).toEqual(["Focus only works for questions in a unit loop"]);
+    expect(messages([q("unit.text")])).toEqual(["Focus only works for annotation questions"]);
   });
 
   it("checks blocks: conditions, from stages (which make earlier loop answers available) and their structure", () => {
@@ -569,16 +569,18 @@ describe("reference validation", () => {
       "::: if $var.group.is('a')\n$unit.text\n::: else\nB\n:::\n::: from topics\nYou said $var.sentiment.label\n:::";
     expect(messages(loop(ok))).toEqual([]);
     expect(messages(loop("You said $var.sentiment.label"))).toEqual([
-      "$var.sentiment.label: 'sentiment' is answered in this loop; use it inside ::: from topics",
+      "$var.sentiment.label: 'sentiment' is answered in these unit questions; use it inside ::: from topics",
     ]);
     expect(messages(loop("::: from sentiment\n$var.sentiment.label\n:::"))).toEqual([
-      "$var.sentiment.label: 'sentiment' is answered in this loop; use it inside ::: from topics",
+      "$var.sentiment.label: 'sentiment' is answered in these unit questions; use it inside ::: from topics",
     ]);
-    expect(messages(loop("::: from nope\nx\n:::"))).toEqual(["::: from nope: 'nope' is not a question of this loop"]);
+    expect(messages(loop("::: from nope\nx\n:::"))).toEqual([
+      "::: from nope: 'nope' is not one of these unit questions",
+    ]);
     expect(messages(loop("::: if $var.group.is('c')\nx\n:::"))).toEqual([expect.stringContaining('"c"')]);
     expect(messages(loop("::: if $var.group.is('a')\nx"))).toEqual(["::: if is not closed (end it with :::)"]);
     expect(messages([group, questionVar("q", { ...confirmVariable, question: "::: from group\nx\n:::" })])).toEqual([
-      "::: from only works in a unit layout",
+      "::: from only works in How the unit looks",
     ]);
   });
 });
@@ -590,7 +592,7 @@ describe("branches", () => {
     const end = { type: "end", name: "stop", outcome: "screenout" };
     expect(validateDesignItems([q, loop])).toEqual([]);
     expect(validateDesignItems([q, end]).map((i) => i.message)).toEqual([
-      "An end item goes in a branch (shown only if a condition holds)",
+      "“End here” goes in “Only for some coders” (it ends the session only if a condition holds)",
     ]);
     expect(
       validateDesignItems([q, { type: "branch", condition: { script: "$var.q1.answered" }, children: [end] }]),
@@ -599,7 +601,7 @@ describe("branches", () => {
     const always = { script: "true" };
     expect(validateDesignItems([{ type: "branch", label: "Intro", condition: always, children: [q] }])).toEqual([]);
     expect(validateDesignItems([{ type: "branch", label: "Intro", children: [q] }]).map((i) => i.message)).toEqual([
-      "A branch needs a condition: when its items are shown",
+      "“Only for some coders” needs a condition: who gets its items",
     ]);
     expect(validateDesignItems([{ type: "branch", condition: { script: "" }, children: [q] }])).toMatchObject([
       { path: [0, "condition", "script"], message: "The script is empty" },
@@ -607,7 +609,9 @@ describe("branches", () => {
     expect(DesignItemsSchema.safeParse([{ type: "branch", children: [q] }]).success).toBe(false);
     expect(
       validateDesignItems([{ type: "branch", condition: always, children: [loop] }]).map((i) => i.message),
-    ).toEqual(["A unit loop goes at the top level, not inside a branch (give the loop a condition instead)"]);
+    ).toEqual([
+      "Unit questions go at the top level, not inside “Only for some coders” (give the unit questions a condition instead)",
+    ]);
     // A loop's condition: on coder-level answers before it, never $unit
     expect(validateDesignItems([q, { ...loop, condition: { script: "$var.q1.answered" } }])).toEqual([]);
     expect(validateDesignItems([q, { ...loop, condition: { script: "$unit.text == 'a'" } }]).length).toBeGreaterThan(0);
@@ -751,7 +755,7 @@ describe("practice and gold units", () => {
     });
     expect(messages([bad, end])).toEqual(
       expect.arrayContaining([
-        expect.stringContaining("Gold question 'nope' is not a question in this loop"),
+        expect.stringContaining("Gold question 'nope' is not one of these unit questions"),
         expect.stringContaining("'note' can't be checked"),
         expect.stringContaining("No end item 'missing'"),
       ]),
@@ -794,7 +798,7 @@ describe("instructions", () => {
       variable: { type: "numeric", question: "Age?" },
     };
     expect(validateDesignItems([top] as never).map((i) => i.message)).toContainEqual(
-      "Instructions are for questions in unit loops: put details in the question text",
+      "Instructions are for annotation questions: put details in the question text",
     );
   });
 });

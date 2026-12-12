@@ -48,7 +48,7 @@ export function SessionsPanel({ client }: { client: ResearcherApi }) {
           Sessions
           <InfoTip label="About sessions">
             A session is one coder&apos;s run through the study on a device; a coder can have several. Finished units
-            count, per loop of the live design, the units where the session answered every question of the loop.
+            count, per unit questions of the live design, the units where the session answered every question there.
           </InfoTip>
         </h2>
         <div className="flex gap-2">

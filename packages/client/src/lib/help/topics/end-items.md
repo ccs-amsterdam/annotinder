@@ -2,35 +2,36 @@
 title: Ending a session
 section: Editor
 order: 6
-summary: End items end a coder's session early or on purpose - screened out or complete - with a message and an optional link back to a panel.
+summary: End here ends a coder's session early or on purpose - screened out or complete - with a message and an optional link back to a panel.
 ---
 
 A session normally ends after the whole design; what coders see then, and
-where they go, is set at **At the end**, the button below the tree. An **end
-item** ends the session earlier, for coders who:
+where they go, is set at **At the end**, the button below the tree. An
+**End here** item ends the session earlier, for coders who:
 
 - don't consent or don't fit the study;
 - fail an attention check;
 - must be sent back to an online panel (see
   [Online panels and crowd coding](online-panels.md)).
 
-Put it inside a [branch](conditions.md), so only some
-coders reach it (an end item can't stand on its own at the top level):
+Put it inside [Only for some coders](conditions.md), so only some coders
+reach it (End here can't stand on its own at the top level). In the
+design format it is an `end` item.
 
 ```text
 Consent                   categories: yes, no
 if consent is "no"
-  └ End: no_consent       screened out
+  └ End here: no_consent  screened out
 Age                       number
 if age < 18
-  └ End: too_young        screened out
-Unit loop                 20 news articles
+  └ End here: too_young   screened out
+Unit questions            20 news articles
 At the end                "Thank you!", back to the panel
 ```
 
-## Adding an end item
+## Adding End here
 
-Click **+** where the session should end and choose **End** (see
+Click **+** where the session should end and choose **End here** (see
 [Adding items](design-editor.md#adding-items)).
 
 | Field                   | Does                                                                            |
@@ -44,8 +45,8 @@ Click **+** where the session should end and choose **End** (see
 
 The outcome is in the `ended` column of `sessions.csv` (time in
 `ended_at`). Coders who reach the end of the design normally have an
-empty `ended`; to mark completes, e.g. for payment, end with an end item
-**Complete**.
+empty `ended`; to mark completes, e.g. for payment, end with **End
+here** set to **Complete**.
 
 | Outcome          | For                                      | Heading           |
 | ---------------- | ---------------------------------------- | ----------------- |
@@ -55,8 +56,8 @@ empty `ended`; to mark completes, e.g. for payment, end with an end item
 ## What the coder sees
 
 The heading and your message (or a standard sentence). With a redirect, a
-**Continue** button, and after three seconds they are sent on. In a loop
-the message can use the unit's data; [snippets](snippets.md) don't work
+**Continue** button, and after three seconds they are sent on. In unit
+questions the message can use the unit's data; [snippets](snippets.md) don't work
 here. Afterwards the session is closed; earlier answers are kept. The
 preview shows a redirect but doesn't follow it.
 
@@ -75,18 +76,20 @@ https://panel.example/return?status=complete&id=$session.participant_id&group=$v
 
 ## Typical uses
 
-- **Consent refused**: _"Do you agree to take part?"_, then a branch
-  if _consent is "no"_ with a screened-out end item.
-- **Not eligible**: screening questions first, then a branch with a
-  condition (**Any rule may hold**) around a screened-out end item.
-- **Failed attention check**: _"Choose 'Somewhat disagree'"_, then a
-  branch if _check is not "somewhat_disagree"_. In a loop, the unit's answers are
-  saved first.
+- **Consent refused**: _"Do you agree to take part?"_, then **Only for
+  some coders** if _consent is "no"_ with a screened-out **End here**.
+- **Not eligible**: screening questions first, then **Only for some
+  coders** with a condition (**Any rule may hold**) around a screened-out
+  **End here**.
+- **Failed attention check**: _"Choose 'Somewhat disagree'"_, then **Only
+  for some coders** if _check is not "somewhat_disagree"_. In unit
+  questions, the unit's answers are saved first.
 - **Back to the panel**: **At the end** sends coders to the completion
-  link; end items in screening conditions to the screenout link.
+  link; **End here** in screening conditions to the screenout link.
 
 > Panels have rules about screening out and attention checks (e.g.
 > whether to pay). Check them first.
 
-End items go in a branch (in a loop or not) and need a unique name. One after a loop is
-reached once the coder finished that loop.
+**End here** goes in **Only for some coders** (in unit questions or not)
+and needs a unique name. One after unit questions is reached once the
+coder finished them.

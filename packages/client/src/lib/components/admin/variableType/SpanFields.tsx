@@ -30,7 +30,7 @@ export function SpanFieldsPicker({
       {shownFields ? (
         names.length === 0 ? (
           <p className="text-xs text-muted-foreground">
-            The layout has nothing to select in yet: show a unit field as plain text, $unit.&lt;field&gt;.
+            How the unit looks has nothing to select in yet: show a unit field as plain text, $unit.&lt;field&gt;.
           </p>
         ) : (
           <div className="flex flex-wrap gap-1">
@@ -41,7 +41,7 @@ export function SpanFieldsPicker({
                   key={name}
                   on={value.includes(name)}
                   missing={!shown}
-                  title={shown ? undefined : "The layout doesn't show this as plain text"}
+                  title={shown ? undefined : "How the unit looks doesn't show this as plain text"}
                   onClick={() => toggle(name)}
                 >
                   {name}

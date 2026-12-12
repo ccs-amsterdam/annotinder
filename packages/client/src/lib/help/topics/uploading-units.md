@@ -11,8 +11,8 @@ unit; the columns you choose become **fields**, shown in a design as
 `$unit.headline`. Uploaded units are drafts until you deploy.
 
 A study without units (a survey) needs none: its design has no unit
-loop. Adding a unit loop to a study without units asks you to upload
-them first.
+questions. Adding unit questions to a study without units asks you to
+upload them first.
 
 ## Preparing the file
 
@@ -116,7 +116,7 @@ a role**; any column can be made one. See
 These names are reserved. `answer_<question>` holds the right answer to a
 question on practice and gold units, `feedback_<question>` the feedback on
 practice units (see
-[Overlap, gold and practice units](special-units.md)); coders never get
+[Test units](special-units.md)); coders never get
 these columns.
 
 So a new column with such a name is only accepted when `<question>` is a
@@ -134,7 +134,7 @@ keeps its type; new columns become new fields (empty for earlier units).
 
 The fields are listed at the top of **Units**; **Details** shows how the
 design uses each (_shown_, _sent, not shown_, _server only_, _not used_;
-the test set is used by every unit loop, the coder, condition and part
+the test set is used by all unit questions, the coder, condition and part
 sets when the design selects units by them).
 Unused fields can be removed; a field the design uses but no upload
 brought can be declared there.
@@ -159,9 +159,9 @@ coded units can't be deleted (a lock shows).
 
 ## What coders get
 
-Only the fields the design uses (layout, texts, conditions). Metadata such
+Only the fields the design uses (How the unit looks, texts, conditions). Metadata such
 as dates or weights stays on the server.
 
 Next: [coder, condition and part sets](sets.md), [handing out units](unit-distribution.md),
-[layout templates](layout-templates.md). Scripts can upload too: see
+[How the unit looks](layout-templates.md). Scripts can upload too: see
 [Scripts and the researcher API](researcher-api.md).

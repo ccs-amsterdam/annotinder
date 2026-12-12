@@ -32,6 +32,10 @@ import type { ItemType, TreeNode } from "./utils";
 interface ItemTypeInfo {
   label: string;
   description: string;
+  /** In unit questions, if it is called differently there (a question: an annotation question). */
+  inLoop?: { label: string; description: string };
+  /** In the add menu, if it is called differently there. */
+  addLabel?: string;
   icon: LucideIcon;
   /** The icon's classes (its colour). */
   color: string;
@@ -45,15 +49,16 @@ interface ItemTypeInfo {
 
 export const ITEM_TYPES: Record<ItemType, ItemTypeInfo> = {
   branch: {
-    label: "Branch",
-    description: "Items only some coders get: if a condition holds (else the else items)",
+    label: "Only for some coders",
+    description: "Items only some coders get: if a condition holds (else the otherwise items)",
     icon: GitBranch,
     color: "text-secondary-dark",
     nameClass: "font-medium",
   },
   question: {
-    label: "Question",
-    description: "Prompt coder for an answer",
+    label: "Survey question",
+    description: "A question each coder answers once",
+    inLoop: { label: "Annotation question", description: "A question coders answer for each unit" },
     icon: HelpCircle,
     // The leaf's colour
     color: "text-leaf",
@@ -61,15 +66,16 @@ export const ITEM_TYPES: Record<ItemType, ItemTypeInfo> = {
     nameClass: "font-mono text-[13px] font-normal text-foreground/75",
   },
   experiment: {
-    label: "Experiment",
-    description: "Each coder gets one of its conditions, drawn at random or balanced (never asked)",
+    label: "Random groups",
+    description: "Each coder is put in one of its groups, at random or balanced (never asked)",
     icon: FlaskConical,
     color: "text-secondary-dark",
     nameClass: "font-mono text-[13px] font-normal text-foreground/75",
   },
   unit_loop: {
-    label: "Unit loop",
-    description: "Loop over units (all, or a set)",
+    label: "Unit questions",
+    addLabel: "Questions about units",
+    description: "Questions coders answer for unit after unit (all units, or a set)",
     icon: FileStack,
     // In a filled knot: the knot is the loop's colour
     color: "text-wood-foreground",
@@ -78,7 +84,7 @@ export const ITEM_TYPES: Record<ItemType, ItemTypeInfo> = {
     containerClass: "rounded-xl border-[1.5px] border-wood/30 bg-paper",
   },
   layout: {
-    label: "Layout",
+    label: "How the unit looks",
     description: "How the unit is shown to the questions after it",
     icon: LayoutTemplate,
     // A knot on the loop's line, like the loop's: in a light box
@@ -96,13 +102,19 @@ export const ITEM_TYPES: Record<ItemType, ItemTypeInfo> = {
     knotClass: "rounded-full bg-leaf",
   },
   end: {
-    label: "End",
-    description: "End the session (screen out or complete)",
+    label: "End here",
+    description: "End the session here (screen out or complete)",
     icon: LogOut,
     color: "text-destructive",
     nameClass: "font-mono text-[13px] font-normal text-foreground/75",
   },
 };
+
+/** How an item type is called, in unit questions (`inLoop`) or outside them. */
+export function itemTypeText(type: ItemType, inLoop: boolean): { label: string; description: string } {
+  const info = ITEM_TYPES[type];
+  return (inLoop && info.inLoop) || info;
+}
 
 /** The answer types' icons (the type cards); in the tree a question is a leaf. */
 export const ANSWER_TYPE_ICONS: Record<AnyVariableType["type"], LucideIcon> = {

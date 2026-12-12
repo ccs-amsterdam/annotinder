@@ -1,11 +1,11 @@
 ---
-title: Experiments
+title: Random groups
 section: Question types
 order: 7
 summary: An item that assigns each coder one of its conditions when they reach it, without asking - drawn at random or balanced, optionally set by a URL parameter, optionally with its own units per condition.
 ---
 
-An **experiment** gives every coder one of its **conditions** when they
+**Random groups** give every coder one of its **conditions** (groups) when they
 reach it, without asking: drawn at random or balanced. A URL parameter of
 the link can set it instead. Use the condition
 like any answer, to show different questions or texts, or to give each
@@ -14,9 +14,10 @@ condition its own units (see
 
 ## Adding one
 
-Outside a unit loop, click **+** → **Experiment**. Give it an **Item
-Name**, e.g. `group`, and **Options** (the conditions, with optional
-labels). It can't go inside a unit loop.
+Outside unit questions, click **+** → **Random groups**. Give it an
+**Item Name**, e.g. `group`, and **Options** (the conditions, with
+optional labels). It can't go inside unit questions. (In the design
+format it is an `experiment` item.)
 
 Put it first to assign the condition at the start, or after screening or
 background questions to assign later.
@@ -37,7 +38,7 @@ counts everyone who reached it, also those who stopped later.
 With **Balanced**, under **Balance within groups of**, choose earlier questions or
 [URL parameters](session-parameters.md): with `gender`, the conditions are
 balanced among women and among men; with `session.wave`, per wave. Those
-questions must come before it, outside loops.
+questions must come before it, outside unit questions.
 
 ## Assigned when reached, never changed
 
@@ -50,7 +51,7 @@ reach it afterwards.
 ### URL parameter
 
 A value from the link (`?wave=2`) is a [URL parameter](session-parameters.md):
-`$session.wave`. To let it set the experiment's condition (e.g. a panel that
+`$session.wave`. To let it set the condition (e.g. a panel that
 assigns the groups and sends each its own link), list its values (the
 conditions) in the Study entry, tick **A URL parameter can set the
 condition** and choose the parameter.
@@ -59,11 +60,11 @@ condition** and choose the parameter.
   the randomisation is then the panel's.
 - A coder without a value is drawn, as **Assigned** says: a link without
   the parameter, a coder you added, a coder who started before the
-  experiment or the parameter was there.
+  Random groups or the parameter were there.
 - A value that isn't one of the conditions is refused: the link doesn't
   start.
 
-In `sessions.csv`, the column `<experiment>.assigned` says how each
+In `sessions.csv`, the column `<name>.assigned` says how each
 condition was assigned: `link` (the link's URL parameter set it) or
 `drawn`.
 
@@ -72,7 +73,7 @@ condition was assigned: `link` (the link's URL parameter set it) or
 Like a single category: `$var.group.value`, `$var.group.label`.
 
 - **Conditions**: `$var.group.is("treatment")` (see [Conditions](conditions.md)).
-- **A layout**:
+- **How the unit looks**:
 
 ```example
 unit:
@@ -91,7 +92,7 @@ $unit.text
 ```
 
 - **Units**: tick **Each condition gets its own units (condition_set)**.
-  Loops after it give each coder the units with their condition in the
+  Unit questions after it give each coder the units with their condition in the
   units' `condition_set` (and the test units). With **The conditions are
   condition_set's values**, its values are the conditions (e.g. 100 sets,
   drawn balanced). See

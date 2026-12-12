@@ -18,8 +18,8 @@ below are one set for the whole study.
 got the unit: a unit that three coders with **All units** coded has three
 codings.
 
-Each condition of an experiment that gives each condition its own
-units has its own queue (see [Handing out units](unit-distribution.md)).
+Each condition of Random groups that give each condition its own units
+has its own queue (see [Handing out units](unit-distribution.md)).
 
 ## The settings
 
@@ -42,25 +42,26 @@ codings and hard ones up to 5. Only coders who **finished** a unit count.
 
 ### Which question coders agree on
 
-The simple case is one unit loop: choose its question under **Agree on**.
-The question must be asked of everyone who gets the unit (not in a
-branch), in a loop every coder gets (no condition).
+The simple case is one set of unit questions: choose its question under
+**Agree on**. The question must be asked of everyone who gets the unit
+(not in **Only for some coders**), in unit questions every coder gets (no
+condition).
 
 With **parts** (`part_set`) it is more involved. A coder draws a part's
-units in the first loop that goes through that part, so the agreement on
-a part is counted on the question of that loop. Choose at most one
-question per loop. A loop later in the design that goes through the same
-part can't have one: its coders get the units they drew before. A first
-loop through a part without an agreement question counts coders instead:
-a unit is done once _at least_ coders coded it (deploying warns). A loop
-with only test units draws nothing.
+units in the first unit questions that go through that part, so the
+agreement on a part is counted on a question there. Choose at most one
+question for each. Unit questions later in the design that go through the
+same part can't have one: their coders get the units they drew before.
+The first unit questions through a part without an agreement question
+count coders instead: a unit is done once _at least_ coders coded it
+(deploying warns). Unit questions with only test units draw nothing.
 
 ## Limits
 
 **At most coders per unit** is required with an agreement rule. **At most
 units per coder** (per part) is worth setting: it limits fatigue, fixes the task size
 for panel payment, lets coders see their progress (_unit 12 of 40_), and is
-needed to spread [overlap](overlap.md).
+needed to spread [units everyone codes](overlap.md).
 
 Sample size: 1000 units × 3 coders / 50 units per coder = at least 60
 coders who finish. Recruit a few more.
@@ -112,7 +113,7 @@ needed. The time is `leaseSeconds` in the distribution's `divide` (default
 - **Different numbers of codings** with an agreement rule; more codings
   means harder to agree.
 - **Agreement rules inflate reliability**: coding stops when coders agree.
-  Compute reliability on an [overlap](overlap.md) set every coder codes.
+  Compute reliability on [units everyone codes](overlap.md).
 - **Majority labels**: the most frequent answer.
 - **Coders differ in how much they coded**: check per coder (`coder`
   column of the [results](results.md)).

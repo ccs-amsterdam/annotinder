@@ -10,13 +10,13 @@ it when coders must read something before they go on:
 
 - instructions at the start, or before a new part;
 - information about the study;
-- in a loop: _I have read the whole article_;
+- in unit questions: _I have read the whole article_;
 - a closing message.
 
 ## Writing the text
 
 The **Question** is the text: markdown (headings, lists, links) with
-references to earlier answers (and in a loop the unit's data):
+references to earlier answers (and in unit questions the unit's data):
 
 ```template
 **Welcome, and thank you for taking part.**
@@ -28,7 +28,7 @@ This takes about 15 minutes.
 - There are no right or wrong answers.
 ```
 
-For instructions coders look up while coding, use a loop question's
+For instructions coders look up while coding, use an annotation question's
 [instructions](questions.md#instructions) or a [snippet](snippets.md).
 
 ## Consent that can be refused
@@ -37,8 +37,8 @@ Confirm can't be refused. If coders must be able to say no:
 
 1. a [categories](nominal-and-ordinal.md) question `consent`: _I agree_
    (`yes`), _I do not agree_ (`no`);
-2. a branch with the condition `$var.consent.is("no")` and a
-   screened-out [end item](end-items.md).
+2. **Only for some coders** with the condition `$var.consent.is("no")`
+   and a screened-out [End here](end-items.md).
 
 This also records the refusal.
 

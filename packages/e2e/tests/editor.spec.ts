@@ -13,16 +13,16 @@ test("writing a design in the editor, as the help describes it, and saving it", 
   await page.getByText("Editor test").click();
   await page.getByRole("button", { name: "Design", exact: true }).click();
 
-  // A unit loop
+  // Unit questions
   // (Form labels aren't tied to their fields yet: placeholders find them.)
   await page.getByRole("button", { name: /add item/i }).click();
-  await page.getByRole("button", { name: /^Unit loop/ }).click();
+  await page.getByRole("button", { name: /^Questions about units/ }).click();
   // A new loop asks first how a unit is shown: its layout form, in a dialog
   const layoutDialog = page.getByRole("dialog", { name: "How coders see a unit" });
   await expect(layoutDialog).toBeVisible();
   await layoutDialog.getByRole("button", { name: "Done" }).click();
   await page
-    .getByRole("button", { name: /^Unit loop/ })
+    .getByRole("button", { name: /^Unit questions/ })
     .first()
     .click();
   await page.getByPlaceholder("e.g. News items").fill("News articles");
@@ -30,13 +30,13 @@ test("writing a design in the editor, as the help describes it, and saving it", 
   await expect(page.getByText("to specify")).toHaveCount(0);
 
   // A new loop starts with its layout (the first item in it)
-  await expect(page.getByRole("button", { name: /^Unit layout/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^How the unit looks/ })).toBeVisible();
   // The first question, after the layout: the layout row's "+", then where, then what
   // (the session parameters are above the tree, not a row: the loop is the first row)
   await page.getByRole("button", { name: "Add an item below" }).nth(1).click();
   await page.getByRole("button", { name: 'In "News articles"' }).click();
   await page
-    .getByRole("button", { name: /^Question/ })
+    .getByRole("button", { name: /^Annotation question/ })
     .first()
     .click();
   await page.getByPlaceholder("e.g. sentiment, age").fill("topic");
@@ -87,7 +87,7 @@ test("an experiment: balanced conditions, each with its own units (condition_set
 
   // An experiment at the top level
   await page.getByRole("button", { name: /add item/i }).click();
-  await page.getByRole("button", { name: /^Experiment/ }).click();
+  await page.getByRole("button", { name: /^Random groups/ }).click();
   await page.getByPlaceholder("e.g. sentiment, age").fill("framing");
   await expect(page.getByText("never shown to the coder")).toBeVisible();
   await page.getByLabel("Assigned").selectOption("balanced");
@@ -119,16 +119,16 @@ test("branches: a label and a condition, else items; questions and loops at the 
 
   // A question at the top level, then a unit loop: no end item there (they go in a branch)
   await page.getByRole("button", { name: /add item/i }).click();
-  await expect(page.getByRole("button", { name: /^End/ })).toHaveCount(0);
-  await page.getByRole("button", { name: /^Question\b/ }).click();
+  await expect(page.getByRole("button", { name: /^End here/ })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Survey question/ }).click();
   await page.getByPlaceholder("e.g. sentiment, age").fill("age");
   // Start's + adds at the start; a row's + adds below it (only one place: straight to the types)
   const age = page.locator("div.group").filter({ hasText: /^age/ }).first();
   await age.hover();
   await age.getByRole("button", { name: "Add an item below" }).click();
-  await page.getByRole("button", { name: /^Unit loop/ }).click();
+  await page.getByRole("button", { name: /^Questions about units/ }).click();
   // No units yet: the loop needs them
-  const needs = page.getByRole("dialog", { name: "This loop needs units" });
+  const needs = page.getByRole("dialog", { name: "These unit questions need units" });
   await expect(needs.getByRole("button", { name: "Open Units" })).toBeVisible();
   await needs.getByRole("button", { name: "Later" }).click();
 
@@ -136,12 +136,12 @@ test("branches: a label and a condition, else items; questions and loops at the 
   // of the loop's last item asks where, in the loop or after it
   const layout = page
     .locator("div.group")
-    .filter({ hasText: /^Unit layout/ })
+    .filter({ hasText: /^How the unit looks/ })
     .first();
   await layout.hover();
   await layout.getByRole("button", { name: "Add an item below" }).click();
   await page.getByRole("button", { name: "At the top level", exact: true }).click();
-  await page.getByRole("button", { name: /^Branch/ }).click();
+  await page.getByRole("button", { name: /^Only for some coders/ }).click();
   await page.getByPlaceholder("e.g. Screen-out").fill("Adults");
   await page.getByRole("button", { name: "Script", exact: true }).click();
   await page.getByPlaceholder(`$var.topics.has("sports") && $var.age.gte(18)`).fill("true");
@@ -154,7 +154,7 @@ test("branches: a label and a condition, else items; questions and loops at the 
   await branch.getByRole("button", { name: "Add an item below" }).click();
   await expect(page.getByRole("button", { name: "If always", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Otherwise", exact: true }).click();
-  await page.getByRole("button", { name: /^Question/ }).click();
+  await page.getByRole("button", { name: /^Survey question/ }).click();
   await page.getByPlaceholder("e.g. sentiment, age").fill("guardian");
   await expect(page.getByText("otherwise", { exact: true })).toBeVisible();
 

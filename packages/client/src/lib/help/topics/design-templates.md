@@ -5,7 +5,7 @@ order: 5
 summary: Why a unit is shown with one markdown template, why data is shown literally, why names are written out, and why HTML and scripts run in a sandbox.
 ---
 
-How a unit is shown is part of your instrument. [Layout templates](layout-templates.md)
+How a unit is shown is part of your instrument. [How the unit looks](layout-templates.md)
 are designed so what coders see is predictable, the same for every coder,
 and checkable by others.
 
@@ -16,7 +16,7 @@ A single markdown text with the unit's data filled in:
 - **readable**: it looks like the unit, also in replication materials;
 - **flexible**: anything anywhere (text between fields, a value in a
   sentence, a table);
-- **one syntax** for layouts, question texts and end messages;
+- **one syntax** for How the unit looks, question texts and end messages;
 - **copies as text** with the design.
 
 The cost is a little syntax; the **Insert** menu and suggestions help.
@@ -63,7 +63,7 @@ just shows those characters.
 HTML is shown only where you ask (`::html`, `::: html`), in a sealed frame
 that can't load anything, reach the session or send coders away: safe
 also for scraped pages. The cost: images must be embedded. See
-[HTML in a layout](html.md).
+[Showing HTML](html.md).
 
 ## Scripts in a sandbox
 
