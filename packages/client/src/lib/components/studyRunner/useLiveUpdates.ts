@@ -16,8 +16,9 @@ export function coderEvent(event: string, value: unknown): CoderEvent | null {
 }
 
 /**
- * No stream for good: the session or the link is gone. A blocked coder, a
- * full server (503 `streams_full`) or a failure: tried again later.
+ * No stream for good: the session or the link is gone. A full server (503
+ * `streams_full`) or a failure: tried again later. (A blocked coder keeps
+ * the stream, to hear of an unblock.)
  */
 const refused = (err: unknown) => err instanceof CoderApiError && (err.status === 401 || err.status === 404);
 
