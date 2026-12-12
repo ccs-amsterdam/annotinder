@@ -104,7 +104,7 @@ test("practice headlines give feedback until right; two wrong gold headlines scr
   // Screened out; the special units they finished are counted (Coders, Sessions)
   const mine = (await coders(request, study.id)).filter((c) => !examples.includes(c.id));
   expect(mine).toHaveLength(1);
-  expect(mine[0].ended).toMatchObject({ item: "screened_out", outcome: "screenout" });
+  expect(mine[0].ended).toMatchObject({ outcome: "screenout", gold: expect.any(String) });
   expect(mine[0].testUnits).toMatchObject({
     practice: { done: 4 },
     gold: { done: 2 },
@@ -120,7 +120,7 @@ test("the example's layout marks practice headlines with $unit.test_set, a unit'
   // updates' stream stays open)
   const fields = page.waitForResponse((r) => r.url().endsWith(`/study/${study.id}/units/fields`) && r.ok());
   await page.goto(`/research/studies/${study.id}/design`);
-  await page.getByRole("button", { name: "The headline" }).click();
+  await page.getByRole("button", { name: /^The headline/ }).click();
   await fields;
   const warnings = page.getByRole("button", { name: /\d+ warnings?/ });
   if ((await warnings.count()) > 0) await warnings.click();

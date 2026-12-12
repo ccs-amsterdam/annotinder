@@ -143,7 +143,7 @@ test("a coder who joined by the link continues on another device with the contin
     .toBe(2);
 });
 
-test("pausing: a working coder saves what they have and sees the study is paused; new coders can't start; resume", async ({
+test("pausing: a working coder sees at once that the study is paused; new coders can't start; resume", async ({
   page,
   request,
   browser,
@@ -160,21 +160,15 @@ test("pausing: a working coder saves what they have and sees the study is paused
     api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: deployment.designVersionId, active });
   await pause(false);
 
-  // Code the units already loaded (a batch of 5), then the paused message
-  for (let i = 0; i < 5; i++) {
-    await question(page, "What is this headline about?");
-    await page.getByRole("button", { name: /Politics/ }).click();
-    await question(page, "How relevant is this news to you personally?");
-    await page.getByRole("button", { name: /A little/ }).click();
-  }
+  // The live update tells the coder at once
   await expect(page.getByText("This study is paused")).toBeVisible();
 
   const newcomer = await (await browser.newContext()).newPage();
   await newcomer.goto(link);
   await expect(newcomer.getByText("This study is paused")).toBeVisible();
 
+  // Resuming reaches the coder at once too
   await pause(true);
-  await page.getByRole("button", { name: "Check again" }).click();
   await question(page, "What is this headline about?");
 });
 
@@ -200,11 +194,8 @@ test("a new design version while coding: the coder continues on the new version"
   const next = await api<DesignVersion>(request, "POST", `/study/${study.id}/design`, { note: "v2", items });
   await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: next.id, active: true });
 
-  await page.getByRole("button", { name: /Quite/ }).click();
-  // Its save was refused (old version): the session loads the new version,
-  // back on the same unit at its last question, with the answer kept
+  // The live update loads the new version, back on the same unit at the same question
   await question(page, "How relevant is this news for you?");
-  await expect(page.getByRole("button", { name: /Quite/ })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: /Quite/ }).click();
   await question(page, "What is this headline about?");
   await expect
