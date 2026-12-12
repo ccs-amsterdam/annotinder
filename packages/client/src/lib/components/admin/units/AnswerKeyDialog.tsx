@@ -104,7 +104,7 @@ export function AnswerKeyDialog({
                   <Textarea
                     aria-label={`${q.name}: message when wrong`}
                     className="text-xs"
-                    placeholder="Message when wrong (optional; default: the loop's message, or the expected answer)"
+                    placeholder="Message when wrong (optional; default: the message in the practice settings, or the expected answer)"
                     value={cell(unit, messageColumn(q.name))}
                     onChange={(e) => setCell(unit, messageColumn(q.name), e.target.value)}
                   />

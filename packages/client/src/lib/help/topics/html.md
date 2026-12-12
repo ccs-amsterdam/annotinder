@@ -1,12 +1,12 @@
 ---
-title: HTML in a layout
-section: Unit layouts
+title: Showing HTML
+section: Unit questions
 order: 7
 summary: Show prepared HTML - tables, formatted articles, mock social media posts - in a safe frame.
 ---
 
 For material markdown can't do (tables with merged cells, scraped
-articles, a mock social media post), a layout can show **HTML**. It is
+articles, a mock social media post), How the unit looks can show **HTML**. It is
 always shown in a sealed frame, a **sandbox**: it can't reach the coder's
 session, the page or the internet, so HTML from your data is safe.
 

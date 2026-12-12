@@ -39,7 +39,7 @@ coders.
 
 ### Progress
 
-Per loop and share (a coder's set, a condition, a test unit type, or _all units_): **complete**
+Per unit questions and share (a coder's set, a condition, a test unit type, or _all units_): **complete**
 units out of all, and coders given units.
 
 - **Units that still need coders**: complete means coded (or agreed on)
@@ -166,7 +166,7 @@ With **A set per coder**, one form makes each coder's set (see also
   remove gets no units, but stays a coder.
 - **Coders per unit**: how many coders get each unit. 1 means no overlap
   between coders.
-- **Test units**: per type (overlap, practice, gold) the current number,
+- **Test units**: per type (units everyone codes, practice, gold) the current number,
   and a number to change it. **Keep the current test units** is ticked at
   first: the test units stay as they are. Untick it to add or remove units
   of a type at random; the other test units stay.
@@ -260,17 +260,17 @@ come first, a hundred at a time (**Show more** for the next); the search
 box finds sessions by their coder: pseudonym or coder id, and name, email
 address or participant id where you may see them.
 
-| Column            | Shows                                                                                                                                                                                                  |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Coder**         | the coder id, and their name (or pseudonym); _researcher_ for a session a researcher of the study coded on the study's link anyway ([What coders see](coder-experience.md)), to leave out of the results       |
-| **Link**          | the link's label                                                                                                                                                                                       |
-| **Started**       | first opened the link                                                                                                                                                                                  |
-| **Last active**   | last answer                                                                                                                                                                                            |
-| **Answers**       | all answers, skipped ones included                                                                                                                                                                     |
-| **Finished in …** | per loop, units with every question answered                                                                                                                                                           |
+| Column            | Shows                                                                                                                                                                                                    |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Coder**         | the coder id, and their name (or pseudonym); _researcher_ for a session a researcher of the study coded on the study's link anyway ([What coders see](coder-experience.md)), to leave out of the results |
+| **Link**          | the link's label                                                                                                                                                                                         |
+| **Started**       | first opened the link                                                                                                                                                                                    |
+| **Last active**   | last answer                                                                                                                                                                                              |
+| **Answers**       | all answers, skipped ones included                                                                                                                                                                       |
+| **Finished in …** | per unit questions, units with every question answered                                                                                                                                                   |
 
-Give loops a label to make this readable. **Ended**: _Complete_ or
-_Screened out_ at an [end item](end-items.md), or _Quit_.
+Give unit questions a label to make this readable. **Ended**: _Complete_
+or _Screened out_ at [End here](end-items.md), or _Quit_.
 
 ## Deleting a coder's data
 
@@ -334,7 +334,7 @@ new id), without the earlier one's units or sessions.
 
 ## What counts as finished
 
-A unit is **finished** when every question of its loop in the live version
+A unit is **finished** when every question of its unit questions in the live version
 is answered or skipped. Adding a question makes finished units unfinished
 (see [Changing a design while coding runs](changing-a-live-design.md)).
 

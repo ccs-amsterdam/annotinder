@@ -57,7 +57,8 @@ What the key itself can do ([docs/security.md](../../docs/security.md) §1):
 - **A key acts as a researcher at most.** `keys create --role admin` makes
   the user an admin, and gives a key that works as a researcher's: the admin
   API (`/admin/...`) answers it 403 `admin_required`. The user does admin
-  work in the web client, after logging in with a second factor.
+  work in the web client, after logging in with a second factor (admin
+  access needs one).
 - **A key never does sensitive actions** (403 `not_with_api_key`): making or
   revoking keys, deleting a study, an account or coders' data, resetting
   answers, exporting a study, changing who is a study's ADMIN. With a key a

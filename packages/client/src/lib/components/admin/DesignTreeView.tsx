@@ -194,8 +194,8 @@ export function DesignTreeView({
                 // Like every other +: right below it, at the start (the first item of an empty design)
                 options={[
                   top
-                    ? { position: top, label: "At the start", types: insertableTypesAt(items, top) }
-                    : { position: end, label: "The first item", types: insertableTypesAt(items, end) },
+                    ? { position: top, label: "At the start", types: insertableTypesAt(items, top), inLoop: false }
+                    : { position: end, label: "The first item", types: insertableTypesAt(items, end), inLoop: false },
                 ]}
                 onAdd={state.addAt}
                 onPreview={setPreview}
@@ -207,7 +207,7 @@ export function DesignTreeView({
           <div className="flex px-2">
             <Rails rails={["pass"]} />
             <p className="py-2 pl-1 text-sm text-muted-foreground">
-              No items yet: add a unit loop (coders code units) or questions with the + above.
+              No items yet: add questions about units (coders code units) or survey questions with the + above.
             </p>
           </div>
         )}

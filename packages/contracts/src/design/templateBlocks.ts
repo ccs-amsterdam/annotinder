@@ -181,7 +181,7 @@ export function parseTemplateBlocks(source: string): ParsedBlocks {
       }
       case "from": {
         if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(fence.arg))
-          error(fence, "::: from needs the name of a question of this loop, e.g. ::: from topics");
+          error(fence, "::: from needs the name of one of these unit questions, e.g. ::: from topics");
         const stage: FromStage = { question: fence.arg, start: fence.start, body: [], bodyStart: pos, bodyEnd: pos };
         if (top?.kind === "from" && sameLevel) {
           top.node.stages.push(stage);

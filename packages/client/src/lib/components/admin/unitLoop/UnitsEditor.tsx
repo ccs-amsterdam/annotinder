@@ -67,9 +67,10 @@ function PartEditor({
         <span className="flex items-center gap-1">
           Part
           <InfoTip label="About parts">
-            Code only one part of the units in this loop: those with this value in the units&apos;{" "}
+            Code only one part of the units in these unit questions: those with this value in the units&apos;{" "}
             <span className="font-mono">part_set</span> (e.g. <span className="font-mono">pre</span> and{" "}
-            <span className="font-mono">post</span>, a loop each). Test units without a part are in every loop.
+            <span className="font-mono">post</span>, unit questions for each). Test units without a part are in all unit
+            questions.
           </InfoTip>
         </span>
         <select

@@ -33,21 +33,21 @@ download's `sessions.csv`, so you can leave it out of the results
 
 ## The coding screen
 
-**A question in a unit loop** splits the screen:
+**An annotation question** (in unit questions) splits the screen:
 
-- the **unit** at the top, shown with the layout before the question (see
-  [Layout items](layout-templates.md#layout-items)), scrolling on its
+- the **unit** at the top, shown as the How the unit looks before the question says (see
+  [How the unit looks](layout-templates.md#in-the-tree)), scrolling on its
   own. With **Focus on**, it scrolls to and highlights that part;
 - the **question** docked at the bottom, up to half the screen. Coders
   can drag its edge; **Auto** (or a double click) fits it again. A
   **?** button opens the question's [instructions](questions.md#instructions).
 
-A loop question with no layout before it shows only the question.
+An annotation question with no How the unit looks before it shows only the question.
 
 On a large screen this is a card in the middle; on phones it fills the
 screen, with the question within thumb reach.
 
-**A question outside a loop** is a card in the middle of the screen.
+**A survey question** (outside unit questions) is a card in the middle of the screen.
 
 A question with one answer moves on when the coder clicks an option;
 several answers, sliders, numbers and scales have **Continue**. See
@@ -58,9 +58,9 @@ several answers, sliders, numbers and scales have **Continue**. See
 
 | Element                | Does                                                              |
 | ---------------------- | ----------------------------------------------------------------- |
-| Menu (three lines)     | the questions and loops reached; click one to go there            |
+| Menu (three lines)     | the questions and unit questions reached; click one to go there   |
 | `3`                    | the 3rd question                                                  |
-| Stack icon and `4 · 2` | unit 4, its 2nd question (`4` with one question); the loop's menu |
+| Stack icon and `4 · 2` | unit 4, its 2nd question (`4` with one question); the units' menu |
 | **<** and **>**        | back and forward                                                  |
 | Monitor-and-phone icon | **Continue on another device** (coders who joined by a link)      |
 | Person icon            | **User menu** (below)                                             |
@@ -77,13 +77,13 @@ The **User menu** has, from top to bottom:
   [Keyboard shortcuts](#keyboard-shortcuts));
 - **Stop for now** and **Stop for good** (see [Stopping](#stopping)).
 
-The loop's menu shows **Unit 12 of 40**, with buttons for the first,
+The units' menu shows **Unit 12 of 40**, with buttons for the first,
 previous, next and furthest unit, and a number pad to go to a unit.
 Coders can go to any unit up to the furthest they reached; the menu also
 lists the unit's questions they got to. When the number of units is known,
 a line along the bottom of the bar shows how far the coder is.
 
-Give loops a clear label and start each question with a short first line:
+Give unit questions a clear label and start each question with a short first line:
 that is what the menu shows.
 
 ## Going back and forward
@@ -93,15 +93,15 @@ answers, and forward up to where they have been. A change in an earlier
 unit is saved when they go through that unit's last question. If a
 [condition](conditions.md) now hides a question, it is stored as skipped.
 
-An answer outside the loops that a loop depends on (e.g. a role shown with
-every unit) can't be changed once the coder coded a unit in that loop.
+A survey answer that unit questions depend on (e.g. a role shown with
+every unit) can't be changed once the coder coded a unit there.
 
 The browser's **Back** and **Forward** buttons (and a swipe on a phone) do the
 same as **<** and **>**. On the first question, Back leaves the page.
 
 ## Saving and resuming
 
-- An answer **outside a loop** is saved as soon as it is given.
+- A **survey question**'s answer is saved as soon as it is given.
 - A **unit**'s answers are saved together, after its last question.
 
 Saving runs in the background, and without a connection answers wait in
@@ -274,7 +274,7 @@ The **User menu** at the top right has two ways to stop:
 ## The end
 
 After the last item coders see **Study Complete!**, with **Ask to delete
-my answers**, which opens their deletion link. An [end item](end-items.md) can end earlier, with your
+my answers**, which opens their deletion link. [End here](end-items.md) can end earlier, with your
 message and an optional redirect to a panel.
 
 ### Finished sessions are closed

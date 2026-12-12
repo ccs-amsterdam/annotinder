@@ -129,7 +129,7 @@ test("the right answers of gold units, written in the loop editor", async ({ pag
   await page.getByRole("button", { name: "Design", exact: true }).click();
   // The loop's form: which units coders get
   await page
-    .getByRole("button", { name: /^Unit loop/ })
+    .getByRole("button", { name: /^Unit questions/ })
     .first()
     .click();
   // The checks are in the folded Test units section: its header sums them up

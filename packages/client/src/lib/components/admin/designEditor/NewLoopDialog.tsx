@@ -33,8 +33,8 @@ export function NewLoopDialog({
             <DialogHeader>
               <DialogTitle>How coders see a unit</DialogTitle>
               <DialogDescription>
-                First decide how a unit is shown to coders: which fields, and where. You can change this later, and add
-                other layouts for different questions.
+                First decide how a unit is shown to coders: which fields, and where. You can change this later, and show
+                the unit differently for later questions (add How the unit looks there).
               </DialogDescription>
             </DialogHeader>
             <ItemEditForm client={client} draft={draft} item={layout} readOnly={false} />
@@ -53,10 +53,10 @@ function NeedsUnits({ onOpenUnits, onClose }: { onOpenUnits?: () => void; onClos
   return (
     <>
       <DialogHeader>
-        <DialogTitle>This loop needs units</DialogTitle>
+        <DialogTitle>These unit questions need units</DialogTitle>
         <DialogDescription>
-          A unit loop shows coders the study&apos;s units, one at a time: the texts, images or other items they code.
-          This study has no units yet. Upload them on the Units page; the loop stays here.
+          Unit questions show coders the study&apos;s units, one at a time: the texts, images or other items they code.
+          This study has no units yet. Upload them on the Units page; the unit questions stay here.
         </DialogDescription>
       </DialogHeader>
       <div className="flex justify-end gap-2">

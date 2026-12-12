@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { MeResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { Button } from "@/components/ui/button";
@@ -6,6 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import {
   ExternalLink,
   KeyRound,
+  Lock,
   LogIn,
   LogOut,
   Moon,
@@ -20,7 +21,8 @@ import { httpsUrl } from "../../../admin/format";
 import { DeleteAccountDialog } from "./DeleteAccountDialog";
 import { TwoFactorNote } from "./TwoFactorNote";
 import { StepUpTimer } from "./StepUpTimer";
-import { lacksSecondFactor, logIn } from "./login";
+import { lacksSecondFactor, logIn, SET_PIN_PARAM } from "./login";
+import { PinDialog, type PinAction } from "./PinDialog";
 import { afterLogout } from "./afterLogout";
 
 /**
@@ -31,9 +33,13 @@ import { afterLogout } from "./afterLogout";
  * the account. A login without a second factor shows an orange shield, and
  * the menu says what it is needed for and links to the login provider's
  * page to set one up (`TwoFactorNote`). After a login that confirmed it's
- * them, how long sensitive actions still work (`StepUpTimer`). `me` null: not logged in (`canLogIn`:
- * the server has a login). `dev`: a development server without login, where
- * everyone is the development user.
+ * them, how long sensitive actions still work (`StepUpTimer`), and their
+ * PIN for that: set, change or remove it (`PinDialog`; a sign-in for a
+ * step-up that asked for a PIN comes back with `?setPin=1`, which opens it).
+ * `me` null: not logged in (`canLogIn`: the server has a login). `dev`: a
+ * development server without login, where everyone is the development
+ * user. `onRefresh`: ask who is logged in again (the menu opened, the PIN
+ * changed).
  */
 export function AccountMenu({
   client,
@@ -42,6 +48,7 @@ export function AccountMenu({
   canLogIn = false,
   onLoggedOut,
   onOpenSessions,
+  onRefresh,
 }: {
   client: ResearcherApi;
   me: MeResponse | null;
@@ -49,9 +56,13 @@ export function AccountMenu({
   canLogIn?: boolean;
   onLoggedOut?: () => void;
   onOpenSessions?: () => void;
+  onRefresh?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [pinAction, setPinAction] = useState<PinAction | null>(null);
+  const signedIn = !!me && !dev;
+  useSetPinAfterSignIn(signedIn ? me : null, setPinAction);
   const [theme, setTheme] = useTheme();
   const noSecondFactor = lacksSecondFactor(me, dev);
   const accountSettings = me && !dev ? httpsUrl(me.accountUrl) : null;
@@ -62,7 +73,13 @@ export function AccountMenu({
 
   return (
     <>
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover
+        open={open}
+        onOpenChange={(o) => {
+          setOpen(o);
+          if (o && me) onRefresh?.();
+        }}
+      >
         <PopoverTrigger asChild>
           <Button variant="ghost" size="sm" className="gap-1.5 text-xs" aria-label="Account and settings">
             {noSecondFactor && <ShieldAlert className="h-4 w-4 text-ember" aria-label="No second factor" role="img" />}
@@ -80,7 +97,7 @@ export function AccountMenu({
                   {{ user: "User", researcher: "Researcher", admin: "Admin" }[me.role]}
                 </div>
                 {dev && <div className="text-muted-foreground">Development server: no login</div>}
-                {!dev && <StepUpTimer freshUntil={me.twoFactor.freshUntil} />}
+                {!dev && <StepUpTimer freshUntil={me.stepUp.until} />}
               </>
             ) : (
               <div className="text-muted-foreground">Not logged in</div>
@@ -126,6 +143,15 @@ export function AccountMenu({
               <KeyRound className="h-4 w-4" /> Sessions and API keys
             </Button>
           )}
+          {signedIn && (
+            <PinItems
+              pinSet={me.stepUp.pin.set}
+              onAction={(action) => {
+                setOpen(false);
+                setPinAction(action);
+              }}
+            />
+          )}
           {me && !dev && (
             <Button variant="ghost" size="sm" className="w-full justify-start gap-2" onClick={logOut}>
               <LogOut className="h-4 w-4" /> Log out
@@ -148,6 +174,17 @@ export function AccountMenu({
           )}
         </PopoverContent>
       </Popover>
+      {pinAction && (
+        <PinDialog
+          client={client}
+          action={pinAction}
+          onDone={() => {
+            setPinAction(null);
+            onRefresh?.();
+          }}
+          onClose={() => setPinAction(null)}
+        />
+      )}
       {deleting && (
         <DeleteAccountDialog
           whose="own"
@@ -160,4 +197,34 @@ export function AccountMenu({
       )}
     </>
   );
+}
+
+/** The PIN's items in the menu: Set a PIN, or Change PIN and Remove PIN. */
+function PinItems({ pinSet, onAction }: { pinSet: boolean; onAction: (action: PinAction) => void }) {
+  const actions: PinAction[] = pinSet ? ["change", "remove"] : ["set"];
+  const labels: Record<PinAction, string> = { set: "Set a PIN", change: "Change PIN", remove: "Remove PIN" };
+  return actions.map((action) => (
+    <Button
+      key={action}
+      variant="ghost"
+      size="sm"
+      className="w-full justify-start gap-2"
+      onClick={() => onAction(action)}
+    >
+      <Lock className="h-4 w-4" /> {labels[action]}
+    </Button>
+  ));
+}
+
+/** Back from the sign-in that setting a PIN needed (`?setPin=1`): opens "Set a PIN" (or "Change PIN"), once. */
+function useSetPinAfterSignIn(me: MeResponse | null, open: (action: PinAction) => void) {
+  const pinSet = me?.stepUp.pin.set;
+  useEffect(() => {
+    if (pinSet === undefined) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get(SET_PIN_PARAM) !== "1") return;
+    url.searchParams.delete(SET_PIN_PARAM);
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    open(pinSet ? "change" : "set");
+  }, [pinSet, open]);
 }

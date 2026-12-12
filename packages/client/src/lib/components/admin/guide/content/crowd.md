@@ -7,7 +7,7 @@ order: 2
 
 <!-- page: Design, state: topic, select: topic, mark: tree -->
 
-This tutorial starts with the design of the first one: the same units, the unit loop, its layout and the topic question.
+This tutorial starts with the design of the first one: the same units, the unit questions, how the unit looks and the topic question.
 
 Here the headlines are coded by many people who each code a few. They join by a link, without signing in.
 
@@ -17,8 +17,8 @@ Here the headlines are coded by many people who each code a few. They join by a 
 
 When anyone with the link can take part, coders are often also the participants of your study. So you can ask them survey questions.
 
-- Click **+** under **Start** and choose **Question**: here, their age.
-- A question outside the unit loop is asked once per coder.
+- Click **+** under **Start** and choose **Survey question**: here, their age.
+- A survey question, outside the unit questions, is asked once per coder.
 
 ## Join by a link {#crowd}
 

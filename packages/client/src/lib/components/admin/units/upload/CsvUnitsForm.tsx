@@ -111,8 +111,8 @@ function ColumnsToUpload({ csv, studyFields }: { csv: CsvMapping; studyFields: U
       <p className="text-[11px] text-muted-foreground">
         Field names: letters, digits and _, so a design can show them as <code>$unit.name</code>. A column named like a
         field of this study is uploaded as that field, with its type. Columns with a role: <code>coder_set</code> (who
-        codes a unit: <code>anna</code> or <code>anna;bob</code>), <code>condition_set</code> (the experiment&apos;s
-        conditions), <code>part_set</code> (e.g. <code>pre</code>, <code>post</code>), optionally with a position (
+        codes a unit: <code>anna</code> or <code>anna;bob</code>), <code>condition_set</code> (the groups of Random
+        groups), <code>part_set</code> (e.g. <code>pre</code>, <code>post</code>), optionally with a position (
         <code>anna#3</code>); and <code>test_set</code> (<code>overlap</code>, <code>practice</code> or{" "}
         <code>gold</code>). A column with such a name is one; uploading it replaces what it had.
       </p>

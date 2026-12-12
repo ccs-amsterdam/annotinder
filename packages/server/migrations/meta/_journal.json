@@ -36,6 +36,13 @@
       "when": 1797010024082,
       "tag": "0004_joining",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797063609700,
+      "tag": "0005_step_up_pin",
+      "breakpoints": true
     }
   ]
 }

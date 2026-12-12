@@ -16,12 +16,12 @@ const EXAMPLES: Record<SplitColumn, { names: string; prefix: string; use: string
   part_set: {
     names: "pre\npost",
     prefix: "part",
-    use: "A unit loop shows one part (its Units settings).",
+    use: "Unit questions show one part (their Units settings).",
   },
   condition_set: {
     names: "control\ntreatment",
     prefix: "condition",
-    use: "An experiment whose conditions get their own units uses it (its values are the conditions).",
+    use: "Random groups that give each group its own units use it (its values are the groups).",
   },
 };
 

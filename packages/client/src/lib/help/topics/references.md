@@ -2,7 +2,7 @@
 title: Referring to answers and unit data
 section: Editor
 order: 3
-summary: Use a unit's data ($unit), earlier answers ($var) and session values ($session) in texts, layouts, conditions and redirect links.
+summary: Use a unit's data ($unit), earlier answers ($var) and session values ($session) in texts, how the unit looks, conditions and redirect links.
 ---
 
 A **reference** is replaced with a value while the coder works: a field of
@@ -36,7 +36,7 @@ answered).
 ## Unit data: $unit
 
 `$unit.<field>` gives a field of the current unit, as uploaded (a number
-field is a number). It only works inside a [unit loop](unit-loops.md). An
+field is a number). It only works in [unit questions](unit-loops.md). An
 unknown field gets a warning (you may upload units later).
 
 ## Answers: $var
@@ -95,14 +95,14 @@ See [URL parameters](session-parameters.md).
 
 ## Where references work
 
-| Where                          | `$unit`   | `$var` | `$session` | `{{ }}` |
-| ------------------------------ | --------- | ------ | ---------- | ------- |
-| A loop's layout items          | yes       | yes    | yes        | yes     |
-| Question and instruction texts | in a loop | yes    | yes        | yes     |
-| Conditions (blocks, `::: if`)  | in a loop | yes    | yes        | yes     |
-| A unit loop's condition        | no        | yes    | yes        | yes     |
-| End item messages              | in a loop | yes    | yes        | yes     |
-| End item redirect links        | no        | yes    | yes        | no      |
+| Where                                  | `$unit`           | `$var` | `$session` | `{{ }}` |
+| -------------------------------------- | ----------------- | ------ | ---------- | ------- |
+| How the unit looks                     | yes               | yes    | yes        | yes     |
+| Question and instruction texts         | in unit questions | yes    | yes        | yes     |
+| Conditions (blocks, `::: if`)          | in unit questions | yes    | yes        | yes     |
+| The condition of unit questions        | no                | yes    | yes        | yes     |
+| The message of End here                | in unit questions | yes    | yes        | yes     |
+| The redirect link of End here          | no                | yes    | yes        | no      |
 
 In redirect links values are URL-encoded. Inside `{{ }}` references are
 JavaScript values (see [Scripts](scripts.md)).
@@ -113,9 +113,9 @@ Only answers given by then:
 
 - questions **before** this point (not the question itself, not those
   inside the condition);
-- questions **outside loops**: everywhere after them, also in loops;
-- questions **in a loop**: only in that loop, for the same unit;
-- in a **layout item**, its loop's questions only inside a `::: from`
+- **survey questions**: everywhere after them, also in unit questions;
+- **annotation questions**: only in their unit questions, for the same unit;
+- in **How the unit looks**, the annotation questions only inside a `::: from`
   block (see [Showing parts conditionally](template-blocks.md)).
 
 ## Names are written out
@@ -126,17 +126,17 @@ the name. To write a literal `$unit.headline`, type `\$unit.headline`.
 
 ## When a reference is wrong
 
-| Message (shortened)                                                   | Fix                                    |
-| --------------------------------------------------------------------- | -------------------------------------- |
-| `'topc' is not a question`                                            | a typo, or renamed or deleted          |
-| `'topic' is asked after this point`                                   | move the question earlier              |
-| `'sentiment' is answered in this loop; use it inside ::: from topics` | use it in a `::: from` block           |
-| `a question can't refer to itself`                                    | refer to it from a later question      |
-| `'tone' is a question of another unit loop`                           | loop answers stay in their loop        |
-| `$unit.text can only be used inside a unit loop`                      | there is no unit outside a loop        |
-| `which has no .value; use .values, ...`                               | use a property this question has       |
-| `$var.topic needs a property`                                         | add `.value`, `.label`, ...            |
-| `$var.topic.is(...) can only be used inside {{ }}`                    | helpers work in scripts and conditions |
-| `$unit.headlne is not a unit field` (warning)                         | a typo, or the units lack this column  |
+| Message (shortened)                                                                | Fix                                         |
+| ---------------------------------------------------------------------------------- | ------------------------------------------- |
+| `'topc' is not a question`                                                         | a typo, or renamed or deleted               |
+| `'topic' is asked after this point`                                                | move the question earlier                   |
+| `'sentiment' is answered in these unit questions; use it inside ::: from topics`   | use it in a `::: from` block                |
+| `a question can't refer to itself`                                                 | refer to it from a later question           |
+| `'tone' belongs to other unit questions`                                           | answers stay in their unit questions        |
+| `$unit.text can only be used in unit questions`                                    | there is no unit outside unit questions     |
+| `which has no .value; use .values, ...`                                            | use a property this question has            |
+| `$var.topic needs a property`                                                      | add `.value`, `.label`, ...                 |
+| `$var.topic.is(...) can only be used inside {{ }}`                                 | helpers work in scripts and conditions      |
+| `$unit.headlne is not a unit field` (warning)                                      | a typo, or the units lack this column       |
 
-In a layout, type `$` for a list of what you can use here.
+In How the unit looks, type `$` for a list of what you can use here.

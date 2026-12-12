@@ -6,7 +6,7 @@ import { API_SCOPES, ApiScopeSchema, type ApiScope } from "./account.js";
 // design and manage, also deploy and pause) and, with any AI, data settings
 // independent of the level and of each other: reading answers, reading unit
 // data. Wherever AI actions can directly affect coders or expose data, an
-// ADMIN's statement is needed (and a recent second factor): deploying, and
+// ADMIN's statement is needed (and a step-up): deploying, and
 // each data setting. Coders' personal data is never for AI. API keys have
 // their own limit (`keyScopes`).
 
@@ -103,7 +103,7 @@ export type StudyKeySettings = z.infer<typeof StudyKeySettingsSchema>;
  * `PUT /study/:id/key-settings` (ADMIN, web session only); left out: kept.
  * `ai`: the whole AI policy. A setting that needs a statement and wasn't on
  * needs it in `confirmed` (the ADMIN ticked its `AI_CONSENT_STATEMENTS`, 400
- * `statement_required` otherwise), and a recent second factor (step-up).
+ * `statement_required` otherwise), and a step-up (a recent login or the PIN).
  */
 export const StudyKeySettingsWriteSchema = z.object({
   keyScopes: z.array(ApiScopeSchema).optional(),

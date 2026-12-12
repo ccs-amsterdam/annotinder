@@ -23,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { ItemPreview } from "./ItemPreview";
 import { getItemKey, STUDY_END_KEY } from "../designTree/utils";
 import { HelpButton } from "../../../help/HelpButton";
-import { ITEM_TYPES } from "../designTree/itemTypes";
+import { ITEM_TYPES, itemTypeText } from "../designTree/itemTypes";
 import { SegmentedToggle } from "./SegmentedToggle";
 import { type LoopUnitsContext } from "../../../design/assignment";
 import { ItemJsonEditor } from "./ItemJsonEditor";
@@ -36,6 +36,12 @@ import { savedLoop, shownByLayouts } from "../../../design/loopLayouts";
 import { studyEndOf } from "../../../design/itemSettings";
 
 type ItemPane = "edit" | "json" | "preview";
+
+/** The item's type above its form: a question as a survey or annotation question. */
+function typeBadge(items: DesignDraft["items"], item: DesignItem): string {
+  if (!ITEM_TYPES[item.type]) return item.type;
+  return itemTypeText(item.type, enclosingLoop(items, item) !== undefined).label;
+}
 
 /** Right column of the visual editor: the selected item's form, its JSON, or a live preview of it. */
 export function ItemPanel({
@@ -88,7 +94,7 @@ export function ItemPanel({
               className="inline-flex items-center rounded-md border border-border bg-background px-2 py-0.5 text-xs font-semibold text-foreground shadow-2xs"
               title="Item type"
             >
-              {item.type === "session" ? SESSION_PART_LABELS[sessionPart] : (ITEM_TYPES[item.type]?.label ?? item.type)}
+              {item.type === "session" ? SESSION_PART_LABELS[sessionPart] : typeBadge(draft.items, item)}
             </span>
 
             <SegmentedToggle
@@ -291,7 +297,7 @@ function StudyEndPanel({ draft, readOnly, onBack }: { draft: DesignDraft; readOn
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         <p className="mb-3 text-sm text-muted-foreground">
           What coders see when they get through the whole study, and where they go next. To end a session early (a
-          screen-out, a full quota), add an End item where it should happen.
+          screen-out, a full quota), add “End here” where it should happen.
         </p>
         <fieldset disabled={readOnly} className="contents">
           <EndItemFields

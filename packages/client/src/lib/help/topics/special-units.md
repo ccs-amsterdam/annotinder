@@ -1,26 +1,26 @@
 ---
-title: Overlap, gold and practice units
+title: Test units
 section: Units and distribution
 order: 7
-summary: Test units - every coder codes them (overlap), their known answer is checked silently (gold) or with feedback (practice) - written in your CSV, or made in AnnoTinder.
+summary: Test units - every coder codes them (units everyone codes), their known answer is checked silently (gold) or with feedback (practice) - written in your CSV, or made in AnnoTinder.
 ---
 
 **Test units** are the units with a value in the units' `test_set`
 column: `overlap`, `practice` or `gold` (one per unit; empty: a coding
 unit). They are everyone's: every coder gets them besides their own units
 (`coder_set` and `condition_set` don't select them). A test unit with a
-part (`part_set`) is only in the loops of that part.
+part (`part_set`) is only in the unit questions of that part.
 
-Every loop mixes them in with each coder's units; the loop's form has,
+Unit questions mix them in with each coder's units; their form has,
 under **Test units** (folded; closed, it sums up the settings), a
 row for each type with **Spread throughout** (default), **Before coding
 units**, **After coding units** or **Leave out** (see
-[Overlap](overlap.md#placement)). A row is disabled when the units have
+[Units everyone codes](overlap.md#placement)). A row is disabled when the units have
 none of that type.
 
 | `test_set` | Its units                             | Coders notice             |
 | ---------- | ------------------------------------- | ------------------------- |
-| `overlap`  | coded by every coder, for reliability | nothing                   |
+| `overlap`  | units everyone codes, for reliability | nothing                   |
 | `gold`     | known answer, checked silently        | nothing, unless they fail |
 | `practice` | known answer, coders told when wrong  | feedback, answer again    |
 
@@ -45,17 +45,17 @@ get the answer and feedback columns (_server only_).
 ## Or make them in AnnoTinder
 
 - **A number of test units**: **Create special set…** → **Test set** on
-  **Units**: give a number of overlap, practice and gold units and they are
+  **Units**: give a number of units everyone codes, practice and gold units and they are
   drawn at random (an existing test set is overwritten, after asking). Or
   the form **A set per coder** (on **Coders**), which shows the current
   test units; untick **Keep the current test units** to add or remove
   units of a type at random.
 - **Single units**: select units on **Units** → **Put in** `gold`,
   `practice` or `overlap` of `test_set`.
-- **Right answers**: in the loop's form, open **Test units**; under **Gold
+- **Right answers**: in the form of the unit questions, open **Test units**; under **Gold
   units** or **Practice units**, tick the questions and click **Create gold values…**
   or **Write practice answers…**: step through the units (shown with the
-  loop's first layout) and pick the right answer (and feedback). They are
+  first How the unit looks) and pick the right answer (and feedback). They are
   written to `answer_<question>` (and `feedback_<question>`). Drafts until
   deployed.
 
@@ -76,7 +76,7 @@ answers that can never be right.
 Best placed **Before coding units**, as a practice round. Tick the questions under
 **Practice units: questions with feedback when a coder answers wrong**. A
 wrong answer shows the unit's feedback (`feedback_<question>`), else the
-loop's **Message when wrong**, else the expected answer, and the coder
+**Message when wrong** of the unit questions, else the expected answer, and the coder
 answers again (untick **Answer again until right** to let them go on).
 Tries are in `timings.csv` (`practice_tries`).
 

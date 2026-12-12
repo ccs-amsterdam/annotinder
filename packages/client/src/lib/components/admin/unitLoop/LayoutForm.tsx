@@ -102,7 +102,7 @@ function SimpleLayoutForm({
 }) {
   return (
     <div className="flex flex-col gap-5">
-      <Section title="Layout" help="What coders see of each unit, from here on." topic="layout-templates">
+      <Section title="How the unit looks" help="What coders see of each unit, from here on." topic="layout-templates">
         {readOnly ? (
           <pre className="rounded-md border border-input p-2 font-mono text-xs whitespace-pre-wrap">
             {layout.template}
@@ -118,7 +118,7 @@ function SimpleLayoutForm({
         onClick={onAdvanced}
         className="flex w-fit cursor-pointer items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
       >
-        <Code className="h-3.5 w-3.5" /> Advanced: write the layout as a template (markdown, blocks, styles, snippets)…
+        <Code className="h-3.5 w-3.5" /> Advanced: write it as a template (markdown, blocks, styles, snippets)…
       </button>
     </div>
   );
@@ -251,7 +251,7 @@ function AdvancedLayoutForm({
       {/* Optional: open by itself when in use */}
       <details className="group rounded-md border border-border/70 px-3 py-2" open={snippets.length > 0}>
         <summary className="cursor-pointer text-xs font-medium text-muted-foreground select-none hover:text-foreground">
-          More layout options: snippets
+          More options: snippets
         </summary>
         <div className="mt-3 flex flex-col gap-4">
           <SnippetsSection snippets={snippets} onChange={(entries) => onChange(withSnippets(layout, entries))} />

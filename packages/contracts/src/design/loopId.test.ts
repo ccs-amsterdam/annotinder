@@ -22,7 +22,7 @@ describe("a unit loop's id", () => {
   it("is required: a loop without one is an error, as is an id that isn't loop_<number>", () => {
     expect(errors([session, loop("loop_1", "a")])).toEqual([]);
     const needsId =
-      "A unit loop needs an id of its own: loop_1, loop_2, … (a new loop gets the next number never used)";
+      "Unit questions need an id of their own: loop_1, loop_2, … (new unit questions get the next number never used)";
     expect(errors([session, loop(undefined, "a")])).toEqual([`1.id: ${needsId}`]);
     for (const bad of ["", "1", "loop_0", "loop_01", "loop_x", "Loop_1", "loop_1 "]) {
       expect(errors([session, loop(bad, "a")]), bad).toEqual([`1.id: ${needsId}`]);
@@ -31,7 +31,7 @@ describe("a unit loop's id", () => {
 
   it("is one loop's: the same id twice is an error", () => {
     expect(errors([session, loop("loop_1", "a"), loop("loop_1", "b")])).toEqual([
-      "2.id: Another unit loop has the id 'loop_1' too: give this loop a new id",
+      "2.id: Other unit questions have the id 'loop_1' too: give these a new id",
     ]);
   });
 

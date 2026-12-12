@@ -8,7 +8,7 @@ summary: Relation questions - coders click two spans they marked to link them, a
 A **Relations** question asks coders to link spans they marked earlier in
 the same unit: _who criticizes whom_, which statement is the _evidence_
 for which claim. The basis for networks of actors and arguments. Only in
-unit loops.
+unit questions.
 
 ## Setting up
 
@@ -17,11 +17,11 @@ Relations have a direction: name them to read _from … to_.
 
 **Rules** say which relations coders can make. A rule has:
 
-| Part      | Says                                                                                       |
-| --------- | ------------------------------------------------------------------------------------------ |
-| **From**  | a [span question](span.md) earlier in the loop, and which of its labels (none chosen: any) |
-| **To**    | the same or another span question, and which labels                                        |
-| **Types** | which kinds of relation this rule allows (none chosen: all)                                |
+| Part      | Says                                                                                                 |
+| --------- | ---------------------------------------------------------------------------------------------------- |
+| **From**  | a [span question](span.md) earlier in the unit questions, and which of its labels (none chosen: any) |
+| **To**    | the same or another span question, and which labels                                                  |
+| **Types** | which kinds of relation this rule allows (none chosen: all)                                          |
 
 For example, _persons and organisations criticize each other_ is one rule
 (actors → actors, type _criticizes_); _organisations employ persons_ is

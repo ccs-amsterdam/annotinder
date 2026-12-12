@@ -38,10 +38,12 @@ export function FocusSelect({
     <div className="flex flex-col gap-1.5">
       <span className="flex items-center gap-1.5">
         <span className="text-xs font-semibold text-foreground">Focus on (optional)</span>
-        <HelpButton topic="typed-blocks#ids" label="Help: ids in the layout" />
+        <HelpButton topic="typed-blocks#ids" label="Help: ids in How the unit looks" />
       </span>
       {ids.length === 0 ? (
-        <p className="text-[11px] text-muted-foreground">The layout shows no unit fields or named blocks yet.</p>
+        <p className="text-[11px] text-muted-foreground">
+          How the unit looks shows no unit fields or named blocks yet.
+        </p>
       ) : (
         <div className="flex flex-wrap gap-1">
           {ids.map((id) => {
@@ -52,7 +54,7 @@ export function FocusSelect({
                 on={focus.includes(id)}
                 missing={!shown}
                 pressed={focus.includes(id)}
-                title={shown ? undefined : "The layout doesn't show this"}
+                title={shown ? undefined : "How the unit looks doesn't show this"}
                 onClick={() => toggle(id)}
               >
                 {id}

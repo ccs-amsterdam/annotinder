@@ -61,6 +61,8 @@ import {
   LoginSessionSchema,
   LogoutResponseSchema,
   MeResponseSchema,
+  PinConfirmedSchema,
+  PinWriteSchema,
   ResearcherRequestWriteSchema,
 } from "../account.js";
 import {
@@ -115,6 +117,25 @@ export const researcherEndpoints = {
    * `account_has_studies` or `last_admin` while something keeps it.
    */
   deleteAccount: { method: "DELETE", path: "/me", request: ConfirmDeletionSchema, response: z.void() },
+  /**
+   * Sets or changes the user's PIN, for step-up instead of signing in
+   * again (docs/security.md "Step-up"). Sensitive, as createApiKey: with a
+   * PIN set already, the current PIN confirms it (`confirmPin`). Web session
+   * only (403 `not_with_api_key`).
+   */
+  setPin: { method: "PUT", path: "/me/pin", request: PinWriteSchema, response: z.void() },
+  /** Removes the user's PIN. Sensitive, as setPin. */
+  removePin: { method: "DELETE", path: "/me/pin", request: z.void(), response: z.void() },
+  /**
+   * Step-up with the PIN, in a web session (never a login, never with a
+   * key: 403 `not_with_api_key`): sensitive actions work again, as after
+   * signing in again. 403 `pin_wrong` (with `triesLeft`); 403 `pin_locked`
+   * after `PIN_TRIES` wrong ones in a row, until the next sign-in; 409
+   * `no_pin` without one.
+   */
+  confirmPin: { method: "POST", path: "/me/pin/confirm", request: PinWriteSchema, response: PinConfirmedSchema },
+  /** The user chose not to set a PIN when asked (`MeResponse` `stepUp.pin.declined`): they aren't asked again. */
+  declinePin: { method: "POST", path: "/me/pin/decline", request: z.void(), response: z.void() },
   /** Ask an admin to become a researcher (when the server takes requests). Web session only (403 `not_with_api_key`). */
   requestResearcher: {
     method: "POST",
@@ -155,7 +176,7 @@ export const researcherEndpoints = {
   },
   /** Web session only (403 `not_with_api_key`), as the login sessions. With each key's activity per day. */
   listApiKeys: { method: "GET", path: "/me/keys", request: z.void(), response: z.array(ApiKeyListedSchema) },
-  /** Sensitive (like deleting answers or admin roles): a web session with a recent second factor (step-up, 403 `step_up_required`), never an API key (403 `not_with_api_key`). */
+  /** Sensitive (like deleting answers or admin roles): a web session with a recent login or the PIN (step-up, 403 `step_up_required`), never an API key (403 `not_with_api_key`). */
   createApiKey: { method: "POST", path: "/me/keys", request: ApiKeyWriteSchema, response: ApiKeyCreatedSchema },
   /**
    * Web session only, the key's owner: its scopes and studies. Adding scopes
@@ -209,8 +230,8 @@ export const researcherEndpoints = {
   },
   /**
    * A study export: the whole study (coders and answers included) as a gzipped
-   * file (`StudyExportManifestSchema`). Study ADMIN, and sensitive (a recent
-   * login with a second factor; never an API key): it holds coders' data.
+   * file (`StudyExportManifestSchema`). Study ADMIN, and sensitive (a step-up:
+   * a recent login or the PIN; never an API key): it holds coders' data.
    */
   exportStudy: { method: "GET", path: "/study/:id/export", request: z.void(), response: z.void() },
   /**

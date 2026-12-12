@@ -287,7 +287,7 @@ describe("the Insert menu of a layout's template", () => {
   it("a snippet by its name; without any, it says where they are made", () => {
     const none = insertMenu();
     none.open("Snippet");
-    expect(screen.getByText("This loop has no snippets yet: add them below the template.")).toBeTruthy();
+    expect(screen.getByText("No snippets yet: add them below the template.")).toBeTruthy();
     cleanup();
     const { inserted, open } = insertMenu({ snippets: ["note"] });
     open("Snippet");
@@ -301,7 +301,7 @@ describe("the Insert menu of a layout's template", () => {
     expect(screen.getByText("This study's units have no fields yet: upload units first.")).toBeTruthy();
     fireEvent.click(screen.getByTitle("Back"));
     fireEvent.click(screen.getByText("Show from…"));
-    expect(screen.getByText("This loop has no questions yet.")).toBeTruthy();
+    expect(screen.getByText("These unit questions have no questions yet.")).toBeTruthy();
   });
 
   it("closes on a press outside it, and on its own button", () => {

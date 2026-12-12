@@ -157,7 +157,7 @@ describe("shared queues", () => {
     ).json()) as DeploymentStatus;
     expect(status.sources.map((s) => [s.loop, s.set, s.coders])).toEqual([
       ["loop_1", "all | divided", 2],
-      ["loop_2", "drawn in earlier loops", 2],
+      ["loop_2", "drawn in earlier unit questions", 2],
     ]);
   });
 

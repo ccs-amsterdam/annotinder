@@ -60,11 +60,11 @@ The **title shown to coders**, at the top of the item tree, is the study's
 name for coders (their list of studies, the menu, the browser tab). The
 study's own name stays private. Without one: "Untitled study".
 
-## Experiments
+## Random groups
 
-A value typed into a link isn't random: draw conditions with an
-[experiment](experimental-conditions.md). A URL parameter with a list of
-values can set an experiment's condition instead of the draw (**A URL
+A value typed into a link isn't random: draw conditions with
+[Random groups](experimental-conditions.md). A URL parameter with a list of
+values can set the condition of Random groups instead of the draw (**A URL
 parameter can set the condition**), e.g. when a panel assigns the groups.
 A coder whose link has no value is drawn. A URL parameter can also steer
-the design directly, e.g. a `language` in a branch's condition.
+the design directly, e.g. a `language` in the condition of **Only for some coders**.

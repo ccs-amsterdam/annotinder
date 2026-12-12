@@ -45,8 +45,8 @@ export interface Server {
   loginLimits: LoginLimits;
   /**
    * Weaker security (the lab's Authentication standard, "Weaker security"):
-   * `disable2fa` (`AUTH_INSECURE_DISABLE_2FA`): no second factor needed,
-   * step-up only checks that the login is recent; `disableEmailVerification`
+   * `disable2fa` (`AUTH_INSECURE_DISABLE_2FA`): server admin access needs
+   * no second factor; `disableEmailVerification`
    * (`AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION`): users whose provider didn't
    * confirm their address can log in. Never for sensitive data.
    */

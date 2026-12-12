@@ -16,12 +16,12 @@ row of your CSV.
 
 - **Split before you upload**: a row per paragraph or sentence, with the
   article's id as a column.
-- **Give context on purpose**: extra fields in the
-  [layout](layout-templates.md), visibly apart from what is judged (e.g. a
+- **Give context on purpose**: extra fields in
+  [How the unit looks](layout-templates.md), visibly apart from what is judged (e.g. a
   grey box, see [Colours and styles](colours-and-styles.md)). Only what
   changes judgements.
 - **Things inside a unit** (actors, claims) are [spans](span.md).
-- **Things about the coder** go outside the loop.
+- **Things about the coder** are survey questions, outside the unit questions.
 
 ## One judgement per question
 
@@ -53,7 +53,7 @@ per unit.
 Keep a full codebook document (you publish it with the study), and in the
 tool:
 
-- **Instructions** on each loop question, behind its **?** button,
+- **Instructions** on each annotation question, behind its **?** button,
   optionally opening by themselves the first time (see
   [Questions](questions.md#instructions)).
 - **A practice round**: [practice units](special-units.md) with known
@@ -93,7 +93,7 @@ Here `feedback` is a [confirm question](confirm.md) after `topic`.
    Revise the definitions, not just the answers.
 3. **Test reliability on new units**: at least 50, more for rare
    categories (Krippendorff 2018).
-4. **Keep checking**: an overlap **spread through** the units shows drift.
+4. **Keep checking**: units everyone codes, **spread through** the units, show drift.
 
 AnnoTinder doesn't compute reliability: download the results and compute
 Krippendorff's alpha per question (e.g. `irr` or `tidycomm` in R).
@@ -121,7 +121,7 @@ combines many untrained coders.
   combine afterwards (e.g. majority), keep the individual answers.
 - **Gold units** with known answers, checked silently; coders who fail
   too many can be screened out (see [Gold units](overlap.md#gold-units)).
-- **Attention checks and screening** with [end items](end-items.md) (see
+- **Attention checks and screening** with [End here](end-items.md) (see
   [Online panels and crowd coding](online-panels.md)).
 
 ## Coders on phones
@@ -134,7 +134,7 @@ for fast yes/no, and test span selection on a real phone.
 ## What AnnoTinder doesn't do
 
 - compute agreement or combine coders' answers;
-- adjudicate disagreements (make a second loop or study for an expert);
+- adjudicate disagreements (make second unit questions or a study for an expert);
 - set time limits per unit or session.
 
 ## Further reading

@@ -40,8 +40,8 @@ describe("deleting a loop coders worked in", () => {
 
   it("warns, naming the loop and what coders did in it", () => {
     expect(deletedLoopWarning(design, [loop("loop_2")], progress)).toBe(
-      "Coders already worked in this unit loop:\nNews (loop_1): coders finished 5 unit codings in it\n" +
-        "Once this design is deployed, coders no longer get the loop (their answers are kept).",
+      "Coders already worked in these unit questions:\nNews (loop_1): coders finished 5 unit codings in it\n" +
+        "Once this design is deployed, coders don't get them any more (their answers are kept).",
     );
   });
 

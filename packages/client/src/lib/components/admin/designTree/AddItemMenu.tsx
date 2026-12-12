@@ -3,15 +3,17 @@ import { ChevronLeft, ListIndentDecrease, Plus, type LucideIcon } from "lucide-r
 import { cn } from "cn";
 import type { TreePosition } from "../../../design/itemEdit";
 import { ActionButton } from "./TreeRow";
-import { ITEM_TYPES } from "./itemTypes";
+import { ITEM_TYPES, itemTypeText } from "./itemTypes";
 import type { ItemType } from "./utils";
 
 /** A place a new item can go, with the item types allowed there. */
 export interface AddOption {
   position: TreePosition;
-  /** E.g. "After topic", "Inside Unit loop 1". */
+  /** E.g. "After topic", "In "Headlines"". */
   label: string;
   types: ItemType[];
+  /** The place is in unit questions (its questions are annotation questions). */
+  inLoop: boolean;
   /** Adds the item itself, instead of the menu's `onAdd` (a branch's "Otherwise"). */
   add?: (type: ItemType) => void;
 }
@@ -185,6 +187,7 @@ export function AddItemMenu({
                 <TypeOption
                   key={type}
                   type={type}
+                  inLoop={option.inLoop}
                   onClick={() => {
                     close();
                     if (option.add) option.add(type);
@@ -208,8 +211,9 @@ function MenuHeader({ children }: { children: string }) {
   );
 }
 
-function TypeOption({ type, onClick }: { type: ItemType; onClick: () => void }) {
-  const { label, description, icon: Icon } = ITEM_TYPES[type];
+function TypeOption({ type, inLoop, onClick }: { type: ItemType; inLoop: boolean; onClick: () => void }) {
+  const { addLabel, icon: Icon } = ITEM_TYPES[type];
+  const { label, description } = itemTypeText(type, inLoop);
   return (
     <button
       type="button"
@@ -218,7 +222,7 @@ function TypeOption({ type, onClick }: { type: ItemType; onClick: () => void }) 
     >
       <Icon className="h-3.5 w-3.5 shrink-0 text-primary" />
       <div>
-        <div className="font-semibold text-foreground">{label}</div>
+        <div className="font-semibold text-foreground">{addLabel ?? label}</div>
         <div className="text-[10px] font-normal text-muted-foreground">{description}</div>
       </div>
     </button>

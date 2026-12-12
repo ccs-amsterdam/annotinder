@@ -21,7 +21,8 @@ const BranchLabelSchema = z.string().optional().describe("Shown in the editor, e
 /** A branch's condition (required): its items are shown only if it holds (else its else items). */
 const BranchConditionSchema = z
   .object(ConditionSchema.shape, {
-    error: (iss) => (iss.input === undefined ? "A branch needs a condition: when its items are shown" : undefined),
+    error: (iss) =>
+      iss.input === undefined ? "“Only for some coders” needs a condition: who gets its items" : undefined,
   })
   .strict()
   .describe("Shown only if this holds: a script over earlier answers ($var), and in a loop $unit");
@@ -35,9 +36,9 @@ export const TopLevelQuestionItemSchema = ItemBaseSchema.extend({
   variable: UserVariableTypeSchema,
   /** Instructions are for questions coders answer for unit after unit (in a unit loop); details go in the question. */
   instruction: z
-    .never({ error: "Instructions are for questions in unit loops: put details in the question text" })
+    .never({ error: "Instructions are for annotation questions: put details in the question text" })
     .optional(),
-  instructionOpen: z.never({ error: "Instructions are for questions in unit loops" }).optional(),
+  instructionOpen: z.never({ error: "Instructions are for annotation questions" }).optional(),
   comments: z
     .boolean()
     .optional()
@@ -196,7 +197,7 @@ export const InLoopBranchItemSchema: z.ZodType<Extract<InLoopItem, { type: "bran
     type: z.literal("branch"),
     label: BranchLabelSchema,
     condition: BranchConditionSchema,
-    children: z.array(InLoopItemSchema).min(1, "A branch must have at least one item"),
+    children: z.array(InLoopItemSchema).min(1, "“Only for some coders” must have at least one item"),
     elseChildren: z.array(InLoopItemSchema).min(1).optional().describe("Shown instead when the condition doesn't hold"),
   }),
 );
@@ -208,7 +209,7 @@ export const InLoopItemSchema: z.ZodType<InLoopItem> = z.lazy(() =>
 /** The grammar of a loop's id: `loop_1`, `loop_2`, … */
 const LOOP_ID = /^loop_([1-9][0-9]{0,8})$/;
 const LOOP_ID_MESSAGE =
-  "A unit loop needs an id of its own: loop_1, loop_2, … (a new loop gets the next number never used)";
+  "Unit questions need an id of their own: loop_1, loop_2, … (new unit questions get the next number never used)";
 
 /**
  * A unit loop's id (`loop_1`, `loop_2`, …): how the coder API, coders'
@@ -252,7 +253,7 @@ export const UnitLoopItemSchema = z.strictObject({
     "Coders get the loop only if this holds: a script over earlier answers ($var)",
   ),
   ...UnitLoopDistributionShape,
-  children: z.array(InLoopItemSchema).min(1, "A unit_loop must have at least one child item"),
+  children: z.array(InLoopItemSchema).min(1, "Unit questions (unit_loop) must have at least one item"),
 });
 export type UnitLoopItem = z.infer<typeof UnitLoopItemSchema>;
 
@@ -285,7 +286,7 @@ export const TopLevelBranchItemSchema: z.ZodType<Extract<TopLevelItem, { type: "
     type: z.literal("branch"),
     label: BranchLabelSchema,
     condition: BranchConditionSchema,
-    children: z.array(TopLevelItemSchema).min(1, "A branch must have at least one item"),
+    children: z.array(TopLevelItemSchema).min(1, "“Only for some coders” must have at least one item"),
     elseChildren: z
       .array(TopLevelItemSchema)
       .min(1)
@@ -346,5 +347,5 @@ export function loopIds(items: readonly unknown[]): string[] {
 
 /** How a loop is called in the editor, progress and exports: its label, or else its id. */
 export function loopTitle(loop: { label?: string; id?: unknown }): string {
-  return loop.label?.trim() || loopKey(loop) || "Unit loop";
+  return loop.label?.trim() || loopKey(loop) || "Unit questions";
 }

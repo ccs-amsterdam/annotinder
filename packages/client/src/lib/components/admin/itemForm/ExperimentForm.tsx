@@ -26,8 +26,8 @@ export function ExperimentForm({
   return (
     <>
       <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-        Each coder gets one condition, drawn when they reach this point; never shown to the coder.
-        <HelpButton topic="random-condition" label="Help: experiments" />
+        Each coder is put in one group (a condition), drawn when they reach this point; never shown to the coder.
+        <HelpButton topic="random-condition" label="Help: random groups" />
       </p>
       <VariableTypeForm
         variable={item.variable}

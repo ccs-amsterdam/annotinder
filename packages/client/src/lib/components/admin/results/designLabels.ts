@@ -40,7 +40,7 @@ export function designLabels(design: Pick<DesignVersion, "items"> | undefined): 
   const layouts = new Map(designLoops.map(({ key, loop }) => [key, loopLayouts(loop.children)[0] ?? { template: "" }]));
   return {
     ready: design !== undefined,
-    loopTitle: (key) => (key === null ? "Questions" : (loops.get(key) ?? `Loop ${key}`)),
+    loopTitle: (key) => (key === null ? "Questions" : (loops.get(key) ?? `Unit questions ${key}`)),
     questionText: (name) => {
       const type = questions.get(name);
       return type && "question" in type && typeof type.question === "string" ? type.question : "";

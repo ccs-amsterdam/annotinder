@@ -1,13 +1,14 @@
 ---
-title: Layout templates
-section: Unit layouts
+title: How the unit looks
+section: Unit questions
 order: 2
-summary: How a unit is shown to coders - a layout item in the loop, one markdown text with the unit's data filled in.
+summary: How a unit is shown to coders - a How the unit looks item in the unit questions, one markdown text with the unit's data filled in.
 ---
 
-A **Layout** item in a unit loop sets what coders see of each unit,
-above the questions after it. A new loop starts with one; select it in the
-tree to edit it.
+A **How the unit looks** item in unit questions sets what coders see of
+each unit, above the questions after it. New unit questions start with
+one; select it in the tree to edit it. (In the design format it is a
+`layout` item, and its text a layout template.)
 
 **The simple way**: a sketch with a **Title**, **Byline** and **Body**.
 Click a place to choose a field, drag a field onto it, or click a field to
@@ -33,30 +34,33 @@ $unit.text
 
 The examples in the help are live: edit the template and see the result.
 
-## Layout items
+## In the tree
 
-A layout is an item in the loop, shown in the tree by its **Label**, or
-as **Unit layout** without one. An empty layout says _unit not shown_:
-the questions after it show without the unit. It shows the unit for the questions after it, until the
-next layout item.
+How the unit looks is an item in the unit questions, shown in the tree by
+its **Label**, or as **How the unit looks** without one. An empty one says
+_unit not shown_: the questions after it show without the unit. It shows
+the unit for the questions after it, until the next How the unit looks.
 
-- **Several layouts**: add one with **+** → **Layout** in the loop,
-  e.g. only the headline for the first question, then the whole article.
-- **No layout**: questions before the first layout item, or in a loop
-  without one, are asked without the unit. This is on purpose, e.g. for a
-  short question at the start of every unit (its text can still use
-  `$unit.headline`), or for units that are only a series of questions.
-- **In a branch**: a layout in a branch applies only when the branch's
-  items are shown; otherwise what applied before. After the branch,
-  either may apply. E.g. a layout experiment: a default layout first, then
-  a branch _if condition is B_ with layout B, then the questions for both.
-- **Snippets** belong to a layout (see [Snippets](snippets.md)). Question
-  texts, instructions and end messages in the loop can use the snippets of
-  all its layouts.
+- **Several**: add one with **+** → **How the unit looks** in the unit
+  questions, e.g. only the headline for the first question, then the whole
+  article.
+- **None**: questions before the first How the unit looks, or in unit
+  questions without one, are asked without the unit. This is on purpose,
+  e.g. for a short question at the start of every unit (its text can
+  still use `$unit.headline`), or for units that are only a series of
+  questions.
+- **In Only for some coders**: How the unit looks there applies only when
+  its items are shown; otherwise what applied before. After it, either may
+  apply. E.g. an experiment on how units look: a default first, then
+  **Only for some coders** _if condition is B_ with its own How the unit
+  looks, then the questions for both.
+- **Snippets** belong to How the unit looks (see [Snippets](snippets.md)).
+  Question texts, instructions and end messages in the unit questions can
+  use the snippets of all of them.
 
 [Mark text](span.md) fields and a question's **Focus on** must be shown by
-every layout that may apply to that question. A mark text question with no
-layout before it is an error.
+every How the unit looks that may apply to that question. A mark text
+question without one before it is an error.
 
 ## Values
 
@@ -87,7 +91,7 @@ This article was liked $unit.likes times and shared $unit.shares times,
 
 A value is shown **exactly as in your data**: `**`, `#` or `<b>` in a
 unit's text are shown as characters, not as markdown or HTML. Coders see
-what is in your data, and odd characters can't break the layout.
+what is in your data, and odd characters can't break how the unit looks.
 
 ```example
 unit:
@@ -98,12 +102,12 @@ $unit.text
 
 ## Suffixes: showing a value as something else
 
-| Suffix       | Shows the value as                                      |
-| ------------ | ------------------------------------------------------- |
-| `::text`     | plain text (the default)                                |
-| `::markdown` | markdown                                                |
-| `::image`    | an image from the URL in the value                      |
-| `::html`     | HTML, in a safe frame (see [HTML in a layout](html.md)) |
+| Suffix       | Shows the value as                                  |
+| ------------ | --------------------------------------------------- |
+| `::text`     | plain text (the default)                            |
+| `::markdown` | markdown                                            |
+| `::image`    | an image from the URL in the value                  |
+| `::html`     | HTML, in a safe frame (see [Showing HTML](html.md)) |
 
 ```example
 unit:
@@ -145,7 +149,7 @@ They help coders find what matters, without changing the text.
 
 Capitals and accents don't count. `AND` binds tighter than a space:
 `EU AND nuclear energy` is _energy_, or _EU_ and _nuclear_ together. A
-query searches all the unit fields the layout shows as text; pick fields
+query searches all the unit fields How the unit looks shows as text; pick fields
 under **In** to search (and mark) only those. Highlights show in plain
 text and in text coders mark spans in (where a span is, its own colour
 shows).

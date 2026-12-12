@@ -224,7 +224,7 @@ export function LayoutDesigner({
     <div className="flex w-full flex-col gap-3">
       <div
         className="mx-auto w-full max-w-md rounded-lg border border-border bg-background p-4 shadow-sm"
-        aria-label="Layout of a unit"
+        aria-label="How the unit looks"
       >
         <div className="flex flex-col gap-1.5">
           <Slot

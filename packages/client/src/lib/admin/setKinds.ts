@@ -24,9 +24,9 @@ export const ROLE_LABELS: Record<RoleColumn, string> = {
 /** What each role column does, for a tooltip. */
 export const ROLE_INFO: Record<RoleColumn, string> = {
   coder_set: "Who codes which units: per unit the ids of its coders (coders who sign in, made on the Coders page).",
-  condition_set: "The units of each condition of the experiment that selects units.",
-  part_set: "Parts of the study, e.g. pre and post: a unit loop shows one part.",
-  test_set: "Test units: overlap (coded by everyone), practice (with feedback) and gold (checked silently).",
+  condition_set: "The units of each group of the Random groups that select units.",
+  part_set: "Parts of the study, e.g. pre and post: unit questions show one part.",
+  test_set: "Test units: overlap (units everyone codes), practice (with feedback) and gold (checked silently).",
 };
 
 /** A column's label: its role's, or its name. */
@@ -34,7 +34,7 @@ export const roleLabel = (name: string) => (isRoleColumn(name) ? ROLE_LABELS[nam
 
 /** The test sets (`test_set` values): what each does, for a tooltip. */
 export const TEST_SET_INFO: Record<TestSetType, string> = {
-  overlap: "Overlap units: every coder gets them, e.g. to compare coders' answers.",
+  overlap: "Units everyone codes: every coder gets them, e.g. to compare coders' answers.",
   practice: "Practice units: coded first, with feedback from the right answers.",
   gold: "Gold units: with known right answers, coders are checked on them without noticing.",
 };
@@ -44,7 +44,7 @@ export const testSetsOf = (testUnits: { name: TestSetType; units: number[] }[]) 
   testUnits.map((s) => ({ name: s.name, unitIds: s.units, ordered: s.name === "practice" }));
 
 export const TEST_LABELS: Record<TestSetType, string> = {
-  overlap: "Overlap units",
+  overlap: "Units everyone codes",
   practice: "Practice units",
   gold: "Gold units",
 };

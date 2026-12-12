@@ -105,12 +105,12 @@ factor; server admin access needs one (else 403 `mfa_required`;
 `security.md` §1). **Sensitive actions**
 (creating or revoking API keys, resetting answers, deleting coders' data, a
 study or one's account, exporting a study, changing a study's ADMINs or who
-is a server admin) need a
-web session whose login with a second factor is at most `AUTH_STEP_UP_MAX_AGE`
-seconds old, and at most `AUTH_STEP_UP_IDLE` seconds after that login or the
-last sensitive action (403 `step_up_required`: log in again with
-`/auth/login?stepUp=1`), and never
-work with an API key (403 `not_with_api_key`).
+is a server admin, setting the PIN) need a step-up: a web session whose
+login, or the user's PIN ([confirmPin](#confirmpin)), is at most
+`AUTH_STEP_UP_MAX_AGE` seconds old, and at most `AUTH_STEP_UP_IDLE` seconds
+after it or the last sensitive action (403 `step_up_required`: enter the
+PIN, or log in again with `/auth/login?stepUp=1`). They never work with an
+API key (403 `not_with_api_key`).
 
 **API keys** do everything else their user can do as a researcher, except
 managing access: a study's users ([putStudyUsers](#putstudyusers)), the
@@ -264,8 +264,8 @@ Logging in itself is not a JSON endpoint: the browser opens
 provider; the provider redirects back to `/api/auth/callback`, which starts the
 session and redirects to `returnTo`. A refused login comes back with
 `?loginError=email_unverified|blocked|login_failed|step_up_failed|link_failed`
-(`LoginErrorSchema`). Options: `stepUp=1` (a fresh second factor for
-sensitive actions, `docs/security.md` §1); `provider=previous` (the
+(`LoginErrorSchema`). Options: `stepUp=1` (a new login for sensitive
+actions: the provider authenticates the user again, `docs/security.md` §1); `provider=previous` (the
 previous login provider, until `previous.until`); `link=1` (with a session:
 adds the login at the current provider to this account, account linking:
 only while the server moves providers, from a session of the previous
@@ -298,12 +298,45 @@ their `name` at the login provider (for display only; null without one),
 settings link, also where a second factor is set up; null without one),
 their account `role`, their `limits` and `usage` (studies they own and their
 units), an open `researcherRequest`, whether the server takes requests
-(`canRequestResearcher`), and `twoFactor`: `enabled` (the server asks for a
+(`canRequestResearcher`), `twoFactor`: `enabled` (the server asks for a
 second factor), `used` (this login had one), `adminOff` (a server admin whose login
-had none: admin access is off) and `freshUntil` (until when sensitive
-actions work without logging in again: each one moves it on, up to
-`AUTH_STEP_UP_MAX_AGE` after the login; null: they need a step-up login
-now).
+had none: admin access is off), and `stepUp`: `until` (until when sensitive
+actions work without signing in again or the PIN: each one moves it on, up
+to `AUTH_STEP_UP_MAX_AGE` after the login or the PIN; null: they need a
+step-up now) and `pin` (`set`; `locked`: it stopped working after 5 wrong
+tries, until the next sign-in; `declined`: they chose **Not now** when
+asked to set one).
+
+### The PIN
+
+A PIN confirms it's the user for sensitive actions, instead of signing in
+again (`security.md` §1, "The PIN"). Web session only: an API key or MCP key
+gets 403 `not_with_api_key`. A PIN is 6 to 32 digits (`PinSchema`; 400
+otherwise).
+
+#### setPin
+
+`PUT /me/pin` (`{ pin }`) → 204: sets or changes the PIN, and its tries start
+again. Sensitive (403 `step_up_required`): after a recent login, or the
+current PIN ([confirmPin](#confirmpin)). Logged: `pin_set`.
+
+#### removePin
+
+`DELETE /me/pin` → 204. Sensitive, as setPin. Logged: `pin_removed`.
+
+#### confirmPin
+
+`POST /me/pin/confirm` (`{ pin }`) → `{ until }`: the step-up, as after a new
+login (`stepUp.until` of [getMe](#getme)). Only within a login session (400
+otherwise; it is never a login). 403 `pin_wrong` (with `triesLeft`); 403
+`pin_locked` after 5 wrong tries in a row, until a sign-in where the
+provider authenticated the user again; 409 `no_pin` without a PIN. Rate
+limited per address as logins are. Logged: `pin_used`, `pin_failed`.
+
+#### declinePin
+
+`POST /me/pin/decline` → 204: the user chose **Not now** when asked to set a
+PIN (`stepUp.pin.declined`); the client doesn't ask again.
 
 ### requestResearcher
 
@@ -394,7 +427,7 @@ session only, as the login sessions (403 `not_with_api_key`).
 studies you have a role in, else 400 `unknown_study`; left out, null or
 empty: every study) → `ApiKeyCreatedSchema` (201): a new key, `key` shown
 only in this response.
-Sensitive: a web session with a recent second factor (403
+Sensitive: a web session with a step-up (403
 `step_up_required`), never an API key (403 `not_with_api_key`). Keys never
 do sensitive actions. An expired key gets 401, as a revoked one. Logged
 in `security_log` (`api_key_created`).
@@ -568,7 +601,7 @@ is kept.
 the study and everything in it, also its stored results downloads (a
 download link handed out before stops working). `confirm` is the study's
 name exactly (surrounding spaces don't count): 400 `confirmation_mismatch`
-otherwise. Sensitive: a web session with a recent second factor (403
+otherwise. Sensitive: a web session with a step-up (403
 `step_up_required`), never an API key (403 `not_with_api_key`). Logged in
 `security_log` (`study_deleted`). Works on a suspended study too.
 
@@ -577,8 +610,8 @@ otherwise. Sensitive: a web session with a recent second factor (403
 `GET /study/:id/export` → the study export (`application/gzip`, a file
 `<study>_<date>.annotinder.gz`): the whole study, coders and answers
 included, as gzipped JSON lines (a manifest, `StudyExportManifestSchema`,
-then the rows). Study ADMIN, and sensitive: a web session with a recent
-second factor (403 `step_up_required`), never an API key (403
+then the rows). Study ADMIN, and sensitive: a web session with a step-up
+(403 `step_up_required`), never an API key (403
 `not_with_api_key`). Logged in `security_log` (`study_exported`). The
 coders go along as they are (ids, how they joined and get units,
 pseudonyms, names, email addresses, participant ids), and so does the
@@ -664,7 +697,7 @@ deleted account).
 400). Each setting it turns on that needs a statement (`deploy`,
 `results`, `units`) must be in `confirmed`: the ADMIN ticked its
 statement (contracts `AI_CONSENT_STATEMENTS`; 400 `statement_required`
-otherwise), and needs a recent second factor (403 `step_up_required`);
+otherwise), and needs a step-up (403 `step_up_required`);
 who and when are recorded, and kept while it stays on. Turning a setting
 off needs neither and deletes its record. Logged in `security_log`
 (`key_scopes_changed`; `ai_access_allowed` per setting, with the
@@ -673,7 +706,7 @@ along, but not the AI policy: an import starts with a new study's.
 
 ### putStudyUsers
 
-`PUT /study/:id/users` → 204. Replaces the whole list; it must keep at least one `ADMIN` (400 otherwise). Emails are stored lowercased, as accounts are; an email twice in the list is a 400. The role goes to the user who has the address now, or to an invitation (a shadow user) that their first login claims. `restore: true` on an entry turns a `disabled` role on again. Web session only: never an API key, also not through MCP (403 `not_with_api_key`); a change in who is `ADMIN` is sensitive, with a recent second factor (403 `step_up_required`). Every change is logged in `security_log` (`study_users_changed`: who went from which role to which).
+`PUT /study/:id/users` → 204. Replaces the whole list; it must keep at least one `ADMIN` (400 otherwise). Emails are stored lowercased, as accounts are; an email twice in the list is a 400. The role goes to the user who has the address now, or to an invitation (a shadow user) that their first login claims. `restore: true` on an entry turns a `disabled` role on again. Web session only: never an API key, also not through MCP (403 `not_with_api_key`); a change in who is `ADMIN` is sensitive, with a step-up (403 `step_up_required`). Every change is logged in `security_log` (`study_users_changed`: who went from which role to which).
 
 ### getOverview
 
@@ -1494,7 +1527,7 @@ analysis, but they no longer count, so the units are coded again. Bumps
 the deployment's `annotationEpoch`: runtimes re-read it and derive the
 finished codings again. Only answers to units are reset. The study's stored
 results downloads are removed (the next download is written again).
-Sensitive: a web session with a recent second factor (403
+Sensitive: a web session with a step-up (403
 `step_up_required`), never an API key (403 `not_with_api_key`). Written to
 the researcher's security log as `answers_reset`, with the study and the
 number retired (`security.md` §1).

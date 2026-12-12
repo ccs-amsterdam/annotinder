@@ -120,8 +120,8 @@ test("the guide opens on the page's first slide, or where it was; each slide dra
   await expect(guide.getByTestId("guide-mark")).toBeVisible();
 
   // Next goes through the slides: the design grows
-  await guide.getByRole("button", { name: "Add a unit loop" }).last().click();
-  await expect(guide.getByRole("heading", { name: "Add a unit loop" })).toBeVisible();
+  await guide.getByRole("button", { name: "Add unit questions" }).last().click();
+  await expect(guide.getByRole("heading", { name: "Add unit questions" })).toBeVisible();
   await expect(picture).toContainText("Headlines");
 
   // The menu goes to any slide; opened again on its page, the guide is where it was
@@ -147,7 +147,7 @@ test("on a phone the guide's text is above its picture, which fits the width", a
   await page.goto(`/research/studies/${study.id}/design`);
   await page.getByRole("button", { name: "Guide" }).click();
   const guide = page.getByRole("dialog");
-  await expect(guide.getByRole("heading", { name: "Add a unit loop" })).toBeVisible();
+  await expect(guide.getByRole("heading", { name: "Add unit questions" })).toBeVisible();
   const text = (await guide.getByRole("listitem").first().boundingBox())!;
   const picture = (await guide.getByRole("img", { name: "The sample study" }).boundingBox())!;
   expect(text.y + text.height).toBeLessThanOrEqual(picture.y);

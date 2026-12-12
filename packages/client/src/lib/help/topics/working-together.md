@@ -58,8 +58,8 @@ did it: those are this server's users).
 
 Admins see the keys that reach the study under **Settings** → **API and
 MCP keys**, and choose what API keys (scripts) may do there at most
-(whatever a key itself allows). Allowing more asks you to log in again
-with your second factor.
+(whatever a key itself allows). Allowing more asks you to confirm it's
+you: your PIN, or signing in again.
 
 AI assistants (MCP keys) follow the study's **AI policy** instead, on the
 same page. One level: **No AI** (assistants don't see the study), **AI can
@@ -69,7 +69,7 @@ and pause**. With any AI, two settings on their own: **AI can read
 answers** and **AI can read unit data**. Coders' personal data is never
 for AI. Deploying and each kind of data need an admin to confirm a
 statement (deploying changes what coders see; open answers can quote the
-units), and a recent login with a second factor. The page shows who
+units), and that you confirm it's you (your PIN, or signing in again). The page shows who
 allowed each and when; unticking takes it back at once. What an assistant
 reads goes to its AI provider.
 

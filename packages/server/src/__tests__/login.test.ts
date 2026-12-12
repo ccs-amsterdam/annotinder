@@ -199,18 +199,20 @@ describe("researcher login", () => {
     );
   });
 
-  it("AUTH_INSECURE_DISABLE_2FA: no second factor needed, but sensitive actions still need a recent login", async () => {
+  it("AUTH_INSECURE_DISABLE_2FA: server admin access needs no second factor; sensitive actions still need a recent login", async () => {
     app = newApp(["jane@uni.nl"], undefined, { disable2fa: true });
     const b = browser();
     await b.logIn({ ...verified, amr: ["pwd"], auth_time: secondsAgo(20 * 60) });
     expect(await (await b.api("/api/me")).json()).toMatchObject({
-      twoFactor: { enabled: false, used: false, freshUntil: null },
+      role: "admin",
+      twoFactor: { enabled: false, used: false, adminOff: false },
+      stepUp: { until: null },
     });
     expect((await b.api("/api/study", { method: "POST", body: JSON.stringify({ name: "x" }) })).status).toBe(201);
     const key = await b.api("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("R")) });
     expect(key.status).toBe(403);
     expect(await key.json()).toMatchObject({ code: "step_up_required" });
-    // Step-up: a recent login is enough, without a second factor; an old one still fails
+    // Step-up: a recent login, without a second factor; an old one fails
     expect(await b.logIn({ ...verified, amr: ["pwd"], auth_time: secondsAgo(30 * 60) }, "/x", true)).toBe(
       "/x?loginError=step_up_failed",
     );
@@ -228,19 +230,22 @@ describe("researcher login", () => {
     app = newApp(["boss@uni.nl"]);
     // A researcher without a second factor: works, and is told where to set one up
     const b = browser();
-    expect(await b.logIn({ ...verified, amr: ["pwd"] })).toBe("/studies?x=1");
+    expect(await b.logIn({ ...verified, amr: ["pwd"], auth_time: secondsAgo(20 * 60) })).toBe("/studies?x=1");
     expect(await (await b.api("/api/me")).json()).toMatchObject({
       role: "researcher",
       accountUrl: `${ISSUER}/account`,
-      twoFactor: { enabled: true, used: false, adminOff: false, freshUntil: null },
+      twoFactor: { enabled: true, used: false, adminOff: false },
+      stepUp: { until: null, pin: { set: false, locked: false, declined: false } },
     });
     expect((await b.api("/api/study", { method: "POST", body: JSON.stringify({ name: "x" }) })).status).toBe(201);
-    // ... but sensitive actions need a login with one
+    // ... and a recent login, without a second factor, for sensitive actions (step-up)
     expect(
       await (await b.api("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("R")) })).json(),
     ).toMatchObject({
       code: "step_up_required",
     });
+    expect(await b.logIn({ ...verified, amr: ["pwd"], auth_time: secondsAgo(5) }, "/x", true)).toBe("/x");
+    expect((await b.api("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("R")) })).status).toBe(201);
 
     // A server admin without a second factor works as a researcher; admin pages say why not
     const admin = browser();
@@ -272,12 +277,12 @@ describe("researcher login", () => {
     expect(await (await c.api("/api/me")).json()).toMatchObject({ role: "admin" });
   });
 
-  it("asks for a new login with a second factor for sensitive actions (step-up, auth_time checked here)", async () => {
+  it("asks for a new login for sensitive actions (step-up, auth_time checked here), without a second factor", async () => {
     app = newApp(["jane@uni.nl"]);
     const b = browser();
     // Logged in with a second factor, but 20 minutes ago (AUTH_STEP_UP_IDLE: 15): normal work goes on, an API key needs a new login
     await b.logIn({ ...verified, auth_time: secondsAgo(20 * 60) });
-    expect(await (await b.api("/api/me")).json()).toMatchObject({ twoFactor: { used: true, freshUntil: null } });
+    expect(await (await b.api("/api/me")).json()).toMatchObject({ twoFactor: { used: true }, stepUp: { until: null } });
     expect((await b.api("/api/study", { method: "POST", body: JSON.stringify({ name: "x" }) })).status).toBe(201);
     const key = await b.api("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("R")) });
     expect(key.status).toBe(403);
@@ -286,17 +291,14 @@ describe("researcher login", () => {
     // The step-up login asks the provider for a new login, whatever session the browser has there
     const start = new URL((await b.request("/api/auth/login?returnTo=/x&stepUp=1")).headers.get("location")!);
     expect([start.searchParams.get("max_age"), start.searchParams.get("prompt")]).toEqual(["0", "login"]);
-    // A provider that ignores max_age (an old auth_time) or a login without the second factor: refused here
+    // A provider that ignores max_age (an old auth_time): refused here
     expect(await b.logIn({ ...verified, auth_time: secondsAgo(30 * 60) }, "/x", true)).toBe(
       "/x?loginError=step_up_failed",
     );
-    expect(await b.logIn({ ...verified, amr: ["pwd"], auth_time: secondsAgo(5) }, "/x", true)).toBe(
-      "/x?loginError=step_up_failed",
-    );
-    expect(await b.logIn({ ...verified, auth_time: secondsAgo(5) }, "/x", true)).toBe("/x");
-    expect((await b.api("/api/me")).ok).toBe(true);
-    const me = (await (await b.api("/api/me")).json()) as { twoFactor: { freshUntil: string } };
-    expect(new Date(me.twoFactor.freshUntil).getTime()).toBeGreaterThan(Date.now() + 14 * 60_000);
+    // A recent one does, without a second factor too
+    expect(await b.logIn({ ...verified, amr: ["pwd"], auth_time: secondsAgo(5) }, "/x", true)).toBe("/x");
+    const me = (await (await b.api("/api/me")).json()) as { stepUp: { until: string } };
+    expect(new Date(me.stepUp.until).getTime()).toBeGreaterThan(Date.now() + 14 * 60_000);
     expect((await b.api("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("R")) })).status).toBe(201);
   });
 
@@ -507,7 +509,7 @@ describe("researcher login", () => {
     const makeKey = async () =>
       (await b.api("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("R")) })).status;
     const freshUntil = async () =>
-      ((await (await b.api("/api/me")).json()) as { twoFactor: { freshUntil: string | null } }).twoFactor.freshUntil;
+      ((await (await b.api("/api/me")).json()) as { stepUp: { until: string | null } }).stepUp.until;
     const minutesLeft = async () => Math.round((new Date((await freshUntil())!).getTime() - Date.now()) / 60_000);
     // 10 minutes after the login: allowed, and the next one may come 15 minutes from now
     await ago("auth_time", 10);
@@ -809,5 +811,184 @@ describe("changing providers (OIDC_PREVIOUS_*)", () => {
     expect((await browser().request("/api/auth/login?returnTo=/&link=1")).headers.get("location")).toBe(
       "/?loginError=link_failed",
     );
+  });
+});
+
+describe("step-up for server admins", () => {
+  it("a server admin's sensitive actions need the admin role (a login with a second factor) and a recent login", async () => {
+    app = newApp(["boss@uni.nl"]);
+    const boss = browser();
+    const makeAdmin = () =>
+      boss.api("/api/admin/users", { method: "POST", body: JSON.stringify({ email: "ann@uni.nl", role: "admin" }) });
+    await boss.logIn({ ...verified, email: "boss@uni.nl", sub: "boss", auth_time: secondsAgo(30 * 60) });
+    expect(await (await makeAdmin()).json()).toMatchObject({ code: "step_up_required" });
+    // A step-up login without the second factor: a recent login, but no admin access
+    await boss.logIn(
+      { ...verified, email: "boss@uni.nl", sub: "boss", amr: ["pwd"], auth_time: secondsAgo(5) },
+      "/x",
+      true,
+    );
+    expect(await (await makeAdmin()).json()).toMatchObject({ code: "mfa_required" });
+    // With it
+    await boss.logIn({ ...verified, email: "boss@uni.nl", sub: "boss", auth_time: secondsAgo(5) }, "/x", true);
+    expect((await makeAdmin()).status).toBe(201);
+  });
+});
+
+describe("step-up with the PIN", () => {
+  type Me = { stepUp: { until: string | null; pin: { set: boolean; locked: boolean; declined: boolean } } };
+  const me = async (b: ReturnType<typeof browser>) => (await (await b.api("/api/me")).json()) as Me;
+  const setPin = (b: ReturnType<typeof browser>, pin: string) =>
+    b.api("/api/me/pin", { method: "PUT", body: JSON.stringify({ pin }) });
+  const confirmPin = (b: ReturnType<typeof browser>, pin: string) =>
+    b.api("/api/me/pin/confirm", { method: "POST", body: JSON.stringify({ pin }) });
+  const makeKey = async (b: ReturnType<typeof browser>) =>
+    (await b.api("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("R")) })).status;
+  const pinLog = async () =>
+    (await query<{ event: string }>(db, "SELECT event FROM security_log WHERE event LIKE 'pin_%' ORDER BY id")).map(
+      (r) => r.event,
+    );
+  /** Logged in with a PIN set, 20 minutes ago: sensitive actions need a step-up. */
+  async function staleWithPin(pin = "123456") {
+    const b = browser();
+    await b.logIn({ ...verified, amr: ["pwd"], auth_time: secondsAgo(5) });
+    expect((await setPin(b, pin)).status).toBe(204);
+    await ago("auth_time", 20);
+    await ago("step_up_at", 20);
+    expect(await makeKey(b)).toBe(403);
+    return b;
+  }
+
+  it("sets a PIN only after a recent login, of 6 digits or more, stored as a hash", async () => {
+    const b = browser();
+    await b.logIn({ ...verified, amr: ["pwd"], auth_time: secondsAgo(20 * 60) });
+    expect(await (await setPin(b, "123456")).json()).toMatchObject({ code: "step_up_required" });
+    await b.logIn({ ...verified, amr: ["pwd"], auth_time: secondsAgo(5) }, "/x", true);
+    expect((await setPin(b, "12345")).status).toBe(400);
+    expect((await setPin(b, "12345a")).status).toBe(400);
+    expect((await setPin(b, "123456")).status).toBe(204);
+    expect((await me(b)).stepUp.pin).toEqual({ set: true, locked: false, declined: false });
+    const [{ pin_hash }] = await query<{ pin_hash: string }>(db, "SELECT pin_hash FROM users");
+    expect(pin_hash).toMatch(/^scrypt\$/);
+    expect(pin_hash).not.toContain("123456");
+    expect(await pinLog()).toEqual(["pin_set"]);
+  });
+
+  it("the right PIN opens the step-up as a new login does: AUTH_STEP_UP_IDLE, up to AUTH_STEP_UP_MAX_AGE", async () => {
+    const b = await staleWithPin();
+    const confirmed = await confirmPin(b, "123456");
+    expect(confirmed.status).toBe(200);
+    const { until } = (await confirmed.json()) as { until: string };
+    expect(Math.round((new Date(until).getTime() - Date.now()) / 60_000)).toBe(15);
+    expect((await me(b)).stepUp.until).toBe(until);
+    expect(await makeKey(b)).toBe(201);
+    // The hour counts from the PIN, as from a login
+    await ago("auth_time", 70);
+    await query(
+      db,
+      "UPDATE sessions SET pin_at = now() - interval '50 minutes', step_up_at = now() - interval '5 minutes'",
+    );
+    expect(await makeKey(b)).toBe(201);
+    await query(
+      db,
+      "UPDATE sessions SET pin_at = now() - interval '61 minutes', step_up_at = now() - interval '1 minute'",
+    );
+    expect(await makeKey(b)).toBe(403);
+    expect(await pinLog()).toEqual(["pin_set", "pin_used"]);
+  });
+
+  it("stops working after 5 wrong PINs in a row, until a sign-in that authenticates again", async () => {
+    const b = await staleWithPin();
+    for (const left of [4, 3, 2, 1]) {
+      const wrong = await confirmPin(b, "654321");
+      expect(wrong.status).toBe(403);
+      expect(await wrong.json()).toMatchObject({ code: "pin_wrong", triesLeft: left });
+    }
+    expect(await (await confirmPin(b, "654321")).json()).toMatchObject({ code: "pin_locked" });
+    // The right one doesn't work now either
+    expect(await (await confirmPin(b, "123456")).json()).toMatchObject({ code: "pin_locked" });
+    expect((await me(b)).stepUp.pin.locked).toBe(true);
+    expect(await makeKey(b)).toBe(403);
+    expect(await pinLog()).toEqual(["pin_set", ...Array(5).fill("pin_failed")]);
+    // A login the provider didn't authenticate again (its own session) leaves it locked
+    await b.logIn({ ...verified, amr: ["pwd"], auth_time: secondsAgo(30 * 60) });
+    expect((await me(b)).stepUp.pin.locked).toBe(true);
+    // A sign-in: it works again
+    await b.logIn({ ...verified, amr: ["pwd"], auth_time: secondsAgo(5) });
+    expect((await me(b)).stepUp.pin.locked).toBe(false);
+    await ago("auth_time", 20);
+    expect((await confirmPin(b, "123456")).status).toBe(200);
+  });
+
+  it("the right PIN starts the count of wrong ones again", async () => {
+    const b = await staleWithPin();
+    for (let i = 0; i < 4; i++) await confirmPin(b, "000000");
+    expect((await confirmPin(b, "123456")).status).toBe(200);
+    expect(await (await confirmPin(b, "000000")).json()).toMatchObject({ triesLeft: 4 });
+  });
+
+  it("changes the PIN with the current one, and removes it", async () => {
+    const b = await staleWithPin();
+    expect(await (await setPin(b, "999999")).json()).toMatchObject({ code: "step_up_required" });
+    expect((await confirmPin(b, "123456")).status).toBe(200);
+    expect((await setPin(b, "999999")).status).toBe(204);
+    await query(db, "UPDATE sessions SET pin_at = NULL, step_up_at = NULL");
+    expect(await (await confirmPin(b, "123456")).json()).toMatchObject({ code: "pin_wrong" });
+    expect((await confirmPin(b, "999999")).status).toBe(200);
+    expect((await b.api("/api/me/pin", { method: "DELETE" })).status).toBe(204);
+    expect((await me(b)).stepUp.pin.set).toBe(false);
+    expect(await (await confirmPin(b, "999999")).json()).toMatchObject({ code: "no_pin" });
+    expect(await pinLog()).toEqual(["pin_set", "pin_used", "pin_set", "pin_failed", "pin_used", "pin_removed"]);
+  });
+
+  it("works for a server admin's step-up too, but never makes a login without a second factor an admin", async () => {
+    app = newApp(["jane@uni.nl"]);
+    const b = browser();
+    await b.logIn({ ...verified, auth_time: secondsAgo(5) });
+    expect((await setPin(b, "123456")).status).toBe(204);
+    await ago("auth_time", 20);
+    await ago("step_up_at", 20);
+    const makeAdmin = () =>
+      b.api("/api/admin/users", { method: "POST", body: JSON.stringify({ email: "ann@uni.nl", role: "admin" }) });
+    expect((await makeAdmin()).status).toBe(403);
+    expect((await confirmPin(b, "123456")).status).toBe(200);
+    expect((await makeAdmin()).status).toBe(201);
+    // A login without the second factor: the PIN confirms it's them, but admin access stays off
+    await b.logIn({ ...verified, amr: ["pwd"], auth_time: secondsAgo(30 * 60) });
+    expect((await confirmPin(b, "123456")).status).toBe(200);
+    expect(await (await b.api("/api/admin/users")).json()).toMatchObject({ code: "mfa_required" });
+  });
+
+  it("is never a login, and never for keys", async () => {
+    const anonymous = browser();
+    expect((await confirmPin(anonymous, "123456")).status).toBe(401);
+    const b = browser();
+    await b.logIn({ ...verified, amr: ["pwd"], auth_time: secondsAgo(5) });
+    expect((await setPin(b, "123456")).status).toBe(204);
+    const { key } = (await (
+      await b.api("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("R")) })
+    ).json()) as { key: string };
+    const asKey = (path: string, method: string, body?: unknown) =>
+      app.request(path, {
+        method,
+        headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+    for (const [path, method] of [
+      ["/api/me/pin/confirm", "POST"],
+      ["/api/me/pin", "PUT"],
+      ["/api/me/pin", "DELETE"],
+    ] as const)
+      expect(await (await asKey(path, method, { pin: "123456" })).json()).toMatchObject({ code: "not_with_api_key" });
+  });
+
+  it("asks once: Not now is kept with the account", async () => {
+    const b = browser();
+    await b.logIn({ ...verified, amr: ["pwd"] });
+    expect((await b.api("/api/me/pin/decline", { method: "POST" })).status).toBe(204);
+    expect((await me(b)).stepUp.pin).toEqual({ set: false, locked: false, declined: true });
+    const other = browser();
+    await other.logIn({ ...verified, amr: ["pwd"] });
+    expect((await me(other)).stepUp.pin.declined).toBe(true);
   });
 });

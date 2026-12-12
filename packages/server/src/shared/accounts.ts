@@ -371,7 +371,7 @@ export async function resetIdentities(db: Db): Promise<{ users: number; unclaima
  * A new key for a user (all scopes unless given; an MCP key never has
  * `coders:details`), for the researcher API unless `audience` says the MCP
  * endpoint: returned this once, stored as a hash. Made only in a web session
- * with a recent second factor, through OAuth, or by the server's operator,
+ * with a recent login or PIN (step-up), through OAuth, or by the server's operator,
  * and never allowed sensitive actions (researcher/auth.ts).
  */
 export async function createApiKey(

@@ -46,8 +46,8 @@ To give each coder their own units, see
 
 Which units each coder gets is set on the **Coders** page too, under
 **Unit distribution** (see [Handing out units](unit-distribution.md)).
-Groups that should get other units: an
-[experiment](experimental-conditions.md).
+Groups that should get other units:
+[Random groups](experimental-conditions.md).
 
 ### Once in, always in
 

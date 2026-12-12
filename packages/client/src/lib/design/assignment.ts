@@ -27,5 +27,5 @@ const WHOSE: Record<DistributionMode, string> = {
 export function shareSummary({ mode, condition }: Pick<LoopUnitsContext, "mode" | "condition">, part?: string): string {
   const whose = WHOSE[mode] + (condition ? `, of their condition (${condition})` : "");
   if (part === undefined) return `${whose}.`;
-  return `${whose}; this loop only those of part “${part}”.`;
+  return `${whose}; these unit questions only those of part “${part}”.`;
 }

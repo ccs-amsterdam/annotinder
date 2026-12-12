@@ -46,7 +46,7 @@ export function deletedLoopWarning(
     return `${title === key ? key : `${title} (${key})`}: coders finished ${loopProgress.get(key)} unit codings in it`;
   });
   return (
-    `Coders already worked in ${deleted.length === 1 ? "this unit loop" : "these unit loops"}:\n${lines.join("\n")}\n` +
-    "Once this design is deployed, coders no longer get the loop (their answers are kept)."
+    `Coders already worked in these unit questions:\n${lines.join("\n")}\n` +
+    "Once this design is deployed, coders don't get them any more (their answers are kept)."
   );
 }

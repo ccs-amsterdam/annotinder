@@ -1,5 +1,5 @@
 ---
-title: Advanced layouts
+title: More on how the unit looks
 order: 4
 ---
 
@@ -7,7 +7,7 @@ order: 4
 
 <!-- page: Design, state: fields, select: layout, mark: item-preview -->
 
-A layout can show any of the unit's fields, with Markdown.
+**How the unit looks** can show any of the unit's fields, with Markdown.
 
 - Here: the source and date in italics above the headline.
 - `*...*` is italics, `#` a heading.
@@ -21,11 +21,11 @@ A layout can show any of the unit's fields, with Markdown.
 - `minister* parliament government`: any of these words; `*` matches any ending.
 - `"voting age"`: these words in this order.
 
-## A layout per question {#two-layouts}
+## A different look per question {#two-layouts}
 
 <!-- page: Design, state: two-layouts, select: layout-body, mark: tree -->
 
-A question shows the unit with the last layout above it.
+A question shows the unit as the last **How the unit looks** above it says.
 
 - Here: the topic question shows the whole unit, the tone question only the body.
 

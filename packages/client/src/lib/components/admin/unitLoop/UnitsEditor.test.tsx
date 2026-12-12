@@ -33,7 +33,7 @@ describe("a loop's Units settings", () => {
   it("which of the coder's units: a part, with whose units they are", () => {
     const html = render({ part: "pre" }, "divided");
     expect(html).toContain('<option value="pre" selected="">pre (1)</option>');
-    expect(html).toContain("Coders get units that still need coders; this loop only those of part “pre”.");
+    expect(html).toContain("Coders get units that still need coders; these unit questions only those of part “pre”.");
   });
 
   it("the test units (none of a type: disabled)", () => {

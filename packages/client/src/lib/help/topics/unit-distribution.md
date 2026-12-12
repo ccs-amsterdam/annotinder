@@ -2,7 +2,7 @@
 title: Handing out units
 section: Units and distribution
 order: 3
-summary: Which units a coder codes - all units, units that still need coders or a set per coder, experiments, a loop's part, test units and the order of units.
+summary: Which units a coder codes - all units, units that still need coders or a set per coder, random groups, the part unit questions show, test units and the order of units.
 ---
 
 Three things decide which units a coder gets:
@@ -10,12 +10,12 @@ Three things decide which units a coder gets:
 1. **How the coder gets units**: all units, units that still need
    coders, or the units of their set. Each coder has their own way, taken
    from the study's **Unit distribution** when they join.
-2. **An experiment** that gives each condition its own units
+2. **Random groups** that give each condition its own units
    (`condition_set`) narrows this: a coder only gets their condition's
    units.
-3. **Each unit loop** selects from those: all by default, or one part
-   (`part_set`), with the test units (overlap, practice, gold) placed among
-   them.
+3. **Unit questions** select from those: all by default, or one part
+   (`part_set`), with the test units (units everyone codes, practice,
+   gold) placed among them.
 
 ## Unit distribution
 
@@ -24,7 +24,7 @@ distribution** has **Change**:
 
 | Choice                           | A coder gets                                                                                                                              |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| **All units**                    | every unit of each unit loop                                                                                                              |
+| **All units**                    | every unit, in all unit questions                                                                                                         |
 | **Units that still need coders** | units while they code, until each unit has enough coders (see [Units that still need coders](shared-queues.md))                           |
 | **A set per coder**              | the units of their set: those with the coder in `coder_set` (see [Giving each coder their own units](own-units.md))                       |
 
@@ -58,36 +58,37 @@ the stack icon in their row on **Coders** (see
 [How a coder gets units](coders-and-progress.md#how-a-coder-gets-units)):
 that applies at once.
 
-Test units (`test_set`) are for everyone, besides these. The loop's form
-sums up what a coder gets.
+Test units (`test_set`) are for everyone, besides these. The form of the
+unit questions sums up what a coder gets.
 
-## A loop's units
+## The units of unit questions
 
-Select the loop:
+Select the unit questions:
 
 - **Part**: **All units** (default), or one value of the units'
-  `part_set`: e.g. a loop for `pre`, some questions, a loop for `post`.
-  Without a part set, **Make a part set…** makes one. A test unit with a
-  part is only in that part's loops; without one, in every loop.
+  `part_set`: e.g. unit questions for `pre`, some survey questions, unit
+  questions for `post`. Without a part set, **Make a part set…** makes
+  one. A test unit with a part is only in that part's unit questions;
+  without one, in all of them.
 - **Coding units**: **Include** (default) or **Leave out (only test
   units)**, e.g. for a practice round.
 
 With **Units that still need coders**, a coder gets a part's units in the
-first loop that goes through it. A later loop through the same part gives
+first unit questions that go through it. Later unit questions through the same part give
 each coder the units they finished there, in that order: e.g. a second
 round of questions on the same units.
 
-## Overlap, practice and gold units
+## Test units
 
 Test units come from the units' `test_set`. Each type has a row in the
-loop's form, under **Test units** (folded): **Spread throughout**
+form of the unit questions, under **Test units** (folded): **Spread throughout**
 (default), **Before coding units**, **After coding units** or **Leave out** (not available when the units have
-none). See [Overlap](overlap.md) and
-[Overlap, gold and practice units](special-units.md).
+none). See [Units everyone codes](overlap.md) and
+[Test units](special-units.md).
 
 ## Order
 
-Under **Order** (folded) in the loop's form:
+Under **Order** (folded) in the form of the unit questions:
 
 | Order                                   | Coders get                                          |
 | --------------------------------------- | --------------------------------------------------- |
@@ -103,7 +104,7 @@ one), else the coder set's (with their own units), else the upload order. With
 
 ## When coders run out
 
-A coder with no units left in a loop continues with what comes after it.
+A coder with no units left in unit questions continues with what comes after them.
 
 > Check the distribution in **Preview**: it uses your draft units, stores
 > nothing and doesn't use up the queue.
