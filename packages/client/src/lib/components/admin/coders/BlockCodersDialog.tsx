@@ -15,7 +15,7 @@ import { changedMessage } from "../../../admin/blockMessage";
 import { BlockMessageField } from "./BlockMessageField";
 
 /**
- * Blocks coders, at once (docs/coder-identity.md §8): they can't continue,
+ * Blocks coders, at once (docs/coder-identity.md §2): they can't continue,
  * and see the message, which starts as the default text. Their answers stay.
  */
 export function BlockCodersDialog({
