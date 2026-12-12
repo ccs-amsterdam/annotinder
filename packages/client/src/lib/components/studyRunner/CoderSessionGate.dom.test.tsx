@@ -87,7 +87,6 @@ describe("a coder the researchers blocked", () => {
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   });
 
-
   it("sees one screen with the message the researchers wrote", async () => {
     server(() => Response.json({ error: "The study is full. Thank you.", code: "coder_blocked" }, { status: 403 }));
     run();

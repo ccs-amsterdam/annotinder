@@ -30,7 +30,10 @@ test("a practice question gives feedback when wrong, answered again until right;
           practice: "before",
           practiceCheck: { questions: ["topic"] },
           gold: "after",
-          goldCheck: { questions: ["topic"], health: { start: 1, wrong: -1, message: "Sorry, this study is over for you." } },
+          goldCheck: {
+            questions: ["topic"],
+            health: { start: 1, wrong: -1, message: "Sorry, this study is over for you." },
+          },
         },
         children: [
           { type: "layout", template: "$unit.text" },

@@ -60,7 +60,17 @@ describe("the coders table", () => {
       coder("c3", null, null, { joinedBy: "participant_id", distribution: "divided", name: null, participantId: "P7" }),
       coder("d4", null, null, { joinedBy: "public", distribution: "all", name: null }),
     ]);
-    expect(headers()).toEqual(["Coder", "Email", "Joined", "Pseudonym", "Units", "Coded", "Access", "Last active", "Actions"]);
+    expect(headers()).toEqual([
+      "Coder",
+      "Email",
+      "Joined",
+      "Pseudonym",
+      "Units",
+      "Coded",
+      "Access",
+      "Last active",
+      "Actions",
+    ]);
     expect(row("anna@uni.nl").getByText("Added by you")).toBeTruthy();
     expect(row("anna@uni.nl").getByText("Their set")).toBeTruthy();
     expect(row("bob@uni.nl").getByText("Signed up")).toBeTruthy();

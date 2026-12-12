@@ -17,7 +17,10 @@ import { annotationValues as a, coderSessions, coders, deployments, studies } fr
 export type SessionRow = typeof coderSessions.$inferSelect;
 
 /** What a session's coder says of how the runtime treats them (`coders`). */
-export type CoderStanding = Pick<typeof coders.$inferSelect, "joinedBy" | "distribution" | "blockedAt" | "blockMessage">;
+export type CoderStanding = Pick<
+  typeof coders.$inferSelect,
+  "joinedBy" | "distribution" | "blockedAt" | "blockMessage"
+>;
 
 /** A coder as the runtime sees it: no identifying data, except the email the coder linked themselves. */
 export function toCoder(row: SessionRow, who: CoderStanding): Coder {

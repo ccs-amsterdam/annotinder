@@ -21,7 +21,7 @@ under one version.
   units as their study's deployed distribution says. No coder, session or
   answer is deleted. Deployed designs are brought to format 5 at the
   start; nothing needs a redeploy.
-- **A migration (`0005_block_message`)** adds what a blocked coder is
+- **A migration (`0006_block_message`)** adds what a blocked coder is
   told.
 - **A new limit, `signInCodersPerStudy`**, in plans and users' own limits:
   the most coders who sign in a study can have (added by its researchers,
@@ -81,7 +81,7 @@ under one version.
 - **An Access column** in the Coders table: Open, Finished, Screened out,
   Blocked or Paused.
 - **A gold check has its own end**: under **At 0: screened out**, a
-  message and where to send coders, as an end item has them. A gold
+  message and where to send coders, as **End here** has them. A gold
   check that named an end item gets that item's message and redirect;
   the end item stays.
 - **Units that still need coders counts every coding of a unit**, whoever

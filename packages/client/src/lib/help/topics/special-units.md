@@ -95,6 +95,6 @@ Tick the questions under **Gold units: questions checked silently**. With
 a _health_ (e.g. 5) that drops per wrong answer (and optionally rises per
 right one); at 0 the session ends as screened out. Under **At 0:
 screened out**, write the **Message** coders see and, optionally, where
-**Then send coders to** (a link or a setting, as for an
-[end item](end-items.md)). Gold answers are in the results, for accuracy
+**Then send coders to** (a link or a setting, as for
+[End here](end-items.md)). Gold answers are in the results, for accuracy
 afterwards.
