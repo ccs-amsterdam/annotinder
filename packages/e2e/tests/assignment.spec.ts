@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 import type { StudyResponse, UnitResponse } from "@annotinder/contracts";
-import { addCoders, api, coderIds, list, question, setPerCoder, signIn, studyLink } from "./helpers";
+import { addCoders, api, coderIds, deployDesign, list, question, setPerCoder, signIn, studyLink } from "./helpers";
 
 // Who gets which units (docs/architecture.md §6):
 // the Coders page shows the coders of the units' coder_set, and a
@@ -151,13 +151,12 @@ test("an experiment that selects units: balanced, each session codes its conditi
     "Calm report": "control",
     "Alarming report": "experiment",
   });
-  const design = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
+  await deployDesign(request, study.id, {
     items: [
       { type: "experiment", name: "framing", variable: { type: "experiment", draw: "balanced", selectsUnits: true } },
       loop(),
     ],
   });
-  await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: design.id });
   const links = await list<{ secret: string }>(request, `/study/${study.id}/links`);
   expect(links).toHaveLength(1);
 
@@ -186,7 +185,7 @@ test("an experiment whose condition is a URL parameter's value selects that cond
     "Calm report": "control",
     "Alarming report": "experiment",
   });
-  const design = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
+  await deployDesign(request, study.id, {
     session: {
       urlParams: [{ name: "framing_arm", param: "arm", values: [{ value: "control" }, { value: "experiment" }] }],
     },
@@ -199,7 +198,6 @@ test("an experiment whose condition is a URL parameter's value selects that cond
       loop(),
     ],
   });
-  await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: design.id });
   const [link] = await list<{ secret: string }>(request, `/study/${study.id}/links`);
 
   // The same condition every time: the link's
@@ -235,10 +233,9 @@ test("two loops each show one part: first the pre units, then the post units", a
       },
     ],
   });
-  const design = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
+  await deployDesign(request, study.id, {
     items: [filtered("pre", "before", "Before?"), filtered("post", "after", "After?")],
   });
-  await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: design.id });
   const link = await studyLink(request, study);
 
   const coder = await (await browser.newContext()).newPage();
@@ -336,10 +333,9 @@ test("dividing units again keeps the units coders already coded", async ({ page,
     "Anna's text": "anna",
     "Bob's text": "bob",
   });
-  const design = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
+  await deployDesign(request, study.id, {
     items: [loop()],
   });
-  await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: design.id });
   // Anna codes her unit
   const anna = await (await browser.newContext()).newPage();
   await signIn(anna, "anna");
@@ -480,10 +476,9 @@ test("the Coders page: adding coders from a list, their units deployed and in th
   const { study, units, ids } = await studyWithSets(request, "Coders page", ["One", "Two", "Three"], {
     coder_set: { One: "anna", Two: "bob", Three: "bob" },
   });
-  const design = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
+  await deployDesign(request, study.id, {
     items: [loop()],
   });
-  await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: design.id });
   // The draft takes a unit from bob
   await api(request, "PUT", `/study/${study.id}/sets/coder_set`, {
     sets: [

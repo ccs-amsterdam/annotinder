@@ -65,6 +65,17 @@ export async function api<T>(request: APIRequestContext, method: string, path: s
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
+/** Saves a design for the study (`POST /design`) and deploys it; the new design version. */
+export async function deployDesign(
+  request: APIRequestContext,
+  studyId: number,
+  design: object,
+): Promise<{ id: number }> {
+  const version = await api<{ id: number }>(request, "POST", `/study/${studyId}/design`, design);
+  await api(request, "PUT", `/study/${studyId}/deployment`, { designVersionId: version.id });
+  return version;
+}
+
 /**
  * A list of the researcher API (`{ <items>: [...], next? }`): its items
  * (the tests' lists fit one page).
@@ -128,7 +139,7 @@ export async function publicSwipe(
     { value: "negative", label: "Bad news" },
     { value: "positive", label: "Good news" },
   ];
-  const design = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
+  await deployDesign(request, study.id, {
     public: { title: "Good news, bad news" },
     items: [
       {
@@ -145,7 +156,6 @@ export async function publicSwipe(
       },
     ],
   });
-  await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: design.id });
   return { study, link: await studyLink(request, study) };
 }
 

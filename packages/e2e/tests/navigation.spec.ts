@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { StudyResponse, UnitResponse } from "@annotinder/contracts";
 import { expect, test } from "./fixtures";
-import { answers, api, coders, question, shortcutStyle, studyLink, userMenu } from "./helpers";
+import { answers, api, coders, deployDesign, question, shortcutStyle, studyLink, userMenu } from "./helpers";
 
 // Navigating while coding, in a real browser against the real server:
 // Previous and Next, the menu, changing an earlier answer, a reload, and
@@ -38,8 +38,7 @@ async function study(request: Parameters<typeof api>[0]): Promise<{ id: number; 
   await api<UnitResponse[]>(request, "POST", `/study/${created.id}/units`, {
     units: TEXTS.map((text, i) => ({ externalId: `u${i + 1}`, data: { text } })),
   });
-  const design = await api<{ id: number }>(request, "POST", `/study/${created.id}/design`, { items: studyItems() });
-  await api(request, "PUT", `/study/${created.id}/deployment`, { designVersionId: design.id });
+  await deployDesign(request, created.id, { items: studyItems() });
   return { id: created.id, link: await studyLink(request, created) };
 }
 
@@ -245,11 +244,10 @@ test("answer keys are off until the coder turns them on; a study can turn them o
   await at(page, TEXTS[0], "Tone?");
 
   // The study turns them off for questions about units: the coder's choice doesn't count there
-  const next = await api<{ id: number }>(request, "POST", `/study/${id}/design`, {
+  await deployDesign(request, id, {
     items: studyItems(),
     session: { display: { answerKeys: { unitQuestions: false } } },
   });
-  await api(request, "PUT", `/study/${id}/deployment`, { designVersionId: next.id });
   await page.reload();
   await at(page, TEXTS[0], "Tone?");
   // (This test's start turns them off on every load: on again)
@@ -272,7 +270,7 @@ test("special answers: under the answers, chosen with 0 and - (or / first), the 
   const options = [{ value: "politics" }, { value: "other" }];
   // Don't know without a code (missing), not applicable with one
   const specials = [{ kind: "dont_know" }, { kind: "not_applicable", label: "Not about anything", value: "na" }];
-  const design = await api<{ id: number }>(request, "POST", `/study/${created.id}/design`, {
+  await deployDesign(request, created.id, {
     items: [
       {
         type: "unit_loop",
@@ -300,7 +298,6 @@ test("special answers: under the answers, chosen with 0 and - (or / first), the 
       },
     ],
   });
-  await api(request, "PUT", `/study/${created.id}/deployment`, { designVersionId: design.id });
   await page.goto(await studyLink(request, created));
   await question(page, "Topic?");
   // Their badges: 0 and - (the options are numbered 1, 2)
@@ -378,7 +375,7 @@ test("the numpad layout: three columns, 7 8 9 at the top, . for the second speci
     units: [{ externalId: "u1", data: { text: "First text" } }],
   });
   const topic = nominal("topic", "Topic?", ["politics", "economy", "sports", "other"]);
-  const design = await api<{ id: number }>(request, "POST", `/study/${created.id}/design`, {
+  await deployDesign(request, created.id, {
     session: { display: { theme: "dark" } },
     items: [
       {
@@ -398,7 +395,6 @@ test("the numpad layout: three columns, 7 8 9 at the top, . for the second speci
       },
     ],
   });
-  await api(request, "PUT", `/study/${created.id}/deployment`, { designVersionId: design.id });
 
   await page.goto(await studyLink(request, created));
   await question(page, "Topic?");
@@ -418,7 +414,7 @@ test("display: each coder's keys are recorded when they change", async ({ page, 
   await api<UnitResponse[]>(request, "POST", `/study/${created.id}/units`, {
     units: [{ externalId: "u1", data: { text: "First text" } }],
   });
-  const design = await api<{ id: number }>(request, "POST", `/study/${created.id}/design`, {
+  await deployDesign(request, created.id, {
     items: [
       {
         type: "unit_loop",
@@ -427,7 +423,6 @@ test("display: each coder's keys are recorded when they change", async ({ page, 
       },
     ],
   });
-  await api(request, "PUT", `/study/${created.id}/deployment`, { designVersionId: design.id });
   const link = await studyLink(request, created);
   const logged = async () =>
     (await coders(request, created.id))[0]?.display.map((d) => [d.keys, d.theme ?? ""].join(" ")) ?? [];
@@ -452,7 +447,7 @@ test("an instruction: behind the ? button or key, a dot until read; it can open 
   await api<UnitResponse[]>(request, "POST", `/study/${created.id}/units`, {
     units: TEXTS.map((text, i) => ({ externalId: `u${i + 1}`, data: { text } })),
   });
-  const design = await api<{ id: number }>(request, "POST", `/study/${created.id}/design`, {
+  await deployDesign(request, created.id, {
     items: [
       {
         type: "question",
@@ -474,7 +469,6 @@ test("an instruction: behind the ? button or key, a dot until read; it can open 
       },
     ],
   });
-  await api(request, "PUT", `/study/${created.id}/deployment`, { designVersionId: design.id });
   await page.goto(await studyLink(request, created));
   // Markdown with a heading: shown as written (the question's own heading)
   await expect(page.getByRole("heading", { name: "Welcome" })).toBeVisible();
@@ -518,8 +512,7 @@ test("the keyboard reaches Continue below a question with several answers", asyn
       options: [{ value: "politics" }, { value: "sports" }],
     },
   };
-  const design = await api<{ id: number }>(request, "POST", `/study/${created.id}/design`, { items: [question_] });
-  await api(request, "PUT", `/study/${created.id}/deployment`, { designVersionId: design.id });
+  await deployDesign(request, created.id, { items: [question_] });
   await page.goto(await studyLink(request, created));
   await question(page, "Topics?");
   // Choose one with the arrows and Space, then down to Continue and Enter
@@ -544,8 +537,7 @@ test("a dropdown: the arrows open it to browse; typing opens it with the filter"
       options: ["Belgium", "Germany", "Netherlands", "Norway"].map((value) => ({ value })),
     },
   };
-  const design = await api<{ id: number }>(request, "POST", `/study/${created.id}/design`, { items: [country] });
-  await api(request, "PUT", `/study/${created.id}/deployment`, { designVersionId: design.id });
+  await deployDesign(request, created.id, { items: [country] });
   await page.goto(await studyLink(request, created));
   await question(page, "Country?");
   // Typing opens it with the filter
@@ -572,8 +564,7 @@ test("a slider (auto from 7 values): Left / Right from the middle, End, Ctrl + E
     name: "score",
     variable: { type: "numeric", question: "Score?", min: 1, max: 10 },
   };
-  const design = await api<{ id: number }>(request, "POST", `/study/${created.id}/design`, { items: [score] });
-  await api(request, "PUT", `/study/${created.id}/deployment`, { designVersionId: design.id });
+  await deployDesign(request, created.id, { items: [score] });
   await page.goto(await studyLink(request, created));
   await question(page, "Score?");
   const slider = page.getByRole("slider", { name: "Value" });
@@ -609,10 +600,9 @@ async function loopStudy(
       { externalId: "u2", data: { title: "Epsilon", text: "Zeta" } },
     ],
   });
-  const design = await api<{ id: number }>(request, "POST", `/study/${created.id}/design`, {
+  await deployDesign(request, created.id, {
     items: [{ type: "unit_loop", id: "loop_1", children }],
   });
-  await api(request, "PUT", `/study/${created.id}/deployment`, { designVersionId: design.id });
   return { id: created.id, link: await studyLink(request, created) };
 }
 

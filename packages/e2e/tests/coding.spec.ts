@@ -1,5 +1,15 @@
 import { expect, test } from "./fixtures";
-import { answers, api, coders, fromExample, question, shortcutStyle, studyLink, swipeExample } from "./helpers";
+import {
+  answers,
+  api,
+  coders,
+  deployDesign,
+  fromExample,
+  question,
+  shortcutStyle,
+  studyLink,
+  swipeExample,
+} from "./helpers";
 import type { StudyResponse, UnitResponse } from "@annotinder/contracts";
 
 // Coders at work, in a real browser, on studies made from the examples.
@@ -283,13 +293,12 @@ test("the menus list only what the coder got to; the loop's own menu keeps numbe
 
 test("open answers: one line continues with Enter, a text area with Ctrl + Enter", async ({ page, request }) => {
   const study = await api<{ id: number; publicId: string }>(request, "POST", "/study", { name: "Open answers" });
-  const design = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
+  await deployDesign(request, study.id, {
     items: [
       { type: "question", name: "name", variable: { type: "text", question: "Your nickname?" } },
       { type: "question", name: "comment", variable: { type: "text", question: "Any comments?", multiline: true } },
     ],
   });
-  await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: design.id });
   await page.goto(await studyLink(request, study));
 
   await question(page, "Your nickname?");
@@ -322,7 +331,7 @@ test("options from data: each unit's own list of topics, among the question's ow
       { externalId: "u2", data: { text: "About fishing", topics: ["Fishing"] } },
     ],
   });
-  const design = await api<{ id: number }>(request, "POST", `/study/${created.id}/design`, {
+  await deployDesign(request, created.id, {
     items: [
       {
         type: "unit_loop",
@@ -343,7 +352,6 @@ test("options from data: each unit's own list of topics, among the question's ow
       },
     ],
   });
-  await api(request, "PUT", `/study/${created.id}/deployment`, { designVersionId: design.id });
   await page.goto(await studyLink(request, created));
   await question(page, "Topic?");
   const buttons = page.locator("[data-key-target]");

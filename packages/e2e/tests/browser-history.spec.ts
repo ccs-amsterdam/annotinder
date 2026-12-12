@@ -1,6 +1,6 @@
 import type { StudyResponse } from "@annotinder/contracts";
 import { expect, test } from "./fixtures";
-import { api, question, studyLink } from "./helpers";
+import { api, deployDesign, question, studyLink } from "./helpers";
 
 // The browser's Back and Forward work like the coding screen's own: they go to
 // the previous question and to the next answered one (docs/client.md §4).
@@ -14,8 +14,7 @@ const nominal = (name: string, text: string) => ({
 async function study(request: Parameters<typeof api>[0]): Promise<string> {
   const created = await api<StudyResponse>(request, "POST", "/study", { name: "Browser history" });
   const items = [nominal("first", "First?"), nominal("second", "Second?"), nominal("third", "Third?")];
-  const design = await api<{ id: number }>(request, "POST", `/study/${created.id}/design`, { items });
-  await api(request, "PUT", `/study/${created.id}/deployment`, { designVersionId: design.id });
+  await deployDesign(request, created.id, { items });
   return studyLink(request, created);
 }
 

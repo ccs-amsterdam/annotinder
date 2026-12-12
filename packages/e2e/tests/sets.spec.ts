@@ -1,6 +1,17 @@
 import { expect, test } from "./fixtures";
 import type { StudyResponse, SetGroupResponse } from "@annotinder/contracts";
-import { addCoders, answers, api, createStudy, list, question, setPerCoder, signIn, studyLink } from "./helpers";
+import {
+  addCoders,
+  answers,
+  api,
+  createStudy,
+  deployDesign,
+  list,
+  question,
+  setPerCoder,
+  signIn,
+  studyLink,
+} from "./helpers";
 
 // Sets (docs/architecture.md §6): columns of the CSV named like a role
 // column (coder_set, test_set) are that column; a coder signs in on
@@ -52,7 +63,7 @@ test("a coder_set column makes the coder set; a signed-in coder codes their unit
   expect(counts(groups, "test_set")).toEqual([["overlap", 1]]);
 
   // Coders sign in, with the overlap units first
-  const codebook = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
+  await deployDesign(request, study.id, {
     items: [
       {
         type: "unit_loop",
@@ -69,7 +80,6 @@ test("a coder_set column makes the coder set; a signed-in coder codes their unit
       },
     ],
   });
-  await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: codebook.id });
 
   // Coder s2, signed in on the study's link: the overlap unit, then their own
   const coder = await (await browser.newContext()).newPage();

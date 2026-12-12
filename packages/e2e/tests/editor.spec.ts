@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 import type { DesignVersion, StudyResponse } from "@annotinder/contracts";
-import { api, list } from "./helpers";
+import { api, deployDesign, list } from "./helpers";
 
 // The design editor, step by step as "Your first study" (help) describes it.
 
@@ -186,7 +186,7 @@ test("a deployed answer value stays when its label is edited; a new option's val
   request,
 }) => {
   const study = await api<StudyResponse>(request, "POST", "/study", { name: "Deployed values" });
-  const design = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
+  const design = await deployDesign(request, study.id, {
     items: [
       {
         type: "question",
@@ -195,7 +195,6 @@ test("a deployed answer value stays when its label is edited; a new option's val
       },
     ],
   });
-  await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: design.id });
   await page.goto(`/research/studies/${study.id}/design`);
   await page.getByRole("button", { name: /^tone/ }).click();
   const labels = page.getByPlaceholder("label", { exact: true });

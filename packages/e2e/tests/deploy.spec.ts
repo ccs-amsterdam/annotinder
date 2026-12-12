@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 import { DESIGN_FORMAT_VERSION, RELEASE, type StudyResponse } from "@annotinder/contracts";
-import { api, list, studyLink } from "./helpers";
+import { api, deployDesign, list, studyLink } from "./helpers";
 
 // Everything is a draft until deployed (docs/architecture.md §8.4): units and
 // sets too. Coders get the deployed snapshot.
@@ -14,7 +14,7 @@ test("new units are drafts until deployed: the bar, the dialog, and then coders 
   await api(request, "POST", `/study/${study.id}/units`, {
     units: [{ externalId: "a1", data: { text: "First text" } }],
   });
-  const codebook = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
+  await deployDesign(request, study.id, {
     items: [
       {
         type: "unit_loop",
@@ -30,7 +30,6 @@ test("new units are drafts until deployed: the bar, the dialog, and then coders 
       },
     ],
   });
-  await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: codebook.id });
   await api(request, "POST", `/study/${study.id}/units`, {
     units: [{ externalId: "a2", data: { text: "Second text" } }],
   });
@@ -174,11 +173,10 @@ test("panel return links are settings of the run, filled in for coders", async (
 
 test("a link per value of a URL parameter, built in the browser", async ({ page, request }) => {
   const study = await api<StudyResponse>(request, "POST", "/study", { name: "Schools" });
-  const codebook = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
+  await deployDesign(request, study.id, {
     session: { urlParams: [{ name: "school", values: [{ value: "north" }, { value: "south" }] }] },
     items: [{ type: "question", name: "ok", variable: { type: "confirm", question: "Ready?" } }],
   });
-  await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: codebook.id });
   await page.goto("/research");
   await page.getByText("Schools").click();
   await page.getByRole("navigation", { name: "Study" }).getByRole("button", { name: "Deploy", exact: true }).click();

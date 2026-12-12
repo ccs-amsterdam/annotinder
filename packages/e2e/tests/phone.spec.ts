@@ -6,6 +6,7 @@ import {
   answers,
   api,
   coders,
+  deployDesign,
   fromExample,
   question,
   setPerCoder,
@@ -80,8 +81,7 @@ async function deploy(request: Parameters<typeof api>[0], name: string, units: s
   await api<UnitResponse[]>(request, "POST", `/study/${created.id}/units`, {
     units: units.map((text, i) => ({ externalId: `u${i + 1}`, data: { text } })),
   });
-  const design = await api<{ id: number }>(request, "POST", `/study/${created.id}/design`, { items });
-  await api(request, "PUT", `/study/${created.id}/deployment`, { designVersionId: design.id });
+  await deployDesign(request, created.id, { items });
   return { id: created.id, link: await studyLink(request, created) };
 }
 
@@ -213,7 +213,7 @@ test("on a phone, a coder signs in and codes their units", async ({ request, bro
       { name: ids.bob, unitIds: [units[1].id] },
     ],
   });
-  const design = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
+  await deployDesign(request, study.id, {
     items: [
       {
         type: "unit_loop",
@@ -225,7 +225,6 @@ test("on a phone, a coder signs in and codes their units", async ({ request, bro
       },
     ],
   });
-  await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: design.id });
   const page = await phone(browser);
   await signIn(page, "bob");
   await page.goto(await studyLink(request, study));
