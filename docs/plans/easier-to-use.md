@@ -78,7 +78,7 @@ The message:
 The deletion page and dialog get a checkbox, "I want my answers deleted".
 The button works once it is ticked. No typing.
 
-### 1.6 A gold check's end, in the gold settings (proposed, to decide)
+### 1.6 A gold check's end, in the gold settings
 
 Today a gold check that runs out of health ends the session at an end item
 the researcher names ("At 0, end at"). That end item must be in the design,
@@ -115,7 +115,7 @@ Server-Sent Events): a stream per coding session,
   fallback while there is no stream.
 - The server sees when a stream closes (after the keep-alive, within a
   minute). The Coders table can show **Coding now** from it.
-- Cost: one mostly idle connection per active coder, with a keep-alive
+- An event is sent the moment it happens. Cost: one mostly idle connection per active coder, with a keep-alive
   every 25 seconds. The launch target is 500 coders at once
   (`../hosting.md`, Capacity): 500 streams are 20 small writes a second. The
   benchmark (`pnpm bench`) gets a preset with a stream per coder, to measure
