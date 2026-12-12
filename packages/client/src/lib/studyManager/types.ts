@@ -22,9 +22,9 @@ export type StudyManagerPhase =
   "loading" | "user_variable" | "unit_variable" | "unanswered" | "finished" | "closed" | "error";
 
 /**
- * Why the study is closed for the coder (docs/coder-identity.md §8): the
- * researchers blocked them (`message`: what they are told), it is paused,
- * or they were screened out on an earlier visit (the snapshot's `ending`).
+ * Why the study is closed for the coder (docs/coder-identity.md §2, "The
+ * study's coders"): the researchers blocked them (`message`: what they are
+ * told), it is paused, or they were screened out on an earlier visit (the snapshot's `ending`).
  * `inSession`: the coder has a session here (else nothing started: no
  * User menu).
  */

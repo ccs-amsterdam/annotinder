@@ -6,9 +6,10 @@ import { SessionNotice } from "./SessionNotice";
 
 /**
  * What shows where the unit or question would be when the study is closed
- * for the coder (docs/coder-identity.md §8): the researchers' message to a
- * blocked coder, that the study is paused, or a screen-out's ending (its
- * redirect as a button: a later visit doesn't send the coder on by itself).
+ * for the coder (docs/coder-identity.md §2, "The study's coders"): the
+ * researchers' message to a blocked coder, that the study is paused, or a
+ * screen-out's ending (its redirect as a button: a later visit doesn't send
+ * the coder on by itself).
  */
 export function ClosedNotice({
   closed,
