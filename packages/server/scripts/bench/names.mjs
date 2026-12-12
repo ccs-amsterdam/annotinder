@@ -30,11 +30,12 @@ export function coderHeaders(secret, cookie) {
 export const paths = {
   health: "/health",
   studies: "/study",
+  study: (id) => `/study/${id}`,
   units: (id) => `/study/${id}/units`,
   design: (id) => `/study/${id}/design`,
-  designVersion: (id, version) => `/study/${id}/design/${version}`,
   distribution: (id) => `/study/${id}/distribution`,
   coders: (id) => `/study/${id}/coders`,
+  codersUpdate: (id) => `/study/${id}/coders/update`,
   codersColumn: (id) => `/study/${id}/sets/coder_set`,
   deployment: (id) => `/study/${id}/deployment`,
   links: (id) => `/study/${id}/links`,
@@ -49,6 +50,7 @@ export const coderPaths = {
   coderAnswers: "/variables/coder",
   unitAnswers: "/variables/unit",
   next: (loop, count) => `/loop/${encodeURIComponent(loop)}/next?count=${count}`,
+  events: "/events",
 };
 
 /** The researcher's reads the benchmark times on a large study (bench-seed.mjs): name -> [method, path]. */
@@ -108,14 +110,14 @@ export const UNIT_QUESTIONS = [
 
 /** Which units coders get, per mode: in `shared`, every unit is coded by two coders of the crowd. */
 const DISTRIBUTIONS = {
-  shared: { mode: "divided", divide: { codersPerUnit: { min: 2, max: 2 } } },
+  shared: { mode: "divided", divide: { codersPerUnit: { min: 2, max: 2 }, priority: "random" } },
   all: { mode: "all" },
   experts: { mode: "own" },
 };
 
 const LOOP_ID = "loop_1";
 
-/** The body of `POST /design` for a mode: one question about the coder, then one unit loop with two questions. */
+/** The body of `POST /design`: one question about the coder, then one unit loop with two questions. */
 export function designBody(mode) {
   const loop = {
     type: "unit_loop",
@@ -126,18 +128,22 @@ export function designBody(mode) {
       ...UNIT_QUESTIONS.map((q) => nominal(q.name, `${q.name}?`, q.values)),
     ],
   };
-  const invite = mode === "experts" ? { mode: "coders" } : { mode: "crowd" };
-  return { session: { invite }, items: [nominal(CODER_QUESTION.name, "Your age?", CODER_QUESTION.values), loop] };
+  return { items: [nominal(CODER_QUESTION.name, "Your age?", CODER_QUESTION.values), loop] };
+}
+
+/** The body of `PUT /study/:id` for a mode: its name, and how coders join (experts sign in, a crowd comes by the link). */
+export function joinBody(name, mode) {
+  return { name, join: { signIn: mode === "experts" } };
 }
 
 /** The body of `PUT /distribution` for a mode. */
 export function distributionBody(mode) {
-  return DISTRIBUTIONS[mode];
+  return { distribution: DISTRIBUTIONS[mode] };
 }
 
-/** The mode a stored design and distribution resolve to, read back from the server (`GET /design/:id`, `GET /distribution`). */
-export function modeOf(design, distribution) {
-  if (design.session?.invite?.mode === "coders") return "experts";
+/** The mode a stored study and distribution resolve to, read back from the server (`GET /study/:id`, `GET /distribution`). */
+export function modeOf(study, distribution) {
+  if (study.join?.signIn) return "experts";
   return distribution.draft.mode === "divided" ? "shared" : "all";
 }
 
@@ -188,6 +194,12 @@ export function coderAnswersBody(pick) {
 export function unitAnswersBody(unit, loop, pick) {
   return { unitId: unit.id, loop, variables: answers(UNIT_QUESTIONS, pick), timings: timings(UNIT_QUESTIONS) };
 }
+
+/** The body of `POST /coders/update` that changes nothing but tells each coder's open stream (`access`): unblocks them. */
+export const touchCodersBody = (coderIds) => ({ coders: coderIds, blocked: false });
+
+/** The ids of a `GET /coders` response. */
+export const coderIdsOf = (list) => list.coders.map((c) => c.coder);
 
 /** The units of a `GET /loop/:loop/next` response. */
 export const batchUnits = (batch) => batch.units;

@@ -1,6 +1,6 @@
 // The two clients of the benchmark: a researcher (setting up studies) and a
 // coder (one simulated browser, with its session cookie).
-import { researcherHeaders, coderHeaders, errorCode, paths } from "./names.mjs";
+import { researcherHeaders, coderHeaders, coderPaths, errorCode, paths } from "./names.mjs";
 
 /**
  * `api(method, path, body)` as a researcher: the parsed answer, or an error
@@ -85,12 +85,44 @@ export function coderClient(base, coderStudyId, login, recorder) {
     recorder.recordError(name, `${res.status} ${errorCode(text) || text.slice(0, 80)}`);
     return null;
   }
-  return function call(name, method, path, body) {
+  function call(name, method, path, body) {
     return recorder.time(name, () =>
       send(name, method, path, body).catch((error) => {
         recorder.recordError(name, `no answer (${error.cause?.code ?? error.message})`);
         return null;
       }),
     );
-  };
+  }
+  /** Opens the session's live updates (`events open`: until the answer's headers); see `openEvents`. */
+  call.events = (onEvent) =>
+    openEvents(url + coderPaths.events, coderHeaders(login.secret, jar.header()), recorder, onEvent);
+  return call;
+}
+
+/**
+ * Follows a coder's event stream: `onEvent(type)` per event. A stream the
+ * server refuses, or ends before `close()`, is an error. Returns `close`.
+ */
+function openEvents(url, headers, recorder, onEvent) {
+  const stop = new AbortController();
+  const fail = (kind) => !stop.signal.aborted && recorder.recordError("events", kind);
+  const start = performance.now();
+  fetch(url, { headers, signal: stop.signal })
+    .then(async (res) => {
+      recorder.record("events open", performance.now() - start);
+      if (!res.ok) return fail(`${res.status} ${errorCode(await res.text())}`);
+      const decoder = new TextDecoder();
+      let text = "";
+      for await (const chunk of res.body) {
+        text += decoder.decode(chunk, { stream: true });
+        // Complete events only: up to the last blank line
+        const end = text.lastIndexOf("\n\n");
+        if (end < 0) continue;
+        for (const [, type] of text.slice(0, end).matchAll(/^event: (\w+)$/gm)) onEvent(type);
+        text = text.slice(end + 2);
+      }
+      fail("closed by the server");
+    })
+    .catch((error) => fail(`no answer (${error.cause?.code ?? error.message})`));
+  return () => stop.abort();
 }

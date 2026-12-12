@@ -29,8 +29,9 @@ export async function submitUnit(call, loop, unit, pick) {
 /**
  * Runs a coder until `run.until` (ms, `Date.now()`). `run`: `thinkMs` (per
  * unit, +-50%), `batch` (units per fetch), `arriveWithinMs` (coders don't
- * all start at once), `random` (seeded). Returns the units submitted and
- * whether the coder ran out of units.
+ * all start at once), `random` (seeded), and `onEvent(study, type)` when
+ * every coder has a stream of live updates open. Returns the units
+ * submitted and whether the coder ran out of units.
  */
 export async function simulateCoder(call, study, run) {
   const { random } = run;
@@ -38,6 +39,19 @@ export async function simulateCoder(call, study, run) {
   await sleep(random() * run.arriveWithinMs);
   const loop = await startSession(call, study, pick);
   const result = { submitted: 0, ranOut: false, started: loop !== null };
+  // The coding screen's live updates: open until the run ends, also once the coder is done
+  const close = loop !== null && run.onEvent ? call.events((type) => run.onEvent(study, type)) : null;
+  await codeUnits(call, loop, run, pick, result);
+  if (close) {
+    await sleep(Math.max(0, run.until - Date.now()));
+    close();
+  }
+  return result;
+}
+
+/** Fetches and submits units until the run ends or the coder's units run out (counted in `result`). */
+async function codeUnits(call, loop, run, pick, result) {
+  const { random } = run;
   while (loop !== null && Date.now() < run.until) {
     const units = await nextUnits(call, loop, run.batch);
     if (!units) break;
@@ -49,5 +63,4 @@ export async function simulateCoder(call, study, run) {
       if (await submitUnit(call, loop, unit, pick)) result.submitted++;
     }
   }
-  return result;
 }

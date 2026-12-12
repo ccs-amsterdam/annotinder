@@ -1,5 +1,6 @@
 // The benchmark's presets: a scenario (run.mjs) and what it must stay under
-// to pass. `groups`: studies per mode (names.mjs `MODES`: a crowd's shared
+// to pass (`eventP95`: a live update reaching every coder's stream, ms).
+// `groups`: studies per mode (names.mjs `MODES`: a crowd's shared
 // queue, a crowd coding all units, experts with their own units).
 //
 // PGlite is one connection in WebAssembly: `smoke` and `pilot` run on it to
@@ -49,6 +50,22 @@ export const PRESETS = {
     durationS: 180,
     thresholds: WORKS,
   },
+  streams: {
+    about: "the launch workload with the coding screen's live updates: a stream per coder (500)",
+    groups: [group("shared", 2, 10000, 350), group("experts", 1, 10000, 100), group("all", 1, 2000, 50)],
+    thinkMs: 10_000,
+    durationS: 300,
+    streams: true,
+    thresholds: { ...LAUNCH, eventP95: 250 },
+  },
+  "streams-5000": {
+    about: "5,000 coders with a stream each, coding ten times slower: as many units a second as the launch workload",
+    groups: [group("shared", 2, 20000, 3500), group("experts", 1, 20000, 1000), group("all", 1, 2000, 500)],
+    thinkMs: 100_000,
+    durationS: 400,
+    streams: true,
+    thresholds: { errors: 0, eventP95: 1000 },
+  },
   "many-studies": {
     about: "50 studies live at once (50 deployments in memory), 500 coders over them",
     groups: [group("shared", 30, 2000, 300), group("experts", 15, 2000, 150), group("all", 5, 500, 50)],
@@ -72,6 +89,7 @@ export function presetScenario(name, env = process.env) {
     durationS: numberFrom(env, "DURATION", preset.durationS),
     batch: numberFrom(env, "BATCH", 5),
     seed: numberFrom(env, "SEED", 1),
+    streams: preset.streams ?? false,
   };
 }
 
@@ -81,6 +99,7 @@ const MEASURES = {
   submitP95: (result) => result.endpoints.submit?.p95,
   nextP95: (result) => result.endpoints.next?.p95,
   probeMax: (result) => result.endpoints["health probe"]?.max,
+  eventP95: (result) => result.endpoints["event delivered"]?.p95,
 };
 
 /** Per threshold of the preset: `{ name, limit, value, pass }`. A value that wasn't measured fails. */
