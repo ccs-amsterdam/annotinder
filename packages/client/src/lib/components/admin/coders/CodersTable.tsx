@@ -19,8 +19,8 @@ const NUMBERS: CoderColumn[] = ["units", "unitsDraft"];
 const align = (column: CoderColumn) => (NUMBERS.includes(column) ? "text-right" : "text-left");
 
 /**
- * The study's coders, a row each: who they are (with a badge when they are
- * blocked), how they joined, how they get units, the units they coded (of
+ * The study's coders, a row each: who they are (with a mark while they are
+ * coding now, and a badge when they are blocked), how they joined, how they get units, the units they coded (of
  * their set's; the draft's set while it differs, with a marker), and when
  * they were last active. Every column sorts; `actions`: a row's buttons.
  */
@@ -107,6 +107,7 @@ function CoderCell({ coder, column }: { coder: CoderResponse; column: CoderColum
     return (
       <>
         <CoderName id={coder.coder} label={coderLabel(coder)} />
+        {coder.codingNow && <CodingNowBadge />}
         {coder.blockedAt && <BlockedBadge at={coder.blockedAt} />}
       </>
     );
@@ -120,6 +121,19 @@ function CoderCell({ coder, column }: { coder: CoderResponse; column: CoderColum
     <span className="tabular-nums">
       {coder.assignedDraft ?? "–"}
       {coder.draftDiffers && <DraftMarker coder={coderLabel(coder)} />}
+    </span>
+  );
+}
+
+/** Marks a coder who has the coding screen open now. */
+function CodingNowBadge() {
+  return (
+    <span
+      className="ml-1.5 inline-flex items-center gap-1 text-xs whitespace-nowrap text-emerald-700 dark:text-emerald-400"
+      title="The coding screen is open now"
+    >
+      <span aria-hidden className="size-1.5 rounded-full bg-current" />
+      Coding now
     </span>
   );
 }

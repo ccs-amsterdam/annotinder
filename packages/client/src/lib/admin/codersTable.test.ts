@@ -18,6 +18,7 @@ const coder = (id: string, extra: Partial<CoderResponse> = {}): CoderResponse =>
   remaining: 0,
   sessions: 0,
   lastActive: null,
+  codingNow: false,
   ...extra,
 });
 const ids = (coders: CoderResponse[]) => coders.map((c) => c.coder);

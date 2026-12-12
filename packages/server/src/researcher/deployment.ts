@@ -72,10 +72,22 @@ export function deployment(server: Server): Hono<Env> {
     });
     await server.deployments.bumpRevision(studyId);
     noteDeployment(c, before, result);
+    tellCoders(server, studyId, before, result);
     return c.json(result);
   });
 
   return app;
+}
+
+/**
+ * What a deploy changed for the coding screens that are open
+ * (shared/coderEvents.ts): a new version (with its units, and the coders
+ * it blocked or moved), else a pause or a resume.
+ */
+function tellCoders(server: Server, studyId: number, before: DeploymentResponse | null, after: DeploymentResponse) {
+  if (!before || before.version !== after.version) server.coderEvents.send(studyId, { type: "deployed" });
+  else if (before.active !== after.active)
+    server.coderEvents.send(studyId, { type: "access", change: after.active ? "resumed" : "paused" });
 }
 
 /** What a deploy did, for the study's history: a new version, a pause, a resume, or other settings. */

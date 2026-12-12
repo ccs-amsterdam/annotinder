@@ -20,6 +20,7 @@ import { LoadingScreen } from "./SessionNotice";
 import { SessionErrorScreen } from "./SessionNotices";
 import type { CodingScreenProps } from "./types";
 import { useCurrentQuestion } from "./useCurrentQuestion";
+import { useLiveUpdates } from "./useLiveUpdates";
 import { useUnitSlide } from "./useUnitSlide";
 import { UnansweredScreen } from "./unanswered/UnansweredScreen";
 
@@ -49,7 +50,8 @@ export function CodingScreen(props: CodingScreenProps) {
     onForward: moves.forward,
   });
   useLeaveWarning(snapshot.unsaved > 0);
-  useNewUnitsCheck(manager, snapshot.phase === "finished" && !snapshot.quit && !props.preview);
+  const live = useLiveUpdates(manager, coderApi, snapshot, !props.preview);
+  useNewUnitsCheck(manager, snapshot.phase === "finished" && !snapshot.quit && !props.preview && !live);
   useDocumentTitle(snapshot.title);
   const correctFlash = usePracticeFlash(snapshot.practiceRight);
   // A new unit slides in from the side the coder moved to

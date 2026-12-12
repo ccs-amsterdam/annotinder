@@ -2,6 +2,7 @@ import { SOURCE_URL, type ServerOperatorInfo } from "@annotinder/contracts";
 import type { AppOptions } from "./app.js";
 import { parseMfaClaim, type OidcOptions } from "./oidc.js";
 import { TRUST_PROXY, TRUST_PROXY_SOURCE, type TrustProxy } from "./shared/clientAddress.js";
+import { DEFAULT_CODER_STREAMS } from "./shared/coderEvents.js";
 import type { RateLimits } from "./shared/rateLimit.js";
 import { DEFAULT_RETENTION, type Retention } from "./shared/retention.js";
 import { DEFAULT_LOGIN_LIMITS, type LoginLimits } from "./shared/sessions.js";
@@ -40,7 +41,9 @@ import { DEFAULT_SESSION_CHECK } from "./shared/sessionTokens.js";
 // ANNOTINDER_FRAME_ANCESTORS (origins that may frame AnnoTinder, e.g. AmCAT's);
 // ANNOTINDER_TRUST_PROXY=proxy or cloudflare (what is in front: where client addresses come from);
 // ANNOTINDER_RATE_LIMITS=off (no rate limits; docs/security.md); ANNOTINDER_NEW_SESSIONS_PER_ADDRESS
-// (new coder sessions per address per 10 minutes: default 500, or off); ANNOTINDER_FILES_DIR
+// (new coder sessions per address per 10 minutes: default 500, or off);
+// ANNOTINDER_CODER_STREAMS (the most coders' live update streams open at once:
+// default 5000; shared/coderEvents.ts); ANNOTINDER_FILES_DIR
 // (where exports are kept; default a temp folder: they are a cache);
 // ANNOTINDER_SECURITY_LOG_DAYS and ANNOTINDER_ADMIN_LOG_DAYS (days the security
 // log and the admin log are kept: default 365 and 730; shared/retention.ts).
@@ -78,6 +81,8 @@ export interface Config {
   https: boolean;
   /** Undefined: no rate limits. */
   rateLimits: Partial<RateLimits> | undefined;
+  /** The most coders' live update streams open at once (`ANNOTINDER_CODER_STREAMS`). */
+  coderStreams: number;
   trustProxy: TrustProxy;
   /** What the "About this server" page says (null: not set). */
   info: ServerOperatorInfo;
@@ -120,6 +125,7 @@ export function readConfig(env: Environment): Config {
     frameAncestors: (env.ANNOTINDER_FRAME_ANCESTORS ?? "").split(/[\s,]+/).filter(Boolean),
     https: env.ANNOTINDER_PUBLIC_URL?.startsWith("https://") ?? false,
     rateLimits: readRateLimits(env),
+    coderStreams: readPositive(env, "ANNOTINDER_CODER_STREAMS", DEFAULT_CODER_STREAMS, "streams"),
     trustProxy: readTrustProxy(env),
     info: readInfo(env),
     retention: readRetention(env),
@@ -319,6 +325,7 @@ export function describeConfig(config: Config): { lines: string[]; warnings: str
       : "client: not served here (ANNOTINDER_CLIENT_DIR; in development Vite serves it)",
     `client addresses (rate limits, logs): ${TRUST_PROXY_SOURCE[config.trustProxy]}${config.rateLimits ? "" : "; no rate limits (ANNOTINDER_RATE_LIMITS=off)"}`,
     `logs kept: security log ${config.retention.securityLogDays} days, admin log ${config.retention.adminLogDays} days`,
+    `coders' live update streams: at most ${config.coderStreams} at once (ANNOTINDER_CODER_STREAMS)`,
   ];
   if (config.devMode)
     lines.push(

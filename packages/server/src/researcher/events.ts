@@ -1,26 +1,23 @@
-import { setTimeout as sleep } from "node:timers/promises";
 import { Hono, type MiddlewareHandler } from "hono";
 import type { StudyEvent } from "@annotinder/contracts";
-import { streamSSE, type SSEStreamingApi } from "hono/streaming";
 import type { Server, Env } from "../context.js";
+import { eventStream } from "../shared/eventStream.js";
 import { HttpError } from "../shared/http.js";
 import { changedTopics } from "../shared/studyEvents.js";
 import { recordStudyChanges } from "../shared/studyChanges.js";
 import { requireStudyUser, stillStudyUser } from "./auth.js";
 
 // Live updates (docs/api/researcher.md "Live updates"): Server-Sent Events of
-// one study (shared/studyEvents.ts). Opening the stream is one request (one
-// count against the rate limits); it is not activity of a login session
-// (a GET). A comment every `keepAliveMs` keeps proxies from closing it (Cloudflare:
-// after 100 s idle); before each, the credentials are checked again: the stream
-// ends once the login session ended, the key was revoked or the role is gone.
-// It starts with who else is present (shared/presence.ts), and sends that
-// again whenever it changes: never the stream's own user.
+// one study (shared/studyEvents.ts, shared/eventStream.ts). Opening the
+// stream is one request (one count against the rate limits); it is not
+// activity of a login session (a GET). Before each keep-alive the
+// credentials are checked again: the stream ends once the login session
+// ended, the key was revoked or the role is gone. It starts with who else
+// is present (shared/presence.ts), and sends that again whenever it
+// changes: never the stream's own user.
 
 /** The most streams one user has open at once (tabs, browsers, scripts). */
 export const MAX_STREAMS_PER_USER = 10;
-/** How long a client waits before connecting again (the `retry:` hint, ms). */
-const RETRY_MS = 5000;
 
 export function events(server: Server): Hono<Env> {
   const app = new Hono<Env>();
@@ -28,21 +25,21 @@ export function events(server: Server): Hono<Env> {
 
   app.get("/study/:studyId/events", requireStudyUser(server, "READ"), (c) => {
     const { userId } = c.get("researcher");
+    const studyId = c.get("studyId");
     const count = open.get(userId) ?? 0;
     if (count >= MAX_STREAMS_PER_USER)
       throw new HttpError(429, "Too many live update streams: close some of this study's pages", "too_many_streams");
     open.set(userId, count + 1);
-    // Nginx and the like: don't hold the events back
-    c.header("X-Accel-Buffering", "no");
-    return streamSSE(c, async (stream) => {
-      try {
-        const studyId = c.get("studyId");
-        await follow(server, { studyId, userId }, stream, c.req.raw.signal, () => stillStudyUser(server, c, studyId));
-      } finally {
+    return eventStream<StudyEvent>(c, {
+      keepAliveMs: server.studyEvents.keepAliveMs,
+      subscribe: (send) => server.studyEvents.subscribe(studyId, (event) => send(forUser(event, userId))),
+      first: [{ type: "presence", who: server.presence.who(studyId, userId) }],
+      allowed: () => stillStudyUser(server, c, studyId),
+      closed: () => {
         const left = (open.get(userId) ?? 1) - 1;
         if (left > 0) open.set(userId, left);
         else open.delete(userId);
-      }
+      },
     });
   });
 
@@ -52,36 +49,6 @@ export function events(server: Server): Hono<Env> {
 /** An event as this stream's user gets it: presence without themselves. */
 const forUser = (event: StudyEvent, userId: number): StudyEvent =>
   event.type === "presence" ? { ...event, who: event.who.filter((p) => p.user !== userId) } : event;
-
-/**
- * Sends the study's events, starting with who is present, until the client
- * goes (`request` aborts) or `allowed` says no more.
- */
-async function follow(
-  server: Server,
-  { studyId, userId }: { studyId: number; userId: number },
-  stream: SSEStreamingApi,
-  request: AbortSignal,
-  allowed: () => Promise<boolean>,
-) {
-  const gone = new AbortController();
-  stream.onAbort(() => gone.abort());
-  request.addEventListener("abort", () => gone.abort());
-  const send = (event: StudyEvent) =>
-    stream.writeSSE({ event: event.type, data: JSON.stringify(forUser(event, userId)) });
-  const unsubscribe = server.studyEvents.subscribe(studyId, (event) => void send(event));
-  try {
-    await stream.write(`retry: ${RETRY_MS}\n\n`);
-    await send({ type: "presence", who: server.presence.who(studyId) });
-    while (!gone.signal.aborted) {
-      await sleep(server.studyEvents.keepAliveMs, undefined, { signal: gone.signal }).catch(() => {});
-      if (gone.signal.aborted || !(await allowed())) return;
-      await stream.write(": keep-alive\n\n");
-    }
-  } finally {
-    unsubscribe();
-  }
-}
 
 const STUDY_PATH = /^\/api\/study\/(\d+)(\/.*)?$/;
 const WRITES = new Set(["POST", "PUT", "PATCH", "DELETE"]);

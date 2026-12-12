@@ -257,6 +257,8 @@ export const CoderResponseSchema = z.object({
   sessions: z.number().int().nonnegative(),
   /** Their latest answer; null if they haven't answered anything yet. */
   lastActive: z.coerce.date().nullable(),
+  /** They have the coding screen open now: a live updates stream of theirs is open. */
+  codingNow: z.boolean(),
 });
 export type CoderResponse = z.infer<typeof CoderResponseSchema>;
 

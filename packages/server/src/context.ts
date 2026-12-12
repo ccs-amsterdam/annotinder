@@ -10,6 +10,7 @@ import type { RateLimiter } from "./shared/rateLimit.js";
 import type { LoginLimits } from "./shared/sessions.js";
 import type { SessionTokens } from "./shared/sessionTokens.js";
 import type { StudyEvents } from "./shared/studyEvents.js";
+import type { CoderEvents } from "./shared/coderEvents.js";
 import type { StudyPresence } from "./shared/presence.js";
 import type { StudyChangeNote } from "./shared/studyChanges.js";
 
@@ -61,6 +62,8 @@ export interface Server {
   studyEvents: StudyEvents;
   /** Who is at work in which study, on which page (shared/presence.ts). */
   presence: StudyPresence;
+  /** What changed for which coders, for the coding screens' live updates, and who is coding now (shared/coderEvents.ts). */
+  coderEvents: CoderEvents;
   /** Fetches an AI assistant's client metadata document (oauth.ts `fetchPublic`; tests replace it). */
   fetchClientMetadata: (url: string) => Promise<Response>;
 }

@@ -15,6 +15,7 @@ import {
   SessionDevicesSchema,
   DisplayEntrySchema,
 } from "../session.js";
+import { CoderEventSchema } from "../coderEvents.js";
 
 /** The most units handed out (and, in a shared queue, leased) to a coder at once. */
 export const MAX_UNIT_BATCH = 20;
@@ -114,6 +115,13 @@ export const coderEndpoints = {
    * decides on the request.
    */
   requestDeletion: { method: "POST", path: "/deletion", request: DeletionKeySchema, response: z.void() },
+  /**
+   * Live updates: Server-Sent Events while the session is open (`access`,
+   * `units`, `deployed`; the client then asks again). Never starts a
+   * session. 503 `streams_full` when the server has as many open as
+   * it allows: the client checks now and then instead. Not JSON: read as a stream.
+   */
+  coderEvents: { method: "GET", path: "/events", request: z.void(), response: CoderEventSchema },
   /** How the coder's screen looks now (keys, width class, theme): recorded when it changed. */
   postDisplay: { method: "POST", path: "/display", request: DisplayEntrySchema, response: z.void() },
   /** The session's continue link (403 `continue_not_allowed` for coders who sign in); made the first time. */

@@ -30,6 +30,7 @@ const coder = (
   remaining: 0,
   sessions: 0,
   lastActive: null,
+  codingNow: false,
   ...extra,
 });
 
@@ -41,6 +42,12 @@ function table(coders: CoderResponse[]) {
 const headers = () => screen.getAllByRole("columnheader").map((th) => th.textContent);
 
 describe("the coders table", () => {
+  it("marks who is coding now", () => {
+    const row = table([coder("a1", null, null, { codingNow: true }), coder("b2", null, null)]);
+    expect(row("Coder a1").getByText("Coding now")).toBeTruthy();
+    expect(row("Coder b2").queryByText("Coding now")).toBeNull();
+  });
+
   it("marks an email address the coder signed in with as confirmed, with when; others as not confirmed", () => {
     const confirmedAt = new Date("2026-11-03T09:00:00Z");
     const coders = [coder("a1", "anna@uni.nl", confirmedAt), coder("b2", "bob@uni.nl", null), coder("c3", null, null)];

@@ -59,6 +59,7 @@ import { DEFAULT_LOGIN_LIMITS, type LoginLimits } from "./shared/sessions.js";
 import { DEFAULT_SESSION_CHECK, SessionTokens } from "./shared/sessionTokens.js";
 import { DEFAULT_STUDY_EVENTS, StudyEvents, type StudyEventsOptions } from "./shared/studyEvents.js";
 import { StudyPresence } from "./shared/presence.js";
+import { CoderEvents } from "./shared/coderEvents.js";
 import { CLIENT_VERSION } from "./version.js";
 
 export interface AppOptions {
@@ -116,6 +117,8 @@ export interface AppOptions {
   log?: (line: string) => void;
   /** Tests: how often coders' activity is an event, the event stream's keep-alive, how long presence lasts (shared/studyEvents.ts). */
   studyEvents?: Partial<StudyEventsOptions>;
+  /** The most coder streams open at once (`ANNOTINDER_CODER_STREAMS`; shared/coderEvents.ts). Default 5,000. */
+  coderStreams?: number;
   /** Fetches AI assistants' client metadata documents (oauth.ts); tests pass their own. */
   fetchClientMetadata?: (url: string) => Promise<Response>;
   /** The help topics and glossary AI assistants can read (mcp/guide.ts, `ANNOTINDER_GUIDE_DIR`); default: the checkout's. */
@@ -175,6 +178,7 @@ function buildServer(db: Db, options: AppOptions): Server {
     keyUsage: new KeyUsage(db),
     studyEvents,
     presence: new StudyPresence(studyEvents),
+    coderEvents: new CoderEvents(studyEvents, options.coderStreams),
     fetchClientMetadata: options.fetchClientMetadata ?? fetchPublic,
   };
 }

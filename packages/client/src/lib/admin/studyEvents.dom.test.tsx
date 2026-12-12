@@ -4,23 +4,12 @@ import { act, cleanup, render, renderHook, waitFor } from "@testing-library/reac
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ResearcherApiError, type ResearcherApi } from "../api/httpResearcherApi";
 import { useStudyPresence } from "./presence";
-import { parseEvents, useStudyEvents } from "./studyEvents";
+import { useStudyEvents } from "./studyEvents";
 
-// Live updates in the client: the event stream read and parsed, and the
-// study's queries asked again for what changed.
+// Live updates in the client: the study's queries asked again for what
+// changed (reading the stream: api/eventStream.test.ts).
 
 afterEach(cleanup);
-
-describe("parseEvents", () => {
-  it("reads complete events, leaves comments out and keeps what is still coming", () => {
-    const text = 'retry: 3000\n\n: keep-alive\n\nevent: changed\ndata: {"a":\ndata: 1}\n\nevent: chan';
-    expect(parseEvents(text)).toEqual({
-      events: [{ event: "changed", data: '{"a":\n1}' }],
-      retry: 3000,
-      rest: "event: chan",
-    });
-  });
-});
 
 /** An event stream the test writes to. */
 function stream() {

@@ -466,6 +466,9 @@ interface CoderListRow {
   lastActive: Date | null;
 }
 
+/** A coder of the list, as the database has them: without whether they are coding now (shared/coderEvents.ts). */
+export type CoderRow = Omit<CoderResponse, "codingNow">;
+
 /**
  * Which coders `listCoders` gives, and whether with their personal data
  * (`details`): those who sign in (`signedIn`) or those who joined by the
@@ -486,7 +489,7 @@ export interface CoderListOptions {
  * email addresses and participant ids only with `details`. Their units and
  * sessions are counted for the coders chosen only.
  */
-export async function listCoders(db: Db, studyId: number, only: CoderListOptions = {}): Promise<CoderResponse[]> {
+export async function listCoders(db: Db, studyId: number, only: CoderListOptions = {}): Promise<CoderRow[]> {
   const members = (live: boolean) => sql`
     SELECT s.name AS coder, m.unit_id FROM unit_sets s JOIN unit_set_members m ON m.set_id = s.id
     WHERE s.study_id = ${studyId} AND s.live = ${live} AND s.grp = ${CODER_SET}
@@ -555,7 +558,7 @@ const coderAt = (studyId: number, coder: string) =>
   sql`SELECT created, coder FROM coders WHERE study_id = ${studyId} AND coder = ${coder}`;
 
 /** A coder of the list: only coders who sign in have units of their own; personal data only with `details`. */
-function toCoderResponse(c: CoderListRow, details: boolean): CoderResponse {
+function toCoderResponse(c: CoderListRow, details: boolean): CoderRow {
   const withSet = signsIn(c.joinedBy);
   const verifiedAt = c.emailVerifiedAt ? new Date(c.emailVerifiedAt) : null;
   return {

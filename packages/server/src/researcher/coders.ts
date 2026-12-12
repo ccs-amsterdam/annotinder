@@ -29,6 +29,7 @@ import {
   unassignedUnits,
   updateCoder,
   updateCoders,
+  type CoderListOptions,
 } from "../shared/studyCoders.js";
 import { idParam, parseJson, parseQuery } from "../shared/request.js";
 import { noteChange } from "../shared/studyChanges.js";
@@ -97,6 +98,12 @@ function coderPage(rows: CoderResponse[], limit: number) {
 export function coders(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
+  // With whether each has the coding screen open (shared/coderEvents.ts)
+  const listed = async (studyId: number, only: CoderListOptions): Promise<CoderResponse[]> =>
+    (await listCoders(db, studyId, only)).map((row) => ({
+      ...row,
+      codingNow: server.coderEvents.isCodingNow(studyId, row.coder),
+    }));
 
   app.get("/study/:studyId/coders", requireStudyUser(server, "READ", "studies:read"), async (c) => {
     const studyId = c.get("studyId");
@@ -104,7 +111,7 @@ export function coders(server: Server): Hono<Env> {
     if (details && !maySeeCoderDetails(c)) return c.json({ error: "You can't see coders' personal data" }, 403);
     if (after !== undefined && !(await findCoder(db, studyId, after)))
       throw new HttpError(400, `after: no coder ${after} in this list (start again without after)`);
-    const rows = await listCoders(db, studyId, { signedIn, details, after, limit: limit + 1 });
+    const rows = await listed(studyId, { signedIn, details, after, limit: limit + 1 });
     return c.json({ ...coderPage(rows, limit), unassigned: await unassignedUnits(db, studyId) });
   });
 
@@ -113,9 +120,7 @@ export function coders(server: Server): Hono<Env> {
     const studyId = c.get("studyId");
     const ids = await namingTakenWithDetails(c, () => db.transaction((tx) => createCoders(tx, studyId, body)));
     noteChange(c, "coders_added", { count: ids.length });
-    const made = new Map(
-      (await listCoders(db, studyId, { ids, details: maySeeCoderDetails(c) })).map((m) => [m.coder, m]),
-    );
+    const made = new Map((await listed(studyId, { ids, details: maySeeCoderDetails(c) })).map((m) => [m.coder, m]));
     return c.json({ coders: ids.map((id) => made.get(id)!) }, 201);
   });
 
@@ -126,7 +131,11 @@ export function coders(server: Server): Hono<Env> {
     await db.transaction((tx) => updateCoders(tx, studyId, body));
     noteChange(c, "coder_changed", { count: body.coders.length });
     const ids = [...new Set(body.coders)];
-    return c.json({ coders: await listCoders(db, studyId, { ids, details: maySeeCoderDetails(c) }) });
+    // Their coding screens ask again (shared/coderEvents.ts)
+    if (body.blocked !== undefined)
+      server.coderEvents.send(studyId, { type: "access", change: body.blocked ? "blocked" : "unblocked" }, ids);
+    if (body.distribution !== undefined) server.coderEvents.send(studyId, { type: "units" }, ids);
+    return c.json({ coders: await listed(studyId, { ids, details: maySeeCoderDetails(c) }) });
   });
 
   app.patch("/study/:studyId/coders/:coder", requireStudyUser(server, "WRITE", "studies:write"), async (c) => {
@@ -135,7 +144,7 @@ export function coders(server: Server): Hono<Env> {
     const coder = c.req.param("coder")!;
     checkMayChangeDetails(c, patch);
     await namingTakenWithDetails(c, () => db.transaction((tx) => updateCoder(tx, studyId, coder, patch)));
-    const [updated] = await listCoders(db, studyId, { ids: [coder], details: maySeeCoderDetails(c) });
+    const [updated] = await listed(studyId, { ids: [coder], details: maySeeCoderDetails(c) });
     return c.json(updated);
   });
 

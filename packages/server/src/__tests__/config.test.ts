@@ -208,6 +208,14 @@ describe("the server's settings", () => {
     expect(readConfig({ ANNOTINDER_RATE_LIMITS: "off" }).rateLimits).toBeUndefined();
   });
 
+  it("coders' live update streams: 5,000 at most by default, or a number", () => {
+    expect(readConfig({}).coderStreams).toBe(5000);
+    expect(readConfig({ ANNOTINDER_CODER_STREAMS: "20000" }).coderStreams).toBe(20_000);
+    expect(() => readConfig({ ANNOTINDER_CODER_STREAMS: "off" })).toThrow(
+      'ANNOTINDER_CODER_STREAMS must be a number of streams, not "off"',
+    );
+  });
+
   it("how long the logs are kept: a year and two by default, a number of days, nothing else", () => {
     expect(readConfig({}).retention).toEqual({ securityLogDays: 365, adminLogDays: 730 });
     expect(readConfig({ ANNOTINDER_SECURITY_LOG_DAYS: "180", ANNOTINDER_ADMIN_LOG_DAYS: " 1000 " }).retention).toEqual({
@@ -266,6 +274,7 @@ describe("what the server says of its settings at start-up", () => {
       "client: not served here (ANNOTINDER_CLIENT_DIR; in development Vite serves it)",
       "client addresses (rate limits, logs): the last entry of X-Forwarded-For (one proxy in front)",
       "logs kept: security log 365 days, admin log 730 days",
+      "coders' live update streams: at most 5000 at once (ANNOTINDER_CODER_STREAMS)",
     ]);
     expect(warnings).toEqual([]);
     expect(JSON.stringify({ lines, warnings })).not.toContain("client-secret");

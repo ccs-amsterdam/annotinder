@@ -63,6 +63,7 @@ export function sampleCoder(name: string, done: number, deployed: boolean): Code
     remaining: deployed ? assigned - done : 0,
     sessions: done > 0 ? 1 : 0,
     lastActive: done > 0 ? now : null,
+    codingNow: false,
   };
 }
 

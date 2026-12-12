@@ -1,4 +1,5 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
+import { coderStream } from "./coderStream.js";
 import { isPreviewId } from "./runtime/registry.js";
 import {
   DeletionKeySchema,
@@ -41,7 +42,7 @@ async function admitDeletion(server: Server, deploymentId: string, key: string):
   }
 }
 
-interface Env {
+export interface CoderEnv {
   /** `deviceId`: the device's row (`session_devices`; null in previews). `signIn`: how signing in stands in the session. */
   Variables: {
     runtime: DeploymentRuntime;
@@ -49,6 +50,22 @@ interface Env {
     deviceId: number | null;
     signIn: SignIn;
   };
+}
+
+/**
+ * Admits a request of a coder (`CoderEnv`): the deployment's runtime, the version
+ * the client works with, the coder. Whether it started the session.
+ */
+async function admitCoder(server: Server, c: Context<CoderEnv>, options?: { start?: boolean }): Promise<boolean> {
+  requireClientHeader(c);
+  const runtime = await loadRuntime(server, c, await proofOf(server, c));
+  versionGuard(c, runtime);
+  const { coder, deviceId, signIn, newSession } = await resolveRequestCoder(server, c, runtime, options);
+  c.set("runtime", runtime);
+  c.set("coder", coder);
+  c.set("deviceId", deviceId);
+  c.set("signIn", signIn);
+  return newSession;
 }
 
 /**
@@ -120,21 +137,23 @@ export function coderApi(server: Server): Hono {
     return c.json(study);
   });
 
-  const session = new Hono<Env>();
+  // Live updates while the coding screen is open (coderStream.ts): never starts a session
+  const events = new Hono<CoderEnv>();
+  events.get("/events", async (c) => {
+    if (isPreviewId(c.req.param("deployment")!)) throw nothingHere();
+    await admitCoder(server, c, { start: false });
+    return coderStream(server, c);
+  });
+  app.route("/", events);
+
+  const session = new Hono<CoderEnv>();
   session.use("*", async (c, next) => {
-    requireClientHeader(c);
-    const runtime = await loadRuntime(server, c, await proofOf(server, c));
-    versionGuard(c, runtime);
-    const { coder, deviceId, signIn, newSession } = await resolveRequestCoder(server, c, runtime);
-    c.set("runtime", runtime);
-    c.set("coder", coder);
-    c.set("deviceId", deviceId);
-    c.set("signIn", signIn);
+    const newSession = await admitCoder(server, c);
     await next();
     // Answers, a new or ended session: the study's pages update (throttled, shared/studyEvents.ts)
     const changed = newSession || c.req.method !== "GET";
     if (changed && c.res.ok && !isPreviewId(c.req.param("deployment")!))
-      server.studyEvents.coderActivity(runtime.studyId);
+      server.studyEvents.coderActivity(c.get("runtime").studyId);
   });
 
   // The continue link and devices of a coder who joined by the link (docs/coder-identity.md §4)

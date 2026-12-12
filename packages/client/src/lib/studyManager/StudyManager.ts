@@ -8,6 +8,7 @@ import type {
   EndItem,
   ReferenceScope,
   UnitData,
+  CoderEventType,
 } from "@annotinder/contracts";
 import { unitScopeData, itemName, validateAnswer } from "@annotinder/contracts";
 import type { CoderApi } from "../api/httpCoderApi";
@@ -906,6 +907,25 @@ export class StudyManager {
     await this.operations.guarded(() => this.reloadAfterPublish());
     // Told once by the server: by the session load that found the units
     if (session.newUnits) this.publish({ newUnits: session.newUnits.message });
+  }
+
+  /**
+   * The server told of a change (live updates, studyRunner/useLiveUpdates.ts),
+   * or the stream connected again after a gap (`reconnected`): the session
+   * is asked for again. A change of access (blocked, paused, and back) or a
+   * new version loads it again, as the coder's next request would
+   * (`reloadAfterPublish`); so does anything after an error. Otherwise only
+   * the units: on the end screen coding goes on with new ones
+   * (`checkForNewUnits`), while coding what is open is refreshed
+   * (`refreshUnits`).
+   */
+  async liveUpdate(what: CoderEventType | "reconnected"): Promise<void> {
+    const { phase, quit } = this.snapshot;
+    if (this.serverEnded || quit || phase === "loading") return;
+    if (what === "access" || what === "deployed" || phase === "error")
+      await this.operations.guarded(() => this.reloadAfterPublish());
+    else if (phase === "finished") await this.checkForNewUnits();
+    else await this.refreshUnits();
   }
 
   /** The coder read the new units message. */

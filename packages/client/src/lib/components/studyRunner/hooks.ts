@@ -127,7 +127,8 @@ export function displayEntry(theme: StudyTheme, keyMapping: string, shownTheme: 
 const NEW_UNITS_CHECK_MS = 3 * 60 * 1000;
 
 /**
- * While the end screen shows (`active`), asks every few minutes whether the
+ * While the end screen shows without live updates (`active`; the stream is
+ * closed or refused, useLiveUpdates.ts), asks every few minutes whether the
  * coder got new units (`StudyManager.checkForNewUnits`): a coder who stays
  * there sees them without reloading.
  */

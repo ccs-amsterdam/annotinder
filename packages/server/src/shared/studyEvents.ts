@@ -1,4 +1,5 @@
 import { STUDY_TOPICS, type ChangedVia, type StudyEvent, type StudyTopic } from "@annotinder/contracts";
+import { Listeners } from "./listeners.js";
 
 // Live updates (docs/architecture.md §8.5): what changed in a study, for the
 // researcher pages that show it (`GET /study/:studyId/events`,
@@ -9,7 +10,8 @@ import { STUDY_TOPICS, type ChangedVia, type StudyEvent, type StudyTopic } from 
 //   MCP tools) publishes the same way, with `changedTopics` of the path it
 //   stands in for;
 // - coders at work: `results`, at most once per `coderActivityMs` per study
-//   (coder.ts);
+//   (coder.ts); and `coders` when who has the coding screen open changes
+//   (shared/coderEvents.ts), as often;
 // - a server admin's change of a study (researcher/admin.studies.ts).
 //
 // In process: the server is one process. If it ever runs as several, this
@@ -20,7 +22,7 @@ export type StudyListener = (event: StudyEvent) => void;
 
 /**
  * `coderActivityMs`: coders' answers and sessions are at most one `results`
- * event per study this often. `keepAliveMs`: how often an open stream gets a
+ * event per study this often, and who is coding now one `coders` event. `keepAliveMs`: how often an open stream gets a
  * comment, and its credentials are checked again (researcher/events.ts).
  * `presenceMs`: how long a researcher stays present after their last
  * heartbeat (shared/presence.ts; the client sends one at most every 45 s).
@@ -82,9 +84,9 @@ export function changedTopics(path: string): StudyTopic[] {
 
 /** The listeners of each study, and the publishing of events to them. */
 export class StudyEvents {
-  private listeners = new Map<number, Set<StudyListener>>();
-  /** Studies with a coders' `results` event waiting to be sent. */
-  private coderTimers = new Map<number, NodeJS.Timeout>();
+  private listeners = new Listeners<number, StudyEvent>();
+  /** A coders' event waiting to be sent, per study and topic. */
+  private coderTimers = new Map<string, NodeJS.Timeout>();
 
   constructor(private options: StudyEventsOptions = DEFAULT_STUDY_EVENTS) {}
 
@@ -98,13 +100,7 @@ export class StudyEvents {
 
   /** Calls `listener` with every event of the study from now on; returns how to stop. */
   subscribe(studyId: number, listener: StudyListener): () => void {
-    let set = this.listeners.get(studyId);
-    if (!set) this.listeners.set(studyId, (set = new Set()));
-    set.add(listener);
-    return () => {
-      set.delete(listener);
-      if (set.size === 0 && this.listeners.get(studyId) === set) this.listeners.delete(studyId);
-    };
+    return this.listeners.add(studyId, listener);
   }
 
   /** Tells the study's listeners that `what` changed (nothing: no event). */
@@ -114,21 +110,32 @@ export class StudyEvents {
 
   /** Sends an event to the study's listeners (e.g. presence, shared/presence.ts). */
   send(studyId: number, event: StudyEvent): void {
-    for (const listener of this.listeners.get(studyId) ?? []) listener(event);
+    this.listeners.send(studyId, event);
+  }
+
+  /** Coders answered, or started or ended a session: `results` (`coderChange`). */
+  coderActivity(studyId: number): void {
+    this.coderChange(studyId, "results");
+  }
+
+  /** A coder opened the coding screen, or left it (shared/coderEvents.ts): `coders` (`coderChange`). */
+  codingNowChanged(studyId: number): void {
+    this.coderChange(studyId, "coders");
   }
 
   /**
-   * Coders answered, or started or ended a session: `results`, once
-   * `coderActivityMs` after the first such change (many coders at once are
-   * one event). Nothing while nobody listens.
+   * What coders did changed `topic`: one event `coderActivityMs` after the
+   * first such change (many coders at once are one event). Nothing while
+   * nobody listens.
    */
-  coderActivity(studyId: number): void {
-    if (!this.listeners.has(studyId) || this.coderTimers.has(studyId)) return;
+  private coderChange(studyId: number, topic: StudyTopic): void {
+    const key = `${studyId} ${topic}`;
+    if (!this.listeners.has(studyId) || this.coderTimers.has(key)) return;
     const timer = setTimeout(() => {
-      this.coderTimers.delete(studyId);
-      this.publish(studyId, ["results"], "coder");
+      this.coderTimers.delete(key);
+      this.publish(studyId, [topic], "coder");
     }, this.options.coderActivityMs);
     timer.unref();
-    this.coderTimers.set(studyId, timer);
+    this.coderTimers.set(key, timer);
   }
 }

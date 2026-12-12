@@ -13,7 +13,7 @@ import { isActivity, type SessionUser } from "../shared/sessions.js";
 import { sessionUser } from "../shared/sessionTokens.js";
 import { isPreviewId, type Proof } from "./registry.js";
 import type { DeploymentRuntime } from "./runtime.js";
-import { coderKey, newDeviceId, possibleCoderKeys, readDevice, writeDevice } from "./session.js";
+import { coderKey, newDeviceId, nothingHere, possibleCoderKeys, readDevice, writeDevice } from "./session.js";
 import type { ResolvedCoder } from "./types.js";
 
 // A coder request, step by step (coder.ts): the deployment's runtime, the
@@ -109,7 +109,7 @@ function researcherReader(server: Server, c: Context, studyId: number): (() => P
 }
 
 /** Coder paths that don't depend on the design (`versionGuard`). */
-const WITHOUT_DESIGN = /\/(session|continue|continue\/new|devices|devices\/\d+)$/;
+const WITHOUT_DESIGN = /\/(session|events|continue|continue\/new|devices|devices\/\d+)$/;
 
 /**
  * The client works with the design of the version it loaded; after a
@@ -131,12 +131,14 @@ export function versionGuard(c: Context, runtime: DeploymentRuntime): void {
  * without sign-in it never names the session, and the person is asked
  * first (`researcherReader`, `x-anonymous-start`). `signIn`: how signing
  * in stands in this session (`GET /session`): by how its coder joined.
- * `newSession`: this request started the session.
+ * `newSession`: this request started the session. `start: false`: a
+ * request that never starts one (404 `link_not_found` instead).
  */
 export async function resolveRequestCoder(
   server: Server,
   c: Context,
   runtime: DeploymentRuntime,
+  { start = true }: { start?: boolean } = {},
 ): Promise<ResolvedCoder & { signIn: SignIn; newSession: boolean }> {
   const deploymentId = c.req.param("deployment")!;
   const linkSecret = c.req.header("x-link-secret");
@@ -166,6 +168,7 @@ export async function resolveRequestCoder(
     researcherCodes: c.req.header("x-researcher-codes") === "1",
     anonymousStart: c.req.header("x-anonymous-start") === "1",
     beforeNewSession: () => {
+      if (!start) throw nothingHere();
       newSession = true;
       return countNewSession(server, c);
     },

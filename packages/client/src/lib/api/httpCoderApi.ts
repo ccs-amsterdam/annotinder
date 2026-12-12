@@ -88,6 +88,8 @@ export interface CoderApi {
   requestDeletion(key: string): Promise<void>;
   /** How the coder's screen looks now (keys, width class, theme): recorded when it changed. */
   postDisplay?(entry: DisplayEntry): Promise<void>;
+  /** Opens the session's live updates (Server-Sent Events, studyRunner/useLiveUpdates.ts); not in previews. */
+  openEvents?(signal: AbortSignal): Promise<Response>;
 }
 
 /** The continue link and devices of a coder who joined by a link (docs/coder-identity.md §4): not offered in previews. */
@@ -213,13 +215,19 @@ export class HttpCoderApi implements CoderApi, ContinueApi {
     if (!res.ok) throw await toError(res, path);
   }
 
-  private async request<T>(path: string, init?: RequestInit): Promise<T> {
+  /** The answer to a request, refused (`CoderApiError`) unless it is ok. */
+  private async send(path: string, init?: RequestInit): Promise<Response> {
     const res = await fetch(`${this.config.baseUrl}${path}`, {
       ...init,
       credentials: "same-origin",
       headers: this.headers(),
     });
     if (!res.ok) throw await toError(res, path);
+    return res;
+  }
+
+  private async request<T>(path: string, init?: RequestInit): Promise<T> {
+    const res = await this.send(path, init);
     this.newSession = false;
     this.useLogin = false;
     this.researcherCodes = false;
@@ -290,6 +298,10 @@ export class HttpCoderApi implements CoderApi, ContinueApi {
 
   requestDeletion(key: string): Promise<void> {
     return requestDeletion(this.config.baseUrl, key);
+  }
+
+  openEvents(signal: AbortSignal): Promise<Response> {
+    return this.send(coderEndpoints.coderEvents.path, { signal });
   }
 
   async postDisplay(entry: DisplayEntry): Promise<void> {
