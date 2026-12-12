@@ -1,15 +1,26 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
-import { own, type VariableValue } from "@annotinder/contracts";
+import {
+  coderAccess,
+  own,
+  reopenOf,
+  type CoderAccess,
+  type DeletionRequest,
+  type SessionEnd,
+  type VariableValue,
+} from "@annotinder/contracts";
 import type { Coder, CoderValue, CoderValuesWrite } from "../runtime/types.js";
 import type { Db } from "../db/index.js";
 import { anyOf } from "../db/sql.js";
-import { annotationValues as a, coderSessions, coders } from "../db/schema/index.js";
+import { annotationValues as a, coderSessions, coders, deployments, studies } from "../db/schema/index.js";
 
 /** A row of `coder_sessions`: one coder's session in a study. */
 export type SessionRow = typeof coderSessions.$inferSelect;
 
 /** What a session's coder says of how the runtime treats them (`coders`). */
-export type CoderStanding = Pick<typeof coders.$inferSelect, "joinedBy" | "distribution" | "blockedAt">;
+export type CoderStanding = Pick<
+  typeof coders.$inferSelect,
+  "joinedBy" | "distribution" | "blockedAt" | "blockMessage"
+>;
 
 /** A coder as the runtime sees it: no identifying data, except the email the coder linked themselves. */
 export function toCoder(row: SessionRow, who: CoderStanding): Coder {
@@ -18,6 +29,7 @@ export function toCoder(row: SessionRow, who: CoderStanding): Coder {
     joinedBy: who.joinedBy,
     distribution: who.distribution,
     blocked: who.blockedAt !== null,
+    blockMessage: who.blockMessage,
     assignments: row.assignments ?? {},
     ended: row.ended,
     deletionRequest: row.deletionRequest,
@@ -26,6 +38,33 @@ export function toCoder(row: SessionRow, who: CoderStanding): Coder {
     email: row.email,
     knownUnits: row.knownUnits,
   };
+}
+
+/** What a coder's access depends on besides their own session: the study's reopen time, and whether it is paused. */
+export interface AccessRules {
+  reopenMinutes: number | null;
+  paused: boolean;
+}
+
+/** The study's `AccessRules`: a study that isn't deployed isn't paused. */
+export async function accessRules(db: Db, studyId: number): Promise<AccessRules> {
+  const [found] = await db
+    .select({ reopenMinutes: studies.reopenMinutes, active: deployments.active })
+    .from(studies)
+    .leftJoin(deployments, eq(deployments.studyId, studies.id))
+    .where(eq(studies.id, studyId));
+  return { reopenMinutes: found?.reopenMinutes ?? null, paused: found?.active === false };
+}
+
+/** Where a coder stands (contracts `coderAccess`), by their (latest) session: null for a coder without one. */
+export function accessOf(
+  rules: AccessRules,
+  blocked: boolean,
+  session: { ended: SessionEnd | null; deletionRequest: DeletionRequest | null } | null,
+): CoderAccess {
+  const ended = session?.ended ?? null;
+  const canReopen = session !== null && reopenOf(session, rules.reopenMinutes, Date.now()) !== null;
+  return coderAccess({ blocked, ended, canReopen, paused: rules.paused });
 }
 
 /** A coder's live coder-level answers: without a unit, not retired. */

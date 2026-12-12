@@ -142,7 +142,11 @@ describe("the deletion link on the end screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Copy" }));
     expect(writeText).toHaveBeenCalledWith(shownLink().toString());
     await screen.findByRole("button", { name: "Copied" });
-    fireEvent.click(screen.getByRole("button", { name: "Ask now" }));
+    // Asking works once the coder ticked that they want it
+    const askNow = screen.getByRole("button", { name: "Ask now" }) as HTMLButtonElement;
+    expect(askNow.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("checkbox", { name: "I want my answers deleted" }));
+    fireEvent.click(askNow);
     await vi.waitFor(() => expect(stopped.onRequest).toHaveBeenCalledTimes(1));
     expect(stopped.onLoadKey).not.toHaveBeenCalled();
     vi.unstubAllGlobals();

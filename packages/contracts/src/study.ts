@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { IdSchema, RoleSchema, SafeNameSchema } from "./common.js";
-import { ExistingCodersSchema, JoinSchema } from "./join.js";
+import { BlockMessageSchema, ExistingCodersSchema, JoinSchema } from "./join.js";
 
 /** The reopen time of new studies (`reopenMinutes`): three hours. */
 export const DEFAULT_REOPEN_MINUTES = 3 * 60;
@@ -49,6 +49,8 @@ export const StudyWriteSchema = z.object({
    * (`keep` or `block`). Required then (409 `existing_coders_choice`).
    */
   existingCoders: ExistingCodersSchema.optional(),
+  /** With `existingCoders` block: what the blocked coders are told (left out: `DEFAULT_BLOCK_MESSAGE`). */
+  blockMessage: BlockMessageSchema.optional(),
 });
 export type StudyWrite = z.infer<typeof StudyWriteSchema>;
 

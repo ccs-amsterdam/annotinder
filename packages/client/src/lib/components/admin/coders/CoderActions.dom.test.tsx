@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import type { CoderResponse, CodersUpdate } from "@annotinder/contracts";
+import { DEFAULT_BLOCK_MESSAGE, type CoderResponse, type CodersUpdate } from "@annotinder/contracts";
 import { CodersPage } from "./CodersPage";
 import { clientWith, coder, study, STUDY_KEY, withCache } from "./codersPageFixtures";
 
@@ -28,10 +28,22 @@ function page(coders: CoderResponse[]) {
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
 
 describe("blocking a coder", () => {
-  it("blocks a coder who can continue, and unblocks a blocked one", async () => {
-    const updateCoders = page([anna, coder("b2", { name: "Bob", blockedAt: new Date() })]);
+  it("blocks a coder with the message they will see (the default text, edited), and unblocks a blocked one", async () => {
+    const updateCoders = page([anna, coder("b2", { name: "Bob", blockedAt: new Date(), access: "blocked" })]);
     fireEvent.click(button("Block Anna"));
-    await waitFor(() => expect(updateCoders).toHaveBeenCalledWith({ coders: ["a1"], blocked: true }));
+    const dialog = within(screen.getByRole("dialog", { name: "Block Anna?" }));
+    const message = dialog.getByRole<HTMLTextAreaElement>("textbox", { name: "What blocked coders see" });
+    expect(message.value).toBe(DEFAULT_BLOCK_MESSAGE);
+    fireEvent.change(message, { target: { value: "We have enough answers. Thank you!" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Block" }));
+    await waitFor(() =>
+      expect(updateCoders).toHaveBeenCalledWith({
+        coders: ["a1"],
+        blocked: true,
+        blockMessage: "We have enough answers. Thank you!",
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     fireEvent.click(button("Unblock Bob"));
     await waitFor(() => expect(updateCoders).toHaveBeenCalledWith({ coders: ["b2"], blocked: false }));
   });

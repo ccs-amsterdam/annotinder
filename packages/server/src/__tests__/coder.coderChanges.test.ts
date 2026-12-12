@@ -24,6 +24,7 @@ import {
   joinByLink,
   joinSignedIn,
   quit,
+  requestDeletion,
 } from "./coderHarness.js";
 import { query } from "./testDb.js";
 
@@ -133,18 +134,27 @@ describe("once in, always in", () => {
     expect(Object.values(await standing()).map(([joinedBy]) => joinedBy)).toEqual(["invited", "public"]);
   });
 
-  it("blocked at the deploy when the researcher says so; a blocked coder gets a clear refusal", async () => {
+  it("blocked at the deploy when the researcher says so, with their message; the coder still opens their session", async () => {
     await deployLink();
     const early = participant("P1");
     await early.start();
-    expect((await putJoin({ signIn: true }, "block")).status).toBe(200);
+    const blockMessage = "We have enough coders. Thank you.";
+    const put = await researcher("PUT", "", {
+      name: "Demo",
+      join: { signIn: true },
+      existingCoders: "block",
+      blockMessage,
+    });
+    expect(put.status).toBe(200);
+    expect((await changes()).join).toMatchObject({ choice: "block", blockMessage });
     expect((await standing())["P1"]![2]).toBe(false);
     await deployDrafts();
     expect((await standing())["P1"]![2]).toBe(true);
-    const refused = await early.call("/session");
+    // Their session, closed, with the message
+    expect(await early.session()).toMatchObject({ access: "blocked", blockMessage });
+    const refused = await early.call("/loop/loop_1/next");
     expect(refused.status).toBe(403);
-    expect(await refused.json()).toMatchObject({ code: "coder_blocked" });
-    expect((await early.call("/loop/loop_1/next")).status).toBe(403);
+    expect(await refused.json()).toMatchObject({ code: "coder_blocked", error: blockMessage });
   });
 });
 
@@ -231,8 +241,13 @@ describe("a draft distribution other than coders have", () => {
       complete: ["participant_id", "all", true],
       gone: ["participant_id", "all", false],
     });
-    expect((await busy.call("/session")).status).toBe(403);
-    // Nor do they get in on another device with their participant id
+    // The default message, as nothing else was written
+    expect(await busy.session()).toMatchObject({
+      access: "blocked",
+      blockMessage: "You can't continue in this study. Your answers are saved.",
+    });
+    expect((await busy.call("/loop/loop_1/next")).status).toBe(403);
+    // Nor do they start a session on another device with their participant id
     const elsewhere = await send("another device", "/session", {}, linkOf("busy"));
     expect(elsewhere.status).toBe(403);
     expect(await elsewhere.json()).toMatchObject({ code: "coder_blocked" });
@@ -300,6 +315,39 @@ describe("changing coders one by one", () => {
 
     expect((await update({ coders: [session.coder], blocked: false })).status).toBe(200);
     expect((await taker.call("/session")).status).toBe(200);
+  });
+
+  it("blocks with the researchers' message; the coder keeps their session, Stop for good and deletion", async () => {
+    await redeploy({}, [joinByLink()]);
+    const taker = coder("blocked");
+    const { session } = await taker.session();
+    const blockMessage = "We have all the answers we need.\nThank you for your help.";
+    expect((await update({ coders: [session.coder], blocked: true, blockMessage })).status).toBe(200);
+    const [listed] = (await codersWithDetails()).filter((c) => c.coder === session.coder);
+    expect(listed).toMatchObject({ blockMessage, access: "blocked" });
+
+    // What they still may: their session with the message, the continue link and devices
+    expect(await taker.session()).toMatchObject({ access: "blocked", blockMessage });
+    for (const path of ["/continue", "/devices"]) expect((await taker.call(path)).status, path).toBeLessThan(300);
+    // Everything else: refused, with the message
+    for (const [path, init] of [
+      ["/loop/loop_1/next", undefined],
+      ["/display", { method: "POST", body: "{}" }],
+      ["/end", { method: "POST", body: "{}" }],
+    ] as const) {
+      const refused = await taker.call(path, init);
+      expect(refused.status, path).toBe(403);
+      expect(await refused.json()).toMatchObject({ code: "coder_blocked", error: blockMessage });
+    }
+    // Stop for good, then ask for deletion
+    const key = await quit("blocked");
+    expect((await requestDeletion(key)).status).toBe(204);
+    expect(await taker.session()).toMatchObject({ access: "blocked", deletionRequest: expect.anything() });
+
+    // Let back in: the message is gone
+    expect((await update({ coders: [session.coder], blocked: false })).status).toBe(200);
+    const [unblocked] = (await codersWithDetails()).filter((c) => c.coder === session.coder);
+    expect(unblocked).toMatchObject({ blockedAt: null, blockMessage: null, access: "finished" });
   });
 });
 

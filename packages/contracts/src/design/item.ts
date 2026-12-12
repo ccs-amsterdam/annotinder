@@ -108,14 +108,22 @@ export const ExperimentItemSchema = ItemBaseSchema.extend({
 });
 export type ExperimentItem = z.infer<typeof ExperimentItemSchema>;
 
-/** The deployment settings end items send coders to (`redirectSetting`), by name. */
+/** The deployment settings end items (and gold checks' ends) send coders to (`redirectSetting`), by name. */
 export function redirectSettings(items: readonly unknown[]): string[] {
   const names = new Set<string>();
-  forEachItem<{ type?: unknown; redirectSetting?: unknown; end?: { redirectSetting?: unknown } }>(items, (item) => {
+  type Raw = {
+    type?: unknown;
+    redirectSetting?: unknown;
+    end?: { redirectSetting?: unknown };
+    units?: { goldCheck?: { health?: { redirectSetting?: unknown } } };
+  };
+  forEachItem<Raw>(items, (item) => {
     if (item.type === "end" && typeof item.redirectSetting === "string") names.add(item.redirectSetting);
-    // The study's normal end (the Study entry's `end`)
+    // The study's normal end (the Study entry's `end`), and a gold check's end
     const end = item.type === "session" ? item.end : undefined;
     if (typeof end?.redirectSetting === "string") names.add(end.redirectSetting);
+    const gold = item.type === "unit_loop" ? item.units?.goldCheck?.health : undefined;
+    if (typeof gold?.redirectSetting === "string") names.add(gold.redirectSetting);
   });
   return [...names];
 }

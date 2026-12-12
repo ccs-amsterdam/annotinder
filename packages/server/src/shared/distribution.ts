@@ -53,18 +53,19 @@ export async function newCoderDistribution(db: Db, studyId: number): Promise<Dis
  * Saves the draft distribution. A set per coder needs a way of joining
  * that can have it (400, contracts `ownUnitsProblem`). When coders who can
  * still continue get units another way, the request says what happens to
- * them at the deploy (`existingCoders`; 409 `existing_coders_choice` without).
+ * them at the deploy (`existingCoders`; 409 `existing_coders_choice` without),
+ * and with `block` what they are told (`blockMessage`).
  */
 export async function putDistribution(
   db: Db,
   studyId: number,
-  { distribution, existingCoders }: DistributionWrite,
+  { distribution, existingCoders, blockMessage }: DistributionWrite,
   join: Join | null,
 ): Promise<void> {
   const problem = distribution.mode === "own" ? ownUnitsProblem(join) : null;
   if (problem) throw new HttpError(400, problem);
   const change = await distributionChange(db, studyId, distribution);
-  await storeChoice(db, studyId, "distribution", change, existingCoders);
+  await storeChoice(db, studyId, "distribution", change, existingCoders, blockMessage);
   await db.update(studies).set({ distribution }).where(eq(studies.id, studyId));
 }
 

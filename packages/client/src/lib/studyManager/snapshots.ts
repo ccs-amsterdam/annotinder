@@ -23,6 +23,7 @@ export const INITIAL_SNAPSHOT: StudyManagerSnapshot = {
   refusedUnit: null,
   ending: null,
   quit: false,
+  closed: null,
   deletionKey: null,
   deletionRequested: false,
   currentFrozen: false,

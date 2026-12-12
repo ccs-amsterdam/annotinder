@@ -1,0 +1,1 @@
+ALTER TABLE "coders" ADD COLUMN "block_message" text;

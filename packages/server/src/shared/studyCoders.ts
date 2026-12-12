@@ -1,5 +1,6 @@
 import {
   CODER_SET,
+  DEFAULT_BLOCK_MESSAGE,
   TEST_SET,
   duplicateCoders,
   listedCoders,
@@ -10,8 +11,10 @@ import {
   type CoderResponse,
   type CodersCreate,
   type CodersUpdate,
+  type DeletionRequest,
   type DistributionMode,
   type JoinedBy,
+  type SessionEnd,
   type UnassignedUnits,
 } from "@annotinder/contracts";
 import { and, asc, eq, inArray, isNull, notExists, or, sql, type SQL } from "drizzle-orm";
@@ -21,6 +24,7 @@ import { anyOf } from "../db/sql.js";
 import { coderSessions, coders, deployments, unitLeases } from "../db/schema/index.js";
 import { newCoderDistribution } from "./distribution.js";
 import { HttpError } from "./http.js";
+import { accessOf, accessRules, type AccessRules } from "./coders.js";
 import { checkNewCoders } from "./limits.js";
 import { randomCoderIds, randomPseudonym } from "./pseudonyms.js";
 
@@ -375,19 +379,28 @@ export async function loginHasSession(db: Db, studyId: number, email: string): P
 
 /**
  * Blocks coders (they can't continue; the units reserved for them are
- * free again) or lifts their block. Unknown ids are passed over.
+ * free again), with what they are told (`message`; the default text is
+ * stored as null), or lifts their block and clears the message. Unknown ids
+ * are passed over.
  */
-export async function blockCoders(db: Db, studyId: number, ids: readonly string[], blocked: boolean): Promise<void> {
+export async function blockCoders(
+  db: Db,
+  studyId: number,
+  ids: readonly string[],
+  blocked: boolean,
+  message?: string | null,
+): Promise<void> {
   if (ids.length === 0) return;
   const chosen = and(eq(coders.studyId, studyId), anyOf(coders.coder, ids));
   if (!blocked) {
-    await db.update(coders).set({ blockedAt: null }).where(chosen);
+    await db.update(coders).set({ blockedAt: null, blockMessage: null }).where(chosen);
     return;
   }
+  const blockMessage = message && message !== DEFAULT_BLOCK_MESSAGE ? message : null;
   await db
     .update(coders)
-    .set({ blockedAt: sql`now()` })
-    .where(and(chosen, isNull(coders.blockedAt)));
+    .set({ blockedAt: sql`COALESCE(${coders.blockedAt}, now())`, blockMessage })
+    .where(chosen);
   const theirs = db
     .select({ id: coderSessions.id })
     .from(coderSessions)
@@ -420,7 +433,7 @@ export async function updateCoders(db: Db, studyId: number, update: CodersUpdate
       .set({ distribution: update.distribution })
       .where(and(eq(coders.studyId, studyId), anyOf(coders.coder, ids)));
   }
-  if (update.blocked !== undefined) await blockCoders(db, studyId, ids, update.blocked);
+  if (update.blocked !== undefined) await blockCoders(db, studyId, ids, update.blocked, update.blockMessage);
 }
 
 /** Refuses a way of getting units these coders can't have (400). */
@@ -451,6 +464,7 @@ interface CoderListRow {
   joinedBy: JoinedBy;
   distribution: DistributionMode;
   blockedAt: Date | null;
+  blockMessage: string | null;
   pseudonym: string;
   name: string | null;
   email: string | null;
@@ -464,6 +478,10 @@ interface CoderListRow {
   remaining: number | null;
   sessions: number | null;
   lastActive: Date | null;
+  /** Their latest session's ending and deletion request (null: no session). */
+  ended: SessionEnd | null;
+  deletionRequest: DeletionRequest | null;
+  hasSession: boolean;
 }
 
 /** A coder of the list, as the database has them: without whether they are coding now (shared/coderEvents.ts). */
@@ -525,20 +543,28 @@ export async function listCoders(db: Db, studyId: number, only: CoderListOptions
       WHERE a.study_id = ${studyId} AND a.retired_at IS NULL AND NOT a.assigned
         AND s.study_id = ${studyId} AND s.coder IN (SELECT coder FROM chosen)
       GROUP BY s.coder
+    ),
+    latest AS (
+      SELECT DISTINCT ON (coder) coder, ended, deletion_request FROM coder_sessions
+      WHERE study_id = ${studyId} AND coder IN (SELECT coder FROM chosen) ORDER BY coder, id DESC
     )
-    SELECT c.coder, c.joined_by AS "joinedBy", c.distribution, c.blocked_at AS "blockedAt", c.pseudonym, c.name, c.email, c.email_verified_at AS "emailVerifiedAt",
+    SELECT c.coder, c.joined_by AS "joinedBy", c.distribution, c.blocked_at AS "blockedAt", c.block_message AS "blockMessage",
+      c.pseudonym, c.name, c.email, c.email_verified_at AS "emailVerifiedAt",
       c.participant_id AS "participantId", c.created,
-      a.live, a.draft, a.differs, d.n AS done, r.n AS remaining, s.n AS sessions, v.at AS "lastActive"
+      a.live, a.draft, a.differs, d.n AS done, r.n AS remaining, s.n AS sessions, v.at AS "lastActive",
+      l.ended, l.deletion_request AS "deletionRequest", l.coder IS NOT NULL AS "hasSession"
     FROM coders c
     LEFT JOIN assigned a ON a.coder = c.coder
     LEFT JOIN remaining r ON r.coder = c.coder
     LEFT JOIN done d ON d.coder = c.coder
     LEFT JOIN started s ON s.coder = c.coder
     LEFT JOIN active v ON v.coder = c.coder
+    LEFT JOIN latest l ON l.coder = c.coder
     WHERE c.study_id = ${studyId} AND c.coder IN (SELECT coder FROM chosen)
     ORDER BY c.created, c.coder`,
   );
-  return found.map((c) => toCoderResponse(c, only.details ?? false));
+  const rules = await accessRules(db, studyId);
+  return found.map((c) => toCoderResponse(c, rules, only.details ?? false));
 }
 
 /** The ids of the coders `listCoders` gives, in its order. */
@@ -558,7 +584,7 @@ const coderAt = (studyId: number, coder: string) =>
   sql`SELECT created, coder FROM coders WHERE study_id = ${studyId} AND coder = ${coder}`;
 
 /** A coder of the list: only coders who sign in have units of their own; personal data only with `details`. */
-function toCoderResponse(c: CoderListRow, details: boolean): CoderRow {
+function toCoderResponse(c: CoderListRow, rules: AccessRules, details: boolean): CoderRow {
   const withSet = signsIn(c.joinedBy);
   const verifiedAt = c.emailVerifiedAt ? new Date(c.emailVerifiedAt) : null;
   return {
@@ -566,6 +592,8 @@ function toCoderResponse(c: CoderListRow, details: boolean): CoderRow {
     joinedBy: c.joinedBy,
     distribution: c.distribution,
     blockedAt: c.blockedAt ? new Date(c.blockedAt) : null,
+    blockMessage: c.blockMessage,
+    access: accessOf(rules, c.blockedAt !== null, c.hasSession ? c : null),
     pseudonym: c.pseudonym,
     ...(details ? { name: c.name, email: c.email, emailVerifiedAt: verifiedAt, participantId: c.participantId } : {}),
     created: new Date(c.created),

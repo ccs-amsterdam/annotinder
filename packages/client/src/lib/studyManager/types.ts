@@ -14,8 +14,25 @@ import type { RenderedTemplate } from "../codebook/renderTemplate";
 
 // What StudyManager publishes to the coding screen (docs/client.md §2 "StudyManager").
 
-/** `unanswered`: the coder reached the end with questions or units left open, and is asked whether to finish anyway. */
-export type StudyManagerPhase = "loading" | "user_variable" | "unit_variable" | "unanswered" | "finished" | "error";
+/**
+ * `unanswered`: the coder reached the end with questions or units left open, and is asked whether to finish anyway.
+ * `closed`: the study is closed for the coder (`ClosedState`).
+ */
+export type StudyManagerPhase =
+  "loading" | "user_variable" | "unit_variable" | "unanswered" | "finished" | "closed" | "error";
+
+/**
+ * Why the study is closed for the coder (docs/coder-identity.md §8): the
+ * researchers blocked them (`message`: what they are told), it is paused,
+ * or they were screened out on an earlier visit (the snapshot's `ending`).
+ * `inSession`: the coder has a session here (else nothing started: no
+ * User menu).
+ */
+export interface ClosedState {
+  access: "blocked" | "paused" | "screened_out";
+  message: string | null;
+  inSession: boolean;
+}
 
 /** A question's texts, rendered as templates (docs/client.md §4 "Questions and instructions"). */
 export interface QuestionTexts {
@@ -131,6 +148,8 @@ export interface StudyManagerSnapshot {
   ending: SessionEnding | null;
   /** With phase `finished`: the coder quit (`quit`). */
   quit: boolean;
+  /** With phase `closed`: why. */
+  closed: ClosedState | null;
   /** The session's deletion key, once the coder stopped for good or asked for it (`quit()`, `loadDeletionKey()`). */
   deletionKey: string | null;
   /** The coder asked for their answers to be deleted (`requestDeletion()`, or on the deletion page). */

@@ -19,8 +19,10 @@ under one version.
   id parameter and maximum of coders); expert coders become coders "added
   by you", a crowd's coders ones who joined by the link. Every coder gets
   units as their study's deployed distribution says. No coder, session or
-  answer is deleted. Deployed designs are brought to format 4 at the
+  answer is deleted. Deployed designs are brought to format 5 at the
   start; nothing needs a redeploy.
+- **A migration (`0006_block_message`)** adds what a blocked coder is
+  told.
 - **A new limit, `signInCodersPerStudy`**, in plans and users' own limits:
   the most coders who sign in a study can have (added by its researchers,
   or signed up). `codersPerStudy` still counts all coders. No limit unless
@@ -80,7 +82,14 @@ under one version.
   Asked about coders who can still continue; coders who finished are only
   counted.
 - **Blocking a coder** (the Coders table): they can't continue, their
-  answers stay; it can be undone.
+  answers stay; it can be undone. You write what they see (it starts with
+  a default text), also when a changed setting blocks coders.
+- **An Access column** in the Coders table: Open, Finished, Screened out,
+  Blocked or Paused.
+- **A gold check has its own end**: under **At 0: screened out**, a
+  message and where to send coders, as **End here** has them. A gold
+  check that named an end item gets that item's message and redirect;
+  the end item stays.
 - **Units that still need coders counts every coding of a unit**, whoever
   made it and however they got the unit.
 - **A signed-in person on a link without sign-in** takes part anonymously,
@@ -128,8 +137,14 @@ under one version.
 - **Stop for good gives a deletion link.** With it you can ask for your
   answers to be deleted, then or later, on any device and without signing
   in. It replaces "quit and ask to delete my answers".
-- **A blocked coder** sees "You can't continue in this study. Your answers
-  are saved."
+- **A blocked coder** sees the researchers' message (by default "You
+  can't continue in this study. Your answers are saved.") in the coding
+  screen, with the user menu: they can still stop for good and ask for
+  their answers to be deleted.
+- **A closed study shows where the unit would be**: blocked, paused (with
+  **Check again**), or screened out on a later visit (the end's message,
+  and a button to go on to the panel).
+- **Asking for deletion** needs ticking "I want my answers deleted".
 - **The coding screen follows changes at once**: a block, a pause, new
   units or a new version show without a click, also on the end screen.
 
@@ -153,25 +168,30 @@ under one version.
   `distribution_invalid`).
 - **Coders**: a coder has `joinedBy` (`invited`, `signup`,
   `participant_id`, `public`), `distribution` and `blockedAt` instead of
-  `kind`; `GET /study/:studyId/coders` takes `?signedIn=true|false`
+  `kind`, and `blockMessage` and `access`; `GET /study/:studyId/coders` takes `?signedIn=true|false`
   instead of `?kind=`. New: `POST /study/:studyId/coders/update` (how
-  these coders get units, and whether they are blocked). Sessions have
+  these coders get units, and whether they are blocked, with
+  `blockMessage`). `existingCoders: "block"` takes a `blockMessage`. Sessions have
   `joinedBy`, `distribution`, `blocked`, `firstCompleted` and
   `conditionSources`.
 - **Deploying**: the plan's `firstDeploy` is a boolean, and it has
   `coderChanges`; `changes` and the pending changes have `join`; a new
   warning `participant_id_unset`.
 - **Recruiter page**: 409 `no_link_join` replaces `not_crowd`.
-- **Designs** are format 4: an experiment's `draw` is `random` or
-  `balanced`, with an optional `param`; `url_param` is gone (a design of
-  an older format is converted).
+- **Designs** are format 5: an experiment's `draw` is `random` or
+  `balanced`, with an optional `param`; `url_param` is gone. A gold
+  check's `health` has `message`, `redirectUrl` and `redirectSetting`
+  instead of `end`. A design of an older format is converted.
 - **Coder API**: `POST /quit` takes no body and returns
   `{ "deletionKey": … }`; `requestDeletion` is gone. New: `POST /deletion`
   with `{ "key": … }`, which needs no session (404
   `deletion_key_invalid`). Starting a session while logged in on a link
   without sign-in answers 409 `anonymous_start` until the request has the
   header `x-anonymous-start: 1`. A blocked coder's requests answer 403
-  `coder_blocked`. `GET /session` has `joinedBy`.
+  `coder_blocked`, with the researchers' message, except `GET /session`,
+  `POST /quit`, the continue link, devices and `POST /deletion`.
+  `GET /session` has `joinedBy`, `access`, `blockMessage` and `goldEnd`.
+  A gold unit that ends the session answers `goldEnd` instead of `end`.
 - **Limits**: `signInCodersPerStudy`. A researcher adding coders over a
   limit gets 403 `limit_reached`; someone signing up or opening the link
   403 `study_full`.

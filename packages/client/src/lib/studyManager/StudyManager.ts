@@ -9,13 +9,14 @@ import type {
   ReferenceScope,
   UnitData,
   CoderEventType,
+  GoldEnd,
 } from "@annotinder/contracts";
-import { unitScopeData, itemName, validateAnswer } from "@annotinder/contracts";
+import { DEFAULT_BLOCK_MESSAGE, unitScopeData, itemName, validateAnswer } from "@annotinder/contracts";
 import type { CoderApi } from "../api/httpCoderApi";
 import { ExpressionCache } from "../codebook/expressionCache";
 import { computeLoopSteps, computeTopLevelSteps, type StepContext } from "../codebook/tree";
 import { QuestionTimer } from "./timing";
-import { endScope, renderEnding } from "./endings";
+import { endScope, goldEndItem, renderEnding } from "./endings";
 import { errorCodeOf, errorFields, isRefusal, isTransient } from "./errors";
 import { InstructionOpening } from "./instructionOpening";
 import { currentAnswers, loopVariables } from "./items";
@@ -38,7 +39,13 @@ import { UnitHistories, type LoopHistory } from "./UnitHistory";
 import { UnitQueues } from "./UnitQueue";
 import { welcomeBack } from "./welcomeBack";
 import { findUnanswered } from "./unanswered";
-import type { StudyManagerListener, StudyManagerNavigation, StudyManagerSnapshot, Unanswered } from "./types";
+import type {
+  ClosedState,
+  StudyManagerListener,
+  StudyManagerNavigation,
+  StudyManagerSnapshot,
+  Unanswered,
+} from "./types";
 
 /** What a failed operation puts back: the step the coder is on, and the unit of each loop they are on. */
 interface Place {
@@ -111,6 +118,8 @@ export class StudyManager {
   private phaseBeforeError: StudyManagerSnapshot["phase"] = "loading";
   /** The session was loaded once: a coder coming back is welcomed on the first load only. */
   private visited = false;
+  /** The coder has a session here (it loaded): the closed screen has the User menu. */
+  private inSession = false;
   /** The deployment's version the session was loaded under. */
   private version = 0;
   /** "Show unanswered" is on: answered steps are skipped, from one gap to the next (`showUnanswered`). */
@@ -189,12 +198,26 @@ export class StudyManager {
     return this.starting;
   }
 
-  /** Loads the session and shows the ended session's ending, or where the coder left off. */
+  /**
+   * Loads the session and shows where the coder left off: the ended
+   * session's ending, the closed screen (blocked, paused), or the step.
+   */
   private async doStart(): Promise<void> {
     try {
-      this.publish({ phase: "loading", error: null, errorCode: null, errorStudyId: null, errorEmail: null });
+      this.publish({
+        phase: "loading",
+        error: null,
+        errorCode: null,
+        errorStudyId: null,
+        errorEmail: null,
+        closed: null,
+      });
       const session = await this.loadSession();
-      if (session.ended) await this.showEndedSession(session, session.ended);
+      this.inSession = true;
+      const blockMessage = session.blockMessage ?? DEFAULT_BLOCK_MESSAGE;
+      if (session.access === "blocked") this.showClosed({ access: "blocked", message: blockMessage });
+      else if (session.ended) await this.showEndedSession(session, session.ended);
+      else if (session.access === "paused") this.showClosed({ access: "paused", message: null });
       else await this.resume();
     } catch (err) {
       this.starting = null;
@@ -242,11 +265,45 @@ export class StudyManager {
     ended: NonNullable<SessionResponse["ended"]>,
   ): Promise<void> {
     this.endedOn = ended.unit ?? null;
-    const item = ended.item ? this.design.findEnd(ended.item) : null;
+    const item = this.endedAt(session, ended);
     await this.refreshTopSteps();
     this.publish({ reopen: session.reopen ?? null });
     const scope = endScope(this.design, this.where.coderVisible, session.endValues ?? null);
     await this.publishEnding(item, scope, ended.outcome === "quit");
+    // Screened out on an earlier visit: the closed screen, with the ending's message and redirect
+    if (ended.outcome === "screenout") this.showClosed({ access: "screened_out", message: null });
+  }
+
+  /** The end item a session ended at: a gold check's end, an end item, or none. */
+  private endedAt(session: SessionResponse, ended: NonNullable<SessionResponse["ended"]>): EndItem | null {
+    if (ended.gold) return goldEndItem(session.goldEnd ?? {});
+    return ended.item ? this.design.findEnd(ended.item) : null;
+  }
+
+  /** The study is closed for the coder: the closed screen instead of a step. */
+  private showClosed(closed: Omit<ClosedState, "inSession">): void {
+    this.where.leaveLoop();
+    this.publish({
+      ...NO_STEP,
+      phase: "closed",
+      practiceWrong: null,
+      closed: { ...closed, inSession: this.inSession },
+    });
+  }
+
+  /**
+   * On the closed screen of a paused study ("Check again"): loads the
+   * session again, and goes on where the coder left off once it is resumed.
+   */
+  async checkAgain(): Promise<void> {
+    await this.operations.guarded(async () => {
+      // The answers the paused study refused are sent again first
+      this.outbox.error = null;
+      await this.outbox.flush();
+      this.queues.clear();
+      this.starting = null;
+      await this.load();
+    });
   }
 
   /**
@@ -361,10 +418,10 @@ export class StudyManager {
 
   // --- Navigation (docs/client.md §2: the rules are tested in navigation.test.ts) ---
 
-  /** Whether a step is on screen to navigate from (not loading, an error or the end). */
+  /** Whether a step is on screen to navigate from (not loading, an error, the end or the closed screen). */
   private get navigable(): boolean {
     const { phase } = this.snapshot;
-    return phase !== "loading" && phase !== "error" && phase !== "finished";
+    return phase !== "loading" && phase !== "error" && phase !== "finished" && phase !== "closed";
   }
 
   /** Whether there is a question, unit or top-level step before the one on screen. */
@@ -745,7 +802,8 @@ export class StudyManager {
    */
   private reportSaveError(): void {
     const err = this.outbox.error;
-    if (err === null || this.operations.running || this.snapshot.phase === "error") return;
+    const { phase } = this.snapshot;
+    if (err === null || this.operations.running || phase === "error" || phase === "closed") return;
     if (errorCodeOf(err) === "design_changed") {
       void this.operations.guarded(() => this.reloadAfterPublish());
       return;
@@ -756,8 +814,14 @@ export class StudyManager {
 
   // --- Errors and Retry ---
 
-  /** Shows an error instead of the step the coder is on; `retry()` then runs `repeat`. */
+  /**
+   * Shows an error instead of the step the coder is on; `retry()` then runs
+   * `repeat`. Blocked, or the study paused: the closed screen.
+   */
   private showError(err: unknown, repeat: () => Promise<void>): void {
+    const code = errorCodeOf(err);
+    if (code === "coder_blocked") return this.showClosed({ access: "blocked", message: errorFields(err).error });
+    if (code === "study_paused") return this.showClosed({ access: "paused", message: null });
     if (this.snapshot.phase !== "error") this.phaseBeforeError = this.snapshot.phase;
     this.operations.repeatOnRetry(repeat);
     // A unit the server refused: the coder can also go back to it (`backToRefusedUnit`)
@@ -914,15 +978,17 @@ export class StudyManager {
    * or the stream connected again after a gap (`reconnected`): the session
    * is asked for again. A change of access (blocked, paused, and back) or a
    * new version loads it again, as the coder's next request would
-   * (`reloadAfterPublish`); so does anything after an error. Otherwise only
-   * the units: on the end screen coding goes on with new ones
-   * (`checkForNewUnits`), while coding what is open is refreshed
+   * (`reloadAfterPublish`); so does anything after an error. On the closed
+   * screen, anything checks again, as its button does (`checkAgain`).
+   * Otherwise only the units: on the end screen coding goes on with new
+   * ones (`checkForNewUnits`), while coding what is open is refreshed
    * (`refreshUnits`).
    */
   async liveUpdate(what: CoderEventType | "reconnected"): Promise<void> {
     const { phase, quit } = this.snapshot;
     if (this.serverEnded || quit || phase === "loading") return;
-    if (what === "access" || what === "deployed" || phase === "error")
+    if (phase === "closed") await this.checkAgain();
+    else if (what === "access" || what === "deployed" || phase === "error")
       await this.operations.guarded(() => this.reloadAfterPublish());
     else if (phase === "finished") await this.checkForNewUnits();
     else await this.refreshUnits();
@@ -1062,7 +1128,9 @@ export class StudyManager {
    */
   async quit(): Promise<void> {
     await this.operations.guarded(async () => {
-      await this.outbox.flush();
+      // A blocked coder's answers aren't taken any more
+      if (this.snapshot.closed?.access === "blocked") this.outbox.clear();
+      else await this.outbox.flush();
       const { deletionKey } = await this.coderApi.quitSession();
       this.publish({ deletionKey });
       if (this.snapshot.phase !== "finished") {
@@ -1091,7 +1159,7 @@ export class StudyManager {
     const ending = item ? await renderEnding(item, scope, this.expressionCache) : null;
     this.where.leaveLoop();
     this.drafts.clearAll();
-    this.publish({ ...NO_STEP, phase: "finished", practiceWrong: null, ending, quit });
+    this.publish({ ...NO_STEP, phase: "finished", practiceWrong: null, ending, quit, closed: null });
   }
 
   /**
@@ -1101,14 +1169,14 @@ export class StudyManager {
    * after is not saved (the server accepts nothing more), and no error shows
    * for it.
    */
-  private endedByServer(name: string): void {
+  private endedByServer(end: GoldEnd): void {
     if (this.serverEnded) return;
     this.serverEnded = true;
     this.drafts.clearAll();
     this.outbox.clear();
     this.publish({ practiceWrong: null });
     void this.operations.guarded(() =>
-      this.publishEnding(this.design.findEnd(name), this.design.scope(this.where.coderVisible)),
+      this.publishEnding(goldEndItem(end), this.design.scope(this.where.coderVisible)),
     );
   }
 
@@ -1285,7 +1353,7 @@ export class StudyManager {
           (await this.coderApi.postUnitVariables(unitId, answers, loop, timings)) || null;
         this.drafts.clear(loop, unitId);
         // Gold checks ended the session (health ran out): it ends now, wherever the coder is.
-        if (submitted?.end) this.endedByServer(submitted.end);
+        if (submitted?.goldEnd) this.endedByServer(submitted.goldEnd);
         else if (submitted?.unitsChanged) void this.refreshUnits();
       },
       unit: post,

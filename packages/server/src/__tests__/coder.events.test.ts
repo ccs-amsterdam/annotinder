@@ -52,7 +52,10 @@ describe("a coding session's live updates", () => {
     expect((await researcher("POST", "/coders/update", { coders: [id], blocked: true })).status).toBe(200);
     expect(await mine.until((t) => coderEvents(t).length > 0)).toBe(true);
     expect(coderEvents(mine.text)).toEqual([{ type: "access", change: "blocked" }]);
-    // A blocked coder's open screen still hears that they may go on
+    // A blocked coder's screen, open or opened again, hears that they may go on
+    const again = await coder("mine").call("/events");
+    expect(again.status).toBe(200);
+    await again.body?.cancel();
     expect((await researcher("POST", "/coders/update", { coders: [id], blocked: false })).status).toBe(200);
     expect(await mine.until((t) => coderEvents(t).length > 1)).toBe(true);
     expect(coderEvents(mine.text)[1]).toEqual({ type: "access", change: "unblocked" });

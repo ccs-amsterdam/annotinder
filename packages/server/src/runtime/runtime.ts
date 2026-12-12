@@ -26,7 +26,6 @@ import { assignCondition } from "./experiments.js";
 import { loopUnit } from "./coderUnit.js";
 import { nextUnits } from "./picking.js";
 import { endSession, quitSession, reopenSession, requestDeletion } from "./sessionEnd.js";
-import { coderBlocked } from "./startSession.js";
 import { sessionResponse } from "./sessionView.js";
 import { deploymentStatus } from "./status.js";
 import { submitCoderVariables, submitUnit } from "./submit.js";
@@ -195,17 +194,16 @@ export class DeploymentRuntime {
   /**
    * The coder for a coder key, created on first use (from the link, with
    * coder id / new-session confirmation, see docs/coder-identity.md).
-   * Read from the database on every request: one indexed query. A coder
-   * the researchers blocked gets 403 `coder_blocked`, whatever they ask.
+   * Read from the database on every request: one indexed query. What a
+   * coder the researchers blocked may still ask is the coder API's
+   * (requestCoder.ts `blockedGuard`).
    */
-  async resolveCoder(request: ResolveCoderRequest): Promise<ResolvedCoder> {
-    const resolved = await this.store.resolveCoder({
+  resolveCoder(request: ResolveCoderRequest): Promise<ResolvedCoder> {
+    return this.store.resolveCoder({
       ...request,
       paused: !this.deployed.spec.active,
       sessionRules: this.sessionRules,
     });
-    if (resolved.coder.blocked) throw coderBlocked();
-    return resolved;
   }
 
   // --- what coders do (see each module) ---------------------------------------

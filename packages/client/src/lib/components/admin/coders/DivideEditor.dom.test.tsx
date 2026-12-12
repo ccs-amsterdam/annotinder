@@ -59,7 +59,9 @@ describe("the divided units editor", () => {
 
   it("has no order chosen until the researcher chooses one; a batch asks for its size", () => {
     const onChange = edit({ codersPerUnit: { min: 1 } });
-    expect(screen.getByRole<HTMLInputElement>("radio", { name: /Every unit gets its first coder/ }).checked).toBe(false);
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: /Every unit gets its first coder/ }).checked).toBe(
+      false,
+    );
     expect(screen.getByRole<HTMLInputElement>("radio", { name: /Random, in batches/ }).checked).toBe(false);
     expect(screen.queryByLabelText("Units in a batch")).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: /Random, in batches/ }));

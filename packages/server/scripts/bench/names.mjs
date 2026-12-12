@@ -118,7 +118,7 @@ const DISTRIBUTIONS = {
 const LOOP_ID = "loop_1";
 
 /** The body of `POST /design`: one question about the coder, then one unit loop with two questions. */
-export function designBody(mode) {
+export function designBody() {
   const loop = {
     type: "unit_loop",
     id: LOOP_ID,

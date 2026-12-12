@@ -10,9 +10,11 @@ import { z } from "zod";
  * format that comes in (a design file, a recipe, the design API) is
  * converted (upgrade.ts). 2: coders' random ids (AnnoTinder 0.10). 3: no
  * responsive layouts (AnnoTinder 0.11). 4: an experiment's URL parameter
- * sets the condition instead of a draw, it isn't a way of drawing.
+ * sets the condition instead of a draw, it isn't a way of drawing. 5: a
+ * gold check's health has its own end (message and redirect) instead of
+ * naming an end item.
  */
-export const DESIGN_FORMAT_VERSION = 4;
+export const DESIGN_FORMAT_VERSION = 5;
 
 /**
  * The format of a design someone sends (a design version, a recipe): left

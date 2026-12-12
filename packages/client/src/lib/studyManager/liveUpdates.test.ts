@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { fakeCoderServer, type FakeCoderServer } from "./fakeCoderServer";
-import { answerUntil, basic, pick, started, units, where, withDraftStorage } from "./sessionTestKit";
+import { CoderApiError } from "../api/httpCoderApi";
+import { answerUntil, basic, pick, settle, started, units, where, withDraftStorage, yes } from "./sessionTestKit";
 
 // Live updates (StudyManager.liveUpdate): what the coding screen asks the
 // server again when its stream tells of a change (studyRunner/useLiveUpdates.ts).
@@ -55,6 +56,17 @@ describe("a live update", () => {
     await m.liveUpdate("reconnected");
     expect(sessionLoads()).toBe(before + 1);
     expect(where(m)).toBe("1:q1");
+  });
+
+  it("on the closed screen checks again, and coding goes on once the study is resumed", async () => {
+    server = fakeCoderServer({ items: basic(), units: { loop_1: units(1, 2) } });
+    const m = await started(server);
+    server.fail("postCoderVariables", new CoderApiError("This study is paused", 409, "study_paused"));
+    await m.answer(yes);
+    await settle();
+    expect(m.getSnapshot().phase).toBe("closed");
+    await m.liveUpdate("access");
+    expect(m.getSnapshot().phase).not.toBe("closed");
   });
 
   it("after quitting asks nothing", async () => {

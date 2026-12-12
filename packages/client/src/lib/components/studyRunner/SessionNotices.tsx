@@ -9,6 +9,8 @@ import { SessionNotice } from "./SessionNotice";
 
 // The errors a coder can run into (the server's error codes, contracts
 // `CoderErrorCode`): what the coding screen shows instead of a question.
+// Blocked and paused aren't errors: the study is closed for the coder
+// (ClosedNotice.tsx).
 
 interface SessionErrorProps {
   error: string | null;
@@ -36,8 +38,6 @@ const ERROR_NOTICES: Record<string, ComponentType<SessionErrorProps>> = {
     <ResearcherLink studyId={errorStudyId ?? null} onCodeAnyway={onCodeAnyway} />
   ),
   anonymous_start: AnonymousStartNotice,
-  coder_blocked: BlockedNotice,
-  study_paused: StudyPausedNotice,
   auth_required: LoginNotice,
   email_not_allowed: EmailNotAllowedNotice,
   link_not_found: LinkNotice,
@@ -82,21 +82,6 @@ function UnknownError({ error, onRetry, onBackToUnit }: Pick<SessionErrorProps, 
   );
 }
 
-function StudyPausedNotice({ onRetry }: SessionErrorProps) {
-  return (
-    <SessionNotice title="This study is paused">
-      <p>
-        The researchers paused it for a while. Anything you answered is saved, and you can continue where you left off
-        once it goes on.
-      </p>
-      <p>Please try again later: open your link again, or check now.</p>
-      <Button type="button" variant="outline" className="mt-2" onClick={onRetry}>
-        Check again
-      </Button>
-    </SessionNotice>
-  );
-}
-
 /**
  * A signed-in person on a link without sign-in, before anything is stored:
  * they take part anonymously, and start by confirming that.
@@ -111,15 +96,6 @@ function AnonymousStartNotice({ errorEmail, onStartAnonymous }: SessionErrorProp
       <Button type="button" className="mt-2" onClick={onStartAnonymous}>
         Start
       </Button>
-    </SessionNotice>
-  );
-}
-
-/** The researchers blocked the coder, before or while they code. */
-function BlockedNotice() {
-  return (
-    <SessionNotice title="You can't continue in this study">
-      <p>Your answers are saved.</p>
     </SessionNotice>
   );
 }

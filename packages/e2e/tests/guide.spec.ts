@@ -77,7 +77,7 @@ test("how coders join is chosen on the Coders page; turning sign-in on asks what
   await question(coder, "Seen it?");
   await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: design.id });
   await coder.reload();
-  await expect(coder.getByRole("heading", { name: "You can't continue in this study" })).toBeVisible();
+  await expect(coder.getByText("You can't continue in this study. Your answers are saved.")).toBeVisible();
 });
 
 test("deploying needs how coders join; it can be changed after the first deploy, and the next deploy applies it", async ({

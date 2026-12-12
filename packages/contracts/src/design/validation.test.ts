@@ -736,28 +736,28 @@ describe("practice and gold units", () => {
       questionVar("note", { type: "unspecified" }),
     ],
   });
-  // An end item, in a branch
-  const end = {
-    type: "branch",
-    condition: { script: "true" },
-    children: [{ type: "end", name: "low_quality", outcome: "screenout" }],
-  };
-
-  it("check loop questions with a value to compare, and a screen-out end item", () => {
+  it("check loop questions with a value to compare, and the texts of a gold check's end", () => {
     const ok = loop({
       practice: "before",
       practiceCheck: { questions: ["sentiment"] },
-      goldCheck: { questions: ["sentiment"], health: { start: 3, wrong: -1, end: "low_quality" } },
+      goldCheck: {
+        questions: ["sentiment"],
+        health: { start: 3, wrong: -1, message: "Thank you.", redirectUrl: "https://panel.example/out" },
+      },
     });
-    expect(messages([ok, end]).filter((m) => /practice|gold|end item/i.test(m))).toEqual([]);
+    expect(messages([ok]).filter((m) => /practice|gold|redirect|message/i.test(m))).toEqual([]);
     const bad = loop({
-      goldCheck: { questions: ["nope", "note"], health: { start: 3, wrong: -1, end: "missing" } },
+      goldCheck: {
+        questions: ["nope", "note"],
+        health: { start: 3, wrong: -1, message: "$var.nope", redirectUrl: "panel.example" },
+      },
     });
-    expect(messages([bad, end])).toEqual(
+    expect(messages([bad])).toEqual(
       expect.arrayContaining([
         expect.stringContaining("Gold question 'nope' is not one of these unit questions"),
         expect.stringContaining("'note' can't be checked"),
-        expect.stringContaining("No end item 'missing'"),
+        expect.stringContaining("nope"),
+        expect.stringContaining("The redirect URL must start with https://"),
       ]),
     );
   });

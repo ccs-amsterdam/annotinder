@@ -37,7 +37,8 @@ import { units, unitVersions } from "./units.js";
  * up by the link), who sign in; `participant_id` or `public` (made when a
  * session starts on the link). distribution: how the coder gets units
  * (`all`, `own`: the units of their `coder_set`, `divided`). blocked_at:
- * the researchers blocked the coder, who can't continue. pseudonym: a
+ * the researchers blocked the coder, who can't continue; block_message:
+ * what they are told then (null: contracts `DEFAULT_BLOCK_MESSAGE`). pseudonym: a
  * readable id, changeable, unique per study. Personal data: name (of a
  * coder who signs in, optional, needn't be unique), email (the address a
  * coder signs in with, one coder's per study) and participant_id (the id
@@ -55,6 +56,7 @@ export const coders = pgTable(
     joinedBy: text().$type<JoinedBy>().notNull(),
     distribution: text().$type<DistributionMode>().notNull(),
     blockedAt: timestamptz(),
+    blockMessage: text(),
     pseudonym: text().notNull(),
     name: text(),
     email: text(),

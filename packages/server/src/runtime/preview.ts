@@ -93,6 +93,7 @@ export class PreviewStore implements Store {
       joinedBy: "public",
       distribution: request.sessionRules?.distribution ?? "all",
       blocked: false,
+      blockMessage: null,
       assignments: {},
       ended: null,
       deletionRequest: null,

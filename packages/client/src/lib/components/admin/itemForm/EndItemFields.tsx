@@ -4,7 +4,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { HelpButton } from "../../../help/HelpButton";
 import { IssueList } from "../IssueList";
 import { issuesAt } from "../issues";
-import { redirectKind, withOptional, withRedirect, type RedirectKind } from "../../../design/itemSettings";
+import {
+  redirectKind,
+  withOptional,
+  withRedirect,
+  type EndTexts,
+  type RedirectKind,
+} from "../../../design/itemSettings";
 import { selectClass } from "@/components/ui/select-class";
 
 /**
@@ -38,12 +44,35 @@ export function EndItemFields({
           <option value="complete">Complete</option>
         </select>
       </div>
+      <EndTextFields end={item} outcome={item.outcome} issues={issues} onChange={onChange} />
+    </div>
+  );
+}
+
+/**
+ * An end's message and where coders are sent next: of an end item, the
+ * study's normal end, or a gold check's end (`outcome`: the default
+ * setting name for a panel's return link goes by it).
+ */
+export function EndTextFields<T extends EndTexts>({
+  end,
+  outcome,
+  issues,
+  onChange,
+}: {
+  end: T;
+  outcome: EndItem["outcome"];
+  issues: DesignIssue[];
+  onChange: (updated: T) => void;
+}) {
+  return (
+    <>
       <div className="flex flex-col gap-1.5">
         <label className="text-xs font-semibold text-foreground">Message (optional)</label>
         <Textarea
-          value={item.message ?? ""}
+          value={end.message ?? ""}
           rows={3}
-          onChange={(e) => onChange(withOptional(item, "message", e.target.value || undefined))}
+          onChange={(e) => onChange(withOptional(end, "message", e.target.value || undefined))}
           placeholder="Thank you for your time."
         />
         <IssueList issues={issuesAt(issues, "message")} />
@@ -53,19 +82,19 @@ export function EndItemFields({
         <select
           aria-label="Redirect"
           className={`${selectClass} w-fit`}
-          value={redirectKind(item)}
-          onChange={(e) => onChange(withRedirect(item, e.target.value as RedirectKind))}
+          value={redirectKind(end)}
+          onChange={(e) => onChange(withRedirect(end, e.target.value as RedirectKind, outcome))}
         >
           <option value="">Nowhere: they stay on the end screen</option>
           <option value="setting">A panel's return link (set per run, in the study's Settings)</option>
           <option value="url">This URL</option>
         </select>
-        {item.redirectSetting !== undefined && (
+        {end.redirectSetting !== undefined && (
           <>
             <Input
               aria-label="Setting name"
-              value={item.redirectSetting}
-              onChange={(e) => onChange({ ...item, redirectSetting: e.target.value })}
+              value={end.redirectSetting}
+              onChange={(e) => onChange({ ...end, redirectSetting: e.target.value })}
               placeholder="panel_complete"
               className="w-60 font-mono text-xs"
             />
@@ -74,16 +103,16 @@ export function EndItemFields({
             </span>
           </>
         )}
-        {item.redirectUrl !== undefined && (
+        {end.redirectUrl !== undefined && (
           <Input
-            value={item.redirectUrl}
-            onChange={(e) => onChange({ ...item, redirectUrl: e.target.value })}
+            value={end.redirectUrl}
+            onChange={(e) => onChange({ ...end, redirectUrl: e.target.value })}
             placeholder="https://example.org/thanks?id=$var.pid.value"
             className="font-mono text-xs"
           />
         )}
         <IssueList issues={[...issuesAt(issues, "redirectUrl"), ...issuesAt(issues, "redirectSetting")]} />
       </div>
-    </div>
+    </>
   );
 }

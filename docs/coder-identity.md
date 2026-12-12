@@ -77,13 +77,26 @@ distribution when they joined (before the first deploy: the draft's). The
 researchers can change it per coder (`POST /study/:studyId/coders/update`,
 at once; `own` only for coders who sign in).
 
-**A blocked coder can't continue** (`coders.blocked_at`): every request of
-theirs gets 403 `coder_blocked`, and the coding screen says "You can't
-continue in this study. Your answers are saved." The units reserved for
-them are free again. Their answers stay, and how their sessions ended
-doesn't change. The researchers block and unblock coders on the Coders
-page (`POST /study/:studyId/coders/update`, `blocked`), or by answering
-**Block** when a setting changes (below).
+**A blocked coder can't continue** (`coders.blocked_at`). They keep a few
+rights: `GET /session` (with `access: "blocked"` and their message),
+`GET /events` (to hear of an unblock), `POST /quit`, the continue link and
+devices, and `POST /deletion`. Every
+other request gets 403 `coder_blocked`, with the message as its `error`.
+A signed-in blocked coder on a new device gets their existing session; a
+blocked coder starts no new session. The coding screen shows the message
+where the unit would be, with the user menu. The message is the
+researchers' (`coders.block_message`), or by default "You can't continue
+in this study. Your answers are saved." The units reserved for them are
+free again. Their answers stay, and how their sessions ended doesn't
+change. The researchers block and unblock coders on the Coders page
+(`POST /study/:studyId/coders/update`, `blocked` and `blockMessage`), or
+by answering **Block** when a setting changes (below), with a message
+too. Unblocking clears the message.
+
+**Access.** The session (`GET /session`) and the researchers' coder list
+say whether a coder can go on (`access`, contracts `coderAccess`):
+`blocked`, `screened_out`, `finished` (ended and can't go back; quitting
+counts), `paused` (the deployment is paused) or `open`.
 
 **Changing a setting while coders are in.** When a draft turns sign-in on
 while coders who joined by the link can still continue, or changes the
@@ -102,6 +115,7 @@ A study's coders are rows of `coders`:
 | `joined_by` | How the coder joined: `invited` (the researchers added their email address), `signup` (signed up by the link), `participant_id` (a link with a participant id) or `public` (a link without one). The first two sign in | no | never |
 | `distribution` | How the coder gets units: `all`, `own` (the units of their set) or `divided` (units that still need coders) | no | yes |
 | `blocked_at` | When the researchers blocked the coder; none: not blocked | no | yes |
+| `block_message` | What a blocked coder sees; none: the default text | no | yes |
 | `pseudonym` | Made by the server (below), changeable. Unique per study, ignoring case | no (but see below) | yes |
 | `name` | Coders who sign in: optional, not unique, 1 to 64 characters, no `;` or `#`, no control characters, no spaces at its ends. Filled from the login's name at the coder's first sign-in when empty. Coders who joined by the link: none | yes | yes |
 | `email` | Coders who sign in: the address they sign in with, required, unique per study ignoring case (coders from before 0.11.0 may have none). Coders who joined by the link: none | yes | yes |

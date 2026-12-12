@@ -111,7 +111,8 @@ export function useCodingDisplay(snapshot: StudyManagerSnapshot, coderApi: Coder
     lockTheme(theme === "coder" ? null : theme);
     return () => lockTheme(null);
   }, [theme, lockTheme]);
-  const loaded = snapshot.phase !== "loading" && snapshot.phase !== "error";
+  // Not while closed: a blocked coder's display isn't taken
+  const loaded = snapshot.phase !== "loading" && snapshot.phase !== "error" && snapshot.phase !== "closed";
   useDisplayLog(
     coderApi.postDisplay ? (entry) => coderApi.postDisplay!(entry) : undefined,
     loaded ? displayEntry(theme, keyMapping, shownTheme) : null,

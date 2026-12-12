@@ -919,7 +919,7 @@ describe("end items", () => {
     expect(server.endSession).not.toHaveBeenCalled();
   });
 
-  it("shows the ending again after a reload", async () => {
+  it("a screen-out shows again after a reload: the closed screen, with the ending's message and redirect", async () => {
     const server = makeFlakyServer({
       getSession: vi.fn(async () => ({
         ...session(items),
@@ -929,7 +929,7 @@ describe("end items", () => {
     });
     const manager = new StudyManager(server);
     await manager.start();
-    expect(manager.getSnapshot().phase).toBe("finished");
+    expect(manager.getSnapshot()).toMatchObject({ phase: "closed", closed: { access: "screened_out" } });
     expect(manager.getSnapshot().ending?.redirectUrl).toBe("https://panel.example/end?id=a%20b");
     expect(server.endSession).not.toHaveBeenCalled();
   });
@@ -1162,19 +1162,18 @@ describe("practice and gold units (docs/architecture.md §6.2)", () => {
   });
 
   it("gold checks ending the session: the ending shows at once, and what follows isn't saved or shown as an error", async () => {
-    const end = { type: "end", name: "low_quality", outcome: "screenout", message: "Thanks" } as TopLevelItem;
     let release: () => void = () => {};
     const postUnitVariables = vi.fn(async (id: number) => {
       // The gold unit's answer comes back after the coder started the next unit
       if (id === 1) {
         await new Promise<void>((resolve) => (release = resolve));
-        return { end: "low_quality" };
+        return { goldEnd: { message: "Thanks", redirectUrl: "https://panel.example/out" } };
       }
       throw new CoderApiError("This session has ended", 409, "session_closed");
     });
     let next = 0;
     const server = makeFlakyServer({
-      getSession: vi.fn(async () => session([unitLoop("main", [unitVar("q1")]), end])),
+      getSession: vi.fn(async () => session([unitLoop("main", [unitVar("q1")])])),
       getNextUnit: vi.fn(async () => unit(++next)),
       postUnitVariables,
     });
@@ -1184,7 +1183,10 @@ describe("practice and gold units (docs/architecture.md §6.2)", () => {
     expect(manager.getSnapshot().currentUnit?.id).toBe(2);
     release();
     await vi.waitFor(() => expect(manager.getSnapshot().phase).toBe("finished"));
-    expect(manager.getSnapshot().ending?.item).toMatchObject({ name: "low_quality" });
+    expect(manager.getSnapshot().ending).toMatchObject({
+      item: { outcome: "screenout" },
+      redirectUrl: "https://panel.example/out",
+    });
     await manager.answer(A);
     expect(manager.getSnapshot().phase).toBe("finished");
   });

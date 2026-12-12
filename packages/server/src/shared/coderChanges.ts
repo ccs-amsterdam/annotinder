@@ -1,4 +1,5 @@
 import {
+  DEFAULT_BLOCK_MESSAGE,
   DEFAULT_DISTRIBUTION,
   type AffectedCoders,
   type CoderChange,
@@ -22,7 +23,7 @@ import { blockCoders } from "./studyCoders.js";
 // (`applyCoderChoices`). Before the first deploy nobody is in.
 
 /** The setting a change is of. */
-type Setting = keyof CoderChoices;
+type Setting = "join" | "distribution";
 
 /** A change, with the coders it is about who can still continue. */
 interface Change extends CoderChange {
@@ -82,8 +83,12 @@ async function deployedSettings(db: Db, studyId: number) {
 }
 
 /** A change with the stored answer, if that is one of its choices. */
-const answered = (change: Change | null, choice: ExistingCoders | undefined): Change | null =>
-  change && { ...change, choice: choice && change.choices.includes(choice) ? choice : null };
+const answered = (change: Change | null, choices: CoderChoices, setting: Setting): Change | null => {
+  const choice = choices[setting];
+  if (!change || !choice || !change.choices.includes(choice)) return change && { ...change, choice: null };
+  const blockMessage = choice === "block" ? (choices.blockMessages?.[setting] ?? null) : undefined;
+  return { ...change, choice, ...(blockMessage !== undefined ? { blockMessage } : {}) };
+};
 
 /**
  * What the draft way of joining (`draft`) does to coders who are in: it
@@ -93,7 +98,7 @@ export async function joinChange(db: Db, studyId: number, draft: Join | null): P
   const deployed = await deployedSettings(db, studyId);
   if (!deployed || deployed.join?.signIn || !draft?.signIn) return null;
   const byLink = sql`c.joined_by IN ('participant_id', 'public')`;
-  return answered(await changeFor(db, studyId, byLink, ["keep", "block"]), deployed.choices.join);
+  return answered(await changeFor(db, studyId, byLink, ["keep", "block"]), deployed.choices, "join");
 }
 
 /**
@@ -106,11 +111,16 @@ export async function distributionChange(db: Db, studyId: number, draft: Distrib
   if (!deployed || stableJson(deployed.distribution) === stableJson(draft)) return null;
   const choices: ExistingCoders[] = draft.mode === "own" ? ["keep", "block"] : ["keep", "move", "block"];
   const otherWay = sql`c.distribution <> ${draft.mode}`;
-  return answered(await changeFor(db, studyId, otherWay, choices), deployed.choices.distribution);
+  return answered(await changeFor(db, studyId, otherWay, choices), deployed.choices, "distribution");
 }
 
 const shown = (change: Change | null): CoderChange | null =>
-  change && { choice: change.choice, choices: change.choices, affected: change.affected };
+  change && {
+    choice: change.choice,
+    choices: change.choices,
+    affected: change.affected,
+    ...(change.blockMessage !== undefined ? { blockMessage: change.blockMessage } : {}),
+  };
 
 /** The draft's changes that affect coders who are in, counted now. */
 export async function coderChanges(db: Db, studyId: number): Promise<CoderChanges> {
@@ -126,9 +136,10 @@ export async function coderChanges(db: Db, studyId: number): Promise<CoderChange
 
 /**
  * Stores what happens to the coders a draft's change is about (`given`),
- * for the deploy. A change needs an answer that is one of its choices (409
- * `existing_coders_choice`, with the change; 400 for another answer);
- * without a change, an answer stored before is cleared.
+ * for the deploy, and with `block` what they are told (`blockMessage`;
+ * the default text is not stored). A change needs an answer that is one
+ * of its choices (409 `existing_coders_choice`, with the change; 400 for
+ * another answer); without a change, an answer stored before is cleared.
  */
 export async function storeChoice(
   db: Db,
@@ -136,6 +147,7 @@ export async function storeChoice(
   setting: Setting,
   change: Change | null,
   given: ExistingCoders | undefined,
+  blockMessage?: string,
 ): Promise<void> {
   if (change && given === undefined) {
     const message = "This affects coders who are in: say what happens to them (existingCoders)";
@@ -143,9 +155,20 @@ export async function storeChoice(
   }
   if (change && !change.choices.includes(given!))
     throw new HttpError(400, `existingCoders: one of ${change.choices.join(", ")}`);
-  const stored = change
-    ? sql`${studies.coderChoices} || jsonb_build_object(${setting}::text, ${given!}::text)`
-    : sql`${studies.coderChoices} - ${setting}::text`;
+  const [study] = await db
+    .select({ choices: studies.coderChoices })
+    .from(studies)
+    .where(eq(studies.id, studyId))
+    .for("update");
+  const stored: CoderChoices = { ...study?.choices };
+  const messages = { ...stored.blockMessages };
+  delete stored[setting];
+  delete messages[setting];
+  if (change) stored[setting] = given;
+  if (change && given === "block" && blockMessage && blockMessage !== DEFAULT_BLOCK_MESSAGE)
+    messages[setting] = blockMessage;
+  if (Object.keys(messages).length > 0) stored.blockMessages = messages;
+  else delete stored.blockMessages;
   await db.update(studies).set({ coderChoices: stored }).where(eq(studies.id, studyId));
 }
 
@@ -161,8 +184,9 @@ export async function applyCoderChoices(
 ): Promise<void> {
   const join = await joinChange(db, studyId, draft.join);
   const distribution = await distributionChange(db, studyId, draft.distribution);
-  if (join?.choice === "block") await blockCoders(db, studyId, join.coders, true);
-  if (distribution?.choice === "block") await blockCoders(db, studyId, distribution.coders, true);
+  if (join?.choice === "block") await blockCoders(db, studyId, join.coders, true, join.blockMessage);
+  if (distribution?.choice === "block")
+    await blockCoders(db, studyId, distribution.coders, true, distribution.blockMessage);
   if (distribution?.choice === "move")
     await db
       .update(coders)

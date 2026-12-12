@@ -33,10 +33,11 @@ import { bigId, timestamptz } from "./columns.js";
  * keys may do in it, ai_level and ai_data: what MCP keys may (its AI policy;
  * docs/security.md "Keys").
  */
-/** The stored answers about the coders who are in, per setting. */
+/** The stored answers about the coders who are in, per setting; with `block`, what they are told (left out: the default). */
 export interface CoderChoices {
   join?: ExistingCoders;
   distribution?: ExistingCoders;
+  blockMessages?: { join?: string; distribution?: string };
 }
 
 export const studies = pgTable(

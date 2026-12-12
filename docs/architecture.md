@@ -328,7 +328,7 @@ units:
   practice: before
   gold: spread
   practiceCheck: { questions: [sentiment], retry: true }
-  goldCheck: { questions: [sentiment], health: { start: 5, wrong: -1, end: screened_out } }
+  goldCheck: { questions: [sentiment], health: { start: 5, wrong: -1, message: "Thank you." } }
 ```
 
 - **`part`**: only the units with this value in `part_set`, e.g. a pre and
@@ -370,8 +370,9 @@ layout: sent when the design uses it, and always with practice units.
   on. Tries are stored with the answer's timing.
 - **Gold** (`goldCheck`) is checked on the server; coders see nothing. With
   `health`, a score starts at `start` and changes by `wrong` and `right`
-  (never above `start`); at 0 the session ends at end item `end` (a
-  screen-out).
+  (never above `start`); at 0 the session ends, screened out, with the
+  health's own end: `message`, and `redirectUrl` or `redirectSetting`, as
+  an end item has them.
 
 **Nothing to route.** A coder's units follow from their session values,
 recomputed per request; nothing about them is stored except which loops a
@@ -844,9 +845,8 @@ keep-alive (`shared/eventStream.ts`), the listeners per study
 - **The stream** is a coder request like the others (`coder.ts`
   `admitCoder`: the device's session, the link, a login), never starts a
   session, and is not in previews. Its 25 s keep-alive shows a connection
-  that died. A blocked coder's open stream stays open; opening one is
-  refused as other requests (403 `coder_blocked`), and the client tries
-  again later.
+  that died. A blocked coder may keep or open a stream, to hear that they
+  were unblocked.
 - **Coding now**: `CoderEvents` counts the open streams per study and
   coder; the coder list says who has one (`codingNow`), and a change is a
   `coders` event on the study's stream, at most every 5 s.

@@ -113,7 +113,7 @@ type RawExperiment = {
 };
 
 /** A practice or gold check's settings as validation reads them (unparsed). */
-type RawUnitCheck = { questions?: unknown; health?: { end?: unknown } };
+type RawUnitCheck = { questions?: unknown; health?: EndTexts };
 
 /** What the item schemas can't check: names, structure, references (see validateDesignItems). */
 export function semanticIssues(items: unknown[], join: Join | null = null): DesignIssue[] {
@@ -132,8 +132,6 @@ class SemanticChecker {
   private readonly loopTitles: Map<string, string>;
   /** `$session` names (declared URL parameters and the built-in ones). */
   private readonly sessionNamed: Set<string>;
-  /** End items anywhere in the design: name -> outcome. */
-  private readonly endItems = new Map<string, unknown>();
   /** Item names so far, by the name in lower case: names are unique without regard to capitals. */
   private readonly seenNames = new Map<string, string>();
   /** Span questions seen so far: name -> their loop and option values (what relation rules can name). */
@@ -152,9 +150,6 @@ class SemanticChecker {
     ({ questions: this.questions, loopOf: this.loopOf } = collectQuestions(items));
     this.loopTitles = new Map(unitLoops(items).map(({ key, loop }) => [key, loopTitle(loop)]));
     this.sessionNamed = new Set(sessionNames(items));
-    forEachItem<{ type?: unknown; name?: unknown; outcome?: unknown }>(items, (it) => {
-      if (it.type === "end" && typeof it.name === "string") this.endItems.set(it.name, it.outcome);
-    });
   }
 
   /** Walks the design, then checks what needs all of it. */
@@ -384,12 +379,13 @@ class SemanticChecker {
 
   /**
    * A loop's practice and gold checks: questions of this loop with answers
-   * compared by value, whose answer columns coders never see; a gold
-   * screen-out at an end item.
+   * compared by value, whose answer columns coders never see; the end of a
+   * gold check's health, like an end item's.
    */
   private checkUnitChecks(
     loop: { units?: Partial<LoopUnits> | null },
     itemPath: Path,
+    loopName: string,
     loopQuestions: ReadonlySet<string>,
   ) {
     const units = loop.units && typeof loop.units === "object" ? loop.units : null;
@@ -398,7 +394,11 @@ class SemanticChecker {
     for (const [kind, settings] of Object.entries(checks) as ["practice" | "gold", RawUnitCheck | undefined][]) {
       if (!settings) continue;
       this.checkCheckedQuestions(kind, settings, [...path, `${kind}Check`], loopQuestions);
-      this.checkHealthEnd(settings, [...path, `${kind}Check`, "health", "end"]);
+      const health = settings.health;
+      if (health && typeof health === "object") {
+        const available = new Set([...this.coderAvailable, ...loopQuestions]);
+        this.checkEndTexts(health, [...path, `${kind}Check`, "health"], loopName, available);
+      }
     }
   }
 
@@ -426,23 +426,14 @@ class SemanticChecker {
     });
   }
 
-  /** Where a session ends when a check's health runs out: an end item, a screen-out. */
-  private checkHealthEnd(settings: RawUnitCheck, path: Path): void {
-    const end = settings.health?.end;
-    if (typeof end !== "string") return;
-    const found = this.endItems.get(end);
-    if (!found) this.issue(path, `No end item '${end}': the session ends there when health runs out`);
-    else if (found !== "screenout")
-      this.issue(path, `End item '${end}' should be a screen-out (coders who fail the gold checks)`);
-  }
-
   /** A loop's units settings; what its walk needs to check layouts and the questions after them. */
   private checkLoop(item: RawItem, itemPath: Path, loopName: string): LoopContext {
     const loop = item as { units?: Partial<LoopUnits> | null; children?: unknown };
     const loopQuestions = questionNames(loop.children);
     // The right answers and feedback must never reach coders (they'd be sent with every unit): no text may use them
     const practiceMessage = loop.units?.practiceCheck?.message;
-    const texts = JSON.stringify([loop.children ?? null, practiceMessage ?? null]);
+    const goldMessage = loop.units?.goldCheck?.health?.message;
+    const texts = JSON.stringify([loop.children ?? null, practiceMessage ?? null, goldMessage ?? null]);
     const answers = new Set(texts.match(/\$unit\.(answer|feedback)_\w+/g) ?? []);
     for (const ref of answers)
       this.issue(
@@ -460,7 +451,7 @@ class SemanticChecker {
       },
       "text",
     );
-    this.checkUnitChecks(loop, itemPath, loopQuestions);
+    this.checkUnitChecks(loop, itemPath, loopName, loopQuestions);
     return {
       name: loopName,
       snippets: loopSnippets(loop.children),

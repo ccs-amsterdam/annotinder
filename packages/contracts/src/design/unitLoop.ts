@@ -72,7 +72,8 @@ export type PracticeCheck = z.infer<typeof PracticeCheckSchema>;
  * `questions`, the unit's column `answer_<question>` has the right answer.
  * With `health`: a score that starts at `start`, changes by `wrong` for a
  * wrong answer and by `right` for a right one (never above `start`); at 0 or
- * below the session ends at the end item `end` (a screen-out).
+ * below the session ends, as at an end item with outcome screen-out: its
+ * `message`, and where it sends coders (`redirectUrl` or `redirectSetting`).
  */
 export const GoldCheckSchema = z.strictObject({
   questions: z.array(SafeNameSchema).min(1, "Choose the questions gold units check").max(20),
@@ -81,7 +82,17 @@ export const GoldCheckSchema = z.strictObject({
       start: z.number().positive().max(1000),
       wrong: z.number().negative().min(-1000),
       right: z.number().min(0).max(1000).optional(),
-      end: SafeNameSchema,
+      message: z
+        .string()
+        .optional()
+        .describe("Shown when health runs out: a markdown template like an end item's message."),
+      redirectUrl: z
+        .string()
+        .optional()
+        .describe("Where to send the coder then, e.g. a panel's return link. May contain $var references."),
+      redirectSetting: SafeNameSchema.optional().describe(
+        "Instead of redirectUrl: the name of a deployment setting holding the URL (the study's settings).",
+      ),
     })
     .optional(),
 });

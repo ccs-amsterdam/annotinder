@@ -54,6 +54,7 @@ const coder = (id: number, extra: Partial<CoderProgress> = {}): CoderProgress =>
   joinedBy: "public",
   distribution: "all",
   blocked: false,
+  access: "open",
   ended: null,
   firstCompleted: null,
   deletionRequest: null,

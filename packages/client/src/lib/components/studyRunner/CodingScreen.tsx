@@ -16,6 +16,8 @@ import {
   type NavDirection,
 } from "./hooks";
 import { QuestionScreen, type CodingMoves } from "./QuestionScreen";
+import { ClosedFrame } from "./ClosedFrame";
+import { ClosedNotice } from "./ClosedNotice";
 import { LoadingScreen } from "./SessionNotice";
 import { SessionErrorScreen } from "./SessionNotices";
 import type { CodingScreenProps } from "./types";
@@ -27,7 +29,8 @@ import { UnansweredScreen } from "./unanswered/UnansweredScreen";
 /**
  * One session's coding screen: by the session's phase the loading screen,
  * an error, the question whether to finish with questions unanswered, the
- * end, or the current question (`QuestionScreen`).
+ * end or the closed screen (in the frame with the User menu), or the
+ * current question (`QuestionScreen`).
  */
 export function CodingScreen(props: CodingScreenProps) {
   const coderApi = useCoderApi(props);
@@ -89,20 +92,40 @@ export function CodingScreen(props: CodingScreenProps) {
       );
     case "finished":
       return (
-        <SessionEnd
-          ending={snapshot.ending}
-          quit={snapshot.quit}
-          deletion={{
-            deletionKey: snapshot.deletionKey,
-            requested: snapshot.deletionRequested,
-            onLoadKey: () => manager.loadDeletionKey(),
-            onRequest: () => manager.requestDeletion(),
-          }}
-          reopen={snapshot.reopen}
-          onReopen={() => manager.reopen()}
+        <ClosedFrame snapshot={snapshot} manager={manager} coderApi={coderApi} preview={props.preview}>
+          <SessionEnd
+            ending={snapshot.ending}
+            quit={snapshot.quit}
+            deletion={{
+              deletionKey: snapshot.deletionKey,
+              requested: snapshot.deletionRequested,
+              onLoadKey: () => manager.loadDeletionKey(),
+              onRequest: () => manager.requestDeletion(),
+            }}
+            reopen={snapshot.reopen}
+            onReopen={() => manager.reopen()}
+            preview={props.preview}
+            homeUrl={props.homeUrl}
+          />
+        </ClosedFrame>
+      );
+    case "closed":
+      if (!snapshot.closed) return <UnexpectedState />;
+      return (
+        <ClosedFrame
+          snapshot={snapshot}
+          manager={manager}
+          coderApi={coderApi}
           preview={props.preview}
-          homeUrl={props.homeUrl}
-        />
+          menus={snapshot.closed.inSession}
+        >
+          <ClosedNotice
+            closed={snapshot.closed}
+            ending={snapshot.ending}
+            preview={props.preview}
+            onCheckAgain={() => void manager.checkAgain()}
+          />
+        </ClosedFrame>
       );
     case "user_variable":
     case "unit_variable":

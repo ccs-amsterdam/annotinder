@@ -43,6 +43,13 @@
       "when": 1797063609700,
       "tag": "0005_step_up_pin",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797066225497,
+      "tag": "0006_block_message",
+      "breakpoints": true
     }
   ]
 }

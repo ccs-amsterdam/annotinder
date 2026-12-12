@@ -33,7 +33,7 @@ async function uploadUnits(api, studyId, count) {
  * back: fails if the server kept another mode than asked (e.g. dropped a setting).
  */
 async function saveDesign(api, studyId, name, mode) {
-  const saved = await api("POST", paths.design(studyId), designBody(mode));
+  const saved = await api("POST", paths.design(studyId), designBody());
   await api("PUT", paths.study(studyId), joinBody(name, mode));
   await api("PUT", paths.distribution(studyId), distributionBody(mode));
   const stored = await api("GET", paths.study(studyId));

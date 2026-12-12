@@ -48,7 +48,11 @@ describe("practice and gold units", () => {
     await createSet("s1", ["unit-1"], "part_set");
     await createSet("practice", ["p1"], "test_set");
     await createSet("gold", ["g1", "g2"], "test_set");
-    const end = { type: "end", name: "low_quality", outcome: "screenout", message: "Thank you" };
+    await server.request("/api/study/1", {
+      method: "PUT",
+      headers: adminHeaders,
+      body: JSON.stringify({ name: "Demo study", redirectUrls: { panel: "https://panel.example.org/screenout" } }),
+    });
     await redeploy(
       {
         units: {
@@ -56,10 +60,13 @@ describe("practice and gold units", () => {
           practice: "before",
           practiceCheck: { questions: ["sentiment"] },
           gold: "after",
-          goldCheck: { questions: ["sentiment"], health: { start: 2, wrong: -1, end: "low_quality" } },
+          goldCheck: {
+            questions: ["sentiment"],
+            health: { start: 2, wrong: -1, message: "Thank you", redirectSetting: "panel" },
+          },
         },
       },
-      [joinByLink(), end],
+      [joinByLink()],
     );
     const c = coder("trainee");
     const submit = async (unitId: number, code: string) => {
@@ -89,8 +96,12 @@ describe("practice and gold units", () => {
     expect(g1.data).not.toHaveProperty("test_set");
     expect(await submit(g1.id, "positive")).toEqual({}); // wrong: health 1
     const g2 = (await c.next())!;
-    expect(await submit(g2.id, "positive")).toEqual({ end: "low_quality" }); // wrong again: health 0
-    expect((await c.session()).ended).toMatchObject({ item: "low_quality", outcome: "screenout" });
+    // Wrong again: health 0, and the session ends with the gold check's end (the panel's link filled in)
+    const goldEnd = { message: "Thank you", redirectUrl: "https://panel.example.org/screenout" };
+    expect(await submit(g2.id, "positive")).toEqual({ goldEnd });
+    const after = await c.session();
+    expect(after.ended).toMatchObject({ gold: "loop_1", unit: { loop: "loop_1", id: g2.id }, outcome: "screenout" });
+    expect(after).toMatchObject({ goldEnd, access: "screened_out" });
     // The Coders page (Sessions) counts the test units each coder finished
     const coders = (await listOf("sessions")) as {
       ended: unknown;

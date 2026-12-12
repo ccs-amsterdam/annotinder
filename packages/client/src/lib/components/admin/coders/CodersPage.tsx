@@ -15,6 +15,7 @@ import { HelpButton } from "../../../help/HelpButton";
 import { Button } from "@/components/ui/button";
 import { TabList } from "@/components/ui/tab-list";
 import { AddCodersDialog } from "./AddCodersDialog";
+import { BlockCodersDialog } from "./BlockCodersDialog";
 import { CoderActions } from "./CoderActions";
 import { ConfirmDeleteDialog } from "./CoderDeletion";
 import { CoderUnitsDialog } from "./CoderUnitsDialog";
@@ -31,7 +32,7 @@ import { UnassignedNotice } from "./UnassignedNotice";
 import { useHandOver } from "./useHandOver";
 
 /** What is open on top of the page. */
-type Open = { dialog: "add" } | { dialog: "edit" | "delete" | "give" | "units"; coder: CoderResponse } | null;
+type Open = { dialog: "add" } | { dialog: "edit" | "delete" | "give" | "units" | "block"; coder: CoderResponse } | null;
 
 /**
  * The Coders page (docs/client.md §7, "Coders"): how coders join
@@ -117,6 +118,7 @@ function CodersSection({ client }: { client: ResearcherApi }) {
       )}
       {open?.dialog === "edit" && <EditCoderDialog client={client} coder={open.coder} onClose={close} />}
       {open?.dialog === "units" && <CoderUnitsDialog client={client} coder={open.coder} onClose={close} />}
+      {open?.dialog === "block" && <BlockCodersDialog client={client} coders={[open.coder]} onClose={close} />}
       <DeleteCoder client={client} coder={open?.dialog === "delete" ? open.coder : null} onClose={close} />
     </section>
   );
@@ -130,7 +132,7 @@ function SortedCoders({
 }: {
   client: ResearcherApi;
   coders: CoderResponse[];
-  onOpen: (dialog: "edit" | "delete" | "give" | "units", coder: CoderResponse) => void;
+  onOpen: (dialog: "edit" | "delete" | "give" | "units" | "block", coder: CoderResponse) => void;
 }) {
   const [sort, setSort] = useState<CoderSort>(DEFAULT_CODER_SORT);
   const { counts } = useHandOver(client);
@@ -149,7 +151,10 @@ function SortedCoders({
             onEdit={() => onOpen("edit", coder)}
             onHandOver={() => onOpen("give", coder)}
             onUnits={() => onOpen("units", coder)}
-            onBlock={(blocked) => change.mutate({ coders: [coder.coder], blocked })}
+            // Blocking asks for the message first; unblocking is at once
+            onBlock={(blocked) =>
+              blocked ? onOpen("block", coder) : change.mutate({ coders: [coder.coder], blocked })
+            }
             onDelete={() => onOpen("delete", coder)}
           />
         )}

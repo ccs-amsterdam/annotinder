@@ -34,12 +34,14 @@ export type EndUnit = z.infer<typeof EndUnitSchema>;
 
 /**
  * How a session ended: at an `end` item (its name and outcome, screened out
- * or complete), or because the coder quit (`quit`, no item). `unit`: an end
- * inside a unit loop was reached on this unit, so the ending can be shown
- * again with the unit's values (its message may use them).
+ * or complete), at a gold check's end (`gold`: its loop's key; screened
+ * out), or because the coder quit (`quit`, no item). `unit`: an end inside
+ * a unit loop was reached on this unit, so the ending can be shown again
+ * with the unit's values (its message may use them).
  */
 export const SessionEndSchema = z.object({
   item: z.string().optional(),
+  gold: z.string().optional(),
   unit: EndUnitSchema.optional(),
   outcome: z.enum(["screenout", "complete", "quit"]),
   at: z.coerce.date(),
@@ -104,6 +106,58 @@ export type Reopen = z.infer<typeof ReopenSchema>;
 export const EndSessionResponseSchema = z.object({ reopen: ReopenSchema });
 export type EndSessionResponse = z.infer<typeof EndSessionResponseSchema>;
 
+/**
+ * A gold check's end (the loop's `goldCheck.health`), as coders get it: its
+ * message (a template, like an end item's) and where it sends them (a
+ * deployment setting's URL filled in).
+ */
+export const GoldEndSchema = z.object({ message: z.string().optional(), redirectUrl: z.string().optional() });
+export type GoldEnd = z.infer<typeof GoldEndSchema>;
+
+/**
+ * A coder's access to the study (docs/coder-identity.md §8): `open` (they
+ * can code), `finished` (they completed and can't go back, or stopped for
+ * good), `screened_out` (an end with outcome screen-out), `blocked` (the
+ * researchers blocked them) or `paused` (the study is paused).
+ */
+export const CoderAccessSchema = z.enum(["open", "finished", "screened_out", "blocked", "paused"]);
+export type CoderAccess = z.infer<typeof CoderAccessSchema>;
+
+/**
+ * Where a coder stands (`CoderAccess`): blocked first, then how their
+ * session ended (`canReopen`: a completed session they can still go back
+ * to counts as open), then whether the study is paused.
+ */
+export function coderAccess(coder: {
+  blocked: boolean;
+  ended: Pick<SessionEnd, "outcome"> | null;
+  canReopen: boolean;
+  paused: boolean;
+}): CoderAccess {
+  if (coder.blocked) return "blocked";
+  if (coder.ended?.outcome === "screenout") return "screened_out";
+  if (coder.ended && !coder.canReopen) return "finished";
+  return coder.paused ? "paused" : "open";
+}
+
+/**
+ * Until when an ended session can be opened again (`Reopen`): after
+ * completing it, within the study's reopen time (`reopenMinutes`; null:
+ * always). Not after a screen-out, stopping for good, or asking for
+ * deletion.
+ */
+export function reopenOf(
+  session: { ended: Pick<SessionEnd, "outcome" | "at"> | null; deletionRequest: unknown },
+  reopenMinutes: number | null,
+  now: number,
+): Reopen {
+  const { ended } = session;
+  if (!ended || ended.outcome !== "complete" || session.deletionRequest) return null;
+  if (reopenMinutes === null) return { until: null };
+  const until = new Date(new Date(ended.at).getTime() + reopenMinutes * 60_000);
+  return until.getTime() > now ? { until } : null;
+}
+
 /** How signing in stands in a session (`SessionResponse.signIn`): `required` for a coder who signs in, else `none`. */
 export const SignInSchema = z.enum(["required", "none"]);
 export type SignIn = z.infer<typeof SignInSchema>;
@@ -163,6 +217,12 @@ export const SessionResponseSchema = z.object({
   joinedBy: JoinedBySchema.optional(),
   /** With `ended`: what its end screen shows. */
   endValues: EndValuesSchema.nullable().optional(),
+  /** With `ended.gold`: that gold check's end. */
+  goldEnd: GoldEndSchema.nullable().optional(),
+  /** Where the coder stands (`CoderAccess`): anything but `open` shows a closed screen. */
+  access: CoderAccessSchema,
+  /** With access `blocked`: what the coder is told (the researchers' text, or `DEFAULT_BLOCK_MESSAGE`). */
+  blockMessage: z.string().nullable().optional(),
   /** With `ended`: whether the coder can go back. */
   reopen: ReopenSchema.optional(),
   /**
@@ -199,7 +259,11 @@ export const CoderErrorCodeSchema = z.enum([
    * anonymously. Retry with `x-anonymous-start: 1` to start.
    */
   "anonymous_start",
-  /** The researchers blocked the coder: they can't continue (403). Their answers are saved. */
+  /**
+   * The researchers blocked the coder (403; the error is their message). They
+   * can still load the session, stop for good, ask for deletion, and use the
+   * continue link and devices; nothing else.
+   */
   "coder_blocked",
   /**
    * The login's address isn't the email address of a coder of the study (and it can't sign up):

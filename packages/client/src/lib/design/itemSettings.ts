@@ -69,14 +69,18 @@ export function redirectKind(end: Pick<EndItem, "redirectUrl" | "redirectSetting
   return end.redirectUrl !== undefined ? "url" : "";
 }
 
-/** An end item sending coders somewhere else: the other kind's setting is removed. */
-export function withRedirect(end: EndItem, kind: RedirectKind): EndItem {
+/** An end's texts: an end item's, the study's normal end, a gold check's end. */
+export type EndTexts = Pick<EndItem, "message" | "redirectUrl" | "redirectSetting">;
+
+/** An end (of this `outcome`) sending coders somewhere else: the other kind's setting is removed. */
+export function withRedirect<T extends EndTexts>(end: T, kind: RedirectKind, outcome: EndItem["outcome"]): T {
   // Separate settings by default: panels give a return link per outcome
-  const setting = end.outcome === "screenout" ? "panel_screenout" : "panel_return";
-  return withOptionals(end, {
+  const setting = outcome === "screenout" ? "panel_screenout" : "panel_return";
+  const patch: EndTexts = {
     redirectUrl: kind === "url" ? "" : undefined,
     redirectSetting: kind === "setting" ? setting : undefined,
-  });
+  };
+  return withOptionals(end, patch as Partial<T>);
 }
 
 /** The study's normal end as an end item's fields give it; nothing set: none. */

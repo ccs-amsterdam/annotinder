@@ -588,7 +588,8 @@ joined. 400 while the draft distribution is a set per coder and the new
 
 When the new `join` turns sign-in on while coders who joined by the link
 can still continue, the body must say what happens to them at the deploy:
-`existingCoders`, `keep` or `block`. Without it: 409
+`existingCoders`, `keep` or `block`; with `block`, `blockMessage`: what
+they see (left out: the default text). Without it: 409
 `existing_coders_choice`, with the change in the response
 (`{ error, code, change }`; `change` as in [getCoderChanges](#getcoderchanges)).
 Another answer than the change offers is a 400. Left out, each field
@@ -1090,8 +1091,11 @@ link). Per coder:
   added their email address; `signup`, they signed up by the link;
   `participant_id`, a link with a participant id; `public`, a link without
   one), `distribution` (how they get units: `all`, `own` or `divided`),
-  `blockedAt` (when the researchers blocked them, or null), `pseudonym` (a
-  readable id, e.g. "fast blue heron") and `created`.
+  `blockedAt` (when the researchers blocked them, or null), `blockMessage`
+  (what a blocked coder sees; null: the default text), `access` (whether
+  they can go on, by their latest session: `open`, `finished`,
+  `screened_out`, `blocked` or `paused`), `pseudonym` (a readable id, e.g.
+  "fast blue heron") and `created`.
 - With `?details=true` also their personal data: `name` (of a coder who
   signs in), `email` (the address they sign in with, or null),
   `emailVerifiedAt` (when the coder first signed in with that address;
@@ -1139,17 +1143,21 @@ lower case.
 ### updateCoders
 
 `POST /study/:studyId/coders/update` (`CodersUpdateSchema`:
-`{ coders, distribution?, blocked? }`, `coders` 1 to 5000 coder ids, and
-at least one of the other two) → `{ coders: CoderResponseSchema[] }`, the
+`{ coders, distribution?, blocked?, blockMessage? }`, `coders` 1 to 5000
+coder ids, and `distribution` or `blocked`) → `{ coders: CoderResponseSchema[] }`, the
 coders as they are then. WRITE, scope `studies:write`. Applies at once,
 without a deploy, also while they code:
 
 - `distribution` (`all`, `own` or `divided`): how these coders get units.
   400 for `own` when one of them joined by the link, and for `divided`
   while the study never deployed how units are divided.
-- `blocked`: `true` blocks them: they can't continue (every request of
-  theirs gets 403 `coder_blocked`), and the units reserved for them are
-  free again. Their answers stay. `false` lifts the block.
+- `blocked`: `true` blocks them: they can't continue (their requests get
+  403 `coder_blocked`, except their session, Stop for good, the continue
+  link, devices and asking for deletion), and the units reserved for them
+  are free again. Their answers stay. `blockMessage` (1 to 2000
+  characters) is what they see; left out, the default text. Blocking a
+  blocked coder again changes the message and keeps when they were
+  blocked. `false` lifts the block and clears the message.
 
 404 when one of the ids is no coder of the study; nothing changes then.
 
@@ -1195,7 +1203,10 @@ coders who sign in; `joinedBy`, `distribution` and `blocked`: how the
 session's coder joined, how they get units and whether they are blocked;
 `ended`: how the
 session ended (at an `end` item: item, outcome `screenout` or `complete`;
-or outcome `quit`, the coder stopped for good; and the time), or null;
+at a gold check: `gold`, the loop's key, outcome `screenout`; or outcome
+`quit`, the coder stopped for good; and the time), or null; `access`:
+whether the coder can go on (`open`, `finished`, `screened_out`,
+`blocked` or `paused`);
 `firstCompleted`: when the session was first completed (it stays when the
 coder goes back to their answers), or null; and `deletionRequest`: the
 coder's request to delete their answers (`at`, `postponedAt` once the
@@ -1286,7 +1297,7 @@ the study's changes, unless the researchers move them (below, and
 ### putDistribution
 
 `PUT /study/:studyId/distribution` (`DistributionWriteSchema`:
-`{ distribution, existingCoders? }`) →
+`{ distribution, existingCoders?, blockMessage? }`) →
 `DistributionResponseSchema`. WRITE. Saves the draft; deploying applies
 it ([putDeployment](#putdeployment)). `distribution` is one of:
 
@@ -1308,7 +1319,8 @@ When the draft differs from the deployed distribution and coders who can
 still continue get units another way than its mode, the body must say
 what happens to them at the deploy: `existingCoders`, `keep` (they
 continue as they were), `move` (they get the new way; not offered for
-`own`) or `block` (they can't continue). Without it: 409
+`own`) or `block` (they can't continue; `blockMessage`: what they see,
+left out the default text). Without it: 409
 `existing_coders_choice`, with the change in the response
 (`{ error, code, change }`); an answer the change doesn't offer is a 400.
 The answer is stored with the draft, and the deploy applies it.
@@ -1334,7 +1346,9 @@ scope `studies:read`. A change is `{ choice, choices, affected }`:
   `finished`, coders who finished for good (nothing changes for them);
 - `choices`: what can be answered: `keep`, `block`, and for the
   distribution `move` (not to `own`);
-- `choice`: what was answered when the draft was saved, or null.
+- `choice`: what was answered when the draft was saved, or null; with
+  `block`, `blockMessage`: what the blocked coders see (null: the default
+  text).
 
 `join`: the draft turns sign-in on while coders joined by the link.
 `distribution`: the draft isn't the deployed distribution, and coders get
