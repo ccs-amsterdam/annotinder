@@ -1,0 +1,220 @@
+{
+  "date": "2026-12-12T08:59:41.372Z",
+  "commit": "1ae8b44b",
+  "uncommittedChanges": true,
+  "node": "v22.23.5",
+  "machine": {
+    "cores": 4,
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "memoryGB": 16,
+    "platform": "linux x64",
+    "loadAverage": 10.9
+  },
+  "loadGenerator": "same machine",
+  "scenario": {
+    "preset": "streams",
+    "about": "the launch workload with the coding screen's live updates: a stream per coder (500)",
+    "groups": [
+      {
+        "mode": "shared",
+        "studies": 2,
+        "units": 10000,
+        "coders": 350
+      },
+      {
+        "mode": "experts",
+        "studies": 1,
+        "units": 10000,
+        "coders": 100
+      },
+      {
+        "mode": "all",
+        "studies": 1,
+        "units": 2000,
+        "coders": 50
+      }
+    ],
+    "thinkMs": 10000,
+    "durationS": 300,
+    "batch": 5,
+    "seed": 1,
+    "streams": true
+  },
+  "setup": {
+    "seconds": 139.237,
+    "studies": 4,
+    "units": 32000,
+    "unitsPerSecond": 230
+  },
+  "run": {
+    "seconds": 319.9,
+    "arrivalSeconds": 50,
+    "coders": 500,
+    "codersStarted": 500,
+    "codersOutOfUnits": 0,
+    "unitsSubmitted": 13211
+  },
+  "endpoints": {
+    "health probe": {
+      "n": 2638,
+      "errors": 0,
+      "p50": 7.3,
+      "p95": 72.6,
+      "p99": 130.5,
+      "max": 405.6,
+      "perSecond": 8.54
+    },
+    "session": {
+      "n": 500,
+      "errors": 0,
+      "p50": 586,
+      "p95": 1310.4,
+      "p99": 1766.1,
+      "max": 1946.9,
+      "perSecond": 0.06
+    },
+    "coder answers": {
+      "n": 500,
+      "errors": 0,
+      "p50": 183.9,
+      "p95": 527.5,
+      "p99": 650,
+      "max": 878.6,
+      "perSecond": 0.07
+    },
+    "events open": {
+      "n": 500,
+      "errors": 0,
+      "p50": 111.7,
+      "p95": 337.4,
+      "p99": 429.1,
+      "max": 614.8,
+      "perSecond": 0.09
+    },
+    "next": {
+      "n": 2945,
+      "errors": 0,
+      "p50": 78.5,
+      "p95": 800.5,
+      "p99": 1189.7,
+      "max": 1720.4,
+      "perSecond": 9.11
+    },
+    "submit": {
+      "n": 13211,
+      "errors": 0,
+      "p50": 46.1,
+      "p95": 832.1,
+      "p99": 1370,
+      "max": 2242.9,
+      "perSecond": 45.6
+    },
+    "event delivered": {
+      "n": 3410,
+      "errors": 0,
+      "p50": 52.9,
+      "p95": 437,
+      "p99": 567.5,
+      "max": 568.6,
+      "perSecond": 11.86
+    },
+    "touch coders": {
+      "n": 30,
+      "errors": 0,
+      "p50": 83.4,
+      "p95": 732.5,
+      "p99": 750.7,
+      "max": 750.7,
+      "perSecond": 0.1
+    }
+  },
+  "errors": {},
+  "errorCount": 0,
+  "server": {
+    "rssStartMB": 252,
+    "rssMaxMB": 424,
+    "rssEndMB": 418,
+    "cpuSeconds": 129.92,
+    "cpuShareOfOneCore": 0.41
+  },
+  "database": {
+    "kind": "postgres",
+    "sizeMB": 81.4,
+    "largestTables": [
+      {
+        "table": "unit_values",
+        "sizeMB": 27.1,
+        "rows": 64000
+      },
+      {
+        "table": "annotation_values",
+        "sizeMB": 14.1,
+        "rows": 26922
+      },
+      {
+        "table": "unit_draft",
+        "sizeMB": 6.4,
+        "rows": 64000
+      },
+      {
+        "table": "unit_version_fields",
+        "sizeMB": 6.4,
+        "rows": 64000
+      },
+      {
+        "table": "units",
+        "sizeMB": 4.4,
+        "rows": 32000
+      },
+      {
+        "table": "unit_versions",
+        "sizeMB": 3.7,
+        "rows": 32000
+      },
+      {
+        "table": "unit_codings",
+        "sizeMB": 3,
+        "rows": 13211
+      },
+      {
+        "table": "unit_serves",
+        "sizeMB": 2.4,
+        "rows": 14725
+      }
+    ]
+  },
+  "thresholds": [
+    {
+      "name": "errors",
+      "limit": 0,
+      "value": 0,
+      "pass": true
+    },
+    {
+      "name": "submitP95",
+      "limit": 100,
+      "value": 832.1,
+      "pass": false
+    },
+    {
+      "name": "nextP95",
+      "limit": 250,
+      "value": 800.5,
+      "pass": false
+    },
+    {
+      "name": "probeMax",
+      "limit": 250,
+      "value": 405.6,
+      "pass": false
+    },
+    {
+      "name": "eventP95",
+      "limit": 250,
+      "value": 437,
+      "pass": false
+    }
+  ],
+  "serverStopped": false,
+  "pass": false
+}

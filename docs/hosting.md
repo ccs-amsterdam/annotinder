@@ -1097,8 +1097,12 @@ all units, and coders with a set of their own, each signed in (development login
 prints, and writes to `bench/<date>-<preset>-<database>.json`, the latency
 percentiles per kind of request, the errors, a probe that calls
 `GET /api/health` every 100 ms (a slow answer means the one server process
-was busy) and the server process's memory and processor time. The run fails
-(exit 1) on an error or over the preset's limits.
+was busy) and the server process's memory and processor time. In the
+`streams` presets every coder also keeps the coding screen's live update
+stream open, and every 10 s a researcher's no-op change to all coders of
+one study sends each of them an event: the time until it arrives is
+`event delivered`. The run fails (exit 1) on an error or over the preset's
+limits.
 
 | Preset | Studies | Coders | Time per unit | Runs for | Limits |
 | --- | --- | --- | --- | --- | --- |
@@ -1108,6 +1112,8 @@ was busy) and the server process's memory and processor time. The run fails
 | `many-studies` | 50 (92,500 units) | 500 | 10 s | 5 min | the launch criteria |
 | `stress` | 4 (42,000 units) | 500 | 1 s | 2 min | no errors (finds where it saturates) |
 | `large-queue` | 1 shared queue of 50,000 units | 300 | 2 s | 3 min | no errors (what a long queue costs) |
+| `streams` | 4 (32,000 units) | 500, each with a stream | 10 s | 5 min | the launch criteria, event delivered p95 < 250 ms |
+| `streams-5000` | 4 (62,000 units) | 5,000, each with a stream | 100 s | 400 s | no errors, event delivered p95 < 1,000 ms |
 
 `pnpm bench:seed` makes a large existing data set (default: 50 studies of
 2,000 units with a million answers in all) and times the researcher's pages
@@ -1187,6 +1193,33 @@ The runs were repeated on 25 November on a busy machine (load average 10 to
 21 on 4 cores): every preset ran without errors, with latencies two to three
 times higher. That shows that the scripts follow the API, not what the
 server can do.
+
+**Live updates** (12 December 2026, the same kind of container, busy with
+other work: load average 11 to 20 on 4 cores during the first two runs, 3
+during the third; Postgres 16 with its default settings). The results are in
+`bench/2026-12-12-*.json`; `public` ran beside them, without streams, to
+compare. Latencies in ms.
+
+| Preset | Streams | Units submitted per second | Next batch p50 / p95 | Submit p50 / p95 | Opening the stream p50 / p95 | Event delivered p50 / p95 / p99 | Probe, highest | App: share of one core | App: memory at most | Errors |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `public` | 0 | 46.4 | 71 / 660 | 52 / 787 | | | 212 | 0.34 | 353 MB | 0 |
+| `streams` | 500 | 45.6 | 79 / 801 | 46 / 832 | 112 / 337 | 53 / 437 / 568 | 406 | 0.41 | 424 MB | 0 |
+| `streams-5000` | 5,000 | 29.4 | 13,666 / 24,282 | 18 / 8,736 | 2,270 / 4,529 | 140 / 1,062 / 10,364 | 589 | 0.41 | 1,542 MB | 0 |
+
+- **500 streams cost little**: next to the same coding without them, the app
+  used about 70 MB more memory and a little more processor time, and an
+  event reached a coder in 53 ms at the median. Latencies on this busy
+  machine missed the launch criteria with and without streams alike.
+- **5,000 streams stay open**, all at once, without an error: that is the
+  default of `ANNOTINDER_CODER_STREAMS`. What strained was the arrival, 50
+  new coders a second: starting a session then took 12 s at the median.
+  Once they were in, an event reached 5,000 coders in 140 ms at the median,
+  and the health probe stayed under 0.6 s.
+- **Memory** went up to 1.5 GB with 5,000 coders arriving and back to 220 MB
+  when they left: about 0.25 MB per coder, the stream with the rest of the
+  session's work.
+- A proxy in front needs room for these connections
+  ("Enough connections for the streams" in [The HTTPS proxy](#5-the-https-proxy)).
 
 ### Sizing
 

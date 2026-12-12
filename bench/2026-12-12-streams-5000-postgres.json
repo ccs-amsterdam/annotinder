@@ -1,0 +1,202 @@
+{
+  "date": "2026-12-12T09:11:26.193Z",
+  "commit": "9ba1cf50",
+  "uncommittedChanges": false,
+  "node": "v22.23.5",
+  "machine": {
+    "cores": 4,
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "memoryGB": 16,
+    "platform": "linux x64",
+    "loadAverage": 3
+  },
+  "loadGenerator": "same machine",
+  "scenario": {
+    "preset": "streams-5000",
+    "about": "5,000 coders with a stream each, coding ten times slower: as many units a second as the launch workload",
+    "groups": [
+      {
+        "mode": "shared",
+        "studies": 2,
+        "units": 20000,
+        "coders": 3500
+      },
+      {
+        "mode": "experts",
+        "studies": 1,
+        "units": 20000,
+        "coders": 1000
+      },
+      {
+        "mode": "all",
+        "studies": 1,
+        "units": 2000,
+        "coders": 500
+      }
+    ],
+    "thinkMs": 100000,
+    "durationS": 400,
+    "batch": 5,
+    "seed": 1,
+    "streams": true
+  },
+  "setup": {
+    "seconds": 149.263,
+    "studies": 4,
+    "units": 62000,
+    "unitsPerSecond": 415
+  },
+  "run": {
+    "seconds": 551.1,
+    "arrivalSeconds": 100,
+    "coders": 5000,
+    "codersStarted": 5000,
+    "codersOutOfUnits": 0,
+    "unitsSubmitted": 13443
+  },
+  "endpoints": {
+    "health probe": {
+      "n": 4821,
+      "errors": 0,
+      "p50": 3.4,
+      "p95": 57.7,
+      "p99": 140.2,
+      "max": 588.7,
+      "perSecond": 9.17
+    },
+    "session": {
+      "n": 5000,
+      "errors": 0,
+      "p50": 12074.9,
+      "p95": 24730.6,
+      "p99": 28163.2,
+      "max": 30269.1,
+      "perSecond": 1.88
+    },
+    "coder answers": {
+      "n": 5000,
+      "errors": 0,
+      "p50": 6425.9,
+      "p95": 19701.5,
+      "p99": 21618.9,
+      "max": 22438.1,
+      "perSecond": 2.38
+    },
+    "events open": {
+      "n": 5000,
+      "errors": 0,
+      "p50": 2269.5,
+      "p95": 4529.2,
+      "p99": 5234.2,
+      "max": 6178.5,
+      "perSecond": 2.59
+    },
+    "next": {
+      "n": 5020,
+      "errors": 0,
+      "p50": 13666,
+      "p95": 24282,
+      "p99": 25448.7,
+      "max": 27036.4,
+      "perSecond": 4.88
+    },
+    "event delivered": {
+      "n": 41053,
+      "errors": 0,
+      "p50": 140.2,
+      "p95": 1062.4,
+      "p99": 10364.4,
+      "max": 10386.3,
+      "perSecond": 88.39
+    },
+    "touch coders": {
+      "n": 44,
+      "errors": 0,
+      "p50": 187.8,
+      "p95": 10633.8,
+      "p99": 14075.6,
+      "max": 14075.6,
+      "perSecond": 0.09
+    },
+    "submit": {
+      "n": 13443,
+      "errors": 0,
+      "p50": 18.3,
+      "p95": 8735.9,
+      "p99": 15272.7,
+      "max": 26720.3,
+      "perSecond": 29.44
+    }
+  },
+  "errors": {},
+  "errorCount": 0,
+  "server": {
+    "rssStartMB": 223,
+    "rssMaxMB": 1542,
+    "rssEndMB": 223,
+    "cpuSeconds": 223.57,
+    "cpuShareOfOneCore": 0.41
+  },
+  "database": {
+    "kind": "postgres",
+    "sizeMB": 142,
+    "largestTables": [
+      {
+        "table": "unit_values",
+        "sizeMB": 53,
+        "rows": 124000
+      },
+      {
+        "table": "annotation_values",
+        "sizeMB": 17,
+        "rows": 31886
+      },
+      {
+        "table": "unit_draft",
+        "sizeMB": 12.4,
+        "rows": 124000
+      },
+      {
+        "table": "unit_version_fields",
+        "sizeMB": 12.4,
+        "rows": 124000
+      },
+      {
+        "table": "units",
+        "sizeMB": 7.8,
+        "rows": 62000
+      },
+      {
+        "table": "unit_versions",
+        "sizeMB": 7.2,
+        "rows": 62000
+      },
+      {
+        "table": "unit_serves",
+        "sizeMB": 4.1,
+        "rows": 25100
+      },
+      {
+        "table": "unit_leases",
+        "sizeMB": 3.9,
+        "rows": 8158
+      }
+    ]
+  },
+  "thresholds": [
+    {
+      "name": "errors",
+      "limit": 0,
+      "value": 0,
+      "pass": true
+    },
+    {
+      "name": "eventP95",
+      "limit": 1000,
+      "value": 1062.4,
+      "pass": false
+    }
+  ],
+  "serverStopped": false,
+  "pass": false
+}
