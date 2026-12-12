@@ -27,7 +27,7 @@ Put it first to assign at the start, or later, after screening or to balance on 
 `$var.framing.is("treatment")` as the condition of a
 [Only for some coders or unit questions](conditions.md), a `::: if` in
 How the unit looks, or the return link of **End here**. To show the unit
-differently per condition, put a How the unit looks in **Only for some
+differently per condition, put a **How the unit looks** item in **Only for some
 coders** (see [How the unit looks](layout-templates.md#in-the-tree)).
 
 ## Giving each condition its own units

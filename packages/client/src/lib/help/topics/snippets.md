@@ -47,7 +47,7 @@ editor reports those places.
 Anywhere in the template of How the unit looks (a line, inside a sentence, a fence
 line `::: if [[is_viral]]`, a script `{{ [[reactions]] * 2 }}`). Question
 and instruction texts and end messages in the unit questions can use the
-snippets of all their How the unit looks items. Not outside unit questions
+snippets of all their **How the unit looks** items. Not outside unit questions
 or in conditions.
 
 A snippet is text, not a value: it takes no suffix, may use other snippets

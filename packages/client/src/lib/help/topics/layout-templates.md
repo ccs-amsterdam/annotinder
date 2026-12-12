@@ -2,7 +2,7 @@
 title: How the unit looks
 section: Unit questions
 order: 2
-summary: How a unit is shown to coders - a How the unit looks item in the unit questions, one markdown text with the unit's data filled in.
+summary: How a unit is shown to coders - a **How the unit looks** item in the unit questions, one markdown text with the unit's data filled in.
 ---
 
 A **How the unit looks** item in unit questions sets what coders see of
