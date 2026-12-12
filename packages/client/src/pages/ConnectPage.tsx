@@ -202,7 +202,7 @@ function ConsentForm({ client, requestId, info, studies, fresh, onConfirmed }: C
   );
 }
 
-/** Allowing needs a recent login with a second factor: this asks for it first. */
+/** Allowing needs a step-up (a recent login, or the PIN): this asks for it first. */
 function StepUpNotice({ onConfirm }: { onConfirm: () => void }) {
   return (
     <div

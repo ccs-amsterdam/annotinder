@@ -1,4 +1,4 @@
-// Live updates from the server (docs/client.md §7): a Server-Sent Events
+// Live updates from the server (docs/client.md §2 and §7): a Server-Sent Events
 // stream, followed until the page closes it. The researchers' study pages
 // (admin/studyEvents.ts) and the coding screen (studyRunner/useLiveUpdates.ts)
 // read theirs alike. Read with `fetch`, not `EventSource`: the requests carry

@@ -214,8 +214,8 @@ export class StudyManager {
       });
       const session = await this.loadSession();
       this.inSession = true;
-      const blockMessage = session.blockMessage ?? DEFAULT_BLOCK_MESSAGE;
-      if (session.access === "blocked") this.showClosed({ access: "blocked", message: blockMessage });
+      if (session.access === "blocked")
+        this.showClosed({ access: "blocked", message: session.blockMessage ?? DEFAULT_BLOCK_MESSAGE });
       else if (session.ended) await this.showEndedSession(session, session.ended);
       else if (session.access === "paused") this.showClosed({ access: "paused", message: null });
       else await this.resume();

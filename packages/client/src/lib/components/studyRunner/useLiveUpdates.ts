@@ -5,7 +5,7 @@ import { CoderApiError, type CoderApi } from "../../api/httpCoderApi";
 import type { StudyManager } from "../../studyManager/StudyManager";
 import type { StudyManagerSnapshot } from "../../studyManager/types";
 
-// Live updates on the coding screen (docs/client.md §7): the session's event
+// Live updates on the coding screen (docs/client.md §2): the session's event
 // stream (`GET /events`, Server-Sent Events; api/eventStream.ts). An event
 // names what changed; the manager asks the server again (`liveUpdate`).
 

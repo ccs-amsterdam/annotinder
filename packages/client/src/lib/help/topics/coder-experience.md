@@ -35,14 +35,16 @@ download's `sessions.csv`, so you can leave it out of the results
 
 **An annotation question** (in unit questions) splits the screen:
 
-- the **unit** at the top, shown as the How the unit looks before the question says (see
+- the **unit** at the top, shown as the **How the unit looks** item
+  before the question says (see
   [How the unit looks](layout-templates.md#in-the-tree)), scrolling on its
   own. With **Focus on**, it scrolls to and highlights that part;
 - the **question** docked at the bottom, up to half the screen. Coders
   can drag its edge; **Auto** (or a double click) fits it again. A
   **?** button opens the question's [instructions](questions.md#instructions).
 
-An annotation question with no How the unit looks before it shows only the question.
+An annotation question with no **How the unit looks** item before it
+shows only the question.
 
 On a large screen this is a card in the middle; on phones it fills the
 screen, with the question within thumb reach.
@@ -268,7 +270,8 @@ The **User menu** at the top right has two ways to stop:
   far are kept; answers to the item that is open and not finished are not
   saved. The coder then sees _"You stopped this study"_ and a dialog with
   their **deletion link**: they tick _I want my answers deleted_ and
-  with **Ask now** ask you to delete their answers, or they copy the link and keep it for later (see
+  with **Ask now** ask you to delete their answers, or they copy the link
+  and keep it for later (see
   [Deleting a coder's data](coders-and-progress.md#deleting-a-coders-data)).
 
 ## The end
