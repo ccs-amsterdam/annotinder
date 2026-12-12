@@ -367,8 +367,8 @@ export function useDeleteUnitsMutation(client: ResearcherApi): UseMutationResult
     mutationFn: async (ids: number[]) => {
       for (const id of ids) await client.deleteUnit(id);
     },
-    // The unit also leaves the draft's sets
-    onSuccess: () =>
+    // The unit also leaves the draft's sets. Also after a failure: the units before it are gone
+    onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: keys.units(client.studyId) }),
         queryClient.invalidateQueries({ queryKey: keys.coders(client.studyId) }),
