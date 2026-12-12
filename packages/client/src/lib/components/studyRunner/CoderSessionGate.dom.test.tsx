@@ -63,13 +63,46 @@ describe("a signed-in person at a study without sign-in", () => {
   });
 });
 
+/** The session of a coder whose study is closed for them (`access`), with what else is given. */
+const closedSession = (access: string, more: object = {}) =>
+  Response.json({
+    sessionId: 1,
+    version: 1,
+    codebook: { id: 1, title: "News study", items: [] },
+    progress: [],
+    variables: {},
+    session: {},
+    ended: null,
+    access,
+    ...more,
+  });
+
 describe("a coder the researchers blocked", () => {
-  it("sees one screen: they can't continue, their answers are saved", async () => {
-    server(() => refusal(403, "coder_blocked"));
+  it("sees the message where the unit would be, in the coding screen with the User menu", async () => {
+    server(() => closedSession("blocked", { blockMessage: "We have enough answers.\nThank you!" }));
     run();
-    expect(await screen.findByText("You can't continue in this study")).toBeTruthy();
-    expect(screen.getByText("Your answers are saved.")).toBeTruthy();
+    expect(await screen.findByText(/We have enough answers\./)).toBeTruthy();
+    expect(screen.getByText("News study")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "User menu" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  });
+
+
+  it("sees one screen with the message the researchers wrote", async () => {
+    server(() => Response.json({ error: "The study is full. Thank you.", code: "coder_blocked" }, { status: 403 }));
+    run();
+    expect(await screen.findByText("The study is full. Thank you.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
+  });
+});
+
+describe("a study that is paused", () => {
+  it("shows that in the coding screen, with Check again", async () => {
+    server(() => closedSession("paused"));
+    run();
+    expect(await screen.findByText("This study is paused")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Check again" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "User menu" })).toBeTruthy();
   });
 });

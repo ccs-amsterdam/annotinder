@@ -26,6 +26,29 @@ describe("upgrading a database after its migrations", () => {
     ]);
   });
 
+  it("gives a gold check of a format 4 design the message and redirect of the end item it named", async () => {
+    await query(db, "INSERT INTO studies (name, public_id) VALUES ('s', 'aaaaaaaaaaaa')");
+    const loop = {
+      type: "unit_loop",
+      id: "loop_1",
+      units: { goldCheck: { questions: ["q"], health: { start: 2, wrong: -1, end: "out" } } },
+      children: [],
+    };
+    const end = { type: "end", name: "out", outcome: "screenout", message: "Thank you.", redirectSetting: "panel" };
+    await query(db, "INSERT INTO design_versions (study_id, format_version, items) VALUES (1, 4, $1)", [
+      JSON.stringify([loop, end]),
+    ]);
+    await upgradeDatabase(db);
+    const [row] = await query<{ items: [typeof loop, typeof end] }>(db, "SELECT items FROM design_versions");
+    expect(row!.items[0].units.goldCheck.health).toEqual({
+      start: 2,
+      wrong: -1,
+      message: "Thank you.",
+      redirectSetting: "panel",
+    });
+    expect(row!.items[1]).toEqual(end);
+  });
+
   it("makes a loop's divided units of an older design the study's distribution, the draft's and the deployed one", async () => {
     await query(db, "INSERT INTO studies (name, public_id) VALUES ('s', 'aaaaaaaaaaaa')");
     const loop = (until: object) =>

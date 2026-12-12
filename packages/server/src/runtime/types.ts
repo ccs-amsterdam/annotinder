@@ -89,6 +89,8 @@ export interface Coder {
   distribution: DistributionMode;
   /** The researchers blocked the coder: they can't continue. */
   blocked: boolean;
+  /** What a blocked coder is told, as the researchers wrote it (null: contracts `DEFAULT_BLOCK_MESSAGE`). */
+  blockMessage: string | null;
   assignments: CoderAssignments;
   /** Set once the coder reached an `end` item or quit: the session is over. */
   ended: SessionEnd | null;

@@ -7,6 +7,8 @@ const coder = (id: string, extra: Partial<CoderResponse> = {}): CoderResponse =>
   joinedBy: "invited",
   distribution: "own",
   blockedAt: null,
+  blockMessage: null,
+  access: "open",
   pseudonym: `p ${id}`,
   name: id,
   email: null,
@@ -26,7 +28,7 @@ const byLink = (id: string, extra: Partial<CoderResponse> = {}) =>
   coder(id, { joinedBy: "public", distribution: "all", assigned: null, ...extra });
 
 describe("the table's columns", () => {
-  it("Joined and Units always; Email when a coder signs in; Set (draft) only while a draft differs", () => {
+  it("Joined, Units and Access always; Email when a coder signs in; Set (draft) only while a draft differs", () => {
     expect(coderColumns([coder("anna")])).toEqual([
       "coder",
       "email",
@@ -34,6 +36,7 @@ describe("the table's columns", () => {
       "pseudonym",
       "distribution",
       "units",
+      "access",
       "lastActive",
     ]);
     expect(coderColumns([coder("anna", { draftDiffers: true })])).toContain("unitsDraft");
@@ -43,6 +46,7 @@ describe("the table's columns", () => {
       "pseudonym",
       "distribution",
       "units",
+      "access",
       "lastActive",
     ]);
     expect(coderColumns([byLink("p1"), coder("anna")])).toContain("email");

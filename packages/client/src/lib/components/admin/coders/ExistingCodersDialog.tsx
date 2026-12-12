@@ -1,5 +1,5 @@
-import { useRef } from "react";
-import type { CoderChange, ExistingCoders } from "@annotinder/contracts";
+import { useRef, useState } from "react";
+import { DEFAULT_BLOCK_MESSAGE, type CoderChange, type ExistingCoders } from "@annotinder/contracts";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -9,13 +9,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { changedMessage } from "../../../admin/blockMessage";
+import { BlockMessageField } from "./BlockMessageField";
 import { CHOICES, changeLines, changeTitle, defaultChoice, type ChangedSetting } from "./existingCodersText";
 
 /**
  * Asks what happens to the coders who are in when a setting changes
  * (docs/plans/joining-and-distribution.md §4): keep, move or block them, as
- * the change offers, or cancel (nothing is saved). The answer is stored
- * with the draft and applied by the next deploy.
+ * the change offers, or cancel (nothing is saved). Under Block, what
+ * blocked coders see. The answer is stored with the draft and applied by
+ * the next deploy.
  */
 export function ExistingCodersDialog({
   change,
@@ -29,12 +32,15 @@ export function ExistingCodersDialog({
   about: ChangedSetting;
   busy: boolean;
   error: string | null;
-  onChoose: (choice: ExistingCoders) => void;
+  /** With `block`: the message blocked coders see. */
+  onChoose: (choice: ExistingCoders, blockMessage?: string) => void;
   onCancel: () => void;
 }) {
   const offered = CHOICES.filter((c) => change.choices.includes(c.choice));
   const preferred = defaultChoice(change, about);
   const first = useRef<HTMLButtonElement>(null);
+  const [message, setMessage] = useState(change.blockMessage ?? DEFAULT_BLOCK_MESSAGE);
+  const blocks = change.choices.includes("block");
   return (
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent
@@ -59,6 +65,7 @@ export function ExistingCodersDialog({
               </li>
             ))}
           </ul>
+          {blocks && <BlockMessageField value={message} onChange={setMessage} />}
           {error && <p className="text-xs text-destructive">{error}</p>}
         </div>
         <DialogFooter>
@@ -72,7 +79,7 @@ export function ExistingCodersDialog({
               type="button"
               variant={c.choice === preferred ? "default" : "outline"}
               disabled={busy}
-              onClick={() => onChoose(c.choice)}
+              onClick={() => onChoose(c.choice, c.choice === "block" ? changedMessage(message) : undefined)}
             >
               {c.label}
             </Button>

@@ -4,6 +4,7 @@ import {
   TEST_SET,
   answerColumn,
   feedbackColumn,
+  type DesignIssue,
   type GoldCheck,
   type LoopUnits,
   type Placement,
@@ -15,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { HelpButton } from "../../../help/HelpButton";
 import { AnswerKeyDialog, type AnswerKeyQuestion } from "../units/AnswerKeyDialog";
+import { EndTextFields } from "../itemForm/EndItemFields";
 import { labelClass, testCount, type AnswerKeyContext } from "./helpers";
 import { selectClass } from "@/components/ui/select-class";
 
@@ -32,7 +34,7 @@ export function TestUnitsEditor({
   ownSets,
   checkable,
   answerKey,
-  screenouts,
+  goldEndIssues = [],
   onChange,
 }: {
   units: LoopUnits;
@@ -41,8 +43,8 @@ export function TestUnitsEditor({
   ownSets: boolean;
   checkable: AnswerKeyQuestion[];
   answerKey?: AnswerKeyContext;
-  /** The design's end items with outcome `screenout`: where gold checks can end a session. */
-  screenouts: string[];
+  /** The issues of the gold check's end (its message and redirect). */
+  goldEndIssues?: DesignIssue[];
   onChange: (units: LoopUnits) => void;
 }) {
   const tests = groups.find((g) => g.name === TEST_SET);
@@ -120,7 +122,7 @@ export function TestUnitsEditor({
           check={settings.goldCheck}
           checkable={checkable}
           answerKey={answerKey}
-          screenouts={screenouts}
+          endIssues={goldEndIssues}
           onChange={(check) => set("goldCheck", check)}
         />
       )}
@@ -304,20 +306,20 @@ function PracticeChecks({
 
 /**
  * The checks on gold units (contracts `GoldCheckSchema`), silent; with
- * health, too many wrong answers end the session at a screen-out
- * (docs/architecture.md §6.2).
+ * health, too many wrong answers end the session, screened out, with the
+ * check's own message and redirect (docs/architecture.md §6.2).
  */
 function GoldChecks({
   check,
   checkable,
   answerKey,
-  screenouts,
+  endIssues,
   onChange,
 }: {
   check: GoldCheck | undefined;
   checkable: AnswerKeyQuestion[];
   answerKey?: AnswerKeyContext;
-  screenouts: string[];
+  endIssues: DesignIssue[];
   onChange: (check: GoldCheck | undefined) => void;
 }) {
   const questions = check?.questions ?? [];
@@ -340,7 +342,7 @@ function GoldChecks({
             checked={health !== undefined}
             onChange={(e) => {
               const next = { ...check };
-              if (e.target.checked) next.health = { start: 5, wrong: -1, right: 0, end: screenouts[0] ?? "" };
+              if (e.target.checked) next.health = { start: 5, wrong: -1, right: 0 };
               else delete next.health;
               onChange(next);
             }}
@@ -382,23 +384,6 @@ function GoldChecks({
               onChange={(e) => setHealth({ right: Number(e.target.value) || undefined })}
             />
           </label>
-          <label className={labelClass}>
-            At 0, end at
-            <select
-              className={`${selectClass} font-normal`}
-              value={health.end}
-              onChange={(e) => setHealth({ end: e.target.value })}
-            >
-              {!screenouts.includes(health.end) && (
-                <option value={health.end}>{health.end || "(add an end item that screens out)"}</option>
-              )}
-              {screenouts.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
         </div>
       )}
       {health && health.wrong < 0 && (
@@ -406,6 +391,17 @@ function GoldChecks({
           Health never goes above its start. With these numbers a coder can answer{" "}
           {Math.ceil(health.start / -health.wrong) - 1} gold units wrong in a row; the next one ends their session.
         </p>
+      )}
+      {health && (
+        <div className="flex flex-col gap-3">
+          <span className="text-xs font-semibold">At 0: screened out</span>
+          <EndTextFields
+            end={health}
+            outcome="screenout"
+            issues={endIssues}
+            onChange={(next) => check && onChange({ ...check, health: next })}
+          />
+        </div>
       )}
       {answerKey && questions.length > 0 && (
         <RightAnswersButton

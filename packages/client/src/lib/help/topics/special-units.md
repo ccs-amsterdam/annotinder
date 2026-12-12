@@ -93,6 +93,8 @@ answers never do.
 Tick the questions under **Gold units: questions checked silently**. With
 **End the session when a coder answers too many wrong**, coders start with
 a _health_ (e.g. 5) that drops per wrong answer (and optionally rises per
-right one); at 0 the session ends as screened out, at an
-[end item](end-items.md). Gold answers are in the results, for accuracy
+right one); at 0 the session ends as screened out. Under **At 0:
+screened out**, write the **Message** coders see and, optionally, where
+**Then send coders to** (a link or a setting, as for an
+[end item](end-items.md)). Gold answers are in the results, for accuracy
 afterwards.

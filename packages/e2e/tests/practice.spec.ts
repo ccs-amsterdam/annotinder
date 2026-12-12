@@ -30,7 +30,7 @@ test("a practice question gives feedback when wrong, answered again until right;
           practice: "before",
           practiceCheck: { questions: ["topic"] },
           gold: "after",
-          goldCheck: { questions: ["topic"], health: { start: 1, wrong: -1, end: "low_quality" } },
+          goldCheck: { questions: ["topic"], health: { start: 1, wrong: -1, message: "Sorry, this study is over for you." } },
         },
         children: [
           { type: "layout", template: "$unit.text" },
@@ -41,7 +41,6 @@ test("a practice question gives feedback when wrong, answered again until right;
           },
         ],
       },
-      { type: "end", name: "low_quality", outcome: "screenout", message: "Sorry, this study is over for you." },
     ],
   });
   // Units with a coder set, test units and answer columns (role columns: taken as such by their names)

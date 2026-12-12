@@ -11,6 +11,15 @@ import {
 import { useMenuKeys } from "../keyboard/hooks";
 import { LinkWithCopy } from "./studyRunner/userMenu/LinkWithCopy";
 
+/** The coder ticks that they want their answers deleted before they can ask (the dialog and the deletion page). */
+export function WantDeletedCheckbox({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <label className="flex items-center gap-2 text-sm text-foreground">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />I want my answers deleted
+    </label>
+  );
+}
+
 /** What a request for deletion means, on the end screen and the deletion page. */
 export const DELETION_TERMS =
   "The researchers get a request to delete all your answers to this study. They decide on it: they may already have downloaded the answers, or need them under the terms of the study (for instance when you were paid for taking part).";
@@ -37,6 +46,7 @@ export function DeletionLinkDialog({
 }) {
   useMenuKeys(open);
   const asking = useAsking(onAskNow);
+  const [wanted, setWanted] = useState(false);
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="max-w-md text-left">
@@ -48,10 +58,12 @@ export function DeletionLinkDialog({
         </DialogHeader>
         <LinkWithCopy url={url} label="Deletion link" />
         <p className="text-sm text-foreground">{DELETION_TERMS}</p>
-        {requested && (
+        {requested ? (
           <p role="status" className="text-sm font-medium text-foreground">
             Your request was sent to the researchers.
           </p>
+        ) : (
+          <WantDeletedCheckbox checked={wanted} onChange={setWanted} />
         )}
         {asking.error && <p className="text-sm text-destructive">{asking.error}</p>}
         <DialogFooter>
@@ -59,7 +71,7 @@ export function DeletionLinkDialog({
             Close
           </Button>
           {!requested && (
-            <Button disabled={asking.busy} onClick={asking.ask}>
+            <Button disabled={asking.busy || !wanted} onClick={asking.ask}>
               Ask now
             </Button>
           )}

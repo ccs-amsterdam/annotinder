@@ -1,5 +1,5 @@
 import type { DeviceDetails } from "../shared/devices.js";
-import { joinSignup, linkMaxCoders, type LinkJoin } from "@annotinder/contracts";
+import { DEFAULT_BLOCK_MESSAGE, joinSignup, linkMaxCoders, type LinkJoin } from "@annotinder/contracts";
 import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import { type Db } from "../db/index.js";
 import { sessionDevices, coderSessions, coders, links } from "../db/schema/index.js";
@@ -85,9 +85,9 @@ export interface Opener {
   researcher: boolean;
 }
 
-/** The coder is blocked: every request of theirs gets this. */
-export const coderBlocked = () =>
-  new HttpError(403, "You can't continue in this study. Your answers are saved.", "coder_blocked");
+/** The coder is blocked: what they ask is refused with the researchers' message (or the default). */
+export const coderBlocked = (message: string | null) =>
+  new HttpError(403, message ?? DEFAULT_BLOCK_MESSAGE, "coder_blocked");
 
 /**
  * The session of a device that has none here (docs/coder-identity.md §5).
@@ -127,12 +127,13 @@ async function signedInSession(
   coder: StudyCoder,
   login: { email: string; name?: string | null },
 ): Promise<Started> {
-  if (coder.blockedAt) throw coderBlocked();
   await confirmCoderEmail(db, studyId, coder.coder, login);
   const { coderKey, device } = request;
   await lockCoder(db, studyId, coder.coder);
   const mine = await sessionOfCoder(db, studyId, coder.coder);
+  // A blocked coder still opens their session (to see the message, stop, ask for deletion), but starts none
   if (mine) return { session: mine, coder, deviceId: await addDevice(db, studyId, mine.id, coderKey, device) };
+  if (coder.blockedAt) throw coderBlocked(coder.blockMessage);
   const link = await openLink(db, studyId, request);
   if (coder.distribution === "own" && !rules.ownCoders.includes(coder.coder))
     throw new HttpError(403, "This email address has no access to this study", "email_not_allowed");
@@ -170,7 +171,7 @@ async function linkSession(
   const participantId = linkParticipantId(join, request.urlParams ?? {});
   if (participantId !== null) await advisoryLock(db, `participant:${studyId}:${participantId.toLowerCase()}`);
   const coder = await linkCoder(db, studyId, participantId);
-  if (coder.blockedAt) throw coderBlocked();
+  if (coder.blockedAt) throw coderBlocked(coder.blockMessage);
   const coderHasSession = await coderHasSessions(db, studyId, request, coder.coder);
   if (request.paused) throw new HttpError(409, "This study is paused", "study_paused");
   if (researcher && !request.researcherCodes) throw researcherLink(studyId);

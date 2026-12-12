@@ -50,6 +50,8 @@ export function sampleCoder(name: string, done: number, deployed: boolean): Code
     joinedBy: "invited",
     distribution: "own",
     blockedAt: null,
+    blockMessage: null,
+    access: "open",
     pseudonym: { anna: "fast blue heron", bob: "old red fox", carla: "spotted grey owl" }[name]!,
     name: name[0]!.toUpperCase() + name.slice(1),
     email: `${name}@uni.example`,

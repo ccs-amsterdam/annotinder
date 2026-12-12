@@ -1,4 +1,4 @@
-import { coderLabel, signsIn, type CoderResponse, type UnassignedUnits } from "@annotinder/contracts";
+import { coderLabel, signsIn, type CoderAccess, type CoderResponse, type UnassignedUnits } from "@annotinder/contracts";
 import { CODER_UNITS_LABELS, JOINED_BY_LABELS } from "./join";
 
 // The Coders page's table (docs/client.md §7, "Coders"): which coders and
@@ -8,10 +8,11 @@ import { CODER_UNITS_LABELS, JOINED_BY_LABELS } from "./join";
  * The table's columns, by what they show. `coder`: the id, and how
  * researchers see the coder (`coderLabel`: name, email address, participant
  * id or pseudonym). `joined`: how they joined; `distribution`: how they get
- * units; `units`: the units they did (of their set's, with one).
+ * units; `units`: the units they did (of their set's, with one); `access`:
+ * whether they can code (contracts `CoderAccess`).
  */
 export type CoderColumn =
-  "coder" | "email" | "joined" | "pseudonym" | "distribution" | "units" | "unitsDraft" | "lastActive";
+  "coder" | "email" | "joined" | "pseudonym" | "distribution" | "units" | "unitsDraft" | "access" | "lastActive";
 
 export const CODER_COLUMN_LABELS: Record<CoderColumn, string> = {
   coder: "Coder",
@@ -21,7 +22,17 @@ export const CODER_COLUMN_LABELS: Record<CoderColumn, string> = {
   distribution: "Units",
   units: "Coded",
   unitsDraft: "Set (draft)",
+  access: "Access",
   lastActive: "Last active",
+};
+
+/** How the table names a coder's access. */
+export const ACCESS_LABELS: Record<CoderAccess, string> = {
+  open: "Open",
+  finished: "Finished",
+  screened_out: "Screened out",
+  blocked: "Blocked",
+  paused: "Paused",
 };
 
 /**
@@ -39,6 +50,7 @@ export function coderColumns(coders: readonly CoderResponse[]): CoderColumn[] {
     "distribution",
     "units",
     ...(draft ? ["unitsDraft" as const] : []),
+    "access",
     "lastActive",
   ];
 }
@@ -59,7 +71,7 @@ export interface CoderSort {
 /** Who is least far first. */
 export const DEFAULT_CODER_SORT: CoderSort = { column: "units", descending: false };
 
-const TEXT_COLUMNS: CoderColumn[] = ["coder", "email", "joined", "pseudonym", "distribution"];
+const TEXT_COLUMNS: CoderColumn[] = ["coder", "email", "joined", "pseudonym", "distribution", "access"];
 
 /** The order after a click on a column's header: the other way round, or a new column (texts A to Z, numbers and dates highest first). */
 export function nextSort(current: CoderSort, column: CoderColumn): CoderSort {
@@ -75,6 +87,7 @@ function sortValue(coder: CoderResponse, column: CoderColumn): string | number |
   if (column === "units") return progress(coder);
   if (column === "joined") return JOINED_BY_LABELS[coder.joinedBy];
   if (column === "distribution") return CODER_UNITS_LABELS[coder.distribution];
+  if (column === "access") return ACCESS_LABELS[coder.access];
   const value = column === "coder" ? coderLabel(coder) : column === "unitsDraft" ? coder.assignedDraft : coder[column];
   if (value === null || value === undefined) return null;
   if (column === "lastActive") return new Date(value).getTime();

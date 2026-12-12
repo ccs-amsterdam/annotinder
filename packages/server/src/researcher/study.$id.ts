@@ -27,13 +27,13 @@ export function study(server: Server): Hono<Env> {
   app.put("/study/:studyId", requireStudyUser(server, "ADMIN"), async (c) => {
     const body = await parseJson(c, StudyWriteSchema);
 
-    const { name, archived, reopenMinutes, redirectUrls, join, existingCoders } = body;
+    const { name, archived, reopenMinutes, redirectUrls, join, existingCoders, blockMessage } = body;
     // Where coders go at the end, with their $session values (who they are), and how coders join: as deploying, for an API key
     if (redirectUrls || join) checkScope(c.get("researcher"), "studies:deploy");
     const studyId = c.get("studyId");
     const row = await db.transaction(async (tx) => {
       // The draft way of joining: deploying applies it
-      if (join) await putJoin(tx, studyId, join, existingCoders);
+      if (join) await putJoin(tx, studyId, join, existingCoders, blockMessage);
       const [updated] = await tx
         .update(studies)
         // Left out: kept

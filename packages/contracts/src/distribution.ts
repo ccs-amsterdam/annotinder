@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { SafeNameSchema } from "./common.js";
-import { ExistingCodersSchema, joinSignup, type Join } from "./join.js";
+import { BlockMessageSchema, ExistingCodersSchema, joinSignup, type Join } from "./join.js";
 import { forEachItem, loopKey } from "./design/walk.js";
 import { supportsAgreement } from "./design/unitLoop.js";
 import type { AnyVariableType } from "./design/variableTypes.js";
@@ -105,11 +105,14 @@ export const DEFAULT_DISTRIBUTION: Distribution = { mode: "all" };
 /**
  * Body of `PUT /study/:studyId/distribution`: the draft, and when coders
  * who can still continue get units another way, what happens to them at
- * the deploy (`existingCoders`; required then: 409 `existing_coders_choice`).
+ * the deploy (`existingCoders`; required then: 409 `existing_coders_choice`),
+ * and with `block` what they are told (`blockMessage`; left out:
+ * `DEFAULT_BLOCK_MESSAGE`).
  */
 export const DistributionWriteSchema = z.object({
   distribution: DistributionSchema,
   existingCoders: ExistingCodersSchema.optional(),
+  blockMessage: BlockMessageSchema.optional(),
 });
 export type DistributionWrite = z.infer<typeof DistributionWriteSchema>;
 

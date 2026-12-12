@@ -37,6 +37,7 @@ test("a coder stops for good and asks for their answers to be deleted; the resea
   await expect(page.getByText("You stopped this study")).toBeVisible();
   const deletion = page.getByRole("dialog", { name: "Your deletion link" });
   expect(await deletion.getByLabel("Deletion link").inputValue()).toContain(`/code/${study.publicId}/delete?key=`);
+  await deletion.getByRole("checkbox", { name: "I want my answers deleted" }).check();
   await deletion.getByRole("button", { name: "Ask now" }).click();
   await expect(deletion.getByText("Your request was sent to the researchers.")).toBeVisible();
 
@@ -77,6 +78,7 @@ test("a coder who joined by the link stops for good, and asks for deletion later
   const later = await (await browser.newContext()).newPage();
   await later.goto(deletionLink);
   await expect(later.getByRole("heading", { name: "Delete your answers" })).toBeVisible();
+  await later.getByRole("checkbox", { name: "I want my answers deleted" }).check();
   await later.getByRole("button", { name: "Ask to delete my answers" }).click();
   await expect(later.getByRole("heading", { name: "Your request was sent to the researchers." })).toBeVisible();
   await expect.poll(async () => (await coders(request, study.id))[0].deletionRequest).toBeTruthy();

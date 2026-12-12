@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { coderLabel, type CoderResponse } from "@annotinder/contracts";
+import { coderLabel, DEFAULT_BLOCK_MESSAGE, type CoderResponse } from "@annotinder/contracts";
 import {
+  ACCESS_LABELS,
   CODER_COLUMN_LABELS,
   coderColumns,
   nextSort,
@@ -19,10 +20,10 @@ const NUMBERS: CoderColumn[] = ["units", "unitsDraft"];
 const align = (column: CoderColumn) => (NUMBERS.includes(column) ? "text-right" : "text-left");
 
 /**
- * The study's coders, a row each: who they are (with a badge when they are
- * blocked), how they joined, how they get units, the units they coded (of
- * their set's; the draft's set while it differs, with a marker), and when
- * they were last active. Every column sorts; `actions`: a row's buttons.
+ * The study's coders, a row each: who they are, how they joined, how they
+ * get units, the units they coded (of their set's; the draft's set while it
+ * differs, with a marker), whether they can code (Access), and when they
+ * were last active. Every column sorts; `actions`: a row's buttons.
  */
 export function CodersTable({
   coders,
@@ -103,13 +104,8 @@ function ColumnHeader({
 
 /** A coder's value in a column, as the table shows it. */
 function CoderCell({ coder, column }: { coder: CoderResponse; column: CoderColumn }) {
-  if (column === "coder")
-    return (
-      <>
-        <CoderName id={coder.coder} label={coderLabel(coder)} />
-        {coder.blockedAt && <BlockedBadge at={coder.blockedAt} />}
-      </>
-    );
+  if (column === "coder") return <CoderName id={coder.coder} label={coderLabel(coder)} />;
+  if (column === "access") return <AccessCell coder={coder} />;
   if (column === "joined") return <span className="whitespace-nowrap">{JOINED_BY_LABELS[coder.joinedBy]}</span>;
   if (column === "distribution") return <span>{CODER_UNITS_LABELS[coder.distribution]}</span>;
   if (column === "email") return <EmailCell coder={coder} />;
@@ -124,14 +120,17 @@ function CoderCell({ coder, column }: { coder: CoderResponse; column: CoderColum
   );
 }
 
-/** Marks a coder the researchers blocked: they can't continue (when: on hover). */
-function BlockedBadge({ at }: { at: Date }) {
+/** Whether a coder can code; a blocked one marked, with when and their message on hover. */
+function AccessCell({ coder }: { coder: CoderResponse }) {
+  const label = ACCESS_LABELS[coder.access];
+  if (!coder.blockedAt) return <span className="whitespace-nowrap">{label}</span>;
+  const message = coder.blockMessage ?? DEFAULT_BLOCK_MESSAGE;
   return (
     <span
-      className="ml-1.5 rounded bg-destructive/15 px-1.5 py-0.5 text-xs text-destructive"
-      title={`Blocked on ${new Date(at).toLocaleString()}: they can't continue. Their answers stay.`}
+      className="rounded bg-destructive/15 px-1.5 py-0.5 text-xs whitespace-nowrap text-destructive"
+      title={`Blocked on ${new Date(coder.blockedAt).toLocaleString()}. They are told: ${message}`}
     >
-      Blocked
+      {label}
     </span>
   );
 }

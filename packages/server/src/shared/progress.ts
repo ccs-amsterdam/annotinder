@@ -39,7 +39,7 @@ import {
   units,
 } from "../db/schema/index.js";
 import { getDeployment, loopQuestions } from "./deployments.js";
-import { coderValues } from "./coders.js";
+import { accessOf, accessRules, coderValues } from "./coders.js";
 import { olderThan } from "./paging.js";
 import { holds, idIn } from "./search.js";
 import { signsInWhere } from "./studyCoders.js";
@@ -237,6 +237,7 @@ export async function listCoderProgress(db: Db, studyId: number, page?: Sessions
   const values = await coderValues(db, studyId, only);
   const items = await deployedItems(db, studyId);
   const testUnits = await testUnitProgress(db, studyId, items !== null, only);
+  const rules = await accessRules(db, studyId);
 
   return sessions.map(({ coder: c, linkLabel, who }) => ({
     id: c.id,
@@ -255,6 +256,7 @@ export async function listCoderProgress(db: Db, studyId: number, page?: Sessions
     joinedBy: who.joinedBy,
     distribution: who.distribution,
     blocked: who.blockedAt !== null,
+    access: accessOf(rules, who.blockedAt !== null, c),
     ended: c.ended,
     firstCompleted: c.firstCompleted,
     deletionRequest: c.deletionRequest,

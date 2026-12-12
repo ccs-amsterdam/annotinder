@@ -106,6 +106,31 @@ describe("format 1 designs", () => {
     expect(upgradeDesign({ items: [experiment("url_param")] }, 3)).toEqual({ items: [experiment("balanced")] });
   });
 
+  it("format 4 to 5: a gold check's health gets the named end item's message and redirect; the item stays", () => {
+    const end = {
+      type: "end",
+      name: "low_quality",
+      outcome: "screenout",
+      message: "Thanks, $var.name",
+      redirectSetting: "panel_out",
+    };
+    const loop = (health: object) => ({
+      type: "unit_loop",
+      id: "loop_1",
+      units: { goldCheck: { questions: ["topic"], health } },
+      children: [],
+    });
+    const branch = { type: "branch", condition: { script: "false" }, children: [end] };
+    const old = { items: [branch, loop({ start: 3, wrong: -1, end: "low_quality" })] };
+    expect(upgradeDesign(old, 4)).toEqual({
+      items: [branch, loop({ start: 3, wrong: -1, message: "Thanks, $var.name", redirectSetting: "panel_out" })],
+    });
+    // An end item that isn't there: the health ends without a message
+    expect(upgradeDesign({ items: [loop({ start: 3, wrong: -1, end: "gone" })] }, 4)).toEqual({
+      items: [loop({ start: 3, wrong: -1 })],
+    });
+  });
+
   it("format 2 to 3: the responsive layouts setting goes", () => {
     const old = { items: [], session: { display: { layouts: "responsive", theme: "dark" } } };
     expect(upgradeDesign(old, 2)).toEqual({ items: [], session: { display: { theme: "dark" } } });

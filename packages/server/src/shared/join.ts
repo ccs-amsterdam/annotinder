@@ -38,13 +38,20 @@ export const sameJoin = (a: Join | null, b: Join | null): boolean => stableJson(
  * `ownUnitsProblem`) while the draft distribution is a set per coder and it
  * can't have one. When it turns sign-in on while coders who joined by the
  * link can still continue, the request says what happens to them at the
- * deploy (`existingCoders`; 409 `existing_coders_choice` without).
+ * deploy (`existingCoders`; 409 `existing_coders_choice` without), and
+ * with `block` what they are told (`blockMessage`).
  */
-export async function putJoin(db: Db, studyId: number, join: Join, existingCoders?: ExistingCoders): Promise<void> {
+export async function putJoin(
+  db: Db,
+  studyId: number,
+  join: Join,
+  existingCoders?: ExistingCoders,
+  blockMessage?: string,
+): Promise<void> {
   const problem = (await draftDistribution(db, studyId)).mode === "own" ? ownUnitsProblem(join) : null;
   if (problem) throw new HttpError(400, problem);
   const change = await joinChange(db, studyId, join);
-  await storeChoice(db, studyId, "join", change, existingCoders);
+  await storeChoice(db, studyId, "join", change, existingCoders, blockMessage);
   await db.update(studies).set({ join }).where(eq(studies.id, studyId));
 }
 

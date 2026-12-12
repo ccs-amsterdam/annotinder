@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ownUnitsProblem, type ExistingCoders, type Join, type StudyResponse } from "@annotinder/contracts";
+import { ownUnitsProblem, type Join, type StudyResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { joinSummary } from "../../../admin/join";
 import {
@@ -91,12 +91,9 @@ export function JoinSection({ client }: { client: ResearcherApi }) {
 /** Saves the study's draft join, with the answer about coders who are in when the server asks for one. */
 function useSaveJoin(client: ResearcherApi, study: StudyResponse | null, onSaved: () => void) {
   const update = useUpdateStudyMutation(client);
-  return useSaveWithChoice<Join>(async (join, existingCoders?: ExistingCoders) => {
+  return useSaveWithChoice<Join>(async (join, answer) => {
     if (!study) return;
-    await update.mutateAsync({
-      id: study.id,
-      body: { name: study.name, join, ...(existingCoders ? { existingCoders } : {}) },
-    });
+    await update.mutateAsync({ id: study.id, body: { name: study.name, join, ...answer } });
   }, onSaved);
 }
 

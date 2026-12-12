@@ -14,7 +14,8 @@ import { sessionUser } from "../shared/sessionTokens.js";
 import { isPreviewId, type Proof } from "./registry.js";
 import type { DeploymentRuntime } from "./runtime.js";
 import { coderKey, newDeviceId, possibleCoderKeys, readDevice, writeDevice } from "./session.js";
-import type { ResolvedCoder } from "./types.js";
+import { coderBlocked } from "./startSession.js";
+import type { Coder, ResolvedCoder } from "./types.js";
 
 // A coder request, step by step (coder.ts): the deployment's runtime, the
 // version the client works with, and the coder the request is from.
@@ -122,6 +123,19 @@ export function versionGuard(c: Context, runtime: DeploymentRuntime): void {
   if (version !== undefined && version !== String(runtime.version) && !exempt) {
     throw new HttpError(409, "A new version of the study was deployed", "design_changed");
   }
+}
+
+/**
+ * What a blocked coder can still ask (docs/coder-identity.md §8): their
+ * session (with the message), Stop for good (`/quit`, for the deletion
+ * key), and the continue link and devices. Asking for deletion and
+ * redeeming a continue link need no session.
+ */
+const BLOCKED_MAY = /\/(session|quit|continue|continue\/new|devices|devices\/\d+)$/;
+
+/** A blocked coder's other requests: 403 `coder_blocked`, with their message. */
+export function blockedGuard(c: Context, coder: Coder): void {
+  if (coder.blocked && !BLOCKED_MAY.test(c.req.path)) throw coderBlocked(coder.blockMessage);
 }
 
 /**

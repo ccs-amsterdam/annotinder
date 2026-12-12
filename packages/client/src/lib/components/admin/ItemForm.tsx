@@ -33,8 +33,6 @@ interface ItemFormProps {
   loopNames?: { shown: string[]; selectable: string[] };
   readOnly?: boolean;
   validationIssues?: DesignIssue[];
-  /** The design's screen-out end items (a loop's gold checks can end there). */
-  screenouts?: string[];
   /** For a unit loop: how coders get units, what selects a session's units, the loops before it. */
   unitsContext?: LoopUnitsContext;
   /** The Study entry's URL parameters (an experiment can take its condition from one). */
@@ -73,7 +71,6 @@ function ItemFields({
   loopNames,
   readOnly = false,
   validationIssues = [],
-  screenouts = [],
   unitsContext,
   urlParams = [],
   onChange,
@@ -143,7 +140,6 @@ function ItemFields({
             loop={item}
             client={client}
             groups={groups}
-            screenouts={screenouts}
             validationIssues={validationIssues}
             unitsContext={unitsContext}
             onChange={onChange}

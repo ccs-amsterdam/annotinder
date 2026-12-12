@@ -133,10 +133,10 @@ describe("a form removing a setting removes it from the design", () => {
 
   it("an end item's redirect and message", () => {
     expect(redirectKind(end)).toBe("url");
-    const nowhere = updated("e", withRedirect(end, ""));
+    const nowhere = updated("e", withRedirect(end, "", end.outcome));
     expect(nowhere).not.toHaveProperty("redirectUrl");
     expect(nowhere).not.toHaveProperty("redirectSetting");
-    const setting = updated("e", withRedirect(end, "setting"));
+    const setting = updated("e", withRedirect(end, "setting", end.outcome));
     expect(setting).not.toHaveProperty("redirectUrl");
     expect(setting.redirectSetting).toBe("panel_screenout");
     expect(redirectKind(setting as never)).toBe("setting");

@@ -8,7 +8,6 @@ import {
   ownUnitsProblem,
   type Distribution,
   type DistributionWrite,
-  type ExistingCoders,
   type Join,
   type DistributionMode,
   type DistributionResponse,
@@ -118,8 +117,8 @@ export function DistributionSection({ client }: { client: ResearcherApi }) {
 /** Saves the draft distribution, with the answer about coders who are in when the server asks for one. */
 function useSaveDistribution(client: ResearcherApi, onSaved: () => void) {
   const save = useDistributionMutation(client);
-  return useSaveWithChoice<Distribution>((distribution, existingCoders?: ExistingCoders) => {
-    const body: DistributionWrite = { distribution, ...(existingCoders ? { existingCoders } : {}) };
+  return useSaveWithChoice<Distribution>((distribution, answer) => {
+    const body: DistributionWrite = { distribution, ...answer };
     return save.mutateAsync(body);
   }, onSaved);
 }

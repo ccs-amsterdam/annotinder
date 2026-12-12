@@ -3,9 +3,9 @@ import { IdSchema } from "./common.js";
 import { deployIssue, type DeployIssue } from "./deployIssues.js";
 import { isEmail } from "./design/session.js";
 import { DistributionModeSchema } from "./distribution.js";
-import { JoinedBySchema } from "./join.js";
+import { BlockMessageSchema, JoinedBySchema } from "./join.js";
 import { ListQuerySchema, QueryFlagSchema, SearchListQuerySchema } from "./paging.js";
-import { DeletionRequestSchema, DisplayChangeSchema, SessionEndSchema } from "./session.js";
+import { CoderAccessSchema, DeletionRequestSchema, DisplayChangeSchema, SessionEndSchema } from "./session.js";
 import { VariableValueSchema } from "./variableValue.js";
 
 /** How an experiment's condition was assigned: `link` (the link's URL parameter set it) or `drawn`. */
@@ -61,6 +61,8 @@ export const CoderProgressSchema = z.object({
   distribution: DistributionModeSchema,
   /** The session's coder is blocked: they can't continue. */
   blocked: z.boolean(),
+  /** Where the session's coder stands with this session (`CoderAccess`). */
+  access: CoderAccessSchema,
   /** Set if the coder's session ended at an `end` item (screened out or complete), or they quit. */
   ended: SessionEndSchema.nullable(),
   /** When the session was first completed; it stays when the coder reopens it (answers after it were made then). */
@@ -237,6 +239,10 @@ export const CoderResponseSchema = z.object({
   distribution: DistributionModeSchema,
   /** Set when the researchers blocked the coder: they can't continue (their answers stay). */
   blockedAt: z.coerce.date().nullable(),
+  /** What a blocked coder is told, as the researchers wrote it (null: `DEFAULT_BLOCK_MESSAGE`). */
+  blockMessage: z.string().nullable(),
+  /** Where the coder stands (`CoderAccess`), by their latest session. */
+  access: CoderAccessSchema,
   /** A readable id ("fast blue heron"), unique in the study; the researchers can change it. Not personal data. */
   pseudonym: z.string(),
   /** A signed-in coder's name (with `details`). */
@@ -337,13 +343,16 @@ export type CoderPatch = z.infer<typeof CoderPatchSchema>;
 /**
  * Body of `POST /study/:studyId/coders/update`: for these coders (by id),
  * how they get units (`distribution`; `own` only for coders who sign in)
- * and whether they are blocked. At least one. Applies at once.
+ * and whether they are blocked, with what blocked coders are told
+ * (`blockMessage`; left out: `DEFAULT_BLOCK_MESSAGE`). At least one.
+ * Applies at once. Unblocking clears the message.
  */
 export const CodersUpdateSchema = z
   .object({
     coders: z.array(z.string().min(1)).min(1).max(MAX_CODERS_PER_REQUEST),
     distribution: DistributionModeSchema.optional(),
     blocked: z.boolean().optional(),
+    blockMessage: BlockMessageSchema.optional(),
   })
   .refine((u) => u.distribution !== undefined || u.blocked !== undefined, {
     message: "Give how they get units, or whether they are blocked",

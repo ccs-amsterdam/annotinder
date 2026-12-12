@@ -19,7 +19,13 @@ function server(respond: () => Response) {
 
 const page = (deletionKey?: string) =>
   render(<CodeDeletionPage deployment="abc123" apiUrl="/api" deletionKey={deletionKey} />);
-const ask = () => fireEvent.click(screen.getByRole("button", { name: "Ask to delete my answers" }));
+const button = () => screen.getByRole("button", { name: "Ask to delete my answers" }) as HTMLButtonElement;
+/** Ticks "I want my answers deleted" (once), then asks. */
+const ask = () => {
+  const box = screen.getByRole("checkbox", { name: "I want my answers deleted" }) as HTMLInputElement;
+  if (!box.checked) fireEvent.click(box);
+  fireEvent.click(button());
+};
 
 describe("the deletion page", () => {
   it("explains that the researchers decide, and asks only when the button is pressed", () => {
@@ -28,6 +34,16 @@ describe("the deletion page", () => {
     expect(screen.getByText(/The researchers get a request to delete all your answers/)).toBeTruthy();
     expect(screen.getByText(/They decide on it/)).toBeTruthy();
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("the button works once the coder ticked that they want their answers deleted", () => {
+    const fetch = server(() => new Response(null, { status: 204 }));
+    page(KEY);
+    expect(button().disabled).toBe(true);
+    fireEvent.click(button());
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("checkbox", { name: "I want my answers deleted" }));
+    expect(button().disabled).toBe(false);
   });
 
   it("sends the link's key for its study, then says the request was sent", async () => {

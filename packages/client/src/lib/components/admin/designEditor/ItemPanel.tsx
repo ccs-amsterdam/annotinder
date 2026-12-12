@@ -15,7 +15,7 @@ import {
 import { AlertTriangle, ArrowLeft, Code2, Edit3, Eye } from "lucide-react";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useDistributionQuery, useSetGroupsQuery, useStudyQuery, useUnitFieldsQuery } from "../../../admin/queries";
-import { enclosingLoop, flattenTree, issueIsAbout, itemPath } from "../../../codebook/tree";
+import { enclosingLoop, issueIsAbout, itemPath } from "../../../codebook/tree";
 import { itemTitle } from "../../../codebook/conditions";
 import { ItemForm } from "../ItemForm";
 import { EndItemFields } from "../itemForm/EndItemFields";
@@ -173,11 +173,6 @@ function SessionPaneView({ pane, client, draft, item, readOnly }: ItemPaneProps 
   return <ItemEditForm client={client} draft={draft} item={item} readOnly={readOnly} />;
 }
 
-/** The names of the design's end items that screen out, anywhere in it. */
-function screenoutEnds(items: DesignItem[]): string[] {
-  return flattenTree(items).flatMap((i) => (i.type === "end" && i.outcome === "screenout" ? [i.name] : []));
-}
-
 /** The selected item's form, with what it needs from the rest of the design. */
 export function ItemEditForm({
   client,
@@ -224,7 +219,6 @@ export function ItemEditForm({
         loopNames={saved && name ? shownByLayouts(saved, name) : undefined}
         readOnly={readOnly}
         validationIssues={itemIssues}
-        screenouts={item.type === "unit_loop" ? screenoutEnds(cleanItems) : undefined}
         unitsContext={item.type === "unit_loop" ? loopUnitsContext(cleanItems, distribution?.draft.mode) : undefined}
         urlParams={sessionItem(cleanItems)?.urlParams}
         onChange={(next) => draft.update(key, next)}

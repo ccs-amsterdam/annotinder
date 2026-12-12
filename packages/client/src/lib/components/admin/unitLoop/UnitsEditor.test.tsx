@@ -25,14 +25,7 @@ function render(units: LoopUnits, mode: DistributionMode, withGroups = groups) {
 
 function renderTests(units: LoopUnits, withGroups = groups) {
   return renderToStaticMarkup(
-    <TestUnitsEditor
-      units={units}
-      groups={withGroups}
-      ownSets={false}
-      checkable={[]}
-      screenouts={[]}
-      onChange={() => {}}
-    />,
+    <TestUnitsEditor units={units} groups={withGroups} ownSets={false} checkable={[]} onChange={() => {}} />,
   );
 }
 
@@ -58,7 +51,7 @@ describe("a loop's Units settings", () => {
         {
           gold: "after",
           overlap: "ignore",
-          goldCheck: { questions: ["topic"], health: { start: 5, wrong: -1, end: "out" } },
+          goldCheck: { questions: ["topic"], health: { start: 5, wrong: -1 } },
         },
         groups,
       ),

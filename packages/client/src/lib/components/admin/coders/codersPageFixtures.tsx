@@ -32,6 +32,8 @@ export const coder = (id: string, extra: Partial<CoderResponse> = {}): CoderResp
   joinedBy: "invited",
   distribution: "all",
   blockedAt: null,
+  blockMessage: null,
+  access: "open",
   pseudonym: `pseudonym ${id}`,
   name: `Coder ${id}`,
   email: `${id}@uni.nl`,

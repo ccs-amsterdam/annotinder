@@ -77,6 +77,12 @@ export function linkMaxCoders(join: Join | null | undefined): number | undefined
 export const ExistingCodersSchema = z.enum(["keep", "move", "block"]);
 export type ExistingCoders = z.infer<typeof ExistingCodersSchema>;
 
+/** What a blocked coder sees when the researchers wrote nothing else. */
+export const DEFAULT_BLOCK_MESSAGE = "You can't continue in this study. Your answers are saved.";
+
+/** The message for blocked coders the researchers write (plain text). */
+export const BlockMessageSchema = z.string().trim().min(1).max(2000);
+
 /**
  * The coders a change of setting is about: those who can still continue
  * (`canContinue`; of those, `reopenable` finished but can reopen), and
@@ -95,6 +101,8 @@ export type AffectedCoders = z.infer<typeof AffectedCodersSchema>;
  */
 export const CoderChangeSchema = z.object({
   choice: ExistingCodersSchema.nullable(),
+  /** With `choice` block: what the blocked coders are told (null: `DEFAULT_BLOCK_MESSAGE`). */
+  blockMessage: z.string().nullable().optional(),
   choices: z.array(ExistingCodersSchema),
   affected: AffectedCodersSchema,
 });

@@ -889,14 +889,13 @@ describe("a coding screen that is gone (dispose)", () => {
 
 describe("the server ends the session (gold checks) while the coder goes on", () => {
   it("the ending comes after the step the coder was taking, which is taken whole", async () => {
-    const end = { type: "end", name: "low_quality" } as TopLevelItem;
-    server = fakeCoderServer({ items: [loop("Coding", [pickQ("q1")]), end], units: { loop_1: units(1, 2, 3) } });
+    server = fakeCoderServer({ items: [loop("Coding", [pickQ("q1")])], units: { loop_1: units(1, 2, 3) } });
     const m = new StudyManager(
       {
         ...server,
         postUnitVariables: async (...post: Parameters<FakeCoderServer["postUnitVariables"]>) => {
           await server.postUnitVariables(...post);
-          return { end: "low_quality" };
+          return { goldEnd: { message: "Out of health" } };
         },
       },
       { retryMs: () => 0 },
@@ -909,7 +908,7 @@ describe("the server ends the session (gold checks) while the coder goes on", ()
     await m.answer(pick("A"));
     await settle();
     expect(seen).toEqual(["1:q1", "2:q1", "finished"]);
-    expect(m.getSnapshot().ending?.item.name).toBe("low_quality");
+    expect(m.getSnapshot().ending?.item.outcome).toBe("screenout");
     expect(m.getSnapshot().navigation.currentUnitIndex).toBeUndefined();
   });
 });
@@ -939,13 +938,33 @@ describe("end items and quitting", () => {
     expect(where(m)).toBe("3:ok");
   });
 
-  it("a coder the researchers blocked while coding sees that at their next step", async () => {
+  it("a coder the researchers blocked while coding sees their message at the next step, and can still stop for good", async () => {
     server = fakeCoderServer({ items: basic(), units: { loop_1: units(1, 2) } });
     const m = await started(server);
-    server.fail("postCoderVariables", new CoderApiError("You can't continue in this study", 403, "coder_blocked"));
+    server.fail("postCoderVariables", new CoderApiError("We have enough answers.", 403, "coder_blocked"));
     await m.answer(yes);
     await settle();
-    expect(m.getSnapshot()).toMatchObject({ phase: "error", errorCode: "coder_blocked", refusedUnit: null });
+    expect(m.getSnapshot()).toMatchObject({
+      phase: "closed",
+      closed: { access: "blocked", message: "We have enough answers.", inSession: true },
+    });
+    expect(m.getSnapshot().navigation.canGoBack).toBe(false);
+    await m.quit();
+    expect(m.getSnapshot()).toMatchObject({ phase: "finished", quit: true, deletionKey: FAKE_DELETION_KEY });
+  });
+
+  it("a paused study shows the closed screen; Check again goes on where the coder was once it is resumed", async () => {
+    server = fakeCoderServer({ items: basic(), units: { loop_1: units(1, 2) } });
+    const m = await started(server);
+    const at = where(m);
+    server.fail("postCoderVariables", new CoderApiError("This study is paused", 409, "study_paused"));
+    await m.answer(yes);
+    await settle();
+    expect(m.getSnapshot()).toMatchObject({ phase: "closed", closed: { access: "paused" } });
+    await m.checkAgain();
+    await settle();
+    expect(where(m)).not.toBe("closed");
+    expect([at, "1:q1"]).toContain(where(m));
   });
 
   it("quitting ends the session where the coder is; the end stays after a reload", async () => {

@@ -1,14 +1,11 @@
-import { offersContinue, type CoderApi } from "../../api/httpCoderApi";
+import type { CoderApi } from "../../api/httpCoderApi";
 import type { StudyManager } from "../../studyManager/StudyManager";
 import type { StudyManagerSnapshot } from "../../studyManager/types";
 import { CodingNav } from "../CodingNav";
 import { CodingProgress } from "../codingNav/CodingProgress";
 import { UnsavedNotice } from "./ConnectionNotices";
-import { ContinueMenu } from "./ContinueMenu";
+import { CoderMenus } from "./CoderMenus";
 import { UnansweredMenu } from "./unanswered/UnansweredMenu";
-import { coderIdentity } from "./userMenu/coderIdentity";
-import type { WayBack } from "./userMenu/StopForNowDialog";
-import { UserMenu } from "./userMenu/UserMenu";
 
 /**
  * The coding screen's top bar: navigation and progress on the left
@@ -31,7 +28,6 @@ export function CodingTopBar({
   onBack: () => void;
   onForward: () => void;
 }) {
-  const wayBack = wayBackOf(snapshot, coderApi, preview);
   return (
     <header className="relative flex h-11 shrink-0 items-center justify-between border-b border-bar-foreground/10 bg-bar px-3 text-bar-foreground shadow-sm sm:px-4">
       <CodingProgress navigation={snapshot.navigation} />
@@ -52,24 +48,8 @@ export function CodingTopBar({
           onShow={() => void manager.showUnanswered()}
           onStop={() => manager.stopShowingUnanswered()}
         />
-        {wayBack?.signIn === false && <ContinueMenu coderApi={wayBack.continueApi} />}
-        <UserMenu
-          identity={coderIdentity(snapshot)}
-          wayBack={wayBack}
-          onStopForGood={() => manager.quit()}
-          waitingForConnection={snapshot.retrying}
-        />
+        <CoderMenus snapshot={snapshot} manager={manager} coderApi={coderApi} preview={preview} />
       </div>
     </header>
   );
-}
-
-/**
- * How the session's coder gets back in: a coder who signs in does so on any
- * device; a coder who joined by a link has a continue link. Neither in a preview.
- */
-function wayBackOf(snapshot: StudyManagerSnapshot, coderApi: CoderApi, preview?: boolean): WayBack {
-  if (preview) return null;
-  if (snapshot.signIn === "required") return { signIn: true };
-  return offersContinue(coderApi) ? { signIn: false, continueApi: coderApi } : null;
 }

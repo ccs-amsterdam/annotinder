@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { CoderApiError, requestDeletion } from "../lib/api/httpCoderApi";
-import { DELETION_TERMS } from "../lib/components/DeletionLinkDialog";
+import { DELETION_TERMS, WantDeletedCheckbox } from "../lib/components/DeletionLinkDialog";
 
 /** Where the request stands: not sent, being sent, sent, refused for its key, or failed (the message). */
 type Request = "idle" | "sending" | "sent" | "invalid" | { failed: string };
@@ -23,6 +23,7 @@ export function CodeDeletionPage({
   deletionKey?: string;
 }) {
   const [request, setRequest] = useState<Request>(deletionKey ? "idle" : "invalid");
+  const [wanted, setWanted] = useState(false);
   const ask = () => {
     if (!deletionKey) return;
     setRequest("sending");
@@ -48,7 +49,8 @@ export function CodeDeletionPage({
     <Page title="Delete your answers">
       <p>{DELETION_TERMS}</p>
       {typeof request === "object" && <p className="text-destructive">{request.failed}</p>}
-      <Button type="button" className="mt-2" disabled={request === "sending"} onClick={ask}>
+      <WantDeletedCheckbox checked={wanted} onChange={setWanted} />
+      <Button type="button" className="mt-2" disabled={request === "sending" || !wanted} onClick={ask}>
         Ask to delete my answers
       </Button>
     </Page>

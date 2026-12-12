@@ -90,7 +90,8 @@ happens to them:
 - **Move**: they get the new way of getting units. It isn't offered when
   the new way is **A set per coder**.
 - **Block**: they can't continue. Their answers stay, and you can undo it
-  per coder (see [The coders table](#the-coders-table)).
+  per coder (see [The coders table](#the-coders-table)). Below **Block**
+  you write what they see; it starts with the default text.
 - **Cancel**: the setting isn't changed.
 
 The question counts the coders who can still continue, also those who
@@ -102,8 +103,10 @@ the next deploy: 6 coders keep the units of their set."_), and so does
 the **Deploy** page, under **Coders who are in**. The next deploy applies
 it. Turning sign-in off asks nothing: coders who sign in keep doing so.
 
-A blocked coder sees _"You can't continue in this study"_, with _"Your
-answers are saved."_
+A blocked coder sees your message (by default _"You can't continue in
+this study. Your answers are saved."_) where the unit would be. The user
+menu stays: they can still stop for good and ask for their answers to be
+deleted.
 
 ### Coders who sign in
 
@@ -179,13 +182,14 @@ to upload them on the **Units** page first.
 
 | Column          | Shows                                                                                              |
 | --------------- | -------------------------------------------------------------------------------------------------- |
-| **Coder**       | the coder id, and their name, email address, participant id or pseudonym; **Blocked** when they are |
+| **Coder**       | the coder id, and their name, email address, participant id or pseudonym                           |
 | **Email**       | the address they sign in with; confirmed?                                                          |
 | **Joined**      | how they joined: _Added by you_, _Signed up_, _Participant id_ or _Public link_                    |
 | **Pseudonym**   | their pseudonym                                                                                    |
 | **Units**       | how they get units: _All units_, _Their set_ or _Units that still need coders_                     |
 | **Coded**       | the units they coded; with a set, done / assigned                                                  |
 | **Set (draft)** | the units of their set in the draft, what they get when you deploy                                 |
+| **Access**      | whether they can go on: _Open_, _Finished_, _Screened out_, _Blocked_ or _Paused_                  |
 | **Last active** | their last answer                                                                                  |
 
 **Email** shows when a coder signs in. **Set (draft)** shows only while
@@ -208,8 +212,10 @@ Per coder:
   units. Units they coded stay theirs. It changes the draft: deploy the
   units to apply it;
 - the stack icon: **Change how they get units** (below);
-- the block icon: **Block** the coder, or **Unblock** a blocked one. A
-  blocked coder can't continue; their answers stay;
+- the block icon: **Block** the coder, or **Unblock** a blocked one.
+  **Block** asks what the coder sees (it starts with the default text). A
+  blocked coder can't continue; their answers stay. Hover over _Blocked_
+  for when, and what they are told. **Unblock** lets them in again;
 - the bin: [delete the coder](#deleting-a-coder).
 
 ### How a coder gets units
@@ -275,7 +281,8 @@ deletion.
 
 Coders can **ask** with their **deletion link**. They get it on the last
 screen: at once after **Stop for good** (in the user menu), or with **Ask
-to delete my answers**. **Ask now** sends the request; the link also
+to delete my answers**. They tick _I want my answers deleted_, and
+**Ask now** sends the request; the link also
 works later, on any device. The request shows at the
 top of the **Sessions** tab, and the tab's label counts them
 (_Sessions (2 deletion requests)_):

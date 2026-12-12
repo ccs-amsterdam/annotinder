@@ -17,6 +17,8 @@ const coder = (
   joinedBy: "invited",
   distribution: "own",
   blockedAt: null,
+  blockMessage: null,
+  access: "open",
   pseudonym: `pseudonym ${id}`,
   name: `Coder ${id}`,
   email,
@@ -58,7 +60,7 @@ describe("the coders table", () => {
       coder("c3", null, null, { joinedBy: "participant_id", distribution: "divided", name: null, participantId: "P7" }),
       coder("d4", null, null, { joinedBy: "public", distribution: "all", name: null }),
     ]);
-    expect(headers()).toEqual(["Coder", "Email", "Joined", "Pseudonym", "Units", "Coded", "Last active", "Actions"]);
+    expect(headers()).toEqual(["Coder", "Email", "Joined", "Pseudonym", "Units", "Coded", "Access", "Last active", "Actions"]);
     expect(row("anna@uni.nl").getByText("Added by you")).toBeTruthy();
     expect(row("anna@uni.nl").getByText("Their set")).toBeTruthy();
     expect(row("bob@uni.nl").getByText("Signed up")).toBeTruthy();
@@ -73,10 +75,19 @@ describe("the coders table", () => {
     expect(headers()).not.toContain("Email");
   });
 
-  it("marks a blocked coder, with when", () => {
+  it("shows each coder's access; a blocked coder's with when and what they are told", () => {
     const blockedAt = new Date("2026-11-05T09:00:00Z");
-    const row = table([coder("a1", "anna@uni.nl", null, { blockedAt }), coder("b2", "bob@uni.nl", null)]);
-    expect(row("anna@uni.nl").getByText("Blocked").title).toContain(blockedAt.toLocaleString());
-    expect(row("bob@uni.nl").queryByText("Blocked")).toBeNull();
+    const blocked = { blockedAt, access: "blocked" as const, blockMessage: "We have enough answers." };
+    const row = table([
+      coder("a1", "anna@uni.nl", null, blocked),
+      coder("b2", "bob@uni.nl", null),
+      coder("c3", "carl@uni.nl", null, { access: "screened_out" }),
+    ]);
+    expect(headers()).toContain("Access");
+    const badge = row("anna@uni.nl").getByText("Blocked");
+    expect(badge.title).toContain(blockedAt.toLocaleString());
+    expect(badge.title).toContain("We have enough answers.");
+    expect(row("bob@uni.nl").getByText("Open")).toBeTruthy();
+    expect(row("carl@uni.nl").getByText("Screened out")).toBeTruthy();
   });
 });

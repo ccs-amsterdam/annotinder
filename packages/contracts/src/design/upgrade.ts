@@ -38,7 +38,31 @@ export function upgradeDesign<T extends WrittenDesign>(design: T, formatVersion 
   if (formatVersion < 2) upgraded = upgradeFormat1(upgraded);
   if (formatVersion < 3) upgraded = upgradeFormat2(upgraded);
   if (formatVersion < 4) upgraded = upgradeFormat3(upgraded);
+  if (formatVersion < 5) upgraded = upgradeFormat4(upgraded);
   return upgraded;
+}
+
+/**
+ * Format 4 to 5: a gold check's health ends the session with its own
+ * message and redirect, copied from the end item it named (`end`); that end
+ * item stays where it is.
+ */
+function upgradeFormat4<T extends WrittenDesign>(design: T): T {
+  const copy = JSON.parse(JSON.stringify(design)) as T;
+  const ends = new Map<unknown, Json>();
+  forEachItem<Json>(copy.items, (item) => {
+    if (item.type === "end") ends.set(item.name, item);
+  });
+  forEachItem<Json>(copy.items, (item) => {
+    const units = item.type === "unit_loop" && isObject(item.units) ? item.units : undefined;
+    const health = units && isObject(units.goldCheck) ? units.goldCheck.health : undefined;
+    if (!isObject(health) || !("end" in health)) return;
+    const end = ends.get(health.end);
+    delete health.end;
+    for (const key of ["message", "redirectUrl", "redirectSetting"])
+      if (end?.[key] !== undefined) health[key] = end[key];
+  });
+  return copy;
 }
 
 /**

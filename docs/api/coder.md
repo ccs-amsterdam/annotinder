@@ -91,9 +91,13 @@ start and the request is signed in, the person is asked first:
   `x-anonymous-start: 1` the session starts. Nothing is stored before
   that.
 
-**A blocked coder** (the researchers blocked them) gets 403
-`coder_blocked` on every session request: "You can't continue in this
-study. Your answers are saved."
+**A blocked coder** (the researchers blocked them) still gets their
+session (`GET /session`, with `access: "blocked"` and `blockMessage`),
+`POST /quit`, the continue link and devices, and `POST /deletion`. Every
+other session request gets 403 `coder_blocked`, with the researchers'
+message as `error` (by default "You can't continue in this study. Your
+answers are saved."). A blocked coder starts no new session
+(`coder-identity.md` §8).
 
 Coders who sign in see "Signed in as X (N
 units)" with **Sign in with another account**, which returns with
@@ -185,6 +189,11 @@ units left open in a loop the coder already left as unanswered. `signIn`: how si
 signs in) or `none` (a coder who joined by the link, and previews). `frozen`: the
 coder-level answers that can't change any more, because the coder coded
 units in a loop that depends on them (contracts `loopDependencies`).
+`access`: whether the coder can go on (contracts `coderAccess`): `open`,
+`finished`, `screened_out`, `blocked` or `paused` (the deployment is
+paused); `blockMessage`: what a blocked coder sees. `goldEnd`: with a
+session that a gold check ended (`ended.gold`, the loop's key), that
+check's `message` and `redirectUrl`.
 
 ### getSummary
 
@@ -277,8 +286,9 @@ coder took, as the browser measured it (`AnswerTimingSchema`,
 
 The response is usually `{}`. On practice questions the timing has
 `tries`: the answers given until right. For a gold unit that brings the
-coder's health to 0: `end`, the screen-out end item the session ended at (the
-client shows it). A gold unit's response never says right or wrong.
+coder's health to 0: `goldEnd`, the gold check's `message` and
+`redirectUrl` (a setting's URL filled in); the session ends, screened out,
+and the client shows it. A gold unit's response never says right or wrong.
 `unitsChanged: true`: the coder's units changed since they last loaded the
 session (the researcher gave them units or took some away); the client
 loads the session again to see what is open, without moving the coder. The

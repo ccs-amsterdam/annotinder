@@ -1,8 +1,14 @@
-import { ALL_UNITS_SET, signsIn, type SessionResponse } from "@annotinder/contracts";
+import {
+  ALL_UNITS_SET,
+  coderAccess,
+  DEFAULT_BLOCK_MESSAGE,
+  signsIn,
+  type SessionResponse,
+} from "@annotinder/contracts";
 import type { Coder } from "./types.js";
 import { plainValues, type Deployed } from "./deployed.js";
 import { expectedUnits, reachedUnits, routeOf, routeQueues, routeUnits, type Route } from "./shares.js";
-import { closed, endValues, reopen } from "./sessionEnd.js";
+import { closed, endedGold, endValues, reopen } from "./sessionEnd.js";
 
 // The session as the client loads it.
 
@@ -41,7 +47,10 @@ export async function sessionResponse(d: Deployed, coder: Coder): Promise<Sessio
     frozen: closed(d, coder) ? [] : Object.keys(values).filter((name) => values[name].frozen),
     ended: coder.ended,
     endValues: endScreen,
+    goldEnd: endedGold(d, coder),
     reopen: reopen(d, coder),
+    access: coderAccess({ ...coder, canReopen: reopen(d, coder) !== null, paused: !d.spec.active }),
+    blockMessage: coder.blocked ? (coder.blockMessage ?? DEFAULT_BLOCK_MESSAGE) : null,
     deletionRequest: coder.deletionRequest,
     // Who the coder is, for their own session: read from the coder, not stored with the session
     session: { ...coder.session, ...(await d.store.sessionIdentity({ ...coder, email: login })) },

@@ -17,7 +17,7 @@ import { finishedLoops, type LoopInfo } from "./designItems.js";
 import { agreementKeys, type Deployed } from "./deployed.js";
 import { fixedUnits, routeOf, routeQueues, testUnitsOf, testUnits, unitsChanged } from "./shares.js";
 import { getUnits, shownVersion } from "./coderUnit.js";
-import { assertOpen, endSession } from "./sessionEnd.js";
+import { assertOpen, endAtGold, goldEnd } from "./sessionEnd.js";
 
 // Answers coming in: a finished unit, and coder-level answers.
 
@@ -153,7 +153,7 @@ async function writeAnswers(
 /**
  * After a gold unit (docs/architecture.md §6.2): the coder's answers are
  * checked here, against the unit's answer columns (practice: in the
- * browser). Out of health: the session ends at the loop's end item.
+ * browser). Out of health: the session ends at the gold check's end.
  */
 async function checkGold(d: Deployed, coder: Coder, info: LoopInfo, unitId: number): Promise<SubmitUnitResponse> {
   const route = routeOf(d, coder, info);
@@ -161,8 +161,8 @@ async function checkGold(d: Deployed, coder: Coder, info: LoopInfo, unitId: numb
   if (!route || !gold?.health || !testUnitsOf(route, "gold").includes(unitId)) return {};
   const health = await goldHealth(d, coder, info.key, gold, testUnitsOf(route, "gold"));
   if (health > 0) return {};
-  await endSession(d, coder, gold.health.end);
-  return { end: gold.health.end };
+  await endAtGold(d, coder, info.key, unitId);
+  return { goldEnd: goldEnd(d, info.key) };
 }
 
 /**

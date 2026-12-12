@@ -328,7 +328,7 @@ units:
   practice: before
   gold: spread
   practiceCheck: { questions: [sentiment], retry: true }
-  goldCheck: { questions: [sentiment], health: { start: 5, wrong: -1, end: screened_out } }
+  goldCheck: { questions: [sentiment], health: { start: 5, wrong: -1, message: "Thank you." } }
 ```
 
 - **`part`**: only the units with this value in `part_set`, e.g. a pre and
@@ -370,8 +370,9 @@ layout: sent when the design uses it, and always with practice units.
   on. Tries are stored with the answer's timing.
 - **Gold** (`goldCheck`) is checked on the server; coders see nothing. With
   `health`, a score starts at `start` and changes by `wrong` and `right`
-  (never above `start`); at 0 the session ends at end item `end` (a
-  screen-out).
+  (never above `start`); at 0 the session ends, screened out, with the
+  health's own end: `message`, and `redirectUrl` or `redirectSetting`, as
+  an end item has them.
 
 **Nothing to route.** A coder's units follow from their session values,
 recomputed per request; nothing about them is stored except which loops a

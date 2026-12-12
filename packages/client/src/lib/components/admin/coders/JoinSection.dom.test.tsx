@@ -141,6 +141,20 @@ describe("turning sign-in on while coders joined without signing in", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  it("Block saves the message blocked coders see, written under it", async () => {
+    const updateStudy = turnOn();
+    const dialog = within(await question());
+    const message = dialog.getByRole<HTMLTextAreaElement>("textbox", { name: "What blocked coders see" });
+    expect(message.value).toBe("You can't continue in this study. Your answers are saved.");
+    fireEvent.change(message, { target: { value: "This study moved to sign-in. Thank you!" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Block" }));
+    await saved(
+      updateStudy,
+      { signIn: true },
+      { existingCoders: "block", blockMessage: "This study moved to sign-in. Thank you!" },
+    );
+  });
+
   it("Cancel saves nothing, and leaves the form open", async () => {
     const updateStudy = turnOn();
     fireEvent.click(within(await question()).getByRole("button", { name: "Cancel" }));

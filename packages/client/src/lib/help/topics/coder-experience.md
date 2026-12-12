@@ -267,8 +267,8 @@ The **User menu** at the top right has two ways to stop:
 - **Stop for good** ends the session, after confirming. The answers so
   far are kept; answers to the item that is open and not finished are not
   saved. The coder then sees _"You stopped this study"_ and a dialog with
-  their **deletion link**: with **Ask now** they ask you to delete their
-  answers, or they copy the link and keep it for later (see
+  their **deletion link**: they tick _I want my answers deleted_ and
+  with **Ask now** ask you to delete their answers, or they copy the link and keep it for later (see
   [Deleting a coder's data](coders-and-progress.md#deleting-a-coders-data)).
 
 ## The end
@@ -286,6 +286,20 @@ lets a coder fix a mistake. To keep sessions open, choose **Keep their
 session open** under **When coders finish** in the study's **Settings**. The
 first deploy asks, and recommends by how coders join: keeping the session
 open for coders who sign in, three hours for coders who join by a link.
+
+### Closed for a coder
+
+Sometimes a coder can't go on: they were screened out, you blocked them,
+or the study is paused. They then see a message where the unit would be,
+in the usual screen with the user menu:
+
+- **Screened out**, on a later visit: the end's message again, and a
+  **Continue** button when the end sends coders on.
+- **Blocked**: the message you wrote when you blocked them (see
+  [Coders and progress](coders-and-progress.md)). They can still stop for
+  good and ask for their answers to be deleted.
+- **Paused**: _"This study is paused"_, with **Check again**, which goes
+  on once you resume the study.
 
 ### When you add units later
 

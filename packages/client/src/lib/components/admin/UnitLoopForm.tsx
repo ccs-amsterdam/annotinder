@@ -25,7 +25,6 @@ export function UnitLoopForm({
   loop,
   client,
   groups,
-  screenouts = [],
   validationIssues,
   unitsContext = { mode: "all", condition: null },
   onChange,
@@ -33,8 +32,6 @@ export function UnitLoopForm({
   loop: UnitLoopItem;
   /** The study and the rest of the design as the units settings need them. */
   unitsContext?: LoopUnitsContext;
-  /** The design's end items with outcome `screenout`: where gold checks can end a session. */
-  screenouts?: string[];
   /** For writing right answers (absent: not offered). */
   client?: ResearcherApi;
   /** The study's set groups. */
@@ -82,7 +79,7 @@ export function UnitLoopForm({
           checkable={checkableQuestions(loop.children as DesignItem[])}
           // Right answers are given with the units as the loop's first layout shows them
           answerKey={client ? { client, layout: loopLayouts(loop.children)[0] ?? { template: "" } } : undefined}
-          screenouts={screenouts}
+          goldEndIssues={issuesAt(issuesAt(unitsIssues, "goldCheck"), "health")}
           onChange={setUnits}
         />
       </FoldedSection>
