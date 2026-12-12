@@ -11,7 +11,25 @@ export const lacksSecondFactor = (me: MeResponse | null, dev = false): me is MeR
  * factor set up since).
  */
 export function logIn(client: ResearcherApi, options: { fresh?: boolean } = {}): void {
+  window.location.assign(client.loginUrl(thisPage(), options));
+}
+
+/** The URL parameter that opens "Set a PIN" after the sign-in it needed (`AccountMenu`). */
+export const SET_PIN_PARAM = "setPin";
+
+/** This page, to come back to after logging in (without a previous error); `setPin`: then set a PIN. */
+export function thisPage({ setPin = false }: { setPin?: boolean } = {}): string {
   const url = new URL(window.location.href);
   url.searchParams.delete("loginError");
-  window.location.assign(client.loginUrl(url.pathname + url.search + url.hash, options));
+  if (setPin) url.searchParams.set(SET_PIN_PARAM, "1");
+  return url.pathname + url.search + url.hash;
 }
+
+/** Signs in again to confirm it's them (step-up), back to this page; `setPin`: then set a PIN. */
+export function stepUpLogIn(client: ResearcherApi, options: { setPin?: boolean } = {}): void {
+  window.location.assign(client.loginUrl(thisPage(options), { stepUp: true }));
+}
+
+/** Whether sensitive actions work now without signing in again or the PIN. */
+export const stepUpOpen = (stepUp: MeResponse["stepUp"]): boolean =>
+  stepUp.until !== null && new Date(stepUp.until).getTime() > Date.now();

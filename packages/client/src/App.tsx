@@ -61,6 +61,8 @@ type Researcher = {
   state: { options: AuthOptions; me: MeResponse | null } | null;
   dev: boolean;
   api: HttpResearcherApi;
+  /** Asks who is logged in again (the account menu: the PIN, how long sensitive actions work). */
+  reloadMe: () => void;
 };
 
 /**
@@ -81,7 +83,13 @@ function useResearcherState(): Researcher {
     })();
   }, []);
   const dev = state !== null && !state.options.login && state.options.devMode;
-  return { state, dev, api: dev ? devApi : sessionApi };
+  const api = dev ? devApi : sessionApi;
+  const reloadMe = () =>
+    void api
+      .getMe()
+      .then((me) => setState((s) => (s ? { ...s, me } : s)))
+      .catch(() => undefined);
+  return { state, dev, api, reloadMe };
 }
 
 const ResearcherContext = createContext<Researcher | null>(null);
@@ -152,6 +160,7 @@ function AppHeader() {
               dev={researcher.dev}
               canLogIn={researcher.state.options.login}
               onOpenSessions={() => void navigate({ to: "/research/sessions" })}
+              onRefresh={researcher.reloadMe}
             />
           </Suspense>
         )}

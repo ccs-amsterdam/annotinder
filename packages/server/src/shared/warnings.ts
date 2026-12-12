@@ -17,7 +17,7 @@ export async function serverWarnings(server: Server): Promise<ServerWarning[]> {
     warnings.push({
       code: "2fa_not_required",
       message:
-        "2FA not required (AUTH_INSECURE_DISABLE_2FA): sensitive actions only need a recent login, not a second factor. Not for sensitive research data.",
+        "2FA not required (AUTH_INSECURE_DISABLE_2FA): server admin access doesn't need a second factor. Not for sensitive research data.",
     });
   }
   if (server.insecure.disableEmailVerification) {

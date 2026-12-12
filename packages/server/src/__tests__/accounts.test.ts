@@ -24,7 +24,7 @@ async function keyFor(email: string, role: AccountRole): Promise<string> {
   return (await createApiKey(db, user.id, { label: "test" })).key;
 }
 
-/** A web session with a recent second factor (as after a step-up login): for sensitive actions (researcher/auth.ts). */
+/** A web session with a recent login with a second factor (as after a step-up login): for sensitive actions and admin work (researcher/auth.ts). */
 async function sessionFor(email: string): Promise<string> {
   const user = await ensureUser(db, email);
   return `session ${await createSession(db, user.id, { mfa: true, authTime: new Date(), issuer: "https://idp.test" })}`;
@@ -36,7 +36,7 @@ async function adminSession(email: string): Promise<string> {
   return sessionFor(email);
 }
 
-/** A web session whose second factor is too long ago for sensitive actions. */
+/** A web session whose login is too long ago for sensitive actions. */
 async function staleSessionFor(email: string): Promise<string> {
   const user = await ensureUser(db, email);
   const authTime = new Date(Date.now() - 60 * 60_000);

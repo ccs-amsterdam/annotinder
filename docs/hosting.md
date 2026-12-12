@@ -202,7 +202,7 @@ What AnnoTinder needs from any proxy:
   and `/api/mcp` ([api/mcp.md](api/mcp.md)). Caddy's `reverse_proxy` above
   passes everything. The MCP endpoint has no setting to turn it off: an
   assistant can do only what a key of a logged-in researcher may, and
-  only after that researcher allowed it with a second factor.
+  only after that researcher allowed it, after a step-up.
 - **No body size limit below 256 MB** (units uploads and study imports) and
   no timeout that cuts off exports. Caddy has neither; nginx needs
   `client_max_body_size 256m` and longer `proxy_read_timeout`.
@@ -307,7 +307,7 @@ total, 5,000 coders and 2,000,000 answers per study: lower it for accounts you d
 | The log has `Session check at the login provider failed, the session goes on:` | The server couldn't reach the provider for a session check: sessions go on, and are checked again 5 minutes later. |
 | No admin role, orange shield ("Add a second factor") | The ID token has no second-factor signal (`OIDC_MFA_CLAIM`, default `amr` containing `mfa`): no second factor at the provider, or it was set up during this login (log out and in again), or the provider doesn't send the claim. |
 | No admin role, no shield | The address isn't in `ANNOTINDER_ADMINS` (the startup log lists them) or isn't verified. The role is given at login: log in again after recreating the app. |
-| "That login didn't confirm it's you" after a sensitive action | The step-up login had no second factor, or its `auth_time` wasn't recent: the provider doesn't honour `max_age=0` / `prompt=login`. Also check the server's clock. |
+| "That login didn't confirm it's you" after a sensitive action | The step-up login's `auth_time` wasn't recent: the provider doesn't honour `max_age=0` / `prompt=login`. Also check the server's clock. |
 
 ## Updating
 
@@ -850,7 +850,7 @@ those for `compose.yml`.
 | `OIDC_PREVIOUS_HOST`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_MFA_CLAIM`, `OIDC_PREVIOUS_UNTIL` | The previous provider while changing providers, until a date ([accounts](accounts.md), "Changing providers") |
 | `AUTH_SESSION_IDLE` | Seconds a login session lasts without activity (default 1800; at least 600) |
 | `AUTH_SESSION_MAX` | Seconds a login session lasts in total (default 86400) |
-| `AUTH_STEP_UP_MAX_AGE` | Seconds after a login with a second factor that sensitive actions work (default 3600) |
+| `AUTH_STEP_UP_MAX_AGE` | Seconds after a login, or the researcher's PIN, that sensitive actions work (default 3600) |
 | `AUTH_STEP_UP_IDLE` | Seconds after that login or the last sensitive action that the next one works (default 900, or `AUTH_STEP_UP_MAX_AGE` if shorter) |
 | `AUTH_INSECURE_DISABLE_2FA`, `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION` | `true`: weaker security, for teaching and servers without sensitive data ([security](security.md) §1) |
 | `ANNOTINDER_ADMINS` | Comma-separated addresses that get the admin role at login |
@@ -947,8 +947,9 @@ second factor.
   logout is AnnoTinder's only, and the next login can be instant while the
   provider's session lasts.
 - The ID token must carry the **verified email address** (`email_verified:
-  true`; else the login is refused) and **a second factor signal**
-  (`OIDC_MFA_CLAIM`: `amr` containing `mfa` by default, or an `acr` value).
+  true`; else the login is refused) and, for server admins, **a second
+  factor signal** (`OIDC_MFA_CLAIM`: `amr` containing `mfa` by default, or
+  an `acr` value).
   The provider must honour **step-up** (`max_age=0`, `prompt=login`) and return `auth_time`,
   and have an account page where users set up a second factor
   (`OIDC_ACCOUNT_URL`; OpenID Connect has no standard way to find it).

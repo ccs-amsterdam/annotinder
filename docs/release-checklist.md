@@ -40,7 +40,8 @@ To do on the server (the guide's steps):
    provider only. Check:
    - a researcher without a second factor (the orange shield, its link to
      `OIDC_ACCOUNT_URL`) and an admin with one (`OIDC_MFA_CLAIM`);
-   - a step-up for a sensitive action (an API key);
+   - a step-up for a sensitive action (an API key): signing in again, and
+     with a PIN (set, used, five wrong tries, a new sign-in);
    - a coder signing in on a link whose invitation requires sign-in;
    - logging out in one browser leaves another logged in: log in on two
      browsers, log out on one, and the other is still logged in after 5

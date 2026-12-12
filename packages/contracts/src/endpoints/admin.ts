@@ -73,7 +73,7 @@ export const adminEndpoints = {
    * `confirm` is the user's email address. Not one's own account.
    */
   deleteUser: { method: "DELETE", path: "/admin/users/:id", request: ConfirmDeletionSchema, response: z.void() },
-  /** Giving or taking the admin role is sensitive: a web session with a recent second factor, never an API key. */
+  /** Giving or taking the admin role is sensitive: a web session with a recent login or the PIN, never an API key (admin access itself needs a login with a second factor). */
   updateUser: { method: "PUT", path: "/admin/users/:id", request: AdminUserUpdateSchema, response: AdminUserSchema },
 
   /** The open requests, oldest first: at most 200. */

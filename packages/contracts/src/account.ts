@@ -67,22 +67,30 @@ export const MeResponseSchema = z.object({
   canRequestResearcher: z.boolean(),
   /**
    * The second factor, which the login provider checks (docs/security.md).
-   * Researchers work without one; sensitive actions (API keys, deleting
-   * answers, coders' data or a study, admin roles) and server admin access
-   * need a login with one.
+   * Server admin access needs a login with one; everything else works
+   * without.
    * - `enabled`: the server asks for it (false with `AUTH_INSECURE_DISABLE_2FA`);
    * - `used`: this login used one (they set one up at `accountUrl`);
    * - `adminOff`: a server admin whose login had none: admin access is off
-   *   until they log in with one;
-   * - `freshUntil`: until when sensitive actions work without logging in
-   *   again (step-up); each one moves it on, up to an hour (by default)
-   *   after the login; null: they need a new login now.
+   *   until they log in with one.
    */
   twoFactor: z.object({
     enabled: z.boolean(),
     used: z.boolean(),
     adminOff: z.boolean(),
-    freshUntil: z.coerce.date().nullable(),
+  }),
+  /**
+   * Confirming it's them for sensitive actions (step-up, docs/security.md).
+   * - `until`: until when sensitive actions work without signing in again
+   *   or the PIN; each one moves it on, up to an hour (by default) after
+   *   the login or the PIN; null: they confirm it's them now;
+   * - `pin`: their PIN, instead of signing in again: `set`; `locked`: it
+   *   stopped working after too many wrong tries, until the next sign-in;
+   *   `declined`: they chose not to set one when asked (asked once).
+   */
+  stepUp: z.object({
+    until: z.coerce.date().nullable(),
+    pin: z.object({ set: z.boolean(), locked: z.boolean(), declined: z.boolean() }),
   }),
   /**
    * While the server moves to another login provider: this user hasn't
@@ -92,6 +100,25 @@ export const MeResponseSchema = z.object({
   linkNeeded: z.boolean(),
 });
 export type MeResponse = z.infer<typeof MeResponseSchema>;
+
+/** How many digits a PIN has at least (and at most `PIN_MAX_DIGITS`). */
+export const PIN_MIN_DIGITS = 6;
+export const PIN_MAX_DIGITS = 32;
+/** Wrong PINs in a row before the PIN stops working, until the next sign-in. */
+export const PIN_TRIES = 5;
+
+/** A PIN: digits only, `PIN_MIN_DIGITS` at least. */
+export const PinSchema = z
+  .string()
+  .regex(new RegExp(`^\\d{${PIN_MIN_DIGITS},${PIN_MAX_DIGITS}}$`), `A PIN is ${PIN_MIN_DIGITS} digits or more`);
+
+/** `PUT /me/pin` (set or change it), `POST /me/pin/confirm` (step-up with it). */
+export const PinWriteSchema = z.object({ pin: PinSchema });
+export type PinWrite = z.infer<typeof PinWriteSchema>;
+
+/** `POST /me/pin/confirm`: until when sensitive actions work now (as `MeResponse` `stepUp.until`). */
+export const PinConfirmedSchema = z.object({ until: z.coerce.date() });
+export type PinConfirmed = z.infer<typeof PinConfirmedSchema>;
 
 /**
  * Confirms a deletion that can't be undone: what goes, typed out by the
@@ -327,7 +354,7 @@ export const LoginErrorSchema = z.enum([
   "email_missing",
   "blocked",
   "login_failed",
-  /** A login for a sensitive action (step-up) that is not recent, or (unless `AUTH_INSECURE_DISABLE_2FA`) without a second factor. */
+  /** A login for a sensitive action (step-up) that is not recent. */
   "step_up_failed",
   /** Linking a new login to this account failed: it belongs to another account, or nobody was logged in. */
   "link_failed",

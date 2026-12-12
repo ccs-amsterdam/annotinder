@@ -22,7 +22,7 @@ export interface RateLimits {
   continueRedeem: number;
   /** The recruiter page (`/recruit`, per IP): against guessing its secret. */
   recruiter: number;
-  /** Researcher login: starting it and coming back (per IP). */
+  /** Researcher login: starting it and coming back, and step-up with the PIN (per IP). */
   login: number;
   /**
    * The researcher API per IP, whoever the request says it is from: counted

@@ -33,6 +33,7 @@ import { idParam, parseJson, parseQuery } from "../shared/request.js";
 import { forgetDeletedStudy } from "../shared/studies.js";
 import { accountActivity, securityLog } from "../shared/securityLog.js";
 import { recordedAddress } from "../shared/clientAddress.js";
+import { pinState } from "../shared/pin.js";
 
 /**
  * The authenticated user: their account (role, limits), becoming a
@@ -80,8 +81,8 @@ export function me(server: Server): Hono<Env> {
         enabled: !server.insecure.disable2fa,
         used: researcher.mfa,
         adminOff: researcher.adminOff ?? false,
-        freshUntil: freshUntil(server, researcher),
       },
+      stepUp: { until: freshUntil(server, researcher), pin: await pinState(db, id) },
       linkNeeded: await linkNeeded(id),
     };
   }
@@ -153,7 +154,7 @@ export function me(server: Server): Hono<Env> {
   // session only, as their sessions
   app.get("/me/keys", signedIn, webOnly, async (c) => c.json(await listApiKeys(db, userId(c), server.keyUsage)));
 
-  // Sensitive: only in a web session with a recent second factor (step-up), never with an API key
+  // Sensitive: only in a web session with a recent login or PIN (step-up), never with an API key
   app.post("/me/keys", signedIn, requireSensitive(server), async (c) => {
     const body = await parseJson(c, ApiKeyWriteSchema);
     await checkKeyStudies(server, c.get("researcher"), body.studies);

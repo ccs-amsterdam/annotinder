@@ -145,7 +145,7 @@ export function studyUsers(server: Server): Hono<Env> {
       const plan = await planTeam(tx, studyId, users);
       const { changes, restored, emailOf } = plan;
       const changed = changes.length + restored.length > 0;
-      // Every change of the study's team is sensitive: not with an API key, and with a recent second factor
+      // Every change of the study's team is sensitive: not with an API key, and with a recent login or PIN
       if (changed) await checkSensitive(server, researcher, tx);
       await saveTeam(tx, studyId, plan, researcher.email);
       if (changed)
