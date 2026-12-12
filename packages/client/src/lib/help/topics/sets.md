@@ -8,12 +8,12 @@ summary: The units' columns with a role - who codes each unit (coder_set), each 
 Four columns of your units have a fixed name and meaning. Any other column
 is data (text to show, metadata).
 
-| Column          | Label         | Says                                                   | Used by                                                                                                 |
-| --------------- | ------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| `coder_set`     | Coder set     | who codes the unit, by email address: `anna@uni.nl`   | **A set per coder** (see [Giving each coder their own units](own-units.md))                             |
-| `condition_set` | Condition set | the experiment's conditions the unit is for            | an [experiment](experimental-conditions.md) that gives each condition its own units                     |
-| `part_set`      | Part set      | the part of the study, e.g. `pre`, `post`              | a unit loop shows one part (see [Handing out units](unit-distribution.md))                              |
-| `test_set`      | Test set      | `overlap`, `practice` or `gold` (empty: a coding unit) | where loops put test units, and their checks (see [Overlap, gold and practice units](special-units.md)) |
+| Column          | Label         | Says                                                   | Used by                                                                                    |
+| --------------- | ------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `coder_set`     | Coder set     | who codes the unit, by email address: `anna@uni.nl`    | **A set per coder** (see [Giving each coder their own units](own-units.md))                |
+| `condition_set` | Condition set | the conditions of Random groups the unit is for        | [Random groups](experimental-conditions.md) that give each condition its own units         |
+| `part_set`      | Part set      | the part of the study, e.g. `pre`, `post`              | unit questions show one part (see [Handing out units](unit-distribution.md))               |
+| `test_set`      | Test set      | `overlap`, `practice` or `gold` (empty: a coding unit) | where unit questions put test units, and their checks (see [Test units](special-units.md)) |
 
 Without them every coder gets all units. Each value of a `*_set` column is
 a **set**: the units with that value.
@@ -53,9 +53,9 @@ counts; click a value to see its units. The table shows each unit's cell.
   [Making the sets](coders-and-progress.md#making-the-sets)).
 - **Part set** or **condition set**: a number of values (`part1`,
   `part2`, ...) or names, one per line (`pre`, `post`). Units are shuffled
-  and divided evenly (also **Make a part set…** in a loop's form, **Make a
-  condition set…** in an experiment's).
-- **Test set**: a number of overlap, practice and gold units, drawn at
+  and divided evenly (also **Make a part set…** in the form of unit
+  questions, **Make a condition set…** in that of Random groups).
+- **Test set**: a number of units everyone codes, practice and gold units, drawn at
   random (practice units in the order drawn). The form **A set per
   coder** can change their numbers too. Or put selected units in
   `overlap`, `practice` or `gold` of `test_set` on **Units**.

@@ -88,7 +88,7 @@ function ColumnRow(props: ColumnRowProps) {
 function UploadAs({ header, mapping, isId, role, onChange, onRole }: ColumnRowProps) {
   if (isId)
     return (
-      <span className="inline-flex h-8 items-center text-xs text-primary" title="In a layout: $unit.id">
+      <span className="inline-flex h-8 items-center text-xs text-primary" title="In How the unit looks: $unit.id">
         each unit&apos;s id
       </span>
     );

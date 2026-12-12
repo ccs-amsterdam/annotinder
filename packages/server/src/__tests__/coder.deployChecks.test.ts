@@ -60,10 +60,10 @@ describe("deploy checks of the columns with a role", () => {
     await createSet("pre", ["unit-1"], "part_set");
     await createSet("post", ["unit-2"], "part_set");
     expect(await deploy([loop({ part: "pre" }, "a"), loop({ part: "later" }, "b")])).toEqual([
-      "Loop 'b' shows part 'later', but no unit has it in part_set: it gets no units.",
-      "Part 'post' isn't shown by any loop.",
+      "Unit questions 'b' show part 'later', but no unit has it in part_set: they get no units.",
+      "Part 'post' isn't shown by any unit questions.",
       // unit-2 (post) and unit-3 (no part)
-      "2 units are in no part set a loop shows and aren't test units: no coder gets them.",
+      "2 units are in no part set unit questions show and aren't test units: no coder gets them.",
     ]);
     // A loop without a part shows every part
     expect(await deploy([loop({ part: "pre" }, "a"), loop({}, "b")])).toEqual([]);
@@ -86,7 +86,7 @@ describe("deploy checks of the columns with a role", () => {
     };
     expect(await deploy([joinByLink(), experiment, loop({})])).toEqual({
       error:
-        "Experiment 'framing' selects units by condition_set, but the units have no condition_set column yet: make one.",
+        "Random groups 'framing' select units by condition_set, but the units have no condition_set column yet: make one.",
     });
     await createSet("a", ["unit-1"], "condition_set");
     expect(await deploy([joinByLink(), experiment, loop({})])).toEqual([
@@ -94,7 +94,7 @@ describe("deploy checks of the columns with a role", () => {
     ]);
     const listed = { ...experiment, variable: { ...experiment.variable, options: [{ value: "a" }, { value: "b" }] } };
     expect(await deploy([joinByLink(), listed, loop({})])).toEqual([
-      "Experiment 'framing': condition_set has no units for 'b': coders in that condition get no units.",
+      "Random groups 'framing': condition_set has no units for 'b': coders in that group get no units.",
       "1 unit is in no condition set and isn't a test unit: no coder gets it.",
     ]);
   });
@@ -136,11 +136,13 @@ describe("deploy checks of the columns with a role", () => {
     });
     expect(upload.status, await upload.clone().text()).toBe(201);
     const checked = loop({ gold: "after", goldCheck: { questions: ["sentiment_main"] } });
-    expect(await deploy([checked])).toEqual(["Loop 'main': it checks gold units, but it has none (test_set 'gold')."]);
+    expect(await deploy([checked])).toEqual([
+      "Unit questions 'main': they check gold units, but there are none (test_set 'gold').",
+    ]);
     await createSet("gold", ["unit-1", "g1"], "test_set");
     expect(await deploy([checked])).toEqual([
-      "Loop 'main': 1 unit has an answer in answer_sentiment_main that doesn't fit 'sentiment_main': it can never be right.",
-      "Loop 'main': 1 gold unit has no right answer for 'sentiment_main' in column answer_sentiment_main: they aren't checked.",
+      "Unit questions 'main': 1 unit has an answer in answer_sentiment_main that doesn't fit 'sentiment_main': it can never be right.",
+      "Unit questions 'main': 1 gold unit has no right answer for 'sentiment_main' in column answer_sentiment_main: they aren't checked.",
     ]);
     // The units by their database id, not the researcher's id or the answer
     expect(issues.map((i) => i.units)).toEqual([

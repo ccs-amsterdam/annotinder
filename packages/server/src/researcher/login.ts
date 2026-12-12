@@ -17,6 +17,7 @@ import { sessionUser } from "../shared/sessionTokens.js";
 import { isSecure } from "../shared/cookies.js";
 import { deviceDescription } from "../shared/devices.js";
 import { securityLog } from "../shared/securityLog.js";
+import { resetPinTries } from "../shared/pin.js";
 import { recordedAddress } from "../shared/clientAddress.js";
 import { CLIENT_HEADER, hasClientHeader } from "../runtime/session.js";
 
@@ -26,9 +27,10 @@ import { CLIENT_HEADER, hasClientHeader } from "../runtime/session.js";
 // server's origin (in development, Vite proxies to it). `?stepUp=1`: a login
 // for a sensitive action: the provider must authenticate the user again
 // (`max_age=0`, `prompt=login`), and the server checks the ID token's
-// `auth_time` and second factor itself, because providers don't always do
-// what was asked. While the user works in the client without making
-// requests, it reports their activity (`/api/auth/activity`), so the
+// `auth_time` itself, because providers don't always do what was asked.
+// A login that authenticated again makes the PIN work again after too many
+// wrong tries (shared/pin.ts). While the user works in the client without
+// making requests, it reports their activity (`/api/auth/activity`), so the
 // session doesn't end while they are at work (shared/sessions.ts).
 //
 // Moving to another provider (docs/accounts.md "Changing providers"): with
@@ -99,19 +101,23 @@ const CLOCK_SKEW_MS = 60_000;
 
 /**
  * Until when a login allows sensitive actions (step-up, docs/security.md):
- * while its authentication is at most `stepUpMaxAge` old, and at most
- * `stepUpIdle` has passed since then or since the last sensitive action
- * (`stepUpAt`). It needs a second factor unless `requireMfa` is false
- * (`AUTH_INSECURE_DISABLE_2FA`: then only `auth_time` counts). Null: not now.
+ * while its authentication, or the last PIN (`pinAt`), is at most
+ * `stepUpMaxAge` old, and at most `stepUpIdle` has passed since then or
+ * since the last sensitive action (`stepUpAt`). Null: not now. Server admin
+ * actions need a login with a second factor besides: the admin role does
+ * (researcher/auth.ts).
  */
 export function stepUpUntil(
-  login: { mfa: boolean; authTime: Date | null; stepUpAt: Date | null },
+  login: { authTime: Date | null; pinAt: Date | null; stepUpAt: Date | null },
   { stepUpMaxAge, stepUpIdle }: Pick<LoginLimits, "stepUpMaxAge" | "stepUpIdle">,
-  { requireMfa = true, now = Date.now() }: { requireMfa?: boolean; now?: number } = {},
+  now = Date.now(),
 ): Date | null {
-  if ((requireMfa && !login.mfa) || !login.authTime) return null;
-  // auth_time is the provider's clock; the last sensitive action ours
-  const authenticated = login.authTime.getTime() + CLOCK_SKEW_MS;
+  // auth_time is the provider's clock; the PIN and the last sensitive action ours
+  const authenticated = Math.max(
+    login.authTime ? login.authTime.getTime() + CLOCK_SKEW_MS : 0,
+    login.pinAt?.getTime() ?? 0,
+  );
+  if (!authenticated) return null;
   const lastAction = Math.max(authenticated, login.stepUpAt?.getTime() ?? 0);
   const until = Math.min(authenticated + stepUpMaxAge * 1000, lastAction + stepUpIdle * 1000);
   return now <= until ? new Date(until) : null;
@@ -123,8 +129,6 @@ export function login(server: Server): Hono<Env> {
   /** The previous provider, while it is still accepted. */
   const previousOidc = () => (previous && Date.now() < previous.until.getTime() ? previous.oidc : null);
   const redirectUri = publicUrl ? `${publicUrl}/api/auth/callback` : "";
-  /** Whether step-up needs a second factor (not with `AUTH_INSECURE_DISABLE_2FA`). */
-  const requireMfa = { requireMfa: !server.insecure.disable2fa };
 
   app.get("/auth/options", (c) =>
     c.json({
@@ -178,7 +182,7 @@ export function login(server: Server): Hono<Env> {
     if (!oidc || !old || !user || !sameIssuer(user.issuer, old.issuer)) return null;
     // One identity per provider: a second one would be someone else's login
     if (await hasIdentityAt(user.id, oidc.issuer)) return null;
-    return { id: user.id, fresh: stepUpUntil(user, server.loginLimits, requireMfa) !== null };
+    return { id: user.id, fresh: stepUpUntil(user, server.loginLimits) !== null };
   }
 
   app.get("/auth/login", async (c) => {
@@ -306,14 +310,15 @@ export function login(server: Server): Hono<Env> {
     const user = await loginUser(server.db, result, server.admins);
     if (await isBlocked(user.id)) return refuse("blocked");
     const login = { mfa: result.mfa, authTime: result.authTime, issuer: result.iss };
+    const authenticatedNow = stepUpUntil({ ...login, pinAt: null, stepUpAt: null }, server.loginLimits) !== null;
     const device = deviceDescription(c.req.header("user-agent"));
     await logLogin(user.id, result, state, device, address);
     await endReplacedSessions(c);
     const key = await createSession(server.db, user.id, { ...login, device, address }, tokens.seal(result));
     setSessionCookie(c, key, server.loginLimits.sessionMax);
-    // A step-up login must bring a recent second factor (checked here, whatever the provider did with max_age)
-    if (state.stepUp && !stepUpUntil({ ...login, stepUpAt: null }, server.loginLimits, requireMfa))
-      return back(state.returnTo, "step_up_failed");
+    if (authenticatedNow) await resetPinTries(server.db, user.id);
+    // A step-up login must be recent (checked here, whatever the provider did with max_age)
+    if (state.stepUp && !authenticatedNow) return back(state.returnTo, "step_up_failed");
     // The step-up was for linking: on to the current provider
     if (state.thenLink) return c.redirect(`/api/auth/login?link=1&returnTo=${encodeURIComponent(state.returnTo)}`);
     return back(state.returnTo);

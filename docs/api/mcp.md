@@ -18,7 +18,7 @@ Clients connect through OAuth: `/api/mcp` without an MCP key answers 401
 with `WWW-Authenticate: Bearer resource_metadata="…"`, and the client
 finds the rest from there. The researcher logs in, ticks that they started
 this connection themselves (the consent page, `/research/connect`, asks
-that first), confirms it's them with a second factor (a recent login),
+that first), confirms it's them (a recent login, or their PIN),
 chooses what the assistant may do, in which studies (all, or a choice) and
 for how long (30 or 90 days), and the assistant gets an MCP key.
 Everything it asked for is ticked but creating studies
@@ -43,7 +43,7 @@ policy is set by the study's ADMINs (study settings, "API and MCP keys"):
 assistant created) or "AI can also deploy and pause" (`studies:deploy`),
 and on their own "AI can read answers" (`results:read`) and "AI can read
 unit data" (`units:read`). Deploying and each kind of data need an ADMIN
-to confirm a statement, with a recent second factor; who and when are
+to confirm a statement, after a step-up; who and when are
 recorded. The tools that need what a study doesn't allow refuse there,
 saying so.
 
@@ -195,8 +195,8 @@ else `invalid_target`): it decides the key's audience.
   without a redirect.
 - **Codes** last 5 minutes and work once: a failed attempt spends one, and
   one used again revokes the key made from it.
-- **Consent** is sensitive, as making a key by hand: the confirmation, a recent second factor
-  (step-up), never with an API key. It allows at most what the client asked for, in the studies the researcher chose (only studies they have a role in).
+- **Consent** is sensitive, as making a key by hand: the confirmation, a step-up (a recent
+  login or the PIN), never with an API key. It allows at most what the client asked for, in the studies the researcher chose (only studies they have a role in).
 - **Coders' personal data** (`coders:details`: names, email addresses,
   participant ids) is never for an MCP key: an MCP client asking for it
   gets `invalid_scope`, and allowing it is a 400. An application asking

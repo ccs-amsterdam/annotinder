@@ -44,7 +44,7 @@ never a server admin, also when you are one.
 
 An application such as an R package can get its own key without you
 copying one: it opens AnnoTinder's **connect** page in your browser (OAuth,
-for the API). You confirm it's you with your second factor, tick what it
+for the API). You confirm it's you (your PIN, or signing in again), tick what it
 may do, choose its studies and for how long (30 or 90 days), and click
 **Allow**; it then gets an **API key**, listed with your other keys.
 Coders' names, email addresses and participant ids
@@ -87,22 +87,22 @@ curl -H "Authorization: Bearer $ANNOTINDER_KEY" https://annotinder.example.org/a
 
 ## What scripts can do
 
-| Task                                  | Request                                                                       |
-| ------------------------------------- | ----------------------------------------------------------------------------- |
-| List or create studies                | `GET /study`, `POST /study` with `{ "name": ... }`                            |
-| Upload units (max 200 per request)    | `POST /study/<id>/units`                                                      |
-| List fields                           | `GET /study/<id>/units/fields`                                                |
-| List, replace or delete role columns  | `GET /study/<id>/sets`; `PUT`, `DELETE /study/<id>/sets/<column>`             |
-| Save a design version                 | `POST /study/<id>/design` with `{ "items": [...], "note": ... }`              |
-| Deploy (makes the links)              | `PUT /study/<id>/deployment` with `{ "designVersionId": ..., "units": true }` |
-| What deploying would change; versions | `GET /study/<id>/deployment/pending`, `.../deployment/versions`               |
-| Dry run of a deploy (its warnings)    | `POST /study/<id>/deployment/check`, same body as the deploy                  |
-| List links, change one                | `GET /study/<id>/links`; `PUT /study/<id>/links/<link id>`                    |
-| A coder's address                     | `<server>/code/<publicId>?link=<secret>`: the study's `publicId`, not `<id>`  |
+| Task                                  | Request                                                                                                                      |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| List or create studies                | `GET /study`, `POST /study` with `{ "name": ... }`                                                                           |
+| Upload units (max 200 per request)    | `POST /study/<id>/units`                                                                                                     |
+| List fields                           | `GET /study/<id>/units/fields`                                                                                               |
+| List, replace or delete role columns  | `GET /study/<id>/sets`; `PUT`, `DELETE /study/<id>/sets/<column>`                                                            |
+| Save a design version                 | `POST /study/<id>/design` with `{ "items": [...], "note": ... }`                                                             |
+| Deploy (makes the links)              | `PUT /study/<id>/deployment` with `{ "designVersionId": ..., "units": true }`                                                |
+| What deploying would change; versions | `GET /study/<id>/deployment/pending`, `.../deployment/versions`                                                              |
+| Dry run of a deploy (its warnings)    | `POST /study/<id>/deployment/check`, same body as the deploy                                                                 |
+| List links, change one                | `GET /study/<id>/links`; `PUT /study/<id>/links/<link id>`                                                                   |
+| A coder's address                     | `<server>/code/<publicId>?link=<secret>`: the study's `publicId`, not `<id>`                                                 |
 | Coders: list, add, change             | `GET` (`?details=true`: names, addresses, participant ids), `POST /study/<id>/coders`; `PATCH /study/<id>/coders/<coder id>` |
-| Sessions, with answers outside loops  | `GET /study/<id>/sessions`                                                    |
-| Answers, a page at a time             | `GET /study/<id>/annotations`                                                 |
-| Units as coders saw them              | `GET /study/<id>/unit-versions`                                               |
+| Sessions, with survey answers         | `GET /study/<id>/sessions`                                                                                                   |
+| Answers, a page at a time             | `GET /study/<id>/annotations`                                                                                                |
+| Units as coders saw them              | `GET /study/<id>/unit-versions`                                                                                              |
 
 Rights follow your study role: reading needs any role, changing (and
 links, coders) a role that may edit, deploying admin. A design version is
@@ -176,7 +176,7 @@ api(sprintf("study/%d/sets/part_set", study)) |>
 ## Downloading answers
 
 `GET /study/<id>/annotations` gives a row per coder, question and unit
-(`unitId` `null` outside loops; `assigned: true` for experiments),
+(`unitId` `null` for survey questions; `assigned: true` for Random groups),
 up to `limit` (max 10000) per page. Pass `next` as `after` until it is
 `null`:
 

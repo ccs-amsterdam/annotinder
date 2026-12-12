@@ -10,9 +10,10 @@ import {
 } from "../../../api/httpResearcherApi";
 import { useReportActivity } from "../../../hooks/useReportActivity";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { LogIn, ShieldCheck } from "lucide-react";
 import { httpsUrl } from "../../../admin/format";
+import { StepUpDialog } from "./StepUpDialog";
+import { thisPage } from "./login";
 
 const LOGIN_ERRORS: Record<LoginError, string> = {
   email_unverified: "Your login provider did not confirm your email address. Verify it there and try again.",
@@ -21,7 +22,7 @@ const LOGIN_ERRORS: Record<LoginError, string> = {
   blocked: "This account is blocked on this server. Contact its administrators if you think this is a mistake.",
   login_failed: "Logging in didn't work. Please try again.",
   step_up_failed:
-    "That login didn't confirm it's you: it needs to be recent, and with a second factor (an authenticator app or a passkey). Set one up with your login provider if you haven't (the account menu links to it), then try again.",
+    "That login didn't confirm it's you: your login provider didn't ask you to sign in again. Please try again.",
   link_failed:
     "That login couldn't be linked to your account: it belongs to another account here, or you were no longer logged in.",
 };
@@ -49,13 +50,6 @@ function loginErrorFromUrl(): LoginError | null {
   if (typeof window === "undefined") return null;
   const code = new URLSearchParams(window.location.search).get("loginError");
   return code && code in LOGIN_ERRORS ? (code as LoginError) : null;
-}
-
-/** This page, to come back to after logging in (without a previous error). */
-function thisPage(): string {
-  const url = new URL(window.location.href);
-  url.searchParams.delete("loginError");
-  return url.pathname + url.search + url.hash;
 }
 
 /**
@@ -115,19 +109,6 @@ function SessionEndedBanner({ client }: { client: ResearcherApi }) {
   );
 }
 
-/** A sensitive action needs a recent login (`onStepUpRequired`): log in again, back to this page, then do it again. */
-function StepUpDialog({ client, onCancel }: { client: ResearcherApi; onCancel: () => void }) {
-  return (
-    <ConfirmDialog
-      title="Confirm it's you"
-      text="To do this, log in again (your login provider may ask for your second factor), then try once more."
-      confirmLabel="Log in"
-      onConfirm={() => window.location.assign(client.loginUrl(thisPage(), { stepUp: true }))}
-      onCancel={onCancel}
-    />
-  );
-}
-
 type State =
   | { status: "loading" }
   | { status: "in"; me: MeResponse; ended: boolean }
@@ -139,8 +120,8 @@ type State =
  * (docs/api/researcher.md). Logging in leaves the page for the login
  * provider and comes back to it. While logged in, the user's activity keeps
  * the session (`useReportActivity`); once it has ended, a banner asks them
- * to log in again. A sensitive action that needs a recent login asks to
- * log in again (step-up).
+ * to log in again. A sensitive action that needs a recent login asks for
+ * the PIN, or to sign in again (step-up, `StepUpDialog`).
  */
 export function ResearcherGate({
   client,
@@ -188,7 +169,9 @@ export function ResearcherGate({
         {state.ended && <SessionEndedBanner client={client} />}
         {loginError && <LoginErrorBanner error={loginError} accountUrl={state.me.accountUrl} />}
         {state.me.linkNeeded && <LinkBanner client={client} />}
-        {stepUp && <StepUpDialog client={client} onCancel={() => setStepUp(false)} />}
+        {stepUp && (
+          <StepUpDialog client={client} onConfirmed={() => setStepUp(false)} onCancel={() => setStepUp(false)} />
+        )}
         {children(state.me)}
       </>
     );
@@ -233,8 +216,7 @@ export function ResearcherGate({
             )}
             <p className="flex gap-2 text-xs text-muted-foreground">
               <ShieldCheck className="h-4 w-4 shrink-0" />
-              Some actions (API keys, deleting data, admin roles) need two-factor authentication with your login
-              provider.
+              Managing the server needs two-factor authentication with your login provider.
             </p>
           </>
         ) : (

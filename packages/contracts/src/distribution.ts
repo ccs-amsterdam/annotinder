@@ -193,9 +193,9 @@ function loopDraws(items: readonly unknown[]): LoopDraw[] {
 export function agreementCandidates(items: readonly unknown[]): AgreementCandidate[] {
   return loopDraws(items).flatMap(({ loop, conditional, draws }) => {
     const loopProblem = conditional
-      ? "its loop isn't one every coder gets (it has a condition or is in a branch)"
+      ? "its unit questions aren't ones every coder gets (they have a condition or are in “Only for some coders”)"
       : !draws
-        ? "an earlier loop already goes through these units (the units are drawn there)"
+        ? "earlier unit questions already go through these units (the units are drawn there)"
         : null;
     return loopQuestions(loop.children).map(({ name, variable, inBranch }) => ({
       question: name,
@@ -203,7 +203,7 @@ export function agreementCandidates(items: readonly unknown[]): AgreementCandida
       problem:
         loopProblem ??
         (inBranch
-          ? "it is in a branch: not every coder is asked it"
+          ? "it is in “Only for some coders”: not every coder is asked it"
           : !supportsAgreement(variable)
             ? "it doesn't have one categorical answer (nominal without multiple answers, ordinal or swipe)"
             : null),
@@ -250,11 +250,11 @@ export function distributionProblems(
   const loops = new Map<string, string>();
   for (const question of chosen) {
     const found = candidates.find((c) => c.question === question);
-    if (!found) problems.push(`The agreement question '${question}' is not a question in a unit loop`);
+    if (!found) problems.push(`The agreement question '${question}' is not an annotation question`);
     else if (found.problem) problems.push(`'${question}' can't decide when coders agree: ${found.problem}`);
     else if (loops.has(found.loop))
       problems.push(
-        `'${loops.get(found.loop)}' and '${question}' are in the same loop: choose one agreement question per loop`,
+        `'${loops.get(found.loop)}' and '${question}' are in the same unit questions: choose one agreement question for each`,
       );
     else loops.set(found.loop, question);
   }

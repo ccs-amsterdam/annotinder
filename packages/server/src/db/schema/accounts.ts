@@ -31,7 +31,10 @@ export const plans = pgTable("plans", {
  * registered_at NULL: a shadow user, made when a role was granted to an
  * email address before its owner logged in (one per address).
  * reactivated_at: unblocked or recovered; roles granted before it need a
- * second factor (role resolution, `roleApplies`).
+ * second factor (role resolution, `roleApplies`). pin_hash: their PIN for
+ * step-up, an scrypt hash (shared/pin.ts); pin_failures: wrong PINs in a
+ * row (`PIN_TRIES` of them: it stops working until the next sign-in);
+ * pin_declined_at: they chose not to set one when asked.
  */
 export const users = pgTable(
   "users",
@@ -52,6 +55,9 @@ export const users = pgTable(
     reactivatedAt: timestamptz(),
     /** Their own settings (contracts `UserSettings`: theme, keys), on every device. */
     settings: jsonb().$type<UserSettings>().notNull().default({}),
+    pinHash: text(),
+    pinFailures: integer().notNull().default(0),
+    pinDeclinedAt: timestamptz(),
   },
   (t) => [
     index("users_email").on(t.email),
@@ -153,6 +159,7 @@ export const domainPlans = pgTable("domain_plans", {
  * issuer: the identity provider; last_active_at: the user's last activity
  * (a session ends after `AUTH_SESSION_IDLE` without, or `AUTH_SESSION_MAX`
  * after created); step_up_at: the last sensitive action (step-up);
+ * pin_at: the last step-up with the PIN, which counts as a new login for it;
  * id_token: the latest ID token, to end the provider's session at logout;
  * refresh_token: the provider's offline refresh token, for the session
  * check; checked_at: the last session check, or attempt at one. Both
@@ -174,6 +181,7 @@ export const sessions = pgTable(
     lastActiveAt: timestamptz().notNull().defaultNow(),
     authTime: timestamptz(),
     stepUpAt: timestamptz(),
+    pinAt: timestamptz(),
     issuer: text().notNull().default(""),
     idToken: text(),
     refreshToken: text(),

@@ -20,7 +20,7 @@ describe("deploy issues", () => {
     );
     expect(answers.severity).toBe("warning");
     expect(deployIssueText(answers)).toBe(
-      "Loop 'main': 1 gold unit has no right answer for 'topic' in column answer_topic: they aren't checked.",
+      "Unit questions 'main': 1 gold unit has no right answer for 'topic' in column answer_topic: they aren't checked.",
     );
     expect(splitIssues([missing, answers])).toEqual({ errors: [missing], warnings: [answers] });
   });
@@ -30,7 +30,7 @@ describe("deploy issues", () => {
     const issue = deployIssue("units_unassigned", { count: ids.length, by: ["coder", "part"] }, { units: ids });
     expect(issue.units).toHaveLength(MAX_ISSUE_UNITS);
     expect(deployIssueText(issue)).toBe(
-      `${ids.length} units are in no coder or part set a loop shows and aren't test units: no coder gets them.`,
+      `${ids.length} units are in no coder or part set unit questions show and aren't test units: no coder gets them.`,
     );
   });
 

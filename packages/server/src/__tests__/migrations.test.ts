@@ -61,7 +61,7 @@ describe("migrations", () => {
     await runMigrations(db, { migrationsFolder });
     await upgradeDatabase(onPglite(client));
     expect((await client.query("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations")).rows).toEqual([
-      { n: 5 },
+      { n: 6 },
     ]);
     expect((await client.query(`SELECT "join" FROM studies`)).rows).toEqual([{ join: { signIn: true } }]);
     // A new study hasn't chosen how coders join

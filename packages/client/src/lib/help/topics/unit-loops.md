@@ -1,63 +1,65 @@
 ---
-title: Unit loops
-section: Unit layouts
+title: Unit questions
+section: Unit questions
 order: 1
-summary: Questions that are asked once for every unit - how a loop works, how it shows units, and where you set its units.
+summary: Questions that are asked once for every unit - how unit questions work, how they show units, and where you set their units.
 ---
 
-A **unit loop** asks its questions for every unit a coder gets: the first
-unit with its questions, then the next, until the coder's units are done.
-Questions asked once per coder go before or after the loop.
+**Unit questions** ask their questions for every unit a coder gets: the
+first unit with its questions, then the next, until the coder's units are
+done. These are **annotation questions**. **Survey questions**, asked once
+per coder, go before or after them. (In the design format, unit questions
+are a `unit_loop`.)
 
-## Adding a loop
+## Adding unit questions
 
-1. Click **Add item** above the tree → **Unit loop**.
-2. Optionally give it a **Label**, e.g. _News items_ (shown in the tree,
+1. Click **Add item** above the tree → **Questions about units**.
+2. Optionally give them a **Label**, e.g. _News items_ (shown in the tree,
    the coders' menu and the `loop_label` column of `variables.csv`).
-3. A new loop starts with a **Layout** item: select it to set how
-   units are shown.
-4. Add questions with **+** → **Inside** the loop.
+3. New unit questions start with a **How the unit looks** item: select it
+   to set how units are shown.
+4. Add questions with **+** → **In** the unit questions.
 
-## The loop's id
+## The id
 
-Every loop has an id (`loop_1`, `loop_2`, …), shown small in its form. It
-is how results and exports refer to the loop (`finished_loop_1` in
-`sessions.csv`, the `loop` column of `variables.csv`), and it stays the same
-when you move or relabel the loop. You can't change it. A new loop gets the
-next number never used in the design, so the number says nothing about the
-order of the loops, and a deleted loop's id isn't used again.
+Unit questions have an id (`loop_1`, `loop_2`, …), shown small in their
+form. It is how results and exports refer to them (`finished_loop_1` in
+`sessions.csv`, the `loop` column of `variables.csv`), and it stays the
+same when you move or relabel them. You can't change it. New unit
+questions get the next number never used in the design, so the number says
+nothing about their order, and a deleted id isn't used again.
 
-Deleting a loop that coders already worked in asks first: once deployed,
-coders no longer get that loop (their answers are kept). Deploying warns
-about it too.
+Deleting unit questions that coders already worked in asks first: once
+deployed, coders don't get them any more (their answers are kept).
+Deploying warns about it too.
 
 ## How units are shown
 
-A **Layout** item shows the unit for the questions after it, until
-the next layout item. A loop can have several, or none: questions before
-any layout are asked without the unit. See
-[Layout templates](layout-templates.md#layout-items).
+A **How the unit looks** item shows the unit for the questions after it,
+until the next one. Unit questions can have several, or none: questions
+before the first are asked without the unit. See
+[How the unit looks](layout-templates.md#in-the-tree).
 
-## The loop's units
+## Their units
 
-Select the loop to set which units it codes, their **Order**, and special
-units. See [Handing out units](unit-distribution.md).
+Select the unit questions to set which units they code, their **Order**,
+and special units. See [Handing out units](unit-distribution.md).
 
-## Questions inside a loop
+## Annotation questions
 
 Each is answered per unit: a row per unit and coder in
-`annotations.csv`. Inside a loop, texts and conditions can also use the
-unit's data (`$unit.headline`) and earlier answers for the same unit.
-[Mark text](span.md) and [relations](relation.md) only work in loops;
-[experiments](random-condition.md) only outside.
+`annotations.csv`. In unit questions, texts and conditions can also use
+the unit's data (`$unit.headline`) and earlier answers for the same unit.
+[Mark text](span.md) and [relations](relation.md) only work here;
+[Random groups](random-condition.md) only outside.
 
-A loop's answers stay in the loop: another loop can't use them. Loops
-can't be nested.
+Answers stay in their unit questions: other unit questions can't use them.
+Unit questions can't be nested.
 
-## Questions before the loop
+## Survey questions before them
 
-Answers given before the loop can be used everywhere in it, e.g. an
-experimental group that changes how units are shown:
+Answers given before the unit questions can be used everywhere in them,
+e.g. an experimental group that changes how units are shown:
 
 ```example
 unit:
@@ -75,10 +77,10 @@ answers:
 $unit.text
 ```
 
-## Several loops
+## Several sets of unit questions
 
-Use several loops for parts that work differently: a **training** loop
-then the **main** loop, headlines then full articles, or units, survey
+Use several for parts that work differently: **training** unit questions
+then the **main** ones, headlines then full articles, or units, survey
 questions, and units again. Coders go through them in order.
 
 ## Order of units
@@ -87,5 +89,5 @@ By default the set's order (all units: upload order). **Order** →
 **Random (each coder their own order)** averages out order effects. See
 [Order](unit-distribution.md#order).
 
-Try a new loop in **Preview** before sending the link. See
+Try new unit questions in **Preview** before sending the link. See
 [What coders see](coder-experience.md).

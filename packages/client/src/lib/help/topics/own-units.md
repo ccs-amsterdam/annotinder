@@ -28,8 +28,8 @@ for reliability.
      [The Coders page](coders-and-progress.md#the-coders-page)).
    - **Coders per unit**: 1 means no overlap between coders.
    - **Test units**: **Keep the current test units** (ticked at first)
-     keeps those of `test_set`; untick it to set a number of overlap,
-     practice and gold units.
+     keeps those of `test_set`; untick it to set a number of units
+     everyone codes, practice and gold units.
    - **Units without a coder**: units to give out later.
 
    **Save the sets** shuffles the units and divides them.
@@ -44,8 +44,8 @@ Add the coder first. AnnoTinder keeps the coder set by coder id, so
 changing a coder's address changes nothing; the **Units** page shows names
 or addresses.
 
-The loops then give each coder their own units; nothing to set on the
-loop. In the design the coder is `$session.coder` (their id; their name is
+The unit questions then give each coder their own units; nothing to set
+on them. In the design the coder is `$session.coder` (their id; their name is
 `$session.coder_name`).
 
 ## How coders get in
@@ -61,15 +61,15 @@ they continue where they were.
 A coder who is signed in sees the study on their **Code** page, also
 before they open it ("Not started yet", with **Start**).
 
-## Overlap
+## Units everyone codes
 
 | Unit                      | Coded by     |
 | ------------------------- | ------------ |
 | `coder_set` is `anna;bob` | Anna and Bob |
 | `test_set` is `overlap`   | every coder  |
 
-Overlap units are spread throughout each coder's units by default (see
-[Overlap](overlap.md)).
+Units everyone codes are spread throughout each coder's units by default (see
+[Units everyone codes](overlap.md)).
 
 ## More coders later
 

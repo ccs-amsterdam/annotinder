@@ -9,7 +9,7 @@ import { useConfirm } from "../../../hooks/useConfirm";
 const USE_LABEL: Record<FieldUse | "none", { label: string; title: string; className: string }> = {
   shown: {
     label: "shown",
-    title: "In a layout, a question or an end message: coders see it",
+    title: "In How the unit looks, a question or an end message: coders see it",
     className: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
   },
   sent: {
@@ -21,7 +21,7 @@ const USE_LABEL: Record<FieldUse | "none", { label: string; title: string; class
   server: {
     label: "server only",
     title:
-      "An answer column of gold or practice questions, or a column with a role the design uses (the test set in every unit loop): read on the server, never sent to coders",
+      "An answer column of gold or practice questions, or a column with a role the design uses (the test set in all unit questions): read on the server, never sent to coders",
     className: "bg-sky-500/15 text-sky-700 dark:text-sky-400",
   },
   none: {

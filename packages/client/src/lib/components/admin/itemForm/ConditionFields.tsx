@@ -52,7 +52,7 @@ export function LoopConditionField({
           checked={item.condition !== undefined}
           onChange={(e) => onChange(withLoopCondition(item, e.target.checked))}
         />
-        Only give coders this loop if…
+        Only give coders these unit questions if…
         <HelpButton topic="conditions" label="Help: conditions" />
       </label>
       {item.condition && (

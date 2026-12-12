@@ -6,8 +6,8 @@ account role `admin` (`docs/accounts.md`). Called by the server admin page
 
 - Authentication: the session cookie of an admin (with `x-annotinder: 1`),
   from a login with the second factor; without one, 403 `mfa_required`. The
-  sensitive actions below need a recent login too (403 `step_up_required`;
-  `security.md` §1).
+  sensitive actions below need a step-up too, a recent login or the PIN
+  (403 `step_up_required`; `security.md` §1).
 - **Not with an API key**: a key works as a researcher at most, also an
   admin's, so every endpoint here answers a key 403 `admin_required`.
 - Non-admins get 403 `admin_required`. Admins get no study data here (no
@@ -66,7 +66,7 @@ Notes:
   ends their sessions; API keys stop working while blocked. An admin can't
   block themselves or take away their own admin role (409). Every change
   of who is an admin is sensitive (403 `step_up_required` without a recent
-  login): giving or taking the `admin` role, and blocking, unblocking or
+  login or PIN): giving or taking the `admin` role, and blocking, unblocking or
   restoring the roles of a user who holds it.
 - **listUsers**: `q` finds users by email address or name. Per user also
   their `name` at the login provider (for display), where their account role comes from

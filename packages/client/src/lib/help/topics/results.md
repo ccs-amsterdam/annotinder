@@ -19,8 +19,8 @@ _Include_ or _Leave out_, and for a participant id also _Hash_ (see
 
 | File                  | A row per                        | Holds                                                   |
 | --------------------- | -------------------------------- | ------------------------------------------------------- |
-| `annotations.csv`     | unit and coder                   | answers to loop questions                               |
-| `sessions.csv`        | coder session                    | who, how far, and answers outside loops                 |
+| `annotations.csv`     | unit and coder                   | answers to annotation questions                         |
+| `sessions.csv`        | coder session                    | who, how far, and answers to survey questions           |
 | `coders.csv`          | coder                            | the study's coders: id, pseudonym, and what you chose   |
 | `units.csv`           | unit version                     | the units as coders saw them                            |
 | `variables.csv`       | design version, question, option | the codebook: values and labels                         |
@@ -60,7 +60,7 @@ for the latest); Results opens on **Questions**:
 
 - **Questions**: per question, how often each option was chosen; for
   numbers the range, median and mean.
-- **Agreement**: per question in a unit loop, over units two or more coders
+- **Agreement**: per annotation question, over units two or more coders
   answered: Krippendorff's alpha (1 is full agreement, 0 what chance gives;
   from 0.8 commonly taken as reliable) and the share of pairs of coders
   who agree.
@@ -70,7 +70,7 @@ for the latest); Results opens on **Questions**:
   look at; or **Kappa per pair**, a matrix of up to ten coders (hover a cell
   for the units the pair shares). Several answers: a row per option. Spans: a row per label, each word labelled or not.
 - **Units**: the units two or more coders answered, the ones they disagree
-  on most first. Open one to see it with the loop's first layout, with
+  on most first. Open one to see it as the first How the unit looks of its unit questions shows it, with
   each coder's answers.
 - **Coders**: every coder session, with progress, deletion requests,
   resetting and deleting (see [Coders and progress](coders-and-progress.md));
@@ -116,23 +116,23 @@ See [Values and labels](design-values-and-labels.md).
 A row per session (`session_id`; a coder who restarted on another device
 has two):
 
-| Column                                                   | Meaning                                                                                                                                                        |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `session_id`, `coder`, `email`, `link`                   | who (`email` only for coders who [sign in](links.md#login), and if you chose to include email addresses)                                                       |
+| Column                                                   | Meaning                                                                                                                                                              |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session_id`, `coder`, `email`, `link`                   | who (`email` only for coders who [sign in](links.md#login), and if you chose to include email addresses)                                                             |
 | `joined_by`                                              | how the coder joined: `invited` (you added them), `signup` (signed up by the link), `participant_id` (a link with a participant id) or `public` (a link without one) |
-| `coder_units`                                            | how the coder gets units: `all`, `own` (the units of their set) or `divided` (units that still need coders)                                                    |
-| `coder_blocked`                                          | `true`: you blocked the coder                                                                                                                                  |
-| `researcher`                                             | `true`: a researcher of the study coded it on the study's link anyway ([What coders see](coder-experience.md)); leave it out if it doesn't belong in the results |
-| `started`, `last_active`                                 | start and last answer                                                                                                                                          |
-| `ended`, `ended_at`                                      | `complete`, `screenout` ([end items](end-items.md)) or `quit` (the coder chose **Stop for good**)                                                              |
-| `first_completed`                                        | when the session was first completed: a coder who went back to their answers gave later answers after that                                                     |
-| `deletion_requested`                                     | when they asked for deletion (see [Deleting a coder's data](coders-and-progress.md#deleting-a-coders-data))                                                    |
-| `display`                                                | keys and theme, e.g. `numbers; letters, dark`                                                                                                                  |
-| `session.<name>`                                         | URL parameters and `source`                                                                                                                                    |
-| `finished_<loop id>`                                     | units finished per loop, e.g. `finished_loop_1` (see `variables.csv` for the loops' labels)                                                                    |
-| `overlap_finished`, `gold_finished`, `practice_finished` | test units finished (see [Overlap, gold and practice units](special-units.md))                                                                                 |
-| one column per question                                  | answers outside loops and [experiments](random-condition.md)                                                                                                   |
-| `<experiment>.assigned`                                  | after an experiment's column, how its condition was assigned: `link` (the link's URL parameter set it) or `drawn`                                              |
+| `coder_units`                                            | how the coder gets units: `all`, `own` (the units of their set) or `divided` (units that still need coders)                                                          |
+| `coder_blocked`                                          | `true`: you blocked the coder                                                                                                                                        |
+| `researcher`                                             | `true`: a researcher of the study coded it on the study's link anyway ([What coders see](coder-experience.md)); leave it out if it doesn't belong in the results     |
+| `started`, `last_active`                                 | start and last answer                                                                                                                                                |
+| `ended`, `ended_at`                                      | `complete`, `screenout` ([End here](end-items.md)) or `quit` (the coder chose **Stop for good**)                                                                     |
+| `first_completed`                                        | when the session was first completed: a coder who went back to their answers gave later answers after that                                                           |
+| `deletion_requested`                                     | when they asked for deletion (see [Deleting a coder's data](coders-and-progress.md#deleting-a-coders-data))                                                          |
+| `display`                                                | keys and theme, e.g. `numbers; letters, dark`                                                                                                                        |
+| `session.<name>`                                         | URL parameters and `source`                                                                                                                                          |
+| `finished_<loop id>`                                     | units finished per unit questions, e.g. `finished_loop_1` (see `variables.csv` for their labels)                                                                     |
+| `overlap_finished`, `gold_finished`, `practice_finished` | test units finished (see [Test units](special-units.md))                                                                                                             |
+| one column per question                                  | answers to survey questions and [Random groups](random-condition.md)                                                                                                 |
+| `<name>.assigned`                                        | after the column of Random groups, how its condition was assigned: `link` (the link's URL parameter set it) or `drawn`                                               |
 
 ## coders.csv
 
@@ -224,8 +224,8 @@ column names.
 ## variables.csv
 
 The codebook: per design version, question and option, the
-`loop` and `loop_label` (the loop's id, e.g. `loop_1`, and its label; empty
-outside loops), `variable`, `type`, `question`, `value`, `label` and `special`
+`loop` and `loop_label` (the id of the unit questions, e.g. `loop_1`, and
+their label; empty for survey questions), `variable`, `type`, `question`, `value`, `label` and `special`
 (a special answer's kind: `not_applicable`, `dont_know`; its value is its
 code, empty if it has none).
 `loop` matches the coders'

@@ -35,7 +35,7 @@ deleted (see [Resetting answers](changing-a-live-design.md#resetting-answers)).
 
 ## When a unit is finished
 
-When every question of its loop in the _current_ version is answered or
+When every question of its unit questions in the _current_ version is answered or
 skipped. So adding a question reopens finished units: coders get them back
 first and answer only the new question. Your data stays complete, at the
 cost of coders' time. See

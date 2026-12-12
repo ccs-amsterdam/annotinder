@@ -5,8 +5,8 @@ order: 5
 summary: Answer by swiping the unit left, right or up - fast judgements with two or three options.
 ---
 
-A **Swipe** question is answered by swiping, as in a dating app. In a unit
-loop coders swipe the unit itself away with their answer: the fastest way
+A **Swipe** question is answered by swiping, as in a dating app. In unit
+questions coders swipe the unit itself away with their answer: the fastest way
 to code many units, and where AnnoTinder got its name. Like
 [categories](nominal-and-ordinal.md) with one answer: each option has a
 value and a label.
@@ -35,7 +35,7 @@ and _Yes_ right, and don't swap them during a study.
   **1**, **2**, **3**).
 
 Long units still scroll; swiping up only answers at the end of the text.
-Outside a loop the question itself is the card. Tick **Show the unit on a
+As a survey question, the question itself is the card. Tick **Show the unit on a
 card while this question is asked** to frame the unit as a card.
 
 ## When to use it

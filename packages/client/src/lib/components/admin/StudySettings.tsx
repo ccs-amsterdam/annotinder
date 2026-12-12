@@ -105,8 +105,8 @@ function StudyEditForm({
             <legend className="mb-1 flex items-center gap-1 text-sm font-medium text-foreground">
               Panel return links
               <InfoTip label="About panel return links">
-                End items send coders on to these. They belong to this run (a panel gives each study its own links), not
-                to the design, and take effect without deploying. May use $var and $session values.
+                “End here” sends coders on to these. They belong to this run (a panel gives each study its own links),
+                not to the design, and take effect without deploying. May use $var and $session values.
               </InfoTip>
             </legend>
             {settingNames.map((setting) => (

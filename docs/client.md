@@ -255,11 +255,11 @@ layout item (contracts `layoutItems.ts`):
   in the loop may use those of all the loop's layouts (`loopSnippets`).
 - **Validation** (`layoutsByItem`): a span question's `fields` and a
   question's `focus` must be shown by every layout that may apply; a span
-  question with none before it is an error ("no layout comes before it to
-  show the unit"). A layout item outside a loop is an error.
+  question with none before it is an error ("nothing shows the unit
+  before it"). A layout item outside a loop is an error.
 - **Runtime**: `computeLoopSteps` (`codebook/tree.ts`) records the layout per
   step; `StudyManager.publishLoopStep` renders that layout, or none.
-- **Editor**: a new loop starts with one layout item ("Layout"). The
+- **Editor**: a new loop starts with one layout item ("How the unit looks"). The
   preview of a question uses the last layout before it (`previewLayout`), of
   a loop its first; so do "Right answers…" and the Results' unit view.
 
@@ -836,7 +836,9 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   in (with the previous provider while the server changes providers, and a
   banner asking to link the new login). `account/AccountMenu.tsx`: email (an
   orange shield when the login had no second factor), **Account settings**
-  (the provider's account page), **Sessions and API keys**, theme,
+  (the provider's account page), **Sessions and API keys**, theme, **Set a
+  PIN**, or **Change PIN** and **Remove PIN** (`account/PinDialog.tsx`:
+  after a recent login, or with the current PIN),
   **Delete account**, log out (then on to the login provider to end its
   session too, when the server answers with where: `afterLogout.ts`). On a
   development server, development headers
@@ -873,9 +875,13 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   it and asks to type the email address. Admins delete a registered user the
   same way from the Users tab.
 - **Sensitive actions**: on 403 `step_up_required` the API client
-  (`HttpResearcherApi`) asks to confirm, sends the browser to log in again
-  (`/auth/login?stepUp=1`) and back to the same page; the researcher then
-  does the action again. An internal error (500) shows with its request id
+  (`HttpResearcherApi`) tells `ResearcherGate`, which opens
+  `account/StepUpDialog.tsx`: with a PIN, the researcher enters it; else
+  the browser logs in again (`/auth/login?stepUp=1`) and comes back to the
+  same page; then they do the action again. The first time, without a PIN,
+  the dialog says what this is and offers **Sign in and set a PIN** (back
+  with `?setPin=1`, which opens the account menu's PIN dialog) or **Not
+  now** (kept with the account, `declinePin`). An internal error (500) shows with its request id
   ("Internal error (request id …)"), to report to the server's operator.
 - **Accounts**: only researchers create studies; `account/ResearcherAccess.tsx`
   handles requests to become one. Admins get the server admin page
@@ -894,9 +900,9 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   `confirmation` (`pages/ConnectConfirmation.tsx`:
   the server's message and checkbox; **Continue** once ticked; the tick is
   kept in sessionStorage for that request, so it survives the step-up, and
-  **Allow** sends `confirmed`). Then it asks for a login with a second
-  factor when sensitive actions don't work now (a step-up that comes back
-  to this page). `pages/ConnectClient.tsx` shows who the client is: its
+  **Allow** sends `confirmed`). Then it asks to confirm it's them when
+  sensitive actions don't work now (the PIN, or a step-up login that comes
+  back to this page). `pages/ConnectClient.tsx` shows who the client is: its
   name (and for a known client its logo), who vouches for it ("Published
   by" a metadata document's host, or "unverified (registered by itself)"),
   and where the browser goes back to. The
@@ -992,24 +998,34 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   design. Until it is chosen the Coders page says "not chosen yet" and
   deploying needs the choice. Pages that show it (Coders, the overview, the
   design tree's Start row) read the study's `join` (`admin/join.ts`).
+- **Words**: the editor, the help and the guide name the items
+  differently from the design format (`designTree/itemTypes.ts`,
+  `ITEM_TYPES` and `itemTypeText`; the glossary has the table): a unit
+  loop is **Unit questions** (the add menu: **Questions about units**), a
+  question outside one a **Survey question** and inside one an
+  **Annotation question**, a branch **Only for some coders**, an
+  experiment **Random groups**, an end item **End here**, a layout item
+  **How the unit looks**, overlap units **Units everyone codes**. Messages
+  shown to researchers (contracts validation and deploy issues) use the
+  editor's names.
 - **Tree** (`DesignTreeView.tsx`, `designTree/`): the top level holds
   questions, experiments, `branch`es and unit loops; validation refuses an
-  end item there ("An end item goes in a branch") and a loop inside a
-  branch. A branch has a `condition` (required: a new one's script is
+  end item there ("“End here” goes in “Only for some coders”") and a loop
+  inside a branch. A branch has a `condition` (required: a new one's script is
   empty, which validation flags until set), an optional `label`,
   `children` and optional `elseChildren`. The coder-level items before,
   between and after loops are grouped in a lightly tinted card (only in the
   tree); each loop is its own card; a branch lines up with the items around
   it, its items one step in; its else items follow under an "Else" row, as
   far in as the others. A branch's row shows its label
-  and/or "if <condition>", else "Branch"; questions aren't numbered. Without
+  and/or "if <condition>", else "Only for some coders"; questions aren't numbered. Without
   else items yet its row has an else button that opens
   the usual add menu, headed "If not, then…", and adds the chosen item as
   the first else item; the Else part shows only when it has items. "Add item" adds a question, experiment, branch
-  ("Branch", starting empty) or unit loop; a row's + adds items
+  (starting empty) or unit loop; a row's + adds items
   allowed there (`insertableTypesAt`): in a branch question, experiment,
-  branch, end; in a loop question, layout ("Layout"), branch,
-  end. A layout item's row shows "Layout", or "Layout – <label>",
+  branch, end; in a loop question, layout, branch,
+  end. A layout item's row shows "How the unit looks", or its label,
   in the loop's colour. Above the tree the
   Study entry (§4), below it the **At the end** button, styled like the
   Study entry's buttons.
@@ -1020,7 +1036,7 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
     study's units, a picker for the question on screen, answer pickers for
     `::: if`). On screens at least 1500 px wide the preview is a third column.
     Branches, loops and layout items have no name; loops show their label or
-    "Unit loop", layout items "Layout" (with their label: "Layout – <label>"). Moving and deleting work on ticked items from the toolbar; where a
+    "Unit questions", layout items their label or "How the unit looks". Moving and deleting work on ticked items from the toolbar; where a
     place is ambiguous (the end of a container) the menu asks where.
   - **JSON**: the whole design (`DesignJsonEditor.tsx`), in Monaco (loaded
     with the editor) with completion and checks from the design's JSON Schema
@@ -1139,7 +1155,7 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   names its choice, numeric range, step and labels. Switching nominal ↔
   ordinal keeps the options. A branch's or loop's condition
   ("Only show these items if…", always there for a branch; for a loop
-  optional, "Only give coders this loop if…") uses
+  optional, "Only give coders these unit questions if…") uses
   `ConditionEditor.tsx`:
   **Rules | Script** over the same script. Rules are a flat list joined by
   all "and" or all "or" (`design/conditionRules.ts`); a row that no longer

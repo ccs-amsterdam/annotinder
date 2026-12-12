@@ -83,7 +83,7 @@ describe("design validation: what a stored design can't hold", () => {
     ];
     expect(messages(highlighted(["text", "quote"]))).toEqual([]);
     expect(messages(highlighted(["text", "title"]))).toEqual([
-      "Highlight field 'title' is not shown in this layout (as $unit.title or a ::: text block named 'title')",
+      "Highlight field 'title' is not shown in How the unit looks (as $unit.title or a ::: text block named 'title')",
     ]);
   });
 

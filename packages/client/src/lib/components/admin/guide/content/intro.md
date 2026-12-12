@@ -13,20 +13,20 @@ Units are what coders code: here, news headlines.
 - Each column becomes a field of the units: here **headline** and **body**.
 - A column with ids is useful, but not needed: AnnoTinder can create them.
 
-## Add a unit loop {#loop}
+## Add unit questions {#loop}
 
 <!-- page: Design, state: loop, select: loop, mark: tree -->
 
-The **Design** page holds what coders see, from top to bottom. A unit loop shows coders their units, one by one.
+The **Design** page holds what coders see, from top to bottom. **Unit questions** show coders their units, one by one.
 
-- Click **+** under **Start** and choose **Unit loop**.
-- What is inside the loop is asked for every unit.
+- Click **+** under **Start** and choose **Questions about units**.
+- What is inside them is asked for every unit.
 
-## The unit layout {#layout}
+## How the unit looks {#layout}
 
 <!-- page: Design, state: loop, select: layout, mark: item-form -->
 
-The layout says how a unit looks.
+**How the unit looks** says what coders see of a unit.
 
 - It is a short text with the unit's fields in it, as `$unit.headline`.
 - **Insert** adds a field for you.
@@ -36,7 +36,7 @@ The layout says how a unit looks.
 
 <!-- page: Design, state: topic, select: topic, mark: item-form -->
 
-Add a question inside the loop: coders answer it for every unit.
+Add an annotation question inside the unit questions: coders answer it for every unit.
 
 - Give the question a name: its answers get this name in the data.
 - Write the question and choose its type: here, one of four topics.

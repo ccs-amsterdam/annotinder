@@ -110,7 +110,7 @@ export function ResetAnswersDialog({
             ))}
             {loops.length === 0 && (
               <p className="text-muted-foreground">
-                The live design version has no unit loops: there is nothing to reset.
+                The live design version has no unit questions: there is nothing to reset.
               </p>
             )}
           </div>

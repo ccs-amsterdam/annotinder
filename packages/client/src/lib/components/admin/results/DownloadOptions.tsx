@@ -12,8 +12,8 @@ export function ZipContents() {
           <strong>annotations.csv</strong>: a row per unit and coder, with a column per question (a scale: per item)
         </li>
         <li>
-          <strong>sessions.csv</strong>: a row per coder session: link, coder id, how it ended, and the answers outside
-          unit loops
+          <strong>sessions.csv</strong>: a row per coder session: link, coder id, how it ended, and the answers to
+          survey questions
         </li>
         <li>
           <strong>coders.csv</strong>: the study&apos;s coders, also the ones who haven&apos;t started: coder id, how

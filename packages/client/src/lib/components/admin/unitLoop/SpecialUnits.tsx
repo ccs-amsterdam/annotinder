@@ -87,7 +87,7 @@ export function TestUnitsEditor({
           <option value="no">Leave out (only test units)</option>
         </select>
         <PlacementRow
-          label="Overlap units"
+          label="Units everyone codes"
           help="overlap"
           count={count("overlap")}
           value={settings.overlap}
@@ -187,7 +187,7 @@ function CheckedQuestions({
   if (checkable.length === 0)
     return (
       <p className="text-[11px] text-muted-foreground">
-        The loop has no questions that can be checked (choices, numbers or confirm).
+        These unit questions have none that can be checked (choices, numbers or confirm).
       </p>
     );
   return (
@@ -263,7 +263,7 @@ function PracticeChecks({
           <span className="text-[11px] font-normal text-muted-foreground">
             May use $unit and $var. A unit&apos;s own message, per question, goes in the column{" "}
             <code>{feedbackColumn("question")}</code>. $unit.test_set is &quot;practice&quot; on practice units (for a
-            note in the layout).
+            note in How the unit looks).
           </span>
         </label>
       )}

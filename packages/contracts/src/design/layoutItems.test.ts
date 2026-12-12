@@ -59,14 +59,14 @@ describe("layout items", () => {
     const messages = (items: unknown[]) => validateDesignItems(items).map((i) => i.message);
     // No layout: questions show no unit
     expect(messages([{ type: "unit_loop", id: "loop_1", children: [question("q")] }])).toEqual([]);
-    expect(messages([layout("Top")])).toContain("A layout shows a unit: it goes in a unit loop");
+    expect(messages([layout("Top")])).toContain("How the unit looks shows a unit: it goes in unit questions");
     const span = {
       type: "question",
       name: "spans",
       variable: { type: "span", question: "?", fields: ["text"], options: [{ value: "x" }] },
     };
     expect(messages([{ type: "unit_loop", id: "loop_2", children: [span] }])).toEqual([
-      "Span question 'spans' selects text in the unit, but no layout comes before it to show the unit",
+      "Span question 'spans' selects text in the unit, but nothing shows the unit before it (How the unit looks)",
     ]);
     expect(messages([{ type: "unit_loop", id: "loop_3", children: [layout("A"), span] }])).toEqual([]);
     // Every layout that may apply must show it
@@ -83,7 +83,7 @@ describe("layout items", () => {
         },
       ]),
     ).toEqual([
-      "Span question 'spans' selects text in the unit field 'text', but the layout 'Short' doesn't show it as plain text ($unit.text)",
+      "Span question 'spans' selects text in the unit field 'text', but How the unit looks 'Short' doesn't show it as plain text ($unit.text)",
     ]);
   });
 });

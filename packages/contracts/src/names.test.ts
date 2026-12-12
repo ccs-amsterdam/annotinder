@@ -83,8 +83,8 @@ describe("lookups by a name from a design never read Object.prototype", () => {
   it("a template with [[constructor]] [[toString]] gets issues, it doesn't throw", () => {
     const design = [loop([question("q")], { template: "[[constructor]] [[toString]]" })];
     expect(messages(design)).toEqual([
-      "[[constructor]]: there is no snippet 'constructor' in this loop's layout",
-      "[[toString]]: there is no snippet 'toString' in this loop's layout",
+      "[[constructor]]: there is no snippet 'constructor' in How the unit looks",
+      "[[toString]]: there is no snippet 'toString' in How the unit looks",
     ]);
     expect(expandSnippets("[[toString]]", {}).source).toBe("");
   });
@@ -93,7 +93,7 @@ describe("lookups by a name from a design never read Object.prototype", () => {
     const snippets = { a: 3 } as unknown as Record<string, string>;
     expect(expandSnippets("x [[a]]", snippets)).toEqual({
       source: "x ",
-      errors: ["[[a]]: there is no snippet 'a' in this loop's layout"],
+      errors: ["[[a]]: there is no snippet 'a' in How the unit looks"],
       tooLarge: false,
     });
   });

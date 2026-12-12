@@ -1,6 +1,6 @@
 ---
 title: Colours and styles
-section: Unit layouts
+section: Unit questions
 order: 4
 summary: Font sizes, colours and boxes with ::: style, and a fixed light or dark look for the study.
 ---
@@ -108,7 +108,7 @@ change how text and boxes look: colours, fonts, spacing, borders, sizes,
 flex and grid. Positioning (`position`, `z-index`, `transform`) and
 anything that loads something (`url(…)`, so no background images) are
 refused: use `::: image` for images. HTML from `::html` sits in its own frame; style it
-from within (see [HTML in a layout](html.md)).
+from within (see [Showing HTML](html.md)).
 
 ## Light or dark
 

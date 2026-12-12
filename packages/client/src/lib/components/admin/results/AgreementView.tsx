@@ -26,7 +26,7 @@ function alphaClass(alpha: number | null): string {
 export function AgreementView({ questions, labels }: { questions: QuestionAgreement[]; labels: DesignLabels }) {
   const [open, setOpen] = useState<string | null>(null);
   if (questions.length === 0)
-    return <p className="text-sm text-muted-foreground">No questions in unit loops to compare.</p>;
+    return <p className="text-sm text-muted-foreground">No annotation questions to compare.</p>;
   const loops = [...new Set(questions.map((q) => q.loop))];
   return (
     <div className="flex flex-col gap-4">

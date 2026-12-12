@@ -19,7 +19,7 @@ describe("share summaries", () => {
   it("say whose units a loop hands out, with its part", () => {
     expect(shareSummary({ mode: "all", condition: null })).toBe("Every coder gets all units.");
     expect(shareSummary({ mode: "own", condition: "framing" }, "post")).toBe(
-      "Each coder gets the units of their set, of their condition (framing); this loop only those of part “post”.",
+      "Each coder gets the units of their set, of their condition (framing); these unit questions only those of part “post”.",
     );
   });
 });

@@ -19,11 +19,11 @@ coders answer and what is stored, and so your measurement level.
 | [Swipe](swipe.md)                                   | swipe the unit left, right (or up)       | text                      | fast yes/no judgements on phones     |
 | [Confirm](confirm.md)                               | click one button                         | that it was clicked       | instructions, "I have read the text" |
 | [Open answer](open-answers.md)                      | type a line or a longer text             | the text                  | comments, reasons, a name            |
-| [Mark text](span.md) (loops only)                   | select words and label them              | the text and its position | entities, quotes, frames             |
-| [Relations](relation.md) (loops only)               | link two marked passages                 | pairs with a label        | who criticizes whom                  |
+| [Mark text](span.md) (unit questions only)          | select words and label them              | the text and its position | entities, quotes, frames             |
+| [Relations](relation.md) (unit questions only)      | link two marked passages                 | pairs with a label        | who criticizes whom                  |
 
-An [experiment](random-condition.md) is not a question but an item of
-its own (outside unit loops): its condition is drawn, never asked.
+[Random groups](random-condition.md) are not a question but an item of
+their own (outside unit questions): the group is drawn, never asked.
 
 A new question starts **to specify**: you can save, but not preview or
 deploy, until it has a type.
@@ -55,7 +55,7 @@ change, values shouldn't (see [Values and labels](design-values-and-labels.md)).
   screen; separate questions give each full attention.
 - **Confirm or categories?** Confirm can't be refused. For consent, use
   categories (_I agree_ / _I do not agree_) and an
-  [end item](end-items.md).
+  [End here](end-items.md).
 
 ## Changing the type later
 

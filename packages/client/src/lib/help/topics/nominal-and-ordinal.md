@@ -88,7 +88,7 @@ A category question can also offer options that differ per unit. Choose
 - **A unit's list field** (see [list fields](uploading-units.md#types)):
   its items. The label is shown; the value is the item's own, or made
   from the label (`Mark Rutte` → `mark_rutte`).
-- **The spans of an earlier span question** in the same loop: one option
+- **The spans of an earlier span question** in the same unit questions: one option
   per span the coder marked, with its text and its label's colour. The
   value is the span's id, so the answer links to that exact span in the
   download (`.json` columns).

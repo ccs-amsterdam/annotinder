@@ -3,6 +3,7 @@ import { childrenOf, isElse } from "../../../codebook/tree";
 import type { AddOption } from "./AddItemMenu";
 import { useDesignTree, type DesignTreeState } from "./context";
 import { itemCondition, positionLabel } from "./rowLabels";
+import { positionInLoop } from "../../../design/itemEdit";
 import { getItemKey, insertableTypesAt, type TreeNode } from "./utils";
 
 /**
@@ -23,6 +24,7 @@ function placeOptions(tree: DesignTreeState, key: string): AddOption[] {
       position,
       label: positionLabel(tree.items, position),
       types: insertableTypesAt(tree.items, position),
+      inLoop: positionInLoop(tree.items, position),
     }))
     .filter((o) => o.types.length > 0);
 }
@@ -48,6 +50,7 @@ function otherwiseOption(tree: DesignTreeState, key: string): AddOption {
     position: { into: key },
     label: "Otherwise",
     types: insertableTypesAt(tree.items, { into: key }),
+    inLoop: positionInLoop(tree.items, { into: key }),
     add: (type) => tree.addElse(key, type),
   };
 }

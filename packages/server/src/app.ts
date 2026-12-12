@@ -29,6 +29,7 @@ import { links } from "./researcher/links.js";
 import { recruiter } from "./researcher/recruiter.js";
 import { login } from "./researcher/login.js";
 import { me } from "./researcher/me.js";
+import { pin } from "./researcher/pin.js";
 import { overview } from "./researcher/overview.js";
 import { presence } from "./researcher/presence.js";
 import { results } from "./researcher/results.js";
@@ -288,8 +289,8 @@ function mountLimits(api: Hono<Env>, server: Server): void {
   api.use("/d/:deployment/continue/redeem", rateLimit(limiter, "continueRedeem"));
   // The recruiter page (against guessing its secret)
   api.use("/recruit/*", rateLimit(limiter, "recruiter"));
-  // Logins and their callbacks (against guessing)
-  for (const path of ["/auth/login", "/auth/callback"]) api.use(path, rateLimit(limiter, "login"));
+  // Logins and their callbacks, and step-up with the PIN (against guessing)
+  for (const path of ["/auth/login", "/auth/callback", "/me/pin/confirm"]) api.use(path, rateLimit(limiter, "login"));
   // ("/study/*" also matches "/study"); the session's activity and logout read the session as the API does
   for (const path of ["/study/*", "/me/*", "/admin/*", "/oauth/requests/*", "/auth/activity", "/auth/logout"])
     api.use(path, rateLimit(limiter, "researcherAddress"));
@@ -315,6 +316,7 @@ function researcherRoutes(api: Hono<Env>, server: Server): void {
   for (const routes of [
     login,
     me,
+    pin,
     oauth,
     admin,
     examples,

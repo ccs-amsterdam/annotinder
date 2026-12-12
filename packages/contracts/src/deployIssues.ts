@@ -153,46 +153,46 @@ export function deployIssueText(issue: DeployIssue): string {
     case "distribution_invalid":
       return `Which units coders get (Coders page): ${issue.params.problems.join("; ")}.`;
     case "agreement_missing":
-      return `Loop${issue.params.loops.length === 1 ? "" : "s"} ${quoted(issue.params.loops)} draw${issue.params.loops.length === 1 ? "s" : ""} units but ${issue.params.loops.length === 1 ? "has" : "have"} no question coders agree on: there a unit is done once ${issue.params.agree} coders coded it, agreeing or not.`;
+      return `Unit questions ${quoted(issue.params.loops)} draw units but have no question coders agree on: there a unit is done once ${issue.params.agree} coders coded it, agreeing or not.`;
     case "coders_without_email": {
       const n = issue.params.count;
       return `Coders sign in with their email address, but ${plural(n, "coder has", "coders have")} none. Give them an email address (Coders).`;
     }
     case "no_condition_set":
-      return `Experiment '${issue.params.experiment}' selects units by condition_set, but the units have no condition_set column yet: make one.`;
+      return `Random groups '${issue.params.experiment}' select units by condition_set, but the units have no condition_set column yet: make one.`;
     case "conditions_without_units":
-      return `Experiment '${issue.params.experiment}': condition_set has no units for ${quoted(issue.params.conditions)}: coders in ${issue.params.conditions.length === 1 ? "that condition" : "those conditions"} get no units.`;
+      return `Random groups '${issue.params.experiment}': condition_set has no units for ${quoted(issue.params.conditions)}: coders in ${issue.params.conditions.length === 1 ? "that group" : "those groups"} get no units.`;
     case "conditions_not_listed":
-      return `Experiment '${issue.params.experiment}' takes its condition from a URL parameter, which can't be ${quoted(issue.params.conditions)} of condition_set: no coder gets those units.`;
+      return `Random groups '${issue.params.experiment}' take the group from a URL parameter, which can't be ${quoted(issue.params.conditions)} of condition_set: no coder gets those units.`;
     case "loop_part_empty":
       return issue.params.column
-        ? `Loop '${issue.params.loop}' shows part '${issue.params.part}', but no unit has it in part_set: it gets no units.`
-        : `Loop '${issue.params.loop}' shows part '${issue.params.part}', but the units have no part_set column yet: it gets no units.`;
+        ? `Unit questions '${issue.params.loop}' show part '${issue.params.part}', but no unit has it in part_set: they get no units.`
+        : `Unit questions '${issue.params.loop}' show part '${issue.params.part}', but the units have no part_set column yet: they get no units.`;
     case "part_not_shown":
-      return `Part '${issue.params.part}' isn't shown by any loop.`;
+      return `Part '${issue.params.part}' isn't shown by any unit questions.`;
     case "units_unassigned": {
       const n = issue.params.count;
       const part = issue.params.by.includes("part");
-      return `${plural(n, "unit is", "units are")} in no ${or(issue.params.by)} set${part ? " a loop shows" : ""} and ${n === 1 ? "isn't a test unit" : "aren't test units"}: no coder gets ${n === 1 ? "it" : "them"}.`;
+      return `${plural(n, "unit is", "units are")} in no ${or(issue.params.by)} set${part ? " unit questions show" : ""} and ${n === 1 ? "isn't a test unit" : "aren't test units"}: no coder gets ${n === 1 ? "it" : "them"}.`;
     }
     case "test_units_missing":
-      return `Loop '${issue.params.loop}': it checks ${issue.params.type} units, but it has none (test_set '${issue.params.type}').`;
+      return `Unit questions '${issue.params.loop}': they check ${issue.params.type} units, but there are none (test_set '${issue.params.type}').`;
     case "answer_keys_unfit":
-      return `Loop '${issue.params.loop}': ${plural(issue.params.count, "unit has an answer", "units have answers")} in ${issue.params.column} that ${issue.params.count === 1 ? "doesn't" : "don't"} fit '${issue.params.question}': ${issue.params.count === 1 ? "it" : "those"} can never be right.`;
+      return `Unit questions '${issue.params.loop}': ${plural(issue.params.count, "unit has an answer", "units have answers")} in ${issue.params.column} that ${issue.params.count === 1 ? "doesn't" : "don't"} fit '${issue.params.question}': ${issue.params.count === 1 ? "it" : "those"} can never be right.`;
     case "answer_keys_missing": {
       const { loop, type, column, question, count } = issue.params;
-      return `Loop '${loop}': ${plural(count, `${type} unit has`, `${type} units have`)} no right answer for '${question}' in column ${column}${type === "gold" ? ": they aren't checked" : ": no feedback on them"}.`;
+      return `Unit questions '${loop}': ${plural(count, `${type} unit has`, `${type} units have`)} no right answer for '${question}' in column ${column}${type === "gold" ? ": they aren't checked" : ": no feedback on them"}.`;
     }
     case "loop_removed": {
       const { loop, id, coders, codings } = issue.params;
-      return `Loop '${loop}' (${id}) is no longer in the design: ${plural(coders, "coder")} reached it (${plural(codings, "finished unit coding")}). Their answers are kept, but coders no longer get this loop. To continue it, put the loop back with its id.`;
+      return `Unit questions '${loop}' (${id}) are not in the design: ${plural(coders, "coder")} reached them (${plural(codings, "finished unit coding")}). Their answers are kept, but coders don't get these unit questions. To continue them, put them back with their id.`;
     }
     case "loop_reopens": {
       const { loop, questions, codings } = issue.params;
-      return `Loop '${loop}' gained questions (${questions.join(", ")}): ${plural(codings, "finished unit coding")} will be unfinished again, and coders get these units back to answer the new questions.`;
+      return `Unit questions '${loop}' gained questions (${questions.join(", ")}): ${plural(codings, "finished unit coding")} will be unfinished again, and coders get these units back to answer the new questions.`;
     }
     case "redirect_unset":
-      return `End items send coders on with the setting '${issue.params.setting}', which has no URL yet: set it in the study's Settings.`;
+      return `“End here” sends coders on with the setting '${issue.params.setting}', which has no URL yet: set it in the study's Settings.`;
     case "participant_id_unset":
       return "A return link uses the participant id ($session.participant_id), but coders don't join by a link that carries one: it stays empty. Let the link carry a participant id (Coders page), or take it out of the return link.";
   }

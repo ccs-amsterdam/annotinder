@@ -37,7 +37,7 @@ export async function deploymentStatus(d: Deployed): Promise<DeploymentStatus> {
       if (!route) continue;
       for (const pool of poolUnits(route)) {
         // Units drawn in earlier loops are each coder's own: one row for all of them
-        const set = pool.set.replace(/^session \d+ in \S+/, "drawn in earlier loops");
+        const set = pool.set.replace(/^session \d+ in \S+/, "drawn in earlier unit questions");
         const key = pool.queue ? `queue ${pool.queue.key}` : `${loop}/${set}/${JSON.stringify(pool.rule)}`;
         let row = found.get(key);
         if (!row) {

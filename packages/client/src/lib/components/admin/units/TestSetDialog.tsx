@@ -82,7 +82,7 @@ export function TestSetDialog({
           <p className="text-xs text-muted-foreground">
             Practice units come in the order drawn (<span className="font-mono">practice#1</span>, …). Practice and gold
             units need their right answers (<span className="font-mono">answer_&lt;question&gt;</span>): upload them
-            with the units, or write them in the unit loop&apos;s Units settings.
+            with the units, or write them in the Test units settings of the unit questions.
           </p>
           {problem && <p className="text-xs text-destructive">{problem}</p>}
           {putGroup.isError && <p className="text-xs text-destructive">{putGroup.error.message}</p>}

@@ -99,7 +99,7 @@ describe("the guide's steps", () => {
         ],
       ],
       ["Useful features", ["conditional", "screening", "url-params", "experiment", "condition-layout", "comments"]],
-      ["Advanced layouts", ["fields", "highlights", "two-layouts", "spans", "options-from-spans"]],
+      ["More on how the unit looks", ["fields", "highlights", "two-layouts", "spans", "options-from-spans"]],
     ]);
   });
 

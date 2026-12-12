@@ -257,8 +257,8 @@ function AgreementQuestions({
     <fieldset className="flex flex-col gap-1.5">
       <legend className="mb-1 font-semibold">Agree on</legend>
       <p className="text-[11px] text-muted-foreground">
-        The question coders must give the same answer to. With one unit loop, choose its question. With parts in several
-        loops, each part counts the question of the first loop that shows it.
+        The question coders must give the same answer to. With one set of unit questions, choose its question. With
+        parts in several, each part counts the question of the first unit questions that show it.
       </p>
       {loops.map((loop) => {
         const inLoop = candidates.filter((c) => c.loop === loop);
@@ -292,7 +292,7 @@ function AgreementQuestions({
         .filter((q) => !candidates.some((c) => c.question === q))
         .map((q) => (
           <p key={q} className="text-destructive">
-            &apos;{q}&apos; is not a question in a unit loop any more.
+            &apos;{q}&apos; is not an annotation question any more.
           </p>
         ))}
     </fieldset>

@@ -92,8 +92,8 @@ test("the coders show; A set per coder makes the coder set anew, keeping the tes
   await expect(form.getByText("3 coders, 3 new")).toBeVisible();
   await form.getByRole("spinbutton", { name: "Coders per unit" }).fill("2");
   // The current test units are shown, and kept
-  await expect(form.getByRole("spinbutton", { name: "Overlap units" })).toHaveValue("1");
-  await expect(form.getByRole("spinbutton", { name: "Overlap units" })).toBeDisabled();
+  await expect(form.getByRole("spinbutton", { name: "Units everyone codes" })).toHaveValue("1");
+  await expect(form.getByRole("spinbutton", { name: "Units everyone codes" })).toBeDisabled();
   await form.getByRole("button", { name: "Save the sets" }).click();
   await expect(form.getByText("Saved; deploy to apply it.")).toBeVisible();
   // The overlap unit is still the test unit, and in no coder's set
@@ -126,7 +126,7 @@ test("A set per coder draws test units when they aren't kept", async ({ page, re
   const form = page.getByRole("region", { name: "A set per coder" });
   await form.getByRole("textbox").fill("anna@uni.nl, anna\nbob@uni.nl, bob");
   await form.getByLabel("Keep the current test units").uncheck();
-  await form.getByRole("spinbutton", { name: "Overlap units" }).fill("2");
+  await form.getByRole("spinbutton", { name: "Units everyone codes" }).fill("2");
   await form.getByRole("spinbutton", { name: "Gold units" }).fill("1");
   await form.getByRole("button", { name: "Save the sets" }).click();
   await expect(form.getByText("Saved; deploy to apply it.")).toBeVisible();
@@ -259,7 +259,7 @@ test("a loop's part, chosen in the editor from the part set's values", async ({ 
   await api(request, "POST", `/study/${study.id}/design`, { items: [loop()] });
   await page.goto(`/research/studies/${study.id}/design`);
   await page
-    .getByRole("button", { name: /^Unit loop/ })
+    .getByRole("button", { name: /^Unit questions/ })
     .first()
     .click();
   const part = page.getByLabel("Part", { exact: true });
@@ -458,7 +458,7 @@ test("the Units page creates special sets: a part set anew (asking first), units
   // A test set exists: drawn anew after asking; practice units in order
   await create("Test set");
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByLabel("Overlap units")).toHaveValue("1");
+  await expect(dialog.getByLabel("Units everyone codes")).toHaveValue("1");
   await dialog.getByLabel("Practice units").fill("2");
   await dialog.getByRole("button", { name: "Make the test set" }).click();
   await expect(dialog.getByText(/The test set exists \(1 overlap\): overwrite it\?/)).toBeVisible();

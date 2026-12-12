@@ -7,7 +7,7 @@ summary: Span questions - coders select words in the unit's text and give each s
 
 A **Mark text** (span) question lets coders select pieces of the unit's
 text and label them: people and organisations, quotes, arguments, emotion
-words. Each piece is a **span**. Only in unit loops.
+words. Each piece is a **span**. Only in unit questions.
 
 ## Setting up
 
@@ -23,12 +23,12 @@ apart.
 
 ### What coders can select in
 
-Unit fields the layout shows **as plain text** (`$unit.text`, without a
+Unit fields How the unit looks shows **as plain text** (`$unit.text`, without a
 suffix such as `::markdown` and not in a typed block, see
-[Layout templates](layout-templates.md#values)), so what is selected is
-exactly your data. Every layout that may apply to the question must show
-them (see [Layout items](layout-templates.md#layout-items)). **Select in** lists them; click to switch on or off. A
-red field is no longer plain text in the layout. One question can select
+[How the unit looks](layout-templates.md#values)), so what is selected is
+exactly your data. Every How the unit looks that may apply to the question must show
+them (see [How the unit looks](layout-templates.md#in-the-tree)). **Select in** lists them; click to switch on or off. A
+red field isn't plain text in How the unit looks. One question can select
 in several fields.
 
 ## How coders mark spans

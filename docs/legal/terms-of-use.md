@@ -208,8 +208,8 @@ data.
    code, November 2026): admins can block a user and suspend a study (a
    suspended study stays readable and downloadable, and can be deleted);
    plans and limits per account; deleting a study or coders' data,
-   resetting answers and exporting a study need a recent login with a
-   second factor; study export for moving to another server; a user can
+   resetting answers and exporting a study need a recent login or the
+   researcher's PIN; study export for moving to another server; a user can
    delete their own account, and an admin a user's, with the studies only
    that user has a role in (§9; `docs/accounts.md` §5). **Not yet:** the
    app sends no email, so every "we tell you by email" in these terms is

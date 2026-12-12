@@ -74,7 +74,8 @@ the login provider's helpdesk.
 
 Sensitive actions (API keys, deleting answers, coders' data, a study or an
 account, exporting a study, every change of who is an admin) need a recent
-login with the second factor; API keys can never do them. Server admin
+login or the PIN; for a server admin's, the login has the second factor
+too. API keys can never do them. Server admin
 itself needs the web pages: an API key works as a researcher at most, also
 an admin's.
 

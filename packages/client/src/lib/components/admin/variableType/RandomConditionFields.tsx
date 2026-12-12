@@ -96,7 +96,7 @@ function AssignedSelect({ variable: v, onChange }: FieldsProps) {
     <div className="flex flex-col gap-1">
       <label className="flex items-center gap-1 text-sm font-medium">
         Assigned
-        <InfoTip label="About experiments">
+        <InfoTip label="About random groups">
           Assigned when a coder reaches this item, so earlier questions can come first (coders screened out before
           don&apos;t count). Use it as <span className="font-mono">$var.name</span>.
         </InfoTip>
@@ -185,9 +185,9 @@ function ConditionUnitsFields({ variable: v, experiment, onChange }: FieldsProps
         <input type="checkbox" checked={v.selectsUnits === true} onChange={(e) => setUnits(e.target.checked)} />
         Each condition gets its own units (condition_set)
         <InfoTip label="About conditions with units">
-          The coder&apos;s condition also selects their units in the loops after this item: only units with it in the
-          units&apos; <span className="font-mono">condition_set</span> (and test units). One experiment at most selects
-          units.
+          The coder&apos;s condition also selects their units in the unit questions after this item: only units with it
+          in the units&apos; <span className="font-mono">condition_set</span> (and test units). One Random groups item
+          at most selects units.
         </InfoTip>
       </label>
       {v.selectsUnits === true && conditionSet && (

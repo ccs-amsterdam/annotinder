@@ -51,7 +51,7 @@ export function SwipeFields({ variable: v, onChange }: { variable: Variable<"swi
           Show the unit on a card while this question is asked
         </label>
         <InfoTip label="About the card">
-          In a unit loop. Without a card the unit is shown as it is, so the layout doesn&apos;t change between
+          For annotation questions. Without a card the unit is shown as it is, so it doesn&apos;t change between
           questions.
         </InfoTip>
       </div>
