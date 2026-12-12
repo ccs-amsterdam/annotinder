@@ -85,7 +85,9 @@ export function DistributionSection({ client }: { client: ResearcherApi }) {
             <DialogHeader>
               <DialogTitle>Unit distribution</DialogTitle>
               <DialogDescription>
-                Which units each coder gets who joins from now on. A coder who is in keeps their way.
+                {coders.length > 0
+                  ? "Which units each coder gets who joins from now on. A coder who is in keeps their way."
+                  : "Which units each coder gets."}
               </DialogDescription>
             </DialogHeader>
             <DistributionForm

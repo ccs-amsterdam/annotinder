@@ -53,8 +53,8 @@ another way, saving asks what happens to them:
   it per coder.
 - **Cancel**: the setting isn't changed.
 
-The next deploy applies your answer. To change one coder's way, click
-the stack icon in their row on **Coders** (see
+The next deploy applies your answer. To change a coder's way, choose
+**Change how they get units…** in their menu on **Coders** (see
 [How a coder gets units](coders-and-progress.md#how-a-coder-gets-units)):
 that applies at once.
 

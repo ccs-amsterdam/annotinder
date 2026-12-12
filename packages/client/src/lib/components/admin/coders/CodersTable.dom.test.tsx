@@ -2,7 +2,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import type { CoderResponse } from "@annotinder/contracts";
-import { DEFAULT_CODER_SORT } from "../../../admin/codersTable";
+import { coderColumns, DEFAULT_CODER_SORT } from "../../../admin/codersTable";
+import { useSelection } from "../../lists/useSelection";
 import { CodersTable } from "./CodersTable";
 
 afterEach(cleanup);
@@ -36,12 +37,31 @@ const coder = (
   ...extra,
 });
 
+function Table({ coders }: { coders: CoderResponse[] }) {
+  const selection = useSelection(coders.map((c) => c.coder));
+  return (
+    <CodersTable
+      coders={coders}
+      columns={coderColumns(coders)}
+      sort={DEFAULT_CODER_SORT}
+      onSort={() => {}}
+      selection={selection}
+      actions={() => []}
+    />
+  );
+}
+
 /** The table with these coders; `row`: the row with this text. */
 function table(coders: CoderResponse[]) {
-  render(<CodersTable coders={coders} sort={DEFAULT_CODER_SORT} onSort={() => {}} actions={() => null} />);
+  render(<Table coders={coders} />);
   return (text: string) => within(screen.getByText(text).closest("tr")!);
 }
-const headers = () => screen.getAllByRole("columnheader").map((th) => th.textContent);
+/** The column headers with a name (the first holds the checkbox for all). */
+const headers = () =>
+  screen
+    .getAllByRole("columnheader")
+    .map((th) => th.textContent)
+    .filter(Boolean);
 
 describe("the coders table", () => {
   it("marks who is coding now", () => {

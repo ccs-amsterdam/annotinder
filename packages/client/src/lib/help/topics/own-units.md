@@ -80,9 +80,10 @@ coder who isn't in the coder set can't start a session.
 
 ## A coder leaves
 
-- To hand their open work to the others: the person-with-a-plus icon in
-  their row on **Coders** moves the units they haven't coded; then deploy.
-- To remove them and their data: the bin in their row (see
+- To hand their open work to the others: **Give units to other coders…**
+  in their menu on **Coders** moves the units they haven't coded; then
+  deploy.
+- To remove them and their data: **Delete…** in their menu (see
   [Deleting a coder](coders-and-progress.md#deleting-a-coder)). Their
   units then have no coder until you save the sets again.
 

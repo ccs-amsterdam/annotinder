@@ -1,0 +1,45 @@
+import { useRef, type MouseEvent, type PointerEvent } from "react";
+
+/** How long a finger stays down for a long press. */
+export const LONG_PRESS_MS = 500;
+/** A finger that moves further (in pixels) scrolls instead. */
+const MOVE_PX = 10;
+
+/**
+ * A long press on a touch screen (mice and pens are left alone): the
+ * handlers to spread on the element. The click that follows a long press
+ * is swallowed, so it does not count as a tap too.
+ */
+export function useLongPress(onLongPress: () => void) {
+  const timer = useRef<number | undefined>(undefined);
+  const start = useRef({ x: 0, y: 0 });
+  const fired = useRef(false);
+  const cancel = () => {
+    window.clearTimeout(timer.current);
+    timer.current = undefined;
+  };
+  return {
+    onPointerDown: (e: PointerEvent) => {
+      if (e.pointerType !== "touch") return;
+      fired.current = false;
+      start.current = { x: e.clientX, y: e.clientY };
+      cancel();
+      timer.current = window.setTimeout(() => {
+        fired.current = true;
+        onLongPress();
+      }, LONG_PRESS_MS);
+    },
+    onPointerMove: (e: PointerEvent) => {
+      const moved = Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y);
+      if (moved > MOVE_PX) cancel();
+    },
+    onPointerUp: cancel,
+    onPointerCancel: cancel,
+    onClickCapture: (e: MouseEvent) => {
+      if (!fired.current) return;
+      fired.current = false;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+  };
+}

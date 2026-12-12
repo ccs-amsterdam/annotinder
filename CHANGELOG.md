@@ -86,6 +86,16 @@ under one version.
   a default text), also when a changed setting blocks coders.
 - **An Access column** in the Coders table: Open, Finished, Screened out,
   Blocked or Paused.
+- **The Coders table: a menu per coder, and several coders at once.** Each
+  coder's actions (edit, give units, how they get units, block or unblock,
+  delete) are in a menu: the "⋯" button, a right-click on the row,
+  Shift+F10 or the menu key. Tick coders (Shift-click for a range,
+  Ctrl- or Cmd-click for one, a long press on a phone) to change how they
+  get units, block, unblock or delete them all at once from the bar above
+  the table; Escape clears the selection.
+- **The Coders page starts simple**: once coders are in, one line says how
+  many, and how many can still continue. The table's Units column shows
+  only when coders get units in different ways.
 - **A gold check has its own end**: under **At 0: screened out**, a
   message and where to send coders, as **End here** has them. A gold
   check that named an end item gets that item's message and redirect;

@@ -830,6 +830,32 @@ one `ConfirmDialog` at a time; a component asks with `useConfirm()`
 confirmLabel, destructive })) ) return;`. Closing the dialog cancels;
 `cancelLabel: null` makes it a message with one button.
 
+**Lists** (`components/lists/`). Every list with actions works the same:
+
+- **One item**: a "⋯" button on its row (`RowMenu.tsx`, on Radix's
+  dropdown menu, `components/ui/dropdown-menu.tsx`). Right-click on the row
+  opens the same menu, and so do the context menu key and Shift+F10 on
+  the focused row (rows take focus). On a touch screen a long press opens
+  it, in a list without selection (`useRowMenu.ts`, `useLongPress.ts`:
+  half a second, a moving finger scrolls instead). The menu is for that one
+  item.
+- **Selection** (`useSelection.ts`): a checkbox per row (`SelectBox.tsx`)
+  and one above the list for all or none. Shift-click selects the range
+  from the last one clicked, Ctrl- or Cmd-click on a row adds or removes
+  one. On a touch screen a long press starts selecting (`useRowMenu`'s
+  `onLongPress`), then a tap adds or removes. Escape clears. While items are
+  selected, `SelectionBar.tsx` above the list says how many and has the
+  actions for all of them, and **Clear selection**. The selection stays
+  after an action; items that leave the list leave it.
+- **Moving**, where order matters (`moving.ts`, `DragHandle.tsx`): a drag
+  handle (the browser's own drag and drop, with the list's own data type,
+  as the layout designer does), and **Move up** and **Move down** in the
+  row's menu (`moveActions`) for the keyboard and phones.
+
+An action (`listAction.ts`, `ListAction`) is a label, an optional icon,
+whether it is off, and whether it deletes (red); the same action list fills
+the menu and the bar. A label ends in "…" when a dialog asks first.
+
 `ConfirmDeletionDialog.tsx` is the one dialog for deletions that can't be
 undone (a study, an account): it says what goes and asks to type its name or
 email address, which the request carries as `confirm` (`admin/confirmDeletion.ts`).
@@ -1249,7 +1275,10 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
 - **Coders** (`coders/CodersPage.tsx`; `coder-identity.md` §2): two
   tabs, **Coders** and **Sessions** (the label counts deletion requests
   when there are any: "Sessions (2 deletion requests)"). On **Coders**,
-  first, two settings, a line each. **How coders join**
+  first, once coders are in, one line: "8 coders are in; 5 can still
+  continue" (`coders/codersInText.ts`: a coder can continue while their
+  access is open). Then two settings, a line each, for the coders who join;
+  their dialogs mention the coders who are in only when there are any. **How coders join**
   (`coders/JoinSection.tsx`, `JoinFields.tsx`, `joinDraft.ts`): "not chosen
   yet" with **Choose** in a new study, else the setting in one line with
   **Change**. The dialog has two choices: **Sign in by email**, with the
@@ -1275,24 +1304,29 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   pseudonym; **Blocked** when they are), their email address (when a coder
   signs in), **Joined** (_Added by you_, _Signed up_, _Participant id_ or
   _Public link_), the pseudonym, **Units** (how they get units: _All
-  units_, _Their set_ or _Units that still need coders_), **Coded**
+  units_, _Their set_ or _Units that still need coders_; only when coders
+  differ in it, from each other or from the setting), **Coded**
   ("done / assigned" with a set, else the units done), **Set (draft)**
   only while the draft gives some coder other units, last
   active. The coders come from one cached
   query with their details (`useCodersQuery`, `listCoders` with `details`;
   `useCoderNames` and `admin/coderNames.ts` join them to the ids wherever
   coders are shown, and `CoderNamesContext` hands them to the Results views
-  and the editor). A row's actions (`coders/CoderActions.tsx`): changing
+  and the editor). The table is a list as **Lists** (above) describes. A
+  coder's menu (`coders/CoderActions.ts`): **Edit…**, changing
   the coder (`EditCoderDialog.tsx`: the email address and optional name of
   a coder who signs in, any coder's pseudonym, which `PseudonymFrom.tsx` can make from
   the name or address with the first and last characters and the domain:
   `k***s@uni.nl`, saying it then holds a hint of who the coder is), moving the units
-  they haven't coded to the other coders of the draft (`useHandOver.ts`,
-  `admin/moveUnits.ts`), changing how they get units
-  (`CoderUnitsDialog.tsx`: all units, units that still need coders, or,
-  for a coder who signs in, their set; `POST /study/:id/coders/update`, at
-  once), blocking or unblocking them (the same request, `blocked`), and
-  deleting the coder (`coder-identity.md` §8).
+  they haven't coded to the other coders of the draft (**Give units to
+  other coders…**, `useHandOver.ts`, `admin/moveUnits.ts`), **Change how
+  they get units…** (`CoderUnitsDialog.tsx`: all units, units that still
+  need coders, or, for coders who sign in, their set; `POST
+  /study/:id/coders/update`, at once), **Block…** or **Unblock** (the same
+  request, `blocked`), and **Delete…** (`coder-identity.md` §8). The last
+  four also work on the selected coders, from the bar (one request for
+  all; Block for those not blocked, Unblock for those blocked); with
+  different ways of getting units, the dialog starts with none chosen.
   **Add coders** in the table's header (`AddCodersDialog.tsx`,
   `AddCodersForm.tsx`, parsed by `admin/parseCoders.ts`): one text box, a coder per line: an email address, optionally with a name
   (a comma, semicolon or tab between them), an optional header line. What

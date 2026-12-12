@@ -16,28 +16,33 @@ import {
 const WAYS: DistributionMode[] = ["all", "divided", "own"];
 
 /**
- * Changes how a coder gets units (contracts `CodersUpdateSchema`): all
- * units, units that still need coders, or the units of their set (only a
- * coder who signs in can have one). It applies at once.
+ * Changes how coders get units (contracts `CodersUpdateSchema`): all
+ * units, units that still need coders, or the units of their set (only
+ * coders who sign in can have one). It applies at once. It starts on their
+ * way when they share one.
  */
 export function CoderUnitsDialog({
   client,
-  coder,
+  coders,
   onClose,
 }: {
   client: ResearcherApi;
-  coder: CoderResponse;
+  coders: CoderResponse[];
   onClose: () => void;
 }) {
   const { change } = useCoderMutations(client);
-  const [way, setWay] = useState<DistributionMode>(coder.distribution);
-  const canHaveSet = signsIn(coder.joinedBy);
-  const save = () => change.mutate({ coders: [coder.coder], distribution: way }, { onSuccess: onClose });
+  const ways = new Set(coders.map((c) => c.distribution));
+  const [way, setWay] = useState<DistributionMode | null>(ways.size === 1 ? coders[0]!.distribution : null);
+  const canHaveSet = coders.every((c) => signsIn(c.joinedBy));
+  const unchanged = way === null || coders.every((c) => c.distribution === way);
+  const save = () =>
+    way && change.mutate({ coders: coders.map((c) => c.coder), distribution: way }, { onSuccess: onClose });
+  const one = coders.length === 1;
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>How {coderLabel(coder)} gets units</DialogTitle>
+          <DialogTitle>How {one ? `${coderLabel(coders[0]!)} gets` : `${coders.length} coders get`} units</DialogTitle>
           <DialogDescription>This applies at once, without a deploy. Answers given stay.</DialogDescription>
         </DialogHeader>
         <div role="radiogroup" aria-label="How they get units" className="flex flex-col gap-2 text-sm">
@@ -66,7 +71,7 @@ export function CoderUnitsDialog({
           <Button type="button" variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="button" disabled={way === coder.distribution || change.isPending} onClick={save}>
+          <Button type="button" disabled={unchanged || change.isPending} onClick={save}>
             Save
           </Button>
         </DialogFooter>

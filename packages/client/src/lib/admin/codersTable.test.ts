@@ -29,28 +29,26 @@ const byLink = (id: string, extra: Partial<CoderResponse> = {}) =>
   coder(id, { joinedBy: "public", distribution: "all", assigned: null, ...extra });
 
 describe("the table's columns", () => {
-  it("Joined, Units and Access always; Email when a coder signs in; Set (draft) only while a draft differs", () => {
+  it("Joined and Access always; Email when a coder signs in; Set (draft) only while a draft differs", () => {
     expect(coderColumns([coder("anna")])).toEqual([
       "coder",
       "email",
       "joined",
       "pseudonym",
-      "distribution",
       "units",
       "access",
       "lastActive",
     ]);
     expect(coderColumns([coder("anna", { draftDiffers: true })])).toContain("unitsDraft");
-    expect(coderColumns([byLink("p1")])).toEqual([
-      "coder",
-      "joined",
-      "pseudonym",
-      "distribution",
-      "units",
-      "access",
-      "lastActive",
-    ]);
+    expect(coderColumns([byLink("p1")])).toEqual(["coder", "joined", "pseudonym", "units", "access", "lastActive"]);
     expect(coderColumns([byLink("p1"), coder("anna")])).toContain("email");
+  });
+
+  it("Units (how they get units) only when coders differ in it, from each other or from the setting", () => {
+    expect(coderColumns([coder("anna"), coder("bob")], "own")).not.toContain("distribution");
+    expect(coderColumns([coder("anna"), byLink("p1")], "own")).toContain("distribution");
+    expect(coderColumns([coder("anna")], "all")).toContain("distribution");
+    expect(coderColumns([coder("anna")])).not.toContain("distribution");
   });
 
   it("Coded says done / assigned for a coder with a set, what they did for others", () => {

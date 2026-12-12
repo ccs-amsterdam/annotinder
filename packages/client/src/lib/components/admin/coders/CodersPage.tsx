@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { UserPlus } from "lucide-react";
 import { type CoderResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { DEFAULT_CODER_SORT, sortCoders, type CoderSort } from "../../../admin/codersTable";
+import { coderColumns, DEFAULT_CODER_SORT, sortCoders, type CoderSort } from "../../../admin/codersTable";
 import { signedInCoders } from "../../../admin/join";
 import {
   useCoderDeletionMutations,
@@ -16,7 +16,10 @@ import { Button } from "@/components/ui/button";
 import { TabList } from "@/components/ui/tab-list";
 import { AddCodersDialog } from "./AddCodersDialog";
 import { BlockCodersDialog } from "./BlockCodersDialog";
-import { CoderActions } from "./CoderActions";
+import { SelectionBar } from "../../lists/SelectionBar";
+import { useSelection } from "../../lists/useSelection";
+import { coderActions, selectedActions, type CodersDialog, type OneCoderDialog } from "./CoderActions";
+import { codersInText } from "./codersInText";
 import { ConfirmDeleteDialog } from "./CoderDeletion";
 import { CoderUnitsDialog } from "./CoderUnitsDialog";
 import { deletionTarget } from "./deletionTarget";
@@ -32,14 +35,19 @@ import { UnassignedNotice } from "./UnassignedNotice";
 import { useHandOver } from "./useHandOver";
 
 /** What is open on top of the page. */
-type Open = { dialog: "add" } | { dialog: "edit" | "delete" | "give" | "units" | "block"; coder: CoderResponse } | null;
+type Open =
+  | { dialog: "add" }
+  | { dialog: OneCoderDialog; coder: CoderResponse }
+  | { dialog: CodersDialog; coders: CoderResponse[] }
+  | null;
 
 /**
- * The Coders page (docs/client.md §7, "Coders"): how coders join
- * (`JoinSection`) and which units they get (`DistributionSection`), two
- * settings for coders who join from now on; with a set per coder, the form
- * that makes the sets (`SetPerCoderForm`). Below, the coders with how they
- * joined, how they get units and their progress. The coder sessions have
+ * The Coders page (docs/client.md §7, "Coders"): once coders are in, how
+ * many; how coders join (`JoinSection`) and which units they get
+ * (`DistributionSection`), two settings for the coders who join; with a set
+ * per coder, the form that makes the sets (`SetPerCoderForm`). Below, the
+ * coders with how they joined and their progress, a list as docs/client.md,
+ * "Lists", describes. The coder sessions have
  * their own tab, which counts the requests to delete data.
  */
 export function CodersPage({ client, onOpenUnits }: { client: ResearcherApi; onOpenUnits: () => void }) {
@@ -63,7 +71,7 @@ export function CodersPage({ client, onOpenUnits }: { client: ResearcherApi; onO
 
 const TABS = ["Coders", "Sessions"] as const;
 
-/** The Coders tab: the two settings, the sets where each coder has one, and the coders. */
+/** The Coders tab: who is in, the two settings, the sets where each coder has one, and the coders. */
 function CodersTab({ client, onOpenUnits }: { client: ResearcherApi; onOpenUnits: () => void }) {
   const ownSets = useDistributionQuery(client).data?.draft.mode === "own";
   return (
@@ -72,6 +80,7 @@ function CodersTab({ client, onOpenUnits }: { client: ResearcherApi; onOpenUnits
         <h2 className="flex items-center gap-1.5 text-lg font-medium">
           Coders <HelpButton topic="coders-and-progress" label="Help: coders" />
         </h2>
+        <CodersIn client={client} />
         <JoinSection client={client} />
         <DistributionSection client={client} />
         {ownSets && <SetPerCoderForm client={client} onOpenUnits={onOpenUnits} />}
@@ -79,6 +88,12 @@ function CodersTab({ client, onOpenUnits }: { client: ResearcherApi; onOpenUnits
       <CodersSection client={client} />
     </>
   );
+}
+
+/** Once coders are in, how many, and how many can still continue (`codersInText`). */
+function CodersIn({ client }: { client: ResearcherApi }) {
+  const text = codersInText(useCodersQuery(client).data?.coders ?? []);
+  return text && <p className="text-sm">{text}</p>;
 }
 
 /** The study's coders, with "Add coders" and their dialogs. */
@@ -110,21 +125,24 @@ function CodersSection({ client }: { client: ResearcherApi }) {
           start.
         </p>
       ) : (
-        <SortedCoders client={client} coders={all} onOpen={(dialog, coder) => setOpen({ dialog, coder })} />
+        <SortedCoders client={client} coders={all} onOpen={setOpen} />
       )}
       {open?.dialog === "add" && <AddCodersDialog client={client} existing={all} onClose={close} />}
       {open?.dialog === "give" && (
         <HandOverDialog client={client} coder={open.coder} coders={signedInCoders(all)} onClose={close} />
       )}
       {open?.dialog === "edit" && <EditCoderDialog client={client} coder={open.coder} onClose={close} />}
-      {open?.dialog === "units" && <CoderUnitsDialog client={client} coder={open.coder} onClose={close} />}
-      {open?.dialog === "block" && <BlockCodersDialog client={client} coders={[open.coder]} onClose={close} />}
-      <DeleteCoder client={client} coder={open?.dialog === "delete" ? open.coder : null} onClose={close} />
+      {open?.dialog === "units" && <CoderUnitsDialog client={client} coders={open.coders} onClose={close} />}
+      {open?.dialog === "block" && <BlockCodersDialog client={client} coders={open.coders} onClose={close} />}
+      <DeleteCoders client={client} coders={open?.dialog === "delete" ? open.coders : null} onClose={close} />
     </section>
   );
 }
 
-/** The coders as a sortable table, with each row's actions. */
+/**
+ * The coders as a sortable table (docs/client.md, "Lists"): each row's
+ * menu, and the selected coders' actions in the bar above it.
+ */
 function SortedCoders({
   client,
   coders,
@@ -132,60 +150,60 @@ function SortedCoders({
 }: {
   client: ResearcherApi;
   coders: CoderResponse[];
-  onOpen: (dialog: "edit" | "delete" | "give" | "units" | "block", coder: CoderResponse) => void;
+  onOpen: (open: Open) => void;
 }) {
   const [sort, setSort] = useState<CoderSort>(DEFAULT_CODER_SORT);
   const { counts } = useHandOver(client);
   const { change } = useCoderMutations(client);
+  const mode = useDistributionQuery(client).data?.draft.mode;
+  const sorted = useMemo(() => sortCoders(coders, sort), [coders, sort]);
+  const ids = useMemo(() => sorted.map((c) => c.coder), [sorted]);
+  const selection = useSelection(ids);
+  const on = {
+    onOne: (dialog: OneCoderDialog, coder: CoderResponse) => onOpen({ dialog, coder }),
+    onMany: (dialog: CodersDialog, chosen: CoderResponse[]) => onOpen({ dialog, coders: chosen }),
+    onUnblock: (chosen: CoderResponse[]) => change.mutate({ coders: chosen.map((c) => c.coder), blocked: false }),
+  };
+  const selected = sorted.filter((c) => selection.isSelected(c.coder));
   return (
     <>
+      <SelectionBar count={selected.length} actions={selectedActions(selected, on)} onClear={selection.clear} />
       <CodersTable
-        coders={sortCoders(coders, sort)}
+        coders={sorted}
+        columns={coderColumns(coders, mode)}
         sort={sort}
         onSort={setSort}
-        actions={(coder) => (
-          <CoderActions
-            coder={coder}
-            units={counts(coder.coder).units}
-            busy={change.isPending}
-            onEdit={() => onOpen("edit", coder)}
-            onHandOver={() => onOpen("give", coder)}
-            onUnits={() => onOpen("units", coder)}
-            // Blocking asks for the message first; unblocking is at once
-            onBlock={(blocked) =>
-              blocked ? onOpen("block", coder) : change.mutate({ coders: [coder.coder], blocked })
-            }
-            onDelete={() => onOpen("delete", coder)}
-          />
-        )}
+        selection={selection}
+        actions={(coder) => coderActions(coder, counts(coder.coder).units, on)}
       />
       {change.isError && <p className="text-xs text-destructive">{change.error.message}</p>}
     </>
   );
 }
 
-/** Deleting a coder for good, after confirming. */
-function DeleteCoder({
+/** Deleting coders for good, after confirming. */
+function DeleteCoders({
   client,
-  coder,
+  coders,
   onClose,
 }: {
   client: ResearcherApi;
-  coder: CoderResponse | null;
+  coders: CoderResponse[] | null;
   onClose: () => void;
 }) {
   const { remove } = useCoderDeletionMutations(client);
-  const select = coder ? { coders: [coder.coder] } : null;
+  const ids = coders?.map((c) => c.coder) ?? [];
+  const select = { coders: ids };
   return (
     <ConfirmDeleteDialog
-      target={coder && select ? deletionTarget(select, [coder.coder], coderNames([coder])) : null}
+      target={coders ? deletionTarget(select, ids, coderNames(coders)) : null}
       busy={remove.isPending}
       error={remove.error instanceof Error ? remove.error.message : null}
       onClose={() => {
         remove.reset();
         onClose();
       }}
-      onConfirm={(kept) => select && remove.mutate({ ...select, ...kept }, { onSuccess: onClose })}
+      onConfirm={(kept) => remove.mutate({ ...select, ...kept }, { onSuccess: onClose })}
     />
   );
 }

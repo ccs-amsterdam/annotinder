@@ -4,6 +4,7 @@ import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { joinSummary } from "../../../admin/join";
 import {
   useCoderChangesQuery,
+  useCodersQuery,
   useDeploymentQuery,
   useDistributionQuery,
   useStudyQuery,
@@ -31,6 +32,7 @@ export function JoinSection({ client }: { client: ResearcherApi }) {
   const study = useStudyQuery(client).data;
   const deployed = !!useDeploymentQuery(client).data;
   const change = useCoderChangesQuery(client).data?.join;
+  const codersIn = (useCodersQuery(client).data?.coders.length ?? 0) > 0;
   const [open, setOpen] = useState(false);
   const saving = useSaveJoin(client, study ?? null, () => setOpen(false));
   if (!study) return null;
@@ -60,7 +62,9 @@ export function JoinSection({ client }: { client: ResearcherApi }) {
             <DialogHeader>
               <DialogTitle>How coders join</DialogTitle>
               <DialogDescription>
-                For coders who join from now on. Coders who are in get back in the way they joined.
+                {codersIn
+                  ? "For coders who join from now on. Coders who are in get back in the way they joined."
+                  : "How coders take part in the study."}
               </DialogDescription>
             </DialogHeader>
             <JoinForm

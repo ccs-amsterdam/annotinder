@@ -52,7 +52,9 @@ units out of all, and coders given units.
 The page has two tabs: **Coders**, and **Sessions** (see
 [Sessions](#sessions)).
 
-At the top of **Coders** are two settings, a line each:
+Once coders are in, the top of **Coders** says how many, and how many
+can still continue: _"8 coders are in; 5 can still continue."_ Then come
+two settings, a line each:
 
 - **How coders join**, with **Choose** (later **Change**): **Sign in by
   email** or **By a link, without signing in**. Until you choose, the
@@ -131,7 +133,7 @@ carla@uni.nl; Carla de Vries
 A **name** is optional: without one, the coder gets the name of their
 login the first time they sign in. It is 1 to 64 characters, without `;`
 or `#`, and two coders may have the same name. You can change it any time
-(the pencil icon), also to fix a typo. Each coder gets a **coder id**, 8 random
+(**Edit…** in the coder's menu), also to fix a typo. Each coder gets a **coder id**, 8 random
 characters such as `k7m2q9xt`: what your results call the coder (the
 `coder` column), and what the units' [coder set](sets.md) holds; **it
 never changes**. And a **pseudonym** ("fast blue heron"), which you can
@@ -192,8 +194,10 @@ to upload them on the **Units** page first.
 | **Access**      | whether they can go on: _Open_, _Finished_, _Screened out_, _Blocked_ or _Paused_                                               |
 | **Last active** | their last answer                                                                                                               |
 
-**Email** shows when a coder signs in. **Set (draft)** shows only while
-the draft gives some coder other units than they have now.
+**Email** shows when a coder signs in. **Units** shows only when coders
+get units in different ways, or another way than the **Unit
+distribution** gives new coders. **Set (draft)** shows only while the
+draft gives some coder other units than they have now.
 
 Next to an address, **confirmed** means the coder signed in with it (hover
 for when): the address is right. **Not confirmed**: they haven't yet, or
@@ -202,21 +206,31 @@ you changed it since.
 Click a column's name to sort by it (again: the other way round). The table
 starts with who is least far.
 
-Per coder:
+Each coder has a menu: the **⋯** button at the end of their row, or a
+right-click on the row (on a phone: the **⋯** button). With the keyboard,
+go to the row and press Shift+F10 or the menu key.
 
-- the pencil: their **name**, **email address** and **pseudonym** (for a
+- **Edit…**: their **name**, **email address** and **pseudonym** (for a
   coder who joined by a link: their pseudonym);
-- the person-with-a-plus icon (coders who sign in): **Give units**. Move
+- **Give units to other coders…** (coders who sign in): move
   the units of their set they haven't coded to the other coders (those
   with the fewest left first), to one coder or to a new coder; or copy
   units. Units they coded stay theirs. It changes the draft: deploy the
   units to apply it;
-- the stack icon: **Change how they get units** (below);
-- the block icon: **Block** the coder, or **Unblock** a blocked one.
-  **Block** asks what the coder sees (it starts with the default text). A
-  blocked coder can't continue; their answers stay. Hover over _Blocked_
-  for when, and what they are told. **Unblock** lets them in again;
-- the bin: [delete the coder](#deleting-a-coder).
+- **Change how they get units…** (below);
+- **Block…** the coder, or **Unblock** a blocked one. **Block** asks what
+  the coder sees (it starts with the default text). A blocked coder can't
+  continue; their answers stay. Hover over _Blocked_ for when, and what
+  they are told. **Unblock** lets them in again;
+- **Delete…**: [delete the coder](#deleting-a-coder).
+
+To do this for several coders at once, tick them: the box at the start
+of each row, or the one above for all. Shift-click ticks a range,
+Ctrl-click (Cmd-click on a Mac) on a row adds or removes one. On a phone,
+press a row long to start, then tap the others. A bar above the table
+says how many are selected, with **Change how they get units…**,
+**Block…**, **Unblock** and **Delete…** for all of them. Escape clears the
+selection.
 
 ### How a coder gets units
 
@@ -229,8 +243,9 @@ join: the study's **Unit distribution** at that moment.
 | **Their set**                    | the units of their set        |
 | **Units that still need coders** | units that still need coders  |
 
-To change it for one coder, click the stack icon in their row, choose
-another way and click **Save**. It applies at once, without a deploy, and
+To change it, choose **Change how they get units…** in the coder's menu
+(or in the bar, for the selected coders), choose another way and click
+**Save**. It applies at once, without a deploy, and
 the answers they gave stay. **Their set** is only for coders who sign in.
 
 ### Units without a coder
@@ -320,7 +335,8 @@ last session.
 
 ### Deleting a coder
 
-The bin icon in a coder's row deletes the **coder**, for good:
+**Delete…** in a coder's menu (or in the bar, for the selected coders)
+deletes the **coder**, for good:
 
 - every session of theirs and all their answers, as above;
 - the coder, with their name and email address;

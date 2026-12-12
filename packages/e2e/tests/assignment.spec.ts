@@ -525,6 +525,7 @@ test("the Coders page: adding coders from a list, their units deployed and in th
     await expect(asked.getByRole("button", { name: choice })).toBeVisible();
   await asked.getByRole("button", { name: "Keep" }).click();
   await expect(page.getByText("At the next deploy: 2 coders keep the units of their set.")).toBeVisible();
+  // The coders now get units another way than new coders: the Units column says how each gets them
   await expect(row("anna")).toContainText("Their set");
 
   // Adding coders, where coders don't get a set each: one per line, with what was read before saving
@@ -539,7 +540,9 @@ test("the Coders page: adding coders from a list, their units deployed and in th
   await expect(row("carla@uni.nl")).toBeVisible();
 
   // The address can change; the id stays
-  await row("anna").getByRole("button", { name: "Edit anna" }).click();
+  // A coder's actions are in their row's menu: its ⋯ button, or a right-click on the row
+  await row("anna").getByRole("button", { name: "Actions for anna" }).click();
+  await page.getByRole("menuitem", { name: "Edit…" }).click();
   await dialog.getByLabel("Email address").fill("anna@uni.nl");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
@@ -547,7 +550,8 @@ test("the Coders page: adding coders from a list, their units deployed and in th
   await expect(row("anna")).toContainText(ids.anna!);
 
   // Deleting a coder: gone from the table, and their deployed units have no coder
-  await row("bob").getByRole("button", { name: "Delete bob" }).click();
+  await row("bob").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Delete…" }).click();
   await expect(dialog.getByText(/leaves the study with their name and email address/)).toBeVisible();
   await dialog.getByRole("button", { name: "Delete for good" }).click();
   await expect(dialog).toBeHidden();

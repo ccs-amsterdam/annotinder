@@ -1,10 +1,8 @@
-import type { ReactNode } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { coderLabel, DEFAULT_BLOCK_MESSAGE, type CoderResponse } from "@annotinder/contracts";
 import {
   ACCESS_LABELS,
   CODER_COLUMN_LABELS,
-  coderColumns,
   nextSort,
   unitsText,
   type CoderColumn,
@@ -12,6 +10,11 @@ import {
 } from "../../../admin/codersTable";
 import { formatWhen } from "../../../admin/format";
 import { CODER_UNITS_LABELS, JOINED_BY_LABELS } from "../../../admin/join";
+import { RowMenu } from "../../lists/RowMenu";
+import { useRowMenu } from "../../lists/useRowMenu";
+import { SelectBox } from "../../lists/SelectBox";
+import type { ListAction } from "../../lists/listAction";
+import type { Selection } from "../../lists/useSelection";
 import { CoderName } from "./CoderName";
 import { DraftMarker } from "./DraftMarker";
 import { usePage } from "../usePage";
@@ -23,21 +26,27 @@ const align = (column: CoderColumn) => (NUMBERS.includes(column) ? "text-right" 
  * The study's coders, a row each: who they are (with a mark while they are
  * coding now), how they joined, how they get units, the units they coded (of their set's; the draft's set while it
  * differs, with a marker), whether they can code (Access), and when they
- * were last active. Every column sorts; `actions`: a row's buttons.
+ * were last active. Every column sorts. A list as docs/client.md, "Lists",
+ * describes: a checkbox per row (`selection`), and each row's menu
+ * (`actions`).
  */
 export function CodersTable({
   coders,
+  columns,
   sort,
   onSort,
+  selection,
   actions,
 }: {
   /** In the table's order. */
   coders: CoderResponse[];
+  /** The columns (`coderColumns`). */
+  columns: CoderColumn[];
   sort: CoderSort;
   onSort: (sort: CoderSort) => void;
-  actions: (coder: CoderResponse) => ReactNode;
+  selection: Selection;
+  actions: (coder: CoderResponse) => ListAction[];
 }) {
-  const columns = coderColumns(coders);
   const { rows: pageRows, pager } = usePage(coders);
   return (
     <div className="flex flex-col gap-2">
@@ -45,6 +54,9 @@ export function CodersTable({
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b bg-muted/50 text-xs text-muted-foreground">
+              <th className="w-8 p-2">
+                <SelectBox aria-label="Select all coders" {...selection.allCheckboxProps()} />
+              </th>
               {columns.map((column) => (
                 <ColumnHeader key={column} column={column} sort={sort} onSort={onSort} />
               ))}
@@ -55,20 +67,49 @@ export function CodersTable({
           </thead>
           <tbody>
             {pageRows.map((coder) => (
-              <tr key={coder.coder} className="border-b last:border-0">
-                {columns.map((column) => (
-                  <td key={column} className={`p-2 ${align(column)}`}>
-                    <CoderCell coder={coder} column={column} />
-                  </td>
-                ))}
-                <td className="p-2 text-right whitespace-nowrap">{actions(coder)}</td>
-              </tr>
+              <CoderRow key={coder.coder} coder={coder} columns={columns} selection={selection} actions={actions} />
             ))}
           </tbody>
         </table>
       </div>
       {pager}
     </div>
+  );
+}
+
+/** A coder's row: its checkbox, the columns, and its menu (also by right-click, keyboard and long press). */
+function CoderRow({
+  coder,
+  columns,
+  selection,
+  actions,
+}: {
+  coder: CoderResponse;
+  columns: CoderColumn[];
+  selection: Selection;
+  actions: (coder: CoderResponse) => ListAction[];
+}) {
+  const { rowProps, menu } = useRowMenu({ onLongPress: () => selection.startSelecting(coder.coder) });
+  const label = coderLabel(coder);
+  const selected = selection.isSelected(coder.coder);
+  return (
+    <tr
+      {...rowProps}
+      {...selection.rowProps(coder.coder)}
+      className={`border-b last:border-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${selected ? "bg-primary/5" : ""}`}
+    >
+      <td className="w-8 p-2">
+        <SelectBox aria-label={`Select ${label}`} {...selection.checkboxProps(coder.coder)} />
+      </td>
+      {columns.map((column) => (
+        <td key={column} className={`p-2 ${align(column)}`}>
+          <CoderCell coder={coder} column={column} />
+        </td>
+      ))}
+      <td className="p-2 text-right whitespace-nowrap">
+        <RowMenu label={`Actions for ${label}`} actions={actions(coder)} {...menu} />
+      </td>
+    </tr>
   );
 }
 
