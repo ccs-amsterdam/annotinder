@@ -102,11 +102,6 @@ export function closed(d: Deployed, coder: Coder): boolean {
   return coder.ended !== null && d.spec.reopenMinutes !== null;
 }
 
-/** With a session that ended at a gold check: that check's end (`goldEnd`), for its end screen. */
-export function endedGold(d: Deployed, coder: Coder): GoldEnd | null {
-  return coder.ended?.gold ? goldEnd(d, coder.ended.gold) : null;
-}
-
 /** The values an ended session's end screen uses (contracts EndValues): its message's and redirect link's references. */
 export async function endValues(
   d: Deployed,

@@ -107,7 +107,7 @@ describe("validateDesignItems", () => {
     expect(validateDesignItems([loop, random({ selectsUnits: true })])).toEqual([
       expect.objectContaining({ warning: true, message: expect.stringContaining("comes before Random groups 'set'") }),
     ]);
-    // Expert coders too: an experiment narrows their units to their condition's
+    // Coders who sign in too: an experiment narrows their units to their condition's
     expect(validateDesignItems([random({ selectsUnits: true }), loop], { signIn: true })).toEqual([]);
     const param = { type: "session", urlParams: [{ name: "set" }] };
     expect(messages([param, random({ selectsUnits: true })])).toEqual([
@@ -174,7 +174,7 @@ describe("the Session item", () => {
     expect(messages([text])).toEqual([
       "$session.channel: no session parameter 'channel' (declare it in the Session item)",
     ]);
-    // A crowd link's set is gone
+    // A set from the link is gone
     expect(messages([{ ...text, variable: { type: "confirm", question: "$session.group" } }])).toEqual([
       "$session.group: no session parameter 'group' (declare it in the Session item)",
     ]);
