@@ -15,7 +15,7 @@ const DIRECTION_ICONS = { left: ArrowLeft, right: ArrowRight, up: ArrowUp };
 /** A row of the grid of options (OptionsEditor): its own element, on the grid's columns. */
 export const OPTION_ROW = "col-span-full grid grid-cols-subgrid items-center rounded-md";
 
-export interface OptionRowProps<T extends Option> {
+interface OptionRowProps<T extends Option> {
   option: T;
   index: number;
   /** How many options there are (the last can't move down). */
@@ -25,8 +25,6 @@ export interface OptionRowProps<T extends Option> {
   ordinal: boolean;
   /** The value is the option's place (1..n): it can't be edited. */
   valuesFollowOrder: boolean;
-  /** Extra columns, before the menu. */
-  extra?: React.ReactNode;
   selection: Selection;
   drag: ReturnType<typeof useDragMove<number>>;
   onLabel: (label: string) => void;
@@ -87,7 +85,6 @@ export function OptionRow<T extends Option>(props: OptionRowProps<T>) {
         onChange={(color) => onPatch({ color } as Partial<T>)}
       />
       <span className="flex items-center">
-        {props.extra}
         <RowMenu label={`Actions for ${name}`} actions={actions} {...menu} />
       </span>
     </div>

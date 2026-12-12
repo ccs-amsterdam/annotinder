@@ -126,11 +126,11 @@ export function versionGuard(c: Context, runtime: DeploymentRuntime): void {
 }
 
 /**
- * What a blocked coder can still ask (docs/coder-identity.md §8): their
- * session (with the message), the live updates (to hear of an unblock),
- * Stop for good (`/quit`, for the deletion key), and the continue link and
- * devices. Asking for deletion and redeeming a continue link need no
- * session.
+ * What a blocked coder can still ask (docs/coder-identity.md §2, "The
+ * study's coders"): their session (with the message), the live updates
+ * (to hear of an unblock), Stop for good (`/quit`, for the deletion key),
+ * and the continue link and devices. Asking for deletion and redeeming a
+ * continue link need no session.
  */
 const BLOCKED_MAY = /\/(session|events|quit|continue|continue\/new|devices|devices\/\d+)$/;
 

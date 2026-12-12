@@ -41,10 +41,9 @@ function tree() {
         onSelect={() => {}}
         onAdd={() => {}}
         onAddElse={() => {}}
-        onDelete={async (keys) => {
+        onDelete={(keys) => {
           onDelete(keys.map(name));
           setItems(deleteItems(items, keys));
-          return true;
         }}
         onMove={(keys, position) => setItems(moveAllTo(items, keys, position))}
       />

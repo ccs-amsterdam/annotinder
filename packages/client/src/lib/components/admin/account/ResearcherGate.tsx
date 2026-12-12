@@ -5,7 +5,6 @@ import {
   ResearcherApiError,
   errorText,
   type HttpResearcherApi,
-  type LoginUrlOptions,
   type ResearcherApi,
 } from "../../../api/httpResearcherApi";
 import { useReportActivity } from "../../../hooks/useReportActivity";
@@ -13,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { LogIn, ShieldCheck } from "lucide-react";
 import { httpsUrl } from "../../../admin/format";
 import { StepUpDialog } from "./StepUpDialog";
-import { thisPage } from "./login";
+import { logIn } from "./login";
 
 const LOGIN_ERRORS: Record<LoginError, string> = {
   email_unverified: "Your login provider did not confirm your email address. Verify it there and try again.",
@@ -67,7 +66,7 @@ function LinkBanner({ client }: { client: ResearcherApi }) {
         This server is moving to another login provider. Link your login there to this account, so you keep your studies
         when the previous provider is turned off.
       </span>
-      <Button size="sm" onClick={() => window.location.assign(client.loginUrl(thisPage(), { link: true }))}>
+      <Button size="sm" onClick={() => logIn(client, { link: true })}>
         Link my new login
       </Button>
     </div>
@@ -102,7 +101,7 @@ function SessionEndedBanner({ client }: { client: ResearcherApi }) {
         Your login has ended, so changes can't be saved. Log in again to go on: unsaved design changes are kept in this
         browser, and offered to continue with after logging in.
       </span>
-      <Button size="sm" onClick={() => window.location.assign(client.loginUrl(thisPage()))}>
+      <Button size="sm" onClick={() => logIn(client)}>
         <LogIn className="mr-2 h-4 w-4" /> Log in again
       </Button>
     </div>
@@ -184,10 +183,6 @@ export function ResearcherGate({
   if (state.status === "error")
     return <p className="p-6 text-sm text-destructive">Can't reach the server: {state.message}</p>;
 
-  function logIn(options: LoginUrlOptions = {}) {
-    window.location.assign(client.loginUrl(thisPage(), options));
-  }
-
   return (
     <div className="flex h-full items-center justify-center p-6">
       <div className="flex w-full max-w-sm flex-col gap-4 rounded-2xl border border-border bg-card p-6 shadow-sm">
@@ -199,11 +194,11 @@ export function ResearcherGate({
         )}
         {state.options?.login ? (
           <>
-            <Button onClick={() => logIn()}>
+            <Button onClick={() => logIn(client)}>
               <LogIn className="mr-2 h-4 w-4" /> Log in
             </Button>
             {state.options.previous && (
-              <Button variant="outline" onClick={() => logIn({ previous: true })}>
+              <Button variant="outline" onClick={() => logIn(client, { previous: true })}>
                 Log in with the previous login provider
               </Button>
             )}

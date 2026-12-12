@@ -25,7 +25,7 @@ describe("linkParams", () => {
     expect(linkParamPlaceholders(params)).toEqual(["PROLIFIC_PID=<participant id>", "STUDY_ID=<study>"]);
   });
 
-  it("has no participant id for expert coders, nor without a design", () => {
+  it("has no participant id for coders who sign in, nor without a design", () => {
     expect(linkParams(null, { signIn: true })).toEqual([]);
     expect(linkParams(null, null)).toEqual([]);
   });

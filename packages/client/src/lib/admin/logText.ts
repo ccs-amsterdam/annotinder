@@ -27,7 +27,7 @@ const AI_SETTINGS: Record<string, string> = {
 const aiSetting = (level: unknown) => (typeof level === "string" && AI_SETTINGS[level]) || "act";
 
 /** What an entry of the user's account activity says: "Logged in", "API key 'laptop R' made". */
-export function activityText({ event, details }: AccountActivity): string {
+function activityText({ event, details }: AccountActivity): string {
   const key = details.key ? `API key '${details.key}'` : "An API key";
   const study = studyName(details.study);
   switch (event) {

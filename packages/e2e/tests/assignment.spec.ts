@@ -111,7 +111,7 @@ test("the coders show; A set per coder makes the coder set anew, keeping the tes
   await page.getByRole("main").getByRole("button", { name: "Deploy", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Deployed" })).toBeVisible();
   await page.getByRole("button", { name: "Links", exact: true }).click();
-  await expect(page.getByRole("cell", { name: "Open link" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Open link", exact: true })).toBeVisible();
   expect(await list(request, `/study/${study.id}/links`)).toHaveLength(1);
 });
 

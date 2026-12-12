@@ -9,7 +9,7 @@ import { VIA } from "./logs.js";
  * - `study`: its name, settings, team and roles
  * - `design`: its design versions (and what deploying them would change)
  * - `units`: units, unit fields and sets
- * - `coders`: expert coders, and deleting coders' data
+ * - `coders`: the study's coders (who is in, how they get units, who is coding now), and deleting coders' data
  * - `links`: the coder links
  * - `deployment`: what is deployed, live or paused
  * - `results`: answers, coder sessions and their progress

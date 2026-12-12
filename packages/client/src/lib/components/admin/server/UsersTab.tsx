@@ -381,7 +381,7 @@ function AddUser({ server, plans }: { server: ServerApi; plans: Plan[] }) {
 }
 
 /** A user's own limits, on top of their plan: empty takes the plan's. */
-export function LimitsDialog({
+function LimitsDialog({
   user,
   planName,
   onClose,

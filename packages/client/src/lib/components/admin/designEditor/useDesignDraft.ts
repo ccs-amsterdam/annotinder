@@ -173,10 +173,10 @@ export function useDesignDraft({
   }
 
   /** Items (and what is inside them) deleted, after asking. */
-  async function remove(requested: string[]): Promise<boolean> {
+  async function remove(requested: string[]): Promise<void> {
     // The Study entry stays
     const keys = requested.filter((key) => findItem(items, key)?.type !== "session");
-    if (keys.length === 0) return false;
+    if (keys.length === 0) return;
     const what = keys.length === 1 ? "this item" : `these ${keys.length} items`;
     const next = deleteItems(items, keys);
     const warning = deletedLoopWarning(items, next, loopProgress);
@@ -186,11 +186,10 @@ export function useDesignDraft({
       confirmLabel: "Delete",
       destructive: true,
     });
-    if (!yes) return false;
+    if (!yes) return;
     rememberLoopIds(seenLoopIds.current, [items]);
     setItems(next);
     if (selected !== null && !findItem(next, selected)) setSelected(null);
-    return true;
   }
 
   /** Items (topmost selected, in design order) moved to a position. */

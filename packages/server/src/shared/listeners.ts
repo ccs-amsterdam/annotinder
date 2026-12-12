@@ -2,7 +2,7 @@
 // that key only. In memory, as the event streams are (shared/studyEvents.ts,
 // shared/coderEvents.ts).
 
-export type Listener<Event> = (event: Event) => void;
+type Listener<Event> = (event: Event) => void;
 
 export class Listeners<Key, Event> {
   private byKey = new Map<Key, Set<Listener<Event>>>();

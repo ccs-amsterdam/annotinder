@@ -19,7 +19,7 @@ import { SAMPLE_STATES, type SampleStateName } from "./sampleStudy";
  * per question, or its download), and what coders see: the coding screen,
  * the continue link and the end of the study.
  */
-export const GUIDE_PAGES = [
+const GUIDE_PAGES = [
   "Overview",
   "Units",
   "Design",

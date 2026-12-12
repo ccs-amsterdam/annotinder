@@ -115,10 +115,11 @@ export const GoldEndSchema = z.object({ message: z.string().optional(), redirect
 export type GoldEnd = z.infer<typeof GoldEndSchema>;
 
 /**
- * A coder's access to the study (docs/coder-identity.md §8): `open` (they
- * can code), `finished` (they completed and can't go back, or stopped for
- * good), `screened_out` (an end with outcome screen-out), `blocked` (the
- * researchers blocked them) or `paused` (the study is paused).
+ * A coder's access to the study (docs/coder-identity.md §2, "The study's
+ * coders"): `open` (they can code), `finished` (they completed and can't go
+ * back, or stopped for good), `screened_out` (an end with outcome
+ * screen-out), `blocked` (the researchers blocked them) or `paused` (the
+ * study is paused).
  */
 export const CoderAccessSchema = z.enum(["open", "finished", "screened_out", "blocked", "paused"]);
 export type CoderAccess = z.infer<typeof CoderAccessSchema>;

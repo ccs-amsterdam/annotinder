@@ -36,8 +36,8 @@ interface DesignTreeViewProps {
   onAdd: (position: TreePosition, type: ItemType) => void;
   /** A branch's else items begin (with a first question). */
   onAddElse: (branchKey: string, type: ItemType) => void;
-  /** Deletes items (asking first); returns whether they were deleted. */
-  onDelete: (keys: string[]) => Promise<boolean>;
+  /** Deletes items (asking first). */
+  onDelete: (keys: string[]) => void;
   onMove: (keys: string[], position: TreePosition) => void;
   validationIssues?: DesignIssue[];
   /** Keys of items with unsaved changes (marked in the tree). */
@@ -121,12 +121,12 @@ export function DesignTreeView({
       { label: "Move up", icon: ArrowUp, disabled: !up, onSelect: () => up && onMove([key], up) },
       { label: "Move down", icon: ArrowDown, disabled: !down, onSelect: () => down && onMove([key], down) },
       { label: "Move…", icon: Move, onSelect: () => setMoving([key]) },
-      { label: "Delete…", icon: Trash2, destructive: true, onSelect: () => void onDelete([key]) },
+      { label: "Delete…", icon: Trash2, destructive: true, onSelect: () => onDelete([key]) },
     ];
   };
   const selectedActions: ListAction[] = [
     { label: "Move…", icon: Move, onSelect: () => setMoving(ticked) },
-    { label: "Delete…", icon: Trash2, destructive: true, onSelect: () => void onDelete(ticked) },
+    { label: "Delete…", icon: Trash2, destructive: true, onSelect: () => onDelete(ticked) },
   ];
 
   const state: DesignTreeState = {
