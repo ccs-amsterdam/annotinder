@@ -26,8 +26,6 @@ export interface OptionsEditorProps<T extends Option> {
   max?: number;
   /** Swipe options: shows the direction of each (1st left, 2nd right, 3rd up). */
   swipe?: boolean;
-  /** Extra columns per option, e.g. the weight of a random condition's option. */
-  extra?: (option: T, update: (patch: Partial<T>) => void) => React.ReactNode;
   /** Options from data (category questions): one fixed row among the options, where they go. */
   from?: OptionsFrom;
   /** What options from data can come from. */
@@ -61,7 +59,6 @@ export function OptionsEditor<T extends Option>({
   level = "nominal",
   max,
   swipe,
-  extra,
   from,
   sources = [],
   onFrom,
@@ -148,7 +145,6 @@ export function OptionsEditor<T extends Option>({
               swipe={swipe}
               ordinal={ordinal}
               valuesFollowOrder={valuesFollowOrder}
-              extra={extra?.(option, (patch) => update(i, patch))}
               selection={selection}
               drag={drag}
               onLabel={(label) => setLabel(i, label)}

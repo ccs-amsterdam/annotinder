@@ -87,7 +87,7 @@ export function initialChoices(input: CoderSetInput): CoderSetChoices {
 }
 
 /** The units these coders coded, for those who coded any. */
-export function codedBy(input: CoderSetInput, coders: readonly string[]): Map<string, readonly number[]> {
+function codedBy(input: CoderSetInput, coders: readonly string[]): Map<string, readonly number[]> {
   return new Map(coders.flatMap((c) => (input.coded.get(c)?.length ? [[c, input.coded.get(c)!] as const] : [])));
 }
 

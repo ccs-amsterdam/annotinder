@@ -152,12 +152,12 @@ export function AccountMenu({
               }}
             />
           )}
-          {me && !dev && (
+          {signedIn && (
             <Button variant="ghost" size="sm" className="w-full justify-start gap-2" onClick={logOut}>
               <LogOut className="h-4 w-4" /> Log out
             </Button>
           )}
-          {me && !dev && (
+          {signedIn && (
             <Button
               variant="ghost"
               size="sm"

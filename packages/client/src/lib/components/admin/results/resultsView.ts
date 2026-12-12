@@ -8,7 +8,7 @@ export type ResultsView = (typeof RESULTS_VIEWS)[number];
 let current: ResultsView = "Questions";
 const listeners = new Set<() => void>();
 
-export function setResultsView(view: ResultsView): void {
+function setResultsView(view: ResultsView): void {
   current = view;
   listeners.forEach((l) => l());
 }

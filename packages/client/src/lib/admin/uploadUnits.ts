@@ -147,7 +147,7 @@ export function unknownFileCoders(
  * that names no coder stays as written). Values that name one coder
  * (`anna@uni.nl`, her id) are one entry, the first.
  */
-export function coderIdsCell(cell: string, idOf: (value: string) => string | undefined): string {
+function coderIdsCell(cell: string, idOf: (value: string) => string | undefined): string {
   const entries = parseSetCell(cell);
   if ("error" in entries) return cell;
   const seen = new Set<string>();
