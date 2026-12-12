@@ -175,6 +175,21 @@ coder's settings, the keyboard) around `CoderSessionGate`. Its parts are in
   `backToRefusedUnit()`). It drops that post from the outbox, opens the unit
   at its first question without an answer that fits, and saves it when the
   coder finishes it again; the posts after it are sent.
+- **Live updates** (`architecture.md` §8.5). While a session is open (once
+  loaded, until the coder quits; not in previews), `useLiveUpdates`
+  (`studyRunner/useLiveUpdates.ts`) follows the session's stream
+  (`CoderApi.openEvents`, `GET /events`), read and reconnected as the
+  researchers' (`lib/api/eventStream.ts`: the `retry:` hint, doubled per
+  failure up to a minute; it stops for good on 401 or 404, and tries again
+  after a refusal such as 403 `coder_blocked` or 503 `streams_full`). Each
+  event goes to `liveUpdate()`: `access` (blocked, unblocked, paused,
+  resumed) and `deployed` load the session again
+  (`reloadAfterPublish`, as a `design_changed` does), so the coder sees what
+  their next request would show them; `units` refreshes the units
+  (`refreshUnits`), or on the end screen goes on with new ones
+  (`checkForNewUnits`). After a reconnect it asks once, as for `units`
+  (after an error: a reload). While no stream is open the end screen asks
+  every 3 minutes (`useNewUnitsCheck`).
 - `start()` is idempotent (React StrictMode).
 
 **Navigation.** Back, forward, and jumps to a phase, unit or question. Unit

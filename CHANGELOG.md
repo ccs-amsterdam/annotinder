@@ -25,6 +25,12 @@ under one version.
   the most coders who sign in a study can have (added by its researchers,
   or signed up). `codersPerStudy` still counts all coders. No limit unless
   set.
+- **Live updates for coders**: every open coding screen keeps one
+  connection open (`GET /api/d/<study>/events`). `ANNOTINDER_CODER_STREAMS`
+  caps them (default 5,000). A proxy in front must allow that many
+  connections: nginx needs a higher `worker_connections`, Caddy has no limit
+  (`docs/hosting.md`). `pnpm bench streams` and `pnpm bench streams-5000`
+  measure them.
 
 ### For researchers
 
@@ -86,6 +92,8 @@ under one version.
   of a size you set. A queue holds its units in one random order, the
   same for all coders. Existing queues: "cover all units first" becomes
   **Random**, "finish units first" becomes batches of 1.
+- **Coding now**: the Coders table marks each coder who has the coding
+  screen open (`codingNow` in the coder list).
 
 ### For coders
 
@@ -99,6 +107,8 @@ under one version.
   in. It replaces "quit and ask to delete my answers".
 - **A blocked coder** sees "You can't continue in this study. Your answers
   are saved."
+- **The coding screen follows changes at once**: a block, a pause, new
+  units or a new version show without a click, also on the end screen.
 
 ### Breaking changes (API)
 

@@ -717,7 +717,8 @@ to that page. A write says what it changes by its path
 (`shared/studyEvents.ts`): deleting coders also `units` and `deployment`
 (their answers went); POSTs that only read (`deployment/check`,
 `coders/deletions/search`, a preview, a results export) nothing. Coders' activity is at most one `results`
-event per 5 seconds per study. Other event types may come later; ignore what
+event per 5 seconds per study, and who is coding now (`codingNow` in
+[listCoders](#listcoders)) one `coders` event. Other event types may come later; ignore what
 you don't know.
 
 The stream starts with a `retry:` hint (ms) and sends a comment (`:
@@ -1074,6 +1075,10 @@ link). Per coder:
 - `done`: the units their sessions answered (also test units, and units
   that were theirs before); `sessions`: how many sessions they started;
   `lastActive`: their latest answer, or null.
+- `codingNow`: they have the coding screen open now (a live updates
+  stream of theirs is open, `docs/api/coder.md` "coderEvents"). When it
+  changes, the study's live updates send `coders` (by `coder`, at most every
+  5 s).
 
 `unassigned`: the units in no coder's set, test units aside: `live`, of
 the deployed units with the deployed sets (null before the first deploy;

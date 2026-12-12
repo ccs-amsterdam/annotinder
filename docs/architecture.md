@@ -824,6 +824,38 @@ and the client asks again for what changed (`docs/client.md` §7).
   keeps proxies from closing it; before each, the credentials are checked
   again, so it ends with its login session, key or role.
 
+**Coders** have a stream per coding session too (`GET /d/<deployment>/events`,
+[api/coder.md](api/coder.md#coderevents); `coderStream.ts`,
+`shared/coderEvents.ts`): the coding screen hears at once that the
+researchers blocked or unblocked the coder, paused or resumed the study
+(`access`), changed how the coder gets units (`units`), or deployed a new
+version (`deployed`). The events carry no answers or units; the client asks
+`GET /session` again (`docs/client.md` §2 "Live updates"). The same building
+blocks as the researchers': the stream response with its retry hint and
+keep-alive (`shared/eventStream.ts`), the listeners per study
+(`shared/listeners.ts`), and in the client the reading and reconnecting
+(`lib/api/eventStream.ts`).
+
+- **Publishing** is where the change is made: `coders/update` (blocking,
+  unblocking and how coders get units, to the coders named), the deploy
+  (`deployed` for a new version, else `access` for a pause or a resume, to
+  every coder of the study; `researcher/deployment.ts`). The Keep / Move /
+  Block answers and new units applied at a deploy come with `deployed`.
+- **The stream** is a coder request like the others (`coder.ts`
+  `admitCoder`: the device's session, the link, a login), never starts a
+  session, and is not in previews. Its 25 s keep-alive shows a connection
+  that died. A blocked coder's open stream stays open; opening one is
+  refused as other requests (403 `coder_blocked`), and the client tries
+  again later.
+- **Coding now**: `CoderEvents` counts the open streams per study and
+  coder; the coder list says who has one (`codingNow`), and a change is a
+  `coders` event on the study's stream, at most every 5 s.
+- **Capacity**: one mostly idle connection per coder at work.
+  `ANNOTINDER_CODER_STREAMS` caps them (default 5,000; above it 503
+  `streams_full`, and the client checks now and then instead); 10 per coder
+  at most (429). Measured in `hosting.md` "Capacity". In process, as the
+  researchers' events: with several processes, Postgres `LISTEN`/`NOTIFY`.
+
 ### 8.6 The study's history
 
 Who changed what in a study, and how: a row per change in `study_changes`
@@ -922,6 +954,8 @@ transaction.
 | `server/src/shared/studyCoders.ts`, `pseudonyms.ts`, `coderDeletion.ts` | the study's coders (`coders`): random ids and pseudonyms, adding coders by email address, the coder of a new session by the link, changing how coders get units and blocking them, the list with their units (and details), the units without a coder; deleting coders and sessions, the deletion log and its search |
 | `server/src/shared/request.ts`, `http.ts` | reading a request (`parseJson`, `parseQuery`, `idParam`) and the one error shape |
 | `server/src/shared/studyEvents.ts`, `researcher/events.ts` | live updates (§8.5): the event bus and what a write changes; the event stream and the middleware that publishes researcher writes |
+| `server/src/shared/coderEvents.ts`, `coderStream.ts` | coders' live updates (§8.5): the events per study and coder, the open streams (coding now, the cap); the coding session's stream |
+| `server/src/shared/eventStream.ts`, `listeners.ts` | what both streams share: the Server-Sent Events response (retry hint, keep-alive), listeners by study |
 | `server/src/shared/presence.ts`, `researcher/presence.ts` | presence (§8.5): who is at work in a study and where, in memory; the heartbeat route |
 | `server/src/shared/bodyLimit.ts`, `rateLimit.ts`, `clientAddress.ts`, `requestLog.ts` | body sizes per route, rate limits, whose address a request is from, the request log and request ids |
 | `server/src/db/` | `schema/`, `index.ts` (open and migrate), `sql.ts`, `locks.ts` (every lock: `advisoryLock`, `lockUnits`, `inTurn`, the migration lock) |

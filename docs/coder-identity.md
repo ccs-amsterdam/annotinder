@@ -692,9 +692,10 @@ into a coder's login or device doesn't see their answers.
   (the researcher added units or moved units to them, and deployed),
   `GET /session` says how many (`newUnits`, with the deployment's
   `newUnitsMessage`), once. A finished session that can still be reopened
-  is opened again for them, so they code the new units. The end screen
-  asks `GET /session` every 3 minutes, so a coder who stays there gets
-  the new units without reloading.
+  is opened again for them, so they code the new units. The coding screen
+  hears of them at once (live updates, `architecture.md` §8.5), so a coder
+  who stays on the end screen gets the new units without reloading; while
+  it has no stream, the end screen asks `GET /session` every 3 minutes.
 
 Not done on purpose: limiting how far back coders can go during a session.
 Coder-level answers are in the browser anyway (conditions use them).

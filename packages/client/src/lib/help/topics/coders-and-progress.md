@@ -177,16 +177,16 @@ to upload them on the **Units** page first.
 
 ### The coders table
 
-| Column          | Shows                                                                                              |
-| --------------- | -------------------------------------------------------------------------------------------------- |
-| **Coder**       | the coder id, and their name, email address, participant id or pseudonym; **Blocked** when they are |
-| **Email**       | the address they sign in with; confirmed?                                                          |
-| **Joined**      | how they joined: _Added by you_, _Signed up_, _Participant id_ or _Public link_                    |
-| **Pseudonym**   | their pseudonym                                                                                    |
-| **Units**       | how they get units: _All units_, _Their set_ or _Units that still need coders_                     |
-| **Coded**       | the units they coded; with a set, done / assigned                                                  |
-| **Set (draft)** | the units of their set in the draft, what they get when you deploy                                 |
-| **Last active** | their last answer                                                                                  |
+| Column          | Shows                                                                                                                                                      |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Coder**       | the coder id, and their name, email address, participant id or pseudonym; **Coding now** while they have the coding screen open; **Blocked** when they are |
+| **Email**       | the address they sign in with; confirmed?                                                                                                                  |
+| **Joined**      | how they joined: _Added by you_, _Signed up_, _Participant id_ or _Public link_                                                                            |
+| **Pseudonym**   | their pseudonym                                                                                                                                            |
+| **Units**       | how they get units: _All units_, _Their set_ or _Units that still need coders_                                                                             |
+| **Coded**       | the units they coded; with a set, done / assigned                                                                                                          |
+| **Set (draft)** | the units of their set in the draft, what they get when you deploy                                                                                         |
+| **Last active** | their last answer                                                                                                                                          |
 
 **Email** shows when a coder signs in. **Set (draft)** shows only while
 the draft gives some coder other units than they have now.

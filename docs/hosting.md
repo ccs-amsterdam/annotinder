@@ -209,14 +209,24 @@ What AnnoTinder needs from any proxy:
 - **No access log with query strings**: coder links carry their secret in
   `?link=...`, next to panel ids. Caddy writes no access log unless you ask
   for one.
-- **Streams passed on as they come**: a study's pages keep a request open
-  for live updates (`GET /api/study/<id>/events`, Server-Sent Events), with
-  a keep-alive comment every 25 seconds. The proxy must not buffer it nor
-  close it sooner than after a minute idle. Caddy streams it as is; nginx
+- **Streams passed on as they come**: a study's pages and every open coding
+  screen keep a request open for live updates (`GET /api/study/<id>/events`
+  and `GET /api/d/<study>/events`, Server-Sent Events), with a keep-alive
+  comment every 25 seconds. The proxy must not buffer them nor close them
+  sooner than after a minute idle. Caddy streams them as they are; nginx
   holds answers back unless told not to (the server sends
   `X-Accel-Buffering: no`, which nginx follows; or set `proxy_buffering
   off`) and closes after `proxy_read_timeout` (60 s by default: enough).
-  Without it the pages still work; they only update when reloaded.
+  Without it the pages still work; they only update when reloaded, and the
+  coding screen at the coder's next click.
+- **Enough connections for the streams**: one open connection per coder at
+  work, and per researcher's study page, besides the usual requests. Caddy
+  has no limit of its own. nginx allows `worker_connections` (default 512)
+  per worker process, and a proxied request takes two (to the browser and to
+  the app): for 500 coders at once set `worker_connections 4096;` in the
+  `events` block, and `worker_rlimit_nofile` above it. The app takes at most
+  `ANNOTINDER_CODER_STREAMS` coder streams ([Settings](#settings)); above
+  it, coders are told on their next click, as without a stream.
 
 Caddy sets the first three by itself; other proxies need them spelled out.
 
@@ -858,6 +868,7 @@ those for `compose.yml`.
 | `ANNOTINDER_SECURITY_LOG_DAYS` | Days the security log (users' logins, keys and sensitive actions, with addresses) is kept; older entries are deleted every hour. Default 365; a positive number of days, else the server doesn't start |
 | `ANNOTINDER_ADMIN_LOG_DAYS` | Days the admin log is kept, as the security log. Default 730 |
 | `ANNOTINDER_RATE_LIMITS` | `off`: no rate limits (e.g. a load test from one machine) |
+| `ANNOTINDER_CODER_STREAMS` | The most live update streams of coding screens open at once (default 5,000; a positive number): one per coder at work. Above it the server answers 503 and those coding screens check now and then instead. A proxy in front must allow as many connections ([The HTTPS proxy](#5-the-https-proxy)) |
 | `ANNOTINDER_NEW_SESSIONS_PER_ADDRESS` | How many new coder sessions one address may ask for per 10 minutes (default 500: a brake only, since a whole class can share one address), or `off` |
 | `ANNOTINDER_FRAME_ANCESTORS` | Origins (space or comma separated) that may frame AnnoTinder, e.g. `https://amcat.example.org` |
 | `ANNOTINDER_OPERATOR` | Who runs this server (a person, lab or organisation), shown on its "About this server" page (`/about`, linked from the start page and the coder home; `GET /api/info`). This and the next four are optional; what is not set shows as "Not stated" |

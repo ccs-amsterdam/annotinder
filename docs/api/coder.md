@@ -33,6 +33,7 @@ are relative to `/api/d/<deploymentId>` (the study's public id), e.g. `/api/d/k3
 | [listDevices](#listdevices) | `GET /devices` | – | `SessionDevicesSchema` |
 | [removeDevice](#removedevice) | `DELETE /devices/:deviceId` | – | – |
 | [postDisplay](#postdisplay) | `POST /display` | `DisplayEntrySchema` | – |
+| [coderEvents](#coderevents) | `GET /events` | – | Server-Sent Events of `CoderEventSchema` |
 | [listSessions](#listsessions-outside-deployments) | `GET /api/coder/sessions` (not under `/d/`) | – | `CoderStudySchema[]` |
 | [getSettings / putSettings](#settings-outside-deployments) | `GET` / `PUT /api/coder/settings` (not under `/d/`) | `UserSettingsSchema` | `UserSettingsSchema` |
 
@@ -420,6 +421,33 @@ screen starts and when it changes. Recorded
 on the session with a timestamp when it differs from the last entry, at most
 `MAX_DISPLAY_CHANGES` (100); the researcher's coder list shows them
 (`CoderProgress.display`).
+
+### coderEvents
+
+`GET /events` → `text/event-stream`
+
+Live updates while the coding screen is open (`architecture.md` §8.5): a
+Server-Sent Events stream of the session, for the coder the request is from
+(the same headers and cookie as every request here). It never starts a
+session (404 `link_not_found` for a device without one), and is not offered
+in previews. It starts with a `retry: 5000` hint; a comment every 25 s keeps
+proxies from closing it. Each event is `event: <type>` with its JSON
+(contracts `coderEvents.ts`), and names what changed, never answers or
+units: the client asks again (`GET /session`).
+
+| Event | When |
+| --- | --- |
+| `access` `{ change }` | the researchers blocked (`blocked`) or unblocked (`unblocked`) the coder, or paused (`paused`) or resumed (`resumed`) the study |
+| `units` | the researchers changed how the coder gets units |
+| `deployed` | a new version was deployed (with its units, and the coders it blocked or moved) |
+
+Other types may come later: clients ignore types they don't know. A blocked
+coder's open stream stays open (it hears `unblocked`); a new one is refused
+with 403 `coder_blocked`, as other requests. At most 10 streams per coder (429
+`too_many_streams`), and as many on the server as `ANNOTINDER_CODER_STREAMS`
+allows (default 5,000; 503 `streams_full` above it): the client then checks
+now and then instead. The coders with a stream open are **coding now** in the
+researchers' coder list (`CoderResponse.codingNow`).
 
 ### Settings (outside deployments)
 
