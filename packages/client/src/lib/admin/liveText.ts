@@ -7,7 +7,7 @@ import type { NewerSave } from "../design/draft";
 export const shortName = (name: string): string => name.split(/[\s@]/)[0] || name;
 
 /** A time of day, e.g. "10:42". */
-export const clockTime = (date: Date): string => date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const clockTime = (date: Date): string => date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 /** "Anna", "Anna and Ben", "Anna, Ben and Cas". */
 export function listNames(names: string[]): string {

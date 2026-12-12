@@ -19,14 +19,13 @@ export type { OptionSource };
 
 export interface OptionsEditorProps<T extends Option> {
   options: T[];
-  onChange: (options: T[]) => void;
+  /** With options from data, `from` is where they are after the change (a removed option before them moves them up). */
+  onChange: (options: T[], from?: OptionsFrom) => void;
   /** Ordinal: numeric values rising in option order. Default nominal: string values derived from the labels. */
   level?: "nominal" | "ordinal";
   max?: number;
   /** Swipe options: shows the direction of each (1st left, 2nd right, 3rd up). */
   swipe?: boolean;
-  /** Extra columns per option, e.g. the weight of a random condition's option. */
-  extra?: (option: T, update: (patch: Partial<T>) => void) => React.ReactNode;
   /** Options from data (category questions): one fixed row among the options, where they go. */
   from?: OptionsFrom;
   /** What options from data can come from. */
@@ -60,7 +59,6 @@ export function OptionsEditor<T extends Option>({
   level = "nominal",
   max,
   swipe,
-  extra,
   from,
   sources = [],
   onFrom,
@@ -79,7 +77,7 @@ export function OptionsEditor<T extends Option>({
   const selection = useSelection(ids);
 
   /** Changes to the list of options: renumbered while values follow the order. */
-  const commit = (next: T[]) => onChange(valuesFollowOrder ? renumber(next) : next);
+  const commit = (next: T[], nextFrom?: OptionsFrom) => onChange(valuesFollowOrder ? renumber(next) : next, nextFrom);
   const update = (index: number, patch: Partial<T>) =>
     onChange(options.map((o, i) => (i === index ? { ...o, ...patch } : o)));
   const setLabel = (index: number, label: string) => {
@@ -95,10 +93,10 @@ export function OptionsEditor<T extends Option>({
   const drag = useDragMove<number>("application/x-annotinder-option", move);
   /** The options at these places go; the options from data stay between the same options. */
   const remove = (indexes: number[]) => {
+    const next = options.filter((_, i) => !indexes.includes(i));
     const before = indexes.filter((i) => i < fromAt).length;
-    if (from && before > 0) onFrom?.({ ...from, at: fromAt - before });
     selection.clear();
-    commit(options.filter((_, i) => !indexes.includes(i)));
+    commit(next, from && placeFrom(from, fromAt - before, next.length));
   };
   const add = () => commit([...options, { value: newOptionValue(options, ordinal) } as T]);
   const setCustomValues = (on: boolean) => {
@@ -112,7 +110,7 @@ export function OptionsEditor<T extends Option>({
       from={from}
       at={fromAt}
       count={options.length}
-      onPlace={(at) => onFrom?.(at >= options.length ? { from: from.from } : { ...from, at })}
+      onPlace={(at) => onFrom?.(placeFrom(from, at, options.length))}
       onRemove={() => onFrom?.(undefined)}
     />
   );
@@ -147,7 +145,6 @@ export function OptionsEditor<T extends Option>({
               swipe={swipe}
               ordinal={ordinal}
               valuesFollowOrder={valuesFollowOrder}
-              extra={extra?.(option, (patch) => update(i, patch))}
               selection={selection}
               drag={drag}
               onLabel={(label) => setLabel(i, label)}
@@ -176,6 +173,11 @@ export function OptionsEditor<T extends Option>({
       </div>
     </div>
   );
+}
+
+/** Options from data before option `at`; after the last (`count`) is the default, so no place is stored. */
+function placeFrom(from: OptionsFrom, at: number, count: number): OptionsFrom {
+  return at >= count ? { from: from.from } : { ...from, at };
 }
 
 function ColumnHeaders({ all }: { all: React.ReactNode }) {

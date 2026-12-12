@@ -25,7 +25,7 @@ const refused = (err: unknown) => err instanceof ResearcherApiError && err.statu
  * the stream ends or fails. `onReconnect`: connected again, events may have
  * been missed meanwhile. Stops for good when the server refuses.
  */
-export function followStudyEvents(
+function followStudyEvents(
   client: Pick<ResearcherApi, "openStudyEvents">,
   options: { onEvent: (event: StudyEvent) => void; onReconnect: () => void; signal: AbortSignal },
 ): Promise<void> {

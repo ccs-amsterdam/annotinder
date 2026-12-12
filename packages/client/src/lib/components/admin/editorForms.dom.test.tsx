@@ -2,12 +2,13 @@
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import type { AnyVariableType, Condition, Option, OptionsFrom } from "@annotinder/contracts";
+import type { AnyVariableType, CategoricalType, Condition, Option, OptionsFrom } from "@annotinder/contracts";
 import { DeployedValuesContext, EditedQuestionContext } from "../../design/deployedValues";
 import { ConditionEditor } from "./ConditionEditor";
 import type { TemplateEditorApi } from "./jsonEditor/TemplateCodeEditor";
 import { OptionsEditor, type OptionsEditorProps } from "./OptionsEditor";
 import { TemplateInsertMenu } from "./TemplateInsertMenu";
+import { CategoricalFields } from "./variableType/CategoricalFields";
 
 afterEach(cleanup);
 
@@ -25,7 +26,16 @@ function optionsEditor(start: Option[], props: Partial<OptionsEditorProps<Option
     return (
       <DeployedValuesContext.Provider value={new Map([["topic", new Set(deployed)]])}>
         <EditedQuestionContext.Provider value="topic">
-          <OptionsEditor {...props} options={options} onChange={setOptions} from={from} onFrom={setFrom} />
+          <OptionsEditor
+            {...props}
+            options={options}
+            onChange={(next, nextFrom = from) => {
+              setOptions(next);
+              setFrom(nextFrom);
+            }}
+            from={from}
+            onFrom={setFrom}
+          />
         </EditedQuestionContext.Provider>
       </DeployedValuesContext.Provider>
     );
@@ -181,6 +191,36 @@ describe("OptionsEditor", () => {
     pick(data, "Remove");
     expect(from()).toBeUndefined();
     expect(screen.getByLabelText("Add options from data")).toBeTruthy();
+  });
+
+  it("a category question: removing an option before the options from data keeps both changes", () => {
+    let latest: AnyVariableType = {
+      type: "nominal",
+      question: "Who?",
+      options: [{ value: "a" }, { value: "b" }, { value: "c" }],
+      optionsFrom: { from: "$unit.people", at: 2 },
+    };
+    function Fields() {
+      const [variable, setVariable] = useState(latest);
+      latest = variable;
+      return <CategoricalFields variable={variable as CategoricalType} onChange={setVariable} />;
+    }
+    render(<Fields />);
+    pick("a", "Remove");
+    expect(latest).toMatchObject({
+      options: [{ value: "b" }, { value: "c" }],
+      optionsFrom: { from: "$unit.people", at: 1 },
+    });
+    // Removing the options before it (from the bar) puts it first
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select b" }));
+    fireEvent.click(
+      within(screen.getByRole("toolbar", { name: "Selected items" })).getByRole("button", { name: "Remove" }),
+    );
+    expect(latest).toMatchObject({ options: [{ value: "c" }], optionsFrom: { from: "$unit.people", at: 0 } });
+    // Removing the last option after it: after the last is the default, so no place is stored
+    pick("c", "Remove");
+    expect(latest).toMatchObject({ options: [], optionsFrom: { from: "$unit.people" } });
+    expect((latest as { optionsFrom: OptionsFrom }).optionsFrom.at).toBeUndefined();
   });
 });
 

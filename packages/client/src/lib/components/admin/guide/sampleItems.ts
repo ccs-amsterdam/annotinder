@@ -33,7 +33,7 @@ export const layout = (key: string, template: string, extra: object = {}) => ({
   ...extra,
 });
 
-export const HEADLINE_LAYOUT = layout("layout", "# $unit.headline\n\n$unit.body");
+const HEADLINE_LAYOUT = layout("layout", "# $unit.headline\n\n$unit.body");
 
 /** The unit loop: its items after the layout (a layout first, unless `items` has its own). */
 export const loop = (...items: object[]) => ({

@@ -1,16 +1,17 @@
 import type { MeResponse } from "@annotinder/contracts";
-import type { ResearcherApi } from "../../../api/httpResearcherApi";
+import type { LoginUrlOptions, ResearcherApi } from "../../../api/httpResearcherApi";
 
 /** Whether the login has no second factor, which the server asks for (not on a development server). */
 export const lacksSecondFactor = (me: MeResponse | null, dev = false): me is MeResponse =>
   !!me && !dev && me.twoFactor.enabled && !me.twoFactor.used;
 
 /**
- * Logs in at the provider again, back to this page. `fresh`: whatever
- * session the provider has (it still holds a login without the second
- * factor set up since).
+ * Logs in at the provider, back to this page. `fresh`: whatever session
+ * the provider has (it still holds a login without the second factor set
+ * up since); `previous`: at the previous provider; `link`: links the login
+ * to this account.
  */
-export function logIn(client: ResearcherApi, options: { fresh?: boolean } = {}): void {
+export function logIn(client: ResearcherApi, options: LoginUrlOptions = {}): void {
   window.location.assign(client.loginUrl(thisPage(), options));
 }
 
@@ -18,7 +19,7 @@ export function logIn(client: ResearcherApi, options: { fresh?: boolean } = {}):
 export const SET_PIN_PARAM = "setPin";
 
 /** This page, to come back to after logging in (without a previous error); `setPin`: then set a PIN. */
-export function thisPage({ setPin = false }: { setPin?: boolean } = {}): string {
+function thisPage({ setPin = false }: { setPin?: boolean } = {}): string {
   const url = new URL(window.location.href);
   url.searchParams.delete("loginError");
   if (setPin) url.searchParams.set(SET_PIN_PARAM, "1");
