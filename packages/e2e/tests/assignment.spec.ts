@@ -443,8 +443,8 @@ test("the Units page creates special sets: a part set anew (asking first), units
     if ((await page.getByLabel(/Assign units without a value/).count()) === 0) await create("Part set");
     await expect(page.getByText(/Every unit has a value or is a test unit/)).toBeVisible({ timeout: 2000 });
     await expect(page.getByLabel(/Assign units without a value/)).toBeDisabled({ timeout: 1000 });
+    await page.getByRole("button", { name: "Cancel" }).click({ timeout: 1000 });
   }).toPass();
-  await page.getByRole("button", { name: "Cancel" }).click();
 
   // The coder set is made on the Coders page (A set per coder)
   await create("Coder set");
