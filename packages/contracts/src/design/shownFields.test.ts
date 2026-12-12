@@ -113,6 +113,24 @@ describe("set columns", () => {
     expect(undeclaredFields([shown], [])).toEqual([]);
   });
 
+  it("count the fields a gold check's end message uses as shown", () => {
+    const gold = {
+      type: "unit_loop",
+      id: "loop_1",
+      units: {
+        gold: "after",
+        goldCheck: { questions: ["topic"], health: { start: 1, wrong: -1, message: "See $unit.hint" } },
+      },
+      children: [
+        { type: "layout", template: "" },
+        { type: "question", name: "topic", variable: { type: "nominal", question: "?", options: [{ value: "a" }] } },
+      ],
+    };
+    expect(fieldUsage([gold]).get("hint")).toBe("shown");
+    expect(shownUnitFields([gold])).toEqual(["hint"]);
+    expect(undeclaredFields([gold], [])).toContain("hint");
+  });
+
   it("select a loop's units: the experiment before the loop", () => {
     const shares = loopShareColumns(items);
     expect(shares.get("loop_1")).toEqual([]);

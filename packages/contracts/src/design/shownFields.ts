@@ -10,8 +10,9 @@ import { allTemplateReferences } from "./templateBlocks.js";
 
 /**
  * Every reference a unit loop makes: in its layout items (each with its
- * snippets), question texts, conditions and end messages. References are always literal (validation refuses
- * `$unit[...]`), so the list is complete. Span questions' fields go to
+ * snippets), question texts, conditions and end messages (also a gold
+ * check's). References are always literal (validation refuses `$unit[...]`),
+ * so the list is complete. Span questions' fields go to
  * `spanFields`.
  */
 function loopReferences(loop: UnitLoopItem, spanFields?: (field: string) => void): Reference[] {
@@ -23,8 +24,9 @@ function loopReferences(loop: UnitLoopItem, spanFields?: (field: string) => void
   const addScript = (source: unknown) =>
     typeof source === "string" && refs.push(...extractReferences(source).references);
 
-  // The feedback on a wrong practice answer
+  // The feedback on a wrong practice answer, and the message when gold health runs out
   addTemplate(loop.units?.practiceCheck?.message);
+  addTemplate(loop.units?.goldCheck?.health?.message);
 
   forEachItem(loop.children, (item) => {
     if (item.type === "branch") {

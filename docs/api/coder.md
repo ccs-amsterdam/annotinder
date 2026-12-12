@@ -98,7 +98,7 @@ session (`GET /session`, with `access: "blocked"` and `blockMessage`),
 other session request gets 403 `coder_blocked`, with the researchers'
 message as `error` (by default "You can't continue in this study. Your
 answers are saved."). A blocked coder starts no new session
-(`coder-identity.md` §8).
+(`coder-identity.md` §2, "The study's coders").
 
 Coders who sign in see "Signed in as X (N
 units)" with **Sign in with another account**, which returns with

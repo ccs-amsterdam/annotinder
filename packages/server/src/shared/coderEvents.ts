@@ -32,7 +32,7 @@ interface Addressed {
 }
 
 /** One open coding screen: `listen` starts its events, and returns how to end the stream. */
-export interface CoderStream {
+interface CoderStream {
   listen(send: (event: CoderEvent) => void): () => void;
 }
 

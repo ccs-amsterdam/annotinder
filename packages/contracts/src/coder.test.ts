@@ -35,7 +35,7 @@ describe("a coder's name", () => {
   });
 });
 
-describe("creating expert coders", () => {
+describe("creating coders who sign in", () => {
   it("takes email addresses, each with a name or without", () => {
     const body = { coders: [{ name: "anna", email: "anna@uni.nl" }, { email: "bob@uni.nl" }] };
     expect(CodersCreateSchema.parse(body)).toEqual(body);
@@ -95,7 +95,7 @@ describe("deleting coders", () => {
 });
 
 describe("the coders a coder set names", () => {
-  it("are unknown unless they are expert coders' ids, as written", () => {
+  it("are unknown unless they are ids of coders who sign in, as written", () => {
     expect(unknownCoders(["anna", "bob", "bob", "Carl"], ["anna", "carl"])).toEqual(["bob", "Carl"]);
     expect(unknownCoders(["anna"], ["anna"])).toEqual([]);
   });
@@ -115,7 +115,7 @@ describe("shortened names and addresses", () => {
     expect(maskedText("a@uni.nl", { first: 1, last: 1, domain: true })).toBe("a***@uni.nl");
   });
 
-  it("make an expert coder's name from the login's, or none", () => {
+  it("make the name of a coder who signs in from the login's, or none", () => {
     expect(nameOfLogin("Anna  de Vries")).toBe("Anna de Vries");
     expect(nameOfLogin("Anna;#Bob\t")).toBe("Anna Bob");
     expect(nameOfLogin("x".repeat(80))).toHaveLength(64);

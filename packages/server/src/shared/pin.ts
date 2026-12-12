@@ -15,14 +15,14 @@ const scryptAsync = promisify(scrypt) as (password: string, salt: Buffer, keylen
 const KEY_LENGTH = 32;
 
 /** The PIN's hash to store: `scrypt$<salt>$<hash>`, base64url, with Node's default cost (N 16384, r 8, p 1). */
-export async function hashPin(pin: string): Promise<string> {
+async function hashPin(pin: string): Promise<string> {
   const salt = randomBytes(16);
   const hash = await scryptAsync(pin, salt, KEY_LENGTH);
   return `scrypt$${salt.toString("base64url")}$${hash.toString("base64url")}`;
 }
 
 /** Whether a PIN is the one of a stored hash, in a time that doesn't tell how much of it matches. */
-export async function pinMatches(pin: string, stored: string): Promise<boolean> {
+async function pinMatches(pin: string, stored: string): Promise<boolean> {
   const [kind, salt, hash] = stored.split("$");
   if (kind !== "scrypt" || !salt || !hash) return false;
   const expected = Buffer.from(hash, "base64url");
@@ -68,7 +68,7 @@ export async function resetPinTries(db: Db, userId: number): Promise<void> {
     .where(and(eq(users.id, userId), isNotNull(users.pinHash)));
 }
 
-export type PinTry = { result: "right" } | { result: "wrong"; triesLeft: number } | { result: "locked" | "none" };
+type PinTry = { result: "right" } | { result: "wrong"; triesLeft: number } | { result: "locked" | "none" };
 
 /**
  * Checks a PIN. A try is counted before the PIN is checked, in one update,

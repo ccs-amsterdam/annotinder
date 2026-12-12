@@ -84,10 +84,11 @@ async function deployedSettings(db: Db, studyId: number) {
 
 /** A change with the stored answer, if that is one of its choices. */
 const answered = (change: Change | null, choices: CoderChoices, setting: Setting): Change | null => {
+  if (!change) return null;
   const choice = choices[setting];
-  if (!change || !choice || !change.choices.includes(choice)) return change && { ...change, choice: null };
-  const blockMessage = choice === "block" ? (choices.blockMessages?.[setting] ?? null) : undefined;
-  return { ...change, choice, ...(blockMessage !== undefined ? { blockMessage } : {}) };
+  if (!choice || !change.choices.includes(choice)) return { ...change, choice: null };
+  if (choice !== "block") return { ...change, choice };
+  return { ...change, choice, blockMessage: choices.blockMessages?.[setting] ?? null };
 };
 
 /**
