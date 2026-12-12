@@ -48,11 +48,11 @@ The message:
 
 - **Blocked**: the text the researcher wrote when blocking (§1.4). Default:
   "You can't continue in this study. Your answers are saved."
-- **Screened out**: the moment it happens, the end item's screen as now
-  (its message, and its redirect). On a later visit: the same closed
-  screen, with the end item's message and its redirect link as a button
-  (not an automatic redirect). So a gold check's text is set where the
-  gold check points: the end item it ends at.
+- **Screened out**: the moment it happens, the end screen as now (its
+  message, and its redirect). On a later visit: the same closed screen,
+  with that message and the redirect link as a button (not an automatic
+  redirect). For an end item: its message and redirect. For a gold check:
+  the gold check's own (§1.6).
 - **Finished**: as now ("You finished this study"), and the reopen line
   while reopening is possible.
 - **Paused**: as now.
@@ -78,6 +78,20 @@ The message:
 The deletion page and dialog get a checkbox, "I want my answers deleted".
 The button works once it is ticked. No typing.
 
+### 1.6 A gold check's end, in the gold settings (proposed, to decide)
+
+Today a gold check that runs out of health ends the session at an end item
+the researcher names ("At 0, end at"). That end item must be in the design,
+inside a branch, so the researcher makes a branch no one reaches only to
+hold it.
+
+Instead, the gold settings get the end's own fields: **Message** and
+**Then send coders to** (as an end item's), with outcome screen-out. No end
+item is needed. The design format's `health.end` (an end item's name)
+becomes `health.message`, `health.redirectUrl` and `health.redirectSetting`;
+the format upgrade copies them from the named end item, and leaves that
+end item where it is.
+
 ## 2. Live updates for coders
 
 ### 2.1 Why
@@ -101,9 +115,15 @@ Server-Sent Events): a stream per coding session,
   fallback while there is no stream.
 - The server sees when a stream closes (after the keep-alive, within a
   minute). The Coders table can show **Coding now** from it.
-- Cost: one mostly idle connection per active coder; thousands fit on one
-  server. A server setting caps the number of coder streams; above it,
-  coders fall back to the check.
+- Cost: one mostly idle connection per active coder, with a keep-alive
+  every 25 seconds. The launch target is 500 coders at once
+  (`../hosting.md`, Capacity): 500 streams are 20 small writes a second. The
+  benchmark (`pnpm bench`) gets a preset with a stream per coder, to measure
+  memory and latency before the release, also at 5,000.
+- A server setting caps the number of coder streams (default well above
+  the measured need); above it, coders fall back to the check. A proxy in
+  front must allow that many connections (nginx: `worker_connections`;
+  Caddy has no such limit). `../hosting.md` says so.
 - With more than one server process the events go through Postgres
   LISTEN/NOTIFY, as planned for the researchers' stream
   (`shared/studyEvents.ts`).
@@ -184,6 +204,9 @@ that standard and updates it.
   makes it quicker: enter the PIN instead of signing in again. Forgot it?
   Sign in again and set a new one.
 - The PIN works for every step-up, also a server admin's.
+- A researcher who chooses **Not now** isn't asked again: stored with
+  their account, so it holds on every device. Setting a PIN later is in the
+  user menu.
 - At least 6 digits. Stored only as a slow hash (scrypt, Node's own).
 - 5 wrong tries: the PIN stops working until the next sign-in, which can
   set a new one.
