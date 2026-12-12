@@ -19,12 +19,14 @@ import { fromRow } from "./fromRow";
 export function useSelection(ids: readonly string[], { kept = ids }: { kept?: readonly string[] } = {}) {
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
   const [anchor, setAnchor] = useState<string | null>(null);
-  const [tapping, setTapping] = useState(false);
+  const [startedTapping, setTapping] = useState(false);
   const selected = useMemo(() => kept.filter((id) => picked.has(id)), [kept, picked]);
+  // Selecting by taps ends with the selection, also when its items left the list
+  const tapping = startedTapping && selected.length > 0;
 
   const choose = (next: Set<string>) => {
     setPicked(next);
-    if (next.size === 0) setTapping(false);
+    setTapping(tapping && next.size > 0);
   };
   const toggle = (id: string) => {
     const next = new Set(selected);

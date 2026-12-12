@@ -242,6 +242,19 @@ describe("selecting", () => {
     expect(checked()).toEqual(["Dirk"]);
   });
 
+  it("stops selecting by taps once the selected items left the list", () => {
+    vi.useFakeTimers();
+    const onAction = vi.fn();
+    const { rerender } = render(<List onAction={onAction} />);
+    fireEvent.pointerDown(row("Bob"), { pointerType: "touch" });
+    act(() => vi.advanceTimersByTime(LONG_PRESS_MS));
+    fireEvent.pointerUp(row("Bob"), { pointerType: "touch" });
+    fireEvent.click(row("Bob"));
+    rerender(<List onAction={onAction} order={["Anna", "Carla", "Dirk"]} />);
+    fireEvent.click(row("Dirk"));
+    expect(box("Dirk").checked).toBe(false);
+  });
+
   it("a finger that moves scrolls: no long press", () => {
     vi.useFakeTimers();
     list();

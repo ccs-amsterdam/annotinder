@@ -22,8 +22,9 @@ export function useLongPress(onLongPress: () => void) {
   };
   return {
     onPointerDown: (e: PointerEvent) => {
-      if (e.pointerType !== "touch" || inField(e)) return;
+      // A new press: a long press before it that ended without a click is over
       fired.current = false;
+      if (e.pointerType !== "touch" || inField(e)) return;
       start.current = { x: e.clientX, y: e.clientY };
       cancel();
       timer.current = window.setTimeout(() => {
