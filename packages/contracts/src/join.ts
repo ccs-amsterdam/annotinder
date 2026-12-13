@@ -2,8 +2,8 @@ import { z } from "zod";
 import { CoderSignupSchema, DEFAULT_CODER_SIGNUP, type CoderSignup } from "./coderSignup.js";
 import { ParticipantParamSchema } from "./design/session.js";
 
-// How coders join a study (docs/architecture.md §6.1): a study setting on
-// the Coders page, not part of the design. Either coders sign in (the
+// How coders join a study (docs/architecture.md §6.1): a study setting in
+// Settings, not part of the design. Either coders sign in (the
 // researchers add them by email address; optionally anyone with the link
 // can sign up), or they join by the link without signing in (optionally
 // with a participant id in the link). Saved as a draft; deploying applies
@@ -69,12 +69,11 @@ export function linkMaxCoders(join: Join | null | undefined): number | undefined
 }
 
 /**
- * What happens to the coders who are in when a setting changes (asked when
- * saving the draft, applied by the deploy): `keep` (they continue as they
- * were), `move` (they get the new way of getting units) or `block` (they
- * can't continue).
+ * What happens to the coders who joined by a link when sign-in is turned on
+ * (asked when saving the draft, applied by the deploy): `keep` (they
+ * continue as they were) or `block` (they can't continue).
  */
-export const ExistingCodersSchema = z.enum(["keep", "move", "block"]);
+export const ExistingCodersSchema = z.enum(["keep", "block"]);
 export type ExistingCoders = z.infer<typeof ExistingCodersSchema>;
 
 /** What a blocked coder sees when the researchers wrote nothing else. */
@@ -84,7 +83,7 @@ export const DEFAULT_BLOCK_MESSAGE = "You can't continue in this study. Your ans
 export const BlockMessageSchema = z.string().trim().min(1).max(2000);
 
 /**
- * The coders a change of setting is about: those who can still continue
+ * The coders a change of how coders join is about: those who can still continue
  * (`canContinue`; of those, `reopenable` finished but can reopen), and
  * those who finished for good (`finished`: nothing changes for them).
  */
@@ -96,7 +95,7 @@ export const AffectedCodersSchema = z.object({
 export type AffectedCoders = z.infer<typeof AffectedCodersSchema>;
 
 /**
- * A change of setting that affects coders who are in: what was answered
+ * A change of how coders join that affects coders who are in: what was answered
  * (null: not yet), what can be answered, and who it is about.
  */
 export const CoderChangeSchema = z.object({
@@ -110,11 +109,11 @@ export type CoderChange = z.infer<typeof CoderChangeSchema>;
 
 /**
  * The draft's changes that affect coders who are in (null: none): `join`,
- * sign-in turned on while coders joined without signing in; `distribution`,
- * another way of getting units than some coders have.
+ * sign-in turned on while coders joined without signing in. (How coders get
+ * units asks nothing: once coders are in, it changes only to Mixed, where
+ * they keep their way.)
  */
 export const CoderChangesSchema = z.object({
   join: CoderChangeSchema.nullable(),
-  distribution: CoderChangeSchema.nullable(),
 });
 export type CoderChanges = z.infer<typeof CoderChangesSchema>;

@@ -390,7 +390,7 @@ test("dividing units again keeps the units coders already coded", async ({ page,
   expect(column.sets.find((s) => s.name === named.anna)!.unitIds).toContain(annaUnit);
 });
 
-test("how coders join isn't chosen in a new study: the design doesn't ask; a set per coder needs sign-in", async ({
+test("how coders join isn't chosen in a study made through the API: the design doesn't ask; a set per coder needs sign-in", async ({
   page,
   request,
 }) => {
@@ -399,9 +399,9 @@ test("how coders join isn't chosen in a new study: the design doesn't ask; a set
   await page.goto(`/research/studies/${study.id}/design`);
   await expect(page.getByText("Start", { exact: true })).toBeVisible();
   await expect(page.getByText(/how coders join/i)).toHaveCount(0);
-  await page.getByRole("button", { name: "Coders", exact: true }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(page.getByText("not chosen yet")).toBeVisible();
-  const distribution = page.getByRole("dialog", { name: "Unit distribution" });
+  const distribution = page.getByRole("dialog", { name: "How coders get units" });
   const changeDistribution = () =>
     page.locator("[data-guide=distribution]").getByRole("button", { name: "Change" }).click();
   // By a link: a set per coder isn't offered
@@ -418,6 +418,7 @@ test("how coders join isn't chosen in a new study: the design doesn't ask; a set
   await changeDistribution();
   await distribution.getByRole("radio", { name: /^A set per coder/ }).check();
   await distribution.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Coders", exact: true }).click();
   await expect(page.getByRole("region", { name: "A set per coder" })).toBeVisible();
 });
 
@@ -495,7 +496,7 @@ test("the Coders page: adding coders from a list, their units deployed and in th
   const { study, units, ids } = await studyWithSets(request, "Coders page", ["One", "Two", "Three"], {
     coder_set: { One: "anna", Two: "bob", Three: "bob" },
   });
-  await deployDesign(request, study.id, {
+  const deployed = await deployDesign(request, study.id, {
     items: [loop()],
   });
   // The draft takes a unit from bob
@@ -527,28 +528,28 @@ test("the Coders page: adding coders from a list, their units deployed and in th
   await page.getByRole("button", { name: "Coder", exact: true }).click();
   await expect(page.getByRole("row").nth(1)).toContainText("anna");
 
-  // Another unit distribution: what happens to the coders who have a set is asked (Keep, Move or Block)
+  // Coders are in with their set: another way for new coders is Mixed (in Settings), and they keep theirs
+  await expect(page.getByText(/Coders sign in · A set per coder ·/)).toBeVisible();
+  await page.getByRole("button", { name: "Change in Settings" }).click();
   await page.locator("[data-guide=distribution]").getByRole("button", { name: "Change" }).click();
-  await page.getByRole("radio", { name: /^All units/ }).check();
-  await page.getByRole("button", { name: "Save" }).click();
-  const asked = page.getByRole("dialog", { name: "Coders who get units another way" });
-  await expect(
-    asked.getByText("2 coders can still continue. They get the units of their set. Move them to all units too?"),
-  ).toBeVisible();
-  for (const choice of ["Keep", "Move", "Block"])
-    await expect(asked.getByRole("button", { name: choice })).toBeVisible();
-  await asked.getByRole("button", { name: "Keep" }).click();
-  await expect(page.getByText("At the next deploy: 2 coders keep the units of their set.")).toBeVisible();
-  // The coders now get units another way than new coders: the Units column says how each gets them
+  const ways = page.getByRole("dialog", { name: "How coders get units" });
+  await expect(ways.getByRole("radio", { name: /^All units/ })).toBeDisabled();
+  await ways.getByRole("radio", { name: /^Mixed/ }).check();
+  await ways.getByRole("button", { name: "Save" }).click();
+  await expect(ways).toBeHidden();
+  await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: deployed.id });
+  await page.goto(`/research/studies/${study.id}/coders`);
+  // In a Mixed study, the Units column says how each coder gets them
   await expect(row("anna")).toContainText("Their set");
 
-  // Adding coders, where coders don't get a set each: one per line, with what was read before saving
+  // Adding coders, in a Mixed study with how they get units: one per line, with what was read before saving
   await page.getByRole("button", { name: "Add coders" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel(/Email addresses, one per line/).fill("email,name\ncarla@uni.nl; carla\nBOB@example.org");
   await expect(dialog.getByText("Another coder has this email address")).toBeVisible();
   // Without a name: the login's name comes at the first sign-in
   await dialog.getByLabel(/Email addresses, one per line/).fill("carla@uni.nl");
+  await dialog.getByRole("radio", { name: "All units" }).check();
   await dialog.getByRole("button", { name: "Add 1 coder" }).click();
   await expect(dialog).toBeHidden();
   await expect(row("carla@uni.nl")).toBeVisible();

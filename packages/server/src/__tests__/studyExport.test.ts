@@ -232,7 +232,7 @@ describe("study exports", { timeout: 60_000 }, () => {
   it("an export from an earlier migration is migrated on import", async () => {
     const { manifest, rows } = unpacked(await exported(await exampleStudy()));
     // As if exported by 0.9.0 (its last migration, 0001): the migrations since run on its rows
-    expect((manifest.migration as { idx: number }).idx).toBe(5);
+    expect((manifest.migration as { idx: number }).idx).toBe(6);
     const older = rows.map(({ table, row }, i) => {
       // Before keys had limits in a study and studies an AI policy
       if (table === "studies") {
@@ -249,8 +249,12 @@ describe("study exports", { timeout: 60_000 }, () => {
         void [deployed_by, deployed_via, api_key_id];
         return { table, row: rest };
       }
-      // Before a study had one link
-      if (table === "links") return { table, row: { ...row, params: {}, link_key: "[]" } };
+      // Before a study had one link, and a link a way of getting units
+      if (table === "links") {
+        const { distribution, ...rest } = row;
+        void distribution;
+        return { table, row: { ...rest, params: {}, link_key: "[]" } };
+      }
       if (table !== "coders") return { table, row };
       // Before coders had names, pseudonyms, confirmed addresses and block messages
       const { pseudonym, name, participant_id, email_verified_at, block_message, ...rest } = row;

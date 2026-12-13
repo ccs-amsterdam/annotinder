@@ -93,7 +93,8 @@ export const coderBlocked = (message: string | null) =>
  * The session of a device that has none here (docs/coder-identity.md §5).
  * A login whose address is a coder of the study is that coder, however
  * coders join now: once in, always in. Anyone else comes in as new coders
- * do (`SessionRules.join`): signed in, or by the link.
+ * do (`SessionRules.join`): signed in, or by the link, and gets units the
+ * link's way.
  */
 export async function findOrCreateCoder(
   db: Db,
@@ -109,8 +110,8 @@ export async function findOrCreateCoder(
   if (!rules.join.signIn) return linkSession(db, studyId, request, rules, rules.join, opener);
   if (!login) throw new HttpError(401, "This study requires login", "auth_required");
   // Checked before anyone is made a coder: a link that doesn't start sessions signs nobody up
-  await openLink(db, studyId, request);
-  const signedUp = await signUpCoder(db, studyId, login.email, joinSignup(rules.join));
+  const link = await openLink(db, studyId, request);
+  const signedUp = await signUpCoder(db, studyId, login.email, joinSignup(rules.join), link.distribution);
   return signedInSession(db, studyId, request, rules, signedUp, login);
 }
 
@@ -170,7 +171,7 @@ async function linkSession(
   const values = sessionValues(rules, request.urlParams ?? {});
   const participantId = linkParticipantId(join, request.urlParams ?? {});
   if (participantId !== null) await advisoryLock(db, `participant:${studyId}:${participantId.toLowerCase()}`);
-  const coder = await linkCoder(db, studyId, participantId);
+  const coder = await linkCoder(db, studyId, participantId, link.distribution);
   if (coder.blockedAt) throw coderBlocked(coder.blockMessage);
   const coderHasSession = await coderHasSessions(db, studyId, request, coder.coder);
   if (request.paused) throw new HttpError(409, "This study is paused", "study_paused");

@@ -11,6 +11,7 @@ import {
   type ApiScope,
   type DeploymentChanges,
   type Distribution,
+  type DistributionMode,
   type Divide,
   type ExistingCoders,
   type Join,
@@ -33,11 +34,10 @@ import { bigId, timestamptz } from "./columns.js";
  * keys may do in it, ai_level and ai_data: what MCP keys may (its AI policy;
  * docs/security.md "Keys").
  */
-/** The stored answers about the coders who are in, per setting; with `block`, what they are told (left out: the default). */
+/** The stored answer about the coders who are in when sign-in is turned on; with `block`, what they are told (left out: the default). */
 export interface CoderChoices {
   join?: ExistingCoders;
-  distribution?: ExistingCoders;
-  blockMessages?: { join?: string; distribution?: string };
+  blockMessages?: { join?: string };
 }
 
 export const studies = pgTable(
@@ -49,7 +49,7 @@ export const studies = pgTable(
     name: text().notNull(),
     ownerId: integer().references(() => users.id, { onDelete: "set null" }),
     origin: text(),
-    /** How coders join (contracts join.ts), as the Coders page saves it: deploying applies it. NULL: not chosen yet. */
+    /** How coders join (contracts join.ts), as Settings saves it: deploying applies it. NULL: not chosen yet. */
     join: jsonb().$type<Join>(),
     /** What happens at the next deploy to the coders who are in, per setting the draft changes (contracts `ExistingCoders`). */
     coderChoices: jsonb().$type<CoderChoices>().notNull().default({}),
@@ -57,7 +57,7 @@ export const studies = pgTable(
     archived: boolean().notNull().default(false),
     reopenMinutes: integer().default(DEFAULT_REOPEN_MINUTES),
     redirectUrls: jsonb().$type<Record<string, string>>().notNull().default({}),
-    /** Which units coders get (contracts distribution.ts), as the Coders page saves it: deploying applies it. NULL: every coder all units. */
+    /** Which units coders get (contracts distribution.ts), as Settings saves it: deploying applies it. NULL: every coder all units. */
     distribution: jsonb().$type<Distribution>(),
     created: timestamptz().notNull().defaultNow(),
     suspendedAt: timestamptz(),
@@ -230,8 +230,10 @@ export const studyChanges = pgTable(
 
 /**
  * Links: how coders join a study (docs/coder-identity.md). A deployed study
- * has one active link (not retired); researchers can revoke it.
- * uses: the coders it started (the link's most coders).
+ * has one active link (not retired), in a Mixed study one per way of
+ * getting units (shared/links.ts `ensureLinks`); researchers can revoke it.
+ * uses: the coders it started (the link's most coders); distribution: how
+ * a coder it makes gets units.
  */
 export const links = pgTable(
   "links",
@@ -243,11 +245,15 @@ export const links = pgTable(
     label: text().notNull(),
     secret: text().notNull().unique("links_secret_key"),
     uses: integer().notNull().default(0),
+    distribution: text().$type<DistributionMode>().notNull().default("all"),
     created: timestamptz().notNull().defaultNow(),
     revokedAt: timestamptz(),
     retiredAt: timestamptz(),
   },
-  (t) => [index("links_study").on(t.studyId)],
+  (t) => [
+    index("links_study").on(t.studyId),
+    check("links_distribution_check", sql`${t.distribution} IN ('all', 'own', 'divided')`),
+  ],
 );
 
 /**

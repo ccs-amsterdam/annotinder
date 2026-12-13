@@ -7,14 +7,15 @@ summary: The link coders open to start - one per study - and how coders join by 
 
 Coders start by opening a **link**, listed under **Links**.
 The first deploy makes the study's link: you don't create it by hand.
-Every coder gets the same link.
+Every coder gets the same link; a **Mixed** study has a link per way of
+getting units (see [Handing out units](unit-distribution.md#once-coders-are-in)).
 
 ## How coders join
 
-On the **Coders** page, **How coders join** asks one thing: do coders
-sign in? A new study has no answer yet (_"not chosen yet"_), and
-deploying needs one. Click **Choose** (later **Change**), pick one of the
-two and click **Save**:
+**How coders join** asks one thing: do coders sign in? You answer it
+when you make the study. To change it, click **Change** beside it in
+**Settings**, pick one of the two and click **Save**. A study without an
+answer says _"not chosen yet"_, and deploying needs one.
 
 |                          | **Sign in by email**                                         | **By a link, without signing in**                          |
 | ------------------------ | ------------------------------------------------------------ | ---------------------------------------------------------- |
@@ -44,8 +45,10 @@ To give each coder their own units, see
 - **At most … coders**: the sample size (see
   [At most N coders](#at-most-n-coders)).
 
-Which units each coder gets is set on the **Coders** page too, under
-**Unit distribution** (see [Handing out units](unit-distribution.md)).
+Which units each coder gets is set in **Settings** too, under **How
+coders get units** (see [Handing out units](unit-distribution.md)). In a
+**Mixed** study there is a link per way: a coder who joins by a link gets
+that link's way.
 Groups that should get other units:
 [Random groups](experimental-conditions.md).
 
@@ -130,7 +133,7 @@ sign in.
 
 ## At most N coders
 
-**At most … coders** (on **Coders**, in the **How coders join** dialog,
+**At most … coders** (in **Settings**, in the **How coders join** dialog,
 under **By a link, without signing in**) is the most coders the link
 takes: the sample size. After that the link is _used up_ for new coders,
 and started coders continue. Like the

@@ -5,7 +5,7 @@ import type { Present } from "@annotinder/contracts";
 import { listNames } from "../../../admin/liveText";
 import { LiveUpdateBanner } from "./LiveUpdateBanner";
 
-// The design editor's banner: a newer version saved meanwhile, and who else is on the Design page.
+// The design editor's banner: a newer version saved meanwhile, and who else is on the Questions page.
 
 afterEach(cleanup);
 
@@ -30,11 +30,11 @@ describe("LiveUpdateBanner", () => {
     expect(dismiss).toHaveBeenCalled();
   });
 
-  it("says who else is on the Design page, and nothing when there is nothing to say", () => {
+  it("says who else is on the Questions page, and nothing when there is nothing to say", () => {
     const { container, rerender } = render(<LiveUpdateBanner newer={null} onDismiss={() => {}} alsoHere={[]} />);
     expect(container.textContent).toBe("");
     rerender(<LiveUpdateBanner newer={null} onDismiss={() => {}} alsoHere={[anna]} />);
-    expect(container.textContent).toBe("Anna is also on the Design page");
+    expect(container.textContent).toBe("Anna is also on the Questions page");
     expect(listNames(["Anna", "Ben", "Cas"])).toBe("Anna, Ben and Cas");
   });
 });

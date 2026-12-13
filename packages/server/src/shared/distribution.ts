@@ -1,8 +1,11 @@
 import {
   DEFAULT_DISTRIBUTION,
   deployIssue,
+  distributionDivide,
   distributionProblems,
   loopsWithoutAgreement,
+  oneWay,
+  oneWayOpen,
   ownUnitsProblem,
   type DeployIssue,
   type Distribution,
@@ -14,14 +17,16 @@ import {
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { deployments, studies } from "../db/schema/index.js";
-import { distributionChange, storeChoice } from "./coderChanges.js";
+import { waysInUse } from "./coderChanges.js";
 import { HttpError } from "./http.js";
 import { stableJson } from "./stableJson.js";
 
-// Which units coders get (contracts distribution.ts): a study setting the
-// Coders page saves as a draft (`studies.distribution`), and deploying
-// applies (`deployments.distribution`). It is what new coders get: a coder
-// keeps their own way (`coders.distribution`).
+// Which units coders get (contracts distribution.ts): a study setting
+// Settings saves as a draft (`studies.distribution`), and deploying applies
+// (`deployments.distribution`). Every coder has their own way
+// (`coders.distribution`): with one way, the study's; in a Mixed study the
+// way chosen when adding them, or their link's. Once coders are in, one way
+// can be saved only if it is theirs: the change is to Mixed.
 
 /** The draft distribution: as saved, or every coder all units. 404 for a study that doesn't exist. */
 export async function draftDistribution(db: Db, studyId: number): Promise<Distribution> {
@@ -39,33 +44,71 @@ async function deployedDistribution(db: Db, studyId: number): Promise<Distributi
   return deployed?.distribution ?? null;
 }
 
-/** The draft and the deployed distribution. */
+/** The draft and the deployed distribution, and the ways the coders who are in have. */
 export async function getDistribution(db: Db, studyId: number): Promise<DistributionResponse> {
-  return { draft: await draftDistribution(db, studyId), deployed: await deployedDistribution(db, studyId) };
+  return {
+    draft: await draftDistribution(db, studyId),
+    deployed: await deployedDistribution(db, studyId),
+    inUse: await waysInUse(db, studyId),
+  };
 }
 
-/** How a coder made now gets units: as deployed; before the first deploy, as the draft says. */
-export async function newCoderDistribution(db: Db, studyId: number): Promise<DistributionMode> {
-  return ((await deployedDistribution(db, studyId)) ?? (await draftDistribution(db, studyId))).mode;
+/** The distribution coders get: as deployed; before the first deploy, as the draft says. */
+export async function currentDistribution(db: Db, studyId: number): Promise<Distribution> {
+  return (await deployedDistribution(db, studyId)) ?? (await draftDistribution(db, studyId));
 }
 
 /**
+ * How a new coder gets units: the current distribution's one way; in a
+ * Mixed study the way given (`given`, chosen when adding them; 400
+ * without). A way given in a study with one way must be that way (400).
+ */
+export async function newCoderDistribution(
+  db: Db,
+  studyId: number,
+  given?: DistributionMode,
+): Promise<DistributionMode> {
+  const one = oneWay(await currentDistribution(db, studyId));
+  if (one && given !== undefined && given !== one)
+    throw new HttpError(400, "Every coder of this study gets units one way: choose Mixed in Settings first");
+  if (one) return one;
+  if (given === undefined)
+    throw new HttpError(
+      400,
+      "Coders of this study get units in more than one way (Mixed): say how these coders get them",
+    );
+  return given;
+}
+
+/** 409 when one way is chosen while coders who are in get units another way (they would need moving: choose Mixed). */
+export async function checkOneWay(db: Db, studyId: number, distribution: Distribution): Promise<void> {
+  const one = oneWay(distribution);
+  const inUse = await waysInUse(db, studyId);
+  if (one && !oneWayOpen(one, inUse)) throw codersOtherWay();
+}
+
+/** One way can't be chosen: coders who are in get units another way. */
+export const codersOtherWay = () =>
+  new HttpError(
+    409,
+    "Coders who are in get units another way: choose Mixed (they keep their way, and you choose one for new coders), or one way every coder who can still continue has",
+    "coders_other_way",
+  );
+
+/**
  * Saves the draft distribution. A set per coder needs a way of joining
- * that can have it (400, contracts `ownUnitsProblem`). When coders who can
- * still continue get units another way, the request says what happens to
- * them at the deploy (`existingCoders`; 409 `existing_coders_choice` without),
- * and with `block` what they are told (`blockMessage`).
+ * that can have it (400, contracts `ownUnitsProblem`); one way, that no
+ * coder who is in gets units another way (409 `coders_other_way`).
  */
 export async function putDistribution(
   db: Db,
   studyId: number,
-  { distribution, existingCoders, blockMessage }: DistributionWrite,
+  { distribution }: DistributionWrite,
   join: Join | null,
 ): Promise<void> {
   const problem = distribution.mode === "own" ? ownUnitsProblem(join) : null;
   if (problem) throw new HttpError(400, problem);
-  const change = await distributionChange(db, studyId, distribution);
-  await storeChoice(db, studyId, "distribution", change, existingCoders, blockMessage);
+  await checkOneWay(db, studyId, distribution);
   await db.update(studies).set({ distribution }).where(eq(studies.id, studyId));
 }
 
@@ -85,6 +128,6 @@ export function distributionIssues(
   const problems = distributionProblems(distribution, items, join);
   if (problems.length > 0) return [deployIssue("distribution_invalid", { problems })];
   const loops = loopsWithoutAgreement(distribution, items);
-  const agree = distribution.mode === "divided" ? distribution.divide.until?.agree : undefined;
+  const agree = distributionDivide(distribution)?.until?.agree;
   return loops.length > 0 && agree !== undefined ? [deployIssue("agreement_missing", { loops, agree })] : [];
 }

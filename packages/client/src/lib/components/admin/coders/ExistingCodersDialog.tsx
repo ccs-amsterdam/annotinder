@@ -11,25 +11,22 @@ import {
 } from "@/components/ui/dialog";
 import { changedMessage } from "../../../admin/blockMessage";
 import { BlockMessageField } from "./BlockMessageField";
-import { CHOICES, changeLines, changeTitle, defaultChoice, type ChangedSetting } from "./existingCodersText";
+import { CHANGE_TITLE, CHOICES, changeLines, defaultChoice } from "./existingCodersText";
 
 /**
- * Asks what happens to the coders who are in when a setting changes
- * (docs/plans/joining-and-distribution.md §4): keep, move or block them, as
- * the change offers, or cancel (nothing is saved). Under Block, what
+ * Asks what happens to the coders who joined by the link when sign-in is
+ * turned on: keep or block them, or cancel (nothing is saved). Under Block, what
  * blocked coders see. The answer is stored with the draft and applied by
  * the next deploy.
  */
 export function ExistingCodersDialog({
   change,
-  about,
   busy,
   error,
   onChoose,
   onCancel,
 }: {
   change: CoderChange;
-  about: ChangedSetting;
   busy: boolean;
   error: string | null;
   /** With `block`: the message blocked coders see. */
@@ -37,7 +34,7 @@ export function ExistingCodersDialog({
   onCancel: () => void;
 }) {
   const offered = CHOICES.filter((c) => change.choices.includes(c.choice));
-  const preferred = defaultChoice(change, about);
+  const preferred = defaultChoice(change);
   const first = useRef<HTMLButtonElement>(null);
   const [message, setMessage] = useState(change.blockMessage ?? DEFAULT_BLOCK_MESSAGE);
   const blocks = change.choices.includes("block");
@@ -51,11 +48,11 @@ export function ExistingCodersDialog({
         }}
       >
         <DialogHeader>
-          <DialogTitle>{changeTitle(about)}</DialogTitle>
+          <DialogTitle>{CHANGE_TITLE}</DialogTitle>
           <DialogDescription>The next deploy applies your answer.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-2 text-sm">
-          {changeLines(change, about).map((line) => (
+          {changeLines(change).map((line) => (
             <p key={line}>{line}</p>
           ))}
           <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">

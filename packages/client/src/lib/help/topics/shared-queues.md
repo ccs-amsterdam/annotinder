@@ -10,9 +10,10 @@ while they code. Each unit is handed out until it is **done**: a number of coder
 on it. You don't need to know how many coders will come; those who do more
 code more.
 
-Choose it on the **Coders** page, under **Unit distribution**. It works
-for coders who sign in and for coders who join by a link. The numbers
-below are one set for the whole study.
+Choose it when you make the study, or in **Settings**, under **How coders
+get units**. It works for coders who sign in and for coders who join by a
+link. The numbers below are one set for the whole study, also in a
+**Mixed** study, where every coder with this way shares them.
 
 **Every coding of a unit counts**, whoever made it and however that coder
 got the unit: a unit that three coders with **All units** coded has three

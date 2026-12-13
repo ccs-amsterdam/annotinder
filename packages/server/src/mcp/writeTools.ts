@@ -3,7 +3,6 @@ import { z } from "zod";
 import {
   DesignWriteSchema,
   DistributionSchema,
-  ExistingCodersSchema,
   ROLE_COLUMNS,
   UnitDataSchema,
   designItems,
@@ -276,13 +275,13 @@ function setDistributionTool(server: McpServer, api: ResearcherApi): void {
     {
       title: "Set which units coders get",
       description:
-        "Sets which units new coders get (the Coders page), in the draft: the next deploy applies it. mode all: every coder codes every unit; own: coders who sign in code the units of their coder set (coder_set; not where coders join by the link); divided: units are divided among coders while they code, with divide's numbers (codersPerUnit min/max, until {agree, questions}: coders agree on a question of the first loop through the units, unitsPerCoder min/max, priority (required) random|batch: units go out in a random order, random least coded first (every unit is coded before any is done; least biased), batch in a rolling batch of batchSize units (required with batch; units are done along the way, so stopping early leaves usable data), leaseSeconds). Random groups whose groups get the units of condition sets narrow each coder's units, in every mode, to those of their groups' sets and those without a condition set. In a deployed study with coders who can still continue and get units another way, the researcher chooses what the deploy does to them (existingCoders: keep as they are, move to the new mode, or block): without it the answer is a 409 that says how many coders it is about; ask the researcher, never choose for them. Returns the draft and what is deployed.",
-      inputSchema: { studyId, distribution: DistributionSchema, existingCoders: ExistingCodersSchema.optional() },
+        "Sets how coders get units (the study's Settings), in the draft: the next deploy applies it. One way for every coder: mode all: every coder codes every unit; own: coders who sign in code the units of their coder set (coder_set; not where coders join by the link or sign up); divided: units are divided among coders while they code, with divide's numbers (codersPerUnit min/max, until {agree, questions}: coders agree on a question of the first loop through the units, unitsPerCoder min/max, priority (required) random|batch: units go out in a random order, random least coded first (every unit is coded before any is done; least biased), batch in a rolling batch of batchSize units (required with batch; units are done along the way, so stopping early leaves usable data), leaseSeconds). Or mode mixed: each coder has their own way (coders who are in keep theirs; a coder added by email gets the way chosen when adding them, a coder who joins by a link that link's way), with optional divide numbers for the coders who get units that still need coders. Once coders are in (inUse lists their ways), one way can be set only if every coder who can still continue has it (else 409 coders_other_way): the change is to mixed. Random groups whose groups get the units of condition sets narrow each coder's units, in every mode, to those of their groups' sets and those without a condition set. Returns the draft, what is deployed and the ways in use.",
+      inputSchema: { studyId, distribution: DistributionSchema },
       annotations: { destructiveHint: false, idempotentHint: true },
     },
-    async ({ studyId: study, distribution, existingCoders }) => {
+    async ({ studyId: study, distribution }) => {
       try {
-        await api(`/study/${study}/distribution`, { method: "PUT", body: { distribution, existingCoders } });
+        await api(`/study/${study}/distribution`, { method: "PUT", body: { distribution } });
         return result(await api<DistributionResponse>(`/study/${study}/distribution`));
       } catch (err) {
         return failure(err);

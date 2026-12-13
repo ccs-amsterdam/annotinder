@@ -17,7 +17,7 @@ Units are what coders code: here, news headlines.
 
 <!-- page: Design, state: loop, select: loop, mark: tree -->
 
-The **Design** page holds what coders see, from top to bottom. **Unit questions** show coders their units, one by one.
+The **Questions** page holds what coders see, from top to bottom. **Unit questions** show coders their units, one by one.
 
 - Click **+** under **Start** and choose **Questions about units**.
 - What is inside them is asked for every unit.
@@ -51,32 +51,32 @@ The preview beside the form shows the question as coders see it, with a unit.
 
 ## How coders join {#who-codes}
 
-<!-- page: Coders, state: topic, mark: who-codes -->
+<!-- page: Settings, state: topic, mark: who-codes -->
 
-On the **Coders** page, click **Choose** beside **How coders join**.
+You choose how coders join when you make the study. To change it, go to **Settings** and click **Change** beside **How coders join**.
 
 - **Sign in by email**: you add coders by email address, and they sign in with it.
 - **By a link, without signing in**: anyone with the link takes part, such as a panel or a class.
 
 In this study, coders sign in.
 
-## Unit distribution {#distribution}
+## How coders get units {#distribution}
 
-<!-- page: Coders, state: expert, mark: distribution -->
+<!-- page: Settings, state: expert, mark: distribution -->
 
-The unit distribution says which units each coder gets.
+**How coders get units**, in **Settings**, says which units each coder gets.
 
 - **All units**: every coder codes everything.
 - **Units that still need coders**: coders get units while they code, until each unit has enough coders.
 - **A set per coder**: each coder gets their own set.
 
-This study gives each coder a set.
+This study gives each coder a set. Once coders are in, they keep their way: to give new coders another way, choose **Mixed**.
 
 ## A set per coder {#sets}
 
 <!-- page: Coders, state: sets, mark: set-per-coder -->
 
-Fill in the coders' email addresses, one per line, and how many coders code each unit.
+On the **Coders** page, fill in the coders' email addresses, one per line, and how many coders code each unit.
 
 - Here: three coders, and two units that all of them code.
 - Units coded by more than one coder let you check how well coders agree.

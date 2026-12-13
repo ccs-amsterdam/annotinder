@@ -563,7 +563,7 @@ class SemanticChecker {
     keys.forEach((key, i) => {
       if (keys.indexOf(key) !== i) this.issue(at, `Two URL parameters use the key '${key}'`);
       if (key !== undefined && key === participantKey)
-        this.issue(at, `'${key}' is the link's participant id (on the Coders page): use another key`);
+        this.issue(at, `'${key}' is the link's participant id (in Settings): use another key`);
       if (key === "source")
         this.issue(at, "'source' is always accepted as a URL parameter (tracking): use another key");
       if (key !== undefined && RESERVED_URL_KEYS.includes(key))

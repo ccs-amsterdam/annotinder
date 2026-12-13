@@ -1,4 +1,5 @@
 import type { Present } from "@annotinder/contracts";
+import { pageLabel } from "./tabs";
 import type { NewerSave } from "../design/draft";
 
 // How presence and live updates are said (PresenceIndicator, LiveUpdateBanner).
@@ -15,7 +16,8 @@ export function listNames(names: string[]): string {
 }
 
 /** "Anna Smith is active · Design, since 10:42". */
-export const describePresent = (p: Present): string => `${p.name} is active · ${p.page}, since ${clockTime(p.since)}`;
+export const describePresent = (p: Present): string =>
+  `${p.name} is active · ${pageLabel(p.page)}, since ${clockTime(p.since)}`;
 
 /** What the design editor says about a newer saved version (draft.ts `withNewer`). */
 export function newerMessage({ by, at, kept }: NewerSave): string {

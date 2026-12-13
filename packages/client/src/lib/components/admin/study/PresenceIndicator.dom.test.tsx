@@ -24,7 +24,7 @@ describe("PresenceIndicator", () => {
       />,
     );
     const items = screen.getAllByRole("listitem").map((li) => li.textContent);
-    expect(items).toEqual(["Anna · Design", "ben · Units", "Cas · Results", "+1"]);
+    expect(items).toEqual(["Anna · Questions", "ben · Units", "Cas · Results", "+1"]);
     expect(screen.getByText("+1").getAttribute("title")).toMatch(/^Dee is active · Overview, since 10:42/);
   });
 

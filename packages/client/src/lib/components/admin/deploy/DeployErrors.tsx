@@ -1,5 +1,6 @@
 import { AlertTriangle } from "lucide-react";
 import type { DeployErrorLine, FixPage } from "../../../admin/deployErrors";
+import { pageLabel } from "../../../admin/tabs";
 import { Button } from "@/components/ui/button";
 
 /** What keeps the study from being deployed: a sentence each, with the way to the page that fixes it. */
@@ -23,7 +24,7 @@ export function DeployErrors({
           <li key={i}>
             {line.text}{" "}
             <Button variant="link" className="h-auto p-0" onClick={() => onOpen(line.page)}>
-              Open {line.page}
+              Open {pageLabel(line.page)}
             </Button>
           </li>
         ))}

@@ -34,7 +34,7 @@ The banner under the toolbar says what you are looking at:
 | **v2 · live**                              | no draft; **Save as draft** makes your changes a new draft       |
 | **Viewing v1 · older version · read only** | read only; **Restore as draft** copies it into the draft         |
 
-Leaving **Design** with unsaved changes asks to save or discard them.
+Leaving **Questions** with unsaved changes asks to save or discard them.
 See also [Backups in your browser](design-editor.md#backups-in-your-browser).
 
 ## The versions dialog

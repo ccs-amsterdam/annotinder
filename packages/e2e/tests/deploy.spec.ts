@@ -121,7 +121,7 @@ test("export: the codebook as a document (what coders see), and the design file"
   });
   await page.goto("/research");
   await page.getByText("Codebook export").click();
-  await page.getByRole("button", { name: "Design", exact: true }).click();
+  await page.getByRole("button", { name: "Questions", exact: true }).click();
   const exported = async (choice: RegExp) => {
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Export" }).click();

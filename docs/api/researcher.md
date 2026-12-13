@@ -463,10 +463,16 @@ development headers the study has no study users, so any development role
 gets in.) The `name` is stored without spaces around it (`StudyNameSchema`:
 1 to 256 characters after trimming; also in `updateStudy`,
 `createStudyFromExample` and a recipe), since deleting a study is
-confirmed by typing its name. The response's `join` is how coders join,
-the draft (`null`: not chosen yet, as in a new study), and `deployedJoin`
-the deployed one (`null`: not deployed). It is set with
-[updateStudy](#updatestudy) (`docs/architecture.md` §6.1).
+confirmed by typing its name. The body (`StudyCreateSchema`) is
+`updateStudy`'s without `existingCoders` and `blockMessage`, with
+`distribution` too: how coders join (`join`, optional; it needs
+`studies:deploy` for an API key, as in updateStudy) and how they get
+units (`distribution`, optional, one way: as in
+[putDistribution](#putdistribution); 400 for a set per coder that `join`
+can't have). The response's `join` is how coders join, the draft
+(`null`: not chosen yet), and `deployedJoin` the deployed one (`null`:
+not deployed). Both are changed later with [updateStudy](#updatestudy)
+and [putDistribution](#putdistribution) (`docs/architecture.md` §6.1, §6.3).
 
 ### listExamples
 
@@ -1008,7 +1014,9 @@ its own: its `maxUses` (read-only) is the deployed `join.maxCoders`
 ### listLinks
 
 `GET /study/:studyId/links` → `{ links: LinkResponseSchema[], next? }` (a [list](README.md#lists), read in pages in the database), active links
-first (then by id), with `label` ("Open link"), `uses`, `maxUses`, `created`, `revokedAt` and
+first (then by id), with `label` ("Open link"), `distribution` (how a
+coder who joins by it gets units: in a Mixed study a link per way, else
+the study's one way), `uses`, `maxUses`, `created`, `revokedAt` and
 `retiredAt`. The address to send a coder is
 `<server>/code/<publicId>?link=<secret>`, with the study's `publicId` (from
 `GET /study/:id`), not its `id`.
@@ -1110,11 +1118,14 @@ the reader: clients sort it (the researcher UI does, by any column).
 ### createCoders
 
 `POST /study/:studyId/coders` (`CodersCreateSchema`: `{ coders: [{ email,
-name? }] }`, 1 to 5000) → 201 `{ coders: CoderResponseSchema[] }`, the new
-coders in the order given, with their ids, pseudonyms and details. WRITE.
-Makes coders who sign in (`joinedBy: invited`), each with a random id and a pseudonym; they get units as
-the study's distribution says (the deployed one; before the first deploy,
-the draft). Within the owner's limits on coders (`codersPerStudy`,
+name? }], distribution? }`, 1 to 5000 coders) → 201 `{ coders:
+CoderResponseSchema[] }`, the new coders in the order given, with their
+ids, pseudonyms and details. WRITE. Makes coders who sign in
+(`joinedBy: invited`), each with a random id and a pseudonym. They get
+units as the study's distribution says (the deployed one; before the
+first deploy, the draft): its one way, or in a Mixed study the
+`distribution` given (`all`, `own` or `divided`; required there, 400
+without). With one way, a `distribution` other than that way is a 400. Within the owner's limits on coders (`codersPerStudy`,
 `signInCodersPerStudy`; 403 `limit_reached`). The email
 address is required; a name is optional (1 to 64 characters, without
 spaces at its ends, control characters, `;` or `#`, 400 otherwise; not
@@ -1133,9 +1144,10 @@ coder ids, and `distribution` or `blocked`) → `{ coders: CoderResponseSchema[]
 coders as they are then. WRITE, scope `studies:write`. Applies at once,
 without a deploy, also while they code:
 
-- `distribution` (`all`, `own` or `divided`): how these coders get units.
-  400 for `own` when one of them joined by the link, and for `divided`
-  while the study never deployed how units are divided.
+- `distribution` (`all`, `own` or `divided`): how these coders get units,
+  only in a Mixed study (400 with one way). 400 for `own` when one of
+  them joined by the link, and for `divided` while the study never
+  deployed how units are divided.
 - `blocked`: `true` blocks them: they can't continue (their requests get
   403 `coder_blocked`, except their session, Stop for good, the continue
   link, devices and asking for deletion), and the units reserved for them
@@ -1267,23 +1279,23 @@ server hashes each id as given).
 ### getDistribution
 
 `GET /study/:studyId/distribution` → `DistributionResponseSchema`: `{ draft,
-deployed }`, which units coders get (contracts
+deployed, inUse }`, which units coders get (contracts
 [`distribution.ts`](../../packages/contracts/src/distribution.ts),
 `docs/architecture.md` §6.3): the draft, which the next deploy applies,
-and the deployed one (null: not deployed). READ, scope `studies:read`. A
+the deployed one (null: not deployed), and the ways the coders who are in
+have (`inUse`: coders who aren't blocked and can still continue; empty
+before the first deploy). READ, scope `studies:read`. A
 study that never saved one has every coder all units as its draft
 (`{ mode: "all" }`).
 
-The distribution is what coders get when they join: each coder has their
-own way (`distribution` in [listCoders](#listcoders)), and keeps it when
-the study's changes, unless the researchers move them (below, and
-[updateCoders](#updatecoders)).
+Every coder has one way of getting units (`distribution` in
+[listCoders](#listcoders)): the study's one way, or in a Mixed study their
+own. A coder who is in keeps it.
 
 ### putDistribution
 
 `PUT /study/:studyId/distribution` (`DistributionWriteSchema`:
-`{ distribution, existingCoders?, blockMessage? }`) →
-`DistributionResponseSchema`. WRITE. Saves the draft; deploying applies
+`{ distribution }`) → `DistributionResponseSchema`. WRITE. Saves the draft; deploying applies
 it ([putDeployment](#putdeployment)). `distribution` is one of:
 
 - `{ mode: "all" }`: every coder gets every unit;
@@ -1298,17 +1310,19 @@ it ([putDeployment](#putdeployment)). `distribution` is one of:
   answer to the question chosen in the first loop through the units, at
   most one question per loop; requires `codersPerUnit.max`, without
   `codersPerUnit.min`), `unitsPerCoder: { min, max }` (per part),
-  `priority` (required: `random`, or `batch` with a required `batchSize`) and `leaseSeconds` (default 900). A body that breaks these rules is refused, 400.
+  `priority` (required: `random`, or `batch` with a required `batchSize`) and `leaseSeconds` (default 900). A body that breaks these rules is refused, 400;
+- `{ mode: "mixed", divide? }`: each coder their own way. A coder who is
+  in keeps theirs; a coder added by email gets the way given in
+  [createCoders](#createcoders), and a coder who joins by a link that
+  link's way (a link per way, [listLinks](#listlinks)). `divide`: the
+  numbers for every coder who gets units that still need coders (one set
+  for the study; left out, those of the last deploy).
 
-When the draft differs from the deployed distribution and coders who can
-still continue get units another way than its mode, the body must say
-what happens to them at the deploy: `existingCoders`, `keep` (they
-continue as they were), `move` (they get the new way; not offered for
-`own`) or `block` (they can't continue; `blockMessage`: what they see,
-left out the default text). Without it: 409
-`existing_coders_choice`, with the change in the response
-(`{ error, code, change }`); an answer the change doesn't offer is a 400.
-The answer is stored with the draft, and the deploy applies it.
+One way can be saved only while every coder who is in has it (`inUse` in
+[getDistribution](#getdistribution)): otherwise 409 `coders_other_way`.
+Once coders are in, the change is to Mixed; back to one way once every
+coder who can still continue has it. A deploy refuses a one-way draft
+that coders who are in don't match (`distribution_invalid`).
 
 Random groups whose groups get units narrow each mode, in the loops after
 them, to the units of the coder's groups' condition sets and those without
@@ -1321,27 +1335,24 @@ deploy (`agreementCandidates`, `distributionProblems`). MCP:
 ### getCoderChanges
 
 `GET /study/:studyId/coder-changes` → `CoderChangesSchema`:
-`{ join, distribution }`, the draft's changes that affect coders who are
-in (contracts [`join.ts`](../../packages/contracts/src/join.ts),
-`docs/architecture.md` §6.3), each null when it affects nobody. READ,
-scope `studies:read`. A change is `{ choice, choices, affected }`:
+`{ join }`, the draft's change of how coders join that affects coders who
+are in (contracts [`join.ts`](../../packages/contracts/src/join.ts),
+`docs/architecture.md` §6.3), null when it affects nobody. READ, scope
+`studies:read`. A change is `{ choice, choices, affected }`:
 
 - `affected`: `canContinue`, the coders it is about (they can still
   continue: no session yet, an open one, or a completed one that can be
   reopened); `reopenable`, how many of those finished but can reopen; and
   `finished`, coders who finished for good (nothing changes for them);
-- `choices`: what can be answered: `keep`, `block`, and for the
-  distribution `move` (not to `own`);
+- `choices`: what can be answered: `keep` or `block`;
 - `choice`: what was answered when the draft was saved, or null; with
   `block`, `blockMessage`: what the blocked coders see (null: the default
   text).
 
-`join`: the draft turns sign-in on while coders joined by the link.
-`distribution`: the draft isn't the deployed distribution, and coders get
-units another way than its mode. The counts are of the moment of the
-request; the deploy applies the answers to the coders the changes are
-about then, and forgets the answers. Before the first deploy both are
-null. Implementation:
+`join`: the draft turns sign-in on while coders joined by the link. The
+counts are of the moment of the request; the deploy applies the answer to
+the coders the change is about then, and forgets it. Before the first
+deploy it is null. Implementation:
 [`shared/coderChanges.ts`](../../packages/server/src/shared/coderChanges.ts).
 
 ## Deploying
@@ -1381,12 +1392,12 @@ out: unchanged, the first deploy: "{n} new units were added for you.";
    groups that get units without a `condition_set` column; `shared/deployChecks.ts`
    `assignmentChecks`). Refused: 400 `deploy_invalid` with the errors as
    `deployIssues` (see [Deploy issues](#deploy-issues));
-2. apply the draft settings to the coders who are in
-   ([getCoderChanges](#getcoderchanges)): for each change, what was
-   answered when the draft was saved: `move` gives them the new way of
-   getting units, `block` blocks them, `keep` or no answer leaves them as
-   they are. The first deploy gives the coders made before it the
-   distribution it deploys. No deploy deletes coders;
+2. apply the draft's way of joining to the coders who are in
+   ([getCoderChanges](#getcoderchanges)): what was answered when the
+   draft was saved: `block` blocks them, `keep` or no answer leaves them
+   as they are. The first deploy gives the coders made before it the
+   distribution it deploys, when that is one way. No deploy deletes
+   coders;
 3. with `units`: new versions of the units the draft changed (versions
    they replace that no answer points to are deleted), and the draft's
    sets become the deployed ones;
@@ -1396,8 +1407,9 @@ out: unchanged, the first deploy: "{n} new units were added for you.";
    and resuming don't: coders don't reload), record the version with what
    it changed ([listDeploymentVersions](#listdeploymentversions)), and make
    the design version immutable;
-5. give the study its link (`shared/links.ts` `ensureLink`): one, made at
-   the first deploy;
+5. give the study its links (`shared/links.ts` `ensureLinks`): one, made
+   at the first deploy; in a Mixed study one per way of getting units
+   (`all`, and `divided` once its numbers are deployed);
 6. bump the deployment's revision, so every server process re-reads it on
    its next request.
 

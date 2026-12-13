@@ -25,7 +25,7 @@ function deploymentOf(state: SampleState): DeploymentResponse | null {
 
 const NO_UNIT_CHANGES = { added: 0, changed: 0, removed: 0, sets: false };
 /** No setting of the sample study changes anything for coders who are in. */
-const NO_CODER_CHANGES = { join: null, distribution: null };
+const NO_CODER_CHANGES = { join: null };
 
 /** The study's units, design and settings. */
 function studyAnswers(state: SampleState): Answers {
@@ -45,7 +45,14 @@ function studyAnswers(state: SampleState): Answers {
     }),
     getUnit: (id: number) => state.units.find((u) => u.id === id) ?? null,
     listSetGroups: () => state.groups,
-    getDistribution: () => ({ draft: state.distribution, deployed: state.deployed ? state.distribution : null }),
+    getDistribution: () => ({
+      draft: state.distribution,
+      deployed: state.deployed ? state.distribution : null,
+      inUse:
+        state.deployed && state.coders.length > 0 && state.distribution.mode !== "mixed"
+          ? [state.distribution.mode]
+          : [],
+    }),
   };
 }
 

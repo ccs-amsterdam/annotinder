@@ -11,7 +11,7 @@ import { deployedJoin } from "../shared/join.js";
 import { idParam, parseQuery } from "../shared/request.js";
 
 // A study's link (docs/architecture.md §7): made at its first deploy
-// (shared/links.ts `ensureLink`), with the design's settings; here only
+// (shared/links.ts `ensureLinks`), with the design's settings; here only
 // revoking and reopening, and a new secret.
 
 /** A study's link, by id (from the path). */

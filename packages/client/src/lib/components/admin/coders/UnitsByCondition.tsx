@@ -60,8 +60,8 @@ function ConditionSet({ name }: { name: string }) {
   return (
     <div className="flex flex-col gap-2 text-sm">
       <p>
-        Random groups <span className="font-mono">{name}</span> in the design (Design page) put each coder in a group (a
-        condition).
+        Random groups <span className="font-mono">{name}</span> in the design (Questions page) put each coder in a group
+        (a condition).
       </p>
       <p>
         The units of each condition are in the <span className="font-mono">{CONDITION_SET}</span> on the Units page. To

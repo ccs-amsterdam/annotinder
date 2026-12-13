@@ -11,7 +11,7 @@ test("writing a design in the editor, as the help describes it, and saving it", 
   });
   await page.goto("/research");
   await page.getByText("Editor test").click();
-  await page.getByRole("button", { name: "Design", exact: true }).click();
+  await page.getByRole("button", { name: "Questions", exact: true }).click();
 
   // Unit questions
   // (Form labels aren't tied to their fields yet: placeholders find them.)
@@ -83,7 +83,7 @@ test("Random groups: balanced, each group with the units of its condition set", 
   });
   await page.goto("/research");
   await page.getByText("Conditions in the editor").click();
-  await page.getByRole("button", { name: "Design", exact: true }).click();
+  await page.getByRole("button", { name: "Questions", exact: true }).click();
 
   // Random groups in a coder block
   await page.getByRole("button", { name: /add item/i }).click();

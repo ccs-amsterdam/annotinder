@@ -124,11 +124,11 @@ test("your first study, as the help describes it: units, a design, deploy, a lin
   request,
   browser,
 }) => {
-  // 1. Create a study
+  // 1. Create a study: coders join by a link, without signing in
   await page.goto("/research");
   await page.getByRole("button", { name: /Create new study/ }).click();
   await page.getByRole("menuitem", { name: /Empty study/ }).click();
-  await createStudy(page, "News pilot");
+  await createStudy(page, "News pilot", { join: "By a link, without signing in" });
   await expect(page.getByRole("button", { name: "Overview" })).toBeVisible();
   const study = (await list<StudyResponse>(request, "/study")).find((j) => j.name === "News pilot")!;
 
@@ -150,14 +150,7 @@ test("your first study, as the help describes it: units, a design, deploy, a lin
   await page.getByRole("button", { name: /Upload 3 units/ }).click();
   await expect.poll(async () => (await list<unknown>(request, `/study/${study.id}/units`)).length).toBe(3);
 
-  // How coders join: by a link, without signing in
-  await nav.getByRole("button", { name: "Coders", exact: true }).click();
-  await page.getByRole("button", { name: "Choose" }).click();
-  await page.getByRole("radio", { name: /^By a link, without signing in/ }).check();
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect
-    .poll(async () => (await api<StudyResponse>(request, "GET", `/study/${study.id}`)).join)
-    .toEqual({ signIn: false });
+  expect((await api<StudyResponse>(request, "GET", `/study/${study.id}`)).join).toEqual({ signIn: false });
 
   // 3-6. A design (written through the API: the editor has its own unit tests), published
   const codebook = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {

@@ -20,8 +20,6 @@ import { LinkFields, SignupFields } from "./JoinFields";
 import { draftJoin, joinDraft, type JoinDraft } from "./joinDraft";
 import { useSaveWithChoice } from "./useSaveWithChoice";
 
-const ABOUT = { setting: "join" } as const;
-
 /**
  * How coders join the study (contracts join.ts): signed in by email, or by
  * a link without signing in. A study setting, saved as a draft that
@@ -51,11 +49,7 @@ export function JoinSection({ client }: { client: ResearcherApi }) {
       {summary !== null && undeployed && deployed && (
         <span className="text-xs text-muted-foreground">Saved; deploy to apply it.</span>
       )}
-      <CoderChangeNote
-        change={change}
-        about={ABOUT}
-        onChoose={(asked) => study.join && saving.ask(study.join, asked)}
-      />
+      <CoderChangeNote change={change} onChoose={(asked) => study.join && saving.ask(study.join, asked)} />
       {open && (
         <Dialog open onOpenChange={(o) => !o && setOpen(false)}>
           <DialogContent className="max-w-lg">
@@ -81,7 +75,6 @@ export function JoinSection({ client }: { client: ResearcherApi }) {
       {saving.question && (
         <ExistingCodersDialog
           change={saving.question}
-          about={ABOUT}
           busy={saving.busy}
           error={saving.error}
           onChoose={saving.answer}
@@ -144,15 +137,13 @@ function JoinForm({
       </div>
       {problem && <p className="text-xs text-destructive">{problem}</p>}
       {setProblem && (
-        <p className="text-xs text-amber-700 dark:text-amber-400">
-          The unit distribution is A set per coder. {setProblem}.
-        </p>
+        <p className="text-xs text-amber-700 dark:text-amber-400">Coders get units by A set per coder. {setProblem}.</p>
       )}
       {error && <p className="text-xs text-destructive">{error}</p>}
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
-          onClick={() => openGuide("Coders", "who-codes")}
+          onClick={() => openGuide("Settings", "who-codes")}
           className="text-xs text-primary hover:underline"
         >
           Learn more about how coders join

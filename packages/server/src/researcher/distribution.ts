@@ -7,9 +7,9 @@ import { coderChanges } from "../shared/coderChanges.js";
 import { draftJoin } from "../shared/join.js";
 import { parseJson } from "../shared/request.js";
 
-// Which units coders get (contracts distribution.ts): the Coders page saves
-// the draft; deploying applies it to new coders, and to the coders who are
-// in what the researchers chose for them (shared/coderChanges.ts).
+// Which units coders get (contracts distribution.ts): Settings saves the
+// draft; deploying applies it. What saving how coders join does to the
+// coders who are in (shared/coderChanges.ts).
 export function distribution(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();

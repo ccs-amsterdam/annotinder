@@ -2,11 +2,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { CoderChanges, Join, StudyResponse, StudyWrite } from "@annotinder/contracts";
-import { CreateStudyDialog } from "../studyList/CreateStudyDialog";
 import { asksAbout, change, clientWith, study, STUDY_KEY, withCache } from "./codersPageFixtures";
 import { JoinSection } from "./JoinSection";
 
-// How coders join is the study's: one line on the Coders page with a dialog
+// How coders join is the study's: one line in Settings with a dialog
 // to change it, saved as a draft. When turning sign-in on affects coders
 // who are in, saving asks what happens to them.
 
@@ -15,11 +14,7 @@ afterEach(cleanup);
 /** The section of a study (deployed or not, with these stored answers); its updateStudy. */
 function section(
   start: Partial<StudyResponse>,
-  {
-    deployed = false,
-    changes = { join: null, distribution: null } as CoderChanges,
-    refuse = null as Error | null,
-  } = {},
+  { deployed = false, changes = { join: null } as CoderChanges, refuse = null as Error | null } = {},
 ) {
   const updateStudy = vi.fn(async (_id: number, body: StudyWrite) => {
     if (refuse && body.existingCoders === undefined) throw refuse;
@@ -29,7 +24,7 @@ function section(
     [STUDY_KEY, study(start)],
     [[...STUDY_KEY, "deployment"], deployed ? { designVersionId: 1 } : null],
     [[...STUDY_KEY, "coders", "changes"], changes],
-    [[...STUDY_KEY, "coders", "distribution"], { draft: { mode: "all" }, deployed: null }],
+    [[...STUDY_KEY, "coders", "distribution"], { draft: { mode: "all" }, deployed: null, inUse: [] }],
   ]);
   return updateStudy;
 }
@@ -40,7 +35,7 @@ const save = () => screen.getByRole<HTMLButtonElement>("button", { name: "Save" 
 const saved = (updateStudy: ReturnType<typeof section>, join: Join, extra: object = {}) =>
   waitFor(() => expect(updateStudy).toHaveBeenCalledWith(1, { name: "News", join, ...extra }));
 
-describe("how coders join, on the Coders page", () => {
+describe("how coders join, in Settings", () => {
   it("not chosen: the line asks to choose, and the choice is saved", async () => {
     const updateStudy = section({});
     expect(screen.getByText("not chosen yet")).toBeTruthy();
@@ -99,13 +94,13 @@ describe("how coders join, on the Coders page", () => {
   it("warns that a set per coder doesn't go with joining by a link", () => {
     withCache(<JoinSection client={clientWith({})} />, [
       [STUDY_KEY, study({ join: { signIn: true } })],
-      [[...STUDY_KEY, "coders", "distribution"], { draft: { mode: "own" }, deployed: null }],
+      [[...STUDY_KEY, "coders", "distribution"], { draft: { mode: "own" }, deployed: null, inUse: [] }],
     ]);
     open();
-    expect(screen.queryByText(/The unit distribution is A set per coder/)).toBeNull();
+    expect(screen.queryByText(/Coders get units by A set per coder/)).toBeNull();
     fireEvent.click(way(/By a link/));
     expect(
-      screen.getByText(/The unit distribution is A set per coder\. A set per coder needs coders who sign in/),
+      screen.getByText(/Coders get units by A set per coder\. A set per coder needs coders who sign in/),
     ).toBeTruthy();
   });
 });
@@ -165,31 +160,18 @@ describe("turning sign-in on while coders joined without signing in", () => {
   });
 
   it("shows the stored answer under the setting", () => {
-    section({ join: { signIn: true } }, { changes: { join: change({ choice: "block" }), distribution: null } });
+    section({ join: { signIn: true } }, { changes: { join: change({ choice: "block" }) } });
     expect(screen.getByText("At the next deploy: 6 coders are blocked.")).toBeTruthy();
     cleanup();
-    section({ join: { signIn: true } }, { changes: { join: change({ choice: "keep" }), distribution: null } });
+    section({ join: { signIn: true } }, { changes: { join: change({ choice: "keep" }) } });
     expect(screen.getByText("At the next deploy: 6 coders who joined without signing in can continue.")).toBeTruthy();
   });
 
   it("a change nobody answered yet can be answered from the line", async () => {
-    const updateStudy = section({ join: { signIn: true } }, { changes: { join: asked, distribution: null } });
+    const updateStudy = section({ join: { signIn: true } }, { changes: { join: asked } });
     expect(screen.getByText(/This affects 6 coders who can still continue/)).toBeTruthy();
     open("Choose");
     fireEvent.click(within(await question()).getByRole("button", { name: "Block" }));
     await saved(updateStudy, { signIn: true }, { existingCoders: "block" });
-  });
-});
-
-describe("making a study", () => {
-  it("asks for its name only: how coders join is chosen on the Coders page", async () => {
-    const createStudy = vi.fn(async (body: StudyWrite) => study({ name: body.name }));
-    const onCreated = vi.fn();
-    withCache(<CreateStudyDialog client={clientWith({ createStudy })} onClose={() => {}} onCreated={onCreated} />);
-    expect(screen.queryAllByRole("radio")).toHaveLength(0);
-    fireEvent.change(screen.getByPlaceholderText(/Sentiment Analysis/), { target: { value: "Coding news" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create Study" }));
-    await waitFor(() => expect(onCreated).toHaveBeenCalled());
-    expect(createStudy).toHaveBeenCalledWith({ name: "Coding news", archived: false });
   });
 });

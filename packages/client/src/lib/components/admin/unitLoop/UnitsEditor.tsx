@@ -10,7 +10,7 @@ import { selectClass } from "@/components/ui/select-class";
 
 // A unit loop's units (contracts `LoopUnitsSchema`): which of the coder's
 // units it shows, one part of the study (`part_set`) or all. Which units a
-// coder has is the Coders page's (the study's distribution); the test
+// coder has is the study's (Settings, how coders get units); the test
 // units are SpecialUnits.tsx's.
 
 /** A loop's units: a summary of the coder's units, and the part. */

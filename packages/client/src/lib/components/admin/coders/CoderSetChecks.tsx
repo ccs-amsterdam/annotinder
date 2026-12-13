@@ -8,7 +8,7 @@ import { columnValues } from "../../../design/assignment";
  * What a set per coder asks of the coders of the draft's coder set, as the
  * server checks it when the units are deployed (contracts
  * `coderSetChecks`): coders without an email address (deploying is
- * refused), naming those coders. Nothing with another unit distribution.
+ * refused), naming those coders. Nothing when coders get units another way.
  */
 export function CoderSetChecks({ client }: { client: ResearcherApi }) {
   const ownSets = useDistributionQuery(client).data?.draft.mode === "own";
