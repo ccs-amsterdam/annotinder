@@ -29,7 +29,6 @@ import { HelpButton } from "../../../help/HelpButton";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DivideEditor, type DivideDraft } from "./DivideEditor";
-import { UnitsByCondition } from "./UnitsByCondition";
 import { distributionSummary, MIXED, MODES } from "./distributionText";
 
 /** A distribution as the form holds it: divided units may lack their order yet. */
@@ -159,7 +158,6 @@ function DistributionForm({
         </label>
       )}
       {divide && <DivideEditor divide={divide} candidates={candidates} units={units} onChange={setDivide} />}
-      <UnitsByCondition client={client} latest={latest} />
       {draft.mode !== "own" &&
         problems.map((p) => (
           <p key={p} className="text-xs text-destructive">

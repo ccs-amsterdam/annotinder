@@ -75,16 +75,6 @@ describe("how coders get units, in Settings", () => {
     expect(screen.queryByRole("radio", { name: /Mixed/ })).toBeNull();
   });
 
-  it("units by condition: clicking the box explains, and doesn't tick it", () => {
-    section({ mode: "all" });
-    open();
-    const box = screen.getByLabelText<HTMLInputElement>(/Coders see units based on their assigned condition/);
-    expect(box.checked).toBe(false);
-    fireEvent.click(box);
-    expect(box.checked).toBe(false);
-    expect(screen.getByText("Units by condition")).toBeTruthy();
-  });
-
   it("a set per coder is only for coders who sign in and can't sign up: otherwise it says why not", () => {
     section({ mode: "all" }, { join: { signIn: false } });
     open();
