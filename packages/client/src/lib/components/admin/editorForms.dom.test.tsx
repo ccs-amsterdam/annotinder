@@ -10,6 +10,7 @@ import { OptionsEditor, type OptionsEditorProps } from "./OptionsEditor";
 import { TemplateInsertMenu } from "./TemplateInsertMenu";
 import { CategoricalFields } from "./variableType/CategoricalFields";
 import { LayoutDesigner } from "./LayoutDesigner";
+import { LayoutForm } from "./unitLoop/LayoutForm";
 import { simpleTemplate, type SimpleLayout } from "../../design/simpleLayout";
 
 afterEach(cleanup);
@@ -456,5 +457,25 @@ describe("the layout designer", () => {
     fireEvent.click(screen.getByLabelText("Add clip to the body"));
     expect(changes.at(-1)).toEqual({ body: ["clip"] });
     expect(simpleTemplate(changes.at(-1)!, types)).toBe("$unit.clip::audio");
+  });
+
+  it("offers no fields while the study has no units; with units, also id and test_set", () => {
+    const form = (unitFields: string[]) => (
+      <LayoutForm
+        layout={{ type: "layout", template: "" }}
+        loopItems={[]}
+        unitFields={unitFields}
+        coderQuestions={[]}
+        issues={[]}
+        readOnly={false}
+        onChange={() => {}}
+      />
+    );
+    const { rerender } = render(form([]));
+    expect(screen.queryByLabelText("Add id to the body")).toBeNull();
+    expect(screen.queryByLabelText("Add test_set to the body")).toBeNull();
+    expect(screen.getByText("No unit fields yet: they come with the units")).toBeTruthy();
+    rerender(form(["text"]));
+    for (const f of ["text", "id", "test_set"]) expect(screen.getByLabelText(`Add ${f} to the body`)).toBeTruthy();
   });
 });

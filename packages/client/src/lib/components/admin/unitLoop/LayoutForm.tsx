@@ -41,6 +41,14 @@ interface LayoutFormProps {
   onChange: (layout: LayoutItem) => void;
 }
 
+/**
+ * The fields a layout can show: the units' fields, with `$unit.id` and
+ * `$unit.test_set` (each unit has them). None while the study has no units.
+ */
+function layoutFields(unitFields: string[]): string[] {
+  return unitFields.length === 0 ? [] : [...new Set([...unitFields, ...UNIT_BUILTINS])];
+}
+
 /** How a unit is shown: a simple form (title, byline, body), or the markdown template and its snippets. */
 export function LayoutForm(props: LayoutFormProps) {
   const { layout, unitFields, unitFieldTypes = {}, issues, readOnly, onChange } = props;
@@ -62,8 +70,7 @@ export function LayoutForm(props: LayoutFormProps) {
       <SimpleLayoutForm
         layout={layout}
         simple={simple}
-        // `$unit.id` and `$unit.test_set` are each unit's (unless fields have these names)
-        fields={[...new Set([...unitFields, ...UNIT_BUILTINS])]}
+        fields={layoutFields(unitFields)}
         types={unitFieldTypes}
         issues={issues}
         readOnly={readOnly}
@@ -198,8 +205,7 @@ function AdvancedLayoutForm({
   // `::: if` in the layout may use coder-level questions, and (inside `::: from`) the loop's own.
   const conditionQuestions = [...coderQuestions, ...questionsOf(loopItems)];
   const names = {
-    // `$unit.id` and `$unit.test_set` are each unit's (unless fields have these names)
-    fields: [...new Set([...unitFields, ...UNIT_BUILTINS])],
+    fields: layoutFields(unitFields),
     snippets: snippets.map(([n]) => n),
     questions: conditionQuestions.map((q) => q.name),
     loopQuestions,

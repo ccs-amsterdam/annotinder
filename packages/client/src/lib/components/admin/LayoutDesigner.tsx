@@ -328,7 +328,9 @@ export function LayoutDesigner({
         <p className="mb-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
           {unplaced.length > 0
             ? "Unit fields: click to add to the body, or drag onto a place"
-            : "Every unit field is shown"}
+            : fields.length === 0
+              ? "No unit fields yet: they come with the units"
+              : "Every unit field is shown"}
         </p>
         {unplaced.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
