@@ -80,7 +80,7 @@ deployed. Coders are added in the web client.
 by a link without), or changes one coder's way of getting units or blocks
 a coder. The researcher does that in AnnoTinder (Settings, and the Coders page). Until
 how coders join is chosen the deploy's dry run has the error "Choose how
-coders join first, on the Coders page: signed in, or by a link", and
+coders join first, in Settings: signed in, or by a link", and
 nothing can be deployed.
 
 **Deploying.** The server checks that the assistant deploys what the dry

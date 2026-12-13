@@ -1382,8 +1382,8 @@ out: unchanged, the first deploy: "{n} new units were added for you.";
 1. check that the design version passes validation and that how coders
    join is chosen (issue `design_invalid`, its params the design's `issues`: drafts
    may be saved with issues, coders only get valid designs; while the
-   study's `join` is null the issue is "Choose how coders join first, on the
-   Coders page: signed in, or by a link"), that it
+   study's `join` is null the issue is "Choose how coders join first, in
+   Settings: signed in, or by a link"), that it
    declares the unit fields it uses (`undeclared_fields`), and
    check the draft distribution against the design and how coders join
    (`distribution_invalid`), and the design against the role columns
