@@ -11,7 +11,7 @@ test("writing a design in the editor, as the help describes it, and saving it", 
   });
   await page.goto("/research");
   await page.getByText("Editor test").click();
-  await page.getByRole("button", { name: "Design", exact: true }).click();
+  await page.getByRole("button", { name: "Questions", exact: true }).click();
 
   // Unit questions
   // (Form labels aren't tied to their fields yet: placeholders find them.)
@@ -83,7 +83,7 @@ test("an experiment: balanced conditions, each with its own units (condition_set
   });
   await page.goto("/research");
   await page.getByText("Conditions in the editor").click();
-  await page.getByRole("button", { name: "Design", exact: true }).click();
+  await page.getByRole("button", { name: "Questions", exact: true }).click();
 
   // An experiment at the top level
   await page.getByRole("button", { name: /add item/i }).click();

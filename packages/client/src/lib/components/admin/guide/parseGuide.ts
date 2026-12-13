@@ -28,6 +28,7 @@ const GUIDE_PAGES = [
   "Links",
   "Results",
   "Download",
+  "Settings",
   "Coding",
   "Continue",
   "Finished",

@@ -129,7 +129,7 @@ test("the right answers of gold units, written in the loop editor", async ({ pag
 
   await page.goto("/research");
   await page.getByText("Gold answers").click();
-  await page.getByRole("button", { name: "Design", exact: true }).click();
+  await page.getByRole("button", { name: "Questions", exact: true }).click();
   // The loop's form: which units coders get
   await page
     .getByRole("button", { name: /^Unit questions/ })

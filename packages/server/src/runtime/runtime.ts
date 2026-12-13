@@ -5,6 +5,7 @@ import {
   joinParticipantParam,
   sessionItem,
   loginRequired,
+  oneWay,
   type SubmitUnitResponse,
   type CoderUnitResponse,
   type DeploymentStatus,
@@ -175,7 +176,7 @@ export class DeploymentRuntime {
     return {
       item: sessionItem(items),
       join: spec.join,
-      distribution: spec.distribution.mode,
+      distribution: oneWay(spec.distribution),
       ownCoders: groups.get(CODER_SET) ?? [],
       conditionParams: conditionParams(items),
     };

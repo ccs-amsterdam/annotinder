@@ -24,7 +24,7 @@ import { putDeployment } from "./deployments.js";
 import { HttpError } from "./http.js";
 import type { StudyRow } from "./studies.js";
 import { checkUnitUpload } from "./limits.js";
-import { ensureLink } from "./links.js";
+import { ensureLinks } from "./links.js";
 import { assignmentChecks } from "./deployChecks.js";
 import { distributionIssues, draftDistribution } from "./distribution.js";
 import { putSetGroup } from "./sets.js";
@@ -34,7 +34,7 @@ import { firstDuplicate } from "./lists.js";
 
 // Recipes (contracts recipe.ts, docs/examples.md): a new study's units, its
 // columns with a role and first design version in one document; deploying it makes its
-// link (shared/links.ts `ensureLink`). Example studies and design files
+// link (shared/links.ts `ensureLinks`). Example studies and design files
 // both make studies through here.
 
 export interface RecipeOptions {
@@ -223,7 +223,7 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
     ]);
     if (errors.length > 0)
       throw new HttpError(400, deployIssuesText(errors), "recipe_invalid", undefined, { deployIssues: errors });
-    await ensureLink(tx, study.id, { secret: options.secret });
+    await ensureLinks(tx, study.id, { secret: options.secret });
     const [first] = await tx
       .select({ id: links.id })
       .from(links)

@@ -3,6 +3,7 @@ import { Ban, Check, Copy, KeyRound, RotateCcw } from "lucide-react";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useRenewLinkSecretMutation, useRevokeLinkMutation, useReopenLinkMutation } from "../../../admin/queries";
 import { formatWhen } from "../../../admin/format";
+import { CODER_UNITS_LABELS } from "../../../admin/join";
 import { useConfirm } from "../../../hooks/useConfirm";
 import { listActions } from "../../lists/listAction";
 import { RowMenu } from "../../lists/RowMenu";
@@ -10,15 +11,17 @@ import { useRowMenu } from "../../lists/useRowMenu";
 import { useCopied } from "./useCopied";
 import { usePage } from "../usePage";
 
-/** The links, a row each, with its menu (docs/client.md, "Lists"). */
+/** The links, a row each, with its menu (docs/client.md, "Lists"); in a Mixed study with how its coders get units (`ways`). */
 export function LinkTable({
   client,
   links,
   linkOf,
+  ways = false,
 }: {
   client: ResearcherApi;
   links: LinkResponse[];
   linkOf: (link: LinkResponse) => string;
+  ways?: boolean;
 }) {
   const { rows: pageRows, pager } = usePage(links);
   return (
@@ -39,7 +42,7 @@ export function LinkTable({
           </thead>
           <tbody>
             {pageRows.map((link) => (
-              <LinkRow key={link.id} client={client} link={link} url={linkOf(link)} />
+              <LinkRow key={link.id} client={client} link={link} url={linkOf(link)} way={ways} />
             ))}
           </tbody>
         </table>
@@ -66,11 +69,11 @@ const STATUS_STYLE: Record<LinkStatus, string> = {
 };
 
 /**
- * A link: its URL, uses (of at most) and status, and its menu: a new link
+ * A link: its URL (with how its coders get units: `way`), uses (of at most) and status, and its menu: a new link
  * (a new secret), revoking, reopening. The menu opens by right-click and
  * keyboard too.
  */
-function LinkRow({ client, link, url }: { client: ResearcherApi; link: LinkResponse; url: string }) {
+function LinkRow({ client, link, url, way }: { client: ResearcherApi; link: LinkResponse; url: string; way: boolean }) {
   const revoke = useRevokeLinkMutation(client);
   const reopen = useReopenLinkMutation(client);
   const renew = useRenewLinkSecretMutation(client);
@@ -122,7 +125,14 @@ function LinkRow({ client, link, url }: { client: ResearcherApi; link: LinkRespo
       {...rowProps}
       className="border-b align-top last:border-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
     >
-      <td className="p-2 font-medium">{link.label}</td>
+      <td className="p-2 font-medium">
+        {link.label}
+        {way && (
+          <span className="block text-xs font-normal text-muted-foreground">
+            {CODER_UNITS_LABELS[link.distribution]}
+          </span>
+        )}
+      </td>
       <td className="p-2">
         <CopyLink link={url} disabled={!open} />
       </td>

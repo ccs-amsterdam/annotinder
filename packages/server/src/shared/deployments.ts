@@ -10,6 +10,8 @@ import {
   DEFAULT_NEW_UNITS_MESSAGE,
   DEFAULT_REOPEN_MINUTES,
   DEFAULT_DISTRIBUTION,
+  distributionDivide,
+  oneWay,
   deployIssue,
   type DeployIssue,
   type DeploymentChanges,
@@ -88,8 +90,8 @@ export interface Deployer {
  * version when the design version, the units, the distribution or the way
  * of joining change (docs/architecture.md §8.4), recorded with what
  * changed. The coders who are in get what was answered about them
- * (shared/coderChanges.ts); at the first deploy every coder gets units as
- * deployed. Freezes the design version. What it warns about is planned
+ * (shared/coderChanges.ts); at the first deploy every coder gets the one
+ * way deployed (in a Mixed study they keep the way they were given). Freezes the design version. What it warns about is planned
  * before (shared/deployPlan.ts).
  */
 export async function putDeployment(
@@ -113,17 +115,19 @@ export async function putDeployment(
   const version = !previous ? 1 : previous.version + (changed ? 1 : 0);
   // The units of this version: new versions of changed units, the draft's sets
   if (newUnits) await deployDraftUnits(db, studyId, version);
-  // The coders who are in, while the deployment still says what they came from
-  if (previous) await applyCoderChoices(db, studyId, { join, distribution });
-  else await db.update(coders).set({ distribution: distribution.mode }).where(eq(coders.studyId, studyId));
+  // The coders who are in, while the deployment still says what they came from; before the first deploy nobody is
+  // in: every coder gets the one way
+  const one = oneWay(distribution);
+  if (previous) await applyCoderChoices(db, studyId, join);
+  else if (one) await db.update(coders).set({ distribution: one }).where(eq(coders.studyId, studyId));
   const deployment = {
     designVersionId: body.designVersionId,
     active: body.active,
     version,
     distribution,
     join,
-    // The numbers of the last divided distribution stay: coders kept on it draw with them
-    divide: distribution.mode === "divided" ? distribution.divide : (previous?.divide ?? null),
+    // The numbers of the last divided distribution stay: coders who still get units that way draw with them
+    divide: distributionDivide(distribution) ?? previous?.divide ?? null,
     // Left out: kept (the first deploy: the default)
     newUnitsMessage:
       body.newUnitsMessage !== undefined
@@ -332,7 +336,7 @@ export async function getPreviewSpec(db: Db, studyId: number): Promise<Deploymen
     liveUnits: false,
     newUnitsMessage: null,
     distribution,
-    divide: distribution.mode === "divided" ? distribution.divide : null,
+    divide: distributionDivide(distribution) ?? null,
     join: join ?? PUBLIC_JOIN,
   });
   const digest = sha256Hex(JSON.stringify([spec.design, spec.sets, spec.distribution, spec.join]));

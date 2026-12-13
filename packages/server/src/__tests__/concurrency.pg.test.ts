@@ -65,7 +65,7 @@ async function deploy(join: object, distribution: object = { mode: "all" }, item
   const put = await app.request("/api/study/1/distribution", {
     method: "PUT",
     headers: adminHeaders,
-    body: JSON.stringify({ distribution, existingCoders: "keep" }),
+    body: JSON.stringify({ distribution }),
   });
   expect(put.status, await put.clone().text()).toBe(200);
   const deployed = await app.request("/api/study/1/deployment", {

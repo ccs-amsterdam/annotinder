@@ -2,21 +2,20 @@ import { useMemo, useState } from "react";
 import {
   agreementCandidates,
   designItems,
+  distributionDivide,
   distributionProblems,
   DistributionSchema,
   loopsWithoutAgreement,
+  oneWayOpen,
   ownUnitsProblem,
   type Distribution,
-  type DistributionWrite,
   type Join,
   type DistributionMode,
   type DistributionResponse,
   type DesignVersion,
 } from "@annotinder/contracts";
-import type { ResearcherApi } from "../../../api/httpResearcherApi";
+import { errorText, type ResearcherApi } from "../../../api/httpResearcherApi";
 import {
-  useCoderChangesQuery,
-  useCodersQuery,
   useDesignVersionQuery,
   useDesignVersionsQuery,
   useDeploymentQuery,
@@ -31,31 +30,29 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DivideEditor, type DivideDraft } from "./DivideEditor";
 import { UnitsByCondition } from "./UnitsByCondition";
-import { CoderChangeNote } from "./CoderChangeNote";
-import { distributionSummary, MODES, otherWay } from "./distributionText";
-import { ExistingCodersDialog } from "./ExistingCodersDialog";
-import { useSaveWithChoice } from "./useSaveWithChoice";
+import { distributionSummary, MIXED, MODES } from "./distributionText";
 
-/** A distribution as the form holds it: a divided one may lack its order yet. */
-type DistributionDraft = Exclude<Distribution, { mode: "divided" }> | { mode: "divided"; divide: DivideDraft };
+/** A distribution as the form holds it: divided units may lack their order yet. */
+type DistributionDraft =
+  | { mode: "all" }
+  | { mode: "own" }
+  | { mode: "divided"; divide: DivideDraft }
+  | { mode: "mixed"; divide?: DivideDraft };
 
-/** A divided distribution's numbers when one is first chosen: one coder per unit, the order still to choose. */
-const NEW_DIVIDE: DistributionDraft = { mode: "divided", divide: { codersPerUnit: { min: 1 } } };
+/** Divided units' numbers when first chosen: one coder per unit, the order still to choose. */
+const NEW_DIVIDE: DivideDraft = { codersPerUnit: { min: 1 } };
 
 /**
- * Which units each coder gets (contracts `DistributionSchema`): a study
- * setting, saved as a draft that deploying applies, and what coders who
- * join get. One line, and a dialog to change it. A study without units has
- * nothing to distribute, and says so.
+ * How coders get units (contracts `DistributionSchema`), in Settings: one
+ * way for every coder, or Mixed once coders are in. Saved as a draft that
+ * deploying applies. One line, and a dialog to change it. A study without
+ * units has nothing to distribute, and says so.
  */
 export function DistributionSection({ client }: { client: ResearcherApi }) {
   const data = useDistributionQuery(client).data;
   const units = useUnitsQuery(client).data;
   const deployed = !!useDeploymentQuery(client).data;
-  const coders = useCodersQuery(client).data?.coders ?? [];
-  const change = useCoderChangesQuery(client).data?.distribution;
   const [open, setOpen] = useState(false);
-  const saving = useSaveDistribution(client, () => setOpen(false));
   if (!data) return null;
   if (units?.length === 0)
     return (
@@ -64,84 +61,49 @@ export function DistributionSection({ client }: { client: ResearcherApi }) {
       </p>
     );
   const undeployed = canonicalJson(data.draft) !== canonicalJson(data.deployed);
-  const to = (saving.asking ?? data.draft).mode;
   return (
     <section data-guide="distribution" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-      <span className="font-medium">Unit distribution:</span>
+      <span className="font-medium">How coders get units:</span>
       <span>{distributionSummary(data.draft)}</span>
       <Button variant="outline" size="sm" className="h-7" onClick={() => setOpen(true)}>
         Change
       </Button>
-      <HelpButton topic="unit-distribution" label="Help: unit distribution" />
+      <HelpButton topic="unit-distribution" label="Help: how coders get units" />
       {undeployed && deployed && <span className="text-xs text-muted-foreground">Saved; deploy to apply it.</span>}
-      <CoderChangeNote
-        change={change}
-        about={{ setting: "distribution", from: otherWay(coders, data.draft.mode), to: data.draft.mode }}
-        onChoose={(asked) => saving.ask(data.draft, asked)}
-      />
       {open && (
         <Dialog open onOpenChange={(o) => !o && setOpen(false)}>
           <DialogContent className="max-w-lg">
             <DialogHeader>
-              <DialogTitle>Unit distribution</DialogTitle>
+              <DialogTitle>How coders get units</DialogTitle>
               <DialogDescription>
-                {coders.length > 0
-                  ? "Which units each coder gets who joins from now on. A coder who is in keeps their way."
-                  : "Which units each coder gets."}
+                {data.inUse.length > 0
+                  ? "Coders who are in keep their way. One way for every coder is offered only if every coder who can still continue has it; otherwise choose Mixed."
+                  : "Which units each coder gets. You can change this until coders are in."}
               </DialogDescription>
             </DialogHeader>
             <DistributionForm
               client={client}
               data={data}
-              deployed={deployed}
-              busy={saving.busy}
-              error={saving.question ? null : saving.error}
-              onSave={saving.save}
+              onSaved={() => setOpen(false)}
               onCancel={() => setOpen(false)}
             />
           </DialogContent>
         </Dialog>
       )}
-      {saving.question && (
-        <ExistingCodersDialog
-          change={saving.question}
-          about={{ setting: "distribution", from: otherWay(coders, to), to }}
-          busy={saving.busy}
-          error={saving.error}
-          onChoose={saving.answer}
-          onCancel={saving.cancel}
-        />
-      )}
     </section>
   );
 }
 
-/** Saves the draft distribution, with the answer about coders who are in when the server asks for one. */
-function useSaveDistribution(client: ResearcherApi, onSaved: () => void) {
-  const save = useDistributionMutation(client);
-  return useSaveWithChoice<Distribution>((distribution, answer) => {
-    const body: DistributionWrite = { distribution, ...answer };
-    return save.mutateAsync(body);
-  }, onSaved);
-}
-
-/** The mode choice and a divided distribution's numbers, saved together. */
+/** The way choice and the numbers of divided units, saved together. */
 function DistributionForm({
   client,
   data,
-  deployed,
-  busy,
-  error,
-  onSave,
+  onSaved,
   onCancel,
 }: {
   client: ResearcherApi;
   data: DistributionResponse;
-  /** The study is deployed: changing the mode says who gets units the new way. */
-  deployed: boolean;
-  busy: boolean;
-  error: string | null;
-  onSave: (distribution: Distribution) => void;
+  onSaved: () => void;
   onCancel: () => void;
 }) {
   const join = useDraftJoin(client) ?? null;
@@ -149,43 +111,65 @@ function DistributionForm({
   const items = useMemo(() => (latest ? designItems(latest) : []), [latest]);
   const candidates = useMemo(() => agreementCandidates(items), [items]);
   const units = useUnitsQuery(client).data?.length;
+  const save = useDistributionMutation(client);
   const [draft, setDraft] = useState<DistributionDraft>(data.draft);
+  const [error, setError] = useState<string | null>(null);
   const changed = canonicalJson(draft) !== canonicalJson(data.draft);
   const parsed = DistributionSchema.safeParse(draft);
   const problems = parsed.success
     ? distributionProblems(parsed.data, items, join)
     : [...new Set(parsed.error.issues.map((i) => i.message))];
   const withoutAgreement = parsed.success ? loopsWithoutAgreement(parsed.data, items) : [];
-  const choose = (mode: DistributionMode) =>
-    setDraft(mode === "divided" ? (data.draft.mode === "divided" ? data.draft : NEW_DIVIDE) : { mode });
+  const divide = draft.mode === "divided" || draft.mode === "mixed" ? draft.divide : undefined;
+  // The numbers to start from: the draft's, else the deployed ones
+  const numbers = divide ?? distributionDivide(data.draft) ?? (data.deployed && distributionDivide(data.deployed));
+  const choose = (mode: Distribution["mode"]) =>
+    setDraft(
+      mode === "divided"
+        ? { mode, divide: numbers ?? NEW_DIVIDE }
+        : mode === "mixed"
+          ? { mode, ...(numbers && { divide: numbers }) }
+          : { mode },
+    );
+  const setDivide = (next: DivideDraft | undefined) =>
+    setDraft(
+      draft.mode === "mixed" ? { mode: "mixed", ...(next && { divide: next }) } : { mode: "divided", divide: next! },
+    );
+  const submit = async (distribution: Distribution) => {
+    setError(null);
+    try {
+      await save.mutateAsync({ distribution });
+      onSaved();
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
 
   return (
     <div className="flex flex-col gap-3 text-sm">
-      <ModeChoice mode={draft.mode} join={join} onChoose={choose} />
-      {draft.mode === "divided" && (
-        <DivideEditor
-          divide={draft.divide}
-          candidates={candidates}
-          units={units}
-          onChange={(divide) => setDraft({ mode: "divided", divide })}
-        />
+      <ModeChoice mode={draft.mode} join={join} inUse={data.inUse} onChoose={choose} />
+      {draft.mode === "mixed" && (
+        <label className="flex items-center gap-2 text-xs">
+          <input
+            type="checkbox"
+            checked={divide !== undefined}
+            onChange={(e) => setDivide(e.target.checked ? (numbers ?? NEW_DIVIDE) : undefined)}
+          />
+          New coders can get units that still need coders (one set of numbers for all of them)
+        </label>
       )}
+      {divide && <DivideEditor divide={divide} candidates={candidates} units={units} onChange={setDivide} />}
       <UnitsByCondition client={client} latest={latest} />
-      {deployed && data.deployed && draft.mode !== data.deployed.mode && (
-        <p className="rounded-md border border-amber-500/50 bg-amber-500/10 p-2 text-xs">
-          The study is deployed. After the next deploy, coders who join get units the new way; answers given stay.
-        </p>
-      )}
       {draft.mode !== "own" &&
         problems.map((p) => (
           <p key={p} className="text-xs text-destructive">
             {p}
           </p>
         ))}
-      {withoutAgreement.length > 0 && draft.mode === "divided" && (
+      {withoutAgreement.length > 0 && divide?.until && (
         <p className="text-xs text-amber-700 dark:text-amber-400">
           {withoutAgreement.map((l) => `'${l}'`).join(", ")}: the first unit questions through their units, without a
-          question to agree on. There a unit is done once {draft.divide.until?.agree} coders coded it, agreeing or not.
+          question to agree on. There a unit is done once {divide.until.agree} coders coded it, agreeing or not.
         </p>
       )}
       {error && <p className="text-xs text-destructive">{error}</p>}
@@ -195,8 +179,8 @@ function DistributionForm({
         </Button>
         <Button
           size="sm"
-          disabled={!changed || !parsed.success || problems.length > 0 || busy}
-          onClick={() => parsed.success && onSave(parsed.data)}
+          disabled={!changed || !parsed.success || problems.length > 0 || save.isPending}
+          onClick={() => parsed.success && void submit(parsed.data)}
         >
           Save
         </Button>
@@ -206,41 +190,54 @@ function DistributionForm({
 }
 
 /**
- * The three ways as radio buttons. A set per coder is offered only when
- * coders sign in and can't sign up (`ownUnitsProblem`): otherwise it says why not.
+ * The ways as radio buttons: the three ways for every coder, and Mixed once
+ * coders are in (or while chosen). Once coders are in, one way is offered
+ * only if every coder who can still continue has it (`oneWayOpen`). A set
+ * per coder is offered only when coders sign in and can't sign up
+ * (`ownUnitsProblem`). A way that isn't offered says why.
  */
 function ModeChoice({
   mode,
   join,
+  inUse,
   onChoose,
 }: {
-  mode: DistributionMode;
+  mode: Distribution["mode"];
   join: Join | null;
-  onChoose: (mode: DistributionMode) => void;
+  inUse: DistributionMode[];
+  onChoose: (mode: Distribution["mode"]) => void;
 }) {
   const noSets = ownUnitsProblem(join);
+  const ways = [
+    ...MODES.map((m) => ({
+      ...m,
+      problem: !oneWayOpen(m.mode, inUse)
+        ? "Coders who are in get units another way"
+        : m.mode === "own"
+          ? noSets
+          : null,
+    })),
+    ...(inUse.length > 0 || mode === "mixed" ? [{ mode: "mixed" as const, ...MIXED, problem: null }] : []),
+  ];
   return (
-    <div role="radiogroup" aria-label="Unit distribution" className="flex flex-col gap-2">
-      {MODES.map((m) => {
-        const problem = m.mode === "own" ? noSets : null;
-        return (
-          <label key={m.mode} className="flex items-start gap-2">
-            <input
-              type="radio"
-              name="distribution"
-              className="mt-1"
-              checked={mode === m.mode}
-              disabled={problem !== null && mode !== m.mode}
-              onChange={() => onChoose(m.mode)}
-            />
-            <span>
-              <span className="font-medium">{m.label}</span>
-              <span className="block text-xs text-muted-foreground">{m.text}</span>
-              {problem && <span className="block text-xs text-destructive">{problem}.</span>}
-            </span>
-          </label>
-        );
-      })}
+    <div role="radiogroup" aria-label="How coders get units" className="flex flex-col gap-2">
+      {ways.map((m) => (
+        <label key={m.mode} className="flex items-start gap-2">
+          <input
+            type="radio"
+            name="distribution"
+            className="mt-1"
+            checked={mode === m.mode}
+            disabled={m.problem !== null && mode !== m.mode}
+            onChange={() => onChoose(m.mode)}
+          />
+          <span>
+            <span className="font-medium">{m.label}</span>
+            <span className="block text-xs text-muted-foreground">{m.text}</span>
+            {m.problem && <span className="block text-xs text-destructive">{m.problem}.</span>}
+          </span>
+        </label>
+      ))}
     </div>
   );
 }

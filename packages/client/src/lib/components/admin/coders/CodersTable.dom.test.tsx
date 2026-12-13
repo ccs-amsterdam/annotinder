@@ -37,12 +37,12 @@ const coder = (
   ...extra,
 });
 
-function Table({ coders }: { coders: CoderResponse[] }) {
+function Table({ coders, mixed }: { coders: CoderResponse[]; mixed: boolean }) {
   const selection = useSelection(coders.map((c) => c.coder));
   return (
     <CodersTable
       coders={coders}
-      columns={coderColumns(coders)}
+      columns={coderColumns(coders, mixed)}
       sort={DEFAULT_CODER_SORT}
       onSort={() => {}}
       selection={selection}
@@ -52,8 +52,8 @@ function Table({ coders }: { coders: CoderResponse[] }) {
 }
 
 /** The table with these coders; `row`: the row with this text. */
-function table(coders: CoderResponse[]) {
-  render(<Table coders={coders} />);
+function table(coders: CoderResponse[], mixed = false) {
+  render(<Table coders={coders} mixed={mixed} />);
   return (text: string) => within(screen.getByText(text).closest("tr")!);
 }
 /** The column headers with a name (the first holds the checkbox for all). */
@@ -80,13 +80,21 @@ describe("the coders table", () => {
     expect(row("Coder c3").queryByText(/confirmed/)).toBeNull();
   });
 
-  it("says how each coder joined and how they get units", () => {
-    const row = table([
-      coder("a1", "anna@uni.nl", null),
-      coder("b2", "bob@uni.nl", null, { joinedBy: "signup", distribution: "all" }),
-      coder("c3", null, null, { joinedBy: "participant_id", distribution: "divided", name: null, participantId: "P7" }),
-      coder("d4", null, null, { joinedBy: "public", distribution: "all", name: null }),
-    ]);
+  it("says how each coder joined and, in a Mixed study, how they get units", () => {
+    const row = table(
+      [
+        coder("a1", "anna@uni.nl", null),
+        coder("b2", "bob@uni.nl", null, { joinedBy: "signup", distribution: "all" }),
+        coder("c3", null, null, {
+          joinedBy: "participant_id",
+          distribution: "divided",
+          name: null,
+          participantId: "P7",
+        }),
+        coder("d4", null, null, { joinedBy: "public", distribution: "all", name: null }),
+      ],
+      true,
+    );
     expect(headers()).toEqual([
       "Coder",
       "Email",

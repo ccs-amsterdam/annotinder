@@ -20,10 +20,10 @@ interface Handlers {
 /**
  * A coder's menu: changing their name, email address (coders who sign in)
  * or pseudonym, giving the units of their set to other coders (`units`:
- * their units in the draft's set), changing how they get units, blocking
- * or unblocking them, and deleting them.
+ * their units in the draft's set), changing how they get units (in a Mixed
+ * study), blocking or unblocking them, and deleting them.
  */
-export function coderActions(coder: CoderResponse, units: number, on: Handlers): ListAction[] {
+export function coderActions(coder: CoderResponse, units: number, mixed: boolean, on: Handlers): ListAction[] {
   return listActions([
     { label: "Edit…", icon: Pencil, onSelect: () => on.onOne("edit", coder) },
     signsIn(coder.joinedBy) && {
@@ -32,16 +32,16 @@ export function coderActions(coder: CoderResponse, units: number, on: Handlers):
       disabled: units === 0,
       onSelect: () => on.onOne("give", coder),
     },
-    ...selectedActions([coder], on),
+    ...selectedActions([coder], mixed, on),
   ]);
 }
 
 /** The actions that work on several coders at once: the bar's for the selected coders. */
-export function selectedActions(coders: CoderResponse[], on: Handlers): ListAction[] {
+export function selectedActions(coders: CoderResponse[], mixed: boolean, on: Handlers): ListAction[] {
   const open = coders.filter((c) => c.blockedAt === null);
   const blocked = coders.filter((c) => c.blockedAt !== null);
   return listActions([
-    { label: "Change how they get units…", icon: Layers, onSelect: () => on.onMany("units", coders) },
+    mixed && { label: "Change how they get units…", icon: Layers, onSelect: () => on.onMany("units", coders) },
     open.length > 0 && { label: "Block…", icon: Ban, onSelect: () => on.onMany("block", open) },
     blocked.length > 0 && { label: "Unblock", icon: CircleCheck, onSelect: () => on.onUnblock(blocked) },
     { label: "Delete…", icon: Trash2, destructive: true, onSelect: () => on.onMany("delete", coders) },

@@ -23,7 +23,7 @@ expect them back when done.
 
 ## The link for the panel
 
-1. On **Coders**, set **How coders join** to **By a link, without signing
+1. In **Settings**, set **How coders join** to **By a link, without signing
    in** → tick **The link carries a participant id**, and type the panel's
    name for it under **URL parameter** (`PROLIFIC_PID`). Keep
    **Required** on; optionally a **Pattern** such as `[0-9a-f]{24}`.
@@ -124,8 +124,8 @@ questions, or
 
 ## How many coders?
 
-For crowd coding, set **Unit distribution** to **Units that still need
-coders** on the **Coders** page (see
+For crowd coding, set **How coders get units** to **Units that still need
+coders** in **Settings** (see
 [Units that still need coders](shared-queues.md)) and set **Units per
 coder**, **at most**:
 

@@ -3,13 +3,15 @@ import { UserPlus } from "lucide-react";
 import { type CoderResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { coderColumns, DEFAULT_CODER_SORT, sortCoders, type CoderSort } from "../../../admin/codersTable";
-import { signedInCoders } from "../../../admin/join";
+import { joinBrief, signedInCoders } from "../../../admin/join";
 import {
   useCoderDeletionMutations,
   useCoderMutations,
   useCodersQuery,
+  useCurrentDistribution,
   useDeletionRequestsQuery,
   useDistributionQuery,
+  useStudyQuery,
 } from "../../../admin/queries";
 import { HelpButton } from "../../../help/HelpButton";
 import { Button } from "@/components/ui/button";
@@ -23,12 +25,11 @@ import { codersInText } from "./codersInText";
 import { ConfirmDeleteDialog } from "./CoderDeletion";
 import { CoderUnitsDialog } from "./CoderUnitsDialog";
 import { deletionTarget } from "./deletionTarget";
-import { DistributionSection } from "./DistributionSection";
+import { distributionLabel } from "./distributionText";
 import { coderNames } from "../../../admin/coderNames";
 import { CodersTable } from "./CodersTable";
 import { EditCoderDialog } from "./EditCoderDialog";
 import { HandOverDialog } from "./HandOverDialog";
-import { JoinSection } from "./JoinSection";
 import { SessionsPanel } from "./SessionsPanel";
 import { SetPerCoderForm } from "./SetPerCoderForm";
 import { UnassignedNotice } from "./UnassignedNotice";
@@ -43,14 +44,21 @@ type Open =
 
 /**
  * The Coders page (docs/client.md §7, "Coders"): once coders are in, how
- * many; how coders join (`JoinSection`) and which units they get
- * (`DistributionSection`), two settings for the coders who join; with a set
- * per coder, the form that makes the sets (`SetPerCoderForm`). Below, the
- * coders with how they joined and their progress, a list as docs/client.md,
- * "Lists", describes. The coder sessions have
- * their own tab, which counts the requests to delete data.
+ * many; how coders join and get units in one line (the settings are in
+ * Settings); with sets per coder, the form that makes the sets
+ * (`SetPerCoderForm`). Below, the coders with how they joined and their
+ * progress, a list as docs/client.md, "Lists", describes. The coder
+ * sessions have their own tab, which counts the requests to delete data.
  */
-export function CodersPage({ client, onOpenUnits }: { client: ResearcherApi; onOpenUnits: () => void }) {
+export function CodersPage({
+  client,
+  onOpenUnits,
+  onOpenSettings,
+}: {
+  client: ResearcherApi;
+  onOpenUnits: () => void;
+  onOpenSettings: () => void;
+}) {
   const requests = useDeletionRequestsQuery(client).data?.length ?? 0;
   const [tab, setTab] = useState<(typeof TABS)[number]>("Coders");
   return (
@@ -64,16 +72,29 @@ export function CodersPage({ client, onOpenUnits }: { client: ResearcherApi; onO
         }}
         onChange={setTab}
       />
-      {tab === "Sessions" ? <SessionsPanel client={client} /> : <CodersTab client={client} onOpenUnits={onOpenUnits} />}
+      {tab === "Sessions" ? (
+        <SessionsPanel client={client} />
+      ) : (
+        <CodersTab client={client} onOpenUnits={onOpenUnits} onOpenSettings={onOpenSettings} />
+      )}
     </div>
   );
 }
 
 const TABS = ["Coders", "Sessions"] as const;
 
-/** The Coders tab: who is in, the two settings, the sets where each coder has one, and the coders. */
-function CodersTab({ client, onOpenUnits }: { client: ResearcherApi; onOpenUnits: () => void }) {
-  const ownSets = useDistributionQuery(client).data?.draft.mode === "own";
+/** The Coders tab: who is in, the two settings in a line, the sets where coders have one, and the coders. */
+function CodersTab({
+  client,
+  onOpenUnits,
+  onOpenSettings,
+}: {
+  client: ResearcherApi;
+  onOpenUnits: () => void;
+  onOpenSettings: () => void;
+}) {
+  const data = useDistributionQuery(client).data;
+  const ownSets = !!data && (data.draft.mode === "own" || data.inUse.includes("own"));
   return (
     <>
       <section className="flex flex-col gap-3">
@@ -81,8 +102,7 @@ function CodersTab({ client, onOpenUnits }: { client: ResearcherApi; onOpenUnits
           Coders <HelpButton topic="coders-and-progress" label="Help: coders" />
         </h2>
         <CodersIn client={client} />
-        <JoinSection client={client} />
-        <DistributionSection client={client} />
+        <CoderSettingsLine client={client} onOpenSettings={onOpenSettings} />
         {ownSets && <SetPerCoderForm client={client} onOpenUnits={onOpenUnits} />}
       </section>
       <CodersSection client={client} />
@@ -94,6 +114,22 @@ function CodersTab({ client, onOpenUnits }: { client: ResearcherApi; onOpenUnits
 function CodersIn({ client }: { client: ResearcherApi }) {
   const text = codersInText(useCodersQuery(client).data?.coders ?? []);
   return text && <p className="text-sm">{text}</p>;
+}
+
+/** How coders join and get units, in a line: "Coders sign in · All units · Change in Settings". */
+function CoderSettingsLine({ client, onOpenSettings }: { client: ResearcherApi; onOpenSettings: () => void }) {
+  const join = useStudyQuery(client).data?.join;
+  const distribution = useDistributionQuery(client).data?.draft;
+  if (join === undefined || !distribution) return null;
+  const joins = join ? joinBrief(join) : "how coders join is not chosen yet";
+  return (
+    <p className="text-sm">
+      {joins[0].toUpperCase() + joins.slice(1)} · {distributionLabel(distribution)} ·{" "}
+      <button type="button" onClick={onOpenSettings} className="text-primary hover:underline">
+        Change in Settings
+      </button>
+    </p>
+  );
 }
 
 /** The study's coders, with "Add coders" and their dialogs. */
@@ -155,7 +191,7 @@ function SortedCoders({
   const [sort, setSort] = useState<CoderSort>(DEFAULT_CODER_SORT);
   const { counts } = useHandOver(client);
   const { change } = useCoderMutations(client);
-  const mode = useDistributionQuery(client).data?.draft.mode;
+  const mixed = useCurrentDistribution(client)?.mode === "mixed";
   const sorted = useMemo(() => sortCoders(coders, sort), [coders, sort]);
   const ids = useMemo(() => sorted.map((c) => c.coder), [sorted]);
   const selection = useSelection(ids);
@@ -167,14 +203,14 @@ function SortedCoders({
   const selected = sorted.filter((c) => selection.isSelected(c.coder));
   return (
     <>
-      <SelectionBar count={selected.length} actions={selectedActions(selected, on)} onClear={selection.clear} />
+      <SelectionBar count={selected.length} actions={selectedActions(selected, mixed, on)} onClear={selection.clear} />
       <CodersTable
         coders={sorted}
-        columns={coderColumns(coders, mode)}
+        columns={coderColumns(coders, mixed)}
         sort={sort}
         onSort={setSort}
         selection={selection}
-        actions={(coder) => coderActions(coder, counts(coder.coder).units, on)}
+        actions={(coder) => coderActions(coder, counts(coder.coder).units, mixed, on)}
       />
       {change.isError && <p className="text-xs text-destructive">{change.error.message}</p>}
     </>

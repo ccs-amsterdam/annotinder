@@ -1,6 +1,7 @@
 import type { Present } from "@annotinder/contracts";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { describePresent, shortName } from "../../../admin/liveText";
+import { pageLabel } from "../../../admin/tabs";
 
 /** At most this many people show by name; the rest as "+n". */
 const SHOWN = 3;
@@ -35,7 +36,7 @@ function PresentChip({ present }: { present: Present }) {
         >
           <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-leaf" />
           <span className="truncate">
-            {shortName(present.name)} · {present.page}
+            {shortName(present.name)} · {pageLabel(present.page)}
           </span>
         </span>
       </TooltipTrigger>

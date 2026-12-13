@@ -277,7 +277,7 @@ function StartRow({
     >
       <button
         type="button"
-        title="Where coders come in: how they join (the Coders page) and the values a link carries. Open to edit"
+        title="Where coders come in: how they join (Settings) and the values a link carries. Open to edit"
         onClick={() => {
           setTab("urlParams");
           onSelect(key);

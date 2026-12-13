@@ -235,8 +235,14 @@ export async function shortcutStyle(page: Page, name: string): Promise<void> {
   await page.keyboard.press("Escape");
 }
 
-/** In the Create New Study dialog: names the study and creates it. */
-export async function createStudy(page: Page, name: string): Promise<void> {
+/** In the New study dialog: names the study, chooses how coders join and get units, and creates it. */
+export async function createStudy(
+  page: Page,
+  name: string,
+  { join = "Sign in by email", units = "All units" }: { join?: string; units?: string } = {},
+): Promise<void> {
   await page.getByPlaceholder(/Sentiment Analysis/).fill(name);
-  await page.getByRole("button", { name: "Create Study" }).click();
+  await page.getByRole("radio", { name: new RegExp(`^${join}`) }).check();
+  await page.getByRole("radio", { name: new RegExp(`^${units}`) }).check();
+  await page.getByRole("button", { name: "Create study" }).click();
 }

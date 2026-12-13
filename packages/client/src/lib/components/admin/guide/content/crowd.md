@@ -22,18 +22,18 @@ When anyone with the link can take part, coders are often also the participants 
 
 ## Join by a link {#crowd}
 
-<!-- page: Coders, state: crowd, mark: who-codes -->
+<!-- page: Settings, state: crowd, mark: who-codes -->
 
-On the **Coders** page, set **How coders join** to **By a link, without signing in**.
+When you make the study, or later in **Settings**, set **How coders join** to **By a link, without signing in**.
 
 - Everyone starts from one link. You can share it yourself, or have a panel company invite many coders at once.
 - A panel's link can carry a participant id: tick **The link carries a participant id**.
 
 ## Units that still need coders {#crowd-queue}
 
-<!-- page: Coders, state: crowd-queue, mark: distribution -->
+<!-- page: Settings, state: crowd-queue, mark: distribution -->
 
-When many coders each code a few units, set **Unit distribution** to **Units that still need coders**.
+When many coders each code a few units, set **How coders get units** to **Units that still need coders**.
 
 - Set how many coders each unit needs, at least and at most: here 3 to 5.
 - Then recruit coders. Each new coder gets the units that still need coders.

@@ -2,7 +2,7 @@
 title: Coders and their progress
 section: Coders
 order: 3
-summary: The Coders page and the Overview - how coders join, how each coder gets units, who they are and how far they got, blocking and deleting a coder.
+summary: The Coders page and the Overview - how coders join, how each coder gets units (in Settings), who they are and how far they got, blocking and deleting a coder.
 ---
 
 **Overview** shows the study as a whole; **Coders** shows every coder,
@@ -53,44 +53,43 @@ The page has two tabs: **Coders**, and **Sessions** (see
 [Sessions](#sessions)).
 
 Once coders are in, the top of **Coders** says how many, and how many
-can still continue: _"8 coders are in; 5 can still continue."_ Then come
-two settings, a line each:
+can still continue: _"8 coders are in; 5 can still continue."_ A line
+below says how coders join and get units, such as _"Coders sign in · All
+units · Change in Settings"_. With **A set per coder**, the form that
+makes each coder's set follows (see [Making the sets](#making-the-sets)).
 
-- **How coders join**, with **Choose** (later **Change**): **Sign in by
-  email** or **By a link, without signing in**. Until you choose, the
-  line says _"not chosen yet"_ and the study can't be deployed. See
-  [Links](links.md#how-coders-join).
-- **Unit distribution**, with **Change**: **All units**, **Units that
-  still need coders** or **A set per coder** (see
-  [Unit distribution](unit-distribution.md)). With **A set per coder**,
-  the form that makes each coder's set is below it (see
-  [Making the sets](#making-the-sets)). A study without units has one
-  line instead: _"This study has no units: every coder answers the
+Below, **The coders** lists every coder of the study, however they
+joined, with **Add coders**.
+
+## How coders join and get units
+
+You choose both when you make the study. In **Settings**, under
+**Coders**, each has a line with **Change**:
+
+- **How coders join**: **Sign in by email** or **By a link, without
+  signing in**. Until you choose, the line says _"not chosen yet"_ and
+  the study can't be deployed. See [Links](links.md#how-coders-join).
+- **How coders get units**: **All units**, **Units that still need
+  coders**, **A set per coder**, or once coders are in **Mixed** (see
+  [Handing out units](unit-distribution.md)). A study without units has
+  one line instead: _"This study has no units: every coder answers the
   questions."_
 
-Both settings are for coders who join after the next deploy. Saving keeps
-a setting as a draft (_"Saved; deploy to apply it."_); deploying applies
-it.
-
-Below the settings, **The coders** lists every coder of the study,
-however they joined, with **Add coders**.
+Saving keeps a setting as a draft (_"Saved; deploy to apply it."_);
+deploying applies it.
 
 ### Changing a setting while coders are in
 
 A coder who is in keeps what they have. They get back in the way they
-joined, and they keep their own way of getting units.
+joined, and they keep their own way of getting units: once coders are
+in, a new way for new coders comes with **Mixed** (see
+[Handing out units](unit-distribution.md#once-coders-are-in)).
 
-When a change affects coders who can still continue, saving asks what
-happens to them:
-
-| Change                                               | The question                             | Choices                                   |
-| ---------------------------------------------------- | ---------------------------------------- | ----------------------------------------- |
-| **Sign in by email**, while coders joined by a link  | **Coders who joined without signing in** | **Keep**, **Block**, **Cancel**           |
-| A unit distribution other than some coders have      | **Coders who get units another way**     | **Keep**, **Move**, **Block**, **Cancel** |
+Turning **Sign in by email** on while coders joined by a link and can
+still continue asks what happens to them, under **Coders who joined
+without signing in**:
 
 - **Keep**: they continue as they were.
-- **Move**: they get the new way of getting units. It isn't offered when
-  the new way is **A set per coder**.
 - **Block**: they can't continue. Their answers stay, and you can undo it
   per coder (see [The coders table](#the-coders-table)). Below **Block**
   you write what they see; it starts with the default text.
@@ -101,9 +100,9 @@ finished but can go back to their answers. Coders who finished for good
 are only mentioned: nothing changes for them.
 
 Your answer is kept with the draft. The setting's line repeats it (_"At
-the next deploy: 6 coders keep the units of their set."_), and so does
-the **Deploy** page, under **Coders who are in**. The next deploy applies
-it. Turning sign-in off asks nothing: coders who sign in keep doing so.
+the next deploy: 6 coders are blocked."_), and so does the **Deploy**
+page, under **Coders who are in**. The next deploy applies it. Turning
+sign-in off asks nothing: coders who sign in keep doing so.
 
 A blocked coder sees your message (by default _"You can't continue in
 this study. Your answers are saved."_) where the unit would be. The user
@@ -128,7 +127,8 @@ carla@uni.nl; Carla de Vries
   `email,name` is skipped;
 - below the box you see what was read, with what is wrong per line (an
   address that already exists, a line without an address). Nothing is
-  saved until every line is right.
+  saved until every line is right;
+- in a **Mixed** study, you also choose how these coders get units.
 
 A **name** is optional: without one, the coder gets the name of their
 login the first time they sign in. It is 1 to 64 characters, without `;`
@@ -151,7 +151,7 @@ holds a hint of who the coder is.
 > mention it in your information to coders.
 
 **Anyone with the link can sign up** (a tick box under **Sign in by
-email**, in the **How coders join** dialog): anyone who opens the study's
+email**, in the **How coders join** dialog in **Settings**): anyone who opens the study's
 link and signs in becomes a coder, named after their login. You can limit
 it with **Only addresses at** (one domain, `uni.nl`) and **At most …
 coders**. It doesn't go with **A set per coder**: a set is for coders you
@@ -194,9 +194,8 @@ to upload them on the **Units** page first.
 | **Access**      | whether they can go on: _Open_, _Finished_, _Screened out_, _Blocked_ or _Paused_                                               |
 | **Last active** | their last answer                                                                                                               |
 
-**Email** shows when a coder signs in. **Units** shows only when coders
-get units in different ways, or another way than the **Unit
-distribution** gives new coders. **Set (draft)** shows only while the
+**Email** shows when a coder signs in. **Units** shows only in a
+**Mixed** study. **Set (draft)** shows only while the
 draft gives some coder other units than they have now.
 
 Next to an address, **confirmed** means the coder signed in with it (hover
@@ -217,7 +216,7 @@ go to the row and press Shift+F10 or the menu key.
   with the fewest left first), to one coder or to a new coder; or copy
   units. Units they coded stay theirs. It changes the draft: deploy the
   units to apply it;
-- **Change how they get units…** (below);
+- **Change how they get units…** (in a **Mixed** study, below);
 - **Block…** the coder, or **Unblock** a blocked one. **Block** asks what
   the coder sees (it starts with the default text). A blocked coder can't
   continue; their answers stay. Hover over _Blocked_ for when, and what
@@ -228,14 +227,15 @@ To do this for several coders at once, tick them: the box at the start
 of each row, or the one above for all. Shift-click ticks a range,
 Ctrl-click (Cmd-click on a Mac) on a row adds or removes one. On a phone,
 press a row long to start, then tap the others. A bar above the table
-says how many are selected, with **Change how they get units…**,
-**Block…**, **Unblock** and **Delete…** for all of them. Escape clears the
+says how many are selected, with **Change how they get units…** (in a
+**Mixed** study), **Block…**, **Unblock** and **Delete…** for all of them. Escape clears the
 selection.
 
 ### How a coder gets units
 
-Every coder has their own way of getting units. They get it when they
-join: the study's **Unit distribution** at that moment.
+Every coder has one way of getting units: the study's, or in a **Mixed**
+study the way chosen when you added them, or the way of the link they
+joined by.
 
 | The **Units** column             | The coder gets                |
 | -------------------------------- | ----------------------------- |
@@ -243,7 +243,7 @@ join: the study's **Unit distribution** at that moment.
 | **Their set**                    | the units of their set        |
 | **Units that still need coders** | units that still need coders  |
 
-To change it, choose **Change how they get units…** in the coder's menu
+In a **Mixed** study, to change it, choose **Change how they get units…** in the coder's menu
 (or in the bar, for the selected coders), choose another way and click
 **Save**. It applies at once, without a deploy, and
 the answers they gave stay. **Their set** is only for coders who sign in.

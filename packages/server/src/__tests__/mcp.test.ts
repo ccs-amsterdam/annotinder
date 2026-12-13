@@ -554,7 +554,7 @@ describe("the write tools", () => {
     const divided = { mode: "divided", divide: { priority: "random", codersPerUnit: { min: 2, max: 2 } } };
     const distribution = await call(key, "set_distribution", { studyId, distribution: divided });
     expect(distribution.isError, distribution.content[0]!.text).toBeFalsy();
-    expect(distribution.structuredContent).toEqual({ draft: divided, deployed: null });
+    expect(distribution.structuredContent).toEqual({ inUse: [], draft: divided, deployed: null });
 
     // Not deployed: everything is new
     const diff = (await call(key, "diff_draft_vs_live", { studyId })).structuredContent!;

@@ -151,7 +151,7 @@ export function deployIssueText(issue: DeployIssue): string {
     case "no_coder_set":
       return "Each coder codes their own units, but the units have no coder_set column yet, which says who codes which units: make one.";
     case "distribution_invalid":
-      return `Which units coders get (Coders page): ${issue.params.problems.join("; ")}.`;
+      return `How coders get units (Settings): ${issue.params.problems.join("; ")}.`;
     case "agreement_missing":
       return `Unit questions ${quoted(issue.params.loops)} draw units but have no question coders agree on: there a unit is done once ${issue.params.agree} coders coded it, agreeing or not.`;
     case "coders_without_email": {
@@ -194,7 +194,7 @@ export function deployIssueText(issue: DeployIssue): string {
     case "redirect_unset":
       return `“End here” sends coders on with the setting '${issue.params.setting}', which has no URL yet: set it in the study's Settings.`;
     case "participant_id_unset":
-      return "A return link uses the participant id ($session.participant_id), but coders don't join by a link that carries one: it stays empty. Let the link carry a participant id (Coders page), or take it out of the return link.";
+      return "A return link uses the participant id ($session.participant_id), but coders don't join by a link that carries one: it stays empty. Let the link carry a participant id (Settings, How coders join), or take it out of the return link.";
   }
 }
 

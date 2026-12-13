@@ -11,6 +11,8 @@ import {
 import { describeVersions } from "../../../design/versions";
 import { formatWhen } from "../../../admin/format";
 import { StudySettings } from "../StudySettings";
+import { DistributionSection } from "../coders/DistributionSection";
+import { JoinSection } from "../coders/JoinSection";
 import { ActivityChart } from "./ActivityChart";
 import { TeamSettings } from "./TeamSettings";
 import { KeySettings } from "./KeySettings";
@@ -23,7 +25,7 @@ type OverviewTarget = "Units" | "Links" | "Coders" | "Results";
 interface StudyOverviewProps {
   client: ResearcherApi;
   onNavigate: (tab: OverviewTarget) => void;
-  /** Opens the Design page on this version. */
+  /** Opens the Questions page on this version. */
   onOpenDesign: (versionId: number) => void;
 }
 
@@ -149,9 +151,9 @@ function Fact({ label, value, onClick }: { label: string; value: string; onClick
 const SETTINGS_TABS = ["Study", "API and MCP keys"] as const;
 
 /**
- * The study's Settings page: the study (who has access, its settings:
- * name, sessions, archive, delete), and on their own tab what API keys
- * and MCP keys may do.
+ * The study's Settings page: the study (who has access, how coders join
+ * and get units, its settings: name, sessions, archive, delete), and on
+ * their own tab what API keys and MCP keys may do.
  */
 export function StudySettingsPage({ client, onDeleted }: { client: ResearcherApi; onDeleted?: () => void }) {
   const [tab, setTab] = useState<(typeof SETTINGS_TABS)[number]>("Study");
@@ -162,6 +164,12 @@ export function StudySettingsPage({ client, onDeleted }: { client: ResearcherApi
         <>
           <Card title="Who has access" subtitle="People who can see and work on this study">
             <TeamSettings client={client} />
+          </Card>
+          <Card title="Coders" subtitle="How coders join and get units">
+            <div className="flex flex-col gap-3">
+              <JoinSection client={client} />
+              <DistributionSection client={client} />
+            </div>
           </Card>
           <Card title="Settings">
             <StudySettings client={client} onDeleted={onDeleted} />

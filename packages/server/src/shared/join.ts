@@ -1,4 +1,11 @@
-import { ownUnitsProblem, signupAllows, type CoderSignup, type ExistingCoders, type Join } from "@annotinder/contracts";
+import {
+  ownUnitsProblem,
+  signupAllows,
+  type CoderSignup,
+  type DistributionMode,
+  type ExistingCoders,
+  type Join,
+} from "@annotinder/contracts";
 import { and, eq } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { coders, deployments, studies } from "../db/schema/index.js";
@@ -9,8 +16,8 @@ import { checkNewCoders } from "./limits.js";
 import { stableJson } from "./stableJson.js";
 import { insertCoders, lockCoders, signsInWhere, type StudyCoder } from "./studyCoders.js";
 
-// How coders join a study (contracts join.ts): a study setting the Coders
-// page saves as a draft (`studies.join`), and deploying applies
+// How coders join a study (contracts join.ts): a study setting Settings
+// saves as a draft (`studies.join`), and deploying applies
 // (`deployments.join`). It decides how new coders get in: a coder who is in
 // gets back in the way they joined.
 
@@ -51,7 +58,7 @@ export async function putJoin(
   const problem = (await draftDistribution(db, studyId)).mode === "own" ? ownUnitsProblem(join) : null;
   if (problem) throw new HttpError(400, problem);
   const change = await joinChange(db, studyId, join);
-  await storeChoice(db, studyId, "join", change, existingCoders, blockMessage);
+  await storeChoice(db, studyId, change, existingCoders, blockMessage);
   await db.update(studies).set({ join }).where(eq(studies.id, studyId));
 }
 
@@ -59,10 +66,17 @@ export async function putJoin(
  * Makes the address that signed in a coder of the study (`joined_by:
  * signup`), if its sign-up lets it (`signupAllows`; else 403
  * `email_not_allowed`) and the study has fewer coders who sign in than its
- * maximum and its owner's limits (else 403 `study_full`). Without a name:
+ * maximum and its owner's limits (else 403 `study_full`), getting units
+ * the way of the link they signed up by (`distribution`). Without a name:
  * it comes from the login (`confirmCoderEmail`).
  */
-export async function signUpCoder(db: Db, studyId: number, email: string, signup: CoderSignup): Promise<StudyCoder> {
+export async function signUpCoder(
+  db: Db,
+  studyId: number,
+  email: string,
+  signup: CoderSignup,
+  distribution: DistributionMode,
+): Promise<StudyCoder> {
   if (!signupAllows(signup, email))
     throw new HttpError(403, "This email address has no access to this study", "email_not_allowed");
   await lockCoders(db, studyId);
@@ -70,6 +84,6 @@ export async function signUpCoder(db: Db, studyId: number, email: string, signup
   if (signup.maxCoders !== null && signedIn >= signup.maxCoders)
     throw new HttpError(403, "This study is full", "study_full");
   await checkNewCoders(db, studyId, { added: 1, signIn: true, code: "study_full" });
-  const [made] = await insertCoders(db, studyId, [{ joinedBy: "signup", email: email.toLowerCase() }]);
+  const [made] = await insertCoders(db, studyId, [{ joinedBy: "signup", email: email.toLowerCase(), distribution }]);
   return made!;
 }

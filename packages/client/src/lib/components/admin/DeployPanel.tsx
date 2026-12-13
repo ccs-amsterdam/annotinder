@@ -51,7 +51,7 @@ interface DeployPanelProps {
  * shows neither (everything goes, as the first version): it asks whether
  * coders lose access when they finish (recommended by how coders join: those
  * who sign in keep it, those who join by a link lose it after three hours).
- * Later deploys say which settings of the Coders page they apply, and what
+ * Later deploys say which settings (Settings page) they apply, and what
  * that does to coders who are in (as answered when the settings were
  * saved; it isn't asked again). Later deploys of units ask what returning
  * coders who get new ones are told. The Deploy page's
@@ -105,7 +105,7 @@ export function DeployPanel({
     }
   }
 
-  // The Coders page's settings go with every deploy
+  // How coders join and get units (Settings) go with every deploy
   const distributionChanged = !firstDeploy && !!pending?.distribution;
   const joinChanged = !firstDeploy && !!pending?.join;
   const nothing = !deployDesign && !deployUnits && !distributionChanged && !joinChanged;
@@ -144,12 +144,12 @@ export function DeployPanel({
             </UnitsToDeploy>
             {joinChanged && (
               <p>
-                <strong>How coders join</strong> changed on the Coders page: deploying applies it.
+                <strong>How coders join</strong> changed in Settings: deploying applies it.
               </p>
             )}
             {distributionChanged && (
               <p>
-                <strong>Unit distribution</strong> changed on the Coders page: deploying applies it.
+                <strong>How coders get units</strong> changed in Settings: deploying applies it.
               </p>
             )}
             {coderChanges && <CoderChangeLines changes={coderChanges} />}

@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Loader2, UserPlus } from "lucide-react";
+import type { DistributionMode } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
+import { CODER_UNITS_LABELS } from "../../../admin/join";
 import { codersToCreate, parseCoders, type ParsedCoder } from "../../../admin/parseCoders";
-import { useCoderMutations } from "../../../admin/queries";
+import { useCoderMutations, useCurrentDistribution } from "../../../admin/queries";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -10,7 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
  * Adds coders from a text: one per line, an email address,
  * optionally with a name (comma, semicolon or tab between them; a header
  * line is skipped). What was read shows below, with what is wrong per line,
- * before anything is saved. Each coder gets a random id.
+ * before anything is saved. Each coder gets a random id. In a Mixed study,
+ * how these coders get units is chosen too.
  */
 export function AddCodersForm({
   client,
@@ -23,13 +26,16 @@ export function AddCodersForm({
   onAdded?: () => void;
 }) {
   const { create } = useCoderMutations(client);
+  const mixed = useCurrentDistribution(client)?.mode === "mixed";
   const [text, setText] = useState("");
+  const [way, setWay] = useState<DistributionMode | null>(null);
   const parsed = parseCoders(text, existing);
   const body = codersToCreate(parsed);
+  const ready = body !== null && (!mixed || way !== null);
 
   const save = () =>
     body &&
-    create.mutate(body, {
+    create.mutate(mixed && way ? { ...body, distribution: way } : body, {
       onSuccess: () => {
         setText("");
         onAdded?.();
@@ -52,13 +58,29 @@ export function AddCodersForm({
         </span>
       </label>
       <CodersPreview parsed={parsed} />
+      {mixed && <WayChoice way={way} onChoose={setWay} />}
       {create.isError && <p className="text-xs text-destructive">{create.error.message}</p>}
       <div>
-        <Button size="sm" className="gap-1.5" disabled={body === null || create.isPending} onClick={save}>
+        <Button size="sm" className="gap-1.5" disabled={!ready || create.isPending} onClick={save}>
           {create.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UserPlus className="h-3.5 w-3.5" />}
           {body ? `Add ${body.coders.length} coder${body.coders.length === 1 ? "" : "s"}` : "Add coders"}
         </Button>
       </div>
+    </div>
+  );
+}
+
+/** In a Mixed study: how the coders added get units. */
+function WayChoice({ way, onChoose }: { way: DistributionMode | null; onChoose: (way: DistributionMode) => void }) {
+  return (
+    <div role="radiogroup" aria-label="How these coders get units" className="flex flex-col gap-1 text-xs">
+      <span className="font-semibold">How these coders get units</span>
+      {(["all", "divided", "own"] as const).map((mode) => (
+        <label key={mode} className="flex items-center gap-2">
+          <input type="radio" name="add-coders-way" checked={way === mode} onChange={() => onChoose(mode)} />
+          {CODER_UNITS_LABELS[mode]}
+        </label>
+      ))}
     </div>
   );
 }

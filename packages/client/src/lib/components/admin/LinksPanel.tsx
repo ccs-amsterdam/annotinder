@@ -10,6 +10,7 @@ import {
 } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
 import {
+  useCurrentDistribution,
   useDesignVersionQuery,
   useDeploymentQuery,
   useLinksQuery,
@@ -29,8 +30,9 @@ interface LinksPanelProps {
 
 /**
  * The Links page (docs/architecture.md §7): the study's link, which the
- * first deploy makes, with revoking, reopening and renewing it; while
- * coders join by a link, the recruiter page. Retired links are kept, never deleted: coders and their answers refer to the
+ * first deploy makes (in a Mixed study a link per way of getting units),
+ * with revoking, reopening and renewing it; while coders join by a link,
+ * the recruiter page. Retired links are kept, never deleted: coders and their answers refer to the
  * link they came from.
  */
 export function LinksPanel({ client }: LinksPanelProps) {
@@ -43,6 +45,7 @@ export function LinksPanel({ client }: LinksPanelProps) {
   const session = sessionItem(items);
   // How coders join now: what the link does
   const join = useLiveJoin(client) ?? null;
+  const mixed = useCurrentDistribution(client)?.mode === "mixed";
   const [showRetired, setShowRetired] = useState(false);
 
   // The URL parameters a link takes, with placeholders the panel (or the researcher) fills in.
@@ -76,7 +79,7 @@ export function LinksPanel({ client }: LinksPanelProps) {
         {signIn && (
           <div className="rounded-md border border-amber-500 bg-amber-500/10 p-2.5 text-xs">
             {signup
-              ? "Coders sign in: anyone with the link can sign up (the Coders page says who)."
+              ? "Coders sign in: anyone with the link can sign up (Settings says who)."
               : 'Coders sign in with the email address you added them by (the Coders page has the addresses). Other email addresses get "This email address has no access to this study".'}
           </div>
         )}
@@ -87,7 +90,7 @@ export function LinksPanel({ client }: LinksPanelProps) {
             {deployment ? "The study has no active link." : "Deploy the design to get its link."}
           </p>
         ) : (
-          <LinkTable client={client} links={active} linkOf={linkOf} />
+          <LinkTable client={client} links={active} linkOf={linkOf} ways={mixed} />
         )}
       </section>
 
@@ -107,7 +110,7 @@ export function LinksPanel({ client }: LinksPanelProps) {
             {showRetired ? "▾" : "▸"} Retired links ({retired.length}): they show &quot;This link is no longer
             active&quot;
           </button>
-          {showRetired && <LinkTable client={client} links={retired} linkOf={linkOf} />}
+          {showRetired && <LinkTable client={client} links={retired} linkOf={linkOf} ways={mixed} />}
         </section>
       )}
     </div>

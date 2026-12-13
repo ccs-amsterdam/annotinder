@@ -7,7 +7,7 @@ import { listNames, newerMessage, shortName } from "../../../admin/liveText";
 
 /**
  * At the top of the design editor: a newer version someone saved meanwhile
- * (live updates), and who else is on the Design page (presence). Nothing
+ * (live updates), and who else is on the Questions page (presence). Nothing
  * when neither.
  */
 export function LiveUpdateBanner({
@@ -17,7 +17,7 @@ export function LiveUpdateBanner({
 }: {
   newer: NewerSave | null;
   onDismiss: () => void;
-  /** Others on the Design page. */
+  /** Others on the Questions page. */
   alsoHere: Present[];
 }) {
   if (!newer && alsoHere.length === 0) return null;
@@ -26,8 +26,8 @@ export function LiveUpdateBanner({
       {newer && <NewerNotice newer={newer} onDismiss={onDismiss} />}
       {alsoHere.length > 0 && (
         <p className="px-1 text-xs text-muted-foreground">
-          {listNames(alsoHere.map((p) => shortName(p.name)))} {alsoHere.length === 1 ? "is" : "are"} also on the Design
-          page
+          {listNames(alsoHere.map((p) => shortName(p.name)))} {alsoHere.length === 1 ? "is" : "are"} also on the
+          Questions page
         </p>
       )}
     </div>

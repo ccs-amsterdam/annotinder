@@ -28,12 +28,9 @@ function whatHappens(plan: DeploymentPlan, live: boolean): string[] {
   const said: string[] = [];
   if (plan.firstDeploy) said.push("This is the first deploy: coders can start with the study's link.");
   if (plan.changes.design) said.push("Coders get the new design version.");
-  if (plan.changes.join) said.push("How new coders join changes (the Coders page).");
-  if (plan.changes.distribution) said.push("Which units new coders get changes (the Coders page).");
-  said.push(
-    ...existingCoders("join", plan.coderChanges.join),
-    ...existingCoders("units", plan.coderChanges.distribution),
-  );
+  if (plan.changes.join) said.push("How new coders join changes (the study's Settings).");
+  if (plan.changes.distribution) said.push("How coders get units changes (the study's Settings).");
+  said.push(...existingCoders(plan.coderChanges.join));
   const u = plan.changes.units;
   if (u)
     said.push(`Units: ${u.added} added, ${u.changed} changed, ${u.removed} removed${u.sets ? ", sets changed" : ""}.`);
@@ -47,20 +44,16 @@ function whatHappens(plan: DeploymentPlan, live: boolean): string[] {
   return said;
 }
 
-/** What a deploy does to the coders who are in and whom a changed setting affects, as the researchers chose. */
-function existingCoders(setting: "join" | "units", change: CoderChange | null): string[] {
+/** What a deploy does to the coders who joined by the link when sign-in is turned on, as the researchers chose. */
+function existingCoders(change: CoderChange | null): string[] {
   if (!change) return [];
   const { canContinue, reopenable } = change.affected;
-  const who =
-    setting === "join"
-      ? `${canContinue} coders who joined by the link can still continue (${reopenable} of them by going back to a finished session)`
-      : `${canContinue} coders who can still continue (${reopenable} of them by going back to a finished session) get units another way`;
+  const who = `${canContinue} coders who joined by the link can still continue (${reopenable} of them by going back to a finished session)`;
   const does = {
     keep: "they go on as they are",
-    move: "they get units the new way from now on",
     block: "they are blocked: they can't continue (their answers stay)",
   };
-  return [`${who}: ${does[change.choice ?? "keep"]} (chosen on the Coders page).`];
+  return [`${who}: ${does[change.choice ?? "keep"]} (chosen in the study's Settings).`];
 }
 
 /** A plan as the dry run reports it. */

@@ -22,11 +22,12 @@ a003,Local team wins cup,"Thousands celebrated in the city centre after the fina
 
 On the **Studies** page, click **Create new study** and choose:
 
-- **Empty study**: type a name and click **Create Study**. Follow the
-  steps below.
+- **Empty study**: type a name, choose how coders join and how they get
+  units (step 5 says more), and click **Create study**. Follow the steps
+  below.
 - **From an example**: a ready study to look around in.
 
-The study opens on **Overview**. The other pages: **Units**, **Design**,
+The study opens on **Overview**. The other pages: **Units**, **Questions**,
 **Coders**, **Deploy**, **Links**, **Results** and **Settings**;
 **Preview** is at the top right. Start with the units: unit questions in
 the design need them.
@@ -42,7 +43,7 @@ More: [Uploading units](uploading-units.md).
 
 ## 3. Write the questions
 
-Open **Design**. Left: the design as a tree of items. Right: the
+Open **Questions**. Left: the design as a tree of items. Right: the
 form of what you select.
 
 1. Click **add item +** on the **Start** row → **Questions about units**.
@@ -84,9 +85,8 @@ coder's units. More: [How the unit looks](layout-templates.md).
 
 ## 5. How coders join
 
-A new study hasn't chosen how coders join yet, and deploying needs the
-choice. Open **Coders**: the line **How coders join** says _"not chosen
-yet"_. Click **Choose** and pick one:
+You chose how coders join when you made the study. To change it, open
+**Settings**: the line **How coders join** has **Change**. The two ways:
 
 - **By a link, without signing in**: one link for anyone. Without more
   settings, every coder codes all units. Optionally the link carries a
@@ -94,10 +94,9 @@ yet"_. Click **Choose** and pick one:
 - **Sign in by email**: coders you know. You add them on **Coders** by
   email address. They all open one link and sign in with that address.
 
-For this study, choose **By a link, without signing in** and click
-**Save**: its link needs no settings. Which units each coder gets is set
-on **Coders** too, under **Unit distribution**; here it stays **All
-units**.
+For this study, choose **By a link, without signing in**: its link needs
+no settings. Which units each coder gets is in **Settings** too, under
+**How coders get units**; here it is **All units**.
 More:
 [Links](links.md#how-coders-join),
 [Giving each coder their own units](own-units.md).
@@ -108,7 +107,7 @@ More:
    it. A red issue count in the toolbar says what to fix first.
 2. Click **Preview** at the top right and code the study as a coder
    would. Nothing is stored.
-3. Change what reads badly on **Design**, save, and preview again.
+3. Change what reads badly on **Questions**, save, and preview again.
 
 More: [Preview, save and deploy](previewing-and-publishing.md).
 

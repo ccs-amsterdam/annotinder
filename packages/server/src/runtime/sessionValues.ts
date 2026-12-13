@@ -21,14 +21,15 @@ import { HttpError } from "../shared/http.js";
 
 /**
  * What a new session goes by: the design's Study entry, how new coders
- * join and get units (as deployed), the coders with a set of their own
+ * join and get units (as deployed; `distribution` null: Mixed, a new coder
+ * gets their link's way), the coders with a set of their own
  * (`coder_set`'s values), and the URL parameters that set an experiment's
  * condition (a link may leave those out).
  */
 export interface SessionRules {
   item: SessionItem | null;
   join: Join;
-  distribution: DistributionMode;
+  distribution: DistributionMode | null;
   ownCoders: readonly string[];
   conditionParams: ReadonlySet<string>;
 }

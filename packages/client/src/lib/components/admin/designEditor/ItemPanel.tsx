@@ -7,7 +7,7 @@ import {
   itemName,
   sessionItem,
   DEFAULT_DISTRIBUTION,
-  type DistributionMode,
+  type Distribution,
   type DesignItem,
   type EndItem,
   type SessionItem,
@@ -261,7 +261,7 @@ export function PreviewPanel({ client, draft }: { client: ResearcherApi; draft: 
  * (`LoopUnitsContext`): which units a coder gets (the draft
  * distribution), and the experiment that selects units.
  */
-function loopUnitsContext(cleanItems: readonly unknown[], mode: DistributionMode | undefined): LoopUnitsContext {
+function loopUnitsContext(cleanItems: readonly unknown[], mode: Distribution["mode"] | undefined): LoopUnitsContext {
   const { items: rest } = splitDesignItems(cleanItems);
   const condition = [...collectQuestions(rest as DesignItem[]).questions].find(
     ([, v]) => v.type === "experiment" && v.selectsUnits === true,

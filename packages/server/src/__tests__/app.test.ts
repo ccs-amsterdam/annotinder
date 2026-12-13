@@ -161,7 +161,7 @@ describe("study routes", () => {
     const postDesign = async (studyId: number) => json(await call("POST", `${studyId}/design`, { items: [loop] }));
     const deploy = (studyId: number, designVersionId: number) =>
       call("PUT", `${studyId}/deployment`, { designVersionId, units: true });
-    /** Saves how coders join the study (PUT study, as the Coders page does). */
+    /** Saves how coders join the study (PUT study, as Settings does). */
     const choose = (studyId: number, settings: object) => call("PUT", `${studyId}`, { name: "Joining", ...settings });
     /** How coders join the study: the draft, and as deployed. */
     const join = async (studyId: number) => {
@@ -227,6 +227,23 @@ describe("study routes", () => {
       expect(await join(study.id)).toEqual({ join: null, deployedJoin: null });
     });
 
+    it("a new study is made with how coders join and get units; both can change before coders are in", async () => {
+      const divided = { mode: "divided", divide: { priority: "random", codersPerUnit: { min: 2 } } };
+      const create = (body: object) =>
+        app.request("/api/study", { method: "POST", headers: adminHeaders, body: JSON.stringify(body) });
+      const made = await create({ name: "Set up", join: { signIn: false }, distribution: divided });
+      expect(made.status).toBe(201);
+      const study = await json(made);
+      expect(study).toMatchObject({ join: { signIn: false }, deployedJoin: null });
+      expect(await read(`${study.id}/distribution`)).toEqual({ draft: divided, deployed: null, inUse: [] });
+      // A set per coder needs coders who sign in
+      const own = { name: "Own", join: { signIn: false }, distribution: { mode: "own" } };
+      expect((await create(own)).status).toBe(400);
+      expect((await create({ ...own, join: { signIn: true } })).status).toBe(201);
+      // Nobody is in: any one way
+      expect((await call("PUT", `${study.id}/distribution`, { distribution: { mode: "all" } })).status).toBe(200);
+    });
+
     it("can change after a deploy: saved as the draft, and the next deploy applies it", async () => {
       const study = await createStudy("Changes");
       expect((await choose(study.id, { join: { signIn: false } })).status).toBe(200);
@@ -271,7 +288,7 @@ describe("study routes", () => {
       expect((await choose(study.id, { join: { signIn: false } })).status).toBe(200);
       const design = await postDesign(study.id);
       const plan = await json(await call("POST", `${study.id}/deployment/check`, { designVersionId: design.id }));
-      expect(plan).toMatchObject({ firstDeploy: true, coderChanges: { join: null, distribution: null } });
+      expect(plan).toMatchObject({ firstDeploy: true, coderChanges: { join: null } });
       expect((await deploy(study.id, design.id)).status).toBe(200);
       expect(await coderNames(study.id)).toEqual(["anna", "bob"]);
       const stored = await query<{ joined_by: string; distribution: string }>(

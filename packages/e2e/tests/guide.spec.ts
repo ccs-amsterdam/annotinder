@@ -19,7 +19,7 @@ async function saveDesign(request: APIRequestContext, studyId: number): Promise<
   return (await res.json()) as { id: number };
 }
 
-test("how coders join is chosen on the Coders page; turning sign-in on asks what happens to coders who joined by the link", async ({
+test("how coders join is chosen when making the study and changed in Settings; turning sign-in on asks what happens to coders who joined by the link", async ({
   page,
   request,
   browser,
@@ -27,22 +27,18 @@ test("how coders join is chosen on the Coders page; turning sign-in on asks what
   await page.goto("/research");
   await page.getByRole("button", { name: /Create new study/ }).click();
   await page.getByRole("menuitem", { name: /Empty study/ }).click();
-  // Making a study doesn't ask how coders join
-  await expect(page.getByRole("radio")).toHaveCount(0);
-  await createStudy(page, "Join study");
+  // Making a study asks how coders join
+  await createStudy(page, "Join study", { join: "By a link, without signing in" });
   await expect(page.getByRole("button", { name: "Overview" })).toBeVisible();
   const study = (await list<StudyResponse>(request, "/study")).find((s) => s.name === "Join study")!;
-  expect(study.join).toBeNull();
   const join = async () => (await api<StudyResponse>(request, "GET", `/study/${study.id}`)).join;
-
-  // Not chosen yet: the Coders page asks, and a link without sign-in is one of the two answers
-  await page.goto(`/research/studies/${study.id}/coders`);
-  await expect(page.getByText("The study can be deployed once you have chosen.")).toBeVisible();
-  await page.getByRole("button", { name: "Choose" }).click();
-  await page.getByRole("radio", { name: /^By a link, without signing in/ }).check();
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("By a link, without signing in")).toBeVisible();
   expect(await join()).toEqual({ signIn: false });
+
+  // The Coders page says it in a line; Settings changes it
+  await page.goto(`/research/studies/${study.id}/coders`);
+  await expect(page.getByText(/By a link · All units ·/)).toBeVisible();
+  await page.getByRole("button", { name: "Change in Settings" }).click();
+  await expect(page.getByText("How coders join:")).toBeVisible();
 
   // Deployed, and a coder joins by the link
   const design = await saveDesign(request, study.id);
@@ -125,12 +121,12 @@ test("the guide opens on the page's first slide, or where it was; each slide dra
   await expect(picture).toContainText("Headlines");
 
   // The menu goes to any slide; opened again on its page, the guide is where it was
-  await guide.getByRole("navigation", { name: "Guide" }).getByRole("button", { name: "Unit distribution" }).click();
+  await guide.getByRole("navigation", { name: "Guide" }).getByRole("button", { name: "How coders get units" }).click();
   await expect(picture).toContainText("A set per coder");
   await guide.getByRole("button", { name: "Close" }).first().click();
-  await page.getByRole("button", { name: "Coders", exact: true }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Guide" }).click();
-  await expect(guide.getByRole("heading", { name: "Unit distribution" })).toBeVisible();
+  await expect(guide.getByRole("heading", { name: "How coders get units" })).toBeVisible();
 
   // The coding slide is the real coding screen, run in memory
   await guide

@@ -75,6 +75,7 @@ export const SAMPLE_LINKS: LinkResponse[] = [
     id: 1,
     studyId: -1,
     label: "Open link",
+    distribution: "all",
     secret: "sample-link",
     uses: 3,
     created: now,

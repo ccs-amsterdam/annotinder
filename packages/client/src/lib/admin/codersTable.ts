@@ -1,11 +1,4 @@
-import {
-  coderLabel,
-  signsIn,
-  type CoderAccess,
-  type CoderResponse,
-  type DistributionMode,
-  type UnassignedUnits,
-} from "@annotinder/contracts";
+import { coderLabel, signsIn, type CoderAccess, type CoderResponse, type UnassignedUnits } from "@annotinder/contracts";
 import { CODER_UNITS_LABELS, JOINED_BY_LABELS } from "./join";
 
 // The Coders page's table (docs/client.md §7, "Coders"): which coders and
@@ -44,20 +37,18 @@ export const ACCESS_LABELS: Record<CoderAccess, string> = {
 
 /**
  * The columns: Email shows when a coder signs in, Units (how they get
- * units) when coders differ in it, from each other or from the setting for
- * new coders (`mode`, the draft's), and Set (draft) while the draft gives a
- * coder other units than the deployed set.
+ * units) in a Mixed study (`mixed`), and Set (draft) while the draft gives
+ * a coder other units than the deployed set.
  */
-export function coderColumns(coders: readonly CoderResponse[], mode?: DistributionMode): CoderColumn[] {
+export function coderColumns(coders: readonly CoderResponse[], mixed = false): CoderColumn[] {
   const email = coders.some((c) => signsIn(c.joinedBy));
-  const ways = new Set([...coders.map((c) => c.distribution), ...(mode ? [mode] : [])]);
   const draft = coders.some((c) => c.draftDiffers);
   return [
     "coder",
     ...(email ? ["email" as const] : []),
     "joined",
     "pseudonym",
-    ...(ways.size > 1 ? ["distribution" as const] : []),
+    ...(mixed ? ["distribution" as const] : []),
     "units",
     ...(draft ? ["unitsDraft" as const] : []),
     "access",
