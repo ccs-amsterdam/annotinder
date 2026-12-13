@@ -81,9 +81,18 @@ describe("parseTemplate", () => {
     expect(parseTemplate("cost: \\$unit.price").segments).toEqual([{ type: "text", text: "cost: \\$unit.price" }]);
   });
 
+  it("reads the audio and video suffixes", () => {
+    const parsed = parseTemplate("$unit.clip::audio {{ $unit.film }}::video");
+    expect(parsed.errors).toEqual([]);
+    expect(expressions("$unit.clip::audio {{ $unit.film }}::video").map((e) => e.suffix)).toEqual(["audio", "video"]);
+  });
+
   it("reports unknown suffixes and unclosed blocks", () => {
     expect(parseTemplate("$unit.a::bold").errors.map((e) => e.message)).toEqual([
-      "Unknown output '::bold' (use ::text, ::markdown, ::image or ::html)",
+      "Unknown output '::bold' (use ::text, ::markdown, ::image, ::audio, ::video or ::html)",
+    ]);
+    expect(parseTemplate("{{ x }}::loud").errors.map((e) => e.message)).toEqual([
+      "Unknown output '::loud' (use ::text, ::markdown, ::image, ::audio, ::video or ::html)",
     ]);
     expect(parseTemplate("{{ 1 + ").errors.map((e) => e.message)).toEqual(["Unclosed {{"]);
   });

@@ -9,6 +9,8 @@ import type { TemplateEditorApi } from "./jsonEditor/TemplateCodeEditor";
 import { OptionsEditor, type OptionsEditorProps } from "./OptionsEditor";
 import { TemplateInsertMenu } from "./TemplateInsertMenu";
 import { CategoricalFields } from "./variableType/CategoricalFields";
+import { LayoutDesigner } from "./LayoutDesigner";
+import { simpleTemplate, type SimpleLayout } from "../../design/simpleLayout";
 
 afterEach(cleanup);
 
@@ -353,7 +355,7 @@ function insertMenu(more: { fields?: string[]; snippets?: string[]; loopQuestion
 }
 
 describe("the Insert menu of a layout's template", () => {
-  it("a unit field as a headline, as text or as an image", () => {
+  it("a unit field as a headline, as text, as an image, as audio or as video", () => {
     const { inserted, open } = insertMenu();
     open("Headline");
     expect(screen.getByText("Which field?")).toBeTruthy();
@@ -362,7 +364,17 @@ describe("the Insert menu of a layout's template", () => {
     fireEvent.click(screen.getByText("text"));
     open("Image");
     fireEvent.click(screen.getByText("title"));
-    expect(inserted).toEqual(["# \\$unit.title\n$0", "\\$unit.text\n$0", "\\$unit.title::image\n$0"]);
+    open("Audio");
+    fireEvent.click(screen.getByText("text"));
+    open("Video");
+    fireEvent.click(screen.getByText("title"));
+    expect(inserted).toEqual([
+      "# \\$unit.title\n$0",
+      "\\$unit.text\n$0",
+      "\\$unit.title::image\n$0",
+      "\\$unit.text::audio\n$0",
+      "\\$unit.title::video\n$0",
+    ]);
     // Inserting closes the menu
     expect(screen.queryByText("Which field?")).toBeNull();
   });
@@ -428,5 +440,21 @@ describe("the Insert menu of a layout's template", () => {
   it("can't be opened without an editor", () => {
     render(<TemplateInsertMenu editor={null} fields={[]} loopQuestions={[]} questions={[]} snippets={[]} />);
     expect(screen.getByText<HTMLButtonElement>("Insert").disabled).toBe(true);
+  });
+});
+
+describe("the layout designer", () => {
+  it("offers image, audio and video fields for the body, not the title; the body shows them as such", () => {
+    const changes: SimpleLayout[] = [];
+    const fields = ["headline", "clip"];
+    const types = { headline: "text", clip: "audio" } as const;
+    render(<LayoutDesigner layout={{ body: [] }} fields={fields} types={types} onChange={(l) => changes.push(l)} />);
+    fireEvent.click(screen.getByLabelText("Title: choose a field"));
+    const menu = screen.getByRole("menu", { name: "Title" });
+    expect(within(menu).queryByText("clip")).toBeNull();
+    expect(within(menu).getByText("headline")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Add clip to the body"));
+    expect(changes.at(-1)).toEqual({ body: ["clip"] });
+    expect(simpleTemplate(changes.at(-1)!, types)).toBe("$unit.clip::audio");
   });
 });

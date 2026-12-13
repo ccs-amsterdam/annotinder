@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { TEST_SET, type UnitField } from "@annotinder/contracts";
+import { TEST_SET, isMediaKind, type UnitField } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../../api/httpResearcherApi";
 import {
   useCodersQuery,
@@ -78,6 +78,7 @@ export function UploadUnits({
     const outcome = await uploadUnits(
       {
         units: result.units,
+        fields: result.fields.filter((f) => isMediaKind(f.type)),
         overwrite,
         overwriteCoded,
         setGroups: result.setGroups,

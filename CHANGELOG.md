@@ -212,6 +212,40 @@ under one version.
   `list_coders` gives how each coder joined and gets units and whether
   they are blocked; `set_distribution` takes `existingCoders`.
 
+## 0.10.1 (2026-12-07)
+
+### Updating a 0.10.0 server
+
+No migration and no new settings: change `ANNOTINDER_VERSION` to `0.10.1`
+and pull (`docs/hosting.md`, "Updating"). Going back to 0.10.0 is possible
+as long as no study uses a unit field of type `image`, `audio` or `video`:
+0.10.0 doesn't know these types and reads such a study as having no unit
+fields at all.
+
+A coder's browser loads images, audio and video from the host in the link,
+so that host sees the coder's IP address (as with images before). Mention
+this in your privacy statement if studies link to media elsewhere.
+
+### Changes
+
+- **Audio and video in unit layouts.** `$unit.clip::audio` and
+  `$unit.clip::video` (or a `::: audio` / `::: video` block) show a player
+  for the media file at an `https://` URL in the unit. Nothing is uploaded:
+  the files are hosted elsewhere. Clips don't autoplay, and their controls
+  don't swipe the card.
+- **Unit fields of type `image`, `audio` and `video`**: links to such files.
+  A CSV column of https links ending in `.jpg`, `.mp3`, `.mp4` and the like
+  is suggested as one; the upload checks that every value is an `https://`
+  link. The simple layout puts these fields in the body as a picture or a
+  player. API: `POST /units` takes `fields` with the types of new link
+  columns.
+- **AI assistants**: a help topic, "Working with an AI assistant" (also
+  for the assistant, as `annotinder://help/ai-assistant`), linked from the
+  keys, the AI policy and the consent page. When a study's AI policy
+  refuses a request, the message names the setting that would allow it.
+  The Sessions and API keys page shows its sections as cards and makes a
+  new API key in a dialog.
+
 ## 0.10.0 (2026-12-04)
 
 **Licence: AGPL-3.0 (or later), was MIT.** A server running a changed version

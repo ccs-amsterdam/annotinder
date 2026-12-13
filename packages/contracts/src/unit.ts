@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { IdSchema, UnitDataSchema } from "./common.js";
 import { VariableValueSchema } from "./variableValue.js";
+import { UnitFieldSchema } from "./unitFields.js";
 
 /** Full unit as returned by the server. */
 export const UnitResponseSchema = z.object({
@@ -49,6 +50,12 @@ export const UnitsCreateBodySchema = z.object({
    */
   overwriteCoded: z.boolean().optional(),
   units: z.array(UnitCreateSchema).max(200),
+  /**
+   * Types for new columns that their values can't tell: a column of links
+   * as `image`, `audio` or `video` (every value must be one). Otherwise a new
+   * column's type comes from its values, and a field the study has keeps its type.
+   */
+  fields: z.array(UnitFieldSchema).max(500).optional(),
 });
 export type UnitsCreateBody = z.infer<typeof UnitsCreateBodySchema>;
 

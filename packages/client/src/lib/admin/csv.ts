@@ -1,5 +1,6 @@
 import {
   inferFieldType,
+  isMediaKind,
   isAnswerColumn,
   parseFieldValue,
   toUnitFieldName,
@@ -175,8 +176,11 @@ export function mappingProblems(
       return `Two columns are uploaded as ${m.field}`;
     const type = existing?.type ?? m.type;
     const { count, examples } = badValues(rows, m.column, type);
+    const shown = examples.map((e) => `'${e}'`).join(", ");
+    if (count > 0 && isMediaKind(type))
+      return `${count} value${count === 1 ? " isn't an https:// link" : "s aren't https:// links"} (${shown})`;
     if (count > 0)
-      return `${count} value${count === 1 ? " isn't a" : "s aren't"} ${type === "text" ? "text" : `${type}${count === 1 ? "" : "s"}`} (${examples.map((e) => `'${e}'`).join(", ")})`;
+      return `${count} value${count === 1 ? " isn't a" : "s aren't"} ${type === "text" ? "text" : `${type}${count === 1 ? "" : "s"}`} (${shown})`;
     return null;
   });
 }

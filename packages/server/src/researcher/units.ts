@@ -9,6 +9,7 @@ import {
   collectQuestions,
   fieldUsage,
   reservedColumnError,
+  isMediaKind,
   isSetType,
   type UnitData,
   type UnitField,
@@ -42,6 +43,8 @@ async function uploadFields(
   studyId: number,
   declared: UnitField[],
   units: { data: UnitData }[],
+  /** Types the upload gives for new columns (`UnitsCreateBody.fields`). */
+  given: UnitField[] = [],
 ): Promise<{ fields: UnitField[] } | { error: string }> {
   let known = declared;
   const latest = await latestDesignVersion(db, studyId);
@@ -65,7 +68,12 @@ async function uploadFields(
     const description = declared.find((d) => d.name === f.name)?.description;
     return description ? { ...f, description } : f;
   };
-  return { fields: [...known, ...added.fields.map(withDeclaredDescription)] };
+  // A new column of text can be given as links (image, audio, video): checkUnitData checks every value
+  const withGivenType = (f: UnitField): UnitField => {
+    const type = given.find((g) => g.name === f.name)?.type;
+    return type && f.type === "text" && isMediaKind(type) ? { ...f, type } : f;
+  };
+  return { fields: [...known, ...added.fields.map(withGivenType).map(withDeclaredDescription)] };
 }
 
 export function units(server: Server): Hono<Env> {
@@ -92,7 +100,7 @@ export function units(server: Server): Hono<Env> {
     const { overwrite, overwriteCoded } = body;
 
     const declared = await getUnitFields(db, studyId);
-    const upload = await uploadFields(db, studyId, declared, body.units);
+    const upload = await uploadFields(db, studyId, declared, body.units, body.fields);
     if ("error" in upload) return c.json({ error: upload.error }, 400);
     const { fields } = upload;
     // Columns with a role aren't data (their cells are sets): an empty one given is left out

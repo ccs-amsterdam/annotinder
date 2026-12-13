@@ -2,7 +2,8 @@ import { Hono } from "hono";
 import {
   UnitsSpecSchema,
   fieldUsage,
-  typeOfValue,
+  valueMisfit,
+  isMediaKind,
   unitFieldNameError,
   type UnitDataValue,
 } from "@annotinder/contracts";
@@ -56,14 +57,12 @@ export function unitsFields(server: Server): Hono<Env> {
       const old = before.find((b) => b.name === f.name);
       if (!old || old.type === f.type) continue;
       const rows = await draftFieldValues(db, studyId, f.name);
-      const misfit = rows.find((r) => {
-        const type = typeOfValue(r.value as UnitDataValue);
-        return type !== null && type !== f.type;
-      });
+      const misfit = rows.find((r) => valueMisfit(r.value as UnitDataValue, f.type) !== null);
       if (misfit) {
         // The value is unit content: only for who may read it
         const value = mayUse(c, "units:read") ? ` (${JSON.stringify(misfit.value)})` : "";
-        return c.json({ error: `Unit '${misfit.externalId}': its ${f.name}${value} isn't ${f.type}` }, 400);
+        const what = isMediaKind(f.type) ? `an https:// link (${f.type})` : f.type;
+        return c.json({ error: `Unit '${misfit.externalId}': its ${f.name}${value} isn't ${what}` }, 400);
       }
     }
 

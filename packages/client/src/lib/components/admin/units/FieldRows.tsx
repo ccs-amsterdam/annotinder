@@ -1,10 +1,18 @@
 import { useState } from "react";
-import { isRoleColumn, isSetType, type FieldUse, type UnitField, type UnitFieldType } from "@annotinder/contracts";
+import {
+  DATA_FIELD_TYPES,
+  isRoleColumn,
+  isSetType,
+  type FieldUse,
+  type UnitField,
+  type UnitFieldType,
+} from "@annotinder/contracts";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ROLE_INFO, roleLabel } from "../../../admin/setKinds";
 import { useConfirm } from "../../../hooks/useConfirm";
+import { fieldTypeLabel } from "./fieldTypes";
 
 const USE_LABEL: Record<FieldUse | "none", { label: string; title: string; className: string }> = {
   shown: {
@@ -31,8 +39,6 @@ const USE_LABEL: Record<FieldUse | "none", { label: string; title: string; class
   },
 };
 
-const TYPES: UnitFieldType[] = ["text", "number", "boolean", "list"];
-
 function TypeSelect({
   name,
   value,
@@ -49,8 +55,10 @@ function TypeSelect({
       value={value}
       onChange={(e) => onChange(e.target.value as UnitFieldType)}
     >
-      {TYPES.map((t) => (
-        <option key={t}>{t}</option>
+      {DATA_FIELD_TYPES.map((t) => (
+        <option key={t} value={t}>
+          {fieldTypeLabel(t)}
+        </option>
       ))}
     </select>
   );

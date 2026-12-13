@@ -1,4 +1,4 @@
-import { Code2, Eye, Heading1, Image, Paintbrush, Puzzle, Text, type LucideIcon } from "lucide-react";
+import { Code2, Eye, Film, Heading1, Image, Music, Paintbrush, Puzzle, Text, type LucideIcon } from "lucide-react";
 
 /** Text inside a Monaco snippet: `$`, `}` and `\` are literal. */
 const literal = (text: string) => text.replace(/[\\$}]/g, (c) => `\\${c}`);
@@ -23,7 +23,7 @@ export interface InsertEntry {
   snippet: string;
 }
 
-export type SectionKey = "headline" | "text" | "image" | "snippet" | "from" | "style";
+export type SectionKey = "headline" | "text" | "image" | "audio" | "video" | "snippet" | "from" | "style";
 
 /** A part of the Insert menu: its line in the menu, and what it lists once opened. */
 export interface InsertSection {
@@ -81,6 +81,22 @@ export function insertSections({ fields, loopQuestions, snippets }: InsertSource
       detail: "a unit field with an image URL",
       ...field,
       entries: named(fields, (f) => line(`$unit.${f}::image`)),
+    },
+    audio: {
+      key: "audio",
+      icon: Music,
+      label: "Audio",
+      detail: "a unit field with the URL of an audio file",
+      ...field,
+      entries: named(fields, (f) => line(`$unit.${f}::audio`)),
+    },
+    video: {
+      key: "video",
+      icon: Film,
+      label: "Video",
+      detail: "a unit field with the URL of a video file",
+      ...field,
+      entries: named(fields, (f) => line(`$unit.${f}::video`)),
     },
     snippet: {
       key: "snippet",

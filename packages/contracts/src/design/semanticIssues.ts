@@ -350,7 +350,7 @@ class SemanticChecker {
   private checkExpression(segment: ExpressionSegment, here: RefContext, displays: DisplayNode[]): void {
     this.refErrors(extractReferences(segment.script).errors, here.path);
     // `{{ $unit.text::markdown }}`: the suffix goes after the braces.
-    const inside = /::(text|markdown|image|html)\b/.exec(segment.script);
+    const inside = /::(text|markdown|image|audio|video|html)\b/.exec(segment.script);
     if (!segment.ref && inside) this.issue(here.path, `A suffix goes after the }}: {{ ... }}::${inside[1]}`);
     const display = displays.find((d) => segment.start >= d.bodyStart && segment.start < d.bodyEnd);
     if (display && segment.suffix !== "text") {

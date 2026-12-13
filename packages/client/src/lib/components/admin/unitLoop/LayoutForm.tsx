@@ -6,6 +6,7 @@ import {
   type DesignItem,
   type DesignIssue,
   type LayoutItem,
+  type UnitFieldType,
   UNIT_BUILTINS,
 } from "@annotinder/contracts";
 import { Input } from "@/components/ui/input";
@@ -32,6 +33,8 @@ interface LayoutFormProps {
   /** The items of the loop it is in (its questions, for `::: from` and conditions). */
   loopItems: DesignItem[];
   unitFields: string[];
+  /** The unit fields' types, when known (image, audio and video fields are shown as such). */
+  unitFieldTypes?: Partial<Record<string, UnitFieldType>>;
   coderQuestions: Question[];
   issues: DesignIssue[];
   readOnly: boolean;
@@ -40,7 +43,7 @@ interface LayoutFormProps {
 
 /** How a unit is shown: a simple form (title, byline, body), or the markdown template and its snippets. */
 export function LayoutForm(props: LayoutFormProps) {
-  const { layout, unitFields, issues, readOnly, onChange } = props;
+  const { layout, unitFields, unitFieldTypes = {}, issues, readOnly, onChange } = props;
   // The simple form (title, byline, body) unless the template is more than it can show, or the researcher chose to write it.
   const simple = parseSimpleLayout(layout.template);
   const [advanced, setAdvanced] = useState(simple === null);
@@ -61,6 +64,7 @@ export function LayoutForm(props: LayoutFormProps) {
         simple={simple}
         // `$unit.id` and `$unit.test_set` are each unit's (unless fields have these names)
         fields={[...new Set([...unitFields, ...UNIT_BUILTINS])]}
+        types={unitFieldTypes}
         issues={issues}
         readOnly={readOnly}
         highlights={highlights}
@@ -85,6 +89,7 @@ function SimpleLayoutForm({
   layout,
   simple,
   fields,
+  types,
   issues,
   readOnly,
   highlights,
@@ -94,6 +99,7 @@ function SimpleLayoutForm({
   layout: LayoutItem;
   simple: SimpleLayout;
   fields: string[];
+  types: Partial<Record<string, UnitFieldType>>;
   issues: DesignIssue[];
   readOnly: boolean;
   highlights: ReactNode;
@@ -108,7 +114,12 @@ function SimpleLayoutForm({
             {layout.template}
           </pre>
         ) : (
-          <LayoutDesigner layout={simple} fields={fields} onChange={(next) => onTemplate(simpleTemplate(next))} />
+          <LayoutDesigner
+            layout={simple}
+            fields={fields}
+            types={types}
+            onChange={(next) => onTemplate(simpleTemplate(next, types))}
+          />
         )}
         <IssueList issues={issues} />
       </Section>

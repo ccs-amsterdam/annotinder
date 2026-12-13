@@ -1,3 +1,4 @@
+import { HelpButton } from "../../../help/HelpButton";
 import { useCallback, useEffect, useState } from "react";
 import type { ApiKeyListed, ApiKeyResponse, ApiKeyWrite } from "@annotinder/contracts";
 import { Plus } from "lucide-react";
@@ -60,7 +61,10 @@ export function ApiKeysSection({ client }: { client: ResearcherApi }) {
           </h2>
           <p className="text-sm text-muted-foreground">
             API keys are for scripts (R, Python) and other systems; MCP keys are made when you connect an AI assistant.
-            Both act as you, in the studies they reach, within their scopes and what each study allows.
+            Both act as you, in the studies they reach, within their scopes and what each study allows.{" "}
+            <HelpButton topic="ai-assistant" className="inline-flex align-middle">
+              Working with an AI assistant
+            </HelpButton>
           </p>
         </div>
         <Button size="sm" onClick={() => setCreating(true)}>

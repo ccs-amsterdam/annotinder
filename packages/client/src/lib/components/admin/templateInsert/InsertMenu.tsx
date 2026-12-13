@@ -25,7 +25,7 @@ export function InsertMenu({
   );
   return (
     <>
-      {[sections.headline, sections.text, sections.image, sections.snippet].map(open)}
+      {[sections.headline, sections.text, sections.image, sections.audio, sections.video, sections.snippet].map(open)}
       <div className="my-1 border-t border-border" />
       <MenuItem icon={GitBranch} label="Show if…" detail="only when a condition holds" onClick={onCondition} />
       {[sections.from, sections.style].map(open)}

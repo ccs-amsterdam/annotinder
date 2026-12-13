@@ -19,8 +19,8 @@ export const UnitLayoutSchema = z.strictObject({
     .describe(
       "Markdown template for the unit. Insert values with `$unit.<field>`, `$var.<q>.label` " +
         "or `{{ js }}` (evaluated in the QuickJS sandbox over $unit and $var), and snippets with `[[name]]`; values optionally followed " +
-        "by `::text` (default: literal text), `::markdown`, `::image` or `::html` (shown in a sandbox). Blocks: `::: if`, `::: from`, " +
-        "`::: style`, `::: text|markdown|html|image [name]`, closed with `:::`. A field a span question selects in is shown as " +
+        "by `::text` (default: literal text), `::markdown`, `::image`, `::audio`, `::video` (a player for a media file's https URL) or `::html` (shown in a sandbox). Blocks: `::: if`, `::: from`, " +
+        "`::: style`, `::: text|markdown|html|image|audio|video [name]`, closed with `:::`. A field a span question selects in is shown as " +
         "plain `$unit.<field>` or a named `::: text` block. `\\$` is a literal `$` (docs/client.md §3).",
     ),
   /**

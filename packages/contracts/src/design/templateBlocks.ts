@@ -52,8 +52,8 @@ export interface FromStage {
   bodyEnd: number;
 }
 
-/** How a typed block (`::: text|markdown|html|image [name]`) shows its content. */
-export type DisplayKind = "text" | "markdown" | "html" | "image";
+/** How a typed block (`::: text|markdown|html|image|audio|video [name]`) shows its content. */
+export type DisplayKind = "text" | "markdown" | "html" | "image" | "audio" | "video";
 /**
  * A typed block: its content, with values put in as they are, shown as one
  * kind; with a name, the element is marked with it (`data-field`), so a
@@ -195,7 +195,9 @@ export function parseTemplateBlocks(source: string): ParsedBlocks {
       case "text":
       case "markdown":
       case "html":
-      case "image": {
+      case "image":
+      case "audio":
+      case "video": {
         const problem = fence.arg ? nameError(fence.arg) : null;
         if (problem)
           error(fence, `::: ${fence.keyword} ${fence.arg}: ${problem} (e.g. ::: ${fence.keyword} highlighted)`);

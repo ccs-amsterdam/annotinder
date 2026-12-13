@@ -12,6 +12,22 @@ describe("simple layouts", () => {
     expect(parseSimpleLayout("$unit.text")).toEqual({ body: ["text"] });
   });
 
+  it("show image, audio and video fields in the body as one, as their type says or the template had it", () => {
+    const types = { photo: "image", clip: "audio", film: "video", text: "text" } as const;
+    expect(simpleTemplate({ title: "text", body: ["photo", "clip", "film", "text"] }, types)).toBe(
+      "# $unit.text\n\n$unit.photo::image\n\n$unit.clip::audio\n\n$unit.film::video\n\n$unit.text",
+    );
+    // A text field the template shows as a video stays one, also when moved
+    const layout = parseSimpleLayout("$unit.text\n\n$unit.link::video");
+    expect(layout).toEqual({ body: ["text", "link"], shownAs: { link: "video" } });
+    const moved = placeField(layout!, "link", "body", 0);
+    expect(simpleTemplate(moved, { link: "text" })).toBe("$unit.link::video\n\n$unit.text");
+    // Taken out of the body (here: to the title), it is shown as text
+    expect(placeField(layout!, "link", "title")).toEqual({ title: "link", body: ["text"] });
+    expect(parseSimpleLayout("$unit.clip::html")).toBeNull();
+    expect(parseSimpleLayout("# $unit.clip::audio")).toBeNull();
+  });
+
   it("are a valid layout", () => {
     const template = simpleTemplate({ title: "headline", byline: "source", body: ["text"] });
     const loop = {

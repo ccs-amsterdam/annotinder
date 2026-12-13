@@ -75,7 +75,7 @@ the **Rules** editor, which is checked more strictly.
 
 ## What templates don't do
 
-- No content from elsewhere, except images by URL.
+- No content from elsewhere, except images, audio and video by URL.
 - No page-wide styling: `::: style` styles its block (see
   [Colours and styles](colours-and-styles.md)).
 - One template for every screen; text wraps (see

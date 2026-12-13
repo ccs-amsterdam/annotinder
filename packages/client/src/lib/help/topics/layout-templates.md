@@ -12,7 +12,9 @@ one; select it in the tree to edit it. (In the design format it is a
 
 **The simple way**: a sketch with a **Title**, **Byline** and **Body**.
 Click a place to choose a field, drag a field onto it, or click a field to
-add it to the body.
+add it to the body. A field of type image, audio or video (see
+[Uploading units](uploading-units.md#types)) goes in the body, as a picture
+or a player.
 
 **The template**: **Advanced** opens the template behind the sketch, for
 anything more (styles, conditions, snippets). It is
@@ -102,12 +104,14 @@ $unit.text
 
 ## Suffixes: showing a value as something else
 
-| Suffix       | Shows the value as                                  |
-| ------------ | --------------------------------------------------- |
-| `::text`     | plain text (the default)                            |
-| `::markdown` | markdown                                            |
-| `::image`    | an image from the URL in the value                  |
-| `::html`     | HTML, in a safe frame (see [Showing HTML](html.md)) |
+| Suffix       | Shows the value as                                   |
+| ------------ | ---------------------------------------------------- |
+| `::text`     | plain text (the default)                             |
+| `::markdown` | markdown                                             |
+| `::image`    | an image from the URL in the value                   |
+| `::audio`    | an audio player for the file at the URL in the value |
+| `::video`    | a video player for the file at the URL in the value  |
+| `::html`     | HTML, in a safe frame (see [Showing HTML](html.md))  |
 
 ```example
 unit:
@@ -125,6 +129,30 @@ $unit.photo::image
 
 Use image URLs that stay available while the study runs. After a script,
 the suffix goes after the braces: `{{ ... }}::markdown`.
+
+### Audio and video
+
+`::audio` and `::video` show a player with its own controls; a clip never
+starts by itself, and dragging its controls doesn't swipe the card.
+
+```template
+$unit.headline
+
+$unit.clip::audio
+```
+
+AnnoTinder doesn't store media: put the files on a web server or in
+cloud storage, and put each file's URL in a unit field. Give that field
+the type **audio URL** or **video URL** (it is suggested when the links end
+in `.mp3`, `.mp4` and the like): the upload then checks every link, and the
+sketch shows the field as a player.
+
+- The link must point to the **file itself** (`.mp3`, `.m4a`, `.ogg`,
+  `.wav`; `.mp4`, `.webm`). A YouTube or Vimeo page is no file: it won't play.
+- The link must start with `https://`. Other links show a note instead of
+  a player.
+- Use a host that supports seeking (range requests), as most web servers
+  and cloud storage do; otherwise coders can't skip ahead.
 
 ## Markdown in the template
 

@@ -121,6 +121,28 @@ describe("csvToUnits", () => {
     expect(result.errors).toEqual([]);
   });
 
+  it("types a column of links to audio or video files as such, and says which values aren't links", () => {
+    const h = ["id", "clip", "page"];
+    const r = [
+      ["1", "https://x.org/a.mp3", "https://x.org/1"],
+      ["2", " https://x.org/b.ogg", "https://x.org/2"],
+    ];
+    const mapping = assignAllColumns(h, r, initialMapping(h, r, []), [], 0);
+    expect(mapping.map((m) => m.type)).toEqual(["number", "audio", "text"]);
+    expect(csvToUnits(h, r, 0, mapping).units[1].data).toEqual({
+      clip: "https://x.org/b.ogg",
+      page: "https://x.org/2",
+    });
+    // Chosen as video: every value must be an https link
+    const asVideo = mapping.map((m) => (m.column === 2 ? { ...m, type: "video" as const } : m));
+    expect(csvToUnits(h, r, 0, asVideo).errors).toEqual([]);
+    const bad = [...r, ["3", "x.mp3", "http://x.org/3"]];
+    expect(csvToUnits(h, bad, 0, asVideo).errors).toEqual([
+      "clip: 1 value isn't an https:// link ('x.mp3')",
+      "page: 1 value isn't an https:// link ('http://x.org/3')",
+    ]);
+  });
+
   it("links columns to the study's fields, leaves unmapped fields empty, and reports what doesn't fit", () => {
     const studyFields = [
       { name: "text", type: "text" as const },
