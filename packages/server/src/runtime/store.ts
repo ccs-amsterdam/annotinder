@@ -63,8 +63,8 @@ export interface Store {
   /** Marks that the coder reached a loop (`CoderAssignments`, by loop key), next to the others. */
   routeCoder(sessionId: number, loop: string, assignment: CoderAssignments[string]): Promise<void>;
   /**
-   * Adds a value to the coder's session values (a random condition that
-   * selects units, once assigned), unless it has one already: returns the
+   * Adds a value to the coder's session values (a group of Random groups
+   * that gets units, once assigned), unless it has one already: returns the
    * value it has. A session value never changes, so its units don't either.
    */
   setSessionValue(sessionId: number, name: string, value: string): Promise<string>;

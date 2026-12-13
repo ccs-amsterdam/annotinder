@@ -5,6 +5,7 @@ import { fieldUsage, loopDependencies, shownUnitFields } from "./shownFields.js"
 import { buildScope } from "./references.js";
 import { toCoderItems } from "./coderCodebook.js";
 import type { TopLevelItem } from "./item.js";
+import { inBlocks } from "./testBlocks.js";
 import type { AnyVariableType } from "./variableTypes.js";
 import { StudyWriteSchema } from "../study.js";
 import { UnitsSpecSchema, addedFields, fieldsOfUnits, inferFieldType, reservedColumnError } from "../unitFields.js";
@@ -18,7 +19,7 @@ const loop = (children: object[], extra: object = {}, layout: object = { templat
   ...extra,
   children: [{ type: "layout", ...layout }, ...children],
 });
-const messages = (items: unknown[]) => validateDesignItems(items).map((i) => i.message);
+const messages = (items: unknown[]) => validateDesignItems(inBlocks(items)).map((i) => i.message);
 const session = (extra: object) => ({ type: "session", ...extra });
 
 describe("design validation: what a stored design can't hold", () => {
@@ -68,7 +69,7 @@ describe("design validation: what a stored design can't hold", () => {
       loop([question("topic", nominal)], { condition: { script: '$var.role.is("a")' } }),
     ];
     expect(messages(items)).toEqual([]);
-    expect(loopDependencies(items)).toEqual(new Map([["loop_1", ["role"]]]));
+    expect(loopDependencies(inBlocks(items))).toEqual(new Map([["loop_1", ["role"]]]));
   });
 
   it("5. a URL parameter's default fits its pattern; a highlight's fields are shown by its layout", () => {
@@ -189,8 +190,8 @@ describe("design validation: what a stored design can't hold", () => {
           },
         ],
       },
-    ] as TopLevelItem[];
-    const sent = toCoderItems(items);
+    ];
+    const sent = toCoderItems(inBlocks(items) as TopLevelItem[]);
     expect(JSON.stringify(sent)).not.toMatch(/Screen-out|Inner|With the full text|Only the treated|Short|weight/);
     expect(sent[0]).toEqual({
       type: "experiment",
@@ -226,10 +227,10 @@ describe("design validation: what a stored design can't hold", () => {
   });
 
   it("a key the design format doesn't know is an issue that names it, wherever it is", () => {
-    const issues = (items: unknown[]) => validateDesignItems(items).map((i) => [i.path.join("."), i.message]);
+    const issues = (items: unknown[]) => validateDesignItems(inBlocks(items)).map((i) => [i.path.join("."), i.message]);
     const multiple = { type: "nominal", question: "?", options: [{ value: "a" }], multipel: true };
-    expect(issues([question("q", multiple)])).toEqual([["0.variable", 'Unrecognized key: "multipel"']]);
-    expect(issues([{ ...question("q"), meta: { note: "x" } }])).toEqual([["0", 'Unrecognized key: "meta"']]);
+    expect(issues([question("q", multiple)])).toEqual([["0.children.0.variable", 'Unrecognized key: "multipel"']]);
+    expect(issues([{ ...question("q"), meta: { note: "x" } }])).toEqual([["0.children.0", 'Unrecognized key: "meta"']]);
     const unknown: [string, unknown[]][] = [
       ["option", [question("q", { ...nominal, options: [{ value: "a", colour: "red" }] })]],
       ["loop", [loop([question("q")], { ordr: "random" })]],
@@ -263,24 +264,27 @@ describe("design validation: what a stored design can't hold", () => {
       expect([what, found.filter((m) => m.startsWith("Unrecognized key")).length]).toEqual([what, 1]);
     }
     // A draft with such an issue is still a list of items (it can be saved)
-    expect(DesignWriteSchema.safeParse({ items: [question("q", multiple)] }).success).toBe(true);
-    expect(DesignItemsSchema.safeParse([question("q", multiple)]).success).toBe(false);
+    expect(DesignWriteSchema.safeParse({ items: inBlocks([question("q", multiple)]) }).success).toBe(true);
+    expect(DesignItemsSchema.safeParse(inBlocks([question("q", multiple)])).success).toBe(false);
   });
 
   it("11. an unknown type names the types there are", () => {
-    const issues = (items: unknown[]) => validateDesignItems(items).map((i) => [i.path.join("."), i.message]);
+    const issues = (items: unknown[]) => validateDesignItems(inBlocks(items)).map((i) => [i.path.join("."), i.message]);
     expect(issues([{ type: "quesion", name: "q", variable: confirm }])).toEqual([
-      ["0.type", "Unknown type 'quesion': use question, experiment, unit_loop, end, session or branch"],
+      ["0.children.0.type", "Unknown type 'quesion': use question, experiment, end or branch"],
+    ]);
+    expect(validateDesignItems([{ type: "question", name: "q", variable: confirm }]).map((i) => i.message)).toEqual([
+      "Unknown type 'question': use session, coder_block or unit_loop",
     ]);
     expect(issues([loop([{ type: "text", name: "q" }])])).toEqual([
       ["0.children.1.type", "Unknown type 'text': use question, layout, end or branch"],
     ]);
     expect(issues([{ name: "q" }])[0]).toEqual([
-      "0.type",
-      "No type: use question, experiment, unit_loop, end, session or branch",
+      "0.children.0.type",
+      "No type: use question, experiment, end or branch",
     ]);
     // An answer type: the schema's own message has them
     expect(issues([question("q", { type: "nominl", question: "?" })])[0][1]).toContain("'nominal' | 'ordinal'");
-    expect(DesignItemsSchema.safeParse([{ type: "quesion" }]).success).toBe(false);
+    expect(DesignItemsSchema.safeParse(inBlocks([{ type: "quesion" }])).success).toBe(false);
   });
 });

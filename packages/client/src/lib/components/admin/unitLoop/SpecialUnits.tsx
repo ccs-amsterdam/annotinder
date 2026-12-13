@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  DEFAULT_PLACEMENT,
   CODER_SET,
   TEST_SET,
   answerColumn,
@@ -92,21 +93,21 @@ export function TestUnitsEditor({
           label="Units everyone codes"
           help="overlap"
           count={count("overlap")}
-          value={settings.overlap}
-          onChange={(p) => set("overlap", p === "spread" ? undefined : p)}
+          value={settings.overlap ?? DEFAULT_PLACEMENT.overlap}
+          onChange={(p) => set("overlap", p === DEFAULT_PLACEMENT.overlap ? undefined : p)}
         />
         <PlacementRow
           label="Practice units"
           count={count("practice")}
-          value={settings.practice}
-          onChange={(p) => set("practice", p === "spread" ? undefined : p)}
+          value={settings.practice ?? DEFAULT_PLACEMENT.practice}
+          onChange={(p) => set("practice", p === DEFAULT_PLACEMENT.practice ? undefined : p)}
         />
         <PlacementRow
           label="Gold units"
           help="special-units"
           count={count("gold")}
-          value={settings.gold}
-          onChange={(p) => set("gold", p === "spread" ? undefined : p)}
+          value={settings.gold ?? DEFAULT_PLACEMENT.gold}
+          onChange={(p) => set("gold", p === DEFAULT_PLACEMENT.gold ? undefined : p)}
         />
       </div>
       {shows("practice", settings.practiceCheck) && (
@@ -145,7 +146,7 @@ function PlacementRow({
   help?: string;
   /** How many test units of this type the units have (none: the setting is disabled). */
   count: number;
-  value: Placement | undefined;
+  value: Placement;
   onChange: (placement: Placement) => void;
 }) {
   return (
@@ -162,7 +163,7 @@ function PlacementRow({
         aria-label={label}
         disabled={count === 0}
         title={count === 0 ? "The units have none of these test units" : undefined}
-        value={value ?? "spread"}
+        value={value}
         onChange={(e) => onChange(e.target.value as Placement)}
       >
         <option value="spread">Spread throughout</option>

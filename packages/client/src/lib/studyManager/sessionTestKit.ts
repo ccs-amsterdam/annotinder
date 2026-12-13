@@ -1,4 +1,4 @@
-import type { InLoopItem, TopLevelItem, VariableValue } from "@annotinder/contracts";
+import type { CoderTopLevelItem, InLoopItem, TopLevelQuestionItem, VariableValue } from "@annotinder/contracts";
 import { itemName } from "@annotinder/contracts";
 import { beforeEach, expect } from "vitest";
 import { StudyManager } from "./StudyManager";
@@ -7,7 +7,7 @@ import type { FakeCoderServer, FakeUnit } from "./fakeCoderServer";
 // Helpers for tests of a coding session (StudyManager) against the
 // in-memory server (fakeCoderServer).
 
-export const confirm = (name: string): TopLevelItem => ({
+export const confirm = (name: string): TopLevelQuestionItem => ({
   name,
   type: "question",
   variable: { type: "confirm", question: name },
@@ -17,13 +17,13 @@ export const pickQ = (name: string, options = ["A", "B"]): InLoopItem => ({
   type: "question",
   variable: { type: "nominal", question: name, options: options.map((value) => ({ value })) },
 });
-export const loop = (label: string, children: InLoopItem[], id = "loop_1"): TopLevelItem =>
+export const loop = (label: string, children: InLoopItem[], id = "loop_1"): CoderTopLevelItem =>
   ({
     label,
     type: "unit_loop",
     id,
     children: [{ type: "layout", template: "" }, ...children],
-  }) as TopLevelItem;
+  }) as CoderTopLevelItem;
 export const units = (...ids: number[]): FakeUnit[] => ids.map((id) => ({ id }));
 
 export const yes = { done: true } as unknown as VariableValue;

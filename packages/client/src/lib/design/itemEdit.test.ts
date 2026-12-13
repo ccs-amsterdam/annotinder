@@ -26,8 +26,13 @@ function cond(key: string, children: DesignItem[] = []): TopLevelItem {
     _key: key,
     type: "branch",
     condition: { script: "true" },
-    children: children as TopLevelItem[],
-  } as TopLevelItem;
+    children,
+  } as unknown as TopLevelItem;
+}
+
+/** A coder block, by its editor key. */
+function block(key: string, children: DesignItem[] = []): TopLevelItem {
+  return { _key: key, type: "coder_block", children } as unknown as TopLevelItem;
 }
 
 describe("itemEdit", () => {
@@ -101,8 +106,8 @@ describe("itemEdit", () => {
   });
 
   describe("canMoveToRootEnd and moveToRootEnd", () => {
-    it("allows moving root item to root end if not already at end", () => {
-      const items: TopLevelItem[] = [cond("a"), cond("b")];
+    it("allows moving a block to root end if not already at end", () => {
+      const items: TopLevelItem[] = [block("a"), block("b")];
       expect(canMoveToRootEnd(items, "a")).toBe(true);
       expect(canMoveToRootEnd(items, "b")).toBe(false);
 
@@ -110,12 +115,9 @@ describe("itemEdit", () => {
       expect(next.map(keyOf)).toEqual(["b", "a"]);
     });
 
-    it("allows moving nested item to root end", () => {
-      const items: TopLevelItem[] = [cond("loop", [cond("nested")]), cond("after")];
-      expect(canMoveToRootEnd(items, "nested")).toBe(true);
-
-      const next = moveToRootEnd(items, "nested");
-      expect(next.map(keyOf)).toEqual(["loop", "after", "nested"]);
+    it("prevents moving an item in a block to root end (it goes in a block)", () => {
+      const items: TopLevelItem[] = [block("block", [cond("nested")]), block("after")];
+      expect(canMoveToRootEnd(items, "nested")).toBe(false);
     });
 
     it("prevents moving span question to root end (outside loop)", () => {
@@ -151,12 +153,12 @@ describe("itemEdit", () => {
     };
 
     it("prevents moving an experiment inside a loop", () => {
-      const autoQ: TopLevelItem = {
+      const autoQ: DesignItem = {
         type: "experiment",
         name: "auto_q",
         variable: { type: "experiment", draw: "random", options: [{ value: "a" }] },
       };
-      const items: TopLevelItem[] = [autoQ, loop];
+      const items: TopLevelItem[] = [block("block", [autoQ]), loop];
       expect(canMoveItemTo(items, "auto_q", "in_loop_q", "before")).toBe(false);
       expect(canMoveItemTo(items, "auto_q", "loop", "inside")).toBe(false);
     });
@@ -174,12 +176,12 @@ describe("itemEdit", () => {
           },
         ],
       };
-      const topQ: TopLevelItem = {
+      const topQ: DesignItem = {
         type: "question",
         name: "top_q",
         variable: { type: "confirm", question: "Yes?" },
       };
-      const items: TopLevelItem[] = [spanLoop, topQ];
+      const items: TopLevelItem[] = [spanLoop, block("block", [topQ])];
       expect(canMoveItemTo(items, "span_q", "top_q", "before")).toBe(false);
       expect(canMoveItemTo(items, "span_q", "top_q", "after")).toBe(false);
     });

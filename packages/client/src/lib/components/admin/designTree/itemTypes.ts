@@ -18,6 +18,7 @@ import {
   Tag,
   type LucideIcon,
   TextCursorInput,
+  Users,
 } from "lucide-react";
 import type { AnyVariableType } from "@annotinder/contracts";
 import type { ItemType, TreeNode } from "./utils";
@@ -48,6 +49,13 @@ interface ItemTypeInfo {
 }
 
 export const ITEM_TYPES: Record<ItemType, ItemTypeInfo> = {
+  coder_block: {
+    label: "Coder block",
+    description: "Ask survey questions and assign coders to groups",
+    icon: Users,
+    color: "text-secondary-dark",
+    nameClass: "font-medium",
+  },
   branch: {
     label: "Only for some coders",
     description: "Items only some coders get: if a condition holds (else the otherwise items)",

@@ -61,6 +61,21 @@ describe("a new study from a design file", () => {
     expect(() => readDesignFile(bytes({ ...f, formatVersion: 99 }))).toThrow(/newer AnnoTinder \(9.0.0\)/);
     expect(() => readDesignFile(bytes({ ...f, design: {} }))).toThrow(/has no design/);
   });
+
+  it("refuses Random groups that took their groups from the units (format 5), which a design file doesn't have", () => {
+    const groups = {
+      type: "experiment",
+      name: "set",
+      variable: { type: "experiment", draw: "balanced", selectsUnits: true },
+    };
+    const f = designFile(design, { name: "x", version: 1, client });
+    const old = { ...f, formatVersion: 5, design: { ...f.design, items: [groups, ...f.design.items] } };
+    expect(() => readDesignFile(bytes(old))).toThrow(/Random groups 'set' take their groups from the units/);
+    // With its groups listed, it is read
+    const listed = { ...groups, variable: { ...groups.variable, options: [{ value: "a" }] } };
+    const { recipe } = readDesignFile(bytes({ ...old, design: { ...old.design, items: [listed, ...f.design.items] } }));
+    expect(recipe.design.items[0]).toMatchObject({ type: "coder_block", children: [{ name: "set" }] });
+  });
 });
 
 describe("a study export's manifest, read before importing", () => {

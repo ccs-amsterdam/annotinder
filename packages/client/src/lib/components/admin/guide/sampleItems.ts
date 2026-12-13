@@ -1,5 +1,5 @@
 // The items of the guide's sample study (`sampleStudy.ts`). Items without a
-// name (unit loops, layouts, branches) get a fixed `_key`, so a step can
+// name (coder blocks, unit loops, layouts, branches) get a fixed `_key`, so a step can
 // select them; `stripKeys` takes these out where a design is checked.
 
 export const AGE = {
@@ -23,6 +23,9 @@ export const TOPIC = {
 
 /** The topic question, with a comment field for coders. */
 export const TOPIC_WITH_COMMENTS = { ...TOPIC, comments: true };
+
+/** The coder block: the questions about the coder, before the loop. */
+export const block = (...children: object[]) => ({ type: "coder_block", _key: "coder", children });
 
 /** A layout: the headline as a heading, and the body. */
 export const layout = (key: string, template: string, extra: object = {}) => ({

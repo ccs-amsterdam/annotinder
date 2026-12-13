@@ -1,4 +1,4 @@
-import { CONDITION_SET, sessionItem, type VariableValue, own } from "@annotinder/contracts";
+import { type VariableValue, own } from "@annotinder/contracts";
 import { HttpError } from "../shared/http.js";
 import type { Store } from "./store.js";
 import type { Coder } from "./types.js";
@@ -16,21 +16,20 @@ import { assertOpen } from "./sessionEnd.js";
  * lock; with `stratify`, only among coders with the same answers to those
  * questions, or session values). Where it came from is kept
  * (`condition_sources`: `link` or `drawn`). Once assigned it never changes. Coders who never reach it (screened out
- * before) don't count. An experiment that selects units (`units`) draws
- * from `condition_set`'s values and the options it lists, and its value is
- * added to the session's values: it selects the units of the loops after it.
+ * before) don't count. The value of Random groups linked to condition
+ * sets (an option's `units`) is added to the session's values: it selects
+ * the units of the loops after it.
  */
 export async function assignCondition(d: Deployed, coder: Coder, name: string): Promise<VariableValue> {
   assertOpen(d, coder);
   const variable = d.randomVariables.find(([n]) => n === name)?.[1];
   if (!variable) throw new HttpError(404, `No experiment '${name}'`);
-  const options = conditionOptions(d, variable);
-  if (options.length === 0) throw new HttpError(409, `Experiment '${name}' has no values yet`);
+  const { options } = variable;
   // Linked to units: the value goes into the session values, once (a session value never changes, so
   // the coder's units don't either); the session's value is the variable's
   const linked = async (value: VariableValue): Promise<VariableValue> => {
     const plain = valueOf(value);
-    if (!variable.selectsUnits || plain === undefined) return value;
+    if (!linksUnits(variable) || plain === undefined) return value;
     const kept = await d.store.setSessionValue(coder.sessionId, name, String(plain));
     coder.session = { ...coder.session, [name]: kept };
     return kept === String(plain) ? value : singleValue(kept);
@@ -43,19 +42,8 @@ export async function assignCondition(d: Deployed, coder: Coder, name: string): 
 
 type ConditionOption = { value: string; weight?: number };
 
-/**
- * An experiment's conditions: its options (without any, the values of its
- * URL parameter); for one that selects units also `condition_set`'s
- * values (a listed option gives its weight, and a listed value without
- * units is a condition too: its coders get no units).
- */
-function conditionOptions(d: Deployed, variable: ExperimentVariable): ConditionOption[] {
-  const param = sessionItem(d.spec.design.items)?.urlParams?.find((p) => p.name === variable.param);
-  const listed = variable.options ?? param?.values?.map((v) => ({ value: v.value })) ?? [];
-  if (!variable.selectsUnits) return listed;
-  const sets = (d.groups.get(CONDITION_SET) ?? []).filter((value) => !listed.some((o) => o.value === value));
-  return [...listed, ...sets.map((value) => ({ value }))];
-}
+/** Whether Random groups link a group to a condition set: their value selects units. */
+const linksUnits = (variable: ExperimentVariable) => variable.options.some((o) => o.units !== undefined);
 
 /** A value that isn't drawn: where it comes from (`kept`: the session has it already). */
 interface Fixed {
@@ -75,7 +63,7 @@ function fixedCondition(
   variable: ExperimentVariable,
   options: ConditionOption[],
 ): Fixed | undefined {
-  const kept = variable.selectsUnits ? own(coder.session, name) : undefined;
+  const kept = linksUnits(variable) ? own(coder.session, name) : undefined;
   if (kept !== undefined) return { value: kept, source: "kept" };
   const given = variable.param === undefined ? undefined : own(coder.session, variable.param);
   if (given === undefined) return undefined;

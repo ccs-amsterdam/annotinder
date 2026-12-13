@@ -41,7 +41,10 @@ Unit questions can have a condition too, so only some coders get them.
 level.
 
 In the design format (JSON) these are a `unit_loop`, a `branch`, an
-`experiment`, an `end` and a `layout` (How the unit looks).
+`experiment`, an `end` and a `layout` (How the unit looks). The design's
+top level is a list of blocks: `unit_loop`s and `coder_block`s, which hold
+the survey questions, Random groups, Only for some coders and End here
+around them.
 
 The **Start** row says how coders join, as you chose it on **Coders** (see
 [Links](links.md#how-coders-join)). Its **add item +** adds a **Survey

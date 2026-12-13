@@ -36,12 +36,10 @@ const PARAMS = {
   agreement_missing: { loops: Names, agree: Count },
   /** Coders sign in, and these coders have no email address. */
   coders_without_email: { count: Count },
-  /** An experiment selects units by `condition_set`, which isn't there. */
+  /** Random groups give groups the units of condition sets, but there is no `condition_set` column. */
   no_condition_set: { experiment: z.string() },
-  /** An experiment's conditions that `condition_set` has no units for: their coders get none. */
+  /** Condition sets Random groups give groups that `condition_set` has no units for: those groups get none of their own. */
   conditions_without_units: { experiment: z.string(), conditions: Names },
-  /** `condition_set`'s conditions a condition from a URL parameter can't be: no coder gets their units. */
-  conditions_not_listed: { experiment: z.string(), conditions: Names },
   /** A loop shows a part no unit has (`column`: whether there is a `part_set` column at all). */
   loop_part_empty: { loop: z.string(), part: z.string(), column: z.boolean() },
   /** A part of `part_set` no loop shows. */
@@ -159,11 +157,9 @@ export function deployIssueText(issue: DeployIssue): string {
       return `Coders sign in with their email address, but ${plural(n, "coder has", "coders have")} none. Give them an email address (Coders).`;
     }
     case "no_condition_set":
-      return `Random groups '${issue.params.experiment}' select units by condition_set, but the units have no condition_set column yet: make one.`;
+      return `Random groups '${issue.params.experiment}' give their groups the units of condition sets, but the units have no condition_set column yet: make one.`;
     case "conditions_without_units":
-      return `Random groups '${issue.params.experiment}': condition_set has no units for ${quoted(issue.params.conditions)}: coders in ${issue.params.conditions.length === 1 ? "that group" : "those groups"} get no units.`;
-    case "conditions_not_listed":
-      return `Random groups '${issue.params.experiment}' take the group from a URL parameter, which can't be ${quoted(issue.params.conditions)} of condition_set: no coder gets those units.`;
+      return `Random groups '${issue.params.experiment}': condition_set has no units for ${quoted(issue.params.conditions)}: coders in ${issue.params.conditions.length === 1 ? "that group" : "those groups"} get no units of their own.`;
     case "loop_part_empty":
       return issue.params.column
         ? `Unit questions '${issue.params.loop}' show part '${issue.params.part}', but no unit has it in part_set: they get no units.`

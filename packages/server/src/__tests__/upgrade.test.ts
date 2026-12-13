@@ -39,14 +39,50 @@ describe("upgrading a database after its migrations", () => {
       JSON.stringify([loop, end]),
     ]);
     await upgradeDatabase(db);
-    const [row] = await query<{ items: [typeof loop, typeof end] }>(db, "SELECT items FROM design_versions");
+    const [row] = await query<{ items: [typeof loop, object] }>(db, "SELECT items FROM design_versions");
     expect(row!.items[0].units.goldCheck.health).toEqual({
       start: 2,
       wrong: -1,
       message: "Thank you.",
       redirectSetting: "panel",
     });
-    expect(row!.items[1]).toEqual(end);
+    expect(row!.items[1]).toEqual({ type: "coder_block", children: [end] });
+  });
+
+  it("lists the condition sets as the groups of format 5 Random groups that took them from the units, and links them", async () => {
+    await query(db, "INSERT INTO studies (name, public_id) VALUES ('s', 'aaaaaaaaaaaa')");
+    await query(
+      db,
+      `INSERT INTO unit_sets (study_id, live, grp, name) VALUES
+         (1, true, 'condition_set', 'b'), (1, true, 'condition_set', 'a'), (1, true, 'part_set', 'p'),
+         (1, false, 'condition_set', 'c')`,
+    );
+    const groups = {
+      type: "experiment",
+      name: "set",
+      variable: { type: "experiment", draw: "balanced", selectsUnits: true },
+    };
+    const items = JSON.stringify([groups, { type: "unit_loop", id: "loop_1", children: [] }]);
+    await query(db, "INSERT INTO design_versions (study_id, format_version, items) VALUES (1, 5, $1), (1, 5, $1)", [
+      items,
+    ]);
+    await query(
+      db,
+      `INSERT INTO deployments (study_id, design_version_id, version, updated, distribution)
+       VALUES (1, 1, 1, now(), '{"mode":"all"}')`,
+    );
+    await upgradeDatabase(db);
+    const designs = await query<{ items: { children?: { variable: object }[] }[] }>(
+      db,
+      "SELECT items FROM design_versions ORDER BY id",
+    );
+    const linked = (...sets: string[]) => ({
+      type: "experiment",
+      draw: "balanced",
+      options: sets.map((s) => ({ value: s, units: s })),
+    });
+    // The deployed design: the deployed units' sets; the draft: the draft's
+    expect(designs.map((d) => d.items[0]!.children![0]!.variable)).toEqual([linked("a", "b"), linked("c")]);
   });
 
   it("makes a loop's divided units of an older design the study's distribution, the draft's and the deployed one", async () => {

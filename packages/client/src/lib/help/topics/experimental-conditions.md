@@ -44,16 +44,17 @@ By hand:
 1. Give the units a **condition set**: a column `condition_set` with each
    unit's condition (see [Coder, condition and part sets](sets.md)), or
    **Make a condition set…** in the form of Random groups.
-2. Tick **Each condition gets its own units (condition_set)**. Unit
-   questions after it give each coder the units with their condition, plus
-   the test units.
+2. Click **Add groups from the condition sets**: each condition set goes
+   to the group of its name, or to a new group. Unit questions after it
+   give each coder the units of their group's set, the units without a
+   condition set, and the test units.
 
-With fixed options, deploying checks that every condition has units in
-`condition_set`. With **The conditions are condition_set's values**, its
-values are the conditions, e.g. 100 sets drawn balanced for a multilevel
-design.
+Deploying checks that every condition set a group gets has units. A group
+without a condition set gets no units of its own, and a condition set
+goes to one group at most.
 
-One Random groups item at most gives its conditions their own units.
+Two Random groups items (a crossed design) each give their own condition
+sets: a coder gets the units of both their groups' sets.
 
 ## Conditions from a URL parameter
 

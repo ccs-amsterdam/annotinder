@@ -73,7 +73,7 @@ describe("deploy checks of the columns with a role", () => {
     expect(await deploy([loop({ part: "pre" }, "a"), loop({ part: "post" }, "b")])).toEqual([]);
   });
 
-  it("warn about units in no coder set; an experiment that selects units needs condition_set", async () => {
+  it("warn about units in no coder set; Random groups that get units need condition_set", async () => {
     await createSet("anna", ["unit-1"], "coder_set");
     await createSet("overlap", ["unit-2"], "test_set");
     expect(await deploy([joinSignedIn(), loop({})])).toEqual([
@@ -82,20 +82,23 @@ describe("deploy checks of the columns with a role", () => {
     const experiment = {
       type: "experiment",
       name: "framing",
-      variable: { type: "experiment", draw: "balanced", selectsUnits: true },
+      variable: {
+        type: "experiment",
+        draw: "balanced",
+        options: [
+          { value: "a", units: "a" },
+          { value: "b", units: "b" },
+        ],
+      },
     };
     expect(await deploy([joinByLink(), experiment, loop({})])).toEqual({
       error:
-        "Random groups 'framing' select units by condition_set, but the units have no condition_set column yet: make one.",
+        "Random groups 'framing' give their groups the units of condition sets, but the units have no condition_set column yet: make one.",
     });
+    // unit-3 is in no condition set: every coder gets it
     await createSet("a", ["unit-1"], "condition_set");
     expect(await deploy([joinByLink(), experiment, loop({})])).toEqual([
-      "1 unit is in no condition set and isn't a test unit: no coder gets it.",
-    ]);
-    const listed = { ...experiment, variable: { ...experiment.variable, options: [{ value: "a" }, { value: "b" }] } };
-    expect(await deploy([joinByLink(), listed, loop({})])).toEqual([
-      "Random groups 'framing': condition_set has no units for 'b': coders in that group get no units.",
-      "1 unit is in no condition set and isn't a test unit: no coder gets it.",
+      "Random groups 'framing': condition_set has no units for 'b': coders in that group get no units of their own.",
     ]);
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AnyVariableType, CoderUnitLoopItem, TopLevelItem, VariableValue } from "@annotinder/contracts";
+import type { AnyVariableType, CoderUnitLoopItem, CoderTopLevelItem, VariableValue } from "@annotinder/contracts";
 import { currentAnswers, findEnd, loopVariables } from "./items";
 
 const confirm = (name: string) => ({ type: "question", name, variable: { type: "confirm", question: "?" } });
@@ -13,7 +13,7 @@ describe("codebook lookups", () => {
         children: [{ type: "end", name: "done", outcome: "complete" }],
         elseChildren: [{ type: "end", name: "out", outcome: "screenout" }],
       },
-    ] as TopLevelItem[];
+    ] as CoderTopLevelItem[];
     expect(findEnd(items, "done")?.outcome).toBe("complete");
     expect(findEnd(items, "out")?.outcome).toBe("screenout");
     expect(findEnd(items, "nope")).toBeNull();

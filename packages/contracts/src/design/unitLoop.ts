@@ -49,6 +49,13 @@ export const DEFAULT_RATE = 10;
 export const PlacementSchema = z.enum(["ignore", "before", "after", "spread"]);
 export type Placement = z.infer<typeof PlacementSchema>;
 
+/** Where test units go when a loop doesn't say: practice before the coding units, the others spread throughout. */
+export const DEFAULT_PLACEMENT: Record<"overlap" | "practice" | "gold", Placement> = {
+  overlap: "spread",
+  practice: "before",
+  gold: "spread",
+};
+
 /**
  * The checks on practice units (docs/architecture.md §6.2): for the
  * `questions` listed, a unit's right answer is in its column
@@ -105,7 +112,7 @@ export const CHECKABLE_TYPES = ["nominal", "ordinal", "swipe", "numeric"] as con
  * Which of a coder's units a loop includes (docs/architecture.md §6.2): one
  * part of the study (`part`: the units with this value in `part_set`;
  * absent: every unit), the coding units or not (`coding`, default
- * yes), where the test units go (default `spread`), with the checks on
+ * yes), where the test units go (`DEFAULT_PLACEMENT`), with the checks on
  * practice and gold units. Absent: all of them.
  */
 export const LoopUnitsSchema = z.strictObject({
@@ -119,7 +126,7 @@ export const LoopUnitsSchema = z.strictObject({
 });
 export type LoopUnits = z.infer<typeof LoopUnitsSchema>;
 
-/** A loop's units settings (`{}` when absent: all the coder's units, test units spread throughout). */
+/** A loop's units settings (`{}` when absent: all the coder's units, test units where `DEFAULT_PLACEMENT` puts them). */
 export const loopUnits = (loop: { units?: LoopUnits }): LoopUnits => loop.units ?? {};
 
 /**
@@ -150,8 +157,8 @@ export interface ResolvedPlacement {
  */
 export function effectiveLoopUnits(loop: { units?: LoopUnits }, openEnded: boolean): ResolvedLoopUnits {
   const u = loopUnits(loop);
-  const place = (p: Placement | undefined): ResolvedPlacement => {
-    switch (p ?? "spread") {
+  const place = (p: Placement): ResolvedPlacement => {
+    switch (p) {
       case "ignore":
         return { placement: "disabled" };
       case "before":
@@ -162,12 +169,12 @@ export function effectiveLoopUnits(loop: { units?: LoopUnits }, openEnded: boole
         return openEnded ? { placement: "rate", every: DEFAULT_RATE, rest: "end" } : { placement: "spread" };
     }
   };
-  const practice = place(u.practice);
-  const gold = place(u.gold);
+  const practice = place(u.practice ?? DEFAULT_PLACEMENT.practice);
+  const gold = place(u.gold ?? DEFAULT_PLACEMENT.gold);
   return {
     ...(u.part ? { part: u.part } : {}),
     own: u.coding ?? true,
-    overlap: place(u.overlap),
+    overlap: place(u.overlap ?? DEFAULT_PLACEMENT.overlap),
     ...(practice.placement === "disabled" ? {} : { practice: { ...practice, ...u.practiceCheck } }),
     ...(gold.placement === "disabled" ? {} : { gold: { ...gold, ...u.goldCheck } }),
   };

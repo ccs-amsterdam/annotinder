@@ -22,12 +22,13 @@ in the server, not here.
   request/response shapes without needing an OpenAPI toolchain.
 - **The design as a tree** (`docs/architecture.md` §6, `docs/glossary.md`).
   A design version is one JSON document: `public`, `session`, `units` (the
-  declared unit fields) and `items`, a list of top-level items where
-  `unit_loop` and `show_if` items nest their `children`. Item types:
-  `session` (first, at most one), `question`, `computed`, `unit_loop`,
-  `show_if` and `end`. A question inside a loop is unit-level, outside it
-  coder-level; loops don't nest; `span` and `relation` questions only
-  inside a loop; item names are unique within a design.
+  declared unit fields) and `items`, a list of blocks: `coder_block` and
+  `unit_loop` (the Study entry, `session`, first in the editor's list).
+  A coder block holds coder items (`question`, `experiment`, `branch`,
+  `end`), a unit loop its unit items (`question`, `layout`, `branch`,
+  `end`); branches nest. A question in a loop is unit-level, in a coder
+  block coder-level; loops don't nest; `span` and `relation` questions
+  only in a loop; item names are unique within a design.
   `validateDesignItems` (`src/design/validation.ts`) checks these rules and
   every reference, and `DesignItemsSchema` runs it whenever a design is
   parsed. The coders' view of a design is the coder codebook

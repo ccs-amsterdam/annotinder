@@ -31,7 +31,9 @@ const design = z
   .object({
     items: z
       .array(z.record(z.string(), z.unknown()))
-      .describe("The items: questions, unit loops, branches, end items (not the Study entry)"),
+      .describe(
+        "The items: coder blocks (survey questions, Random groups, branches, end items) and unit loops (not the Study entry)",
+      ),
     session: z
       .record(z.string(), z.unknown())
       .optional()
@@ -274,7 +276,7 @@ function setDistributionTool(server: McpServer, api: ResearcherApi): void {
     {
       title: "Set which units coders get",
       description:
-        "Sets which units new coders get (the Coders page), in the draft: the next deploy applies it. mode all: every coder codes every unit; own: coders who sign in code the units of their coder set (coder_set; not where coders join by the link); divided: units are divided among coders while they code, with divide's numbers (codersPerUnit min/max, until {agree, questions}: coders agree on a question of the first loop through the units, unitsPerCoder min/max, priority (required) random|batch: units go out in a random order, random least coded first (every unit is coded before any is done; least biased), batch in a rolling batch of batchSize units (required with batch; units are done along the way, so stopping early leaves usable data), leaseSeconds). An experiment that selects units narrows each coder's units to their condition in every mode. In a deployed study with coders who can still continue and get units another way, the researcher chooses what the deploy does to them (existingCoders: keep as they are, move to the new mode, or block): without it the answer is a 409 that says how many coders it is about; ask the researcher, never choose for them. Returns the draft and what is deployed.",
+        "Sets which units new coders get (the Coders page), in the draft: the next deploy applies it. mode all: every coder codes every unit; own: coders who sign in code the units of their coder set (coder_set; not where coders join by the link); divided: units are divided among coders while they code, with divide's numbers (codersPerUnit min/max, until {agree, questions}: coders agree on a question of the first loop through the units, unitsPerCoder min/max, priority (required) random|batch: units go out in a random order, random least coded first (every unit is coded before any is done; least biased), batch in a rolling batch of batchSize units (required with batch; units are done along the way, so stopping early leaves usable data), leaseSeconds). Random groups whose groups get the units of condition sets narrow each coder's units, in every mode, to those of their groups' sets and those without a condition set. In a deployed study with coders who can still continue and get units another way, the researcher chooses what the deploy does to them (existingCoders: keep as they are, move to the new mode, or block): without it the answer is a 409 that says how many coders it is about; ask the researcher, never choose for them. Returns the draft and what is deployed.",
       inputSchema: { studyId, distribution: DistributionSchema, existingCoders: ExistingCodersSchema.optional() },
       annotations: { destructiveHint: false, idempotentHint: true },
     },

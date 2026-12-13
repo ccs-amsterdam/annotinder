@@ -1,14 +1,26 @@
 import { describe, expect, it } from "vitest";
 import {
   TopLevelItemSchema,
+  type CoderItem,
   type TopLevelItem,
   type InLoopItem,
   type TopLevelQuestionItem,
   type InLoopQuestionItem,
 } from "./item.js";
-import { NO_JOIN, availableQuestions, deployErrors, designErrors, validateDesignItems } from "./validation.js";
+import {
+  NO_JOIN,
+  availableQuestions,
+  deployErrors,
+  designErrors,
+  semanticIssues,
+  validateDesignItems,
+} from "./validation.js";
 import { DesignItemsSchema, DesignWriteSchema } from "./designVersion.js";
 import type { Condition } from "./condition.js";
+import { inBlocks } from "./testBlocks.js";
+
+/** An item of a test design: a block, or a coder item (`inBlocks` puts those in coder blocks). */
+type AnyItem = TopLevelItem | CoderItem;
 
 const confirmVariable = { type: "confirm" as const, question: "Confirm?" };
 
@@ -22,12 +34,12 @@ function unitLoop(
   template = "",
   snippets?: Record<string, string>,
   id = "loop_1",
-): TopLevelItem {
+): AnyItem {
   // A layout item first, when there is a template
   const layout: InLoopItem[] = template || snippets ? [{ type: "layout", template, snippets }] : [];
   return { type: "unit_loop", id, label: name, children: [...layout, ...children] };
 }
-function topBranch(name: string, children: TopLevelItem[], condition: Condition = { script: "true" }): TopLevelItem {
+function topBranch(name: string, children: CoderItem[], condition: Condition = { script: "true" }): CoderItem {
   return { type: "branch", label: name, condition, children };
 }
 function inLoopBranch(name: string, children: InLoopItem[], condition: Condition = { script: "true" }): InLoopItem {
@@ -39,13 +51,13 @@ const select = (values: string[], extra: object = {}) => ({
   options: values.map((value) => ({ value })),
   ...extra,
 });
-const messages = (items: unknown[]) => validateDesignItems(items).map((i) => i.message);
+const messages = (items: unknown[]) => validateDesignItems(inBlocks(items)).map((i) => i.message);
 
 describe("validateDesignItems", () => {
   it("accepts a minimal valid tree codebook", () => {
-    const items: TopLevelItem[] = [unitLoop("loop", [questionVar("q1")])];
-    expect(validateDesignItems(items)).toEqual([]);
-    expect(() => DesignItemsSchema.parse(items)).not.toThrow();
+    const items: AnyItem[] = [unitLoop("loop", [questionVar("q1")])];
+    expect(validateDesignItems(inBlocks(items))).toEqual([]);
+    expect(() => DesignItemsSchema.parse(inBlocks(items))).not.toThrow();
   });
 
   it("saves questions without an answer type, but reports them", () => {
@@ -54,8 +66,8 @@ describe("validateDesignItems", () => {
       unitLoop("loop", [questionVar("topic", { type: "unspecified" })]),
     ];
     // A valid shape (a draft can be saved); not publishable
-    expect(TopLevelItemSchema.array().safeParse(items).success).toBe(true);
-    expect(DesignItemsSchema.safeParse(items).success).toBe(false);
+    expect(TopLevelItemSchema.array().safeParse(inBlocks(items)).success).toBe(true);
+    expect(DesignItemsSchema.safeParse(inBlocks(items)).success).toBe(false);
     expect(messages(items)).toEqual([
       "Question 'age' has no answer type yet: choose one",
       "Question 'topic' has no answer type yet: choose one",
@@ -78,19 +90,26 @@ describe("validateDesignItems", () => {
     expect(messages(loop({ part: "a;b" }))).toEqual([expect.stringContaining("no ; or #")]);
     expect(messages(loop({ mode: "all" }))).toEqual(['Unrecognized key: "mode"']);
     // Branches are gone: a list of settings is not a loop's units
-    expect(DesignItemsSchema.safeParse(loop([{}] as unknown as object)).success).toBe(false);
+    expect(DesignItemsSchema.safeParse(inBlocks(loop([{}] as unknown as object))).success).toBe(false);
   });
 
-  it("checks experiments: outside loops; one selects units", () => {
+  it("checks experiments: outside loops; groups linked to condition sets, each set once", () => {
     const random = (extra: object, name = "set") => ({
       type: "experiment",
       name,
       variable: { type: "experiment", draw: "balanced", ...extra },
     });
+    const linked = (...sets: string[]) => ({ options: sets.map((s) => ({ value: s, units: s })) });
     const loop = unitLoop("loop", [questionVar("q1")]);
-    expect(messages([random({ selectsUnits: true }), loop])).toEqual([]);
+    expect(messages([random(linked("a", "b")), loop])).toEqual([]);
     expect(messages([random({ options: [{ value: "a" }] }), loop])).toEqual([]);
-    expect(messages([random({})])).toEqual(["List the values, or select units by the units' condition_set"]);
+    expect(messages([random({})])).toEqual(["List the groups"]);
+    expect(messages([random({ selectsUnits: true, options: [{ value: "a" }] })])).toEqual([
+      'Unrecognized key: "selectsUnits"',
+    ]);
+    expect(messages([random({ options: [{ value: "a", units: "a;b" }] })])).toEqual([
+      expect.stringContaining("no ; or #"),
+    ]);
     // Usable as $var.<name> after it
     const after = { ...loop, condition: { script: `$var.set.is("a")` } };
     expect(messages([random({ options: [{ value: "a" }, { value: "b" }] }), after])).toEqual([]);
@@ -104,20 +123,42 @@ describe("validateDesignItems", () => {
       ]),
     ).toContain("Random groups 'inner' can only be used outside unit questions");
     // A loop before it doesn't use it: a warning
-    expect(validateDesignItems([loop, random({ selectsUnits: true })])).toEqual([
+    expect(validateDesignItems(inBlocks([loop, random(linked("a"))]))).toEqual([
       expect.objectContaining({ warning: true, message: expect.stringContaining("comes before Random groups 'set'") }),
     ]);
-    // Coders who sign in too: an experiment narrows their units to their condition's
-    expect(validateDesignItems([random({ selectsUnits: true }), loop], { signIn: true })).toEqual([]);
+    // Coders who sign in too: groups narrow their units to their condition sets'
+    expect(validateDesignItems(inBlocks([random(linked("a")), loop]), { signIn: true })).toEqual([]);
     const param = { type: "session", urlParams: [{ name: "set" }] };
-    expect(messages([param, random({ selectsUnits: true })])).toEqual([
-      "Random groups 'set' select units: their name can't also be a session value",
+    expect(messages([param, random(linked("a"))])).toEqual([
+      "Random groups 'set' get units: their name can't also be a session value",
     ]);
-    expect(messages([random({ selectsUnits: true }), random({ selectsUnits: true }, "other")])).toEqual([
-      "Random groups 'set' already select units: only one Random groups item can select units",
+    // Crossed: two items each link their own sets, with groups of their own without units
+    const crossed = [
+      random({ options: [{ value: "a", units: "a" }, { value: "b", units: "b" }, { value: "none" }] }),
+      random(linked("x", "y"), "other"),
+      loop,
+    ];
+    expect(messages(crossed)).toEqual([]);
+    // A condition set goes to one group at most
+    expect(validateDesignItems(inBlocks([random(linked("a", "b")), random(linked("b"), "other")]))).toEqual([
+      {
+        path: [0, "children", 1, "variable", "options", 0, "units"],
+        message:
+          "Condition set 'b' already goes to group 'b' of Random groups 'set': a condition set goes to one group at most",
+      },
     ]);
-    // One that doesn't select units can sit next to it
-    expect(messages([random({ selectsUnits: true }), random({ options: [{ value: "a" }] }, "other")])).toEqual([]);
+    expect(
+      messages([
+        random({
+          options: [
+            { value: "a", units: "s" },
+            { value: "b", units: "s" },
+          ],
+        }),
+      ]),
+    ).toEqual([
+      "Condition set 's' already goes to group 'a' of Random groups 'set': a condition set goes to one group at most",
+    ]);
   });
 
   it("checks a condition from a URL parameter: declared, its values the conditions", () => {
@@ -132,7 +173,9 @@ describe("validateDesignItems", () => {
     });
     const ab = { options: [{ value: "a" }, { value: "b" }] };
     expect(messages([study(["a", "b"]), experiment(ab)])).toEqual([]);
-    expect(messages([study(["a", "b"]), experiment({ selectsUnits: true })])).toEqual([]);
+    expect(
+      messages([study(["a", "b"]), experiment({ options: [{ value: "a", units: "a" }, { value: "b" }] })]),
+    ).toEqual([]);
     expect(messages([experiment(ab)])).toEqual([
       "Random groups 'arm': no URL parameter 'arm_param' (declare it in the Study entry)",
     ]);
@@ -191,7 +234,9 @@ describe("the Session item", () => {
     ]);
     const panel = { signIn: false, participantParam: { param: "PID" } } as const;
     expect(
-      validateDesignItems([session({ urlParams: [{ name: "a", param: "PID" }] })], panel).map((i) => i.message),
+      validateDesignItems(inBlocks([session({ urlParams: [{ name: "a", param: "PID" }] })]), panel).map(
+        (i) => i.message,
+      ),
     ).toEqual(["'PID' is the link's participant id (on the Coders page): use another key"]);
     // The keys of the coder link itself (/code/<study>?link=...&continue=...&login=...)
     expect(messages([session({ urlParams: [{ name: "link" }, { name: "a", param: "continue" }] })])).toEqual([
@@ -211,9 +256,9 @@ describe("the Session item", () => {
 
   it("deploying asks for how coders join: without it, one error more", () => {
     const loop = unitLoop("loop", [questionVar("q1", select(["a", "b"]))]);
-    expect(designErrors([session({}), loop])).toEqual([]);
-    expect(deployErrors([session({}), loop], null)).toEqual([{ path: [], message: NO_JOIN }]);
-    expect(deployErrors([session({}), loop], { signIn: false })).toEqual([]);
+    expect(designErrors(inBlocks([session({}), loop]))).toEqual([]);
+    expect(deployErrors(inBlocks([session({}), loop]), null)).toEqual([{ path: [], message: NO_JOIN }]);
+    expect(deployErrors(inBlocks([session({}), loop]), { signIn: false })).toEqual([]);
   });
 
   it("a loop shows a part of the coder's units", () => {
@@ -225,17 +270,17 @@ describe("the Session item", () => {
 
 describe("validateDesignItems (more)", () => {
   it("allows questions and condition items outside a unit_loop", () => {
-    const items: TopLevelItem[] = [
+    const items: AnyItem[] = [
       questionVar("consent"),
       topBranch("gate", [questionVar("followup")]),
       unitLoop("loop", [questionVar("q1")]),
     ];
-    expect(validateDesignItems(items)).toEqual([]);
-    expect(() => DesignItemsSchema.parse(items)).not.toThrow();
+    expect(validateDesignItems(inBlocks(items))).toEqual([]);
+    expect(() => DesignItemsSchema.parse(inBlocks(items))).not.toThrow();
   });
 
   it("allows questions both inside and outside a unit_loop", () => {
-    const items: TopLevelItem[] = [
+    const items: AnyItem[] = [
       questionVar("consent", confirmVariable),
       unitLoop(
         "loop",
@@ -251,12 +296,12 @@ describe("validateDesignItems (more)", () => {
         "$unit.text",
       ),
     ];
-    expect(validateDesignItems(items)).toEqual([]);
-    expect(() => DesignItemsSchema.parse(items)).not.toThrow();
+    expect(validateDesignItems(inBlocks(items))).toEqual([]);
+    expect(() => DesignItemsSchema.parse(inBlocks(items))).not.toThrow();
   });
 
   it("rejects span question outside a unit_loop", () => {
-    const items: TopLevelItem[] = [
+    const items: AnyItem[] = [
       questionVar("bad_span", {
         type: "span",
         question: "Bad",
@@ -265,22 +310,22 @@ describe("validateDesignItems (more)", () => {
       }),
       unitLoop("loop", [questionVar("q1")]),
     ];
-    const issues = validateDesignItems(items);
+    const issues = validateDesignItems(inBlocks(items));
     expect(issues.some((i) => i.message.includes("can only be used inside a unit_loop"))).toBe(true);
-    expect(() => DesignItemsSchema.parse(items)).toThrow();
+    expect(() => DesignItemsSchema.parse(inBlocks(items))).toThrow();
   });
 
   it("allows condition items nested inside a unit_loop", () => {
-    const items: TopLevelItem[] = [unitLoop("loop", [inLoopBranch("gate", [questionVar("q1")])])];
-    expect(validateDesignItems(items)).toEqual([]);
-    expect(() => DesignItemsSchema.parse(items)).not.toThrow();
+    const items: AnyItem[] = [unitLoop("loop", [inLoopBranch("gate", [questionVar("q1")])])];
+    expect(validateDesignItems(inBlocks(items))).toEqual([]);
+    expect(() => DesignItemsSchema.parse(inBlocks(items))).not.toThrow();
   });
 
   it("rejects duplicate names across the entire tree", () => {
-    const items: TopLevelItem[] = [questionVar("dup_name"), unitLoop("loop", [questionVar("dup_name")])];
-    const issues = validateDesignItems(items);
+    const items: AnyItem[] = [questionVar("dup_name"), unitLoop("loop", [questionVar("dup_name")])];
+    const issues = validateDesignItems(inBlocks(items));
     expect(issues.some((i) => i.message.includes("Duplicate name 'dup_name'"))).toBe(true);
-    expect(() => DesignItemsSchema.parse(items)).toThrow();
+    expect(() => DesignItemsSchema.parse(inBlocks(items))).toThrow();
   });
 
   it("rejects a unit_loop with no children via schema", () => {
@@ -292,7 +337,7 @@ describe("validateDesignItems (more)", () => {
         children: [],
       },
     ];
-    expect(() => DesignItemsSchema.parse(items)).toThrow();
+    expect(() => DesignItemsSchema.parse(inBlocks(items))).toThrow();
   });
 
   it("rejects nested unit_loops via schema", () => {
@@ -312,16 +357,16 @@ describe("validateDesignItems (more)", () => {
         ],
       },
     ];
-    expect(() => DesignItemsSchema.parse(items)).toThrow();
+    expect(() => DesignItemsSchema.parse(inBlocks(items))).toThrow();
   });
 
   it("detects empty and invalid names via validateDesignItems", () => {
-    const emptyNameItems: TopLevelItem[] = [questionVar("")];
-    const emptyIssues = validateDesignItems(emptyNameItems);
+    const emptyNameItems: AnyItem[] = [questionVar("")];
+    const emptyIssues = validateDesignItems(inBlocks(emptyNameItems));
     expect(emptyIssues.some((i) => i.message.includes("cannot be empty"))).toBe(true);
 
-    const invalidNameItems: TopLevelItem[] = [questionVar("invalid name with spaces!")];
-    const invalidIssues = validateDesignItems(invalidNameItems);
+    const invalidNameItems: AnyItem[] = [questionVar("invalid name with spaces!")];
+    const invalidIssues = validateDesignItems(inBlocks(invalidNameItems));
     expect(invalidIssues.some((i) => i.message.includes("a name starts with a letter"))).toBe(true);
   });
 });
@@ -372,7 +417,7 @@ describe("reference validation", () => {
         { subject: "politics" },
       ),
     ];
-    expect(validateDesignItems(items)).toEqual([]);
+    expect(validateDesignItems(inBlocks(items))).toEqual([]);
   });
 
   it("rejects unknown $names in scripts, once, but not $ in text", () => {
@@ -586,54 +631,74 @@ describe("reference validation", () => {
 });
 
 describe("branches", () => {
-  it("anything at the top level but end items; a loop only there, with an optional condition", () => {
+  it("blocks at the top level: coder blocks and unit loops; end items only under a condition", () => {
     const q = questionVar("q1");
     const loop = unitLoop("loop", [questionVar("u1")]);
     const end = { type: "end", name: "stop", outcome: "screenout" };
-    expect(validateDesignItems([q, loop])).toEqual([]);
-    expect(validateDesignItems([q, end]).map((i) => i.message)).toEqual([
-      "“End here” goes in “Only for some coders” (it ends the session only if a condition holds)",
+    const block = (children: unknown[], extra: object = {}) => ({ type: "coder_block", children, ...extra });
+    expect(validateDesignItems([block([q]), loop])).toEqual([]);
+    expect(validateDesignItems([q, loop]).map((i) => i.message)).toEqual([
+      "Unknown type 'question': use session, coder_block or unit_loop",
     ]);
+    expect(validateDesignItems([block([])]).map((i) => i.message)).toEqual([
+      "A coder block must have at least one item",
+    ]);
+    expect(validateDesignItems([block([q, end])]).map((i) => i.message)).toEqual([
+      "“End here” goes in “Only for some coders”, or in a block with a condition (it ends the session only if a condition holds)",
+    ]);
+    expect(validateDesignItems([block([q]), block([end], { condition: { script: "$var.q1.answered" } })])).toEqual([]);
     expect(
-      validateDesignItems([q, { type: "branch", condition: { script: "$var.q1.answered" }, children: [end] }]),
+      validateDesignItems([block([q, { type: "branch", condition: { script: "$var.q1.answered" }, children: [end] }])]),
     ).toEqual([]);
+    // A block's condition: on answers before it, not its own
+    expect(
+      validateDesignItems([block([q], { condition: { script: "$var.q1.answered" } })]).map((i) => i.message),
+    ).toEqual(["$var.q1.answered: 'q1' is inside this condition"]);
     // A condition is required; the label is optional
     const always = { script: "true" };
-    expect(validateDesignItems([{ type: "branch", label: "Intro", condition: always, children: [q] }])).toEqual([]);
-    expect(validateDesignItems([{ type: "branch", label: "Intro", children: [q] }]).map((i) => i.message)).toEqual([
-      "“Only for some coders” needs a condition: who gets its items",
-    ]);
-    expect(validateDesignItems([{ type: "branch", condition: { script: "" }, children: [q] }])).toMatchObject([
-      { path: [0, "condition", "script"], message: "The script is empty" },
-    ]);
-    expect(DesignItemsSchema.safeParse([{ type: "branch", children: [q] }]).success).toBe(false);
     expect(
-      validateDesignItems([{ type: "branch", condition: always, children: [loop] }]).map((i) => i.message),
-    ).toEqual([
-      "Unit questions go at the top level, not inside “Only for some coders” (give the unit questions a condition instead)",
+      validateDesignItems(inBlocks([{ type: "branch", label: "Intro", condition: always, children: [q] }])),
+    ).toEqual([]);
+    expect(
+      validateDesignItems(inBlocks([{ type: "branch", label: "Intro", children: [q] }])).map((i) => i.message),
+    ).toEqual(["“Only for some coders” needs a condition: who gets its items"]);
+    expect(validateDesignItems(inBlocks([{ type: "branch", condition: { script: "" }, children: [q] }]))).toMatchObject(
+      [{ path: [0, "children", 0, "condition", "script"], message: "The script is empty" }],
+    );
+    expect(DesignItemsSchema.safeParse(inBlocks([{ type: "branch", children: [q] }])).success).toBe(false);
+    const unitQuestionsInside =
+      "Unit questions are a block of their own: not inside a coder block or “Only for some coders” (give the unit questions a condition instead)";
+    expect(
+      semanticIssues(inBlocks([{ type: "branch", condition: always, children: [loop] }])).map((i) => i.message),
+    ).toEqual([unitQuestionsInside]);
+    expect(semanticIssues([block([q, loop])]).map((i) => i.message)).toEqual([unitQuestionsInside]);
+    expect(semanticIssues([block([block([q])])]).map((i) => i.message)).toEqual([
+      "A coder block goes at the top level, not inside another item",
     ]);
     // A loop's condition: on coder-level answers before it, never $unit
-    expect(validateDesignItems([q, { ...loop, condition: { script: "$var.q1.answered" } }])).toEqual([]);
-    expect(validateDesignItems([q, { ...loop, condition: { script: "$unit.text == 'a'" } }]).length).toBeGreaterThan(0);
+    expect(validateDesignItems(inBlocks([q, { ...loop, condition: { script: "$var.q1.answered" } }]))).toEqual([]);
+    expect(
+      validateDesignItems(inBlocks([q, { ...loop, condition: { script: "$unit.text == 'a'" } }])).length,
+    ).toBeGreaterThan(0);
   });
 
   it("else items: shown when the condition doesn't hold", () => {
     const q = questionVar("q1", select(["a", "b"]));
     const ifA = { type: "branch", condition: { script: `$var.q1.is("a")` }, children: [questionVar("x")] };
-    expect(validateDesignItems([q, { ...ifA, elseChildren: [questionVar("y")] }])).toEqual([]);
+    expect(validateDesignItems(inBlocks([q, { ...ifA, elseChildren: [questionVar("y")] }]))).toEqual([]);
     // Their names are checked like any other
-    expect(validateDesignItems([q, { ...ifA, elseChildren: [questionVar("x")] }]).map((i) => i.message)).toEqual([
-      "Duplicate name 'x'",
-    ]);
-    expect(DesignItemsSchema.safeParse([q, { ...ifA, elseChildren: [] }]).success).toBe(false);
+    expect(
+      validateDesignItems(inBlocks([q, { ...ifA, elseChildren: [questionVar("x")] }])).map((i) => i.message),
+    ).toEqual(["Duplicate name 'x'"]);
+    expect(DesignItemsSchema.safeParse(inBlocks([q, { ...ifA, elseChildren: [] }])).success).toBe(false);
   });
 });
 
 describe("question types", () => {
-  const parse = (variable: object) => DesignItemsSchema.safeParse([questionVar("q", variable)]);
+  const parse = (variable: object) => DesignItemsSchema.safeParse(inBlocks([questionVar("q", variable)]));
   // What the editor shows (validateDesignItems), checked against the schema.
   const errorsOf = (variable: object) => {
-    const messages = validateDesignItems([questionVar("q", variable)]).map((i) => i.message);
+    const messages = validateDesignItems(inBlocks([questionVar("q", variable)])).map((i) => i.message);
     expect(parse(variable).success).toBe(messages.length === 0);
     return messages;
   };
@@ -691,8 +756,8 @@ describe("end items", () => {
         inLoopBranch("check", [end({ name: "fail", outcome: "complete" }) as never], { script: "$unit.x > 1" }),
       ]),
     ];
-    expect(validateDesignItems(items)).toEqual([]);
-    expect(() => DesignItemsSchema.parse(items)).not.toThrow();
+    expect(validateDesignItems(inBlocks(items))).toEqual([]);
+    expect(() => DesignItemsSchema.parse(inBlocks(items))).not.toThrow();
   });
 
   it("checks the redirect URL", () => {
@@ -704,7 +769,7 @@ describe("end items", () => {
     expect(messages([inBranch({ redirectUrl: "https://x/{{ 1 }}" })])).toEqual([
       "Redirect URLs can only use $var and $session references, not {{ }}",
     ]);
-    expect(() => DesignItemsSchema.parse([inBranch({ outcome: "done" })])).toThrow();
+    expect(() => DesignItemsSchema.parse(inBlocks([inBranch({ outcome: "done" })]))).toThrow();
     // The session's values (the coder, required URL parameters) fit a panel's return link
     expect(messages([inBranch({ redirectUrl: "https://panel.example/end?id=$session.coder" })])).toEqual([]);
   });
@@ -790,14 +855,16 @@ describe("instructions", () => {
         },
       ],
     };
-    expect(validateDesignItems([loop] as never).map((i) => i.message)).toEqual([expect.stringContaining("nope")]);
+    expect(validateDesignItems(inBlocks([loop] as never)).map((i) => i.message)).toEqual([
+      expect.stringContaining("nope"),
+    ]);
     const top = {
       type: "question",
       name: "age",
       instruction: "Whole years",
       variable: { type: "numeric", question: "Age?" },
     };
-    expect(validateDesignItems([top] as never).map((i) => i.message)).toContainEqual(
+    expect(validateDesignItems(inBlocks([top] as never)).map((i) => i.message)).toContainEqual(
       "Instructions are for annotation questions: put details in the question text",
     );
   });

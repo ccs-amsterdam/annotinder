@@ -242,35 +242,40 @@
     },
     "items": [
       {
-        "type": "question",
-        "name": "consent",
-        "variable": {
-          "type": "nominal",
-          "question": "In this study you sort short local news headlines by topic and say whether they are clickbait. The headlines are made up for this example.\n\nYou start with **four practice headlines**: when an answer is wrong, you are told why and answer again. Some later headlines have a known answer, to check the quality of the work: if you get too many of those wrong, the study ends early.\n\nDo you want to take part?",
-          "options": [
-            {
-              "value": "yes",
-              "label": "Yes, start"
-            },
-            {
-              "value": "no",
-              "label": "No"
-            }
-          ]
-        }
-      },
-      {
-        "type": "branch",
-        "label": "Screen-out",
-        "condition": {
-          "script": "$var.consent.is('no')"
-        },
+        "type": "coder_block",
         "children": [
           {
-            "type": "end",
-            "name": "screened_out",
-            "outcome": "screenout",
-            "message": "Thank you for your interest. This is where the study ends for you."
+            "type": "question",
+            "name": "consent",
+            "variable": {
+              "type": "nominal",
+              "question": "In this study you sort short local news headlines by topic and say whether they are clickbait. The headlines are made up for this example.\n\nYou start with **four practice headlines**: when an answer is wrong, you are told why and answer again. Some later headlines have a known answer, to check the quality of the work: if you get too many of those wrong, the study ends early.\n\nDo you want to take part?",
+              "options": [
+                {
+                  "value": "yes",
+                  "label": "Yes, start"
+                },
+                {
+                  "value": "no",
+                  "label": "No"
+                }
+              ]
+            }
+          },
+          {
+            "type": "branch",
+            "label": "Screen-out",
+            "condition": {
+              "script": "$var.consent.is('no')"
+            },
+            "children": [
+              {
+                "type": "end",
+                "name": "screened_out",
+                "outcome": "screenout",
+                "message": "Thank you for your interest. This is where the study ends for you."
+              }
+            ]
           }
         ]
       },
@@ -360,52 +365,57 @@
         ]
       },
       {
-        "type": "question",
-        "name": "difficulty",
-        "variable": {
-          "type": "ordinal",
-          "question": "How hard was it to sort the headlines?",
-          "options": [
-            {
-              "value": 1,
-              "label": "Very easy"
-            },
-            {
-              "value": 2,
-              "label": "Easy"
-            },
-            {
-              "value": 3,
-              "label": "Hard"
-            },
-            {
-              "value": 4,
-              "label": "Very hard"
+        "type": "coder_block",
+        "children": [
+          {
+            "type": "question",
+            "name": "difficulty",
+            "variable": {
+              "type": "ordinal",
+              "question": "How hard was it to sort the headlines?",
+              "options": [
+                {
+                  "value": 1,
+                  "label": "Very easy"
+                },
+                {
+                  "value": 2,
+                  "label": "Easy"
+                },
+                {
+                  "value": 3,
+                  "label": "Hard"
+                },
+                {
+                  "value": 4,
+                  "label": "Very hard"
+                }
+              ]
             }
-          ]
-        }
-      },
-      {
-        "type": "question",
-        "name": "practice_helped",
-        "variable": {
-          "type": "nominal",
-          "question": "Did the practice headlines help you understand the task?",
-          "options": [
-            {
-              "value": "yes",
-              "label": "Yes"
-            },
-            {
-              "value": "somewhat",
-              "label": "Somewhat"
-            },
-            {
-              "value": "no",
-              "label": "No"
+          },
+          {
+            "type": "question",
+            "name": "practice_helped",
+            "variable": {
+              "type": "nominal",
+              "question": "Did the practice headlines help you understand the task?",
+              "options": [
+                {
+                  "value": "yes",
+                  "label": "Yes"
+                },
+                {
+                  "value": "somewhat",
+                  "label": "Somewhat"
+                },
+                {
+                  "value": "no",
+                  "label": "No"
+                }
+              ]
             }
-          ]
-        }
+          }
+        ]
       }
     ]
   },

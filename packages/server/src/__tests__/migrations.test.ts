@@ -419,13 +419,13 @@ describe("migrations", () => {
     ]);
     // The designs are in the current format: no invitation, the experiment drawn unless the link says
     const [design] = (
-      await db.query<{ items: { variable?: object }[]; session: object; format: number }>(
+      await db.query<{ items: { children: { variable?: object }[] }[]; session: object; format: number }>(
         "SELECT items, session, format_version AS format FROM design_versions WHERE study_id = 2",
       )
     ).rows;
     expect(design!.format).toBe(DESIGN_FORMAT_VERSION);
     expect(design!.session).toEqual({ urlParams: crowdSession.urlParams });
-    expect(design!.items[0]!.variable).toMatchObject({ draw: "balanced", param: "arm" });
+    expect(design!.items[0]!.children[0]!.variable).toMatchObject({ draw: "balanced", param: "arm" });
     await db.close();
   }, 60_000);
 

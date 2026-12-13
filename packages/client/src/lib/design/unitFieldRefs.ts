@@ -6,6 +6,7 @@ import {
   loopSnippets,
   templateReferences,
   type Condition,
+  type DesignItem,
   type InLoopItem,
   type Reference,
   type TopLevelItem,
@@ -16,7 +17,7 @@ import { itemTitle } from "../codebook/conditions";
 import { branchInner, isElse } from "../codebook/tree";
 
 /** Where an item (by its title, as in the warnings) is: a validation issue path. */
-export function pathOfItem(items: (TopLevelItem | InLoopItem)[], title: string): (string | number)[] | null {
+export function pathOfItem(items: DesignItem[], title: string): (string | number)[] | null {
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
     if (itemTitle(item) === title || ("name" in item && item.name === title)) return [i];
@@ -96,14 +97,10 @@ export function unknownUnitFields(items: TopLevelItem[], fields: UnitField[], al
     }
   };
 
-  const visit = (list: TopLevelItem[]) => {
-    for (const item of list) {
-      if (item.type === "branch" || isElse(item)) visit(branchInner(item) as TopLevelItem[]);
-      if (item.type !== "unit_loop") continue;
-      // Texts in the loop may use any of its layouts' snippets
-      walk(item.children, loopSnippets(item.children));
-    }
-  };
-  visit(items);
+  // Unit fields are only in unit loops, which are at the top level. Texts
+  // in a loop may use any of its layouts' snippets.
+  for (const item of items) {
+    if (item.type === "unit_loop") walk(item.children, loopSnippets(item.children));
+  }
   return warnings;
 }

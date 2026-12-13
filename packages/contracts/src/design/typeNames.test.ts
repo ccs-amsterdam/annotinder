@@ -26,12 +26,16 @@ describe("the names of types in a stored design", () => {
     expect(errors([session, swipe("annotinder")])).not.toEqual([]);
   });
 
-  const experiment = (variable: object) => ({ type: "experiment", name: "arm", variable });
+  const experiment = (variable: object) => ({
+    type: "coder_block",
+    children: [{ type: "experiment", name: "arm", variable }],
+  });
   const options = [{ value: "a" }, { value: "b" }];
 
-  it("an experiment's variable is `experiment`, and it selects units with `selectsUnits`", () => {
+  it("an experiment's variable is `experiment`, and a group gets units with `units`", () => {
     expect(errors([session, experiment({ type: "experiment", draw: "balanced", options })])).toEqual([]);
-    expect(errors([session, experiment({ type: "experiment", draw: "balanced", selectsUnits: true })])).toEqual([]);
+    const linked = [{ value: "a", units: "a" }];
+    expect(errors([session, experiment({ type: "experiment", draw: "balanced", options: linked })])).toEqual([]);
     // The names from before the release are not accepted
     expect(errors([session, experiment({ type: "random", draw: "balanced", options })])).not.toEqual([]);
     expect(errors([session, experiment({ type: "experiment", draw: "balanced", options, units: true })])).toEqual([

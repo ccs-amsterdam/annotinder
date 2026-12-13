@@ -6,7 +6,7 @@ import { outputText, parseTemplate, referenceValue, type ReferenceScope } from "
 import { UnitLoopDistributionShape } from "./unitLoop.js";
 import { SessionItemSchema, type SessionItem } from "./session.js";
 import { ExperimentVariableSchema, UserVariableTypeSchema, UnitVariableTypeSchema } from "./variableTypes.js";
-import { forEachItem, itemLists, loopKey } from "./walk.js";
+import { forEachItem, holdsCoderItems, itemLists, loopKey } from "./walk.js";
 
 const ItemBaseSchema = z.strictObject({
   name: SafeNameSchema,
@@ -28,7 +28,7 @@ const BranchConditionSchema = z
   .describe("Shown only if this holds: a script over earlier answers ($var), and in a loop $unit");
 
 /**
- * A question item appearing at the top level of a design.
+ * A survey question: a question about the coder, in a coder block.
  * Results in a stored coder-level (non-unit) variable value.
  */
 export const TopLevelQuestionItemSchema = ItemBaseSchema.extend({
@@ -97,8 +97,8 @@ export type EndItem = z.infer<typeof EndItemSchema>;
 /**
  * An experiment: each coder gets one of its conditions, assigned by the
  * server when the coder reaches it (at random, balanced, or a URL
- * parameter's value), never asked; with `units`, each condition gets its
- * own units (the units' `condition_set`).
+ * parameter's value), never asked. A condition linked to a condition set
+ * (its option's `units`) gets that set's units (assignment.ts).
  * Its `name` is the variable's name (`$var.<name>`); stored like an answer.
  * Coder level only (not inside a unit loop).
  */
@@ -258,22 +258,19 @@ export const UnitLoopItemSchema = z.strictObject({
 export type UnitLoopItem = z.infer<typeof UnitLoopItemSchema>;
 
 /**
- * Items outside unit loops: questions, experiments, branches, unit loops
- * (only at the top level), end items (only in a branch) and the Study entry
- * (first: `session.ts`). validation.ts checks where each may be.
+ * Items of a coder block (about the coder, outside unit loops): survey
+ * questions, Random groups (experiments), end items and branches of them.
  */
-export type TopLevelItem =
+export type CoderItem =
   | TopLevelQuestionItem
   | ExperimentItem
-  | UnitLoopItem
   | EndItem
-  | SessionItem
   | {
       type: "branch";
       label?: string;
       condition: Condition;
-      children: TopLevelItem[];
-      elseChildren?: TopLevelItem[];
+      children: CoderItem[];
+      elseChildren?: CoderItem[];
     };
 
 /**
@@ -281,33 +278,49 @@ export type TopLevelItem =
  * holds, with `elseChildren` shown instead when it doesn't. The label is
  * for the researcher.
  */
-export const TopLevelBranchItemSchema: z.ZodType<Extract<TopLevelItem, { type: "branch" }>> = z.lazy(() =>
+export const CoderBranchItemSchema: z.ZodType<Extract<CoderItem, { type: "branch" }>> = z.lazy(() =>
   z.strictObject({
     type: z.literal("branch"),
     label: BranchLabelSchema,
     condition: BranchConditionSchema,
-    children: z.array(TopLevelItemSchema).min(1, "“Only for some coders” must have at least one item"),
-    elseChildren: z
-      .array(TopLevelItemSchema)
-      .min(1)
-      .optional()
-      .describe("Shown instead when the condition doesn't hold"),
+    children: z.array(CoderItemSchema).min(1, "“Only for some coders” must have at least one item"),
+    elseChildren: z.array(CoderItemSchema).min(1).optional().describe("Shown instead when the condition doesn't hold"),
   }),
 );
 
-export const TopLevelItemSchema: z.ZodType<TopLevelItem> = z.lazy(() =>
-  z.union([
-    TopLevelQuestionItemSchema,
-    ExperimentItemSchema,
-    UnitLoopItemSchema,
-    EndItemSchema,
-    SessionItemSchema,
-    TopLevelBranchItemSchema,
-  ]),
+export const CoderItemSchema: z.ZodType<CoderItem> = z.lazy(() =>
+  z.union([TopLevelQuestionItemSchema, ExperimentItemSchema, EndItemSchema, CoderBranchItemSchema]),
 );
 
-/** Any branch (outside or inside a loop). */
-export type BranchItem = Extract<TopLevelItem | InLoopItem, { type: "branch" }>;
+/**
+ * A coder block: survey questions about the coder and Random groups, in
+ * order. With a `condition`, only coders for whom it holds get its items.
+ * It has no name or id: its questions are coder questions, in the results
+ * as anywhere else.
+ */
+export const CoderBlockItemSchema = z.strictObject({
+  type: z.literal("coder_block"),
+  label: z.string().optional().describe("Shown in the editor"),
+  condition: ConditionSchema.optional().describe(
+    "Coders get the block's items only if this holds: a script over earlier answers ($var)",
+  ),
+  children: z.array(CoderItemSchema).min(1, "A coder block must have at least one item"),
+});
+export type CoderBlockItem = z.infer<typeof CoderBlockItemSchema>;
+
+/**
+ * The items of a design: the Study entry (first: `session.ts`), then
+ * blocks: coder blocks and unit loops (unit blocks). validation.ts checks
+ * where each may be.
+ */
+export type TopLevelItem = SessionItem | CoderBlockItem | UnitLoopItem;
+
+export const TopLevelItemSchema: z.ZodType<TopLevelItem> = z.lazy(() =>
+  z.union([SessionItemSchema, CoderBlockItemSchema, UnitLoopItemSchema]),
+);
+
+/** Any branch (in a coder block or inside a loop). */
+export type BranchItem = Extract<CoderItem | InLoopItem, { type: "branch" }>;
 
 /** The items a branch or loop holds: its children, and a branch's else children after them. */
 export function innerItems(item: { children?: readonly unknown[]; elseChildren?: readonly unknown[] }): DesignItem[] {
@@ -317,13 +330,11 @@ export function innerItems(item: { children?: readonly unknown[]; elseChildren?:
 /**
  * Any design item anywhere in the tree.
  */
-export type DesignItem = TopLevelItem | InLoopItem;
+export type DesignItem = TopLevelItem | CoderItem | InLoopItem;
 
-/** An item's name; branches, unit loops, layouts and the Study entry have none. */
+/** An item's name; blocks, branches, unit loops, layouts and the Study entry have none. */
 export function itemName(item: DesignItem): string | undefined {
-  return item.type === "branch" || item.type === "unit_loop" || item.type === "session" || item.type === "layout"
-    ? undefined
-    : item.name;
+  return "name" in item ? item.name : undefined;
 }
 
 /**
@@ -335,7 +346,7 @@ export function unitLoops(items: readonly unknown[]): { key: string; loop: UnitL
   const loops: { key: string; loop: UnitLoopItem }[] = [];
   forEachItem(items, (item) => {
     if (item.type === "unit_loop") loops.push({ key: loopKey(item), loop: item as UnitLoopItem });
-    if (item.type !== "branch") return "skip";
+    if (!holdsCoderItems(item)) return "skip";
   });
   return loops;
 }

@@ -179,7 +179,8 @@ describe("shared queues", () => {
     expect(unit.externalId).toBe("unit-3");
     expect((await a.submit(unit.id, { other: { done: true } }, "loop_1")).status).toBe(200);
     expect(await a.next("loop_1")).toBeNull();
-    expect((await a.next("loop_2"))?.externalId).toMatch(/^unit-[12]/);
+    // The next loop draws: its practice unit first (where practice units go by default)
+    expect((await a.next("loop_2"))?.externalId).toBe("unit-3");
   });
 
   it("a loop entered before the units were divided counts as drawing them: the next loop shows its units", async () => {
@@ -205,7 +206,7 @@ describe("shared queues", () => {
     expect(again).toEqual([unit.id]);
   });
 
-  it("units drawn before an experiment that selects units: later loops show those of the coder's condition", async () => {
+  it("units drawn before Random groups that get units: later loops show those of the coder's group", async () => {
     await createSet("a", ["unit-1"], "condition_set");
     await createSet("b", ["unit-2"], "condition_set");
     const first = {
@@ -220,7 +221,7 @@ describe("shared queues", () => {
     const experiment = {
       type: "experiment",
       name: "arm",
-      variable: { type: "experiment", draw: "random", selectsUnits: true, options: [{ value: "a" }] },
+      variable: { type: "experiment", draw: "random", options: [{ value: "a", units: "a" }] },
     };
     await redeploy({}, [joinByLink({ codersPerUnit: { min: 1 } }), first, experiment]);
     const c = coder("c");
@@ -235,7 +236,8 @@ describe("shared queues", () => {
       later.push(u.externalId);
       expect((await c.submit(u.id, sentiment("neutral"), "loop_2")).status).toBe(200);
     }
-    expect(later).toEqual(["unit-1"]);
+    // Those of its group's condition set and those in none, not those of another set
+    expect(later.sort()).toEqual(["unit-1", "unit-3"]);
   });
 
   it("draws each part's units in the first loop through it", async () => {

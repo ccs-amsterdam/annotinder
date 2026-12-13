@@ -392,7 +392,14 @@ describe("assignment edge cases (review of the unit assignment)", () => {
     const framing = {
       type: "experiment",
       name: "framing",
-      variable: { type: "experiment", draw: "balanced", selectsUnits: true },
+      variable: {
+        type: "experiment",
+        draw: "balanced",
+        options: [
+          { value: "a", units: "a" },
+          { value: "b", units: "b" },
+        ],
+      },
     };
     await redeploy({}, [joinByLink({ codersPerUnit: { max: 1 } }), framing]);
     const x = coder("x");
@@ -407,8 +414,8 @@ describe("assignment edge cases (review of the unit assignment)", () => {
       await server.request("/api/study/1/deployment/status", { headers: adminHeaders })
     ).json()) as DeploymentStatus;
     expect(status.sources.map((s) => [s.set, s.totalUnits, s.leasedUnits]).sort()).toEqual([
-      ["condition_set=a | divided", 2, 1],
-      ["condition_set=b | divided", 2, 1],
+      ["framing=a | divided", 2, 1],
+      ["framing=b | divided", 2, 1],
     ]);
   });
 
@@ -461,11 +468,18 @@ describe("assignment edge cases (review of the unit assignment)", () => {
 
   it("a condition drawn twice at once has one value, in the answers and the session", async () => {
     await createSet("p1", ["unit-1"], "condition_set");
-    await createSet("p2", ["unit-2"], "condition_set");
+    await createSet("p2", ["unit-2", "unit-3"], "condition_set");
     const part = {
       type: "experiment",
       name: "part",
-      variable: { type: "experiment", draw: "random", selectsUnits: true },
+      variable: {
+        type: "experiment",
+        draw: "random",
+        options: [
+          { value: "p1", units: "p1" },
+          { value: "p2", units: "p2" },
+        ],
+      },
     };
     await redeploy({}, [part]);
     // Routing draws p1 (random() = 0); just after it found no value, another request of this coder drew p2
@@ -622,12 +636,19 @@ describe("routing by session values", () => {
   const condition = {
     type: "experiment",
     name: "condition",
-    variable: { type: "experiment", draw: "balanced", options: [{ value: "s1" }, { value: "s2" }], selectsUnits: true },
+    variable: {
+      type: "experiment",
+      draw: "balanced",
+      options: [
+        { value: "s1", units: "s1" },
+        { value: "s2", units: "s2" },
+      ],
+    },
   };
 
-  it("an experiment that selects units: it can't be overwritten, and stays across restarts", async () => {
+  it("Random groups that get units: the group can't be overwritten, and stays across restarts", async () => {
     await createSet("s1", ["unit-1"], "condition_set");
-    await createSet("s2", ["unit-2"], "condition_set");
+    await createSet("s2", ["unit-2", "unit-3"], "condition_set");
     await redeploy({}, [condition]);
     const carol = coder("carol");
     expect(await reach(carol, "condition")).toEqual([{ value: "s1" }]);

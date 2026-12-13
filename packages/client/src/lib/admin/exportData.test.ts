@@ -388,17 +388,16 @@ describe("data download", () => {
   });
 
   it("writes a special answer as its code, missing without one, with a .special column and its label", () => {
-    const items = [
-      {
-        type: "question",
-        name: "age",
-        variable: {
-          type: "numeric",
-          question: "?",
-          specials: [{ kind: "dont_know" }, { kind: "not_applicable", label: "Rather not say", value: -1 }],
-        },
+    const age = {
+      type: "question",
+      name: "age",
+      variable: {
+        type: "numeric",
+        question: "?",
+        specials: [{ kind: "dont_know" }, { kind: "not_applicable", label: "Rather not say", value: -1 }],
       },
-    ] as TopLevelItem[];
+    };
+    const items = [{ type: "coder_block", children: [age] }] as TopLevelItem[];
     const labels = new Labels(new Map([[2, items]]), 2);
     const table = annotationsTable(
       [row(1, 1, "age", { done: true, skip: false, values: [{ special: "dont_know" }] })],

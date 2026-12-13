@@ -43,7 +43,8 @@ interface Entry {
 function keyOf(item: Record<string, unknown>, path: (string | number)[]): string {
   if (item.type === "unit_loop") return `unit loop ${loopKey(item) || path.join(".")}`;
   if (typeof item.name === "string" && item.name) return `${String(item.type ?? "item")} ${item.name}`;
-  if (item.type === "branch" && typeof item.label === "string" && item.label) return `branch "${item.label}"`;
+  if ((item.type === "branch" || item.type === "coder_block") && typeof item.label === "string" && item.label)
+    return `${item.type === "branch" ? "branch" : "coder block"} "${item.label}"`;
   return `${String(item.type ?? "item")} at ${path.join(".")}`;
 }
 

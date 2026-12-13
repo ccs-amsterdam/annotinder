@@ -352,3 +352,17 @@ export function simpleConditionCalls(condition: SimpleCondition): SimpleCall[] {
       return [];
   }
 }
+
+/** A condition that holds when both hold (simple conditions stay simple). */
+export function bothConditions(a: Condition, b: Condition): Condition {
+  const [x, y] = [parseSimpleCondition(a.script), parseSimpleCondition(b.script)];
+  if (x && y) return { script: printSimpleCondition({ op: "and", args: [x, y] }) };
+  return { script: `(${a.script}) && (${b.script})` };
+}
+
+/** The condition that holds when this one doesn't (a simple condition stays simple). */
+export function oppositeCondition(condition: Condition): Condition {
+  const simple = parseSimpleCondition(condition.script);
+  if (simple) return { script: printSimpleCondition(simple.op === "not" ? simple.arg : { op: "not", arg: simple }) };
+  return { script: `!(${condition.script})` };
+}

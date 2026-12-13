@@ -14,8 +14,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 /**
- * "Coders see units based on their assigned condition": ticked when an
- * experiment in the design selects units. Clicking it never ticks it: it
+ * "Coders see units based on their assigned condition": ticked when
+ * Random groups in the design give their groups the units of condition sets. Clicking it never ticks it: it
  * says where the condition is set, or how to make one, with a helper that
  * makes it right away.
  */
@@ -65,8 +65,7 @@ function ConditionSet({ name }: { name: string }) {
       </p>
       <p>
         The units of each condition are in the <span className="font-mono">{CONDITION_SET}</span> on the Units page. To
-        stop, remove the Random groups from the design, or switch off their &quot;Each condition gets its own
-        units&quot;.
+        stop, remove the Random groups from the design, or the condition sets their groups get.
       </p>
       <HelpButton
         topic="experimental-conditions#giving-each-condition-its-own-units"
@@ -136,6 +135,7 @@ function MakeCondition({
               .run(
                 existing ? null : names,
                 units.map((u) => u.id),
+                existing ? existing.sets.map((s) => s.name) : names,
               )
               .then(onDone, () => {})
           }
@@ -156,13 +156,13 @@ function useMakeCondition(client: ResearcherApi, latest: DesignVersion | null) {
   const putGroup = usePutSetGroupMutation(client);
   const create = useCreateDesignVersionMutation(client);
   const update = useUpdateDesignVersionMutation(client);
-  const run = async (names: string[] | null, unitIds: number[]) => {
+  const run = async (names: string[] | null, unitIds: number[], sets: string[]) => {
     if (names) {
       const split = splitIntoSets(unitIds, { sets: names.length, shuffle: true, seed: Date.now() % 1_000_000 });
       const sets = split.map((s, i) => ({ name: names[i]!, unitIds: s.units, ordered: false }));
       await putGroup.mutateAsync({ group: CONDITION_SET, body: { sets } });
     }
-    const items = withUnitsCondition((latest?.items ?? []) as TopLevelItem[]);
+    const items = withUnitsCondition((latest?.items ?? []) as TopLevelItem[], sets);
     if (latest && !latest.immutable)
       await update.mutateAsync({ id: latest.id, body: { items, revision: latest.revision } });
     else

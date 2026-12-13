@@ -1,4 +1,5 @@
 import {
+  DEFAULT_PLACEMENT,
   CHECKABLE_TYPES,
   TEST_SET,
   type AnyVariableType,
@@ -79,7 +80,7 @@ export function testUnitsSummary(settings: LoopUnits, groups: SetGroupResponse[]
   ]);
   return [
     settings.coding === false && "only test units",
-    ...types.map((type) => `${type} ${PLACEMENT_WORDS[settings[type] ?? "spread"]}`),
+    ...types.map((type) => `${type} ${PLACEMENT_WORDS[settings[type] ?? DEFAULT_PLACEMENT[type]]}`),
     checked.size > 0 && `checks: ${[...checked].join(", ")}`,
     kept("gold") && settings.goldCheck?.health && "health",
   ]

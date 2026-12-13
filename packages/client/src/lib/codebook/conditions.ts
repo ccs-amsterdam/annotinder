@@ -100,7 +100,8 @@ function readableCondition(condition: SimpleCondition, nested = false): string {
 /**
  * How an item is called in the editor: its name; for a branch (which has
  * none) its label, or else its condition, or "Only for some coders"; for a
- * unit loop its label, or "Unit questions"; for a layout "How the unit looks",
+ * unit loop its label, or "Unit questions"; for a coder block its label, or
+ * "Coder block"; for a layout "How the unit looks",
  * with its label after it.
  */
 export function itemTitle(item: DesignItem): string {
@@ -112,6 +113,7 @@ export function itemTitle(item: DesignItem): string {
       (item.condition?.script.trim() ? `if ${describeCondition(item.condition)}` : "Only for some coders")
     );
   if (item.type === "unit_loop") return item.label?.trim() || "Unit questions";
+  if (item.type === "coder_block") return item.label?.trim() || "Coder block";
   if (item.type === "session") return "Study entry";
   // "How the unit looks" always, so a labelled one still reads as a layout
   if (item.type === "layout")

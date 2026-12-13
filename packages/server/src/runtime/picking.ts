@@ -102,8 +102,8 @@ function pools(d: Deployed, request: PickRequest, state: TurnState): Routed {
 }
 
 /**
- * A coder enters a loop: the experiment that selects its units, if the
- * coder hasn't reached it (e.g. it was hidden), is drawn now. Marks the
+ * A coder enters a loop: the Random groups that select its units, if the
+ * coder hasn't reached them (e.g. they were hidden), are drawn now. Marks the
  * coder as having reached the loop (`coder_sessions.assignments`, for the
  * progress counts), with, for divided units, which parts are drawn here and
  * the units drawn in earlier loops (`drawnUnits`). A session without a
@@ -111,8 +111,8 @@ function pools(d: Deployed, request: PickRequest, state: TurnState): Routed {
  * `coder_set`) gets 409 `not_assigned`.
  */
 async function enterLoop(d: Deployed, coder: Coder, info: LoopInfo): Promise<Route> {
-  for (const column of d.shareColumns.get(info.key) ?? []) {
-    if (column.random && own(coder.session, column.name) === undefined) await assignCondition(d, coder, column.name);
+  for (const { name } of d.conditionLinks.get(info.key) ?? []) {
+    if (own(coder.session, name) === undefined) await assignCondition(d, coder, name);
   }
   const route = routeOf(d, coder, info);
   if (!route) throw new HttpError(409, "No units are assigned to you yet: ask the researcher", "not_assigned");

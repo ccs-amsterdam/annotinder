@@ -91,11 +91,11 @@ answers:
 $unit.text
 ```
 
-- **Units**: tick **Each condition gets its own units (condition_set)**.
-  Unit questions after it give each coder the units with their condition in the
-  units' `condition_set` (and the test units). With **The conditions are
-  condition_set's values**, its values are the conditions (e.g. 100 sets,
-  drawn balanced). See
+- **Units**: click **Add groups from the condition sets**. Each group
+  then gets the units of a condition set of the units' `condition_set`
+  (`units` in the design format): unit questions after it give each coder
+  the units of their group's set, the units without a condition set and
+  the test units. A group without a set gets no units of its own. See
   [Experimental conditions](experimental-conditions.md).
 
 The conditions are in `sessions.csv` (see [Downloading results](results.md)).

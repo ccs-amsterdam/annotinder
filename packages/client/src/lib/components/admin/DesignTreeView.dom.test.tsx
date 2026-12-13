@@ -14,18 +14,18 @@ afterEach(cleanup);
 
 const question = (name: string) => ({ type: "question", name, variable: { type: "confirm", question: "?" } });
 
-/** The Study entry, then age, a loop (its layout and topic) and consent. */
+/** The Study entry, then a block (age, consent), a loop (its layout and topic) and a block (done). */
 const ITEMS = ensureKeys([
   { type: "session" },
-  question("age"),
+  { type: "coder_block", label: "Intro", children: [question("age"), question("consent")] },
   {
     type: "unit_loop",
     id: "loop_1",
     label: "News",
     children: [{ type: "layout", template: "$unit.text" }, question("topic")],
   },
-  question("consent"),
-] as TopLevelItem[]);
+  { type: "coder_block", label: "Outro", children: [question("done")] },
+] as unknown as TopLevelItem[]);
 
 /** The tree, keeping what it changes; `names()`: the items in tree order. */
 function tree() {
@@ -74,24 +74,24 @@ const row = (title: string) => screen.getByRole("button", { name: `Actions for $
 describe("the design tree's items", () => {
   it("move up and down at their own level, from their menu", () => {
     const { names } = tree();
-    // The first at its level can't move up (past the Study entry, or out of a loop: that is Move…)
+    // The first at its level can't move up (out of its block: that is Move…)
     expect(menu("age").getByRole("menuitem", { name: "Move up" }).hasAttribute("data-disabled")).toBe(true);
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     pick("consent", "Move up");
-    expect(names()).toEqual(["age", "consent", "News", "topic"]);
-    pick("age", "Move down");
-    expect(names()).toEqual(["consent", "age", "News", "topic"]);
+    expect(names()).toEqual(["Intro", "consent", "age", "News", "topic", "Outro", "done"]);
+    pick("consent", "Move down");
+    expect(names()).toEqual(["Intro", "age", "consent", "News", "topic", "Outro", "done"]);
   });
 
   it("Move… in the menu moves that item to a place picked in the tree", () => {
     const { names } = tree();
     pick("age", "Move…");
     expect(screen.getByText(/on a row to move 1 item below it/)).toBeTruthy();
-    // Below consent: its row's + is "move below this item" now, and the menus are away
-    expect(screen.queryByRole("button", { name: "Actions for consent" })).toBeNull();
-    const consent = screen.getByText("consent").closest(".group") as HTMLElement;
-    fireEvent.click(within(consent).getByTitle(/^Move/));
-    expect(names()).toEqual(["News", "topic", "consent", "age"]);
+    // Below done: its row's + is "move below this item" now, and the menus are away
+    expect(screen.queryByRole("button", { name: "Actions for done" })).toBeNull();
+    const done = screen.getByText("done").closest(".group") as HTMLElement;
+    fireEvent.click(within(done).getByTitle(/^Move/));
+    expect(names()).toEqual(["Intro", "consent", "News", "topic", "Outro", "done", "age"]);
   });
 
   it("Escape stops moving, and leaves the selection", () => {
@@ -117,8 +117,8 @@ describe("the design tree's items", () => {
     const bar = within(screen.getByRole("toolbar", { name: "Selected items" }));
     expect(bar.getByText("2 selected")).toBeTruthy();
     fireEvent.click(bar.getByRole("button", { name: "Delete…" }));
-    expect(onDelete).toHaveBeenLastCalledWith(["News", "consent"]);
-    expect(names()).toEqual([]);
+    expect(onDelete).toHaveBeenLastCalledWith(["consent", "News"]);
+    expect(names()).toEqual(["Intro", "Outro", "done"]);
   });
 
   it("opens an item's menu on a right-click on its row", () => {
@@ -146,8 +146,8 @@ describe("the design tree's items", () => {
       effectAllowed: "",
     };
     fireEvent.dragStart(row("age").querySelector("[draggable]")!, { dataTransfer });
-    fireEvent.dragOver(row("consent"), { dataTransfer });
-    fireEvent.drop(row("consent"), { dataTransfer });
-    expect(names()).toEqual(["News", "topic", "consent", "age"]);
+    fireEvent.dragOver(row("done"), { dataTransfer });
+    fireEvent.drop(row("done"), { dataTransfer });
+    expect(names()).toEqual(["Intro", "consent", "News", "topic", "Outro", "done", "age"]);
   });
 });

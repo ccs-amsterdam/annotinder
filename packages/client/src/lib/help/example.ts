@@ -95,17 +95,19 @@ function exampleQuestion(alternatives: (string | number | null)[]): AnyVariableT
 }
 
 /**
- * The example as a design, for checking it: its answers as questions
- * before a loop (those in `steps` in the loop, in that order, the other
- * steps as confirm questions), and the template as the loop's layout item.
+ * The example as a design, for checking it: its answers as questions in
+ * a coder block before a loop (those in `steps` in the loop, in that
+ * order, the other steps as confirm questions), and the template as the
+ * loop's layout item.
  */
 export function exampleDesign(data: HelpExampleData): unknown[] {
   const question = (name: string, variable: AnyVariableType) => ({ type: "question", name, variable });
   const confirm = { type: "confirm", question: "?" } as AnyVariableType;
+  const before = Object.entries(data.answers)
+    .filter(([name]) => !data.steps.includes(name))
+    .map(([name, alternatives]) => question(name, exampleQuestion(alternatives)));
   return [
-    ...Object.entries(data.answers)
-      .filter(([name]) => !data.steps.includes(name))
-      .map(([name, alternatives]) => question(name, exampleQuestion(alternatives))),
+    ...(before.length ? [{ type: "coder_block", children: before }] : []),
     {
       type: "unit_loop",
       id: "loop_1",

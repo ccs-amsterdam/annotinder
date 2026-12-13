@@ -14,9 +14,9 @@ import {
   type UrlParam,
 } from "./session.js";
 import { joinParticipantParam, type Join } from "../join.js";
-import { loopShareColumns, selectsUnits } from "./assignment.js";
+import { conditionLinks, designConditionLinks, loopConditionLinks } from "./assignment.js";
 import { CONDITION_SET } from "../sets.js";
-import { forEachItem, loopKey } from "./walk.js";
+import { forEachItem, holdsCoderItems, loopKey } from "./walk.js";
 import { expandSnippets, usesSnippets } from "./snippets.js";
 import {
   parseTemplateBlocks,
@@ -105,7 +105,6 @@ type RawVariable = {
 /** An experiment's settings as validation reads them (unparsed). */
 type RawExperiment = {
   type?: unknown;
-  selectsUnits?: unknown;
   stratify?: unknown;
   draw?: unknown;
   param?: unknown;
@@ -140,8 +139,8 @@ class SemanticChecker {
   private readonly coderAvailable = new Set<string>();
   /** Questions of the current loop seen so far. */
   private loopAvailable = new Set<string>();
-  /** The experiment that selects units (`condition_set`), once found. */
-  private unitsExperiment: string | null = null;
+  /** The condition sets linked so far: set -> the Random groups and the group linking it. */
+  private readonly linkedSets = new Map<string, { experiment: string; group: string }>();
 
   constructor(
     private readonly items: unknown[],
@@ -583,7 +582,7 @@ class SemanticChecker {
   }
 
   /**
-   * An experiment: outside loops; at most one that selects units
+   * An experiment: outside loops; each condition set linked once at most
    * (`condition_set`); a condition from a URL parameter of the
    * Study entry, whose values are the conditions; stratified on earlier
    * answers or session values.
@@ -593,25 +592,31 @@ class SemanticChecker {
     if (inLoop)
       return this.issue([...itemPath, "type"], `Random groups '${item.name}' can only be used outside unit questions`);
     if (variable?.type !== "experiment") return;
-    if (selectsUnits(item)) this.checkUnitsExperiment(item, itemPath);
+    if (conditionLinks(item)) this.checkLinks(item as { name: string }, variable, itemPath);
     if (typeof variable.param === "string")
       this.checkConditionParam(item, variable, variable.param, [...itemPath, "variable", "param"]);
     this.checkStratify(item, variable, [...itemPath, "variable", "stratify"], available);
   }
 
-  /** An experiment that selects units: the only one, and not named as a session value. */
-  private checkUnitsExperiment(item: { name: string }, itemPath: Path): void {
+  /** Random groups linked to condition sets: not named as a session value, and each set linked once at most. */
+  private checkLinks(item: { name: string }, variable: RawExperiment, itemPath: Path): void {
     if (this.sessionNamed.has(item.name) || (RESERVED_SESSION_NAMES as readonly string[]).includes(item.name))
       this.issue(
         [...itemPath, "name"],
-        `Random groups '${item.name}' select units: their name can't also be a session value`,
+        `Random groups '${item.name}' get units: their name can't also be a session value`,
       );
-    if (this.unitsExperiment !== null)
-      this.issue(
-        [...itemPath, "variable", "selectsUnits"],
-        `Random groups '${this.unitsExperiment}' already select units: only one Random groups item can select units`,
-      );
-    else this.unitsExperiment = item.name;
+    const options = Array.isArray(variable.options) ? (variable.options as { value?: unknown; units?: unknown }[]) : [];
+    options.forEach((option, i) => {
+      if (typeof option?.units !== "string") return;
+      const group = String(option.value);
+      const earlier = this.linkedSets.get(option.units);
+      if (earlier)
+        this.issue(
+          [...itemPath, "variable", "options", i, "units"],
+          `Condition set '${option.units}' already goes to group '${earlier.group}' of Random groups '${earlier.experiment}': a condition set goes to one group at most`,
+        );
+      else this.linkedSets.set(option.units, { experiment: item.name, group });
+    });
   }
 
   /** A condition from a URL parameter: the parameter is declared, and its values are the conditions. */
@@ -669,24 +674,22 @@ class SemanticChecker {
   private checkItem(item: RawItem, itemPath: Path, index: number, nested: boolean, loop: LoopContext | null): void {
     const available = loop ? new Set([...this.coderAvailable, ...this.loopAvailable]) : this.coderAvailable;
     if (item.type === "session") return this.checkSession(item, itemPath, index, nested);
-    // End items go in a branch; a unit loop only at the top level
-    if (!nested && item.type === "end")
-      this.issue(
-        [...itemPath, "type"],
-        "“End here” goes in “Only for some coders” (it ends the session only if a condition holds)",
-      );
+    // Blocks only at the top level
     if (nested && item.type === "unit_loop" && !loop)
       this.issue(
         [...itemPath, "type"],
-        "Unit questions go at the top level, not inside “Only for some coders” (give the unit questions a condition instead)",
+        "Unit questions are a block of their own: not inside a coder block or “Only for some coders” (give the unit questions a condition instead)",
       );
+    if (nested && item.type === "coder_block")
+      this.issue([...itemPath, "type"], "A coder block goes at the top level, not inside another item");
     if (item.type === "layout") {
       if (loop) this.checkLayoutItem(item, itemPath, loop);
       else this.issue([...itemPath, "type"], "How the unit looks shows a unit: it goes in unit questions");
       return;
     }
     // Branches and loops have no name: nothing refers to them by name (a loop is identified by its id)
-    if (item.type !== "branch" && item.type !== "unit_loop") this.checkName(item, itemPath);
+    if (item.type !== "branch" && item.type !== "unit_loop" && item.type !== "coder_block")
+      this.checkName(item, itemPath);
     if (item.type === "experiment") {
       this.checkExperiment(item, itemPath, loop !== null, available);
       if (item.name && !loop) this.coderAvailable.add(item.name);
@@ -694,6 +697,7 @@ class SemanticChecker {
     if (item.type === "question") this.checkQuestion(item, itemPath, loop, available);
 
     if (item.type === "unit_loop") this.checkUnitLoop(item, itemPath, loop);
+    else if (item.type === "coder_block") this.checkCoderBlock(item, itemPath);
     else if (item.type === "branch") this.checkBranch(item, itemPath, loop, available);
     else if (item.type === "end") this.checkEndTexts(item as EndTexts, itemPath, loop?.name ?? null, available);
     else if (item.type === "question") this.checkAnswerType(item, itemPath, loop);
@@ -849,6 +853,30 @@ class SemanticChecker {
     }
   }
 
+  /**
+   * A coder block: its condition (on earlier coder-level answers, not on its
+   * own), and its items; an end item directly in it only with a condition
+   * (else it ends every coder's session).
+   */
+  private checkCoderBlock(item: ItemOf<"coder_block">, itemPath: Path): void {
+    this.checkCondition(item.condition, {
+      path: [...itemPath, "condition"],
+      loop: null,
+      available: this.coderAvailable,
+      inside: questionNames(item.children),
+    });
+    const children = Array.isArray(item.children) ? item.children : [];
+    if (!item.condition)
+      children.forEach((child, i) => {
+        if ((child as RawItem | null)?.type === "end")
+          this.issue(
+            [...itemPath, "children", i, "type"],
+            "“End here” goes in “Only for some coders”, or in a block with a condition (it ends the session only if a condition holds)",
+          );
+      });
+    this.walk(children, [...itemPath, "children"], null);
+  }
+
   /** A branch: its condition (not on its own questions), its items, and the items shown when it doesn't hold. */
   private checkBranch(
     item: ItemOf<"branch">,
@@ -892,21 +920,17 @@ class SemanticChecker {
           this.issue([...path, "id"], `Other unit questions have the id '${key}' too: give these a new id`);
         else loopPaths.set(key, path);
       }
-      if (it.type !== "branch") return "skip";
+      if (!holdsCoderItems(it)) return "skip";
     });
     return loopPaths;
   }
 
-  /** An experiment that selects units does so in the loops after it only: a warning for each loop before it. */
+  /** Random groups linked to condition sets select units in the loops after them only: a warning for each loop before them. */
   private checkUnitSelection(loopPaths: Map<string, Path>): void {
-    const linked: { name: string }[] = [];
-    forEachItem<RawItem>(this.items, (it) => {
-      if (selectsUnits(it)) linked.push({ name: it.name });
-      if (it.type !== "branch") return "skip";
-    });
-    for (const [key, columns] of loopShareColumns(this.items)) {
+    const linked = designConditionLinks(this.items);
+    for (const [key, before] of loopConditionLinks(this.items)) {
       for (const condition of linked) {
-        if (columns.some((c) => c.name === condition.name)) continue;
+        if (before.some((c) => c.name === condition.name)) continue;
         this.issue(
           [...(loopPaths.get(key) ?? []), "units"],
           `${this.loopTitles.get(key)} comes before Random groups '${condition.name}': its units aren't selected by ${CONDITION_SET}`,
@@ -960,7 +984,7 @@ export function collectQuestions(items: unknown): {
   const loopOf = new Map<string, string | null>();
   const walk = (list: unknown, loop: string | null) =>
     forEachItem<RawItem>(list, (item) => {
-      if (item.type === "branch") return;
+      if (holdsCoderItems(item)) return;
       if (item.type === "unit_loop") walk(item.children, loopKey(item));
       else if (item.name && "variable" in item && item.variable && !questions.has(item.name)) {
         questions.set(item.name, item.variable as AnyVariableType);
@@ -987,7 +1011,7 @@ function forEachQuestion(
   forEachItem<RawItem & { variable?: unknown }>(
     list,
     (child, at) => {
-      if (child.type === "branch") return;
+      if (holdsCoderItems(child)) return;
       if (child.type !== "unit_loop" && child.type !== "layout") visit(child, at);
       return "skip";
     },

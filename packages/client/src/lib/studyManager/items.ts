@@ -1,9 +1,9 @@
 import type {
   AnyVariableType,
+  CoderTopLevelItem,
   CoderUnitLoopItem,
+  DesignItem,
   EndItem,
-  InLoopItem,
-  TopLevelItem,
   VariableValue,
 } from "@annotinder/contracts";
 import { resolveVariable, ruleVariables, validateVariables } from "@annotinder/contracts";
@@ -64,6 +64,9 @@ function fits(name: string, types: Map<string, AnyVariableType>, answers: Record
 }
 
 /** The `end` item with this name (where a session ended); null if the codebook no longer has it. */
-export function findEnd(items: (TopLevelItem | InLoopItem)[], name: string): EndItem | null {
-  return flattenTree(items).find((item): item is EndItem => item.type === "end" && item.name === name) ?? null;
+export function findEnd(items: CoderTopLevelItem[], name: string): EndItem | null {
+  return (
+    flattenTree(items as DesignItem[]).find((item): item is EndItem => item.type === "end" && item.name === name) ??
+    null
+  );
 }

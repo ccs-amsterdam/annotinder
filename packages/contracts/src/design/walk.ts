@@ -19,6 +19,12 @@ export function itemLists(item: unknown): { key: ItemListKey; list: DesignItem[]
   return out;
 }
 
+/** Whether an item is a branch or a coder block: what holds coder-level items (a unit loop holds unit items). */
+export function holdsCoderItems(item: unknown): boolean {
+  const type = (item as { type?: unknown } | null)?.type;
+  return type === "branch" || type === "coder_block";
+}
+
 /** A unit loop's key: its `id` (`""` in a draft whose loop has none yet: a validation error). */
 export function loopKey(loop: { id?: unknown }): string {
   return typeof loop.id === "string" ? loop.id : "";

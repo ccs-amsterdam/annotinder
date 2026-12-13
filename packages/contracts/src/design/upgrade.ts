@@ -1,6 +1,8 @@
+import type { z } from "zod";
 import { DESIGN_FORMAT_VERSION } from "./format.js";
-import { selectsUnits } from "./assignment.js";
+import { bothConditions, oppositeCondition, type Condition } from "./condition.js";
 import { forEachItem } from "./walk.js";
+import { SetNameSchema } from "../sets.js";
 import { DistributionSchema, type Distribution } from "../distribution.js";
 import { LinkJoinSchema, type Join } from "../join.js";
 
@@ -39,7 +41,130 @@ export function upgradeDesign<T extends WrittenDesign>(design: T, formatVersion 
   if (formatVersion < 3) upgraded = upgradeFormat2(upgraded);
   if (formatVersion < 4) upgraded = upgradeFormat3(upgraded);
   if (formatVersion < 5) upgraded = upgradeFormat4(upgraded);
+  if (formatVersion < 6) upgraded = upgradeFormat5(upgraded);
   return upgraded;
+}
+
+/**
+ * Format 5 to 6: the design is a list of blocks. Coder items go into coder
+ * blocks (each run of them one block, in order); a branch around unit loops
+ * becomes the conditions of the blocks made of its items (with a loop's own
+ * condition: both must hold), its else items blocks with the opposite
+ * condition. Random groups that selected units (`selectsUnits`) link each
+ * listed group to the condition set of its name (a group that had no
+ * units is linked to a set without units: still none). Practice units
+ * without a placement were spread (the default is before).
+ *
+ * Groups that selected units without listing them (`groupsNeedingUnits`)
+ * were the values of the units' `condition_set`: the server lists them
+ * from the study's units first (its data step `0005_condition_groups`).
+ */
+function upgradeFormat5<T extends WrittenDesign>(design: T): T {
+  const copy = JSON.parse(JSON.stringify(design)) as T;
+  forEachItem<Json>(copy.items, (item) => {
+    if (item.type === "experiment" && isObject(item.variable)) linkListedGroups(item.variable);
+    if (item.type === "unit_loop") {
+      const units = isObject(item.units) ? item.units : {};
+      item.units = { ...units, practice: units.practice ?? "spread" };
+    }
+  });
+  return { ...copy, items: intoBlocks(copy.items, undefined, undefined) };
+}
+
+/** A format 5 Random groups' variable without `selectsUnits`: each listed group linked to the condition set of its name. */
+function linkListedGroups(variable: Json): void {
+  const selects = variable.selectsUnits === true;
+  delete variable.selectsUnits;
+  if (!selects || !Array.isArray(variable.options)) return;
+  variable.options = variable.options.map((o: unknown) =>
+    isObject(o) && SetNameSchema.safeParse(o.value).success ? { ...o, units: o.value } : o,
+  );
+}
+
+/**
+ * Format 5's top-level items as blocks, under a condition (a branch's
+ * around them; undefined: none) and with a label (the branch's) for the
+ * coder blocks made of them.
+ */
+function intoBlocks(items: unknown[], condition: Condition | undefined, label: unknown): unknown[] {
+  const blocks: unknown[] = [];
+  let block: Json | null = null;
+  for (const item of items) {
+    const it = isObject(item) ? item : null;
+    if (it?.type === "session") {
+      blocks.push(it);
+      block = null;
+    } else if (it?.type === "unit_loop") {
+      blocks.push(withCondition(it, condition));
+      block = null;
+    } else if (it?.type === "branch" && holdsLoop(it)) {
+      const branchCondition = isCondition(it.condition) ? it.condition : undefined;
+      const children = Array.isArray(it.children) ? it.children : [];
+      const otherwise = Array.isArray(it.elseChildren) ? it.elseChildren : [];
+      blocks.push(...intoBlocks(children, both(condition, branchCondition), it.label ?? label));
+      const opposite = branchCondition && oppositeCondition(branchCondition);
+      blocks.push(...intoBlocks(otherwise, both(condition, opposite), it.label ?? label));
+      block = null;
+    } else {
+      if (!block) {
+        block = { type: "coder_block", ...(label !== undefined ? { label } : {}), children: [] };
+        if (condition) block.condition = condition;
+        blocks.push(block);
+      }
+      (block.children as unknown[]).push(item);
+    }
+  }
+  return blocks;
+}
+
+/** A loop with a condition around it: both must hold. */
+function withCondition(loop: Json, condition: Condition | undefined): Json {
+  const own = isCondition(loop.condition) ? loop.condition : undefined;
+  const combined = both(condition, own);
+  return combined ? { ...loop, condition: combined } : loop;
+}
+
+/** Both conditions (either may be absent). */
+function both(a: Condition | undefined, b: Condition | undefined): Condition | undefined {
+  return a && b ? bothConditions(a, b) : (a ?? b);
+}
+
+const isCondition = (value: unknown): value is Condition => isObject(value) && typeof value.script === "string";
+
+/** Whether a format 5 branch holds a unit loop (also in a branch inside it). */
+function holdsLoop(branch: Json): boolean {
+  let found = false;
+  forEachItem<Json>([branch], (item) => {
+    if (item.type === "unit_loop") found = true;
+    return item.type === "unit_loop" ? "skip" : undefined;
+  });
+  return found;
+}
+
+/**
+ * The Random groups (by name) of a design of format `formatVersion` that
+ * select units without listing their groups: their groups are the values
+ * of the units' `condition_set`, so only a study with its units can be
+ * upgraded (the server's data step lists them).
+ */
+export function groupsNeedingUnits(design: WrittenDesign, formatVersion: number): string[] {
+  if (formatVersion >= 6) return [];
+  const names: string[] = [];
+  forEachItem<Json>(design.items, (item) => {
+    const variable = isObject(item.variable) ? item.variable : null;
+    if (item.type === "experiment" && variable?.selectsUnits === true && !Array.isArray(variable.options))
+      names.push(String(item.name));
+  });
+  return names;
+}
+
+/** Why a design without its units can't be upgraded (`groupsNeedingUnits`). */
+export function groupsNeedingUnitsMessage(names: readonly string[]): string {
+  const which = names.map((n) => `'${n}'`).join(", ");
+  return (
+    `Random groups ${which} take their groups from the units' condition_set, and a design without units doesn't have them: ` +
+    "import the study export (with its units) instead, or list the groups in the design first"
+  );
 }
 
 /**
@@ -168,10 +293,15 @@ function without(object: Json, key: string): Json {
  * with `formatVersion` set to it: for a schema's `z.preprocess`. Anything
  * that isn't such a design is left for the schema to refuse.
  */
-export function upgradeWrittenDesign(raw: unknown): unknown {
+export function upgradeWrittenDesign(raw: unknown, ctx?: z.core.$RefinementCtx): unknown {
   const written = raw as { formatVersion?: unknown; items?: unknown } | null;
   if (typeof written?.formatVersion !== "number" || written.formatVersion >= DESIGN_FORMAT_VERSION) return raw;
   if (!Array.isArray(written.items)) return raw;
+  const needUnits = groupsNeedingUnits(written as WrittenDesign, written.formatVersion);
+  if (needUnits.length > 0) {
+    ctx?.addIssue({ code: "custom", path: ["items"], message: groupsNeedingUnitsMessage(needUnits), input: raw });
+    return raw;
+  }
   return { ...upgradeDesign(written as WrittenDesign, written.formatVersion), formatVersion: DESIGN_FORMAT_VERSION };
 }
 
@@ -252,7 +382,8 @@ function renameExperiments(items: unknown[], paramRenames: Map<string, string>):
     const variable = isObject(item.variable) ? item.variable : undefined;
     if (variable?.type === "experiment" && typeof variable.param === "string" && paramRenames.has(variable.param))
       variable.param = paramRenames.get(variable.param);
-    if (!selectsUnits(item) || !FORMAT_2_SESSION_NAMES.includes(item.name)) return;
+    const selects = item.type === "experiment" && isObject(variable) && variable.selectsUnits === true;
+    if (!selects || typeof item.name !== "string" || !FORMAT_2_SESSION_NAMES.includes(item.name)) return;
     const name = renames.get(item.name) ?? freeName(item.name, taken);
     renames.set(item.name, name);
     item.name = name;

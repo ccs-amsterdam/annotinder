@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { DESIGN_FORMAT_VERSION } from "./format.js";
 import { DesignWriteSchema } from "./designVersion.js";
 import { RecipeSchema, withFormatSettings } from "../recipe.js";
-import { formatSettings, upgradeDesign } from "./upgrade.js";
+import { formatSettings, groupsNeedingUnits, groupsNeedingUnitsMessage, upgradeDesign } from "./upgrade.js";
 import { semanticIssues } from "./validation.js";
 import { designItems } from "./session.js";
+import { inBlocks } from "./testBlocks.js";
 
 // Designs of format 1 (AnnoTinder 0.9) in format 2 (design/upgrade.ts):
 // `coderParam`, `$session.coder`, and session names that became built in.
@@ -46,11 +47,11 @@ describe("format 1 designs", () => {
     };
     expect(upgradeDesign(experts, 1)).toEqual({
       session: {},
-      items: [confirm("q", "Hi $session.coder_name, $session.coder_x")],
+      items: inBlocks([confirm("q", "Hi $session.coder_name, $session.coder_x")]),
     });
     // Without an invitation nobody knows who coded: it stays
     const open = { items: [confirm("q", "$session.coder")] };
-    expect(upgradeDesign(open, 1)).toEqual(open);
+    expect(upgradeDesign(open, 1)).toEqual({ items: inBlocks(open.items) });
   });
 
   it("rename URL parameters and experiments with names now built in, keeping their key in links", () => {
@@ -74,10 +75,11 @@ describe("format 1 designs", () => {
       { name: "participant_id_param", param: "PID2" },
       { name: "email_param" },
     ]);
-    expect((upgraded.items[0] as { variable: { question: string } }).variable.question).toBe(
+    const [block] = upgraded.items as unknown as { children: { variable: { question: string } }[] }[];
+    expect(block!.children[0]!.variable.question).toBe(
       "$session.email_param_param $session.participant_id_param $session.participant_id $var.pseudonym_param.value",
     );
-    expect(upgraded.items[1]).toMatchObject({ name: "pseudonym_param", variable: { param: "email_param_param" } });
+    expect(block!.children[1]).toMatchObject({ name: "pseudonym_param", variable: { param: "email_param_param" } });
     // The result passes validation's name checks
     const issues = semanticIssues(designItems(upgraded as never)).map((i) => i.message);
     expect(issues.filter((m) => /built in|session value/.test(m))).toEqual([]);
@@ -103,7 +105,9 @@ describe("format 1 designs", () => {
       name: "arm",
       variable: { type: "experiment", draw, param: "arm_param", options: [{ value: "a" }] },
     });
-    expect(upgradeDesign({ items: [experiment("url_param")] }, 3)).toEqual({ items: [experiment("balanced")] });
+    expect(upgradeDesign({ items: [experiment("url_param")] }, 3)).toEqual({
+      items: inBlocks([experiment("balanced")]),
+    });
   });
 
   it("format 4 to 5: a gold check's health gets the named end item's message and redirect; the item stays", () => {
@@ -114,20 +118,20 @@ describe("format 1 designs", () => {
       message: "Thanks, $var.name",
       redirectSetting: "panel_out",
     };
-    const loop = (health: object) => ({
+    // Format 6: practice units placed as before
+    const loop = (health: object, practice?: string) => ({
       type: "unit_loop",
       id: "loop_1",
-      units: { goldCheck: { questions: ["topic"], health } },
+      units: { goldCheck: { questions: ["topic"], health }, ...(practice ? { practice } : {}) },
       children: [],
     });
     const branch = { type: "branch", condition: { script: "false" }, children: [end] };
     const old = { items: [branch, loop({ start: 3, wrong: -1, end: "low_quality" })] };
-    expect(upgradeDesign(old, 4)).toEqual({
-      items: [branch, loop({ start: 3, wrong: -1, message: "Thanks, $var.name", redirectSetting: "panel_out" })],
-    });
+    const upgraded = { start: 3, wrong: -1, message: "Thanks, $var.name", redirectSetting: "panel_out" };
+    expect(upgradeDesign(old, 4)).toEqual({ items: [...inBlocks([branch]), loop(upgraded, "spread")] });
     // An end item that isn't there: the health ends without a message
     expect(upgradeDesign({ items: [loop({ start: 3, wrong: -1, end: "gone" })] }, 4)).toEqual({
-      items: [loop({ start: 3, wrong: -1 })],
+      items: [loop({ start: 3, wrong: -1 }, "spread")],
     });
   });
 
@@ -169,13 +173,15 @@ describe("format 1 designs", () => {
       ],
     };
     expect(upgradeDesign(old, 2).items).toEqual([
-      {
-        type: "experiment",
-        name: "arm",
-        variable: { type: "experiment", draw: "random", options: [{ value: "a", weight: 2 }] },
-      },
-      loop({ part: "pre" }),
-      loop({}, "loop_2"),
+      ...inBlocks([
+        {
+          type: "experiment",
+          name: "arm",
+          variable: { type: "experiment", draw: "random", options: [{ value: "a", weight: 2 }] },
+        },
+      ]),
+      loop({ part: "pre", practice: "spread" }),
+      loop({ practice: "spread" }, "loop_2"),
     ]);
     expect(formatSettings(old, 2)).toEqual({
       distribution: {
@@ -198,5 +204,120 @@ describe("format 1 designs", () => {
     const reused = { items: [loop({ sameAsPrevious: true, divide: { codersPerUnit: { min: 2 } } })] };
     expect(formatSettings(reused, 2)).toBeNull();
     expect(formatSettings(old, 3)).toBeNull();
+  });
+
+  describe("format 5 to 6", () => {
+    const question = (name: string) => confirm(name, "?");
+    const loop = (id: string, extra: object = {}) => ({
+      type: "unit_loop",
+      id,
+      units: { practice: "spread" },
+      children: [question(`${id}_q`)],
+      ...extra,
+    });
+    const old5 = (id: string, extra: object = {}) => ({
+      type: "unit_loop",
+      id,
+      children: [question(`${id}_q`)],
+      ...extra,
+    });
+    const block = (children: unknown[], extra: object = {}) => ({ type: "coder_block", ...extra, children });
+
+    it("puts each run of coder items in a coder block, in order", () => {
+      const end = {
+        type: "branch",
+        condition: { script: "true" },
+        children: [{ type: "end", name: "e", outcome: "complete" }],
+      };
+      const old = { items: [question("a"), question("b"), old5("loop_1"), end, question("c")] };
+      expect(upgradeDesign(old, 5).items).toEqual([
+        block([question("a"), question("b")]),
+        loop("loop_1"),
+        block([end, question("c")]),
+      ]);
+    });
+
+    it("makes a branch around unit loops the blocks' conditions, its else items blocks with the opposite", () => {
+      const condition = { script: "$var.a.answered" };
+      const old = {
+        items: [
+          question("a"),
+          {
+            type: "branch",
+            label: "Treated",
+            condition,
+            children: [question("b"), old5("loop_1", { condition: { script: "$var.b.answered" } }), question("c")],
+            elseChildren: [old5("loop_2")],
+          },
+          old5("loop_3"),
+        ],
+      };
+      const upgraded = upgradeDesign(old, 5);
+      expect(upgraded.items).toEqual([
+        block([question("a")]),
+        block([question("b")], { label: "Treated", condition }),
+        loop("loop_1", { condition: { script: "$var.a.answered && $var.b.answered" } }),
+        block([question("c")], { label: "Treated", condition }),
+        loop("loop_2", { condition: { script: "!$var.a.answered" } }),
+        loop("loop_3"),
+      ]);
+      expect(semanticIssues(designItems(upgraded as never))).toEqual([]);
+      // An advanced script stays as it was, in parentheses
+      const script = {
+        items: [
+          {
+            type: "branch",
+            condition: { script: "$var.a.value > 2 + 1" },
+            children: [old5("loop_1")],
+            elseChildren: [old5("loop_2")],
+          },
+        ],
+      };
+      expect(upgradeDesign(script, 5).items).toEqual([
+        loop("loop_1", { condition: { script: "$var.a.value > 2 + 1" } }),
+        loop("loop_2", { condition: { script: "!($var.a.value > 2 + 1)" } }),
+      ]);
+    });
+
+    it("keeps a branch of only coder items in a coder block as it is", () => {
+      const branch = {
+        type: "branch",
+        condition: { script: "true" },
+        children: [question("a")],
+        elseChildren: [question("b")],
+      };
+      expect(upgradeDesign({ items: [branch] }, 5).items).toEqual([block([branch])]);
+    });
+
+    it("links each listed group that selected units to the condition set of its name", () => {
+      const groups = (variable: object) => ({
+        type: "experiment",
+        name: "arm",
+        variable: { type: "experiment", draw: "balanced", ...variable },
+      });
+      const listed = groups({ selectsUnits: true, options: [{ value: "a", weight: 2 }, { value: "b;c" }] });
+      expect(upgradeDesign({ items: [listed] }, 5).items).toEqual([
+        block([groups({ options: [{ value: "a", weight: 2, units: "a" }, { value: "b;c" }] })]),
+      ]);
+      // Groups that didn't select units: no links
+      const plain = groups({ options: [{ value: "a" }] });
+      expect(upgradeDesign({ items: [plain] }, 5).items).toEqual([block([plain])]);
+      // Unlisted groups were condition_set's values: only with the units
+      const unlisted = { items: [groups({ selectsUnits: true })] };
+      expect(groupsNeedingUnits(unlisted, 5)).toEqual(["arm"]);
+      expect(groupsNeedingUnits({ items: [listed] }, 5)).toEqual([]);
+      expect(groupsNeedingUnits(unlisted, 6)).toEqual([]);
+      const refused = DesignWriteSchema.safeParse({ formatVersion: 5, ...unlisted });
+      expect(refused.error?.issues.map((i) => i.message)).toEqual([groupsNeedingUnitsMessage(["arm"])]);
+      expect(RecipeSchema.safeParse({ name: "Old", design: { formatVersion: 5, ...unlisted } }).success).toBe(false);
+    });
+
+    it("places practice units as before: spread, where the loop didn't say", () => {
+      const before = old5("loop_1", { units: { practice: "before", gold: "after" } });
+      expect(upgradeDesign({ items: [before, old5("loop_2")] }, 5).items).toEqual([
+        { ...before, units: { practice: "before", gold: "after" } },
+        loop("loop_2"),
+      ]);
+    });
   });
 });

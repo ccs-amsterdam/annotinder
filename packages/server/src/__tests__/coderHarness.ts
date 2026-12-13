@@ -44,13 +44,14 @@ export async function setJoin(join: Join, { deployed = false } = {}): Promise<vo
 }
 
 /**
- * Design items as a design to save (their Session item as its `session`).
+ * Design items as a design to save (their Session item as its `session`,
+ * coder items in coder blocks: `inBlocks`).
  * A test's Session item may say how coders join (`join`, the study's
  * setting): study 1 gets it (`setJoin`), by a public link when it says
  * nothing. Returns the design and the way of joining.
  */
 export async function designFor(items: object[]) {
-  const split = splitDesignItems(items);
+  const split = splitDesignItems(inBlocks(items));
   const { join = PUBLIC_JOIN, ...session } = split.session as SessionSpec & { join?: Join };
   await setJoin(join);
   return { ...split, session, join };
@@ -452,8 +453,8 @@ const DISTRIBUTION = "__distribution";
 
 /**
  * The items without the distribution their Session item asks for
- * (`joinByLink`, `joinSignedIn`), and that distribution; top-level end
- * items in a branch.
+ * (`joinByLink`, `joinSignedIn`), and that distribution; end items in a
+ * branch (they go in one).
  */
 export function withDistribution(items: object[]): { items: object[]; distribution?: Distribution } {
   const session = items.find((i) => (i as { type?: string }).type === "session") as Record<string, unknown> | undefined;
@@ -505,4 +506,24 @@ export function useServer(app: ReturnType<typeof createApp>): void {
 /** Forgets the store calls recorded so far. */
 export function forgetStoreCalls(): void {
   storeCalls = [];
+}
+
+/** Items as the design format's blocks: each run of coder items (not the Study entry, not a unit loop) in a coder block. */
+export function inBlocks<T>(items: readonly T[]): T[] {
+  const out: T[] = [];
+  let block: { type: "coder_block"; children: T[] } | null = null;
+  for (const item of items) {
+    const type = (item as { type?: unknown } | null)?.type;
+    if (type === "session" || type === "unit_loop" || type === "coder_block") {
+      out.push(item);
+      block = null;
+    } else {
+      if (!block) {
+        block = { type: "coder_block", children: [] };
+        out.push(block as T);
+      }
+      block.children.push(item);
+    }
+  }
+  return out;
 }

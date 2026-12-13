@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { forEachItem, formatSettings, type Distribution, type Join } from "@annotinder/contracts";
+import { forEachItem, formatSettings, groupsNeedingUnits, type Distribution, type Join } from "@annotinder/contracts";
 import { rows, type Db } from "./index.js";
 
 // Data steps (db/upgrade.ts): conversions of stored data that SQL says
@@ -78,6 +78,35 @@ export const DATA_STEPS: readonly DataStep[] = [
           );
     },
   },
+  {
+    // Random groups that selected units without listing their groups (format 5) had condition_set's values as
+    // groups: listed now, from the units (the deployed ones for a deployed design), for the format upgrade to link
+    name: "0005_condition_groups",
+    after: 5,
+    run: async (db) => {
+      const designs = await rows<{ id: number; study_id: number; items: unknown[]; deployed: boolean }>(
+        db,
+        sql`SELECT dv."id", dv."study_id", dv."items",
+              EXISTS (SELECT 1 FROM "deployments" d WHERE d."design_version_id" = dv."id") AS deployed
+            FROM "design_versions" dv WHERE dv."format_version" < 6`,
+      );
+      for (const design of designs) {
+        if (groupsNeedingUnits({ items: design.items }, 5).length === 0) continue;
+        const sets = await rows<{ name: string }>(
+          db,
+          sql`SELECT "name" FROM "unit_sets" WHERE "study_id" = ${design.study_id} AND "live" = ${design.deployed}
+              AND "grp" = 'condition_set' ORDER BY "name"`,
+        );
+        const items = withConditionGroups(
+          design.items,
+          sets.map((s) => s.name),
+        );
+        await db.execute(
+          sql`UPDATE "design_versions" SET "items" = ${JSON.stringify(items)}::jsonb WHERE "id" = ${design.id}`,
+        );
+      }
+    },
+  },
 ];
 
 /** A design a study's settings are read from: its latest (the draft's) or its deployed one. */
@@ -143,4 +172,19 @@ function linkExperiments(items: unknown[]): string[] {
       names.push(item.name);
   });
   return names;
+}
+
+/**
+ * Format 5 items whose Random groups select units without listing their
+ * groups, with these condition sets listed as their groups (the format
+ * upgrade links each to the set of its name).
+ */
+function withConditionGroups(items: unknown[], sets: string[]): unknown[] {
+  const copy = structuredClone(items);
+  forEachItem<{ type?: unknown; variable?: { selectsUnits?: unknown; options?: unknown } }>(copy, (item) => {
+    const variable = item.variable;
+    if (item.type === "experiment" && variable?.selectsUnits === true && !Array.isArray(variable.options))
+      variable.options = sets.map((value) => ({ value }));
+  });
+  return copy;
 }

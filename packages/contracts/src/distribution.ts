@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { SafeNameSchema } from "./common.js";
 import { BlockMessageSchema, ExistingCodersSchema, joinSignup, type Join } from "./join.js";
-import { forEachItem, loopKey } from "./design/walk.js";
+import { forEachItem, holdsCoderItems, loopKey } from "./design/walk.js";
 import { supportsAgreement } from "./design/unitLoop.js";
 import type { AnyVariableType } from "./design/variableTypes.js";
 
@@ -178,7 +178,7 @@ function loopDraws(items: readonly unknown[]): LoopDraw[] {
       const covered = draws.some((d) => d.loop.units?.part === undefined || d.loop.units.part === part);
       draws.push({ loop, conditional: path.length > 1 || loop.condition !== undefined, draws: !covered });
     }
-    if (item.type !== "branch") return "skip";
+    if (!holdsCoderItems(item)) return "skip";
   });
   return draws;
 }

@@ -1,8 +1,8 @@
 import { type DistributionMode, type SetGroupResponse } from "@annotinder/contracts";
 
 // Who gets which units (docs/architecture.md §6), as the editor shows it:
-// the study's distribution (the Coders page), narrowed by the experiment
-// that selects units (`condition_set`).
+// the study's distribution (the Coders page), narrowed by Random groups
+// whose groups get the units of a condition set (`condition_set`).
 
 /** A role column's values (its sets). */
 export function columnValues(groups: readonly SetGroupResponse[], column: string): string[] {
@@ -13,7 +13,7 @@ export function columnValues(groups: readonly SetGroupResponse[], column: string
 export interface LoopUnitsContext {
   /** Which units a coder gets (the Coders page's draft). */
   mode: DistributionMode;
-  /** The experiment whose condition selects units (`condition_set`), if any. */
+  /** Random groups whose groups get units (`condition_set`), the first by name; null: none. */
   condition: string | null;
 }
 

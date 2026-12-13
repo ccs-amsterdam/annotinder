@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { loopIds, loopTitle, nextLoopId, unitLoops } from "./item.js";
 import { collectQuestions, validateDesignItems } from "./validation.js";
 import { loopDependencies } from "./shownFields.js";
-import { loopShareColumns } from "./assignment.js";
+import { loopConditionLinks } from "./assignment.js";
 
 const session = { type: "session" };
 const question = (name: string) => ({ type: "question", name, variable: { type: "confirm", question: "?" } });
@@ -51,11 +51,15 @@ describe("a unit loop's id", () => {
   });
 
   it("is the loop's key everywhere: its questions, what it depends on, what selects its units", () => {
-    const design = [session, question("role"), loop("loop_5", "a", { condition: { script: "$var.role.answered" } })];
+    const design = [
+      session,
+      { type: "coder_block", children: [question("role")] },
+      loop("loop_5", "a", { condition: { script: "$var.role.answered" } }),
+    ];
     expect(unitLoops(design).map((l) => l.key)).toEqual(["loop_5"]);
     expect(collectQuestions(design).loopOf.get("a")).toBe("loop_5");
     expect(loopDependencies(design)).toEqual(new Map([["loop_5", ["role"]]]));
-    expect([...loopShareColumns(design).keys()]).toEqual(["loop_5"]);
+    expect([...loopConditionLinks(design).keys()]).toEqual(["loop_5"]);
   });
 
   it("titles a loop without a label", () => {

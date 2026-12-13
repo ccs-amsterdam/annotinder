@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { OptionsFromSchema } from "./optionsFrom.js";
 import { SafeNameSchema } from "../common.js";
+import { SetNameSchema } from "../sets.js";
 import {
   NominalOptionSchema,
   NominalOptionsSchema,
@@ -205,10 +206,15 @@ export const TextTypeSchema = VariableBaseSchema.extend({
 });
 export type TextType = z.infer<typeof TextTypeSchema>;
 
-/** An experiment's condition: its value, and its weight in a random draw (default 1). */
+/**
+ * An experiment's condition (a group): its value, its weight in a random
+ * draw (default 1), and the condition set whose units its coders get
+ * (`units`: a value of the units' `condition_set`, docs/architecture.md §6).
+ */
 export const ExperimentOptionSchema = z.strictObject({
   value: z.string(),
   weight: z.number().positive().optional(),
+  units: SetNameSchema.optional().describe("The condition set (a value of condition_set) whose units its coders get"),
 });
 export type ExperimentOption = z.infer<typeof ExperimentOptionSchema>;
 
@@ -232,18 +238,11 @@ export const ExperimentVariableSchema = z
     /** The URL parameter (its name in the Study entry) whose value, when the link carries it, is the condition. */
     param: SafeNameSchema.optional(),
     /**
-     * The conditions, with their weight in a random draw (default 1).
-     * Optional with `selectsUnits`: the conditions are then the values of
-     * `condition_set`, and listing them only gives weights (a listed value
-     * without units is a condition too: its coders get no units).
+     * The conditions, with their weight in a random draw (default 1), and
+     * the condition set each one's coders get (`units`). A condition
+     * without one gets no units of its own.
      */
-    options: z.array(ExperimentOptionSchema).min(1, "List at least one value").optional(),
-    /**
-     * Each condition gets its own units (docs/architecture.md §6): those
-     * with the condition in the units' `condition_set`, in the loops after
-     * this item. At most one experiment selects units.
-     */
-    selectsUnits: z.boolean().optional(),
+    options: z.array(ExperimentOptionSchema, { error: "List the groups" }).min(1, "List at least one group"),
     /**
      * Balanced within groups (stratified): coders count only against coders
      * with the same answers to these earlier coder-level questions, or the
@@ -253,21 +252,13 @@ export const ExperimentVariableSchema = z
     stratify: z.array(z.string().min(1).max(80)).max(5).optional(),
   })
   .superRefine((v, ctx) => {
-    if (!v.options && !v.selectsUnits)
-      ctx.addIssue({
-        code: "custom",
-        message: "List the values, or select units by the units' condition_set",
-        path: ["options"],
-      });
     if (v.stratify?.length && v.draw !== "balanced")
       ctx.addIssue({
         code: "custom",
         message: "Only a balanced draw can be balanced within groups",
         path: ["stratify"],
       });
-    nominalValueErrors(v.options ?? []).forEach((message) =>
-      ctx.addIssue({ code: "custom", message, path: ["options"] }),
-    );
+    nominalValueErrors(v.options).forEach((message) => ctx.addIssue({ code: "custom", message, path: ["options"] }));
   });
 export type ExperimentVariable = z.infer<typeof ExperimentVariableSchema>;
 

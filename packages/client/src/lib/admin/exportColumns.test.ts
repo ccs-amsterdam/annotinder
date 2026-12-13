@@ -69,9 +69,9 @@ const pick = (name: string) => ({
 const design = (inLoop: object[], outside: object[] = []) =>
   [
     { type: "session" },
-    ...outside,
+    ...(outside.length ? [{ type: "coder_block", children: outside }] : []),
     { type: "unit_loop", id: "loop_1", children: [{ type: "layout", template: "" }, ...inLoop] },
-  ] as TopLevelItem[];
+  ] as unknown as TopLevelItem[];
 const errors = (items: TopLevelItem[]) =>
   validateDesignItems(items)
     .filter((i) => !i.warning)

@@ -2,6 +2,7 @@ import {
   collectQuestions,
   itemName,
   type DesignItem,
+  type CoderItem,
   type TopLevelItem,
   type InLoopItem,
   type TopLevelQuestionItem,
@@ -29,8 +30,12 @@ function confirm(name: string): TopLevelQuestionItem {
   return { name, type: "question", variable: { type: "confirm", question: "?" } };
 }
 
-function topBranch(name: string, condition: Condition, children: TopLevelItem[]): TopLevelItem {
-  return { _key: name, type: "branch", condition, children } as TopLevelItem;
+function topBranch(name: string, condition: Condition, children: CoderItem[]): CoderItem {
+  return { _key: name, type: "branch", condition, children } as CoderItem;
+}
+
+function coderBlock(name: string, children: CoderItem[], condition?: Condition): TopLevelItem {
+  return { _key: name, type: "coder_block", children, ...(condition ? { condition } : {}) } as TopLevelItem;
 }
 
 function inLoopBranch(name: string, condition: Condition, children: InLoopItem[]): InLoopItem {
@@ -60,15 +65,18 @@ describe("tree utilities", () => {
   ]);
 
   const items: TopLevelItem[] = [
-    confirm("consent"),
-    topBranch("gate", { script: "$var.consent.answered" }, [confirm("gated_question")]),
-    topBranch("second", { script: "$var.gated_question.answered" }, [confirm("deeper")]),
+    coderBlock("intro", [
+      confirm("consent"),
+      topBranch("gate", { script: "$var.consent.answered" }, [confirm("gated_question")]),
+      topBranch("second", { script: "$var.gated_question.answered" }, [confirm("deeper")]),
+    ]),
     loopNode,
   ];
   const ctx = { questions: collectQuestions(items).questions };
 
   it("flattenTree returns all items in document order", () => {
     expect(flattenTree(items).map(id)).toEqual([
+      "intro",
       "consent",
       "gate",
       "gated_question",
@@ -91,7 +99,8 @@ describe("tree utilities", () => {
   it("findParent finds the parent item", () => {
     expect(id(findParent(items, "gated_question")!)).toBe("gate");
     expect(id(findParent(items, "followup")!)).toBe("inner_gate");
-    expect(findParent(items, "consent")).toBeNull();
+    expect(id(findParent(items, "consent")!)).toBe("intro");
+    expect(findParent(items, "main_loop")).toBeNull();
   });
 
   it("isInsideUnitLoop identifies loop membership", () => {
@@ -119,6 +128,13 @@ describe("tree utilities", () => {
       expect(steps.map(id)).toEqual(["consent", "main_loop"]);
       expect(Object.keys(visible)).toEqual(["consent"]);
     });
+
+    it("excludes a coder block's items when its condition is false", async () => {
+      const gated = [...items, coderBlock("later", [confirm("last")], { script: "$var.consent.answered" })];
+      expect((await computeTopLevelSteps(gated, {}, ctx)).steps.map(id)).toEqual(["consent", "main_loop"]);
+      const { steps } = await computeTopLevelSteps(gated, { consent: answered, gated_question: answered }, ctx);
+      expect(steps.map(id)).toEqual(["consent", "gated_question", "deeper", "main_loop", "last"]);
+    });
   });
 
   describe("computeLoopSteps", () => {
@@ -131,10 +147,11 @@ describe("tree utilities", () => {
   });
 
   it("itemAtPath follows only children", () => {
-    // items[3] is the loop; its first child is "sentiment".
-    expect(id(itemAtPath(items, [3, "units", 0, "mode"])!)).toBe("main_loop");
-    expect(id(itemAtPath(items, [3, "children", 0, "variable", "question"])!)).toBe("sentiment");
-    expect(id(itemAtPath(items, [3, "children", 1, "children", 0])!)).toBe("followup");
+    // items[1] is the loop; its first child is "sentiment".
+    expect(id(itemAtPath(items, [1, "units", 0, "mode"])!)).toBe("main_loop");
+    expect(id(itemAtPath(items, [1, "children", 0, "variable", "question"])!)).toBe("sentiment");
+    expect(id(itemAtPath(items, [1, "children", 1, "children", 0])!)).toBe("followup");
+    expect(id(itemAtPath(items, [0, "children", 1, "children", 0])!)).toBe("gated_question");
     expect(itemAtPath(items, ["x"])).toBeNull();
   });
 });

@@ -3,6 +3,7 @@ import {
   type DesignItem,
   type TopLevelItem,
   type InLoopItem,
+  type CoderBlockItem,
   type UnitLoopItem,
   type BranchItem,
 } from "@annotinder/contracts";
@@ -26,12 +27,12 @@ interface Node {
   elseChildren?: Node[];
 }
 
-const asNodes = (items: (TopLevelItem | InLoopItem | DesignItem)[]) => items as unknown as Node[];
+const asNodes = (items: DesignItem[]) => items as unknown as Node[];
 const asItems = (nodes: Node[]) => nodes as unknown as TopLevelItem[];
 const hasChildren = (node: Node): node is Node & { children: Node[] } => Array.isArray(node.children);
 
 /** Span and relation questions can only be in a unit loop (they select in the unit). */
-const isLoopOnlyQuestion = (item: DesignItem | TopLevelItem | InLoopItem) =>
+const isLoopOnlyQuestion = (item: DesignItem) =>
   item.type === "question" && (item.variable?.type === "span" || item.variable?.type === "relation");
 
 /** Whether `target` is inside `source` (an item can't move into itself). */
@@ -95,7 +96,7 @@ export function stripKeys<T extends TopLevelItem[] | InLoopItem[]>(items: T): T 
 }
 
 /** `prefix_1`, `prefix_2`, ...: the first one no item has. */
-export function getUniqueItemName(items: (TopLevelItem | InLoopItem)[], prefix = "item"): string {
+export function getUniqueItemName(items: DesignItem[], prefix = "item"): string {
   const existingNames = new Set(flattenTree(items).map(itemName));
   let counter = 1;
   while (existingNames.has(`${prefix}_${counter}`)) {
@@ -207,17 +208,21 @@ export function canMoveItemTo(
   if (isDescendant(sourceItem, targetItem)) return false;
 
   // Determine target container (parent)
-  let targetParent: (UnitLoopItem | BranchItem) | null;
+  let targetParent: CoderBlockItem | UnitLoopItem | BranchItem | null;
   if (position === "inside") {
     // Target must be a container with children
-    if (targetItem.type !== "unit_loop" && targetItem.type !== "branch") {
+    if (targetItem.type !== "unit_loop" && targetItem.type !== "branch" && targetItem.type !== "coder_block") {
       return false;
     }
-    targetParent = targetItem as UnitLoopItem | BranchItem;
+    targetParent = targetItem;
   } else {
     // Destination parent is target's parent
     targetParent = findParent(items, targetKey || itemName(targetItem) || "");
   }
+
+  // Blocks go at the top level, and everything else in a block.
+  const isBlock = sourceItem.type === "coder_block" || sourceItem.type === "unit_loop";
+  if (isBlock !== (targetParent === null)) return false;
 
   const isTargetInLoop =
     targetParent !== null &&
@@ -248,9 +253,7 @@ export function canMoveToRootEnd(items: TopLevelItem[], sourceIdentifier: string
   const sourceItem = findItem(items, sourceIdentifier);
   if (!sourceItem) return false;
   if (items[items.length - 1] === sourceItem) return false;
-  if (isLoopOnlyQuestion(sourceItem)) return false;
-  if (sourceItem.type === "branch" && flattenTree(childrenOf(sourceItem) ?? []).some(isLoopOnlyQuestion)) return false;
-  return true;
+  return sourceItem.type === "coder_block" || sourceItem.type === "unit_loop";
 }
 
 /** An item moved to the end of the design. */
@@ -385,7 +388,7 @@ export function updateItem(items: TopLevelItem[], identifier: string, updated: D
  */
 export type TreePosition = { before: string } | { after: string } | { into: string | null };
 
-const idOf = (item: DesignItem | TopLevelItem | InLoopItem) => keyOf(item) || itemName(item) || "";
+const idOf = (item: DesignItem) => keyOf(item) || itemName(item) || "";
 
 /**
  * Where a row's "add" (or "move below") can put an item: below the row.
@@ -442,7 +445,7 @@ export function insertAt(items: TopLevelItem[], position: TreePosition, newItem:
  */
 export function topmostSelected(items: TopLevelItem[], keys: ReadonlySet<string>): string[] {
   const result: string[] = [];
-  const walk = (nodes: (TopLevelItem | InLoopItem)[]) => {
+  const walk = (nodes: DesignItem[]) => {
     for (const node of nodes) {
       if (keys.has(idOf(node))) result.push(idOf(node));
       else walk(childrenOf(node) ?? []);
@@ -485,7 +488,7 @@ export function canMoveAllTo(items: TopLevelItem[], sources: string[], position:
 }
 
 /** The order and nesting of the items, by key: what a move changes. */
-function shape(items: (TopLevelItem | InLoopItem)[]): string {
+function shape(items: DesignItem[]): string {
   return items.map((i) => `${idOf(i)}(${shape(childrenOf(i) ?? [])})`).join(",");
 }
 
@@ -518,7 +521,7 @@ export function deleteItems(items: TopLevelItem[], keys: string[]): TopLevelItem
 }
 
 /** An item's own level: its parent's items (the design's at the top), without the Study entry and the else stand-in. */
-function levelOf(items: TopLevelItem[], key: string): (TopLevelItem | InLoopItem)[] {
+function levelOf(items: TopLevelItem[], key: string): DesignItem[] {
   const parent = findParent(items, key);
   const level = parent ? (childrenOf(parent) ?? []) : items;
   return level.filter((item) => item.type !== "session" && !isElse(item));

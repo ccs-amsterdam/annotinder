@@ -1,11 +1,11 @@
 import {
   type AnyVariableType,
   type CoderCodebook,
-  type ShareColumn,
+  type ConditionLinks,
   type TopLevelItem,
   type VariableValue,
   loopDependencies,
-  loopShareColumns,
+  loopConditionLinks,
   resolveRedirects,
   sessionItem,
   shownUnitFields,
@@ -55,8 +55,8 @@ export class Deployed {
   ordered = new Set<string>();
   /** Column with a role -> its values (sets). */
   groups = new Map<string, string[]>();
-  /** Loop key -> the experiments' conditions that select its units (contracts `loopShareColumns`). */
-  shareColumns = new Map<string, ShareColumn[]>();
+  /** Loop key -> the Random groups linked to condition sets that select its units (contracts `loopConditionLinks`). */
+  conditionLinks = new Map<string, ConditionLinks[]>();
   /** Shares computed from the current sets, by key. */
   shares = new Map<string, Share>();
   /** Queues of divided units computed from the current sets, by key. */
@@ -89,7 +89,7 @@ export class Deployed {
     this.randomVariables = [...this.coderVariableTypes].filter(
       (e): e is [string, ExperimentVariable] => e[1].type === "experiment",
     );
-    this.shareColumns = loopShareColumns(items);
+    this.conditionLinks = loopConditionLinks(items);
     this.applySets(spec);
     this.shownFields = shownUnitFields(items);
     this.coderCodebook = {

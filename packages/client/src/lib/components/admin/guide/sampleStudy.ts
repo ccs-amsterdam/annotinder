@@ -126,7 +126,7 @@ const STEPS = {
     (s) => ({ ...s, units: s.units.map((u) => ({ ...u, coded: true })), coded: { anna: 6, bob: 4, carla: 2 } }),
   ],
   // A simple study coders join by a link
-  "crowd-age": ["topic", (s) => withItems(s, I.AGE, I.loop(I.TOPIC))],
+  "crowd-age": ["topic", (s) => withItems(s, I.block(I.AGE), I.loop(I.TOPIC))],
   crowd: ["crowd-age", (s) => withJoin(s, { signIn: false })],
   "crowd-queue": [
     "crowd",
@@ -141,13 +141,13 @@ const STEPS = {
   "crowd-deployed": ["crowd-queue", (s) => deployed({ ...s, study: { ...s.study, reopenMinutes: 180 } })],
   "crowd-coded": ["crowd-deployed", crowdCoding],
   // Useful features
-  conditional: ["crowd", (s) => withItems(s, I.AGE, I.RETIRED, I.loop(I.TOPIC))],
+  conditional: ["crowd", (s) => withItems(s, I.block(I.AGE, I.RETIRED), I.loop(I.TOPIC))],
   screening: [
     "crowd",
-    (s) => ({ ...withItems(s, I.AGE, I.SCREENING, I.loop(I.TOPIC)), session: { urlParams: [I.PID_PARAM] } }),
+    (s) => ({ ...withItems(s, I.block(I.AGE, I.SCREENING), I.loop(I.TOPIC)), session: { urlParams: [I.PID_PARAM] } }),
   ],
-  experiment: ["crowd", (s) => withItems(s, I.VERSION, I.loop(I.TOPIC))],
-  "condition-layout": ["crowd", (s) => withItems(s, I.VERSION, I.loop(I.VERSION_LAYOUTS, I.TOPIC))],
+  experiment: ["crowd", (s) => withItems(s, I.block(I.VERSION), I.loop(I.TOPIC))],
+  "condition-layout": ["crowd", (s) => withItems(s, I.block(I.VERSION), I.loop(I.VERSION_LAYOUTS, I.TOPIC))],
   comments: ["topic", (s) => withItems(s, I.loop(I.TOPIC_WITH_COMMENTS))],
   // Advanced layouts
   fields: [

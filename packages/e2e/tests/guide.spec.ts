@@ -13,7 +13,7 @@ async function saveDesign(request: APIRequestContext, studyId: number): Promise<
   const res = await request.fetch(`/api/study/${studyId}/design`, {
     method: "POST",
     headers: DEV_HEADERS,
-    data: JSON.stringify({ items: [QUESTION] }),
+    data: JSON.stringify({ items: [{ type: "coder_block", children: [QUESTION] }] }),
   });
   expect(res.ok(), `design: ${res.status()}`).toBe(true);
   return (await res.json()) as { id: number };

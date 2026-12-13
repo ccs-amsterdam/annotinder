@@ -153,7 +153,18 @@ test("an experiment that selects units: balanced, each session codes its conditi
   });
   await deployDesign(request, study.id, {
     items: [
-      { type: "experiment", name: "framing", variable: { type: "experiment", draw: "balanced", selectsUnits: true } },
+      {
+        type: "experiment",
+        name: "framing",
+        variable: {
+          type: "experiment",
+          draw: "balanced",
+          options: [
+            { value: "control", units: "control" },
+            { value: "experiment", units: "experiment" },
+          ],
+        },
+      },
       loop(),
     ],
   });
@@ -193,7 +204,15 @@ test("an experiment whose condition is a URL parameter's value selects that cond
       {
         type: "experiment",
         name: "framing",
-        variable: { type: "experiment", draw: "balanced", param: "framing_arm", selectsUnits: true },
+        variable: {
+          type: "experiment",
+          draw: "balanced",
+          param: "framing_arm",
+          options: [
+            { value: "control", units: "control" },
+            { value: "experiment", units: "experiment" },
+          ],
+        },
       },
       loop(),
     ],

@@ -1,17 +1,27 @@
 import { z } from "zod";
 import { IdSchema } from "../common.js";
 import type { Condition } from "./condition.js";
-import type { ExperimentItem, EndItem, InLoopItem, TopLevelItem, TopLevelQuestionItem, UnitLoopItem } from "./item.js";
+import type {
+  CoderItem,
+  ExperimentItem,
+  EndItem,
+  InLoopItem,
+  TopLevelItem,
+  TopLevelQuestionItem,
+  UnitLoopItem,
+} from "./item.js";
 import type { ExperimentVariable } from "./variableTypes.js";
 import { DisplaySchema, STUDY_END_NAME, type SessionItem } from "./session.js";
 
 // The coder codebook (docs/api/coder.md): what coders' browsers
-// get of a codebook, only what the coding client needs. Unit loops keep
+// get of a codebook, only what the coding client needs: the items in
+// order, a coder block's items in its place (with its condition, as a
+// branch: coders get no blocks). Unit loops keep
 // their layout items, questions and order (the server works out the units).
 // Left out: the editor's labels of branches and layouts, how units are handed out (the loop's `units`: filters,
 // part, overlap, practice and gold settings), the Study entry (its
 // values come with the session), and how experiments' conditions are assigned (draw,
-// URL parameter, weights, groups to balance within, selecting units).
+// URL parameter, weights, groups to balance within, links to condition sets).
 
 /** An experiment's variable as coders get it: its listed conditions' values (none for a column's free values). */
 export type CoderRandomVariable = Pick<ExperimentVariable, "type"> & { options: { value: string }[] };
@@ -54,35 +64,47 @@ export function toCoderItems(items: readonly TopLevelItem[]): CoderTopLevelItem[
   return [...coderItems(items), ...end];
 }
 
+/**
+ * The blocks as coders get them: a coder block's items in its place (in a
+ * branch with the block's condition, if it has one), unit loops as they are.
+ */
 function coderItems(items: readonly TopLevelItem[]): CoderTopLevelItem[] {
   return items.flatMap((item): CoderTopLevelItem[] => {
     switch (item.type) {
       case "session":
         return [];
-      case "branch":
-        return [
-          {
-            type: "branch",
-            condition: item.condition,
-            children: coderItems(item.children),
-            ...(item.elseChildren ? { elseChildren: coderItems(item.elseChildren) } : {}),
-          },
-        ];
+      case "coder_block": {
+        const children = coderBlockItems(item.children);
+        return item.condition ? [{ type: "branch", condition: item.condition, children }] : children;
+      }
       case "unit_loop": {
         // The loop's label stays: it is in the coder's navigation menu
         const loop: CoderUnitLoopItem = { ...item, children: coderLoopItems(item.children) };
         delete (loop as Partial<UnitLoopItem>).units;
         return [loop];
       }
+    }
+  });
+}
+
+/** A coder block's items as coders get them. */
+function coderBlockItems(items: readonly CoderItem[]): CoderTopLevelItem[] {
+  return items.map((item): CoderTopLevelItem => {
+    switch (item.type) {
+      case "branch":
+        return {
+          type: "branch",
+          condition: item.condition,
+          children: coderBlockItems(item.children),
+          ...(item.elseChildren ? { elseChildren: coderBlockItems(item.elseChildren) } : {}),
+        };
       case "experiment":
-        return [
-          {
-            ...item,
-            variable: { type: "experiment", options: (item.variable.options ?? []).map(({ value }) => ({ value })) },
-          },
-        ];
+        return {
+          ...item,
+          variable: { type: "experiment", options: item.variable.options.map(({ value }) => ({ value })) },
+        };
       default:
-        return [item];
+        return item;
     }
   });
 }

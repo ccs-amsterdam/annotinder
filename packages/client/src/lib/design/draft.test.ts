@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { DesignVersion, DesignVersionMeta, TopLevelItem } from "@annotinder/contracts";
+import type { DesignItem, DesignVersion, DesignVersionMeta, TopLevelItem } from "@annotinder/contracts";
 import { flattenTree, keyOf } from "../codebook/tree";
 import { ResearcherApiError } from "../api/httpResearcherApi";
 import {
@@ -49,7 +49,12 @@ const version = (id: number, immutable: boolean, items: TopLevelItem[], revision
 /** Edits of `of`, left in the browser: the question `a` reworded. */
 function backupOf(of: DesignVersion | null, revision?: number): DesignBackup {
   const saved = startDraft(of).items;
-  const items = saved.map((i) => (i.type === "question" && i.name === "a" ? { ...i, ...question("a", "Edited?") } : i));
+  const items = saved.map((i) => {
+    const item = i as DesignItem;
+    return (
+      item.type === "question" && item.name === "a" ? { ...item, ...question("a", "Edited?") } : i
+    ) as TopLevelItem;
+  });
   return { studyId: 1, designVersionId: of?.id ?? null, revision, items, saved, at: 5 };
 }
 
@@ -159,7 +164,7 @@ describe("saveRequest", () => {
 // The draft as useDesignDraft holds it, through an editing session: what
 // the hook's update, undo, redo and save do to it.
 describe("a draft while it is edited", () => {
-  const commented = { ...question("a"), comments: true } as TopLevelItem;
+  const commented = { ...question("a"), comments: true } as unknown as TopLevelItem;
   const open = () => openDraft(startDraft(version(2, false, [commented, question("b")], 4)));
   const keyOfA = (draft: DraftState) => keyOf(draft.items[1])!;
   /** The hook's `update`: the item replaced by what a form made of it. */

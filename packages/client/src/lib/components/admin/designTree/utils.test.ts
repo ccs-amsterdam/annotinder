@@ -15,6 +15,7 @@ const branch = (key: string, ...children: object[]) => ({
   condition: { script: "true" },
   children,
 });
+const block = (key: string, ...children: object[]) => ({ type: "coder_block", _key: key, children });
 const loop = (key: string) => ({
   type: "unit_loop",
   id: "loop_1",
@@ -23,14 +24,20 @@ const loop = (key: string) => ({
 });
 const items = (...list: object[]) => list as unknown as TopLevelItem[];
 
-describe("the tree's branches", () => {
-  const design = items(session, branch("B1", question("a"), question("b")), loop("L1"), branch("B2", question("c")));
+describe("the tree's blocks and branches", () => {
+  const design = items(
+    session,
+    block("C1", branch("B1", question("a"), question("b"))),
+    loop("L1"),
+    block("C2", branch("B2", question("c"))),
+  );
 
-  it("offers branches between branches, and items in them", () => {
-    // At the top level: anything but an end item (that goes in a branch)
-    expect(insertableTypesAt(design, { into: null })).toEqual(["question", "experiment", "branch", "unit_loop"]);
-    expect(insertableTypesAt(design, { after: "L1" })).toEqual(["question", "experiment", "branch", "unit_loop"]);
-    expect(insertableTypesAt(design, { before: "B1" })).toEqual(["question", "experiment", "branch", "unit_loop"]);
+  it("offers blocks at the top level, and items in them", () => {
+    expect(insertableTypesAt(design, { into: null })).toEqual(["coder_block", "unit_loop"]);
+    expect(insertableTypesAt(design, { after: "L1" })).toEqual(["coder_block", "unit_loop"]);
+    expect(insertableTypesAt(design, { before: "C1" })).toEqual(["coder_block", "unit_loop"]);
+    expect(insertableTypesAt(design, { before: "B1" })).toEqual(["question", "experiment", "branch", "end"]);
+    expect(insertableTypesAt(design, { into: "C2" })).toEqual(["question", "experiment", "branch", "end"]);
     expect(insertableTypesAt(design, { after: "a" })).toEqual(["question", "experiment", "branch", "end"]);
     expect(insertableTypesAt(design, { into: "B2" })).toEqual(["question", "experiment", "branch", "end"]);
     expect(insertableTypesAt(design, { into: "L1" })).toEqual(["question", "layout", "branch", "end"]);

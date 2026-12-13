@@ -8,7 +8,7 @@ describe("release and design files", () => {
       {
         items: [
           {
-            type: "branch",
+            type: "coder_block",
             condition: { script: "true" },
             children: [{ type: "question", name: "q", variable: { type: "confirm", question: "Ok?" } }],
           },

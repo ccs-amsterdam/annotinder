@@ -1,7 +1,7 @@
-import { itemName, type DesignItem, type InLoopItem, type TopLevelItem } from "@annotinder/contracts";
+import { itemName, type DesignItem, type TopLevelItem } from "@annotinder/contracts";
 import { positionInLoop, type TreePosition } from "../../../design/itemEdit";
 
-export type TreeNode = TopLevelItem | InLoopItem;
+export type TreeNode = DesignItem;
 /** A type of item (to add). */
 export type ItemType = DesignItem["type"];
 
@@ -11,8 +11,8 @@ export function getItemKey(item: DesignItem): string {
 }
 
 /**
- * Where a position is: in a unit loop, in a branch (outside loops), or at
- * the top level (where unit loops can go too).
+ * Where a position is: in a unit loop, in a coder block or a branch, or at
+ * the top level (the blocks).
  */
 function placeOf(items: readonly TopLevelItem[], position: TreePosition): "loop" | "branch" | "top" {
   if (positionInLoop(items as TopLevelItem[], position)) return "loop";
@@ -24,15 +24,15 @@ function placeOf(items: readonly TopLevelItem[], position: TreePosition): "loop"
 
 /**
  * Item types that can be created at a position: in a loop its items; in a
- * branch questions, experiments, nested branches and ends; at the top level
- * the same with unit loops instead of ends.
+ * coder block or a branch questions, experiments, nested branches and ends;
+ * at the top level the blocks: coder blocks and unit loops.
  */
 export function insertableTypesAt(items: TopLevelItem[], position: TreePosition): ItemType[] {
   const place = placeOf(items, position);
   if (place === "loop") return ["question", "layout", "branch", "end"];
   if (place === "branch") return ["question", "experiment", "branch", "end"];
   // (The Study entry is always there, first: never added)
-  return ["question", "experiment", "branch", "unit_loop"];
+  return ["coder_block", "unit_loop"];
 }
 
 /** The key of the "At the end" row: the study's normal end (the Study entry's `end`), not an item. */

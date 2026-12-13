@@ -126,8 +126,20 @@ describe("studies from a recipe", () => {
     { id: "a", data: { text: "one" } },
     { id: "b", data: { text: "two" } },
   ];
+  const condition = {
+    type: "experiment",
+    name: "condition",
+    variable: {
+      type: "experiment",
+      draw: "random",
+      options: [
+        { value: "x", units: "x" },
+        { value: "y", units: "y" },
+      ],
+    },
+  };
   const items = [
-    { type: "experiment", name: "condition", variable: { type: "experiment", draw: "random", selectsUnits: true } },
+    { type: "coder_block", children: [condition] },
     {
       type: "unit_loop",
       id: "loop_1",
@@ -264,7 +276,16 @@ describe("studies from a recipe", () => {
 
   it("a design of AnnoTinder 0.9 (format 1) is converted: its invitation goes, its URL parameters are renamed", async () => {
     const session = { invite: { mode: "crowd", coderParam: { param: "PID" } }, urlParams: [{ name: "email" }] };
-    const old = { items: [{ ...items[0], name: "arm" }], session, formatVersion: 1 };
+    const arm = {
+      type: "experiment",
+      name: "arm",
+      variable: { type: "experiment", draw: "random", selectsUnits: true },
+    };
+    const old = {
+      items: [{ ...arm, variable: { ...arm.variable, options: [{ value: "x" }] } }],
+      session,
+      formatVersion: 1,
+    };
     const res = await post({ ...recipe, sets: [], design: old });
     expect(res.status, await res.clone().text()).toBe(201);
     const { id, join } = StudyResponseSchema.parse(await res.json());
@@ -279,6 +300,18 @@ describe("studies from a recipe", () => {
       format_version: DESIGN_FORMAT_VERSION,
       session: { urlParams: [{ name: "email_param", param: "email" }] },
     });
+  });
+
+  it("refuses an older design whose Random groups took their groups from the units' condition_set", async () => {
+    const arm = {
+      type: "experiment",
+      name: "arm",
+      variable: { type: "experiment", draw: "random", selectsUnits: true },
+    };
+    const res = await post({ ...recipe, design: { items: [arm], formatVersion: 5 } });
+    expect(res.status).toBe(400);
+    expect(JSON.stringify(await res.json())).toContain("Random groups 'arm' take their groups from the units");
+    expect(await studyCount()).toBe(0);
   });
 
   it("publishes only a valid codebook; a refused recipe leaves nothing", async () => {

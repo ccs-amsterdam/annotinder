@@ -23,7 +23,12 @@ const version = (id: number, immutable: boolean, title: string): DesignVersion =
   revision: 1,
   immutable,
   valid: true,
-  items: [{ type: "question", name: "consent", variable: { type: "confirm", question: "Agree?" } }] as TopLevelItem[],
+  items: [
+    {
+      type: "coder_block",
+      children: [{ type: "question", name: "consent", variable: { type: "confirm", question: "Agree?" } }],
+    },
+  ] as TopLevelItem[],
   units: { fields: [] },
   session: {},
   public: { title },

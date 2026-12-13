@@ -5,20 +5,29 @@ import { ConditionEditor } from "./ConditionEditor";
 
 const items = [
   {
-    type: "question",
-    name: "role",
-    variable: { type: "nominal", question: "?", options: [{ value: "student" }, { value: "expert", label: "Expert" }] },
+    type: "coder_block",
+    children: [
+      {
+        type: "question",
+        name: "role",
+        variable: {
+          type: "nominal",
+          question: "?",
+          options: [{ value: "student" }, { value: "expert", label: "Expert" }],
+        },
+      },
+      {
+        type: "branch",
+        condition: { script: "true" },
+        children: [{ type: "question", name: "inner", variable: { type: "confirm", question: "?" } }],
+      },
+      { type: "question", name: "later", variable: { type: "confirm", question: "?" } },
+    ],
   },
-  {
-    type: "branch",
-    condition: { script: "true" },
-    children: [{ type: "question", name: "inner", variable: { type: "confirm", question: "?" } }],
-  },
-  { type: "question", name: "later", variable: { type: "confirm", question: "?" } },
 ] as TopLevelItem[];
 
 describe("ConditionEditor", () => {
-  const questions = availableQuestions(items, [1]);
+  const questions = availableQuestions(items, [0, "children", 1]);
 
   it("shows a simple condition as rules, with only the questions available here", () => {
     const html = renderToStaticMarkup(

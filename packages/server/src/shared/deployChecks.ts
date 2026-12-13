@@ -8,15 +8,15 @@ import {
   coderSetChecks,
   collectQuestions,
   deployIssue,
+  designConditionLinks,
   forEachItem,
   joinParticipantParam,
   loopTitle,
   loopUnits,
   parseAnswerKey,
   own,
-  selectsUnits,
-  sessionItem,
   unitLoops,
+  type ConditionLinks,
   type DeployIssue,
   type DesignItem,
   type Distribution,
@@ -33,8 +33,6 @@ import { servedUnits, unitIds } from "./units.js";
 // deployIssues.ts): errors keep the deploy from happening; warnings are
 // shown with it. Coders by their coder ids and units by their database ids, never by name.
 
-type Session = ReturnType<typeof sessionItem>;
-type Experiment = Extract<DesignItem, { type: "experiment" }>;
 /** A unit loop: its title and which units it shows. */
 type Loop = { title: string; units: ReturnType<typeof loopUnits> };
 /** A way units get to coders, and the units it reaches. */
@@ -54,8 +52,8 @@ function columnsOf(groups: SetGroupResponse[]) {
  * Checks of a design about to be deployed, with the distribution, against
  * the units' columns with a role and the way of joining, as deploy issues.
  * Errors: a set per coder without `coder_set`, coders with a set without
- * an email address; an experiment that selects units without
- * `condition_set`. Warnings: conditions without units, parts no loop shows and loop parts no unit has, units
+ * an email address; Random groups that give groups condition sets without
+ * `condition_set`. Warnings: linked condition sets without units, parts no loop shows and loop parts no unit has, units
  * no coder gets, test units a loop checks without them or without right
  * answers that fit, and a return link with a participant id the link
  * doesn't carry.
@@ -69,32 +67,31 @@ export async function assignmentChecks(
 ): Promise<DeployIssue[]> {
   const { join, distribution } = who;
   const columns = columnsOf(await listSetGroups(db, studyId, live));
-  const session = sessionItem(items);
   const coders = columns.valuesOf(CODER_SET);
   const conditions = columns.valuesOf(CONDITION_SET);
   const parts = columns.valuesOf(PART_SET);
-  const experiments = unitExperiments(items);
+  const links = designConditionLinks(items);
   const loops = unitLoops(items).map(({ loop }) => ({ title: loopTitle(loop), units: loopUnits(loop) }));
 
   const ownUnits = distribution.mode === "own";
   const issues = [
     ...(ownUnits ? ownUnitsChecks(coders, await signInCoders(db, studyId)) : []),
-    ...experimentChecks(experiments, session, conditions),
+    ...linkChecks(links, conditions),
     ...partChecks(loops, parts),
     ...participantIdChecks(items, join, who.redirectUrls ?? {}),
   ];
 
-  // Units no coder gets: test units aside, those without a coder or condition, or a part a loop shows
+  // Units no coder gets: test units aside, those without a coder, of a condition set no group gets, or a part a loop shows
+  const all = loops.length > 0 ? await unitIds(db, studyId, live) : [];
   const selections: Selection[] = [];
   if (ownUnits && coders.length > 0) selections.push({ label: "coder", units: columns.placed(CODER_SET) });
-  if (experiments.length > 0 && conditions.length > 0)
-    selections.push({ label: "condition", units: columns.placed(CONDITION_SET) });
+  if (links.length > 0 && conditions.length > 0)
+    selections.push({ label: "condition", units: linkedUnits(all, links, columns) });
   if (everyLoopHasPart(loops) && parts.length > 0) {
     const shown = new Set(loops.flatMap((l) => columns.unitsIn(PART_SET, l.units.part!)));
     selections.push({ label: "part", units: shown });
   }
   if (selections.length > 0 && loops.length > 0) {
-    const all = await unitIds(db, studyId, live);
     const warning = unassignedUnits(all, columns.placed(TEST_SET), selections);
     if (warning) issues.push(warning);
   }
@@ -130,34 +127,25 @@ function participantIdChecks(items: DesignItem[], join: Join, redirectUrls: Reco
   return used ? [deployIssue("participant_id_unset", {})] : [];
 }
 
-/** The experiments that select units (by `condition_set`). */
-function unitExperiments(items: DesignItem[]): Experiment[] {
-  const experiments: Experiment[] = [];
-  forEachItem<DesignItem>(items, (it) => {
-    if (selectsUnits(it) && it.type === "experiment") experiments.push(it);
-    if (it.type !== "branch") return "skip";
+/**
+ * Random groups that give groups condition sets: `condition_set` is there,
+ * and has the sets they give (a group without units gets none of its own).
+ */
+function linkChecks(links: ConditionLinks[], conditions: string[]): DeployIssue[] {
+  return links.flatMap(({ name: experiment, sets }): DeployIssue[] => {
+    if (conditions.length === 0) return [deployIssue("no_condition_set", { experiment })];
+    const missing = [...sets.values()].filter((set) => !conditions.includes(set));
+    return missing.length > 0 ? [deployIssue("conditions_without_units", { experiment, conditions: missing })] : [];
   });
-  return experiments;
 }
 
-/**
- * An experiment that selects units: its conditions against the units'
- * `condition_set`. Listed conditions without units are conditions too
- * (their coders get none).
- */
-function experimentChecks(experiments: Experiment[], session: Session, conditions: string[]): DeployIssue[] {
-  const issues: DeployIssue[] = [];
-  for (const { name: experiment, variable } of experiments) {
-    if (conditions.length === 0) {
-      issues.push(deployIssue("no_condition_set", { experiment }));
-      continue;
-    }
-    const param = variable.param ? session?.urlParams?.find((p) => p.name === variable.param) : undefined;
-    const listed = variable.options?.map((o) => o.value) ?? param?.values?.map((v) => v.value) ?? [];
-    const missing = listed.filter((v) => !conditions.includes(v));
-    if (missing.length > 0) issues.push(deployIssue("conditions_without_units", { experiment, conditions: missing }));
-  }
-  return issues;
+/** The units some coder can get by their groups: those of a linked condition set, and those without a condition set. */
+function linkedUnits(all: number[], links: ConditionLinks[], columns: ReturnType<typeof columnsOf>): Set<number> {
+  const withSet = columns.placed(CONDITION_SET);
+  const linked = new Set(
+    links.flatMap((l) => [...l.sets.values()].flatMap((set) => columns.unitsIn(CONDITION_SET, set))),
+  );
+  return new Set(all.filter((id) => linked.has(id) || !withSet.has(id)));
 }
 
 /** Every loop shows one part (a loop without a part shows them all). */

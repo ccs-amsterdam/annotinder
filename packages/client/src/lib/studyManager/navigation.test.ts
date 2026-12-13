@@ -1,4 +1,4 @@
-import type { InLoopItem, TopLevelItem, VariableValue } from "@annotinder/contracts";
+import type { InLoopItem, CoderTopLevelItem, VariableValue } from "@annotinder/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
 import { StudyManager } from "./StudyManager";
 import { CoderApiError } from "../api/httpCoderApi";
@@ -245,7 +245,7 @@ describe("conditions while navigating", () => {
       },
       { type: "branch", condition: { script: `$var.role.is("a")` }, children: [confirm("only_a")] },
       confirm("last"),
-    ] as TopLevelItem[];
+    ] as CoderTopLevelItem[];
     server = fakeCoderServer({ items });
     const m = await started(server);
     await m.answer(pick("a"));
@@ -719,12 +719,12 @@ describe("answers the server refuses", () => {
   });
 
   it("a coder-level answer that no longer fits isn't posted with the others", async () => {
-    const role = (...values: string[]): TopLevelItem =>
+    const role = (...values: string[]): CoderTopLevelItem =>
       ({
         name: "role",
         type: "question",
         variable: { type: "nominal", question: "role", options: values.map((value) => ({ value })) },
-      }) as TopLevelItem;
+      }) as CoderTopLevelItem;
     server = fakeCoderServer({ items: [confirm("c1"), role("a", "b"), confirm("c3")] });
     const first = await started(server);
     await first.answer(yes);
@@ -991,7 +991,7 @@ describe("experiments", () => {
       },
       { type: "branch", condition: { script: `$var.group.is("a")` }, children: [confirm("for_a")] },
       confirm("last"),
-    ] as TopLevelItem[];
+    ] as CoderTopLevelItem[];
     server = fakeCoderServer({ items });
     const m = await started(server);
     await m.answer(yes);
@@ -1038,7 +1038,7 @@ describe("a failed request, and retry", () => {
       },
       { type: "branch", condition: { script: `$var.group.is("a")` }, children: [confirm("for_a")] },
       confirm("last"),
-    ] as TopLevelItem[];
+    ] as CoderTopLevelItem[];
     server = fakeCoderServer({ items });
     const m = await started(server);
     server.fail("assignCondition");
@@ -1167,7 +1167,7 @@ describe("a failed request, and retry", () => {
       { type: "branch", condition: { script: `$var.q1.is("a")` }, children: [confirm("q2"), confirm("q3")] },
       confirm("q4"),
       confirm("q5"),
-    ] as TopLevelItem[];
+    ] as CoderTopLevelItem[];
     server = fakeCoderServer({ items });
     const m = await started(server);
     await m.answer(pick("a"));

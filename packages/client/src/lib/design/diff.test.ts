@@ -3,14 +3,14 @@ import type { TopLevelItem } from "@annotinder/contracts";
 import { diffDesigns, summarizeChanges, valueChanges } from "./diff";
 
 const question = (name: string, question = "?") =>
-  ({ type: "question", name, variable: { type: "confirm", question } }) as TopLevelItem;
+  ({ type: "question", name, variable: { type: "confirm", question } }) as unknown as TopLevelItem;
 const loop = (name: string, children: unknown[]) =>
   ({
     type: "unit_loop",
     id: "loop_1",
     label: name,
     children: [{ type: "layout", template: "text" }, ...children],
-  }) as TopLevelItem;
+  }) as unknown as TopLevelItem;
 
 describe("diffDesigns", () => {
   it("finds no changes in identical design versions", () => {
@@ -37,7 +37,13 @@ describe("diffDesigns", () => {
 
   it("compares a branch's else items as items of their own", () => {
     const branch = (children: unknown[], elseChildren: unknown[]) =>
-      ({ type: "branch", label: "c", condition: { script: "true" }, children, elseChildren }) as TopLevelItem;
+      ({
+        type: "branch",
+        label: "c",
+        condition: { script: "true" },
+        children,
+        elseChildren,
+      }) as unknown as TopLevelItem;
     const before = [branch([question("a")], [question("b"), question("gone")])];
     const after = [branch([question("a"), question("b")], [question("new")])];
     expect(diffDesigns(before, after)).toEqual([

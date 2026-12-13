@@ -67,7 +67,7 @@ test("writing a design in the editor, as the help describes it, and saving it", 
   ]);
 });
 
-test("an experiment: balanced conditions, each with its own units (condition_set)", async ({ page, request }) => {
+test("Random groups: balanced, each group with the units of its condition set", async ({ page, request }) => {
   const study = await api<StudyResponse>(request, "POST", "/study", { name: "Conditions in the editor" });
   const units = await api<{ id: number; externalId: string }[]>(request, "POST", `/study/${study.id}/units`, {
     units: [
@@ -85,16 +85,22 @@ test("an experiment: balanced conditions, each with its own units (condition_set
   await page.getByText("Conditions in the editor").click();
   await page.getByRole("button", { name: "Design", exact: true }).click();
 
-  // An experiment at the top level
+  // Random groups in a coder block
   await page.getByRole("button", { name: /add item/i }).click();
+  await page.getByRole("button", { name: /^Coder block/ }).click();
+  const block = page
+    .locator("div.group")
+    .filter({ hasText: /^Coder block/ })
+    .first();
+  await block.hover();
+  await block.getByRole("button", { name: "Add an item below" }).click();
   await page.getByRole("button", { name: /^Random groups/ }).click();
   await page.getByPlaceholder("e.g. sentiment, age").fill("framing");
   await expect(page.getByText("never shown to the coder")).toBeVisible();
   await page.getByLabel("Assigned").selectOption("balanced");
-  await page.getByRole("checkbox", { name: /Each condition gets its own units/ }).check();
-  await expect(page.getByText("condition_set has control (1), experiment (1).")).toBeVisible();
-  // Not listed: the conditions are condition_set's values
-  await page.getByRole("checkbox", { name: /Also list conditions/ }).uncheck();
+  // A group per condition set, with its units
+  await page.getByRole("button", { name: "Add groups from the condition sets" }).click();
+  await expect(page.getByText("control: control, experiment: experiment")).toBeVisible();
 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect
@@ -105,9 +111,13 @@ test("an experiment: balanced conditions, each with its own units (condition_set
   const [saved] = await list<{ id: number }>(request, `/study/${study.id}/design`);
   const { items } = await api<DesignVersion>(request, "GET", `/study/${study.id}/design/${saved.id}`);
   expect(items).toMatchObject([
-    { type: "experiment", name: "framing", variable: { type: "experiment", draw: "balanced", selectsUnits: true } },
+    { type: "coder_block", children: [{ type: "experiment", name: "framing", variable: { draw: "balanced" } }] },
   ]);
-  expect((items[0] as { variable: { options?: unknown } }).variable.options).toBeUndefined();
+  const [framing] = (items[0] as { children: { variable: { options: { units?: string }[] } }[] }).children;
+  expect(framing.variable.options.filter((o) => o.units)).toEqual([
+    { value: "control", units: "control" },
+    { value: "experiment", units: "experiment" },
+  ]);
 });
 
 test("branches: a label and a condition, else items; questions and loops at the top level; the study's end", async ({

@@ -6,7 +6,6 @@ import type {
   EndItem,
   ReferenceScope,
   SessionResponse,
-  TopLevelItem,
   UnitData,
   VariableValue,
 } from "@annotinder/contracts";
@@ -46,8 +45,8 @@ export class SessionDesign {
    * typed as full design items: they only read item types, conditions,
    * questions and children, which the coder codebook keeps.
    */
-  get stepItems(): TopLevelItem[] {
-    return this.items as TopLevelItem[];
+  get stepItems(): DesignItem[] {
+    return this.items as DesignItem[];
   }
 
   /** A loop's key (`loopKeys`). */
@@ -67,7 +66,7 @@ export class SessionDesign {
 
   /** The `end` item with this name; null if the design no longer has it. */
   findEnd(name: string): EndItem | null {
-    return findEnd(this.stepItems, name);
+    return findEnd(this.items, name);
   }
 
   /** The scope for scripts and templates: answers, the unit's data, and the session's values. */

@@ -131,7 +131,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("at the same time", () => {
       name: "group",
       variable: { type: "experiment", draw: "balanced", options: [{ value: "a" }, { value: "b" }] },
     };
-    await deploy({}, undefined, [experiment]);
+    await deploy({}, undefined, [{ type: "coder_block", children: [experiment] }]);
     const drawn = await Promise.all(
       devices(20).map(async (d) => {
         const res = await request(d, "/experiment/group", { method: "POST" });

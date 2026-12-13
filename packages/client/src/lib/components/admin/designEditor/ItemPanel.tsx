@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import {
   sessionNames,
   splitDesignItems,
-  collectQuestions,
+  designConditionLinks,
   availableQuestions,
   itemName,
   sessionItem,
@@ -259,14 +259,11 @@ export function PreviewPanel({ client, draft }: { client: ResearcherApi; draft: 
 /**
  * What a loop's Units settings need of the study and the design
  * (`LoopUnitsContext`): which units a coder gets (the draft
- * distribution), and the experiment that selects units.
+ * distribution), and the first Random groups that give groups condition sets.
  */
 function loopUnitsContext(cleanItems: readonly unknown[], mode: DistributionMode | undefined): LoopUnitsContext {
   const { items: rest } = splitDesignItems(cleanItems);
-  const condition = [...collectQuestions(rest as DesignItem[]).questions].find(
-    ([, v]) => v.type === "experiment" && v.selectsUnits === true,
-  );
-  return { mode: mode ?? DEFAULT_DISTRIBUTION.mode, condition: condition?.[0] ?? null };
+  return { mode: mode ?? DEFAULT_DISTRIBUTION.mode, condition: designConditionLinks(rest)[0]?.name ?? null };
 }
 
 /**

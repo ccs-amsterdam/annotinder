@@ -4,7 +4,7 @@ import type {
   CoderUnitResponse,
   EndUnit,
   SessionResponse,
-  TopLevelItem,
+  CoderTopLevelItem,
   VariableValue,
 } from "@annotinder/contracts";
 import { collectQuestions, resolveVariable, unitLoops, validateVariables } from "@annotinder/contracts";
@@ -28,7 +28,7 @@ export interface FakeUnit {
 
 export interface FakeCoderServerOptions {
   /** The design's items (as coders get them). */
-  items: TopLevelItem[];
+  items: CoderTopLevelItem[];
   /** Units per loop key (the loop's id: `loop_1`, …; contracts `unitLoops`). */
   units?: Record<string, FakeUnit[]>;
   /** Values `assignCondition` gives, by name (default: the first option). */
@@ -56,7 +56,7 @@ export interface FakeCoderServer extends CoderApi {
    * next request (other than loading the session) answers 409
    * `design_changed` without storing anything, as the server does.
    */
-  redeploy(items: TopLevelItem[]): void;
+  redeploy(items: CoderTopLevelItem[]): void;
   /**
    * The researcher gives the coder more units in a loop, without a deploy:
    * the next submitted unit says so, and the next session load opens a
@@ -124,7 +124,7 @@ export function fakeCoderServer(options: FakeCoderServerOptions): FakeCoderServe
     served: new Map(),
     calls: [],
 
-    redeploy(next: TopLevelItem[]) {
+    redeploy(next: CoderTopLevelItem[]) {
       items = next;
       loops = unitLoops(items as never).map(({ key }) => key);
       stale = true;

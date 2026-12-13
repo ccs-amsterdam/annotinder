@@ -1,4 +1,5 @@
 import {
+  DEFAULT_PLACEMENT,
   buildScope,
   itemLists,
   itemName,
@@ -9,14 +10,15 @@ import {
   type UnitData,
   type UnitLoopItem,
   type BranchItem,
+  type CoderBlockItem,
   type LayoutItem,
   type VariableValue,
 } from "@annotinder/contracts";
 import { evaluateCondition } from "./conditions";
 import type { ExpressionCache } from "./expressionCache";
 
-// Helpers over the tree of design items (items with `children`: unit
-// loops and branches, which may have `elseChildren`), shared by the coding
+// Helpers over the tree of design items (items with `children`: coder
+// blocks, unit loops and branches, which may have `elseChildren`), shared by the coding
 // runtime and the editor. The editor holds a branch's else items as a
 // stand-in container after the branch's own items (`ELSE`, itemEdit.ts
 // `ensureKeys`); paths stay as saved (`elseChildren`).
@@ -28,9 +30,9 @@ export const ELSE = "else";
 export const isElse = (item: unknown): boolean => (item as { type?: unknown } | null)?.type === ELSE;
 
 /** An item's own list (loops, branches, the else stand-in; in the editor with the stand-in last), else null. */
-export function childrenOf(item: unknown): (TopLevelItem | InLoopItem)[] | null {
+export function childrenOf(item: unknown): DesignItem[] | null {
   const children = (item as { children?: unknown } | null)?.children;
-  return Array.isArray(children) ? (children as (TopLevelItem | InLoopItem)[]) : null;
+  return Array.isArray(children) ? (children as DesignItem[]) : null;
 }
 
 /** The items inside a branch (its items and else items) or the editor's else stand-in; null for other items. */
@@ -40,7 +42,7 @@ export function branchInner(item: DesignItem): DesignItem[] | null {
 }
 
 /** Flattens all items in the tree into a single array in document order. */
-export function flattenTree(items: (TopLevelItem | InLoopItem)[]): DesignItem[] {
+export function flattenTree(items: DesignItem[]): DesignItem[] {
   const result: DesignItem[] = [];
   for (const item of items) {
     result.push(item);
@@ -55,7 +57,7 @@ export function keyOf(item: DesignItem | TopLevelItem | InLoopItem): string | un
 }
 
 /** Finds an item anywhere in the tree by its unique name or _key. */
-export function findItem(items: (TopLevelItem | InLoopItem)[], identifier: string): DesignItem | null {
+export function findItem(items: DesignItem[], identifier: string): DesignItem | null {
   for (const item of items) {
     if (keyOf(item) === identifier || itemName(item) === identifier) return item;
     for (const { list } of itemLists(item)) {
@@ -68,13 +70,13 @@ export function findItem(items: (TopLevelItem | InLoopItem)[], identifier: strin
 
 /** Finds the parent of an item by name or _key, or null if it is at the root level. */
 export function findParent(
-  items: (TopLevelItem | InLoopItem)[],
+  items: DesignItem[],
   identifier: string,
-): (UnitLoopItem | BranchItem) | null {
+): (UnitLoopItem | BranchItem | CoderBlockItem) | null {
   for (const item of items) {
     for (const { list } of itemLists(item)) {
       if (list.some((child) => keyOf(child) === identifier || itemName(child) === identifier)) {
-        return item as UnitLoopItem | BranchItem;
+        return item as UnitLoopItem | BranchItem | CoderBlockItem;
       }
       const found = findParent(list, identifier);
       if (found) return found;
@@ -87,13 +89,13 @@ export function findParent(
  * The path of an item (by name or _key), as in validation issues (on the
  * saved items): `[1, "children", 0]`, a branch's else item `[1, "elseChildren", 0]`.
  */
-export function itemPath(items: (TopLevelItem | InLoopItem)[], identifier: string): (string | number)[] | null {
+export function itemPath(items: DesignItem[], identifier: string): (string | number)[] | null {
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
     if (keyOf(item) === identifier || itemName(item) === identifier) return [i];
     for (const { key, list } of itemLists(item)) {
       // The editor's else stand-in: its items are the branch's elseChildren
-      const stand = list.find(isElse) as { children: (TopLevelItem | InLoopItem)[] } | undefined;
+      const stand = list.find(isElse) as { children: DesignItem[] } | undefined;
       const inner = itemPath(
         list.filter((c) => !isElse(c)),
         identifier,
@@ -111,7 +113,7 @@ export function itemPath(items: (TopLevelItem | InLoopItem)[], identifier: strin
  * with an item index, and goes deeper only through `children` (so
  * `[1, "units", 0, ...]` is about item 1 itself, not its first child).
  */
-export function itemAtPath(items: (TopLevelItem | InLoopItem)[], path: (string | number)[]): DesignItem | null {
+export function itemAtPath(items: DesignItem[], path: (string | number)[]): DesignItem | null {
   let list: unknown = items;
   let found: DesignItem | null = null;
   for (let i = 0; i < path.length; i++) {
@@ -137,12 +139,12 @@ export function itemAtPath(items: (TopLevelItem | InLoopItem)[], path: (string |
 
 /**
  * What a unit loop goes over, for the codebook tree: its part, and test
- * units not spread (the default).
+ * units not where they go by default (`DEFAULT_PLACEMENT`).
  */
 export function loopUnitsSummary(loop: UnitLoopItem): string {
   const spec = loop.units ?? {};
   const units = spec.part !== undefined ? `part ${spec.part}` : "the coder's units";
-  const special = (["overlap", "practice", "gold"] as const).filter((k) => spec[k] && spec[k] !== "spread");
+  const special = (["overlap", "practice", "gold"] as const).filter((k) => spec[k] && spec[k] !== DEFAULT_PLACEMENT[k]);
   const own = spec.coding === false ? ", only test units" : "";
   return `${units}${own}${special.map((k) => `, ${k} ${spec[k] === "ignore" ? "left out" : spec[k]}`).join("")}`;
 }
@@ -152,7 +154,7 @@ export function loopUnitsSummary(loop: UnitLoopItem): string {
  * into the item, or (without a path to an item) its message names it.
  */
 export function issueIsAbout(
-  items: (TopLevelItem | InLoopItem)[],
+  items: DesignItem[],
   issue: { path: (string | number)[]; message: string },
   item: DesignItem,
 ): boolean {
@@ -163,7 +165,7 @@ export function issueIsAbout(
 }
 
 /** The unit loop around the item with this name or `_key` (also through branches), if any. */
-function loopAround(items: TopLevelItem[], identifier: string): UnitLoopItem | undefined {
+function loopAround(items: DesignItem[], identifier: string): UnitLoopItem | undefined {
   let parent = findParent(items, identifier);
   while (parent) {
     if (parent.type === "unit_loop") return parent as UnitLoopItem;
@@ -173,7 +175,7 @@ function loopAround(items: TopLevelItem[], identifier: string): UnitLoopItem | u
 }
 
 /** Whether the item with this name or `_key` is inside a unit loop (also through branches). */
-export function isInsideUnitLoop(items: TopLevelItem[], identifier: string): boolean {
+export function isInsideUnitLoop(items: DesignItem[], identifier: string): boolean {
   return loopAround(items, identifier) !== undefined;
 }
 
@@ -205,7 +207,7 @@ export interface Steps {
  * `end` item that is reached is the last step: returns true there.
  */
 async function walkSteps(
-  nodes: (TopLevelItem | InLoopItem)[],
+  nodes: DesignItem[],
   answers: Record<string, VariableValue>,
   visible: Record<string, VariableValue>,
   ctx: StepContext,
@@ -220,7 +222,12 @@ async function walkSteps(
     },
   };
   for (const node of nodes) {
-    if (node.type === "branch") {
+    if (node.type === "coder_block") {
+      // A coder block's items, if its condition holds (none: always)
+      const scope = buildScope(ctx.questions, visible, undefined, ctx.session);
+      const holds = await evaluateCondition(node.condition, scope, ctx.cache, `block:${node.condition?.script}`);
+      if (holds && (await walkSteps(node.children, answers, visible, ctx, unit, out, layout))) return true;
+    } else if (node.type === "branch") {
       const scope = buildScope(ctx.questions, visible, unit?.data, ctx.session);
       // Its items if the condition holds, else its else items
       const holds = await evaluateCondition(node.condition, scope, ctx.cache, `condition:${node.condition.script}`);
@@ -248,7 +255,7 @@ async function walkSteps(
 
 /** Top-level steps (questions and unit loops; loops aren't entered) given the coder's answers. */
 export async function computeTopLevelSteps(
-  items: TopLevelItem[],
+  items: DesignItem[],
   answers: Record<string, VariableValue>,
   ctx: StepContext,
 ): Promise<Steps> {
@@ -275,7 +282,7 @@ export async function computeLoopSteps(
 }
 
 /** The unit loop the item is in (through branches), if any. */
-export function enclosingLoop(items: TopLevelItem[], item: DesignItem): UnitLoopItem | undefined {
+export function enclosingLoop(items: DesignItem[], item: DesignItem): UnitLoopItem | undefined {
   return loopAround(items, keyOf(item) || itemName(item) || "");
 }
 

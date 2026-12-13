@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loopDependencies, shownUnitFields, fieldUsage, undeclaredFields, designSetColumns } from "./shownFields.js";
-import { loopShareColumns } from "./assignment.js";
+import { linkedConditionSets, linkedSets, loopConditionLinks, withConditionSetGroups } from "./assignment.js";
 
 const loop = {
   type: "unit_loop",
@@ -74,10 +74,14 @@ describe("set columns", () => {
     { type: "session" },
     { type: "unit_loop", id: "loop_1", children: [{ type: "layout", template: "" }] },
     {
-      type: "branch",
+      type: "coder_block",
       condition: { script: "true" },
       children: [
-        { type: "experiment", name: "set", variable: { type: "experiment", draw: "balanced", selectsUnits: true } },
+        {
+          type: "experiment",
+          name: "set",
+          variable: { type: "experiment", draw: "balanced", options: [{ value: "a", units: "set_a" }, { value: "b" }] },
+        },
       ],
     },
     {
@@ -88,7 +92,7 @@ describe("set columns", () => {
     },
   ];
 
-  it("are condition_set (an experiment that selects units) and part_set (loop parts)", () => {
+  it("are condition_set (Random groups linked to condition sets) and part_set (loop parts)", () => {
     expect(designSetColumns(items).sort()).toEqual(["condition_set", "part_set"]);
     expect(Object.fromEntries(fieldUsage(items))).toEqual({
       condition_set: "server",
@@ -131,9 +135,48 @@ describe("set columns", () => {
     expect(undeclaredFields([gold], [])).toContain("hint");
   });
 
-  it("select a loop's units: the experiment before the loop", () => {
-    const shares = loopShareColumns(items);
-    expect(shares.get("loop_1")).toEqual([]);
-    expect(shares.get("loop_2")).toEqual([{ name: "set", column: "condition_set", random: true }]);
+  it("select a loop's units: the Random groups before the loop", () => {
+    const links = loopConditionLinks(items);
+    expect(links.get("loop_1")).toEqual([]);
+    expect(links.get("loop_2")).toEqual([{ name: "set", sets: new Map([["a", "set_a"]]) }]);
+    expect(linkedConditionSets(items)).toEqual(["set_a"]);
+  });
+
+  it("of crossed groups: a coder is linked to a set by each item", () => {
+    const groups = (name: string, options: object[]) => ({
+      type: "experiment",
+      name,
+      variable: { type: "experiment", draw: "random", options },
+    });
+    const crossed = [
+      {
+        type: "coder_block",
+        children: [
+          groups("frame", [
+            { value: "gain", units: "gain" },
+            { value: "loss", units: "loss" },
+          ]),
+          groups("source", [{ value: "news", units: "news" }, { value: "none" }]),
+        ],
+      },
+      { type: "unit_loop", id: "loop_1", children: [{ type: "layout", template: "" }] },
+    ];
+    const links = loopConditionLinks(crossed).get("loop_1")!;
+    const coder = (values: Record<string, string>) => linkedSets(links, (name) => values[name]);
+    expect(coder({ frame: "loss", source: "news" })).toEqual(["loss", "news"]);
+    expect(coder({ frame: "gain", source: "none" })).toEqual(["gain"]);
+    expect(linkedConditionSets(crossed)).toEqual(["gain", "loss", "news"]);
+  });
+});
+
+describe("groups from the condition sets", () => {
+  it("link a group of a set's name, add groups for the other sets, and leave linked sets alone", () => {
+    const options = [{ value: "a" }, { value: "control" }, { value: "x", units: "b" }];
+    expect(withConditionSetGroups(options, ["a", "b", "c", "d"], ["d"])).toEqual([
+      { value: "a", units: "a" },
+      { value: "control" },
+      { value: "x", units: "b" },
+      { value: "c", units: "c" },
+    ]);
   });
 });

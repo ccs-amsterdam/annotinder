@@ -1,7 +1,12 @@
-import { CONDITION_SET, type AnyVariableType, type SetGroupResponse, type UrlParam } from "@annotinder/contracts";
+import {
+  CONDITION_SET,
+  withConditionSetGroups,
+  type AnyVariableType,
+  type SetGroupResponse,
+  type UrlParam,
+} from "@annotinder/contracts";
 import { InfoTip } from "@/components/ui/info-tip";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { defaultRandomOptions } from "../../../design/answerTypes";
 import { ConditionsEditor } from "./ConditionsEditor";
 import { MakeSetColumnButton } from "../units/SplitIntoSets";
 import { ToggleChip } from "./ToggleChip";
@@ -27,18 +32,14 @@ function paramOptions(param: UrlParam | undefined) {
   return (param?.values ?? []).map((pv) => ({ value: pv.value }));
 }
 
-/** The conditions to list when they must be: the URL parameter's values, else two to start with. */
-function listedOptions(v: ExperimentVariable, experiment: ExperimentContext) {
-  const param = experiment.urlParams.find((p) => p.name === v.param);
-  return param?.values?.length ? paramOptions(param) : defaultRandomOptions();
-}
-
 /** The variable with this URL parameter setting its condition (none: `param` removed): its values are the conditions. */
 function withParam(v: ExperimentVariable, name: string | undefined, experiment: ExperimentContext): ExperimentVariable {
   const next: ExperimentVariable = { ...v, param: name };
   if (name === undefined) delete next.param;
   const chosen = experiment.urlParams.find((p) => p.name === name);
-  if (next.options && chosen?.values?.length) next.options = paramOptions(chosen);
+  // The parameter's values are the groups: a group kept keeps its weight and units
+  if (chosen?.values?.length)
+    next.options = paramOptions(chosen).map((o) => v.options.find((kept) => kept.value === o.value) ?? o);
   return next;
 }
 
@@ -55,9 +56,8 @@ const paramsWithValues = (experiment: ExperimentContext) =>
 
 /**
  * An experiment's conditions: how they are drawn (at random or balanced),
- * whether a URL parameter can set the condition instead, whether each
- * condition gets its own units (`selectsUnits`: the units'
- * `condition_set`), what a balanced draw balances within, and its values.
+ * whether a URL parameter can set the condition instead, the condition
+ * sets the groups get, what a balanced draw balances within, and its values.
  */
 export function RandomConditionFields({
   variable: v,
@@ -79,13 +79,11 @@ export function RandomConditionFields({
       {v.draw === "balanced" && stratifyChoices.length > 0 && (
         <StratifyFields variable={v} choices={stratifyChoices} onChange={onChange} />
       )}
-      {v.options && (
-        <ConditionsEditor
-          options={v.options}
-          weights={v.draw === "random"}
-          onChange={(options) => onChange({ ...v, options })}
-        />
-      )}
+      <ConditionsEditor
+        options={v.options}
+        weights={v.draw === "random"}
+        onChange={(options) => onChange({ ...v, options })}
+      />
     </>
   );
 }
@@ -158,58 +156,44 @@ function ParamFields({ variable: v, experiment, onChange }: FieldsProps) {
 }
 
 /**
- * Whether each condition gets its own units (the units' `condition_set`),
- * and then whether conditions are listed too (weights, or a condition
- * without units).
+ * The condition sets the groups get (an option's `units`: the units'
+ * `condition_set`): which group gets which set, and adding groups from
+ * the condition sets.
  */
 function ConditionUnitsFields({ variable: v, experiment, onChange }: FieldsProps) {
   const conditionSet = experiment.groups.find((g) => g.name === CONDITION_SET);
-  const setUnits = (units: boolean) => {
-    const next: ExperimentVariable = { ...v, selectsUnits: true };
-    if (!units) {
-      delete next.selectsUnits;
-      // Without units the values must be listed
-      if (!next.options) next.options = listedOptions(v, experiment);
-    }
-    onChange(next);
-  };
-  const setFromSet = (fromSet: boolean) => {
-    const next: ExperimentVariable = { ...v };
-    if (fromSet) delete next.options;
-    else next.options = listedOptions(v, experiment);
-    onChange(next);
-  };
+  const linked = v.options.filter((o) => o.units !== undefined);
+  const addGroups = () =>
+    onChange({
+      ...v,
+      options: withConditionSetGroups(
+        v.options,
+        (conditionSet?.sets ?? []).map((s) => s.name),
+      ),
+    });
   return (
     <div className="flex flex-col gap-1">
-      <label className="flex items-center gap-2 text-sm font-medium">
-        <input type="checkbox" checked={v.selectsUnits === true} onChange={(e) => setUnits(e.target.checked)} />
-        Each condition gets its own units (condition_set)
-        <InfoTip label="About conditions with units">
-          The coder&apos;s condition also selects their units in the unit questions after this item: only units with it
-          in the units&apos; <span className="font-mono">condition_set</span> (and test units). One Random groups item
-          at most selects units.
+      <span className="flex items-center gap-2 text-sm font-medium">
+        Units of the groups
+        <InfoTip label="About groups with units">
+          A group linked to a condition set (the units&apos; <span className="font-mono">condition_set</span>) gets that
+          set&apos;s units in the unit questions after this item, with the units without a condition set. A group
+          without a link gets no units of its own. A condition set goes to one group at most.
         </InfoTip>
-      </label>
-      {v.selectsUnits === true && conditionSet && (
-        <>
-          <p className="text-xs text-muted-foreground">
-            condition_set has {conditionSet.sets.map((s) => `${s.name} (${s.unitIds.length})`).join(", ")}.
-          </p>
-          <label className="flex items-center gap-2 text-xs">
-            <input type="checkbox" checked={!!v.options} onChange={(e) => setFromSet(!e.target.checked)} />
-            Also list conditions (to give them weights, or a condition without units)
-          </label>
-        </>
+      </span>
+      {linked.length > 0 && (
+        <p className="text-xs text-muted-foreground">{linked.map((o) => `${o.value}: ${o.units}`).join(", ")}</p>
       )}
-      {v.selectsUnits === true && !conditionSet && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-amber-700 dark:text-amber-400">The units have no condition set yet.</span>
-          {experiment.client && (
-            <MakeSetColumnButton client={experiment.client} column={CONDITION_SET} groups={experiment.groups}>
-              Make a condition set…
-            </MakeSetColumnButton>
-          )}
-        </div>
+      {conditionSet ? (
+        <button type="button" className="self-start text-xs underline" onClick={addGroups}>
+          Add groups from the condition sets
+        </button>
+      ) : (
+        experiment.client && (
+          <MakeSetColumnButton client={experiment.client} column={CONDITION_SET} groups={experiment.groups}>
+            Make a condition set…
+          </MakeSetColumnButton>
+        )
       )}
     </div>
   );

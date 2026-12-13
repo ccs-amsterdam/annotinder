@@ -45,13 +45,30 @@ const endsInBranches = (items: unknown[]) =>
     (i as { type?: string }).type === "end" ? { type: "branch", condition: { script: "true" }, children: [i] } : i,
   );
 
+/** A design's items as blocks: each run of coder items (not the Study entry, not a unit loop) in a coder block. */
+function inBlocks(items: unknown[]): unknown[] {
+  const out: unknown[] = [];
+  let block: { type: "coder_block"; children: unknown[] } | null = null;
+  for (const item of items) {
+    const type = (item as { type?: string }).type;
+    if (type === "session" || type === "unit_loop" || type === "coder_block") {
+      out.push(item);
+      block = null;
+    } else {
+      if (!block) out.push((block = { type: "coder_block", children: [] }));
+      block.children.push(item);
+    }
+  }
+  return out;
+}
+
 export async function api<T>(request: APIRequestContext, method: string, path: string, data?: unknown): Promise<T> {
   const items = (data as { items?: unknown })?.items;
   const newDesign = method === "POST" && /^\/study\/(\d+)\/design$/.exec(path);
   let body = data;
   if (newDesign && Array.isArray(items)) {
     await chooseJoin(request, Number(newDesign[1]));
-    body = { ...(data as object), items: endsInBranches(items) };
+    body = { ...(data as object), items: inBlocks(endsInBranches(items)) };
   } else if (method === "POST" && path === "/study/from-recipe") {
     body = { join: PUBLIC_JOIN, ...(data as object) };
   }

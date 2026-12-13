@@ -4,8 +4,6 @@ import {
   questionValues,
   type AnyVariableType,
   type DesignItem,
-  type InLoopItem,
-  type TopLevelItem,
 } from "@annotinder/contracts";
 import { itemTitle } from "../codebook/conditions";
 import { optionsOf } from "./variableOptions";
@@ -31,19 +29,19 @@ interface Located {
 
 /**
  * Identity -> item and container, for every item in the tree. Items are
- * identified by name; branches, unit loops and layouts have none, so by
+ * identified by name; blocks, branches and layouts have none, so by
  * place: the nth branch (or loop, or layout) in their container.
  */
 function locate(
-  items: (TopLevelItem | InLoopItem)[],
+  items: DesignItem[],
   container: { id: string; title: string } | null = null,
   out = new Map<string, Located>(),
 ) {
-  const counts = { branch: 0, unit_loop: 0, layout: 0 };
+  const counts = { branch: 0, unit_loop: 0, layout: 0, coder_block: 0 };
   for (const item of items) {
     const parentId = container?.id ?? "";
     const id =
-      item.type === "branch" || item.type === "unit_loop" || item.type === "layout"
+      item.type === "branch" || item.type === "unit_loop" || item.type === "layout" || item.type === "coder_block"
         ? `${parentId}/${item.type} ${counts[item.type]++}`
         : item.type === "session"
           ? "/session"
@@ -70,10 +68,7 @@ function ownContent(item: DesignItem): string {
  * name, which is unique in a design; branches by place). In document order: removed items in
  * the order of `before`, then the rest in the order of `after`.
  */
-export function diffDesigns(
-  before: (TopLevelItem | InLoopItem)[],
-  after: (TopLevelItem | InLoopItem)[],
-): DesignChange[] {
+export function diffDesigns(before: DesignItem[], after: DesignItem[]): DesignChange[] {
   const old = locate(before);
   const now = locate(after);
   const changes: DesignChange[] = [];
@@ -117,7 +112,7 @@ export function summarizeChanges(changes: DesignChange[], maxLength = 200): stri
  * Earlier answers with those values no longer fit, as if the question was
  * renamed.
  */
-export function valueChanges(before: (TopLevelItem | InLoopItem)[], after: (TopLevelItem | InLoopItem)[]): string[] {
+export function valueChanges(before: DesignItem[], after: DesignItem[]): string[] {
   const old = collectQuestions(before).questions;
   const warnings: string[] = [];
   for (const [name, variable] of collectQuestions(after).questions) {

@@ -1,5 +1,5 @@
 import type {
-  TopLevelItem,
+  CoderTopLevelItem,
   InLoopItem,
   CoderUnitResponse,
   SessionResponse,
@@ -31,7 +31,7 @@ function unitVar(name: string): InLoopQuestionItem {
   };
 }
 
-function session(items: TopLevelItem[]): SessionResponse {
+function session(items: CoderTopLevelItem[]): SessionResponse {
   return {
     codebook: { id: 1, title: null, items } as SessionResponse["codebook"],
     progress: [],
@@ -162,7 +162,7 @@ describe("StudyManager error-handling, rollback, and retry contract", () => {
       },
       { type: "branch", condition: { script: `$var.group.is("a")` }, children: [confirm("shown_to_a")] },
       confirm("everyone"),
-    ] as TopLevelItem[];
+    ] as CoderTopLevelItem[];
     const server = makeFlakyServer({
       getSession: vi.fn(async () => ({
         ...session(items),
@@ -184,7 +184,7 @@ describe("StudyManager error-handling, rollback, and retry contract", () => {
       role,
       { type: "branch", condition: { script: `$var.role.is("a")` }, children: [confirm("followup")] },
       confirm("last"),
-    ] as TopLevelItem[];
+    ] as CoderTopLevelItem[];
     const posted: Record<string, VariableValue>[] = [];
     const server = makeFlakyServer({
       getSession: vi.fn(async () => session(items)),
@@ -560,7 +560,7 @@ describe("resuming a session", () => {
   function resumedServer(opts: {
     variables?: Record<string, unknown>;
     nextUnit?: CoderUnitResponse | null;
-    items?: TopLevelItem[];
+    items?: CoderTopLevelItem[];
   }) {
     const getLoopUnit = vi.fn(async (_loop: string, id: number) => unitWith(id, { q1: code("a"), q2: code("x") }));
     let served = false;
@@ -614,7 +614,10 @@ describe("resuming a session", () => {
   });
 
   it("asks again when a stored answer no longer fits the design", async () => {
-    const items = [select("group", ["a", "b"]) as unknown as TopLevelItem, unitLoop("main", [select("q1", ["a"])])];
+    const items = [
+      select("group", ["a", "b"]) as unknown as CoderTopLevelItem,
+      unitLoop("main", [select("q1", ["a"])]),
+    ];
     const { server } = resumedServer({ items, variables: { group: code("removed_code") } });
     const manager = new StudyManager(server);
     await manager.start();
@@ -684,7 +687,7 @@ describe("rendering templates", () => {
           },
         ],
       },
-    ] as TopLevelItem[];
+    ] as CoderTopLevelItem[];
     let served = false;
     const server = makeFlakyServer({
       getSession: vi.fn(async () => ({
@@ -726,7 +729,7 @@ describe("layout items", () => {
           confirm("judge"),
         ],
       },
-    ] as TopLevelItem[];
+    ] as CoderTopLevelItem[];
     let served = false;
     const server = makeFlakyServer({
       getSession: vi.fn(async () => session(items)),
@@ -874,7 +877,7 @@ describe("end items", () => {
     consent,
     { type: "branch", condition: { script: `$var.consent.is("no")` }, children: [stop] },
     confirm("after"),
-  ] as TopLevelItem[];
+  ] as CoderTopLevelItem[];
   const variables = { pid: { done: true, skip: false, values: [{ value: "a b" }] } };
 
   it("ends the session when the coder reaches one, with its message and redirect", async () => {
@@ -1073,7 +1076,7 @@ describe("experiments", () => {
     };
     const onlyB = { type: "branch", condition: { script: `$var.condition.is("b")` }, children: [confirm("seen_b")] };
     const server = makeFlakyServer({
-      getSession: vi.fn(async () => session([gender, condition, onlyB, confirm("last")] as TopLevelItem[])),
+      getSession: vi.fn(async () => session([gender, condition, onlyB, confirm("last")] as CoderTopLevelItem[])),
       postCoderVariables: vi.fn(async () => {
         order.push("save");
       }),

@@ -241,7 +241,7 @@ function getDesignTool(server: McpServer, api: ResearcherApi): void {
     {
       title: "Get a design",
       description:
-        "A study's design: its items (questions, unit loops, conditions, end items), session, public info and declared unit fields, as JSON in the format of the resource annotinder://schema/design. By default the draft, else the live version.",
+        "A study's design: its items (coder blocks and unit loops, with their questions, conditions and end items), session, public info and declared unit fields, as JSON in the format of the resource annotinder://schema/design. By default the draft, else the live version.",
       inputSchema: {
         studyId,
         version: z

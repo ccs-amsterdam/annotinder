@@ -131,7 +131,7 @@ export function deployErrors(items: unknown[], join: Join | null): DesignIssue[]
  * The questions a reference may use at an item, by the same rules as
  * validation: coder-level questions before it, and in a loop the loop's
  * earlier questions. `at` is the item's path (as in validation issues); for
- * a branch (its condition) this excludes its own children, for a unit loop (its units
+ * a branch or a coder block (its condition) this excludes its own children, for a unit loop (its units
  * settings and layout) its questions. Used by the admin editor's reference picker.
  */
 export function availableQuestions(items: unknown[], at: Path): { name: string; variable: AnyVariableType }[] {
@@ -154,7 +154,7 @@ export function availableQuestions(items: unknown[], at: Path): { name: string; 
         walk(item.children, [...itemPath, "children"]);
         if (found) return;
         result.splice(before);
-      } else if (item.type === "branch") {
+      } else if (item.type === "branch" || item.type === "coder_block") {
         walk(item.children, [...itemPath, "children"]);
         walk((item as { elseChildren?: unknown }).elseChildren, [...itemPath, "elseChildren"]);
       } else if (item.name && "variable" in item && item.variable) {

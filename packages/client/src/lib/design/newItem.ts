@@ -31,6 +31,8 @@ export function defaultItemForType(type: DesignItem["type"], name: string, loopI
     case "layout":
       // The simple form starts empty: the researcher places the unit's fields
       return { type: "layout", template: "" };
+    case "coder_block":
+      return { type: "coder_block", children: [] } as DesignItem;
     case "branch":
       // The condition is set in its form: empty until then (validation flags it)
       return { type: "branch", condition: { script: "" }, children: [] } as DesignItem;

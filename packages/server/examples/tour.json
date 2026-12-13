@@ -40,221 +40,226 @@
     },
     "items": [
       {
-        "type": "question",
-        "name": "consent",
-        "variable": {
-          "type": "confirm",
-          "question": "Welcome! This demo is a short tour of AnnoTinder. You'll answer a few questions about yourself, and then code three short news items about AnnoTinder itself. Ready to start?\n\nA codebook is a list of questions. Some are about you (like this one), others are asked for every unit in a unit loop. Each question in this demo shows a different question type or feature."
-        }
-      },
-      {
-        "type": "experiment",
-        "name": "group",
-        "variable": {
-          "type": "experiment",
-          "draw": "random",
-          "options": [
-            {
-              "value": "control"
-            },
-            {
-              "value": "experiment"
-            }
-          ]
-        }
-      },
-      {
-        "type": "question",
-        "name": "age",
-        "variable": {
-          "type": "numeric",
-          "question": "How old are you?\n\nA numeric question. Up to 6 values show as buttons, 7 or more as a slider, and an open range as a number input (chosen here, with layout: input).",
-          "min": 0,
-          "max": 120,
-          "layout": "input"
-        }
-      },
-      {
-        "type": "branch",
-        "label": "Screen-out: under 16",
-        "condition": {
-          "script": "$var.age.lt(16)"
-        },
-        "children": [
-          {
-            "type": "end",
-            "name": "screen_out_young",
-            "outcome": "screenout",
-            "message": "Thanks for your interest! This demo is for people aged 16 and older. (An end item in a condition ended your session.)"
-          }
-        ]
-      },
-      {
-        "type": "question",
-        "name": "experience",
-        "variable": {
-          "type": "ordinal",
-          "question": "How much experience do you have with manual content analysis?\n\nAn ordinal question: its options are ordered, and their values are numbers (1, 2, 3). Your answer changes what comes next: beginners get a tip above each unit, experts get an extra question.",
-          "options": [
-            {
-              "value": 1,
-              "label": "New to it",
-              "color": "seagreen"
-            },
-            {
-              "value": 2,
-              "label": "Some",
-              "color": "royalblue"
-            },
-            {
-              "value": 3,
-              "label": "Expert",
-              "color": "mediumorchid"
-            }
-          ]
-        }
-      },
-      {
-        "type": "question",
-        "name": "role",
-        "variable": {
-          "type": "nominal",
-          "layout": "dropdown",
-          "question": "What best describes your role?\n\nTen or more options show as a dropdown: type to filter them.",
-          "options": [
-            {
-              "value": "student",
-              "label": "Student"
-            },
-            {
-              "value": "phd",
-              "label": "PhD candidate"
-            },
-            {
-              "value": "researcher",
-              "label": "Researcher"
-            },
-            {
-              "value": "lecturer",
-              "label": "Lecturer"
-            },
-            {
-              "value": "journalist",
-              "label": "Journalist"
-            },
-            {
-              "value": "data_scientist",
-              "label": "Data scientist"
-            },
-            {
-              "value": "developer",
-              "label": "Developer"
-            },
-            {
-              "value": "policy_maker",
-              "label": "Policy maker"
-            },
-            {
-              "value": "fact_checker",
-              "label": "Fact checker"
-            },
-            {
-              "value": "other",
-              "label": "Other"
-            }
-          ]
-        }
-      },
-      {
-        "type": "branch",
-        "label": "Experiment group",
-        "condition": {
-          "script": "$var.group.is(\"experiment\")"
-        },
+        "type": "coder_block",
         "children": [
           {
             "type": "question",
-            "name": "experiment_check",
+            "name": "consent",
             "variable": {
-              "type": "nominal",
-              "question": "You were randomly assigned to the experiment group, so only you (and others in this group) see this question. Did you know codebooks can contain experiments?\n\nA random condition assigned you to a group at random. A branch with a condition then shows this question only to the experiment group. In the editor, the branch has a label, \"Experiment group\", so you can see at a glance what it is for.",
+              "type": "confirm",
+              "question": "Welcome! This demo is a short tour of AnnoTinder. You'll answer a few questions about yourself, and then code three short news items about AnnoTinder itself. Ready to start?\n\nA codebook is a list of questions. Some are about you (like this one), others are asked for every unit in a unit loop. Each question in this demo shows a different question type or feature."
+            }
+          },
+          {
+            "type": "experiment",
+            "name": "group",
+            "variable": {
+              "type": "experiment",
+              "draw": "random",
               "options": [
                 {
-                  "value": "yes",
-                  "label": "Yes"
+                  "value": "control"
                 },
                 {
-                  "value": "no",
-                  "label": "No"
+                  "value": "experiment"
+                }
+              ]
+            }
+          },
+          {
+            "type": "question",
+            "name": "age",
+            "variable": {
+              "type": "numeric",
+              "question": "How old are you?\n\nA numeric question. Up to 6 values show as buttons, 7 or more as a slider, and an open range as a number input (chosen here, with layout: input).",
+              "min": 0,
+              "max": 120,
+              "layout": "input"
+            }
+          },
+          {
+            "type": "branch",
+            "label": "Screen-out: under 16",
+            "condition": {
+              "script": "$var.age.lt(16)"
+            },
+            "children": [
+              {
+                "type": "end",
+                "name": "screen_out_young",
+                "outcome": "screenout",
+                "message": "Thanks for your interest! This demo is for people aged 16 and older. (An end item in a condition ended your session.)"
+              }
+            ]
+          },
+          {
+            "type": "question",
+            "name": "experience",
+            "variable": {
+              "type": "ordinal",
+              "question": "How much experience do you have with manual content analysis?\n\nAn ordinal question: its options are ordered, and their values are numbers (1, 2, 3). Your answer changes what comes next: beginners get a tip above each unit, experts get an extra question.",
+              "options": [
+                {
+                  "value": 1,
+                  "label": "New to it",
+                  "color": "seagreen"
+                },
+                {
+                  "value": 2,
+                  "label": "Some",
+                  "color": "royalblue"
+                },
+                {
+                  "value": 3,
+                  "label": "Expert",
+                  "color": "mediumorchid"
+                }
+              ]
+            }
+          },
+          {
+            "type": "question",
+            "name": "role",
+            "variable": {
+              "type": "nominal",
+              "layout": "dropdown",
+              "question": "What best describes your role?\n\nTen or more options show as a dropdown: type to filter them.",
+              "options": [
+                {
+                  "value": "student",
+                  "label": "Student"
+                },
+                {
+                  "value": "phd",
+                  "label": "PhD candidate"
+                },
+                {
+                  "value": "researcher",
+                  "label": "Researcher"
+                },
+                {
+                  "value": "lecturer",
+                  "label": "Lecturer"
+                },
+                {
+                  "value": "journalist",
+                  "label": "Journalist"
+                },
+                {
+                  "value": "data_scientist",
+                  "label": "Data scientist"
+                },
+                {
+                  "value": "developer",
+                  "label": "Developer"
+                },
+                {
+                  "value": "policy_maker",
+                  "label": "Policy maker"
+                },
+                {
+                  "value": "fact_checker",
+                  "label": "Fact checker"
+                },
+                {
+                  "value": "other",
+                  "label": "Other"
+                }
+              ]
+            }
+          },
+          {
+            "type": "branch",
+            "label": "Experiment group",
+            "condition": {
+              "script": "$var.group.is(\"experiment\")"
+            },
+            "children": [
+              {
+                "type": "question",
+                "name": "experiment_check",
+                "variable": {
+                  "type": "nominal",
+                  "question": "You were randomly assigned to the experiment group, so only you (and others in this group) see this question. Did you know codebooks can contain experiments?\n\nA random condition assigned you to a group at random. A branch with a condition then shows this question only to the experiment group. In the editor, the branch has a label, \"Experiment group\", so you can see at a glance what it is for.",
+                  "options": [
+                    {
+                      "value": "yes",
+                      "label": "Yes"
+                    },
+                    {
+                      "value": "no",
+                      "label": "No"
+                    }
+                  ]
+                }
+              }
+            ],
+            "elseChildren": [
+              {
+                "type": "question",
+                "name": "control_check",
+                "variable": {
+                  "type": "nominal",
+                  "question": "You were randomly assigned to the control group: coders in the experiment group get a different question here. Did you expect a demo to put you in an experiment?\n\nThe branch \"Experiment group\" shows its items to the experiment group, and its else items, like this question, to everyone else.",
+                  "options": [
+                    {
+                      "value": "yes",
+                      "label": "Yes"
+                    },
+                    {
+                      "value": "no",
+                      "label": "No"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "question",
+            "name": "interest",
+            "variable": {
+              "type": "scale",
+              "question": "How interested are you in news about these topics?\n\nA scale: several items rated on the same options. If you rate technology 4 or higher, you'll get an extra question in the units.",
+              "items": [
+                {
+                  "name": "politics",
+                  "label": "Politics"
+                },
+                {
+                  "name": "technology",
+                  "label": "Technology"
+                },
+                {
+                  "name": "science",
+                  "label": "Science"
+                }
+              ],
+              "options": [
+                {
+                  "value": 1,
+                  "label": "not at all"
+                },
+                {
+                  "value": 2,
+                  "label": "a little"
+                },
+                {
+                  "value": 3,
+                  "label": "somewhat"
+                },
+                {
+                  "value": 4,
+                  "label": "quite"
+                },
+                {
+                  "value": 5,
+                  "label": "very"
                 }
               ]
             }
           }
-        ],
-        "elseChildren": [
-          {
-            "type": "question",
-            "name": "control_check",
-            "variable": {
-              "type": "nominal",
-              "question": "You were randomly assigned to the control group: coders in the experiment group get a different question here. Did you expect a demo to put you in an experiment?\n\nThe branch \"Experiment group\" shows its items to the experiment group, and its else items, like this question, to everyone else.",
-              "options": [
-                {
-                  "value": "yes",
-                  "label": "Yes"
-                },
-                {
-                  "value": "no",
-                  "label": "No"
-                }
-              ]
-            }
-          }
         ]
-      },
-      {
-        "type": "question",
-        "name": "interest",
-        "variable": {
-          "type": "scale",
-          "question": "How interested are you in news about these topics?\n\nA scale: several items rated on the same options. If you rate technology 4 or higher, you'll get an extra question in the units.",
-          "items": [
-            {
-              "name": "politics",
-              "label": "Politics"
-            },
-            {
-              "name": "technology",
-              "label": "Technology"
-            },
-            {
-              "name": "science",
-              "label": "Science"
-            }
-          ],
-          "options": [
-            {
-              "value": 1,
-              "label": "not at all"
-            },
-            {
-              "value": 2,
-              "label": "a little"
-            },
-            {
-              "value": 3,
-              "label": "somewhat"
-            },
-            {
-              "value": 4,
-              "label": "quite"
-            },
-            {
-              "value": 5,
-              "label": "very"
-            }
-          ]
-        }
       },
       {
         "type": "unit_loop",
@@ -469,12 +474,17 @@
         ]
       },
       {
-        "type": "question",
-        "name": "wrap_up",
-        "variable": {
-          "type": "confirm",
-          "question": "That's it! You've seen swipe questions, single and multiple choice, dropdowns, ordinal questions, numbers, scales, span annotation, a random experiment, and conditions that change the questions and the layout. Thanks for taking the tour."
-        }
+        "type": "coder_block",
+        "children": [
+          {
+            "type": "question",
+            "name": "wrap_up",
+            "variable": {
+              "type": "confirm",
+              "question": "That's it! You've seen swipe questions, single and multiple choice, dropdowns, ordinal questions, numbers, scales, span annotation, a random experiment, and conditions that change the questions and the layout. Thanks for taking the tour."
+            }
+          }
+        ]
       }
     ]
   }

@@ -12,9 +12,11 @@ import { z } from "zod";
  * responsive layouts (AnnoTinder 0.11). 4: an experiment's URL parameter
  * sets the condition instead of a draw, it isn't a way of drawing. 5: a
  * gold check's health has its own end (message and redirect) instead of
- * naming an end item.
+ * naming an end item. 6: the design is a list of blocks (coder blocks and
+ * unit loops); Random groups link groups to condition sets; practice units
+ * go before the coding units by default.
  */
-export const DESIGN_FORMAT_VERSION = 5;
+export const DESIGN_FORMAT_VERSION = 6;
 
 /**
  * The format of a design someone sends (a design version, a recipe): left

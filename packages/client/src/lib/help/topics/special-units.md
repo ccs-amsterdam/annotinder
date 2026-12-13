@@ -13,8 +13,9 @@ part (`part_set`) is only in the unit questions of that part.
 
 Unit questions mix them in with each coder's units; their form has,
 under **Test units** (folded; closed, it sums up the settings), a
-row for each type with **Spread throughout** (default), **Before coding
-units**, **After coding units** or **Leave out** (see
+row for each type with **Spread throughout** (the default for units
+everyone codes and gold units), **Before coding units** (the default for
+practice units), **After coding units** or **Leave out** (see
 [Units everyone codes](overlap.md#placement)). A row is disabled when the units have
 none of that type.
 

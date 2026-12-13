@@ -3,6 +3,8 @@ import {
   STUDY_EXPORT_FORMAT_VERSION,
   StudyExportManifestSchema,
   formatSettings,
+  groupsNeedingUnits,
+  groupsNeedingUnitsMessage,
   upgradeDesign,
   type RecipeInput,
 } from "@annotinder/contracts";
@@ -49,6 +51,8 @@ export function readDesignFile(bytes: Uint8Array): DesignImport {
   // A file of an earlier release: in this release's design format (left out: the current one)
   const format = typeof file.formatVersion === "number" ? file.formatVersion : DESIGN_FORMAT_VERSION;
   const written = { ...file.design, items: file.design.items };
+  const needUnits = groupsNeedingUnits(written, format);
+  if (needUnits.length > 0) throw new Error(`${groupsNeedingUnitsMessage(needUnits)}.`);
   const design = upgradeDesign(written, format);
   // What an earlier format's design said that is the study's: how coders join, the distribution
   const settings = formatSettings(written, format) ?? {};

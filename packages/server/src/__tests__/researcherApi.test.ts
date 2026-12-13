@@ -379,7 +379,7 @@ describe("what a key's scopes keep from it", () => {
     await call(owner, "updateStudy", { id: study.id }, { name: "Panel", join: { signIn: false } });
     const design = {
       session: { urlParams: [{ name: "wave" }] },
-      items: [question("q")],
+      items: [{ type: "coder_block", children: [question("q")] }],
     };
     const version = (await call(owner, "createDesignVersion", { studyId: study.id }, design)).data;
     await call(owner, "putDeployment", { studyId: study.id }, { designVersionId: version.id });

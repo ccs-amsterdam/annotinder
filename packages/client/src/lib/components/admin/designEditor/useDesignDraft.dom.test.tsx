@@ -48,7 +48,7 @@ function editor() {
 
 /** The question `a`, reworded in the editor. */
 function reword(draft: ReturnType<typeof useDesignDraft>, text: string) {
-  const a = draft.items.find((i) => i.type === "question")!;
+  const a = draft.items.find((i) => (i as DesignItem).type === "question")!;
   act(() => draft.update(keyOf(a)!, { ...question("a", text), _key: keyOf(a) } as unknown as DesignItem));
 }
 

@@ -22,7 +22,7 @@ function row(overrides: Partial<DesignVersionRow>): DesignVersionRow {
     studyId: 1,
     note: null,
     formatVersion: 1,
-    items: [question("q")],
+    items: [{ type: "coder_block", children: [question("q")] }],
     session: {},
     units: { fields: [] },
     immutable: false,
