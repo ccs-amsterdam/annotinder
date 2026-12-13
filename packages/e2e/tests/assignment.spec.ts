@@ -5,8 +5,8 @@ import { addCoders, api, coderIds, deployDesign, list, question, setPerCoder, si
 // Who gets which units (docs/architecture.md §6):
 // the Coders page shows the coders of the units' coder_set, and a
 // form makes it from the study's signed-in coders;
-// an experiment that selects units gives each session the
-// units of its condition (condition_set); a loop shows one part (part_set).
+// Random groups whose groups link condition sets give each session the
+// units of its group's set (condition_set); a loop shows one part (part_set).
 
 const loop = (overlap?: unknown) => ({
   type: "unit_loop",
@@ -143,7 +143,7 @@ test("A set per coder draws test units when they aren't kept", async ({ page, re
   for (const id of tests.flatMap((s) => s.unitIds)) expect(coded).not.toContain(id);
 });
 
-test("an experiment that selects units: balanced, each session codes its condition's units", async ({
+test("Random groups linked to condition sets: balanced, each session codes its condition's units", async ({
   request,
   browser,
 }) => {

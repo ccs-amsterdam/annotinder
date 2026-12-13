@@ -10,9 +10,9 @@ Three things decide which units a coder gets:
 1. **How the coder gets units**: all units, units that still need
    coders, or the units of their set. Every coder has one way: the
    study's, or in a **Mixed** study their own.
-2. **Random groups** that give each condition its own units
-   (`condition_set`) narrows this: a coder only gets their condition's
-   units.
+2. **Random groups** whose groups are linked to condition sets
+   (`condition_set`) narrow this: a coder gets the units of their
+   group's set, and the units without a condition set.
 3. **Unit blocks** select from those: all by default, or one part
    (`part_set`), with the test units (units everyone codes, practice,
    gold) placed among them.

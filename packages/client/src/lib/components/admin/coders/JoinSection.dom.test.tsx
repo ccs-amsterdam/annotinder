@@ -97,11 +97,9 @@ describe("how coders join, in Settings", () => {
       [[...STUDY_KEY, "coders", "distribution"], { draft: { mode: "own" }, deployed: null, inUse: [] }],
     ]);
     open();
-    expect(screen.queryByText(/Coders get units by A set per coder/)).toBeNull();
+    expect(screen.queryByText(/A set per coder needs/)).toBeNull();
     fireEvent.click(way(/By a link/));
-    expect(
-      screen.getByText(/Coders get units by A set per coder\. A set per coder needs coders who sign in/),
-    ).toBeTruthy();
+    expect(screen.getByText(/A set per coder needs coders who sign in/)).toBeTruthy();
   });
 });
 

@@ -28,6 +28,15 @@ export const CODER_UNITS_LABELS: Record<DistributionMode, string> = {
   divided: "Units that still need coders",
 };
 
+/** The two ways of joining, with what each means (the new-study dialog and Settings). */
+export const JOIN_WAYS = {
+  signIn: {
+    label: "Sign in by email",
+    text: "You add coders by email address. They find the study on their Code page.",
+  },
+  link: { label: "By a link, without signing in", text: "Anyone with the link takes part, under a random id." },
+};
+
 /** The coders who sign in: the ones a set of units can be for. */
 export const signedInCoders = (coders: readonly CoderResponse[]): CoderResponse[] =>
   coders.filter((c) => signsIn(c.joinedBy));

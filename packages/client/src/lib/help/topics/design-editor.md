@@ -171,15 +171,15 @@ changes** or **Cancel**.
 ## Backups in your browser
 
 Unsaved changes are copied to your browser's storage. After a crash, a
-banner **You have unsaved design changes** offers **Continue editing**
-(then save) or **Discard**. One backup, in this browser only: a safety
+banner **You have unsaved changes on the Questions page** offers
+**Continue editing** (then save) or **Discard**. One backup, in this browser only: a safety
 net, not a replacement for saving.
 
 ## Working with co-editors
 
 Everyone with access (see [Working together](working-together.md)) edits
 the same draft; your unsaved changes are yours alone. The study's header
-shows who else is active and on which page ("Anna · Design"), and the
+shows who else is active and on which page ("Anna · Questions"), and the
 editor says when someone is also on the **Questions** page.
 
 When someone saves while you have the design open, the editor shows it at

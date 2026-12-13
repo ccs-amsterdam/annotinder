@@ -15,7 +15,7 @@ export function listNames(names: string[]): string {
   return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
-/** "Anna Smith is active · Design, since 10:42". */
+/** "Anna Smith is active · Questions, since 10:42". */
 export const describePresent = (p: Present): string =>
   `${p.name} is active · ${pageLabel(p.page)}, since ${clockTime(p.since)}`;
 

@@ -147,8 +147,9 @@ keeps its type; new columns become new fields (empty for earlier units).
 
 The fields are listed at the top of **Units**; **Details** shows how the
 design uses each (_shown_, _sent, not shown_, _server only_, _not used_;
-the test set is used by all unit blocks, the coder, condition and part
-sets when the design selects units by them).
+the test set is used by all unit blocks; the coder set when coders get
+a set each, the condition set when Random groups link it, the part set
+when a unit block has a part).
 Unused fields can be removed; a field the design uses but no upload
 brought can be declared there.
 

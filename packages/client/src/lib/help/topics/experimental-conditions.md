@@ -5,7 +5,7 @@ order: 4.5
 summary: Random groups - how coders get a condition, using it in the design, and giving each condition its own units.
 ---
 
-A **condition** (such as `control` or `treatment`) is assigned by an
+A **condition** (such as `control` or `treatment`) is assigned by a
 [Random groups](random-condition.md) item when the coder reaches it.
 Everyone uses the same link. The condition is drawn, at random or
 balanced; a URL parameter of the link can set it instead.
@@ -32,9 +32,9 @@ coders** (see [How the unit looks](layout-templates.md#in-the-tree)).
 
 ## Giving each condition its own units
 
-The quick way: on **Coders**, click **Coders see units based on their
-assigned condition**. Type the conditions (one per line) and click
-**Make them**: the units are split over the conditions at random (a
+The quick way: in **Settings**, **How coders get units** → **Change**,
+click **Coders see units based on their assigned condition**. Type the
+conditions (one per line) and click **Make them**: the units are split over the conditions at random (a
 `condition_set`), and Random groups at the start of the design draw
 each coder's condition. The box is ticked once the design has such Random
 groups; clicking it then says where the condition is set.

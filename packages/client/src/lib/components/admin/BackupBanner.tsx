@@ -24,7 +24,7 @@ export function BackupBanner({
       <div className="flex items-start gap-2.5">
         <FilePen className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
         <div>
-          <p className="font-semibold text-foreground">You have unsaved changes in the design editor</p>
+          <p className="font-semibold text-foreground">You have unsaved changes on the Questions page</p>
           <p className="text-muted-foreground">
             In {study ? `"${study.name}"` : `study #${backup.studyId}`}, from {when}. They were kept in this browser.
           </p>

@@ -106,7 +106,7 @@ function MakeCondition({
         <li>
           A <span className="font-mono">{CONDITION_SET}</span> on the Units page: which units belong to which condition.
         </li>
-        <li>Random groups at the start of the design that put each coder in a condition and select its units.</li>
+        <li>Random groups at the start of the design that put each coder in a group, each group linked to its condition set.</li>
       </ol>
       {existing ? (
         <p>

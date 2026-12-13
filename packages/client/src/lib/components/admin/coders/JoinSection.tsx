@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ownUnitsProblem, type Join, type StudyResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { joinSummary } from "../../../admin/join";
+import { JOIN_WAYS, joinSummary } from "../../../admin/join";
 import {
   useCoderChangesQuery,
   useCodersQuery,
@@ -119,16 +119,14 @@ function JoinForm({
     <div className="flex flex-col gap-3 text-sm">
       <div role="radiogroup" aria-label="How coders join" className="flex flex-col gap-3">
         <JoinOption
-          label="Sign in by email"
-          text="You add coders by email address. They find the study on their Code page."
+          {...JOIN_WAYS.signIn}
           checked={draft.signIn === true}
           onChoose={() => setDraft({ ...draft, signIn: true })}
         >
           <SignupFields signup={draft.signup} onChange={(signup) => setDraft({ ...draft, signup })} />
         </JoinOption>
         <JoinOption
-          label="By a link, without signing in"
-          text="Anyone with the link takes part, under a random id."
+          {...JOIN_WAYS.link}
           checked={draft.signIn === false}
           onChoose={() => setDraft({ ...draft, signIn: false })}
         >
@@ -136,9 +134,7 @@ function JoinForm({
         </JoinOption>
       </div>
       {problem && <p className="text-xs text-destructive">{problem}</p>}
-      {setProblem && (
-        <p className="text-xs text-amber-700 dark:text-amber-400">Coders get units by A set per coder. {setProblem}.</p>
-      )}
+      {setProblem && <p className="text-xs text-amber-700 dark:text-amber-400">{setProblem}.</p>}
       {error && <p className="text-xs text-destructive">{error}</p>}
       <div className="flex items-center justify-between gap-2">
         <button

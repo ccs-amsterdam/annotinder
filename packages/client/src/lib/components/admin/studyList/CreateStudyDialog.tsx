@@ -8,22 +8,15 @@ import {
 } from "@annotinder/contracts";
 import { errorText, type ResearcherApi } from "../../../api/httpResearcherApi";
 import { useCreateStudyMutation } from "../../../admin/queries";
+import { JOIN_WAYS } from "../../../admin/join";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DivideEditor, type DivideDraft } from "../coders/DivideEditor";
 import { MODES } from "../coders/distributionText";
 
-const JOINS: { label: string; text: string; join: Join }[] = [
-  {
-    label: "Sign in by email",
-    text: "You add coders by email address. They find the study on their Code page.",
-    join: { signIn: true },
-  },
-  {
-    label: "By a link, without signing in",
-    text: "Anyone with the link takes part, under a random id.",
-    join: { signIn: false },
-  },
+const JOINS: { way: (typeof JOIN_WAYS)["signIn"]; join: Join }[] = [
+  { way: JOIN_WAYS.signIn, join: { signIn: true } },
+  { way: JOIN_WAYS.link, join: { signIn: false } },
 ];
 
 /**
@@ -79,10 +72,10 @@ export function CreateStudyDialog({
           >
             {JOINS.map((j) => (
               <Choice
-                key={j.label}
+                key={j.way.label}
                 name="create-join"
-                label={j.label}
-                text={j.text}
+                label={j.way.label}
+                text={j.way.text}
                 checked={join?.signIn === j.join.signIn}
                 onChoose={() => setJoin(j.join)}
               />
