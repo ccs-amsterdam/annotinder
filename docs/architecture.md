@@ -154,7 +154,7 @@ client with the deployment id and the link's secret.
    design), per-loop progress and the coder's variables (so client-side
    conditions can use drawn values).
 3. **`GET /loop/:loop/next?count=k`** works out the coder's units from their
-   session values (§6), drawing the condition of an experiment that selects units if the loop needs it,
+   session values (§6), drawing the group of Random groups that give units if the loop needs it,
    and marks the loop as reached (`coder_sessions.assignments`, for
    progress). It picks the next k units (unfinished first); divided units it
    draws from their queue and leases (§6.3); it records the versions shown (`unit_serves`). The client
@@ -186,7 +186,7 @@ never which unit ids or which people.
 
 | Layer | Contains | Reproducible? |
 | --- | --- | --- |
-| Design | questions, experiments, branches (items only some coders get: a condition, optionally a label and else items; end items only in a branch), unit loops (optionally a condition; a part, placements of test units, checks, order), the session (URL parameters, the normal end, display). Refers to role columns' values (a part, conditions) by name, to coders only via `$session` values | yes |
+| Design | a list of blocks: coder blocks (survey questions, Random groups, branches: items only some coders get, with a condition, optionally a label and else items; end items in a branch or in a block with a condition; a block optionally has a label and a condition) and unit loops (optionally a condition; a part, placements of test units, checks, order), the session (URL parameters, the normal end, display). Refers to role columns' values (a part, conditions) by name, to coders only via `$session` values | yes |
 | Distribution | which units a coder gets: all units, units that still need coders (with its numbers) or a set per coder (`coder_set`) (§6.3). A study setting (the Coders page), next to the design; each coder has their own way, taken from it when they join | yes |
 | Joining | how coders join: signed in, or by the link (§6.1). A study setting (the Coders page), next to the design | yes |
 | Role columns | the units' `coder_set`, `condition_set`, `part_set` and `test_set`: per value, its units in order | data |
@@ -199,7 +199,7 @@ names is always that role's column (uploads, the Units page, validation):
 | Column | Values | Used by |
 | --- | --- | --- |
 | `coder_set` | the study's coders who sign in, by their random id (stored), or as people write them in a CSV: an email address or an id (`anna@uni.nl;bob@uni.nl`: several; `coder-identity.md` §2) | coders with a set of their own: who codes the unit |
-| `condition_set` | an experiment's conditions (several per unit) | the experiment that selects units |
+| `condition_set` | condition sets (several per unit) | Random groups whose groups get the units of a condition set |
 | `part_set` | parts of the study, e.g. `pre`, `post` (several per unit) | a loop shows one part |
 | `test_set` | one of `overlap`, `practice`, `gold`, or empty (a coding unit) | where loops place test units, and their checks |
 
@@ -209,8 +209,8 @@ Right answers of practice and gold units are in the unit columns
 
 One idea, *who is this session for*, decides a session's units: how its
 coder gets units (all units, units that still need coders, or their
-set in `coder_set`; §6.3), narrowed to the condition of the experiment
-that selects units (`condition_set`). Loops only select (a part) and place
+set in `coder_set`; §6.3), narrowed to the condition sets of the coder's
+groups (`condition_set`, §7). Loops only select (a part) and place
 test units within those. "My three coders, each their own units, with
 some overlap" is then one setting and two columns (`coder_set`, and
 `test_set` with a few `overlap` units).
@@ -300,21 +300,22 @@ device for a coder who already has a session is asked first (409
 **Without a unit loop** the unit settings are kept but unused (validation
 warns); how coders join still applies, e.g. a survey of coders who sign in.
 
-**Experiments** (`type: "experiment"`, §7) assign a condition when reached;
-with `selectsUnits: true` they also select units for the loops after it: those
-with the condition in `condition_set`. At most one experiment selects units
-(a validation error).
+**Random groups** (`type: "experiment"`, §7) assign a group when reached;
+a group can get the units of a condition set (`units`), for the loops
+after the Random groups item.
 
 A session's units are those its coder's way of getting units gives it
-(§6.3) with its
-condition in `condition_set` (an experiment that selects units), plus the
-test units: test units are everyone's, not selected by `coder_set` or
+(§6.3), narrowed in loops after Random groups that give units: the units
+of the condition sets of the coder's groups, and the units without a
+condition set. Test units are everyone's, not selected by `coder_set` or
 `condition_set`.
 
 ### 6.2 Unit loops
 
 Defined in `contracts/src/design/unitLoop.ts`. A loop has one optional
-`units` object (absent: all the session's units, once, test units spread)
+`units` object (absent: all the session's units, once, test units where
+they go by default: practice units before, overlap and gold units spread;
+`DEFAULT_PLACEMENT`)
 and works within the session's units:
 
 ```yaml
@@ -324,7 +325,7 @@ order: random            # sequential (default, the set's order) | random per co
 units:
   part: post                                   # only the units with this value in part_set
   coding: true                                 # the coding units (default); false: only test units
-  overlap: spread                              # ignore | before | after | spread (default)
+  overlap: spread                              # ignore | before | after | spread
   practice: before
   gold: spread
   practiceCheck: { questions: [sentiment], retry: true }
@@ -348,7 +349,8 @@ applies instead (§6.3).
 
 **Test units.** The units' `test_set` (`overlap`, `practice`, `gold`; one
 per unit) are placed among the coder's coding units: `ignore`, `before`,
-`after`, or `spread` (default). Overlap units are coded by every coder (to
+`after`, or `spread` (by default practice units `before`, overlap and gold
+units `spread`). Overlap units are coded by every coder (to
 compare coders); practice units give feedback; gold units are checked
 silently. Spreading needs the number of units a coder gets; with divided
 units without `unitsPerCoder.max` it becomes a rate: about one in ten,
@@ -468,12 +470,13 @@ deploy: `POST /study/:studyId/coders/update { coders, distribution?,
 blocked? }` (`own` only for coders who sign in; `divided` only once the
 study deployed how units are divided).
 
-**Experiments narrow every mode.** With an experiment that selects units,
-a coder gets only the units with their condition in `condition_set`. Its
-conditions are the values it lists (`options: [{ value, weight? }]`, or
-the values of its URL parameter, `param`) and
-`condition_set`'s values; a listed value without units is a condition
-whose coders get none.
+**Random groups narrow every mode.** In loops after Random groups whose
+groups get units, a coder gets the units of their groups' condition sets
+(`options: [{ value, weight?, units? }]`), and the units without a
+condition set. With several such Random groups (a crossed design), those
+of each of the coder's groups. A group without `units` gets no units of
+its own; a condition set without units gives its group's coders none of
+their own.
 
 A deploy checks the distribution against the design and how coders join
 (`distributionProblems`, error `distribution_invalid`): `own` without
@@ -484,11 +487,12 @@ a loop that draws units without an agreement question is a warning
 
 **Divided units** (`runtime/shares.ts`, `picking.ts`, `distribution.ts`):
 
-- **Queues.** One per part group and condition: each value of `part_set`
+- **Queues.** One per part group and groups: each value of `part_set`
   and the units without a part (one group, all units, without a
-  `part_set`), for each condition of the experiment that selects units.
-  Its key names it: `all | divided`, `all | part pre | divided`,
-  `all | no part | divided`, `condition_set=a | divided`.
+  `part_set`), for each combination of groups of the Random groups that
+  give units. Its key names it: `all | divided`, `all | part pre | divided`,
+  `all | no part | divided`, `arm=a | divided` (group `a` of Random groups
+  `arm`).
 - **Drawn in one loop, reused later.** A coder draws a part's units in the
   first loop they reach that goes through that part (a loop with that
   part, or without a part) with coding units (a loop with only test units
@@ -498,7 +502,7 @@ a loop that draws units without an agreement question is a warning
   the units they finished in the drawing loop, in that order, fixed when
   they reach it (`assignment.units`, `drawnUnits`): e.g. a second round of
   questions on the same units. Of those, a loop shows the ones of the
-  coder's current share (an experiment that selects units may have narrowed
+  coder's current share (Random groups that give units may have narrowed
   it since).
 - **Counting.** A queue's codings are those of every loop through its
   part, by sessions with its condition, once per session (`queueCodings`).
@@ -567,10 +571,10 @@ their coder id and units by database id, never names or unit data.
 - errors: a set per coder without `coder_set` values
   (`no_coder_set`); coders with a set but without an email address
   (`coders_without_email`, contracts `coderSetChecks`); a distribution
-  that doesn't fit (`distribution_invalid`, §6.3); an experiment that
-  selects units without `condition_set` (`no_condition_set`);
-- warnings: listed conditions without units; conditions of `condition_set`
-  a URL parameter's values don't include; a return link that uses
+  that doesn't fit (`distribution_invalid`, §6.3); Random groups whose
+  groups get units without a `condition_set` column (`no_condition_set`);
+- warnings: a condition set a group gets that has no units
+  (`conditions_without_units`); a return link that uses
   `$session.participant_id` while the link carries none
   (`participant_id_unset`); a
   loop's part `part_set` doesn't have; a part no loop shows (when every loop
@@ -601,12 +605,13 @@ goes on with the condition. Coders screened out before one don't count.
 - How each condition was assigned is kept per session
   (`coder_sessions.condition_sources`: `link` or `drawn`), and is in the
   results (`<experiment>.assigned`).
-- With `selectsUnits: true`, the condition also selects the coder's units in later
-  loops: those with it in `condition_set`. Its conditions are then the
-  listed ones (`options`, optional; or the URL parameter's values) and
-  `condition_set`'s values; a listed condition without units gives its
-  coders none. At most one experiment selects units. Not yet reached when
-  a loop needs it, it is assigned then.
+- A group with `units: <condition set>` gets that set's units in the
+  loops after the item (§6.3), with the units without a condition set. A
+  condition set goes to one group at most, in the whole design (a
+  validation error). The editor's "Add groups from the condition sets"
+  makes a group per condition set no group has (contracts
+  `withConditionSetGroups`). Not yet reached when a loop needs it, the
+  group is assigned then.
 
 The client can't overwrite assigned values.
 

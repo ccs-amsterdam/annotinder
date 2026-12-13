@@ -494,7 +494,8 @@ shortcut style's keys work too. Vertical drags still scroll long units (`touch-a
 
 ### End items
 
-An `end` item ends the session when reached, in a branch (not at the top level):
+An `end` item ends the session when reached, in a branch or in a coder block
+with a condition:
 `outcome` `screenout` or `complete`, an optional `message` (a template) and
 `redirectUrl` (e.g. a panel's return link; `$var` values URL-encoded).
 `StudyManager` calls `POST /end` (in a loop after saving the unit) and shows
@@ -1044,9 +1045,12 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   shown to researchers (contracts validation and deploy issues) use the
   editor's names.
 - **Tree** (`DesignTreeView.tsx`, `designTree/`): the top level holds
-  questions, experiments, `branch`es and unit loops; validation refuses an
-  end item there ("“End here” goes in “Only for some coders”") and a loop
-  inside a branch. A branch has a `condition` (required: a new one's script is
+  coder blocks and unit loops; a coder block holds questions, experiments,
+  `branch`es and end items (an end item right in a block only with the
+  block's condition: validation says "“End here” goes in “Only for some
+  coders”, or in a block with a condition"), and validation refuses a loop
+  inside a block or a branch. Moving keeps blocks at the top level and
+  everything else in a block (`canMoveItemTo`). A branch has a `condition` (required: a new one's script is
   empty, which validation flags until set), an optional `label`,
   `children` and optional `elseChildren`. The coder-level items before,
   between and after loops are grouped in a lightly tinted card (only in the
@@ -1056,11 +1060,11 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   and/or "if <condition>", else "Only for some coders"; questions aren't numbered. Without
   else items yet its row has an else button that opens
   the usual add menu, headed "If not, then…", and adds the chosen item as
-  the first else item; the Else part shows only when it has items. "Add item" adds a question, experiment, branch
-  (starting empty) or unit loop; a row's + adds items
-  allowed there (`insertableTypesAt`): in a branch question, experiment,
-  branch, end; in a loop question, layout, branch,
-  end. A layout item's row shows "How the unit looks", or its label,
+  the first else item; the Else part shows only when it has items. "Add item" adds a coder block or a
+  unit loop; a row's + adds items
+  allowed there (`insertableTypesAt`): at the top level coder block, unit
+  loop; in a coder block or a branch question, experiment, branch (starting
+  empty), end; in a loop question, layout, branch, end. A layout item's row shows "How the unit looks", or its label,
   in the loop's colour. Above the tree the
   Study entry (§4), below it the **At the end** button, styled like the
   Study entry's buttons.
@@ -1135,8 +1139,8 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
 - **Unit loops** (`UnitLoopForm.tsx`): besides its label and condition
   (`ItemForm.tsx`, as for branches), the loop's form holds, open, "Units and
   coders" (`unitLoop/UnitsEditor.tsx`): what a coder gets in one line (the
-  study's distribution from the Coders page's draft, narrowed to the
-  condition of the experiment that selects units; `design/assignment.ts`
+  study's distribution from the Coders page's draft, narrowed by the
+  groups that get units before the loop; `design/assignment.ts`
   `shareSummary`) and the **Part** (a value of `part_set`; without a part
   set, "Make a part set…"). The unit distribution is the Coders page's,
   not the loop's. Folded below
@@ -1148,12 +1152,13 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
 - **Experiments** (`variableType/RandomConditionFields.tsx`): assigned at
   random or balanced; optionally a URL parameter (one with values, from the
   Study entry) sets the condition instead, and a coder whose link doesn't
-  carry it is drawn; the conditions (`variableType/ConditionsEditor.tsx`: a value
-  each, with a random draw also a weight, default 1); "Each condition gets
-  its own units (condition_set)" (`selectsUnits: true`; "Make a condition
-  set…" without one), then the conditions are `condition_set`'s values,
-  and "Also list conditions" lists some too (to give them weights, or a
-  condition without units).
+  carry it is drawn; the groups (`variableType/ConditionsEditor.tsx`: a value
+  each, with a random draw also a weight, default 1, always listed); "Units
+  of the groups" lists which group gets which condition set's units, and
+  "Add groups from the condition sets" links each condition set no group has
+  to the group of its name, or adds a group for it (contracts
+  `withConditionSetGroups`; "Make a condition set…" without a
+  `condition_set` column).
 - **Layout items** (`unitLoop/LayoutForm.tsx`, opened by selecting the
   item): a simple form (title, byline, body) or **Advanced**: the template in Monaco
   (`jsonEditor/MonacoTemplate.tsx`) with highlighting and completions after

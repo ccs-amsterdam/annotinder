@@ -19,10 +19,13 @@ under one version.
   id parameter and maximum of coders); expert coders become coders "added
   by you", a crowd's coders ones who joined by the link. Every coder gets
   units as their study's deployed distribution says. No coder, session or
-  answer is deleted. Deployed designs are brought to format 5 at the
+  answer is deleted. Deployed designs are brought to format 6 at the
   start; nothing needs a redeploy.
 - **A migration (`0005_block_message`)** adds what a blocked coder is
-  told.
+  told. **A data step (`0005_condition_groups`)** lists the groups of
+  Random groups that took them from the units' `condition_set` (the
+  deployed units for a deployed design), so the format upgrade can link
+  each to its condition set.
 - **A new limit, `signInCodersPerStudy`**, in plans and users' own limits:
   the most coders who sign in a study can have (added by its researchers,
   or signed up). `codersPerStudy` still counts all coders. No limit unless
@@ -49,6 +52,20 @@ under one version.
   groups**, an end item **End here**, a layout **How the unit looks**, and
   overlap units **Units everyone codes**. The design format (JSON) keeps
   its names.
+- **The design is a list of blocks**: coder blocks (survey questions and
+  Random groups, optionally with a label and a condition) and unit
+  questions. Existing designs are converted: their survey questions go in
+  coder blocks, and **Only for some coders** around unit questions becomes
+  the condition of the blocks inside it (its otherwise part: the opposite
+  condition).
+- **Random groups list every group**, and **Add groups from the condition
+  sets** gives each group the units of one condition set. Two Random groups
+  items (a crossed design) each give their own condition sets: a coder gets
+  the units of the sets of all their groups, and the units without a
+  condition set. A group without a set gets no units of its own; a
+  condition set goes to one group at most.
+- **Practice units come before the coding units** unless the unit
+  questions say otherwise. Existing unit questions keep their placement.
 
 - **Confirming it's you needs no second factor.** Sensitive actions (API
   keys, exporting, deleting, resetting answers) ask you to sign in again,
@@ -191,10 +208,18 @@ under one version.
   `coderChanges`; `changes` and the pending changes have `join`; a new
   warning `participant_id_unset`.
 - **Recruiter page**: 409 `no_link_join` replaces `not_crowd`.
-- **Designs** are format 5: an experiment's `draw` is `random` or
+- **Designs** are format 6: an experiment's `draw` is `random` or
   `balanced`, with an optional `param`; `url_param` is gone. A gold
   check's `health` has `message`, `redirectUrl` and `redirectSetting`
-  instead of `end`. A design of an older format is converted.
+  instead of `end`. The top level is a list of blocks: `coder_block`
+  (survey questions, Random groups, branches and end items, with an
+  optional `label` and `condition`) and `unit_loop`. Random groups always
+  list their groups, and a group can get the units of a condition set
+  (`options[].units`); `selectsUnits` is gone, and so is the deploy warning
+  `conditions_not_listed`. A design of an older format is converted.
+  A design file or recipe whose Random groups took their groups from the
+  units' `condition_set` without listing them is refused (400): it has no
+  units to take them from.
 - **Coder API**: `POST /quit` takes no body and returns
   `{ "deletionKey": … }`; `requestDeletion` is gone. New: `POST /deletion`
   with `{ "key": … }`, which needs no session (404

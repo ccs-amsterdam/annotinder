@@ -783,7 +783,7 @@ deploying and previewing require. Versions also have `updated`,
 `updatedBy` (the email of who saved last) and `revision`.
 
 **The design format.** A design version has a `formatVersion` (contracts
-`DESIGN_FORMAT_VERSION`, 4): what a write sends may say which format its
+`DESIGN_FORMAT_VERSION`, 6): what a write sends may say which format its
 design is in (left out: the current one; a newer one is refused). A design
 of format 1 (AnnoTinder 0.9: design files, recipes, scripts) is converted
 first (`contracts/src/design/upgrade.ts`), as the database migration
@@ -791,8 +791,8 @@ converted stored designs (where coders the researchers named kept their id, the 
 `coderParam` becomes `participantParam`;
 `$session.coder` is the coder's random id, so in a design for one open link it
 becomes `$session.participant_id` and in a design for named coders (`mode: "coders"`)
-`$session.coder_name` (the name: it was the id the researcher gave); and a URL parameter, or an
-experiment that selects units, named `coder_name`, `participant_id`,
+`$session.coder_name` (the name: it was the id the researcher gave); and a URL parameter, or
+Random groups that selected units, named `coder_name`, `participant_id`,
 `email` or `pseudonym` (built-in session values now) gets `_param` after
 its name, keeping its key in links (`param`), with the references to it.
 A design of format 2 (AnnoTinder 0.10) is converted too: the display's
@@ -805,7 +805,17 @@ distribution); a design version written through the API loses them.
 A design of format 3 (AnnoTinder 0.11) is converted too: an experiment
 with `draw: "url_param"` becomes `draw: "balanced"` and keeps its `param`,
 so the link's value still sets the condition, and a coder without a value
-is drawn.
+is drawn. A design of format 4 is converted too: a gold check's health
+gets the message and redirect of the end item it named. A design of
+format 5 is converted too: the items go in blocks (each run of coder items
+in a coder block; a branch around unit loops gives its condition to the
+blocks inside it, its else items the opposite condition), a loop without
+a `practice` placement keeps `spread`, and Random groups that selected
+units (`selectsUnits`) link each listed group to the condition set of its
+name (`units`). Such Random groups without listed groups took their groups
+from the units' `condition_set`: the database upgrade and a study import
+list them from the units first; a design file or a recipe without them is
+refused (400), as it has no units to take them from.
 
 A design version is `{ public, session, units, items }`: `public` what
 coders see about the study (`{ title }`, or null), `session` how a coder's
@@ -814,9 +824,10 @@ display `display`; `{}` without; a URL parameter's key can't be `link`,
 `continue`, `login` or `source`: not `valid`). How coders join is not in the
 design: it is the study's (`join`; [updateStudy](#updatestudy)),
 and validation takes it as context. `units.fields` the declared unit
-fields, `items` the top-level questions, experiments, branches and unit loops
-(branches and loops holding questions, end items and nested branches;
-branches also experiments). On `PUT`,
+fields, `items` the blocks: coder blocks (`type: "coder_block"`, an
+optional `label` and `condition`, its `children`: questions, Random
+groups, branches and end items) and unit loops (questions, layouts, end
+items and branches). On `PUT`,
 a left-out `session`, `public` or `units` is kept; `public: null` removes it.
 
 **Unit loops have an `id`** (`loop_1`, `loop_2`, ...; required, unique in
@@ -938,8 +949,8 @@ unit resets the fields.
 
 **Role columns.** Four unit columns have a fixed name and meaning
 (`docs/architecture.md` §6): `coder_set` (who
-codes a unit, for coders with a set of their own), `condition_set` (the conditions of the
-experiment that selects units), `part_set` (a loop shows one part) and
+codes a unit, for coders with a set of their own), `condition_set` (condition
+sets, whose units groups of Random groups get), `part_set` (a loop shows one part) and
 `test_set` (`overlap`, `practice` or `gold`). Their values are named sets
 of units (tables `unit_sets`, `unit_set_members`). The endpoints call a
 column a *group* and its values *sets*. Values are at most 128 characters,
@@ -971,7 +982,7 @@ request is refused, 400 `unknown_coders`, listing them.
 
 `DELETE /study/:studyId/sets/:group` → 204. 409 while the deployed or latest
 design uses the column (`coder_set` with a set per coder, `condition_set`
-with an experiment that selects units, `part_set` with a loop's part).
+with groups that get the units of a condition set, `part_set` with a loop's part).
 
 Filling a column is done by the client (`distributeUnits` for `coder_set`
 with its test units, `splitIntoSets` for `condition_set` and `part_set`, in
@@ -1299,8 +1310,9 @@ left out the default text). Without it: 409
 (`{ error, code, change }`); an answer the change doesn't offer is a 400.
 The answer is stored with the draft, and the deploy applies it.
 
-An experiment that selects units narrows each mode to the coder's
-condition. Whether the agreement questions fit the design is checked at
+Random groups whose groups get units narrow each mode, in the loops after
+them, to the units of the coder's groups' condition sets and those without
+a condition set. Whether the agreement questions fit the design is checked at
 deploy (`agreementCandidates`, `distributionProblems`). MCP:
 `set_distribution`. Implementation:
 [`researcher/distribution.ts`](../../packages/server/src/researcher/distribution.ts),
@@ -1365,8 +1377,8 @@ out: unchanged, the first deploy: "{n} new units were added for you.";
    check the draft distribution against the design and how coders join
    (`distribution_invalid`), and the design against the role columns
    (`no_coder_set` for a set per coder without sets,
-   `coders_without_email` for coders with a set but without an address, `no_condition_set` for an
-   experiment that selects units; `shared/deployChecks.ts`
+   `coders_without_email` for coders with a set but without an address, `no_condition_set` for
+   groups that get units without a `condition_set` column; `shared/deployChecks.ts`
    `assignmentChecks`). Refused: 400 `deploy_invalid` with the errors as
    `deployIssues` (see [Deploy issues](#deploy-issues));
 2. apply the draft settings to the coders who are in
@@ -1396,9 +1408,8 @@ study is paused) until it is resumed.
 Return `warnings` the researcher should see, as deploy issues: a loop that
 gained questions, which makes units coders finished unfinished again
 (`loop_reopens`), a loop coders worked in that is gone (`loop_removed`),
-listed conditions without units (`conditions_without_units`), conditions
-of `condition_set` an experiment's URL parameter can't be
-(`conditions_not_listed`), a loop's part
+a condition set a group gets that has no units (`conditions_without_units`),
+a loop's part
 `part_set` doesn't have, a part no loop shows, units no coder gets, practice or gold
 units a loop checks but doesn't have (or without right answers in
 `answer_<q>`), an end item's redirect setting without a URL
@@ -1417,8 +1428,7 @@ many), never coders' names, email addresses or participant ids, the
 researcher's unit ids or unit data. `deployIssueText` writes an issue as plain text; a refused
 deploy's `error` is its errors' texts. Codes: `design_invalid`,
 `undeclared_fields`, `no_coder_set`, `distribution_invalid`, `agreement_missing`, `coders_without_email`,
-`no_condition_set`, `conditions_without_units`,
-`conditions_not_listed`, `loop_part_empty`, `part_not_shown`,
+`no_condition_set`, `conditions_without_units`, `loop_part_empty`, `part_not_shown`,
 `units_unassigned`, `test_units_missing`, `answer_keys_unfit`,
 `answer_keys_missing`, `loop_removed`, `loop_reopens`, `redirect_unset`,
 `participant_id_unset`.
@@ -1480,9 +1490,9 @@ contracts `DesignFileSchema`) is built from `getDesignVersion` and this.
 and source (`set`) the units complete, started and leased, codings and coders,
 computed on demand. A source is a share of the loop's units, named by the
 values that select them (`all`, `coder_set=<coder>`,
-`condition_set=<condition>`, with ` | part <part>`), a test unit type of
+`<random groups>=<group>`, with ` | part <part>`), a test unit type of
 it (`<share>/overlap`), a queue of divided units (`all | divided`,
-`all | part <part> | divided`, `condition_set=<condition> | divided`;
+`all | part <part> | divided`, `<random groups>=<group> | divided`;
 one row, under the first loop where a coder draws from it, counting every
 loop through its part), or the units coders drew in earlier loops
 (`drawn in earlier loops`). `queue`: `shared` for a queue, else `own`. 404 if not

@@ -257,9 +257,10 @@ never leave the server.
 
 The server works out the units from how the coder gets units and the
 session's values (`architecture.md` §6.3): all units, units that still
-need coders, or their set in `coder_set`; narrowed to the condition's in
-`condition_set` of the experiment that selects units (one the coder has no
-condition for yet is assigned now); plus the test units, within the loop's
+need coders, or their set in `coder_set`; in loops after Random groups
+whose groups get units, narrowed to the units of the condition sets of
+the coder's groups and the units without a condition set (a group the
+coder has none of yet is assigned now); plus the test units, within the loop's
 part and placements (§6.2). With divided units a coder draws a part's
 units from its queue in the first loop they reach that goes through that
 part; a later loop through the same part gives them the units they
@@ -322,9 +323,7 @@ weight; `"balanced"` takes the option the fewest coders who reached it
 have (a tie broken at random), under a lock, counting with `stratify` only coders with the same
 answers to those questions (as saved: the client saves its answers first)
 and the same `session.<name>` values. How the condition was assigned is
-kept with the session (`link` or `drawn`). An
-experiment that selects units (`selectsUnits: true`) without `options` draws from
-`condition_set`'s values (409 while it has none).
+kept with the session (`link` or `drawn`).
 404 for a name that is no experiment.
 
 ### endSession
