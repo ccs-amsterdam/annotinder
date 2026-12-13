@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { cn } from "cn";
 import type { CoderBlockItem, TopLevelItem, UnitLoopItem } from "@annotinder/contracts";
 import type { TreePosition } from "../../../design/itemEdit";
-import { childrenOf, isElse } from "../../../codebook/tree";
+import { childrenOf, isBlock, isElse } from "../../../codebook/tree";
 import { AddBlockRow } from "./AddBlockRow";
 import { TreeItemRow } from "./TreeItemRow";
 import { ITEM_TYPES } from "./itemTypes";
@@ -22,7 +22,7 @@ type Block = CoderBlockItem | UnitLoopItem;
  * is the Start row, not a block here.
  */
 export function MainLine({ items }: { items: TopLevelItem[] }) {
-  const blocks = items.filter((item): item is Block => item.type !== "session");
+  const blocks = items.filter(isBlock);
   const first: TreePosition = blocks[0] ? { before: getItemKey(blocks[0]) } : { into: null };
   return (
     <div className="flex flex-col">
@@ -88,7 +88,7 @@ function BlockCard({ block }: { block: Block }) {
   );
 }
 
-/** An open block's items; an empty coder block says how to fill it. */
+/** An open block's items; an empty block says how to fill it. */
 function BlockItems({ block, items, forked }: { block: Block; items: TreeNode[]; forked: boolean }) {
   return (
     <>

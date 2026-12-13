@@ -12,8 +12,9 @@ import { ItemEditForm } from "./ItemPanel";
  */
 export function NewLoopDialog({ client, draft }: { client: ResearcherApi; draft: DesignDraft }) {
   const units = useUnitsQuery(client).data;
-  const layout = draft.newLoopLayout !== null ? draft.selectedItem : null;
-  if (draft.newLoopLayout === null || !units?.length || !layout) return null;
+  // While the new layout is still the selected item (without units, the researcher may move on)
+  const layout = draft.newLoopLayout !== null && draft.selected === draft.newLoopLayout ? draft.selectedItem : null;
+  if (!units?.length || !layout) return null;
   const close = draft.closeNewLoop;
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>

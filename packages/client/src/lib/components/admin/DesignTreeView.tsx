@@ -177,8 +177,6 @@ export function DesignTreeView({
     getIssue: (item) => validationIssues.find((issue) => issueIsAbout(items, issue, item))?.message ?? null,
   };
 
-  const blocks = items.filter((item) => item.type !== "session");
-
   return (
     <DesignTreeProvider value={state}>
       {/* One bar, always there, so the tree doesn't move: empty; with items selected, their actions; while moving, where to */}
@@ -193,7 +191,7 @@ export function DesignTreeView({
       )}
       <div ref={list} className="flex flex-col px-1.5 pt-1 pb-3">
         <StartRow items={items} selected={selected} onSelect={onSelect} />
-        {blocks.length === 0 && !readOnly && (
+        {!items.some(isBlock) && !readOnly && (
           <p className="px-3 py-2 text-sm text-muted-foreground">
             No blocks yet. A coder block asks survey questions and assigns coders to groups; a unit block asks questions
             about each unit.
