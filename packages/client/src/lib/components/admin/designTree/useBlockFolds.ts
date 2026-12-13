@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { TopLevelItem } from "@annotinder/contracts";
-import { findItem, findParent } from "../../../codebook/tree";
+import { blockAround, isBlock } from "../../../codebook/tree";
 import { getItemKey } from "./utils";
 
 // Which blocks of the tree are open. A study opens with every block folded;
@@ -10,8 +10,6 @@ import { getItemKey } from "./utils";
 // coder block by its place among the coder blocks.
 
 const storageKey = (studyId: number) => `annotinder:design-open-blocks:${studyId}`;
-
-const isBlock = (item: TopLevelItem) => item.type === "coder_block" || item.type === "unit_loop";
 
 /** The blocks with the name storage knows them by. */
 function blockNames(items: readonly TopLevelItem[]): { key: string; name: string }[] {
@@ -43,17 +41,6 @@ function saveOpen(studyId: number | undefined, items: readonly TopLevelItem[], o
   }
 }
 
-/** The block an item is in (by key), or the block itself. */
-function blockOf(items: TopLevelItem[], key: string): string | null {
-  let item = findItem(items, key);
-  while (item) {
-    const parent = findParent(items, getItemKey(item));
-    if (!parent) return isBlock(item as TopLevelItem) ? getItemKey(item) : null;
-    item = parent;
-  }
-  return null;
-}
-
 export interface BlockFolds {
   isOpen: (key: string) => boolean;
   toggle: (key: string) => void;
@@ -68,8 +55,8 @@ export function useBlockFolds(items: TopLevelItem[], studyId: number | undefined
   const [seen, setSeen] = useState<string | null>(null);
   if (selected !== seen) {
     setSeen(selected);
-    const block = selected === null ? null : blockOf(items, selected);
-    if (block && !open.has(block)) setOpen(new Set([...open, block]));
+    const block = selected === null ? undefined : blockAround(items, selected);
+    if (block && !open.has(getItemKey(block))) setOpen(new Set([...open, getItemKey(block)]));
   }
   useEffect(() => saveOpen(studyId, items, open), [studyId, items, open]);
   return {

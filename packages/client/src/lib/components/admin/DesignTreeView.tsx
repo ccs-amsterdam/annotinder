@@ -12,7 +12,7 @@ import {
   topmostSelected,
   type TreePosition,
 } from "../../design/itemEdit";
-import { findItem, flattenTree, isElse, issueIsAbout } from "../../codebook/tree";
+import { findItem, flattenTree, isBlock, isElse, issueIsAbout } from "../../codebook/tree";
 import type { StudyUnits } from "../../design/unitKinds";
 import { Button } from "@/components/ui/button";
 import { DesignTreeProvider, useDesignTree, type DesignTreeState } from "./designTree/context";
@@ -209,7 +209,7 @@ export function DesignTreeView({
 /** While an item is moved: where to click, and Cancel. */
 function MovingBar({ items, moving, onCancel }: { items: TopLevelItem[]; moving: string; onCancel: () => void }) {
   const item = findItem(items, moving);
-  const block = item?.type === "coder_block" || item?.type === "unit_loop";
+  const block = item !== null && isBlock(item);
   const title = item ? `“${rowTitle(item)}”` : "the item";
   return (
     <div className="flex flex-wrap items-center gap-2">

@@ -8,6 +8,7 @@ import {
   useCoderDeletionMutations,
   useCoderMutations,
   useCodersQuery,
+  useCoderSetsUsed,
   useCurrentDistribution,
   useDeletionRequestsQuery,
   useDistributionQuery,
@@ -93,8 +94,7 @@ function CodersTab({
   onOpenUnits: () => void;
   onOpenSettings: () => void;
 }) {
-  const data = useDistributionQuery(client).data;
-  const ownSets = !!data && (data.draft.mode === "own" || data.inUse.includes("own"));
+  const ownSets = useCoderSetsUsed(client);
   return (
     <>
       <section className="flex flex-col gap-3">

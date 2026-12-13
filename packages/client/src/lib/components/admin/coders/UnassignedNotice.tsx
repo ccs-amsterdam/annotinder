@@ -2,18 +2,17 @@ import type { ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { unassignedText } from "../../../admin/codersTable";
-import { useCodersQuery, useDistributionQuery } from "../../../admin/queries";
+import { useCodersQuery, useCoderSetsUsed } from "../../../admin/queries";
 
 /**
  * Says how many units are in no coder's set (deployed, e.g. after a coder was
- * deleted, and in the draft), where coders get the units of their set (the
- * draft distribution, or a coder who is in). `children`:
+ * deleted, and in the draft), where coders get the units of their set
+ * (`useCoderSetsUsed`). `children`:
  * what to do about it from this page (a button, a link).
  */
 export function UnassignedNotice({ client, children }: { client: ResearcherApi; children?: ReactNode }) {
-  const draftOwn = useDistributionQuery(client).data?.draft.mode === "own";
-  const { unassigned, coders = [] } = useCodersQuery(client).data ?? {};
-  const ownSets = draftOwn || coders.some((c) => c.distribution === "own");
+  const ownSets = useCoderSetsUsed(client);
+  const unassigned = useCodersQuery(client).data?.unassigned;
   const text = unassigned ? unassignedText(unassigned, ownSets) : null;
   if (text === null) return null;
   return (

@@ -20,25 +20,25 @@ function coderBlockSummary(block: CoderBlockItem): string {
   return parts.length > 0 ? parts.join(" · ") : "Empty";
 }
 
-/** A unit block's units: the kinds it shows and how many (unknown units: none). */
-function unitsText(loop: UnitLoopItem, units: StudyUnits | undefined): string[] {
-  if (!units) return [];
-  if (units.count === 0) return ["No units yet"];
+/** A unit block's units in words: the kinds it shows and how many (units not known yet: nothing). */
+function unitsText(loop: UnitLoopItem, units: StudyUnits | undefined): { kinds?: string; total?: string } {
+  if (!units) return {};
+  if (units.count === 0) return { kinds: "No units yet" };
   const settings = loop.units ?? {};
   const counts = unitKindCounts(units, settings.part);
   const kinds = shownKinds(settings, counts);
   const total = kinds.reduce((sum, kind) => sum + counts[kind], 0);
-  return [kindsText(kinds), ...(total > 0 ? [counted(total, "unit")] : [])];
+  return { kinds: kindsText(kinds), total: total > 0 ? counted(total, "unit") : undefined };
 }
 
 function unitBlockSummary(loop: UnitLoopItem, units: StudyUnits | undefined): string {
-  const [kinds, ...total] = unitsText(loop, units);
+  const { kinds, total } = unitsText(loop, units);
   const part = loop.units?.part;
   return [
     kinds,
     part !== undefined && `part ${part}`,
     counted(questionCount(loop.children as DesignItem[]), "question"),
-    ...total,
+    total,
   ]
     .filter(Boolean)
     .join(" · ");

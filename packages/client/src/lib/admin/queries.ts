@@ -434,6 +434,12 @@ export function useCurrentDistribution(client: ResearcherApi): Distribution | un
   return data && (data.deployed ?? data.draft);
 }
 
+/** Whether coders get the units of their set: the draft says so, or a coder who is in does (Mixed). */
+export function useCoderSetsUsed(client: ResearcherApi): boolean {
+  const data = useDistributionQuery(client).data;
+  return !!data && (data.draft.mode === "own" || data.inUse.includes("own"));
+}
+
 /** Changes the draft distribution. */
 export function useDistributionMutation(client: ResearcherApi): UseMutationResult<void, Error, DistributionWrite> {
   const queryClient = useQueryClient();

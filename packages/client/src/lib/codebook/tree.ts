@@ -84,6 +84,16 @@ export function findParent(
   return null;
 }
 
+/** Whether an item is a block: a coder block or a unit loop (the top level, besides the session). */
+export const isBlock = (item: DesignItem): item is CoderBlockItem | UnitLoopItem =>
+  item.type === "coder_block" || item.type === "unit_loop";
+
+/** The block an item (by name or _key) is in, or the block itself. */
+export function blockAround(items: DesignItem[], identifier: string): CoderBlockItem | UnitLoopItem | undefined {
+  return items.find((top) => isBlock(top) && findItem([top], identifier) !== null) as
+    CoderBlockItem | UnitLoopItem | undefined;
+}
+
 /**
  * The path of an item (by name or _key), as in validation issues (on the
  * saved items): `[1, "children", 0]`, a branch's else item `[1, "elseChildren", 0]`.

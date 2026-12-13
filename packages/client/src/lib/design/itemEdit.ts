@@ -1,5 +1,16 @@
 import { itemName, type DesignItem, type TopLevelItem, type InLoopItem } from "@annotinder/contracts";
-import { ELSE, childrenOf, findItem, findParent, flattenTree, isElse, isInsideUnitLoop, keyOf } from "../codebook/tree";
+import {
+  ELSE,
+  blockAround,
+  childrenOf,
+  findItem,
+  findParent,
+  flattenTree,
+  isBlock,
+  isElse,
+  isInsideUnitLoop,
+  keyOf,
+} from "../codebook/tree";
 
 // Pure edits of the design tree for the editor: keys, inserting, moving and
 // deleting items. Items are found by their editor `_key`, or by name.
@@ -173,13 +184,6 @@ export function deleteItem(items: TopLevelItem[], identifier: string): TopLevelI
   return asItems(deleteFromNodes(asNodes(items)));
 }
 
-const isBlock = (item: DesignItem) => item.type === "coder_block" || item.type === "unit_loop";
-
-/** The block an item is in (itself, for a block). */
-function blockAround(items: TopLevelItem[], item: DesignItem): DesignItem | undefined {
-  return items.find((top) => top === item || isDescendant(top, item));
-}
-
 /**
  * Whether an item may move before, after or into another: not into
  * itself; a block among the blocks; any other item within its block or
@@ -199,7 +203,7 @@ export function canMoveItemTo(
   const parent = position === "inside" ? (childrenOf(target) ? target : undefined) : findParent(items, idOf(target));
   if (parent === undefined) return false;
   if (isBlock(source)) return parent === null;
-  return parent !== null && blockAround(items, source)?.type === blockAround(items, parent)?.type;
+  return parent !== null && blockAround(items, sourceIdentifier)?.type === blockAround(items, idOf(parent))?.type;
 }
 
 /** Whether an item may move to the end of the design (outside loops): not if it is already last. */
@@ -207,7 +211,7 @@ export function canMoveToRootEnd(items: TopLevelItem[], sourceIdentifier: string
   const sourceItem = findItem(items, sourceIdentifier);
   if (!sourceItem) return false;
   if (items[items.length - 1] === sourceItem) return false;
-  return sourceItem.type === "coder_block" || sourceItem.type === "unit_loop";
+  return isBlock(sourceItem);
 }
 
 /** An item moved to the end of the design. */
