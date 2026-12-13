@@ -15,14 +15,14 @@ New here? Follow [Your first study](first-study.md).
 
 ## The parts of a study
 
-| Part        | What it is                                                                         | Where   |
-| ----------- | ---------------------------------------------------------------------------------- | ------- |
-| **Design**  | The questions, how units are shown and handed out. Versions v1, v2, ...            | Design  |
-| **Units**   | The material to code: rows with an id and fields such as `headline` and `text`     | Units   |
-| **Sets**    | Columns of the units that say which coder (or condition) gets which units          | Units   |
-| **Links**   | The links coders open to start, made when you deploy                               | Links   |
-| **Coders**  | How coders join, how each coder gets units, and how far they got                   | Coders  |
-| **Results** | All answers, as a zip of CSV files                                                 | Results |
+| Part        | What it is                                                                      | Where            |
+| ----------- | ------------------------------------------------------------------------------- | ---------------- |
+| **Design**  | The questions, how units are shown and handed out. Versions v1, v2, ...         | Questions        |
+| **Units**   | The material to code: rows with an id and fields such as `headline` and `text`  | Units            |
+| **Sets**    | Columns of the units that say which coder (or condition) gets which units       | Units            |
+| **Links**   | The links coders open to start, made when you deploy                            | Links            |
+| **Coders**  | How coders join and get units (in Settings), who they are, and how far they got | Coders, Settings |
+| **Results** | All answers, as a zip of CSV files                                              | Results          |
 
 ## How a design is built
 

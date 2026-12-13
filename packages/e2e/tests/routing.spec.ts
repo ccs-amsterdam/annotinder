@@ -20,7 +20,7 @@ test("the welcome page leads to the researcher and coder sections", async ({ pag
 test("a study that doesn't exist: an error page with the way back, no study pages", async ({ page }) => {
   await page.goto("/research/studies/999999/design");
   await expect(page.getByRole("alert")).toContainText("Study not found");
-  await expect(page.getByRole("button", { name: "Design", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Questions", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Back to your studies" }).click();
   await expect(page).toHaveURL(/\/research$/);
 });
@@ -30,7 +30,7 @@ test("a study's pages are URLs: a reload stays; leaving unsaved edits asks first
   await page.goto("/research");
   await page.getByText("Routed study").click();
   await expect(page).toHaveURL(new RegExp(`/research/studies/${study.id}/overview$`));
-  await page.getByRole("button", { name: "Design", exact: true }).click();
+  await page.getByRole("button", { name: "Questions", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/research/studies/${study.id}/design$`));
   await page.reload();
   await expect(page.getByRole("button", { name: /add item/i })).toBeVisible();

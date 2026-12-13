@@ -10,11 +10,11 @@ for reliability.
 
 ## In five steps
 
-1. **Coders sign in**: on **Coders**, set **How coders join** to **Sign
-   in by email**, and leave **Anyone with the link can sign up** unticked:
+1. **Coders sign in**: when you make the study (or later in **Settings**),
+   set **How coders join** to **Sign in by email**, and leave **Anyone with the link can sign up** unticked:
    a set is for coders you add yourself.
-2. **A set per coder**: on **Coders**, **Change** the unit distribution
-   to **A set per coder**.
+2. **A set per coder**: set **How coders get units** to **A set per
+   coder** (when you make the study, or in **Settings**).
 3. **The coder set**: the units' `coder_set` column names the coder(s) of
    each unit. From your CSV (a column named `coder_set`, see
    [Uploading units](uploading-units.md)), or the form **A set per coder**
@@ -89,8 +89,8 @@ coder who isn't in the coder set can't start a session.
 
 ## When this isn't what you need
 
-- Every coder codes **all** units: the unit distribution **All units**.
-- Coders come and go, each unit needs e.g. two codings: the unit
-  distribution [Units that still need coders](shared-queues.md).
+- Every coder codes **all** units: **All units**.
+- Coders come and go, each unit needs e.g. two codings:
+  [Units that still need coders](shared-queues.md).
 - Units per experimental **condition**:
   [Experimental conditions](experimental-conditions.md).

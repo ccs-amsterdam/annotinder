@@ -26,6 +26,12 @@ under one version.
   Random groups that took them from the units' `condition_set` (the
   deployed units for a deployed design), so the format upgrade can link
   each to its condition set.
+- **A migration (`0006_link_ways`) and a data step
+  (`0006_mixed_distribution`) give each link a way of getting units.** A
+  deployed study whose coders (not blocked) get units in more than one
+  way becomes **Mixed**: they keep their way, and it gets a link for all
+  units (and one for units that still need coders, where those are
+  deployed). Other studies keep their one way.
 - **A new limit, `signInCodersPerStudy`**, in plans and users' own limits:
   the most coders who sign in a study can have (added by its researchers,
   or signed up). `codersPerStudy` still counts all coders. No limit unless
@@ -44,6 +50,15 @@ under one version.
   access.
 
 ### For researchers
+
+- **The Design page is called Questions.** The navigation: Overview,
+  Units, Questions, Coders, then Deploy, Links, Results and Settings. Its
+  address stays `/design`.
+
+- **Making a study asks three things**: its name, how coders join and how
+  they get units, each saying what can change later. Both settings are in
+  **Settings**, under **Coders**; the Coders page says them in one line
+  ("Coders sign in · All units · Change in Settings").
 
 - **Plainer words in the design editor, the help and the guide.** A unit
   loop is **Unit questions** (added with **Questions about units**), a
@@ -72,30 +87,34 @@ under one version.
   without a second factor; only managing the server needs one.
 
 - **No more expert studies and crowd studies.** A study has two settings
-  on the **Coders** page, which can both change while it runs:
+  in **Settings**, which can both change while it runs:
   - **How coders join**: **Sign in by email** (you add coders by email
     address; optionally anyone with the link can sign up) or **By a link,
     without signing in** (optionally with a panel's participant id and a
     maximum of coders). The first deploy fixes nothing, and no deploy
     deletes coders.
-  - **Unit distribution**: **All units** (the default), **Units that still
-    need coders** (was "Divided from a shared queue") or **A set per
-    coder** (only where coders sign in and can't sign up).
+  - **How coders get units**: **All units** (the default), **Units that
+    still need coders** (was "Divided from a shared queue") or **A set per
+    coder** (only where coders sign in and can't sign up), one way for
+    every coder; or **Mixed** once coders are in.
 - **A coder who is in stays in.** A coder keeps how they joined (the
   Coders table: Added by you, Signed up, Participant id, Public link) and
   gets back in that way, whatever the study's setting is by then. A new
   setting is for coders who join after the deploy that applies it.
-- **Each coder has their own way of getting units**, given from the
-  study's distribution when they join, and shown in the Coders table. You
-  can change it per coder there, at once.
-- **A change that affects coders who are in asks what happens to them**
-  when you save it: keep them as they are, move them to the new
-  distribution, or block them. The deploy shows the answer and applies it.
-  Asked about coders who can still continue; coders who finished are only
-  counted.
+- **Once coders are in, they keep their way of getting units.** One way
+  for every coder can then be chosen only if every coder who can still
+  continue has it; else the change is to **Mixed**: coders who are in keep
+  their way, coders you add get the way you choose, and coders who join by
+  a link get that link's way (a link per way). In a Mixed study the Coders
+  table shows each coder's way, and you can change it per coder, at once.
+  Back to one way once every coder who can still continue has it.
+- **Turning sign-in on while coders joined by the link asks what happens
+  to them** when you save it: keep them as they are, or block them. The
+  deploy shows the answer and applies it. Asked about coders who can still
+  continue; coders who finished are only counted.
 - **Blocking a coder** (the Coders table): they can't continue, their
   answers stay; it can be undone. You write what they see (it starts with
-  a default text), also when a changed setting blocks coders.
+  a default text), also when turning sign-in on blocks coders.
 - **An Access column** in the Coders table: Open, Finished, Screened out,
   Blocked or Paused.
 - **The Coders table: a menu per coder, and several coders at once.** Each
@@ -115,7 +134,7 @@ under one version.
   units in a set. Units can be deleted several at once.
 - **The Coders page starts simple**: once coders are in, one line says how
   many, and how many can still continue. The table's Units column shows
-  only when coders get units in different ways.
+  only in a Mixed study.
 - **A gold check has its own end**: under **At 0: screened out**, a
   message and where to send coders, as **End here** has them. A gold
   check that named an end item gets that item's message and redirect;
@@ -187,21 +206,26 @@ under one version.
   applies, where a crowd's settings applied when saved. A study also has
   `deployedJoin`. Setting `join` with an API key needs `studies:deploy`.
   The 409 `coder_kind_fixed` is gone.
-- **The question about coders who are in**: `PUT /study/:id` (with
-  `join`) and `PUT /study/:studyId/distribution` answer 409
-  `existing_coders_choice`, with the change and its choices in the body,
-  until the request has `existingCoders` (`keep`, `move` or `block`).
-  New: `GET /study/:studyId/coder-changes`.
-- **Distribution**: the body of `PUT /study/:studyId/distribution` is
-  `{ "distribution": …, "existingCoders"?: … }`. `own` is refused where
-  coders don't sign in or can sign up (400; at a deploy
-  `distribution_invalid`).
+- **The question about coders who are in**: `PUT /study/:id` turning
+  sign-in on answers 409 `existing_coders_choice`, with the change and its
+  choices in the body, until the request has `existingCoders` (`keep` or
+  `block`). New: `GET /study/:studyId/coder-changes` (`{ join }`).
+- **Making a study**: `POST /study` takes `join` and `distribution`
+  (`StudyCreateSchema`).
+- **Distribution**: a distribution is one way (`all`, `own`, `divided`)
+  or `{ "mode": "mixed", "divide"?: … }`. The body of
+  `PUT /study/:studyId/distribution` is `{ "distribution": … }`; one way
+  is refused with 409 `coders_other_way` while coders who are in get
+  units another way. `GET` has `inUse`, the ways of the coders who are
+  in. `own` is refused where coders don't sign in or can sign up (400; at
+  a deploy `distribution_invalid`).
 - **Coders**: a coder has `joinedBy` (`invited`, `signup`,
   `participant_id`, `public`), `distribution` and `blockedAt` instead of
   `kind`, and `blockMessage` and `access`; `GET /study/:studyId/coders` takes `?signedIn=true|false`
   instead of `?kind=`. New: `POST /study/:studyId/coders/update` (how
-  these coders get units, and whether they are blocked, with
-  `blockMessage`). `existingCoders: "block"` takes a `blockMessage`. Sessions have
+  these coders get units, only in a Mixed study, and whether they are
+  blocked, with `blockMessage`). `POST /study/:studyId/coders` takes
+  `distribution`, required in a Mixed study. Links have `distribution`. `existingCoders: "block"` takes a `blockMessage`. Sessions have
   `joinedBy`, `distribution`, `blocked`, `firstCompleted` and
   `conditionSources`.
 - **Deploying**: the plan's `firstDeploy` is a boolean, and it has
@@ -235,7 +259,7 @@ under one version.
   403 `study_full`.
 - **MCP**: `list_studies` gives `join` instead of `coderKind`;
   `list_coders` gives how each coder joined and gets units and whether
-  they are blocked; `set_distribution` takes `existingCoders`.
+  they are blocked; `set_distribution` takes one way or Mixed.
 
 ## 0.10.1 (2026-12-07)
 

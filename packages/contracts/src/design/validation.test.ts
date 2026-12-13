@@ -237,7 +237,7 @@ describe("the Session item", () => {
       validateDesignItems(inBlocks([session({ urlParams: [{ name: "a", param: "PID" }] })]), panel).map(
         (i) => i.message,
       ),
-    ).toEqual(["'PID' is the link's participant id (on the Coders page): use another key"]);
+    ).toEqual(["'PID' is the link's participant id (in Settings): use another key"]);
     // The keys of the coder link itself (/code/<study>?link=...&continue=...&login=...)
     expect(messages([session({ urlParams: [{ name: "link" }, { name: "a", param: "continue" }] })])).toEqual([
       "'link' is part of every study link (link, continue, login): use another key",

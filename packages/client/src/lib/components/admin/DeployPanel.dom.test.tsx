@@ -63,7 +63,7 @@ function panel(
     byLink?: boolean;
     /** What the deploy does to coders who are in. */
     coderChanges?: CoderChanges;
-    /** The Coders page's settings that differ from the deployed ones. */
+    /** The study's settings that differ from the deployed ones. */
     settings?: Partial<Pick<PendingChanges, "distribution" | "join">>;
   },
   units: Partial<typeof NO_UNIT_CHANGES> = {},
@@ -213,43 +213,37 @@ describe("the deploy panel", () => {
   });
 });
 
-describe("the Coders page's settings in a deploy", () => {
+describe("the study's settings in a deploy", () => {
   const change = (choice: CoderChange["choice"], canContinue: number): CoderChange => ({
     choice,
-    choices: ["keep", "move", "block"],
+    choices: ["keep", "block"],
     affected: { canContinue, reopenable: 0, finished: 0 },
   });
 
   it("says which settings it applies; with only those changed, Deploy is on", () => {
     const { deploy } = panel({ version: null, settings: { join: true, distribution: true } });
     expect(screen.getByText("How coders join").parentElement!.textContent).toContain("deploying applies it");
-    expect(screen.getByText("Unit distribution").parentElement!.textContent).toContain("deploying applies it");
+    expect(screen.getByText("How coders get units").parentElement!.textContent).toContain("deploying applies it");
     expect(deploy().disabled).toBe(false);
     cleanup();
     panel({ version: null });
     expect(screen.queryByText("How coders join")).toBeNull();
-    expect(screen.queryByText("Unit distribution")).toBeNull();
+    expect(screen.queryByText("How coders get units")).toBeNull();
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Deploy" }).disabled).toBe(true);
   });
 
-  it("lists what it does to coders who are in, as answered on the Coders page, without asking again", () => {
-    panel({
-      settings: { join: true, distribution: true },
-      coderChanges: { join: change("block", 14), distribution: change("keep", 6) },
-    });
+  it("lists what it does to coders who are in, as answered in Settings, without asking again", () => {
+    panel({ settings: { join: true, distribution: true }, coderChanges: { join: change("block", 14) } });
     const said = screen.getByRole("status").textContent;
     expect(said).toContain("14 coders who joined without signing in are blocked.");
-    expect(said).toContain("6 coders keep the way they get units.");
-    expect(screen.queryByRole("button", { name: /Keep|Block|Move/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Keep|Block/ })).toBeNull();
   });
 
-  it("a moved coder gets units the new way; a change about nobody who can continue isn't listed", () => {
-    panel({ coderChanges: { join: change("block", 0), distribution: change("move", 1) } });
-    const said = screen.getByRole("status").textContent;
-    expect(said).toContain("1 coder gets units the new way.");
-    expect(said).not.toContain("signing in");
+  it("a change about nobody who can continue isn't listed", () => {
+    panel({ coderChanges: { join: change("block", 0) } });
+    expect(screen.queryByRole("status")).toBeNull();
     cleanup();
-    panel({ coderChanges: { join: null, distribution: null } });
+    panel({ coderChanges: { join: null } });
     expect(screen.queryByRole("status")).toBeNull();
   });
 });

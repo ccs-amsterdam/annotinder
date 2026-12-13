@@ -6,7 +6,7 @@ import { requireStudyUser } from "./auth.js";
 import { deploymentVersions, getDeployment, pendingChanges, putDeployment } from "../shared/deployments.js";
 import { confirms, planDeployment, publicPlan } from "../shared/deployPlan.js";
 import { HttpError } from "../shared/http.js";
-import { ensureLink } from "../shared/links.js";
+import { ensureLinks } from "../shared/links.js";
 import { parseJson } from "../shared/request.js";
 import { noteChange } from "../shared/studyChanges.js";
 
@@ -67,7 +67,7 @@ export function deployment(server: Server): Hono<Env> {
         via: researcher.via,
         keyId: researcher.keyId ?? null,
       });
-      await ensureLink(tx, studyId);
+      await ensureLinks(tx, studyId);
       return { ...deployment, ...(plan.warnings.length > 0 ? { warnings: plan.warnings } : {}) };
     });
     await server.deployments.bumpRevision(studyId);

@@ -52,9 +52,9 @@ export const PendingChangesSchema = z.object({
   units: UnitChangesSchema,
   /** The latest design version, if it isn't the deployed one. */
   designVersionId: IdSchema.nullable(),
-  /** Which units coders get differs from the deployed one (the Coders page's draft). */
+  /** Which units coders get differs from the deployed one (the draft in Settings). */
   distribution: z.boolean(),
-  /** How coders join differs from the deployed one (the Coders page's draft). */
+  /** How coders join differs from the deployed one (the draft in Settings). */
   join: z.boolean(),
 });
 export type PendingChanges = z.infer<typeof PendingChangesSchema>;

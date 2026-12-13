@@ -44,11 +44,9 @@ describe("the table's columns", () => {
     expect(coderColumns([byLink("p1"), coder("anna")])).toContain("email");
   });
 
-  it("Units (how they get units) only when coders differ in it, from each other or from the setting", () => {
-    expect(coderColumns([coder("anna"), coder("bob")], "own")).not.toContain("distribution");
-    expect(coderColumns([coder("anna"), byLink("p1")], "own")).toContain("distribution");
-    expect(coderColumns([coder("anna")], "all")).toContain("distribution");
-    expect(coderColumns([coder("anna")])).not.toContain("distribution");
+  it("Units (how they get units) only in a Mixed study", () => {
+    expect(coderColumns([coder("anna"), byLink("p1", { distribution: "all" })])).not.toContain("distribution");
+    expect(coderColumns([coder("anna")], true)).toContain("distribution");
   });
 
   it("Coded says done / assigned for a coder with a set, what they did for others", () => {

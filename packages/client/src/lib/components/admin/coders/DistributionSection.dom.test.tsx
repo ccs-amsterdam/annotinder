@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import type { CoderChanges, Distribution, DistributionWrite, Join } from "@annotinder/contracts";
-import { asksAbout, change, clientWith, coder, study, STUDY_KEY, withCache } from "./codersPageFixtures";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import type { Distribution, DistributionMode, DistributionWrite, Join } from "@annotinder/contracts";
+import { ResearcherApiError } from "../../../api/httpResearcherApi";
+import { clientWith, study, STUDY_KEY, withCache } from "./codersPageFixtures";
 import { DistributionSection } from "./DistributionSection";
 
 afterEach(cleanup);
@@ -11,23 +12,22 @@ interface Start {
   deployed?: Distribution | null;
   join?: Join | null;
   units?: number;
-  changes?: CoderChanges;
-  /** What the server answers a save without an answer about coders who are in. */
+  /** The ways the coders who are in have. */
+  inUse?: DistributionMode[];
+  /** What the server answers a save. */
   refuse?: Error | null;
 }
 
 /** The section with this draft, and a client that saves the distribution. */
 function section(draft: Distribution, start: Start = {}) {
-  const { deployed = null, join = { signIn: true }, units = 3, refuse = null } = start;
+  const { deployed = null, join = { signIn: true }, units = 3, inUse = [], refuse = null } = start;
   const putDistribution = vi.fn(async (body: DistributionWrite) => {
-    if (refuse && body.existingCoders === undefined) throw refuse;
-    return { draft: body.distribution, deployed };
+    if (refuse) throw refuse;
+    return { draft: body.distribution, deployed, inUse };
   });
   withCache(<DistributionSection client={clientWith({ putDistribution })} />, [
     [STUDY_KEY, study({ join })],
-    [[...STUDY_KEY, "coders", "distribution"], { draft, deployed }],
-    [[...STUDY_KEY, "coders", "changes"], start.changes ?? { join: null, distribution: null }],
-    [[...STUDY_KEY, "coders"], { coders: [coder("a1", { distribution: "own" })] }],
+    [[...STUDY_KEY, "coders", "distribution"], { draft, deployed, inUse }],
     [[...STUDY_KEY, "units"], Array.from({ length: units }, (_, i) => ({ id: `u${i}` }))],
     [[...STUDY_KEY, "deployment"], deployed ? { designVersionId: 1 } : null],
     [[...STUDY_KEY, "designVersions"], []],
@@ -39,7 +39,7 @@ const open = () => fireEvent.click(screen.getByRole("button", { name: "Change" }
 const mode = (name: RegExp) => screen.getByRole<HTMLInputElement>("radio", { name });
 const save = () => screen.getByRole<HTMLButtonElement>("button", { name: "Save" });
 
-describe("the unit distribution on the Coders page", () => {
+describe("how coders get units, in Settings", () => {
   it("is one line; Change opens the modes, and Save saves the chosen one", async () => {
     const put = section({ mode: "divided", divide: { priority: "random", codersPerUnit: { min: 2, max: 6 } } });
     expect(screen.getByText("Units that still need coders: each unit to 2–6 coders, random")).toBeTruthy();
@@ -67,14 +67,12 @@ describe("the unit distribution on the Coders page", () => {
     );
   });
 
-  it("after deploying, a new mode says it is for coders who join after the next deploy", () => {
-    section({ mode: "all" }, { deployed: { mode: "all" } });
+  it("before coders are in, any way can be chosen, and Mixed isn't offered", () => {
+    section({ mode: "all" });
     open();
-    expect(screen.queryByText(/coders who join get units the new way/)).toBeNull();
-    fireEvent.click(mode(/A set per coder/));
-    expect(
-      screen.getByText(/After the next deploy, coders who join get units the new way; answers given stay/),
-    ).toBeTruthy();
+    for (const name of [/All units/, /Units that still need coders/, /A set per coder/])
+      expect(mode(name).disabled).toBe(false);
+    expect(screen.queryByRole("radio", { name: /Mixed/ })).toBeNull();
   });
 
   it("units by condition: clicking the box explains, and doesn't tick it", () => {
@@ -110,49 +108,48 @@ describe("the unit distribution on the Coders page", () => {
   });
 });
 
-describe("changing the distribution while coders are in", () => {
-  const asked = change({ choices: ["keep", "move", "block"] });
-
-  /** Saves "All units" where a coder has their set; the server asks about them. */
-  function toAll() {
-    const put = section({ mode: "own" }, { deployed: { mode: "own" }, refuse: asksAbout(asked) });
+describe("once coders are in", () => {
+  it("offers one way only if every coder who can still continue has it, and Mixed", async () => {
+    const put = section({ mode: "own" }, { deployed: { mode: "own" }, inUse: ["own"] });
     open();
-    fireEvent.click(mode(/All units/));
+    expect(screen.getByText(/One way for every coder is offered only if/)).toBeTruthy();
+    expect(mode(/All units/).disabled).toBe(true);
+    expect(mode(/Units that still need coders/).disabled).toBe(true);
+    expect(screen.getAllByText("Coders who are in get units another way.")).toHaveLength(2);
+    fireEvent.click(mode(/Mixed/));
     fireEvent.click(save());
-    return put;
-  }
-  const question = () => screen.findByRole("dialog", { name: "Coders who get units another way" });
-
-  it("asks what happens to them: Keep (the default), Move or Block", async () => {
-    toAll();
-    const dialog = within(await question());
-    expect(
-      dialog.getByText(
-        "6 coders can still continue (2 of them finished, but can reopen). They get the units of their set. Move them to all units too?",
-      ),
-    ).toBeTruthy();
-    expect(dialog.getByText("14 coders finished: nothing changes for them.")).toBeTruthy();
-    for (const name of ["Keep", "Move", "Block", "Cancel"]) expect(dialog.getByRole("button", { name })).toBeTruthy();
-    await waitFor(() => expect(document.activeElement).toBe(dialog.getByRole("button", { name: "Keep" })));
+    await waitFor(() => expect(put).toHaveBeenCalledWith({ distribution: { mode: "mixed" } }));
   });
 
-  it("saves again with the choice", async () => {
-    const put = toAll();
-    fireEvent.click(within(await question()).getByRole("button", { name: "Move" }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith({ distribution: { mode: "all" }, existingCoders: "move" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  it("in Mixed, offers back to one way once every coder who can still continue has it", () => {
+    section({ mode: "mixed" }, { deployed: { mode: "mixed" }, inUse: ["all"] });
+    open();
+    expect(mode(/All units/).disabled).toBe(false);
+    expect(mode(/A set per coder/).disabled).toBe(true);
+    expect(mode(/Mixed/).checked).toBe(true);
   });
 
-  it("Cancel saves nothing", async () => {
-    const put = toAll();
-    fireEvent.click(within(await question()).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Coders who get units another way" })).toBeNull());
-    expect(put).toHaveBeenCalledTimes(1);
-    expect(put).toHaveBeenCalledWith({ distribution: { mode: "all" } });
+  it("in Mixed, the numbers of units that still need coders are optional, one set for the study", async () => {
+    const put = section({ mode: "mixed" }, { deployed: { mode: "mixed" }, inUse: ["all", "own"] });
+    open();
+    fireEvent.click(screen.getByLabelText(/New coders can get units that still need coders/));
+    fireEvent.click(screen.getByRole("radio", { name: /^Random :/ }));
+    fireEvent.click(save());
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith({
+        distribution: { mode: "mixed", divide: { codersPerUnit: { min: 1 }, priority: "random" } },
+      }),
+    );
   });
 
-  it("shows the stored answer under the setting", () => {
-    section({ mode: "all" }, { changes: { join: null, distribution: change({ choice: "keep" }) } });
-    expect(screen.getByText("At the next deploy: 6 coders keep the units of their set.")).toBeTruthy();
+  it("shows what the server says when it refuses", async () => {
+    section(
+      { mode: "all" },
+      { deployed: { mode: "all" }, refuse: new ResearcherApiError(409, "Coders who are in get units another way") },
+    );
+    open();
+    fireEvent.click(mode(/A set per coder/));
+    fireEvent.click(save());
+    expect(await screen.findByText("Coders who are in get units another way")).toBeTruthy();
   });
 });

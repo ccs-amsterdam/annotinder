@@ -61,7 +61,8 @@ How coders join is one study setting, `join` (contracts `join.ts`,
   with `participantParam` the link carries a participant id; without it,
   the link is a public link, and everyone who opens it is a new coder.
 
-The researchers choose it on the Coders page (`PUT /study/:id`, `join`).
+The researchers choose it when making the study (`POST /study`, `join`)
+and change it in Settings (`PUT /study/:id`, `join`).
 It is saved as a draft (`studies.join`; NULL: not chosen yet) and applied
 by a deploy (`deployments.join`).
 
@@ -71,11 +72,13 @@ setting is: a coder who signed in signs in, and a coder who joined by the
 link continues on their device or with their continue link. The Coders
 page lists every coder of the study, however they joined.
 
-**Each coder has their own way of getting units** (`coders.distribution`:
-`all`, `own` or `divided`; `architecture.md` §6.3): the study's deployed
-distribution when they joined (before the first deploy: the draft's). The
-researchers can change it per coder (`POST /study/:studyId/coders/update`,
-at once; `own` only for coders who sign in).
+**Every coder has one way of getting units** (`coders.distribution`:
+`all`, `own` or `divided`; `architecture.md` §6.3): the study's one way,
+or in a Mixed study the way chosen when adding them, or the way of the
+link they joined by (`links.distribution`). A coder who is in keeps their
+way. In a Mixed study the researchers can change it per coder
+(`POST /study/:studyId/coders/update`, at once; `own` only for coders who
+sign in).
 
 **A blocked coder can't continue** (`coders.blocked_at`). They keep a few
 rights: `GET /session` (with `access: "blocked"` and their message),
@@ -98,14 +101,13 @@ say whether a coder can go on (`access`, contracts `coderAccess`):
 `blocked`, `screened_out`, `finished` (ended and can't go back; quitting
 counts), `paused` (the deployment is paused) or `open`.
 
-**Changing a setting while coders are in.** When a draft turns sign-in on
-while coders who joined by the link can still continue, or changes the
-distribution while coders who can still continue get units another way,
-saving it asks what happens to them: `keep`, `move` (the distribution
-only, and not to a set per coder) or `block`. Without an answer the save
-is refused (409 `existing_coders_choice`); the answer is stored with the
+**Turning sign-in on while coders are in.** When a draft turns sign-in on
+while coders who joined by the link can still continue, saving it asks
+what happens to them: `keep` or `block`. Without an answer the save is
+refused (409 `existing_coders_choice`); the answer is stored with the
 draft and the next deploy applies it (`shared/coderChanges.ts`,
-`architecture.md` §6.3).
+`architecture.md` §6.3). How coders get units asks nothing: coders who
+are in keep their way, and a new way for new coders comes with Mixed.
 
 A study's coders are rows of `coders`:
 
@@ -163,12 +165,13 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
 - **The researchers add coders who sign in** (`joined_by: invited`; the
   Coders page's "Add coders", `POST /study/:studyId/coders`), by email
   address, optionally with a name, before or after there are units; each
-  gets an id and a pseudonym. An address that another coder of the study
+  gets an id and a pseudonym, and in a Mixed study the way of getting
+  units chosen when adding them. An address that another coder of the study
   has is refused (ignoring case), with the list. Add coders takes a line
   per coder: the cell that is an address, and optionally a name.
 - **Or they sign up** (`joined_by: signup`). With `join.signup`
-  (`{ open, emailDomain, maxCoders }`, the Coders page's "Anyone with the
-  link can sign up", under **Sign in by email**), someone who signs in on
+  (`{ open, emailDomain, maxCoders }`, "Anyone with the link can sign up"
+  in Settings, under **Sign in by email**), someone who signs in on
   the study link and is not a coder yet becomes one, with their login's
   address (`signUpCoder`, `shared/join.ts`, called from
   `runtime/startSession.ts`). Only addresses in `emailDomain` (when set;
@@ -272,7 +275,9 @@ none (`shared/studyExport.ts`). Whether a session is a researcher's
 
 ## 3. Links
 
-The first deploy makes the study's one link (`architecture.md` §7). A
+The first deploy makes the study's link (`architecture.md` §7; a Mixed
+study has one per way of getting units, and a coder who joins by it gets
+its way). A
 retired link takes no new sessions (403 `link_inactive`; started sessions
 go on). A
 revoked link (403 `link_revoked`) can be reopened. How coders join as

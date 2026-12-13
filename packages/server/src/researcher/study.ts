@@ -1,12 +1,12 @@
 import { Hono } from "hono";
 import { olderThan, pageOfRows } from "../shared/paging.js";
-import { DEFAULT_LIST_LIMIT, SearchListQuerySchema, StudyWriteSchema } from "@annotinder/contracts";
+import { DEFAULT_LIST_LIMIT, ownUnitsProblem, SearchListQuerySchema, StudyCreateSchema } from "@annotinder/contracts";
 import { and, desc, eq, inArray, isNotNull, ne, or, sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { apiKeys, deployments, roles, studies as studiesTable } from "../db/schema/index.js";
 import { studyRole } from "../db/sql.js";
 import type { Server, Env } from "../context.js";
-import { requireResearcher, type Researcher } from "./auth.js";
+import { checkScope, requireResearcher, type Researcher } from "./auth.js";
 import { toStudyResponse } from "../shared/studies.js";
 import { effectiveLimits, usage } from "../shared/accounts.js";
 import { HttpError } from "../shared/http.js";
@@ -15,8 +15,9 @@ import { holds, idIn } from "../shared/search.js";
 import { noteChange } from "../shared/studyChanges.js";
 
 // A server hosts any number of studies. A researcher (account role, see
-// docs/accounts.md) may create one within their limits: they own it (it
-// counts against their limits) and become its ADMIN. The list shows the studies
+// docs/accounts.md) may create one within their limits, with how coders
+// join and get units: they own it (it counts against their limits) and
+// become its ADMIN. The list shows the studies
 // a user has a role in (with development headers: all studies), newest first.
 export function studies(server: Server): Hono<Env> {
   const { db } = server;
@@ -36,9 +37,13 @@ export function studies(server: Server): Hono<Env> {
   });
 
   app.post("/study", requireResearcher(server, { role: "researcher", scope: "studies:create" }), async (c) => {
-    const body = await parseJson(c, StudyWriteSchema);
+    const body = await parseJson(c, StudyCreateSchema);
+    const problem = body.distribution?.mode === "own" ? ownUnitsProblem(body.join ?? null) : null;
+    if (problem) throw new HttpError(400, problem);
 
     const researcher = c.get("researcher");
+    // How coders join: as deploying, for an API key (as when changing it)
+    if (body.join) checkScope(researcher, "studies:deploy");
     const ownerId = researcher.userId;
     await checkNewStudy(db, researcher);
     const row = await db.transaction(async (tx) => {
@@ -49,6 +54,8 @@ export function studies(server: Server): Hono<Env> {
           archived: body.archived ?? false,
           ownerId,
           ...(body.reopenMinutes !== undefined ? { reopenMinutes: body.reopenMinutes } : {}),
+          ...(body.join ? { join: body.join } : {}),
+          ...(body.distribution ? { distribution: body.distribution } : {}),
         })
         .returning();
       // Development headers keep the bootstrap rule instead (a study without user roles is open).

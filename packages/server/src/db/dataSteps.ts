@@ -107,6 +107,43 @@ export const DATA_STEPS: readonly DataStep[] = [
       }
     },
   },
+  {
+    // How coders get units is one way or Mixed: a link has its study's deployed way; a deployed study whose
+    // coders have different ways is Mixed, with the deployed numbers for divided units, and a link for each way a
+    // new coder can get by a link
+    name: "0006_mixed_distribution",
+    after: 6,
+    run: async (db) => {
+      await db.execute(
+        sql`UPDATE "links" l SET "distribution" = d."distribution"->>'mode' FROM "deployments" d WHERE d."study_id" = l."study_id"`,
+      );
+      const mixed = await rows<{
+        study_id: number;
+        divide: unknown;
+        draft: { mode?: string; divide?: unknown } | null;
+      }>(
+        db,
+        sql`SELECT d."study_id", d."divide", s."distribution" AS draft FROM "deployments" d JOIN "studies" s ON s."id" = d."study_id"
+            WHERE EXISTS (SELECT 1 FROM "coders" c WHERE c."study_id" = d."study_id" AND c."blocked_at" IS NULL
+              AND c."distribution" <> d."distribution"->>'mode')`,
+      );
+      for (const { study_id, divide, draft } of mixed) {
+        const deployed = JSON.stringify({ mode: "mixed", ...(divide ? { divide } : {}) });
+        const draftDivide = draft?.mode === "divided" ? draft.divide : divide;
+        const drafted = JSON.stringify({ mode: "mixed", ...(draftDivide ? { divide: draftDivide } : {}) });
+        await db.execute(
+          sql`UPDATE "deployments" SET "distribution" = ${deployed}::jsonb WHERE "study_id" = ${study_id}`,
+        );
+        await db.execute(sql`UPDATE "studies" SET "distribution" = ${drafted}::jsonb WHERE "id" = ${study_id}`);
+        for (const way of divide ? ["all", "divided"] : ["all"])
+          await db.execute(
+            sql`INSERT INTO "links" ("study_id", "label", "secret", "distribution")
+                SELECT ${study_id}, 'Open link', ${randomBytes(16).toString("hex")}, ${way}
+                WHERE NOT EXISTS (SELECT 1 FROM "links" WHERE "study_id" = ${study_id} AND "retired_at" IS NULL AND "distribution" = ${way})`,
+          );
+      }
+    },
+  },
 ];
 
 /** A design a study's settings are read from: its latest (the draft's) or its deployed one. */

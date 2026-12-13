@@ -8,6 +8,7 @@ import { DESIGN_FORMAT_VERSION } from "@annotinder/contracts";
 import { describe, expect, it } from "vitest";
 import { migrationsFolder, onPglite, openPglite } from "../db/index.js";
 import { upgradeDatabase } from "../db/upgrade.js";
+import { DATA_STEPS } from "../db/dataSteps.js";
 import { query } from "./testDb.js";
 
 /** Runs a migration's statements (`migrations/<tag>.sql`). */
@@ -61,7 +62,7 @@ describe("migrations", () => {
     await runMigrations(db, { migrationsFolder });
     await upgradeDatabase(onPglite(client));
     expect((await client.query("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations")).rows).toEqual([
-      { n: 6 },
+      { n: 7 },
     ]);
     expect((await client.query(`SELECT "join" FROM studies`)).rows).toEqual([{ join: { signIn: true } }]);
     // A new study hasn't chosen how coders join
@@ -385,7 +386,8 @@ describe("migrations", () => {
       INSERT INTO annotation_values (study_id, session_id, design_version_id, variable, value, assigned, created, updated)
         VALUES ${assigned(2, "arm")}, ${assigned(2, "frame")}, ${assigned(3, "frame")};
     `);
-    for (const tag of ["0003_release_0_11", "0004_joining"]) await migrate(db, tag);
+    for (const tag of ["0003_release_0_11", "0004_joining", "0005_block_message", "0006_link_ways"])
+      await migrate(db, tag);
     await upgradeDatabase(onPglite(db));
     const all = async (text: string) => (await db.query(text)).rows;
     // The kind of coders and the design's invitation are the study's way of joining, the draft's and the deployed one
@@ -428,6 +430,44 @@ describe("migrations", () => {
     expect(design!.items[0]!.children[0]!.variable).toMatchObject({ draw: "balanced", param: "arm" });
     await db.close();
   }, 60_000);
+
+  it("a study whose coders get units in different ways becomes Mixed, with a link per way; links get their study's way", async () => {
+    const db = await openPglite();
+    const divide = { priority: "random", codersPerUnit: { min: 1 } };
+    await query(
+      db,
+      `INSERT INTO studies (name, public_id, distribution) VALUES ('mixed', 'aaaaaaaaaaaa', '{"mode": "divided", "divide": {"priority": "batch", "batchSize": 5}}'),
+        ('one way', 'bbbbbbbbbbbb', '{"mode": "divided", "divide": ${JSON.stringify(divide)}}')`,
+    );
+    await query(db, `INSERT INTO design_versions (study_id, format_version, items) VALUES (1, 1, '[]'), (2, 1, '[]')`);
+    const deployed = JSON.stringify({ mode: "divided", divide });
+    await query(
+      db,
+      `INSERT INTO deployments (study_id, design_version_id, version, updated, distribution, divide) VALUES
+        (1, 1, 1, now(), '${deployed}', '${JSON.stringify(divide)}'), (2, 2, 1, now(), '${deployed}', '${JSON.stringify(divide)}')`,
+    );
+    await query(db, `INSERT INTO links (study_id, label, secret) VALUES (1, 'l', 'x'), (2, 'l', 'y')`);
+    await query(
+      db,
+      `INSERT INTO coders (study_id, coder, joined_by, distribution, pseudonym) VALUES
+        (1, 'kept1234', 'public', 'all', 'p1'), (1, 'late1234', 'public', 'divided', 'p2'), (2, 'same1234', 'public', 'divided', 'p1')`,
+    );
+    await DATA_STEPS.find((s) => s.name === "0006_mixed_distribution")!.run(db);
+    expect(await query(db, `SELECT id, distribution FROM studies ORDER BY id`)).toEqual([
+      { id: 1, distribution: { mode: "mixed", divide: { priority: "batch", batchSize: 5 } } },
+      { id: 2, distribution: { mode: "divided", divide } },
+    ]);
+    expect(await query(db, `SELECT study_id, distribution FROM deployments ORDER BY study_id`)).toEqual([
+      { study_id: 1, distribution: { mode: "mixed", divide } },
+      { study_id: 2, distribution: { mode: "divided", divide } },
+    ]);
+    expect(await query(db, `SELECT study_id, distribution FROM links ORDER BY id`)).toEqual([
+      { study_id: 1, distribution: "divided" },
+      { study_id: 2, distribution: "divided" },
+      { study_id: 1, distribution: "all" },
+    ]);
+    await db.close();
+  }, 30_000);
 
   it("one role per target: a user, a domain or everyone, on the server or on a study", async () => {
     const db = await openPglite();

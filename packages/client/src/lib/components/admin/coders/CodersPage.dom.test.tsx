@@ -6,13 +6,13 @@ import {
   type CoderResponse,
   type CodersUpdate,
   type DeleteCoders,
-  type DistributionMode,
+  type Distribution,
 } from "@annotinder/contracts";
 import { CodersPage } from "./CodersPage";
 import { clientWith, coder, study, STUDY_KEY, withCache } from "./codersPageFixtures";
 
-// The Coders page, simple first: who is in in one line, the Units column
-// only when coders differ, and each coder's actions in their row's menu or,
+// The Coders page, simple first: who is in and the two settings in a line
+// each, the Units column only in a Mixed study, and each coder's actions in their row's menu or,
 // for the selected coders, in the bar above the table (`POST
 // /coders/update`, `POST /coders/delete`, at once).
 
@@ -22,18 +22,22 @@ const anna = coder("a1", { name: "Anna", distribution: "own" });
 const bob = coder("b2", { name: "Bob", distribution: "own" });
 const visitor = coder("d4", { name: null, email: null, joinedBy: "public", pseudonym: "calm green owl" });
 
-/** The Coders page with these coders and this distribution for new coders; its calls. */
-function page(coders: CoderResponse[], mode: DistributionMode = "own") {
+const MIXED: Distribution = { mode: "mixed" };
+
+/** The Coders page with these coders and how coders get units (deployed); its calls. */
+function page(coders: CoderResponse[], distribution: Distribution = MIXED) {
   const updateCoders = vi.fn<(body: CodersUpdate) => Promise<{ coders: CoderResponse[] }>>(async () => ({ coders }));
   const deleteCoders = vi.fn<(body: DeleteCoders) => Promise<object>>(async () => ({}));
-  withCache(<CodersPage client={clientWith({ updateCoders, deleteCoders })} onOpenUnits={() => {}} />, [
+  const onOpenSettings = vi.fn();
+  const createCoders = vi.fn(async () => ({ coders: [] }));
+  const client = clientWith({ updateCoders, deleteCoders, createCoders });
+  withCache(<CodersPage client={client} onOpenUnits={() => {}} onOpenSettings={onOpenSettings} />, [
     [STUDY_KEY, study({ join: { signIn: true } })],
     [[...STUDY_KEY, "coders"], { coders, unassigned: { live: null, draft: 0 } }],
-    [[...STUDY_KEY, "coders", "distribution"], { draft: { mode }, deployed: null }],
-    [[...STUDY_KEY, "coders", "changes"], { join: null, distribution: null }],
+    [[...STUDY_KEY, "coders", "distribution"], { draft: distribution, deployed: distribution, inUse: [] }],
     [[...STUDY_KEY, "units"], [{ id: "u1" }]],
   ]);
-  return { updateCoders, deleteCoders };
+  return { updateCoders, deleteCoders, createCoders, onOpenSettings };
 }
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
 /** Opens a coder's menu by its ⋯ button and picks an item. */
@@ -46,27 +50,54 @@ const bar = () => within(screen.getByRole("toolbar", { name: "Selected items" })
 const headers = () => screen.getAllByRole("columnheader").map((th) => th.textContent);
 
 describe("the Coders page, simple first", () => {
-  it("without coders: the two settings, and nothing about coders who are in", () => {
-    page([]);
+  it("without coders: the two settings in a line, with the way to Settings, and nothing about coders who are in", () => {
+    const { onOpenSettings } = page([], { mode: "all" });
     expect(screen.queryByText(/are in;|is in;/)).toBeNull();
-    expect(screen.getByText("How coders join:")).toBeTruthy();
-    fireEvent.click(within(document.querySelector("[data-guide=who-codes]") as HTMLElement).getByText("Change"));
-    expect(screen.getByText("How coders take part in the study.")).toBeTruthy();
+    expect(screen.getByText(/Coders sign in · All units ·/)).toBeTruthy();
+    fireEvent.click(button("Change in Settings"));
+    expect(onOpenSettings).toHaveBeenCalled();
   });
 
   it("with coders: how many are in, and how many can still continue", () => {
     page([anna, bob, coder("c3", { name: "Carla", distribution: "own", access: "finished" })]);
     expect(screen.getByText("3 coders are in; 2 can still continue.")).toBeTruthy();
-    fireEvent.click(within(document.querySelector("[data-guide=who-codes]") as HTMLElement).getByText("Change"));
-    expect(screen.getByText(/For coders who join from now on/)).toBeTruthy();
+    expect(screen.getByText(/Coders sign in · Mixed ·/)).toBeTruthy();
   });
 
-  it("shows the Units column only when coders differ in how they get units", () => {
-    page([anna, bob], "own");
+  it("shows the Units column and changes per coder only in a Mixed study", () => {
+    page([anna, bob], { mode: "own" });
     expect(headers()).not.toContain("Units");
+    fireEvent.keyDown(button("Actions for Anna"), { key: "Enter" });
+    expect(screen.queryByRole("menuitem", { name: "Change how they get units…" })).toBeNull();
     cleanup();
-    page([anna, bob], "all");
+    page([anna, bob]);
     expect(headers()).toContain("Units");
+  });
+});
+
+describe("adding coders", () => {
+  const add = () => {
+    fireEvent.click(button("Add coders"));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "carla@uni.nl" } });
+  };
+
+  it("in a Mixed study, asks how they get units", async () => {
+    const { createCoders } = page([anna]);
+    add();
+    expect(button("Add 1 coder").disabled).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: "Units that still need coders" }));
+    fireEvent.click(button("Add 1 coder"));
+    await waitFor(() =>
+      expect(createCoders).toHaveBeenCalledWith({ coders: [{ email: "carla@uni.nl" }], distribution: "divided" }),
+    );
+  });
+
+  it("with one way, they get the study's", async () => {
+    const { createCoders } = page([anna], { mode: "own" });
+    add();
+    expect(screen.queryByRole("radiogroup", { name: "How these coders get units" })).toBeNull();
+    fireEvent.click(button("Add 1 coder"));
+    await waitFor(() => expect(createCoders).toHaveBeenCalledWith({ coders: [{ email: "carla@uni.nl" }] }));
   });
 });
 

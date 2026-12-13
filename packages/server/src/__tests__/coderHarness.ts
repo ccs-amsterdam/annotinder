@@ -270,17 +270,17 @@ export async function redeploy(
 }
 
 /**
- * Gives study 1's coders the deployed way of getting units (a set per coder
- * only those who sign in): the tests run every way on the one seeded study,
- * so the coders it has follow each deploy. What a deploy itself does to the
- * coders who are in has tests of its own (coder.coderChanges.test.ts).
+ * Gives study 1's coders a way of getting units (`mode`; else the deployed
+ * one; a set per coder only those who sign in): the tests run every way on
+ * the one seeded study, so the coders it has follow each deploy.
  */
-export async function moveCoders(): Promise<void> {
+export async function moveCoders(mode?: string): Promise<void> {
+  const to = mode === undefined ? `d.distribution->>'mode'` : `'${mode}'`;
   await query(
     db,
-    `UPDATE coders c SET distribution = d.distribution->>'mode' FROM deployments d
-     WHERE d.study_id = c.study_id AND c.study_id = 1
-       AND (d.distribution->>'mode' <> 'own' OR c.joined_by IN ('invited', 'signup'))`,
+    `UPDATE coders c SET distribution = ${to} FROM deployments d
+     WHERE d.study_id = c.study_id AND c.study_id = 1 AND ${to} <> 'mixed'
+       AND (${to} <> 'own' OR c.joined_by IN ('invited', 'signup'))`,
   );
 }
 
@@ -474,14 +474,17 @@ export function withDistribution(items: object[]): { items: object[]; distributi
 
 /**
  * Sets study 1's distribution (contracts `Distribution`): which units
- * coders get, applied by the next deploy. The coders who are in stay as
- * they are (`existingCoders`), unless the test says otherwise.
+ * coders get, applied by the next deploy. The tests run every way on the
+ * one seeded study: its coders get a new one way first (`moveCoders`), as
+ * if none were in. What saving does while coders are in has tests of its
+ * own (coder.coderChanges.test.ts).
  */
-export async function setDistribution(distribution: object, existingCoders = "keep"): Promise<void> {
+export async function setDistribution(distribution: { mode: string }): Promise<void> {
+  if (distribution.mode !== "mixed") await moveCoders(distribution.mode);
   const res = await server.request("/api/study/1/distribution", {
     method: "PUT",
     headers: adminHeaders,
-    body: JSON.stringify({ distribution, existingCoders }),
+    body: JSON.stringify({ distribution }),
   });
   expect(res.status, await res.clone().text()).toBe(200);
 }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  StudyCreateSchema,
   StudyWriteSchema,
   StudyResponseSchema,
   StudyUsersWriteSchema,
@@ -191,7 +192,7 @@ export const researcherEndpoints = {
     request: z.void(),
     response: listResponse("studies", StudyResponseSchema),
   },
-  createStudy: { method: "POST", path: "/study", request: StudyWriteSchema, response: StudyResponseSchema },
+  createStudy: { method: "POST", path: "/study", request: StudyCreateSchema, response: StudyResponseSchema },
   listExamples: { method: "GET", path: "/examples", request: z.void(), response: z.array(ExampleSummarySchema) },
   /** A new study from an example: units, a deployed design, a link and example answers. */
   createStudyFromExample: {
@@ -340,7 +341,10 @@ export const researcherEndpoints = {
   },
   deleteSetGroup: { method: "DELETE", path: "/study/:studyId/sets/:group", request: z.void(), response: z.void() },
 
-  /** Which units coders get (all units, their own units, or divided): the draft (what deploying applies) and the deployed one. */
+  /**
+   * Which units coders get (one way: all units, their own units, or divided; or Mixed): the draft (what deploying
+   * applies), the deployed one, and the ways the coders who are in have.
+   */
   getDistribution: {
     method: "GET",
     path: "/study/:studyId/distribution",
@@ -348,9 +352,9 @@ export const researcherEndpoints = {
     response: DistributionResponseSchema,
   },
   /**
-   * Saves the draft distribution; deploying applies it. When coders who can
-   * still continue get units another way: 409 `existing_coders_choice`
-   * (with the `CoderChange`) until `existingCoders` says what happens to them.
+   * Saves the draft distribution; deploying applies it. One way while a
+   * coder who is in gets units another way: 409 `coders_other_way` (choose
+   * Mixed: they keep their way).
    */
   putDistribution: {
     method: "PUT",
@@ -359,8 +363,8 @@ export const researcherEndpoints = {
     response: DistributionResponseSchema,
   },
   /**
-   * The draft's changes that affect coders who are in (how coders join,
-   * which units they get), with what was answered and who they are about.
+   * The draft's changes that affect coders who are in (how coders join),
+   * with what was answered and who they are about.
    */
   getCoderChanges: {
     method: "GET",

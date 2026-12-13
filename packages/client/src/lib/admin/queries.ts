@@ -14,6 +14,7 @@ import {
 import type {
   CoderChanges,
   CodersUpdate,
+  Distribution,
   DistributionResponse,
   DistributionWrite,
   Join,
@@ -51,6 +52,7 @@ import type {
   DeploymentResponse,
   StudyOverview,
   StudyResponse,
+  StudyCreate,
   StudyWrite,
   ExampleSummary,
   StudyFromExample,
@@ -191,8 +193,8 @@ function useNewStudyMutation<V>(mutationFn: (vars: V) => Promise<StudyResponse>)
   });
 }
 
-export function useCreateStudyMutation(client: ResearcherApi): UseMutationResult<StudyResponse, Error, StudyWrite> {
-  return useNewStudyMutation((body: StudyWrite) => client.createStudy(body));
+export function useCreateStudyMutation(client: ResearcherApi): UseMutationResult<StudyResponse, Error, StudyCreate> {
+  return useNewStudyMutation((body: StudyCreate) => client.createStudy(body));
 }
 
 /** The example studies (they don't change while the server runs). */
@@ -417,12 +419,22 @@ export function useDeleteSetGroupMutation(client: ResearcherApi): UseMutationRes
   return useSetGroupMutation(client, (group: string) => client.deleteSetGroup(group));
 }
 
-/** Unit distribution (the Coders page): the draft and what is deployed. */
+/** How coders get units (Settings): the draft, what is deployed, and the ways the coders who are in have. */
 export function useDistributionQuery(client: ResearcherApi): UseQueryResult<DistributionResponse> {
   return useQuery({ queryKey: keys.distribution(client.studyId), queryFn: () => client.getDistribution() });
 }
 
-/** Changes the draft distribution: what deploying would change too, and for which coders. */
+/**
+ * How coders get units at the moment: as deployed, before the first deploy as the
+ * draft says (undefined while it loads). New coders and per-coder changes
+ * follow it: Mixed gives each coder a way of their own.
+ */
+export function useCurrentDistribution(client: ResearcherApi): Distribution | undefined {
+  const data = useDistributionQuery(client).data;
+  return data && (data.deployed ?? data.draft);
+}
+
+/** Changes the draft distribution. */
 export function useDistributionMutation(client: ResearcherApi): UseMutationResult<void, Error, DistributionWrite> {
   const queryClient = useQueryClient();
   return useMutation({
@@ -437,8 +449,8 @@ export function useDistributionMutation(client: ResearcherApi): UseMutationResul
 }
 
 /**
- * The draft's changes that affect coders who are in (how coders join, which
- * units they get), with what was answered when they were saved.
+ * The draft's change to how coders join that affects coders who are in,
+ * with what was answered when it was saved.
  */
 export function useCoderChangesQuery(client: ResearcherApi): UseQueryResult<CoderChanges> {
   return useQuery({ queryKey: keys.coderChanges(client.studyId), queryFn: () => client.getCoderChanges() });

@@ -148,7 +148,7 @@ function NotReady({ hasDesign, hasUnits }: { hasDesign: boolean; hasUnits: boole
         To preview how this study looks and works for coders, you need:
       </p>
       <ul className="mt-3 space-y-2 rounded-lg bg-muted/50 p-4 text-left text-sm">
-        <Requirement met={hasDesign} label="Design with questions" />
+        <Requirement met={hasDesign} label="Questions (a saved design)" />
         <Requirement met={hasUnits} label="Uploaded units" />
       </ul>
     </div>

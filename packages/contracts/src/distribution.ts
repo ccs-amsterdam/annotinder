@@ -1,16 +1,17 @@
 import { z } from "zod";
 import { SafeNameSchema } from "./common.js";
-import { BlockMessageSchema, ExistingCodersSchema, joinSignup, type Join } from "./join.js";
+import { joinSignup, type Join } from "./join.js";
 import { forEachItem, holdsCoderItems, loopKey } from "./design/walk.js";
 import { supportsAgreement } from "./design/unitLoop.js";
 import type { AnyVariableType } from "./design/variableTypes.js";
 
-// Which units a coder gets (docs/architecture.md §6): a study setting on the
-// Coders page, not part of the design, and what new coders get: a coder
-// keeps the way they had when they joined, until the researchers move them
-// (`CoderResponse.distribution`). Every coder has one list of units: all
+// Which units a coder gets (docs/architecture.md §6): a study setting in
+// Settings, not part of the design. Every coder has one list of units: all
 // units, their own units (the units of their `coder_set`), or units that
-// still need coders, divided while they code. An experiment that selects
+// still need coders, divided while they code (`CoderResponse.distribution`).
+// The study's setting is one way, which every coder gets, or Mixed: coders
+// who are in keep their way, and new coders get the way chosen when adding
+// them or the way of the link they joined by. An experiment that selects
 // units narrows the list to the coder's condition, and a unit loop shows
 // one part of it (unitLoop.ts). Saved as a draft; deploying applies it.
 
@@ -86,42 +87,62 @@ export const DivideSchema = z
 export type Divide = z.infer<typeof DivideSchema>;
 
 /**
- * Which units a coder gets: `all` units, their `own` units (coders who sign
- * in: the units of their coder set), or `divided` while coding (units that
- * still need coders: a unit's codings count whoever made them).
+ * Which units coders get: one way for every coder, `all` units, their
+ * `own` units (coders who sign in: the units of their coder set), or
+ * `divided` while coding (units that still need coders: a unit's codings
+ * count whoever made them); or `mixed`: each coder their own way, chosen
+ * per coder and per link, with one set of numbers for every coder who gets
+ * units that still need coders (`divide`; left out: none can).
  */
 export const DistributionSchema = z.discriminatedUnion("mode", [
   z.strictObject({ mode: z.literal("all") }),
   z.strictObject({ mode: z.literal("own") }),
   z.strictObject({ mode: z.literal("divided"), divide: DivideSchema }),
+  z.strictObject({ mode: z.literal("mixed"), divide: DivideSchema.optional() }),
 ]);
 export type Distribution = z.infer<typeof DistributionSchema>;
+/** One coder's way of getting units. */
 export const DistributionModeSchema = z.enum(["all", "own", "divided"]);
 export type DistributionMode = z.infer<typeof DistributionModeSchema>;
 
 /** What a study starts with: every coder all units. */
 export const DEFAULT_DISTRIBUTION: Distribution = { mode: "all" };
 
+/** The way every new coder gets: the study's one way (null: Mixed, the way comes with the coder or the link). */
+export const oneWay = (distribution: Distribution): DistributionMode | null =>
+  distribution.mode === "mixed" ? null : distribution.mode;
+
+/** How units that still need coders are divided: the numbers of a divided or a Mixed distribution (undefined: none). */
+export const distributionDivide = (distribution: Distribution): Divide | undefined =>
+  distribution.mode === "divided" || distribution.mode === "mixed" ? distribution.divide : undefined;
+
 /**
- * Body of `PUT /study/:studyId/distribution`: the draft, and when coders
- * who can still continue get units another way, what happens to them at
- * the deploy (`existingCoders`; required then: 409 `existing_coders_choice`),
- * and with `block` what they are told (`blockMessage`; left out:
- * `DEFAULT_BLOCK_MESSAGE`).
+ * Body of `PUT /study/:studyId/distribution`: the draft. One way can be
+ * saved only while no coder who is in gets units another way
+ * (`DistributionResponse.inUse`; 409 `coders_other_way` otherwise): once
+ * coders are in, the change is to Mixed.
  */
 export const DistributionWriteSchema = z.object({
   distribution: DistributionSchema,
-  existingCoders: ExistingCodersSchema.optional(),
-  blockMessage: BlockMessageSchema.optional(),
 });
 export type DistributionWrite = z.infer<typeof DistributionWriteSchema>;
 
-/** `GET /study/:studyId/distribution`: the draft (what deploying applies) and the deployed one (null: not deployed). */
+/**
+ * `GET /study/:studyId/distribution`: the draft (what deploying applies),
+ * the deployed one (null: not deployed), and the ways of getting units the
+ * coders who are in have (`inUse`: coders who aren't blocked and can still
+ * continue; empty before the first deploy).
+ */
 export const DistributionResponseSchema = z.object({
   draft: DistributionSchema,
   deployed: DistributionSchema.nullable(),
+  inUse: z.array(DistributionModeSchema),
 });
 export type DistributionResponse = z.infer<typeof DistributionResponseSchema>;
+
+/** Whether one way can be chosen while the coders who are in have these ways: only theirs, or any while none is in. */
+export const oneWayOpen = (mode: DistributionMode, inUse: readonly DistributionMode[]): boolean =>
+  inUse.every((way) => way === mode);
 
 /** A divided distribution's numbers with their defaults filled in, as the server hands units out. */
 export function divideRule(divide: Divide) {
@@ -231,7 +252,7 @@ export function ownUnitsProblem(join: Join | null): string | null {
   if (join?.signIn === false)
     return "A set per coder needs coders who sign in: give every coder all units, or units that still need coders";
   if (joinSignup(join).open)
-    return "A set per coder needs coders you add yourself: turn off signing up, or choose another distribution";
+    return "A set per coder needs coders you add yourself: turn off signing up, or choose another way of getting units";
   return null;
 }
 
@@ -246,8 +267,9 @@ export function distributionProblems(
   join: Join | null,
 ): string[] {
   if (distribution.mode === "own") return [ownUnitsProblem(join)].filter((p): p is string => p !== null);
-  if (distribution.mode !== "divided") return [];
-  const chosen = distribution.divide.until?.questions ?? [];
+  const divide = distributionDivide(distribution);
+  if (!divide) return [];
+  const chosen = divide.until?.questions ?? [];
   const candidates = agreementCandidates(items);
   const problems: string[] = [];
   const loops = new Map<string, string>();
@@ -261,7 +283,7 @@ export function distributionProblems(
       );
     else loops.set(found.loop, question);
   }
-  if (distribution.divide.until?.questions.length === 0) problems.push("Choose the question coders agree on");
+  if (divide.until?.questions.length === 0) problems.push("Choose the question coders agree on");
   return problems;
 }
 
@@ -271,8 +293,9 @@ export function distributionProblems(
  * it, agreeing or not (a warning: e.g. a loop with only span questions).
  */
 export function loopsWithoutAgreement(distribution: Distribution, items: readonly unknown[]): string[] {
-  if (distribution.mode !== "divided" || !distribution.divide.until) return [];
-  const chosen = new Set(distribution.divide.until.questions);
+  const until = distributionDivide(distribution)?.until;
+  if (!until) return [];
+  const chosen = new Set(until.questions);
   const withQuestion = new Set(agreementCandidates(items).flatMap((c) => (chosen.has(c.question) ? [c.loop] : [])));
   return loopDraws(items).flatMap(({ loop, draws }) =>
     draws && !withQuestion.has(loopKey(loop)) ? [loopKey(loop)] : [],

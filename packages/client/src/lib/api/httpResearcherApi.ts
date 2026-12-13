@@ -4,6 +4,7 @@ import {
   type ApiKeyListed,
   type LogPageQuery,
   type StudyHistory,
+  type StudyCreate,
   type StudyWrite,
   type LogoutResponse,
   type ExampleSummary,
@@ -196,7 +197,7 @@ export interface ResearcherApi {
   /** A page of the studies `q` finds (by name, or a number by id), newest first. */
   listStudyPage(query: SearchListQuery): Promise<ListPage<"studies", StudyResponse>>;
   getStudy(id?: number): Promise<StudyResponse | null>;
-  createStudy(body: StudyWrite): Promise<StudyResponse>;
+  createStudy(body: StudyCreate): Promise<StudyResponse>;
   /** The example studies AnnoTinder ships (docs/examples.md). */
   listExamples(): Promise<ExampleSummary[]>;
   /** A new study from an example: units, a deployed design version, a link and example answers. */
@@ -240,7 +241,7 @@ export interface ResearcherApi {
   listSetGroups(live?: boolean): Promise<SetGroupResponse[]>;
   /** Makes or replaces a column with a role. */
   putSetGroup(group: string, body: SetGroupWrite): Promise<SetGroupResponse>;
-  /** Unit distribution: the draft and what is deployed. */
+  /** How coders get units: the draft, what is deployed, and the ways of the coders who are in. */
   getDistribution(): Promise<DistributionResponse>;
   /**
    * Sets the draft of which units coders get (deploying applies it). 409
@@ -645,7 +646,7 @@ export class HttpResearcherApi implements ResearcherApi {
     }
   }
 
-  async createStudy(body: StudyWrite): Promise<StudyResponse> {
+  async createStudy(body: StudyCreate): Promise<StudyResponse> {
     return this.request(researcherEndpoints.createStudy.path, { method: "POST", body: JSON.stringify(body) });
   }
 

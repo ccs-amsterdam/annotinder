@@ -65,7 +65,7 @@ export function NoDesignYet({ onOpenDesign }: { onOpenDesign: () => void }) {
     <div className="rounded-xl border border-border bg-card p-5 text-sm">
       Nothing to deploy yet: save a design first.{" "}
       <Button variant="link" className="h-auto p-0" onClick={onOpenDesign}>
-        Open the design
+        Open Questions
       </Button>
     </div>
   );

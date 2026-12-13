@@ -233,8 +233,8 @@ export const CoderResponseSchema = z.object({
   /** How they joined (contracts join.ts): never changed. */
   joinedBy: JoinedBySchema,
   /**
-   * How they get units (contracts distribution.ts): the study's
-   * distribution when they joined, until the researchers move them.
+   * How they get units (contracts distribution.ts): the study's one way, or
+   * in a Mixed study the way chosen when adding them or their link's.
    */
   distribution: DistributionModeSchema,
   /** Set when the researchers blocked the coder: they can't continue (their answers stay). */
@@ -314,12 +314,18 @@ export const CodersQuerySchema = z.object({
 /** The most coders one request creates. */
 export const MAX_CODERS_PER_REQUEST = 5000;
 
-/** Body of `POST /study/:studyId/coders`: coders to create (`joinedBy: invited`), each with an email address (unique in the study) and optionally a name. */
+/**
+ * Body of `POST /study/:studyId/coders`: coders to create (`joinedBy:
+ * invited`), each with an email address (unique in the study) and
+ * optionally a name, and how they get units (`distribution`): required in
+ * a Mixed study, left out otherwise (they get the study's one way).
+ */
 export const CodersCreateSchema = z.object({
   coders: z
     .array(z.object({ email: CoderEmailSchema, name: CoderNameSchema.optional() }))
     .min(1)
     .max(MAX_CODERS_PER_REQUEST),
+  distribution: DistributionModeSchema.optional(),
 });
 export type CodersCreate = z.infer<typeof CodersCreateSchema>;
 
@@ -344,7 +350,8 @@ export type CoderPatch = z.infer<typeof CoderPatchSchema>;
 
 /**
  * Body of `POST /study/:studyId/coders/update`: for these coders (by id),
- * how they get units (`distribution`; `own` only for coders who sign in)
+ * how they get units (`distribution`; only in a Mixed study, `own` only for
+ * coders who sign in)
  * and whether they are blocked, with what blocked coders are told
  * (`blockMessage`; left out: `DEFAULT_BLOCK_MESSAGE`). At least one.
  * Applies at once. Unblocking clears the message.
@@ -452,12 +459,15 @@ export type DeletionSearchResponse = z.infer<typeof DeletionSearchResponseSchema
 
 /**
  * A study's link (docs/coder-identity.md §3): one per study, made at its
- * first deploy (docs/architecture.md §7). Its settings are the design's;
- * the researcher can revoke it, reopen it, or give it a new secret.
+ * first deploy (docs/architecture.md §7); in a Mixed study one per way of
+ * getting units a new coder can have by a link. The researcher can revoke
+ * it, reopen it, or give it a new secret.
  */
 export const LinkResponseSchema = z.object({
   /** Its name ("Open link"). */
   label: z.string(),
+  /** How a coder the link makes gets units (the study's one way, or in a Mixed study the link's). */
+  distribution: DistributionModeSchema,
   /** The most coders it takes (the link's own limit, contracts join.ts), as deployed. */
   maxUses: z.number().int().positive().optional(),
   id: IdSchema,

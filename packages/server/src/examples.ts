@@ -21,6 +21,7 @@ import { HttpError } from "./shared/http.js";
 import type { StudyRow } from "./shared/studies.js";
 import { createStudyFromRecipe, type MadeStudy } from "./shared/recipes.js";
 import { insertCoders, type StudyCoder } from "./shared/studyCoders.js";
+import { newCoderDistribution } from "./shared/distribution.js";
 
 // Example studies (docs/examples.md): recipes (shared/recipes.ts) that
 // ship with AnnoTinder, as files in `examples/<id>.json`, with a deployed
@@ -213,7 +214,11 @@ async function insertExampleSession(
     throw new Error(`examples/${id}.json: where coders sign in, example answers name their coder`);
   const exampleCoder = named
     ? made.coderIds.get(named.toLowerCase())
-    : ((await insertCoders(tx, made.study.id, [{ joinedBy: "public" }])) as [StudyCoder])[0].coder;
+    : (
+        (await insertCoders(tx, made.study.id, [
+          { joinedBy: "public", distribution: await newCoderDistribution(tx, made.study.id) },
+        ])) as [StudyCoder]
+      )[0].coder;
   if (!exampleCoder) throw new Error(`examples/${id}.json: no coder ${named}`);
   const [session] = await tx
     .insert(coderSessions)

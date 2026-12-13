@@ -56,7 +56,9 @@ const PAGES: Record<TabId, (props: StudyPageProps) => ReactNode> = {
   ),
   Deploy: ({ client, goTo }) => <DeployPage client={client} onOpen={goTo} />,
   Units: ({ client, goTo }) => <UnitsPage client={client} onOpenCoders={() => goTo("Coders")} />,
-  Coders: ({ client, goTo }) => <CodersPage client={client} onOpenUnits={() => goTo("Units")} />,
+  Coders: ({ client, goTo }) => (
+    <CodersPage client={client} onOpenUnits={() => goTo("Units")} onOpenSettings={() => goTo("Settings")} />
+  ),
   Links: ({ client }) => <LinksPanel client={client} />,
   Results: ({ client }) => <ResultsPanel client={client} />,
   Preview: ({ client, coderApiUrl }) => <StudyPreview client={client} coderApiUrl={coderApiUrl} />,

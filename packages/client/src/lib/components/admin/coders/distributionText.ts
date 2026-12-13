@@ -1,6 +1,6 @@
-import type { CoderResponse, Distribution, DistributionMode } from "@annotinder/contracts";
+import type { Distribution, DistributionMode } from "@annotinder/contracts";
 
-/** The modes, in order, with what each means. */
+/** The ways of getting units, in order, with what each means. */
 export const MODES: { mode: DistributionMode; label: string; text: string }[] = [
   { mode: "all", label: "All units", text: "Every coder gets every unit in all unit questions." },
   {
@@ -15,14 +15,11 @@ export const MODES: { mode: DistributionMode; label: string; text: string }[] = 
   },
 ];
 
-/**
- * The way of getting units the study's coders have that isn't `to`, when
- * they share one; null: several ways, or none.
- */
-export function otherWay(coders: readonly CoderResponse[], to: DistributionMode): DistributionMode | null {
-  const ways = new Set(coders.map((c) => c.distribution).filter((mode) => mode !== to));
-  return ways.size === 1 ? [...ways][0]! : null;
-}
+/** Mixed, with what it means. */
+export const MIXED = {
+  label: "Mixed",
+  text: "Coders who are in keep their way. You choose a way for each coder you add, and coders who join by a link get that link's way (a link per way).",
+};
 
 const label = (mode: DistributionMode) => MODES.find((m) => m.mode === mode)!.label;
 
@@ -32,9 +29,13 @@ function coders(min: number, max: number | undefined): string {
   return `${n} coder${n === "1" ? "" : "s"}`;
 }
 
+/** How coders get units in a few words: "All units", "Mixed". */
+export const distributionLabel = (distribution: Distribution): string =>
+  distribution.mode === "mixed" ? MIXED.label : label(distribution.mode);
+
 /** The distribution in one line: "Units that still need coders: each unit to 2–6 coders, random". */
 export function distributionSummary(distribution: Distribution): string {
-  if (distribution.mode !== "divided") return label(distribution.mode);
+  if (distribution.mode !== "divided") return distributionLabel(distribution);
   const { codersPerUnit, until, priority, batchSize } = distribution.divide;
   const each = until
     ? `each unit until ${until.agree} coders agree${codersPerUnit?.max ? ` (at most ${codersPerUnit.max})` : ""}`

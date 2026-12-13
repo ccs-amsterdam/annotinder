@@ -555,11 +555,18 @@ describe("assignment edge cases (review of the unit assignment)", () => {
     expect(again.sessionId).toBe(first.sessionId);
   });
 
-  it("a coder who joined by the link keeps all units when new coders get a set of their own", async () => {
+  it("in a Mixed study a coder who joined by the link keeps all units, and a coder with a set gets theirs", async () => {
     const early = coder("early");
     await early.session();
     await createSet("anna", ["unit-1"], "coder_set");
-    await redeploy({}, [joinSignedIn()]);
+    await redeploy({}, [joinSignedIn({ mode: "mixed" })]);
+    const own = { coders: [await coderId("anna")], distribution: "own" };
+    const moved = await server.request("/api/study/1/coders/update", {
+      method: "POST",
+      headers: adminHeaders,
+      body: JSON.stringify(own),
+    });
+    expect(moved.status).toBe(200);
     expect((await early.batch(10)).length).toBeGreaterThan(1);
     expect((await (await signedInCoder("anna")).batch(10)).map((u) => u.externalId)).toEqual(["unit-1"]);
   });

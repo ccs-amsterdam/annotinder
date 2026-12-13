@@ -119,7 +119,7 @@ export function designErrors(items: unknown[], join?: Join | null): DesignIssue[
 }
 
 /** What deploying asks besides a design without errors: how coders join chosen. */
-export const NO_JOIN = "Choose how coders join first, on the Coders page: signed in, or by a link";
+export const NO_JOIN = "Choose how coders join first, in Settings: signed in, or by a link";
 
 /** The errors that keep a design from being deployed: `designErrors`, and how coders join not chosen. */
 export function deployErrors(items: unknown[], join: Join | null): DesignIssue[] {

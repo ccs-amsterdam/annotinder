@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { IdSchema, RoleSchema, SafeNameSchema } from "./common.js";
+import { DistributionSchema } from "./distribution.js";
 import { BlockMessageSchema, ExistingCodersSchema, JoinSchema } from "./join.js";
 
 /** The reopen time of new studies (`reopenMinutes`): three hours. */
@@ -53,6 +54,17 @@ export const StudyWriteSchema = z.object({
   blockMessage: BlockMessageSchema.optional(),
 });
 export type StudyWrite = z.infer<typeof StudyWriteSchema>;
+
+/**
+ * Body of `POST /study`: a new study, with how coders join and how they get
+ * units (`distribution`, one way; left out: all units). Both can change
+ * later in Settings (the way of getting units, once coders are in, only to
+ * Mixed).
+ */
+export const StudyCreateSchema = StudyWriteSchema.omit({ existingCoders: true, blockMessage: true }).extend({
+  distribution: DistributionSchema.optional(),
+});
+export type StudyCreate = z.infer<typeof StudyCreateSchema>;
 
 /** How long a study's public id is. */
 export const PUBLIC_STUDY_ID_LENGTH = 12;

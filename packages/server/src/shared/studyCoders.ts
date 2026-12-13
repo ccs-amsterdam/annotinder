@@ -5,6 +5,7 @@ import {
   duplicateCoders,
   listedCoders,
   nameOfLogin,
+  oneWay,
   signsIn,
   unknownCoders,
   type CoderPatch,
@@ -22,7 +23,7 @@ import { row, rows, type Db } from "../db/index.js";
 import { advisoryLock } from "../db/locks.js";
 import { anyOf } from "../db/sql.js";
 import { coderSessions, coders, deployments, unitLeases } from "../db/schema/index.js";
-import { newCoderDistribution } from "./distribution.js";
+import { currentDistribution, newCoderDistribution } from "./distribution.js";
 import { HttpError } from "./http.js";
 import { accessOf, accessRules, type AccessRules } from "./coders.js";
 import { checkNewCoders } from "./limits.js";
@@ -39,7 +40,8 @@ import { randomCoderIds, randomPseudonym } from "./pseudonyms.js";
 export type StudyCoder = typeof coders.$inferSelect;
 
 /** What a new coder has besides its id and pseudonym. */
-type NewCoder = Pick<StudyCoder, "joinedBy"> & Partial<Pick<StudyCoder, "name" | "email" | "participantId">>;
+type NewCoder = Pick<StudyCoder, "joinedBy" | "distribution"> &
+  Partial<Pick<StudyCoder, "name" | "email" | "participantId">>;
 
 /** The ways of joining with sign-in, and without (contracts `signsIn`). */
 const SIGN_IN: JoinedBy[] = ["invited", "signup"];
@@ -80,8 +82,7 @@ const INSERT_TRIES = 8;
 /**
  * Inserts coders, each with a new random id and pseudonym (distinct within
  * the batch), in the order given: their `created` follows it (lists show
- * coders so). They get units as the study's distribution says now
- * (`newCoderDistribution`). A row that doesn't go in because its id or pseudonym was
+ * coders so). A row that doesn't go in because its id or pseudonym was
  * taken (the unique indexes say so) is tried again with new ones; one
  * whose email address or participant id is another coder's already
  * (ignoring case) refuses the whole batch: 409 `coder_exists`. Returns the
@@ -92,13 +93,11 @@ export async function insertCoders(db: Db, studyId: number, wanted: NewCoder[]):
   let left = wanted.map((_, i) => i);
   // One time for the batch, a microsecond apart in the order given (also for rows tried again)
   const at = (await row<{ now: string }>(db, sql`SELECT now()::text AS now`))!.now;
-  const distribution = await newCoderDistribution(db, studyId);
   for (let tried = 0; tried < INSERT_TRIES && left.length > 0; tried++) {
     const ids = randomCoderIds(left.length);
     const pseudonyms = distinctPseudonyms(left.length, tried);
     const values = left.map((i, n) => ({
       ...wanted[i]!,
-      distribution,
       studyId,
       coder: ids[n]!,
       pseudonym: pseudonyms[n]!,
@@ -152,7 +151,8 @@ async function refuseTakenDetails(db: Db, studyId: number, rows: NewCoder[]): Pr
 
 /**
  * Creates coders by email address (`joined_by: invited`), with a name or
- * without. Refused as a whole when an address is given twice or is another
+ * without, getting units the study's one way, or in a Mixed study the way
+ * given (`newCoderDistribution`). Refused as a whole when an address is given twice or is another
  * coder's already (ignoring case): 409, naming them; or past the study's
  * limits on coders (403 `limit_reached`). Returns the new coders' ids, in
  * the order given.
@@ -167,10 +167,17 @@ export async function createCoders(db: Db, studyId: number, body: CodersCreate):
     duplicateCoders(emails, present(existing.map((c) => c.email))),
   );
   await checkNewCoders(db, studyId, { added: body.coders.length, signIn: true, code: "limit_reached" });
+  const distribution = await newCoderDistribution(db, studyId, body.distribution);
+  if (body.distribution) await checkCoderDistribution(db, studyId, distribution, []);
   const created = await insertCoders(
     db,
     studyId,
-    body.coders.map((c) => ({ joinedBy: "invited" as const, name: c.name ?? null, email: lower(c.email) })),
+    body.coders.map((c) => ({
+      joinedBy: "invited" as const,
+      distribution,
+      name: c.name ?? null,
+      email: lower(c.email),
+    })),
   );
   return created.map((c) => c.coder);
 }
@@ -307,9 +314,14 @@ export async function confirmCoderEmail(
  * The coder of a session about to start by the link: the coder with this
  * participant id (ignoring case), else a new one (with it, or without a
  * participant id when the link has none; 403 `study_full` past the study's
- * limit on coders).
+ * limit on coders) who gets units the link's way (`distribution`).
  */
-export async function linkCoder(db: Db, studyId: number, participantId: string | null): Promise<StudyCoder> {
+export async function linkCoder(
+  db: Db,
+  studyId: number,
+  participantId: string | null,
+  distribution: DistributionMode,
+): Promise<StudyCoder> {
   if (participantId !== null) {
     const [found] = await db
       .select()
@@ -320,12 +332,12 @@ export async function linkCoder(db: Db, studyId: number, participantId: string |
   await checkNewCoders(db, studyId, { added: 1, signIn: false, code: "study_full" });
   const joinedBy = participantId === null ? "public" : "participant_id";
   try {
-    const [made] = await insertCoders(db, studyId, [{ joinedBy, participantId }]);
+    const [made] = await insertCoders(db, studyId, [{ joinedBy, participantId, distribution }]);
     return made!;
   } catch (error) {
     // Made meanwhile, by another session of that participant id: theirs
     const found = participantId !== null && error instanceof HttpError && error.code === "coder_exists";
-    if (found) return linkCoder(db, studyId, participantId);
+    if (found) return linkCoder(db, studyId, participantId, distribution);
     throw error;
   }
 }
@@ -410,9 +422,10 @@ export async function blockCoders(
 
 /**
  * Changes how coders get units, and whether they are blocked, at once
- * (contracts `CodersUpdateSchema`). 404 for an unknown coder; 400 for a set
- * of their own (`own`) for a coder who joined by the link, and for
- * `divided` while the study never deployed how units are divided.
+ * (contracts `CodersUpdateSchema`). 404 for an unknown coder; 400 for a way
+ * of getting units in a study with one way (only a Mixed one has a way per
+ * coder), a set of their own (`own`) for a coder who joined by the link,
+ * and `divided` while the study never deployed how units are divided.
  */
 export async function updateCoders(db: Db, studyId: number, update: CodersUpdate): Promise<void> {
   await lockCoders(db, studyId);
@@ -427,6 +440,8 @@ export async function updateCoders(db: Db, studyId: number, update: CodersUpdate
   );
   if (unknown.length > 0) throw new HttpError(404, `No such coders in this study: ${listedCoders(unknown)}`);
   if (update.distribution !== undefined) {
+    if (oneWay(await currentDistribution(db, studyId)))
+      throw new HttpError(400, "Every coder of this study gets units one way: choose Mixed in Settings first");
     await checkCoderDistribution(db, studyId, update.distribution, found);
     await db
       .update(coders)

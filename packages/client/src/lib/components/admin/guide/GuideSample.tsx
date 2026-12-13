@@ -5,6 +5,8 @@ import { DesignEditor } from "../DesignEditor";
 import { DeployPage } from "../DeployPage";
 import { LinksPanel } from "../LinksPanel";
 import { CodersPage } from "../coders/CodersPage";
+import { DistributionSection } from "../coders/DistributionSection";
+import { JoinSection } from "../coders/JoinSection";
 import { designLabels } from "../results/designLabels";
 import { DownloadView } from "../results/DownloadView";
 import { QuestionsView } from "../results/QuestionsView";
@@ -41,6 +43,7 @@ const DRAWN_WIDTH: Record<GuidePage, number> = {
   Links: 1000,
   Results: 800,
   Download: 800,
+  Settings: 800,
   Coding: 800,
 };
 /** The editor's height when drawn (its panels fill the window). */
@@ -69,7 +72,7 @@ function SamplePage({ sample, client }: { sample: Sample; client: ResearcherApi 
         </div>
       );
     case "Coders":
-      return <CodersPage client={client} onOpenUnits={noop} />;
+      return <CodersPage client={client} onOpenUnits={noop} onOpenSettings={noop} />;
     case "Deploy":
       return <DeployPage client={client} onOpen={noop} />;
     case "Links":
@@ -78,6 +81,13 @@ function SamplePage({ sample, client }: { sample: Sample; client: ResearcherApi 
       return <QuestionsView questions={SAMPLE_ANSWERS} labels={designLabels(sampleDesign(state)!)} />;
     case "Download":
       return <DownloadView client={client} />;
+    case "Settings":
+      return (
+        <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+          <JoinSection client={client} />
+          <DistributionSection client={client} />
+        </div>
+      );
     case "Overview":
       return <StudyOverview client={client} onNavigate={noop} onOpenDesign={noop} />;
     case "Continue":

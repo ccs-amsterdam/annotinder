@@ -5,7 +5,7 @@ order: 1
 summary: The item tree, the item form, the preview, errors and warnings, saving, undo, reverting, backups and co-editors.
 ---
 
-**Design** is where you write the design. From top to bottom:
+**Questions** is the page where you write the design. From top to bottom:
 
 - the **toolbar**: issue counts, **Visual** or **JSON**, undo and redo,
   **Revert**, **Export** (the design as a document, e.g. for an appendix),
@@ -160,7 +160,7 @@ issues.
 - **Revert**: back to the last save, for one item (**Revert item**) or
   everything (**Revert all changes**).
 
-Leaving the **Design** page with unsaved changes asks to **Save changes**, **Discard
+Leaving the **Questions** page with unsaved changes asks to **Save changes**, **Discard
 changes** or **Cancel**.
 
 ## Backups in your browser
@@ -175,7 +175,7 @@ net, not a replacement for saving.
 Everyone with access (see [Working together](working-together.md)) edits
 the same draft; your unsaved changes are yours alone. The study's header
 shows who else is active and on which page ("Anna · Design"), and the
-editor says when someone is also on the **Design** page.
+editor says when someone is also on the **Questions** page.
 
 When someone saves while you have the design open, the editor shows it at
 once. Without unsaved changes of yours it takes their version ("Updated
