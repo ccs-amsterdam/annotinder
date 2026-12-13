@@ -269,7 +269,7 @@ function EditorPanes({
         narrow ? "grid-cols-1" : wide ? "grid-cols-[1fr_1.15fr_1fr]" : "grid-cols-2",
       )}
     >
-      {!showItemOnly && <TreePanel draft={draft} readOnly={readOnly} />}
+      {!showItemOnly && <TreePanel client={client} draft={draft} readOnly={readOnly} />}
       {(!narrow || showItemOnly) && (
         <ItemPanel
           client={client}

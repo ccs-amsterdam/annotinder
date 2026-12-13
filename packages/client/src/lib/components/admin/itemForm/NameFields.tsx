@@ -4,11 +4,11 @@ import { HelpButton } from "../../../help/HelpButton";
 import { withOptional } from "../../../design/itemSettings";
 
 // What an item is called: questions, experiments and end items have a name
-// (answers and references use it); branches, unit loops and layouts an
+// (answers and references use it); branches, blocks and layouts an
 // optional label for the researcher.
 
 type NamedItem = Extract<DesignItem, { type: "question" | "experiment" | "end" }>;
-type LabelledItem = Extract<DesignItem, { type: "branch" | "unit_loop" | "layout" }>;
+type LabelledItem = Extract<DesignItem, { type: "branch" | "coder_block" | "unit_loop" | "layout" }>;
 
 const NAME_HELP: Record<NamedItem["type"], string> = {
   question: "questions",
@@ -19,6 +19,7 @@ const NAME_HELP: Record<NamedItem["type"], string> = {
 const LABELS: Record<LabelledItem["type"], { help: string; placeholder: string }> = {
   branch: { help: "conditions", placeholder: "e.g. Screen-out" },
   layout: { help: "layout-templates", placeholder: "e.g. With the full text" },
+  coder_block: { help: "design-editor#blocks", placeholder: "e.g. About you" },
   unit_loop: { help: "unit-loops", placeholder: "e.g. News items" },
 };
 
@@ -50,7 +51,7 @@ export function NameField({
   );
 }
 
-/** Branches, unit loops and layouts have no name: an optional label shows in the tree (and for loops in exports). */
+/** Branches, blocks and layouts have no name: an optional label shows in the tree (and for unit blocks in exports). */
 export function LabelField({ item, onChange }: { item: LabelledItem; onChange: (updated: DesignItem) => void }) {
   const { help, placeholder } = LABELS[item.type];
   return (

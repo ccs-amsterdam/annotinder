@@ -1,4 +1,4 @@
-import { CornerDownLeft } from "lucide-react";
+import { ChevronRight, CornerDownLeft } from "lucide-react";
 import { cn } from "cn";
 import { useDesignTree } from "./context";
 import { AddItemMenu, type AddOption } from "./AddItemMenu";
@@ -17,13 +17,20 @@ import { useRowMenu } from "../../lists/useRowMenu";
  * An item row: its lines (`rails`, a column per level), the item (click:
  * open it), a checkbox (to select it, shown on hover or while items are
  * selected), and on the right a drag handle, a + to add an item below it
- * (after it, or for a loop or condition at the top of its children) and
- * its menu (docs/client.md, "Lists"). While moving, the + becomes "move
- * below this item", at the same place: rows never shift.
+ * (after it, or for a block or condition at the top of its children) and
+ * its menu (docs/client.md, "Lists"). A block's row folds and opens it.
+ * While moving, the + becomes "move below this item", at the same place:
+ * rows never shift.
  */
-export function TreeItemRow({ item, rails }: { item: TreeNode; rails: Rail[] }) {
+export function TreeItemRow({ item, rails, fold }: { item: TreeNode; rails: Rail[]; fold?: Fold }) {
   if (isElse(item)) return <ElseRow item={item} rails={rails} />;
-  return <ItemRow item={item} rails={rails} />;
+  return <ItemRow item={item} rails={rails} fold={fold} />;
+}
+
+/** A block's row: whether the block is open, and opening or folding it. */
+interface Fold {
+  open: boolean;
+  toggle: () => void;
 }
 
 /** A branch's else items: their own row, "otherwise", with the + to add inside (not selected, moved or ticked itself). */
@@ -37,7 +44,7 @@ function ElseRow({ item, rails }: { item: TreeNode; rails: Rail[] }) {
   );
 }
 
-function ItemRow({ item, rails }: { item: TreeNode; rails: Rail[] }) {
+function ItemRow({ item, rails, fold }: { item: TreeNode; rails: Rail[]; fold?: Fold }) {
   const tree = useDesignTree();
   const options = useRowAddOptions(item);
   const key = getItemKey(item);
@@ -70,12 +77,13 @@ function ItemRow({ item, rails }: { item: TreeNode; rails: Rail[] }) {
       dimActions={!tree.moving}
       className={cn(
         "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-        item.type === "unit_loop" && "h-10",
+        fold && "h-10",
         !selected && "hover:bg-muted/40",
         tree.isMoving(key) && "ring-1 ring-primary/40",
         tree.drag.dragging === key && "opacity-50",
       )}
     >
+      {fold && <FoldButton fold={fold} title={rowTitle(item)} />}
       <button
         type="button"
         onClick={(e) => tree.selection.selectByClick(key, e) || tree.select(key)}
@@ -95,6 +103,22 @@ function ItemRow({ item, rails }: { item: TreeNode; rails: Rail[] }) {
       {/* Right of the item, by the +: the lines on the left stay the tree's */}
       {!tree.readOnly && <RowCheckbox item={item} />}
     </TreeRow>
+  );
+}
+
+/** Opens or folds a block (folded, its row shows its summary). */
+function FoldButton({ fold, title }: { fold: Fold; title: string }) {
+  return (
+    <button
+      type="button"
+      aria-expanded={fold.open}
+      aria-label={`${fold.open ? "Fold" : "Open"} ${title}`}
+      title={fold.open ? "Fold" : "Open"}
+      onClick={fold.toggle}
+      className="flex h-[22px] w-4 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:text-foreground"
+    >
+      <ChevronRight className={cn("h-3.5 w-3.5 transition-transform", fold.open && "rotate-90")} />
+    </button>
   );
 }
 

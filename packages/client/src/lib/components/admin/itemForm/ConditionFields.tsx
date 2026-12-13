@@ -1,10 +1,10 @@
-import type { AnyVariableType, DesignIssue, DesignItem, UnitLoopItem } from "@annotinder/contracts";
+import type { AnyVariableType, CoderBlockItem, DesignIssue, DesignItem, UnitLoopItem } from "@annotinder/contracts";
 import { HelpButton } from "../../../help/HelpButton";
-import { withLoopCondition } from "../../../design/itemSettings";
+import { withBlockCondition } from "../../../design/itemSettings";
 import { ConditionEditor } from "../ConditionEditor";
 import { issuesAt } from "../issues";
 
-// The condition of a branch (who gets its items) and of a unit loop (who gets the loop).
+// The condition of a branch (who gets its items) and of a block (who gets the block).
 
 type BranchItem = Extract<DesignItem, { type: "branch" }>;
 
@@ -36,23 +36,23 @@ export function BranchForm({ item, questions, inLoop, issues, onChange }: Condit
   );
 }
 
-/** A loop's condition: optional (absent: coders always get the loop). */
-export function LoopConditionField({
+/** A block's condition, "Only for some coders": optional (absent: every coder gets the block). */
+export function BlockConditionField({
   item,
   questions,
   inLoop,
   issues,
   onChange,
-}: ConditionProps & { item: UnitLoopItem }) {
+}: ConditionProps & { item: CoderBlockItem | UnitLoopItem }) {
   return (
     <div className="flex flex-col gap-1.5 border-t border-border/60 pt-4">
       <label className="flex items-center gap-2 text-xs font-semibold text-foreground">
         <input
           type="checkbox"
           checked={item.condition !== undefined}
-          onChange={(e) => onChange(withLoopCondition(item, e.target.checked))}
+          onChange={(e) => onChange(withBlockCondition(item, e.target.checked))}
         />
-        Only give coders these unit questions if…
+        Only for some coders: give coders this block if…
         <HelpButton topic="conditions" label="Help: conditions" />
       </label>
       {item.condition && (

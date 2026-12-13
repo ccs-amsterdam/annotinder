@@ -5,17 +5,17 @@ import type { TreePosition } from "../../../design/itemEdit";
 import { getItemKey, type TreeNode } from "./utils";
 
 /**
- * A loop in the tree: its label, else just "Unit questions" (its sets show
- * next to it). Messages and exports, where loops must be told apart without
- * the tree, use the loop's id then (contracts `loopTitle`).
+ * A unit block in the tree: its label, else just "Unit block" (its summary
+ * shows next to it). Messages and exports, where loops must be told apart
+ * without the tree, use the loop's id then (contracts `loopTitle`).
  */
 function treeLoopTitle(loop: UnitLoopItem): string {
-  return loop.label?.trim() || "Unit questions";
+  return loop.label?.trim() || "Unit block";
 }
 
-/** A branch's or loop's condition, if it has one yet. */
+/** A branch's or block's condition, if it has one yet. */
 export function itemCondition(item: TreeNode): Condition | undefined {
-  if (item.type !== "branch" && item.type !== "unit_loop") return undefined;
+  if (item.type !== "branch" && item.type !== "unit_loop" && item.type !== "coder_block") return undefined;
   return item.condition?.script.trim() ? item.condition : undefined;
 }
 
@@ -52,13 +52,13 @@ function positionContainer(items: TopLevelItem[], position: TreePosition): TreeN
   return findParent(items, "before" in position ? position.before : position.after) as TreeNode | null;
 }
 
-/** How a position is called in the add menu: by its level ("In "Headlines"", "At the top level"). */
+/** How a position is called in the add menu: by its level ("In "Headlines""; among the blocks "Add a block"). */
 export function positionLabel(items: TopLevelItem[], position: TreePosition): string {
   const container = positionContainer(items, position);
-  return container ? `In ${levelName(items, container)}` : "At the top level";
+  return container ? `In ${levelName(items, container)}` : "Add a block";
 }
 
-/** A position's label as a move: "Move into "Headlines"", "Move to the top level". */
+/** A position's label as a move: "Move into "Headlines"". */
 export function moveLabel(label: string): string {
-  return label.startsWith("In ") ? `Move into ${label.slice(3)}` : "Move to the top level";
+  return label.startsWith("In ") ? `Move into ${label.slice(3)}` : "Move here";
 }

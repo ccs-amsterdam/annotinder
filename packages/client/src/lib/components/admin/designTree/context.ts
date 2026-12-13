@@ -4,6 +4,8 @@ import type { TreePosition } from "../../../design/itemEdit";
 import type { ListAction } from "../../lists/listAction";
 import type { useDragMove } from "../../lists/moving";
 import type { Selection } from "../../lists/useSelection";
+import type { StudyUnits } from "../../../design/unitKinds";
+import type { BlockFolds } from "./useBlockFolds";
 import type { ItemType } from "./utils";
 
 /**
@@ -42,6 +44,11 @@ export interface DesignTreeState {
   /** The positions an add or move button points at (insertion lines). */
   preview: TreePosition[];
   setPreview: (positions: TreePosition[]) => void;
+
+  /** Which blocks are open (the others show their summary). */
+  folds: BlockFolds;
+  /** The study's units, for a unit block's summary (absent: not known). */
+  units?: StudyUnits;
 
   getIssue: (item: DesignItem) => string | null;
   /** Whether the item has unsaved changes. */

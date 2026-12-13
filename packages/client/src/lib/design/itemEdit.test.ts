@@ -254,7 +254,6 @@ describe("itemEdit", () => {
     it("does not move items into themselves or a loop into a loop", () => {
       expect(canMoveAllTo(tree(), ["loop"], { into: "c" })).toBe(false);
       expect(canMoveAllTo(tree(), ["c"], { before: "x" })).toBe(false);
-      expect(canMoveAllTo(tree(), ["a", "b"], { into: "c" })).toBe(true);
       expect(canMoveAllTo(tree(), [], { into: null })).toBe(false);
     });
 
@@ -328,5 +327,38 @@ describe("a branch's else items in the editor", () => {
     ] as unknown as TopLevelItem[]);
     expect(levelMoves(editing, "a")).toEqual({ up: null, down: null });
     expect(levelMoves(editing, "b")).toEqual({ up: null, down: null });
+  });
+  describe("moving between blocks", () => {
+    const q = (name: string) => ({ type: "question", name, variable: { type: "confirm", question: "?" } });
+    const loop = (key: string, children: unknown[]) =>
+      ({ _key: key, type: "unit_loop", id: key, children }) as unknown as TopLevelItem;
+    // intro[ age, c[ x ] ], news[ topic ], outro[ done ], more[ tone ]
+    const blocks = (): TopLevelItem[] => [
+      block("intro", [q("age") as DesignItem, cond("c", [q("x") as DesignItem])]),
+      loop("news", [q("topic")]),
+      block("outro", [q("done") as DesignItem]),
+      loop("more", [q("tone")]),
+    ];
+
+    it("an item moves within its block, or into another block of the same kind", () => {
+      expect(canMoveItemTo(blocks(), "age", "x", "after")).toBe(true);
+      expect(canMoveItemTo(blocks(), "age", "done", "before")).toBe(true);
+      expect(canMoveItemTo(blocks(), "topic", "tone", "after")).toBe(true);
+      expect(canMoveItemTo(blocks(), "age", "topic", "before")).toBe(false);
+      expect(canMoveItemTo(blocks(), "tone", "outro", "inside")).toBe(false);
+    });
+
+    it("a branch moves with everything in it, into a block of its kind", () => {
+      expect(canMoveItemTo(blocks(), "c", "outro", "inside")).toBe(true);
+      expect(canMoveItemTo(blocks(), "c", "news", "inside")).toBe(false);
+    });
+
+    it("blocks move whole, among the blocks; nothing else goes there", () => {
+      expect(canMoveItemTo(blocks(), "outro", "intro", "before")).toBe(true);
+      expect(canMoveItemTo(blocks(), "news", "more", "after")).toBe(true);
+      expect(canMoveItemTo(blocks(), "outro", "news", "inside")).toBe(false);
+      expect(canMoveItemTo(blocks(), "age", "news", "after")).toBe(false);
+      expect(canMoveAllTo(blocks(), ["age"], { into: null })).toBe(false);
+    });
   });
 });

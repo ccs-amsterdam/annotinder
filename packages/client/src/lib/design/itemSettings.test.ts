@@ -16,7 +16,7 @@ import {
   withComments,
   withHighlights,
   withInstruction,
-  withLoopCondition,
+  withBlockCondition,
   withLoopUnits,
   withOptional,
   withOptionals,
@@ -121,10 +121,10 @@ describe("a form removing a setting removes it from the design", () => {
   });
 
   it("a loop's condition, unticked; its children stay", () => {
-    const next = updated("l", withLoopCondition(loop, false));
+    const next = updated("l", withBlockCondition(loop, false));
     expect(next).not.toHaveProperty("condition");
     expect(next.children).toHaveLength(2);
-    expect(updated("l", withLoopCondition(next as never, true)).condition).toEqual({ script: "true" });
+    expect(updated("l", withBlockCondition(next as never, true)).condition).toEqual({ script: "true" });
   });
 
   it("a loop's units settings, all back to the default", () => {

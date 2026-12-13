@@ -4,8 +4,9 @@ import { cn } from "cn";
 import { parseSimpleCondition, type Condition } from "@annotinder/contracts";
 import { Leaf } from "@/components/Logo";
 import { describeCondition } from "../../../codebook/conditions";
-import { loopUnitsSummary } from "../../../codebook/tree";
 import { layoutNames } from "../../../design/loopLayouts";
+import { blockSummary } from "./blockSummary";
+import { useDesignTree } from "./context";
 import { ITEM_TYPES, answerTypeWord } from "./itemTypes";
 import { itemCondition, itemLabelText } from "./rowLabels";
 import { Knot } from "./TreeRow";
@@ -20,7 +21,7 @@ export function ItemLabel({
   changed,
 }: {
   item: TreeNode;
-  /** Its knot is on the line (a loop's, a layout's in its loop): no icon here. */
+  /** Its knot is on the line (a block's, a layout's in its block): no icon here. */
   onLine: boolean;
   selected: boolean;
   issue: string | null;
@@ -70,8 +71,8 @@ function ItemName({ item, selected }: { item: TreeNode; selected: boolean }) {
         "truncate px-1 py-0.5",
         ITEM_TYPES[item.type].nameClass,
         selected && "font-semibold",
-        // A loop's name before its "for each unit" and units, which give way first
-        item.type === "unit_loop" && "shrink-0 text-[15px]",
+        // A block's name before its "for each unit" and summary, which give way first
+        (item.type === "unit_loop" || item.type === "coder_block") && "shrink-0 text-[15px]",
       )}
     >
       {text ?? <em className="font-normal text-muted-foreground">(unnamed)</em>}
@@ -95,13 +96,14 @@ function ConditionText({ condition }: { condition: Condition }) {
 
 const META_CLASS = "ml-auto shrink-0 pl-2 text-[11px] text-muted-foreground";
 
-/** On the right of the item: a question's answer type, a layout's fields, a loop's units, an experiment's conditions. */
+/** On the right of the item: a question's answer type, a layout's fields, a block's summary, an experiment's conditions. */
 function ItemMeta({ item }: { item: TreeNode }) {
   switch (item.type) {
     case "question":
       return <span className={META_CLASS}>{answerTypeWord(item)}</span>;
     case "unit_loop":
-      return <span className={cn(META_CLASS, "min-w-0 shrink truncate")}>{loopUnitsSummary(item)}</span>;
+    case "coder_block":
+      return <BlockMeta block={item} />;
     case "experiment": {
       const conditions = item.variable.options?.map((o) => o.value).join(" or ");
       return conditions ? <span className={cn(META_CLASS, "min-w-0 shrink truncate")}>{conditions}</span> : null;
@@ -111,6 +113,15 @@ function ItemMeta({ item }: { item: TreeNode }) {
     default:
       return null;
   }
+}
+
+function BlockMeta({ block }: { block: Extract<TreeNode, { type: "unit_loop" | "coder_block" }> }) {
+  const summary = blockSummary(block, useDesignTree().units);
+  return (
+    <span className={cn(META_CLASS, "min-w-0 shrink truncate")} title={summary}>
+      {summary}
+    </span>
+  );
 }
 
 /** What a layout shows: unit fields and answers, by their names. */
@@ -134,7 +145,7 @@ function ItemIcon({ item }: { item: TreeNode }) {
   const { label, color, icon, knotClass } = ITEM_TYPES[item.type];
   if (item.type === "branch") return null;
   if (item.type === "question") return <Leaf className={cn("shrink-0", color)} />;
-  // Off its loop's line (in a branch): the knot as the icon
+  // Off its block's line (in a branch): the knot as the icon
   if (knotClass) return <Knot icon={icon} className={cn("relative shrink-0", knotClass)} iconClass={color} />;
   return (
     <span title={label} className="shrink-0">
@@ -143,7 +154,7 @@ function ItemIcon({ item }: { item: TreeNode }) {
   );
 }
 
-/** A loop's or layout's knot on the line. */
+/** A block's or layout's knot on the line. */
 export function ItemKnot({ item }: { item: TreeNode }) {
   const { icon, color, knotClass } = ITEM_TYPES[item.type];
   return <Knot icon={icon} className={knotClass} iconClass={color} />;

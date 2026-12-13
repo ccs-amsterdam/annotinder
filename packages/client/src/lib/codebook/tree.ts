@@ -1,5 +1,4 @@
 import {
-  DEFAULT_PLACEMENT,
   buildScope,
   itemLists,
   itemName,
@@ -135,18 +134,6 @@ export function itemAtPath(items: DesignItem[], path: (string | number)[]): Desi
     i++;
   }
   return found;
-}
-
-/**
- * What a unit loop goes over, for the codebook tree: its part, and test
- * units not where they go by default (`DEFAULT_PLACEMENT`).
- */
-export function loopUnitsSummary(loop: UnitLoopItem): string {
-  const spec = loop.units ?? {};
-  const units = spec.part !== undefined ? `part ${spec.part}` : "the coder's units";
-  const special = (["overlap", "practice", "gold"] as const).filter((k) => spec[k] && spec[k] !== DEFAULT_PLACEMENT[k]);
-  const own = spec.coding === false ? ", only test units" : "";
-  return `${units}${own}${special.map((k) => `, ${k} ${spec[k] === "ignore" ? "left out" : spec[k]}`).join("")}`;
 }
 
 /**
