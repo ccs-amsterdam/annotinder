@@ -21,7 +21,7 @@ row of your CSV.
   grey box, see [Colours and styles](colours-and-styles.md)). Only what
   changes judgements.
 - **Things inside a unit** (actors, claims) are [spans](span.md).
-- **Things about the coder** are survey questions, outside the unit questions.
+- **Things about the coder** are survey questions, outside the unit blocks.
 
 ## One judgement per question
 
@@ -134,7 +134,7 @@ for fast yes/no, and test span selection on a real phone.
 ## What AnnoTinder doesn't do
 
 - compute agreement or combine coders' answers;
-- adjudicate disagreements (make second unit questions or a study for an expert);
+- adjudicate disagreements (make a second unit block or a study for an expert);
 - set time limits per unit or session.
 
 ## Further reading

@@ -132,13 +132,11 @@ test("the right answers of gold units, written in the loop editor", async ({ pag
   await page.getByRole("button", { name: "Questions", exact: true }).click();
   // The loop's form: which units coders get
   await page
-    .getByRole("button", { name: /^Unit questions/ })
+    .getByRole("button", { name: /^Unit block/ })
     .first()
     .click();
-  // The checks are in the folded Test units section: its header sums them up
-  const tests = page.getByRole("button", { name: /^Test units/ });
-  await expect(tests).toContainText("gold after · checks: topic");
-  await tests.click();
+  // The gold units are listed with their place and their checks
+  await expect(page.getByLabel("Where gold units go")).toHaveValue("after");
   await page.getByRole("button", { name: "Create gold values…" }).click();
 
   const dialog = page.getByRole("dialog");

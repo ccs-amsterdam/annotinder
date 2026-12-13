@@ -12,8 +12,8 @@ is data (text to show, metadata).
 | --------------- | ------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
 | `coder_set`     | Coder set     | who codes the unit, by email address: `anna@uni.nl`    | **A set per coder** (see [Giving each coder their own units](own-units.md))                |
 | `condition_set` | Condition set | the conditions of Random groups the unit is for        | [Random groups](experimental-conditions.md) that give each condition its own units         |
-| `part_set`      | Part set      | the part of the study, e.g. `pre`, `post`              | unit questions show one part (see [Handing out units](unit-distribution.md))               |
-| `test_set`      | Test set      | `overlap`, `practice` or `gold` (empty: a coding unit) | where unit questions put test units, and their checks (see [Test units](special-units.md)) |
+| `part_set`      | Part set      | the part of the study, e.g. `pre`, `post`              | unit blocks show one part (see [Handing out units](unit-distribution.md))               |
+| `test_set`      | Test set      | `overlap`, `practice` or `gold` (empty: a coding unit) | where unit blocks put test units, and their checks (see [Test units](special-units.md)) |
 
 Without them every coder gets all units. Each value of a `*_set` column is
 a **set**: the units with that value.

@@ -13,16 +13,16 @@ test("writing a design in the editor, as the help describes it, and saving it", 
   await page.getByText("Editor test").click();
   await page.getByRole("button", { name: "Questions", exact: true }).click();
 
-  // Unit questions
+  // A unit block
   // (Form labels aren't tied to their fields yet: placeholders find them.)
-  await page.getByRole("button", { name: /add item/i }).click();
-  await page.getByRole("button", { name: /^Questions about units/ }).click();
+  await page.getByRole("button", { name: "Add a block", exact: true }).click();
+  await page.getByRole("button", { name: /^Unit block/ }).click();
   // A new loop asks first how a unit is shown: its layout form, in a dialog
   const layoutDialog = page.getByRole("dialog", { name: "How coders see a unit" });
   await expect(layoutDialog).toBeVisible();
   await layoutDialog.getByRole("button", { name: "Done" }).click();
   await page
-    .getByRole("button", { name: /^Unit questions/ })
+    .getByRole("button", { name: /^Unit block/ })
     .first()
     .click();
   await page.getByPlaceholder("e.g. News items").fill("News articles");
@@ -31,10 +31,9 @@ test("writing a design in the editor, as the help describes it, and saving it", 
 
   // A new loop starts with its layout (the first item in it)
   await expect(page.getByRole("button", { name: /^How the unit looks/ })).toBeVisible();
-  // The first question, after the layout: the layout row's "+", then where, then what
-  // (the session parameters are above the tree, not a row: the loop is the first row)
+  // The first question, after the layout: the layout row's "+" (one place: in the block), then what
+  // (the session parameters are above the tree, not a row: the block is the first row)
   await page.getByRole("button", { name: "Add an item below" }).nth(1).click();
-  await page.getByRole("button", { name: 'In "News articles"' }).click();
   await page
     .getByRole("button", { name: /^Annotation question/ })
     .first()
@@ -85,8 +84,8 @@ test("Random groups: balanced, each group with the units of its condition set", 
   await page.getByText("Conditions in the editor").click();
   await page.getByRole("button", { name: "Questions", exact: true }).click();
 
-  // Random groups in a coder block
-  await page.getByRole("button", { name: /add item/i }).click();
+  // Random groups in a coder block: the empty block's + adds in it
+  await page.getByRole("button", { name: "Add a block", exact: true }).click();
   await page.getByRole("button", { name: /^Coder block/ }).click();
   const block = page
     .locator("div.group")
@@ -98,9 +97,14 @@ test("Random groups: balanced, each group with the units of its condition set", 
   await page.getByPlaceholder("e.g. sentiment, age").fill("framing");
   await expect(page.getByText("never shown to the coder")).toBeVisible();
   await page.getByLabel("Assigned").selectOption("balanced");
-  // A group per condition set, with its units
+  // A group per condition set, each linked to its units
   await page.getByRole("button", { name: "Add groups from the condition sets" }).click();
-  await expect(page.getByText("control: control, experiment: experiment")).toBeVisible();
+  await expect(page.getByLabel("Units of condition 1")).toHaveValue("control");
+  await expect(page.getByLabel("Units of condition 2")).toHaveValue("experiment");
+  // A set linked once isn't offered to another group
+  await page.getByRole("button", { name: "Add a condition" }).click();
+  await expect(page.getByLabel("Units of condition 3").getByRole("option")).toHaveText(["No units of its own"]);
+  await page.getByRole("button", { name: "Remove condition 3" }).click();
 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect
@@ -120,37 +124,39 @@ test("Random groups: balanced, each group with the units of its condition set", 
   ]);
 });
 
-test("branches: a label and a condition, else items; questions and loops at the top level; the study's end", async ({
+test("branches: a label and a condition, else items; blocks at the top level; the study's end", async ({
   page,
   request,
 }) => {
   const study = await api<StudyResponse>(request, "POST", "/study", { name: "Branches test" });
   await page.goto(`/research/studies/${study.id}/design`);
 
-  // A question at the top level, then a unit loop: no end item there (they go in a branch)
-  await page.getByRole("button", { name: /add item/i }).click();
-  await expect(page.getByRole("button", { name: /^End here/ })).toHaveCount(0);
+  // A coder block with a question; "Add a block" offers only the two kinds of block
+  await page.getByRole("button", { name: "Add a block", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Survey question/ })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Coder block/ }).click();
+  const block = page
+    .locator("div.group")
+    .filter({ hasText: /^Coder block/ })
+    .first();
+  await block.hover();
+  await block.getByRole("button", { name: "Add an item below" }).click();
   await page.getByRole("button", { name: /^Survey question/ }).click();
   await page.getByPlaceholder("e.g. sentiment, age").fill("age");
-  // Start's + adds at the start; a row's + adds below it (only one place: straight to the types)
+
+  // A unit block after it, before the study has units: its form says so (a new unit block
+  // opens on its layout; its row opens its form)
+  await page.getByRole("button", { name: "Add a block", exact: true }).click();
+  await page.getByRole("button", { name: /^Unit block/ }).click();
+  await page.getByRole("button", { name: /^Unit block/ }).click();
+  await expect(page.getByText("No units yet.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add them on the Units page" })).toBeVisible();
+
+  // A branch after age, in the coder block (a row's + adds below it; one place: straight to the
+  // types), with a label and a condition (a new branch's is empty until set)
   const age = page.locator("div.group").filter({ hasText: /^age/ }).first();
   await age.hover();
   await age.getByRole("button", { name: "Add an item below" }).click();
-  await page.getByRole("button", { name: /^Questions about units/ }).click();
-  // No units yet: the loop needs them
-  const needs = page.getByRole("dialog", { name: "These unit questions need units" });
-  await expect(needs.getByRole("button", { name: "Open Units" })).toBeVisible();
-  await needs.getByRole("button", { name: "Later" }).click();
-
-  // A branch after the loop, with a label and a condition (a new branch's is empty until set): the +
-  // of the loop's last item asks where, in the loop or after it
-  const layout = page
-    .locator("div.group")
-    .filter({ hasText: /^How the unit looks/ })
-    .first();
-  await layout.hover();
-  await layout.getByRole("button", { name: "Add an item below" }).click();
-  await page.getByRole("button", { name: "At the top level", exact: true }).click();
   await page.getByRole("button", { name: /^Only for some coders/ }).click();
   await page.getByPlaceholder("e.g. Screen-out").fill("Adults");
   await page.getByRole("button", { name: "Script", exact: true }).click();
@@ -185,9 +191,14 @@ test("branches: a label and a condition, else items; questions and loops at the 
   const version = await api<DesignVersion>(request, "GET", `/study/${study.id}/design/${saved.id}`);
   expect(version.session).toMatchObject({ end: { message: "Thanks for coding!" } });
   expect(version.items).toMatchObject([
-    { type: "question", name: "age" },
+    {
+      type: "coder_block",
+      children: [
+        { type: "question", name: "age" },
+        { type: "branch", label: "Adults", condition: { script: "true" }, elseChildren: [{ name: "guardian" }] },
+      ],
+    },
     { type: "unit_loop", id: "loop_1" },
-    { type: "branch", label: "Adults", condition: { script: "true" }, elseChildren: [{ name: "guardian" }] },
   ]);
 });
 
@@ -206,6 +217,8 @@ test("a deployed answer value stays when its label is edited; a new option's val
     ],
   });
   await page.goto(`/research/studies/${study.id}/design`);
+  // A study opens with its blocks folded
+  await page.getByRole("button", { name: "Open Coder block" }).click();
   await page.getByRole("button", { name: /^tone/ }).click();
   const labels = page.getByPlaceholder("label", { exact: true });
   const values = page.getByPlaceholder("value", { exact: true });
@@ -230,6 +243,8 @@ test("an answer option's colour: from the palette, or none", async ({ page, requ
     ],
   });
   await page.goto(`/research/studies/${study.id}/design`);
+  // A study opens with its blocks folded
+  await page.getByRole("button", { name: "Open Coder block" }).click();
   await page.getByRole("button", { name: /^tone/ }).click();
   await page.getByRole("button", { name: "Colour of Positive: none" }).click();
   await page.getByRole("button", { name: "seagreen", exact: true }).click();

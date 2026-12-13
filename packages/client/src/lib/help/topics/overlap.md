@@ -18,7 +18,7 @@ only some coders, write `anna;bob` in `coder_set` instead.
    codes**; or **Create special set…** → **Test set** on **Units**; or
    write `overlap` in a `test_set` column of your CSV; or put selected
    units in `overlap` on **Units**.
-2. Select the unit questions: the **Units everyone codes** row shows the count;
+2. Select the unit block: **Units everyone codes** shows the count;
    choose where they go.
 
 ## Placement
@@ -26,9 +26,9 @@ only some coders, write `anna;bob` in `coder_set` instead.
 | Placed                          | Coders get                           |
 | ------------------------------- | ------------------------------------ |
 | **Spread throughout** (default) | these units evenly among their own   |
-| **Before coding units**         | these first                          |
-| **After coding units**          | these last                           |
-| **Leave out**                   | none in these unit questions         |
+| **Before the normal units**     | these first                          |
+| **After the normal units**      | these last                           |
+| unticked                        | none in this unit block              |
 
 Spread: 100 own units and 4 that everyone codes gives one after every 20. With
 [Units that still need coders](shared-queues.md) and no maximum of units per coder,

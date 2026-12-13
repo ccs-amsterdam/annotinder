@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { AnyVariableType, UrlParam } from "@annotinder/contracts";
+import type { AnyVariableType, SetGroupResponse, UrlParam } from "@annotinder/contracts";
 import { RandomConditionFields } from "./RandomConditionFields";
 
 afterEach(cleanup);
@@ -65,5 +65,63 @@ describe("an experiment's form", () => {
   it("without a parameter that lists values, says where to add one", () => {
     form({ ...drawn, param: "" }, [{ name: "source" }]);
     expect(screen.getByText(/Add a URL parameter with a list of values/)).toBeTruthy();
+  });
+});
+
+const conditionSets: SetGroupResponse[] = [
+  {
+    name: "condition_set",
+    sets: ["control", "treatment", "other"].map((name) => ({ name, unitIds: [], ordered: false })),
+  },
+];
+
+/** The form with the units' condition sets, `takenSets` linked by other Random groups. */
+function linked(variable: Experiment, takenSets: string[] = []) {
+  const onChange = vi.fn();
+  render(
+    <RandomConditionFields
+      variable={variable}
+      stratifyChoices={[]}
+      experiment={{ groups: conditionSets, urlParams: [], takenSets }}
+      onChange={onChange}
+    />,
+  );
+  return onChange;
+}
+const unitsOf = (n: number) => screen.getByRole<HTMLSelectElement>("combobox", { name: `Units of condition ${n}` });
+
+describe("Random groups and condition sets", () => {
+  it("each group can get a condition set's units; sets linked elsewhere are not offered", () => {
+    const onChange = linked({ ...drawn, options: [{ value: "a", units: "control" }, { value: "b" }] }, ["other"]);
+    expect(unitsOf(1).value).toBe("control");
+    // Not the one group a has, nor the one other Random groups link
+    expect([...unitsOf(2).options].map((o) => o.textContent)).toEqual(["No units of its own", "units: treatment"]);
+    fireEvent.change(unitsOf(2), { target: { value: "treatment" } });
+    expect(onChange).toHaveBeenCalledWith({
+      ...drawn,
+      options: [
+        { value: "a", units: "control" },
+        { value: "b", units: "treatment" },
+      ],
+    });
+    expect(screen.getByText(/and the units without a condition set/)).toBeTruthy();
+  });
+
+  it("adds groups from the condition sets that are free", () => {
+    const onChange = linked({ ...drawn, options: [{ value: "control" }] }, ["other"]);
+    fireEvent.click(screen.getByRole("button", { name: "Add groups from the condition sets" }));
+    expect(onChange).toHaveBeenCalledWith({
+      ...drawn,
+      options: [
+        { value: "control", units: "control" },
+        { value: "treatment", units: "treatment" },
+      ],
+    });
+  });
+
+  it("without condition sets: no links", () => {
+    form(drawn);
+    expect(screen.queryByRole("combobox", { name: "Units of condition 1" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add groups from the condition sets" })).toBeNull();
   });
 });

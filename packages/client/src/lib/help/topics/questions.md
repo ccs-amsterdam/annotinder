@@ -6,9 +6,9 @@ summary: What a question item is - its name, its text and instruction, where it 
 ---
 
 Add a question with the **+** in the tree (see
-[The design editor](design-editor.md#adding-items)). It has a **name**, a
+[The design editor](design-editor.md#adding)). It has a **name**, a
 **question text**, an **answer type** and, as an annotation question (in
-unit questions), optional **instructions**. A question outside unit
+unit blocks), optional **instructions**. A question outside unit
 questions is a **survey question**: asked once per coder.
 
 ## The name
@@ -34,7 +34,7 @@ the question text. See
 ## The question text
 
 **Question** is what coders read above the answers. It is a template:
-markdown, earlier answers (`$var.role.label`), in unit questions the unit's data
+markdown, earlier answers (`$var.role.label`), in unit blocks the unit's data
 (`$unit.headline`) and [snippets](snippets.md), and `{{ }}`
 [scripts](scripts.md).
 
@@ -102,12 +102,12 @@ before the question shows (`unit.headline`, or a named block, see
 
 | Where                                      | Asked                         | Results                                     |
 | ------------------------------------------ | ----------------------------- | ------------------------------------------- |
-| Outside unit questions (survey question)   | once per coder                | `sessions.csv`: a row per coder session     |
-| In unit questions (annotation question)    | once per unit                 | `annotations.csv`: a row per unit and coder |
+| In a coder block (survey question)         | once per coder                | `sessions.csv`: a row per coder session     |
+| In a unit block (annotation question)      | once per unit                 | `annotations.csv`: a row per unit and coder |
 | In **Only for some coders**                | only when the condition holds | as above; empty when skipped                |
 
 Texts, How the unit looks and conditions can only use earlier answers, and
-the answers of unit questions can't be used in other unit questions.
+the answers of unit blocks can't be used in other unit blocks.
 
 ## The answer type
 

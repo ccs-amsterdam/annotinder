@@ -74,6 +74,7 @@ export function useBlockFolds(items: TopLevelItem[], studyId: number | undefined
   useEffect(() => saveOpen(studyId, items, open), [studyId, items, open]);
   return {
     isOpen: (key) => open.has(key),
-    toggle: (key) => setOpen((now) => (now.has(key) ? new Set([...now].filter((k) => k !== key)) : new Set([...now, key]))),
+    toggle: (key) =>
+      setOpen((now) => (now.has(key) ? new Set([...now].filter((k) => k !== key)) : new Set([...now, key]))),
   };
 }

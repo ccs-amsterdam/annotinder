@@ -62,7 +62,11 @@ function BlockCard({ block }: { block: Block }) {
         !forked && "-mx-1 px-[2.5px]",
       )}
     >
-      <TreeItemRow item={block} rails={[forked ? "root" : "node"]} fold={{ open, toggle: () => tree.folds.toggle(key) }} />
+      <TreeItemRow
+        item={block}
+        rails={[forked ? "root" : "node"]}
+        fold={{ open, toggle: () => tree.folds.toggle(key) }}
+      />
       {open && <BlockItems block={block} items={children} forked={forked} />}
       {forked ? <div className="h-1" /> : <RailGap lines={["pass"]} />}
     </div>
@@ -101,8 +105,8 @@ function BlockItems({ block, items, forked }: { block: Block; items: TreeNode[];
         <div className="flex px-2">
           <Rails rails={["pass"]} />
           <p className="py-1.5 pl-1 text-xs text-muted-foreground">
-            Empty: add {block.type === "coder_block" ? "survey questions or Random groups" : "questions"} with
-            the + of the row above.
+            Empty: add {block.type === "coder_block" ? "survey questions or Random groups" : "questions"} with the + of
+            the row above.
           </p>
         </div>
       )}

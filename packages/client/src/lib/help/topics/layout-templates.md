@@ -1,12 +1,12 @@
 ---
 title: How the unit looks
-section: Unit questions
+section: Unit blocks
 order: 2
-summary: How a unit is shown to coders - one markdown text in the unit questions, with the unit's data filled in.
+summary: How a unit is shown to coders - one markdown text in the unit blocks, with the unit's data filled in.
 ---
 
-A **How the unit looks** item in unit questions sets what coders see of
-each unit, above the questions after it. New unit questions start with
+A **How the unit looks** item in unit blocks sets what coders see of
+each unit, above the questions after it. New unit blocks start with
 one; select it in the tree to edit it. (In the design format it is a
 `layout` item, and its text a layout template.)
 
@@ -38,7 +38,7 @@ The examples in the help are live: edit the template and see the result.
 
 ## In the tree
 
-How the unit looks is an item in the unit questions, shown in the tree by
+How the unit looks is an item in the unit blocks, shown in the tree by
 its **Label**, or as **How the unit looks** without one. An empty one says
 _unit not shown_: the questions after it show without the unit. It shows
 the unit for the questions after it, until the next How the unit looks.
@@ -57,7 +57,7 @@ the unit for the questions after it, until the next How the unit looks.
   **Only for some coders** _if condition is B_ with its own How the unit
   looks, then the questions for both.
 - **Snippets** belong to How the unit looks (see [Snippets](snippets.md)).
-  Question texts, instructions and end messages in the unit questions can
+  Question texts, instructions and end messages in the unit blocks can
   use the snippets of all of them.
 
 [Mark text](span.md) fields and a question's **Focus on** must be shown by

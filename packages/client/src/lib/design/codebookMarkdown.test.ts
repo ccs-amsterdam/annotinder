@@ -6,7 +6,18 @@ describe("codebookMarkdown", () => {
   it("writes what coders see, not how units are handed out", () => {
     const items = [
       { type: "session", urlParams: [{ name: "wave", values: [{ value: "1" }] }] },
-      { type: "question", name: "age", variable: { type: "numeric", question: "How old are you?", min: 18, max: 99 } },
+      {
+        type: "coder_block",
+        label: "About you",
+        condition: { script: "true" },
+        children: [
+          {
+            type: "question",
+            name: "age",
+            variable: { type: "numeric", question: "How old are you?", min: 18, max: 99 },
+          },
+        ],
+      },
       {
         type: "unit_loop",
         id: "loop_1",
@@ -29,7 +40,8 @@ describe("codebookMarkdown", () => {
       { type: "end", name: "done", outcome: "complete", message: "Thanks!" },
     ] as unknown as TopLevelItem[];
     const md = codebookMarkdown(items, "Study", "First version");
-    expect(md).toContain("## age: How old are you?");
+    expect(md).toContain("## About you\n\n*Only if `true`*");
+    expect(md).toContain("### age: How old are you?");
     expect(md).toContain("- from 18 to 99");
     expect(md).toContain("## For each unit: articles");
     expect(md).toContain("Coders see the unit's `headline`.");

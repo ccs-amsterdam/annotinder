@@ -2,7 +2,7 @@
 title: Handing out units
 section: Units and distribution
 order: 3
-summary: Which units a coder codes - all units, units that still need coders or a set per coder, random groups, the part unit questions show, test units and the order of units.
+summary: Which units a coder codes - all units, units that still need coders or a set per coder, random groups, the kinds and part a unit block shows, test units and the order of units.
 ---
 
 Three things decide which units a coder gets:
@@ -13,7 +13,7 @@ Three things decide which units a coder gets:
 2. **Random groups** that give each condition its own units
    (`condition_set`) narrows this: a coder only gets their condition's
    units.
-3. **Unit questions** select from those: all by default, or one part
+3. **Unit blocks** select from those: all by default, or one part
    (`part_set`), with the test units (units everyone codes, practice,
    gold) placed among them.
 
@@ -24,7 +24,7 @@ You choose it when you make the study. In **Settings**, under
 
 | Choice                           | A coder gets                                                                                                        |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| **All units**                    | every unit, in all unit questions                                                                                   |
+| **All units**                    | every unit, in all unit blocks                                                                                      |
 | **Units that still need coders** | units while they code, until each unit has enough coders (see [Units that still need coders](shared-queues.md))     |
 | **A set per coder**              | the units of their set: those with the coder in `coder_set` (see [Giving each coder their own units](own-units.md)) |
 | **Mixed**                        | each coder their own way (offered once coders are in)                                                               |
@@ -58,37 +58,44 @@ way, choose **Mixed**:
 When every coder who can still continue has the same way, you can go back
 to that one way.
 
-Test units (`test_set`) are for everyone, besides these. The form of the
-unit questions sums up what a coder gets.
+Test units (`test_set`) are for everyone, besides these. The form of a
+unit block sums up what a coder gets.
 
-## The units of unit questions
+## The units of a unit block
 
-Select the unit questions:
+Select the unit block. Its **Units** section lists the kinds of units
+there are, each with a checkbox, all ticked by default:
 
+- **Normal units**: the units that aren't test units. Untick them for a
+  block of only test units, e.g. a practice round.
+- **Units everyone codes**, **Practice units**, **Gold units**: the test
+  units, each with where they go (see [Test units](#test-units)).
 - **Part**: **All units** (default), or one value of the units'
-  `part_set`: e.g. unit questions for `pre`, some survey questions, unit
-  questions for `post`. Without a part set, **Make a part set…** makes
-  one. A test unit with a part is only in that part's unit questions;
-  without one, in all of them.
-- **Coding units**: **Include** (default) or **Leave out (only test
-  units)**, e.g. for a practice round.
+  `part_set`: e.g. a unit block for `pre`, some survey questions, a unit
+  block for `post`. Off when the units have no parts; **Make a part
+  set…** makes one. A test unit with a part is only in that part's unit
+  blocks; without one, in all of them.
+
+Without units yet the section says **No units yet**, with the way to the
+**Units** page.
 
 With **Units that still need coders**, a coder gets a part's units in the
-first unit questions that go through it. Later unit questions through the same part give
+first unit block that goes through it. Later unit blocks through the same part give
 each coder the units they finished there, in that order: e.g. a second
 round of questions on the same units.
 
 ## Test units
 
-Test units come from the units' `test_set`. Each type has a row in the
-form of the unit questions, under **Test units** (folded): **Spread throughout**
-(default), **Before coding units**, **After coding units** or **Leave out** (not available when the units have
-none). See [Units everyone codes](overlap.md) and
-[Test units](special-units.md).
+Test units come from the units' `test_set`. Each kind the units have is
+listed in the **Units** section of a unit block; ticked, it has where it
+goes: **Before the normal units** (the default for practice units),
+**After the normal units** or **Spread throughout** (the default for
+units everyone codes and gold units). Unticked, the block leaves it out.
+See [Units everyone codes](overlap.md) and [Test units](special-units.md).
 
 ## Order
 
-Under **Order** (folded) in the form of the unit questions:
+Under **Order** (folded) in the form of a unit block:
 
 | Order                                   | Coders get                                          |
 | --------------------------------------- | --------------------------------------------------- |
@@ -104,7 +111,7 @@ one), else the coder set's (with their own units), else the upload order. With
 
 ## When coders run out
 
-A coder with no units left in unit questions continues with what comes after them.
+A coder with no units left in a unit block continues with what comes after it.
 
 > Check the distribution in **Preview**: it uses your draft units, stores
 > nothing and doesn't use up the queue.

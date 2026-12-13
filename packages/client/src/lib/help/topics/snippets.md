@@ -1,6 +1,6 @@
 ---
 title: Snippets
-section: Unit questions
+section: Unit blocks
 order: 6
 summary: Name a piece of the template of How the unit looks and use it anywhere with [[name]] - for long instructions, banners and repeated conditions.
 ---
@@ -46,8 +46,8 @@ editor reports those places.
 
 Anywhere in the template of How the unit looks (a line, inside a sentence, a fence
 line `::: if [[is_viral]]`, a script `{{ [[reactions]] * 2 }}`). Question
-and instruction texts and end messages in the unit questions can use the
-snippets of all their **How the unit looks** items. Not outside unit questions
+and instruction texts and end messages in the unit blocks can use the
+snippets of all their **How the unit looks** items. Not outside unit blocks
 or in conditions.
 
 A snippet is text, not a value: it takes no suffix, may use other snippets
@@ -101,5 +101,5 @@ $unit.text
 Mind the brackets: without them `[[reactions]] * 2` would become
 `$unit.likes + $unit.shares * 2`.
 
-Snippets belong to their unit questions (other unit questions need their own copy) and come
+Snippets belong to their unit blocks (other unit blocks need their own copy) and come
 along when you share the design.

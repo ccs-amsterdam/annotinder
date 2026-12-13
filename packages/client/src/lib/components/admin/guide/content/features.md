@@ -45,7 +45,7 @@ A panel adds values to the link, such as the participant's id: `?pid=123`.
 
 <!-- page: Design, state: condition-layout, select: by-version, mark: tree -->
 
-**Only for some coders** in the unit questions can hold its own **How the unit looks**.
+**Only for some coders** in a unit block can hold its own **How the unit looks**.
 
 - Here: coders in the `headline` group see the headline only. The others see the full unit (the otherwise part).
 - The questions after it are the same for everyone.

@@ -29,8 +29,8 @@ On the **Studies** page, click **Create new study** and choose:
 
 The study opens on **Overview**. The other pages: **Units**, **Questions**,
 **Coders**, **Deploy**, **Links**, **Results** and **Settings**;
-**Preview** is at the top right. Start with the units: unit questions in
-the design need them.
+**Preview** is at the top right. Start with the units: the unit blocks
+of the design show them.
 
 ## 2. Upload the units
 
@@ -43,14 +43,14 @@ More: [Uploading units](uploading-units.md).
 
 ## 3. Write the questions
 
-Open **Questions**. Left: the design as a tree of items. Right: the
+Open **Questions**. Left: the design as a tree of blocks. Right: the
 form of what you select.
 
-1. Click **add item +** on the **Start** row → **Questions about units**.
-   Unit questions ask their questions for every unit. Give them a
-   **Label**, e.g. _News articles_.
-2. Hover over the last row inside them, click **+** → **In "News
-   articles"** → **Annotation question**.
+1. Click **Add a block** → **Unit block**. A unit block asks its
+   questions for every unit. Select it and give it a **Label**, e.g.
+   _News articles_.
+2. Hover over the last row inside it, click **+** → **Annotation
+   question**.
 3. **Item Name**: `topic` (its column in the results). Choose the answer
    type **Categories**. **Question**: _What is this article mainly
    about?_ **Options**: _Politics_, _Disasters_, _Sports_.
@@ -59,15 +59,15 @@ form of what you select.
    article?_ with _Negative_, _Neutral_, _Positive_ (stored as 1, 2, 3).
 
 Survey questions, asked once per coder, such as consent or background
-questions, go before or after the unit questions (**add item +** →
-**Survey question**).
+questions, go in a coder block before or after the unit block (**Add a
+block** → **Coder block**, then its **+** → **Survey question**).
 
 More: [The design editor](design-editor.md), [Questions](questions.md),
 [Choosing a question type](question-types.md).
 
 ## 4. Show the units
 
-Select **How the unit looks** (the first item in the unit questions).
+Select **How the unit looks** (the first item in the unit block).
 Click **Title** and choose `headline`, then **Body** and choose `text`:
 
 ```example
@@ -80,8 +80,8 @@ unit:
 $unit.text
 ```
 
-Select the unit questions themselves to see which units they code: by default all the
-coder's units. More: [How the unit looks](layout-templates.md).
+Select the unit block itself to see which units it shows: by default all
+the coder's units, of every kind there is. More: [How the unit looks](layout-templates.md).
 
 ## 5. How coders join
 
@@ -125,7 +125,7 @@ More: [Links](links.md), [What coders see](coder-experience.md).
 ## 8. Follow progress and download results
 
 - **Overview** shows coders started, answers per day and progress per
-  unit questions; **Coders** has a row per coder and per session. See
+  unit block; **Coders** has a row per coder and per session. See
   [Following progress](coders-and-progress.md).
 - **Results › Download** → **Download**: CSV files (or one Excel workbook), with a row per unit and coder
   in `annotations.csv`. See [Downloading results](results.md).

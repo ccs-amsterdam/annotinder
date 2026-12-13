@@ -39,7 +39,7 @@ coders.
 
 ### Progress
 
-Per unit questions and share (a coder's set, a condition, a test unit type, or _all units_): **complete**
+Per unit block and share (a coder's set, a condition, a test unit type, or _all units_): **complete**
 units out of all, and coders given units.
 
 - **Units that still need coders**: complete means coded (or agreed on)
@@ -282,9 +282,9 @@ address or participant id where you may see them.
 | **Started**       | first opened the link                                                                                                                                                                                    |
 | **Last active**   | last answer                                                                                                                                                                                              |
 | **Answers**       | all answers, skipped ones included                                                                                                                                                                       |
-| **Finished in …** | per unit questions, units with every question answered                                                                                                                                                   |
+| **Finished in …** | per unit block, units with every question answered                                                                                                                                                   |
 
-Give unit questions a label to make this readable. **Ended**: _Complete_
+Give unit blocks a label to make this readable. **Ended**: _Complete_
 or _Screened out_ at [End here](end-items.md), or _Quit_.
 
 ## Deleting a coder's data
@@ -350,7 +350,7 @@ new id), without the earlier one's units or sessions.
 
 ## What counts as finished
 
-A unit is **finished** when every question of its unit questions in the live version
+A unit is **finished** when every question of its unit block in the live version
 is answered or skipped. Adding a question makes finished units unfinished
 (see [Changing a design while coding runs](changing-a-live-design.md)).
 

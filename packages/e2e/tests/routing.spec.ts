@@ -33,11 +33,11 @@ test("a study's pages are URLs: a reload stays; leaving unsaved edits asks first
   await page.getByRole("button", { name: "Questions", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/research/studies/${study.id}/design$`));
   await page.reload();
-  await expect(page.getByRole("button", { name: /add item/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add a block", exact: true })).toBeVisible();
 
   // An unsaved edit: going elsewhere (another page, the browser's back button) asks first
-  await page.getByRole("button", { name: /add item/i }).click();
-  await page.getByRole("button", { name: /^Survey question/ }).click();
+  await page.getByRole("button", { name: "Add a block", exact: true }).click();
+  await page.getByRole("button", { name: /^Coder block/ }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Unsaved Changes" })).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
@@ -84,7 +84,7 @@ test("on a phone the editor shows one pane at a time: the tree, then an item wit
   await page.setViewportSize({ width: 390, height: 844 });
   const { study } = await fromExample(request, "simple-survey");
   await page.goto(`/research/studies/${study.id}/design`);
-  const tree = page.getByRole("button", { name: /add item/i });
+  const tree = page.getByRole("button", { name: "Add a block", exact: true });
   await expect(tree).toBeVisible();
   // The title above the tree; the session settings open their form, full width, without the tree
   await expect(page.getByLabel("Title shown to coders", { exact: true })).toHaveValue("A short survey");

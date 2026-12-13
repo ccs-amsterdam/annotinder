@@ -17,6 +17,7 @@ import { TreePanel } from "./designEditor/TreePanel";
 import { LiveUpdateBanner } from "./designEditor/LiveUpdateBanner";
 import { useStudyPresence } from "../../admin/presence";
 import { NewLoopDialog } from "./designEditor/NewLoopDialog";
+import { OpenUnitsContext } from "./designEditor/openUnits";
 import { ItemPanel, PreviewPanel } from "./designEditor/ItemPanel";
 import { StudyJoinContext } from "./session/studyJoin";
 import { CoderNamesContext } from "./coders/CoderNamesContext";
@@ -56,7 +57,7 @@ interface DesignEditorProps {
   wideLayout?: boolean;
   /** The item selected at the start, by name (`session`: the Study entry, on the values a link carries). */
   initialSelect?: string;
-  /** To the Units page (a unit loop added without units). */
+  /** To the Units page (a unit block's "No units yet"). */
   onOpenUnits?: () => void;
 }
 
@@ -124,59 +125,61 @@ export function DesignEditor({
   }
 
   return (
-    <StudyJoinContext.Provider value={join}>
-      <CoderNamesContext.Provider value={coderNames}>
-        <DeployedValuesContext.Provider value={deployedValues}>
-          <div className="flex h-full min-h-[32rem] flex-col gap-2">
-            <EditorToolbar
-              status={banner}
-              mode={mode}
-              view={view}
-              onViewChange={setView}
-              errors={errors}
-              warnings={warningIssues}
-              onOpenIssue={openIssue}
-              dirty={draft.dirty}
-              canSave={draft.canSave}
-              canUndo={draft.canUndo}
-              canRedo={draft.canRedo}
-              onUndo={draft.undo}
-              onRedo={draft.redo}
-              changedItems={changedItems}
-              onRevertItem={draft.revert}
-              onRevertAll={draft.revertAll}
-              saving={draft.saving}
-              onSave={() => void draft.save().catch(() => {})}
-              onOpenVersions={onOpenVersions}
-              onExport={(kind) =>
-                exportDesign(kind, { client, items: draft.cleanItems, version, versionNumber, studyName })
-              }
-            />
-
-            <LiveUpdateBanner newer={draft.newer} onDismiss={draft.dismissNewer} alsoHere={onDesignPage} />
-
-            {draft.saveError && <p className="text-sm text-destructive">{draft.saveError.message}</p>}
-
-            <SaveConflictDialog draft={draft} onReload={onReload} />
-
-            {view === "json" ? (
-              <div className="min-h-0 flex-1 overflow-hidden">
-                <DesignJsonEditor items={draft.cleanItems} onChange={draft.replaceAll} disabled={readOnly} />
-              </div>
-            ) : (
-              <EditorPanes
-                client={client}
-                draft={draft}
-                readOnly={readOnly}
-                warnings={warnings}
-                wideLayout={wideLayout}
+    <OpenUnitsContext.Provider value={onOpenUnits}>
+      <StudyJoinContext.Provider value={join}>
+        <CoderNamesContext.Provider value={coderNames}>
+          <DeployedValuesContext.Provider value={deployedValues}>
+            <div className="flex h-full min-h-[32rem] flex-col gap-2">
+              <EditorToolbar
+                status={banner}
+                mode={mode}
+                view={view}
+                onViewChange={setView}
+                errors={errors}
+                warnings={warningIssues}
+                onOpenIssue={openIssue}
+                dirty={draft.dirty}
+                canSave={draft.canSave}
+                canUndo={draft.canUndo}
+                canRedo={draft.canRedo}
+                onUndo={draft.undo}
+                onRedo={draft.redo}
+                changedItems={changedItems}
+                onRevertItem={draft.revert}
+                onRevertAll={draft.revertAll}
+                saving={draft.saving}
+                onSave={() => void draft.save().catch(() => {})}
+                onOpenVersions={onOpenVersions}
+                onExport={(kind) =>
+                  exportDesign(kind, { client, items: draft.cleanItems, version, versionNumber, studyName })
+                }
               />
-            )}
-            {!readOnly && <NewLoopDialog client={client} draft={draft} onOpenUnits={onOpenUnits} />}
-          </div>
-        </DeployedValuesContext.Provider>
-      </CoderNamesContext.Provider>
-    </StudyJoinContext.Provider>
+
+              <LiveUpdateBanner newer={draft.newer} onDismiss={draft.dismissNewer} alsoHere={onDesignPage} />
+
+              {draft.saveError && <p className="text-sm text-destructive">{draft.saveError.message}</p>}
+
+              <SaveConflictDialog draft={draft} onReload={onReload} />
+
+              {view === "json" ? (
+                <div className="min-h-0 flex-1 overflow-hidden">
+                  <DesignJsonEditor items={draft.cleanItems} onChange={draft.replaceAll} disabled={readOnly} />
+                </div>
+              ) : (
+                <EditorPanes
+                  client={client}
+                  draft={draft}
+                  readOnly={readOnly}
+                  warnings={warnings}
+                  wideLayout={wideLayout}
+                />
+              )}
+              {!readOnly && <NewLoopDialog client={client} draft={draft} />}
+            </div>
+          </DeployedValuesContext.Provider>
+        </CoderNamesContext.Provider>
+      </StudyJoinContext.Provider>
+    </OpenUnitsContext.Provider>
   );
 }
 

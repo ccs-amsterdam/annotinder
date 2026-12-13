@@ -59,7 +59,7 @@ describe("layout items", () => {
     const messages = (items: unknown[]) => validateDesignItems(items).map((i) => i.message);
     // No layout: questions show no unit
     expect(messages([{ type: "unit_loop", id: "loop_1", children: [question("q")] }])).toEqual([]);
-    expect(messages([layout("Top")])).toContain("How the unit looks shows a unit: it goes in unit questions");
+    expect(messages([layout("Top")])).toContain("How the unit looks shows a unit: it goes in a unit block");
     const span = {
       type: "question",
       name: "spans",

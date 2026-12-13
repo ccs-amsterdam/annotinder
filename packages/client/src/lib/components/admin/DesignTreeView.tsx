@@ -195,8 +195,8 @@ export function DesignTreeView({
         <StartRow items={items} selected={selected} onSelect={onSelect} />
         {blocks.length === 0 && !readOnly && (
           <p className="px-3 py-2 text-sm text-muted-foreground">
-            No blocks yet. A coder block asks survey questions and assigns coders to groups; a unit block asks
-            questions about each unit.
+            No blocks yet. A coder block asks survey questions and assigns coders to groups; a unit block asks questions
+            about each unit.
           </p>
         )}
         <MainLine items={items} />
@@ -266,10 +266,7 @@ function StartRow({
   const { icon, color, knotClass, nameClass } = ITEM_TYPES.session;
   const issue = tree.getIssue(session as DesignItem);
   return (
-    <TreeRow
-      rails={["root"]}
-      knot={<Knot icon={icon} className={cn("h-5 w-5", knotClass)} iconClass={color} />}
-    >
+    <TreeRow rails={["root"]} knot={<Knot icon={icon} className={cn("h-5 w-5", knotClass)} iconClass={color} />}>
       <button
         type="button"
         title="Where coders come in: how they join (Settings) and the values a link carries. Open to edit"

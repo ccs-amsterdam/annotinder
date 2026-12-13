@@ -217,9 +217,9 @@ function loopDraws(items: readonly unknown[]): LoopDraw[] {
 export function agreementCandidates(items: readonly unknown[]): AgreementCandidate[] {
   return loopDraws(items).flatMap(({ loop, conditional, draws }) => {
     const loopProblem = conditional
-      ? "its unit questions aren't ones every coder gets (they have a condition or are in “Only for some coders”)"
+      ? "its unit block isn't one every coder gets (it has a condition)"
       : !draws
-        ? "earlier unit questions already go through these units (the units are drawn there)"
+        ? "an earlier unit block already goes through these units (the units are drawn there)"
         : null;
     return loopQuestions(loop.children).map(({ name, variable, inBranch }) => ({
       question: name,
@@ -279,7 +279,7 @@ export function distributionProblems(
     else if (found.problem) problems.push(`'${question}' can't decide when coders agree: ${found.problem}`);
     else if (loops.has(found.loop))
       problems.push(
-        `'${loops.get(found.loop)}' and '${question}' are in the same unit questions: choose one agreement question for each`,
+        `'${loops.get(found.loop)}' and '${question}' are in the same unit block: choose one agreement question for each`,
       );
     else loops.set(found.loop, question);
   }

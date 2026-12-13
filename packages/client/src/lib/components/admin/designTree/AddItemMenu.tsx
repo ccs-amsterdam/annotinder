@@ -136,7 +136,8 @@ export function AddItemMenu({
         <div
           className={cn(
             "absolute z-50 max-w-80 min-w-56 animate-in rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg fade-in-0 zoom-in-95",
-            "right-0",
+            // A labelled button sits at the left of its row; the + at the right.
+            label === undefined ? "right-0" : "left-0",
             upwards ? "bottom-full mb-1" : "top-full mt-1",
           )}
         >

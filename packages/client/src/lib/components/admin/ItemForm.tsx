@@ -46,6 +46,8 @@ interface ItemFormProps {
   unitsContext?: LoopUnitsContext;
   /** The Study entry's URL parameters (an experiment can take its condition from one). */
   urlParams?: UrlParam[];
+  /** For Random groups: the condition sets other Random groups link. */
+  takenSets?: string[];
   onChange: (updated: DesignItem) => void;
 }
 
@@ -84,6 +86,7 @@ function ItemFields({
   validationIssues = [],
   unitsContext,
   urlParams = [],
+  takenSets,
   onChange,
 }: ItemFormProps) {
   const nameError = validationIssues.find((i) => i.path.includes("name"))?.message ?? null;
@@ -115,7 +118,7 @@ function ItemFields({
           <ExperimentForm
             item={item}
             stratifyChoices={stratifyChoices}
-            experiment={{ groups, urlParams, client }}
+            experiment={{ groups, urlParams, client, takenSets }}
             issues={validationIssues}
             onChange={onChange}
           />
@@ -164,8 +167,8 @@ function ItemFields({
         <>
           <LabelField item={item} onChange={onChange} />
           <p className="text-[11px] text-muted-foreground">
-            Survey questions and Random groups, asked in order: each coder once. Coders go through the blocks from top to
-            bottom.
+            Survey questions and Random groups, asked in order: each coder once. Coders go through the blocks from top
+            to bottom.
           </p>
           <BlockConditionField item={item} {...condition} />
         </>

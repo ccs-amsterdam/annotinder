@@ -11,7 +11,7 @@ unit; the columns you choose become **fields**, shown in a design as
 `$unit.headline`. Uploaded units are drafts until you deploy.
 
 A study without units (a survey) needs none: its design has no unit
-questions. Adding unit questions to a study without units asks you to
+questions. Adding unit blocks to a study without units asks you to
 upload them first.
 
 ## Preparing the file
@@ -147,7 +147,7 @@ keeps its type; new columns become new fields (empty for earlier units).
 
 The fields are listed at the top of **Units**; **Details** shows how the
 design uses each (_shown_, _sent, not shown_, _server only_, _not used_;
-the test set is used by all unit questions, the coder, condition and part
+the test set is used by all unit blocks, the coder, condition and part
 sets when the design selects units by them).
 Unused fields can be removed; a field the design uses but no upload
 brought can be declared there.

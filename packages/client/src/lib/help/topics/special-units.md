@@ -9,15 +9,15 @@ summary: Test units - every coder codes them (units everyone codes), their known
 column: `overlap`, `practice` or `gold` (one per unit; empty: a coding
 unit). They are everyone's: every coder gets them besides their own units
 (`coder_set` and `condition_set` don't select them). A test unit with a
-part (`part_set`) is only in the unit questions of that part.
+part (`part_set`) is only in the unit blocks of that part.
 
-Unit questions mix them in with each coder's units; their form has,
-under **Test units** (folded; closed, it sums up the settings), a
-row for each type with **Spread throughout** (the default for units
-everyone codes and gold units), **Before coding units** (the default for
-practice units), **After coding units** or **Leave out** (see
-[Units everyone codes](overlap.md#placement)). A row is disabled when the units have
-none of that type.
+A unit block mixes them in with each coder's units. Its **Units**
+section lists each kind the units have, ticked by default, with where it
+goes: **Spread throughout** (the default for units everyone codes and
+gold units), **Before the normal units** (the default for practice
+units) or **After the normal units**; unticked, the block leaves it out
+(see [Units everyone codes](overlap.md#placement)). The checks on
+practice and gold units are under their kind.
 
 | `test_set` | Its units                             | Coders notice             |
 | ---------- | ------------------------------------- | ------------------------- |
@@ -53,8 +53,8 @@ get the answer and feedback columns (_server only_).
   units of a type at random.
 - **Single units**: select units on **Units** → **Put in** `gold`,
   `practice` or `overlap` of `test_set`.
-- **Right answers**: in the form of the unit questions, open **Test units**; under **Gold
-  units** or **Practice units**, tick the questions and click **Create gold values…**
+- **Right answers**: in the form of the unit block, under **Gold
+  units** or **Practice units** in **Units**, tick the questions and click **Create gold values…**
   or **Write practice answers…**: step through the units (shown with the
   first How the unit looks) and pick the right answer (and feedback). They are
   written to `answer_<question>` (and `feedback_<question>`). Drafts until
@@ -74,10 +74,10 @@ answers that can never be right.
 
 ## Practice units
 
-Best placed **Before coding units**, as a practice round. Tick the questions under
+Best placed **Before the normal units** (the default), as a practice round. Tick the questions under
 **Practice units: questions with feedback when a coder answers wrong**. A
 wrong answer shows the unit's feedback (`feedback_<question>`), else the
-**Message when wrong** of the unit questions, else the expected answer, and the coder
+**Message when wrong** of the unit block, else the expected answer, and the coder
 answers again (untick **Answer again until right** to let them go on).
 Tries are in `timings.csv` (`practice_tries`).
 

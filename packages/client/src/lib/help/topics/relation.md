@@ -8,7 +8,7 @@ summary: Relation questions - coders click two spans they marked to link them, a
 A **Relations** question asks coders to link spans they marked earlier in
 the same unit: _who criticizes whom_, which statement is the _evidence_
 for which claim. The basis for networks of actors and arguments. Only in
-unit questions.
+unit blocks.
 
 ## Setting up
 
@@ -19,7 +19,7 @@ Relations have a direction: name them to read _from … to_.
 
 | Part      | Says                                                                                                 |
 | --------- | ---------------------------------------------------------------------------------------------------- |
-| **From**  | a [span question](span.md) earlier in the unit questions, and which of its labels (none chosen: any) |
+| **From**  | a [span question](span.md) earlier in the unit blocks, and which of its labels (none chosen: any) |
 | **To**    | the same or another span question, and which labels                                                  |
 | **Types** | which kinds of relation this rule allows (none chosen: all)                                          |
 

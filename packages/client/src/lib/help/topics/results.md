@@ -70,7 +70,7 @@ for the latest); Results opens on **Questions**:
   look at; or **Kappa per pair**, a matrix of up to ten coders (hover a cell
   for the units the pair shares). Several answers: a row per option. Spans: a row per label, each word labelled or not.
 - **Units**: the units two or more coders answered, the ones they disagree
-  on most first. Open one to see it as the first How the unit looks of its unit questions shows it, with
+  on most first. Open one to see it as the first How the unit looks of its unit block shows it, with
   each coder's answers.
 - **Coders**: every coder session, with progress, deletion requests,
   resetting and deleting (see [Coders and progress](coders-and-progress.md));
@@ -129,7 +129,7 @@ has two):
 | `deletion_requested`                                     | when they asked for deletion (see [Deleting a coder's data](coders-and-progress.md#deleting-a-coders-data))                                                          |
 | `display`                                                | keys and theme, e.g. `numbers; letters, dark`                                                                                                                        |
 | `session.<name>`                                         | URL parameters and `source`                                                                                                                                          |
-| `finished_<loop id>`                                     | units finished per unit questions, e.g. `finished_loop_1` (see `variables.csv` for their labels)                                                                     |
+| `finished_<loop id>`                                     | units finished per unit block, e.g. `finished_loop_1` (see `variables.csv` for their labels)                                                                     |
 | `overlap_finished`, `gold_finished`, `practice_finished` | test units finished (see [Test units](special-units.md))                                                                                                             |
 | one column per question                                  | answers to survey questions and [Random groups](random-condition.md)                                                                                                 |
 | `<name>.assigned`                                        | after the column of Random groups, how its condition was assigned: `link` (the link's URL parameter set it) or `drawn`                                               |
@@ -224,7 +224,7 @@ column names.
 ## variables.csv
 
 The codebook: per design version, question and option, the
-`loop` and `loop_label` (the id of the unit questions, e.g. `loop_1`, and
+`loop` and `loop_label` (the id of the unit blocks, e.g. `loop_1`, and
 their label; empty for survey questions), `variable`, `type`, `question`, `value`, `label` and `special`
 (a special answer's kind: `not_applicable`, `dont_know`; its value is its
 code, empty if it has none).

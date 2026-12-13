@@ -41,7 +41,7 @@ export function RelationRules({
       <div className="text-sm font-medium">Which relations coders can make</div>
       {spanQuestions.length === 0 && (
         <p className="text-xs text-muted-foreground">
-          Relations go between spans: add a span question before this one in these unit questions.
+          Relations go between spans: add a span question before this one in this unit block.
         </p>
       )}
       {rules.map((rule, i) => (

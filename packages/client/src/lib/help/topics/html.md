@@ -1,6 +1,6 @@
 ---
 title: Showing HTML
-section: Unit questions
+section: Unit blocks
 order: 7
 summary: Show prepared HTML - tables, formatted articles, mock social media posts - in a safe frame.
 ---

@@ -121,7 +121,7 @@ describe("validateDesignItems", () => {
       messages([
         unitLoop("loop", [questionVar("q1"), random({ options: [{ value: "a" }] }, "inner") as unknown as InLoopItem]),
       ]),
-    ).toContain("Random groups 'inner' can only be used outside unit questions");
+    ).toContain("Random groups 'inner' can only be used in a coder block");
     // A loop before it doesn't use it: a warning
     expect(validateDesignItems(inBlocks([loop, random(linked("a"))]))).toEqual([
       expect.objectContaining({ warning: true, message: expect.stringContaining("comes before Random groups 'set'") }),
@@ -451,9 +451,9 @@ describe("reference validation", () => {
       questionVar("after", { ...confirmVariable, question: "$unit.headline and [[x]]" }),
     ];
     expect(messages(items)).toEqual([
-      "$var.qa.answered: 'qa' belongs to other unit questions (a)",
+      "$var.qa.answered: 'qa' belongs to another unit block (a)",
       "Snippets ([[name]]) can only be used in How the unit looks and the texts of annotation questions",
-      "$unit.headline can only be used in unit questions",
+      "$unit.headline can only be used in unit blocks",
     ]);
     expect(messages([unitLoop("l", [questionVar("q")], "[[nope]]")])).toEqual([
       "[[nope]]: there is no snippet 'nope' in How the unit looks",
@@ -510,7 +510,7 @@ describe("reference validation", () => {
     expect(check(`$var.interest.items.tech.is(3)`)).toEqual([`3 is not an answer option of "interest › tech" (1, 5)`]);
     expect(check(`$var.topics.count() > 1 && $var.age.between(18, 65)`)).toEqual([]);
     // Advanced scripts: references are checked, values not.
-    expect(check(`$var.role.is("prof") || $unit.x`)).toEqual(["$unit.x can only be used in unit questions"]);
+    expect(check(`$var.role.is("prof") || $unit.x`)).toEqual(["$unit.x can only be used in unit blocks"]);
   });
 
   it("flags unknown properties", () => {
@@ -614,13 +614,13 @@ describe("reference validation", () => {
       "::: if $var.group.is('a')\n$unit.text\n::: else\nB\n:::\n::: from topics\nYou said $var.sentiment.label\n:::";
     expect(messages(loop(ok))).toEqual([]);
     expect(messages(loop("You said $var.sentiment.label"))).toEqual([
-      "$var.sentiment.label: 'sentiment' is answered in these unit questions; use it inside ::: from topics",
+      "$var.sentiment.label: 'sentiment' is answered in this unit block; use it inside ::: from topics",
     ]);
     expect(messages(loop("::: from sentiment\n$var.sentiment.label\n:::"))).toEqual([
-      "$var.sentiment.label: 'sentiment' is answered in these unit questions; use it inside ::: from topics",
+      "$var.sentiment.label: 'sentiment' is answered in this unit block; use it inside ::: from topics",
     ]);
     expect(messages(loop("::: from nope\nx\n:::"))).toEqual([
-      "::: from nope: 'nope' is not one of these unit questions",
+      "::: from nope: 'nope' is not a question of this unit block",
     ]);
     expect(messages(loop("::: if $var.group.is('c')\nx\n:::"))).toEqual([expect.stringContaining('"c"')]);
     expect(messages(loop("::: if $var.group.is('a')\nx"))).toEqual(["::: if is not closed (end it with :::)"]);
@@ -667,7 +667,7 @@ describe("branches", () => {
     );
     expect(DesignItemsSchema.safeParse(inBlocks([{ type: "branch", children: [q] }])).success).toBe(false);
     const unitQuestionsInside =
-      "Unit questions are a block of their own: not inside a coder block or “Only for some coders” (give the unit questions a condition instead)";
+      "A unit block is a block of its own: not inside a coder block or “Only for some coders” (give the unit block a condition instead)";
     expect(
       semanticIssues(inBlocks([{ type: "branch", condition: always, children: [loop] }])).map((i) => i.message),
     ).toEqual([unitQuestionsInside]);
@@ -819,7 +819,7 @@ describe("practice and gold units", () => {
     });
     expect(messages([bad])).toEqual(
       expect.arrayContaining([
-        expect.stringContaining("Gold question 'nope' is not one of these unit questions"),
+        expect.stringContaining("Gold question 'nope' is not a question of this unit block"),
         expect.stringContaining("'note' can't be checked"),
         expect.stringContaining("nope"),
         expect.stringContaining("The redirect URL must start with https://"),

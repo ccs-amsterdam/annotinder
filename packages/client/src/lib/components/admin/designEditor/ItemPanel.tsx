@@ -2,7 +2,11 @@ import { useMemo, useState } from "react";
 import {
   sessionNames,
   splitDesignItems,
-  designConditionLinks,
+  loopConditionLinks,
+  conditionLinks,
+  linkedConditionSets,
+  loopKey,
+  type UnitLoopItem,
   availableQuestions,
   itemName,
   sessionItem,
@@ -14,7 +18,13 @@ import {
 } from "@annotinder/contracts";
 import { AlertTriangle, ArrowLeft, Code2, Edit3, Eye } from "lucide-react";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { useDistributionQuery, useSetGroupsQuery, useStudyQuery, useUnitFieldsQuery } from "../../../admin/queries";
+import {
+  useDistributionQuery,
+  useSetGroupsQuery,
+  useStudyQuery,
+  useUnitFieldsQuery,
+  useUnitsQuery,
+} from "../../../admin/queries";
 import { enclosingLoop, issueIsAbout, itemPath } from "../../../codebook/tree";
 import { itemTitle } from "../../../codebook/conditions";
 import { ItemForm } from "../ItemForm";
@@ -193,6 +203,7 @@ export function ItemEditForm({
 }) {
   const groupsQuery = useSetGroupsQuery(client);
   const unitFieldsQuery = useUnitFieldsQuery(client);
+  const unitsQuery = useUnitsQuery(client);
   const distribution = useDistributionQuery(client).data;
   const { items, cleanItems, validationIssues } = draft;
   const key = getItemKey(item);
@@ -226,8 +237,13 @@ export function ItemEditForm({
         loopNames={saved && name ? shownByLayouts(saved, name) : undefined}
         readOnly={readOnly}
         validationIssues={itemIssues}
-        unitsContext={item.type === "unit_loop" ? loopUnitsContext(cleanItems, distribution?.draft.mode) : undefined}
+        unitsContext={
+          item.type === "unit_loop"
+            ? loopUnitsContext(cleanItems, item, distribution?.draft.mode, unitsQuery.data?.length)
+            : undefined
+        }
         urlParams={sessionItem(cleanItems)?.urlParams}
+        takenSets={item.type === "experiment" ? setsLinkedElsewhere(cleanItems, item) : undefined}
         onChange={(next) => draft.update(key, next)}
       />
     </fieldset>
@@ -256,14 +272,27 @@ export function PreviewPanel({ client, draft }: { client: ResearcherApi; draft: 
   );
 }
 
+/** The condition sets Random groups other than `item` link (contracts `linkedConditionSets`). */
+function setsLinkedElsewhere(cleanItems: readonly unknown[], item: DesignItem): string[] {
+  const own = [...(conditionLinks(item)?.sets.values() ?? [])];
+  return linkedConditionSets(cleanItems).filter((set) => !own.includes(set));
+}
+
 /**
- * What a loop's Units settings need of the study and the design
+ * What a unit block's Units settings need of the study and the design
  * (`LoopUnitsContext`): which units a coder gets (the draft
- * distribution), and the first Random groups that give groups condition sets.
+ * distribution), the Random groups before it that give groups condition
+ * sets, and how many units there are.
  */
-function loopUnitsContext(cleanItems: readonly unknown[], mode: Distribution["mode"] | undefined): LoopUnitsContext {
+function loopUnitsContext(
+  cleanItems: readonly unknown[],
+  loop: UnitLoopItem,
+  mode: Distribution["mode"] | undefined,
+  unitCount: number | undefined,
+): LoopUnitsContext {
   const { items: rest } = splitDesignItems(cleanItems);
-  return { mode: mode ?? DEFAULT_DISTRIBUTION.mode, condition: designConditionLinks(rest)[0]?.name ?? null };
+  const links = loopConditionLinks(rest).get(loopKey(loop)) ?? [];
+  return { mode: mode ?? DEFAULT_DISTRIBUTION.mode, conditions: links.map((l) => l.name), unitCount };
 }
 
 /**

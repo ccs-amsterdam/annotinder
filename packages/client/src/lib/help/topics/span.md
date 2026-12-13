@@ -7,7 +7,7 @@ summary: Span questions - coders select words in the unit's text and give each s
 
 A **Mark text** (span) question lets coders select pieces of the unit's
 text and label them: people and organisations, quotes, arguments, emotion
-words. Each piece is a **span**. Only in unit questions.
+words. Each piece is a **span**. Only in unit blocks.
 
 ## Setting up
 

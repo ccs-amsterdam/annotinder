@@ -6,7 +6,15 @@ import type { DesignDraft } from "./useDesignDraft";
 import { SessionHeader } from "./SessionHeader";
 
 /** Left column of the visual editor: the item tree. */
-export function TreePanel({ client, draft, readOnly }: { client: ResearcherApi; draft: DesignDraft; readOnly: boolean }) {
+export function TreePanel({
+  client,
+  draft,
+  readOnly,
+}: {
+  client: ResearcherApi;
+  draft: DesignDraft;
+  readOnly: boolean;
+}) {
   const units = useStudyUnits(client);
   return (
     <div
@@ -40,7 +48,7 @@ export function TreePanel({ client, draft, readOnly }: { client: ResearcherApi; 
 }
 
 /** The study's units as the unit blocks' summaries need them (undefined until loaded). */
-export function useStudyUnits(client: ResearcherApi): StudyUnits | undefined {
+function useStudyUnits(client: ResearcherApi): StudyUnits | undefined {
   const units = useUnitsQuery(client).data;
   const groups = useSetGroupsQuery(client).data;
   return units && groups ? { count: units.length, groups } : undefined;

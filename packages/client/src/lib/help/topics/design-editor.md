@@ -2,7 +2,7 @@
 title: The design editor
 section: Editor
 order: 1
-summary: The item tree, the item form, the preview, errors and warnings, saving, undo, reverting, backups and co-editors.
+summary: The blocks and items, the item form, the preview, errors and warnings, saving, undo, reverting, backups and co-editors.
 ---
 
 **Questions** is the page where you write the design. From top to bottom:
@@ -24,48 +24,52 @@ summary: The item tree, the item form, the preview, errors and warnings, saving,
 - **Display**: light or dark, and on which questions coders may answer
   with keys.
 
-## Items
+## Blocks
 
-The tree lists the **items**, in the order coders meet them:
+The tree is **Start**, the **blocks** in order, and **At the end**.
+Coders go through the blocks from top to bottom. There are two kinds:
 
-- a **Survey question** or **Random groups** (see
-  [Random groups](random-condition.md)), asked or drawn once per coder;
-- **Only for some coders**: items only some coders get, if a condition
-  holds (else its otherwise items; see
-  [Only for some coders, and conditions](conditions.md));
-- **Unit questions**: annotation questions asked for every unit (see
-  [Unit questions](unit-loops.md)).
+- a **Coder block** asks survey questions and assigns coders to groups:
+  **Survey question**, **Random groups** (see
+  [Random groups](random-condition.md)), **Only for some coders** and
+  **End here**, each asked or drawn once per coder;
+- a **Unit block** asks questions about each unit: **Annotation
+  question**, **How the unit looks**, **Only for some coders** and **End
+  here**, for every unit it shows (see [Unit blocks](unit-loops.md)).
 
-Unit questions can have a condition too, so only some coders get them.
-[End here](end-items.md) goes in **Only for some coders**, not at the top
-level.
+**Only for some coders** holds items only some coders get, if a condition
+holds (else its otherwise items; see
+[Only for some coders, and conditions](conditions.md)). A whole block can
+be only for some coders too: tick **Only for some coders** in the block's
+form. [End here](end-items.md) goes in **Only for some coders**, or in a
+block with a condition.
 
-In the design format (JSON) these are a `unit_loop`, a `branch`, an
-`experiment`, an `end` and a `layout` (How the unit looks). The design's
-top level is a list of blocks: `unit_loop`s and `coder_block`s, which hold
-the survey questions, Random groups, Only for some coders and End here
-around them.
+In the design format (JSON) the blocks are `coder_block`s and
+`unit_loop`s; inside them are `question`s, `experiment`s (Random groups),
+`branch`es (Only for some coders), `end`s and `layout`s (How the unit
+looks).
 
-The **Start** row says how coders join, as you chose it on **Coders** (see
-[Links](links.md#how-coders-join)). Its **add item +** adds a **Survey
-question**, **Random groups**, **Only for some coders** or **Questions
-about units** **At the start** or **At the end**. A new **Only for some
-coders** starts empty, without a condition: set one in its form.
+The **Start** row says how coders join, as you chose it in **Settings**
+(see [Links](links.md#how-coders-join)).
 
 ## The tree
 
-The items before, between and after unit questions are grouped in a
-lightly tinted card; unit questions are a card of their own. **Only for
-some coders** lines up with the items around it, its items one step in;
-its otherwise items follow under an **Else** row, as far in as its other
-items.
+Each block is a card on the line from **Start** to **At the end**. A
+study opens with every block folded to one line, its summary: _3 survey
+questions · Random groups (2)_, or _Normal and practice units · 4
+questions · 120 units_. Click the arrow before a block to open or fold
+it; selecting an item opens its block. While the browser tab is open, the
+editor keeps which blocks are open.
 
-Each item shows an icon for its type (a question: its answer type). Unit
-questions show their label and which units they hand out. **Only for some
-coders** shows its label and/or its condition (_if age < 18_); without
-either it says **Only for some coders**. Its **+** asks where: its items
-(**If …**) or, while it has none, **Otherwise**; its **otherwise** part
-shows under its items once it has items.
+Inside a block, **Only for some coders** lines up with the items around
+it, its items one step in; its otherwise items follow under an **Else**
+row, as far in as its other items.
+
+Each item shows an icon for its type (a question: its answer type). **Only
+for some coders** shows its label and/or its condition (_if age < 18_);
+without either it says **Only for some coders**. Its **+** asks where:
+its items (**If …**) or, while it has none, **Otherwise**; its
+**otherwise** part shows under its items once it has items.
 
 Below the tree, **At the end** is what coders see after the whole study,
 and where they go next (see [Ending a session](end-items.md)).
@@ -73,44 +77,45 @@ and where they go next (see [Ending a session](end-items.md)).
 Marks after an item: an **amber dot** for unsaved changes, a **red icon**
 for an issue (hover to read it).
 
-## Adding items
+## Adding
 
-1. Hover over a row and click **+** at its right.
-2. Where there is more than one place (e.g. below the last item of unit
-   questions), choose **Where?**, by level: **In "News articles"**, **At
-   the top level**, ... A line in the tree shows the place.
-3. Choose the type: at the top level **Survey question**, **Random
-   groups**, **Only for some coders** or **Questions about units**; in
-   **Only for some coders** **Survey question**, **Random groups**, **Only
-   for some coders** or **End here**; in unit questions **Annotation
-   question**, **How the unit looks**, **Only for some coders** or **End
-   here**.
+- **A block**: click **Add a block** below the last block (or between
+  two blocks: hover between them) and choose **Coder block** or **Unit
+  block**. A new unit block starts with **How the unit looks**; a new
+  coder block is empty.
+- **An item in a block**: hover over a row and click **+** at its right.
+  It offers only what fits in that block. Where there is more than one
+  place (e.g. below the last item of **Only for some coders**), choose
+  **Where?**, by level: **In "Adults"**, **In "News articles"**, ... A
+  line in the tree shows the place.
 
-The new item goes below the row (for unit questions or **Only for some
-coders**: at the top inside it). New questions are `question_1`, ... and
-need an answer type; a new **End here** starts as **Screened out**. Unit
-questions can't be nested or put in **Only for some coders**.
+The new item goes below the row (for a block or **Only for some coders**:
+at the top inside it). New questions are `question_1`, ... and need an
+answer type; a new **End here** starts as **Screened out**; a new **Only
+for some coders** starts without a condition: set one in its form.
 
 ## Moving and deleting
 
 Each item has a menu: the **⋯** at the end of its row, or a right-click
 on the row (with the keyboard: Shift+F10 or the menu key on the row):
 
-- **Move up**, **Move down**: past the item before or after it, inside
-  the same unit questions or **Only for some coders**.
-- **Move…**: click the arrow on a row to move it below that row, or
-  **Move to the top**. Arrows only show where the item may go. **Cancel**
-  or **Esc** stops moving.
+- **Move up**, **Move down**: past the item before or after it, at its
+  own level.
+- **Move…**: click the arrow on a row to move the item below that row; a
+  block: click **Move here** between the blocks. Arrows only show where
+  the item may go. **Cancel** or **Esc** stops moving.
 - **Delete…**: after asking once.
 
-With a mouse, drag an item by its handle (the dots) onto another item's
-place; a line shows where it goes.
+An item moves within its block, or into another block of the same kind.
+Blocks move as wholes, and **Only for some coders** with everything in
+it. With a mouse, drag an item by its handle (the dots) onto another
+item's place; a line shows where it goes. The same rules apply.
 
-For several items at once, tick them (the box appears on hover; Shift
-ticks a range, Ctrl or Cmd one more; on a phone, press an item long,
-then tap the others). Unit questions and **Only for some coders** take
-their contents along. The bar above the tree has **Move…** and
-**Delete…** for all of them; **Clear selection** or **Esc** clears it.
+To delete several items at once, tick them (the box appears on hover;
+Shift ticks a range, Ctrl or Cmd one more; on a phone, press an item
+long, then tap the others). Blocks and **Only for some coders** take
+their contents along. The bar above the tree has **Delete…** for all of
+them; **Clear selection** or **Esc** clears it.
 
 Undo takes back a move or delete.
 
@@ -127,10 +132,10 @@ Three views:
 
 ### The preview
 
-For unit questions, How the unit looks or an annotation question, the
+For a unit block, How the unit looks or an annotation question, the
 preview shows a unit: How the unit looks with itself, a question with the
-last How the unit looks before it (none: without the unit), unit questions
-with their first. Above it:
+last How the unit looks before it (none: without the unit), a unit block
+with its first. Above it:
 
 - **Unit** with arrows: step through units (try short, long and odd ones);
 - **On screen**: which question coders are at (for a unit that changes,
@@ -144,7 +149,7 @@ To try the whole study, use **Preview** at the top right.
 The toolbar counts:
 
 - **issues** (red): must be fixed before preview or deploy, e.g. a
-  duplicate name, empty unit questions, a reference to a question that isn't
+  duplicate name, an empty block, a reference to a question that isn't
   asked yet, a unit field the design doesn't declare;
 - **warnings** (amber): worth checking, block nothing.
 

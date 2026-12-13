@@ -23,7 +23,7 @@ export const HELP_SECTIONS = [
   "Getting started",
   "Editor",
   "Question types",
-  "Unit questions",
+  "Unit blocks",
   "Units and distribution",
   "Coders",
   "Results",

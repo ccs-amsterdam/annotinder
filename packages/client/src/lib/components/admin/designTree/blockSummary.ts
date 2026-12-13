@@ -13,7 +13,9 @@ const questionCount = (items: DesignItem[]) => flattenTree(items).filter((i) => 
 function coderBlockSummary(block: CoderBlockItem): string {
   const items = flattenTree(block.children);
   const questions = questionCount(block.children);
-  const groups = items.flatMap((i) => (i.type === "experiment" ? [`Random groups (${i.variable.options.length})`] : []));
+  const groups = items.flatMap((i) =>
+    i.type === "experiment" ? [`Random groups (${i.variable.options.length})`] : [],
+  );
   const parts = [...(questions > 0 ? [counted(questions, "survey question")] : []), ...groups];
   return parts.length > 0 ? parts.join(" · ") : "Empty";
 }
@@ -32,7 +34,12 @@ function unitsText(loop: UnitLoopItem, units: StudyUnits | undefined): string[] 
 function unitBlockSummary(loop: UnitLoopItem, units: StudyUnits | undefined): string {
   const [kinds, ...total] = unitsText(loop, units);
   const part = loop.units?.part;
-  return [kinds, part !== undefined && `part ${part}`, counted(questionCount(loop.children as DesignItem[]), "question"), ...total]
+  return [
+    kinds,
+    part !== undefined && `part ${part}`,
+    counted(questionCount(loop.children as DesignItem[]), "question"),
+    ...total,
+  ]
     .filter(Boolean)
     .join(" · ");
 }

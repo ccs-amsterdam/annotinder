@@ -25,7 +25,7 @@ export const ROLE_LABELS: Record<RoleColumn, string> = {
 export const ROLE_INFO: Record<RoleColumn, string> = {
   coder_set: "Who codes which units: per unit the ids of its coders (coders who sign in, made on the Coders page).",
   condition_set: "The units of each group of the Random groups that select units.",
-  part_set: "Parts of the study, e.g. pre and post: unit questions show one part.",
+  part_set: "Parts of the study, e.g. pre and post: a unit block shows one part.",
   test_set: "Test units: overlap (units everyone codes), practice (with feedback) and gold (checked silently).",
 };
 
