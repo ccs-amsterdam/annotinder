@@ -63,25 +63,25 @@ export, delete). The **Coders** page shows them in one line, e.g.
 
 The tree is **Start**, the blocks in order, and **At the end**. A block is:
 
-- **Questions for coders**: survey questions about the coder, and Random
-  groups.
-- **Questions about units**: questions asked about each unit, with how
-  the unit looks.
+- a **Coder block**: "Ask survey questions and assign coders to groups".
+  Survey questions about the coder, and Random groups.
+- a **Unit block**: "Ask questions about each unit". Questions asked about
+  each unit, with how the unit looks. (In the editor's words this is what
+  was called "Unit questions".)
 
 Questions and groups for coders share one kind of block: groups are often
 balanced on earlier answers, and "Only for some coders" mixes both, so
-one block keeps their order in one place. (Not "conditions" in the name:
-that word is the condition of "Only for some coders".)
+one block keeps their order in one place.
 
 ### 5.2 Adding
 
 - Between blocks: **Add a block**, with the two kinds. A block can have
   its own condition ("Only for some coders", on the whole block).
 - Inside a block, **Add** offers only what fits:
-  - questions for coders: Survey question, Random groups, Only for some
+  - in a coder block: Survey question, Random groups, Only for some
     coders, End here;
-  - questions about units: Annotation question, How the unit looks, Only
-    for some coders, End here.
+  - in a unit block: Annotation question, How the unit looks, Only for
+    some coders, End here.
 
 ### 5.3 Moving
 
@@ -90,18 +90,18 @@ that word is the condition of "Only for some coders".)
 - "Only for some coders" moves with everything in it.
 - Dragging, and **Move up**, **Move down** and **Move…** in the row menu.
 - The selection stays, for **Delete** (and later Copy). There is no bulk
-  move.
+  move (until someone asks for it).
 
 ### 5.4 Folding
 
 - A block folds to one line, e.g. "3 survey questions · Random groups (2)"
   or "Normal and overlap units · Part 1 · 4 questions".
-- The fold state is kept in the browser per study. A study opens with
-  every block folded except the one edited last.
+- A study opens with every block folded. While the browser tab is open,
+  the editor keeps which blocks are open (session storage).
 
-### 5.5 The units of a block about units
+### 5.5 The units of a unit block
 
-- A block about units can be added before there are units. It then says
+- A unit block can be added before there are units. It then says
   "No units yet", with a link to the Units page. The deploy checks that it
   has units.
 - With units, it lists the kinds there are: normal units, units everyone
