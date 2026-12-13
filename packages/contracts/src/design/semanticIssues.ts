@@ -662,7 +662,7 @@ class SemanticChecker {
   // ---- the walk --------------------------------------------------------------
 
   /** Checks a list of items, in order, and the items in them. */
-  private walk(itemList: unknown[], currentPath: Path, loop: LoopContext | null): void {
+  private walk(itemList: unknown, currentPath: Path, loop: LoopContext | null): void {
     if (!Array.isArray(itemList)) return;
     itemList.forEach((rawItem, index) => {
       if (!rawItem || typeof rawItem !== "object") return;
@@ -827,7 +827,7 @@ class SemanticChecker {
     if (!loop && (item.variable?.type === "span" || item.variable?.type === "relation")) {
       this.issue(
         [...itemPath, "variable", "type"],
-        `Question '${item.name}' with answer type '${item.variable.type}' can only be used inside a unit_loop`,
+        `Question '${item.name}' with answer type '${item.variable.type}' is about a unit: it goes in a unit block`,
       );
     } else if (item.variable?.type === "unspecified") {
       this.issue([...itemPath, "variable", "type"], `Question '${item.name}' has no answer type yet: choose one`);
@@ -844,9 +844,8 @@ class SemanticChecker {
       loop: null,
       available: this.coderAvailable,
     });
-    if (!item.children || item.children.length === 0) {
-      this.issue([...itemPath, "children"], "A unit block must have at least one item");
-    } else if (!loop) {
+    // An empty block: the item schema says so
+    if (!loop) {
       this.loopAvailable = new Set();
       this.walk(item.children, [...itemPath, "children"], context);
       this.loopAvailable = new Set();
@@ -891,11 +890,7 @@ class SemanticChecker {
       snippets: loop?.snippets,
       inside: questionNames(item.children),
     });
-    if (!item.children || item.children.length === 0) {
-      this.issue([...itemPath, "children"], "“Only for some coders” must have at least one item");
-    } else {
-      this.walk(item.children, [...itemPath, "children"], loop);
-    }
+    this.walk(item.children, [...itemPath, "children"], loop);
     // Else items: shown when the condition doesn't hold
     const otherwise = (item as { elseChildren?: unknown }).elseChildren;
     if (Array.isArray(otherwise)) this.walk(otherwise, [...itemPath, "elseChildren"], loop);

@@ -23,7 +23,7 @@ import { DisplaySchema, STUDY_END_NAME, type SessionItem } from "./session.js";
 // values come with the session), and how experiments' conditions are assigned (draw,
 // URL parameter, weights, groups to balance within, links to condition sets).
 
-/** An experiment's variable as coders get it: its listed conditions' values (none for a column's free values). */
+/** An experiment's variable as coders get it: its groups' values. */
 export type CoderRandomVariable = Pick<ExperimentVariable, "type"> & { options: { value: string }[] };
 
 /** An experiment as coders get it: an invisible step that asks the server for its value. */

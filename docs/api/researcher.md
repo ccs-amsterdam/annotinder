@@ -818,10 +818,11 @@ in a coder block; a branch around unit loops gives its condition to the
 blocks inside it, its else items the opposite condition), a loop without
 a `practice` placement keeps `spread`, and Random groups that selected
 units (`selectsUnits`) link each listed group to the condition set of its
-name (`units`). Such Random groups without listed groups took their groups
-from the units' `condition_set`: the database upgrade and a study import
-list them from the units first; a design file or a recipe without them is
-refused (400), as it has no units to take them from.
+name (`units`). Such Random groups took their groups from the units'
+`condition_set` (listed groups gave weights): the database upgrade and a
+study import add the ones not listed from the units first; a design file
+or a recipe that lists none is refused (400), as it has no units to take
+them from.
 
 A design version is `{ public, session, units, items }`: `public` what
 coders see about the study (`{ title }`, or null), `session` how a coder's

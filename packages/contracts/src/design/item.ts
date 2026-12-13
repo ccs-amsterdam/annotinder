@@ -18,6 +18,9 @@ const ItemBaseSchema = z.strictObject({
  */
 const BranchLabelSchema = z.string().optional().describe("Shown in the editor, e.g. Screen-out");
 
+/** An empty “Only for some coders” (in a coder block or a unit block). */
+const EMPTY_BRANCH = "“Only for some coders” is empty: add an item to it, or delete it";
+
 /** A branch's condition (required): its items are shown only if it holds (else its else items). */
 const BranchConditionSchema = z
   .object(ConditionSchema.shape, {
@@ -197,7 +200,7 @@ export const InLoopBranchItemSchema: z.ZodType<Extract<InLoopItem, { type: "bran
     type: z.literal("branch"),
     label: BranchLabelSchema,
     condition: BranchConditionSchema,
-    children: z.array(InLoopItemSchema).min(1, "“Only for some coders” must have at least one item"),
+    children: z.array(InLoopItemSchema).min(1, EMPTY_BRANCH),
     elseChildren: z.array(InLoopItemSchema).min(1).optional().describe("Shown instead when the condition doesn't hold"),
   }),
 );
@@ -253,7 +256,7 @@ export const UnitLoopItemSchema = z.strictObject({
     "Coders get the loop only if this holds: a script over earlier answers ($var)",
   ),
   ...UnitLoopDistributionShape,
-  children: z.array(InLoopItemSchema).min(1, "A unit block (unit_loop) must have at least one item"),
+  children: z.array(InLoopItemSchema).min(1, "This unit block is empty: add a question to it, or delete it"),
 });
 export type UnitLoopItem = z.infer<typeof UnitLoopItemSchema>;
 
@@ -283,7 +286,7 @@ export const CoderBranchItemSchema: z.ZodType<Extract<CoderItem, { type: "branch
     type: z.literal("branch"),
     label: BranchLabelSchema,
     condition: BranchConditionSchema,
-    children: z.array(CoderItemSchema).min(1, "“Only for some coders” must have at least one item"),
+    children: z.array(CoderItemSchema).min(1, EMPTY_BRANCH),
     elseChildren: z.array(CoderItemSchema).min(1).optional().describe("Shown instead when the condition doesn't hold"),
   }),
 );
@@ -304,7 +307,7 @@ export const CoderBlockItemSchema = z.strictObject({
   condition: ConditionSchema.optional().describe(
     "Coders get the block's items only if this holds: a script over earlier answers ($var)",
   ),
-  children: z.array(CoderItemSchema).min(1, "A coder block must have at least one item"),
+  children: z.array(CoderItemSchema).min(1, "This coder block is empty: add a survey question or Random groups to it, or delete it"),
 });
 export type CoderBlockItem = z.infer<typeof CoderBlockItemSchema>;
 

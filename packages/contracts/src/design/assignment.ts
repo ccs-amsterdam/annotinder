@@ -10,14 +10,8 @@ import { forEachItem, holdsCoderItems, loopKey } from "./walk.js";
 // linked to, and the units without a condition set. A group without a link
 // gets no units of its own. A condition set is linked once at most.
 
-/** A session value that selects units by a set column: the coder's own units (`coder_set`). */
-export interface ShareColumn {
-  name: string;
-  column: string;
-}
-
-/** The coder's own units (`coder_set`): a share column for a coder who codes their own units. */
-export const CODER_SHARE: ShareColumn = { name: "coder", column: CODER_SET };
+/** The coder's own units: the session value (`name`) that selects them by `coder_set`, for a coder who codes their own units. */
+export const CODER_SHARE = { name: "coder", column: CODER_SET } as const;
 
 /** A Random groups item that links groups to condition sets: its name, and group (value) -> condition set. */
 export interface ConditionLinks {

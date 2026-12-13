@@ -62,10 +62,15 @@ describe("upgrading a database after its migrations", () => {
       name: "set",
       variable: { type: "experiment", draw: "balanced", selectsUnits: true },
     };
-    const items = JSON.stringify([groups, { type: "unit_loop", id: "loop_1", children: [] }]);
-    await query(db, "INSERT INTO design_versions (study_id, format_version, items) VALUES (1, 5, $1), (1, 5, $1)", [
-      items,
-    ]);
+    const loop = { type: "unit_loop", id: "loop_1", children: [] };
+    const items = JSON.stringify([groups, loop]);
+    // Listed groups gave weights: the other condition sets were groups too
+    const weighted = { ...groups, variable: { ...groups.variable, options: [{ value: "b", weight: 2 }] } };
+    await query(
+      db,
+      "INSERT INTO design_versions (study_id, format_version, items) VALUES (1, 5, $1), (1, 5, $1), (1, 5, $2)",
+      [items, JSON.stringify([weighted, loop])],
+    );
     await query(
       db,
       `INSERT INTO deployments (study_id, design_version_id, version, updated, distribution)
@@ -76,13 +81,14 @@ describe("upgrading a database after its migrations", () => {
       db,
       "SELECT items FROM design_versions ORDER BY id",
     );
-    const linked = (...sets: string[]) => ({
-      type: "experiment",
-      draw: "balanced",
-      options: sets.map((s) => ({ value: s, units: s })),
-    });
-    // The deployed design: the deployed units' sets; the draft: the draft's
-    expect(designs.map((d) => d.items[0]!.children![0]!.variable)).toEqual([linked("a", "b"), linked("c")]);
+    const linked = (...options: object[]) => ({ type: "experiment", draw: "balanced", options });
+    const set = (s: string) => ({ value: s, units: s });
+    // The deployed design: the deployed units' sets; the drafts: the draft's, after the listed groups
+    expect(designs.map((d) => d.items[0]!.children![0]!.variable)).toEqual([
+      linked(set("a"), set("b")),
+      linked(set("c")),
+      linked({ ...set("b"), weight: 2 }, set("c")),
+    ]);
   });
 
   it("makes a loop's divided units of an older design the study's distribution, the draft's and the deployed one", async () => {

@@ -22,16 +22,18 @@ under one version.
   answer is deleted. Deployed designs are brought to format 6 at the
   start; nothing needs a redeploy.
 - **A migration (`0005_block_message`)** adds what a blocked coder is
-  told. **A data step (`0005_condition_groups`)** lists the groups of
-  Random groups that took them from the units' `condition_set` (the
-  deployed units for a deployed design), so the format upgrade can link
-  each to its condition set.
+  told. **A data step (`0005_condition_groups`)** lists every value of
+  the units' `condition_set` as a group of the Random groups that selected
+  units (the deployed units for a deployed design; listed groups keep
+  their weight), so the format upgrade can link each to its condition set.
 - **A migration (`0006_link_ways`) and a data step
   (`0006_mixed_distribution`) give each link a way of getting units.** A
   deployed study whose coders (not blocked) get units in more than one
   way becomes **Mixed**: they keep their way, and it gets a link for all
   units (and one for units that still need coders, where those are
-  deployed). Other studies keep their one way.
+  deployed). Other studies keep their one way. Answers saved to the
+  question about coders who are in for a new way of getting units go
+  with that question.
 - **A new limit, `signInCodersPerStudy`**, in plans and users' own limits:
   the most coders who sign in a study can have (added by its researchers,
   or signed up). `codersPerStudy` still counts all coders. No limit unless

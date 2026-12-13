@@ -311,7 +311,7 @@ describe("validateDesignItems (more)", () => {
       unitLoop("loop", [questionVar("q1")]),
     ];
     const issues = validateDesignItems(inBlocks(items));
-    expect(issues.some((i) => i.message.includes("can only be used inside a unit_loop"))).toBe(true);
+    expect(issues.some((i) => i.message.includes("is about a unit: it goes in a unit block"))).toBe(true);
     expect(() => DesignItemsSchema.parse(inBlocks(items))).toThrow();
   });
 
@@ -641,7 +641,15 @@ describe("branches", () => {
       "Unknown type 'question': use session, coder_block or unit_loop",
     ]);
     expect(validateDesignItems([block([])]).map((i) => i.message)).toEqual([
-      "A coder block must have at least one item",
+      "This coder block is empty: add a survey question or Random groups to it, or delete it",
+    ]);
+    // An empty block or “Only for some coders”: one issue each
+    expect(validateDesignItems([unitLoop("loop", [])]).map((i) => i.message)).toEqual([
+      "This unit block is empty: add a question to it, or delete it",
+    ]);
+    const emptyBranch = { type: "branch", condition: { script: "true" }, children: [] };
+    expect(validateDesignItems([block([emptyBranch])]).map((i) => i.message)).toEqual([
+      "“Only for some coders” is empty: add an item to it, or delete it",
     ]);
     expect(validateDesignItems([block([q, end])]).map((i) => i.message)).toEqual([
       "“End here” goes in “Only for some coders”, or in a block with a condition (it ends the session only if a condition holds)",
