@@ -209,7 +209,7 @@ export const InLoopItemSchema: z.ZodType<InLoopItem> = z.lazy(() =>
 /** The grammar of a loop's id: `loop_1`, `loop_2`, … */
 const LOOP_ID = /^loop_([1-9][0-9]{0,8})$/;
 const LOOP_ID_MESSAGE =
-  "Unit questions need an id of their own: loop_1, loop_2, … (new unit questions get the next number never used)";
+  "A unit block needs an id of its own: loop_1, loop_2, … (a new unit block gets the next number never used)";
 
 /**
  * A unit loop's id (`loop_1`, `loop_2`, …): how the coder API, coders'
@@ -253,7 +253,7 @@ export const UnitLoopItemSchema = z.strictObject({
     "Coders get the loop only if this holds: a script over earlier answers ($var)",
   ),
   ...UnitLoopDistributionShape,
-  children: z.array(InLoopItemSchema).min(1, "Unit questions (unit_loop) must have at least one item"),
+  children: z.array(InLoopItemSchema).min(1, "A unit block (unit_loop) must have at least one item"),
 });
 export type UnitLoopItem = z.infer<typeof UnitLoopItemSchema>;
 
@@ -358,5 +358,5 @@ export function loopIds(items: readonly unknown[]): string[] {
 
 /** How a loop is called in the editor, progress and exports: its label, or else its id. */
 export function loopTitle(loop: { label?: string; id?: unknown }): string {
-  return loop.label?.trim() || loopKey(loop) || "Unit questions";
+  return loop.label?.trim() || loopKey(loop) || "Unit block";
 }

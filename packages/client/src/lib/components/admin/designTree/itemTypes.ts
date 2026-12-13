@@ -26,25 +26,23 @@ import type { ItemType, TreeNode } from "./utils";
 // How each item type looks in the design tree. To tune the look, change the
 // classes here: `color` is the icon's, `nameClass` the item's name's (font,
 // weight, colour; a selected item is bold on top of it), `knotClass` the
-// box of a loop's and a layout's knot on the main line, `containerClass` a
-// loop's card. Questions end in a leaf (`--leaf`); the lines are `--twig`
+// box of a block's and a layout's knot on the line, `containerClass` a
+// block's card. Questions end in a leaf (`--leaf`); the lines are `--twig`
 // and the card `--paper` (theme tokens in index.css, light and dark).
 
 interface ItemTypeInfo {
   label: string;
   description: string;
-  /** In unit questions, if it is called differently there (a question: an annotation question). */
+  /** In a unit block, if it is called differently there (a question: an annotation question). */
   inLoop?: { label: string; description: string };
-  /** In the add menu, if it is called differently there. */
-  addLabel?: string;
   icon: LucideIcon;
   /** The icon's classes (its colour). */
   color: string;
   /** The name's classes in the tree (font, weight, colour). */
   nameClass: string;
-  /** The box of the item's knot on the main line (a loop's, a layout's). */
+  /** The box of the item's knot on the line (a block's, a layout's). */
   knotClass?: string;
-  /** The card holding a loop and its items. */
+  /** The card holding a block and its items. */
   containerClass?: string;
 }
 
@@ -52,9 +50,12 @@ export const ITEM_TYPES: Record<ItemType, ItemTypeInfo> = {
   coder_block: {
     label: "Coder block",
     description: "Ask survey questions and assign coders to groups",
+    // In a filled knot, like a unit block's: the knot is the block's colour
     icon: Users,
-    color: "text-secondary-dark",
-    nameClass: "font-medium",
+    color: "text-leaf-foreground",
+    nameClass: "font-semibold text-leaf-strong",
+    knotClass: "rounded-[5px] bg-leaf",
+    containerClass: "rounded-xl border-[1.5px] border-leaf/35 bg-leaf/5",
   },
   branch: {
     label: "Only for some coders",
@@ -81,9 +82,8 @@ export const ITEM_TYPES: Record<ItemType, ItemTypeInfo> = {
     nameClass: "font-mono text-[13px] font-normal text-foreground/75",
   },
   unit_loop: {
-    label: "Unit questions",
-    addLabel: "Questions about units",
-    description: "Questions coders answer for unit after unit (all units, or a set)",
+    label: "Unit block",
+    description: "Ask questions about each unit",
     icon: FileStack,
     // In a filled knot: the knot is the loop's colour
     color: "text-wood-foreground",
@@ -118,7 +118,7 @@ export const ITEM_TYPES: Record<ItemType, ItemTypeInfo> = {
   },
 };
 
-/** How an item type is called, in unit questions (`inLoop`) or outside them. */
+/** How an item type is called, in a unit block (`inLoop`) or outside one. */
 export function itemTypeText(type: ItemType, inLoop: boolean): { label: string; description: string } {
   const info = ITEM_TYPES[type];
   return (inLoop && info.inLoop) || info;

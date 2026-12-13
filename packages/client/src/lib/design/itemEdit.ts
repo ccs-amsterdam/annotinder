@@ -1,12 +1,4 @@
-import {
-  itemName,
-  type DesignItem,
-  type TopLevelItem,
-  type InLoopItem,
-  type CoderBlockItem,
-  type UnitLoopItem,
-  type BranchItem,
-} from "@annotinder/contracts";
+import { itemName, type DesignItem, type TopLevelItem, type InLoopItem } from "@annotinder/contracts";
 import { ELSE, childrenOf, findItem, findParent, flattenTree, isElse, isInsideUnitLoop, keyOf } from "../codebook/tree";
 
 // Pure edits of the design tree for the editor: keys, inserting, moving and
@@ -27,13 +19,10 @@ interface Node {
   elseChildren?: Node[];
 }
 
+const idOf = (item: DesignItem) => keyOf(item) || itemName(item) || "";
 const asNodes = (items: DesignItem[]) => items as unknown as Node[];
 const asItems = (nodes: Node[]) => nodes as unknown as TopLevelItem[];
 const hasChildren = (node: Node): node is Node & { children: Node[] } => Array.isArray(node.children);
-
-/** Span and relation questions can only be in a unit loop (they select in the unit). */
-const isLoopOnlyQuestion = (item: DesignItem) =>
-  item.type === "question" && (item.variable?.type === "span" || item.variable?.type === "relation");
 
 /** Whether `target` is inside `source` (an item can't move into itself). */
 function isDescendant(source: DesignItem, target: DesignItem): boolean {
@@ -184,10 +173,17 @@ export function deleteItem(items: TopLevelItem[], identifier: string): TopLevelI
   return asItems(deleteFromNodes(asNodes(items)));
 }
 
+const isBlock = (item: DesignItem) => item.type === "coder_block" || item.type === "unit_loop";
+
+/** The block an item is in (itself, for a block). */
+function blockAround(items: TopLevelItem[], item: DesignItem): DesignItem | undefined {
+  return items.find((top) => top === item || isDescendant(top, item));
+}
+
 /**
  * Whether an item may move before, after or into another: not into
- * itself, a loop not in a loop, experiments not in a loop, span and
- * relation questions only in a loop.
+ * itself; a block among the blocks; any other item within its block or
+ * into another block of the same kind (a branch with everything in it).
  */
 export function canMoveItemTo(
   items: TopLevelItem[],
@@ -196,56 +192,14 @@ export function canMoveItemTo(
   position: MoveTargetPosition,
 ): boolean {
   if (sourceIdentifier === targetIdentifier) return false;
-
-  const sourceItem = findItem(items, sourceIdentifier);
-  const targetItem = findItem(items, targetIdentifier);
-  if (!sourceItem || !targetItem) return false;
-
-  const sourceKey = keyOf(sourceItem);
-  const targetKey = keyOf(targetItem);
-  if (sourceKey && targetKey && sourceKey === targetKey) return false;
-
-  if (isDescendant(sourceItem, targetItem)) return false;
-
-  // Determine target container (parent)
-  let targetParent: CoderBlockItem | UnitLoopItem | BranchItem | null;
-  if (position === "inside") {
-    // Target must be a container with children
-    if (targetItem.type !== "unit_loop" && targetItem.type !== "branch" && targetItem.type !== "coder_block") {
-      return false;
-    }
-    targetParent = targetItem;
-  } else {
-    // Destination parent is target's parent
-    targetParent = findParent(items, targetKey || itemName(targetItem) || "");
-  }
-
-  // Blocks go at the top level, and everything else in a block.
-  const isBlock = sourceItem.type === "coder_block" || sourceItem.type === "unit_loop";
-  if (isBlock !== (targetParent === null)) return false;
-
-  const isTargetInLoop =
-    targetParent !== null &&
-    (targetParent.type === "unit_loop" || isInsideUnitLoop(items, keyOf(targetParent) || itemName(targetParent) || ""));
-
-  if (sourceItem.type === "experiment") {
-    if (isTargetInLoop) return false;
-  } else if (sourceItem.type === "question") {
-    if (!isTargetInLoop && isLoopOnlyQuestion(sourceItem)) return false;
-  } else if (sourceItem.type === "unit_loop") {
-    // Loops cannot be inside another loop
-    if (isTargetInLoop) return false;
-    if (position === "inside" && targetItem.type === "unit_loop") return false;
-  } else if (sourceItem.type === "branch") {
-    const sourceDescendants = flattenTree(childrenOf(sourceItem) ?? []);
-    const hasInLoopOnly = sourceDescendants.some(isLoopOnlyQuestion);
-    const hasTopOnly = sourceDescendants.some((d) => d.type === "unit_loop" || d.type === "experiment");
-
-    if (isTargetInLoop && hasTopOnly) return false;
-    if (!isTargetInLoop && hasInLoopOnly) return false;
-  }
-
-  return true;
+  const source = findItem(items, sourceIdentifier);
+  const target = findItem(items, targetIdentifier);
+  if (!source || !target || source === target || isDescendant(source, target)) return false;
+  // The list it would go in: the target's own (inside), else the one the target is in
+  const parent = position === "inside" ? (childrenOf(target) ? target : undefined) : findParent(items, idOf(target));
+  if (parent === undefined) return false;
+  if (isBlock(source)) return parent === null;
+  return parent !== null && blockAround(items, source)?.type === blockAround(items, parent)?.type;
 }
 
 /** Whether an item may move to the end of the design (outside loops): not if it is already last. */
@@ -387,8 +341,6 @@ export function updateItem(items: TopLevelItem[], identifier: string, updated: D
  * container's children (`into: null`: the end of the design).
  */
 export type TreePosition = { before: string } | { after: string } | { into: string | null };
-
-const idOf = (item: DesignItem) => keyOf(item) || itemName(item) || "";
 
 /**
  * Where a row's "add" (or "move below") can put an item: below the row.

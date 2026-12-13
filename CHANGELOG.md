@@ -61,7 +61,7 @@ under one version.
   ("Coders sign in · All units · Change in Settings").
 
 - **Plainer words in the design editor, the help and the guide.** A unit
-  loop is **Unit questions** (added with **Questions about units**), a
+  loop is a **Unit block**, a
   question outside it a **Survey question** and inside it an **Annotation
   question**, a branch **Only for some coders**, an experiment **Random
   groups**, an end item **End here**, a layout **How the unit looks**, and
@@ -69,18 +69,29 @@ under one version.
   its names.
 - **The design is a list of blocks**: coder blocks (survey questions and
   Random groups, optionally with a label and a condition) and unit
-  questions. Existing designs are converted: their survey questions go in
+  blocks. Existing designs are converted: their survey questions go in
   coder blocks, and **Only for some coders** around unit questions becomes
   the condition of the blocks inside it (its otherwise part: the opposite
   condition).
-- **Random groups list every group**, and **Add groups from the condition
-  sets** gives each group the units of one condition set. Two Random groups
+- **The Questions editor shows the blocks.** **Add a block** (at the end,
+  or between blocks) adds a coder block or a unit block; inside a block,
+  **+** offers what fits there. Each block folds and sums itself up; a
+  study opens with its blocks folded, and the editor remembers which are
+  open while the tab is open. Items move within their block or to another
+  block of the same kind; blocks move whole. A block's condition (**Only
+  for some coders**) is in its form. A unit block's **Units** lists the
+  kinds of units the study has (normal, units everyone codes, practice,
+  gold), each ticked, and can be added before there are units. The
+  selection only deletes.
+- **Random groups list every group**, each with the condition set whose
+  units it gets, and **Add groups from the condition sets** gives each
+  group the units of one condition set. Two Random groups
   items (a crossed design) each give their own condition sets: a coder gets
   the units of the sets of all their groups, and the units without a
   condition set. A group without a set gets no units of its own; a
   condition set goes to one group at most.
 - **Practice units come before the coding units** unless the unit
-  questions say otherwise. Existing unit questions keep their placement.
+  block says otherwise. Existing unit blocks keep their placement.
 
 - **Confirming it's you needs no second factor.** Sensitive actions (API
   keys, exporting, deleting, resetting answers) ask you to sign in again,

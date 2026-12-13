@@ -33,7 +33,7 @@ download's `sessions.csv`, so you can leave it out of the results
 
 ## The coding screen
 
-**An annotation question** (in unit questions) splits the screen:
+**An annotation question** (in a unit block) splits the screen:
 
 - the **unit** at the top, shown as the **How the unit looks** item
   before the question says (see
@@ -49,7 +49,7 @@ shows only the question.
 On a large screen this is a card in the middle; on phones it fills the
 screen, with the question within thumb reach.
 
-**A survey question** (outside unit questions) is a card in the middle of the screen.
+**A survey question** (in a coder block) is a card in the middle of the screen.
 
 A question with one answer moves on when the coder clicks an option;
 several answers, sliders, numbers and scales have **Continue**. See
@@ -60,7 +60,7 @@ several answers, sliders, numbers and scales have **Continue**. See
 
 | Element                | Does                                                              |
 | ---------------------- | ----------------------------------------------------------------- |
-| Menu (three lines)     | the questions and unit questions reached; click one to go there   |
+| Menu (three lines)     | the questions and unit blocks reached; click one to go there   |
 | `3`                    | the 3rd question                                                  |
 | Stack icon and `4 · 2` | unit 4, its 2nd question (`4` with one question); the units' menu |
 | **<** and **>**        | back and forward                                                  |
@@ -85,7 +85,7 @@ Coders can go to any unit up to the furthest they reached; the menu also
 lists the unit's questions they got to. When the number of units is known,
 a line along the bottom of the bar shows how far the coder is.
 
-Give unit questions a clear label and start each question with a short first line:
+Give unit blocks a clear label and start each question with a short first line:
 that is what the menu shows.
 
 ## Going back and forward
@@ -95,7 +95,7 @@ answers, and forward up to where they have been. A change in an earlier
 unit is saved when they go through that unit's last question. If a
 [condition](conditions.md) now hides a question, it is stored as skipped.
 
-A survey answer that unit questions depend on (e.g. a role shown with
+A survey answer that unit blocks depend on (e.g. a role shown with
 every unit) can't be changed once the coder coded a unit there.
 
 The browser's **Back** and **Forward** buttons (and a swipe on a phone) do the

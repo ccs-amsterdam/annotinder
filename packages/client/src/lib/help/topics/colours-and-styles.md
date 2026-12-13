@@ -1,6 +1,6 @@
 ---
 title: Colours and styles
-section: Unit questions
+section: Unit blocks
 order: 4
 summary: Font sizes, colours and boxes with ::: style, and a fixed light or dark look for the study.
 ---

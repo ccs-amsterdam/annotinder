@@ -1,4 +1,5 @@
 import type {
+  CoderBlockItem,
   DesignItem,
   EndItem,
   Highlight,
@@ -51,9 +52,13 @@ export function withComments<T extends DesignItem & { type: "question" }>(questi
   return withOptional(question, "comments", (comments || undefined) as T["comments"]);
 }
 
-/** A loop only some coders get (a condition, to edit from "always") or every coder (none). */
-export function withLoopCondition(loop: UnitLoopItem, conditional: boolean): UnitLoopItem {
-  return withOptional(loop, "condition", conditional ? { script: "true" } : undefined);
+/** A block only some coders get (a condition, to edit from "always") or every coder (none). */
+export function withBlockCondition<T extends CoderBlockItem | UnitLoopItem>(block: T, conditional: boolean): T {
+  return withOptional<CoderBlockItem | UnitLoopItem, "condition">(
+    block,
+    "condition",
+    conditional ? { script: "true" } : undefined,
+  ) as T;
 }
 
 /** A loop's units settings; nothing set: all the session's units, once (the default). */

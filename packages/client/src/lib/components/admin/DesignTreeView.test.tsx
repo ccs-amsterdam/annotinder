@@ -5,13 +5,12 @@ import type { TopLevelItem } from "@annotinder/contracts";
 import { ensureKeys } from "../../design/itemEdit";
 
 describe("DesignTreeView", () => {
-  // As in the editor: every item has a key (a loop has no name).
+  // As in the editor: every item has a key (a block has no name).
   const dummyItems: TopLevelItem[] = ensureKeys([
     { type: "session" },
     {
-      type: "question",
-      name: "consent",
-      variable: { type: "confirm", question: "Do you agree?" },
+      type: "coder_block",
+      children: [{ type: "question", name: "consent", variable: { type: "confirm", question: "Do you agree?" } }],
     },
     {
       type: "unit_loop",
@@ -28,7 +27,7 @@ describe("DesignTreeView", () => {
     },
   ] as TopLevelItem[]);
 
-  it("renders the items, with a + and a tick box per row", () => {
+  it("renders the blocks folded (but the selected item's), with their summary, a + and a tick box per row", () => {
     const html = renderToStaticMarkup(
       <DesignTreeView
         items={dummyItems}
@@ -41,17 +40,18 @@ describe("DesignTreeView", () => {
       />,
     );
 
-    expect(html).toContain("consent");
+    expect(html).toContain("Coder block");
     expect(html).toContain("main_loop");
-    expect(html).toContain("sentiment");
-    // consent, the loop, its layout and sentiment
-    expect(html.match(/Add an item below/g)).toHaveLength(4);
-    expect(html).toContain('aria-label="Select consent"');
-    // The main line from Start to the study's end; a question's answer type, a layout's fields
+    expect(html).not.toContain("sentiment");
+    expect(html).toContain("1 survey question<");
+    expect(html).toContain("1 question");
+    // The selected item's block is open: its row, consent's, and the unit block's
+    expect(html).toContain("consent");
+    expect(html.match(/Add an item below/g)).toHaveLength(3);
+    expect(html).toContain('aria-label="Select main_loop"');
+    // The main line from Start to the study's end, "Add a block" at the end
     expect(html).toContain(">Start<");
-    expect(html).toContain("add item");
-    expect(html).toContain(">confirm<");
-    expect(html).toMatch(/>text<\/span>/);
+    expect(html).toContain("Add a block");
     // How to edit is behind the tree's info icon (TreePanel), not a line above the items
     expect(html).not.toContain("tick items to move or delete");
   });

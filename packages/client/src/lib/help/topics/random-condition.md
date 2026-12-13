@@ -14,10 +14,10 @@ condition its own units (see
 
 ## Adding one
 
-Outside unit questions, click **+** → **Random groups**. Give it an
-**Item Name**, e.g. `group`, and **Options** (the conditions, with
-optional labels). It can't go inside unit questions. (In the design
-format it is an `experiment` item.)
+In a coder block, click **+** → **Random groups**. Give it an
+**Item Name**, e.g. `group`, and its **Conditions** (the groups: every
+group is listed). It goes in coder blocks only. (In the design format it
+is an `experiment` item.)
 
 Put it first to assign the condition at the start, or after screening or
 background questions to assign later.
@@ -38,7 +38,7 @@ counts everyone who reached it, also those who stopped later.
 With **Balanced**, under **Balance within groups of**, choose earlier questions or
 [URL parameters](session-parameters.md): with `gender`, the conditions are
 balanced among women and among men; with `session.wave`, per wave. Those
-questions must come before it, outside unit questions.
+questions must come before it, in a coder block.
 
 ## Assigned when reached, never changed
 
@@ -91,11 +91,14 @@ answers:
 $unit.text
 ```
 
-- **Units**: click **Add groups from the condition sets**. Each group
-  then gets the units of a condition set of the units' `condition_set`
-  (`units` in the design format): unit questions after it give each coder
-  the units of their group's set, the units without a condition set and
-  the test units. A group without a set gets no units of its own. See
+- **Units**: with condition sets in the units (`condition_set`), each
+  group has a select beside it: **units: <set>** links it to that
+  condition set (`units` in the design format), **No units of its own**
+  not. **Add groups from the condition sets** links a group of each free
+  set's name, or adds one. Unit blocks after it give each coder the units
+  of the sets their groups link, the units without a condition set, and
+  the test units. A condition set is linked once at most: sets other
+  Random groups link aren't offered. See
   [Experimental conditions](experimental-conditions.md).
 
 The conditions are in `sessions.csv` (see [Downloading results](results.md)).

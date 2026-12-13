@@ -225,7 +225,7 @@ test("the keyboard: arrows move between answers and Space chooses; Ctrl + arrows
   await at(page, TEXTS[0], "Tone?");
 });
 
-test("answer keys are off until the coder turns them on; a study can turn them off for its unit questions", async ({
+test("answer keys are off until the coder turns them on; a study can turn them off for its unit blocks", async ({
   page,
   request,
 }) => {
@@ -243,7 +243,7 @@ test("answer keys are off until the coder turns them on; a study can turn them o
   await page.keyboard.press("1");
   await at(page, TEXTS[0], "Tone?");
 
-  // The study turns them off for questions about units: the coder's choice doesn't count there
+  // The study turns them off in unit blocks: the coder's choice doesn't count there
   await deployDesign(request, id, {
     items: studyItems(),
     session: { display: { answerKeys: { unitQuestions: false } } },

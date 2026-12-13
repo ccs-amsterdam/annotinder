@@ -5,16 +5,20 @@ import { Input } from "@/components/ui/input";
 
 /**
  * An experiment's conditions (contracts `ExperimentOptionSchema`): a value
- * each, and with a random draw a weight (default 1).
+ * each, with a random draw a weight (default 1), and with condition sets
+ * the set whose units the group gets (`units`).
  */
 export function ConditionsEditor({
   options,
   weights,
+  linkable,
   onChange,
 }: {
   options: ExperimentOption[];
   /** Show the weights (a random draw). */
   weights: boolean;
+  /** The condition sets a group may get (not linked elsewhere in the design); absent: no condition sets. */
+  linkable?: string[];
   onChange: (options: ExperimentOption[]) => void;
 }) {
   const update = (index: number, patch: Partial<ExperimentOption>) =>
@@ -23,6 +27,7 @@ export function ConditionsEditor({
         if (i !== index) return o;
         const next = { ...o, ...patch };
         if (next.weight === undefined) delete next.weight;
+        if (next.units === undefined) delete next.units;
         return next;
       }),
     );
@@ -48,6 +53,14 @@ export function ConditionsEditor({
               className="h-8 w-20 text-xs"
             />
           )}
+          {linkable && (
+            <UnitsSelect
+              index={index}
+              value={option.units}
+              sets={linkable.filter((set) => set === option.units || !options.some((o) => o.units === set))}
+              onChange={(units) => update(index, { units })}
+            />
+          )}
           <Button
             variant="ghost"
             size="icon"
@@ -69,5 +82,36 @@ export function ConditionsEditor({
         <Plus className="h-3.5 w-3.5" /> Add a condition
       </Button>
     </div>
+  );
+}
+
+/** The condition set whose units a group gets (none: no units of its own). */
+function UnitsSelect({
+  index,
+  value,
+  sets,
+  onChange,
+}: {
+  index: number;
+  value: string | undefined;
+  /** The sets it may get: not linked to another group, here or elsewhere. */
+  sets: string[];
+  onChange: (units: string | undefined) => void;
+}) {
+  return (
+    <select
+      aria-label={`Units of condition ${index + 1}`}
+      className="h-8 w-44 shrink-0 rounded-md border border-input bg-background px-2 text-xs"
+      value={value ?? ""}
+      onChange={(e) => onChange(e.target.value || undefined)}
+    >
+      <option value="">No units of its own</option>
+      {value !== undefined && !sets.includes(value) && <option value={value}>units: {value} (not available)</option>}
+      {sets.map((set) => (
+        <option key={set} value={set}>
+          units: {set}
+        </option>
+      ))}
+    </select>
   );
 }

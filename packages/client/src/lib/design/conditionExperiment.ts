@@ -5,9 +5,9 @@ import {
   type TopLevelItem,
 } from "@annotinder/contracts";
 
-/** The first Random groups in a design's items that give groups condition sets, if any (its name). */
-export function unitsCondition(items: readonly unknown[]): string | null {
-  return designConditionLinks(items)[0]?.name ?? null;
+/** The Random groups in a design's items that give groups condition sets (their names). */
+export function unitsConditions(items: readonly unknown[]): string[] {
+  return designConditionLinks(items).map((link) => link.name);
 }
 
 /** A name not used by a question yet: `condition`, else `condition_2`, ... */

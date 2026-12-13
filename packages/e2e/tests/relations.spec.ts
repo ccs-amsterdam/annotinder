@@ -142,6 +142,7 @@ test("relations: click the start, then a valid destination; the type menu when s
 test("the editor shows a relation question's rules: from, to, and the types each allows", async ({ page, request }) => {
   const { id } = await study(request);
   await page.goto(`/research/studies/${id}/design`);
+  await page.getByRole("button", { name: "Open Unit block" }).click();
   await page.getByText("links", { exact: true }).first().click();
   await expect(page.getByText("Which relations coders can make")).toBeVisible();
   // Two rules, each with From and To

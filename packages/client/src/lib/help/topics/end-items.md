@@ -15,24 +15,25 @@ where they go, is set at **At the end**, the button below the tree. An
   [Online panels and crowd coding](online-panels.md)).
 
 Put it inside [Only for some coders](conditions.md), so only some coders
-reach it (End here can't stand on its own at the top level). In the
-design format it is an `end` item.
+reach it, or in a block with a condition. In the design format it is an
+`end` item.
 
 ```text
-Consent                   categories: yes, no
-if consent is "no"
-  └ End here: no_consent  screened out
-Age                       number
-if age < 18
-  └ End here: too_young   screened out
-Unit questions            20 news articles
+Coder block
+  Consent                 categories: yes, no
+  if consent is "no"
+    └ End here: no_consent  screened out
+  Age                     number
+  if age < 18
+    └ End here: too_young   screened out
+Unit block                20 news articles
 At the end                "Thank you!", back to the panel
 ```
 
 ## Adding End here
 
 Click **+** where the session should end and choose **End here** (see
-[Adding items](design-editor.md#adding-items)).
+[Adding items](design-editor.md#adding)).
 
 | Field                   | Does                                                                            |
 | ----------------------- | ------------------------------------------------------------------------------- |
@@ -90,6 +91,6 @@ https://panel.example/return?status=complete&id=$session.participant_id&group=$v
 > Panels have rules about screening out and attention checks (e.g.
 > whether to pay). Check them first.
 
-**End here** goes in **Only for some coders** (in unit questions or not)
-and needs a unique name. One after unit questions is reached once the
-coder finished them.
+**End here** goes in **Only for some coders** (in either kind of block),
+or in a block with a condition, and needs a unique name. One after a unit
+block is reached once the coder finished it.

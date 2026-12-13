@@ -13,8 +13,10 @@ export function columnValues(groups: readonly SetGroupResponse[], column: string
 export interface LoopUnitsContext {
   /** How coders get units (the draft in Settings). */
   mode: Distribution["mode"];
-  /** Random groups whose groups get units (`condition_set`), the first by name; null: none. */
-  condition: string | null;
+  /** The Random groups before the block whose groups get units (`condition_set`), by name. */
+  conditions: string[];
+  /** How many units the study has (undefined: not known yet). */
+  unitCount?: number;
 }
 
 const WHOSE: Record<Distribution["mode"], string> = {
@@ -24,9 +26,12 @@ const WHOSE: Record<Distribution["mode"], string> = {
   mixed: "Each coder gets units their own way (Mixed)",
 };
 
-/** A loop's units in one line: whose they are (the study's distribution, narrowed to the condition), and the loop's part. */
-export function shareSummary({ mode, condition }: Pick<LoopUnitsContext, "mode" | "condition">, part?: string): string {
-  const whose = WHOSE[mode] + (condition ? `, of their condition (${condition})` : "");
+/** A unit block's units in one line: whose they are (the study's distribution, narrowed by the groups), and the block's part. */
+export function shareSummary(
+  { mode, conditions }: Pick<LoopUnitsContext, "mode" | "conditions">,
+  part?: string,
+): string {
+  const whose = WHOSE[mode] + (conditions.length > 0 ? `, of their groups (${conditions.join(", ")})` : "");
   if (part === undefined) return `${whose}.`;
-  return `${whose}; these unit questions only those of part “${part}”.`;
+  return `${whose}; this block only those of part “${part}”.`;
 }

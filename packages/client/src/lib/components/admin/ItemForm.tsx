@@ -13,7 +13,7 @@ import { SessionItemForm } from "./SessionItemForm";
 import { EditedQuestionContext } from "../../design/deployedValues";
 import type { LoopUnitsContext } from "../../design/assignment";
 import { EndItemFields } from "./itemForm/EndItemFields";
-import { BranchForm, LoopConditionField } from "./itemForm/ConditionFields";
+import { BranchForm, BlockConditionField } from "./itemForm/ConditionFields";
 import { ExperimentForm } from "./itemForm/ExperimentForm";
 import { LabelField, NameField } from "./itemForm/NameFields";
 import { QuestionForm } from "./itemForm/QuestionForm";
@@ -46,13 +46,16 @@ interface ItemFormProps {
   unitsContext?: LoopUnitsContext;
   /** The Study entry's URL parameters (an experiment can take its condition from one). */
   urlParams?: UrlParam[];
+  /** For Random groups: the condition sets other Random groups link. */
+  takenSets?: string[];
   onChange: (updated: DesignItem) => void;
 }
 
 /**
  * The form of the item selected in the design editor's tree: its name (or
- * label), and what its type needs: a question's answer type, a loop's
- * units, a layout, a branch's condition, an end, or the Study entry.
+ * label), and what its type needs: a question's answer type, a unit
+ * block's units, a layout, a branch's or block's condition, an end, or the
+ * Study entry.
  */
 export function ItemForm(props: ItemFormProps) {
   const { item } = props;
@@ -83,6 +86,7 @@ function ItemFields({
   validationIssues = [],
   unitsContext,
   urlParams = [],
+  takenSets,
   onChange,
 }: ItemFormProps) {
   const nameError = validationIssues.find((i) => i.path.includes("name"))?.message ?? null;
@@ -114,7 +118,7 @@ function ItemFields({
           <ExperimentForm
             item={item}
             stratifyChoices={stratifyChoices}
-            experiment={{ groups, urlParams, client }}
+            experiment={{ groups, urlParams, client, takenSets }}
             issues={validationIssues}
             onChange={onChange}
           />
@@ -155,7 +159,18 @@ function ItemFields({
             unitsContext={unitsContext}
             onChange={onChange}
           />
-          <LoopConditionField item={item} {...condition} />
+          <BlockConditionField item={item} {...condition} />
+        </>
+      );
+    case "coder_block":
+      return (
+        <>
+          <LabelField item={item} onChange={onChange} />
+          <p className="text-[11px] text-muted-foreground">
+            Survey questions and Random groups, asked in order: each coder once. Coders go through the blocks from top
+            to bottom.
+          </p>
+          <BlockConditionField item={item} {...condition} />
         </>
       );
     case "branch":

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFlip } from "../../hooks/useFlip";
 import { AlertCircle, ArrowDown, ArrowUp, CornerDownLeft, Flag, Move, Trash2 } from "lucide-react";
 import { sessionItem, type DesignIssue, type DesignItem, type TopLevelItem } from "@annotinder/contracts";
@@ -12,17 +12,19 @@ import {
   topmostSelected,
   type TreePosition,
 } from "../../design/itemEdit";
-import { flattenTree, isElse, issueIsAbout } from "../../codebook/tree";
+import { findItem, flattenTree, isElse, issueIsAbout } from "../../codebook/tree";
+import type { StudyUnits } from "../../design/unitKinds";
 import { Button } from "@/components/ui/button";
 import { DesignTreeProvider, useDesignTree, type DesignTreeState } from "./designTree/context";
 import { MainLine } from "./designTree/TreeList";
-import { Knot, Rails, TreeRow } from "./designTree/TreeRow";
+import { Knot, TreeRow } from "./designTree/TreeRow";
 import { ITEM_TYPES } from "./designTree/itemTypes";
 import { joinBrief } from "../../admin/join";
 import { useStudyJoin } from "./session/studyJoin";
 import { useSessionTab } from "./session/sessionTab";
-import { AddItemMenu } from "./designTree/AddItemMenu";
-import { getItemKey, insertableTypesAt, STUDY_END_KEY, type ItemType } from "./designTree/utils";
+import { rowTitle } from "./designTree/rowLabels";
+import { useBlockFolds } from "./designTree/useBlockFolds";
+import { getItemKey, STUDY_END_KEY, type ItemType } from "./designTree/utils";
 import type { ListAction } from "../lists/listAction";
 import { useDragMove } from "../lists/moving";
 import { SelectionBar } from "../lists/SelectionBar";
@@ -44,6 +46,10 @@ interface DesignTreeViewProps {
   changed?: ReadonlySet<string>;
   /** A frozen design version: items can be selected, but not added, moved or deleted. */
   readOnly?: boolean;
+  /** The study, whose open blocks the tree keeps while the tab is open (absent: not kept). */
+  studyId?: number;
+  /** The study's units, for the unit blocks' summaries (absent: not known). */
+  units?: StudyUnits;
 }
 
 /** The drag data type of the tree's items (docs/client.md, "Lists"). */
@@ -51,27 +57,28 @@ const DRAG_TYPE = "application/x-annotinder-item";
 
 /**
  * Hierarchical view of the design items, a list as docs/client.md,
- * "Lists", describes.
+ * "Lists", describes. The top level is the blocks (coder blocks and unit
+ * blocks), each a card on the main line that folds to one line with its
+ * summary; a study opens with them folded (`useBlockFolds`).
  *
- * - Adding: each row has a + (on hover) that adds below it. Where "below"
- *   is ambiguous (the last item of a loop: inside or after the loop; an
- *   empty loop or branch: inside or after it) its menu asks where first.
+ * - Adding: "Add a block" between blocks and at the end; in a block, each
+ *   row's + (on hover) adds below it what fits there. Where "below" is
+ *   ambiguous (the last item of a branch: inside or after it) its menu
+ *   asks where first.
  * - An item's menu (its ⋯, a right-click, Shift+F10): Move up and Move
  *   down at its own level, Move… and Delete…. Its drag handle drops it in
- *   another item's place.
- * - Selecting items (a container brings its children): Move… and Delete…
- *   in the bar above the tree for all of them.
+ *   another item's place. An item moves within its block or into another
+ *   block of the same kind; blocks move whole (`canMoveItemTo`).
+ * - Selecting items (a container brings its children): Delete… in the bar
+ *   above the tree for all of them.
  * - Move… : each row's + becomes "move below this item" (asking where if
- *   ambiguous, like adding), on rows where all moved items may go; nothing
- *   else in the tree changes.
- *
- * The tree is drawn as one: a main line from the Start row (the Study
- * entry) to the "At the end" row, the items hanging off it on twigs, a
- * branch's items forking off once more, a unit loop a card on the line.
+ *   ambiguous, like adding), on rows where the item may go, and for a
+ *   block "Move here" between the blocks; nothing else in the tree changes.
  *
  * Components (in ./designTree):
- * - TreeList     the main line, a branch's list of items, a loop's card
- * - TreeItemRow  an item row: item, checkbox, drag handle, +, menu
+ * - TreeList     the main line, a block's card, a branch's list of items
+ * - AddBlockRow  "Add a block" (or "Move here") between the blocks
+ * - TreeItemRow  an item row: item, checkbox, drag handle, +, menu; a block's folds
  * - TreeRow      shared fixed-height row layout: the lines (rails), insertion line
  * - itemTypes    how each item type looks (classes to tune)
  * - AddItemMenu  "+" button: where (if ambiguous), then item type; or where to move
@@ -87,6 +94,8 @@ export function DesignTreeView({
   validationIssues = [],
   changed,
   readOnly = false,
+  studyId,
+  units,
 }: DesignTreeViewProps) {
   const keys = useMemo(
     () =>
@@ -96,17 +105,19 @@ export function DesignTreeView({
     [items],
   );
   const selection = useSelection(keys);
-  // The items being moved: picked in the bar or an item's menu
-  const [moving, setMoving] = useState<string[] | null>(null);
+  const folds = useBlockFolds(items, studyId, selected);
+  // The item being moved (picked in its menu), while it still exists (undo can remove it)
+  const [movingKey, setMoving] = useState<string | null>(null);
+  const moving = movingKey !== null && findItem(items, movingKey) ? movingKey : null;
   const [addPreview, setPreview] = useState<TreePosition[]>([]);
   // Moved items glide to their new place
   const list = useRef<HTMLDivElement>(null);
   useFlip(list);
   useStopMovingOnEscape(moving !== null, () => setMoving(null));
 
-  // Selected items not inside another selected one; moved items that still exist (undo can remove them)
+  // Selected items not inside another selected one
   const ticked = topmostSelected(items, new Set(selection.selected));
-  const moved = moving ? topmostSelected(items, new Set(moving)) : [];
+  const moved = moving ? [moving] : [];
   const canMove = (sources: string[], position: TreePosition) =>
     canMoveAllTo(items, sources, position) && moveChanges(items, sources, position);
   const drag = useDragMove<string>(
@@ -120,12 +131,11 @@ export function DesignTreeView({
     return [
       { label: "Move up", icon: ArrowUp, disabled: !up, onSelect: () => up && onMove([key], up) },
       { label: "Move down", icon: ArrowDown, disabled: !down, onSelect: () => down && onMove([key], down) },
-      { label: "Move…", icon: Move, onSelect: () => setMoving([key]) },
+      { label: "Move…", icon: Move, onSelect: () => setMoving(key) },
       { label: "Delete…", icon: Trash2, destructive: true, onSelect: () => onDelete([key]) },
     ];
   };
   const selectedActions: ListAction[] = [
-    { label: "Move…", icon: Move, onSelect: () => setMoving(ticked) },
     { label: "Delete…", icon: Trash2, destructive: true, onSelect: () => onDelete(ticked) },
   ];
 
@@ -160,15 +170,14 @@ export function DesignTreeView({
     preview: drag.dragging && drag.over ? [dropPosition(items, drag.dragging, drag.over)] : addPreview,
     setPreview,
 
+    folds,
+    units,
+
     isChanged: (item) => changed?.has(getItemKey(item)) ?? false,
     getIssue: (item) => validationIssues.find((issue) => issueIsAbout(items, issue, item))?.message ?? null,
   };
 
-  const end: TreePosition = { into: null };
-  // The Study entry (always first) is the Start row, not an item
-  const shown = items.filter((item) => item.type !== "session");
-  const top: TreePosition | null = shown.length > 0 ? { before: getItemKey(shown[0]) } : null;
-  const count = moved.length === 1 ? "1 item" : `${moved.length} items`;
+  const blocks = items.filter((item) => item.type !== "session");
 
   return (
     <DesignTreeProvider value={state}>
@@ -176,57 +185,47 @@ export function DesignTreeView({
       {!readOnly && (
         <div className="sticky top-0 z-30 flex min-h-9 flex-col justify-center bg-card px-1 pb-1 text-xs text-muted-foreground">
           {moving ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium text-primary">
-                Click <CornerDownLeft className="inline h-3.5 w-3.5" /> on a row to move {count} below it
-              </span>
-              {top && state.canMoveTo(top) && (
-                <Button size="sm" variant="outline" className="h-7" onClick={() => state.moveTo(top)}>
-                  Move to the top
-                </Button>
-              )}
-              <Button size="sm" variant="ghost" className="ml-auto h-7" onClick={() => setMoving(null)}>
-                Cancel
-              </Button>
-            </div>
+            <MovingBar items={items} moving={moving} onCancel={() => setMoving(null)} />
           ) : (
             <SelectionBar count={ticked.length} actions={selectedActions} onClear={selection.clear} />
           )}
         </div>
       )}
       <div ref={list} className="flex flex-col px-1.5 pt-1 pb-3">
-        <StartRow
-          items={items}
-          selected={selected}
-          onSelect={onSelect}
-          add={
-            readOnly ? null : (
-              <AddItemMenu
-                label="add item"
-                // Like every other +: right below it, at the start (the first item of an empty design)
-                options={[
-                  top
-                    ? { position: top, label: "At the start", types: insertableTypesAt(items, top), inLoop: false }
-                    : { position: end, label: "The first item", types: insertableTypesAt(items, end), inLoop: false },
-                ]}
-                onAdd={state.addAt}
-                onPreview={setPreview}
-              />
-            )
-          }
-        />
-        {shown.length === 0 && !readOnly && (
-          <div className="flex px-2">
-            <Rails rails={["pass"]} />
-            <p className="py-2 pl-1 text-sm text-muted-foreground">
-              No items yet: add questions about units (coders code units) or survey questions with the + above.
-            </p>
-          </div>
+        <StartRow items={items} selected={selected} onSelect={onSelect} />
+        {blocks.length === 0 && !readOnly && (
+          <p className="px-3 py-2 text-sm text-muted-foreground">
+            No blocks yet. A coder block asks survey questions and assigns coders to groups; a unit block asks questions
+            about each unit.
+          </p>
         )}
         <MainLine items={items} />
         <StudyEndRow items={items} selected={selected === STUDY_END_KEY} onSelect={() => onSelect(STUDY_END_KEY)} />
       </div>
     </DesignTreeProvider>
+  );
+}
+
+/** While an item is moved: where to click, and Cancel. */
+function MovingBar({ items, moving, onCancel }: { items: TopLevelItem[]; moving: string; onCancel: () => void }) {
+  const item = findItem(items, moving);
+  const block = item?.type === "coder_block" || item?.type === "unit_loop";
+  const title = item ? `“${rowTitle(item)}”` : "the item";
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="font-medium text-primary">
+        {block ? (
+          <>Click Move here between the blocks to move {title}</>
+        ) : (
+          <>
+            Click <CornerDownLeft className="inline h-3.5 w-3.5" /> on a row to move {title} below it
+          </>
+        )}
+      </span>
+      <Button size="sm" variant="ghost" className="ml-auto h-7" onClick={onCancel}>
+        Cancel
+      </Button>
+    </div>
   );
 }
 
@@ -253,13 +252,10 @@ function StartRow({
   items,
   selected,
   onSelect,
-  add,
 }: {
   items: TopLevelItem[];
   selected: string | null;
   onSelect: (key: string) => void;
-  /** Its "add item +": where items are added from (at the start or the end). */
-  add: ReactNode;
 }) {
   const tree = useDesignTree();
   const [, setTab] = useSessionTab();
@@ -270,11 +266,7 @@ function StartRow({
   const { icon, color, knotClass, nameClass } = ITEM_TYPES.session;
   const issue = tree.getIssue(session as DesignItem);
   return (
-    <TreeRow
-      rails={["root"]}
-      knot={<Knot icon={icon} className={cn("h-5 w-5", knotClass)} iconClass={color} />}
-      actions={add}
-    >
+    <TreeRow rails={["root"]} knot={<Knot icon={icon} className={cn("h-5 w-5", knotClass)} iconClass={color} />}>
       <button
         type="button"
         title="Where coders come in: how they join (Settings) and the values a link carries. Open to edit"

@@ -111,9 +111,9 @@ export function insertSections({ fields, loopQuestions, snippets }: InsertSource
       key: "from",
       icon: Eye,
       label: "Show from…",
-      detail: "from one of these unit questions on",
+      detail: "from one of the questions of this unit block on",
       title: "From which question?",
-      empty: "These unit questions have no questions yet.",
+      empty: "This unit block has no questions yet.",
       entries: named(loopQuestions, (q) => block(`::: from ${q}`)),
     },
     style: {

@@ -120,6 +120,7 @@ test("the example's layout marks practice headlines with $unit.test_set, a unit'
   // updates' stream stays open)
   const fields = page.waitForResponse((r) => r.url().endsWith(`/study/${study.id}/units/fields`) && r.ok());
   await page.goto(`/research/studies/${study.id}/design`);
+  await page.getByRole("button", { name: "Open Headlines" }).click();
   await page.getByRole("button", { name: /^The headline/ }).click();
   await fields;
   const warnings = page.getByRole("button", { name: /\d+ warnings?/ });

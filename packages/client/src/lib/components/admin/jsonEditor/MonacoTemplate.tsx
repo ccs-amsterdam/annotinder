@@ -86,7 +86,7 @@ const FENCES = [
   ["if ", "show this part only if a condition holds"],
   ["else if ", "else, if another condition holds"],
   ["else", "else"],
-  ["from ", "show this part from one of these unit questions on"],
+  ["from ", "show this part from one of the questions of this unit block on"],
   ["style ", "this part with CSS, e.g. color: darkred; font-size: 120%"],
   ["text ", "this part as plain text (with a name: span questions can select in it)"],
   ["markdown ", "this part, values put in as they are, as markdown (optionally with a name)"],
@@ -119,7 +119,7 @@ monaco.languages.registerCompletionItemProvider(LANGUAGE, {
     if (/^\s{0,3}:{3,}\s*from\s+\w*$/.test(before)) {
       return {
         suggestions: current.loopQuestions.map((n) =>
-          item(n, "one of these unit questions", monaco.languages.CompletionItemKind.Variable),
+          item(n, "a question of this unit block", monaco.languages.CompletionItemKind.Variable),
         ),
       };
     }

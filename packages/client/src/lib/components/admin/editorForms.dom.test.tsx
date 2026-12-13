@@ -410,7 +410,7 @@ describe("the Insert menu of a layout's template", () => {
     expect(screen.getByText("This study's units have no fields yet: upload units first.")).toBeTruthy();
     fireEvent.click(screen.getByTitle("Back"));
     fireEvent.click(screen.getByText("Show from…"));
-    expect(screen.getByText("These unit questions have no questions yet.")).toBeTruthy();
+    expect(screen.getByText("This unit block has no questions yet.")).toBeTruthy();
   });
 
   it("closes on a press outside it, and on its own button", () => {

@@ -19,6 +19,8 @@ export interface ExperimentContext {
   urlParams: UrlParam[];
   /** To make a condition set (absent: not offered). */
   client?: ResearcherApi;
+  /** The condition sets other Random groups in the design link (a set is linked once at most). */
+  takenSets?: string[];
 }
 
 interface FieldsProps {
@@ -56,8 +58,9 @@ const paramsWithValues = (experiment: ExperimentContext) =>
 
 /**
  * An experiment's conditions: how they are drawn (at random or balanced),
- * whether a URL parameter can set the condition instead, the condition
- * sets the groups get, what a balanced draw balances within, and its values.
+ * whether a URL parameter can set the condition instead, what a balanced
+ * draw balances within, and its groups, each with the condition set whose
+ * units it gets.
  */
 export function RandomConditionFields({
   variable: v,
@@ -75,15 +78,16 @@ export function RandomConditionFields({
     <>
       <AssignedSelect {...fields} />
       <ParamFields {...fields} />
-      <ConditionUnitsFields {...fields} />
       {v.draw === "balanced" && stratifyChoices.length > 0 && (
         <StratifyFields variable={v} choices={stratifyChoices} onChange={onChange} />
       )}
       <ConditionsEditor
         options={v.options}
         weights={v.draw === "random"}
+        linkable={linkableSets(experiment)}
         onChange={(options) => onChange({ ...v, options })}
       />
+      <ConditionUnitsFields {...fields} />
     </>
   );
 }
@@ -155,46 +159,37 @@ function ParamFields({ variable: v, experiment, onChange }: FieldsProps) {
   );
 }
 
+/** The condition sets of the units that no other Random groups link (none: the units have no condition sets). */
+function linkableSets(experiment: ExperimentContext): string[] | undefined {
+  const sets = experiment.groups.find((g) => g.name === CONDITION_SET)?.sets.map((s) => s.name);
+  return sets?.filter((set) => !experiment.takenSets?.includes(set));
+}
+
 /**
- * The condition sets the groups get (an option's `units`: the units'
- * `condition_set`): which group gets which set, and adding groups from
- * the condition sets.
+ * The condition sets the groups get (an option's `units`, chosen per
+ * group above): what a link does, and adding groups from the condition
+ * sets; without condition sets, making them.
  */
 function ConditionUnitsFields({ variable: v, experiment, onChange }: FieldsProps) {
-  const conditionSet = experiment.groups.find((g) => g.name === CONDITION_SET);
-  const linked = v.options.filter((o) => o.units !== undefined);
-  const addGroups = () =>
-    onChange({
-      ...v,
-      options: withConditionSetGroups(
-        v.options,
-        (conditionSet?.sets ?? []).map((s) => s.name),
-      ),
-    });
+  const linkable = linkableSets(experiment);
+  if (!linkable)
+    return experiment.client ? (
+      <MakeSetColumnButton client={experiment.client} column={CONDITION_SET} groups={experiment.groups}>
+        Make a condition set…
+      </MakeSetColumnButton>
+    ) : null;
+  const options = withConditionSetGroups(v.options, linkable, experiment.takenSets);
   return (
     <div className="flex flex-col gap-1">
-      <span className="flex items-center gap-2 text-sm font-medium">
-        Units of the groups
-        <InfoTip label="About groups with units">
-          A group linked to a condition set (the units&apos; <span className="font-mono">condition_set</span>) gets that
-          set&apos;s units in the unit questions after this item, with the units without a condition set. A group
-          without a link gets no units of its own. A condition set goes to one group at most.
-        </InfoTip>
-      </span>
-      {linked.length > 0 && (
-        <p className="text-xs text-muted-foreground">{linked.map((o) => `${o.value}: ${o.units}`).join(", ")}</p>
-      )}
-      {conditionSet ? (
-        <button type="button" className="self-start text-xs underline" onClick={addGroups}>
+      <p className="text-xs text-muted-foreground">
+        A coder gets the units of the condition sets their groups link, and the units without a condition set (
+        <span className="font-mono">{CONDITION_SET}</span>). A group without a link gets no units of its own.
+      </p>
+      {options.length !== v.options.length || options.some((o, i) => o.units !== v.options[i]?.units) ? (
+        <button type="button" className="self-start text-xs underline" onClick={() => onChange({ ...v, options })}>
           Add groups from the condition sets
         </button>
-      ) : (
-        experiment.client && (
-          <MakeSetColumnButton client={experiment.client} column={CONDITION_SET} groups={experiment.groups}>
-            Make a condition set…
-          </MakeSetColumnButton>
-        )
-      )}
+      ) : null}
     </div>
   );
 }

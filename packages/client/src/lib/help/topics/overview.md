@@ -26,27 +26,28 @@ New here? Follow [Your first study](first-study.md).
 
 ## How a design is built
 
-A design is a list of items:
+A design is a list of **blocks**, in the order coders meet them:
 
-- **Survey questions** asked once per coder (consent, background
-  questions, instructions).
-- **Unit questions**: annotation questions asked for every unit a coder
-  gets. They also say how a unit is shown and which units a coder gets.
-  See [Unit questions](unit-loops.md).
+- **Coder blocks**: survey questions asked once per coder (consent,
+  background questions, instructions), and **Random groups** that put
+  each coder in a group.
+- **Unit blocks**: annotation questions asked for every unit a coder
+  gets. They also say how a unit is shown and which units it shows.
+  See [Unit blocks](unit-loops.md).
 
-In unit questions and around them you add **questions** (see
+In a block you add **questions** (see
 [Question types](question-types.md)), **Only for some coders**: items
 only some coders get, if a condition holds (see
 [Only for some coders, and conditions](conditions.md)), and in it **End
-here** (see [Ending a session](end-items.md)). Unit questions can have a
-condition too. Above
-the tree, **URL parameters** say what a link carries, and **Display** how
-the screen looks. How coders join (signed in, or by a link) is the
-study's: you choose it on **Coders**.
+here** (see [Ending a session](end-items.md)). A whole block can be only
+for some coders too. Above the tree, **URL parameters** say what a link
+carries, and **Display** how the screen looks. How coders join (signed
+in, or by a link) is the study's: you choose it in **Settings**.
 
 ```text
-Instructions          confirm
-Unit questions        every coder gets 100 news articles
+Coder block           1 survey question
+  └ Instructions      confirm
+Unit block            every coder gets 100 news articles
   ├ Topic             categories: politics, economy, sports, ...
   ├ Tone              ordered options: negative, neutral, positive
   └ Actors            mark text: the people mentioned

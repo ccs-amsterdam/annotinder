@@ -1041,7 +1041,8 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
 - **Words**: the editor, the help and the guide name the items
   differently from the design format (`designTree/itemTypes.ts`,
   `ITEM_TYPES` and `itemTypeText`; the glossary has the table): a unit
-  loop is **Unit questions** (the add menu: **Questions about units**), a
+  loop is a **Unit block** ("Ask questions about each unit"), a coder block
+  a **Coder block** ("Ask survey questions and assign coders to groups"), a
   question outside one a **Survey question** and inside one an
   **Annotation question**, a branch **Only for some coders**, an
   experiment **Random groups**, an end item **End here**, a layout item
@@ -1054,21 +1055,30 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   block's condition: validation says "“End here” goes in “Only for some
   coders”, or in a block with a condition"), and validation refuses a loop
   inside a block or a branch. Moving keeps blocks at the top level and
-  everything else in a block (`canMoveItemTo`). A branch has a `condition` (required: a new one's script is
+  everything else in a block (`canMoveItemTo`): an item moves within its
+  block or into another block of the same kind, a block moves whole, a
+  branch with its items. A branch has a `condition` (required: a new one's script is
   empty, which validation flags until set), an optional `label`,
-  `children` and optional `elseChildren`. The coder-level items before,
-  between and after loops are grouped in a lightly tinted card (only in the
-  tree); each loop is its own card; a branch lines up with the items around
+  `children` and optional `elseChildren`. Each block is a card
+  (`designTree/TreeList.tsx`, `BlockCard`) that folds; its row shows a
+  summary (`designTree/blockSummary.ts`: "2 survey questions · Random
+  groups (2)", "Normal and practice units · 1 question · 6 units", "No
+  units yet"). A study opens with its blocks folded; selecting an item
+  opens its block; which blocks are open is kept in sessionStorage per
+  study (`designTree/useBlockFolds.ts`,
+  `annotinder:design-open-blocks:<studyId>`, a loop by its id, a coder
+  block by its place). A branch lines up with the items around
   it, its items one step in; its else items follow under an "Else" row, as
   far in as the others. A branch's row shows its label
   and/or "if <condition>", else "Only for some coders"; questions aren't numbered. Without
   else items yet its row has an else button that opens
   the usual add menu, headed "If not, then…", and adds the chosen item as
-  the first else item; the Else part shows only when it has items. "Add item" adds a coder block or a
-  unit loop; a row's + adds items
-  allowed there (`insertableTypesAt`): at the top level coder block, unit
-  loop; in a coder block or a branch question, experiment, branch (starting
-  empty), end; in a loop question, layout, branch, end. A layout item's row shows "How the unit looks", or its label,
+  the first else item; the Else part shows only when it has items. **Add a block** (at the end,
+  and between blocks on hover, `designTree/AddBlockRow.tsx`) adds a coder
+  block (starting empty) or a unit block; a row's + adds items allowed in
+  its block (`insertableTypesAt`): in a coder block or a branch question,
+  experiment, branch (starting empty), end; in a loop question, layout,
+  branch, end. A layout item's row shows "How the unit looks", or its label,
   in the loop's colour. Above the tree the
   Study entry (§4), below it the **At the end** button, styled like the
   Study entry's buttons.
@@ -1079,17 +1089,18 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
     study's units, a picker for the question on screen, answer pickers for
     `::: if`). On screens at least 1500 px wide the preview is a third column.
     Branches, loops and layout items have no name; loops show their label or
-    "Unit questions", layout items their label or "How the unit looks".
+    "Unit block", layout items their label or "How the unit looks".
     The tree is a list as **Lists** (§7) describes. An item's menu: **Move
     up** and **Move down** (past the item before or after it at its own
     level, `levelMoves`), **Move…** and **Delete…**; the selected items
     (a selected container brings its children, `topmostSelected`) have
-    **Move…** and **Delete…** in the bar above the tree. **Move…** turns
-    each row's + into "move below this item", on the rows where all the
-    items may go (`canMoveAllTo`), with **Move to the top**; where a place
-    is ambiguous (the end of a container) its menu asks where; Escape
-    stops. An item dragged by its handle onto another takes that one's
-    place (`dropPosition`), shown by the insertion line.
+    **Delete…** in the bar above the tree. **Move…** turns each row's +
+    into "move below this item", on the rows where the item may go
+    (`canMoveItemTo`); a block moves with **Move here** between the blocks;
+    where a place is ambiguous (the end of a container) its menu asks
+    where; Escape stops. An item dragged by its handle onto another takes
+    that one's place (`dropPosition`), shown by the insertion line, by the
+    same rules.
   - **JSON**: the whole design (`DesignJsonEditor.tsx`), in Monaco (loaded
     with the editor) with completion and checks from the design's JSON Schema
     (`designJsonSchema`). JSON, not YAML: no indentation to get right.
@@ -1140,27 +1151,31 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
     - Too large for localStorage, or storage unavailable (private mode):
       there is no backup, and an outdated one is removed.
 
-- **Unit loops** (`UnitLoopForm.tsx`): besides its label and condition
-  (`ItemForm.tsx`, as for branches), the loop's form holds, open, "Units and
-  coders" (`unitLoop/UnitsEditor.tsx`): what a coder gets in one line (the
-  study's distribution from the draft in Settings, narrowed by the
-  groups that get units before the loop; `design/assignment.ts`
-  `shareSummary`) and the **Part** (a value of `part_set`; without a part
-  set, "Make a part set…"). How coders get units is the study's
-  (Settings), not the loop's. Folded below
-  (`FoldedSection` in `unitLoop/Section.tsx`: a button with `aria-expanded`,
-  closed its header sums the settings up, an error opens it): "Test units"
-  (`unitLoop/SpecialUnits.tsx`: the coding units and the test units, `test_set`:
-  overlap, practice, gold, with their placement, the checks: right answers in
-  `answer_<q>`, "Create gold values…") and "Order" (`architecture.md` §6.2).
+- **Unit blocks** (`UnitLoopForm.tsx`): besides its label and condition
+  (`itemForm/ConditionFields.tsx` `BlockConditionField`, as for a coder
+  block), the block's form holds "Units" (`unitLoop/UnitsEditor.tsx`):
+  before the study has units, "No units yet" with the way to the Units
+  page; then what a coder gets in one line (the study's distribution from
+  the draft in Settings, narrowed by the groups that get units before the
+  block, all of them; `design/assignment.ts` `shareSummary`), the kinds of
+  units the study has (`unitLoop/UnitKinds.tsx`, `design/unitKinds.ts`:
+  normal, units everyone codes, practice, gold; each ticked unless the
+  block leaves it out, the test kinds with their placement, practice and
+  gold with their checks, `unitLoop/TestChecks.tsx`: right answers in
+  `answer_<q>`, "Create gold values…") and the **Part** (a value of
+  `part_set`; off without a part set, with "Make a part set…"). How coders
+  get units is the study's (Settings), not the block's. Folded below
+  (`FoldedSection` in `unitLoop/Section.tsx`): "Order" (`architecture.md`
+  §6.2).
 - **Experiments** (`variableType/RandomConditionFields.tsx`): assigned at
   random or balanced; optionally a URL parameter (one with values, from the
   Study entry) sets the condition instead, and a coder whose link doesn't
   carry it is drawn; the groups (`variableType/ConditionsEditor.tsx`: a value
-  each, with a random draw also a weight, default 1, always listed); "Units
-  of the groups" lists which group gets which condition set's units, and
-  "Add groups from the condition sets" links each condition set no group has
-  to the group of its name, or adds a group for it (contracts
+  each, with a random draw also a weight, default 1, always listed, and a
+  select of the condition set whose units it gets, "units: <set>", offering
+  only sets no other group in the design links); a line says what a link
+  does, and "Add groups from the condition sets" links each condition set
+  no group has to the group of its name, or adds a group for it (contracts
   `withConditionSetGroups`; "Make a condition set…" without a
   `condition_set` column).
 - **Layout items** (`unitLoop/LayoutForm.tsx`, opened by selecting the
@@ -1210,9 +1225,9 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   when options move or go; the options from data row has its own menu:
   Move up, Move down, Remove), special answers (a "+ Add special option" menu next to "+ Add option", rows under the options: `specialAnswers/`; `variableType/SpecialAnswersFields.tsx` where there are no options), `multiple`, a layout select whose `auto` entry
   names its choice, numeric range, step and labels. Switching nominal ↔
-  ordinal keeps the options. A branch's or loop's condition
-  ("Only show these items if…", always there for a branch; for a loop
-  optional, "Only give coders these unit questions if…") uses
+  ordinal keeps the options. A branch's or block's condition
+  ("Only show these items if…", always there for a branch; for a block
+  optional, "Only for some coders: give coders this block if…") uses
   `ConditionEditor.tsx`:
   **Rules | Script** over the same script. Rules are a flat list joined by
   all "and" or all "or" (`design/conditionRules.ts`); a row that no longer

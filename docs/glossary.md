@@ -10,7 +10,8 @@ editor, the help and the guide call them differently:
 
 | In the format | In the editor |
 | --- | --- |
-| unit loop (`unit_loop`) | **Unit questions** (the add menu: **Questions about units**) |
+| coder block (`coder_block`) | **Coder block** |
+| unit loop (`unit_loop`) | **Unit block** |
 | a question outside a unit loop | **Survey question** |
 | a question inside a unit loop | **Annotation question** |
 | branch (`branch`) | **Only for some coders** |

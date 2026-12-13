@@ -1,179 +1,21 @@
 import { useState } from "react";
 import {
-  DEFAULT_PLACEMENT,
-  CODER_SET,
   TEST_SET,
   answerColumn,
   feedbackColumn,
   type DesignIssue,
   type GoldCheck,
-  type LoopUnits,
-  type Placement,
   type PracticeCheck,
-  type SetGroupResponse,
-  type TestSetType,
 } from "@annotinder/contracts";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { HelpButton } from "../../../help/HelpButton";
 import { AnswerKeyDialog, type AnswerKeyQuestion } from "../units/AnswerKeyDialog";
 import { EndTextFields } from "../itemForm/EndItemFields";
-import { labelClass, testCount, type AnswerKeyContext } from "./helpers";
-import { selectClass } from "@/components/ui/select-class";
+import { labelClass, type AnswerKeyContext } from "./helpers";
 
-// The test units of a unit loop (`test_set`: overlap, practice, gold):
-// where they go among the coder's own units, and the checks on practice and
-// gold units (right answers in `answer_<q>`, feedback in `feedback_<q>`).
-
-/**
- * A loop's coding and test units: whether the coding units are included,
- * where each type of test unit goes, and the checks on practice and gold units.
- */
-export function TestUnitsEditor({
-  units: settings,
-  groups,
-  ownSets,
-  checkable,
-  answerKey,
-  goldEndIssues = [],
-  onChange,
-}: {
-  units: LoopUnits;
-  groups: SetGroupResponse[];
-  /** Each coder gets the units of their set (the draft distribution). */
-  ownSets: boolean;
-  checkable: AnswerKeyQuestion[];
-  answerKey?: AnswerKeyContext;
-  /** The issues of the gold check's end (its message and redirect). */
-  goldEndIssues?: DesignIssue[];
-  onChange: (units: LoopUnits) => void;
-}) {
-  const tests = groups.find((g) => g.name === TEST_SET);
-  const count = (type: TestSetType) => testCount(groups, type);
-  const set = <K extends keyof LoopUnits>(key: K, value: LoopUnits[K] | undefined) => {
-    const next = { ...settings, [key]: value };
-    if (value === undefined) delete next[key];
-    onChange(next);
-  };
-  const shows = (kind: "practice" | "gold", check: unknown) =>
-    settings[kind] !== "ignore" && (count(kind) > 0 || check !== undefined);
-  // A set per coder: the units in the coder set; otherwise all units (test units aside)
-  const coders = ownSets ? groups.find((g) => g.name === CODER_SET) : undefined;
-  const codingCount = coders ? new Set(coders.sets.flatMap((s) => s.unitIds)).size : null;
-  return (
-    <>
-      <p className="text-[11px] text-muted-foreground">
-        {tests ? (
-          <>
-            Where the units&apos; test units (<span className="font-mono">test_set</span>) go among the coding units.
-            Spread throughout units that still need coders, without a maximum of units per coder: about one in ten.
-          </>
-        ) : (
-          "The units have no test units (test_set) yet: mark them on the Units page, or with the coder set dialog."
-        )}
-      </p>
-      <div className="grid w-fit grid-cols-[auto_2.5rem_auto] items-center gap-x-3 gap-y-1.5">
-        <span className="text-xs font-semibold">Coding units</span>
-        <span
-          className="text-right font-mono text-[11px] text-muted-foreground"
-          title={coders ? "Units in the coder set" : "The units that aren't test units"}
-        >
-          {codingCount ?? "all"}
-        </span>
-        <select
-          className={`${selectClass} w-fit font-normal`}
-          aria-label="Coding units"
-          value={settings.coding === false ? "no" : "yes"}
-          onChange={(e) => set("coding", e.target.value === "no" ? false : undefined)}
-        >
-          <option value="yes">Include</option>
-          <option value="no">Leave out (only test units)</option>
-        </select>
-        <PlacementRow
-          label="Units everyone codes"
-          help="overlap"
-          count={count("overlap")}
-          value={settings.overlap ?? DEFAULT_PLACEMENT.overlap}
-          onChange={(p) => set("overlap", p === DEFAULT_PLACEMENT.overlap ? undefined : p)}
-        />
-        <PlacementRow
-          label="Practice units"
-          count={count("practice")}
-          value={settings.practice ?? DEFAULT_PLACEMENT.practice}
-          onChange={(p) => set("practice", p === DEFAULT_PLACEMENT.practice ? undefined : p)}
-        />
-        <PlacementRow
-          label="Gold units"
-          help="special-units"
-          count={count("gold")}
-          value={settings.gold ?? DEFAULT_PLACEMENT.gold}
-          onChange={(p) => set("gold", p === DEFAULT_PLACEMENT.gold ? undefined : p)}
-        />
-      </div>
-      {shows("practice", settings.practiceCheck) && (
-        <PracticeChecks
-          check={settings.practiceCheck}
-          checkable={checkable}
-          answerKey={answerKey}
-          onChange={(check) => set("practiceCheck", check)}
-        />
-      )}
-      {shows("gold", settings.goldCheck) && (
-        <GoldChecks
-          check={settings.goldCheck}
-          checkable={checkable}
-          answerKey={answerKey}
-          endIssues={goldEndIssues}
-          onChange={(check) => set("goldCheck", check)}
-        />
-      )}
-    </>
-  );
-}
-
-/**
- * Where a loop puts one type of test unit (contracts `PlacementSchema`):
- * a row with the number of such units and a select.
- */
-function PlacementRow({
-  label,
-  help,
-  count,
-  value,
-  onChange,
-}: {
-  label: string;
-  help?: string;
-  /** How many test units of this type the units have (none: the setting is disabled). */
-  count: number;
-  value: Placement;
-  onChange: (placement: Placement) => void;
-}) {
-  return (
-    <>
-      <span className={`flex items-center gap-1.5 text-xs font-semibold ${count === 0 ? "text-muted-foreground" : ""}`}>
-        {label}
-        {help && <HelpButton topic={help} label={`Help: ${label.toLowerCase()}`} />}
-      </span>
-      <span className="text-right font-mono text-[11px] text-muted-foreground" title="Units of this type in test_set">
-        {count}
-      </span>
-      <select
-        className={`${selectClass} w-fit font-normal`}
-        aria-label={label}
-        disabled={count === 0}
-        title={count === 0 ? "The units have none of these test units" : undefined}
-        value={value}
-        onChange={(e) => onChange(e.target.value as Placement)}
-      >
-        <option value="spread">Spread throughout</option>
-        <option value="before">Before coding units</option>
-        <option value="after">After coding units</option>
-        <option value="ignore">Leave out</option>
-      </select>
-    </>
-  );
-}
+// The checks on a unit block's practice and gold units (right answers in
+// `answer_<q>`, feedback in `feedback_<q>`), under their kind in the units
+// section (UnitKinds.tsx).
 
 /** Checkboxes for the loop's checkable questions, with the answer column each needs. */
 function CheckedQuestions({
@@ -190,7 +32,7 @@ function CheckedQuestions({
   if (checkable.length === 0)
     return (
       <p className="text-[11px] text-muted-foreground">
-        These unit questions have none that can be checked (choices, numbers or confirm).
+        This block has no questions that can be checked (choices, numbers or confirm).
       </p>
     );
   return (
@@ -223,7 +65,7 @@ function CheckedQuestions({
  * questions checked, coders are told after answering when they were wrong
  * (docs/architecture.md §6.2).
  */
-function PracticeChecks({
+export function PracticeChecks({
   check,
   checkable,
   answerKey,
@@ -310,7 +152,7 @@ function PracticeChecks({
  * health, too many wrong answers end the session, screened out, with the
  * check's own message and redirect (docs/architecture.md §6.2).
  */
-function GoldChecks({
+export function GoldChecks({
   check,
   checkable,
   answerKey,

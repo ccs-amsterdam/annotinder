@@ -2,7 +2,7 @@ import type { Distribution, DistributionMode } from "@annotinder/contracts";
 
 /** The ways of getting units, in order, with what each means. */
 export const MODES: { mode: DistributionMode; label: string; text: string }[] = [
-  { mode: "all", label: "All units", text: "Every coder gets every unit in all unit questions." },
+  { mode: "all", label: "All units", text: "Every coder gets every unit in all unit blocks." },
   {
     mode: "divided",
     label: "Units that still need coders",

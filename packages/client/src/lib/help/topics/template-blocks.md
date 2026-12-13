@@ -1,13 +1,13 @@
 ---
 title: Showing parts conditionally
-section: Unit questions
+section: Unit blocks
 order: 3
-summary: Show part of how the unit looks only to some coders or for some units, or from one of the unit questions on.
+summary: Show part of how the unit looks only to some coders or for some units, or from one of the unit blocks on.
 ---
 
 With **blocks** a part of How the unit looks shows only when a condition
 holds (a warning for the experiment group, a badge for viral posts), or
-only from one of the unit questions on (the full article after a first
+only from one of the unit blocks on (the full article after a first
 impression). A
 block sits between **fence lines** starting with `:::`; a bare `:::`
 closes it. Fence lines are never shown.
@@ -63,8 +63,8 @@ Code as you normally would.
 ### What a condition can use
 
 - the unit's data: `::: if $unit.likes > 1000`;
-- answers to questions before the unit questions;
-- inside a `::: from` block, the unit questions before that block's
+- answers to questions before the unit blocks;
+- inside a `::: from` block, the unit blocks before that block's
   question.
 
 ```example
@@ -123,7 +123,7 @@ $unit.text
 
 Use **Question on screen** above the result to step through. Going back
 hides the block again; a skipped question counts as reached once passed.
-Only in How the unit looks, with the unit questions it is in.
+Only in How the unit looks, with the unit blocks it is in.
 
 ### Stages
 
@@ -150,7 +150,7 @@ $unit.text
 
 ### Earlier answers in a stage
 
-Outside `::: from`, How the unit looks can't use the answers of its unit questions (it is
+Outside `::: from`, How the unit looks can't use the answers of its unit block (it is
 shown before they are given). Inside, it can use the questions before the
 block's question:
 

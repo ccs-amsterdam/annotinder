@@ -10,13 +10,13 @@ it when coders must read something before they go on:
 
 - instructions at the start, or before a new part;
 - information about the study;
-- in unit questions: _I have read the whole article_;
+- in unit blocks: _I have read the whole article_;
 - a closing message.
 
 ## Writing the text
 
 The **Question** is the text: markdown (headings, lists, links) with
-references to earlier answers (and in unit questions the unit's data):
+references to earlier answers (and in unit blocks the unit's data):
 
 ```template
 **Welcome, and thank you for taking part.**

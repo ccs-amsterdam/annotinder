@@ -12,20 +12,20 @@ balanced; a URL parameter of the link can set it instead.
 
 ## Adding Random groups
 
-1. Outside unit questions: **+** → **Random groups**.
+1. In a coder block: **+** → **Random groups**.
 2. **Item Name**, e.g. `framing` (used as `$var.framing`).
 3. **Assigned**: **Balanced** (equal groups) or **At random**
    (independent, as most experiments assume; optionally weighted).
    Optionally tick **A URL parameter can set the condition** (e.g. a
    panel that sends each group its own link).
-4. **Options**: the conditions, unless they come from the units (below).
+4. **Conditions**: the groups, each listed (with condition sets, each can get one: below).
 
 Put it first to assign at the start, or later, after screening or to balance on earlier answers.
 
 ## Using a condition
 
 `$var.framing.is("treatment")` as the condition of a
-[Only for some coders or unit questions](conditions.md), a `::: if` in
+[Only for some coders, or of a block](conditions.md), a `::: if` in
 How the unit looks, or the return link of **End here**. To show the unit
 differently per condition, put a **How the unit looks** item in **Only for some
 coders** (see [How the unit looks](layout-templates.md#in-the-tree)).
@@ -44,10 +44,11 @@ By hand:
 1. Give the units a **condition set**: a column `condition_set` with each
    unit's condition (see [Coder, condition and part sets](sets.md)), or
    **Make a condition set…** in the form of Random groups.
-2. Click **Add groups from the condition sets**: each condition set goes
-   to the group of its name, or to a new group. Unit questions after it
-   give each coder the units of their group's set, the units without a
-   condition set, and the test units.
+2. Beside each group, choose **units: <set>**, or click **Add groups
+   from the condition sets**: each free condition set goes to the group
+   of its name, or to a new group. Unit blocks after it give each coder
+   the units of their groups' sets, the units without a condition set,
+   and the test units.
 
 Deploying checks that every condition set a group gets has units. A group
 without a condition set gets no units of its own, and a condition set
@@ -76,5 +77,6 @@ The results say how each condition was assigned (see
 
 One Random groups item per factor: `framing` (control, treatment) and
 `valence` (positive, neutral, negative), each its own column in the
-results. Only one of them can select units; for units per combination,
-make one with the combinations as conditions (`control_positive`, ...).
+results. Each can link its own condition sets (see above): a coder gets
+the units of both. For units per combination, make one with the
+combinations as conditions (`control_positive`, ...).

@@ -63,7 +63,7 @@ export function SessionsTable({
             <th className="p-2 text-right font-medium">Answers</th>
             <th className="p-2 font-medium">Ended</th>
             {loops.map(({ loop, title }) => (
-              <th key={loop} className="p-2 text-right font-medium" title={`Unit questions ${loop}`}>
+              <th key={loop} className="p-2 text-right font-medium" title={`Unit block ${loop}`}>
                 Finished in <span className="font-mono">{title}</span>
               </th>
             ))}

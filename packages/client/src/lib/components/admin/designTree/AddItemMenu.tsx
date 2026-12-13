@@ -12,7 +12,7 @@ export interface AddOption {
   /** E.g. "After topic", "In "Headlines"". */
   label: string;
   types: ItemType[];
-  /** The place is in unit questions (its questions are annotation questions). */
+  /** The place is in a unit block (its questions are annotation questions). */
   inLoop: boolean;
   /** Adds the item itself, instead of the menu's `onAdd` (a branch's "Otherwise"). */
   add?: (type: ItemType) => void;
@@ -42,8 +42,8 @@ interface AddItemMenuProps {
 
 /**
  * A "+" button that opens a menu for the new item: where it goes (only
- * when there is more than one place: the last item of a loop can add
- * inside or after the loop), then its type. With `onPick` the same button
+ * when there is more than one place: the last item of a branch can add
+ * inside or after the branch), then its type. With `onPick` the same button
  * picks a place to move items to.
  */
 export function AddItemMenu({
@@ -136,7 +136,8 @@ export function AddItemMenu({
         <div
           className={cn(
             "absolute z-50 max-w-80 min-w-56 animate-in rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg fade-in-0 zoom-in-95",
-            "right-0",
+            // A labelled button sits at the left of its row; the + at the right.
+            label === undefined ? "right-0" : "left-0",
             upwards ? "bottom-full mb-1" : "top-full mt-1",
           )}
         >
@@ -212,7 +213,7 @@ function MenuHeader({ children }: { children: string }) {
 }
 
 function TypeOption({ type, inLoop, onClick }: { type: ItemType; inLoop: boolean; onClick: () => void }) {
-  const { addLabel, icon: Icon } = ITEM_TYPES[type];
+  const { icon: Icon } = ITEM_TYPES[type];
   const { label, description } = itemTypeText(type, inLoop);
   return (
     <button
@@ -222,7 +223,7 @@ function TypeOption({ type, inLoop, onClick }: { type: ItemType; inLoop: boolean
     >
       <Icon className="h-3.5 w-3.5 shrink-0 text-primary" />
       <div>
-        <div className="font-semibold text-foreground">{addLabel ?? label}</div>
+        <div className="font-semibold text-foreground">{label}</div>
         <div className="text-[10px] font-normal text-muted-foreground">{description}</div>
       </div>
     </button>

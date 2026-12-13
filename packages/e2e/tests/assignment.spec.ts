@@ -275,7 +275,7 @@ test("a loop's part, chosen in the editor from the part set's values", async ({ 
   await api(request, "POST", `/study/${study.id}/design`, { items: [loop()] });
   await page.goto(`/research/studies/${study.id}/design`);
   await page
-    .getByRole("button", { name: /^Unit questions/ })
+    .getByRole("button", { name: /^Unit block/ })
     .first()
     .click();
   const part = page.getByLabel("Part", { exact: true });

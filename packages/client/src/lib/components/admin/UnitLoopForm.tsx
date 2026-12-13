@@ -9,24 +9,23 @@ import {
 import { issuesAt } from "./issues";
 import { type LoopUnitsContext } from "../../design/assignment";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
-import { checkableQuestions, testUnitsSummary } from "./unitLoop/helpers";
+import { checkableQuestions } from "./unitLoop/helpers";
 import { FoldedSection, Section } from "./unitLoop/Section";
 import { UnitsEditor } from "./unitLoop/UnitsEditor";
-import { TestUnitsEditor } from "./unitLoop/SpecialUnits";
 import { withLoopUnits } from "../../design/itemSettings";
 import { selectClass } from "@/components/ui/select-class";
 
 /**
- * Edits a unit_loop: which units coders get (contracts unitLoop.ts: the
- * loop's `units` settings), its test units, and the order. How units are
- * shown is up to the layout items in the loop.
+ * Edits a unit block (`unit_loop`): which units coders get (contracts
+ * unitLoop.ts: the loop's `units` settings), by kind with their checks,
+ * and the order. How units are shown is up to the layout items in it.
  */
 export function UnitLoopForm({
   loop,
   client,
   groups,
   validationIssues,
-  unitsContext = { mode: "all", condition: null },
+  unitsContext = { mode: "all", conditions: [] },
   onChange,
 }: {
   loop: UnitLoopItem;
@@ -42,47 +41,33 @@ export function UnitLoopForm({
   const setUnits = (units: LoopUnits) => onChange(withLoopUnits(loop, units));
   const units = loop.units ?? {};
   const unitsIssues = issuesAt(validationIssues, "units");
-  // The checks' issues go with the test units; the rest (the part) with the units
-  const testIssues = [...issuesAt(unitsIssues, "practiceCheck"), ...issuesAt(unitsIssues, "goldCheck")];
+  const checks = {
+    checkable: checkableQuestions(loop.children as DesignItem[]),
+    // Right answers are given with the units as the block's first layout shows them
+    answerKey: client ? { client, layout: loopLayouts(loop.children)[0] ?? { template: "" } } : undefined,
+    goldEndIssues: issuesAt(issuesAt(unitsIssues, "goldCheck"), "health"),
+  };
   const order = loop.order ?? "sequential";
   return (
     <div className="flex flex-col gap-4">
       {/* The loop's id: how results, exports and the API refer to it. Not a name: it can't be changed */}
       <p
         className="text-xs text-muted-foreground"
-        title="Identifies these unit questions in results, exports and the API, in every version of the design. It can't be changed."
+        title="Identifies this unit block in results, exports and the API, in every version of the design. It can't be changed."
       >
         Id: <span className="font-mono">{loop.id}</span>
       </p>
-      {/* What is set for every loop open; the rarely changed settings folded, with their summary */}
-      <Section title="Units and coders" topic="unit-distribution">
+      <Section title="Units" topic="unit-distribution">
         <UnitsEditor
           units={units}
           groups={groups}
           context={unitsContext}
+          checks={checks}
           client={client}
-          issues={unitsIssues.filter((issue) => !testIssues.includes(issue))}
+          issues={unitsIssues}
           onChange={setUnits}
         />
       </Section>
-
-      <FoldedSection
-        title="Test units"
-        topic="special-units"
-        summary={testUnitsSummary(units, groups)}
-        issues={testIssues}
-      >
-        <TestUnitsEditor
-          units={units}
-          groups={groups}
-          ownSets={unitsContext.mode === "own"}
-          checkable={checkableQuestions(loop.children as DesignItem[])}
-          // Right answers are given with the units as the loop's first layout shows them
-          answerKey={client ? { client, layout: loopLayouts(loop.children)[0] ?? { template: "" } } : undefined}
-          goldEndIssues={issuesAt(issuesAt(unitsIssues, "goldCheck"), "health")}
-          onChange={setUnits}
-        />
-      </FoldedSection>
 
       <FoldedSection
         title="Order"

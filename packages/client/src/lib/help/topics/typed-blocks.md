@@ -1,6 +1,6 @@
 ---
 title: Typed blocks and names
-section: Unit questions
+section: Unit blocks
 order: 5
 summary: Show a larger piece of how the unit looks as markdown, plain text, HTML, an image, audio or video, and name it so questions can point at it.
 ---

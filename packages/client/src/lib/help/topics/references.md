@@ -36,7 +36,7 @@ answered).
 ## Unit data: $unit
 
 `$unit.<field>` gives a field of the current unit, as uploaded (a number
-field is a number). It only works in [unit questions](unit-loops.md). An
+field is a number). It only works in [unit blocks](unit-loops.md). An
 unknown field gets a warning (you may upload units later).
 
 ## Answers: $var
@@ -98,10 +98,10 @@ See [URL parameters](session-parameters.md).
 | Where                                  | `$unit`           | `$var` | `$session` | `{{ }}` |
 | -------------------------------------- | ----------------- | ------ | ---------- | ------- |
 | How the unit looks                     | yes               | yes    | yes        | yes     |
-| Question and instruction texts         | in unit questions | yes    | yes        | yes     |
-| Conditions (blocks, `::: if`)          | in unit questions | yes    | yes        | yes     |
-| The condition of unit questions        | no                | yes    | yes        | yes     |
-| The message of End here                | in unit questions | yes    | yes        | yes     |
+| Question and instruction texts         | in unit blocks    | yes    | yes        | yes     |
+| Conditions (blocks, `::: if`)          | in unit blocks    | yes    | yes        | yes     |
+| The condition of unit blocks           | no                | yes    | yes        | yes     |
+| The message of End here                | in unit blocks    | yes    | yes        | yes     |
 | The redirect link of End here          | no                | yes    | yes        | no      |
 
 In redirect links values are URL-encoded. Inside `{{ }}` references are
@@ -113,8 +113,8 @@ Only answers given by then:
 
 - questions **before** this point (not the question itself, not those
   inside the condition);
-- **survey questions**: everywhere after them, also in unit questions;
-- **annotation questions**: only in their unit questions, for the same unit;
+- **survey questions**: everywhere after them, also in unit blocks;
+- **annotation questions**: only in their unit blocks, for the same unit;
 - in **How the unit looks**, the annotation questions only inside a `::: from`
   block (see [Showing parts conditionally](template-blocks.md)).
 
@@ -130,10 +130,10 @@ the name. To write a literal `$unit.headline`, type `\$unit.headline`.
 | ---------------------------------------------------------------------------------- | ------------------------------------------- |
 | `'topc' is not a question`                                                         | a typo, or renamed or deleted               |
 | `'topic' is asked after this point`                                                | move the question earlier                   |
-| `'sentiment' is answered in these unit questions; use it inside ::: from topics`   | use it in a `::: from` block                |
+| `'sentiment' is answered in these unit blocks; use it inside ::: from topics`   | use it in a `::: from` block                |
 | `a question can't refer to itself`                                                 | refer to it from a later question           |
-| `'tone' belongs to other unit questions`                                           | answers stay in their unit questions        |
-| `$unit.text can only be used in unit questions`                                    | there is no unit outside unit questions     |
+| `'tone' belongs to other unit blocks`                                           | answers stay in their unit blocks           |
+| `$unit.text can only be used in unit blocks`                                    | there is no unit outside unit blocks        |
 | `which has no .value; use .values, ...`                                            | use a property this question has            |
 | `$var.topic needs a property`                                                      | add `.value`, `.label`, ...                 |
 | `$var.topic.is(...) can only be used inside {{ }}`                                 | helpers work in scripts and conditions      |

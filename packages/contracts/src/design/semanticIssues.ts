@@ -188,7 +188,7 @@ class SemanticChecker {
       return referenceShape(this.questions, ref);
     }
     if (ref.ns !== "var") {
-      if (ctx.loop === null) return (this.issue(ctx.path, `${text} can only be used in unit questions`), null);
+      if (ctx.loop === null) return (this.issue(ctx.path, `${text} can only be used in unit blocks`), null);
       return referenceShape(this.questions, ref);
     }
     const problem = this.varRefProblem(ref.path[0], ctx);
@@ -206,12 +206,12 @@ class SemanticChecker {
     if (name === ctx.self) return "a question can't refer to itself";
     if (ctx.inside?.has(name)) return `'${name}' is inside this condition`;
     if (where !== null && where !== ctx.loop)
-      return `'${name}' belongs to other unit questions (${this.loopTitles.get(where)})`;
+      return `'${name}' belongs to another unit block (${this.loopTitles.get(where)})`;
     if (ctx.available.has(name)) return null;
     // In a layout, the loop's own answers exist from their question on: `::: from` says from where.
     if (ctx.loopOrder?.includes(name)) {
       const next = ctx.loopOrder[ctx.loopOrder.indexOf(name) + 1];
-      return `'${name}' is answered in these unit questions; use it inside ${next ? `::: from ${next}` : "a ::: from block of a later question"}`;
+      return `'${name}' is answered in this unit block; use it inside ${next ? `::: from ${next}` : "a ::: from block of a later question"}`;
     }
     return `'${name}' is asked after this point`;
   }
@@ -267,7 +267,7 @@ class SemanticChecker {
     for (const stage of stages) {
       if (kind !== "layout") this.issue(ctx.path, "::: from only works in How the unit looks");
       else if (!ctx.loopOrder?.includes(stage.question))
-        this.issue(ctx.path, `::: from ${stage.question}: '${stage.question}' is not one of these unit questions`);
+        this.issue(ctx.path, `::: from ${stage.question}: '${stage.question}' is not a question of this unit block`);
     }
     const ctxAt = (at: number): RefContext => {
       const order = ctx.loopOrder ?? [];
@@ -413,7 +413,7 @@ class SemanticChecker {
       if (typeof name !== "string" || !loopQuestions.has(name))
         return this.issue(
           at,
-          `${kind === "gold" ? "Gold" : "Practice"} question '${String(name)}' is not one of these unit questions`,
+          `${kind === "gold" ? "Gold" : "Practice"} question '${String(name)}' is not a question of this unit block`,
         );
       const type = this.questions.get(name)?.type;
       if (!(CHECKABLE_TYPES as readonly string[]).includes(type ?? "")) {
@@ -590,7 +590,7 @@ class SemanticChecker {
   private checkExperiment(item: RawItem, itemPath: Path, inLoop: boolean, available: ReadonlySet<string>): void {
     const variable = (item as { variable?: unknown }).variable as RawExperiment | undefined;
     if (inLoop)
-      return this.issue([...itemPath, "type"], `Random groups '${item.name}' can only be used outside unit questions`);
+      return this.issue([...itemPath, "type"], `Random groups '${item.name}' can only be used in a coder block`);
     if (variable?.type !== "experiment") return;
     if (conditionLinks(item)) this.checkLinks(item as { name: string }, variable, itemPath);
     if (typeof variable.param === "string")
@@ -678,13 +678,13 @@ class SemanticChecker {
     if (nested && item.type === "unit_loop" && !loop)
       this.issue(
         [...itemPath, "type"],
-        "Unit questions are a block of their own: not inside a coder block or “Only for some coders” (give the unit questions a condition instead)",
+        "A unit block is a block of its own: not inside a coder block or “Only for some coders” (give the unit block a condition instead)",
       );
     if (nested && item.type === "coder_block")
       this.issue([...itemPath, "type"], "A coder block goes at the top level, not inside another item");
     if (item.type === "layout") {
       if (loop) this.checkLayoutItem(item, itemPath, loop);
-      else this.issue([...itemPath, "type"], "How the unit looks shows a unit: it goes in unit questions");
+      else this.issue([...itemPath, "type"], "How the unit looks shows a unit: it goes in a unit block");
       return;
     }
     // Branches and loops have no name: nothing refers to them by name (a loop is identified by its id)
@@ -790,7 +790,7 @@ class SemanticChecker {
     if (ns === "var") {
       const span = this.spanVariables.get(name);
       if (!span || span.loop !== (loop?.name ?? null))
-        this.issue(path, `${from}: options come from a span question before this one in the same unit questions`);
+        this.issue(path, `${from}: options come from a span question before this one in the same unit block`);
     }
   }
 
@@ -806,7 +806,7 @@ class SemanticChecker {
         if (!span || span.loop !== (loop?.name ?? null)) {
           this.issue(
             [...path, "variable"],
-            `A relation rule refers to '${ref}', which is not a span question before it in these unit questions`,
+            `A relation rule refers to '${ref}', which is not a span question before it in this unit block`,
           );
           continue;
         }
@@ -836,7 +836,7 @@ class SemanticChecker {
 
   /** A unit loop: not nested, its settings and condition (on coder-level answers), and its items. */
   private checkUnitLoop(item: ItemOf<"unit_loop">, itemPath: Path, loop: LoopContext | null): void {
-    if (loop) this.issue([...itemPath, "type"], "Unit questions can't be inside other unit questions");
+    if (loop) this.issue([...itemPath, "type"], "A unit block can't be inside another unit block");
     const context = this.checkLoop(item, itemPath, loopKey(item));
     // Whether coders get the loop: decided before it, on coder-level answers
     this.checkCondition((item as { condition?: Condition }).condition, {
@@ -845,7 +845,7 @@ class SemanticChecker {
       available: this.coderAvailable,
     });
     if (!item.children || item.children.length === 0) {
-      this.issue([...itemPath, "children"], "Unit questions must have at least one item");
+      this.issue([...itemPath, "children"], "A unit block must have at least one item");
     } else if (!loop) {
       this.loopAvailable = new Set();
       this.walk(item.children, [...itemPath, "children"], context);
@@ -917,7 +917,7 @@ class SemanticChecker {
       if (it.type === "unit_loop") {
         const key = loopKey(it);
         if (key && loopPaths.has(key))
-          this.issue([...path, "id"], `Other unit questions have the id '${key}' too: give these a new id`);
+          this.issue([...path, "id"], `Another unit block has the id '${key}' too: give this one a new id`);
         else loopPaths.set(key, path);
       }
       if (!holdsCoderItems(it)) return "skip";

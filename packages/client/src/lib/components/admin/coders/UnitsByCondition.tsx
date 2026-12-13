@@ -8,7 +8,7 @@ import {
   useUnitsQuery,
   useUpdateDesignVersionMutation,
 } from "../../../admin/queries";
-import { unitsCondition, withUnitsCondition } from "../../../design/conditionExperiment";
+import { unitsConditions, withUnitsCondition } from "../../../design/conditionExperiment";
 import { HelpButton } from "../../../help/HelpButton";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -21,13 +21,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
  */
 export function UnitsByCondition({ client, latest }: { client: ResearcherApi; latest: DesignVersion | null }) {
   const [open, setOpen] = useState(false);
-  const condition = unitsCondition(latest?.items ?? []);
+  const conditions = unitsConditions(latest?.items ?? []);
   return (
     <>
       <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"
-          checked={condition !== null}
+          checked={conditions.length > 0}
           onChange={() => {}}
           onClick={(e) => {
             e.preventDefault();
@@ -43,8 +43,8 @@ export function UnitsByCondition({ client, latest }: { client: ResearcherApi; la
               <DialogTitle>Units by condition</DialogTitle>
               <DialogDescription>Each coder gets a condition, and only the units of that condition.</DialogDescription>
             </DialogHeader>
-            {condition ? (
-              <ConditionSet name={condition} />
+            {conditions.length > 0 ? (
+              <ConditionSet names={conditions} />
             ) : (
               <MakeCondition client={client} latest={latest} onDone={() => setOpen(false)} />
             )}
@@ -56,12 +56,12 @@ export function UnitsByCondition({ client, latest }: { client: ResearcherApi; la
 }
 
 /** Where a study's condition is set. */
-function ConditionSet({ name }: { name: string }) {
+function ConditionSet({ names }: { names: string[] }) {
   return (
     <div className="flex flex-col gap-2 text-sm">
       <p>
-        Random groups <span className="font-mono">{name}</span> in the design (Questions page) put each coder in a group
-        (a condition).
+        Random groups <span className="font-mono">{names.join(", ")}</span> in the design (Questions page) put each
+        coder in a group (a condition).
       </p>
       <p>
         The units of each condition are in the <span className="font-mono">{CONDITION_SET}</span> on the Units page. To

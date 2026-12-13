@@ -44,7 +44,7 @@ Add the coder first. AnnoTinder keeps the coder set by coder id, so
 changing a coder's address changes nothing; the **Units** page shows names
 or addresses.
 
-The unit questions then give each coder their own units; nothing to set
+The unit blocks then give each coder their own units; nothing to set
 on them. In the design the coder is `$session.coder` (their id; their name is
 `$session.coder_name`).
 

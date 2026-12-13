@@ -16,7 +16,7 @@ const EXAMPLES: Record<SplitColumn, { names: string; prefix: string; use: string
   part_set: {
     names: "pre\npost",
     prefix: "part",
-    use: "Unit questions show one part (their Units settings).",
+    use: "A unit block shows one part (its Units settings).",
   },
   condition_set: {
     names: "control\ntreatment",

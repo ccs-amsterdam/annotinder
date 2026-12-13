@@ -1,9 +1,21 @@
+import type { ResearcherApi } from "../../../api/httpResearcherApi";
+import { useSetGroupsQuery, useUnitsQuery } from "../../../admin/queries";
+import type { StudyUnits } from "../../../design/unitKinds";
 import { DesignTreeView } from "../DesignTreeView";
 import type { DesignDraft } from "./useDesignDraft";
 import { SessionHeader } from "./SessionHeader";
 
 /** Left column of the visual editor: the item tree. */
-export function TreePanel({ draft, readOnly }: { draft: DesignDraft; readOnly: boolean }) {
+export function TreePanel({
+  client,
+  draft,
+  readOnly,
+}: {
+  client: ResearcherApi;
+  draft: DesignDraft;
+  readOnly: boolean;
+}) {
+  const units = useStudyUnits(client);
   return (
     <div
       data-guide="tree"
@@ -27,8 +39,17 @@ export function TreePanel({ draft, readOnly }: { draft: DesignDraft; readOnly: b
           validationIssues={draft.validationErrors}
           changed={draft.changed}
           readOnly={readOnly}
+          studyId={client.studyId}
+          units={units}
         />
       </div>
     </div>
   );
+}
+
+/** The study's units as the unit blocks' summaries need them (undefined until loaded). */
+function useStudyUnits(client: ResearcherApi): StudyUnits | undefined {
+  const units = useUnitsQuery(client).data;
+  const groups = useSetGroupsQuery(client).data;
+  return units && groups ? { count: units.length, groups } : undefined;
 }

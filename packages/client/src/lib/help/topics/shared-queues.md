@@ -43,19 +43,19 @@ codings and hard ones up to 5. Only coders who **finished** a unit count.
 
 ### Which question coders agree on
 
-The simple case is one set of unit questions: choose its question under
+The simple case is one unit block: choose its question under
 **Agree on**. The question must be asked of everyone who gets the unit
-(not in **Only for some coders**), in unit questions every coder gets (no
+(not in **Only for some coders**), in unit blocks every coder gets (no
 condition).
 
 With **parts** (`part_set`) it is more involved. A coder draws a part's
-units in the first unit questions that go through that part, so the
+units in the first unit block that goes through that part, so the
 agreement on a part is counted on a question there. Choose at most one
-question for each. Unit questions later in the design that go through the
+question for each. Unit blocks later in the design that go through the
 same part can't have one: their coders get the units they drew before.
-The first unit questions through a part without an agreement question
-count coders instead: a unit is done once _at least_ coders coded it
-(deploying warns). Unit questions with only test units draw nothing.
+The first unit block through a part without an agreement question
+counts coders instead: a unit is done once _at least_ coders coded it
+(deploying warns). Unit blocks with only test units draw nothing.
 
 ## Limits
 

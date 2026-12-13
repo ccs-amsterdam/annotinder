@@ -3,6 +3,7 @@ import {
   specialLabel,
   loopTitle,
   type AnyVariableType,
+  type CoderBlockItem,
   type DesignItem,
   type TopLevelItem,
   type UnitLoopItem,
@@ -92,6 +93,8 @@ function items(list: DesignItem[], depth: number): string[] {
         "",
         ...(item.message ? [item.message, ""] : []),
       );
+    } else if (item.type === "coder_block") {
+      out.push(...coderBlock(item, depth));
     } else if (item.type === "unit_loop") {
       out.push(...loop(item as UnitLoopItem, depth));
     } else if ("variable" in item) {
@@ -106,6 +109,16 @@ function items(list: DesignItem[], depth: number): string[] {
     }
   }
   return out;
+}
+
+/** A coder block: its title, when it is given, and its items one level deeper. */
+function coderBlock(item: CoderBlockItem, depth: number): string[] {
+  return [
+    `${"#".repeat(depth)} ${item.label ?? "Coder block"}`,
+    "",
+    ...(item.condition ? [`*Only if \`${item.condition.script}\`*`, ""] : []),
+    ...items(item.children as DesignItem[], depth + 1),
+  ];
 }
 
 /** A unit loop: its title, the fields coders see, and its items one level deeper. */

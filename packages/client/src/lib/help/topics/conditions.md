@@ -2,7 +2,7 @@
 title: Only for some coders, and conditions
 section: Editor
 order: 4
-summary: Show items (Only for some coders, or its otherwise items) or unit questions only when earlier answers (or the unit) say so.
+summary: Show items (Only for some coders, or its otherwise items) or whole blocks only when earlier answers (or the unit) say so.
 ---
 
 **Only for some coders** holds items that only some coders get: it has
@@ -11,11 +11,11 @@ Otherwise the coder gets its **otherwise items**, if it has any, or skips
 to what comes after it. An optional **label** (e.g. _Screen-out_) names it
 in the tree. (In the design format it is a `branch`.)
 
-It works the same at the top level, inside another **Only for some
-coders** or inside unit questions:
+It works the same in a coder block, inside another **Only for some
+coders** or in a unit block:
 
 ```text
-Unit questions
+Unit block
   Topic                   categories: politics, economy, sports, ...
   if topic is "politics"
     ├ Actors              mark text: the politicians mentioned
@@ -27,9 +27,8 @@ Unit questions
 
 ## Adding it
 
-1. At the top level: **add item +** on the **Start** row → **Only for
-   some coders**. Elsewhere: click an item's **+** and choose **Only for
-   some coders** (see [The design editor](design-editor.md#adding-items)).
+1. Click the **+** of a row in a block and choose **Only for some
+   coders** (see [The design editor](design-editor.md#adding)).
 2. Set its condition under **Only show these items if…**: a new one has
    none yet, and the editor flags it until it does.
 3. Optionally fill in **Label (optional)**, e.g. _Screen-out_ (shown in
@@ -37,11 +36,12 @@ Unit questions
 4. Add items inside it, or move existing ones in. A new one starts
    empty.
 
-It can hold questions, [Random groups](random-condition.md) (outside unit
-questions), another **Only for some coders**, [End here](end-items.md)
-and, in unit questions, [How the unit looks](layout-templates.md#in-the-tree).
-Unit questions can't go inside it: give the unit questions a condition
-instead (see [Conditions for unit questions](#conditions-for-unit-questions)).
+It holds what its block holds: in a coder block survey questions and
+[Random groups](random-condition.md), in a unit block annotation
+questions and [How the unit looks](layout-templates.md#in-the-tree); in
+both another **Only for some coders** and [End here](end-items.md). It
+moves with everything in it. For a whole block, give the block a
+condition instead (see [Conditions for blocks](#conditions-for-blocks)).
 
 ## Otherwise items
 
@@ -49,11 +49,12 @@ instead (see [Conditions for unit questions](#conditions-for-unit-questions)).
 doesn't hold. Click the **+** on its row and choose **Otherwise** (its
 items are **If …**): this adds an **otherwise** part, under its items.
 
-## Conditions for unit questions
+## Conditions for blocks
 
-Unit questions can have a condition too: tick **Only give coders these
-unit questions if…** in their form. Coders get them only if it holds. It
-can use answers given before them (`$var`), not the unit's data (`$unit`).
+A block can have a condition too: select it and tick **Only for some
+coders: give coders this block if…** in its form. Coders get the block
+only if it holds. It can use answers given before the block (`$var`), not
+the unit's data (`$unit`).
 
 ## The rules editor
 
@@ -122,17 +123,17 @@ click one to add it. See also [Scripts](scripts.md).
 
 ## Questions a condition skips
 
-A skipped question counts as **unanswered** for what follows. In unit questions it
+A skipped question counts as **unanswered** for what follows. In a unit block it
 is stored as _skipped_ and empty in the results; a unit is finished when
 every question is answered or skipped. Conditions are checked again when
 the coder moves on, so changing an earlier answer can show or skip later
 questions.
 
-## Inside and outside unit questions
+## In coder blocks and unit blocks
 
-- **Outside** unit questions: about the coder (screening, consent,
-  groups). To skip unit questions as a whole, give them a condition.
-- **Inside** unit questions: checked per unit, with this unit's earlier answers
+- **In a coder block**: about the coder (screening, consent, groups). To
+  skip a block as a whole, give it a condition.
+- **In a unit block**: checked per unit, with this unit's earlier answers
   and its data (in script mode: `$unit.lang === "nl"`).
 
 ## Conditions in How the unit looks or a text
@@ -152,5 +153,5 @@ Read the article and answer the questions below.
 ```
 
 See [Showing parts conditionally](template-blocks.md). Which units a coder
-gets is set by the unit questions' units, not by conditions (see
+gets is set by each unit block's units, not by conditions (see
 [Handing out units](unit-distribution.md)).

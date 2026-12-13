@@ -22,6 +22,11 @@ function placeOf(items: readonly TopLevelItem[], position: TreePosition): "loop"
   return items.some((i) => getItemKey(i) === key) ? "top" : "branch";
 }
 
+/** Whether a position is at the top level, among the blocks (not in one). */
+export function isTopLevelPosition(items: readonly TopLevelItem[], position: TreePosition): boolean {
+  return placeOf(items, position) === "top";
+}
+
 /**
  * Item types that can be created at a position: in a loop its items; in a
  * coder block or a branch questions, experiments, nested branches and ends;

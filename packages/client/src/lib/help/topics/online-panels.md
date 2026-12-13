@@ -67,7 +67,7 @@ if consent is "no"
 Age                       number
 if age < 18
   └ End here: too_young   screened out → panel's screenout link
-Unit questions            10 news articles
+Unit block                10 news articles
 At the end                complete → panel's completion link
 ```
 
@@ -134,7 +134,7 @@ coders ≈ units × coders per unit ÷ units per coder
 ```
 
 600 units × 3 ÷ 20 = 90 coders, plus a few for those who stop. When every
-unit is full, later coders skip the unit questions (and with **End here**
+unit is full, later coders skip the unit blocks (and with **End here**
 set to **Complete** after them, go straight back): stop recruiting when
 **Overview** shows the units complete (see
 [Following progress](coders-and-progress.md)).

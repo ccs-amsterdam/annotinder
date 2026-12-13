@@ -139,7 +139,8 @@ test("export: the codebook as a document (what coders see), and the design file"
   };
   const codebook = await exported(/^Codebook \(Markdown\)/);
   expect(codebook.name).toBe("codebook.md");
-  expect(codebook.text).toContain("## age: How old are you?");
+  expect(codebook.text).toContain("## Coder block");
+  expect(codebook.text).toContain("### age: How old are you?");
   // The design file: the whole design, with the release it was exported from
   const design = await exported(/^Design file \(JSON\)/);
   expect(design.name).toBe("design.json");
@@ -149,7 +150,7 @@ test("export: the codebook as a document (what coders see), and the design file"
     client: { release: RELEASE },
     name: "Codebook export",
     version: 1,
-    design: { items: [{ name: "age" }] },
+    design: { items: [{ type: "coder_block", children: [{ name: "age" }] }] },
   });
 });
 

@@ -4,12 +4,13 @@ import type { AddOption } from "./AddItemMenu";
 import { useDesignTree, type DesignTreeState } from "./context";
 import { itemCondition, positionLabel } from "./rowLabels";
 import { positionInLoop } from "../../../design/itemEdit";
-import { getItemKey, insertableTypesAt, type TreeNode } from "./utils";
+import { getItemKey, insertableTypesAt, isTopLevelPosition, type TreeNode } from "./utils";
 
 /**
  * What a row's + offers: the places below it an item can be added (after it,
- * or for a loop or condition at the top of its children), or while moving
- * the places the ticked items may go. None for a frozen design.
+ * or for a block or condition at the top of its children) within its block,
+ * or while moving the places the item may go. None for a frozen design.
+ * Places among the blocks are the "Add a block" rows' (AddBlockRow).
  */
 export function useRowAddOptions(item: TreeNode): AddOption[] {
   const tree = useDesignTree();
@@ -18,7 +19,7 @@ export function useRowAddOptions(item: TreeNode): AddOption[] {
 }
 
 function placeOptions(tree: DesignTreeState, key: string): AddOption[] {
-  const positions = tree.readOnly ? [] : tree.addPositions(key);
+  const positions = tree.readOnly ? [] : tree.addPositions(key).filter((p) => !isTopLevelPosition(tree.items, p));
   return (tree.moving ? positions.filter(tree.canMoveTo) : positions)
     .map((position) => ({
       position,
