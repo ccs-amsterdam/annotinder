@@ -3,8 +3,6 @@ import {
   DEPLOY_TOKEN_MINUTES,
   deployErrors,
   deployIssue,
-  oneWay,
-  oneWayOpen,
   own,
   redirectSettings,
   splitIssues,
@@ -19,12 +17,12 @@ import {
 import { and, eq } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { designVersions, studies } from "../db/schema/index.js";
-import { coderChanges, waysInUse } from "./coderChanges.js";
+import { coderChanges } from "./coderChanges.js";
 import { draftJoin, sameJoin } from "./join.js";
 import { hmacHex, sameText, sha256Hex } from "./crypto.js";
 import { stableJson } from "./stableJson.js";
 import { assignmentChecks } from "./deployChecks.js";
-import { distributionIssues, draftDistribution, sameDistribution } from "./distribution.js";
+import { distributionIssues, draftDistribution, otherWaysProblem, sameDistribution } from "./distribution.js";
 import { deploymentRow, designChangeWarnings } from "./deployments.js";
 import { designVersionItems, designVersionUnits, itemsValid } from "./designVersions.js";
 import { HttpError } from "./http.js";
@@ -43,10 +41,6 @@ export interface Plan extends Omit<DeploymentPlan, "token"> {
   /** Deploying changes nothing but `active` (pausing or resuming). */
   onlyActive: boolean;
 }
-
-/** One way coders who are in don't have (a coder joined another way since it was saved). */
-const OTHER_WAYS =
-  "Coders who are in get units another way than the one saved: choose Mixed in Settings, or the way they have";
 
 /** What a plan is made from: the request, the design version to deploy, the study's settings, its deployment, and the draft distribution and way of joining. */
 interface PlanInputs {
@@ -124,9 +118,9 @@ async function planChecks(
   const live = !body.units && !!previous;
   // Who gets which units: the distribution, and the columns with a role (docs/architecture.md §6)
   issues.push(...distributionIssues(distribution, items, join));
-  const one = oneWay(distribution);
-  if (one && !oneWayOpen(one, await waysInUse(db, studyId)))
-    issues.push(deployIssue("distribution_invalid", { problems: [OTHER_WAYS] }));
+  // One way coders who are in don't have (a coder joined another way since it was saved)
+  const otherWays = await otherWaysProblem(db, studyId, distribution);
+  if (otherWays) issues.push(deployIssue("distribution_invalid", { problems: [otherWays] }));
   issues.push(
     ...(await assignmentChecks(db, studyId, items, { join, distribution, redirectUrls: study?.redirectUrls }, live)),
   );

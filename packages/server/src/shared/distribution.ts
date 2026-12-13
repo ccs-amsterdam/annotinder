@@ -69,8 +69,7 @@ export async function newCoderDistribution(
   given?: DistributionMode,
 ): Promise<DistributionMode> {
   const one = oneWay(await currentDistribution(db, studyId));
-  if (one && given !== undefined && given !== one)
-    throw new HttpError(400, "Every coder of this study gets units one way: choose Mixed in Settings first");
+  if (one && given !== undefined && given !== one) throw oneWayOnly();
   if (one) return one;
   if (given === undefined)
     throw new HttpError(
@@ -80,20 +79,20 @@ export async function newCoderDistribution(
   return given;
 }
 
-/** 409 when one way is chosen while coders who are in get units another way (they would need moving: choose Mixed). */
-export async function checkOneWay(db: Db, studyId: number, distribution: Distribution): Promise<void> {
+/**
+ * Why a distribution can't be saved or deployed now: it is one way, and
+ * coders who are in get units another way (they keep theirs: the change is
+ * to Mixed). Null: it can.
+ */
+export async function otherWaysProblem(db: Db, studyId: number, distribution: Distribution): Promise<string | null> {
   const one = oneWay(distribution);
-  const inUse = await waysInUse(db, studyId);
-  if (one && !oneWayOpen(one, inUse)) throw codersOtherWay();
+  if (!one || oneWayOpen(one, await waysInUse(db, studyId))) return null;
+  return "Coders who are in get units another way: choose Mixed (they keep their way, and you choose one for new coders), or the one way every coder who can still continue has";
 }
 
-/** One way can't be chosen: coders who are in get units another way. */
-export const codersOtherWay = () =>
-  new HttpError(
-    409,
-    "Coders who are in get units another way: choose Mixed (they keep their way, and you choose one for new coders), or one way every coder who can still continue has",
-    "coders_other_way",
-  );
+/** 400 for a way given to a coder in a study with one way: only a Mixed study has a way per coder. */
+export const oneWayOnly = () =>
+  new HttpError(400, "Every coder of this study gets units one way: choose Mixed in Settings first");
 
 /**
  * Saves the draft distribution. A set per coder needs a way of joining
@@ -108,7 +107,8 @@ export async function putDistribution(
 ): Promise<void> {
   const problem = distribution.mode === "own" ? ownUnitsProblem(join) : null;
   if (problem) throw new HttpError(400, problem);
-  await checkOneWay(db, studyId, distribution);
+  const otherWays = await otherWaysProblem(db, studyId, distribution);
+  if (otherWays) throw new HttpError(409, otherWays, "coders_other_way");
   await db.update(studies).set({ distribution }).where(eq(studies.id, studyId));
 }
 

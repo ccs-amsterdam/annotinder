@@ -23,7 +23,7 @@ import { row, rows, type Db } from "../db/index.js";
 import { advisoryLock } from "../db/locks.js";
 import { anyOf } from "../db/sql.js";
 import { coderSessions, coders, deployments, unitLeases } from "../db/schema/index.js";
-import { currentDistribution, newCoderDistribution } from "./distribution.js";
+import { currentDistribution, newCoderDistribution, oneWayOnly } from "./distribution.js";
 import { HttpError } from "./http.js";
 import { accessOf, accessRules, type AccessRules } from "./coders.js";
 import { checkNewCoders } from "./limits.js";
@@ -440,8 +440,7 @@ export async function updateCoders(db: Db, studyId: number, update: CodersUpdate
   );
   if (unknown.length > 0) throw new HttpError(404, `No such coders in this study: ${listedCoders(unknown)}`);
   if (update.distribution !== undefined) {
-    if (oneWay(await currentDistribution(db, studyId)))
-      throw new HttpError(400, "Every coder of this study gets units one way: choose Mixed in Settings first");
+    if (oneWay(await currentDistribution(db, studyId))) throw oneWayOnly();
     await checkCoderDistribution(db, studyId, update.distribution, found);
     await db
       .update(coders)
