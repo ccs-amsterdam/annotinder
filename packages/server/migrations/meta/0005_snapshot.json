@@ -1,5 +1,5 @@
 {
-  "id": "a8a0b83a-2a9b-468e-9664-bf54fffda7b6",
+  "id": "d820fa6f-72fe-4fd7-8a57-65f9ca8441e6",
   "prevId": "4712e1da-1788-484f-a188-56f77b1a750d",
   "version": "7",
   "dialect": "postgresql",
@@ -984,12 +984,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "pin_at": {
-          "name": "pin_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "issuer": {
           "name": "issuer",
           "type": "text",
@@ -1171,25 +1165,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::jsonb"
-        },
-        "pin_hash": {
-          "name": "pin_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pin_failures": {
-          "name": "pin_failures",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "pin_declined_at": {
-          "name": "pin_declined_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -3537,6 +3512,12 @@
         "blocked_at": {
           "name": "blocked_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "block_message": {
+          "name": "block_message",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

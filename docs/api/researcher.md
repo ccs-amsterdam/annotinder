@@ -105,12 +105,11 @@ factor; server admin access needs one (else 403 `mfa_required`;
 `security.md` §1). **Sensitive actions**
 (creating or revoking API keys, resetting answers, deleting coders' data, a
 study or one's account, exporting a study, changing a study's ADMINs or who
-is a server admin, setting the PIN) need a step-up: a web session whose
-login, or the user's PIN ([confirmPin](#confirmpin)), is at most
+is a server admin) need a step-up: a web session whose login is at most
 `AUTH_STEP_UP_MAX_AGE` seconds old, and at most `AUTH_STEP_UP_IDLE` seconds
-after it or the last sensitive action (403 `step_up_required`: enter the
-PIN, or log in again with `/auth/login?stepUp=1`). They never work with an
-API key (403 `not_with_api_key`).
+after it or the last sensitive action (403 `step_up_required`: log in again
+with `/auth/login?stepUp=1`). They never work with an API key (403
+`not_with_api_key`).
 
 **API keys** do everything else their user can do as a researcher, except
 managing access: a study's users ([putStudyUsers](#putstudyusers)), the
@@ -301,42 +300,8 @@ units), an open `researcherRequest`, whether the server takes requests
 (`canRequestResearcher`), `twoFactor`: `enabled` (the server asks for a
 second factor), `used` (this login had one), `adminOff` (a server admin whose login
 had none: admin access is off), and `stepUp`: `until` (until when sensitive
-actions work without signing in again or the PIN: each one moves it on, up
-to `AUTH_STEP_UP_MAX_AGE` after the login or the PIN; null: they need a
-step-up now) and `pin` (`set`; `locked`: it stopped working after 5 wrong
-tries, until the next sign-in; `declined`: they chose **Not now** when
-asked to set one).
-
-### The PIN
-
-A PIN confirms it's the user for sensitive actions, instead of signing in
-again (`security.md` §1, "The PIN"). Web session only: an API key or MCP key
-gets 403 `not_with_api_key`. A PIN is 6 to 32 digits (`PinSchema`; 400
-otherwise).
-
-#### setPin
-
-`PUT /me/pin` (`{ pin }`) → 204: sets or changes the PIN, and its tries start
-again. Sensitive (403 `step_up_required`): after a recent login, or the
-current PIN ([confirmPin](#confirmpin)). Logged: `pin_set`.
-
-#### removePin
-
-`DELETE /me/pin` → 204. Sensitive, as setPin. Logged: `pin_removed`.
-
-#### confirmPin
-
-`POST /me/pin/confirm` (`{ pin }`) → `{ until }`: the step-up, as after a new
-login (`stepUp.until` of [getMe](#getme)). Only within a login session (400
-otherwise; it is never a login). 403 `pin_wrong` (with `triesLeft`); 403
-`pin_locked` after 5 wrong tries in a row, until a sign-in where the
-provider authenticated the user again; 409 `no_pin` without a PIN. Rate
-limited per address as logins are. Logged: `pin_used`, `pin_failed`.
-
-#### declinePin
-
-`POST /me/pin/decline` → 204: the user chose **Not now** when asked to set a
-PIN (`stepUp.pin.declined`); the client doesn't ask again.
+actions work without signing in again: each one moves it on, up to
+`AUTH_STEP_UP_MAX_AGE` after the login; null: they need a step-up now).
 
 ### requestResearcher
 

@@ -61,7 +61,7 @@ type Researcher = {
   state: { options: AuthOptions; me: MeResponse | null } | null;
   dev: boolean;
   api: HttpResearcherApi;
-  /** Asks who is logged in again (the account menu: the PIN, how long sensitive actions work). */
+  /** Asks who is logged in again (the account menu: how long sensitive actions work). */
   reloadMe: () => void;
 };
 

@@ -15,22 +15,18 @@ export function logIn(client: ResearcherApi, options: LoginUrlOptions = {}): voi
   window.location.assign(client.loginUrl(thisPage(), options));
 }
 
-/** The URL parameter that opens "Set a PIN" after the sign-in it needed (`AccountMenu`). */
-export const SET_PIN_PARAM = "setPin";
-
-/** This page, to come back to after logging in (without a previous error); `setPin`: then set a PIN. */
-function thisPage({ setPin = false }: { setPin?: boolean } = {}): string {
+/** This page, to come back to after logging in (without a previous error). */
+function thisPage(): string {
   const url = new URL(window.location.href);
   url.searchParams.delete("loginError");
-  if (setPin) url.searchParams.set(SET_PIN_PARAM, "1");
   return url.pathname + url.search + url.hash;
 }
 
-/** Signs in again to confirm it's them (step-up), back to this page; `setPin`: then set a PIN. */
-export function stepUpLogIn(client: ResearcherApi, options: { setPin?: boolean } = {}): void {
-  window.location.assign(client.loginUrl(thisPage(options), { stepUp: true }));
+/** Signs in again to confirm it's them (step-up), back to this page. */
+export function stepUpLogIn(client: ResearcherApi): void {
+  window.location.assign(client.loginUrl(thisPage(), { stepUp: true }));
 }
 
-/** Whether sensitive actions work now without signing in again or the PIN. */
+/** Whether sensitive actions work now without signing in again. */
 export const stepUpOpen = (stepUp: MeResponse["stepUp"]): boolean =>
   stepUp.until !== null && new Date(stepUp.until).getTime() > Date.now();

@@ -23,7 +23,7 @@ const me = (used = true): MeResponse => ({
   researcherRequest: null,
   canRequestResearcher: true,
   twoFactor: { enabled: true, used, adminOff: false },
-  stepUp: { until: null, pin: { set: false, locked: false, declined: false } },
+  stepUp: { until: null },
   linkNeeded: false,
 });
 

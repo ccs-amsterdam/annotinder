@@ -36,9 +36,9 @@ import { recordedAddress } from "../shared/clientAddress.js";
 // `OIDC_MFA_CLAIM`); server admin access needs one. API keys have no second
 // factor: a key acts as a researcher at most, also an admin's (the admin API
 // needs a web session), and never does sensitive actions
-// (`requireSensitive`): those need a web session with a recent login or PIN
+// (`requireSensitive`): those need a web session with a recent login
 // (step-up: `AUTH_STEP_UP_MAX_AGE`, and `AUTH_STEP_UP_IDLE` since that
-// login, the PIN or the last sensitive action; each one allowed renews it).
+// login or the last sensitive action; each one allowed renews it).
 // A server admin's sensitive actions need the admin role too, so a login
 // with a second factor. A key has scopes (contracts `API_SCOPES`),
 // may be limited to some studies, and may expire; in a study its scopes are
@@ -99,9 +99,8 @@ export interface Researcher {
    * sensitive actions, see above).
    */
   mfa: boolean;
-  /** Sessions: when the provider authenticated the user, the last PIN, and the last sensitive action (step-up). */
+  /** Sessions: when the provider authenticated the user, and the last sensitive action (step-up). */
   authTime: Date | null;
-  pinAt: Date | null;
   stepUpAt: Date | null;
   /** Sessions: which one. */
   sessionId?: number;
@@ -151,7 +150,6 @@ async function byKey(c: Context, server: Server, key: string): Promise<Researche
     ...(user.client ? { client: user.client } : {}),
     mfa: true,
     authTime: null,
-    pinAt: null,
     stepUpAt: null,
   };
 }
@@ -175,7 +173,6 @@ async function bySession(c: Context, server: Server): Promise<Researcher | null>
     studies: null,
     mfa: user.mfa,
     authTime: user.authTime,
-    pinAt: user.pinAt,
     stepUpAt: user.stepUpAt,
     sessionId: user.sessionId,
     ...(adminOff ? { adminOff } : {}),
@@ -202,7 +199,6 @@ async function byDevHeaders(c: Context, server: Server): Promise<Researcher | nu
     studies: null,
     mfa: true,
     authTime: null,
-    pinAt: null,
     stepUpAt: null,
   };
 }
@@ -308,7 +304,7 @@ function checkStudyScope(researcher: Researcher, study: StudyKeyLimits, need: Sc
   );
 }
 
-/** Until when a researcher may do sensitive actions without signing in again or the PIN; null: not now (docs/security.md "Step-up"). */
+/** Until when a researcher may do sensitive actions without signing in again; null: not now (docs/security.md "Step-up"). */
 export function freshUntil(server: Server, researcher: Researcher): Date | null {
   if (researcher.devHeaders) return new Date(Date.now() + server.loginLimits.stepUpIdle * 1000);
   if (researcher.via !== "web") return null;
@@ -321,8 +317,8 @@ export function freshUntil(server: Server, researcher: Researcher): Date | null 
  * admin, allowing AI access to a study's data, letting API keys use more
  * scopes in a study):
  * never with an API key (403 `not_with_api_key`), and only with a recent
- * login or PIN (403 `step_up_required`: the client asks for the PIN, or
- * logs in again with `?stepUp=1`). A server admin's also need the admin
+ * login (403 `step_up_required`: the client logs in again with
+ * `?stepUp=1`). A server admin's also need the admin
  * role, which needs a login with a second factor (`requireResearcher`). An
  * allowed one renews the step-up's idle time (`within`: the transaction the
  * action is done in, if any). Development headers pass. Call after
@@ -332,7 +328,7 @@ export async function checkSensitive(server: Server, researcher: Researcher, wit
   if (researcher.via === "key" || researcher.via === "mcp")
     throw new HttpError(403, "This can't be done with an API key: use the web client", "not_with_api_key");
   if (!freshUntil(server, researcher))
-    throw new HttpError(403, "Confirm it's you: sign in again, or enter your PIN, to do this", "step_up_required");
+    throw new HttpError(403, "Confirm it's you: sign in again to do this", "step_up_required");
   if (researcher.sessionId !== undefined) await recordStepUp(within, researcher.sessionId);
 }
 

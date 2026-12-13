@@ -30,7 +30,7 @@ export function TwoFactorNote({ me, onLogIn }: { me: MeResponse; onLogIn: () => 
         <button type="button" onClick={onLogIn} className="font-medium text-primary underline-offset-2 hover:underline">
           log in again
         </button>
-        .
+        . A passkey also makes signing in again quick.
       </p>
     </div>
   );

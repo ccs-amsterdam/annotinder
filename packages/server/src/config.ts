@@ -26,7 +26,7 @@ import { DEFAULT_SESSION_CHECK } from "./shared/sessionTokens.js";
 // unless AUTH_INSECURE_DISABLE_2FA), AUTH_SESSION_IDLE and AUTH_SESSION_MAX
 // (how long a login lasts without activity and in total: seconds, default
 // 1800 and 86400), AUTH_STEP_UP_MAX_AGE and AUTH_STEP_UP_IDLE (how old the
-// login or the PIN may be for a sensitive action, and how long after it or
+// login may be for a sensitive action, and how long after it or
 // the last sensitive action: seconds, default 3600 and 900),
 // OIDC_SESSION_CHECK=false (no session check with the provider: without
 // `offline_access`) and OIDC_SESSION_CHECK_INTERVAL (seconds between checks

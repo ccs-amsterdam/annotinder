@@ -17,7 +17,6 @@ import { sessionUser } from "../shared/sessionTokens.js";
 import { isSecure } from "../shared/cookies.js";
 import { deviceDescription } from "../shared/devices.js";
 import { securityLog } from "../shared/securityLog.js";
-import { resetPinTries } from "../shared/pin.js";
 import { recordedAddress } from "../shared/clientAddress.js";
 import { CLIENT_HEADER, hasClientHeader } from "../runtime/session.js";
 
@@ -28,10 +27,9 @@ import { CLIENT_HEADER, hasClientHeader } from "../runtime/session.js";
 // for a sensitive action: the provider must authenticate the user again
 // (`max_age=0`, `prompt=login`), and the server checks the ID token's
 // `auth_time` itself, because providers don't always do what was asked.
-// A login that authenticated again makes the PIN work again after too many
-// wrong tries (shared/pin.ts). While the user works in the client without
-// making requests, it reports their activity (`/api/auth/activity`), so the
-// session doesn't end while they are at work (shared/sessions.ts).
+// While the user works in the client without making requests, it reports
+// their activity (`/api/auth/activity`), so the session doesn't end while
+// they are at work (shared/sessions.ts).
 //
 // Moving to another provider (docs/accounts.md "Changing providers"): with
 // `OIDC_PREVIOUS_*` set, `?provider=previous` logs in with the old one until
@@ -101,23 +99,20 @@ const CLOCK_SKEW_MS = 60_000;
 
 /**
  * Until when a login allows sensitive actions (step-up, docs/security.md):
- * while its authentication, or the last PIN (`pinAt`), is at most
- * `stepUpMaxAge` old, and at most `stepUpIdle` has passed since then or
- * since the last sensitive action (`stepUpAt`). Null: not now. Server admin
+ * while its authentication is at most `stepUpMaxAge` old, and at most
+ * `stepUpIdle` has passed since then or since the last sensitive action
+ * (`stepUpAt`). Null: not now. Server admin
  * actions need a login with a second factor besides: the admin role does
  * (researcher/auth.ts).
  */
 export function stepUpUntil(
-  login: { authTime: Date | null; pinAt: Date | null; stepUpAt: Date | null },
+  login: { authTime: Date | null; stepUpAt: Date | null },
   { stepUpMaxAge, stepUpIdle }: Pick<LoginLimits, "stepUpMaxAge" | "stepUpIdle">,
   now = Date.now(),
 ): Date | null {
-  // auth_time is the provider's clock; the PIN and the last sensitive action ours
-  const authenticated = Math.max(
-    login.authTime ? login.authTime.getTime() + CLOCK_SKEW_MS : 0,
-    login.pinAt?.getTime() ?? 0,
-  );
-  if (!authenticated) return null;
+  if (!login.authTime) return null;
+  // auth_time is the provider's clock; the last sensitive action ours
+  const authenticated = login.authTime.getTime() + CLOCK_SKEW_MS;
   const lastAction = Math.max(authenticated, login.stepUpAt?.getTime() ?? 0);
   const until = Math.min(authenticated + stepUpMaxAge * 1000, lastAction + stepUpIdle * 1000);
   return now <= until ? new Date(until) : null;
@@ -310,15 +305,14 @@ export function login(server: Server): Hono<Env> {
     const user = await loginUser(server.db, result, server.admins);
     if (await isBlocked(user.id)) return refuse("blocked");
     const login = { mfa: result.mfa, authTime: result.authTime, issuer: result.iss };
-    const authenticatedNow = stepUpUntil({ ...login, pinAt: null, stepUpAt: null }, server.loginLimits) !== null;
     const device = deviceDescription(c.req.header("user-agent"));
     await logLogin(user.id, result, state, device, address);
     await endReplacedSessions(c);
     const key = await createSession(server.db, user.id, { ...login, device, address }, tokens.seal(result));
     setSessionCookie(c, key, server.loginLimits.sessionMax);
-    if (authenticatedNow) await resetPinTries(server.db, user.id);
     // A step-up login must be recent (checked here, whatever the provider did with max_age)
-    if (state.stepUp && !authenticatedNow) return back(state.returnTo, "step_up_failed");
+    if (state.stepUp && !stepUpUntil({ ...login, stepUpAt: null }, server.loginLimits))
+      return back(state.returnTo, "step_up_failed");
     // The step-up was for linking: on to the current provider
     if (state.thenLink) return c.redirect(`/api/auth/login?link=1&returnTo=${encodeURIComponent(state.returnTo)}`);
     return back(state.returnTo);

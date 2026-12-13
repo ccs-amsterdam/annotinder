@@ -32,12 +32,13 @@ affects others.
   recent login (step-up, below) besides, so a recent login and the admin
   role, which only a login with a second factor has.
 - **Everyone else** works without one, also for the sensitive actions in a
-  study or of their account: those need a step-up, a recent login or the
-  PIN, without a second factor.
+  study or of their account: those need a step-up, a recent login, without
+  a second factor.
 - An orange shield by the account menu advises setting one up and links to
   the provider's account page (`OIDC_ACCOUNT_URL`), where users set it up
-  themselves. With 2FA required, `OIDC_ACCOUNT_URL` is required too (the
-  server won't start without it).
+  themselves. A passkey there also makes signing in again quick. With 2FA
+  required, `OIDC_ACCOUNT_URL` is required too (the server won't start
+  without it).
 
 Coding never needs a second factor or a login. Account recovery is the
 provider's job.
@@ -52,15 +53,14 @@ login refused because the provider didn't confirm the email address (`GET
 `AUTH_INSECURE_DISABLE_2FA`) there is no link.
 
 **Step-up for sensitive actions.** These need a web session that confirmed
-recently that it is really its user: by its login, or with the user's PIN
-(below). The later of the two is at most `AUTH_STEP_UP_MAX_AGE` seconds old
-(default 3600, an hour), and at most `AUTH_STEP_UP_IDLE` seconds (default
-900, 15 minutes, or `AUTH_STEP_UP_MAX_AGE` if that is shorter) have passed
-since it or the last sensitive action: each sensitive action renews that
-time, as GitHub's sudo mode does. The PIN counts exactly as a new login does.
-`GET /me` says until when they work (`stepUp.until`). No second factor is
-needed, except that a server admin's actions need the admin role. The
-sensitive actions:
+recently, by its login, that it is really its user: the login is at most
+`AUTH_STEP_UP_MAX_AGE` seconds old (default 3600, an hour), and at most
+`AUTH_STEP_UP_IDLE` seconds (default 900, 15 minutes, or
+`AUTH_STEP_UP_MAX_AGE` if that is shorter) have passed since it or the last
+sensitive action: each sensitive action renews that time, as GitHub's sudo
+mode does. `GET /me` says until when they work (`stepUp.until`). No second
+factor is needed, except that a server admin's actions need the admin role.
+The sensitive actions:
 
 - creating or revoking API keys, and giving an API key more scopes or studies;
 - letting API keys use more scopes in a study (`PUT /study/:id/key-settings`
@@ -73,40 +73,16 @@ sensitive actions:
 - every change of who is a server admin: giving or taking the admin role
   (also inviting someone as admin), and blocking, unblocking, restoring the
   roles of, or withdrawing the invitation of someone who holds it;
-- linking a new login to an account while changing providers (below);
-- setting, changing or removing the PIN.
+- linking a new login to an account while changing providers (below).
 
-Otherwise: 403 `step_up_required`, and the client asks for the PIN, or sends
-the researcher to log in again with `?stepUp=1`. The server asks the
-provider for a new login (`max_age=0`, `prompt=login`: the provider's own
-session would otherwise hand back the login it has) and checks the new
-token's `auth_time` (`loginError=step_up_failed` if it isn't recent). A
-server admin whose step-up login had no second factor is logged in, without
-the admin role. The account menu's "log in again" after setting up a second
-factor asks for `prompt=login` too (`?fresh=1`).
-
-**The PIN.** A researcher may set a PIN, to confirm it's them by entering it
-instead of signing in again. It works for every step-up, also a server
-admin's (whose login had the second factor), and only there:
-
-- it works only inside a web session, never as a login, and never for API
-  keys or MCP keys (they have no step-up; 403 `not_with_api_key`);
-- at least 6 digits; stored only as an scrypt hash (Node's own, a random
-  salt per PIN, `users.pin_hash`), compared in constant time;
-- 5 wrong tries in a row (`users.pin_failures`, per user, on the server)
-  and it stops working (403 `pin_locked`) until a sign-in where the
-  provider authenticated the user again (a recent `auth_time`, as a step-up
-  login needs), which can set a new one. The right PIN, or such a sign-in,
-  starts the count again. A try is counted before the PIN is checked, so
-  tries at the same time can't get more;
-- `POST /me/pin/confirm` is rate limited as logins are (per address), on
-  top of the researcher API's limits;
-- setting or changing it is a sensitive action itself: after a recent
-  sign-in, or with the current PIN; so is removing it. The user menu has
-  **Set a PIN**, or **Change PIN** and **Remove PIN**;
-- the first time a researcher meets the step-up, a dialog says what it is
-  and offers to set a PIN; **Not now** is kept with the account
-  (`users.pin_declined_at`), so it isn't asked again on any device.
+Otherwise: 403 `step_up_required`, and the client asks the researcher to
+sign in again (`?stepUp=1`). The server asks the provider for a new login
+(`max_age=0`, `prompt=login`: the provider's own session would otherwise
+hand back the login it has) and checks the new token's `auth_time`
+(`loginError=step_up_failed` if it isn't recent). A server admin whose
+step-up login had no second factor is logged in, without the admin role.
+The account menu's "log in again" after setting up a second factor asks
+for `prompt=login` too (`?fresh=1`).
 
 **Weaker security** (teaching, low-sensitivity servers). Two requirements can
 be turned off; never on a server with sensitive research data. Both are
@@ -432,9 +408,6 @@ client address of the request that did it (`address`, §7):
 | `answers_reset` | answers were reset (`POST /study/:studyId/annotations/reset`) | the study, and how many answers were retired |
 | `study_deleted` | | the study's id and name |
 | `study_users_changed` | a study's users were changed | who went from which role to which, roles restored |
-| `pin_set`, `pin_removed` | the user set or changed, or removed, their PIN | |
-| `pin_used` | the user confirmed it's them with their PIN (step-up) | |
-| `pin_failed` | a wrong PIN | how many tries are left |
 
 A user's log is deleted with their account, and entries older than
 `ANNOTINDER_SECURITY_LOG_DAYS` every hour (§7). What admins do (also
@@ -481,7 +454,7 @@ counted per address or per user, in windows of a fixed length
 | New coder sessions: a device without a session in a study asking for one (also guessed links) | address | 10 minutes | 500 (`ANNOTINDER_NEW_SESSIONS_PER_ADDRESS`: a number, or `off`) |
 | Redeeming continue links | address | 1 minute | 30 |
 | The recruiter page (`/recruit`) | address | 1 minute | 60 |
-| Logging in: starting a login and coming back from the provider; step-up with the PIN (`/me/pin/confirm`) | address | 1 minute | 60 |
+| Logging in: starting a login and coming back from the provider | address | 1 minute | 60 |
 | Researcher API (`/study`, `/me`, `/admin`; also a session's activity and logout, `/auth/activity`, `/auth/logout`), before the request is authenticated | address | 1 minute | 6000 |
 | Researcher API, once authenticated | user | 1 minute | 1200 |
 | All coder requests (`/d`, `/coder`; in memory, per process) | address | 1 minute | 10,000 |
@@ -631,7 +604,7 @@ coders' answers; who can get them, and when they are removed:
 | `OIDC_PREVIOUS_*`, `OIDC_PREVIOUS_UNTIL` | the previous provider while changing (`accounts.md`) |
 | `AUTH_SESSION_IDLE` | seconds a session lasts without activity (default 1800; at least 600) |
 | `AUTH_SESSION_MAX` | seconds a session lasts after the login (default 86400) |
-| `AUTH_STEP_UP_MAX_AGE` | seconds after a login, or the PIN, that sensitive actions work (default 3600) |
+| `AUTH_STEP_UP_MAX_AGE` | seconds after a login that sensitive actions work (default 3600) |
 | `AUTH_STEP_UP_IDLE` | seconds after that login or the last sensitive action that the next one works (default 900, or `AUTH_STEP_UP_MAX_AGE` if shorter) |
 | `AUTH_INSECURE_DISABLE_2FA` | `true`: no second factor required for server admin access (§1) |
 | `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION` | `true`: unverified addresses can log in (§1) |
@@ -659,7 +632,7 @@ than it is kept (`shared/retention.ts`).
 | Kind | What | Who sees it | Kept |
 | --- | --- | --- | --- |
 | **The study's history** (`study_changes`) | who changed what in a study, and how (the web client, an API key, an AI assistant over MCP): settings, the team, key scopes, the AI policy, design versions, units, unit fields, sets, coders, links, deploys, pauses and resumes, answers reset. Counts and ids, never content, names or email addresses | everyone with a role in the study (`GET /study/:id/history`, the Overview) | with the study; in its export without this server's users and keys |
-| **The security log** (`security_log`, §1) | per user: logins (provider, second factor, step-up, browser), identities linked, sessions ended, keys made, changed and revoked, and sensitive actions (study exported, answers reset, study deleted, its users, key scopes and AI policy changed), the PIN set, removed, used and failed, each with the client address | the user (`GET /me/activity`: the last 90 days, "Recent account activity" on the Sessions and API keys page) | `ANNOTINDER_SECURITY_LOG_DAYS` (default 365), and deleted with the account |
+| **The security log** (`security_log`, §1) | per user: logins (provider, second factor, step-up, browser), identities linked, sessions ended, keys made, changed and revoked, and sensitive actions (study exported, answers reset, study deleted, its users, key scopes and AI policy changed), each with the client address | the user (`GET /me/activity`: the last 90 days, "Recent account activity" on the Sessions and API keys page) | `ANNOTINDER_SECURITY_LOG_DAYS` (default 365), and deleted with the account |
 | **Key activity** (`api_key_usage`) | per key and day (UTC): how many requests, how many of them wrote (not GET), and the client address it last came from that day | the key's owner (`GET /me/keys`: the last 7 days and the last address); a study's ADMINs the counts of the keys that reach the study, never their addresses (`GET /study/:id/keys`) | 90 days, and deleted with the key's account |
 | **The admin log** (`admin_log`) | what server admins did, by the admin's email address (kept when the admin's account goes) | server admins (*Server admin › Log*) | `ANNOTINDER_ADMIN_LOG_DAYS` (default 730) |
 

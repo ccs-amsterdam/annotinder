@@ -119,8 +119,8 @@ type State =
  * (docs/api/researcher.md). Logging in leaves the page for the login
  * provider and comes back to it. While logged in, the user's activity keeps
  * the session (`useReportActivity`); once it has ended, a banner asks them
- * to log in again. A sensitive action that needs a recent login asks for
- * the PIN, or to sign in again (step-up, `StepUpDialog`).
+ * to log in again. A sensitive action that needs a recent login asks to
+ * sign in again (step-up, `StepUpDialog`).
  */
 export function ResearcherGate({
   client,
@@ -168,9 +168,7 @@ export function ResearcherGate({
         {state.ended && <SessionEndedBanner client={client} />}
         {loginError && <LoginErrorBanner error={loginError} accountUrl={state.me.accountUrl} />}
         {state.me.linkNeeded && <LinkBanner client={client} />}
-        {stepUp && (
-          <StepUpDialog client={client} onConfirmed={() => setStepUp(false)} onCancel={() => setStepUp(false)} />
-        )}
+        {stepUp && <StepUpDialog client={client} onCancel={() => setStepUp(false)} />}
         {children(state.me)}
       </>
     );

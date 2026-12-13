@@ -68,22 +68,16 @@ const STUDIES = [
   { id: 8, name: "Main" },
 ];
 
-/** A client with this authorization request and the researcher's studies, logged in just now (`fresh`); `pin`: they set one. */
+/** A client with this authorization request and the researcher's studies, logged in just now (`fresh`). */
 const clientFor = (
   info: OAuthRequestInfo,
   approveOAuthRequest?: ResearcherApi["approveOAuthRequest"],
-  { fresh = true, pin = false, confirmPin = vi.fn() } = {},
+  { fresh = true } = {},
 ) =>
   ({
     getOAuthRequest: async () => info,
     listStudies: async () => STUDIES,
-    getMe: async () => ({
-      stepUp: {
-        until: fresh ? new Date(Date.now() + 600_000) : null,
-        pin: { set: pin, locked: false, declined: true },
-      },
-    }),
-    confirmPin,
+    getMe: async () => ({ stepUp: { until: fresh ? new Date(Date.now() + 600_000) : null } }),
     loginUrl: (returnTo: string, options: { stepUp?: boolean }) =>
       `/login?returnTo=${returnTo}&stepUp=${options.stepUp}`,
     approveOAuthRequest,
@@ -275,22 +269,8 @@ describe("the consent page", () => {
   it("asks to confirm it's you after the confirmation, without a recent login: by signing in again", async () => {
     await renderConfirmed(clientFor(REQUEST, undefined, { fresh: false }));
     fireEvent.click(await screen.findByRole("button", { name: "Confirm it's you" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Sign in again" }));
     expect(assign).toHaveBeenCalledWith(expect.stringMatching(/^\/login\?returnTo=.*&stepUp=true$/));
     expect((screen.getByText("Allow").closest("button") as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it("or with the PIN, which allows it at once", async () => {
-    const confirmPin = vi.fn(async () => ({ until: new Date(Date.now() + 600_000) }));
-    await renderConfirmed(clientFor(REQUEST, undefined, { fresh: false, pin: true, confirmPin }));
-    fireEvent.click(await screen.findByRole("button", { name: "Confirm it's you" }));
-    fireEvent.change(await screen.findByLabelText("PIN"), { target: { value: "123456" } });
-    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
-    await waitFor(() =>
-      expect((screen.getByText("Allow").closest("button") as HTMLButtonElement).disabled).toBe(false),
-    );
-    expect(confirmPin).toHaveBeenCalledWith("123456");
-    expect(assign).not.toHaveBeenCalled();
   });
 
   it("says when the application gets an API key, without the AI policy's notes", async () => {

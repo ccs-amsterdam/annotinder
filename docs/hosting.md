@@ -860,7 +860,7 @@ those for `compose.yml`.
 | `OIDC_PREVIOUS_HOST`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_MFA_CLAIM`, `OIDC_PREVIOUS_UNTIL` | The previous provider while changing providers, until a date ([accounts](accounts.md), "Changing providers") |
 | `AUTH_SESSION_IDLE` | Seconds a login session lasts without activity (default 1800; at least 600) |
 | `AUTH_SESSION_MAX` | Seconds a login session lasts in total (default 86400) |
-| `AUTH_STEP_UP_MAX_AGE` | Seconds after a login, or the researcher's PIN, that sensitive actions work (default 3600) |
+| `AUTH_STEP_UP_MAX_AGE` | Seconds after a login that sensitive actions work (default 3600) |
 | `AUTH_STEP_UP_IDLE` | Seconds after that login or the last sensitive action that the next one works (default 900, or `AUTH_STEP_UP_MAX_AGE` if shorter) |
 | `AUTH_INSECURE_DISABLE_2FA`, `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION` | `true`: weaker security, for teaching and servers without sensitive data ([security](security.md) §1) |
 | `ANNOTINDER_ADMINS` | Comma-separated addresses that get the admin role at login |

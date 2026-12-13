@@ -575,9 +575,8 @@ Code: `server/src/oidc.ts`, `researcher/login.ts`, `shared/sessions.ts`,
   previous owner's account, and the safeguards keep them from old
   invitations.
 - **Second factor**: required for managing the server; researchers and
-  coders work without. Sensitive actions need a recent login or the
-  researcher's PIN, renewed by each sensitive action (step-up;
-  `security.md` §1).
+  coders work without. Sensitive actions need a recent login, renewed by
+  each sensitive action (step-up; `security.md` §1).
 - **Account roles** and limits: `accounts.md`.
 - **Setting up a provider** (e.g. Authentik): redirect URI
   `<ANNOTINDER_PUBLIC_URL>/api/auth/callback`, scopes `openid email

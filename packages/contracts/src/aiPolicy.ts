@@ -103,7 +103,7 @@ export type StudyKeySettings = z.infer<typeof StudyKeySettingsSchema>;
  * `PUT /study/:id/key-settings` (ADMIN, web session only); left out: kept.
  * `ai`: the whole AI policy. A setting that needs a statement and wasn't on
  * needs it in `confirmed` (the ADMIN ticked its `AI_CONSENT_STATEMENTS`, 400
- * `statement_required` otherwise), and a step-up (a recent login or the PIN).
+ * `statement_required` otherwise), and a step-up (a recent login).
  */
 export const StudyKeySettingsWriteSchema = z.object({
   keyScopes: z.array(ApiScopeSchema).optional(),

@@ -182,7 +182,7 @@ Gold units keep their name for now; to be reviewed in the UI.
 The help pages and the guide use the same words. More of the editor is
 discussed separately.
 
-## 6. Second factor and a PIN
+## 6. Second factor and step-up
 
 ### 6.1 The second factor only where others are affected
 
@@ -190,8 +190,8 @@ discussed separately.
   their sensitive actions a recent login with one (step-up).
 - **Everything else** needs no second factor, also the sensitive actions
   in a study (exporting, resetting answers, deleting a study, API keys,
-  who is a study's admin). Those still need a recent login (step-up), or
-  the PIN (§6.2).
+  who is a study's admin). Those still need a recent login (step-up):
+  the researcher signs in again.
 - The orange shield by the account menu stays, as advice.
 
 This differs from the lab's Authentication standard; the owner maintains
@@ -199,21 +199,7 @@ that standard and updates it.
 
 ### 6.2 A PIN for "is it really you"
 
-- The first time a researcher meets the step-up, a dialog explains it: to
-  be sure it is really you, AnnoTinder asks you to sign in again. A PIN
-  makes it quicker: enter the PIN instead of signing in again. Forgot it?
-  Sign in again and set a new one.
-- The PIN works for every step-up, also a server admin's.
-- A researcher who chooses **Not now** isn't asked again: stored with
-  their account, so it holds on every device. Setting a PIN later is in the
-  user menu.
-- At least 6 digits. Stored only as a slow hash (scrypt, Node's own).
-- 5 wrong tries: the PIN stops working until the next sign-in, which can
-  set a new one.
-- The researcher's user menu: **Set a PIN**, or **Change PIN** and
-  **Remove PIN**.
-- The security log records setting, removing, using and failing the PIN.
-- Never for API keys or MCP keys (they have no step-up).
+Dropped by the owner: step-up stays signing in again.
 
 ## 7. Order of work
 
@@ -224,7 +210,7 @@ that standard and updates it.
    page, with the simple-first Coders page.
 4. The same on the design tree, answer options, units and links.
 5. The words in the design editor, help and guide.
-6. The second factor and the PIN.
+6. The second factor and step-up.
 
 ## 8. Open
 

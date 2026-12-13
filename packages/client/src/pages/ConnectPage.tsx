@@ -12,8 +12,7 @@ import { Bot, Code, ShieldCheck, TriangleAlert } from "lucide-react";
 import { errorText, type ResearcherApi } from "../lib/api/httpResearcherApi";
 import { SCOPE_TEXT, toggleScope } from "../lib/admin/apiScopes";
 import { StudyPicker, type StudyChoice } from "../lib/components/admin/account/KeyFields";
-import { StepUpDialog } from "../lib/components/admin/account/StepUpDialog";
-import { stepUpOpen } from "../lib/components/admin/account/login";
+import { stepUpLogIn, stepUpOpen } from "../lib/components/admin/account/login";
 import { Button } from "@/components/ui/button";
 import { ClientFacts } from "./ConnectClient";
 import { ConfirmFirst } from "./ConnectConfirmation";
@@ -36,15 +35,15 @@ type Lifetime = OAuthApprove["lifetimeDays"];
  * an API key (e.g. an R package, for the API): the request's `audience`.
  * Before anything else the researcher confirms they started this: the
  * server's message, and a checkbox to tick (ConnectConfirmation). Allowing
- * needs a step-up (a recent login, or the PIN), so the page then asks for
- * it, before the researcher chooses (a login on the way keeps the
+ * needs a recent login (step-up), so the page then asks to sign in again,
+ * before the researcher chooses (a login on the way keeps the
  * request: loading it renews its time). The researcher then chooses what it
  * may do (at most what it asked for), in which studies and for how long,
  * and allows it, or denies it. Either way the browser goes back to the
  * application. Allowing makes a key for it, on the Sessions and API keys page.
  */
 export function ConnectPage({ client, requestId }: { client: ResearcherApi; requestId: string }) {
-  const { info, loadError, studies, fresh, confirmed } = useConnectRequest(client, requestId);
+  const { info, loadError, studies, fresh } = useConnectRequest(client, requestId);
   const error = requestId
     ? loadError
     : "This page opens when an application asks to connect: start from the application.";
@@ -54,14 +53,7 @@ export function ConnectPage({ client, requestId }: { client: ResearcherApi; requ
       {error && <ErrorAlert text={error} />}
       {info && (
         <ConfirmFirst requestId={requestId} confirmation={info.confirmation}>
-          <ConsentForm
-            client={client}
-            requestId={requestId}
-            info={info}
-            studies={studies}
-            fresh={fresh}
-            onConfirmed={confirmed}
-          />
+          <ConsentForm client={client} requestId={requestId} info={info} studies={studies} fresh={fresh} />
         </ConfirmFirst>
       )}
     </div>
@@ -92,7 +84,7 @@ function useConnectRequest(client: ResearcherApi, requestId: string) {
       .catch(() => setFresh(true));
   }, [client, requestId]);
 
-  return { info, loadError, studies, fresh, confirmed: () => setFresh(true) };
+  return { info, loadError, studies, fresh };
 }
 
 function ConsentHeader({ info }: { info: OAuthRequestInfo | null }) {
@@ -129,12 +121,10 @@ interface ConsentFormProps {
   info: OAuthRequestInfo;
   studies: StudyChoice[];
   fresh: boolean | null;
-  /** The researcher confirmed it's them with their PIN. */
-  onConfirmed: () => void;
 }
 
 /** What the researcher chooses for a loaded request, and Allow or Deny. */
-function ConsentForm({ client, requestId, info, studies, fresh, onConfirmed }: ConsentFormProps) {
+function ConsentForm({ client, requestId, info, studies, fresh }: ConsentFormProps) {
   const asked = askedScopes(info);
   const mcp = info.audience !== "api";
   // All it asked for but creating studies and coders' personal data, which are chosen (a study
@@ -144,7 +134,6 @@ function ConsentForm({ client, requestId, info, studies, fresh, onConfirmed }: C
   const [lifetimeDays, setLifetimeDays] = useState<Lifetime>(30);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [stepUp, setStepUp] = useState(false);
 
   async function decide(allow: boolean) {
     setBusy(true);
@@ -164,17 +153,7 @@ function ConsentForm({ client, requestId, info, studies, fresh, onConfirmed }: C
 
   return (
     <>
-      {fresh === false && <StepUpNotice onConfirm={() => setStepUp(true)} />}
-      {stepUp && (
-        <StepUpDialog
-          client={client}
-          onConfirmed={() => {
-            setStepUp(false);
-            onConfirmed();
-          }}
-          onCancel={() => setStepUp(false)}
-        />
-      )}
+      {fresh === false && <StepUpNotice onConfirm={() => stepUpLogIn(client)} />}
       <ClientFacts info={info} />
       {error && <ErrorAlert text={error} />}
       <fieldset className="flex flex-col gap-1.5 rounded-lg border border-border bg-card p-4 text-sm">
@@ -202,7 +181,7 @@ function ConsentForm({ client, requestId, info, studies, fresh, onConfirmed }: C
   );
 }
 
-/** Allowing needs a step-up (a recent login, or the PIN): this asks for it first. */
+/** Allowing needs a recent login (step-up): this asks to sign in again first. */
 function StepUpNotice({ onConfirm }: { onConfirm: () => void }) {
   return (
     <div
@@ -210,8 +189,7 @@ function StepUpNotice({ onConfirm }: { onConfirm: () => void }) {
       className="flex flex-col gap-2 rounded-lg border border-amber-500/50 bg-amber-500/10 p-4 text-sm"
     >
       <span>
-        To connect it, confirm it&apos;s you first: with your PIN, or by signing in again. Then you choose what it may
-        do.
+        To connect it, confirm it&apos;s you first: sign in again, and you come back here to choose what it may do.
       </span>
       <div>
         <Button size="sm" onClick={onConfirm}>

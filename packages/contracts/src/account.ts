@@ -81,17 +81,11 @@ export const MeResponseSchema = z.object({
   }),
   /**
    * Confirming it's them for sensitive actions (step-up, docs/security.md).
-   * - `until`: until when sensitive actions work without signing in again
-   *   or the PIN; each one moves it on, up to an hour (by default) after
-   *   the login or the PIN; null: they confirm it's them now;
-   * - `pin`: their PIN, instead of signing in again: `set`; `locked`: it
-   *   stopped working after too many wrong tries, until the next sign-in;
-   *   `declined`: they chose not to set one when asked (asked once).
+   * `until`: until when sensitive actions work without signing in again;
+   * each one moves it on, up to an hour (by default) after the login; null:
+   * they sign in again now.
    */
-  stepUp: z.object({
-    until: z.coerce.date().nullable(),
-    pin: z.object({ set: z.boolean(), locked: z.boolean(), declined: z.boolean() }),
-  }),
+  stepUp: z.object({ until: z.coerce.date().nullable() }),
   /**
    * While the server moves to another login provider: this user hasn't
    * linked their login there yet (`/auth/login?link=1`), so they lose access
@@ -100,25 +94,6 @@ export const MeResponseSchema = z.object({
   linkNeeded: z.boolean(),
 });
 export type MeResponse = z.infer<typeof MeResponseSchema>;
-
-/** How many digits a PIN has at least (and at most `PIN_MAX_DIGITS`). */
-export const PIN_MIN_DIGITS = 6;
-export const PIN_MAX_DIGITS = 32;
-/** Wrong PINs in a row before the PIN stops working, until the next sign-in. */
-export const PIN_TRIES = 5;
-
-/** A PIN: digits only, `PIN_MIN_DIGITS` at least. */
-export const PinSchema = z
-  .string()
-  .regex(new RegExp(`^\\d{${PIN_MIN_DIGITS},${PIN_MAX_DIGITS}}$`), `A PIN is ${PIN_MIN_DIGITS} digits or more`);
-
-/** `PUT /me/pin` (set or change it), `POST /me/pin/confirm` (step-up with it). */
-export const PinWriteSchema = z.object({ pin: PinSchema });
-export type PinWrite = z.infer<typeof PinWriteSchema>;
-
-/** `POST /me/pin/confirm`: until when sensitive actions work now (as `MeResponse` `stepUp.until`). */
-export const PinConfirmedSchema = z.object({ until: z.coerce.date() });
-export type PinConfirmed = z.infer<typeof PinConfirmedSchema>;
 
 /**
  * Confirms a deletion that can't be undone: what goes, typed out by the

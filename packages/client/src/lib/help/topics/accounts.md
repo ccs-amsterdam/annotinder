@@ -43,16 +43,11 @@ twice afterwards.
 ## Confirm it's you
 
 To be sure it is really you, some actions ask you to sign in again, unless
-you signed in or confirmed it in the last 15 minutes, or did one of them in
-the last 15 minutes (up to an hour after signing in): API keys, deleting
-answers, coders' data, a study or your account, exporting a study, who is
-a study's admin, and what keys and AI may do in a study. API keys can't do
-these.
-
-A **PIN** makes it quicker: enter the PIN instead of signing in again. Set
-it in your account menu (**Set a PIN**; with one, **Change PIN** and
-**Remove PIN**): 6 digits or more. After 5 wrong tries it stops working
-until you sign in again. Forgot it? Sign in again and set a new one.
+you signed in in the last 15 minutes, or did one of them in the last 15
+minutes (up to an hour after signing in): API keys, deleting answers,
+coders' data, a study or your account, exporting a study, who is a study's
+admin, and what keys and AI may do in a study. API keys can't do these. A
+passkey at your login provider makes signing in again quick.
 
 Your login ends after 30 minutes without activity, and 24 hours after
 logging in (the server's operator can change these). Unsaved design changes
