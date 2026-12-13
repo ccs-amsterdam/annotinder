@@ -1,6 +1,6 @@
 # Plan: a study in three steps
 
-Status: agreed, not built. Builds on
+Status: built (0.11)
 [easier-to-use.md](easier-to-use.md) and
 [joining-and-distribution.md](joining-and-distribution.md).
 
