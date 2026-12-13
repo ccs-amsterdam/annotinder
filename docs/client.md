@@ -1179,7 +1179,9 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   `withConditionSetGroups`; "Make a condition set…" without a
   `condition_set` column).
 - **Layout items** (`unitLoop/LayoutForm.tsx`, opened by selecting the
-  item): a simple form (title, byline, body) or **Advanced**: the template in Monaco
+  item): a simple form (title, byline, body; the units' fields with `id`
+  and `test_set`, none while the study has no units) or **Advanced**: the
+  template in Monaco
   (`jsonEditor/MonacoTemplate.tsx`) with highlighting and completions after
   `$`, `[[`, `::` and `:::`, and the snippets. A code lens above each
   `::: if` shows the condition in words and opens the rules editor. An Insert
@@ -1409,7 +1411,8 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   In a Mixed study it also asks how these coders get units (sent as
   `distribution`).
   With **A set per coder** (as the draft's one way, or for coders who are
-  in), the form **A set per coder**
+  in: `useCoderSetsUsed`, also for the Units page's line and the notice
+  below), the form **A set per coder**
   (`coders/SetPerCoderForm.tsx`, `SetPerCoderFields.tsx`; the plan as
   plain functions in `admin/coderSet.ts`, saved by
   `useSaveSetPerCoder.ts`): **Coders**, a text area of email addresses,
