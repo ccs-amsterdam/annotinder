@@ -6,7 +6,7 @@ import { ScopeChecks, StudyPicker, type StudyChoice } from "./KeyFields";
 
 /**
  * Changes a key's scopes and studies. An API key may get more (with a
- * recent second factor, which the API asks for) or less; a key made
+ * recent login, which the API asks for) or less; a key made
  * through OAuth only less: more needs connecting its client again. `onDone(true)`:
  * saved.
  */

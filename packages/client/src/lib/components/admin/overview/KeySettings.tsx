@@ -41,7 +41,7 @@ export function KeySettings({ client }: { client: ResearcherApi }) {
         onChange={(keyScopes) => save.mutate({ keyScopes })}
       />
       <p className="-mt-2 text-xs text-muted-foreground">
-        Allowing more needs a recent login with a second factor (you are asked to log in again).
+        Allowing more needs a recent login (you are asked to sign in again).
       </p>
       <AiPolicyCard settings={settings} pending={save.isPending} onSave={(body) => save.mutate(body)} />
       {save.isError && <p className="text-sm text-destructive">{save.error.message}</p>}
@@ -106,8 +106,7 @@ function AiPolicyCard({
         <InfoTip label="About AI in this study">
           <p>
             What AI assistants connected by your team may do here, whatever their keys allow. What they read goes to
-            their AI provider. Deploying and reading data each need an admin&apos;s statement and a recent login with a
-            second factor.
+            their AI provider. Deploying and reading data each need an admin&apos;s statement and a recent login.
           </p>
         </InfoTip>
       </h3>

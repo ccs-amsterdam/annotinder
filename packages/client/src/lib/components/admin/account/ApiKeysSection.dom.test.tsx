@@ -67,7 +67,7 @@ const box = (label: string, scope: HTMLElement = document.body) =>
 describe("the API keys on the Sessions and API keys page", () => {
   it("shows each key's activity of the last 7 days, and where it was last used from", async () => {
     const { client } = fakeClient();
-    render(<ApiKeysSection client={client} secondFactorNote={null} />);
+    render(<ApiKeysSection client={client} />);
     const rKey = within((await screen.findByText("R scripts")).closest("li")!);
     expect(rKey.getByText(/Used on 4 of the last 7 days · 1,240 requests, 124 writes/)).toBeTruthy();
     expect(rKey.getByText(/from 145\.1\.2\.3/)).toBeTruthy();
@@ -77,7 +77,7 @@ describe("the API keys on the Sessions and API keys page", () => {
 
   it("makes a key with the chosen scopes, studies and expiry, and shows it once", async () => {
     const { client, createApiKey } = fakeClient();
-    render(<ApiKeysSection client={client} secondFactorNote={null} />);
+    render(<ApiKeysSection client={client} />);
     await screen.findByText("R scripts");
     fireEvent.click(screen.getByText("New API key"));
     // Reading studies and their data, in every study, for 90 days, by default
@@ -109,7 +109,7 @@ describe("the API keys on the Sessions and API keys page", () => {
 
   it("ticks Read answers with coders' personal data, which needs it", async () => {
     const { client } = fakeClient();
-    render(<ApiKeysSection client={client} secondFactorNote={null} />);
+    render(<ApiKeysSection client={client} />);
     fireEvent.click(await screen.findByText("New API key"));
     fireEvent.click(box("Read answers"));
     fireEvent.click(box("Coders' personal data"));
@@ -120,7 +120,7 @@ describe("the API keys on the Sessions and API keys page", () => {
 
   it("lists each key's kind, scopes, studies and expiry", async () => {
     const { client } = fakeClient();
-    render(<ApiKeysSection client={client} secondFactorNote={null} />);
+    render(<ApiKeysSection client={client} />);
     expect(await screen.findByText(/Read studies, Edit studies · MCP key for Claude/)).toBeTruthy();
     expect(screen.getByText(/Read studies, Edit studies · API key/)).toBeTruthy();
     expect(screen.getByText("In all studies")).toBeTruthy();
@@ -131,7 +131,7 @@ describe("the API keys on the Sessions and API keys page", () => {
 
   it("edits an API key's scopes and studies", async () => {
     const { client, editApiKey } = fakeClient();
-    render(<ApiKeysSection client={client} secondFactorNote={null} />);
+    render(<ApiKeysSection client={client} />);
     const row = (await screen.findByText("R scripts")).closest("li")!;
     fireEvent.click(within(row).getByText("Edit"));
     const dialog = await screen.findByRole("dialog");
@@ -148,7 +148,7 @@ describe("the API keys on the Sessions and API keys page", () => {
 
   it("an MCP key only loses scopes: the editor offers no others", async () => {
     const { client, editApiKey } = fakeClient();
-    render(<ApiKeysSection client={client} secondFactorNote={null} />);
+    render(<ApiKeysSection client={client} />);
     const row = (await screen.findByText("Claude", { selector: ".font-medium" })).closest("li")!;
     fireEvent.click(within(row).getByText("Edit"));
     const dialog = await screen.findByRole("dialog");
@@ -157,14 +157,5 @@ describe("the API keys on the Sessions and API keys page", () => {
     fireEvent.click(box("Edit studies", dialog));
     fireEvent.click(within(dialog).getByText("Save"));
     await waitFor(() => expect(editApiKey).toHaveBeenCalledWith(1, { scopes: ["studies:read"], studies: null }));
-  });
-
-  it("needs a login with a second factor to create or revoke keys", async () => {
-    const { client } = fakeClient();
-    render(<ApiKeysSection client={client} secondFactorNote={<p>Set one up</p>} />);
-    expect(await screen.findByText("Set one up")).toBeTruthy();
-    expect((screen.getByText("New API key").closest("button") as HTMLButtonElement).disabled).toBe(true);
-    for (const revoke of screen.getAllByText("Revoke"))
-      expect((revoke.closest("button") as HTMLButtonElement).disabled).toBe(true);
   });
 });

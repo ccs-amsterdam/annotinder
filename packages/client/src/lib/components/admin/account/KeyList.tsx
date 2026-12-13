@@ -14,14 +14,12 @@ export function KeyList({
   client,
   keys,
   studies,
-  off,
   onChanged,
   onRevoke,
 }: {
   client: ResearcherApi;
   keys: ApiKeyListed[] | null;
   studies: readonly StudyChoice[];
-  off: boolean;
   onChanged: () => Promise<void>;
   onRevoke: (key: ApiKeyResponse) => Promise<void>;
 }) {
@@ -35,7 +33,6 @@ export function KeyList({
             key={key.id}
             apiKey={key}
             names={names}
-            off={off}
             onEdit={() => setEditing(key)}
             onRevoke={() => void onRevoke(key)}
           />
@@ -68,13 +65,11 @@ export function KeyList({
 function KeyRow({
   apiKey: key,
   names,
-  off,
   onEdit,
   onRevoke,
 }: {
   apiKey: ApiKeyListed;
   names: ReadonlyMap<number, string>;
-  off: boolean;
   onEdit: () => void;
   onRevoke: () => void;
 }) {
@@ -110,7 +105,7 @@ function KeyRow({
           </Button>
         )}
         {!key.revokedAt && (
-          <Button variant="ghost" size="sm" className="text-destructive" onClick={onRevoke} disabled={off}>
+          <Button variant="ghost" size="sm" className="text-destructive" onClick={onRevoke}>
             Revoke
           </Button>
         )}

@@ -6,8 +6,6 @@ import { HelpButton } from "../../../help/HelpButton";
 import { AccountActivity } from "./AccountActivity";
 import { ApiKeysSection } from "./ApiKeysSection";
 import { LoginSessions } from "./LoginSessions";
-import { TwoFactorNote } from "./TwoFactorNote";
-import { lacksSecondFactor, logIn } from "./login";
 
 /**
  * Sessions and API keys (`/research/sessions`, from the account menu): the
@@ -24,9 +22,6 @@ export function SessionsPage({
   me: MeResponse | null;
   onBack: () => void;
 }) {
-  const secondFactorNote = lacksSecondFactor(me) ? (
-    <TwoFactorNote me={me} onLogIn={() => logIn(client, { fresh: true })} />
-  ) : null;
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-6">
       <div className="flex flex-wrap items-center gap-2">
@@ -39,7 +34,7 @@ export function SessionsPage({
         </h1>
       </div>
       <LoginSessions client={client} accountUrl={me?.accountUrl ?? null} />
-      <ApiKeysSection client={client} secondFactorNote={secondFactorNote} />
+      <ApiKeysSection client={client} />
       <AccountActivity client={client} />
     </div>
   );

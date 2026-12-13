@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ApiKeyListed, ApiKeyResponse, ApiKeyWrite } from "@annotinder/contracts";
 import { Plus } from "lucide-react";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
@@ -13,17 +13,14 @@ import { panelClass } from "./panel";
  * Lists, creates, edits and revokes the researcher's keys on the Sessions
  * and API keys page: API keys (made here, in a dialog, for R, Python and
  * other clients) and MCP keys (made by connecting an AI assistant), with
- * their scopes, studies and expiry. `secondFactorNote`: the login has no
- * second factor, which creating and revoking need, so these are off and the
- * note says how to get one.
+ * their scopes, studies and expiry.
  */
-export function ApiKeysSection({ client, secondFactorNote }: { client: ResearcherApi; secondFactorNote: ReactNode }) {
+export function ApiKeysSection({ client }: { client: ResearcherApi }) {
   const [keys, setKeys] = useState<ApiKeyListed[] | null>(null);
   const confirm = useConfirm();
   const [studies, setStudies] = useState<StudyChoice[]>([]);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const off = !!secondFactorNote;
 
   const reload = useCallback(
     () =>
@@ -66,18 +63,12 @@ export function ApiKeysSection({ client, secondFactorNote }: { client: Researche
             Both act as you, in the studies they reach, within their scopes and what each study allows.
           </p>
         </div>
-        <Button size="sm" onClick={() => setCreating(true)} disabled={off}>
+        <Button size="sm" onClick={() => setCreating(true)}>
           <Plus className="h-4 w-4" /> New API key
         </Button>
       </div>
-      {secondFactorNote && (
-        <div className="flex flex-col gap-1 rounded-md bg-muted/40 p-3">
-          <p className="text-sm">Creating and revoking keys needs a login with a second factor.</p>
-          {secondFactorNote}
-        </div>
-      )}
       {error && <p className="text-xs text-destructive">{error}</p>}
-      <KeyList client={client} keys={keys} studies={studies} off={off} onChanged={reload} onRevoke={revoke} />
+      <KeyList client={client} keys={keys} studies={studies} onChanged={reload} onRevoke={revoke} />
       {creating && <NewKeyDialog studies={studies} onCreate={create} onClose={() => setCreating(false)} />}
     </section>
   );

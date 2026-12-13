@@ -885,8 +885,8 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   address it logged in from, when it started and was last active, a second
   factor, **This browser**), each with **End** but this one, **End all other
   sessions**, and a link to the provider's account settings; then their API
-  keys (`account/ApiKeysSection.tsx`: creating and revoking need a login
-  with a second factor; each key's activity of the last 7 days as a bar per
+  keys (`account/ApiKeysSection.tsx`: creating and revoking are sensitive
+  actions, below; each key's activity of the last 7 days as a bar per
   day and in words, "Used on 5 of the last 7 days · 1,240 requests, 12
   writes", `account/KeyUsage.tsx`, and the address it was last used from);
   then **Recent account activity** (`account/AccountActivity.tsx`, `GET
