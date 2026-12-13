@@ -1,6 +1,6 @@
 # Plan: easier to use
 
-Status: agreed, not built. Builds on
+Status: built (0.11), except the PIN (§6.2, dropped). Builds on
 [joining-and-distribution.md](joining-and-distribution.md).
 
 The theme: AnnoTinder shows the simple case first and the flexible case
