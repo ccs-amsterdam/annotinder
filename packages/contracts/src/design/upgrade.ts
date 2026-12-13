@@ -55,9 +55,10 @@ export function upgradeDesign<T extends WrittenDesign>(design: T, formatVersion 
  * units is linked to a set without units: still none). Practice units
  * without a placement were spread (the default is before).
  *
- * Groups that selected units without listing them (`groupsNeedingUnits`)
- * were the values of the units' `condition_set`: the server lists them
- * from the study's units first (its data step `0005_condition_groups`).
+ * Groups that selected units were the values of the units' `condition_set`
+ * (listed groups gave weights): the server lists them from the study's
+ * units first (its data step `0005_condition_groups`). Without units, only
+ * listed groups stay; listing none is refused (`groupsNeedingUnits`).
  */
 function upgradeFormat5<T extends WrittenDesign>(design: T): T {
   const copy = JSON.parse(JSON.stringify(design)) as T;

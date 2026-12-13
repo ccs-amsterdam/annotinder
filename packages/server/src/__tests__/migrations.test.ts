@@ -439,6 +439,10 @@ describe("migrations", () => {
       `INSERT INTO studies (name, public_id, distribution) VALUES ('mixed', 'aaaaaaaaaaaa', '{"mode": "divided", "divide": {"priority": "batch", "batchSize": 5}}'),
         ('one way', 'bbbbbbbbbbbb', '{"mode": "divided", "divide": ${JSON.stringify(divide)}}')`,
     );
+    await query(
+      db,
+      `UPDATE studies SET coder_choices = '{"join": "block", "distribution": "move", "blockMessages": {"join": "j", "distribution": "d"}}' WHERE id = 1`,
+    );
     await query(db, `INSERT INTO design_versions (study_id, format_version, items) VALUES (1, 1, '[]'), (2, 1, '[]')`);
     const deployed = JSON.stringify({ mode: "divided", divide });
     await query(
@@ -452,7 +456,10 @@ describe("migrations", () => {
       `INSERT INTO coders (study_id, coder, joined_by, distribution, pseudonym) VALUES
         (1, 'kept1234', 'public', 'all', 'p1'), (1, 'late1234', 'public', 'divided', 'p2'), (2, 'same1234', 'public', 'divided', 'p1')`,
     );
-    await DATA_STEPS.find((s) => s.name === "0006_mixed_distribution")!.run(db);
+    const step = DATA_STEPS.find((s) => s.name === "0006_mixed_distribution")!;
+    await step.run(db);
+    // Once more (an import applies the steps it needs): nothing changes
+    await step.run(db);
     expect(await query(db, `SELECT id, distribution FROM studies ORDER BY id`)).toEqual([
       { id: 1, distribution: { mode: "mixed", divide: { priority: "batch", batchSize: 5 } } },
       { id: 2, distribution: { mode: "divided", divide } },
@@ -460,6 +467,10 @@ describe("migrations", () => {
     expect(await query(db, `SELECT study_id, distribution FROM deployments ORDER BY study_id`)).toEqual([
       { study_id: 1, distribution: { mode: "mixed", divide } },
       { study_id: 2, distribution: { mode: "divided", divide } },
+    ]);
+    // The answers about coders who are in for a draft distribution go
+    expect(await query(db, `SELECT coder_choices FROM studies WHERE id = 1`)).toEqual([
+      { coder_choices: { join: "block", blockMessages: { join: "j" } } },
     ]);
     expect(await query(db, `SELECT study_id, distribution FROM links ORDER BY id`)).toEqual([
       { study_id: 1, distribution: "divided" },

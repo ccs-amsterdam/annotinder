@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { forEachItem, formatSettings, groupsNeedingUnits, type Distribution, type Join } from "@annotinder/contracts";
+import { forEachItem, formatSettings, type Distribution, type Join } from "@annotinder/contracts";
 import { rows, type Db } from "./index.js";
 
 // Data steps (db/upgrade.ts): conversions of stored data that SQL says
@@ -79,8 +79,9 @@ export const DATA_STEPS: readonly DataStep[] = [
     },
   },
   {
-    // Random groups that selected units without listing their groups (format 5) had condition_set's values as
-    // groups: listed now, from the units (the deployed ones for a deployed design), for the format upgrade to link
+    // Random groups that selected units (format 5) had all of condition_set's values as groups, the listed ones
+    // giving weights: every value is listed now, from the units (the deployed ones for a deployed design), for the
+    // format upgrade to link
     name: "0005_condition_groups",
     after: 5,
     run: async (db) => {
@@ -91,7 +92,7 @@ export const DATA_STEPS: readonly DataStep[] = [
             FROM "design_versions" dv WHERE dv."format_version" < 6`,
       );
       for (const design of designs) {
-        if (groupsNeedingUnits({ items: design.items }, 5).length === 0) continue;
+        if (!selectsUnits(design.items)) continue;
         const sets = await rows<{ name: string }>(
           db,
           sql`SELECT "name" FROM "unit_sets" WHERE "study_id" = ${design.study_id} AND "live" = ${design.deployed}
@@ -110,12 +111,17 @@ export const DATA_STEPS: readonly DataStep[] = [
   {
     // How coders get units is one way or Mixed: a link has its study's deployed way; a deployed study whose
     // coders have different ways is Mixed, with the deployed numbers for divided units, and a link for each way a
-    // new coder can get by a link
+    // new coder can get by a link. A draft distribution asks nothing about the coders who are in: answers to that go
     name: "0006_mixed_distribution",
     after: 6,
     run: async (db) => {
       await db.execute(
-        sql`UPDATE "links" l SET "distribution" = d."distribution"->>'mode' FROM "deployments" d WHERE d."study_id" = l."study_id"`,
+        sql`UPDATE "studies" SET "coder_choices" = ("coder_choices" - 'distribution') #- '{blockMessages,distribution}'
+            WHERE "coder_choices" ? 'distribution' OR "coder_choices"->'blockMessages' ? 'distribution'`,
+      );
+      await db.execute(
+        sql`UPDATE "links" l SET "distribution" = d."distribution"->>'mode' FROM "deployments" d
+            WHERE d."study_id" = l."study_id" AND d."distribution"->>'mode' <> 'mixed'`,
       );
       const mixed = await rows<{
         study_id: number;
@@ -124,7 +130,7 @@ export const DATA_STEPS: readonly DataStep[] = [
       }>(
         db,
         sql`SELECT d."study_id", d."divide", s."distribution" AS draft FROM "deployments" d JOIN "studies" s ON s."id" = d."study_id"
-            WHERE EXISTS (SELECT 1 FROM "coders" c WHERE c."study_id" = d."study_id" AND c."blocked_at" IS NULL
+            WHERE d."distribution"->>'mode' <> 'mixed' AND EXISTS (SELECT 1 FROM "coders" c WHERE c."study_id" = d."study_id" AND c."blocked_at" IS NULL
               AND c."distribution" <> d."distribution"->>'mode')`,
       );
       for (const { study_id, divide, draft } of mixed) {
@@ -211,17 +217,32 @@ function linkExperiments(items: unknown[]): string[] {
   return names;
 }
 
+/** A format 5 item that may be Random groups selecting units. */
+type Format5Item = { type?: unknown; variable?: { selectsUnits?: unknown; options?: unknown } };
+
+const selectsUnitsItem = (item: Format5Item) => item.type === "experiment" && item.variable?.selectsUnits === true;
+
+/** Whether format 5 items have Random groups that select units. */
+function selectsUnits(items: unknown[]): boolean {
+  let found = false;
+  forEachItem<Format5Item>(items, (item) => {
+    if (selectsUnitsItem(item)) found = true;
+  });
+  return found;
+}
+
 /**
- * Format 5 items whose Random groups select units without listing their
- * groups, with these condition sets listed as their groups (the format
- * upgrade links each to the set of its name).
+ * Format 5 items whose Random groups select units, with these condition
+ * sets among their groups: the listed groups, then the sets not listed (the
+ * format upgrade links each group to the set of its name).
  */
 function withConditionGroups(items: unknown[], sets: string[]): unknown[] {
   const copy = structuredClone(items);
-  forEachItem<{ type?: unknown; variable?: { selectsUnits?: unknown; options?: unknown } }>(copy, (item) => {
-    const variable = item.variable;
-    if (item.type === "experiment" && variable?.selectsUnits === true && !Array.isArray(variable.options))
-      variable.options = sets.map((value) => ({ value }));
+  forEachItem<Format5Item>(copy, (item) => {
+    if (!selectsUnitsItem(item)) return;
+    const listed = Array.isArray(item.variable!.options) ? (item.variable!.options as { value?: unknown }[]) : [];
+    const unlisted = sets.filter((value) => !listed.some((o) => o?.value === value));
+    item.variable!.options = [...listed, ...unlisted.map((value) => ({ value }))];
   });
   return copy;
 }
