@@ -1,6 +1,6 @@
 # Plan: when a unit is done
 
-Status: decided, not built. §7 is open and is not part of this plan.
+Status: being built. §7 is open and is not part of this plan.
 
 How units go to coders has three separate questions:
 
@@ -100,6 +100,9 @@ A study setting in Settings, for every way of getting units:
   are still active or finished, so coders who ran out of time free their
   place. Today everyone who reached the draw counts.
 - §7 uses the same rule for groups.
+- **One card in Settings, "Time limits"**, holds both time settings: **Time
+  to finish** (this one) and the existing reopen time (how long a coder can
+  go back after finishing, `reopenMinutes`), with one sentence each.
 
 ## 4. Settings and the Coders page
 
