@@ -13,6 +13,8 @@ export interface PendingSpan {
   isEditingExisting?: boolean;
   /** `create`: a new selection waiting for its label; `manage`: the menu of the spans on a clicked word. */
   mode?: "create" | "manage";
+  /** Being selected with the keyboard: the word (index) the selection started at; the arrows extend it, Space ends it. */
+  keyboardAnchor?: number;
 }
 
 /**

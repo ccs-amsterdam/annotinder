@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type RefObject } from "react";
+import { useEffect, useMemo, type RefObject } from "react";
 import type { PendingSpan } from "../../context/spanAnnotation";
 import { PRIORITY, type KeyPress } from "../../keyboard/controller";
 import { arrowDirection, type Direction } from "../../keyboard/focus";
@@ -16,9 +16,8 @@ interface WordCursor {
   words: Words;
   /** The word the cursor is on (null: none yet). */
   cursor: number | null;
-  /** While selecting: the word the selection started at. */
+  /** While selecting: the word the selection started at (kept on the pending span: the text remounts meanwhile). */
   anchor: number | null;
-  setAnchor: (word: number | null) => void;
   container: HTMLElement | null;
 }
 
@@ -40,9 +39,7 @@ export function useWordCursorKeys(
   const hasKeyboard = field !== null && field.field === (field.cursor?.field ?? field.fields[0]);
   const cursor = hasKeyboard ? cursorWord(field.cursor?.word ?? null, words.length) : null;
   const pending = field?.pendingSpan ?? null;
-  const [anchor, setAnchor] = useState<number | null>(null);
-  // A selection that was cancelled or labelled ends the keyboard's selecting
-  if (anchor !== null && !pending) setAnchor(null);
+  const anchor = pending?.keyboardAnchor ?? null;
 
   useKeyScope(
     (press) => {
@@ -51,7 +48,7 @@ export function useWordCursorKeys(
       if (press.onControl) return false;
       // A selection waiting for its label: the keys are the labels' (the base keys move between them)
       if (pending && anchor === null) return false;
-      return handleKey(press, { field, text, words, cursor, anchor, setAnchor, container: container.current });
+      return handleKey(press, { field, text, words, cursor, anchor, container: container.current });
     },
     hasKeyboard,
     { priority: PRIORITY.field },
@@ -91,7 +88,7 @@ function moveCursor(state: WordCursor, direction: Direction): boolean {
   if (words.length === 0) return false;
   const next = nextWord(state, direction);
   field.setCursor({ field: field.field, word: next });
-  if (anchor !== null) field.setPendingSpan(wordsSelection(text, words, anchor, next));
+  if (anchor !== null) field.setPendingSpan({ ...wordsSelection(text, words, anchor, next), keyboardAnchor: anchor });
   return true;
 }
 
@@ -123,13 +120,12 @@ function nextWord({ words, cursor, container }: WordCursor, direction: Direction
 }
 
 /** Space: starts a selection at the cursor's word, or ends the one being made. */
-function toggleSelecting({ field, text, words, anchor, setAnchor }: WordCursor, cursor: number): boolean {
+function toggleSelecting({ field, text, words, anchor }: WordCursor, cursor: number): boolean {
   if (anchor === null) {
-    setAnchor(cursor);
-    field.setPendingSpan(wordsSelection(text, words, cursor, cursor));
+    field.setPendingSpan({ ...wordsSelection(text, words, cursor, cursor), keyboardAnchor: cursor });
   } else {
     // The selection is done: on to its label, once Space is up (released on a focused label, it would click it)
-    setAnchor(null);
+    if (field.pendingSpan) field.setPendingSpan({ ...field.pendingSpan, keyboardAnchor: undefined });
     window.addEventListener("keyup", () => requestAnimationFrame(() => focusLabels()), { once: true });
   }
   return true;

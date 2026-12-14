@@ -647,8 +647,10 @@ test("spans by keyboard over two fields: the arrows go on from the title into th
   // Alpha, beta, then on into the text: Gamma
   for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
   await expect(page.locator("[data-cursor]").first()).toHaveText("Gamma");
-  // Space, Space: Gamma alone; then its label (focused) with Space
+  // Space, Space: Gamma alone; then its label (focused) with Space. The menu comes up between
+  // the two (the text remounts then), as when a person presses them
   await page.keyboard.press("Space");
+  await expect(page.getByRole("dialog", { name: 'Label "Gamma"' })).toBeVisible();
   await page.keyboard.press("Space");
   await expect(page.locator("[data-span-label]:focus")).toHaveText(/name/);
   await page.keyboard.press("Space");
