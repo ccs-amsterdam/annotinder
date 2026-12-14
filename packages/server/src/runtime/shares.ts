@@ -12,7 +12,7 @@ import {
   type TestSetType,
   own,
 } from "@annotinder/contracts";
-import { Codings, queueRule, randomOrder, type SharedRule } from "./distribution.js";
+import { Codings, randomOrder, type SharedRule } from "./distribution.js";
 import type { Coder, Coding } from "./types.js";
 import { type LoopInfo } from "./designItems.js";
 import { type Deployed } from "./deployed.js";
@@ -283,8 +283,7 @@ function loopsThrough(d: Deployed, group: string): LoopInfo[] {
 
 /**
  * The queue of a part group for coders with these values (a condition):
- * its units, its rule with the agreement question of the first loop that
- * goes through the part, and the loops whose codings count.
+ * its units, its rule, and the loops whose codings count.
  */
 function queueOf(d: Deployed, values: [string, string][], valueKey: string, group: string, units: number[]): Queue {
   const part = group === ALL_PARTS ? "" : group === NO_PART ? " | no part" : ` | part ${group}`;
@@ -294,7 +293,7 @@ function queueOf(d: Deployed, values: [string, string][], valueKey: string, grou
   const loops = loopsThrough(d, group);
   const queue: Queue = {
     key,
-    rule: queueRule(divideRule(d.spec.divide ?? UNDIVIDED), loops[0]?.agreement[0]),
+    rule: divideRule(d.spec.divide ?? UNDIVIDED),
     units: randomOrder(inGroups(d, units, [group]), d.spec.studyId),
     values,
     loops: loops.map((l) => l.key),
@@ -345,7 +344,7 @@ export function queueCodings(rows: Coding[], queue: Queue): Codings {
   for (const row of rows) {
     if (!queue.loops.includes(row.loop)) continue;
     if (!queue.values.every(([name, value]) => own(row.session ?? {}, name) === value)) continue;
-    codings.record(row.sessionId, row.unitId, row.agreement);
+    codings.record(row.sessionId, row.unitId);
   }
   return codings;
 }
@@ -434,14 +433,16 @@ export function unitsChanged(d: Deployed, coder: Coder): boolean {
 }
 
 /** What a route's pools hold, without building them: the coder's own units first, then the test units. */
-export function poolUnits(route: Route): { set: string; rule: SharedRule | null; unitIds: number[]; queue?: Queue }[] {
+export function poolUnits(
+  route: Route,
+): { set: string; rule: SharedRule | null; unitIds: number[]; queue?: Queue; test?: true }[] {
   const fixed = fixedUnits(route);
   return [
     ...(fixed.length > 0 || route.share.queues.length === 0
       ? [{ set: route.share.key, rule: null, unitIds: fixed }]
       : []),
     ...routeQueues(route).map((queue) => ({ set: queue.key, rule: queue.rule, unitIds: queue.units, queue })),
-    ...testUnits(route).map((s) => ({ set: s.set, rule: null, unitIds: s.units })),
+    ...testUnits(route).map((s) => ({ set: s.set, rule: null, unitIds: s.units, test: true as const })),
   ];
 }
 

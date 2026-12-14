@@ -12,8 +12,9 @@ import {
   type TopLevelItem,
   type UnitLoopItem,
   type VariableValue,
-  type Divide,
-  own,
+  type InLoopItem,
+  type StopItem,
+  loopStops,
 } from "@annotinder/contracts";
 
 // Lookups on the design items.
@@ -27,21 +28,32 @@ export interface LoopInfo {
   units: ResolvedLoopUnits;
   /** The same for a coder whose number of units isn't known (`openEnded`): divided units without a maximum per coder. */
   openUnits: ResolvedLoopUnits;
-  /**
-   * The agreement question asked in this loop (`Divide.until.questions`), if
-   * any: what finished codings keep, of every coder however they get units.
-   */
-  agreement: string[];
+  /** Its “Stop this unit” items (contracts `loopStops`), each with the questions above it. */
+  stops: LoopStop[];
 }
 
-/** The design's unit loops; `divide`: the numbers divided units are handed out with (`DeploymentSpec.divide`). */
-export function collectLoops(items: TopLevelItem[], divide: Divide | null): LoopInfo[] {
+/** A stop item of a loop, and the loop's questions above it (what a coder answers before reaching it). */
+export interface LoopStop {
+  item: StopItem;
+  above: string[];
+}
+
+/** The design's unit loops. */
+export function collectLoops(items: TopLevelItem[]): LoopInfo[] {
   return unitLoops(items).map(({ key, loop }) => {
     const variables = new Map<string, AnyVariableType>();
     collectQuestions(loop.children as DesignItem[], variables);
-    const agreement = (divide?.until?.questions ?? []).filter((q) => variables.has(q));
     const [units, openUnits] = [effectiveLoopUnits(loop, false), effectiveLoopUnits(loop, true)];
-    return { key, loop, variables, units, openUnits, agreement };
+    return { key, loop, variables, units, openUnits, stops: stopsOf(loop.children) };
+  });
+}
+
+/** A loop's stop items, each with the questions before it (also in branches). */
+function stopsOf(children: readonly InLoopItem[]): LoopStop[] {
+  return loopStops(children).map((item) => {
+    const above = new Map<string, AnyVariableType>();
+    collectQuestions(children.slice(0, children.indexOf(item)) as DesignItem[], above);
+    return { item, above: [...above.keys()] };
   });
 }
 
@@ -55,11 +67,10 @@ export function finishedLoops(variables: Record<string, VariableValue>, loops: I
 
 /**
  * What finished codings derived from annotations depend on: per loop, its
- * questions and its agreement question. If
- * this doesn't change between deployments, codings can be kept.
+ * questions. If this doesn't change between deployments, codings can be kept.
  */
 export function codingsSignature(loops: Iterable<LoopInfo>): string {
-  return JSON.stringify([...loops].map((info) => [info.key, [...info.variables.keys()].sort(), info.agreement]).sort());
+  return JSON.stringify([...loops].map((info) => [info.key, [...info.variables.keys()].sort()]).sort());
 }
 
 /** Coder-level (non-unit) variables: questions and experiments outside any unit_loop. */
@@ -89,16 +100,6 @@ export function valueOf(answer: VariableValue | undefined): string | undefined {
 /** A coder variable holding one value, as stored for drawn random conditions. */
 export function singleValue(value: string): VariableValue {
   return { done: true, skip: false, values: [{ value }] };
-}
-
-/** A canonical string of a variable's answer (its values, per item), used to test agreement between coders. */
-export function agreementKey(variables: Record<string, VariableValue>, variable: string): string | null {
-  const answer = own(variables, variable);
-  if (!answer || answer.skip || !answer.values?.length) return null;
-  return answer.values
-    .map((v) => `${v.item ?? ""}:${JSON.stringify(v.value)}`)
-    .sort()
-    .join("|");
 }
 
 /** The `end` item with this name, anywhere in the design; `_end`: the study's normal end (the Study entry's `end`). */

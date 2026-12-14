@@ -3,7 +3,6 @@ import {
   deployIssue,
   distributionDivide,
   distributionProblems,
-  loopsWithoutAgreement,
   oneWay,
   oneWayOpen,
   ownUnitsProblem,
@@ -115,22 +114,8 @@ export async function putDistribution(
 /** Whether two distributions are the same. */
 export const sameDistribution = (a: Distribution, b: Distribution): boolean => stableJson(a) === stableJson(b);
 
-/**
- * What is wrong with a distribution for a design (`items`) and a way of
- * joining, as a deploy error: the way (`distribution_invalid`) or the
- * numbers (`divide_invalid`); loops that draw units without an agreement
- * question as a warning.
- */
-export function distributionIssues(
-  distribution: Distribution,
-  items: readonly unknown[],
-  join: Join | null,
-): DeployIssue[] {
-  const problems = distributionProblems(distribution, items, join);
-  // A set per coder is the way (Settings); else they are the numbers (Coders page)
-  if (problems.length > 0)
-    return [deployIssue(distribution.mode === "own" ? "distribution_invalid" : "divide_invalid", { problems })];
-  const loops = loopsWithoutAgreement(distribution, items);
-  const agree = distributionDivide(distribution)?.until?.agree;
-  return loops.length > 0 && agree !== undefined ? [deployIssue("agreement_missing", { loops, agree })] : [];
+/** What is wrong with a distribution for a way of joining, as a deploy error (`distribution_invalid`, Settings). */
+export function distributionIssues(distribution: Distribution, join: Join | null): DeployIssue[] {
+  const problems = distributionProblems(distribution, join);
+  return problems.length > 0 ? [deployIssue("distribution_invalid", { problems })] : [];
 }

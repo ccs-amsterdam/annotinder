@@ -108,13 +108,21 @@ describe("upgrading a database after its migrations", () => {
        VALUES (1, 1, 1, now(), '{"mode":"all"}')`,
     );
     await upgradeDatabase(db);
-    const divided = (agree: number, question: string) => ({
+    const divided = (agree: number) => ({
       mode: "divided",
-      // Format 2's default priority (cover): one window of all units
-      divide: { codersPerUnit: { max: 4 }, until: { agree, questions: [question] } },
+      // Format 2's default priority (cover): one window of all units; the agreeing coders are the least
+      divide: { codersPerUnit: { min: agree, max: 4 } },
     });
-    expect(await query(db, "SELECT distribution FROM deployments")).toEqual([{ distribution: divided(2, "topic") }]);
-    expect(await query(db, "SELECT distribution FROM studies")).toEqual([{ distribution: divided(3, "tone") }]);
+    expect(await query(db, "SELECT distribution FROM deployments")).toEqual([{ distribution: divided(2) }]);
+    expect(await query(db, "SELECT distribution FROM studies")).toEqual([{ distribution: divided(3) }]);
+    // "until coders agree" is a stop item in the loop
+    const [first] = await query<{ items: { children: unknown[] }[] }>(
+      db,
+      "SELECT items FROM design_versions ORDER BY id",
+    );
+    expect(first.items[0].children).toEqual([
+      { type: "stop", reason: "agreed", when: [{ question: "topic", agree: 2 }] },
+    ]);
   });
 
   it("applies each data step once", async () => {

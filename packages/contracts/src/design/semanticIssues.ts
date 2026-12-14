@@ -4,6 +4,7 @@ import type { AnyVariableType } from "./variableTypes.js";
 import { optionsSource } from "./optionsFrom.js";
 import { parseSimpleCondition, simpleConditionCalls, type Condition, type SimpleCall } from "./condition.js";
 import { CHECKABLE_TYPES, type LoopUnits } from "./unitLoop.js";
+import { supportsAgreement, supportsStopValue } from "./stop.js";
 import {
   RESERVED_SESSION_NAMES,
   RESERVED_URL_KEYS,
@@ -688,6 +689,7 @@ class SemanticChecker {
       return;
     }
     // Branches and loops have no name: nothing refers to them by name (a loop is identified by its id)
+    if (item.type === "stop") return this.checkStop(item, itemPath, loop);
     if (item.type !== "branch" && item.type !== "unit_loop" && item.type !== "coder_block")
       this.checkName(item, itemPath);
     if (item.type === "experiment") {
@@ -701,6 +703,48 @@ class SemanticChecker {
     else if (item.type === "branch") this.checkBranch(item, itemPath, loop, available);
     else if (item.type === "end") this.checkEndTexts(item as EndTexts, itemPath, loop?.name ?? null, available);
     else if (item.type === "question") this.checkAnswerType(item, itemPath, loop);
+  }
+
+  /**
+   * A stop item ("Stop this unit", stop.ts): directly in a unit block, its
+   * rules on questions above it in that block that can agree or have the value.
+   */
+  private checkStop(item: RawItem, itemPath: Path, loop: LoopContext | null): void {
+    if (!loop) return this.issue([...itemPath, "type"], "“Stop this unit” goes in a unit block");
+    // Directly in the block: [block, "children", index]
+    if (itemPath.length !== 3)
+      this.issue([...itemPath, "type"], "“Stop this unit” goes directly in the unit block, not in “Only for some coders”");
+    const rules = (item as { when?: unknown }).when;
+    (Array.isArray(rules) ? (rules as { question?: unknown; agree?: unknown; value?: unknown }[]) : []).forEach(
+      (rule, r) => this.checkStopRule(rule, [...itemPath, "when", r], loop),
+    );
+  }
+
+  /** A stop rule's question: above it in the block, one that can agree (`agree`) or has the value. */
+  private checkStopRule(rule: { question?: unknown; agree?: unknown; value?: unknown } | null, at: Path, loop: LoopContext): void {
+    const name = rule?.question;
+    if (typeof name !== "string") return;
+    const path = [...at, "question"];
+    if (!this.loopAvailable.has(name))
+      return this.issue(
+        path,
+        this.loopOf.get(name) === loop.name
+          ? `'${name}' is asked after “Stop this unit”: a rule can only use the questions above it`
+          : `'${name}' is not a question of this unit block`,
+      );
+    const variable = this.questions.get(name)!;
+    if (rule!.agree !== undefined && !supportsAgreement(variable))
+      return this.issue(
+        path,
+        `Coders can't give “the same answer” to '${name}': ${describeQuestion(variable)} (use nominal with one answer, ordinal or swipe)`,
+      );
+    if (rule!.value === undefined) return;
+    if (!supportsStopValue(variable))
+      return this.issue(path, `'${name}' has no options to answer: ${describeQuestion(variable)}`);
+    const options = (variable as { options?: { value: unknown }[]; optionsFrom?: unknown }).options ?? [];
+    const fromData = (variable as { optionsFrom?: unknown }).optionsFrom !== undefined;
+    if (!fromData && !options.some((o) => String(o.value) === String(rule!.value)))
+      this.issue([...at, "value"], `'${String(rule!.value)}' is not an option of '${name}'`);
   }
 
   /** A named item's name: valid, not the study's end's, unique without regard to capitals, not a download column. */

@@ -146,7 +146,7 @@ export async function createStudyFromExample(db: Db, id: string, options: FromEx
         publicId: options.publicId,
       },
     );
-    const loops = collectLoops(items, null);
+    const loops = collectLoops(items);
     const study: ExampleStudy = {
       tx,
       id,

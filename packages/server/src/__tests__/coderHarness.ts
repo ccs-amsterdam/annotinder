@@ -162,8 +162,9 @@ export function coder(name: string, linkSecret: string | null = "demo-secret", a
       expect(res.status).toBe(200);
       return ((await res.json()) as { units: CoderUnitResponse[] }).units;
     },
-    submit: (unitId: number, variables: Record<string, Partial<VariableValue>>, loop?: string) =>
-      call("/variables/unit", { method: "POST", body: JSON.stringify({ unitId, loop, variables }) }),
+    /** `stop`: saved at that "Stop this unit" item of the loop (its index among the loop's stop items). */
+    submit: (unitId: number, variables: Record<string, Partial<VariableValue>>, loop?: string, stop?: number) =>
+      call("/variables/unit", { method: "POST", body: JSON.stringify({ unitId, loop, variables, stop }) }),
     call,
   };
 }

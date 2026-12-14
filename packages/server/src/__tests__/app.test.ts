@@ -738,8 +738,7 @@ describe("annotations: finished counts and resets", () => {
     });
     const put = (unitId: number, variables: Record<string, VariableValue>) =>
       store.putAnnotation({ unitId, sessionId: coder.sessionId, variables, designVersionId });
-    const finished = (variables: string[], values?: string[]) =>
-      store.listFinished({ loops: [{ loop: "l", variables, values }] });
+    const finished = (variables: string[]) => store.listFinished({ loops: [{ loop: "l", variables }] });
     return { study, units, coder, put, finished };
   }
 
@@ -752,8 +751,6 @@ describe("annotations: finished counts and resets", () => {
     expect((await finished(["q1"])).map((f) => f.unitId)).toEqual([units[0].id, units[1].id]);
     // a question added later: nothing is finished until it is answered
     expect(await finished(["q1", "q2", "q3"])).toEqual([]);
-    // values of requested variables come along
-    expect((await finished(["q1", "q2"], ["q2"]))[0].values).toMatchObject({ q2: value("b") });
   });
 
   it("upserts per variable and keeps variables that weren't sent", async () => {

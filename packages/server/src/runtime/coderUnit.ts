@@ -54,7 +54,7 @@ export async function loopUnit(
  * always on practice units (instructions can open on them). A practice unit
  * comes with its checks: the answer cells of the loop's practice questions
  * and their feedback, checked in the browser (docs/architecture.md §6.2).
- * Gold cells never leave the server.
+ * Gold cells never leave the server. A test unit says it ignores stop items.
  */
 export function coderUnit(
   d: Deployed,
@@ -63,8 +63,10 @@ export function coderUnit(
   shown: UnitData,
   answers: Record<string, VariableValue>,
 ): CoderUnitResponse {
-  const base = { id: unit.id, externalId: unit.externalId, variables: answers };
   const testSet = (route && testUnits(route).find((s) => s.units.includes(unit.id))?.type) ?? null;
+  // A test unit: stop items don't apply (said only where the design has some)
+  const stops = testSet !== null && [...d.loops.values()].some((l) => l.stops.length > 0);
+  const base = { id: unit.id, externalId: unit.externalId, variables: answers, ...(stops ? { ignoresStops: true as const } : {}) };
   const data = testSet === "practice" || d.shownFields.includes(TEST_SET) ? { ...shown, test_set: testSet } : shown;
   if (!route || testSet !== "practice") return { ...base, data };
   const practice = route.units.practice;

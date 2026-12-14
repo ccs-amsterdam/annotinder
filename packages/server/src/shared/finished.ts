@@ -42,27 +42,12 @@ export async function listFinished(db: Db, studyId: number, request: FinishedReq
       .having(sql`count(*) = ${variables.length}`)
       .orderBy(asc(created), asc(a.unitId));
 
-    // The values of e.g. agreement variables come along, for the finished units only.
-    const wanted = [...new Set(group.values ?? [])];
-    const values = new Map<string, Record<string, VariableValue>>();
-    if (wanted.length > 0) {
-      const rows = await db
-        .select({ unitId: a.unitId, sessionId: a.sessionId, variable: a.variable, value: a.value })
-        .from(a)
-        .where(liveAnswers(wanted));
-      for (const row of rows) {
-        const key = `${row.unitId}/${row.sessionId}`;
-        values.set(key, { ...values.get(key), [row.variable]: row.value });
-      }
-    }
-
     for (const row of finished) {
       result.push({
         loop: group.loop,
         unitId: row.unitId,
         sessionId: row.sessionId,
         created: row.created!,
-        ...(wanted.length > 0 ? { values: values.get(`${row.unitId}/${row.sessionId}`) ?? {} } : {}),
       });
     }
   }
@@ -93,13 +78,6 @@ async function listFinishedCoders(
       unitId: null,
       sessionId: coder.id,
       created: coder.created,
-      ...(group.values?.length
-        ? {
-            values: Object.fromEntries(
-              group.values.filter((v) => Object.hasOwn(answers, v)).map((v) => [v, answers[v]]),
-            ),
-          }
-        : {}),
     });
   }
   return result;

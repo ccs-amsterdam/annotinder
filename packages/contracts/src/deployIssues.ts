@@ -32,10 +32,6 @@ const PARAMS = {
   no_coder_set: {},
   /** The study's way of getting units doesn't fit how coders join or the coders who are in (Settings). */
   distribution_invalid: { problems: Names },
-  /** The numbers of units that still need coders don't fit the design (contracts `distributionProblems`; Coders page). */
-  divide_invalid: { problems: Names },
-  /** Until coders agree: loops that draw units without an agreement question (contracts `loopsWithoutAgreement`). */
-  agreement_missing: { loops: Names, agree: Count },
   /** Coders sign in, and these coders have no email address. */
   coders_without_email: { count: Count },
   /** Random groups give groups the units of condition sets, but there is no `condition_set` column. */
@@ -78,7 +74,6 @@ const ERRORS: ReadonlySet<DeployIssueCode> = new Set<DeployIssueCode>([
   "undeclared_fields",
   "no_coder_set",
   "distribution_invalid",
-  "divide_invalid",
   "coders_without_email",
   "no_condition_set",
 ]);
@@ -153,10 +148,6 @@ export function deployIssueText(issue: DeployIssue): string {
       return "Each coder codes their own units, but the units have no coder_set column yet, which says who codes which units: make one.";
     case "distribution_invalid":
       return `How coders get units (Settings): ${issue.params.problems.join("; ")}.`;
-    case "divide_invalid":
-      return `Units that still need coders (Coders page): ${issue.params.problems.join("; ")}.`;
-    case "agreement_missing":
-      return `Unit blocks ${quoted(issue.params.loops)} draw units but have no question coders agree on: there a unit is done once ${issue.params.agree} coders coded it, agreeing or not.`;
     case "coders_without_email": {
       const n = issue.params.count;
       return `Coders sign in with their email address, but ${plural(n, "coder has", "coders have")} none. Give them an email address (Coders).`;

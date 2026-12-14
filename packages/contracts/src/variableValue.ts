@@ -114,7 +114,10 @@ export type AnswerTiming = z.infer<typeof AnswerTimingSchema>;
 
 /**
  * Body for `POST /variables/unit`: a finished unit, i.e. a value for every
- * question of the loop (`skip` for questions a condition hid).
+ * question of the loop (`skip` for questions a condition hid). With `stop`,
+ * a save point instead: the coder reached the loop's stop item of this
+ * number (0: the first, contracts `loopStops`), with a value for every
+ * question above it; the answer says whether its rule holds.
  */
 export const PostUnitVariablesSchema = z.object({
   unitId: z.number().int().positive(),
@@ -123,6 +126,7 @@ export const PostUnitVariablesSchema = z.object({
   variables: z.record(z.string(), VariableValueSchema),
   /** Per question of the unit, how long the coder took (`AnswerTiming`). */
   timings: z.record(z.string(), AnswerTimingSchema).optional(),
+  stop: z.number().int().nonnegative().max(1000).optional(),
 });
 
 /**

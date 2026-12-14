@@ -3,6 +3,7 @@ import { UnitPool, type Codings } from "./distribution.js";
 import { codingsOf, type Deployed } from "./deployed.js";
 import { poolUnits, queueCodings, routeOf, type Queue } from "./shares.js";
 import type { Coding, Lease } from "./types.js";
+import { loadStops, type UnitStops } from "./stops.js";
 
 // A study's progress, for its researchers.
 
@@ -16,6 +17,8 @@ interface Row {
   shares: Set<string>;
   coders: Set<number>;
   queue?: Queue;
+  /** Test units (they ignore stop items). */
+  test: boolean;
 }
 
 /**
@@ -25,10 +28,11 @@ interface Row {
  */
 export async function deploymentStatus(d: Deployed): Promise<DeploymentStatus> {
   const now = d.options.now();
-  const [rows, allCoders, leases] = await Promise.all([
+  const [rows, allCoders, leases, stops] = await Promise.all([
     d.store.listCodings({ withSession: true }),
     d.store.listCoders(),
     d.store.listLeases({}),
+    loadStops(d),
   ]);
   const found = new Map<string, Row>();
   for (const [loop, info] of d.loops) {
@@ -49,6 +53,7 @@ export async function deploymentStatus(d: Deployed): Promise<DeploymentStatus> {
             shares: new Set(),
             coders: new Set(),
             queue: pool.queue,
+            test: pool.test ?? false,
           };
           found.set(key, row);
         }
@@ -64,7 +69,7 @@ export async function deploymentStatus(d: Deployed): Promise<DeploymentStatus> {
     version: d.spec.version,
     active: d.spec.active,
     coders: allCoders.length,
-    sources: sourceRows(d, [...found.values()], rows, leases, now),
+    sources: sourceRows(d, [...found.values()], { rows, leases, stops }, now),
   };
 }
 
@@ -72,8 +77,7 @@ export async function deploymentStatus(d: Deployed): Promise<DeploymentStatus> {
 function sourceRows(
   d: Deployed,
   found: Row[],
-  rows: Coding[],
-  leases: Lease[],
+  { rows, leases, stops }: { rows: Coding[]; leases: Lease[]; stops: UnitStops | null },
   now: number,
 ): DeploymentStatus["sources"] {
   const listed = new Map<string, Set<number>>();
@@ -94,11 +98,14 @@ function sourceRows(
       leases.filter((l) => l.set === row.set).map((l) => ({ ...l, expires: new Date(l.expires).getTime() })),
     );
     const info = d.loops.get(row.loop)!;
+    // A queue's coders are one group; elsewhere a unit counts as stopped for any group
+    const session = row.queue ? Object.fromEntries(row.queue.values) : null;
+    const stopped = (id: number) => !row.test && !!stops?.stoppedIn(row.loop, id, session);
     return {
       loop: row.loop,
       title: loopTitle(info.loop),
       set: row.set,
-      ...pool.status(now, [...row.coders]),
+      ...pool.status(now, [...row.coders], stopped),
       coders: row.coders.size,
     };
   });

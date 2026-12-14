@@ -42,6 +42,7 @@ export function upgradeDesign<T extends WrittenDesign>(design: T, formatVersion 
   if (formatVersion < 4) upgraded = upgradeFormat3(upgraded);
   if (formatVersion < 5) upgraded = upgradeFormat4(upgraded);
   if (formatVersion < 6) upgraded = upgradeFormat5(upgraded);
+  // Format 6 to 7 adds stop items: nothing changes in a design (the study's "until coders agree" is the server's data step)
   return upgraded;
 }
 
@@ -211,7 +212,9 @@ function upgradeFormat3<T extends WrittenDesign>(design: T): T {
  * codes (`session.invite`) is the study's, not the design's, and so is which
  * units a coder gets (the distribution): the invitation goes, and a loop's
  * `divide` and `sameAsPrevious` (`formatSettings` reads them as the study's
- * settings). An experiment's options are a value and a weight.
+ * settings), but for its "until coders agree", which becomes a stop item at
+ * the end of the loop (`untilStop`). An experiment's options are a value
+ * and a weight.
  */
 function upgradeFormat2<T extends WrittenDesign>(design: T): T {
   const copy = JSON.parse(JSON.stringify(design)) as T;
@@ -222,8 +225,11 @@ function upgradeFormat2<T extends WrittenDesign>(design: T): T {
     delete session.invite;
   }
   forEachItem<Json>(copy.items, (item) => {
-    if (item.type === "unit_loop" && isObject(item.units))
+    if (item.type === "unit_loop" && isObject(item.units)) {
+      const stop = untilStop(item.units.divide);
+      if (stop && Array.isArray(item.children)) item.children = [...item.children, stop];
       item.units = without(without(item.units, "divide"), "sameAsPrevious");
+    }
     const variable = item.variable;
     if (item.type === "experiment" && isObject(variable) && Array.isArray(variable.options))
       variable.options = variable.options.map((o: unknown) =>
@@ -231,6 +237,17 @@ function upgradeFormat2<T extends WrittenDesign>(design: T): T {
       );
   });
   return copy;
+}
+
+/**
+ * A format 2 loop's "until coders agree" (`divide.until`: `agree` coders gave
+ * the same answer to the question `on`) as a stop item, with the reason
+ * "agreed"; null without one.
+ */
+function untilStop(divide: unknown): Json | null {
+  const until = isObject(divide) && isObject(divide.until) ? divide.until : null;
+  if (!until || typeof until.on !== "string" || typeof until.agree !== "number") return null;
+  return { type: "stop", reason: "agreed", when: [{ question: until.on, agree: until.agree }] };
 }
 
 /** What a design of an older format said that are study settings now: how coders join, and the distribution. */
@@ -259,7 +276,8 @@ export function formatSettings(design: WrittenDesign, formatVersion: number): Fo
  * A crowd's loop that divided units, as the study's distribution (a loop
  * with the previous loop's units didn't divide them again). Format 2's
  * `cover` (its default) is one window of all units; its `saturate` (units
- * closest to done first) is a window of one unit.
+ * closest to done first) is a window of one unit. Its "until coders agree"
+ * is a stop item (`untilStop`): a unit needs at least the agreeing coders.
  */
 function formatDistribution(design: WrittenDesign): Distribution | null {
   let divide: Json | undefined;
@@ -275,7 +293,7 @@ function formatDistribution(design: WrittenDesign): Distribution | null {
     divide: {
       ...rest,
       ...(priority === "saturate" ? { batchSize: 1 } : {}),
-      ...(isObject(until) ? { until: { agree: until.agree, questions: [until.on] } } : {}),
+      ...(isObject(until) ? { codersPerUnit: { min: until.agree, ...(isObject(rest.codersPerUnit) ? rest.codersPerUnit : {}) } } : {}),
     },
   };
   const parsed = DistributionSchema.safeParse(upgraded);

@@ -21,6 +21,7 @@ import type {
   Lease,
   ResolvedCoder,
   ContinuedSession,
+  StopAnswer,
   Unit,
 } from "./types.js";
 
@@ -103,6 +104,13 @@ export interface Store {
   listFinished(request: FinishedRequest): Promise<Finished[]>;
   /** One coder's live answers for one unit, by variable (empty if none). */
   unitAnswers(sessionId: number, unitId: number): Promise<Record<string, VariableValue>>;
+  /** Units the coder has live answers for. */
+  answeredUnits(sessionId: number): Promise<number[]>;
+  /**
+   * Every coder's live answers to these questions (those stop items ask
+   * about: stops.ts), of one unit or all, with their session values.
+   */
+  stopAnswers(filter: { variables: string[]; unitId?: number }): Promise<StopAnswer[]>;
   /** Writes one unit's answers, and the codings they finish (`AnnotationWrite.codings`), together. */
   putAnnotation(write: AnnotationWrite): Promise<void>;
   /**

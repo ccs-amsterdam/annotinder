@@ -45,6 +45,7 @@ import type {
   Lease,
   ResolvedCoder,
   ContinuedSession,
+  StopAnswer,
   Unit,
 } from "./types.js";
 import { advisoryLock, inTurn, lockUnits } from "../db/locks.js";
@@ -364,6 +365,33 @@ export class DbStore implements Store {
     return Object.fromEntries(found.map((r) => [r.variable, r.value]));
   }
 
+  async answeredUnits(sessionId: number): Promise<number[]> {
+    const a = annotationValues;
+    const found = await this.db
+      .selectDistinct({ unitId: a.unitId })
+      .from(a)
+      .where(and(eq(a.studyId, this.studyId), eq(a.sessionId, sessionId), isNotNull(a.unitId), isNull(a.retiredAt)));
+    return found.flatMap((r) => (r.unitId === null ? [] : [r.unitId]));
+  }
+
+  async stopAnswers(filter: { variables: string[]; unitId?: number }): Promise<StopAnswer[]> {
+    if (filter.variables.length === 0) return [];
+    const a = annotationValues;
+    const found = await this.db
+      .select({ unitId: a.unitId, sessionId: a.sessionId, variable: a.variable, value: a.value, session: coderSessions.session })
+      .from(a)
+      .innerJoin(coderSessions, eq(coderSessions.id, a.sessionId))
+      .where(
+        and(
+          eq(a.studyId, this.studyId),
+          anyOf(a.variable, filter.variables),
+          filter.unitId === undefined ? isNotNull(a.unitId) : eq(a.unitId, filter.unitId),
+          isNull(a.retiredAt),
+        ),
+      );
+    return found.flatMap((r) => (r.unitId === null ? [] : [{ ...r, unitId: r.unitId }]));
+  }
+
   async listCodings(filter: { loops?: string[]; sessionId?: number; withSession?: boolean }): Promise<Coding[]> {
     // Times as epoch ms: picking divided units reads every coding of their loops, and parsing timestamps dominated.
     const epochMs = (column: AnyColumn) => sql<number>`(extract(epoch FROM ${column}) * 1000)::float8`;
@@ -371,7 +399,6 @@ export class DbStore implements Store {
       loop: unitCodings.loopKey,
       unitId: unitCodings.unitId,
       sessionId: unitCodings.sessionId,
-      agreement: unitCodings.agreement,
       created: epochMs(unitCodings.created),
       updated: epochMs(unitCodings.updated),
     };

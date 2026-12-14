@@ -1,4 +1,4 @@
-import { index, integer, jsonb, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
+import { index, integer, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
 import { coderSessions } from "./coders.js";
 import { bigId, timestamptz } from "./columns.js";
 import { studies } from "./studies.js";
@@ -54,7 +54,7 @@ export const unitLeases = pgTable(
   ],
 );
 
-/** Finished units per loop and coder, with what counts for agreement (shared queues: until coders agree). */
+/** Finished units per loop and coder. */
 export const unitCodings = pgTable(
   "unit_codings",
   {
@@ -68,7 +68,6 @@ export const unitCodings = pgTable(
     sessionId: bigId()
       .notNull()
       .references(() => coderSessions.id, { onDelete: "cascade" }),
-    agreement: jsonb().$type<Record<string, string | null>>().notNull().default({}),
     created: timestamptz().notNull().defaultNow(),
     updated: timestamptz().notNull().defaultNow(),
   },

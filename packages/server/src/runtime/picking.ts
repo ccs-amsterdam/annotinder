@@ -18,6 +18,7 @@ import {
 import { assignCondition } from "./experiments.js";
 import { coderUnit, getUnits, markServed } from "./coderUnit.js";
 import { assertOpen } from "./sessionEnd.js";
+import { loadStops, type UnitStops } from "./stops.js";
 
 // A coder's next units in a loop; divided units picked under a lock, counting every coder.
 
@@ -70,22 +71,40 @@ function takeTurn(queue: PickWaiter[]): PickWaiter[] {
   return turn;
 }
 
-/** What a turn reads once for all its requests: the codings, the leases, and each queue's codings (built when first needed). */
+/**
+ * What a turn reads once for all its requests: the codings, the leases, each
+ * queue's codings (built when first needed), and the stopped units (null:
+ * the design has no stop items).
+ */
 interface TurnState {
   rows: Coding[];
   leases: Lease[];
   queueCodings: Map<string, Codings>;
+  stops: UnitStops | null;
 }
 
-/** A route's pools, working on the turn's codings and leases. */
-function pools(d: Deployed, request: PickRequest, state: TurnState): Routed {
+/**
+ * The units a coder doesn't get in a loop: stopped ones (stops.ts) they have
+ * no answers for (`answered`). Units they answered, finished or hold a lease
+ * on stay theirs.
+ */
+function closedUnits(state: TurnState, request: PickRequest, answered: ReadonlySet<number>) {
+  const { stops } = state;
+  if (!stops) return undefined;
+  return (unitId: number) =>
+    !answered.has(unitId) && stops.stoppedIn(request.info.key, unitId, request.coder.session) !== null;
+}
+
+/** A route's pools, working on the turn's codings and leases; `answered`: the units the coder has answers for. */
+function pools(d: Deployed, request: PickRequest, state: TurnState, answered: ReadonlySet<number>): Routed {
   const { coder, info, route } = request;
+  const closed = closedUnits(state, request, answered);
   const codings = codingsOf(state.rows.filter((r) => r.loop === info.key && r.sessionId === coder.sessionId));
   const perCoder = d.spec.divide?.unitsPerCoder;
   const queues = routeQueues(route).map((queue): MainPool => {
     let shared = state.queueCodings.get(queue.key);
     if (!shared) state.queueCodings.set(queue.key, (shared = queueCodings(state.rows, queue)));
-    const pool = new UnitPool(queue.key, queue.units, queue.rule, shared);
+    const pool = new UnitPool(queue.key, queue.units, queue.rule, shared, closed);
     pool.loadLeases(
       state.leases.filter((l) => l.set === queue.key).map((l) => ({ ...l, expires: new Date(l.expires).getTime() })),
     );
@@ -97,7 +116,8 @@ function pools(d: Deployed, request: PickRequest, state: TurnState): Routed {
     ...(s.placement === "rate" ? { every: s.every ?? DEFAULT_RATE, rest: s.rest ?? "end" } : {}),
   }));
   const fixed = fixedUnits(route);
-  const mains = fixed.length > 0 ? [{ pool: new UnitPool(route.share.key, fixed, null, codings) }, ...queues] : queues;
+  const mains =
+    fixed.length > 0 ? [{ pool: new UnitPool(route.share.key, fixed, null, codings, closed) }, ...queues] : queues;
   return { mains, extras, codings };
 }
 
@@ -201,14 +221,16 @@ function pickShared(d: Deployed, request: PickRequest): Promise<Unit[]> {
  * every loop the requests' queues count (with the coders' session values);
  * otherwise the coder's codings in the loop.
  */
-async function turnState(store: Store, requests: PickRequest[]): Promise<TurnState> {
+async function turnState(d: Deployed, store: Store, requests: PickRequest[]): Promise<TurnState> {
   const queues = requests.flatMap((r) => routeQueues(r.route));
+  const stops = await loadStops(d, store);
   if (queues.length === 0) {
     const { coder, info } = requests[0]!;
     return {
       rows: await store.listCodings({ loops: [info.key], sessionId: coder.sessionId }),
       leases: [],
       queueCodings: new Map(),
+      stops,
     };
   }
   // Leases first: finishing a unit (not under this lock) adds the coding and
@@ -216,7 +238,7 @@ async function turnState(store: Store, requests: PickRequest[]): Promise<TurnSta
   const leases = await store.listLeases({ sets: [...new Set(queues.map((q) => q.key))] });
   const loops = new Set([...requests.map((r) => r.info.key), ...queues.flatMap((q) => q.loops)]);
   const rows = await store.listCodings({ loops: [...loops], withSession: true });
-  return { rows, leases, queueCodings: new Map() };
+  return { rows, leases, queueCodings: new Map(), stops };
 }
 
 /**
@@ -225,13 +247,14 @@ async function turnState(store: Store, requests: PickRequest[]): Promise<TurnSta
  * the requests before it.
  */
 async function pick(d: Deployed, store: Store, requests: PickRequest[]): Promise<Unit[][]> {
-  const state = await turnState(store, requests);
+  const state = await turnState(d, store, requests);
   /** The units read so far, for all requests. */
   const units = new Map<number, Unit>();
   const newLeases: Lease[] = [];
   const result: Unit[][] = [];
   for (const request of requests) {
-    const routed = pools(d, request, state);
+    const answered = new Set(state.stops ? await store.answeredUnits(request.coder.sessionId) : []);
+    const routed = pools(d, request, state, answered);
     // Picks ids first, then reads them in one query: a unit deleted since the
     // spec was read is dropped from the pools and another one picked.
     const picked: Picked[] = [];
@@ -277,8 +300,8 @@ function pickIds(
     if (next.pool.rule) next.pool.take(coder.sessionId, next.unitId, now);
     // As if finished, for the rest of this turn: the next pick moves on (and counts it for
     // `maxUnits` and the overlap's place), and so do the next requests' picks.
-    codings.record(coder.sessionId, next.unitId, {});
-    if (next.pool.codings !== codings) next.pool.codings.record(coder.sessionId, next.unitId, {});
+    codings.record(coder.sessionId, next.unitId);
+    if (next.pool.codings !== codings) next.pool.codings.record(coder.sessionId, next.unitId);
     wanted.push(next);
   }
   return wanted;

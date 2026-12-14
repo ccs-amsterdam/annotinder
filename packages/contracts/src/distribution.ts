@@ -1,9 +1,5 @@
 import { z } from "zod";
-import { SafeNameSchema } from "./common.js";
 import { joinSignup, type Join } from "./join.js";
-import { forEachItem, holdsCoderItems, loopKey } from "./design/walk.js";
-import { supportsAgreement } from "./design/unitLoop.js";
-import type { AnyVariableType } from "./design/variableTypes.js";
 
 // Which units a coder gets (docs/architecture.md §6): a study setting in
 // Settings, not part of the design. Every coder has one list of units: all
@@ -19,27 +15,20 @@ import type { AnyVariableType } from "./design/variableTypes.js";
 /**
  * How units are divided (`mode: "divided"`): drawn while coders code, per
  * part and counted per condition. A unit needs `codersPerUnit.min` coders
- * (default 1), or with `until`, `until.agree` coders who gave the same
- * answer to the agreement question asked in that part (`until.questions`,
- * at most one per loop, `agreementCandidates`). Units go out in one random
- * order, from a rolling window: the first `batchSize` units that still
- * need coders (left out: all of them). Once no unit needs coders, coders
- * get units up to `codersPerUnit.max`, the least coded first (without a
- * max, or with `until`, a unit that has its coders is done). A unit is
- * never handed to more than `codersPerUnit.max` coders (except to a coder
- * below `unitsPerCoder.min`). Each coder gets at most `unitsPerCoder.max`
- * units per part (besides the test units).
+ * (default 1). Units go out in one random order, from a rolling window: the
+ * first `batchSize` units that still need coders (left out: all of them).
+ * Once no unit needs coders, coders get units up to `codersPerUnit.max`,
+ * the least coded first (without a max, a unit that has its coders is
+ * done). A unit is never handed to more than `codersPerUnit.max` coders
+ * (except to a coder below `unitsPerCoder.min`). Each coder gets at most
+ * `unitsPerCoder.max` units per part (besides the test units). When a unit
+ * is done otherwise (coders agree, it is irrelevant) is the design's:
+ * "Stop this unit" items (design/stop.ts).
  */
 export const DivideSchema = z
   .strictObject({
     codersPerUnit: z
       .strictObject({ min: z.number().int().min(1).optional(), max: z.number().int().min(1).optional() })
-      .optional(),
-    until: z
-      .strictObject({
-        agree: z.number().int().min(2),
-        questions: z.array(SafeNameSchema).min(1, "Choose the question coders should agree on").max(20),
-      })
       .optional(),
     unitsPerCoder: z
       .strictObject({ min: z.number().int().positive().optional(), max: z.number().int().positive().optional() })
@@ -56,21 +45,9 @@ export const DivideSchema = z
     /** A unit handed to a coder is reserved for them this long (default 900), then others may get it too. */
     leaseSeconds: z.number().int().positive().optional(),
   })
-  .refine((c) => !c.until || c.codersPerUnit?.max !== undefined, {
-    message:
-      "Set the most coders per unit when coding until coders agree (otherwise a unit nobody agrees on is coded forever)",
+  .refine((c) => c.codersPerUnit?.max === undefined || c.codersPerUnit.max >= (c.codersPerUnit.min ?? 1), {
+    message: "The most coders per unit must be at least the coders a unit needs",
     path: ["codersPerUnit", "max"],
-  })
-  .refine(
-    (c) => c.codersPerUnit?.max === undefined || c.codersPerUnit.max >= (c.until?.agree ?? c.codersPerUnit.min ?? 1),
-    {
-      message: "The most coders per unit must be at least the coders (or agreeing coders) a unit needs",
-      path: ["codersPerUnit", "max"],
-    },
-  )
-  .refine((c) => !c.until || c.codersPerUnit?.min === undefined, {
-    message: "Until coders agree, a unit is done when they agree: leave out the minimum coders per unit",
-    path: ["codersPerUnit", "min"],
   })
   .refine(
     (c) =>
@@ -145,104 +122,13 @@ export const oneWayOpen = (mode: DistributionMode, inUse: readonly DistributionM
 /** A divided distribution's numbers with their defaults filled in, as the server hands units out. */
 export function divideRule(divide: Divide) {
   return {
-    minCoders: divide.until?.agree ?? divide.codersPerUnit?.min ?? 1,
-    agreeing: divide.until?.agree,
+    minCoders: divide.codersPerUnit?.min ?? 1,
     maxCoders: divide.codersPerUnit?.max,
     batchSize: divide.batchSize,
     leaseSeconds: divide.leaseSeconds ?? 900,
   };
 }
 export type DivideRule = ReturnType<typeof divideRule>;
-
-/** A question that could decide when coders agree, and why it can't (null: it can). */
-export interface AgreementCandidate {
-  question: string;
-  /** The unit loop it is in. */
-  loop: string;
-  problem: string | null;
-}
-
-type RawItem = {
-  type?: unknown;
-  id?: unknown;
-  name?: unknown;
-  condition?: unknown;
-  children?: unknown;
-  variable?: unknown;
-};
-type RawLoop = RawItem & { units?: { part?: unknown; coding?: unknown } };
-
-/** A unit loop with coding units, and whether it is the first through some of them (it draws them). */
-interface LoopDraw {
-  loop: RawLoop;
-  /** Not every coder gets it: it has a condition or is in a branch. */
-  conditional: boolean;
-  draws: boolean;
-}
-
-/**
- * The unit loops with coding units, in design order. A loop draws units
- * when no earlier one goes through the same part, or every part (with
- * divided units, a coder draws a part's units in the first loop through
- * it). A loop with only test units (`coding: false`) draws nothing.
- */
-function loopDraws(items: readonly unknown[]): LoopDraw[] {
-  const draws: LoopDraw[] = [];
-  forEachItem<RawItem>(items, (item, path) => {
-    if (item.type === "unit_loop") {
-      const loop = item as RawLoop;
-      if (loop.units?.coding === false) return "skip";
-      const part = loop.units?.part;
-      const covered = draws.some((d) => d.loop.units?.part === undefined || d.loop.units.part === part);
-      draws.push({ loop, conditional: path.length > 1 || loop.condition !== undefined, draws: !covered });
-    }
-    if (!holdsCoderItems(item)) return "skip";
-  });
-  return draws;
-}
-
-/**
- * The questions "until coders agree" could use (contracts `DivideSchema`),
- * with what keeps each from it. A unit is drawn and answered in the same
- * loop, so the question must be:
- * - in a loop that draws units (`loopDraws`): the first that goes through
- *   a part, with coding units, a loop every coder gets (not in a branch, no
- *   condition);
- * - asked of everyone who gets the unit: not in a branch inside the loop;
- * - one categorical answer (`supportsAgreement`).
- */
-export function agreementCandidates(items: readonly unknown[]): AgreementCandidate[] {
-  return loopDraws(items).flatMap(({ loop, conditional, draws }) => {
-    const loopProblem = conditional
-      ? "its unit block isn't one every coder gets (it has a condition)"
-      : !draws
-        ? "an earlier unit block already goes through these units (the units are drawn there)"
-        : null;
-    return loopQuestions(loop.children).map(({ name, variable, inBranch }) => ({
-      question: name,
-      loop: loopKey(loop),
-      problem:
-        loopProblem ??
-        (inBranch
-          ? "it is in “Only for some coders”: not every coder is asked it"
-          : !supportsAgreement(variable)
-            ? "it doesn't have one categorical answer (nominal without multiple answers, ordinal or swipe)"
-            : null),
-    }));
-  });
-}
-
-/** A loop's questions, and whether each is inside a branch of the loop. */
-function loopQuestions(children: unknown): { name: string; variable: AnyVariableType; inBranch: boolean }[] {
-  const found: { name: string; variable: AnyVariableType; inBranch: boolean }[] = [];
-  forEachItem<RawItem>(Array.isArray(children) ? children : [], (item, path) => {
-    if (item.type === "branch") return;
-    if (typeof item.name === "string" && item.variable && typeof item.variable === "object")
-      found.push({ name: item.name, variable: item.variable as AnyVariableType, inBranch: path.length > 1 });
-    return "skip";
-  });
-  return found;
-}
 
 /** Why new coders can't each have a set of their own with this way of joining (null: they can). */
 export function ownUnitsProblem(join: Join | null): string | null {
@@ -253,48 +139,8 @@ export function ownUnitsProblem(join: Join | null): string | null {
   return null;
 }
 
-/**
- * What is wrong with a distribution for a design and a way of joining: own
- * units need sign-in without sign-up (`ownUnitsProblem`); each agreement
- * question must be a candidate (`agreementCandidates`), at most one per loop.
- */
-export function distributionProblems(
-  distribution: Distribution,
-  items: readonly unknown[],
-  join: Join | null,
-): string[] {
-  if (distribution.mode === "own") return [ownUnitsProblem(join)].filter((p): p is string => p !== null);
-  const divide = distributionDivide(distribution);
-  if (!divide) return [];
-  const chosen = divide.until?.questions ?? [];
-  const candidates = agreementCandidates(items);
-  const problems: string[] = [];
-  const loops = new Map<string, string>();
-  for (const question of chosen) {
-    const found = candidates.find((c) => c.question === question);
-    if (!found) problems.push(`The agreement question '${question}' is not an annotation question`);
-    else if (found.problem) problems.push(`'${question}' can't decide when coders agree: ${found.problem}`);
-    else if (loops.has(found.loop))
-      problems.push(
-        `'${loops.get(found.loop)}' and '${question}' are in the same unit block: choose one agreement question for each`,
-      );
-    else loops.set(found.loop, question);
-  }
-  if (divide.until?.questions.length === 0) problems.push("Choose the question coders agree on");
-  return problems;
-}
-
-/**
- * Until coders agree: the loops that draw units (`loopDraws`) without an
- * agreement question. There a unit is done once `until.agree` coders coded
- * it, agreeing or not (a warning: e.g. a loop with only span questions).
- */
-export function loopsWithoutAgreement(distribution: Distribution, items: readonly unknown[]): string[] {
-  const until = distributionDivide(distribution)?.until;
-  if (!until) return [];
-  const chosen = new Set(until.questions);
-  const withQuestion = new Set(agreementCandidates(items).flatMap((c) => (chosen.has(c.question) ? [c.loop] : [])));
-  return loopDraws(items).flatMap(({ loop, draws }) =>
-    draws && !withQuestion.has(loopKey(loop)) ? [loopKey(loop)] : [],
-  );
+/** What is wrong with a distribution for a way of joining: own units need sign-in without sign-up (`ownUnitsProblem`). */
+export function distributionProblems(distribution: Distribution, join: Join | null): string[] {
+  if (distribution.mode !== "own") return [];
+  return [ownUnitsProblem(join)].filter((p): p is string => p !== null);
 }

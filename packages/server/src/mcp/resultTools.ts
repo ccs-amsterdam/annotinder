@@ -136,7 +136,7 @@ function getProgressTool(server: McpServer, api: ResearcherApi): void {
     {
       title: "Coding progress",
       description:
-        "How far coding is: per unit loop of the deployed study, its units started, complete (they have the coders they need) and full (no coder gets them any more); per coder (coder id and pseudonym, never who they are), the units they answered, their median seconds per unit and, with practice questions, their tries until right.",
+        "How far coding is: per unit loop of the deployed study, its units started, complete (they have the coders they need, or stopped), full (no new coder gets them) and stopped (a stop item holds); per coder (coder id and pseudonym, never who they are), the units they answered, their median seconds per unit and, with practice questions, their tries until right.",
       inputSchema: { studyId },
       annotations: { readOnlyHint: true },
     },

@@ -5,6 +5,7 @@ import { UnitLayoutSchema } from "./layout.js";
 import { outputText, parseTemplate, referenceValue, type ReferenceScope } from "./references.js";
 import { UnitLoopDistributionShape } from "./unitLoop.js";
 import { SessionItemSchema, type SessionItem } from "./session.js";
+import { StopItemSchema, type StopItem } from "./stop.js";
 import { ExperimentVariableSchema, UserVariableTypeSchema, UnitVariableTypeSchema } from "./variableTypes.js";
 import { forEachItem, holdsCoderItems, itemLists, loopKey } from "./walk.js";
 
@@ -181,12 +182,14 @@ export type LayoutItem = z.infer<typeof LayoutItemSchema>;
  * - Question items (can include span, relation, categorical, etc.)
  * - Layout items (how the unit is shown from there on)
  * - End items
+ * - Stop items ("Stop this unit", stop.ts: directly in the unit block)
  * - Branches (whose children can only be in-loop items)
  */
 export type InLoopItem =
   | InLoopQuestionItem
   | LayoutItem
   | EndItem
+  | StopItem
   | {
       type: "branch";
       label?: string;
@@ -206,7 +209,7 @@ export const InLoopBranchItemSchema: z.ZodType<Extract<InLoopItem, { type: "bran
 );
 
 export const InLoopItemSchema: z.ZodType<InLoopItem> = z.lazy(() =>
-  z.union([InLoopQuestionItemSchema, LayoutItemSchema, EndItemSchema, InLoopBranchItemSchema]),
+  z.union([InLoopQuestionItemSchema, LayoutItemSchema, EndItemSchema, StopItemSchema, InLoopBranchItemSchema]),
 );
 
 /** The grammar of a loop's id: `loop_1`, `loop_2`, … */
@@ -244,7 +247,7 @@ export function nextLoopId(usedIds: Iterable<string>): string {
 /**
  * A `for unit in ...` loop. Which of the coder's units it includes is
  * described by `units` (unitLoop.ts) and `order`. Children can only be
- * in-loop items (questions, layouts, end items, branches): no nested loops.
+ * in-loop items (questions, layouts, end items, stop items, branches): no nested loops.
  * With a `condition`, coders only get the loop if it holds.
  */
 export const UnitLoopItemSchema = z.strictObject({
@@ -335,7 +338,7 @@ export function innerItems(item: { children?: readonly unknown[]; elseChildren?:
  */
 export type DesignItem = TopLevelItem | CoderItem | InLoopItem;
 
-/** An item's name; blocks, branches, unit loops, layouts and the Study entry have none. */
+/** An item's name; blocks, branches, unit loops, layouts, stop items and the Study entry have none. */
 export function itemName(item: DesignItem): string | undefined {
   return "name" in item ? item.name : undefined;
 }

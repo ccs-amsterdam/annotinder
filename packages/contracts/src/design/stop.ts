@@ -1,0 +1,136 @@
+import { z } from "zod";
+import { SafeNameSchema } from "../common.js";
+import type { VariableValue } from "../variableValue.js";
+import { sameValue } from "./options.js";
+import type { AnyVariableType } from "./variableTypes.js";
+
+// Stopping rules (docs/architecture.md §6.4): a "Stop this unit" item in a
+// unit block. When a coder reaches it, the answers above it are saved and
+// its rule is checked over every coder's current answers to the unit: when
+// it holds, the coder skips the rest of the unit, and the unit leaves the
+// queue for new coders (in its scope). "Stopped" is never stored: it is the
+// rule holding for the current answers, so a corrected answer brings the
+// unit back. Test units ignore it.
+
+/**
+ * One condition of a stop item, over coders' answers to a question above it
+ * in the same unit block: `agree` coders gave the same answer, or `coders`
+ * coders answered `value`.
+ */
+export const StopRuleSchema = z.union([
+  z.strictObject({
+    question: SafeNameSchema,
+    agree: z.number().int().min(2, "At least 2 coders agree").max(1000),
+  }),
+  z.strictObject({
+    question: SafeNameSchema,
+    value: z.union([z.string(), z.number()]).describe("An option value of the question"),
+    coders: z.number().int().min(1).max(1000),
+  }),
+]);
+export type StopRule = z.infer<typeof StopRuleSchema>;
+
+/**
+ * Stops the unit when all of `when` hold. `reason` (e.g. done, irrelevant)
+ * is kept with the unit in the results. Scope: this unit block (default) or
+ * every unit block; the answers of all groups (default) or only those of
+ * the coder's group (Random groups that give units), and then only for that
+ * group.
+ */
+export const StopItemSchema = z.strictObject({
+  type: z.literal("stop"),
+  reason: z
+    .string()
+    .trim()
+    .min(1, "Give the reason the unit stops, e.g. done or irrelevant")
+    .max(60)
+    .describe("Why the unit stops, shown in the results: e.g. done, irrelevant"),
+  when: z
+    .array(StopRuleSchema)
+    .min(1, "Add a rule: when the unit stops")
+    .max(10)
+    .describe("All must hold: { question, agree: n } or { question, value, coders: n }"),
+  scope: z
+    .strictObject({
+      blocks: z.enum(["this", "all"]).optional().describe("Default this: the unit stops in this unit block only"),
+      groups: z
+        .enum(["all", "own"])
+        .optional()
+        .describe("Default all: every coder's answers count; own: those of the coder's group, for that group"),
+    })
+    .optional(),
+});
+export type StopItem = z.infer<typeof StopItemSchema>;
+
+/** A stop item's scope with its defaults. */
+export function stopScope(stop: Pick<StopItem, "scope">): { blocks: "this" | "all"; groups: "all" | "own" } {
+  return { blocks: stop.scope?.blocks ?? "this", groups: stop.scope?.groups ?? "all" };
+}
+
+/** Whether coders' answers to a question can agree: one categorical answer (nominal without `multiple`, ordinal, swipe). */
+export function supportsAgreement(variable: AnyVariableType): boolean {
+  return (
+    (variable.type === "nominal" && !variable.multiple) || variable.type === "ordinal" || variable.type === "swipe"
+  );
+}
+
+/** Whether a rule can ask for a value of a question: one that picks options (nominal, also several, ordinal, swipe). */
+export function supportsStopValue(variable: AnyVariableType): boolean {
+  return variable.type === "nominal" || variable.type === "ordinal" || variable.type === "swipe";
+}
+
+/** A canonical text of an answer's values (null: no answer), to compare coders' answers. */
+export function answerKey(answer: VariableValue | undefined): string | null {
+  if (!answer || answer.skip || !answer.values?.length) return null;
+  return answer.values
+    .map((v) => `${v.item ?? ""}:${JSON.stringify(v.value ?? v.special)}`)
+    .sort()
+    .join("|");
+}
+
+/** Whether an answer has this value. */
+function hasValue(answer: VariableValue | undefined, value: string | number): boolean {
+  return !!answer && !answer.skip && (answer.values ?? []).some((v) => v.value !== undefined && sameValue(v.value, value));
+}
+
+/** Whether a rule holds over coders' answers to the unit (one record per coder). */
+export function ruleHolds(rule: StopRule, coders: readonly Record<string, VariableValue>[]): boolean {
+  if ("value" in rule) return coders.filter((c) => hasValue(c[rule.question], rule.value)).length >= rule.coders;
+  const counts = new Map<string, number>();
+  for (const coder of coders) {
+    const key = answerKey(coder[rule.question]);
+    if (key !== null) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return Math.max(0, ...counts.values()) >= rule.agree;
+}
+
+/** Whether a stop item holds over coders' answers to the unit: all of its rules. */
+export function stopHolds(stop: Pick<StopItem, "when">, coders: readonly Record<string, VariableValue>[]): boolean {
+  return stop.when.every((rule) => ruleHolds(rule, coders));
+}
+
+/** Whether one coder's own answers decide a stop item (every rule is "1 coder answered ..."): checked in the browser. */
+export function decidedByOwnAnswers(stop: Pick<StopItem, "when">): boolean {
+  return stop.when.every((rule) => "coders" in rule && rule.coders === 1);
+}
+
+/** The questions a stop item's rules ask about. */
+export function stopQuestions(stop: Pick<StopItem, "when">): string[] {
+  return [...new Set(stop.when.map((rule) => rule.question))];
+}
+
+/** The stop items of a unit block (directly in it), in order: their number is their place in this list. */
+export function loopStops(children: readonly unknown[]): StopItem[] {
+  return children.filter((item): item is StopItem => (item as { type?: unknown } | null)?.type === "stop");
+}
+
+/** How a stop item reads in the editor: "Stop this unit (irrelevant): 1 coder answered relevant = no". */
+export function stopSummary(stop: Pick<StopItem, "when">): string {
+  return stop.when
+    .map((rule) =>
+      "value" in rule
+        ? `${rule.coders} ${rule.coders === 1 ? "coder" : "coders"} answered ${rule.question} = ${rule.value}`
+        : `${rule.agree} coders gave the same answer to ${rule.question}`,
+    )
+    .join(" and ");
+}

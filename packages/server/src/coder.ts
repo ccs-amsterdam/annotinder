@@ -190,7 +190,7 @@ export function coderApi(server: Server): Hono {
     return c.json(
       await c
         .get("runtime")
-        .submitUnit(c.get("coder"), body.unitId, body.variables, body.loop, c.get("deviceId"), body.timings),
+        .submitUnit(c.get("coder"), body.unitId, body.variables, body.loop, c.get("deviceId"), body.timings, body.stop),
     );
   });
 

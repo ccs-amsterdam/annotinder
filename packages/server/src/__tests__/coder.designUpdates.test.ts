@@ -95,10 +95,8 @@ describe("finished units follow the current codebook", () => {
     );
     const sessionIds = (await query<{ id: number }>(db, "SELECT id FROM coder_sessions")).map((s) => s.id);
     const at = new Date("2026-01-02T03:04:05.678Z");
-    // Agreement answers as stored: with quotes, braces, commas and a backslash
-    const agreement = { sentiment: ':"pos\\it,{ive}"', topic: null };
     const codings = unitIds.flatMap((unitId) =>
-      sessionIds.map((sessionId) => ({ loop: "loop_1", unitId, sessionId, agreement, created: at, updated: at })),
+      sessionIds.map((sessionId) => ({ loop: "loop_1", unitId, sessionId, created: at, updated: at })),
     );
     expect(codings).toHaveLength(20_000);
     const store = new DbStore(db, 1);

@@ -3,7 +3,6 @@ import {
   type CoderCodebook,
   type ConditionLinks,
   type TopLevelItem,
-  type VariableValue,
   loopDependencies,
   loopConditionLinks,
   resolveRedirects,
@@ -11,8 +10,8 @@ import {
   shownUnitFields,
   toCoderItems,
 } from "@annotinder/contracts";
-import { Codings, type AgreementKeys } from "./distribution.js";
-import { agreementKey, collectCoderVariables, collectLoops, type LoopInfo } from "./designItems.js";
+import { Codings } from "./distribution.js";
+import { collectCoderVariables, collectLoops, type LoopInfo } from "./designItems.js";
 import type { PickWaiter } from "./picking.js";
 import type { Queue, Share } from "./shares.js";
 import type { Store } from "./store.js";
@@ -78,7 +77,7 @@ export class Deployed {
   applySpec(spec: DeploymentSpec): void {
     this.spec = spec;
     const items = spec.design.items as TopLevelItem[];
-    this.loops = new Map(collectLoops(items, spec.divide).map((l) => [l.key, l]));
+    this.loops = new Map(collectLoops(items).map((l) => [l.key, l]));
     this.coderVariableTypes = collectCoderVariables(items);
     this.dependencies = new Map(
       [...loopDependencies(items)].map(([key, names]) => [
@@ -143,11 +142,6 @@ export const plainValues = (values: Record<string, CoderValue>) =>
 /** Finished codings as distribution reads them. */
 export function codingsOf(rows: Coding[]): Codings {
   const codings = new Codings();
-  for (const row of rows) codings.record(row.sessionId, row.unitId, row.agreement);
+  for (const row of rows) codings.record(row.sessionId, row.unitId);
   return codings;
-}
-
-/** The answers to a loop's agreement questions, as distribution compares them. */
-export function agreementKeys(variables: Record<string, VariableValue>, info: LoopInfo): AgreementKeys {
-  return Object.fromEntries(info.agreement.map((v) => [v, agreementKey(variables, v)]));
 }

@@ -23,6 +23,7 @@ import type {
   ResolveCoderRequest,
   ResolvedCoder,
   ContinuedSession,
+  StopAnswer,
 } from "./types.js";
 
 // Researcher previews (`<publicId>.preview`, contracts PreviewSessionSchema):
@@ -325,31 +326,32 @@ export class PreviewStore implements Store {
       created: existing?.created ?? now,
       updated: now,
     });
-    for (const coding of w.codings ?? []) {
-      const key = `${coding.loop}/${w.unitId}/${w.sessionId}`;
+    for (const loop of w.codings ?? []) {
+      const key = `${loop}/${w.unitId}/${w.sessionId}`;
       const existing = this.codings.get(key);
-      this.codings.set(key, {
-        loop: coding.loop,
-        unitId: w.unitId,
-        sessionId: w.sessionId,
-        agreement: coding.agreement,
-        created: existing?.created ?? now,
-        updated: now,
-      });
+      this.codings.set(key, { loop, unitId: w.unitId, sessionId: w.sessionId, created: existing?.created ?? now, updated: now });
     }
+  }
+
+  async answeredUnits(sessionId: number): Promise<number[]> {
+    return [...this.annotations.values()].filter((a) => a.sessionId === sessionId).map((a) => a.unitId);
+  }
+
+  async stopAnswers(filter: { variables: string[]; unitId?: number }): Promise<StopAnswer[]> {
+    return [...this.annotations.values()].flatMap((a) =>
+      filter.unitId !== undefined && a.unitId !== filter.unitId
+        ? []
+        : filter.variables.flatMap((variable) => {
+            const value = own(a.variables, variable);
+            const session = this.coders.get(a.sessionId)?.session ?? {};
+            return value ? [{ unitId: a.unitId, sessionId: a.sessionId, variable, value, session }] : [];
+          }),
+    );
   }
 
   async listFinished(request: FinishedRequest): Promise<Finished[]> {
     const rows: Finished[] = [];
     for (const group of request.loops) {
-      const pick = (variables: Record<string, VariableValue>) =>
-        group.values?.length
-          ? {
-              values: Object.fromEntries(
-                group.values.filter((v) => Object.hasOwn(variables, v)).map((v) => [v, variables[v]]),
-              ),
-            }
-          : {};
       if (group.level === "coder") {
         for (const c of this.coders.values()) {
           if (request.sessionId !== undefined && c.sessionId !== request.sessionId) continue;
@@ -362,7 +364,6 @@ export class PreviewStore implements Store {
               unitId: null,
               sessionId: c.sessionId,
               created: c.started,
-              ...pick(variables),
             });
           }
         }
@@ -376,7 +377,6 @@ export class PreviewStore implements Store {
             unitId: a.unitId,
             sessionId: a.sessionId,
             created: a.created,
-            ...pick(a.variables),
           });
         }
       }

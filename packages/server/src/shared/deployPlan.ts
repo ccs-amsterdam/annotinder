@@ -117,7 +117,7 @@ async function planChecks(
   // The units it runs: the drafts (`units`, and always the first time), or the deployed ones.
   const live = !body.units && !!previous;
   // Who gets which units: the distribution, and the columns with a role (docs/architecture.md §6)
-  issues.push(...distributionIssues(distribution, items, join));
+  issues.push(...distributionIssues(distribution, join));
   // One way coders who are in don't have (a coder joined another way since it was saved)
   const otherWays = await otherWaysProblem(db, studyId, distribution);
   if (otherWays) issues.push(deployIssue("distribution_invalid", { problems: [otherWays] }));

@@ -57,6 +57,13 @@
       "when": 1797269492547,
       "tag": "0007_time_to_finish",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797272223007,
+      "tag": "0008_until_to_stop_items",
+      "breakpoints": true
     }
   ]
 }

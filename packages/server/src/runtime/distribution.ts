@@ -1,55 +1,36 @@
-import { own, seededShuffle, type DivideRule } from "@annotinder/contracts";
+import { seededShuffle, type DivideRule } from "@annotinder/contracts";
 
 // Unit distribution: the rules, pure. The runtime loads the state they work
 // on from the store for each decision (finished codings, `unit_codings`, and
 // the leases of divided units, `unit_leases`), and stores the leases it hands
 // out (docs/architecture.md §3).
 
-/**
- * A queue's rule: how units are divided (contracts `divideRule`), with the
- * question coders must agree on in its part (none: `minCoders` coders).
- */
-export type SharedRule = Omit<DivideRule, "agreeing"> & { agreement?: { variable: string; minAgree: number } };
+/** A queue's rule: how units are divided (contracts `divideRule`). */
+export type SharedRule = DivideRule;
 
-/** A queue's rule, for a part whose agreement question is `variable` (if any). */
-export function queueRule(rule: DivideRule, variable: string | undefined): SharedRule {
-  const { agreeing, ...rest } = rule;
-  return agreeing !== undefined && variable !== undefined
-    ? { ...rest, agreement: { variable, minAgree: agreeing } }
-    : rest;
-}
+/** A unit nobody finished (one set for all of them: picks and the status ask for every unit). */
+const NO_CODINGS: ReadonlySet<number> = new Set();
 
 /**
- * A finished coding as far as distribution cares: agreement variable ->
- * `agreementKey` of the coder's answer. Only agreement questions are kept
- * (often none), not the full answers.
- */
-export type AgreementKeys = Record<string, string | null>;
-
-/** A unit nobody finished (one map for all of them: picks and the status ask for every unit). */
-const NO_CODINGS: ReadonlyMap<number, AgreementKeys> = new Map();
-
-/**
- * Finished codings: unitId -> sessionId -> agreement keys, plus each
+ * Finished codings: unitId -> the sessions that finished it, plus each
  * coder's finish order. A coder's codings of a unit in several loops count
- * once, with their agreement keys together.
+ * once.
  */
 export class Codings {
-  private byUnit = new Map<number, Map<number, AgreementKeys>>();
+  private byUnit = new Map<number, Set<number>>();
   private byCoder = new Map<number, number[]>();
 
-  record(sessionId: number, unitId: number, keys: AgreementKeys): void {
+  record(sessionId: number, unitId: number): void {
     let unit = this.byUnit.get(unitId);
-    if (!unit) this.byUnit.set(unitId, (unit = new Map()));
-    if (!unit.has(sessionId)) {
-      const done = this.byCoder.get(sessionId);
-      if (done) done.push(unitId);
-      else this.byCoder.set(sessionId, [unitId]);
-    }
-    unit.set(sessionId, { ...unit.get(sessionId), ...keys });
+    if (!unit) this.byUnit.set(unitId, (unit = new Set()));
+    if (unit.has(sessionId)) return;
+    unit.add(sessionId);
+    const done = this.byCoder.get(sessionId);
+    if (done) done.push(unitId);
+    else this.byCoder.set(sessionId, [unitId]);
   }
 
-  forUnit(unitId: number): ReadonlyMap<number, AgreementKeys> {
+  forUnit(unitId: number): ReadonlySet<number> {
     return this.byUnit.get(unitId) ?? NO_CODINGS;
   }
 
@@ -83,6 +64,11 @@ export class UnitPool {
     readonly rule: SharedRule | null,
     /** The codings it counts: a queue's (every coder's), else the coder's. */
     readonly codings: Codings,
+    /**
+     * Units the pool doesn't hand out (to this coder): stopped units
+     * (design/stop.ts) the coder doesn't have yet. Leases held stay theirs.
+     */
+    readonly closed: (unitId: number) => boolean = () => false,
   ) {
     this.units = unitIds;
     this.unitSet = new Set(unitIds);
@@ -126,7 +112,7 @@ export class UnitPool {
     { reach = "slots" }: { reach?: Reach } = {},
   ): number | undefined {
     const order = shuffle ? seededShuffle(this.units, shuffle.coder) : this.units;
-    if (!this.rule) return order.find((id) => !this.codings.has(sessionId, id));
+    if (!this.rule) return order.find((id) => !this.codings.has(sessionId, id) && !this.closed(id));
     if (reach !== "slots") return this.bestPastSlots(sessionId, order, now, reach);
     const queueOrder = shuffle ? seededShuffle(this.units, shuffle.loop) : this.units;
     return this.queueBest(sessionId, queueOrder, order, now, this.rule.batchSize);
@@ -151,14 +137,15 @@ export class UnitPool {
     now: number,
     size: number | undefined,
   ): number | undefined {
-    const canStart = (id: number) => !this.codings.has(sessionId, id) && this.needsCoders(id, now);
+    const open = (id: number) => !this.codings.has(sessionId, id) && !this.closed(id);
+    const canStart = (id: number) => open(id) && this.needsCoders(id, now);
     const window = new Set(this.firstNeeding(queueOrder, size ?? Infinity, now));
     return (
       this.leastCoded(order, (id) => window.has(id) && canStart(id)) ??
       queueOrder.find((id) => !window.has(id) && canStart(id)) ??
       this.leastCoded(
         order,
-        (id) => !this.codings.has(sessionId, id) && this.belowMax(id, now),
+        (id) => open(id) && this.belowMax(id, now),
         (id) => this.activeLeases(id, now),
       )
     );
@@ -181,13 +168,12 @@ export class UnitPool {
 
   /**
    * Whether the unit can take an extra coder, past the coders it needs:
-   * finished and leased below `maxCoders`. Not with `until` (a unit whose
-   * coders agree is done), nor without `maxCoders` (the least coders are
-   * also the most).
+   * finished and leased below `maxCoders`. Not without `maxCoders` (the
+   * least coders are also the most).
    */
   private belowMax(unitId: number, now: number): boolean {
-    const { maxCoders, agreement } = this.rule!;
-    if (maxCoders === undefined || agreement) return false;
+    const { maxCoders } = this.rule!;
+    if (maxCoders === undefined) return false;
     return this.codings.forUnit(unitId).size + this.activeLeases(unitId, now) < maxCoders;
   }
 
@@ -222,12 +208,10 @@ export class UnitPool {
     now: number,
     reach: Exclude<Reach, "slots">,
   ): number | undefined {
-    const agreement = this.rule?.agreement;
     const reachable = (id: number) =>
       !this.codings.has(sessionId, id) &&
-      !(reach === "full"
-        ? this.isFull(id) || this.overLeased(id, this.activeLeases(id, now))
-        : agreement && this.topAgreement(id) >= agreement.minAgree);
+      !this.closed(id) &&
+      !(reach === "full" && (this.isFull(id) || this.overLeased(id, this.activeLeases(id, now))));
     return this.leastCoded(order, reachable, (id) => this.activeLeases(id, now));
   }
 
@@ -279,29 +263,27 @@ export class UnitPool {
 
   /**
    * Whether no coder can get the unit any more, apart from a coder below
-   * `minUnits` (`Reach`): finished codings reached `maxCoders`, coders agree (`until`),
-   * or, without `maxCoders`, enough coders coded it. Leases don't count.
+   * `minUnits` (`Reach`): finished codings reached `maxCoders`, or, without
+   * `maxCoders`, enough coders coded it. Leases don't count.
    */
   isFull(unitId: number): boolean {
     if (!this.rule) return false;
-    const { maxCoders, agreement } = this.rule;
+    const { maxCoders } = this.rule;
     const done = this.codings.forUnit(unitId).size;
-    if (maxCoders !== undefined && done >= maxCoders) return true;
-    if (agreement) return this.topAgreement(unitId) >= agreement.minAgree;
-    return maxCoders === undefined && this.hasCoders(unitId);
+    if (maxCoders !== undefined) return done >= maxCoders;
+    return this.hasCoders(unitId);
   }
 
-  /** Whether the unit has the coders it needs: `minCoders` finished it, or enough agreeing ones (`until`). Leases don't count. */
+  /** Whether the unit has the coders it needs: `minCoders` finished it. Leases don't count. */
   hasCoders(unitId: number): boolean {
-    if (!this.rule) return false;
-    const { minCoders, agreement } = this.rule;
-    if (this.codings.forUnit(unitId).size < minCoders) return false;
-    return !agreement || this.topAgreement(unitId) >= agreement.minAgree;
+    return !!this.rule && this.codings.forUnit(unitId).size >= this.rule.minCoders;
   }
 
-  status(now: number, routedCoders: number[]) {
+  /** The pool's progress; `stopped`: whether a unit is stopped (design/stop.ts), counted as complete and full. */
+  status(now: number, routedCoders: number[], stopped: (unitId: number) => boolean = () => false) {
     let completeUnits = 0;
     let fullUnits = 0;
+    let stoppedUnits = 0;
     let startedUnits = 0;
     let leasedUnits = 0;
     let codings = 0;
@@ -310,17 +292,20 @@ export class UnitPool {
       codings += coded.size;
       if (coded.size > 0) startedUnits++;
       if (this.activeLeases(unitId, now) > 0) leasedUnits++;
-      const complete = this.rule
-        ? this.hasCoders(unitId)
-        : routedCoders.length > 0 && routedCoders.every((c) => coded.has(c));
+      const isStopped = stopped(unitId);
+      if (isStopped) stoppedUnits++;
+      const complete =
+        isStopped ||
+        (this.rule ? this.hasCoders(unitId) : routedCoders.length > 0 && routedCoders.every((c) => coded.has(c)));
       if (complete) completeUnits++;
-      if (this.rule ? this.isFull(unitId) : complete) fullUnits++;
+      if (isStopped || (this.rule ? this.isFull(unitId) : complete)) fullUnits++;
     }
     return {
       queue: this.queue,
       totalUnits: this.units.length,
       completeUnits,
       fullUnits,
+      stoppedUnits,
       startedUnits,
       leasedUnits,
       codings,
@@ -349,27 +334,12 @@ export class UnitPool {
     return n;
   }
 
-  private topAgreement(unitId: number): number {
-    const variable = this.rule?.agreement?.variable;
-    if (!variable) return 0;
-    const counts = new Map<string, number>();
-    let top = 0;
-    for (const keys of this.codings.forUnit(unitId).values()) {
-      const key = own(keys, variable);
-      if (key === null || key === undefined) continue;
-      const n = (counts.get(key) ?? 0) + 1;
-      counts.set(key, n);
-      top = Math.max(top, n);
-    }
-    return top;
-  }
-
-  /** How many more coders the unit needs right now: below `minCoders` (or agreement), within `maxCoders`, leases counted. */
+  /** How many more coders the unit needs right now: below `minCoders`, within `maxCoders`, leases counted. */
   private openSlots(unitId: number, now: number): number {
     if (!this.rule) return 0;
-    const { minCoders, maxCoders, agreement } = this.rule;
+    const { minCoders, maxCoders } = this.rule;
     const done = this.codings.forUnit(unitId).size;
-    const needed = Math.max(minCoders - done, agreement ? agreement.minAgree - this.topAgreement(unitId) : 0);
+    const needed = minCoders - done;
     const cap = maxCoders === undefined ? Infinity : maxCoders - done;
     return Math.min(needed, cap) - this.activeLeases(unitId, now);
   }
@@ -398,8 +368,8 @@ export function randomOrder(unitIds: readonly number[], seed: number): number[] 
  * once there are none, any unit that isn't full (`isFull`), past other
  * coders' leases up to one coder more than `maxCoders`, so a coder only gets
  * nothing when every unit is full or taken. `pastMax`: a coder below `minUnits` also goes past
- * `maxCoders`: any unit coders don't agree on yet (`until`), or any unit
- * at all (without `until`).
+ * `maxCoders`: any unit at all. Never a stopped unit the coder doesn't
+ * have (`UnitPool.closed`).
  */
 export type Reach = "slots" | "full" | "pastMax";
 

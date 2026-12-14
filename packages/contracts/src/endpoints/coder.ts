@@ -42,6 +42,8 @@ export const SubmitUnitResponseSchema = z.object({
    * session again to see what is open now.
    */
   unitsChanged: z.literal(true).optional(),
+  /** At a stop item (`PostUnitVariables.stop`): its rule holds, so the coder skips the rest of the unit. */
+  stop: z.literal(true).optional(),
 });
 export type SubmitUnitResponse = z.infer<typeof SubmitUnitResponseSchema>;
 
@@ -74,7 +76,8 @@ export const coderEndpoints = {
     response: CoderUnitResponseSchema,
   },
   /**
-   * A finished unit. When gold checks ended the session (health ran out),
+   * A finished unit, or a save point at a stop item (`stop`: the answer says
+   * whether the coder skips the rest). When gold checks ended the session (health ran out),
    * the gold check's end (practice is checked in the browser).
    */
   postUnitVariables: {

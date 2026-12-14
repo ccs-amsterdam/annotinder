@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { SafeNameSchema } from "../common.js";
-import type { AnyVariableType } from "./variableTypes.js";
 import { SetNameSchema } from "../sets.js";
 
 // Which of a coder's units a unit_loop shows (docs/architecture.md §6.2).
@@ -14,18 +13,6 @@ import { SetNameSchema } from "../sets.js";
 // refers to the columns' values by name; which units have them lives with
 // the units, so a design can be shared and reproduced without revealing
 // them.
-
-/**
- * Whether coders' answers to a question can be compared for an agreement
- * rule: one categorical answer (nominal without `multiple`, ordinal, or a
- * swipe). For numbers, several answers or scale items "the same answer" is
- * less obvious; not supported until someone needs it.
- */
-export function supportsAgreement(variable: AnyVariableType): boolean {
-  return (
-    (variable.type === "nominal" && !variable.multiple) || variable.type === "ordinal" || variable.type === "swipe"
-  );
-}
 
 /** The key for "every unit in the study" (the server's sets are keyed `column/set`, `setKey`). */
 export const ALL_UNITS_SET = "__all__";

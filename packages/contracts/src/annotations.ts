@@ -96,6 +96,22 @@ export const UnitVersionSchema = z.object({
 });
 export type UnitVersion = z.infer<typeof UnitVersionSchema>;
 
+/**
+ * A stopped unit (design/stop.ts) in the results export (`stops.jsonl`):
+ * a stop item of the deployed design holds for its current answers. Its
+ * unit block (`loop`, the stop item's), its reason, and with a stop for the
+ * coder's group only, the group (`group`: the Random groups' values that
+ * give units, `name=value`, comma separated).
+ */
+export const UnitStopSchema = z.object({
+  unitId: IdSchema,
+  externalId: z.string(),
+  loop: z.string(),
+  reason: z.string(),
+  group: z.string().optional(),
+});
+export type UnitStop = z.infer<typeof UnitStopSchema>;
+
 /** Query of `GET /study/:studyId/unit-versions`: pages, like annotations. */
 export const UnitVersionsQuerySchema = UnitFiltersSchema.extend({
   after: z.coerce.number().int().nonnegative().optional(),

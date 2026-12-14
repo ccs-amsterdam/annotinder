@@ -14,9 +14,11 @@ import { z } from "zod";
  * gold check's health has its own end (message and redirect) instead of
  * naming an end item. 6: the design is a list of blocks (coder blocks and
  * unit loops); Random groups link groups to condition sets; practice units
- * go before the coding units by default.
+ * go before the coding units by default. 7: a unit block can have “Stop
+ * this unit” items, which take the place of the study's "until coders
+ * agree" (the server's data step `0008_until_to_stop_items`).
  */
-export const DESIGN_FORMAT_VERSION = 6;
+export const DESIGN_FORMAT_VERSION = 7;
 
 /**
  * The format of a design someone sends (a design version, a recipe): left

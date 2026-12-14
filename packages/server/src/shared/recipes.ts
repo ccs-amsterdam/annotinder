@@ -218,7 +218,7 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
     const distribution = await draftDistribution(tx, study.id);
     const join = recipe.join!;
     const { errors } = splitIssues([
-      ...distributionIssues(distribution, items, join),
+      ...distributionIssues(distribution, join),
       ...(await assignmentChecks(tx, study.id, items, { join, distribution }, true)),
     ]);
     if (errors.length > 0)

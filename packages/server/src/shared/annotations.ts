@@ -86,13 +86,12 @@ async function writeUnitAnswers(tx: Db, studyId: number, write: AnnotationWrite,
 
 /** The codings the answers finish, each ending the coder's lease on the unit. */
 async function recordCodings(tx: Db, studyId: number, write: AnnotationWrite): Promise<void> {
-  for (const coding of write.codings ?? []) {
+  for (const loop of write.codings ?? []) {
     const now = new Date();
     await insertCoding(tx, studyId, {
-      loop: coding.loop,
+      loop,
       unitId: write.unitId,
       sessionId: write.sessionId,
-      agreement: coding.agreement,
       created: now,
       updated: now,
     });
@@ -102,7 +101,7 @@ async function recordCodings(tx: Db, studyId: number, write: AnnotationWrite): P
       .where(
         and(
           eq(unitLeases.studyId, studyId),
-          eq(unitLeases.loopKey, coding.loop),
+          eq(unitLeases.loopKey, loop),
           eq(unitLeases.sessionId, write.sessionId),
           eq(unitLeases.unitId, write.unitId),
         ),
@@ -110,7 +109,7 @@ async function recordCodings(tx: Db, studyId: number, write: AnnotationWrite): P
   }
 }
 
-/** Stores a finished coding; one finished again keeps its first time and gets the new agreement answers. */
+/** Stores a finished coding; one finished again keeps its first time. */
 async function insertCoding(db: Db, studyId: number, c: Coding): Promise<void> {
   await db
     .insert(unitCodings)
@@ -119,13 +118,12 @@ async function insertCoding(db: Db, studyId: number, c: Coding): Promise<void> {
       loopKey: c.loop,
       unitId: c.unitId,
       sessionId: c.sessionId,
-      agreement: c.agreement,
       created: c.created,
       updated: c.updated,
     })
     .onConflictDoUpdate({
       target: [unitCodings.studyId, unitCodings.loopKey, unitCodings.unitId, unitCodings.sessionId],
-      set: { agreement: sql`excluded.agreement`, updated: sql`excluded.updated` },
+      set: { updated: sql`excluded.updated` },
     });
 }
 
@@ -138,16 +136,15 @@ export async function insertCodings(db: Db, studyId: number, codings: Coding[]):
     const chunk = codings.slice(from, from + CODINGS_PER_INSERT);
     const column = <T>(value: (coding: Coding) => T) => sql.param(chunk.map(value));
     await db.execute(sql`
-      INSERT INTO ${unitCodings} (study_id, loop_key, unit_id, session_id, agreement, created, updated)
-      SELECT ${studyId}, c.loop_key, c.unit_id, c.session_id, c.agreement::jsonb, c.created, c.updated
+      INSERT INTO ${unitCodings} (study_id, loop_key, unit_id, session_id, created, updated)
+      SELECT ${studyId}, c.loop_key, c.unit_id, c.session_id, c.created, c.updated
       FROM unnest(
         ${column((c) => c.loop)}::text[],
         ${column((c) => c.unitId)}::bigint[],
         ${column((c) => c.sessionId)}::bigint[],
-        ${column((c) => JSON.stringify(c.agreement))}::text[],
         ${column((c) => c.created.toISOString())}::timestamptz[],
         ${column((c) => c.updated.toISOString())}::timestamptz[]
-      ) AS c(loop_key, unit_id, session_id, agreement, created, updated)
+      ) AS c(loop_key, unit_id, session_id, created, updated)
       ON CONFLICT DO NOTHING`);
   }
 }

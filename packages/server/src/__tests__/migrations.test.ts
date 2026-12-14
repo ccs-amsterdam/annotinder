@@ -62,7 +62,7 @@ describe("migrations", () => {
     await runMigrations(db, { migrationsFolder });
     await upgradeDatabase(onPglite(client));
     expect((await client.query("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations")).rows).toEqual([
-      { n: 8 },
+      { n: 9 },
     ]);
     expect((await client.query(`SELECT "join" FROM studies`)).rows).toEqual([{ join: { signIn: true } }]);
     // A new study hasn't chosen how coders join
@@ -510,6 +510,50 @@ describe("migrations", () => {
         divide: { codersPerUnit: { min: 2 } },
       },
       { distribution: { mode: "all" }, divide: { batchSize: 5 } },
+    ]);
+    await db.close();
+  }, 30_000);
+
+  it("“until coders agree” becomes a stop item in the unit blocks that ask its question", async () => {
+    const db = await openPglite();
+    const until = { agree: 2, questions: ["sentiment"] };
+    const draft = { mode: "divided", divide: { until, codersPerUnit: { max: 3 } } };
+    const loop = (name: string) => ({
+      type: "unit_loop",
+      id: "loop_1",
+      children: [{ type: "question", name, variable: { type: "nominal", question: "?", options: [] } }],
+    });
+    await query(
+      db,
+      `INSERT INTO studies (name, public_id, distribution) VALUES ('s', 'aaaaaaaaaaaa', '${JSON.stringify(draft)}')`,
+    );
+    await query(
+      db,
+      `INSERT INTO design_versions (study_id, format_version, items) VALUES
+        (1, 6, '${JSON.stringify([loop("sentiment")])}'), (1, 6, '${JSON.stringify([loop("other")])}')`,
+    );
+    await query(
+      db,
+      `INSERT INTO deployments (study_id, design_version_id, version, updated, distribution, divide) VALUES
+        (1, 1, 1, now(), '${JSON.stringify(draft)}', '${JSON.stringify(draft.divide)}')`,
+    );
+    const step = DATA_STEPS.find((s) => s.name === "0008_until_to_stop_items")!;
+    await step.run(db);
+    await step.run(db);
+    const stop = { type: "stop", reason: "agreed", when: [{ question: "sentiment", agree: 2 }] };
+    const items = await query<{ items: { children: unknown[] }[] }>(
+      db,
+      `SELECT items FROM design_versions ORDER BY id`,
+    );
+    // the deployed version asks the question; the latest one doesn't
+    expect(items.map((v) => v.items[0].children.length)).toEqual([2, 1]);
+    expect(items[0].items[0].children[1]).toEqual(stop);
+    const divide = { codersPerUnit: { min: 2, max: 3 } };
+    expect(await query(db, `SELECT distribution FROM studies`)).toEqual([
+      { distribution: { mode: "divided", divide } },
+    ]);
+    expect(await query(db, `SELECT distribution, divide FROM deployments`)).toEqual([
+      { distribution: { mode: "divided", divide }, divide },
     ]);
     await db.close();
   }, 30_000);

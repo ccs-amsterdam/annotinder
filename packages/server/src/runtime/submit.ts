@@ -14,7 +14,8 @@ import {
 import { HttpError } from "../shared/http.js";
 import type { Coder } from "./types.js";
 import { finishedLoops, type LoopInfo } from "./designItems.js";
-import { agreementKeys, type Deployed } from "./deployed.js";
+import { type Deployed } from "./deployed.js";
+import { loadStops, stopGroup } from "./stops.js";
 import { fixedUnits, routeOf, routeQueues, testUnitsOf, testUnits, unitsChanged } from "./shares.js";
 import { getUnits, shownVersion } from "./coderUnit.js";
 import { assertOpen, endAtGold, goldEnd } from "./sessionEnd.js";
@@ -74,10 +75,13 @@ export async function submitUnit(
   loopName?: string,
   deviceId: number | null = null,
   timings: Record<string, AnswerTiming> = {},
+  stop?: number,
 ): Promise<SubmitUnitResponse> {
   assertOpen(d, coder);
   const loops = await submittableLoops(d, coder, unitId, loopName);
   if (loops.length === 0) throw new HttpError(409, "Unit is not assigned to this coder");
+  const answers = { unitId, variables, deviceId, timings };
+  if (stop !== undefined) return withUnitsChanged(d, coder, await submitAtStop(d, coder, loops, answers, stop));
 
   const info = loops.find((l) => [...l.variables.keys()].every((name) => Object.hasOwn(variables, name)));
   if (!info) {
@@ -89,8 +93,49 @@ export async function submitUnit(
   await writeAnswers(d, coder, unitId, earlier, variables, deviceId, timings);
   // The coder-level answers this loop depends on can't change any more.
   await d.store.freezeCoderValues(coder.sessionId, d.dependencies.get(info.key) ?? []);
-  const result = await checkGold(d, coder, info, unitId);
+  return withUnitsChanged(d, coder, await checkGold(d, coder, info, unitId));
+}
+
+/** A response, saying whether the coder's units changed (`SubmitUnitResponse.unitsChanged`). */
+function withUnitsChanged(d: Deployed, coder: Coder, result: SubmitUnitResponse): SubmitUnitResponse {
   return unitsChanged(d, coder) ? { ...result, unitsChanged: true } : result;
+}
+
+/** A unit's answers as they come in. */
+interface UnitAnswers {
+  unitId: number;
+  variables: Record<string, VariableValue>;
+  deviceId: number | null;
+  timings: Record<string, AnswerTiming>;
+}
+
+/**
+ * A save point (contracts design/stop.ts): the coder reached a loop's stop
+ * item `stop` with answers to every question above it. They are saved,
+ * then its rule is checked over every coder's current answers (those of the
+ * coder's group, with groups "own"): `stop` when the coder skips the rest.
+ * A test unit never stops.
+ */
+async function submitAtStop(
+  d: Deployed,
+  coder: Coder,
+  loops: LoopInfo[],
+  { unitId, variables, deviceId, timings }: UnitAnswers,
+  stop: number,
+): Promise<SubmitUnitResponse> {
+  const info = loops.find((l) => l.stops[stop]);
+  if (!info) throw new HttpError(400, `This unit block has no stop item ${stop}`);
+  const { item, above } = info.stops[stop]!;
+  const missing = above.filter((name) => !Object.hasOwn(variables, name));
+  if (missing.length > 0) throw new HttpError(400, `No answer for ${missing.join(", ")} (above the stop item)`);
+  const earlier = await d.store.unitAnswers(coder.sessionId, unitId);
+  await validateAnswers(d, info, unitId, earlier, variables);
+  await writeAnswers(d, coder, unitId, earlier, variables, deviceId, timings);
+  const route = routeOf(d, coder, info);
+  if (route && testUnits(route).some((s) => s.units.includes(unitId))) return {};
+  const stops = await loadStops(d, d.store, unitId);
+  const group = item.scope?.groups === "own" ? stopGroup(d, info.key, coder.session) : null;
+  return stops?.holds({ loop: info.key, index: stop, item }, unitId, group) ? { stop: true } : {};
 }
 
 /**
@@ -134,10 +179,7 @@ async function writeAnswers(
   timings: Record<string, AnswerTiming>,
 ): Promise<void> {
   const merged = { ...earlier, ...variables };
-  const codings = finishedLoops(merged, d.loops.values()).map((l) => ({
-    loop: l.key,
-    agreement: agreementKeys(merged, l),
-  }));
+  const codings = finishedLoops(merged, d.loops.values()).map((l) => l.key);
   await d.store.putAnnotation({
     unitId,
     sessionId: coder.sessionId,

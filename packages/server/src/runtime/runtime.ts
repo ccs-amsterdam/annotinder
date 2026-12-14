@@ -22,7 +22,7 @@ import type { DeviceDetails } from "../shared/devices.js";
 import type { Coder, Coding, ResolveCoderRequest, ResolvedCoder } from "./types.js";
 import type { SessionRules } from "./sessionValues.js";
 import { codingsSignature } from "./designItems.js";
-import { agreementKeys, Deployed, DEFAULT_RUNTIME_OPTIONS, type RuntimeOptions } from "./deployed.js";
+import { Deployed, DEFAULT_RUNTIME_OPTIONS, type RuntimeOptions } from "./deployed.js";
 import { assignCondition } from "./experiments.js";
 import { loopUnit } from "./coderUnit.js";
 import { nextUnits } from "./picking.js";
@@ -123,15 +123,14 @@ export class DeploymentRuntime {
     await this.refreshing;
   }
 
-  /** What finishes a loop under this design (its questions and agreement questions), and the annotation epoch. */
+  /** What finishes a loop under this design (its questions), and the annotation epoch. */
   private get codingsBasis(): string {
     return `${codingsSignature(this.deployed.loops.values())}/${this.deployed.spec.annotationEpoch}`;
   }
 
   /**
    * The stored codings (`unit_codings`) are derived from the answers under a
-   * design. If that changed (loops gained questions, other agreement
-   * questions) or answers were reset, they are derived again, once: the
+   * design. If that changed (loops gained questions) or answers were reset, they are derived again, once: the
    * first process to get the lock does it.
    */
   private async ensureCodings(): Promise<void> {
@@ -144,22 +143,11 @@ export class DeploymentRuntime {
         loops: [...loops.values()].map((info) => ({
           loop: info.key,
           variables: [...info.variables.keys()],
-          values: info.agreement,
         })),
       });
       const codings = rows.flatMap((row): Coding[] => {
-        const info = loops.get(row.loop);
-        if (!info || row.unitId === null) return [];
-        return [
-          {
-            loop: row.loop,
-            unitId: row.unitId,
-            sessionId: row.sessionId,
-            agreement: agreementKeys(row.values ?? {}, info),
-            created: row.created,
-            updated: row.created,
-          },
-        ];
+        if (!loops.has(row.loop) || row.unitId === null) return [];
+        return [{ loop: row.loop, unitId: row.unitId, sessionId: row.sessionId, created: row.created, updated: row.created }];
       });
       await store.replaceCodings(basis, codings);
     };
@@ -237,8 +225,9 @@ export class DeploymentRuntime {
     loopName?: string,
     deviceId: number | null = null,
     timings: Record<string, AnswerTiming> = {},
+    stop?: number,
   ): Promise<SubmitUnitResponse> {
-    return submitUnit(this.deployed, coder, unitId, variables, loopName, deviceId, timings);
+    return submitUnit(this.deployed, coder, unitId, variables, loopName, deviceId, timings, stop);
   }
 
   submitCoderVariables(

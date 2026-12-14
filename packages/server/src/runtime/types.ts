@@ -31,7 +31,7 @@ export interface DeploymentSpec {
   /**
    * The numbers divided units are handed out with: those of the last
    * deployed `divided` distribution (null: none yet). Coders on `divided`
-   * draw with them, and every loop's agreement question comes from them.
+   * draw with them.
    */
   divide: Divide | null;
   /** How new coders join (contracts join.ts): as deployed; a preview: the draft, or a public link. */
@@ -224,8 +224,6 @@ export interface Coding {
   loop: string;
   unitId: number;
   sessionId: number;
-  /** The coder's answers to the loop's agreement questions (`agreementKey`), by variable. */
-  agreement: Record<string, string | null>;
   /** When the coder first finished it (orders their progress), and last changed it. */
   created: Date;
   updated: Date;
@@ -244,11 +242,10 @@ export interface Lease {
 
 /**
  * The bulk query over annotations. Per group of variables: the rows where
- * *all* `variables` have a live value ("finished"), optionally with the
- * values of `values`.
+ * *all* `variables` have a live value ("finished").
  *
  * - `level: "unit"` (default): per (unit, coder). A group is a unit loop's
- *   questions: which units coders finished, plus agreement values.
+ *   questions: which units coders finished.
  * - `level: "coder"`: per coder, over coder-level values (survey questions,
  *   random conditions; `unitId: null`).
  */
@@ -258,7 +255,6 @@ export interface FinishedRequest {
     loop: string;
     level?: "unit" | "coder";
     variables: string[];
-    values?: string[];
   }[];
   /** Only this coder's rows. */
   sessionId?: number;
@@ -271,7 +267,6 @@ export interface Finished {
   sessionId: number;
   /** Earliest `created` of the group's live values. Orders a coder's progress. */
   created: Date;
-  values?: Record<string, VariableValue>;
 }
 
 /**
@@ -292,6 +287,15 @@ export interface AnnotationWrite {
   deviceId?: number | null;
   /** How long the coder took per question, as their browser measured it (by variable). */
   timings?: Record<string, AnswerTiming>;
-  /** The loops these answers finish the unit in, with the agreement answers (`Coding`). */
-  codings?: { loop: string; agreement: Record<string, string | null> }[];
+  /** The loops these answers finish the unit in (`Coding`). */
+  codings?: string[];
+}
+
+/** A coder's live answer to a question stop items ask about (`Store.stopAnswers`), with their session values. */
+export interface StopAnswer {
+  unitId: number;
+  sessionId: number;
+  variable: string;
+  value: VariableValue;
+  session: Record<string, string>;
 }

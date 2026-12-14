@@ -1,11 +1,20 @@
-import { RESULTS_EXPORT_FORMAT_VERSION, type CoderDeletion } from "@annotinder/contracts";
+import {
+  RESULTS_EXPORT_FORMAT_VERSION,
+  loopConditionLinks,
+  type CoderDeletion,
+  type TopLevelItem,
+  type UnitStop,
+} from "@annotinder/contracts";
 import { sha256Hex } from "./crypto.js";
 import { Zip, ZipDeflate, strToU8 } from "fflate";
 import { asc, eq, sql, type SQL } from "drizzle-orm";
 import { RELEASE } from "@annotinder/contracts";
 import { rows, withoutTimeLimits, type Db } from "../db/index.js";
-import { coders, designVersions, sessionDevices, studies } from "../db/schema/index.js";
-import { answerWithoutUnitText, unitDataHash, unitVersionData } from "../db/sql.js";
+import { coders, deployments, designVersions, sessionDevices, studies, units as units_ } from "../db/schema/index.js";
+import { collectLoops } from "../runtime/designItems.js";
+import { DbStore } from "../runtime/dbStore.js";
+import { loadStops } from "../runtime/stops.js";
+import { answerWithoutUnitText, anyOf, unitDataHash, unitVersionData } from "../db/sql.js";
 import { listCoderDeletions } from "./coderDeletion.js";
 import { deploymentVersions } from "./deployments.js";
 import { toDesignVersion } from "./designVersions.js";
@@ -222,6 +231,31 @@ const deviceRows = (tx: Db, studyId: number) =>
     .where(eq(sessionDevices.studyId, studyId))
     .orderBy(asc(sessionDevices.id));
 
+/**
+ * The stopped units (`UnitStop`): the deployed design's stop items that hold
+ * for the units' current answers (none before a deploy).
+ */
+export async function stoppedUnits(tx: Db, studyId: number): Promise<UnitStop[]> {
+  const [deployed] = await tx
+    .select({ items: designVersions.items })
+    .from(deployments)
+    .innerJoin(designVersions, eq(designVersions.id, deployments.designVersionId))
+    .where(eq(deployments.studyId, studyId));
+  if (!deployed) return [];
+  const items = deployed.items as TopLevelItem[];
+  const design = { loops: new Map(collectLoops(items).map((l) => [l.key, l])), conditionLinks: loopConditionLinks(items) };
+  const stops = await loadStops({ ...design, store: new DbStore(tx, studyId) });
+  if (!stops) return [];
+  const found = stops.all();
+  if (found.length === 0) return [];
+  const units = await tx
+    .select({ id: units_.id, externalId: units_.externalId })
+    .from(units_)
+    .where(anyOf(units_.id, [...new Set(found.map((f) => f.unitId))]));
+  const external = new Map(units.map((u) => [u.id, u.externalId]));
+  return found.map((stop) => ({ ...stop, externalId: external.get(stop.unitId) ?? "" }));
+}
+
 /** The export's manifest: its format, the study, when and by which release, and each file's rows. */
 const manifestJson = (studyId: number, studyName: string, counts: Record<string, number>) =>
   JSON.stringify(
@@ -254,6 +288,7 @@ async function* exportZip(
   yield* zip.file("sets.jsonl", await listSetGroups(tx, studyId));
   yield* zip.file("devices.jsonl", await deviceRows(tx, studyId));
   yield* zip.file("deletions.jsonl", await deletionRows(tx, studyId, details));
+  yield* zip.file("stops.jsonl", await stoppedUnits(tx, studyId));
   // Last: a file without it (or with other counts) is incomplete
   yield* zip.end("manifest.json", manifestJson(studyId, studyName, zip.counts));
 }

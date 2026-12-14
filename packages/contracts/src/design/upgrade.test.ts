@@ -155,8 +155,8 @@ describe("format 1 designs", () => {
     expect(formatSettings({ items: [] }, 2)).toBeNull();
   });
 
-  it("format 2 to 3: dividing units is the study's setting; experiment options are a value and a weight", () => {
-    const loop = (units: object, id = "loop_1") => ({ type: "unit_loop", id, units, children: [] });
+  it("format 2 to 3: dividing units is the study's setting, until coders agree a stop item; experiment options are a value and a weight", () => {
+    const loop = (units: object, id = "loop_1", children: object[] = []) => ({ type: "unit_loop", id, units, children });
     const old = {
       items: [
         {
@@ -180,14 +180,13 @@ describe("format 1 designs", () => {
           variable: { type: "experiment", draw: "random", options: [{ value: "a", weight: 2 }] },
         },
       ]),
-      loop({ part: "pre", practice: "spread" }),
+      loop({ part: "pre", practice: "spread" }, "loop_1", [
+        { type: "stop", reason: "agreed", when: [{ question: "q", agree: 2 }] },
+      ]),
       loop({ practice: "spread" }, "loop_2"),
     ]);
     expect(formatSettings(old, 2)).toEqual({
-      distribution: {
-        mode: "divided",
-        divide: { until: { agree: 2, questions: ["q"] }, codersPerUnit: { max: 4 } },
-      },
+      distribution: { mode: "divided", divide: { codersPerUnit: { min: 2, max: 4 } } },
     });
     // Format 2's saturate (units closest to done first): a batch of one unit
     const saturate = { items: [loop({ divide: { codersPerUnit: { min: 2 }, priority: "saturate" } })] };

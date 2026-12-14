@@ -70,6 +70,8 @@ export const CoderUnitResponseSchema = z.object({
   /** Only the fields the design uses (`shownUnitFields`). */
   data: UnitDataSchema,
   variables: z.record(z.string(), VariableValueSchema),
+  /** A test unit (practice, gold, overlap): “Stop this unit” items don't apply to it. */
+  ignoresStops: z.literal(true).optional(),
   /**
    * A practice unit's checks (docs/architecture.md §6.2), for the browser: per
    * question the unit's answer cell (`answer_<question>`, answerKey.ts) and its

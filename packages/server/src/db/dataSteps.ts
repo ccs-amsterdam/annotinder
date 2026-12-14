@@ -165,7 +165,98 @@ export const DATA_STEPS: readonly DataStep[] = [
       }
     },
   },
+  {
+    // "Until coders agree" (the divide's `until`) is a stop item in the design (format 7): one at the end of each
+    // unit block with the agreement question, in the latest design for the draft's and in the deployed design for
+    // the deployed one's; the numbers keep the agreeing coders as the least coders per unit. A format 2 design has
+    // its own `until`, which the format upgrade turns into a stop item
+    name: "0008_until_to_stop_items",
+    after: 8,
+    run: async (db) => {
+      const studies = await rows<UntilStudy>(
+        db,
+        sql`SELECT s."id", s."distribution" AS draft, d."distribution" AS deployed, d."divide",
+              (SELECT max("id") FROM "design_versions" v WHERE v."study_id" = s."id") AS latest,
+              d."design_version_id" AS live
+            FROM "studies" s LEFT JOIN "deployments" d ON d."study_id" = s."id"
+            WHERE s."distribution"->'divide' ? 'until' OR d."distribution"->'divide' ? 'until' OR d."divide" ? 'until'`,
+      );
+      for (const study of studies) {
+        const deployedUntil = untilOf(study.divide) ?? untilOf(study.deployed?.divide);
+        const designs: [number | null, Until | null][] = [
+          [study.latest, untilOf(study.draft?.divide)],
+          [study.live, deployedUntil],
+        ];
+        for (const [id, until] of designs) if (id !== null && until) await addStopItems(db, id, until);
+        await db.execute(
+          sql`UPDATE "studies" SET "distribution" = ${JSON.stringify(withoutUntil(study.draft))}::jsonb WHERE "id" = ${study.id}`,
+        );
+        if (study.deployed)
+          await db.execute(
+            sql`UPDATE "deployments" SET "distribution" = ${JSON.stringify(withoutUntil(study.deployed))}::jsonb,
+                "divide" = ${study.divide ? JSON.stringify(divideWithoutUntil(study.divide)) : null}::jsonb
+                WHERE "study_id" = ${study.id}`,
+          );
+      }
+    },
+  },
 ];
+
+/** "Until coders agree" as stored before format 7: `agree` coders gave the same answer to one of `questions`. */
+interface Until {
+  agree: number;
+  questions: string[];
+}
+type StoredDivide = Record<string, unknown> & { until?: Until; codersPerUnit?: { min?: number; max?: number } };
+interface UntilStudy {
+  id: number;
+  draft: { divide?: StoredDivide } | null;
+  deployed: { divide?: StoredDivide } | null;
+  divide: StoredDivide | null;
+  latest: number | null;
+  live: number | null;
+}
+
+const untilOf = (divide: StoredDivide | null | undefined): Until | null => divide?.until ?? null;
+
+/** A divide without `until`: its agreeing coders are the least coders per unit. */
+function divideWithoutUntil(divide: StoredDivide): StoredDivide {
+  const { until, ...rest } = divide;
+  if (!until) return divide;
+  return { ...rest, codersPerUnit: { min: until.agree, ...rest.codersPerUnit } };
+}
+
+/** A distribution without its divide's `until`. */
+function withoutUntil<T extends { divide?: StoredDivide } | null>(distribution: T): T {
+  return distribution?.divide ? { ...distribution, divide: divideWithoutUntil(distribution.divide) } : distribution;
+}
+
+/** Adds the stop item for "until coders agree" to a design version's unit blocks with an agreement question (format 3 and later). */
+async function addStopItems(db: Db, designVersionId: number, until: Until): Promise<void> {
+  const [design] = await rows<{ items: unknown[]; format_version: number }>(
+    db,
+    sql`SELECT "items", "format_version" FROM "design_versions" WHERE "id" = ${designVersionId}`,
+  );
+  if (!design || design.format_version < 3) return;
+  const items = withUntilStops(design.items, until);
+  await db.execute(sql`UPDATE "design_versions" SET "items" = ${JSON.stringify(items)}::jsonb WHERE "id" = ${designVersionId}`);
+}
+
+/** Items with a stop item ("agreed") at the end of each unit loop that asks one of `until.questions` (not twice). */
+export function withUntilStops(items: unknown[], until: Until): unknown[] {
+  const copy = structuredClone(items);
+  type Raw = { type?: unknown; name?: unknown; children?: unknown; when?: unknown };
+  forEachItem<Raw>(copy, (item) => {
+    if (item.type !== "unit_loop" || !Array.isArray(item.children)) return;
+    const children = item.children as Raw[];
+    const question = children.find((c) => c?.type === "question" && until.questions.includes(String(c.name)))?.name;
+    if (typeof question !== "string") return "skip";
+    const stop = { type: "stop", reason: "agreed", when: [{ question, agree: until.agree }] };
+    if (!children.some((c) => JSON.stringify(c) === JSON.stringify(stop))) children.push(stop);
+    return "skip";
+  });
+  return copy;
+}
 
 /** A design a study's settings are read from: its latest (the draft's) or its deployed one. */
 interface SettingDesign {

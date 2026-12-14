@@ -27,15 +27,14 @@ import {
   forgetStoreCalls,
 } from "./coderHarness.js";
 
+/** A "Stop this unit" item: once two coders give the same sentiment. */
+const agreed = { type: "stop", reason: "agreed", when: [{ question: "sentiment", agree: 2 }] };
+
 describe("shared queues", () => {
-  it("pick up a redeploy and code each unit until coders agree", async () => {
+  it("pick up a redeploy and code each unit until it stops", async () => {
     await coder("warmup").session(); // the server has the old version loaded
-    await redeploy({}, [
-      joinByLink({
-        until: { agree: 2, questions: ["sentiment"] },
-        codersPerUnit: { max: 3 },
-        batchSize: 1,
-      }),
+    await redeploy({ children: [{ type: "layout", template: "" }, sentimentQuestion, agreed] }, [
+      joinByLink({ codersPerUnit: { min: 3, max: 3 }, batchSize: 1 }),
     ]);
 
     const answers: Record<string, string> = { a: "positive", b: "negative", c: "positive" };
@@ -46,7 +45,7 @@ describe("shared queues", () => {
       firstUnits.push(unit!.id);
       expect((await c.submit(unit!.id, sentiment(answers[key]))).status).toBe(200);
     }
-    // saturate: everyone gets the same unit until it reaches agreement (a and c agree on the 3rd coding)
+    // saturate: everyone gets the same unit until it stops (a and c agree on the 3rd coding)
     expect(new Set(firstUnits).size).toBe(1);
 
     const d = coder("d");
@@ -66,57 +65,12 @@ describe("shared queues", () => {
         set: "all | divided",
         queue: "shared",
         completeUnits: 1,
+        stoppedUnits: 1,
         leasedUnits: 1,
         codings: 3,
         coders: 4,
       }),
     ]);
-  });
-
-  it("count agreement on the question of the loop that draws the units", async () => {
-    const other = {
-      type: "unit_loop",
-      id: "loop_1",
-      label: "other",
-      units: { part: "pair" },
-      children: [
-        { type: "layout", template: "" },
-        { type: "question", name: "other", variable: { type: "confirm", question: "?" } },
-      ],
-    };
-    await createSet("pair", ["unit-1", "unit-2"], "part_set");
-    await createSet("rest", ["unit-3"], "part_set");
-    await redeploy({ units: { part: "rest" } }, [
-      joinByLink({
-        until: { agree: 2, questions: ["sentiment"] },
-        codersPerUnit: { max: 3 },
-        batchSize: 1,
-      }),
-      other,
-    ]);
-    // Loop 1 (part "pair", no agreement question there): a unit is done once 2 coders coded it
-    const first: number[] = [];
-    for (const key of ["a", "b"]) {
-      const c = coder(key);
-      const unit = await c.next("loop_1");
-      first.push(unit!.id);
-      expect((await c.submit(unit!.id, { other: { done: true } }, "loop_1")).status).toBe(200);
-    }
-    expect(new Set(first).size).toBe(1);
-    expect((await coder("c").next("loop_1"))!.id).not.toBe(first[0]);
-    // Loop 2 (part "rest"): two coders who disagree don't finish a unit
-    const second: number[] = [];
-    for (const [key, code] of [
-      ["a", "positive"],
-      ["b", "negative"],
-    ]) {
-      const c = coder(key);
-      const unit = await c.next("loop_2");
-      second.push(unit!.id);
-      expect((await c.submit(unit!.id, sentiment(code), "loop_2")).status).toBe(200);
-    }
-    expect(new Set(second).size).toBe(1);
-    expect((await coder("c").next("loop_2"))!.id).toBe(second[0]);
   });
 
   it("a later loop through the same units shows each coder the units they drew, in that order", async () => {
@@ -393,7 +347,7 @@ describe("shared queues under concurrency", () => {
         sessionId,
         variables: { sentiment: { done: true, skip: false, values: [{ value: "neutral" }] } },
         designVersionId: (await store.getDeployment()).design.id,
-        codings: [{ loop: "loop_1", agreement: {} }],
+        codings: ["loop_1"],
       });
     const unitB = await coder("b").next();
     expect(between).toBeNull();
@@ -413,19 +367,14 @@ describe("shared queues under concurrency", () => {
 });
 
 describe("rebuilding from the database", () => {
-  const agreeing = joinByLink({ until: { agree: 2, questions: ["sentiment"] }, codersPerUnit: { max: 3 } });
   const status = async () =>
     (await (
       await server.request("/api/study/1/deployment/status", { headers: adminHeaders })
     ).json()) as DeploymentStatus;
 
-  it("keeps saturation the same across a restart with an agreement rule", async () => {
-    await redeploy({}, [
-      joinByLink({
-        until: { agree: 2, questions: ["sentiment"] },
-        codersPerUnit: { max: 3 },
-        batchSize: 1,
-      }),
+  it("keeps saturation the same across a restart with a stop item", async () => {
+    await redeploy({ children: [{ type: "layout", template: "" }, sentimentQuestion, agreed] }, [
+      joinByLink({ codersPerUnit: { min: 3, max: 3 }, batchSize: 1 }),
     ]);
     // two codings that disagree: the unit still needs a third coder
     const a = coder("a");
@@ -439,21 +388,14 @@ describe("rebuilding from the database", () => {
     useServer(restart());
     expect((await status()).sources[0]).toEqual({ ...before, leasedUnits: 0 });
 
-    // still open after the restart; agreeing with a completes it
+    // still open after the restart; agreeing with a stops it
     const c = coder("c");
     expect((await c.next())!.id).toBe(unit!.id);
     await c.submit(unit!.id, sentiment("positive"));
-    expect((await status()).sources[0]).toMatchObject({ completeUnits: 1, codings: 3 });
+    expect((await status()).sources[0]).toMatchObject({ completeUnits: 1, stoppedUnits: 1, codings: 3 });
     useServer(restart());
-    expect((await status()).sources[0]).toMatchObject({ completeUnits: 1, codings: 3 });
+    expect((await status()).sources[0]).toMatchObject({ completeUnits: 1, stoppedUnits: 1, codings: 3 });
     expect((await coder("d").next())!.id).not.toBe(unit!.id);
-
-    // the finished query returns only the requested (agreement) values
-    const rows = await new DbStore(db, 1).listFinished({
-      loops: [{ loop: "main_loop", variables: ["sentiment"], values: ["sentiment"] }],
-    });
-    expect(rows).toHaveLength(3);
-    expect(rows.every((r) => Object.keys(r.values ?? {}).join() === "sentiment")).toBe(true);
   });
 
   it("keeps answers to removed questions when resubmitting after a restart", async () => {
@@ -469,23 +411,18 @@ describe("rebuilding from the database", () => {
   });
 
   it("keeps codings across a redeploy that keeps the loops, and derives them again when they change", async () => {
-    const codings = () => query<{ agreement: Record<string, string> }>(db, "SELECT agreement FROM unit_codings");
+    const codings = () => query<{ unit_id: number }>(db, "SELECT unit_id FROM unit_codings");
 
     // v2 changes the loop's questions (demo had six): finished units must be derived again
     await redeploy({ units: {} });
     const c = coder("re");
     await c.submit((await c.next())!.id, sentiment("neutral"));
-    expect(await codings()).toEqual([{ agreement: {} }]);
+    expect(await codings()).toHaveLength(1);
 
     // v3, same loop: kept
     await redeploy({ units: {} });
     expect((await c.next())?.externalId).toBe("unit-2");
-
-    // v4 adds an agreement rule: the codings are derived again, with its answers (also with two processes)
-    await redeploy({}, [agreeing]);
-    const other = restart();
-    await Promise.all([c.session(), coder("re", null, () => other).session()]);
-    expect(await codings()).toEqual([{ agreement: { sentiment: expect.any(String) } }]);
+    expect(await codings()).toHaveLength(1);
   });
 
   it("keeps the order of finished units when an old unit is edited", async () => {

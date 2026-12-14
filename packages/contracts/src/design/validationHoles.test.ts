@@ -277,7 +277,7 @@ describe("design validation: what a stored design can't hold", () => {
       "Unknown type 'question': use session, coder_block or unit_loop",
     ]);
     expect(issues([loop([{ type: "text", name: "q" }])])).toEqual([
-      ["0.children.1.type", "Unknown type 'text': use question, layout, end or branch"],
+      ["0.children.1.type", "Unknown type 'text': use question, layout, end, stop or branch"],
     ]);
     expect(issues([{ name: "q" }])[0]).toEqual([
       "0.children.0.type",
