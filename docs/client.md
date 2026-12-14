@@ -1356,7 +1356,8 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   numbers, or start with contracts `DEFAULT_DIVIDE` (one coder per unit),
   which the Coders page changes. A study without units has one line
   instead: "This study has no units: every coder answers the questions."
-  **Save** saves the draft; "Saved; deploy to apply it." until deployed.
+  **Save** saves the draft; "Saved; deploy to apply it." while the
+  deployed way differs (the numbers' own note is on the Coders page).
 - **Links** (`LinksPanel.tsx`, `links/`): the links deploying made, with their
   label ("Open link"; in a Mixed study with how its coders get units),
   uses (of the link's most coders), status and the URL
@@ -1390,7 +1391,7 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   `coders/DivideEditor.tsx`): once deployed, per queue how many units
   have their least coders and how many the most, by finished codings
   (`GET /study/:id/deployment/status`, `distributionText.ts`
-  `queueProgressText`, stopped units named); then the numbers: units per
+  `queueProgressText`, stopped units apart); then the numbers: units per
   coder and coders per unit at least and at most, and **Units in a
   batch** (empty: all units; with the share of the units it is). Save
   stays off until the draft parses (`DistributionSchema`); its messages

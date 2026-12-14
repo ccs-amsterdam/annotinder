@@ -111,6 +111,5 @@ the batch. A unit occasionally gets one coding more than needed. The time is `le
 ## Progress
 
 Once the study is deployed, the card on the **Coders** page says how far
-each queue is: _"120 of 400 units have at least 3 coders; 30 units have
-5, the most."_ Stopped units count as done, and are named. Only finished
-codings count.
+each queue is: _"120 of 400 units have at least 3 coders; 30 of them have
+5, the most. 12 other units stopped."_ Only finished codings count.

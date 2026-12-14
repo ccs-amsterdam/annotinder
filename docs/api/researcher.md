@@ -1353,8 +1353,8 @@ that coders who are in don't match (`distribution_invalid`).
 
 Random groups whose groups get units narrow each mode, in the loops after
 them, to the units of the coder's groups' condition sets and those without
-a condition set. Whether the agreement questions fit the design is checked at
-deploy (`agreementCandidates`, `distributionProblems`). MCP:
+a condition set. Whether the way fits how coders join is checked at
+deploy (`distributionProblems`). MCP:
 `set_distribution`. Implementation:
 [`researcher/distribution.ts`](../../packages/server/src/researcher/distribution.ts),
 [`shared/distribution.ts`](../../packages/server/src/shared/distribution.ts).

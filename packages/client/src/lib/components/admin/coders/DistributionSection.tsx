@@ -42,7 +42,8 @@ export function DistributionSection({ client }: { client: ResearcherApi }) {
         This study has no units: every coder answers the questions.
       </p>
     );
-  const undeployed = canonicalJson(data.draft) !== canonicalJson(data.deployed);
+  // The way only: the numbers are the Coders page's (`DivideCard` says when they wait for a deploy)
+  const undeployed = canonicalJson(wayOf(data.draft)) !== canonicalJson(data.deployed && wayOf(data.deployed));
   return (
     <section data-guide="distribution" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       <span className="font-medium">How coders get units:</span>
@@ -78,6 +79,9 @@ export function DistributionSection({ client }: { client: ResearcherApi }) {
     </section>
   );
 }
+
+/** The way a distribution chooses, without the numbers: the mode, and whether coders can get units that still need coders. */
+const wayOf = (distribution: Distribution) => ({ mode: distribution.mode, divided: !!distributionDivide(distribution) });
 
 /** The way choice; units that still need coders keep their numbers, or start with `DEFAULT_DIVIDE`. */
 function DistributionForm({

@@ -133,4 +133,15 @@ describe("once coders are in", () => {
     fireEvent.click(save());
     expect(await screen.findByText("Coders who are in get units another way")).toBeTruthy();
   });
+  it("says a deploy is needed only when the way differs from the deployed one, not for other numbers", () => {
+    const divided = (min: number): Distribution => ({ mode: "divided", divide: { codersPerUnit: { min } } });
+    section(divided(3), { deployed: divided(2) });
+    expect(screen.queryByText("Saved; deploy to apply it.")).toBeNull();
+    cleanup();
+    section(divided(3), { deployed: { mode: "all" } });
+    expect(screen.getByText("Saved; deploy to apply it.")).toBeTruthy();
+    cleanup();
+    section({ mode: "mixed" }, { deployed: { mode: "mixed", divide: { codersPerUnit: { min: 1 } } } });
+    expect(screen.getByText("Saved; deploy to apply it.")).toBeTruthy();
+  });
 });

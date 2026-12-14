@@ -72,19 +72,19 @@ describe("the numbers of units that still need coders, on the Coders page", () =
       sources: [source({})],
     });
     expect(screen.getByText("Saved; deploy to apply it.")).toBeTruthy();
-    expect(screen.getByText("120 of 400 units have at least 2 coders; 30 units have 3, the most.")).toBeTruthy();
+    expect(screen.getByText("120 of 400 units have at least 2 coders; 30 of them have 3, the most.")).toBeTruthy();
   });
 });
 
 describe("a queue's progress in words", () => {
-  it("says how many units have their least coders, and the most", () => {
+  it("says how many units have their least coders, and the most; stopped units apart", () => {
     expect(queueProgressText(source({ completeUnits: 1, fullUnits: 1 }), { codersPerUnit: { min: 1 } })).toBe(
-      "1 of 400 units have at least 1 coder.",
+      "1 of 400 units has at least 1 coder.",
     );
     expect(
       queueProgressText(source({ completeUnits: 50, fullUnits: 20, stoppedUnits: 12 }), {
         codersPerUnit: { min: 2, max: 5 },
       }),
-    ).toBe("50 of 400 units have at least 2 coders; 20 units have 5, the most. 12 stopped (counted as done).");
+    ).toBe("38 of 400 units have at least 2 coders; 8 of them have 5, the most. 12 other units stopped.");
   });
 });
