@@ -492,9 +492,11 @@ interface CoderListRow {
   remaining: number | null;
   sessions: number | null;
   lastActive: Date | null;
-  /** Their latest session's ending and deletion request (null: no session). */
+  /** Their latest session's ending, deletion request, start and first completion (null: no session). */
   ended: SessionEnd | null;
   deletionRequest: DeletionRequest | null;
+  started: Date | null;
+  firstCompleted: Date | null;
   hasSession: boolean;
 }
 
@@ -559,14 +561,15 @@ export async function listCoders(db: Db, studyId: number, only: CoderListOptions
       GROUP BY s.coder
     ),
     latest AS (
-      SELECT DISTINCT ON (coder) coder, ended, deletion_request FROM coder_sessions
+      SELECT DISTINCT ON (coder) coder, ended, deletion_request, created, first_completed FROM coder_sessions
       WHERE study_id = ${studyId} AND coder IN (SELECT coder FROM chosen) ORDER BY coder, id DESC
     )
     SELECT c.coder, c.joined_by AS "joinedBy", c.distribution, c.blocked_at AS "blockedAt", c.block_message AS "blockMessage",
       c.pseudonym, c.name, c.email, c.email_verified_at AS "emailVerifiedAt",
       c.participant_id AS "participantId", c.created,
       a.live, a.draft, a.differs, d.n AS done, r.n AS remaining, s.n AS sessions, v.at AS "lastActive",
-      l.ended, l.deletion_request AS "deletionRequest", l.coder IS NOT NULL AS "hasSession"
+      l.ended, l.deletion_request AS "deletionRequest", l.created AS "started",
+      l.first_completed AS "firstCompleted", l.coder IS NOT NULL AS "hasSession"
     FROM coders c
     LEFT JOIN assigned a ON a.coder = c.coder
     LEFT JOIN remaining r ON r.coder = c.coder
@@ -607,7 +610,7 @@ function toCoderResponse(c: CoderListRow, rules: AccessRules, details: boolean):
     distribution: c.distribution,
     blockedAt: c.blockedAt ? new Date(c.blockedAt) : null,
     blockMessage: c.blockMessage,
-    access: accessOf(rules, c.blockedAt !== null, c.hasSession ? c : null),
+    access: accessOf(rules, c.blockedAt !== null, c.hasSession ? { ...c, created: c.started ?? c.created } : null),
     pseudonym: c.pseudonym,
     ...(details ? { name: c.name, email: c.email, emailVerifiedAt: verifiedAt, participantId: c.participantId } : {}),
     created: new Date(c.created),

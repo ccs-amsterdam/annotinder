@@ -1,11 +1,13 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import {
   coderAccess,
+  finishDeadline,
   own,
   reopenOf,
   type CoderAccess,
   type DeletionRequest,
   type SessionEnd,
+  type TimeToFinish,
   type VariableValue,
 } from "@annotinder/contracts";
 import type { Coder, CoderValue, CoderValuesWrite } from "../runtime/types.js";
@@ -32,6 +34,8 @@ export function toCoder(row: SessionRow, who: CoderStanding): Coder {
     blockMessage: who.blockMessage,
     assignments: row.assignments ?? {},
     ended: row.ended,
+    started: row.created,
+    firstCompleted: row.firstCompleted,
     deletionRequest: row.deletionRequest,
     session: row.session,
     linkId: row.linkId,
@@ -40,8 +44,11 @@ export function toCoder(row: SessionRow, who: CoderStanding): Coder {
   };
 }
 
-/** What a coder's access depends on besides their own session: the study's reopen time, and whether it is paused. */
-export interface AccessRules {
+/**
+ * What a coder's access depends on besides their own session: the study's
+ * reopen time, its time to finish, and whether it is paused.
+ */
+export interface AccessRules extends TimeToFinish {
   reopenMinutes: number | null;
   paused: boolean;
 }
@@ -49,22 +56,45 @@ export interface AccessRules {
 /** The study's `AccessRules`: a study that isn't deployed isn't paused. */
 export async function accessRules(db: Db, studyId: number): Promise<AccessRules> {
   const [found] = await db
-    .select({ reopenMinutes: studies.reopenMinutes, active: deployments.active })
+    .select({
+      reopenMinutes: studies.reopenMinutes,
+      finishMinutes: studies.finishMinutes,
+      finishBy: studies.finishBy,
+      active: deployments.active,
+    })
     .from(studies)
     .leftJoin(deployments, eq(deployments.studyId, studies.id))
     .where(eq(studies.id, studyId));
-  return { reopenMinutes: found?.reopenMinutes ?? null, paused: found?.active === false };
+  return {
+    reopenMinutes: found?.reopenMinutes ?? null,
+    finishMinutes: found?.finishMinutes ?? null,
+    finishBy: found?.finishBy ?? null,
+    paused: found?.active === false,
+  };
+}
+
+/** A coder's (latest) session, as their access needs it; `created`: when it started. */
+interface AccessSession {
+  ended: SessionEnd | null;
+  deletionRequest: DeletionRequest | null;
+  created: Date | string;
+  firstCompleted: Date | string | null;
 }
 
 /** Where a coder stands (contracts `coderAccess`), by their (latest) session: null for a coder without one. */
-export function accessOf(
-  rules: AccessRules,
-  blocked: boolean,
-  session: { ended: SessionEnd | null; deletionRequest: DeletionRequest | null } | null,
-): CoderAccess {
+export function accessOf(rules: AccessRules, blocked: boolean, session: AccessSession | null): CoderAccess {
+  const now = Date.now();
   const ended = session?.ended ?? null;
-  const canReopen = session !== null && reopenOf(session, rules.reopenMinutes, Date.now()) !== null;
-  return coderAccess({ blocked, ended, canReopen, paused: rules.paused });
+  const deadline = session ? finishDeadline(new Date(session.created), rules) : null;
+  const canReopen = session !== null && reopenOf(session, rules.reopenMinutes, now, deadline) !== null;
+  return coderAccess({
+    blocked,
+    ended,
+    canReopen,
+    paused: rules.paused,
+    pastDeadline: deadline !== null && deadline.getTime() <= now,
+    completedOnce: session?.firstCompleted != null,
+  });
 }
 
 /** A coder's live coder-level answers: without a unit, not retired. */

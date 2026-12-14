@@ -22,7 +22,7 @@ import {
   participantFromUrl,
   loadRuntime,
   proofOf,
-  blockedGuard,
+  closedGuard,
   resolveRequestCoder,
   urlParamsOf,
   versionGuard,
@@ -62,7 +62,7 @@ async function admitCoder(server: Server, c: Context<CoderEnv>, options?: { star
   const runtime = await loadRuntime(server, c, await proofOf(server, c));
   versionGuard(c, runtime);
   const { coder, deviceId, signIn, newSession } = await resolveRequestCoder(server, c, runtime, options);
-  blockedGuard(c, coder);
+  closedGuard(c, runtime, coder);
   c.set("runtime", runtime);
   c.set("coder", coder);
   c.set("deviceId", deviceId);

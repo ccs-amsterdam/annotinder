@@ -26,7 +26,7 @@ import { agreementKeys, Deployed, DEFAULT_RUNTIME_OPTIONS, type RuntimeOptions }
 import { assignCondition } from "./experiments.js";
 import { loopUnit } from "./coderUnit.js";
 import { nextUnits } from "./picking.js";
-import { endSession, quitSession, reopenSession, requestDeletion } from "./sessionEnd.js";
+import { endSession, quitSession, reopenSession, requestDeletion, timeIsUp } from "./sessionEnd.js";
 import { sessionResponse } from "./sessionView.js";
 import { deploymentStatus } from "./status.js";
 import { submitCoderVariables, submitUnit } from "./submit.js";
@@ -197,7 +197,7 @@ export class DeploymentRuntime {
    * coder id / new-session confirmation, see docs/coder-identity.md).
    * Read from the database on every request: one indexed query. What a
    * coder the researchers blocked may still ask is the coder API's
-   * (requestCoder.ts `blockedGuard`).
+   * (requestCoder.ts `closedGuard`).
    */
   resolveCoder(request: ResolveCoderRequest): Promise<ResolvedCoder> {
     return this.store.resolveCoder({
@@ -205,6 +205,11 @@ export class DeploymentRuntime {
       paused: !this.deployed.spec.active,
       sessionRules: this.sessionRules,
     });
+  }
+
+  /** The coder's time to finish is over while their session is open (sessionEnd.ts `timeIsUp`). */
+  timeIsUp(coder: Coder): boolean {
+    return timeIsUp(this.deployed, coder);
   }
 
   // --- what coders do (see each module) ---------------------------------------

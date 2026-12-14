@@ -172,6 +172,29 @@ test("pausing: a working coder sees at once that the study is paused; new coders
   await question(page, "What is this headline about?");
 });
 
+test("the time to finish: the coder is told when it ends and what is left; after it, time's up", async ({
+  request,
+  browser,
+}) => {
+  const { study, link } = await publicSwipe(request);
+  const limits = (limits: object) => api(request, "PUT", `/study/${study.id}`, { name: study.name, ...limits });
+  await limits({ finishMinutes: (3 * 24 + 1) * 60 });
+  const coder = await (await browser.newContext()).newPage();
+  await coder.goto(link);
+  await question(coder, SWIPE_QUESTION);
+  await expect(coder.getByText(/^Please finish by/)).toBeVisible();
+  await coder.getByRole("button", { name: "User menu" }).click();
+  await expect(coder.getByText("3 days left")).toBeVisible();
+  await coder.keyboard.press("Escape");
+
+  // The date to finish before has passed: the coder sees it at once
+  await limits({ finishBy: new Date(Date.now() - 60_000) });
+  await expect(coder.getByText("Time's up")).toBeVisible();
+  // More time: coding goes on
+  await limits({ finishBy: null });
+  await question(coder, SWIPE_QUESTION);
+});
+
 test("a new design version while coding: the coder continues on the new version", async ({ page, request }) => {
   const { study, link } = await fromExample(request, "survey-annotations");
   await page.goto(link);

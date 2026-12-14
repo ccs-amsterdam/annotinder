@@ -851,7 +851,7 @@ and the client asks again for what changed (`docs/client.md` §7).
 [api/coder.md](api/coder.md#coderevents); `coderStream.ts`,
 `shared/coderEvents.ts`): the coding screen hears at once that the
 researchers blocked or unblocked the coder, paused or resumed the study
-(`access`), changed how the coder gets units (`units`), or deployed a new
+or changed its time to finish (`access`), changed how the coder gets units (`units`), or deployed a new
 version (`deployed`). The events carry no answers or units; the client asks
 `GET /session` again (`docs/client.md` §2 "Live updates"). The same building
 blocks as the researchers': the stream response with its retry hint and
@@ -992,8 +992,8 @@ transaction.
 | `server/src/runtime/picking.ts` | a coder's next units; entering a loop (`drawn`, `units`); divided units under the study's lock, for every request waiting |
 | `server/src/runtime/submit.ts` | answers coming in: validation, the unit version seen, gold checks; coder-level answers |
 | `server/src/runtime/coderUnit.ts` | a unit as a coder gets it (practice checks, `$unit.test_set`) |
-| `server/src/runtime/experiments.ts` | an experiment's condition: from the link, random, or balanced under a lock |
-| `server/src/runtime/sessionView.ts`, `sessionEnd.ts`, `continueLinks.ts` | the session as the client loads it (new units); ending, reopening, stopping for good and the deletion key; the continue link and devices |
+| `server/src/runtime/experiments.ts` | an experiment's condition: from the link, random, or balanced under a lock (counting the coders who still take a place) |
+| `server/src/runtime/sessionView.ts`, `sessionEnd.ts`, `continueLinks.ts` | the session as the client loads it (new units); ending, reopening, the time to finish, stopping for good and the deletion key; the continue link and devices |
 | `server/src/runtime/status.ts` | a study's progress for its researchers |
 | `server/src/runtime/store.ts`, `dbStore.ts`, `types.ts` | `Store` (what the runtime reads and writes), `DbStore` (in the database), and the types they share |
 | `server/src/runtime/preview.ts` | previews: tokens, `PreviewStore` in memory |

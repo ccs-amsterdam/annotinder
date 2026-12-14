@@ -30,9 +30,9 @@ type Standing = "open" | "reopenable" | "finished";
 /**
  * The study's coders that match `which` (on `coders c`) and aren't blocked,
  * with how they get units and where they stand by their latest session: `open` without a session
- * or with one that hasn't ended; `reopenable` once it is complete and can
+ * or with one that hasn't ended, within the time to finish; `reopenable` once it is complete and can
  * still be reopened (runtime sessionEnd.ts `reopen`: within the study's
- * reopen time, no deletion request); else `finished`.
+ * reopen time and the time to finish, no deletion request); else `finished`.
  */
 function standings(
   db: Db,
@@ -42,11 +42,15 @@ function standings(
   return rows(
     db,
     sql`WITH latest AS (
-          SELECT DISTINCT ON (s.coder) s.coder, s.ended, s.deletion_request FROM coder_sessions s
+          SELECT DISTINCT ON (s.coder) s.coder, s.ended, s.deletion_request,
+            least(s.created + st.finish_minutes * interval '1 minute', st.finish_by) AS deadline
+          FROM coder_sessions s JOIN studies st ON st.id = s.study_id
           WHERE s.study_id = ${studyId} ORDER BY s.coder, s.id DESC
         )
         SELECT c.coder, c.distribution, CASE
-          WHEN l.coder IS NULL OR l.ended IS NULL THEN 'open'
+          WHEN l.coder IS NULL THEN 'open'
+          WHEN l.deadline IS NOT NULL AND l.deadline <= now() THEN 'finished'
+          WHEN l.ended IS NULL THEN 'open'
           WHEN l.ended->>'outcome' = 'complete' AND l.deletion_request IS NULL AND (st.reopen_minutes IS NULL
             OR (l.ended->>'at')::timestamptz + st.reopen_minutes * interval '1 minute' > now()) THEN 'reopenable'
           ELSE 'finished' END AS standing

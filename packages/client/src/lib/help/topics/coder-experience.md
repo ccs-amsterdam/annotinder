@@ -73,7 +73,8 @@ The **User menu** has, from top to bottom:
 
 - **who the coder is**: the email address they signed in with,
   _"Participant 12345"_ (the participant id of their link), or
-  _"Anonymous"_;
+  _"Anonymous"_; with a [time to finish](#time-to-finish), what is left
+  (_"3 days left"_);
 - **Settings**: light or dark, and the keyboard shortcuts (see
   [Light or dark](#light-or-dark) and
   [Keyboard shortcuts](#keyboard-shortcuts));
@@ -286,15 +287,32 @@ Opening the link after the end shows only the end screen: answers can't be
 seen or changed, so data doesn't change afterwards. For a while after
 finishing (three hours, unless you set another time), **Go back to my answers**
 lets a coder fix a mistake. To keep sessions open, choose **Keep their
-session open** under **When coders finish** in the study's **Settings**. The
-first deploy asks, and recommends by how coders join: keeping the session
-open for coders who sign in, three hours for coders who join by a link.
+session open** under **When coders finish** in the study's **Settings**
+(the **Time limits** card). The first deploy asks, and recommends by how
+coders join: keeping the session open for coders who sign in, three hours
+for coders who join by a link.
+
+### Time to finish
+
+In **Settings**, **Time limits**, **Time to finish** gives coders a limit:
+a time after they start (for example 2 hours or 3 days), a date to finish
+before, or both (the earlier counts). Without either there is no limit.
+
+- A new coder sees when it ends at the start: _"Please finish by Tue 16
+  Dec, 14:00"_. The user menu shows what is left.
+- After it, a coder who hasn't completed the study sees **Time's up**.
+  Their answers are saved; they can still stop for good and ask for their
+  answers to be deleted.
+- A coder who completed the study before it stays finished. Going back to
+  their answers ends at the time to finish at the latest.
+- Giving more time lets coders whose time was up go on; a coder with the
+  coding screen open sees it at once.
 
 ### Closed for a coder
 
 Sometimes a coder can't go on: they were screened out, you blocked them,
-or the study is paused. They then see a message where the unit would be,
-in the usual screen with the user menu:
+the study is paused, or their time to finish is over. They then see a
+message where the unit would be, in the usual screen with the user menu:
 
 - **Screened out**, on a later visit: the end's message again, and a
   **Continue** button when the end sends coders on.
@@ -303,6 +321,8 @@ in the usual screen with the user menu:
   good and ask for their answers to be deleted.
 - **Paused**: _"This study is paused"_, with **Check again**, which goes
   on once you resume the study.
+- **Time's up**: _"The time to finish this study is over"_, and that their
+  answers are saved (see [Time to finish](#time-to-finish)).
 
 ### When you add units later
 

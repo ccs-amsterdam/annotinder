@@ -8,7 +8,7 @@ import {
 import type { Coder } from "./types.js";
 import { plainValues, type Deployed } from "./deployed.js";
 import { expectedUnits, reachedUnits, routeOf, routeQueues, routeUnits, type Route } from "./shares.js";
-import { closed, endValues, goldEnd, reopen } from "./sessionEnd.js";
+import { closed, deadline, endValues, goldEnd, pastDeadline, reopen } from "./sessionEnd.js";
 
 // The session as the client loads it.
 
@@ -49,7 +49,14 @@ export async function sessionResponse(d: Deployed, coder: Coder): Promise<Sessio
     endValues: endScreen,
     goldEnd: coder.ended?.gold ? goldEnd(d, coder.ended.gold) : null,
     reopen: reopen(d, coder),
-    access: coderAccess({ ...coder, canReopen: reopen(d, coder) !== null, paused: !d.spec.active }),
+    deadline: deadline(d, coder),
+    access: coderAccess({
+      ...coder,
+      canReopen: reopen(d, coder) !== null,
+      paused: !d.spec.active,
+      pastDeadline: pastDeadline(d, coder),
+      completedOnce: coder.firstCompleted !== null,
+    }),
     blockMessage: coder.blocked ? (coder.blockMessage ?? DEFAULT_BLOCK_MESSAGE) : null,
     deletionRequest: coder.deletionRequest,
     // Who the coder is, for their own session: read from the coder, not stored with the session

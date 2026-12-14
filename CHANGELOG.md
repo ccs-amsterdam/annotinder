@@ -34,6 +34,9 @@ under one version.
   deployed). Other studies keep their one way. Answers saved to the
   question about coders who are in for a new way of getting units go
   with that question.
+- **A migration (`0007_time_to_finish`)** adds the studies' time to
+  finish (`finish_minutes`, `finish_by`). No study has one until it is
+  set.
 - **A new limit, `signInCodersPerStudy`**, in plans and users' own limits:
   the most coders who sign in a study can have (added by its researchers,
   or signed up). `codersPerStudy` still counts all coders. No limit unless
@@ -189,6 +192,15 @@ under one version.
 - **Coding now**: the Coders table marks each coder who has the coding
   screen open (`codingNow` in the coder list).
 
+- **Time to finish**: a new card in Settings, **Time limits**, holds a
+  time after starting (for example 3 days) and/or a date to finish before,
+  next to the reopen time. After it, coders who haven't completed see
+  "Time's up"; their answers stay. The Coders page shows them as _Time's
+  up_. Going back after finishing ends at the time to finish at the latest.
+- **Balanced Random groups count only coders who take a place**: still
+  coding, or completed. Coders who stopped, were screened out, blocked or
+  ran out of time free their place.
+
 ### For coders
 
 - **A menu on the coding screen** with who you are (your email address,
@@ -206,6 +218,9 @@ under one version.
 - **A closed study shows where the unit would be**: blocked, paused (with
   **Check again**), or screened out on a later visit (the end's message,
   and a button to go on to the panel).
+- **A time to finish**, where the study has one: told at the start ("Please
+  finish by …"), what is left in the user menu ("3 days left"), and "Time's
+  up" after it.
 - **Asking for deletion** needs ticking "I want my answers deleted".
 - **The coding screen follows changes at once**: a block, a pause, new
   units or a new version show without a click, also on the end screen.

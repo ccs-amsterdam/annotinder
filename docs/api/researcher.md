@@ -530,7 +530,10 @@ deploy's errors ([putDeployment](#putdeployment); those as `deployIssues`); noth
 `PUT /study/:id` → `StudyResponseSchema`. Rename, set `archived` (hidden from
 active lists), `reopenMinutes`: how long coders can go back after
 finishing (null: always, the session stays open; three hours by default:
-`docs/coder-identity.md` §9), or `redirectUrls`: the
+`docs/coder-identity.md` §9), the time to finish: `finishMinutes` (how
+long a coder has after they start, 1 minute to a year) and `finishBy` (a
+date to finish before; each null: no limit; with both, the earlier
+counts; coders get the change at once), or `redirectUrls`: the
 deployment settings end items' `redirectSetting` names, e.g. a panel's
 return links (`docs/architecture.md` §5); coders get them at once, without
 a deploy. Since they can carry coders' `$session` values to another site,
@@ -1088,7 +1091,7 @@ link). Per coder:
   `blockedAt` (when the researchers blocked them, or null), `blockMessage`
   (what a blocked coder sees; null: the default text), `access` (whether
   they can go on, by their latest session: `open`, `finished`,
-  `screened_out`, `blocked` or `paused`), `pseudonym` (a readable id, e.g.
+  `screened_out`, `blocked`, `paused` or `timed_out`), `pseudonym` (a readable id, e.g.
   "fast blue heron") and `created`.
 - With `?details=true` also their personal data: `name` (of a coder who
   signs in), `email` (the address they sign in with, or null),
@@ -1204,7 +1207,7 @@ session ended (at an `end` item: item, outcome `screenout` or `complete`;
 at a gold check: `gold`, the loop's key, outcome `screenout`; or outcome
 `quit`, the coder stopped for good; and the time), or null; `access`:
 whether the coder can go on (`open`, `finished`, `screened_out`,
-`blocked` or `paused`);
+`blocked`, `paused` or `timed_out`);
 `firstCompleted`: when the session was first completed (it stays when the
 coder goes back to their answers), or null; and `deletionRequest`: the
 coder's request to delete their answers (`at`, `postponedAt` once the

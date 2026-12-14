@@ -1,7 +1,10 @@
 import { z } from "zod";
 
-/** What changed in the coder's access: the researchers blocked or unblocked them, or paused or resumed the study. */
-export const ACCESS_CHANGES = ["blocked", "unblocked", "paused", "resumed"] as const;
+/**
+ * What changed in the coder's access: the researchers blocked or unblocked
+ * them, paused or resumed the study, or changed its time to finish.
+ */
+export const ACCESS_CHANGES = ["blocked", "unblocked", "paused", "resumed", "time_limits"] as const;
 export const AccessChangeSchema = z.enum(ACCESS_CHANGES);
 export type AccessChange = z.infer<typeof AccessChangeSchema>;
 
