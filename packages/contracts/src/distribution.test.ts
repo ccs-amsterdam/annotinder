@@ -7,7 +7,6 @@ import {
   divideRule,
 } from "./distribution.js";
 
-
 /** The schema's messages for a distribution. */
 const schemaErrors = (value: unknown) => {
   const result = DistributionSchema.safeParse(value);

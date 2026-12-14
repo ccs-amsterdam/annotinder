@@ -13,6 +13,8 @@ export interface UnitHistoryEntry {
   answers: Record<string, VariableValue> | null;
   /** The coder finished the unit (its answers were sent), now or in an earlier visit. */
   done: boolean;
+  /** The stop that stopped the unit in this visit (`OpenUnit.stopped`). */
+  stopped?: number;
 }
 
 /** A unit of a history with its content loaded. */

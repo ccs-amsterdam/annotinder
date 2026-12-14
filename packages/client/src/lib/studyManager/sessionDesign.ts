@@ -9,7 +9,7 @@ import type {
   UnitData,
   VariableValue,
 } from "@annotinder/contracts";
-import { buildScope, collectQuestions, itemName, loopDependencies, unitLoops } from "@annotinder/contracts";
+import { buildScope, collectQuestions, itemName, loopDependencies, loopStops, unitLoops } from "@annotinder/contracts";
 import { findEnd } from "./items";
 
 /**
@@ -29,6 +29,8 @@ export class SessionDesign {
   private readonly dependencies: Map<string, string[]>;
   /** The session's `$session` values (who the coder is, the design's URL parameters). */
   readonly session: Record<string, string>;
+  /** A unit loop has “Stop this unit” items: other coders' answers can take units away and bring them back. */
+  readonly hasStops: boolean;
 
   constructor(session?: SessionResponse) {
     this.items = session?.codebook.items ?? [];
@@ -38,6 +40,7 @@ export class SessionDesign {
     this.questions = questions;
     this.coderQuestions = new Map([...questions].filter(([name]) => loopOf.get(name) === null));
     this.session = session?.session ?? {};
+    this.hasStops = unitLoops(this.items).some(({ loop }) => loopStops(loop.children).length > 0);
   }
 
   /**

@@ -66,7 +66,12 @@ export function coderUnit(
   const testSet = (route && testUnits(route).find((s) => s.units.includes(unit.id))?.type) ?? null;
   // A test unit: stop items don't apply (said only where the design has some)
   const stops = testSet !== null && [...d.loops.values()].some((l) => l.stops.length > 0);
-  const base = { id: unit.id, externalId: unit.externalId, variables: answers, ...(stops ? { ignoresStops: true as const } : {}) };
+  const base = {
+    id: unit.id,
+    externalId: unit.externalId,
+    variables: answers,
+    ...(stops ? { ignoresStops: true as const } : {}),
+  };
   const data = testSet === "practice" || d.shownFields.includes(TEST_SET) ? { ...shown, test_set: testSet } : shown;
   if (!route || testSet !== "practice") return { ...base, data };
   const practice = route.units.practice;

@@ -38,6 +38,7 @@ import { UnitDraftStore } from "./unitDraft";
 import { UnitHistories, type LoopHistory } from "./UnitHistory";
 import { UnitQueues } from "./UnitQueue";
 import { welcomeBack } from "./welcomeBack";
+import { answersAbove, cutSteps, serverStopAt, stopCut } from "./stops";
 import { findUnanswered } from "./unanswered";
 import type {
   ClosedState,
@@ -355,7 +356,9 @@ export class StudyManager {
     const entry = await this.histories.load(this.loopKey, index);
     this.history.index = index;
     const answers = currentAnswers(entry.answers ?? {}, loopVariables(loop), entry.unit.data);
-    return this.where.openUnit(entry.unit, answers);
+    const unit = this.where.openUnit(entry.unit, answers);
+    unit.stopped = entry.stopped;
+    return unit;
   }
 
   /** Opens a history entry and shows it at its first or last question. */
@@ -1037,15 +1040,37 @@ export class StudyManager {
     this.where.setTopSteps(steps, visible);
   }
 
-  /** The steps of the unit the coder is in, as its answers show them now. */
+  /** The steps of the unit the coder is in, as its answers show them now: up to a stop item that stops it. */
   private async refreshLoopSteps(): Promise<void> {
     const { activeLoop, coderVisible, unit } = this.where;
     if (!activeLoop || !unit) return;
     const data = unitScopeData(unit.unit) as UnitData;
-    const steps = await computeLoopSteps(activeLoop, coderVisible, unit.answers, data, this.stepContext);
+    const all = await computeLoopSteps(activeLoop, coderVisible, unit.answers, data, this.stepContext);
+    const cut = stopCut(all, unit.stopped, !!unit.unit.ignoresStops);
+    const steps = cut === undefined ? all : cutSteps(all, cut);
     unit.steps = steps.steps;
     unit.layouts = steps.layouts;
     unit.visible = steps.visible;
+    unit.stops = all.stops;
+  }
+
+  /**
+   * Passing a stop item whose rules count other coders' answers: the
+   * answers above it are saved, and the server says whether the unit stops
+   * (then the coder skips the rest). Without a connection the coder goes on.
+   */
+  private async checkStop(unit: OpenUnit): Promise<void> {
+    const stop = serverStopAt(unit, unit.index);
+    if (!stop) return;
+    const answers = answersAbove(this.where.activeLoop!, stop.item, unit.visible);
+    try {
+      const response = await this.coderApi.postUnitVariables(unit.unit.id, answers, this.loopKey, {}, stop.index);
+      unit.stopped = response?.stop ? stop.index : undefined;
+    } catch (err) {
+      if (!isTransient(err)) throw err;
+      return;
+    }
+    await this.refreshLoopSteps();
   }
 
   /**
@@ -1280,6 +1305,8 @@ export class StudyManager {
    * The top-level steps ran out, or reached an `end` (`item`): the session
    * ends there, unless the coder left questions open (asked first), or came
    * back from the end (`reopen`: the last question instead of ending again).
+   * With stop items, the units still open are asked for first: a stopped
+   * unit may have come back.
    */
   private async arriveAtEnd(item: EndItem | null): Promise<void> {
     if (this.backFromEnd) {
@@ -1288,6 +1315,7 @@ export class StudyManager {
       await this.goBackNow(true);
       return;
     }
+    if (this.design.hasStops) await this.refreshUnits();
     if (this.askBeforeEnd(item)) return;
     await this.reachEnd(item, this.design.scope(this.where.coderVisible));
   }
@@ -1314,6 +1342,7 @@ export class StudyManager {
 
     await this.refreshLoopSteps();
     unit.index += 1;
+    await this.checkStop(unit);
     const next: DesignItem | undefined = unit.steps[unit.index];
     if (next && next.type !== "end") {
       // A finished unit (gone back to): a changed answer is saved now. Coders who change an answer
@@ -1356,6 +1385,7 @@ export class StudyManager {
     if (entry) {
       entry.answers = { ...doneValues };
       entry.done = true;
+      entry.stopped = this.where.unit!.stopped;
     }
   }
 

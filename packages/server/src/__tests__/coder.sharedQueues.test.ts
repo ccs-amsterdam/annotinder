@@ -3,7 +3,6 @@ import type { CoderUnitResponse, DeploymentStatus } from "@annotinder/contracts"
 import { splitDesignItems } from "@annotinder/contracts";
 import { query } from "./testDb.js";
 import { createApp } from "../app.js";
-import { DbStore } from "../runtime/dbStore.js";
 import type { Store } from "../runtime/store.js";
 
 import {

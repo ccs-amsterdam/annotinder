@@ -72,7 +72,9 @@ units.csv        The units as deployed, a row per version: a unit replaced
                  A column per column with a role (coder_set,
                  condition_set, part_set: e.g. anna or anna;bob, #n its
                  position in an ordered set; test_set: overlap,
-                 practice or gold).
+                 practice or gold). stopped: the reasons of the
+                 "Stop this unit" items that hold for the unit (with
+                 their group, if they count per group).
 variables.csv    Per design version (design_version), question and option: the
                  unit loop it is in (loop: the loop's id, the same in every
                  design version; loop_label; empty outside loops), the question text,

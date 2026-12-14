@@ -156,7 +156,12 @@ describe("format 1 designs", () => {
   });
 
   it("format 2 to 3: dividing units is the study's setting, until coders agree a stop item; experiment options are a value and a weight", () => {
-    const loop = (units: object, id = "loop_1", children: object[] = []) => ({ type: "unit_loop", id, units, children });
+    const loop = (units: object, id = "loop_1", children: object[] = []) => ({
+      type: "unit_loop",
+      id,
+      units,
+      children,
+    });
     const old = {
       items: [
         {

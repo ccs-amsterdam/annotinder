@@ -40,6 +40,12 @@ under one version.
 - **A migration (`0007_time_to_finish`)** adds the studies' time to
   finish (`finish_minutes`, `finish_by`). No study has one until it is
   set.
+- **A migration and a data step (`0008_until_to_stop_items`) turn "until
+  coders agree" into a "Stop this unit" item** at the end of each unit
+  block that asks the agreement question, in the latest and the deployed
+  design (reason `agreed`). The agreeing coders become the least coders
+  per unit. Deployed designs are brought to format 7 at the start;
+  nothing needs a redeploy.
 - **A new limit, `signInCodersPerStudy`**, in plans and users' own limits:
   the most coders who sign in a study can have (added by its researchers,
   or signed up). `codersPerStudy` still counts all coders. No limit unless
@@ -208,6 +214,16 @@ under one version.
   others keep it, and the dialog says who ("Also in: bob").
 - **Coding now**: the Coders table marks each coder who has the coding
   screen open (`codingNow` in the coder list).
+- **Stop this unit**: a new item in a unit block stops a unit early when
+  coders' answers say so: "3 coders gave the same answer to sentiment",
+  "1 coder answered relevant = no", or both. It has a reason (kept in the
+  results) and, under **More**, a scope: this unit block or all, every
+  coder or the coder's group. When a coder gets to it, the answers so
+  far are saved; when the rules hold, the coder skips the rest of the
+  unit and new coders don't get it. A changed answer can bring a unit
+  back. It replaces "until coders agree" in Units that still need
+  coders: existing rules become stop items. Test units never stop. The
+  results export has `stops.jsonl`, the units table a `stopped` column.
 
 - **Time to finish**: a new card in Settings, **Time limits**, holds a
   time after starting (for example 3 days) and/or a date to finish before,
@@ -264,9 +280,15 @@ under one version.
   units another way. `GET` has `inUse`, the ways of the coders who are
   in. `own` is refused where coders don't sign in or can sign up (400; at
   a deploy `distribution_invalid`). `divide` has no `priority`:
-  `batchSize` is optional (left out: one batch of all units). A deploy
-  error about the numbers is `divide_invalid`. The deployment status has
-  `fullUnits` beside `completeUnits`.
+  `batchSize` is optional (left out: one batch of all units). `divide`
+  has no `until`: a `stop` item in a unit block takes its place (design
+  format 7). The deployment status has `fullUnits` and `stoppedUnits`
+  beside `completeUnits`.
+- **Stop items while coding**: `POST /variables/unit` takes `stop` (the
+  stop item's number in its unit block) with the answers above it: a
+  save point, answered with `stop: true` when the coder skips the rest. A
+  test unit has `ignoresStops`. The results export (format 3) has
+  `stops.jsonl`.
 - **Coders**: a coder has `joinedBy` (`invited`, `signup`,
   `participant_id`, `public`), `distribution` and `blockedAt` instead of
   `kind`, and `blockMessage` and `access`; `GET /study/:studyId/coders` takes `?signedIn=true|false`

@@ -6,7 +6,7 @@ import type { StopAnswer } from "../runtime/types.js";
 
 // Which units a stop item closes, per coder (runtime/stops.ts).
 
-const value = (v: string): VariableValue => ({ done: true, values: [{ value: v }] });
+const value = (v: string): VariableValue => ({ done: true, skip: false, values: [{ value: v }] });
 
 /** A design with one loop and its stop item; its Random groups "arm" give units. */
 function design(item: StopItem): StopDesign {

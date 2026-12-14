@@ -37,11 +37,15 @@ function locate(
   container: { id: string; title: string } | null = null,
   out = new Map<string, Located>(),
 ) {
-  const counts = { branch: 0, unit_loop: 0, layout: 0, coder_block: 0 };
+  const counts = { branch: 0, unit_loop: 0, layout: 0, coder_block: 0, stop: 0 };
   for (const item of items) {
     const parentId = container?.id ?? "";
     const id =
-      item.type === "branch" || item.type === "unit_loop" || item.type === "layout" || item.type === "coder_block"
+      item.type === "branch" ||
+      item.type === "unit_loop" ||
+      item.type === "layout" ||
+      item.type === "coder_block" ||
+      item.type === "stop"
         ? `${parentId}/${item.type} ${counts[item.type]++}`
         : item.type === "session"
           ? "/session"

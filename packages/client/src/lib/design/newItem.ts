@@ -38,6 +38,9 @@ export function defaultItemForType(type: DesignItem["type"], name: string, loopI
       return { type: "branch", condition: { script: "" }, children: [] } as DesignItem;
     case "end":
       return { type: "end", name, outcome: "screenout" };
+    case "stop":
+      // The reason and the rules are set in its form (validation flags them until then)
+      return { type: "stop", reason: "", when: [] };
     case "session":
       return { type: "session" };
   }

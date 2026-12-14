@@ -115,6 +115,7 @@ export function itemTitle(item: DesignItem): string {
   if (item.type === "unit_loop") return item.label?.trim() || "Unit block";
   if (item.type === "coder_block") return item.label?.trim() || "Coder block";
   if (item.type === "session") return "Study entry";
+  if (item.type === "stop") return item.reason.trim() ? `Stop this unit (${item.reason.trim()})` : "Stop this unit";
   // "How the unit looks" always, so a labelled one still reads as a layout
   if (item.type === "layout")
     return item.label?.trim() ? `How the unit looks – ${item.label.trim()}` : "How the unit looks";

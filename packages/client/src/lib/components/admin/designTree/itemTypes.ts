@@ -9,6 +9,7 @@ import {
   ListOrdered,
   GitBranch,
   LogOut,
+  OctagonX,
   FileStack,
   FlaskConical,
   LayoutTemplate,
@@ -115,6 +116,13 @@ export const ITEM_TYPES: Record<ItemType, ItemTypeInfo> = {
     icon: LogOut,
     color: "text-destructive",
     nameClass: "font-mono text-[13px] font-normal text-foreground/75",
+  },
+  stop: {
+    label: "Stop this unit",
+    description: "Stop a unit early when coders' answers say so (it then goes to no new coder)",
+    icon: OctagonX,
+    color: "text-destructive",
+    nameClass: "font-normal text-foreground/75",
   },
 };
 

@@ -22,9 +22,7 @@ describe("a stop item", () => {
   it("has a reason and rules; scope defaults to this block and all groups", () => {
     expect(StopItemSchema.safeParse(stop([{ question: "q", agree: 3 }])).success).toBe(true);
     expect(StopItemSchema.safeParse(stop([{ question: "q", value: "yes", coders: 1 }])).success).toBe(true);
-    expect(StopItemSchema.safeParse(stop([])).success).toBe(false);
     expect(StopItemSchema.safeParse(stop([{ question: "q", agree: 1 }])).success).toBe(false);
-    expect(StopItemSchema.safeParse({ ...stop([{ question: "q", agree: 2 }]), reason: " " }).success).toBe(false);
     expect(StopItemSchema.safeParse(stop([{ question: "q", agree: 2 }], { scope: { blocks: "all" } })).success).toBe(
       true,
     );
@@ -43,9 +41,9 @@ describe("a stop item", () => {
     expect(stopHolds(rule, coders.slice(0, 1))).toBe(false);
     expect(stopHolds(rule, [{ relevant: answer("yes"), tone: answer("yes") }, coders[1]])).toBe(false);
     // A skipped question is no answer
-    expect(stopHolds(stop([{ question: "tone", agree: 2 }]) as StopItem, [{ tone: { done: true, skip: true } }, coders[1]])).toBe(
-      false,
-    );
+    expect(
+      stopHolds(stop([{ question: "tone", agree: 2 }]) as StopItem, [{ tone: { done: true, skip: true } }, coders[1]]),
+    ).toBe(false);
     expect(decidedByOwnAnswers(rule)).toBe(false);
     expect(decidedByOwnAnswers(stop([{ question: "relevant", value: "no", coders: 1 }]) as StopItem)).toBe(true);
     expect(stopSummary(rule)).toBe("1 coder answered relevant = no and 2 coders gave the same answer to tone");
@@ -73,9 +71,21 @@ describe("a stop item", () => {
       ["0.children.3.when.2.question", expect.stringContaining("Coders can't give “the same answer” to 'topics'")],
       ["0.children.3.when.3.question", expect.stringContaining("'note' has no options to answer")],
       ["0.children.3.when.4.value", "'maybe' is not an option of 'tone'"],
-      ["0.children.3.when.5.question", "'later' is asked after “Stop this unit”: a rule can only use the questions above it"],
+      [
+        "0.children.3.when.5.question",
+        "'later' is asked after “Stop this unit”: a rule can only use the questions above it",
+      ],
       ["0.children.3.when.6.question", "'nope' is not a question of this unit block"],
     ]);
+  });
+
+  it("needs a reason and a rule (a new one in the editor has neither)", () => {
+    expect(issues([loop([question("tone"), { type: "stop", reason: "", when: [] }])])).toEqual([
+      ["0.children.1.reason", "Give the reason the unit stops, e.g. done or irrelevant"],
+      ["0.children.1.when", "Add a rule: when the unit stops"],
+    ]);
+    expect(stopHolds({ when: [] }, [{}])).toBe(false);
+    expect(decidedByOwnAnswers({ when: [] })).toBe(false);
   });
 
   it("goes directly in a unit block", () => {
@@ -84,7 +94,10 @@ describe("a stop item", () => {
       { type: "branch", condition: { script: "true" }, children: [stop([{ question: "tone", agree: 2 }])] },
     ]);
     expect(issues([inBranch])).toEqual([
-      ["0.children.1.children.0.type", "“Stop this unit” goes directly in the unit block, not in “Only for some coders”"],
+      [
+        "0.children.1.children.0.type",
+        "“Stop this unit” goes directly in the unit block, not in “Only for some coders”",
+      ],
     ]);
     const inCoderBlock = { type: "coder_block", children: [question("q"), stop([{ question: "q", agree: 2 }])] };
     expect(issues([inCoderBlock]).map(([path]) => path)).toContain("0.children.1.type");

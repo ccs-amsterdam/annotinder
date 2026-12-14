@@ -1,12 +1,8 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
-  agreementCandidates,
-  designItems,
   distributionDivide,
   distributionProblems,
   DistributionSchema,
-  loopsWithoutAgreement,
-  type DesignVersion,
   type Distribution,
   type Divide,
 } from "@annotinder/contracts";
@@ -14,8 +10,6 @@ import { errorText, type ResearcherApi } from "../../../api/httpResearcherApi";
 import {
   useDeploymentQuery,
   useDeploymentStatusQuery,
-  useDesignVersionQuery,
-  useDesignVersionsQuery,
   useDistributionMutation,
   useDistributionQuery,
   useDraftJoin,
@@ -57,17 +51,14 @@ export function DivideCard({ client }: { client: ResearcherApi }) {
 /** The numbers, saved into the draft distribution. */
 function DivideForm({ client, draft, saved }: { client: ResearcherApi; draft: Distribution; saved: Divide }) {
   const join = useDraftJoin(client) ?? null;
-  const items = useDraftItems(client);
-  const candidates = useMemo(() => agreementCandidates(items), [items]);
   const units = useUnitsQuery(client).data?.length;
   const save = useDistributionMutation(client);
   const [divide, setDivide] = useState<Divide>(saved);
   const [error, setError] = useState<string | null>(null);
   const parsed = DistributionSchema.safeParse({ ...draft, divide });
   const problems = parsed.success
-    ? distributionProblems(parsed.data, items, join)
+    ? distributionProblems(parsed.data, join)
     : [...new Set(parsed.error.issues.map((i) => i.message))];
-  const withoutAgreement = parsed.success ? loopsWithoutAgreement(parsed.data, items) : [];
   const changed = canonicalJson(divide) !== canonicalJson(saved);
   const submit = async (distribution: Distribution) => {
     setError(null);
@@ -79,18 +70,12 @@ function DivideForm({ client, draft, saved }: { client: ResearcherApi; draft: Di
   };
   return (
     <div className="flex flex-col gap-3 text-sm">
-      <DivideEditor divide={divide} candidates={candidates} units={units} onChange={setDivide} />
+      <DivideEditor divide={divide} units={units} onChange={setDivide} />
       {problems.map((p) => (
         <p key={p} className="text-xs text-destructive">
           {p}
         </p>
       ))}
-      {withoutAgreement.length > 0 && divide.until && (
-        <p className="text-xs text-amber-700 dark:text-amber-400">
-          {withoutAgreement.map((l) => `'${l}'`).join(", ")}: the first unit block through its units, without a question
-          to agree on. There a unit is done once {divide.until.agree} coders coded it, agreeing or not.
-        </p>
-      )}
       {error && <p className="text-xs text-destructive">{error}</p>}
       <div className="flex justify-end gap-2">
         <Button size="sm" variant="ghost" disabled={!changed} onClick={() => setDivide(saved)}>
@@ -140,11 +125,4 @@ function QueueProgress({ client, divide }: { client: ResearcherApi; divide: Divi
       ))}
     </ul>
   );
-}
-
-/** The draft design's items (empty without one, or while it loads). */
-function useDraftItems(client: ResearcherApi): unknown[] {
-  const versions = useDesignVersionsQuery(client).data;
-  const latest: DesignVersion | null = useDesignVersionQuery(client, versions?.at(-1)?.id ?? null).data ?? null;
-  return useMemo(() => (latest ? designItems(latest) : []), [latest]);
 }

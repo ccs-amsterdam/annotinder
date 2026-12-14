@@ -293,7 +293,9 @@ function formatDistribution(design: WrittenDesign): Distribution | null {
     divide: {
       ...rest,
       ...(priority === "saturate" ? { batchSize: 1 } : {}),
-      ...(isObject(until) ? { codersPerUnit: { min: until.agree, ...(isObject(rest.codersPerUnit) ? rest.codersPerUnit : {}) } } : {}),
+      ...(isObject(until)
+        ? { codersPerUnit: { min: until.agree, ...(isObject(rest.codersPerUnit) ? rest.codersPerUnit : {}) } }
+        : {}),
     },
   };
   const parsed = DistributionSchema.safeParse(upgraded);

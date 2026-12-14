@@ -85,6 +85,7 @@ export function unknownUnitFields(items: TopLevelItem[], fields: UnitField[], al
         check(child.name, templateReferences(child.message ?? "").references);
         continue;
       }
+      if (child.type === "stop") continue;
       const variable = child.variable;
       check(child.name, text(variable.question));
       check(child.name, text(child.instruction));

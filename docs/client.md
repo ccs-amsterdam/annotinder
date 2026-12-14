@@ -63,6 +63,7 @@ session together. What it works with is in the other files of
 | `items.ts`, `navigationLabels.ts` | Codebook lookups; labels for the navigation                                                                                                           |
 | `errors.ts`                       | Which failures are tried again                                                                                                                        |
 | `unanswered.ts`                   | Pure: what the coder left unanswered behind them (`findUnanswered`)                                                                                   |
+| `stops.ts`                        | "Stop this unit" items: where a unit's steps end, which stop the server checks (a save point), the answers above it                                 |
 | `types.ts`                        | The snapshot the screen reads                                                                                                                         |
 
 **The screen** is `components/StudyRunner.tsx`: only the providers (the
@@ -224,7 +225,17 @@ against `fakeCoderServer.ts`):
   coder was. Navigating by hand ends it (`stopShowingUnanswered()` too).
 - **Reaching the end** (not a screen-out) with something unanswered shows
   phase `unanswered`: Show unanswered, **Finish anyway**
-  (`finishAnyway()`), or Back.
+  (`finishAnyway()`), or Back. In a design with stop items the session's
+  counts are loaded first: a stopped unit that came back counts.
+- **Stop items** (`stops.ts`): not steps; `computeLoopSteps` lists them
+  with the step each comes before. A stop whose rules count only the
+  coder's own answer is checked whenever the steps are worked out; one
+  that counts other coders' answers is checked when the coder passes it:
+  the answers above it are posted with `stop` (a save point,
+  `checkStop`), and with `stop: true` back the unit's steps end there
+  (`OpenUnit.stopped`, kept in the history). The questions after the stop
+  are then saved as skipped. Without a connection the coder goes on. Test
+  units (`ignoresStops`) never stop.
 - Operations run **one at a time**, in order; an answer to a question no
   longer on screen is dropped. The screen also drops the second click of a
   double click in the answer area (`components/inputGuards.ts`) and the
@@ -1048,7 +1059,8 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   question outside one a **Survey question** and inside one an
   **Annotation question**, a branch **Only for some coders**, an
   experiment **Random groups**, an end item **End here**, a layout item
-  **How the unit looks**, overlap units **Units everyone codes**. Messages
+  **How the unit looks**, a stop item **Stop this unit**, overlap units
+  **Units everyone codes**. Messages
   shown to researchers (contracts validation and deploy issues) use the
   editor's names.
 - **Tree** (`DesignTreeView.tsx`, `designTree/`): the top level holds
@@ -1220,8 +1232,10 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   (`DeployHistory.tsx`). Coders switch to the new version on their next
   request (§2).
 - **Question forms** (`VariableTypeForm.tsx` picks the form per type in
-  `variableType/`; `ItemForm.tsx`, with end items and loop-question fields in
-  `itemForm/`): the options editor
+  `variableType/`; `ItemForm.tsx`, with end items, stop items
+  (`StopItemFields.tsx`: reason, rules over the loop's questions above it,
+  scope under **More**; offered in **Add** directly in a unit block only)
+  and loop-question fields in `itemForm/`): the options editor
   (`OptionsEditor.tsx`: label, value, colour, order; ordinal values renumber
   unless "Custom values"; a list as **Lists**, §7, describes: an option's
   menu has Move up, Move down and Remove, the bar removes the selected
@@ -1376,10 +1390,8 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   `coders/DivideEditor.tsx`): once deployed, per queue how many units
   have their least coders and how many the most, by finished codings
   (`GET /study/:id/deployment/status`, `distributionText.ts`
-  `queueProgressText`); then the numbers: units per coder and coders per
-  unit (or coders who agree, with **Agree on**: a question per loop of
-  the latest design version, those that can't disabled with the reason,
-  contracts `agreementCandidates`) at least and at most, and **Units in a
+  `queueProgressText`, stopped units named); then the numbers: units per
+  coder and coders per unit at least and at most, and **Units in a
   batch** (empty: all units; with the share of the units it is). Save
   stays off until the draft parses (`DistributionSchema`); its messages
   and the draft's problems (`distributionProblems`) show. **Save** puts

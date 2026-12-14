@@ -792,7 +792,7 @@ deploying and previewing require. Versions also have `updated`,
 `updatedBy` (the email of who saved last) and `revision`.
 
 **The design format.** A design version has a `formatVersion` (contracts
-`DESIGN_FORMAT_VERSION`, 6): what a write sends may say which format its
+`DESIGN_FORMAT_VERSION`, 7): what a write sends may say which format its
 design is in (left out: the current one; a newer one is refused). A design
 of format 1 (AnnoTinder 0.9: design files, recipes, scripts) is converted
 first (`contracts/src/design/upgrade.ts`), as the database migration
@@ -825,7 +825,26 @@ name (`units`). Such Random groups took their groups from the units'
 `condition_set` (listed groups gave weights): the database upgrade and a
 study import add the ones not listed from the units first; a design file
 or a recipe that lists none is refused (400), as it has no units to take
-them from.
+them from. A design of format 6 needs no change: format 7 adds `stop`
+items. A format 2 loop's `divide.until` becomes a `stop` item at the end
+of the loop (reason `agreed`), its `agree` the least coders per unit; for
+stored designs the database's data step `0008_until_to_stop_items` does
+the same with the study's distribution.
+
+**Stop items.** A unit loop's `children` can hold `stop` items (directly,
+not in a branch): `{ type: "stop", reason, when, scope? }`. `reason` (up
+to 60 characters, e.g. `done`) goes with the unit into the results. `when`
+lists rules over the questions above the item in the same loop, all of
+which must hold: `{ question, agree: n }` (n coders, at least 2, gave the
+same answer: nominal with one answer, ordinal or swipe) or
+`{ question, value, coders: n }` (n coders answered that option). `scope`:
+`blocks` `this` (default) or `all` (the unit stops in every loop),
+`groups` `all` (default: every coder's answers count) or `own` (only
+those of the coder's groups of the Random groups that give units, for
+that group). A stopped unit goes to no new coder; a coder who reaches the
+item skips the rest of the unit ([coder API](coder.md)). Whether a unit is
+stopped is worked out from the current answers: a changed answer brings
+it back. Test units never stop.
 
 A design version is `{ public, session, units, items }`: `public` what
 coders see about the study (`{ title }`, or null), `session` how a coder's
@@ -1310,16 +1329,15 @@ it ([putDeployment](#putdeployment)). `distribution` is one of:
 - `{ mode: "divided", divide }`: units that still need coders, drawn while
   coders code; every coding of a unit counts, whoever made it.
   `divide` (`DivideSchema`, all optional): `codersPerUnit: { min, max }`,
-  or `until: { agree, questions }` (done once `agree` coders gave the same
-  answer to the question chosen in the first loop through the units, at
-  most one question per loop; requires `codersPerUnit.max`, without
-  `codersPerUnit.min`), `unitsPerCoder: { min, max }` (per part),
+  `unitsPerCoder: { min, max }` (per part),
   `batchSize` and `leaseSeconds` (default 900). Units go out in one random
   order: first from a rolling batch, the first `batchSize` units that
   need coders (leases count; left out: all units), the least coded first;
   once no unit needs coders, up to `codersPerUnit.max`, the least coded
-  first (without `max`, or with `until`, a unit with its coders is done).
-  A body that breaks these rules is refused, 400;
+  first (without `max`, a unit with its coders is done). When a unit is
+  done otherwise (coders agree, it is irrelevant) is a `stop` item in the
+  design's unit loop (**Stop items**, with the design format). A body
+  that breaks these rules is refused, 400;
 - `{ mode: "mixed", divide? }`: each coder their own way. A coder who is
   in keeps theirs; a coder added by email gets the way given in
   [createCoders](#createcoders), and a coder who joins by a link that
@@ -1395,8 +1413,7 @@ out: unchanged, the first deploy: "{n} new units were added for you.";
    Settings: signed in, or by a link"), that it
    declares the unit fields it uses (`undeclared_fields`), and
    check the draft distribution against the design and how coders join
-   (`distribution_invalid` for the way, `divide_invalid` for the numbers
-   of divided units), and the design against the role columns
+   (`distribution_invalid`), and the design against the role columns
    (`no_coder_set` for a set per coder without sets,
    `coders_without_email` for coders with a set but without an address, `no_condition_set` for
    groups that get units without a `condition_set` column; `shared/deployChecks.ts`
@@ -1449,7 +1466,7 @@ database ids (`units.id`; at most 1000 units, `params.count` says how
 many), never coders' names, email addresses or participant ids, the
 researcher's unit ids or unit data. `deployIssueText` writes an issue as plain text; a refused
 deploy's `error` is its errors' texts. Codes: `design_invalid`,
-`undeclared_fields`, `no_coder_set`, `distribution_invalid`, `divide_invalid`, `agreement_missing`, `coders_without_email`,
+`undeclared_fields`, `no_coder_set`, `distribution_invalid`, `coders_without_email`,
 `no_condition_set`, `conditions_without_units`, `loop_part_empty`, `part_not_shown`,
 `units_unassigned`, `test_units_missing`, `answer_keys_unfit`,
 `answer_keys_missing`, `loop_removed`, `loop_reopens`, `redirect_unset`,
@@ -1510,7 +1527,8 @@ contracts `DesignFileSchema`) is built from `getDesignVersion` and this.
 
 `GET /study/:studyId/deployment/status` → `DeploymentStatusSchema`: per loop (`loop`: its id, `title`)
 and source (`set`) the units complete (a queue: they have the coders they
-need), full (a queue: no coder gets them any more), started and leased,
+need, or stopped), full (a queue: no coder gets them any more), stopped
+(`stoppedUnits`: a stop item holds for them), started and leased,
 codings and coders, computed on demand. A source is a share of the loop's units, named by the
 values that select them (`all`, `coder_set=<coder>`,
 `<random groups>=<group>`, with ` | part <part>`), a test unit type of
@@ -1670,7 +1688,9 @@ haven't started: `coder`, `joinedBy`, `distribution`, `blockedAt`, `pseudonym`, 
 study, through an API key with `coders:details`; otherwise a separate export without them, where `deletions.jsonl`
 has no participant ids and `sessions.jsonl` no `email` either), `design_versions.jsonl` (`DesignVersion` plus its
 `number`), `deployments.jsonl`, `sets.jsonl`, `devices.jsonl`,
-`deletions.jsonl`, and `manifest.json` (`ResultsExportManifestSchema`) with
+`deletions.jsonl`, `stops.jsonl` (`UnitStop`: the units a stop item of
+the deployed design holds for, with `loop`, `reason` and, for a stop per
+group, `group`), and `manifest.json` (`ResultsExportManifestSchema`) with
 the rows per file. The manifest is written last: a zip without it, or with
 other counts, is incomplete. All files come from one snapshot of the study.
 

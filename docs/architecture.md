@@ -8,8 +8,8 @@ tests. How server and client combine into products: `compositions.md`.
 
 Two things can't live in the client:
 
-- **Distributing units over coders** ("code each unit until 5 coders agree,
-  at most 100 units per coder") needs a live, shared queue.
+- **Distributing units over coders** ("3 coders per unit, stop once 2
+  agree, at most 100 units per coder") needs a live, shared queue.
 - **Validating answers**: the client can't be trusted.
 
 So the server runs the study: distribution, validation, sessions. Other
@@ -107,8 +107,8 @@ and server share an origin; in development Vite proxies `/api`.
    the lock under which a starting server applies the migrations.
 4. **Finished codings are derived and kept in step.** A unit is finished in
    a loop when the coder answered every question of it (§8.2).
-   `unit_codings` has a row per finished (loop, unit, coder session), with
-   the answers to the loop's agreement questions, written with the answers.
+   `unit_codings` has a row per finished (loop, unit, coder session),
+   written with the answers.
    When what finishes a loop changes (a redeploy with other loop positions or
    questions: `codingsSignature`) or answers are reset (`annotationEpoch`),
    they are derived from the answers again, once (`deployments.codings_basis`;
@@ -186,7 +186,7 @@ never which unit ids or which people.
 
 | Layer | Contains | Reproducible? |
 | --- | --- | --- |
-| Design | a list of blocks: coder blocks (survey questions, Random groups, branches: items only some coders get, with a condition, optionally a label and else items; end items in a branch or in a block with a condition; a block optionally has a label and a condition) and unit loops (optionally a condition; a part, placements of test units, checks, order), the session (URL parameters, the normal end, display). Refers to role columns' values (a part, conditions) by name, to coders only via `$session` values | yes |
+| Design | a list of blocks: coder blocks (survey questions, Random groups, branches: items only some coders get, with a condition, optionally a label and else items; end items in a branch or in a block with a condition; a block optionally has a label and a condition) and unit loops (optionally a condition; a part, placements of test units, checks, order; stop items), the session (URL parameters, the normal end, display). Refers to role columns' values (a part, conditions) by name, to coders only via `$session` values | yes |
 | Distribution | which units a coder gets: all units, units that still need coders (with its numbers) or a set per coder (`coder_set`), one way for every coder or Mixed (§6.3). A study setting (Settings), next to the design | yes |
 | Joining | how coders join: signed in, or by the link (§6.1). A study setting (Settings), next to the design | yes |
 | Role columns | the units' `coder_set`, `condition_set`, `part_set` and `test_set`: per value, its units in order | data |
@@ -450,8 +450,7 @@ counts.
 ```yaml
 mode: divided                                # all | own | divided | mixed
 divide:
-  until: { agree: 2, questions: [sentiment] }  # or codersPerUnit: { min: 1 }
-  codersPerUnit: { max: 5 }
+  codersPerUnit: { min: 2, max: 5 }
   unitsPerCoder: { max: 100 }
   batchSize: 20                                # left out: one batch of all units
   leaseSeconds: 900                            # the default
@@ -494,11 +493,7 @@ their own.
 
 A deploy checks the distribution against the design and how coders join
 (`distributionProblems`): `own` without sign-in or with sign-up (error
-`distribution_invalid`, fixed in Settings), and agreement questions that
-can't be (below; error `divide_invalid`, fixed on the Coders page). Until coders agree,
-a loop that draws units without an agreement question is a warning
-(`loopsWithoutAgreement`, `agreement_missing`): there a unit is done once
-`until.agree` coders coded it.
+`distribution_invalid`, fixed in Settings).
 
 **Divided units** (`runtime/shares.ts`, `picking.ts`, `distribution.ts`):
 
@@ -522,31 +517,24 @@ a loop that draws units without an agreement question is a warning
 - **Counting.** A queue's codings are those of every loop through its
   part, by sessions with its condition, once per session (`queueCodings`).
 - A unit **has its coders** once `codersPerUnit.min` coders finished it
-  (default 1), or `until.agree` coders gave the same answer to the queue's
-  agreement question. It is **full** once `codersPerUnit.max` coders
-  finished it (`max` is required with `until`), or it has its coders and
-  there is no `max` or there is `until`. A queue's agreement question is
-  the one chosen in the first loop through its part. `until.questions` has
-  at most one per loop, each in a loop every coder gets (no condition, not
-  in a branch) that no earlier loop goes through the same part in, not in
-  a branch of the loop, with one categorical answer
-  (`agreementCandidates`). Finished codings keep its answer
-  (`unit_codings`, §3).
+  (default 1). It is **full** once `codersPerUnit.max` coders finished it,
+  or it has its coders and there is no `max`. A stopped unit (below) has
+  its coders and is full.
 - `unitsPerCoder.max` caps a coder's units per queue (test units aside);
   below `unitsPerCoder.min` a coder also gets units past
-  `codersPerUnit.max` (never units coders agreed on).
+  `codersPerUnit.max` (never stopped units).
 - **The order** (`queueBest`): a queue holds its units in one random
   order (`randomOrder`, seeded by the study id: stable across restarts,
   added units fall in without moving the others). The **batch** is the
   first `batchSize` units in that order that need coders (below
-  `codersPerUnit.min` or not agreed on, leases counted; without
+  `codersPerUnit.min`, leases counted; without
   `batchSize`, all of them). Among the units a coder may still take: (1)
   a unit in the batch, the least coded first; (2) none there: the first
   unit past the batch that needs coders; (3) no unit needs coders: any
   unit below `codersPerUnit.max` (finished and leased), the least coded
   first. A unit has its coders when finished codings and leases reach
   `min`, so a unit whose lease runs out needs coders again and is back in
-  the batch. Without `max`, or with `until`, there is no step 3.
+  the batch. Without `max` there is no step 3.
 - **Past that**, a coder gets any unit that isn't **full**, past others'
   leases (at most one coder past `max`), least coded first; so a coder
   gets nothing only when every unit is full or taken (`Reach` in
@@ -557,6 +545,39 @@ a loop that draws units without an agreement question is a warning
 - A fixed set (`own`) keeps the coder's order (§6.2).
 - **One lock.** Divided units are picked under one lock per study
   (`queue`, §3), in turns that serve every request waiting.
+
+**Stop items** (contracts `design/stop.ts`, server `runtime/stops.ts`). A
+`stop` item, directly in a unit loop, stops a unit when its rules
+(`when`) all hold over the coders' current answers to the questions above
+it: `{ question, agree: n }` (n coders gave the same answer; one
+categorical answer) or `{ question, value, coders: n }` (n coders answered
+that option). Its `reason` goes with the unit into the results. Scope:
+`blocks` `this` (default: the item's loop) or `all` (every loop); `groups`
+`all` (default: every coder's answers) or `own` (the answers of the
+coders in the same groups of the Random groups that give units in the
+loop, for that group only).
+
+- **Never stored.** Whether a unit is stopped is worked out from the
+  live answers to the stop questions whenever it is needed: picking, a
+  save point, the status, the session's open units, the results export
+  (`stops.jsonl`). A changed answer brings a unit back at once.
+- **Picking.** A stopped unit goes to no coder who has no answers to it
+  (`UnitPool.closed`), in every pool of the coder's own units: queues
+  and fixed units alike. Coders who have it keep it. Test units ignore
+  stops (`CoderUnitResponse.ignoresStops` where the design has any).
+- **A save point.** When the coder reaches a stop item whose rules count
+  other coders' answers, the client posts the answers above it with
+  `stop` (the item's number among the loop's stop items,
+  `POST /variables/unit`); the server saves them, checks the rules and
+  answers `stop: true` when they hold: the coder skips the rest, saved
+  as skipped. A rule that only counts the coder's own answer (every
+  rule `coders: 1`) is checked in the browser.
+- **Returned units.** A session's open units (fixed units, `openUnits`)
+  leave out stopped units the coder has no answers to; at the end the
+  client loads the session again, so a unit that came back shows as one
+  left to code.
+- **Status.** A queue counts stopped units as complete and full, and
+  apart (`stoppedUnits`).
 
 ### 6.4 Role columns are stored lists
 
@@ -964,7 +985,8 @@ transaction.
 | Where | What |
 | --- | --- |
 | `contracts/src/design/unitLoop.ts` | a loop's `units`: part, coding units or not, placements of test units, practice and gold checks (`effectiveLoopUnits`) |
-| `contracts/src/distribution.ts` | which units coders get (`DistributionSchema`, `DivideSchema`), `DEFAULT_DISTRIBUTION`, one way or Mixed (`oneWay`, `oneWayOpen`), `agreementCandidates`, `ownUnitsProblem`, `distributionProblems` |
+| `contracts/src/design/stop.ts` | "Stop this unit" items: their rules, scope and when they hold (`stopHolds`) |
+| `contracts/src/distribution.ts` | which units coders get (`DistributionSchema`, `DivideSchema`), `DEFAULT_DISTRIBUTION`, one way or Mixed (`oneWay`, `oneWayOpen`), `ownUnitsProblem`, `distributionProblems` |
 | `contracts/src/join.ts` | how coders join (`JoinSchema`), how a coder joined (`JoinedBySchema`, `signsIn`), and turning sign-in on while coders are in (`ExistingCodersSchema`, `CoderChangesSchema`) |
 | `contracts/src/design/session.ts` | the Study entry: URL parameters, normal end, display; the participant id's URL parameter (`ParticipantParamSchema`) |
 | `contracts/src/design/references.ts`, `condition.ts` | `$unit`/`$var`/`$session` references, templates, conditions, helpers |
@@ -1005,14 +1027,15 @@ transaction.
 | `server/src/runtime/store.ts`, `dbStore.ts`, `types.ts` | `Store` (what the runtime reads and writes), `DbStore` (in the database), and the types they share |
 | `server/src/runtime/preview.ts` | previews: tokens, `PreviewStore` in memory |
 | `server/src/runtime/distribution.ts` | `UnitPool` (units handed out whole, or a queue), `pickNext`, `Codings` |
-| `server/src/runtime/designItems.ts` | loop and variable lookup, answer validation, agreement keys |
+| `server/src/runtime/designItems.ts` | loop and variable lookup (with each loop's stop items), answer validation |
+| `server/src/runtime/stops.ts` | stopped units, worked out from the answers to the stop items' questions (`UnitStops`) |
 
 Tests (`server/src/__tests__/`) run through the app's fetch handler on
 PGlite (or Postgres with `TEST_DATABASE_URL`). The `coder.*.test.ts` files
 run coders end to end, a file per subject (`coder.flow`, `.sessions`,
 `.sharedQueues`, `.signedInCoders`, `.signIn`, `.coderSignup`,
 `.coderChanges`, `.experiments`, `.testUnits`, `.designUpdates`,
-`.redeploy`, `.liveUpdates`, `.unitVersions`, `.endItems`, `.preview`,
+`.redeploy`, `.liveUpdates`, `.unitVersions`, `.endItems`, `.stops`, `.preview`,
 `.deployChecks`, `.deployPlan`); what they share is in `coderHarness.ts` (the app on the
 seeded demo study, coders as devices with cookies, deploying a design, a
 restart, a record of the `Store` calls). `app.test.ts` runs the researcher

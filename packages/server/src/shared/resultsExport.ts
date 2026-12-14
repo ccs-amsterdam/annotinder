@@ -243,7 +243,10 @@ export async function stoppedUnits(tx: Db, studyId: number): Promise<UnitStop[]>
     .where(eq(deployments.studyId, studyId));
   if (!deployed) return [];
   const items = deployed.items as TopLevelItem[];
-  const design = { loops: new Map(collectLoops(items).map((l) => [l.key, l])), conditionLinks: loopConditionLinks(items) };
+  const design = {
+    loops: new Map(collectLoops(items).map((l) => [l.key, l])),
+    conditionLinks: loopConditionLinks(items),
+  };
   const stops = await loadStops({ ...design, store: new DbStore(tx, studyId) });
   if (!stops) return [];
   const found = stops.all();

@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { AlertCircle } from "lucide-react";
 import { cn } from "cn";
-import { parseSimpleCondition, type Condition } from "@annotinder/contracts";
+import { parseSimpleCondition, stopSummary, type Condition } from "@annotinder/contracts";
 import { Leaf } from "@/components/Logo";
 import { describeCondition } from "../../../codebook/conditions";
 import { layoutNames } from "../../../design/loopLayouts";
@@ -96,7 +96,10 @@ function ConditionText({ condition }: { condition: Condition }) {
 
 const META_CLASS = "ml-auto shrink-0 pl-2 text-[11px] text-muted-foreground";
 
-/** On the right of the item: a question's answer type, a layout's fields, a block's summary, an experiment's conditions. */
+/**
+ * On the right of the item: a question's answer type, a layout's fields, a
+ * block's summary, an experiment's conditions, a stop item's rules.
+ */
 function ItemMeta({ item }: { item: TreeNode }) {
   switch (item.type) {
     case "question":
@@ -110,6 +113,14 @@ function ItemMeta({ item }: { item: TreeNode }) {
     }
     case "layout":
       return <LayoutFields layout={item} />;
+    case "stop": {
+      const rules = stopSummary(item);
+      return rules ? (
+        <span className={cn(META_CLASS, "min-w-0 shrink truncate")} title={rules}>
+          {rules}
+        </span>
+      ) : null;
+    }
     default:
       return null;
   }

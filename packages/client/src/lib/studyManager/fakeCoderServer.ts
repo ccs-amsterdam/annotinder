@@ -1,4 +1,5 @@
 import type {
+  AnswerTiming,
   AnyVariableType,
   CoderUnitLoopItem,
   CoderUnitResponse,
@@ -24,6 +25,8 @@ export interface FakeUnit {
   externalId?: string;
   data?: Record<string, unknown>;
   practice?: CoderUnitResponse["practice"];
+  /** A test unit in a design with stop items (`CoderUnitResponse.ignoresStops`). */
+  ignoresStops?: true;
 }
 
 export interface FakeCoderServerOptions {
@@ -35,6 +38,8 @@ export interface FakeCoderServerOptions {
   computed?: Record<string, VariableValue>;
   /** Whether the coder can go back after finishing (`reopen`); default yes. */
   reopen?: boolean;
+  /** Units, by `<loop>/<unitId>`, that other coders' answers stop: a save point there says so (`stop`). */
+  stopped?: string[];
   title?: string;
 }
 
@@ -76,6 +81,7 @@ const unitResponse = (unit: FakeUnit, variables: Record<string, VariableValue>):
   data: (unit.data ?? {}) as CoderUnitResponse["data"],
   variables,
   ...(unit.practice ? { practice: unit.practice } : {}),
+  ...(unit.ignoresStops ? { ignoresStops: true as const } : {}),
 });
 
 export function fakeCoderServer(options: FakeCoderServerOptions): FakeCoderServer {
@@ -184,7 +190,18 @@ export function fakeCoderServer(options: FakeCoderServerOptions): FakeCoderServe
       return unitResponse(unit, server.answers.get(`${loop}/${unitId}`) ?? {});
     },
 
-    async postUnitVariables(unitId: number, variables: Record<string, VariableValue>, loop = "1") {
+    async postUnitVariables(
+      unitId: number,
+      variables: Record<string, VariableValue>,
+      loop = "1",
+      _timings?: Record<string, AnswerTiming>,
+      stop?: number,
+    ) {
+      if (stop !== undefined) {
+        request(`postUnitVariables:${loop}/${unitId}@stop${stop}`);
+        server.answers.set(`${loop}/${unitId}`, { ...server.answers.get(`${loop}/${unitId}`), ...variables });
+        return options.stopped?.includes(`${loop}/${unitId}`) ? { stop: true as const } : {};
+      }
       request(`postUnitVariables:${loop}/${unitId}`);
       const unit = (units[loop] ?? []).find((u) => u.id === unitId);
       const types = unitTypes(loop, unit, { ...server.answers.get(`${loop}/${unitId}`), ...variables });

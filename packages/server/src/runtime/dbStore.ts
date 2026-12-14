@@ -378,7 +378,13 @@ export class DbStore implements Store {
     if (filter.variables.length === 0) return [];
     const a = annotationValues;
     const found = await this.db
-      .select({ unitId: a.unitId, sessionId: a.sessionId, variable: a.variable, value: a.value, session: coderSessions.session })
+      .select({
+        unitId: a.unitId,
+        sessionId: a.sessionId,
+        variable: a.variable,
+        value: a.value,
+        session: coderSessions.session,
+      })
       .from(a)
       .innerJoin(coderSessions, eq(coderSessions.id, a.sessionId))
       .where(

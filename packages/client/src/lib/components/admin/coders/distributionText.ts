@@ -33,14 +33,12 @@ const coders = (n: number) => `${n} coder${n === 1 ? "" : "s"}`;
 
 /**
  * A queue's progress in words, by finished codings: "120 of 400 units have at least
- * 2 coders; 30 units have 3, the most." With an agreement rule, the units
- * whose coders agree, and those that reached the most without.
+ * 2 coders; 30 units have 3, the most." Stopped units count as done, and are named.
  */
 export function queueProgressText(q: DeploymentStatus["sources"][number], divide: Divide): string {
   const max = divide.codersPerUnit?.max;
-  if (divide.until)
-    return `${unitsHave(q.completeUnits, q.totalUnits)} ${divide.until.agree} coders who agree; ${unitsHave(q.fullUnits - q.completeUnits)} ${max}, the most, without.`;
   const min = divide.codersPerUnit?.min ?? 1;
   const most = max !== undefined && max > min ? `; ${unitsHave(q.fullUnits)} ${max}, the most` : "";
-  return `${unitsHave(q.completeUnits, q.totalUnits)} at least ${coders(min)}${most}.`;
+  const stopped = q.stoppedUnits > 0 ? ` ${q.stoppedUnits} stopped (counted as done).` : "";
+  return `${unitsHave(q.completeUnits, q.totalUnits)} at least ${coders(min)}${most}.${stopped}`;
 }

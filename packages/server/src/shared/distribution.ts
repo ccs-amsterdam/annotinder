@@ -1,7 +1,6 @@
 import {
   DEFAULT_DISTRIBUTION,
   deployIssue,
-  distributionDivide,
   distributionProblems,
   oneWay,
   oneWayOpen,

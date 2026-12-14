@@ -239,7 +239,9 @@ async function addStopItems(db: Db, designVersionId: number, until: Until): Prom
   );
   if (!design || design.format_version < 3) return;
   const items = withUntilStops(design.items, until);
-  await db.execute(sql`UPDATE "design_versions" SET "items" = ${JSON.stringify(items)}::jsonb WHERE "id" = ${designVersionId}`);
+  await db.execute(
+    sql`UPDATE "design_versions" SET "items" = ${JSON.stringify(items)}::jsonb WHERE "id" = ${designVersionId}`,
+  );
 }
 
 /** Items with a stop item ("agreed") at the end of each unit loop that asks one of `until.questions` (not twice). */

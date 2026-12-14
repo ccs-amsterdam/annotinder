@@ -17,6 +17,8 @@ import { BranchForm, BlockConditionField } from "./itemForm/ConditionFields";
 import { ExperimentForm } from "./itemForm/ExperimentForm";
 import { LabelField, NameField } from "./itemForm/NameFields";
 import { QuestionForm } from "./itemForm/QuestionForm";
+import { StopItemFields } from "./itemForm/StopItemFields";
+import { flattenTree } from "../../codebook/tree";
 
 interface ItemFormProps {
   item: DesignItem;
@@ -54,8 +56,8 @@ interface ItemFormProps {
 /**
  * The form of the item selected in the design editor's tree: its name (or
  * label), and what its type needs: a question's answer type, a unit
- * block's units, a layout, a branch's or block's condition, an end, or the
- * Study entry.
+ * block's units, a layout, a branch's or block's condition, an end, a stop
+ * item's rules, or the Study entry.
  */
 export function ItemForm(props: ItemFormProps) {
   const { item } = props;
@@ -131,6 +133,12 @@ function ItemFields({
           <EndItemFields item={item} onChange={onChange} issues={validationIssues} />
         </>
       );
+    case "stop": {
+      // The unit block's questions above it: those references may use that are in the block
+      const inBlock = new Set(flattenTree(loopItems).flatMap((i) => (i.type === "question" ? [i.name] : [])));
+      const questions = availableQuestions.filter((q) => inBlock.has(q.name));
+      return <StopItemFields item={item} questions={questions} issues={validationIssues} onChange={onChange} />;
+    }
     case "layout":
       return (
         <>

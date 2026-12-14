@@ -33,6 +33,7 @@ const source = (extra: Partial<DeploymentStatus["sources"][number]>) => ({
   totalUnits: 400,
   completeUnits: 120,
   fullUnits: 30,
+  stoppedUnits: 0,
   startedUnits: 200,
   leasedUnits: 4,
   codings: 300,
@@ -81,10 +82,9 @@ describe("a queue's progress in words", () => {
       "1 of 400 units have at least 1 coder.",
     );
     expect(
-      queueProgressText(source({ completeUnits: 50, fullUnits: 60 }), {
-        codersPerUnit: { max: 5 },
-        until: { agree: 2, questions: ["q"] },
+      queueProgressText(source({ completeUnits: 50, fullUnits: 20, stoppedUnits: 12 }), {
+        codersPerUnit: { min: 2, max: 5 },
       }),
-    ).toBe("50 of 400 units have 2 coders who agree; 10 units have 5, the most, without.");
+    ).toBe("50 of 400 units have at least 2 coders; 20 units have 5, the most. 12 stopped (counted as done).");
   });
 });

@@ -261,7 +261,11 @@ message? } } }`: the answer cells and feedback, so the client checks each
 practice question as it is answered (contracts `answerKey.ts`), shows the
 feedback, and with `retry` asks again until right. Gold and overlap units
 look like any other (unless the design uses `$unit.test_set`); gold cells
-never leave the server.
+never leave the server. In a design with stop items, a test unit has
+`ignoresStops: true`: it never stops.
+
+A unit a **stop item** holds for (`architecture.md` §6.3, stop items) goes
+to no coder who has no answers to it; a coder who has it keeps it.
 
 The server works out the units from how the coder gets units and the
 session's values (`architecture.md` §6.3): all units, units that still
@@ -304,6 +308,17 @@ session (the researcher gave them units or took some away); the client
 loads the session again to see what is open, without moving the coder. The
 units of a loop count as the coder's once they enter it, so entering the
 next loop is not a change.
+
+**A save point** (`stop`: a stop item's number among its loop's stop
+items, from 0): the coder reached that stop item. The body has the
+answers to the loop's questions above it (`skip` for hidden ones; 400 if
+one is missing); they are stored, and the item's rules are checked over
+every coder's current answers to the unit (with `groups: "own"`, those of
+the coder's group). `stop: true` when they hold: the coder skips the rest
+of the unit, and the client then posts the finished unit with those
+questions skipped. A test unit's answer is always `{}`. A stop item whose
+rules only count the coder's own answer (each rule `coders: 1`) is
+checked by the client, without a save point.
 
 ### postCoderVariables
 

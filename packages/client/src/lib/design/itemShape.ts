@@ -3,10 +3,10 @@ import { ELSE } from "../codebook/tree";
 import { elseAsStandIns } from "./itemEdit";
 
 // What the visual editor needs of items edited as text (the JSON views):
-// a known type, a name (except branches, unit loops and layouts), and for questions a variable with a type. Everything
+// a known type, a name (except branches, unit loops, layouts and stop items), and for questions a variable with a type. Everything
 // else is left to validation, whose messages the editor shows.
 
-const ITEM_TYPES = ["question", "experiment", "unit_loop", "branch", "end", "layout"];
+const ITEM_TYPES = ["question", "experiment", "unit_loop", "branch", "end", "layout", "stop"];
 
 /** Why a parsed value isn't an item the editor can show; null if it is. With `children`, they are checked too. */
 export function itemShapeError(raw: unknown, { children }: { children: boolean }): string | null {
@@ -16,7 +16,7 @@ export function itemShapeError(raw: unknown, { children }: { children: boolean }
   const label = typeof item.name === "string" && item.name ? `'${item.name}'` : "An item";
   if (typeof item.type !== "string" || !ITEM_TYPES.includes(item.type))
     return `${label}: type must be one of ${ITEM_TYPES.join(", ")}`;
-  if (!["branch", "unit_loop", "layout"].includes(item.type) && typeof item.name !== "string")
+  if (!["branch", "unit_loop", "layout", "stop"].includes(item.type) && typeof item.name !== "string")
     return `${label} needs a name`;
   const isQuestion = item.type === "question" || item.type === "experiment";
   const variable = item.variable as { type?: unknown } | undefined;

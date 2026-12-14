@@ -18,12 +18,13 @@ editor, the help and the guide call them differently:
 | experiment (`experiment`) | **Random groups** |
 | end item (`end`) | **End here** |
 | layout item (`layout`) | **How the unit looks** |
+| stop item (`stop`) | **Stop this unit** |
 | overlap units (`overlap` in `test_set`) | **Units everyone codes** |
 
 | Term | Meaning | Not |
 | --- | --- | --- |
 | **Study** | What a researcher runs in AnnoTinder: its design, units, deployments, links and results. Coders take part in it. | job, project |
-| **Design** | Everything someone repeating the study needs: the **unit fields**, the **session** (URL parameters, the normal end, the display) and the **items**: a list of blocks, **coder blocks** and unit loops (in coder blocks questions, experiments, branches and end items; in loops questions, layout items, branches and end items). Versioned. | "codebook" for the whole |
+| **Design** | Everything someone repeating the study needs: the **unit fields**, the **session** (URL parameters, the normal end, the display) and the **items**: a list of blocks, **coder blocks** and unit loops (in coder blocks questions, experiments, branches and end items; in loops questions, layout items, branches, end items and stop items). Versioned. | "codebook" for the whole |
 | **Design version** (v1, v2, ...) | A saved state of the design. The latest one is the **draft** until it is deployed; deployed versions are frozen. | "codebook version" |
 | **Codebook** | The part of the design coders see: questions with their instructions and options, layouts, conditions, end messages. What the coding client gets (the *coder codebook*) and what **Export** writes (`codebook.md`), e.g. for a paper. The **Questions** page edits the design's items and session. | the whole design; a version |
 | **Item** | An entry of the design: a coder block, branch, unit loop, layout item, question, experiment, end item, or the session (the Study entry: the first item, edited above the editor's tree). | |
@@ -53,6 +54,7 @@ editor, the help and the guide call them differently:
 | **Existing coders** | The question turning sign-in on asks when coders who joined by the link are in (`existingCoders`): **keep** them as they are, or **block** them. Asked when the setting is saved, applied by the deploy. | |
 | **Share** | The units a session gets in a loop: those the distribution gives it, narrowed by **group units** (those of its conditions' condition sets and those without one), plus the test units, within the loop's part (`units.part`) and with the coding units or not (`units.coding`). | |
 | **Shared queue** | With divided units: one part's units (or all units, without `part_set`) for the coders of one condition, handed out until each is done. A coder draws from it in the first loop they reach that goes through the part; later loops through it reuse the units they finished there. A row of the Overview's progress. In the app: **Units that still need coders**. | |
+| **Stopped unit** | A unit a **stop item** (`type: "stop"`, **Stop this unit** in the editor, directly in a unit loop) holds for: its rules (`when`: `agree` coders gave the same answer to a question above it, or `coders` coders answered `value`) hold for the unit's current answers. New coders don't get it (in its loop, or every loop with `scope.blocks: "all"`; per group with `scope.groups: "own"`); a coder who reaches the item skips the rest of the unit. Never stored: a changed answer can bring the unit back. Its `reason` is in the results. Test units never stop. | "until coders agree", a done unit |
 | **Placement** | Where a loop puts the overlap, practice or gold test units among the coding units: spread (the default for overlap and gold units), before (the default for practice units), after, or left out (`ignore`). In the editor: **Spread throughout**, **Before coding units**, **After coding units**, **Leave out**. | |
 | **Sign-in** | Coders logging in with their email address, in a study where coders sign in: it finds their session on any device; researchers see the address they signed in with. Coders who join by a link never sign in. | |
 | **Draft** | Anything not deployed yet: the latest design version if it isn't deployed, units and sets as edited, and the distribution as saved. | |

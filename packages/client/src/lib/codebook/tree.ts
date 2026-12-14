@@ -11,6 +11,7 @@ import {
   type BranchItem,
   type CoderBlockItem,
   type LayoutItem,
+  type StopItem,
   type VariableValue,
 } from "@annotinder/contracts";
 import { evaluateCondition } from "./conditions";
@@ -195,6 +196,20 @@ export interface Steps {
   visible: Record<string, VariableValue>;
   /** In a unit loop: the layout each step shows the unit with (the last layout item passed; null: none). */
   layouts: (LayoutItem | null)[];
+  /**
+   * In a unit loop: its “Stop this unit” items (not steps): each with its
+   * place among the loop's stop items, and the step it comes before.
+   */
+  stops: LoopStepStop[];
+}
+
+/** A stop item among a unit's steps (`Steps.stops`). */
+export interface LoopStepStop {
+  item: StopItem;
+  /** Its place among the loop's stop items: what a save point names (contracts `loopStops`). */
+  index: number;
+  /** The step it comes before. */
+  at: number;
 }
 
 /**
@@ -240,6 +255,8 @@ async function walkSteps(
     } else if (node.type === "end") {
       steps.push(node);
       return true;
+    } else if (node.type === "stop") {
+      out.stops.push({ item: node, index: out.stops.length, at: out.steps.length });
     } else if (node.type !== "session") {
       if (answers[node.name] !== undefined) visible[node.name] = answers[node.name];
       // Experiments are never asked: drawn by the server when the coder
@@ -256,7 +273,7 @@ export async function computeTopLevelSteps(
   answers: Record<string, VariableValue>,
   ctx: StepContext,
 ): Promise<Steps> {
-  const out: Steps = { steps: [], visible: {}, layouts: [] };
+  const out: Steps = { steps: [], visible: {}, layouts: [], stops: [] };
   await walkSteps(items, answers, out.visible, ctx, null, out, { current: null });
   return out;
 }
@@ -273,9 +290,17 @@ export async function computeLoopSteps(
   unit: UnitData,
   ctx: StepContext,
 ): Promise<Steps> {
-  const out: Steps = { steps: [], visible: { ...coderAnswers }, layouts: [] };
+  const out: Steps = { steps: [], visible: { ...coderAnswers }, layouts: [], stops: [] };
   await walkSteps(loop.children, unitAnswers, out.visible, ctx, { data: unit }, out, { current: null });
   return out;
+}
+
+/** The questions of a loop above one of its stop items (also in branches): what a save point answers. */
+export function questionsAbove(loop: Pick<UnitLoopItem, "children">, stop: StopItem): string[] {
+  const children = loop.children as DesignItem[];
+  return flattenTree(children.slice(0, children.indexOf(stop as DesignItem)))
+    .filter((item) => item.type === "question")
+    .map((item) => (item as { name: string }).name);
 }
 
 /** The unit loop the item is in (through branches), if any. */

@@ -11,6 +11,7 @@ import {
   type Device,
   type ResultsExportManifest,
   type SetGroupResponse,
+  type UnitStop,
   type UnitVersion,
 } from "@annotinder/contracts";
 
@@ -57,6 +58,8 @@ export interface RawExport {
   devices: Device[];
   /** The deletion log, without its entries' own ids. */
   deletions: Omit<CoderDeletion, "id">[];
+  /** The units a “Stop this unit” item holds for, with its reason. */
+  stops: UnitStop[];
 }
 
 /** Reads an export; refuses one that is incomplete (rows that don't match the manifest's counts). */
@@ -86,5 +89,6 @@ export function readRawExport(bytes: Uint8Array): RawExport {
     sets: lines("sets.jsonl"),
     devices: lines("devices.jsonl"),
     deletions: lines("deletions.jsonl"),
+    stops: lines("stops.jsonl"),
   };
 }

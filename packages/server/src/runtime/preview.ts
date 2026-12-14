@@ -329,7 +329,13 @@ export class PreviewStore implements Store {
     for (const loop of w.codings ?? []) {
       const key = `${loop}/${w.unitId}/${w.sessionId}`;
       const existing = this.codings.get(key);
-      this.codings.set(key, { loop, unitId: w.unitId, sessionId: w.sessionId, created: existing?.created ?? now, updated: now });
+      this.codings.set(key, {
+        loop,
+        unitId: w.unitId,
+        sessionId: w.sessionId,
+        created: existing?.created ?? now,
+        updated: now,
+      });
     }
   }
 

@@ -4,7 +4,7 @@ import type { VariableValue } from "../variableValue.js";
 import { sameValue } from "./options.js";
 import type { AnyVariableType } from "./variableTypes.js";
 
-// Stopping rules (docs/architecture.md §6.4): a "Stop this unit" item in a
+// Stopping rules (docs/architecture.md §6.3, stop items): a "Stop this unit" item in a
 // unit block. When a coder reaches it, the answers above it are saved and
 // its rule is checked over every coder's current answers to the unit: when
 // it holds, the coder skips the rest of the unit, and the unit leaves the
@@ -39,15 +39,10 @@ export type StopRule = z.infer<typeof StopRuleSchema>;
  */
 export const StopItemSchema = z.strictObject({
   type: z.literal("stop"),
-  reason: z
-    .string()
-    .trim()
-    .min(1, "Give the reason the unit stops, e.g. done or irrelevant")
-    .max(60)
-    .describe("Why the unit stops, shown in the results: e.g. done, irrelevant"),
+  // Empty while the editor's form is new: a design issue (semanticIssues.ts)
+  reason: z.string().trim().max(60).describe("Why the unit stops, shown in the results: e.g. done, irrelevant"),
   when: z
     .array(StopRuleSchema)
-    .min(1, "Add a rule: when the unit stops")
     .max(10)
     .describe("All must hold: { question, agree: n } or { question, value, coders: n }"),
   scope: z
@@ -90,7 +85,9 @@ export function answerKey(answer: VariableValue | undefined): string | null {
 
 /** Whether an answer has this value. */
 function hasValue(answer: VariableValue | undefined, value: string | number): boolean {
-  return !!answer && !answer.skip && (answer.values ?? []).some((v) => v.value !== undefined && sameValue(v.value, value));
+  return (
+    !!answer && !answer.skip && (answer.values ?? []).some((v) => v.value !== undefined && sameValue(v.value, value))
+  );
 }
 
 /** Whether a rule holds over coders' answers to the unit (one record per coder). */
@@ -104,14 +101,14 @@ export function ruleHolds(rule: StopRule, coders: readonly Record<string, Variab
   return Math.max(0, ...counts.values()) >= rule.agree;
 }
 
-/** Whether a stop item holds over coders' answers to the unit: all of its rules. */
+/** Whether a stop item holds over coders' answers to the unit: all of its rules (and it has one). */
 export function stopHolds(stop: Pick<StopItem, "when">, coders: readonly Record<string, VariableValue>[]): boolean {
-  return stop.when.every((rule) => ruleHolds(rule, coders));
+  return stop.when.length > 0 && stop.when.every((rule) => ruleHolds(rule, coders));
 }
 
 /** Whether one coder's own answers decide a stop item (every rule is "1 coder answered ..."): checked in the browser. */
 export function decidedByOwnAnswers(stop: Pick<StopItem, "when">): boolean {
-  return stop.when.every((rule) => "coders" in rule && rule.coders === 1);
+  return stop.when.length > 0 && stop.when.every((rule) => "coders" in rule && rule.coders === 1);
 }
 
 /** The questions a stop item's rules ask about. */
@@ -123,7 +120,7 @@ export function stopQuestions(stop: Pick<StopItem, "when">): string[] {
 export function loopStops(children: readonly unknown[]): StopItem[] {
   return children.filter((item): item is StopItem => (item as { type?: unknown } | null)?.type === "stop");
 }
-
+/** A stop item's rules in words, as the editor shows them: "1 coder answered relevant = no and 2 coders gave the same answer to tone". */
 /** How a stop item reads in the editor: "Stop this unit (irrelevant): 1 coder answered relevant = no". */
 export function stopSummary(stop: Pick<StopItem, "when">): string {
   return stop.when

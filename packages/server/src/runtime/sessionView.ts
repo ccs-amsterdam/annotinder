@@ -7,7 +7,8 @@ import {
 } from "@annotinder/contracts";
 import type { Coder } from "./types.js";
 import { plainValues, type Deployed } from "./deployed.js";
-import { expectedUnits, reachedUnits, routeOf, routeQueues, routeUnits, type Route } from "./shares.js";
+import { expectedUnits, reachedUnits, routeOf, routeQueues, routeUnits, testUnits, type Route } from "./shares.js";
+import { loadStops } from "./stops.js";
 import { closed, deadline, endValues, goldEnd, pastDeadline, reopen } from "./sessionEnd.js";
 
 // The session as the client loads it.
@@ -23,6 +24,7 @@ export async function sessionResponse(d: Deployed, coder: Coder): Promise<Sessio
     d.store.listCodings({ sessionId: coder.sessionId }),
   ]);
   const live = new Set(d.sets.get(ALL_UNITS_SET) ?? []);
+  const stopped = await stoppedUnits(d, coder);
   return {
     sessionId: coder.sessionId,
     // Only what coding needs (contracts toCoderItems): not how units are handed out
@@ -39,7 +41,7 @@ export async function sessionResponse(d: Deployed, coder: Coder): Promise<Sessio
         loop: info.key,
         doneUnitIds: done.map((c) => c.unitId),
         totalUnits: expected === null ? null : expected + elsewhere,
-        openUnits: openUnits(route, units, done),
+        openUnits: openUnits(route, units, done, (unitId) => stopped(info.key, unitId)),
       };
     }),
     // A closed session: only what its end screen shows.
@@ -66,11 +68,29 @@ export async function sessionResponse(d: Deployed, coder: Coder): Promise<Sessio
   };
 }
 
-/** The units of a route the coder hasn't finished, when they don't depend on other coders (no queues). */
-function openUnits(route: Route | null, units: Set<number>, done: { unitId: number }[]): number | null {
+/**
+ * The units of a route the coder hasn't finished, when they don't depend on
+ * other coders (no queues); not those a stop keeps from them (`stopped`),
+ * which count again once they return. Test units never stop.
+ */
+function openUnits(
+  route: Route | null,
+  units: Set<number>,
+  done: { unitId: number }[],
+  stopped: (unitId: number) => boolean,
+): number | null {
   if (!route || route.share.pending || routeQueues(route).length > 0) return null;
   const finished = new Set(done.map((c) => c.unitId));
-  return [...units].filter((id) => !finished.has(id)).length;
+  const test = new Set(testUnits(route).flatMap((s) => s.units));
+  return [...units].filter((id) => !finished.has(id) && (test.has(id) || !stopped(id))).length;
+}
+
+/** Whether a stop keeps a unit of a loop from the coder (runtime/stops.ts): they have no answers to it. */
+async function stoppedUnits(d: Deployed, coder: Coder): Promise<(loop: string, unitId: number) => boolean> {
+  const stops = await loadStops(d);
+  if (!stops) return () => false;
+  const answered = new Set(await d.store.answeredUnits(coder.sessionId));
+  return (loop, unitId) => !answered.has(unitId) && stops.stoppedIn(loop, unitId, coder.session) !== null;
 }
 
 /**

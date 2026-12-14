@@ -1,6 +1,17 @@
 import { expect, test } from "./fixtures";
 import type { StudyResponse, UnitResponse } from "@annotinder/contracts";
-import { addCoders, api, coderIds, deployDesign, list, question, setPerCoder, signIn, studyLink } from "./helpers";
+import {
+  addCoders,
+  answers,
+  api,
+  coderIds,
+  deployDesign,
+  list,
+  question,
+  setPerCoder,
+  signIn,
+  studyLink,
+} from "./helpers";
 
 // Who gets which units (docs/architecture.md §6):
 // the Coders page shows the coders of the units' coder_set, and a
@@ -576,4 +587,39 @@ test("the Coders page: adding coders from a list, their units deployed and in th
     (g) => g.name === "coder_set",
   )!;
   expect(coderSet.sets.map((s) => s.name)).toEqual([ids.anna]);
+});
+
+test("Stop this unit: a coder who answers off-topic skips the rest of that unit", async ({ page, request }) => {
+  const { study } = await studyWithSets(request, "Stopping", ["First text", "Second text"], {});
+  const nominal = (question: string, values: string[]) => ({
+    type: "nominal",
+    question,
+    options: values.map((value) => ({ value })),
+  });
+  await deployDesign(request, study.id, {
+    items: [
+      {
+        type: "unit_loop",
+        id: "loop_1",
+        children: [
+          { type: "layout", template: "$unit.text" },
+          { type: "question", name: "relevance", variable: nominal("Relevant?", ["useful", "off-topic"]) },
+          { type: "stop", reason: "irrelevant", when: [{ question: "relevance", value: "off-topic", coders: 1 }] },
+          { type: "question", name: "topic", variable: nominal("Topic?", ["politics", "other"]) },
+        ],
+      },
+    ],
+  });
+  await page.goto(await studyLink(request, study));
+  await question(page, "Relevant?");
+  await page.getByRole("button", { name: /off-topic/ }).click();
+  // On to the next unit at once: its topic isn't asked
+  await expect(page.getByText("Second text").first()).toBeVisible();
+  await question(page, "Relevant?");
+  await page.getByRole("button", { name: /useful/ }).click();
+  await question(page, "Topic?");
+  await page.getByRole("button", { name: /politics/ }).click();
+  await expect(page.getByText(/completed|Thank you/i).first()).toBeVisible();
+  const topics = (await answers(request, study.id)).filter((a) => a.variable === "topic");
+  expect(topics.map((a) => (a.value as { skip?: boolean }).skip ?? false).sort()).toEqual([false, true]);
 });

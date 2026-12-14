@@ -15,6 +15,7 @@ import {
   type CoderProgress,
   type DisplayChange,
   type TopLevelItem,
+  type UnitStop,
   type VariableValue,
 } from "@annotinder/contracts";
 import type { ExportedCoder, ExportedUnitVersion } from "./rawExport";
@@ -270,19 +271,22 @@ export function codersTable(
 /**
  * The unit versions answers were given on: a row per version (a unit
  * replaced after it was coded has several), with the fields as shown (none
- * in an export made without the units' data). Join the annotations on
+ * in an export made without the units' data), and the reasons of the stop
+ * items that hold for the unit (`stopped`, when any do). Join the annotations on
  * `unit_version_id`.
  */
 export function unitsTable(
   versions: ExportedUnitVersion[],
   annotations: AnnotationRow[],
   groups: SetGroupResponse[] = [],
+  stops: UnitStop[] = [],
 ): Table {
   const used = new Set(annotations.map((a) => a.unitVersionId));
   const coded = versions.filter((v) => used.has(v.id));
   const fields = [...new Set(coded.flatMap((v) => Object.keys(v.data ?? {})))];
   // A column per set group: the unit's sets, as in a sets column of a CSV
   const cells = groups.map((g) => cellsFromSets(g.sets));
+  const stopped = stoppedReasons(stops);
   return {
     // Set columns under their own name (they are declared unit fields, not in the units' data)
     headers: [
@@ -292,6 +296,7 @@ export function unitsTable(
       "deployed",
       ...fields,
       ...groups.map((g) => (fields.includes(g.name) ? `${g.name}_set` : g.name)),
+      ...(stops.length > 0 ? ["stopped"] : []),
     ],
     rows: coded.map((v) => [
       String(v.id),
@@ -308,8 +313,19 @@ export function unitsTable(
             : String(value);
       }),
       ...cells.map((c) => c.get(v.unitId) ?? ""),
+      ...(stops.length > 0 ? [stopped.get(v.unitId) ?? ""] : []),
     ]),
   };
+}
+
+/** Per unit, the reasons it stopped: "done", with a group "done (arm=a)"; several joined with "; ". */
+function stoppedReasons(stops: UnitStop[]): Map<number, string> {
+  const reasons = new Map<number, string[]>();
+  for (const stop of stops) {
+    const text = stop.group ? `${stop.reason} (${stop.group})` : stop.reason;
+    reasons.set(stop.unitId, [...(reasons.get(stop.unitId) ?? []), text]);
+  }
+  return new Map([...reasons].map(([unitId, list]) => [unitId, [...new Set(list)].join("; ")]));
 }
 
 /**

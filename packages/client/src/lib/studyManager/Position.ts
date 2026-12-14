@@ -5,6 +5,7 @@ import type {
   LayoutItem,
   VariableValue,
 } from "@annotinder/contracts";
+import type { LoopStepStop } from "../codebook/tree";
 
 /** The unit the coder is in: its questions as its answers show them, and which one they are on. */
 export interface OpenUnit {
@@ -17,6 +18,10 @@ export interface OpenUnit {
   answers: Record<string, VariableValue>;
   /** The coder-level answers shown, plus this unit's answers to questions that are currently shown. */
   visible: Record<string, VariableValue>;
+  /** Its stop items (studyManager/stops.ts). */
+  stops: LoopStepStop[];
+  /** The stop the server said stops the unit (its index among the loop's stop items): its steps end there. */
+  stopped?: number;
 }
 
 /** A place to go back to (`Position.save`). */
@@ -84,7 +89,7 @@ export class Position {
 
   /** A unit of the loop becomes the one the coder is in (its steps follow). */
   openUnit(unit: CoderUnitResponse, answers: Record<string, VariableValue>): OpenUnit {
-    this.unit = { unit, answers, steps: [], layouts: [], index: -1, visible: {} };
+    this.unit = { unit, answers, steps: [], layouts: [], index: -1, visible: {}, stops: [] };
     return this.unit;
   }
 

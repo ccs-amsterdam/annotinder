@@ -50,6 +50,7 @@ const raw: RawExport = {
   sets: [],
   devices: [],
   deletions: [],
+  stops: [],
 };
 
 const options: DownloadOptions = {

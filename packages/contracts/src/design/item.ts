@@ -310,7 +310,9 @@ export const CoderBlockItemSchema = z.strictObject({
   condition: ConditionSchema.optional().describe(
     "Coders get the block's items only if this holds: a script over earlier answers ($var)",
   ),
-  children: z.array(CoderItemSchema).min(1, "This coder block is empty: add a survey question or Random groups to it, or delete it"),
+  children: z
+    .array(CoderItemSchema)
+    .min(1, "This coder block is empty: add a survey question or Random groups to it, or delete it"),
 });
 export type CoderBlockItem = z.infer<typeof CoderBlockItemSchema>;
 

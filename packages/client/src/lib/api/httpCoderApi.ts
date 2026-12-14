@@ -63,13 +63,16 @@ export interface CoderApi {
   /**
    * A finished unit: answers to every question of the loop (`skip` for
    * hidden ones), with how long each took. The response names an `end` when
-   * gold checks ended the session.
+   * gold checks ended the session. `stop`: a save point at that stop item of
+   * the loop instead, with answers to the questions above it; the response
+   * says whether the coder skips the rest (`stop`).
    */
   postUnitVariables(
     unitId: number,
     variables: Record<string, VariableValue>,
     loop?: string,
     timings?: Record<string, AnswerTiming>,
+    stop?: number,
   ): Promise<SubmitUnitResponse | void>;
   /** The coder-level answers, with how long the questions visited since the last post took. */
   postCoderVariables(variables: Record<string, VariableValue>, timings?: Record<string, AnswerTiming>): Promise<void>;
@@ -259,10 +262,11 @@ export class HttpCoderApi implements CoderApi, ContinueApi {
     variables: Record<string, VariableValue>,
     loop?: string,
     timings?: Record<string, AnswerTiming>,
+    stop?: number,
   ): Promise<SubmitUnitResponse> {
     return this.request(coderEndpoints.postUnitVariables.path, {
       method: "POST",
-      body: JSON.stringify({ unitId, loop, variables, timings }),
+      body: JSON.stringify({ unitId, loop, variables, timings, stop }),
     });
   }
 

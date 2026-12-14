@@ -713,15 +713,26 @@ class SemanticChecker {
     if (!loop) return this.issue([...itemPath, "type"], "“Stop this unit” goes in a unit block");
     // Directly in the block: [block, "children", index]
     if (itemPath.length !== 3)
-      this.issue([...itemPath, "type"], "“Stop this unit” goes directly in the unit block, not in “Only for some coders”");
-    const rules = (item as { when?: unknown }).when;
+      this.issue(
+        [...itemPath, "type"],
+        "“Stop this unit” goes directly in the unit block, not in “Only for some coders”",
+      );
+    const { reason, when: rules } = item as { reason?: unknown; when?: unknown };
+    if (typeof reason === "string" && !reason.trim())
+      this.issue([...itemPath, "reason"], "Give the reason the unit stops, e.g. done or irrelevant");
+    if (Array.isArray(rules) && rules.length === 0)
+      this.issue([...itemPath, "when"], "Add a rule: when the unit stops");
     (Array.isArray(rules) ? (rules as { question?: unknown; agree?: unknown; value?: unknown }[]) : []).forEach(
       (rule, r) => this.checkStopRule(rule, [...itemPath, "when", r], loop),
     );
   }
 
   /** A stop rule's question: above it in the block, one that can agree (`agree`) or has the value. */
-  private checkStopRule(rule: { question?: unknown; agree?: unknown; value?: unknown } | null, at: Path, loop: LoopContext): void {
+  private checkStopRule(
+    rule: { question?: unknown; agree?: unknown; value?: unknown } | null,
+    at: Path,
+    loop: LoopContext,
+  ): void {
     const name = rule?.question;
     if (typeof name !== "string") return;
     const path = [...at, "question"];

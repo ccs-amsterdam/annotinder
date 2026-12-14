@@ -1,6 +1,7 @@
 import {
   fieldUsage,
   specialLabel,
+  stopSummary,
   loopTitle,
   type AnyVariableType,
   type CoderBlockItem,
@@ -93,6 +94,8 @@ function items(list: DesignItem[], depth: number): string[] {
         "",
         ...(item.message ? [item.message, ""] : []),
       );
+    } else if (item.type === "stop") {
+      out.push(`*Stop this unit (${item.reason}) when ${stopSummary(item)}*`, "");
     } else if (item.type === "coder_block") {
       out.push(...coderBlock(item, depth));
     } else if (item.type === "unit_loop") {

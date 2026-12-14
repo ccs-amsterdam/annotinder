@@ -1,4 +1,3 @@
-import type { VariableValue } from "@annotinder/contracts";
 import { and, asc, eq, inArray, isNotNull, isNull, min, sql } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { annotationValues as a, coderSessions } from "../db/schema/index.js";

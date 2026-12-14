@@ -505,6 +505,12 @@ describe("data download", () => {
         ["8", "u1", "h2", at.toISOString()],
       ],
     });
+    // Units a stop item holds for: its reasons
+    const stops = [
+      { unitId: 1, externalId: "u1", loop: "loop_1", reason: "done" },
+      { unitId: 1, externalId: "u1", loop: "loop_1", reason: "irrelevant", group: "arm=a" },
+    ];
+    expect(unitsTable(withoutData, answered, [], stops).rows[0].at(-1)).toBe("done; irrelevant (arm=a)");
   });
 });
 

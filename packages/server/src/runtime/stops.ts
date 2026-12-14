@@ -43,7 +43,10 @@ export function stopGroup(d: StopDesign, loop: string, session: Record<string, s
 /** Coders' answers to the stop questions, per unit, and what holds for them. */
 export class UnitStops {
   /** unitId -> sessionId -> their session values and answers. */
-  private byUnit = new Map<number, Map<number, { session: Record<string, string>; answers: Record<string, VariableValue> }>>();
+  private byUnit = new Map<
+    number,
+    Map<number, { session: Record<string, string>; answers: Record<string, VariableValue> }>
+  >();
   private readonly stops: DeployedStop[];
   private cache = new Map<string, boolean>();
 
@@ -112,7 +115,9 @@ export class UnitStops {
       this.stops.flatMap((stop) => {
         const row = { unitId, loop: stop.loop, reason: stop.item.reason };
         if (stopScope(stop.item).groups === "all") return this.holds(stop, unitId, null) ? [row] : [];
-        return this.groups(stop, unitId).flatMap((group) => (this.holds(stop, unitId, group) ? [{ ...row, group }] : []));
+        return this.groups(stop, unitId).flatMap((group) =>
+          this.holds(stop, unitId, group) ? [{ ...row, group }] : [],
+        );
       }),
     );
   }

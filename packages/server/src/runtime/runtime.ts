@@ -147,7 +147,9 @@ export class DeploymentRuntime {
       });
       const codings = rows.flatMap((row): Coding[] => {
         if (!loops.has(row.loop) || row.unitId === null) return [];
-        return [{ loop: row.loop, unitId: row.unitId, sessionId: row.sessionId, created: row.created, updated: row.created }];
+        return [
+          { loop: row.loop, unitId: row.unitId, sessionId: row.sessionId, created: row.created, updated: row.created },
+        ];
       });
       await store.replaceCodings(basis, codings);
     };

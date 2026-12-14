@@ -115,7 +115,7 @@ function downloadTables(
     ["annotations", annotationsTable(annotations, raw.sessions, order, labels, nested, numberOf, numeric)],
     ["sessions", codersTable(raw.sessions, order, labels, nested, numeric, details)],
     ["coders", coderListTable(raw.coders, details)],
-    ["units", unitsTable(raw.units, annotations, raw.sets)],
+    ["units", unitsTable(raw.units, annotations, raw.sets, raw.stops)],
     ["variables", variablesTable(designVersions, numberOf)],
     ["timings", timingsTable(annotations, raw.sessions)],
     ["devices", devicesTable(raw.devices)],

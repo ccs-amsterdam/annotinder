@@ -284,7 +284,6 @@ describe("shared queues", () => {
       pickNext([{ pool: two }], [], 1, codings, { order: "sequential", seed: 0, now: 0 })?.unitId ?? null;
     // Unit 5 (1 coding) and 6 (1 lease) equally loaded: the first
     expect(next()).toBe(5);
-
   });
 
   it("order: the window's units below min first, least coded first, then past the window, then up to max", () => {

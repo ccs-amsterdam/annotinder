@@ -99,6 +99,21 @@ describe("stop items", () => {
     expect(got).not.toContain(unit.id);
   });
 
+  it("with every coder coding every unit, a stopped unit isn't open for a coder who hasn't got it, until it returns", async () => {
+    await redeploy({ children }, [joinByLink()]);
+    const open = async (name: string) => (await coder(name).session()).progress[0].openUnits;
+    const before = await open("c");
+    const a = coder("a");
+    const b = coder("b");
+    const unit = (await a.next())!;
+    expect((await b.next())!.id).toBe(unit.id);
+    await a.submit(unit.id, finished("positive"));
+    await b.submit(unit.id, finished("positive"));
+    expect(await open("c")).toBe(before! - 1);
+    await b.submit(unit.id, finished("negative"));
+    expect(await open("c")).toBe(before);
+  });
+
   it("test units never stop", async () => {
     await createSet("overlap", ["unit-3"], "test_set");
     await redeploy({ children, units: { overlap: "before" } }, [joinByLink({ codersPerUnit: { min: 3, max: 3 } })]);
