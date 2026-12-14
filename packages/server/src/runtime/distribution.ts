@@ -5,9 +5,6 @@ import { seededShuffle, type DivideRule } from "@annotinder/contracts";
 // the leases of divided units, `unit_leases`), and stores the leases it hands
 // out (docs/architecture.md §3).
 
-/** A queue's rule: how units are divided (contracts `divideRule`). */
-export type SharedRule = DivideRule;
-
 /** A unit nobody finished (one set for all of them: picks and the status ask for every unit). */
 const NO_CODINGS: ReadonlySet<number> = new Set();
 
@@ -61,7 +58,7 @@ export class UnitPool {
     readonly set: string,
     unitIds: number[],
     /** The queue's rule; null: fixed. */
-    readonly rule: SharedRule | null,
+    readonly rule: DivideRule | null,
     /** The codings it counts: a queue's (every coder's), else the coder's. */
     readonly codings: Codings,
     /**

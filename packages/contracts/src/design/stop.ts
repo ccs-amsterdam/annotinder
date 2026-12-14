@@ -75,7 +75,7 @@ export function supportsStopValue(variable: AnyVariableType): boolean {
 }
 
 /** A canonical text of an answer's values (null: no answer), to compare coders' answers. */
-export function answerKey(answer: VariableValue | undefined): string | null {
+function answerKey(answer: VariableValue | undefined): string | null {
   if (!answer || answer.skip || !answer.values?.length) return null;
   return answer.values
     .map((v) => `${v.item ?? ""}:${JSON.stringify(v.value ?? v.special)}`)
@@ -91,7 +91,7 @@ function hasValue(answer: VariableValue | undefined, value: string | number): bo
 }
 
 /** Whether a rule holds over coders' answers to the unit (one record per coder). */
-export function ruleHolds(rule: StopRule, coders: readonly Record<string, VariableValue>[]): boolean {
+function ruleHolds(rule: StopRule, coders: readonly Record<string, VariableValue>[]): boolean {
   if ("value" in rule) return coders.filter((c) => hasValue(c[rule.question], rule.value)).length >= rule.coders;
   const counts = new Map<string, number>();
   for (const coder of coders) {
@@ -120,8 +120,8 @@ export function stopQuestions(stop: Pick<StopItem, "when">): string[] {
 export function loopStops(children: readonly unknown[]): StopItem[] {
   return children.filter((item): item is StopItem => (item as { type?: unknown } | null)?.type === "stop");
 }
+
 /** A stop item's rules in words, as the editor shows them: "1 coder answered relevant = no and 2 coders gave the same answer to tone". */
-/** How a stop item reads in the editor: "Stop this unit (irrelevant): 1 coder answered relevant = no". */
 export function stopSummary(stop: Pick<StopItem, "when">): string {
   return stop.when
     .map((rule) =>

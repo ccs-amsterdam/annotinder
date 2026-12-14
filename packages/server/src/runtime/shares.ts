@@ -8,11 +8,12 @@ import {
   linkedSets,
   setKey,
   type Divide,
+  type DivideRule,
   type ResolvedLoopUnits,
   type TestSetType,
   own,
 } from "@annotinder/contracts";
-import { Codings, randomOrder, type SharedRule } from "./distribution.js";
+import { Codings, randomOrder } from "./distribution.js";
 import type { Coder, Coding } from "./types.js";
 import { type LoopInfo } from "./designItems.js";
 import { type Deployed } from "./deployed.js";
@@ -26,7 +27,7 @@ import { type Deployed } from "./deployed.js";
  */
 export interface Queue {
   key: string;
-  rule: SharedRule;
+  rule: DivideRule;
   units: number[];
   /** The coders who share it: those with these session values (their groups; the coder), by name. */
   values: [string, string][];
@@ -435,7 +436,7 @@ export function unitsChanged(d: Deployed, coder: Coder): boolean {
 /** What a route's pools hold, without building them: the coder's own units first, then the test units. */
 export function poolUnits(
   route: Route,
-): { set: string; rule: SharedRule | null; unitIds: number[]; queue?: Queue; test?: true }[] {
+): { set: string; rule: DivideRule | null; unitIds: number[]; queue?: Queue; test?: true }[] {
   const fixed = fixedUnits(route);
   return [
     ...(fixed.length > 0 || route.share.queues.length === 0

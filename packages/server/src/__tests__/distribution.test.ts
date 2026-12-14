@@ -1,16 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { seededShuffle } from "@annotinder/contracts";
+import { seededShuffle, type DivideRule } from "@annotinder/contracts";
 import {
   Codings,
   UnitPool,
   pickNext,
   randomOrder,
   type TestUnitPlacement,
-  type SharedRule,
 } from "../runtime/distribution.js";
 
 /** A queue's rule, with the defaults of contracts `divideRule`. */
-const shared = (rule: Partial<SharedRule> = {}): SharedRule => ({
+const shared = (rule: Partial<DivideRule> = {}): DivideRule => ({
   minCoders: 1,
   maxCoders: undefined,
   batchSize: undefined,
@@ -20,7 +19,7 @@ const shared = (rule: Partial<SharedRule> = {}): SharedRule => ({
 
 function setup() {
   const codings = new Codings();
-  const pool = (unitIds: number[], rule: SharedRule | null = null, name = "set") =>
+  const pool = (unitIds: number[], rule: DivideRule | null = null, name = "set") =>
     new UnitPool(name, unitIds, rule, codings);
   /** Simulates a coder getting and finishing their next unit. */
   const codeNext = (

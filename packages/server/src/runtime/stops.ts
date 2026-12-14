@@ -20,14 +20,14 @@ export interface DeployedStop {
 }
 
 /** The deployed design's stop items, in design order. */
-export function deployedStops(d: StopDesign): DeployedStop[] {
+function deployedStops(d: StopDesign): DeployedStop[] {
   return [...d.loops.values()].flatMap((info) =>
     info.stops.map(({ item }, index) => ({ loop: info.key, index, item })),
   );
 }
 
 /** The questions the deployed design's stop items ask about: the answers stopped units are worked out from. */
-export function stopVariables(d: StopDesign): string[] {
+function stopVariables(d: StopDesign): string[] {
   return [...new Set(deployedStops(d).flatMap((s) => stopQuestions(s.item)))];
 }
 
@@ -79,7 +79,7 @@ export class UnitStops {
   }
 
   /** The groups of the coders who answered a unit, for a stop's loop. */
-  groups(stop: DeployedStop, unitId: number): string[] {
+  private groups(stop: DeployedStop, unitId: number): string[] {
     const coders = [...(this.byUnit.get(unitId)?.values() ?? [])];
     return [...new Set(coders.map((c) => stopGroup(this.d, stop.loop, c.session)))];
   }

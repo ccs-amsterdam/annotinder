@@ -158,11 +158,16 @@ export interface TimeToFinish {
 
 /** When a coder who started at `started` has to be finished: the earlier of the two limits; null: no limit. */
 export function finishDeadline(started: Date, limits: TimeToFinish): Date | null {
-  const times = [
+  return earliest(
     limits.finishMinutes === null ? null : started.getTime() + limits.finishMinutes * 60_000,
-    limits.finishBy === null ? null : limits.finishBy.getTime(),
-  ].filter((t): t is number => t !== null);
-  return times.length > 0 ? new Date(Math.min(...times)) : null;
+    limits.finishBy?.getTime() ?? null,
+  );
+}
+
+/** The earliest of these times (epoch ms; null: none); null when there is none. */
+function earliest(...times: (number | null)[]): Date | null {
+  const set = times.filter((t): t is number => t !== null);
+  return set.length > 0 ? new Date(Math.min(...set)) : null;
 }
 
 /**
@@ -179,12 +184,11 @@ export function reopenOf(
 ): Reopen {
   const { ended } = session;
   if (!ended || ended.outcome !== "complete" || session.deletionRequest) return null;
-  const times = [
+  const until = earliest(
     reopenMinutes === null ? null : new Date(ended.at).getTime() + reopenMinutes * 60_000,
-    deadline === null ? null : deadline.getTime(),
-  ].filter((t): t is number => t !== null);
-  if (times.length === 0) return { until: null };
-  const until = new Date(Math.min(...times));
+    deadline?.getTime() ?? null,
+  );
+  if (until === null) return { until: null };
   return until.getTime() > now ? { until } : null;
 }
 
