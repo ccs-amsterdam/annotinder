@@ -162,8 +162,14 @@ export const SourceStatusSchema = z.object({
   /** `shared`: the coders divide the units (a queue); `own`: every coder codes all of them. */
   queue: z.enum(["own", "shared"]),
   totalUnits: z.number().int().nonnegative(),
-  /** A queue: units that are done by its rule. Own: units every routed coder finished. */
+  /** A queue: units that have the coders they need (the least coders per unit, or coders who agree). Own: units every routed coder finished. */
   completeUnits: z.number().int().nonnegative(),
+  /**
+   * A queue: units no coder gets any more: the most coders per unit coded
+   * them, or, without a most or with coders who agree, they have the
+   * coders they need. Own: as `completeUnits`.
+   */
+  fullUnits: z.number().int().nonnegative(),
   /** Units with at least one coding. */
   startedUnits: z.number().int().nonnegative(),
   /** A queue: units currently reserved for a coder. */

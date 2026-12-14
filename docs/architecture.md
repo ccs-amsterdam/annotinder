@@ -453,8 +453,7 @@ divide:
   until: { agree: 2, questions: [sentiment] }  # or codersPerUnit: { min: 1 }
   codersPerUnit: { max: 5 }
   unitsPerCoder: { max: 100 }
-  priority: batch                              # random | batch (required)
-  batchSize: 20                                # required with batch, only then
+  batchSize: 20                                # left out: one batch of all units
   leaseSeconds: 900                            # the default
 ```
 
@@ -494,8 +493,9 @@ its own; a condition set without units gives its group's coders none of
 their own.
 
 A deploy checks the distribution against the design and how coders join
-(`distributionProblems`, error `distribution_invalid`): `own` without
-sign-in or with sign-up, and agreement questions that can't be (below). Until coders agree,
+(`distributionProblems`): `own` without sign-in or with sign-up (error
+`distribution_invalid`, fixed in Settings), and agreement questions that
+can't be (below; error `divide_invalid`, fixed on the Coders page). Until coders agree,
 a loop that draws units without an agreement question is a warning
 (`loopsWithoutAgreement`, `agreement_missing`): there a unit is done once
 `until.agree` coders coded it.
@@ -521,33 +521,40 @@ a loop that draws units without an agreement question is a warning
   it since).
 - **Counting.** A queue's codings are those of every loop through its
   part, by sessions with its condition, once per session (`queueCodings`).
-- A unit is **done** once `codersPerUnit.min` coders finished it (default
-  1), or `until.agree` coders gave the same answer to the queue's
-  agreement question, or `codersPerUnit.max` coders finished it (`max` is
-  required with `until`). A queue's agreement question is the one chosen
-  in the first loop through its part. `until.questions` has at most one
-  per loop, each in a loop every coder gets (no condition, not in a
-  branch) that no earlier loop goes through the same part in, not in a
-  branch of the loop, with one categorical answer (`agreementCandidates`).
-  Finished codings keep its answer (`unit_codings`, §3).
+- A unit **has its coders** once `codersPerUnit.min` coders finished it
+  (default 1), or `until.agree` coders gave the same answer to the queue's
+  agreement question. It is **full** once `codersPerUnit.max` coders
+  finished it (`max` is required with `until`), or it has its coders and
+  there is no `max` or there is `until`. A queue's agreement question is
+  the one chosen in the first loop through its part. `until.questions` has
+  at most one per loop, each in a loop every coder gets (no condition, not
+  in a branch) that no earlier loop goes through the same part in, not in
+  a branch of the loop, with one categorical answer
+  (`agreementCandidates`). Finished codings keep its answer
+  (`unit_codings`, §3).
 - `unitsPerCoder.max` caps a coder's units per queue (test units aside);
   below `unitsPerCoder.min` a coder also gets units past
   `codersPerUnit.max` (never units coders agreed on).
-- **Open slots** are codings still needed (capped by `codersPerUnit.max`)
-  minus active leases. Without open slots a coder gets any unit that isn't
-  **full**, least coded first; so a coder gets nothing only when every unit
-  is full (`Reach` in `runtime/distribution.ts`).
+- **The order** (`queueBest`): a queue holds its units in one random
+  order (`randomOrder`, seeded by the study id: stable across restarts,
+  added units fall in without moving the others). The **batch** is the
+  first `batchSize` units in that order that need coders (below
+  `codersPerUnit.min` or not agreed on, leases counted; without
+  `batchSize`, all of them). Among the units a coder may still take: (1)
+  a unit in the batch, the least coded first; (2) none there: the first
+  unit past the batch that needs coders; (3) no unit needs coders: any
+  unit below `codersPerUnit.max` (finished and leased), the least coded
+  first. A unit has its coders when finished codings and leases reach
+  `min`, so a unit whose lease runs out needs coders again and is back in
+  the batch. Without `max`, or with `until`, there is no step 3.
+- **Past that**, a coder gets any unit that isn't **full**, past others'
+  leases (at most one coder past `max`), least coded first; so a coder
+  gets nothing only when every unit is full or taken (`Reach` in
+  `runtime/distribution.ts`).
 - **Leases** (`unit_leases`) last `leaseSeconds` (default 900); a lease's
   `set` is the queue's key, its `loop` the loop the coder asked in. Asking
   "next" while holding leases returns the same units, so a reload is safe.
-- **`priority`** (required, no default): a queue holds its units in one
-  random order (`randomOrder`, seeded by the study id: stable across
-  restarts, added units fall in without moving the others). `random`
-  hands out the least-coded unit first, in that order. `batch` works on a
-  rolling batch: the first `batchSize` units that aren't done, least coded
-  first; a done unit makes room for the next. A coder who can start
-  nothing in the batch gets the first unit past it they can start. A fixed
-  set (`own`) keeps the coder's order (§6.2).
+- A fixed set (`own`) keeps the coder's order (§6.2).
 - **One lock.** Divided units are picked under one lock per study
   (`queue`, §3), in turns that serve every request waiting.
 

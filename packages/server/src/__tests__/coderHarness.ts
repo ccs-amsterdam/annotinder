@@ -436,7 +436,7 @@ export const sessionItem = (extra: object) => ({ type: "session", ...extra });
 export const joinByLink = (divide?: object, extra: object = {}) =>
   sessionItem({
     join: { signIn: false, ...extra },
-    ...(divide ? { [DISTRIBUTION]: { mode: "divided", divide: { priority: "random", ...divide } } } : {}),
+    ...(divide ? { [DISTRIBUTION]: { mode: "divided", divide: { ...divide } } } : {}),
   });
 /**
  * A Session item for coders who sign in with their email address;

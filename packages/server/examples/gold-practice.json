@@ -206,7 +206,6 @@
   "distribution": {
     "mode": "divided",
     "divide": {
-      "priority": "random",
       "codersPerUnit": {
         "min": 2,
         "max": 2

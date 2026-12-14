@@ -1,7 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import {
-  DistributionSchema,
+  DEFAULT_DIVIDE,
   ownUnitsProblem,
+  type Distribution,
   type DistributionMode,
   type Join,
   type StudyResponse,
@@ -11,7 +12,6 @@ import { useCreateStudyMutation } from "../../../admin/queries";
 import { JOIN_WAYS } from "../../../admin/join";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { DivideEditor, type DivideDraft } from "../coders/DivideEditor";
 import { MODES } from "../coders/distributionText";
 
 const JOINS: { way: (typeof JOIN_WAYS)["signIn"]; join: Join }[] = [
@@ -21,7 +21,9 @@ const JOINS: { way: (typeof JOIN_WAYS)["signIn"]; join: Join }[] = [
 
 /**
  * A new, empty study: its name, how coders join and how they get units
- * (one way for every coder). Settings changes both later, and refines them.
+ * (one way for every coder). Settings changes both later; units that still
+ * need coders start with `DEFAULT_DIVIDE`, whose numbers are on the Coders
+ * page.
  */
 export function CreateStudyDialog({
   client,
@@ -36,16 +38,15 @@ export function CreateStudyDialog({
   const [name, setName] = useState("");
   const [join, setJoin] = useState<Join | null>(null);
   const [mode, setMode] = useState<DistributionMode>("all");
-  const [divide, setDivide] = useState<DivideDraft>({ codersPerUnit: { min: 1 } });
   const noSets = ownUnitsProblem(join);
-  const distribution = DistributionSchema.safeParse(mode === "divided" ? { mode, divide } : { mode });
-  const ready = name.trim() !== "" && join !== null && distribution.success && !(mode === "own" && noSets);
+  const distribution: Distribution = mode === "divided" ? { mode, divide: DEFAULT_DIVIDE } : { mode };
+  const ready = name.trim() !== "" && join !== null && !(mode === "own" && noSets);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!ready || !distribution.success) return;
+    if (!ready) return;
     createStudy.mutate(
-      { name: name.trim(), archived: false, join, distribution: distribution.data },
+      { name: name.trim(), archived: false, join, distribution },
       { onSuccess: onCreated },
     );
   };
@@ -98,9 +99,9 @@ export function CreateStudyDialog({
               />
             ))}
             {mode === "divided" && (
-              <div className="pl-6">
-                <DivideEditor divide={divide} candidates={[]} units={undefined} onChange={setDivide} />
-              </div>
+              <p className="pl-6 text-xs text-muted-foreground">
+                Each unit to 1 coder to start with. Set how many coders each unit gets on the Coders page.
+              </p>
             )}
           </Question>
 

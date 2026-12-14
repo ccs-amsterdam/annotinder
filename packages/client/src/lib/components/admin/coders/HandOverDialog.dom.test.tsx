@@ -52,6 +52,30 @@ describe("giving a coder's units", () => {
     ]);
   });
 
+  it("says which other coders also have the units: moving leaves theirs", async () => {
+    const createCoders = vi.fn(async () => ({ coders: [{ ...coders[1]!, coder: "cccc4444", name: "Cleo" }] }));
+    const listSetGroups = async () => [
+      {
+        name: "coder_set" as const,
+        sets: [
+          { name: "aaaa2222", unitIds: [1, 2, 3], ordered: false },
+          { name: "bbbb3333", unitIds: [3, 4], ordered: false },
+        ],
+      },
+    ];
+    const { putSetGroup } = renderDialog({ listSetGroups, createCoders });
+    expect(await screen.findByText("Also in: Bob (1 unit). They keep these units.")).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "new" } });
+    fireEvent.change(screen.getByLabelText("Email address of the new coder"), { target: { value: "cleo@uni.nl" } });
+    fireEvent.click(screen.getByRole("button", { name: "Move 2 units" }));
+    await waitFor(() => expect(putSetGroup).toHaveBeenCalled());
+    expect(putSetGroup.mock.lastCall![1].sets).toEqual([
+      { name: "aaaa2222", unitIds: [1], ordered: false },
+      { name: "bbbb3333", unitIds: [3, 4], ordered: false },
+      { name: "cccc4444", unitIds: [2, 3], ordered: false },
+    ]);
+  });
+
   it("copies all their units to a new coder, made first", async () => {
     const createCoders = vi.fn(async () => ({ coders: [{ ...coders[1]!, coder: "cccc4444", name: "Cleo" }] }));
     const { putSetGroup } = renderDialog({ createCoders });

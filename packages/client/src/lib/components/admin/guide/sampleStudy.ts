@@ -134,7 +134,7 @@ const STEPS = {
       ...s,
       distribution: {
         mode: "divided",
-        divide: { priority: "batch", batchSize: 50, codersPerUnit: { min: 3, max: 5 } },
+        divide: { batchSize: 50, codersPerUnit: { min: 3, max: 5 } },
       },
     }),
   ],

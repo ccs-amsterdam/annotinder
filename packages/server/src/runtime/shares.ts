@@ -78,7 +78,7 @@ const TEST_UNITS = [
 ] as const;
 
 /** How divided units are handed out where no divided distribution was deployed: at random, each to one coder. */
-const UNDIVIDED: Divide = { priority: "random" };
+const UNDIVIDED: Divide = {};
 
 /**
  * The loop's settings for a coder: with divided units without a maximum

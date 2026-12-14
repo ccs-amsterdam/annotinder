@@ -41,29 +41,23 @@ const save = () => screen.getByRole<HTMLButtonElement>("button", { name: "Save" 
 
 describe("how coders get units, in Settings", () => {
   it("is one line; Change opens the modes, and Save saves the chosen one", async () => {
-    const put = section({ mode: "divided", divide: { priority: "random", codersPerUnit: { min: 2, max: 6 } } });
-    expect(screen.getByText("Units that still need coders: each unit to 2–6 coders, random")).toBeTruthy();
+    const put = section({ mode: "divided", divide: { codersPerUnit: { min: 2, max: 6 } } });
+    expect(screen.getByText("Units that still need coders")).toBeTruthy();
+    expect(screen.getByText(/on the Coders page/)).toBeTruthy();
     open();
     fireEvent.click(mode(/A set per coder/));
     fireEvent.click(save());
     await waitFor(() => expect(put).toHaveBeenCalledWith({ distribution: { mode: "own" } }));
   });
 
-  it("units that still need coders can't be saved until their order is chosen, and a batch's size set", () => {
+  it("units that still need coders start with one coder per unit: no numbers here", async () => {
     const put = section({ mode: "all" });
     open();
     fireEvent.click(mode(/Units that still need coders/));
-    expect(save().disabled).toBe(true);
-    expect(screen.getByText(/Choose the order units are handed out in/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("radio", { name: /Random, in batches/ }));
-    expect(save().disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("Units in a batch"), { target: { value: "30" } });
-    expect(save().disabled).toBe(false);
+    expect(screen.queryByLabelText("Coders per unit")).toBeNull();
     fireEvent.click(save());
-    return waitFor(() =>
-      expect(put).toHaveBeenCalledWith({
-        distribution: { mode: "divided", divide: { codersPerUnit: { min: 1 }, priority: "batch", batchSize: 30 } },
-      }),
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith({ distribution: { mode: "divided", divide: { codersPerUnit: { min: 1 } } } }),
     );
   });
 
@@ -123,12 +117,9 @@ describe("once coders are in", () => {
     const put = section({ mode: "mixed" }, { deployed: { mode: "mixed" }, inUse: ["all", "own"] });
     open();
     fireEvent.click(screen.getByLabelText(/New coders can get units that still need coders/));
-    fireEvent.click(screen.getByRole("radio", { name: /^Random :/ }));
     fireEvent.click(save());
     await waitFor(() =>
-      expect(put).toHaveBeenCalledWith({
-        distribution: { mode: "mixed", divide: { codersPerUnit: { min: 1 }, priority: "random" } },
-      }),
+      expect(put).toHaveBeenCalledWith({ distribution: { mode: "mixed", divide: { codersPerUnit: { min: 1 } } } }),
     );
   });
 

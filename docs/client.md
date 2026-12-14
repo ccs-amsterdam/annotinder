@@ -1004,7 +1004,7 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
       states (`screening`, `comments`, `highlights`, `spans`, ...).
     - `mark`: the `data-guide` name of the element outlined (`tree`,
       `item-form`, `item-preview`, `upload-units`, `who-codes`,
-      `distribution`, `set-per-coder`, `coders-table`, `deploy`, `links`,
+      `distribution`, `divide-numbers`, `set-per-coder`, `coders-table`, `deploy`, `links`,
       `recruiter`, `download`, ...).
     - `select` (with `page: Design`): the item selected, by name or by its
       fixed key (`loop`, `layout`, `screening`).
@@ -1032,7 +1032,8 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
 
 - **How coders join and get units**: the study's, not the design's.
   Making a study (`studyList/CreateStudyDialog.tsx`) asks its name, how
-  coders join and how they get units (one way), each saying what can
+  coders join and how they get units (one way, no numbers: units that
+  still need coders start with one coder per unit), each saying what can
   change later; Settings changes them (`coders/JoinSection.tsx`,
   `coders/DistributionSection.tsx`). A study made without `join` (through
   the API) says "not chosen yet" and deploying needs the choice. Pages
@@ -1327,23 +1328,17 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   **How coders get units** (`coders/DistributionSection.tsx`; contracts
   `distribution.ts`, `GET`/`PUT /study/:id/distribution`): one line and
   **Change**, a dialog with **All units**, **Units that still need
-  coders**, with its numbers (`coders/DivideEditor.tsx`), **A set per
-  coder** (only with sign-in and without sign-up: contracts
-  `ownUnitsProblem`), and once coders are in **Mixed**. Once coders are
-  in, a way for every coder is offered only if every coder who can still
-  continue has it (contracts `oneWayOpen` with `inUse`); the others say
-  "Coders who are in get units another way". In Mixed a tick box sets the
-  numbers of units that still need coders, one set for the study. A study
-  without units has one line instead: "This study has no units: every
-  coder answers the questions." The numbers: units per coder and coders
-  per unit (or coders who agree, with **Agree on**: a question per loop of
-  the latest design version, those that can't disabled with the reason,
-  contracts `agreementCandidates`) at least and at most, and the order,
-  required (**Random**, or **Random, in batches** with **Units in a
-  batch**, with the share of the units it is). Save stays off until the
-  draft parses (`DistributionSchema`); its messages show. The problems of
-  the draft (`distributionProblems`) show under it. **Save** saves the
-  draft; "Saved; deploy to apply it." until deployed.
+  coders**, **A set per coder** (only with sign-in and without sign-up:
+  contracts `ownUnitsProblem`), and once coders are in **Mixed**. Once
+  coders are in, a way for every coder is offered only if every coder who
+  can still continue has it (contracts `oneWayOpen` with `inUse`); the
+  others say "Coders who are in get units another way". In Mixed a tick
+  box says whether new coders can get units that still need coders. Only
+  the way is chosen here: units that still need coders keep their
+  numbers, or start with contracts `DEFAULT_DIVIDE` (one coder per unit),
+  which the Coders page changes. A study without units has one line
+  instead: "This study has no units: every coder answers the questions."
+  **Save** saves the draft; "Saved; deploy to apply it." until deployed.
 - **Links** (`LinksPanel.tsx`, `links/`): the links deploying made, with their
   label ("Open link"; in a Mixed study with how its coders get units),
   uses (of the link's most coders), status and the URL
@@ -1372,7 +1367,20 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   **Change in Settings** ("Coders sign in · All units · Change in
   Settings", `admin/join.ts` `joinBrief`, `distributionText.ts`
   `distributionLabel`): the settings themselves are in Settings
-  (below). Then **The
+  (below). Where the draft has units that still need coders, the card
+  **Units that still need coders** (`coders/DivideCard.tsx`,
+  `coders/DivideEditor.tsx`): once deployed, per queue how many units
+  have their least coders and how many the most, by finished codings
+  (`GET /study/:id/deployment/status`, `distributionText.ts`
+  `queueProgressText`); then the numbers: units per coder and coders per
+  unit (or coders who agree, with **Agree on**: a question per loop of
+  the latest design version, those that can't disabled with the reason,
+  contracts `agreementCandidates`) at least and at most, and **Units in a
+  batch** (empty: all units; with the share of the units it is). Save
+  stays off until the draft parses (`DistributionSchema`); its messages
+  and the draft's problems (`distributionProblems`) show. **Save** puts
+  the draft distribution with these numbers (the way unchanged); "Saved;
+  deploy to apply it." while the deployed numbers differ. Then **The
   coders**: every coder of the study, however they joined, in a table
   (`coders/CodersTable.tsx`, its columns and order in
   `admin/codersTable.ts`) that sorts on every column, least far first
@@ -1396,7 +1404,9 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   the name or address with the first and last characters and the domain:
   `k***s@uni.nl`, saying it then holds a hint of who the coder is), moving the units
   they haven't coded to the other coders of the draft (**Give units to
-  other coders…**, `useHandOver.ts`, `admin/moveUnits.ts`), in a Mixed
+  other coders…**, `useHandOver.ts`, `admin/moveUnits.ts`: a unit in
+  several coders' sets leaves only this coder's, and the dialog says who
+  else has them, "Also in: bob (3 units)"), in a Mixed
   study **Change how they get units…** (`CoderUnitsDialog.tsx`: all units,
   units that still need coders, or, for coders who sign in, their set;
   `POST /study/:id/coders/update`, at once), **Block…** or **Unblock**

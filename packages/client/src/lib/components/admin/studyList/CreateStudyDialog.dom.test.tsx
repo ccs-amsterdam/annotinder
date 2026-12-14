@@ -45,20 +45,20 @@ describe("making a study", () => {
     expect(screen.getByText(/A set per coder needs coders who sign in/)).toBeTruthy();
   });
 
-  it("units that still need coders ask for their order first", async () => {
+  it("units that still need coders start with one coder per unit, their numbers on the Coders page", async () => {
     const { createStudy } = dialog();
     fireEvent.change(screen.getByPlaceholderText(/Sentiment Analysis/), { target: { value: "Crowd" } });
     fireEvent.click(radio(/By a link/));
     fireEvent.click(radio(/Units that still need coders/));
-    expect(create().disabled).toBe(true);
-    fireEvent.click(radio(/^Random :/));
+    expect(screen.getByText(/on the Coders page/)).toBeTruthy();
+    expect(screen.queryByLabelText("Coders per unit")).toBeNull();
     fireEvent.click(create());
     await waitFor(() =>
       expect(createStudy).toHaveBeenCalledWith({
         name: "Crowd",
         archived: false,
         join: { signIn: false },
-        distribution: { mode: "divided", divide: { codersPerUnit: { min: 1 }, priority: "random" } },
+        distribution: { mode: "divided", divide: { codersPerUnit: { min: 1 } } },
       }),
     );
   });

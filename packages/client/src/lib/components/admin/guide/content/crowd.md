@@ -31,14 +31,14 @@ When you make the study, or later in **Settings**, set **How coders join** to **
 
 ## Units that still need coders {#crowd-queue}
 
-<!-- page: Settings, state: crowd-queue, mark: distribution -->
+<!-- page: Coders, state: crowd-queue, mark: divide-numbers -->
 
-When many coders each code a few units, set **How coders get units** to **Units that still need coders**.
+When many coders each code a few units, set **How coders get units** to **Units that still need coders** (in **Settings**, or when you make the study).
 
-- Set how many coders each unit needs, at least and at most: here 3 to 5.
-- Then recruit coders. Each new coder gets the units that still need coders.
+- Then recruit coders. Each new coder gets units that still need coders.
 - This codes many units with little work: you never divide units yourself.
-- Choose the order: **Random** gives every unit its first coder before any gets a second (the least bias). **Random, in batches** finishes units steadily, so if you stop early, most units are done or not started. Here: batches of 50.
+- On the **Coders** page, set how many coders each unit gets, at least and at most: here 3 to 5. Every unit gets 3 first; then coders get units up to 5. You can change this while the study runs.
+- **Units in a batch** decides what you have if you stop early. Empty, every unit gets its first coder before any gets a second (the least bias). With a batch, units are done along the way. Here: batches of 50.
 
 ## No sign-in {#crowd-anonymous}
 

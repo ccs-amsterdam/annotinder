@@ -116,9 +116,8 @@ export class UnitPool {
    * The unit this coder should get next, if any. The coder sees the units
    * in the set order (a queue's is random, `randomOrder`), or (`shuffle`,
    * random loops) in their own random order; among equally good units the
-   * first in that order wins. A queue hands out by its `priority`:
-   * `random`, the least coded first; `batch`, a rolling batch. Has no side
-   * effects; call `take` for the unit actually handed out.
+   * first in that order wins. A queue hands out by `queueBest`. Has no
+   * side effects; call `take` for the unit actually handed out.
    */
   best(
     sessionId: number,
@@ -127,49 +126,69 @@ export class UnitPool {
     { reach = "slots" }: { reach?: Reach } = {},
   ): number | undefined {
     const order = shuffle ? seededShuffle(this.units, shuffle.coder) : this.units;
-    const rule = this.rule;
-    if (!rule) return order.find((id) => !this.codings.has(sessionId, id));
+    if (!this.rule) return order.find((id) => !this.codings.has(sessionId, id));
     if (reach !== "slots") return this.bestPastSlots(sessionId, order, now, reach);
-    if (rule.priority === "random") return this.leastCoded(order, (id) => this.canStart(sessionId, id, now));
     const queueOrder = shuffle ? seededShuffle(this.units, shuffle.loop) : this.units;
-    return this.bestInBatch(sessionId, queueOrder, order, now, rule.batchSize);
+    return this.queueBest(sessionId, queueOrder, order, now, this.rule.batchSize);
   }
 
   /**
-   * `batch`: the window is the first `size` units in the queue's order that
-   * aren't done (`isComplete`), the same for every coder; within its open
-   * slots, least coded first. When the window has nothing this coder can
-   * start (they coded it, or others hold it), the first unit past it they
-   * can start, so nobody waits while units are left.
+   * A queue's order, among the units this coder may still take (contracts
+   * `DivideSchema`):
+   * 1. a unit in the window that needs coders, the least coded first;
+   * 2. none in the window: the first unit past it that needs coders;
+   * 3. none that needs coders: any unit below `maxCoders` (finished and
+   *    leased), the least coded first, counting leases.
+   * The window is the first `size` units in the queue's order that need
+   * coders (`needsCoders`; all of them without a size), the same for every
+   * coder. Leases count, so a unit whose lease runs out needs coders again
+   * and is back in the window.
    */
-  private bestInBatch(
+  private queueBest(
     sessionId: number,
     queueOrder: readonly number[],
     order: readonly number[],
     now: number,
-    size: number,
+    size: number | undefined,
   ): number | undefined {
-    const canStart = (id: number) => this.canStart(sessionId, id, now);
-    const window = new Set(this.firstNotDone(queueOrder, size));
+    const canStart = (id: number) => !this.codings.has(sessionId, id) && this.needsCoders(id, now);
+    const window = new Set(this.firstNeeding(queueOrder, size ?? Infinity, now));
     return (
       this.leastCoded(order, (id) => window.has(id) && canStart(id)) ??
-      queueOrder.find((id) => !window.has(id) && canStart(id))
+      queueOrder.find((id) => !window.has(id) && canStart(id)) ??
+      this.leastCoded(
+        order,
+        (id) => !this.codings.has(sessionId, id) && this.belowMax(id, now),
+        (id) => this.activeLeases(id, now),
+      )
     );
   }
 
-  /** The first `size` units in `order` that aren't done. */
-  private firstNotDone(order: readonly number[], size: number): number[] {
+  /** The first `size` units in `order` that need coders. */
+  private firstNeeding(order: readonly number[], size: number, now: number): number[] {
     const found: number[] = [];
     for (const id of order) {
       if (found.length === size) break;
-      if (!this.isComplete(id)) found.push(id);
+      if (this.needsCoders(id, now)) found.push(id);
     }
     return found;
   }
 
-  /** Whether this coder may start the unit within its open slots. */
-  private canStart(sessionId: number, unitId: number, now: number): boolean {
-    return !this.codings.has(sessionId, unitId) && this.openSlots(unitId, now) > 0;
+  /** Whether the unit needs more coders than it has and is reserved for (`openSlots`). */
+  private needsCoders(unitId: number, now: number): boolean {
+    return this.openSlots(unitId, now) > 0;
+  }
+
+  /**
+   * Whether the unit can take an extra coder, past the coders it needs:
+   * finished and leased below `maxCoders`. Not with `until` (a unit whose
+   * coders agree is done), nor without `maxCoders` (the least coders are
+   * also the most).
+   */
+  private belowMax(unitId: number, now: number): boolean {
+    const { maxCoders, agreement } = this.rule!;
+    if (maxCoders === undefined || agreement) return false;
+    return this.codings.forUnit(unitId).size + this.activeLeases(unitId, now) < maxCoders;
   }
 
   /**
@@ -233,15 +252,14 @@ export class UnitPool {
   }
 
   /**
-   * The first unit leased to this coder that they haven't finished (and that
-   * the `until` rule doesn't consider done), if any. A unit others filled up
-   * to `maxCoders` meanwhile stays theirs: at worst one coding too many (and
-   * a coder may reach past `maxCoders` anyway, `Reach`). Leases of units
-   * that are done are dropped on the way.
+   * The first unit leased to this coder that they haven't finished and that
+   * isn't full (`isFull`), if any. A unit others gave the coders it needs
+   * meanwhile stays theirs while it is below `maxCoders`. Leases of full
+   * units are dropped on the way.
    */
   heldLease(sessionId: number): number | undefined {
     for (const unitId of [...(this.coderLeases.get(sessionId) ?? [])]) {
-      if (!this.codings.has(sessionId, unitId) && !this.isSaturated(unitId)) return unitId;
+      if (!this.codings.has(sessionId, unitId) && !this.isFull(unitId)) return unitId;
       this.dropLease(sessionId, unitId);
       this.leases.get(unitId)?.delete(sessionId);
     }
@@ -259,13 +277,6 @@ export class UnitPool {
     else this.coderLeases.delete(sessionId);
   }
 
-  isComplete(unitId: number): boolean {
-    if (!this.rule) return false;
-    const { maxCoders } = this.rule;
-    if (maxCoders !== undefined && this.codings.forUnit(unitId).size >= maxCoders) return true;
-    return this.isSaturated(unitId);
-  }
-
   /**
    * Whether no coder can get the unit any more, apart from a coder below
    * `minUnits` (`Reach`): finished codings reached `maxCoders`, coders agree (`until`),
@@ -277,11 +288,11 @@ export class UnitPool {
     const done = this.codings.forUnit(unitId).size;
     if (maxCoders !== undefined && done >= maxCoders) return true;
     if (agreement) return this.topAgreement(unitId) >= agreement.minAgree;
-    return maxCoders === undefined && this.isSaturated(unitId);
+    return maxCoders === undefined && this.hasCoders(unitId);
   }
 
-  /** Whether the `until` rule considers the unit done: enough coders, or enough agreeing ones (`maxCoders` aside). */
-  isSaturated(unitId: number): boolean {
+  /** Whether the unit has the coders it needs: `minCoders` finished it, or enough agreeing ones (`until`). Leases don't count. */
+  hasCoders(unitId: number): boolean {
     if (!this.rule) return false;
     const { minCoders, agreement } = this.rule;
     if (this.codings.forUnit(unitId).size < minCoders) return false;
@@ -290,6 +301,7 @@ export class UnitPool {
 
   status(now: number, routedCoders: number[]) {
     let completeUnits = 0;
+    let fullUnits = 0;
     let startedUnits = 0;
     let leasedUnits = 0;
     let codings = 0;
@@ -299,11 +311,20 @@ export class UnitPool {
       if (coded.size > 0) startedUnits++;
       if (this.activeLeases(unitId, now) > 0) leasedUnits++;
       const complete = this.rule
-        ? this.isComplete(unitId)
+        ? this.hasCoders(unitId)
         : routedCoders.length > 0 && routedCoders.every((c) => coded.has(c));
       if (complete) completeUnits++;
+      if (this.rule ? this.isFull(unitId) : complete) fullUnits++;
     }
-    return { queue: this.queue, totalUnits: this.units.length, completeUnits, startedUnits, leasedUnits, codings };
+    return {
+      queue: this.queue,
+      totalUnits: this.units.length,
+      completeUnits,
+      fullUnits,
+      startedUnits,
+      leasedUnits,
+      codings,
+    };
   }
 
   /**
@@ -343,9 +364,9 @@ export class UnitPool {
     return top;
   }
 
-  /** How many more coders may start this unit right now. */
+  /** How many more coders the unit needs right now: below `minCoders` (or agreement), within `maxCoders`, leases counted. */
   private openSlots(unitId: number, now: number): number {
-    if (!this.rule || this.isComplete(unitId)) return 0;
+    if (!this.rule) return 0;
     const { minCoders, maxCoders, agreement } = this.rule;
     const done = this.codings.forUnit(unitId).size;
     const needed = Math.max(minCoders - done, agreement ? agreement.minAgree - this.topAgreement(unitId) : 0);
@@ -371,8 +392,9 @@ export function randomOrder(unitIds: readonly number[], seed: number): number[] 
 }
 
 /**
- * How far a coder may reach in a queue. `slots`: units that need
- * more coders than they have or are reserved for (the normal case). `full`:
+ * How far a coder may reach in a queue. `slots`: the queue's order
+ * (`queueBest`): units that need more coders than they have or are
+ * reserved for, then units below `maxCoders` (the normal case). `full`:
  * once there are none, any unit that isn't full (`isFull`), past other
  * coders' leases up to one coder more than `maxCoders`, so a coder only gets
  * nothing when every unit is full or taken. `pastMax`: a coder below `minUnits` also goes past

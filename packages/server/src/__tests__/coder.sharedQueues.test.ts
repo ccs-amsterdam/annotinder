@@ -34,7 +34,6 @@ describe("shared queues", () => {
       joinByLink({
         until: { agree: 2, questions: ["sentiment"] },
         codersPerUnit: { max: 3 },
-        priority: "batch",
         batchSize: 1,
       }),
     ]);
@@ -91,7 +90,6 @@ describe("shared queues", () => {
       joinByLink({
         until: { agree: 2, questions: ["sentiment"] },
         codersPerUnit: { max: 3 },
-        priority: "batch",
         batchSize: 1,
       }),
       other,
@@ -426,7 +424,6 @@ describe("rebuilding from the database", () => {
       joinByLink({
         until: { agree: 2, questions: ["sentiment"] },
         codersPerUnit: { max: 3 },
-        priority: "batch",
         batchSize: 1,
       }),
     ]);

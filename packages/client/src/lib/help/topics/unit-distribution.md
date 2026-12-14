@@ -33,6 +33,10 @@ You choose it when you make the study. In **Settings**, under
 (**Sign in by email**, without **Anyone with the link can sign up**).
 With it, a coder without a set can't start.
 
+Settings holds only the way. The numbers of **Units that still need
+coders** (how many coders per unit, units per coder, the batch) are on
+the **Coders** page, so you can adjust them while the study runs.
+
 The setting is saved as a draft: deploying applies it. A study without
 units has one line instead of the setting: _"This study has no units:
 every coder answers the questions."_
@@ -107,7 +111,7 @@ average out. **In set order** when order matters (a thread, easy to
 hard); set it with `#` in a role column (`anna#1`, `anna#2` in
 `coder_set`). Which order counts: the condition set's (if it has
 one), else the coder set's (with their own units), else the upload order. With
-**Units that still need coders**, its own [order](shared-queues.md#order) applies instead.
+**Units that still need coders**, its own [order](shared-queues.md#order-and-batches) applies instead.
 
 ## When coders run out
 

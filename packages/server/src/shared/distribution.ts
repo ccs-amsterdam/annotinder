@@ -117,7 +117,8 @@ export const sameDistribution = (a: Distribution, b: Distribution): boolean => s
 
 /**
  * What is wrong with a distribution for a design (`items`) and a way of
- * joining, as a deploy error; loops that draw units without an agreement
+ * joining, as a deploy error: the way (`distribution_invalid`) or the
+ * numbers (`divide_invalid`); loops that draw units without an agreement
  * question as a warning.
  */
 export function distributionIssues(
@@ -126,7 +127,9 @@ export function distributionIssues(
   join: Join | null,
 ): DeployIssue[] {
   const problems = distributionProblems(distribution, items, join);
-  if (problems.length > 0) return [deployIssue("distribution_invalid", { problems })];
+  // A set per coder is the way (Settings); else they are the numbers (Coders page)
+  if (problems.length > 0)
+    return [deployIssue(distribution.mode === "own" ? "distribution_invalid" : "divide_invalid", { problems })];
   const loops = loopsWithoutAgreement(distribution, items);
   const agree = distributionDivide(distribution)?.until?.agree;
   return loops.length > 0 && agree !== undefined ? [deployIssue("agreement_missing", { loops, agree })] : [];

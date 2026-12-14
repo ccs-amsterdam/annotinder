@@ -34,6 +34,9 @@ under one version.
   deployed). Other studies keep their one way. Answers saved to the
   question about coders who are in for a new way of getting units go
   with that question.
+- **A data step (`0006_divide_without_priority`)** takes the order out of
+  stored numbers of units that still need coders: random ones lose it,
+  batches keep their batch size.
 - **A new limit, `signInCodersPerStudy`**, in plans and users' own limits:
   the most coders who sign in a study can have (added by its researchers,
   or signed up). `codersPerStudy` still counts all coders. No limit unless
@@ -180,12 +183,26 @@ under one version.
 - **Finished sessions close after three hours** in a new study, was a
   day (**When coders finish** in the study's **Settings**; the first deploy
   of a study joined by a link recommends it). Existing studies keep their setting.
-- **A shared queue's order is a required choice, and always random.**
-  **Random** gives every unit a first coder before any gets a second (the
-  least bias); **Random, in batches** finishes units steadily, in batches
-  of a size you set. A queue holds its units in one random order, the
-  same for all coders. Existing queues: "cover all units first" becomes
-  **Random**, "finish units first" becomes batches of 1.
+- **Units that still need coders go out in one random order, from a
+  rolling batch.** A queue holds its units in one random order, the same
+  for all coders. Coders get the least-coded units of the batch: the next
+  **Units in a batch** units that still need coders (empty: all units, so
+  every unit gets a first coder before any gets a second). A unit whose
+  coder left without finishing needs a coder again and is back in the
+  batch. Existing queues: "cover all units first" has no batch size,
+  "finish units first" becomes batches of 1.
+- **At most coders per unit is a second round.** Once every unit has
+  _at least_ coders, coders still get units, up to _at most_, the least
+  coded first. Without _at most_, _at least_ is the limit.
+- **The numbers of units that still need coders are on the Coders page**,
+  next to their progress (how many units have their least coders, and
+  the most), and can change while the study runs. Settings and making a
+  study only choose the way; a new study's units that still need coders
+  start with one coder per unit. A deploy that finds the numbers wrong
+  points to the Coders page.
+- **Giving a coder's units to other coders** takes a unit that is also in
+  other coders' sets (`anna;bob`) out of this coder's set only: the
+  others keep it, and the dialog says who ("Also in: bob").
 - **Coding now**: the Coders table marks each coder who has the coding
   screen open (`codingNow` in the coder list).
 
@@ -231,7 +248,10 @@ under one version.
   is refused with 409 `coders_other_way` while coders who are in get
   units another way. `GET` has `inUse`, the ways of the coders who are
   in. `own` is refused where coders don't sign in or can sign up (400; at
-  a deploy `distribution_invalid`).
+  a deploy `distribution_invalid`). `divide` has no `priority`:
+  `batchSize` is optional (left out: one batch of all units). A deploy
+  error about the numbers is `divide_invalid`. The deployment status has
+  `fullUnits` beside `completeUnits`.
 - **Coders**: a coder has `joinedBy` (`invited`, `signup`,
   `participant_id`, `public`), `distribution` and `blockedAt` instead of
   `kind`, and `blockMessage` and `access`; `GET /study/:studyId/coders` takes `?signedIn=true|false`

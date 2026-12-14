@@ -15,7 +15,8 @@ export interface DeployErrorLine {
 const PAGE: Partial<Record<DeployIssue["code"], FixPage>> = {
   undeclared_fields: "Design",
   no_coder_set: "Coders",
-  distribution_invalid: "Coders",
+  distribution_invalid: "Settings",
+  divide_invalid: "Coders",
   coders_without_email: "Coders",
   no_condition_set: "Coders",
   redirect_unset: "Settings",

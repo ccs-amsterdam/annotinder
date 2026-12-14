@@ -55,8 +55,11 @@ The page has two tabs: **Coders**, and **Sessions** (see
 Once coders are in, the top of **Coders** says how many, and how many
 can still continue: _"8 coders are in; 5 can still continue."_ A line
 below says how coders join and get units, such as _"Coders sign in · All
-units · Change in Settings"_. With **A set per coder**, the form that
-makes each coder's set follows (see [Making the sets](#making-the-sets)).
+units · Change in Settings"_. With **Units that still need coders**, a
+card holds their numbers and progress (see
+[Units that still need coders](shared-queues.md)). With **A set per
+coder**, the form that makes each coder's set follows (see
+[Making the sets](#making-the-sets)).
 
 Below, **The coders** lists every coder of the study, however they
 joined, with **Add coders**.

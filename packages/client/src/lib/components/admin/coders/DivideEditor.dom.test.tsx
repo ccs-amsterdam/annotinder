@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { DivideSchema, type AgreementCandidate } from "@annotinder/contracts";
-import { DivideEditor, type DivideDraft } from "./DivideEditor";
+import { DivideSchema, type AgreementCandidate, type Divide } from "@annotinder/contracts";
+import { DivideEditor } from "./DivideEditor";
 
 afterEach(cleanup);
 
@@ -13,8 +13,8 @@ const candidates: AgreementCandidate[] = [
   { question: "frame", loop: "second", problem: null },
 ];
 
-function edit(divide: DivideDraft) {
-  const onChange = vi.fn<(d: DivideDraft) => void>();
+function edit(divide: Divide) {
+  const onChange = vi.fn<(d: Divide) => void>();
   render(<DivideEditor divide={divide} candidates={candidates} units={200} onChange={onChange} />);
   return onChange;
 }
@@ -25,7 +25,7 @@ describe("the divided units editor", () => {
     fireEvent.change(screen.getByLabelText("Each unit is coded until"), { target: { value: "agree" } });
     const divide = onChange.mock.lastCall![0];
     expect(divide).toEqual({ until: { agree: 2, questions: ["topic"] }, codersPerUnit: { max: 3 } });
-    expect(DivideSchema.safeParse({ ...divide, priority: "random" }).success).toBe(true);
+    expect(DivideSchema.safeParse(divide).success).toBe(true);
   });
 
   it("switches back to a number of coders, keeping it", () => {
@@ -57,23 +57,16 @@ describe("the divided units editor", () => {
     expect(onChange.mock.lastCall![0].until!.questions).toEqual(["topic", "frame"]);
   });
 
-  it("has no order chosen until the researcher chooses one; a batch asks for its size", () => {
+  it("leaves the batch size empty for one batch of all units; a size shows as a share of the units", () => {
     const onChange = edit({ codersPerUnit: { min: 1 } });
-    expect(screen.getByRole<HTMLInputElement>("radio", { name: /Every unit gets its first coder/ }).checked).toBe(
-      false,
-    );
-    expect(screen.getByRole<HTMLInputElement>("radio", { name: /Random, in batches/ }).checked).toBe(false);
-    expect(screen.queryByLabelText("Units in a batch")).toBeNull();
-    fireEvent.click(screen.getByRole("radio", { name: /Random, in batches/ }));
-    expect(onChange.mock.lastCall![0]).toEqual({ codersPerUnit: { min: 1 }, priority: "batch" });
-  });
-
-  it("shows a batch's size as a share of the units; random asks for none", () => {
-    const onChange = edit({ codersPerUnit: { min: 1 }, priority: "batch", batchSize: 50 });
+    const size = screen.getByLabelText<HTMLInputElement>("Units in a batch");
+    expect(size.value).toBe("");
+    fireEvent.change(size, { target: { value: "50" } });
+    expect(onChange.mock.lastCall![0]).toEqual({ codersPerUnit: { min: 1 }, batchSize: 50 });
+    cleanup();
+    const again = edit({ codersPerUnit: { min: 1 }, batchSize: 50 });
     expect(screen.getByText("50 of 200 units (25%)")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Units in a batch"), { target: { value: "20" } });
-    expect(onChange.mock.lastCall![0]).toEqual({ codersPerUnit: { min: 1 }, priority: "batch", batchSize: 20 });
-    fireEvent.click(screen.getByRole("radio", { name: /Every unit gets its first coder/ }));
-    expect(onChange.mock.lastCall![0]).toEqual({ codersPerUnit: { min: 1 }, priority: "random" });
+    fireEvent.change(screen.getByLabelText("Units in a batch"), { target: { value: "" } });
+    expect(again.mock.lastCall![0]).toEqual({ codersPerUnit: { min: 1 } });
   });
 });

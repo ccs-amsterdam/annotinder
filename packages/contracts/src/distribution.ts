@@ -11,19 +11,24 @@ import type { AnyVariableType } from "./design/variableTypes.js";
 // still need coders, divided while they code (`CoderResponse.distribution`).
 // The study's setting is one way, which every coder gets, or Mixed: coders
 // who are in keep their way, and new coders get the way chosen when adding
-// them or the way of the link they joined by. An experiment that selects
-// units narrows the list to the coder's condition, and a unit loop shows
-// one part of it (unitLoop.ts). Saved as a draft; deploying applies it.
+// them or the way of the link they joined by. Random groups whose groups
+// get the units of condition sets narrow the list to the coder's groups,
+// and a unit loop shows one part of it (unitLoop.ts). Saved as a draft;
+// deploying applies it.
 
 /**
  * How units are divided (`mode: "divided"`): drawn while coders code, per
- * part and counted per condition. A unit is done once `codersPerUnit.min`
- * coders coded it, or with `until`, once `until.agree` coders gave the same
+ * part and counted per condition. A unit needs `codersPerUnit.min` coders
+ * (default 1), or with `until`, `until.agree` coders who gave the same
  * answer to the agreement question asked in that part (`until.questions`,
- * at most one per loop, `agreementCandidates`). A unit is never handed to
- * more than `codersPerUnit.max` coders (except to a coder below
- * `unitsPerCoder.min`). Each coder gets at most `unitsPerCoder.max` units
- * per part (besides the test units).
+ * at most one per loop, `agreementCandidates`). Units go out in one random
+ * order, from a rolling window: the first `batchSize` units that still
+ * need coders (left out: all of them). Once no unit needs coders, coders
+ * get units up to `codersPerUnit.max`, the least coded first (without a
+ * max, or with `until`, a unit that has its coders is done). A unit is
+ * never handed to more than `codersPerUnit.max` coders (except to a coder
+ * below `unitsPerCoder.min`). Each coder gets at most `unitsPerCoder.max`
+ * units per part (besides the test units).
  */
 export const DivideSchema = z
   .strictObject({
@@ -40,26 +45,16 @@ export const DivideSchema = z
       .strictObject({ min: z.number().int().positive().optional(), max: z.number().int().positive().optional() })
       .optional(),
     /**
-     * The order units are handed out in, always at random (the same random
-     * order for every coder of a part): `random`: the least-coded units
-     * first, so every unit gets coded before any is done; least biased,
-     * but units are done only near the end. `batch`: a rolling batch of the
-     * next `batchSize` units that aren't done, least coded first; a done
-     * unit makes room for the next, so units are done along the way and
-     * stopping early leaves at most about `batchSize` half-coded units.
-     * No default: the researchers choose.
+     * How many units the window holds: the first units, in the queue's
+     * random order, that still need coders. A unit that has its coders
+     * makes room for the next, so units are done along the way and
+     * stopping early leaves about this many half-coded units. Left out:
+     * one window of all units, so every unit gets its first coder before
+     * any gets a second.
      */
-    priority: z.enum(["random", "batch"], {
-      error: "Choose the order units are handed out in: at random, or in batches",
-    }),
-    /** With `batch` (required there): how many units the batch holds. */
     batchSize: z.number().int().positive().optional(),
     /** A unit handed to a coder is reserved for them this long (default 900), then others may get it too. */
     leaseSeconds: z.number().int().positive().optional(),
-  })
-  .refine((c) => (c.priority === "batch") === (c.batchSize !== undefined), {
-    message: "Set how many units a batch holds (and only for batches)",
-    path: ["batchSize"],
   })
   .refine((c) => !c.until || c.codersPerUnit?.max !== undefined, {
     message:
@@ -108,6 +103,9 @@ export type DistributionMode = z.infer<typeof DistributionModeSchema>;
 /** What a study starts with: every coder all units. */
 export const DEFAULT_DISTRIBUTION: Distribution = { mode: "all" };
 
+/** The numbers units that still need coders start with: one coder per unit, one window of all units. */
+export const DEFAULT_DIVIDE: Divide = { codersPerUnit: { min: 1 } };
+
 /** The way every new coder gets: the study's one way (null: Mixed, the way comes with the coder or the link). */
 export const oneWay = (distribution: Distribution): DistributionMode | null =>
   distribution.mode === "mixed" ? null : distribution.mode;
@@ -150,8 +148,7 @@ export function divideRule(divide: Divide) {
     minCoders: divide.until?.agree ?? divide.codersPerUnit?.min ?? 1,
     agreeing: divide.until?.agree,
     maxCoders: divide.codersPerUnit?.max,
-    priority: divide.priority,
-    batchSize: divide.batchSize ?? 1,
+    batchSize: divide.batchSize,
     leaseSeconds: divide.leaseSeconds ?? 900,
   };
 }

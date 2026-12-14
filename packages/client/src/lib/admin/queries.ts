@@ -28,6 +28,7 @@ import type {
   ResultsUnits,
   DesignVersionMeta,
   DeploymentVersion,
+  DeploymentStatus,
   PendingChanges,
   CoderDeletion,
   DesignVersion,
@@ -100,6 +101,7 @@ const keys = {
   coderDeletions: (studyId?: number) => ["admin", "study", studyId ?? "current", "coders", "deletions"] as const,
   deployment: (studyId?: number) => ["admin", "study", studyId ?? "current", "deployment"] as const,
   pending: (studyId?: number) => ["admin", "study", studyId ?? "current", "deployment", "pending"] as const,
+  deploymentStatus: (studyId?: number) => ["admin", "study", studyId ?? "current", "deployment", "status"] as const,
   deploymentVersions: (studyId?: number) => ["admin", "study", studyId ?? "current", "deployment", "versions"] as const,
   links: (studyId?: number) => ["admin", "study", studyId ?? "current", "links"] as const,
   recruiter: (studyId?: number) => ["admin", "study", studyId ?? "current", "links", "recruiter"] as const,
@@ -656,6 +658,15 @@ export function useDeploymentVersionsQuery(client: ResearcherApi, enabled = true
 /** The live design version; null if the study was never deployed. */
 export function useDeploymentQuery(client: ResearcherApi): UseQueryResult<DeploymentResponse | null> {
   return useQuery({ queryKey: keys.deployment(client.studyId), queryFn: () => client.getDeployment() });
+}
+
+/** The deployed study's progress per source of units (`enabled`: only once it is deployed). */
+export function useDeploymentStatusQuery(client: ResearcherApi, enabled: boolean): UseQueryResult<DeploymentStatus> {
+  return useQuery({
+    queryKey: keys.deploymentStatus(client.studyId),
+    queryFn: () => client.getDeploymentStatus(),
+    enabled,
+  });
 }
 
 /** The study's users and their roles (ADMIN only: others get an error). */

@@ -397,7 +397,7 @@ describe("migrations", () => {
       { join: link, distribution: "divided" },
       { join: { signIn: false }, distribution: null },
     ]);
-    const divide = { codersPerUnit: { max: 2 }, priority: "random" };
+    const divide = { codersPerUnit: { max: 2 } };
     expect(await all(`SELECT "join", distribution, divide FROM deployments ORDER BY study_id`)).toEqual([
       { join: { signIn: true }, distribution: { mode: "own" }, divide: null },
       { join: link, distribution: { mode: "divided", divide }, divide },
@@ -433,7 +433,7 @@ describe("migrations", () => {
 
   it("a study whose coders get units in different ways becomes Mixed, with a link per way; links get their study's way", async () => {
     const db = await openPglite();
-    const divide = { priority: "random", codersPerUnit: { min: 1 } };
+    const divide = { codersPerUnit: { min: 1 } };
     await query(
       db,
       `INSERT INTO studies (name, public_id, distribution) VALUES ('mixed', 'aaaaaaaaaaaa', '{"mode": "divided", "divide": {"priority": "batch", "batchSize": 5}}'),
@@ -476,6 +476,40 @@ describe("migrations", () => {
       { study_id: 1, distribution: "divided" },
       { study_id: 2, distribution: "divided" },
       { study_id: 1, distribution: "all" },
+    ]);
+    await db.close();
+  }, 30_000);
+
+  it("divided units' numbers lose their order: random without a batch size, batches keep theirs", async () => {
+    const db = await openPglite();
+    const stored = (divide: object) => JSON.stringify({ mode: "divided", divide });
+    const random = { priority: "random", codersPerUnit: { min: 2 } };
+    const batch = { priority: "batch", batchSize: 5 };
+    await query(
+      db,
+      `INSERT INTO studies (name, public_id, distribution) VALUES ('random', 'aaaaaaaaaaaa', '${stored(random)}'),
+        ('batch', 'bbbbbbbbbbbb', '${JSON.stringify({ mode: "mixed", divide: batch })}'), ('all', 'cccccccccccc', '{"mode": "all"}')`,
+    );
+    await query(db, `INSERT INTO design_versions (study_id, format_version, items) VALUES (1, 1, '[]'), (2, 1, '[]')`);
+    await query(
+      db,
+      `INSERT INTO deployments (study_id, design_version_id, version, updated, distribution, divide) VALUES
+        (1, 1, 1, now(), '${stored(random)}', '${JSON.stringify(random)}'), (2, 2, 1, now(), '{"mode": "all"}', '${JSON.stringify(batch)}')`,
+    );
+    const step = DATA_STEPS.find((s) => s.name === "0006_divide_without_priority")!;
+    await step.run(db);
+    await step.run(db);
+    expect(await query(db, `SELECT distribution FROM studies ORDER BY id`)).toEqual([
+      { distribution: { mode: "divided", divide: { codersPerUnit: { min: 2 } } } },
+      { distribution: { mode: "mixed", divide: { batchSize: 5 } } },
+      { distribution: { mode: "all" } },
+    ]);
+    expect(await query(db, `SELECT distribution, divide FROM deployments ORDER BY study_id`)).toEqual([
+      {
+        distribution: { mode: "divided", divide: { codersPerUnit: { min: 2 } } },
+        divide: { codersPerUnit: { min: 2 } },
+      },
+      { distribution: { mode: "all" }, divide: { batchSize: 5 } },
     ]);
     await db.close();
   }, 30_000);

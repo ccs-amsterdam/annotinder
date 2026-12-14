@@ -46,7 +46,7 @@ const putJoin = (join: object, existingCoders?: string) =>
 /** Saves the draft distribution. */
 const putDistribution = (distribution: object) => researcher("PUT", "/distribution", { distribution });
 
-const DIVIDED = { mode: "divided", divide: { priority: "random", codersPerUnit: { min: 1, max: 1 } } };
+const DIVIDED = { mode: "divided", divide: { codersPerUnit: { min: 1, max: 1 } } };
 
 async function changes(): Promise<CoderChanges> {
   return (await (await researcher("GET", "/coder-changes")).json()) as CoderChanges;

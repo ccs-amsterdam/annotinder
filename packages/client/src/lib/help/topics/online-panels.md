@@ -126,8 +126,8 @@ questions, or
 
 For crowd coding, set **How coders get units** to **Units that still need
 coders** in **Settings** (see
-[Units that still need coders](shared-queues.md)) and set **Units per
-coder**, **at most**:
+[Units that still need coders](shared-queues.md)), and on the **Coders**
+page set **Units per coder**, **at most**:
 
 ```text
 coders ≈ units × coders per unit ÷ units per coder
@@ -136,8 +136,8 @@ coders ≈ units × coders per unit ÷ units per coder
 600 units × 3 ÷ 20 = 90 coders, plus a few for those who stop. When every
 unit is full, later coders skip the unit blocks (and with **End here**
 set to **Complete** after them, go straight back): stop recruiting when
-**Overview** shows the units complete (see
-[Following progress](coders-and-progress.md)).
+the **Coders** page shows the units have their coders (see
+[Units that still need coders](shared-queues.md#progress)).
 
 For an experiment where everyone judges the same few messages, keep
 **All units**; consider **Random** order.

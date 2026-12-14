@@ -150,6 +150,21 @@ export const DATA_STEPS: readonly DataStep[] = [
       }
     },
   },
+  {
+    // The order units that still need coders go out in (`priority`) is no setting: units go out from a window of
+    // `batchSize` units, all of them without one. Random had no batch size; batches keep theirs
+    name: "0006_divide_without_priority",
+    after: 6,
+    run: async (db) => {
+      for (const [table, column, path] of DIVIDE_COLUMNS) {
+        const divide = sql.raw(`("${column}"${path})`);
+        await db.execute(
+          sql`UPDATE ${sql.raw(`"${table}"`)} SET ${sql.raw(`"${column}"`)} = ${withoutPriority(column, path)}
+              WHERE ${divide} ? 'priority'`,
+        );
+      }
+    },
+  },
 ];
 
 /** A design a study's settings are read from: its latest (the draft's) or its deployed one. */
@@ -245,4 +260,18 @@ function withConditionGroups(items: unknown[], sets: string[]): unknown[] {
     item.variable!.options = [...listed, ...unlisted.map((value) => ({ value }))];
   });
   return copy;
+}
+
+/** Where divided units' numbers are stored: table, column and the path to them in it. */
+const DIVIDE_COLUMNS = [
+  ["studies", "distribution", "->'divide'"],
+  ["deployments", "distribution", "->'divide'"],
+  ["deployments", "divide", ""],
+] as const;
+
+/** The stored value without the divide's `priority`, and without a batch size unless it went with batches. */
+function withoutPriority(column: string, path: string) {
+  const divide = `("${column}"${path})`;
+  const kept = `CASE WHEN ${divide}->>'priority' = 'batch' THEN ${divide} - 'priority' ELSE ${divide} - 'priority' - 'batchSize' END`;
+  return sql.raw(path ? `jsonb_set("${column}", '{divide}', ${kept})` : kept);
 }

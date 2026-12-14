@@ -146,6 +146,7 @@ function HandOverForm({
           <option value="new">A new coder…</option>
         </select>
       </label>
+      <AlsoIn shared={hand.alsoIn(coder.coder)} coders={coders} />
       {to === "new" && (
         <div className="flex flex-col gap-2">
           <Input
@@ -174,6 +175,17 @@ function HandOverForm({
       </DialogFooter>
     </form>
   );
+}
+
+/** The other coders who also have the units the coder hasn't coded: a move leaves theirs. */
+function AlsoIn({ shared, coders }: { shared: { coder: string; units: number }[]; coders: CoderResponse[] }) {
+  if (shared.length === 0) return null;
+  const name = (id: string) => {
+    const found = coders.find((c) => c.coder === id);
+    return found ? coderLabel(found) : id;
+  };
+  const list = shared.map((s) => `${name(s.coder)} (${s.units} unit${s.units === 1 ? "" : "s"})`).join(", ");
+  return <p className="text-xs text-muted-foreground">Also in: {list}. They keep these units.</p>;
 }
 
 function Choice({

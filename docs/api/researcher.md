@@ -1311,7 +1311,12 @@ it ([putDeployment](#putdeployment)). `distribution` is one of:
   answer to the question chosen in the first loop through the units, at
   most one question per loop; requires `codersPerUnit.max`, without
   `codersPerUnit.min`), `unitsPerCoder: { min, max }` (per part),
-  `priority` (required: `random`, or `batch` with a required `batchSize`) and `leaseSeconds` (default 900). A body that breaks these rules is refused, 400;
+  `batchSize` and `leaseSeconds` (default 900). Units go out in one random
+  order: first from a rolling batch, the first `batchSize` units that
+  need coders (leases count; left out: all units), the least coded first;
+  once no unit needs coders, up to `codersPerUnit.max`, the least coded
+  first (without `max`, or with `until`, a unit with its coders is done).
+  A body that breaks these rules is refused, 400;
 - `{ mode: "mixed", divide? }`: each coder their own way. A coder who is
   in keeps theirs; a coder added by email gets the way given in
   [createCoders](#createcoders), and a coder who joins by a link that
@@ -1387,7 +1392,8 @@ out: unchanged, the first deploy: "{n} new units were added for you.";
    Settings: signed in, or by a link"), that it
    declares the unit fields it uses (`undeclared_fields`), and
    check the draft distribution against the design and how coders join
-   (`distribution_invalid`), and the design against the role columns
+   (`distribution_invalid` for the way, `divide_invalid` for the numbers
+   of divided units), and the design against the role columns
    (`no_coder_set` for a set per coder without sets,
    `coders_without_email` for coders with a set but without an address, `no_condition_set` for
    groups that get units without a `condition_set` column; `shared/deployChecks.ts`
@@ -1440,7 +1446,7 @@ database ids (`units.id`; at most 1000 units, `params.count` says how
 many), never coders' names, email addresses or participant ids, the
 researcher's unit ids or unit data. `deployIssueText` writes an issue as plain text; a refused
 deploy's `error` is its errors' texts. Codes: `design_invalid`,
-`undeclared_fields`, `no_coder_set`, `distribution_invalid`, `agreement_missing`, `coders_without_email`,
+`undeclared_fields`, `no_coder_set`, `distribution_invalid`, `divide_invalid`, `agreement_missing`, `coders_without_email`,
 `no_condition_set`, `conditions_without_units`, `loop_part_empty`, `part_not_shown`,
 `units_unassigned`, `test_units_missing`, `answer_keys_unfit`,
 `answer_keys_missing`, `loop_removed`, `loop_reopens`, `redirect_unset`,
@@ -1500,8 +1506,9 @@ contracts `DesignFileSchema`) is built from `getDesignVersion` and this.
 ### getDeploymentStatus
 
 `GET /study/:studyId/deployment/status` → `DeploymentStatusSchema`: per loop (`loop`: its id, `title`)
-and source (`set`) the units complete, started and leased, codings and coders,
-computed on demand. A source is a share of the loop's units, named by the
+and source (`set`) the units complete (a queue: they have the coders they
+need), full (a queue: no coder gets them any more), started and leased,
+codings and coders, computed on demand. A source is a share of the loop's units, named by the
 values that select them (`all`, `coder_set=<coder>`,
 `<random groups>=<group>`, with ` | part <part>`), a test unit type of
 it (`<share>/overlap`), a queue of divided units (`all | divided`,

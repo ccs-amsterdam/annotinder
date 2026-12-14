@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coderCounts, giveUnits, spreadUnits, type CoderWork } from "./moveUnits";
+import { alsoIn, coderCounts, giveUnits, spreadUnits, type CoderWork } from "./moveUnits";
 
 const set = (name: string, unitIds: number[]) => ({ name, unitIds, ordered: false });
 const work: CoderWork = new Map([
@@ -50,5 +50,20 @@ describe("moving units between coders", () => {
     expect(uncoded.given).toBe(2);
     expect(uncoded.sets.find((s) => s.name === "c")).toEqual({ name: "c", unitIds: [3, 5, 4], ordered: true });
     expect(uncoded.sets.find((s) => s.name === "a")!.unitIds).toEqual([5, 4, 3, 2, 1]);
+  });
+
+  it("moves a unit that is in several sets out of one coder's set only: the others keep it", () => {
+    const shared = [set("a", [1, 3, 4]), set("b", [3, 6]), set("c", [8])];
+    // Coder a coded 1; 3 is also b's
+    expect(alsoIn(shared, "a", work)).toEqual([{ coder: "b", units: 1 }]);
+    expect(giveUnits(shared, "a", "c", "move", work).sets).toEqual([
+      set("a", [1]),
+      set("b", [3, 6]),
+      set("c", [8, 3, 4]),
+    ]);
+    // Spread: b has 3 already, so c takes it (and 4, having the fewest left); b keeps theirs
+    expect(spreadUnits(shared, "a", work).sets).toEqual([set("a", [1]), set("b", [3, 6]), set("c", [8, 4, 3])]);
+    // A unit the coder coded stays theirs, also when others have it
+    expect(alsoIn([set("a", [1]), set("b", [1])], "a", work)).toEqual([]);
   });
 });

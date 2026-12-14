@@ -3,7 +3,8 @@ import type { UnitSet } from "@annotinder/contracts";
 // Moving a coder's units to the other coders of the coder set (a row action
 // on the Coders page). A coder keeps the units they coded; of the rest, the
 // units they were never sent go first (a unit they were sent may be on their
-// screen), from the end of their list.
+// screen), from the end of their list. A unit can be in several coders'
+// sets (`anna;bob`): moving acts on one coder's set, and the others keep it.
 
 /** Per coder: the units they coded, and the ones they were sent but didn't code (contracts `CoderUnits`). */
 export type CoderWork = Map<string, { coded: Set<number>; served: Set<number> }>;
@@ -72,6 +73,21 @@ export function spreadUnits(
     ),
     moved,
   };
+}
+
+/**
+ * The other coders who also have units `from` hasn't coded (the units a
+ * move takes from them), with how many: they keep them.
+ */
+export function alsoIn(sets: readonly UnitSet[], from: string, work: CoderWork): { coder: string; units: number }[] {
+  const source = sets.find((s) => s.name === from);
+  if (!source) return [];
+  const coded = work.get(from)?.coded;
+  const open = new Set(source.unitIds.filter((id) => !coded?.has(id)));
+  return sets.flatMap((s) => {
+    const units = s.name === from ? 0 : s.unitIds.filter((id) => open.has(id)).length;
+    return units > 0 ? [{ coder: s.name, units }] : [];
+  });
 }
 
 /** What to give another coder: move or copy, the units they haven't coded or all. */

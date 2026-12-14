@@ -1,23 +1,16 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
-  agreementCandidates,
-  designItems,
+  DEFAULT_DIVIDE,
   distributionDivide,
-  distributionProblems,
-  DistributionSchema,
-  loopsWithoutAgreement,
   oneWayOpen,
   ownUnitsProblem,
   type Distribution,
   type Join,
   type DistributionMode,
   type DistributionResponse,
-  type DesignVersion,
 } from "@annotinder/contracts";
 import { errorText, type ResearcherApi } from "../../../api/httpResearcherApi";
 import {
-  useDesignVersionQuery,
-  useDesignVersionsQuery,
   useDeploymentQuery,
   useDistributionMutation,
   useDistributionQuery,
@@ -28,24 +21,14 @@ import { canonicalJson } from "../../../design/jsonFormat";
 import { HelpButton } from "../../../help/HelpButton";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DivideEditor, type DivideDraft } from "./DivideEditor";
-import { distributionSummary, MIXED, MODES } from "./distributionText";
-
-/** A distribution as the form holds it: divided units may lack their order yet. */
-type DistributionDraft =
-  | { mode: "all" }
-  | { mode: "own" }
-  | { mode: "divided"; divide: DivideDraft }
-  | { mode: "mixed"; divide?: DivideDraft };
-
-/** Divided units' numbers when first chosen: one coder per unit, the order still to choose. */
-const NEW_DIVIDE: DivideDraft = { codersPerUnit: { min: 1 } };
+import { distributionLabel, MIXED, MODES } from "./distributionText";
 
 /**
  * How coders get units (contracts `DistributionSchema`), in Settings: one
  * way for every coder, or Mixed once coders are in. Saved as a draft that
- * deploying applies. One line, and a dialog to change it. A study without
- * units has nothing to distribute, and says so.
+ * deploying applies. One line, and a dialog to change it. The numbers of
+ * units that still need coders are on the Coders page (`DivideCard`). A
+ * study without units has nothing to distribute, and says so.
  */
 export function DistributionSection({ client }: { client: ResearcherApi }) {
   const data = useDistributionQuery(client).data;
@@ -63,7 +46,10 @@ export function DistributionSection({ client }: { client: ResearcherApi }) {
   return (
     <section data-guide="distribution" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       <span className="font-medium">How coders get units:</span>
-      <span>{distributionSummary(data.draft)}</span>
+      <span>{distributionLabel(data.draft)}</span>
+      {distributionDivide(data.draft) && (
+        <span className="text-xs text-muted-foreground">(how many coders per unit: on the Coders page)</span>
+      )}
       <Button variant="outline" size="sm" className="h-7" onClick={() => setOpen(true)}>
         Change
       </Button>
@@ -93,7 +79,7 @@ export function DistributionSection({ client }: { client: ResearcherApi }) {
   );
 }
 
-/** The way choice and the numbers of divided units, saved together. */
+/** The way choice; units that still need coders keep their numbers, or start with `DEFAULT_DIVIDE`. */
 function DistributionForm({
   client,
   data,
@@ -106,38 +92,26 @@ function DistributionForm({
   onCancel: () => void;
 }) {
   const join = useDraftJoin(client) ?? null;
-  const latest = useLatestVersion(client);
-  const items = useMemo(() => (latest ? designItems(latest) : []), [latest]);
-  const candidates = useMemo(() => agreementCandidates(items), [items]);
-  const units = useUnitsQuery(client).data?.length;
   const save = useDistributionMutation(client);
-  const [draft, setDraft] = useState<DistributionDraft>(data.draft);
+  const [draft, setDraft] = useState<Distribution>(data.draft);
   const [error, setError] = useState<string | null>(null);
   const changed = canonicalJson(draft) !== canonicalJson(data.draft);
-  const parsed = DistributionSchema.safeParse(draft);
-  const problems = parsed.success
-    ? distributionProblems(parsed.data, items, join)
-    : [...new Set(parsed.error.issues.map((i) => i.message))];
-  const withoutAgreement = parsed.success ? loopsWithoutAgreement(parsed.data, items) : [];
-  const divide = draft.mode === "divided" || draft.mode === "mixed" ? draft.divide : undefined;
-  // The numbers to start from: the draft's, else the deployed ones
-  const numbers = divide ?? distributionDivide(data.draft) ?? (data.deployed && distributionDivide(data.deployed));
+  const problem = draft.mode === "own" ? ownUnitsProblem(join) : null;
+  // The numbers to keep: the draft's, else the deployed ones
+  const numbers =
+    distributionDivide(draft) ?? distributionDivide(data.draft) ?? (data.deployed && distributionDivide(data.deployed));
   const choose = (mode: Distribution["mode"]) =>
     setDraft(
       mode === "divided"
-        ? { mode, divide: numbers ?? NEW_DIVIDE }
+        ? { mode, divide: numbers || DEFAULT_DIVIDE }
         : mode === "mixed"
           ? { mode, ...(numbers && { divide: numbers }) }
           : { mode },
     );
-  const setDivide = (next: DivideDraft | undefined) =>
-    setDraft(
-      draft.mode === "mixed" ? { mode: "mixed", ...(next && { divide: next }) } : { mode: "divided", divide: next! },
-    );
-  const submit = async (distribution: Distribution) => {
+  const submit = async () => {
     setError(null);
     try {
-      await save.mutateAsync({ distribution });
+      await save.mutateAsync({ distribution: draft });
       onSaved();
     } catch (e) {
       setError(errorText(e));
@@ -151,35 +125,21 @@ function DistributionForm({
         <label className="flex items-center gap-2 text-xs">
           <input
             type="checkbox"
-            checked={divide !== undefined}
-            onChange={(e) => setDivide(e.target.checked ? (numbers ?? NEW_DIVIDE) : undefined)}
+            checked={draft.divide !== undefined}
+            onChange={(e) =>
+              setDraft({ mode: "mixed", ...(e.target.checked && { divide: numbers || DEFAULT_DIVIDE }) })
+            }
           />
-          New coders can get units that still need coders (one set of numbers for all of them)
+          New coders can get units that still need coders (one set of numbers for all of them, on the Coders page)
         </label>
       )}
-      {divide && <DivideEditor divide={divide} candidates={candidates} units={units} onChange={setDivide} />}
-      {draft.mode !== "own" &&
-        problems.map((p) => (
-          <p key={p} className="text-xs text-destructive">
-            {p}
-          </p>
-        ))}
-      {withoutAgreement.length > 0 && divide?.until && (
-        <p className="text-xs text-amber-700 dark:text-amber-400">
-          {withoutAgreement.map((l) => `'${l}'`).join(", ")}: the first unit block through its units, without a question
-          to agree on. There a unit is done once {divide.until.agree} coders coded it, agreeing or not.
-        </p>
-      )}
+      {problem && <p className="text-xs text-destructive">{problem}</p>}
       {error && <p className="text-xs text-destructive">{error}</p>}
       <div className="flex justify-end gap-2">
         <Button size="sm" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
-        <Button
-          size="sm"
-          disabled={!changed || !parsed.success || problems.length > 0 || save.isPending}
-          onClick={() => parsed.success && void submit(parsed.data)}
-        >
+        <Button size="sm" disabled={!changed || problem !== null || save.isPending} onClick={() => void submit()}>
           Save
         </Button>
       </div>
@@ -238,10 +198,4 @@ function ModeChoice({
       ))}
     </div>
   );
-}
-
-/** The latest design version (the draft design), or null without one (or while it loads). */
-function useLatestVersion(client: ResearcherApi): DesignVersion | null {
-  const versions = useDesignVersionsQuery(client).data;
-  return useDesignVersionQuery(client, versions?.at(-1)?.id ?? null).data ?? null;
 }

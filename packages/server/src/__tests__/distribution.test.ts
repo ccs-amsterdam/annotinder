@@ -15,8 +15,7 @@ const shared = (rule: Partial<SharedRule> = {}): SharedRule => ({
   minCoders: 1,
   agreement: undefined,
   maxCoders: undefined,
-  priority: "batch",
-  batchSize: 20,
+  batchSize: undefined,
   leaseSeconds: 900,
   ...rule,
 });
@@ -163,7 +162,7 @@ describe("shared queues", () => {
     expect(codeNext(main, 1)).toBe(1);
     expect(codeNext(main, 2)).toBe(2); // least-coded first
     expect(codeNext(main, 3)).toBe(1);
-    expect(main.isComplete(1)).toBe(true);
+    expect(main.hasCoders(1)).toBe(true);
   });
 
   it("respect maxUnits per coder", () => {
@@ -220,22 +219,22 @@ describe("shared queues", () => {
     );
     expect(codeNext(main, 1, { code: "yes" })).toBe(1);
     expect(codeNext(main, 2, { code: "no" })).toBe(1);
-    expect(main.isComplete(1)).toBe(false);
+    expect(main.hasCoders(1)).toBe(false);
     expect(codeNext(main, 3, { code: "yes" })).toBe(1);
-    expect(main.isComplete(1)).toBe(true);
+    expect(main.hasCoders(1)).toBe(true);
     expect(codeNext(main, 4)).toBe(2);
 
     const { pool: pool2, codeNext: codeNext2 } = setup();
     const gaveUp = pool2([1], shared({ minCoders: 2, maxCoders: 2, agreement: { variable: "v", minAgree: 2 } }));
     codeNext2(gaveUp, 1, { code: "a" });
     codeNext2(gaveUp, 2, { code: "b" });
-    expect(gaveUp.isComplete(1)).toBe(true);
+    expect(gaveUp.isFull(1)).toBe(true);
   });
 
   it("random prefers the least-coded unit", () => {
     const { pool, codings } = setup();
     codings.record(9, 1, answer("x"));
-    const p = pool([1, 2], shared({ minCoders: 3, priority: "random" }));
+    const p = pool([1, 2], shared({ minCoders: 3 }));
     expect(pickNext([{ pool: p }], [], 1, codings, { order: "sequential", seed: 0, now: 0 })?.unitId).toBe(2);
   });
 
@@ -259,7 +258,7 @@ describe("shared queues", () => {
     expect([codeNext(main, 4), codeNext(main, 5)]).toEqual([3, 2]);
     // Unit 2 is done: the window is 3 and 4
     expect([codeNext(main, 6), codeNext(main, 7), codeNext(main, 8)]).toEqual([4, 3, 4]);
-    expect([1, 2, 3, 4].every((id) => main.isComplete(id))).toBe(true);
+    expect([1, 2, 3, 4].every((id) => main.hasCoders(id))).toBe(true);
   });
 
   it("batch gives a coder who can start nothing in the window the first unit past it", () => {
@@ -275,13 +274,18 @@ describe("shared queues", () => {
     const { codings, pool } = setup();
     const ids = [1, 2, 3, 4, 5, 6, 7, 8];
     const main = pool(ids, shared({ minCoders: 2, batchSize: 2 }));
-    // Four coders take a unit each without finishing it: they fill the loop's first two units
-    const taken = [1, 2, 3, 4].map((sessionId) => {
+    const loopOrder = seededShuffle(ids, 0);
+    const leased = new Map<number, number>();
+    // Coders take a unit each without finishing it: each gets one of the first two in the loop's order that
+    // still need a coder (leases count), whatever their own order
+    for (const sessionId of [1, 2, 3, 4, 5, 6]) {
+      const window = loopOrder.filter((id) => (leased.get(id) ?? 0) < 2).slice(0, 2);
       const next = pickNext([{ pool: main }], [], sessionId, codings, { order: "random", seed: 0, now: 0 })!;
+      expect(window).toContain(next.unitId);
       main.take(sessionId, next.unitId, 0);
-      return next.unitId;
-    });
-    expect(new Set(taken)).toEqual(new Set(seededShuffle(ids, 0).slice(0, 2)));
+      leased.set(next.unitId, (leased.get(next.unitId) ?? 0) + 1);
+    }
+    expect(Math.max(...leased.values())).toBe(2);
   });
 
   it("hand out units up to maxCoders past others' leases, least coded first, and past maxCoders below minUnits", () => {
@@ -314,6 +318,70 @@ describe("shared queues", () => {
       pickNext([{ pool: agree, minUnits }], [], 1, codings, { order: "sequential", seed: 0, now: 0 })?.unitId ?? null;
     expect(pick()).toBeNull();
     expect(pick(1)).toBe(11);
+  });
+
+  it("order: the window's units below min first, least coded first, then past the window, then up to max", () => {
+    const { codings, pool, codeNext } = setup();
+    const main = pool([1, 2, 3, 4], shared({ minCoders: 2, maxCoders: 3, batchSize: 2 }));
+    codings.record(9, 1, answer("x"));
+    // The window is units 1 and 2: 2 is the least coded
+    expect(codeNext(main, 1)).toBe(2);
+    // Coder 1 coded 2; 1 is in the window
+    expect(codeNext(main, 1)).toBe(1);
+    // Unit 1 has its 2 coders: the window is 2 and 3, and coder 1 coded 2: unit 3
+    expect(codeNext(main, 1)).toBe(3);
+    // Coder 1 has no unit in the window (2, 3) left: the next unit below min past it
+    expect(codeNext(main, 1)).toBe(4);
+    for (const sessionId of [2, 3, 4]) codeNext(main, sessionId);
+    expect([1, 2, 3, 4].map((id) => codings.forUnit(id).size)).toEqual([2, 2, 2, 2]);
+    // Every unit has min: the second round, up to max, the least coded first
+    expect([codeNext(main, 5), codeNext(main, 5), codeNext(main, 6)]).toEqual([1, 2, 3]);
+    expect([codeNext(main, 7), codeNext(main, 8)]).toEqual([4, null]);
+    expect([1, 2, 3, 4].every((id) => main.isFull(id))).toBe(true);
+  });
+
+  it("order: without max, min is also the limit; with until, a unit whose coders agree is done", () => {
+    const { pool, codeNext } = setup();
+    const main = pool([1, 2], shared({ minCoders: 1 }));
+    expect([codeNext(main, 1), codeNext(main, 2), codeNext(main, 3)]).toEqual([1, 2, null]);
+    const agree = pool([3], shared({ minCoders: 2, maxCoders: 4, agreement: { variable: "v", minAgree: 2 } }));
+    expect([codeNext(agree, 1, { code: "a" }), codeNext(agree, 2, { code: "a" })]).toEqual([3, 3]);
+    expect(codeNext(agree, 3)).toBeNull();
+  });
+
+  it("order: an empty batch size is one window of all units: every unit once before any gets a second", () => {
+    const { pool, codeNext } = setup();
+    const main = pool([1, 2, 3], shared({ minCoders: 2, maxCoders: 2 }));
+    expect([1, 2, 3, 4, 5, 6].map((sessionId) => codeNext(main, sessionId))).toEqual([1, 2, 3, 1, 2, 3]);
+  });
+
+  it("order: a unit whose lease runs out needs coders again and is back in the window, first", () => {
+    const { codings, pool } = setup();
+    const main = pool([1, 2, 3], shared({ minCoders: 1, batchSize: 1, leaseSeconds: 10 }));
+    const next = (sessionId: number, now: number) => {
+      const n = pickNext([{ pool: main }], [], sessionId, codings, { order: "sequential", seed: 0, now });
+      if (n) main.take(sessionId, n.unitId, now);
+      return n?.unitId ?? null;
+    };
+    expect(next(1, 0)).toBe(1);
+    // Unit 1 is leased: it has its one coder, so the window is unit 2
+    expect(next(2, 5_000)).toBe(2);
+    // Coder 1 left without finishing: after 10 seconds unit 1 is back, before unit 3
+    expect(next(3, 12_000)).toBe(1);
+    expect(next(4, 12_000)).toBe(3);
+  });
+
+  it("order: a coder keeps a unit leased in the second round, also once others gave it its min", () => {
+    const { codings, pool } = setup();
+    const main = pool([1], shared({ minCoders: 1, maxCoders: 3 }));
+    codings.record(9, 1, answer("x"));
+    const first = pickNext([{ pool: main }], [], 1, codings, { order: "sequential", seed: 0, now: 0 })!;
+    main.take(1, first.unitId, 0);
+    codings.record(8, 1, answer("x"));
+    expect(main.heldLease(1)).toBe(1);
+    codings.record(7, 1, answer("x"));
+    // Full: the lease goes
+    expect(main.heldLease(1)).toBeUndefined();
   });
 
   it("with an overlap: one coder per unit plus a shared reliability set", () => {

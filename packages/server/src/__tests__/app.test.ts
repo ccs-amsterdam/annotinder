@@ -228,7 +228,7 @@ describe("study routes", () => {
     });
 
     it("a new study is made with how coders join and get units; both can change before coders are in", async () => {
-      const divided = { mode: "divided", divide: { priority: "random", codersPerUnit: { min: 2 } } };
+      const divided = { mode: "divided", divide: { codersPerUnit: { min: 2 } } };
       const create = (body: object) =>
         app.request("/api/study", { method: "POST", headers: adminHeaders, body: JSON.stringify(body) });
       const made = await create({ name: "Set up", join: { signIn: false }, distribution: divided });

@@ -67,7 +67,7 @@ In this study, coders sign in.
 **How coders get units**, in **Settings**, says which units each coder gets.
 
 - **All units**: every coder codes everything.
-- **Units that still need coders**: coders get units while they code, until each unit has enough coders.
+- **Units that still need coders**: coders get units while they code, until each unit has enough coders (how many: on the **Coders** page).
 - **A set per coder**: each coder gets their own set.
 
 This study gives each coder a set. Once coders are in, they keep their way: to give new coders another way, choose **Mixed**.

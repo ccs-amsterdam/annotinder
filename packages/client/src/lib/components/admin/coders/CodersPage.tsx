@@ -27,6 +27,7 @@ import { ConfirmDeleteDialog } from "./CoderDeletion";
 import { CoderUnitsDialog } from "./CoderUnitsDialog";
 import { deletionTarget } from "./deletionTarget";
 import { distributionLabel } from "./distributionText";
+import { DivideCard } from "./DivideCard";
 import { coderNames } from "../../../admin/coderNames";
 import { CodersTable } from "./CodersTable";
 import { EditCoderDialog } from "./EditCoderDialog";
@@ -46,7 +47,8 @@ type Open =
 /**
  * The Coders page (docs/client.md §7, "Coders"): once coders are in, how
  * many; how coders join and get units in one line (the settings are in
- * Settings); with sets per coder, the form that makes the sets
+ * Settings); with units that still need coders, their numbers and progress
+ * (`DivideCard`); with sets per coder, the form that makes the sets
  * (`SetPerCoderForm`). Below, the coders with how they joined and their
  * progress, a list as docs/client.md, "Lists", describes. The coder
  * sessions have their own tab, which counts the requests to delete data.
@@ -84,7 +86,7 @@ export function CodersPage({
 
 const TABS = ["Coders", "Sessions"] as const;
 
-/** The Coders tab: who is in, the two settings in a line, the sets where coders have one, and the coders. */
+/** The Coders tab: who is in, the two settings in a line, the numbers of divided units, the sets where coders have one, and the coders. */
 function CodersTab({
   client,
   onOpenUnits,
@@ -103,6 +105,7 @@ function CodersTab({
         </h2>
         <CodersIn client={client} />
         <CoderSettingsLine client={client} onOpenSettings={onOpenSettings} />
+        <DivideCard client={client} />
         {ownSets && <SetPerCoderForm client={client} onOpenUnits={onOpenUnits} />}
       </section>
       <CodersSection client={client} />
