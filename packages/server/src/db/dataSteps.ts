@@ -188,9 +188,10 @@ export const DATA_STEPS: readonly DataStep[] = [
           [study.live, deployedUntil],
         ];
         for (const [id, until] of designs) if (id !== null && until) await addStopItems(db, id, until);
-        await db.execute(
-          sql`UPDATE "studies" SET "distribution" = ${JSON.stringify(withoutUntil(study.draft))}::jsonb WHERE "id" = ${study.id}`,
-        );
+        if (study.draft)
+          await db.execute(
+            sql`UPDATE "studies" SET "distribution" = ${JSON.stringify(withoutUntil(study.draft))}::jsonb WHERE "id" = ${study.id}`,
+          );
         if (study.deployed)
           await db.execute(
             sql`UPDATE "deployments" SET "distribution" = ${JSON.stringify(withoutUntil(study.deployed))}::jsonb,

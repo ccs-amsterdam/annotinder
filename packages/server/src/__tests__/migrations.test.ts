@@ -558,6 +558,22 @@ describe("migrations", () => {
     await db.close();
   }, 30_000);
 
+  it("“until coders agree” only deployed: the study's empty draft stays empty", async () => {
+    const db = await openPglite();
+    const divide = { until: { agree: 2, questions: ["q"] } };
+    await query(db, `INSERT INTO studies (name, public_id) VALUES ('s', 'aaaaaaaaaaaa')`);
+    await query(db, `INSERT INTO design_versions (study_id, format_version, items) VALUES (1, 6, '[]')`);
+    await query(
+      db,
+      `INSERT INTO deployments (study_id, design_version_id, version, updated, distribution, divide) VALUES
+        (1, 1, 1, now(), '${JSON.stringify({ mode: "divided", divide })}', '${JSON.stringify(divide)}')`,
+    );
+    await DATA_STEPS.find((s) => s.name === "0008_until_to_stop_items")!.run(db);
+    expect(await query(db, `SELECT distribution IS NULL AS empty FROM studies`)).toEqual([{ empty: true }]);
+    expect(await query(db, `SELECT divide FROM deployments`)).toEqual([{ divide: { codersPerUnit: { min: 2 } } }]);
+    await db.close();
+  }, 30_000);
+
   it("one role per target: a user, a domain or everyone, on the server or on a study", async () => {
     const db = await openPglite();
     await query(db, "INSERT INTO studies (name, public_id) VALUES ('s', 'abcdefghijkl')");
