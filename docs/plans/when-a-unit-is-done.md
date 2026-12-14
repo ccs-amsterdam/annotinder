@@ -1,6 +1,6 @@
 # Plan: when a unit is done
 
-Status: being built. §7 is open and is not part of this plan.
+Status: built (0.11), except §7 (open). §7 is open and is not part of this plan.
 
 How units go to coders has three separate questions:
 
