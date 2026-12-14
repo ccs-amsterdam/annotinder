@@ -29,7 +29,9 @@ import { bigId, timestamptz } from "./columns.js";
  * not chosen yet; deploying applies it); coder_choices: what the
  * researchers answered about the coders who are in when the draft changed
  * a setting; reopen_minutes: how long coders can go
- * back after finishing (null: always, the session stays open); redirect_urls: panel return links by
+ * back after finishing (null: always, the session stays open); finish_minutes
+ * and finish_by: the time to finish, after a coder starts and a date (null:
+ * no limit; contracts `finishDeadline`); redirect_urls: panel return links by
  * setting name; distribution: which units coders get, the draft (deploying applies it); suspended_at: blocked by an admin; key_scopes: what API
  * keys may do in it, ai_level and ai_data: what MCP keys may (its AI policy;
  * docs/security.md "Keys").
@@ -56,6 +58,8 @@ export const studies = pgTable(
     /** The researcher said the study has no units (a survey): its pages don't wait for an upload. */
     archived: boolean().notNull().default(false),
     reopenMinutes: integer().default(DEFAULT_REOPEN_MINUTES),
+    finishMinutes: integer(),
+    finishBy: timestamptz(),
     redirectUrls: jsonb().$type<Record<string, string>>().notNull().default({}),
     /** Which units coders get (contracts distribution.ts), as Settings saves it: deploying applies it. NULL: every coder all units. */
     distribution: jsonb().$type<Distribution>(),

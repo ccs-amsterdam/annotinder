@@ -24,12 +24,13 @@ export type StudyManagerPhase =
 /**
  * Why the study is closed for the coder (docs/coder-identity.md §2, "The
  * study's coders"): the researchers blocked them (`message`: what they are
- * told), it is paused, or they were screened out on an earlier visit (the snapshot's `ending`).
+ * told), it is paused, they were screened out on an earlier visit (the
+ * snapshot's `ending`), or their time to finish is over (`timed_out`).
  * `inSession`: the coder has a session here (else nothing started: no
  * User menu).
  */
 export interface ClosedState {
-  access: "blocked" | "paused" | "screened_out";
+  access: "blocked" | "paused" | "screened_out" | "timed_out";
   message: string | null;
   inSession: boolean;
 }
@@ -166,6 +167,10 @@ export interface StudyManagerSnapshot {
   reopen: Reopen;
   /** The coder got new units since they were last here: the study's message for it, until dismissed (`dismissNewUnits()`). */
   newUnits: string | null;
+  /** When the coder's time to finish ends (contracts `SessionResponse.deadline`); null: no limit. */
+  deadline: Date | null;
+  /** A new coder is told their deadline when they start, until dismissed (`dismissDeadline()`). */
+  deadlineNotice: boolean;
   /** The coder came back to a session with finished units: how many, of how many (null: not known), until dismissed (`dismissWelcomeBack()`). */
   welcomeBack: WelcomeBack | null;
   /** Answers not saved on the server yet (they are sent in the background, `save`). */

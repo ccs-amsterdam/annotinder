@@ -47,6 +47,10 @@ export interface DeploymentSpec {
   newUnitsMessage: string | null;
   /** How long coders can go back after finishing, in minutes; null: always (docs/coder-identity.md §9). */
   reopenMinutes: number | null;
+  /** The time to finish after a coder starts, in minutes; null: no limit (contracts `finishDeadline`). */
+  finishMinutes: number | null;
+  /** The date coders finish before; null: no limit. */
+  finishBy: Date | null;
   /** Deployment settings: the URL per `redirectSetting` name of end items (docs/architecture.md §5). */
   redirectUrls: Record<string, string>;
 }
@@ -94,6 +98,10 @@ export interface Coder {
   assignments: CoderAssignments;
   /** Set once the coder reached an `end` item or quit: the session is over. */
   ended: SessionEnd | null;
+  /** When the session started: the coder's time to finish counts from it. */
+  started: Date;
+  /** When the coder first completed the session (it stays when they reopen it); null: not yet. */
+  firstCompleted: Date | null;
   /** Set once the coder asked for their answers to be deleted (`Store.requestDeletion`). */
   deletionRequest: DeletionRequest | null;
   /** Stored `$session` values: `coder` (the coder's id), `source`, the URL parameters and linked random conditions. Fixed once set. */

@@ -96,10 +96,30 @@ change. The researchers block and unblock coders on the Coders page
 by answering **Block** when a setting changes (below), with a message
 too. Unblocking clears the message.
 
+**The time to finish** (the study's Settings, "Time limits";
+`studies.finish_minutes` and `studies.finish_by`): how long a coder has
+after their session started, and/or a date to finish before; with both,
+the earlier counts (contracts `finishDeadline`). Neither: no limit. The
+coder is told the deadline when they start (`GET /session`, `deadline`),
+and the user menu shows what is left. Once it is over, a coder whose
+session hasn't ended can't go on: like a blocked coder, they keep their
+session, the live updates, Stop for good, the continue link and devices;
+every other request gets 403 `time_up`, and the coding screen shows
+"Time's up". Nothing is written: their answers stay, and a later time
+limit lets them go on (the researchers' change is sent as an `access`
+event). A coder who completed the study before the deadline stays
+finished, also after going back to it; going back after finishing ends
+at the deadline at the latest. A balanced draw of Random groups counts
+only coders who still take a place: active, or completed; not those whose
+time ran out, who were blocked, screened out or stopped (runtime
+experiments.ts `takesPlace`).
+
 **Access.** The session (`GET /session`) and the researchers' coder list
 say whether a coder can go on (`access`, contracts `coderAccess`):
 `blocked`, `screened_out`, `finished` (ended and can't go back; quitting
-counts), `paused` (the deployment is paused) or `open`.
+counts; also a coder who completed once and whose time to finish is
+over), `timed_out` (their time to finish is over before they completed),
+`paused` (the deployment is paused) or `open`.
 
 **Turning sign-in on while coders are in.** When a draft turns sign-in on
 while coders who joined by the link can still continue, saving it asks
@@ -700,7 +720,8 @@ into a coder's login or device doesn't see their answers.
 - **Going back**: after completing (not after a screen-out, stopping for
   good or a deletion request) the coder can go back within the study's reopen time
   (`reopen_minutes`, counted from when they last finished; always if the
-  study keeps sessions open): `POST /reopen`. Going back opens the session
+  study keeps sessions open), and not past their time to finish:
+  `POST /reopen`. Going back opens the session
   again (`ended` is cleared); nothing counts down while it is open. The
   session keeps when it was first completed
   (`coder_sessions.first_completed`, the results' `first_completed`), so

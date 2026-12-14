@@ -50,6 +50,13 @@
       "when": 1797175135290,
       "tag": "0006_link_ways",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797269492547,
+      "tag": "0007_time_to_finish",
+      "breakpoints": true
     }
   ]
 }

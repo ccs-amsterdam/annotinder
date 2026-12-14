@@ -125,12 +125,10 @@ export interface Store {
   putLeases(leases: Lease[], now: Date): Promise<void>;
   /**
    * Per coder who has a value for `variables[0]` (a random condition): their
-   * values of `variables`, and their session values (for a stratified
-   * `balanced` assignment).
+   * values of `variables`, their session values (for a stratified
+   * `balanced` assignment), and where they stand (`DrawnCoder`).
    */
-  coderValuesOf(
-    variables: string[],
-  ): Promise<{ values: Record<string, VariableValue>; session: Record<string, string> }[]>;
+  coderValuesOf(variables: string[]): Promise<DrawnCoder[]>;
   /**
    * Runs `fn` in one transaction holding a lock on `key` (in this study), with
    * a store that works in that transaction. For decisions that count other
@@ -150,6 +148,12 @@ export interface Store {
   servedVersion(sessionId: number, unitId: number): Promise<number | null>;
   /** Refuses answers that are too large, or that would take the study past its limit on answers (shared/limits.ts). */
   checkAnswers(variables: Record<string, VariableValue>): Promise<void>;
+}
+
+/** A coder who has a random condition, for a balanced draw: their values, and where they stand. */
+export interface DrawnCoder extends Pick<Coder, "ended" | "started" | "firstCompleted" | "blocked"> {
+  values: Record<string, VariableValue>;
+  session: Record<string, string>;
 }
 
 /** A lease that expired before this is abandoned (`Store.putLeases`): a day before `now`. */

@@ -1,16 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { DEFAULT_REOPEN_MINUTES, MAX_REOPEN_MINUTES } from "@annotinder/contracts";
-
-const UNITS = [
-  { label: "minutes", minutes: 1 },
-  { label: "hours", minutes: 60 },
-  { label: "days", minutes: 24 * 60 },
-] as const;
-
-/** The largest unit a number of minutes is a whole number of. */
-function unitOf(minutes: number) {
-  return [...UNITS].reverse().find((u) => minutes > 0 && minutes % u.minutes === 0) ?? UNITS[0];
-}
+import { DurationInput } from "./DurationInput";
 
 /** The setting's words: the question, each choice and what it means. */
 export interface ReopenLabels {
@@ -28,7 +18,7 @@ const SETTINGS_LABELS: ReopenLabels = {
   keepText: "They can always go back to their answers, and pick up units you add later.",
   close: "Close it, after",
   closeText:
-    "Until then they can go back to fix a mistake, or to code units you add. Then they see only the end screen, so their answers stay as they are, also when someone else gets into their device or account.",
+    "Until then they can go back to fix a mistake or code units you add; after it they see only the end screen.",
 };
 
 /**
@@ -50,12 +40,9 @@ export function ReopenSetting({
 }) {
   // The time shown while sessions stay open: what closing would use
   const [closeAfter, setCloseAfter] = useState(value ?? DEFAULT_REOPEN_MINUTES);
-  const [unit, setUnit] = useState(() => unitOf(closeAfter));
-  const amount = Math.round(closeAfter / unit.minutes);
   const setMinutes = (minutes: number) => {
-    const clamped = Math.max(0, Math.min(MAX_REOPEN_MINUTES, minutes));
-    setCloseAfter(clamped);
-    onChange(clamped);
+    setCloseAfter(minutes);
+    onChange(minutes);
   };
 
   return (
@@ -85,32 +72,13 @@ export function ReopenSetting({
         <span className="flex flex-col gap-1">
           <span className="flex flex-wrap items-center gap-1.5">
             {labels.close}
-            <input
-              type="number"
-              aria-label="Time to go back"
-              min={0}
-              value={amount}
+            <DurationInput
+              label="Time to go back"
+              minutes={closeAfter}
+              max={MAX_REOPEN_MINUTES}
               disabled={value === null}
-              onChange={(e) => setMinutes((Number(e.target.value) || 0) * unit.minutes)}
-              className="h-8 w-16 rounded-md border border-input bg-background px-2 text-sm disabled:opacity-50"
+              onChange={setMinutes}
             />
-            <select
-              aria-label="Unit of time"
-              value={unit.label}
-              disabled={value === null}
-              onChange={(e) => {
-                const next = UNITS.find((u) => u.label === e.target.value) ?? UNITS[0];
-                setUnit(next);
-                setMinutes(amount * next.minutes);
-              }}
-              className="h-8 rounded-md border border-input bg-background px-2 text-sm disabled:opacity-50"
-            >
-              {UNITS.map((u) => (
-                <option key={u.label} value={u.label}>
-                  {u.label}
-                </option>
-              ))}
-            </select>
           </span>
           <span className="text-xs text-muted-foreground">{labels.closeText}</span>
         </span>

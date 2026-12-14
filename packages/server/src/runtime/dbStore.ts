@@ -52,7 +52,7 @@ import { insertCodings, putAnnotation } from "../shared/annotations.js";
 import { addDevice, findOrCreateCoder, knownCoder, type Started } from "./startSession.js";
 import { identityValues } from "./sessionValues.js";
 import { coderIdentity } from "../shared/studyCoders.js";
-import { abandonedBefore, type Store } from "./store.js";
+import { abandonedBefore, type DrawnCoder, type Store } from "./store.js";
 
 /** A study's data in the database. */
 export class DbStore implements Store {
@@ -464,9 +464,7 @@ export class DbStore implements Store {
       });
   }
 
-  async coderValuesOf(
-    variables: string[],
-  ): Promise<{ values: Record<string, VariableValue>; session: Record<string, string> }[]> {
+  async coderValuesOf(variables: string[]): Promise<DrawnCoder[]> {
     const a = annotationValues;
     /** A coder's live coder-level answer to `variable`. */
     const coderLevel = (variable: string | string[]) =>
@@ -484,16 +482,25 @@ export class DbStore implements Store {
         variable: a.variable,
         value: a.value,
         session: coderSessions.session,
+        ended: coderSessions.ended,
+        started: coderSessions.created,
+        firstCompleted: coderSessions.firstCompleted,
+        blockedAt: coders.blockedAt,
       })
       .from(a)
       .innerJoin(coderSessions, eq(coderSessions.id, a.sessionId))
+      .innerJoin(coders, and(eq(coders.studyId, coderSessions.studyId), eq(coders.coder, coderSessions.coder)))
       .where(and(coderLevel(variables), inArray(a.sessionId, answeredFirst)));
-    const byCoder = new Map<number, { values: Record<string, VariableValue>; session: Record<string, string> }>();
+    const byCoder = new Map<number, DrawnCoder>();
     for (const r of found) {
       if (!byCoder.has(r.sessionId))
         byCoder.set(r.sessionId, {
           values: {},
           session: r.session,
+          ended: r.ended,
+          started: r.started,
+          firstCompleted: r.firstCompleted,
+          blocked: r.blockedAt !== null,
         });
       byCoder.get(r.sessionId)!.values[r.variable] = r.value;
     }

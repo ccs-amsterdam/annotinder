@@ -100,6 +100,11 @@ message as `error` (by default "You can't continue in this study. Your
 answers are saved."). A blocked coder starts no new session
 (`coder-identity.md` §2, "The study's coders").
 
+**A coder whose time to finish is over** (the study's time limits; their
+session hasn't ended) can ask the same, with `access: "timed_out"`; every
+other session request gets 403 `time_up`. Their answers stay; when the
+researchers give more time, they go on.
+
 Coders who sign in see "Signed in as X (N
 units)" with **Sign in with another account**, which returns with
 `?login=1`; so does a study opened from the coder home's list of the
@@ -191,8 +196,11 @@ signs in) or `none` (a coder who joined by the link, and previews). `frozen`: th
 coder-level answers that can't change any more, because the coder coded
 units in a loop that depends on them (contracts `loopDependencies`).
 `access`: whether the coder can go on (contracts `coderAccess`): `open`,
-`finished`, `screened_out`, `blocked` or `paused` (the deployment is
-paused); `blockMessage`: what a blocked coder sees. `goldEnd`: with a
+`finished`, `screened_out`, `blocked`, `paused` (the deployment is
+paused) or `timed_out` (their time to finish is over); `blockMessage`:
+what a blocked coder sees. `deadline`: when the coder's time to finish
+ends (contracts `finishDeadline`), or null; a completed session can be
+reopened until then at the latest. `goldEnd`: with a
 session that a gold check ended (`ended.gold`, the loop's key), that
 check's `message` and `redirectUrl`.
 
@@ -446,7 +454,7 @@ units: the client asks again (`GET /session`).
 
 | Event | When |
 | --- | --- |
-| `access` `{ change }` | the researchers blocked (`blocked`) or unblocked (`unblocked`) the coder, or paused (`paused`) or resumed (`resumed`) the study |
+| `access` `{ change }` | the researchers blocked (`blocked`) or unblocked (`unblocked`) the coder, paused (`paused`) or resumed (`resumed`) the study, or changed its time to finish (`time_limits`) |
 | `units` | the researchers changed how the coder gets units |
 | `deployed` | a new version was deployed (with its units, and the coders it blocked or moved) |
 

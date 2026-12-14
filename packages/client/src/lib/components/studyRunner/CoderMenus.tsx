@@ -31,6 +31,7 @@ export function CoderMenus({
         wayBack={wayBack}
         onStopForGood={() => manager.quit()}
         waitingForConnection={snapshot.retrying}
+        deadline={snapshot.deadline}
       />
     </>
   );

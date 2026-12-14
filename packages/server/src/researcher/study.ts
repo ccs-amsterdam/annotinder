@@ -54,6 +54,8 @@ export function studies(server: Server): Hono<Env> {
           archived: body.archived ?? false,
           ownerId,
           ...(body.reopenMinutes !== undefined ? { reopenMinutes: body.reopenMinutes } : {}),
+          ...(body.finishMinutes !== undefined ? { finishMinutes: body.finishMinutes } : {}),
+          ...(body.finishBy !== undefined ? { finishBy: body.finishBy } : {}),
           ...(body.join ? { join: body.join } : {}),
           ...(body.distribution ? { distribution: body.distribution } : {}),
         })

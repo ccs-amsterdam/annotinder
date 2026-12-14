@@ -106,6 +106,8 @@ export class Deployed {
       ...this.spec,
       active: spec.active,
       reopenMinutes: spec.reopenMinutes,
+      finishMinutes: spec.finishMinutes,
+      finishBy: spec.finishBy,
       newUnitsMessage: spec.newUnitsMessage,
       sets: spec.sets,
       redirectUrls: spec.redirectUrls,

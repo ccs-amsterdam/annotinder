@@ -118,44 +118,73 @@ export type GoldEnd = z.infer<typeof GoldEndSchema>;
  * A coder's access to the study (docs/coder-identity.md §2, "The study's
  * coders"): `open` (they can code), `finished` (they completed and can't go
  * back, or stopped for good), `screened_out` (an end with outcome
- * screen-out), `blocked` (the researchers blocked them) or `paused` (the
- * study is paused).
+ * screen-out), `blocked` (the researchers blocked them), `paused` (the
+ * study is paused) or `timed_out` (their time to finish is over before
+ * they completed the study).
  */
-export const CoderAccessSchema = z.enum(["open", "finished", "screened_out", "blocked", "paused"]);
+export const CoderAccessSchema = z.enum(["open", "finished", "screened_out", "blocked", "paused", "timed_out"]);
 export type CoderAccess = z.infer<typeof CoderAccessSchema>;
 
 /**
  * Where a coder stands (`CoderAccess`): blocked first, then how their
  * session ended (`canReopen`: a completed session they can still go back
- * to counts as open), then whether the study is paused.
+ * to counts as open), then their time to finish (`pastDeadline`; a coder
+ * who completed the study once stays finished), then whether the study is
+ * paused.
  */
 export function coderAccess(coder: {
   blocked: boolean;
   ended: Pick<SessionEnd, "outcome"> | null;
   canReopen: boolean;
   paused: boolean;
+  pastDeadline: boolean;
+  completedOnce: boolean;
 }): CoderAccess {
   if (coder.blocked) return "blocked";
   if (coder.ended?.outcome === "screenout") return "screened_out";
   if (coder.ended && !coder.canReopen) return "finished";
+  if (coder.pastDeadline) return coder.completedOnce || coder.ended ? "finished" : "timed_out";
   return coder.paused ? "paused" : "open";
+}
+
+/**
+ * A study's time to finish (its Settings, "Time limits"): minutes after a
+ * coder starts, and a date to finish before. Either or both; null: no limit.
+ */
+export interface TimeToFinish {
+  finishMinutes: number | null;
+  finishBy: Date | null;
+}
+
+/** When a coder who started at `started` has to be finished: the earlier of the two limits; null: no limit. */
+export function finishDeadline(started: Date, limits: TimeToFinish): Date | null {
+  const times = [
+    limits.finishMinutes === null ? null : started.getTime() + limits.finishMinutes * 60_000,
+    limits.finishBy === null ? null : limits.finishBy.getTime(),
+  ].filter((t): t is number => t !== null);
+  return times.length > 0 ? new Date(Math.min(...times)) : null;
 }
 
 /**
  * Until when an ended session can be opened again (`Reopen`): after
  * completing it, within the study's reopen time (`reopenMinutes`; null:
- * always). Not after a screen-out, stopping for good, or asking for
- * deletion.
+ * always), and never past the coder's time to finish (`deadline`). Not
+ * after a screen-out, stopping for good, or asking for deletion.
  */
 export function reopenOf(
   session: { ended: Pick<SessionEnd, "outcome" | "at"> | null; deletionRequest: unknown },
   reopenMinutes: number | null,
   now: number,
+  deadline: Date | null = null,
 ): Reopen {
   const { ended } = session;
   if (!ended || ended.outcome !== "complete" || session.deletionRequest) return null;
-  if (reopenMinutes === null) return { until: null };
-  const until = new Date(new Date(ended.at).getTime() + reopenMinutes * 60_000);
+  const times = [
+    reopenMinutes === null ? null : new Date(ended.at).getTime() + reopenMinutes * 60_000,
+    deadline === null ? null : deadline.getTime(),
+  ].filter((t): t is number => t !== null);
+  if (times.length === 0) return { until: null };
+  const until = new Date(Math.min(...times));
   return until.getTime() > now ? { until } : null;
 }
 
@@ -226,6 +255,8 @@ export const SessionResponseSchema = z.object({
   blockMessage: z.string().nullable().optional(),
   /** With `ended`: whether the coder can go back. */
   reopen: ReopenSchema.optional(),
+  /** When the coder's time to finish ends (`finishDeadline`); null: no limit. */
+  deadline: z.coerce.date().nullable().optional(),
   /**
    * The coder got units since they last loaded the session (the researcher
    * added or moved units to them): how many, and the deployment's message
@@ -266,6 +297,12 @@ export const CoderErrorCodeSchema = z.enum([
    * continue link and devices; nothing else.
    */
   "coder_blocked",
+  /**
+   * The coder's time to finish is over (403). Like a blocked coder, they can
+   * still load the session, stop for good, ask for deletion, and use the
+   * continue link and devices; nothing else. Their answers stay.
+   */
+  "time_up",
   /**
    * The login's address isn't the email address of a coder of the study (and it can't sign up):
    * "This email address has no access to this study".

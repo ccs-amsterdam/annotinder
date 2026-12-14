@@ -8,10 +8,10 @@ import {
   type VariableValue,
 } from "@annotinder/contracts";
 import { HttpError } from "../shared/http.js";
-import { abandonedBefore, type Store } from "./store.js";
+import { abandonedBefore, type DrawnCoder, type Store } from "./store.js";
 import { previewSessionValues } from "./sessionValues.js";
 import type {
-  Coder as StoredCoder,
+  Coder,
   Coding,
   Lease,
   CoderValue,
@@ -46,10 +46,6 @@ function sign(secret: string, studyId: number, expiresAt: number): string {
   return createHmac("sha256", secret).update(`preview.${studyId}.${expiresAt}`).digest("hex");
 }
 
-interface Coder extends StoredCoder {
-  created: Date;
-}
-
 export class PreviewStore implements Store {
   private coders = new Map<number, Coder>();
   /** Device keys -> session id: a device's preview session (a new one on "start over"). */
@@ -75,7 +71,7 @@ export class PreviewStore implements Store {
   /** A coder with a set of their own, previewed, is one of the study's: who they are comes from the database (else a preview has no coder). */
   sessionIdentity: Store["sessionIdentity"] = (coder) => this.db.sessionIdentity(coder);
 
-  async listCoders(): Promise<StoredCoder[]> {
+  async listCoders(): Promise<Coder[]> {
     return [...this.coders.values()];
   }
 
@@ -96,12 +92,13 @@ export class PreviewStore implements Store {
       blockMessage: null,
       assignments: {},
       ended: null,
+      started: new Date(this.now()),
+      firstCompleted: null,
       deletionRequest: null,
       session: request.sessionRules ? previewSessionValues(request.sessionRules, request.urlParams ?? {}) : {},
       linkId: null,
       email: null,
       knownUnits: null,
-      created: new Date(this.now()),
     };
     this.coders.set(coder.sessionId, coder);
     this.devices.set(request.coderKey, coder.sessionId);
@@ -155,6 +152,7 @@ export class PreviewStore implements Store {
     const coder = this.coders.get(sessionId);
     if (!coder) throw new HttpError(404, "Coder not found");
     coder.ended = ended;
+    if (ended?.outcome === "complete") coder.firstCompleted ??= new Date(ended.at);
   }
 
   /** Continue keys -> session id. */
@@ -290,19 +288,14 @@ export class PreviewStore implements Store {
     for (const lease of leases) this.leases.set(`${lease.loop}/${lease.set}/${lease.sessionId}/${lease.unitId}`, lease);
   }
 
-  async coderValuesOf(
-    variables: string[],
-  ): Promise<{ values: Record<string, VariableValue>; session: Record<string, string> }[]> {
-    return [...this.values].flatMap(([sessionId, values]) =>
-      own(values, variables[0]!)
-        ? [
-            {
-              values: Object.fromEntries(variables.flatMap((v) => (own(values, v) ? [[v, values[v]!.value]] : []))),
-              session: this.coders.get(sessionId)?.session ?? {},
-            },
-          ]
-        : [],
-    );
+  async coderValuesOf(variables: string[]): Promise<DrawnCoder[]> {
+    return [...this.values].flatMap(([sessionId, values]) => {
+      const coder = this.coders.get(sessionId);
+      if (!coder || !own(values, variables[0]!)) return [];
+      const { session, ended, started, firstCompleted, blocked } = coder;
+      const mine = Object.fromEntries(variables.flatMap((v) => (own(values, v) ? [[v, values[v]!.value]] : [])));
+      return [{ values: mine, session, ended, started, firstCompleted, blocked }];
+    });
   }
 
   /** One process, no concurrent writers but its own: runs `fn` as it is. */
@@ -368,7 +361,7 @@ export class PreviewStore implements Store {
               loop: group.loop,
               unitId: null,
               sessionId: c.sessionId,
-              created: c.created,
+              created: c.started,
               ...pick(variables),
             });
           }

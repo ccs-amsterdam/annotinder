@@ -54,6 +54,8 @@ const START: SampleState = {
     deployedJoin: null,
     created: now,
     reopenMinutes: null,
+    finishMinutes: null,
+    finishBy: null,
     redirectUrls: {},
   },
   fields: [],

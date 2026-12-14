@@ -34,6 +34,8 @@ export const INITIAL_SNAPSHOT: StudyManagerSnapshot = {
   reopen: null,
   newUnits: null,
   welcomeBack: null,
+  deadline: null,
+  deadlineNotice: false,
   unsaved: 0,
   unsavedUnits: 0,
   retrying: false,

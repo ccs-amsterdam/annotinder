@@ -16,6 +16,8 @@ export function toStudyResponse(row: StudyRow, deployedJoin: Join | null = null)
     deployedJoin,
     created: row.created,
     reopenMinutes: row.reopenMinutes,
+    finishMinutes: row.finishMinutes,
+    finishBy: row.finishBy,
     redirectUrls: row.redirectUrls ?? {},
     suspendedAt: row.suspendedAt,
     origin: row.origin,

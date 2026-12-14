@@ -14,6 +14,7 @@ import { PracticeCorrectFlash } from "./PracticeCorrectFlash";
 import { SignedInAsLine } from "./SignedInAsLine";
 import { welcomeBackShown } from "../../studyManager/welcomeBack";
 import { WelcomeBackLine } from "./WelcomeBackLine";
+import { DeadlineLine } from "./DeadlineLine";
 import { UnitQuestionLayout } from "./UnitQuestionLayout";
 import type { CurrentQuestion } from "./useCurrentQuestion";
 import type { useUnitSlide } from "./useUnitSlide";
@@ -80,6 +81,9 @@ export function QuestionScreen({
           <SignedInAsLine login={snapshot.login} units={unitsOf(snapshot)} />
         )}
         {welcome && <WelcomeBackLine welcome={welcome} onDismiss={() => manager.dismissWelcomeBack()} />}
+        {snapshot.deadlineNotice && snapshot.deadline && (
+          <DeadlineLine deadline={snapshot.deadline} onDismiss={() => manager.dismissDeadline()} />
+        )}
         {snapshot.newUnits && (
           <NewUnitsBanner message={snapshot.newUnits} onDismiss={() => manager.dismissNewUnits()} />
         )}

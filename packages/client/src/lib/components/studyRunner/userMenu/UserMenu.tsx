@@ -5,6 +5,7 @@ import { useMenuKeys } from "../../../keyboard/hooks";
 import { SettingsDialog } from "./SettingsDialog";
 import { StopForGoodDialog } from "./StopForGoodDialog";
 import { StopForNowDialog, type WayBack } from "./StopForNowDialog";
+import { timeLeftText } from "./timeLeft";
 
 type Choice = "settings" | "stop_for_now" | "stop_for_good";
 
@@ -15,23 +16,33 @@ const ITEMS: { choice: Choice; title: string; detail: string }[] = [
 ];
 
 /**
- * The coding screen's user menu (docs/client.md §4): who the coder is, their
- * settings, and their ways out of the study (docs/coder-identity.md §8):
- * stop for now (and how to continue), or stop for good.
+ * The coding screen's user menu (docs/client.md §4): who the coder is, what
+ * is left of their time to finish, their settings, and their ways out of
+ * the study (docs/coder-identity.md §8): stop for now (and how to
+ * continue), or stop for good.
  */
 export function UserMenu({
   identity,
   wayBack,
   onStopForGood,
   waitingForConnection = false,
+  deadline = null,
 }: {
   /** Who the coder is in this session (`coderIdentity`). */
   identity: string;
+  /** When the coder's time to finish ends; null: no limit. */
+  deadline?: Date | null;
   wayBack: WayBack;
   onStopForGood: () => Promise<void>;
   waitingForConnection?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  // When the menu opened: what is left of the time to finish counts from then
+  const [openedAt, setOpenedAt] = useState(0);
+  const openMenu = (next: boolean) => {
+    if (next) setOpenedAt(Date.now());
+    setOpen(next);
+  };
   const [choice, setChoice] = useState<Choice | null>(null);
   useMenuKeys(open || choice !== null);
 
@@ -48,7 +59,7 @@ export function UserMenu({
 
   return (
     <>
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={openMenu}>
         <PopoverTrigger asChild>
           <button
             type="button"
@@ -62,6 +73,11 @@ export function UserMenu({
         <PopoverContent align="end" className="w-64 p-1.5 shadow-lg">
           <p className="truncate border-b border-border/80 px-2.5 pt-1 pb-2 text-sm font-medium" title={identity}>
             {identity}
+            {deadline && (
+              <span className="block text-xs font-normal text-muted-foreground">
+                {timeLeftText(deadline, openedAt)}
+              </span>
+            )}
           </p>
           {ITEMS.map((item) => (
             <MenuItem key={item.choice} title={item.title} detail={item.detail} onClick={() => choose(item.choice)} />

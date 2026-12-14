@@ -194,12 +194,14 @@ to upload them on the **Units** page first.
 | **Units**       | how they get units: _All units_, _Their set_ or _Units that still need coders_                                                  |
 | **Coded**       | the units they coded; with a set, done / assigned                                                                               |
 | **Set (draft)** | the units of their set in the draft, what they get when you deploy                                                              |
-| **Access**      | whether they can go on: _Open_, _Finished_, _Screened out_, _Blocked_ or _Paused_                                               |
+| **Access**      | whether they can go on: _Open_, _Finished_, _Screened out_, _Blocked_, _Paused_ or _Time's up_                                  |
 | **Last active** | their last answer                                                                                                               |
 
 **Email** shows when a coder signs in. **Units** shows only in a
 **Mixed** study. **Set (draft)** shows only while the
 draft gives some coder other units than they have now.
+_Time's up_: the [time to finish](coder-experience.md#time-to-finish) is
+over before they completed the study; their answers stay.
 
 Next to an address, **confirmed** means the coder signed in with it (hover
 for when): the address is right. **Not confirmed**: they haven't yet, or

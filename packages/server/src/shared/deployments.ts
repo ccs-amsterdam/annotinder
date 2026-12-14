@@ -354,13 +354,20 @@ async function buildSpec(
   >,
 ): Promise<DeploymentSpec> {
   const [study] = await db
-    .select({ reopenMinutes: studies.reopenMinutes, redirectUrls: studies.redirectUrls })
+    .select({
+      reopenMinutes: studies.reopenMinutes,
+      finishMinutes: studies.finishMinutes,
+      finishBy: studies.finishBy,
+      redirectUrls: studies.redirectUrls,
+    })
     .from(studies)
     .where(eq(studies.id, studyId));
   return {
     studyId,
     ...meta,
     reopenMinutes: study ? study.reopenMinutes : DEFAULT_REOPEN_MINUTES,
+    finishMinutes: study?.finishMinutes ?? null,
+    finishBy: study?.finishBy ?? null,
     redirectUrls: study?.redirectUrls ?? {},
     // The runtime works on the items with the session first
     design: { ...toDesignVersion(versionRow, meta.join), items: designVersionItems(versionRow) },

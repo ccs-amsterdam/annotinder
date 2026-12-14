@@ -126,17 +126,20 @@ export function versionGuard(c: Context, runtime: DeploymentRuntime): void {
 }
 
 /**
- * What a blocked coder can still ask (docs/coder-identity.md §2, "The
- * study's coders"): their session (with the message), the live updates
- * (to hear of an unblock), Stop for good (`/quit`, for the deletion key),
- * and the continue link and devices. Asking for deletion and redeeming a
- * continue link need no session.
+ * What a coder who can't go on (blocked, or their time to finish is over)
+ * can still ask (docs/coder-identity.md §2, "The study's coders"): their
+ * session (with the message), the live updates (to hear of an unblock or a
+ * later time limit), Stop for good (`/quit`, for the deletion key), and the
+ * continue link and devices. Asking for deletion and redeeming a continue
+ * link need no session.
  */
-const BLOCKED_MAY = /\/(session|events|quit|continue|continue\/new|devices|devices\/\d+)$/;
+const CLOSED_MAY = /\/(session|events|quit|continue|continue\/new|devices|devices\/\d+)$/;
 
-/** A blocked coder's other requests: 403 `coder_blocked`, with their message. */
-export function blockedGuard(c: Context, coder: Coder): void {
-  if (coder.blocked && !BLOCKED_MAY.test(c.req.path)) throw coderBlocked(coder.blockMessage);
+/** The other requests of a coder who can't go on: 403 `coder_blocked` (with their message) or `time_up`. */
+export function closedGuard(c: Context, runtime: DeploymentRuntime, coder: Coder): void {
+  if (CLOSED_MAY.test(c.req.path)) return;
+  if (coder.blocked) throw coderBlocked(coder.blockMessage);
+  if (runtime.timeIsUp(coder)) throw new HttpError(403, "The time to finish this study is over", "time_up");
 }
 
 /**

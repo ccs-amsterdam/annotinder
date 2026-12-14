@@ -23,6 +23,8 @@ export const study = (extra: Partial<StudyResponse> = {}): StudyResponse => ({
   deployedJoin: null,
   created: new Date(0),
   reopenMinutes: DEFAULT_REOPEN_MINUTES,
+  finishMinutes: null,
+  finishBy: null,
   redirectUrls: {},
   ...extra,
 });

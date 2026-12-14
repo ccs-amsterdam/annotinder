@@ -200,7 +200,7 @@ export class StudyManager {
 
   /**
    * Loads the session and shows where the coder left off: the ended
-   * session's ending, the closed screen (blocked, paused), or the step.
+   * session's ending, the closed screen (blocked, paused, time's up), or the step.
    */
   private async doStart(): Promise<void> {
     try {
@@ -218,6 +218,9 @@ export class StudyManager {
         this.showClosed({ access: "blocked", message: session.blockMessage ?? DEFAULT_BLOCK_MESSAGE });
       else if (session.ended) await this.showEndedSession(session, session.ended);
       else if (session.access === "paused") this.showClosed({ access: "paused", message: null });
+      // (Finished without an ending: they went back to a completed session, and their time to finish is over)
+      else if (session.access === "timed_out" || session.access === "finished")
+        this.showClosed({ access: "timed_out", message: null });
       else await this.resume();
     } catch (err) {
       this.starting = null;
@@ -249,11 +252,18 @@ export class StudyManager {
       ...(session.deletionRequest ? { deletionRequested: true } : {}),
       // Told once (the server doesn't repeat it): kept until dismissed
       ...(session.newUnits ? { newUnits: session.newUnits.message } : {}),
+      deadline: session.deadline ? new Date(session.deadline) : null,
       // On the first load only: a reload after a deploy is the same visit
-      ...(this.visited ? {} : { welcomeBack: welcomeBack(session.progress) }),
+      ...(this.visited ? {} : this.firstLoadNotices(session)),
     });
     this.visited = true;
     return session;
+  }
+
+  /** What the first load of a visit tells: where a returning coder left off, or a new coder's deadline. */
+  private firstLoadNotices(session: SessionResponse): Pick<StudyManagerSnapshot, "welcomeBack" | "deadlineNotice"> {
+    const back = welcomeBack(session.progress);
+    return { welcomeBack: back, deadlineNotice: back === null && Boolean(session.deadline) };
   }
 
   /**
@@ -822,6 +832,7 @@ export class StudyManager {
     const code = errorCodeOf(err);
     if (code === "coder_blocked") return this.showClosed({ access: "blocked", message: errorFields(err).error });
     if (code === "study_paused") return this.showClosed({ access: "paused", message: null });
+    if (code === "time_up") return this.showClosed({ access: "timed_out", message: null });
     if (this.snapshot.phase !== "error") this.phaseBeforeError = this.snapshot.phase;
     this.operations.repeatOnRetry(repeat);
     // A unit the server refused: the coder can also go back to it (`backToRefusedUnit`)
@@ -1002,6 +1013,11 @@ export class StudyManager {
   /** The coder read the welcome back line. */
   dismissWelcomeBack(): void {
     this.publish({ welcomeBack: null });
+  }
+
+  /** The coder read their deadline. */
+  dismissDeadline(): void {
+    this.publish({ deadlineNotice: false });
   }
 
   // --- Steps and rendering ---

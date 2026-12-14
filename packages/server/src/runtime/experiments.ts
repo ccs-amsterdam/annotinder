@@ -1,10 +1,10 @@
 import { type VariableValue, own } from "@annotinder/contracts";
 import { HttpError } from "../shared/http.js";
-import type { Store } from "./store.js";
+import type { DrawnCoder, Store } from "./store.js";
 import type { Coder } from "./types.js";
 import { singleValue, valueOf } from "./designItems.js";
 import { plainValues, type Deployed, type ExperimentVariable } from "./deployed.js";
-import { assertOpen } from "./sessionEnd.js";
+import { assertOpen, pastDeadline } from "./sessionEnd.js";
 
 // Experiments (random conditions): a coder's value, drawn once when they reach it.
 
@@ -12,7 +12,7 @@ import { assertOpen } from "./sessionEnd.js";
  * The coder reached an experiment (a random variable): its value, assigned now if the
  * coder has none yet. A coder whose link carried the experiment's URL
  * parameter (`param`) has that value; anyone else is drawn (random;
- * balanced: the option the fewest coders who reached it have, under a
+ * balanced: the option the fewest coders who reached it and still take a place have, under a
  * lock; with `stratify`, only among coders with the same answers to those
  * questions, or session values). Where it came from is kept
  * (`condition_sources`: `link` or `drawn`). Once assigned it never changes. Coders who never reach it (screened out
@@ -109,8 +109,9 @@ function drawUnderLock(
 
 /**
  * A balanced draw (under the item's lock): the option the fewest coders
- * who reached the item have; with `stratify`, counting only coders with
- * the same answers to those questions (or `session.<name>` values).
+ * who reached the item and still take a place (`takesPlace`) have; with
+ * `stratify`, counting only coders with the same answers to those
+ * questions (or `session.<name>` values).
  */
 async function drawBalanced(
   d: Deployed,
@@ -131,7 +132,7 @@ async function drawBalanced(
     );
   const mine = stratum(ownValues, coder.session);
   const others = (await store.coderValuesOf([name, ...stratify.filter((s) => !s.startsWith("session."))]))
-    .filter((c) => stratum(c.values, c.session) === mine)
+    .filter((c) => takesPlace(d, c) && stratum(c.values, c.session) === mine)
     .map((c) => own(c.values, name));
   const counts = new Map<string, number>();
   for (const taken of others) {
@@ -143,6 +144,17 @@ async function drawBalanced(
     (v) => counts.get(v) ?? 0,
     d.options.random,
   );
+}
+
+/**
+ * Whether a coder who was drawn still takes a place: they are active or
+ * completed the study. Blocked coders, coders who were screened out or
+ * stopped, and coders whose time to finish ran out free their place.
+ */
+function takesPlace(d: Deployed, c: DrawnCoder): boolean {
+  if (c.blocked) return false;
+  if (c.ended) return c.ended.outcome === "complete";
+  return c.firstCompleted !== null || !pastDeadline(d, c);
 }
 
 function drawWeighted(d: Deployed, options: { value: string; weight?: number }[]): string {

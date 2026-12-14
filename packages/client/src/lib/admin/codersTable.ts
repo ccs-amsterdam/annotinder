@@ -33,6 +33,7 @@ export const ACCESS_LABELS: Record<CoderAccess, string> = {
   screened_out: "Screened out",
   blocked: "Blocked",
   paused: "Paused",
+  timed_out: "Time's up",
 };
 
 /**

@@ -5,7 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { studies } from "../db/schema/index.js";
 import type { Server, Env } from "../context.js";
 import { checkScope, requireSensitive, requireStudyUser } from "./auth.js";
-import { forgetDeletedStudy, toStudyResponse } from "../shared/studies.js";
+import { forgetDeletedStudy, toStudyResponse, type StudyRow } from "../shared/studies.js";
 import { HttpError } from "../shared/http.js";
 import { parseJson } from "../shared/request.js";
 import { securityLog } from "../shared/securityLog.js";
@@ -27,10 +27,12 @@ export function study(server: Server): Hono<Env> {
   app.put("/study/:studyId", requireStudyUser(server, "ADMIN"), async (c) => {
     const body = await parseJson(c, StudyWriteSchema);
 
-    const { name, archived, reopenMinutes, redirectUrls, join, existingCoders, blockMessage } = body;
+    const { name, archived, reopenMinutes, finishMinutes, finishBy, redirectUrls, join, existingCoders, blockMessage } =
+      body;
     // Where coders go at the end, with their $session values (who they are), and how coders join: as deploying, for an API key
     if (redirectUrls || join) checkScope(c.get("researcher"), "studies:deploy");
     const studyId = c.get("studyId");
+    const [before] = await db.select().from(studies).where(eq(studies.id, studyId));
     const row = await db.transaction(async (tx) => {
       // The draft way of joining: deploying applies it
       if (join) await putJoin(tx, studyId, join, existingCoders, blockMessage);
@@ -41,18 +43,29 @@ export function study(server: Server): Hono<Env> {
           name,
           ...(archived !== undefined ? { archived } : {}),
           ...(reopenMinutes !== undefined ? { reopenMinutes } : {}),
+          ...(finishMinutes !== undefined ? { finishMinutes } : {}),
+          ...(finishBy !== undefined ? { finishBy } : {}),
           ...(redirectUrls ? { redirectUrls } : {}),
         })
         .where(eq(studies.id, studyId))
         .returning();
       return updated!;
     });
-    const fields = Object.entries({ name, archived, reopenMinutes, redirectUrls, join }).filter(
-      ([, v]) => v !== undefined,
-    );
+    const fields = Object.entries({
+      name,
+      archived,
+      reopenMinutes,
+      finishMinutes,
+      finishBy,
+      redirectUrls,
+      join,
+    }).filter(([, v]) => v !== undefined);
     noteChange(c, "settings_changed", { fields: fields.map(([field]) => field) });
     // The runtime reads whether sessions stay open and the redirect URLs with the deployment.
     await server.deployments.bumpRevision(studyId);
+    // Coders whose time to finish changed find out at once (a coder whose time was up may go on)
+    if (before && timeLimitsChanged(before, row))
+      server.coderEvents.send(studyId, { type: "access", change: "time_limits" });
     return c.json(toStudyResponse(row, await deployedJoin(db, studyId)));
   });
 
@@ -71,4 +84,9 @@ export function study(server: Server): Hono<Env> {
   });
 
   return app;
+}
+
+/** Whether a study's time to finish changed (contracts `TimeToFinish`). */
+function timeLimitsChanged(before: StudyRow, after: StudyRow): boolean {
+  return before.finishMinutes !== after.finishMinutes || before.finishBy?.getTime() !== after.finishBy?.getTime();
 }

@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import {
+  finishDeadline,
   own,
   reopenOf,
   resolveRedirects,
@@ -81,12 +82,32 @@ function endTexts(d: Deployed, ended: SessionEnd): GoldEnd | null {
 
 /**
  * Whether an ended session can be opened again (contracts `reopenOf`):
- * after completing it, within the study's reopen time. Not after a
- * screenout (the answers that screened the coder out stay), quitting, or
- * asking for deletion.
+ * after completing it, within the study's reopen time, and not past the
+ * coder's time to finish. Not after a screenout (the answers that screened
+ * the coder out stay), quitting, or asking for deletion.
  */
 export function reopen(d: Deployed, coder: Coder): Reopen {
-  return reopenOf(coder, d.spec.reopenMinutes, d.options.now());
+  return reopenOf(coder, d.spec.reopenMinutes, d.options.now(), deadline(d, coder));
+}
+
+/** When the coder's time to finish ends (contracts `finishDeadline`, from when the session started); null: no limit. */
+export function deadline(d: Deployed, coder: Pick<Coder, "started">): Date | null {
+  return finishDeadline(coder.started, d.spec);
+}
+
+/** The coder's time to finish is over. */
+export function pastDeadline(d: Deployed, coder: Pick<Coder, "started">): boolean {
+  const end = deadline(d, coder);
+  return end !== null && end.getTime() <= d.options.now();
+}
+
+/**
+ * The coder's time to finish is over while their session is open: they
+ * can't go on (requestCoder.ts `closedGuard`). Nothing is written: their
+ * answers stay, and a later time limit opens the session again.
+ */
+export function timeIsUp(d: Deployed, coder: Coder): boolean {
+  return coder.ended === null && pastDeadline(d, coder);
 }
 
 /** Goes back after completing the session (`reopen`): it is open again. */

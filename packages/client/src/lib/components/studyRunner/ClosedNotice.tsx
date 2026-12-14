@@ -7,9 +7,9 @@ import { SessionNotice } from "./SessionNotice";
 /**
  * What shows where the unit or question would be when the study is closed
  * for the coder (docs/coder-identity.md §2, "The study's coders"): the
- * researchers' message to a blocked coder, that the study is paused, or a
- * screen-out's ending (its redirect as a button: a later visit doesn't send
- * the coder on by itself).
+ * researchers' message to a blocked coder, that the study is paused, that
+ * the coder's time to finish is over, or a screen-out's ending (its redirect
+ * as a button: a later visit doesn't send the coder on by itself).
  */
 export function ClosedNotice({
   closed,
@@ -24,6 +24,7 @@ export function ClosedNotice({
 }) {
   if (closed.access === "blocked") return <BlockedNotice message={closed.message ?? ""} />;
   if (closed.access === "paused") return <PausedNotice onCheckAgain={onCheckAgain} />;
+  if (closed.access === "timed_out") return <TimeUpNotice />;
   return <ScreenedOutNotice ending={ending} preview={preview} />;
 }
 
@@ -47,6 +48,15 @@ function PausedNotice({ onCheckAgain }: { onCheckAgain: () => void }) {
       <Button type="button" variant="outline" className="mt-2" onClick={onCheckAgain}>
         Check again
       </Button>
+    </SessionNotice>
+  );
+}
+
+/** The coder's time to finish is over: nothing to do but leave. */
+function TimeUpNotice() {
+  return (
+    <SessionNotice title="Time's up">
+      <p>The time to finish this study is over. Thank you: your answers are saved.</p>
     </SessionNotice>
   );
 }

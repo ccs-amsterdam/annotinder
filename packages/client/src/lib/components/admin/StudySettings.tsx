@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { designItems, redirectSettings, type StudyResponse } from "@annotinder/contracts";
+import { designItems, redirectSettings, type StudyResponse, type TimeToFinish } from "@annotinder/contracts";
 import { ResearcherApiError, errorText, type ResearcherApi } from "../../api/httpResearcherApi";
 import {
   useDesignVersionQuery,
@@ -12,13 +12,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Download, Trash2 } from "lucide-react";
 import { downloadFile } from "../../admin/download";
-import { ReopenSetting } from "./session/ReopenSetting";
+import { TimeLimitsCard } from "./session/TimeLimitsCard";
 import { DeleteStudyDialog } from "./studyList/DeleteStudyDialog";
 
 /**
  * Study settings (docs/client.md §7), on the Settings page: the study's name,
- * archived, keeping finished sessions
- * open, panel return links, exporting the whole study, and deleting it.
+ * archived, its time limits (the time to finish, and keeping finished
+ * sessions open), panel return links, exporting the whole study, and deleting it.
  */
 export function StudySettings({ client, onDeleted }: { client: ResearcherApi; onDeleted?: () => void }) {
   const studyQuery = useStudyQuery(client);
@@ -39,6 +39,16 @@ const setUrls = (urls: Record<string, string>) =>
       .sort(([a], [b]) => a.localeCompare(b)),
   );
 
+/** A study's time to finish, as the form holds it (the date as a `Date`). */
+const timeToFinishOf = (study: StudyResponse): TimeToFinish => ({
+  finishMinutes: study.finishMinutes ?? null,
+  finishBy: study.finishBy ? new Date(study.finishBy) : null,
+});
+
+/** Whether two times to finish are the same. */
+const sameFinish = (a: TimeToFinish, b: TimeToFinish) =>
+  a.finishMinutes === b.finishMinutes && a.finishBy?.getTime() === b.finishBy?.getTime();
+
 /** The settings form, the export, and deleting the study. */
 function StudyEditForm({
   study,
@@ -53,6 +63,7 @@ function StudyEditForm({
   const [name, setName] = useState(study.name);
   const [archived, setArchived] = useState(study.archived);
   const [reopenMinutes, setReopenMinutes] = useState(study.reopenMinutes);
+  const [finish, setFinish] = useState(() => timeToFinishOf(study));
   const [redirects, setRedirects] = useState<Record<string, string>>(study.redirectUrls ?? {});
   // The end items' redirect settings in the latest design version, and any URL already set
   const designVersions = useDesignVersionsQuery(client).data ?? [];
@@ -63,7 +74,11 @@ function StudyEditForm({
   // Compared as saved: without empty URLs, in any key order (the server stores JSONB)
   const redirectsDirty = JSON.stringify(setUrls(redirects)) !== JSON.stringify(setUrls(study.redirectUrls ?? {}));
   const dirty =
-    name !== study.name || archived !== study.archived || reopenMinutes !== study.reopenMinutes || redirectsDirty;
+    name !== study.name ||
+    archived !== study.archived ||
+    reopenMinutes !== study.reopenMinutes ||
+    !sameFinish(finish, timeToFinishOf(study)) ||
+    redirectsDirty;
 
   return (
     <div className="max-w-md space-y-6">
@@ -78,6 +93,7 @@ function StudyEditForm({
               name,
               archived,
               reopenMinutes,
+              ...finish,
               redirectUrls,
             },
           });
@@ -98,7 +114,12 @@ function StudyEditForm({
           <span>Archived (hide from active coding lists)</span>
         </label>
 
-        <ReopenSetting value={reopenMinutes} onChange={setReopenMinutes} />
+        <TimeLimitsCard
+          finish={finish}
+          onFinishChange={setFinish}
+          reopenMinutes={reopenMinutes}
+          onReopenChange={setReopenMinutes}
+        />
 
         {settingNames.length > 0 && (
           <fieldset className="flex flex-col gap-2">

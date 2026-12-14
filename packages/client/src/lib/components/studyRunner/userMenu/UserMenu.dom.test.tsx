@@ -6,6 +6,7 @@ import { CoderSettingsProvider } from "../../../context/CoderSettingsContext";
 import { INITIAL_SNAPSHOT } from "../../../studyManager/snapshots";
 import { coderIdentity } from "./coderIdentity";
 import type { WayBack } from "./StopForNowDialog";
+import { timeLeftText } from "./timeLeft";
 import { UserMenu } from "./UserMenu";
 
 beforeEach(() => window.history.replaceState(null, "", "/code/abc123?link=secret&pid=7"));
@@ -21,12 +22,12 @@ function continueApi() {
   return api as typeof api & ContinueApi;
 }
 
-/** The menu on screen, for a coder with this way back in. */
-function menu(wayBack: WayBack = null, identity = "Anonymous") {
+/** The menu on screen, for a coder with this way back in (and this time to finish). */
+function menu(wayBack: WayBack = null, identity = "Anonymous", deadline: Date | null = null) {
   const onStopForGood = vi.fn(async () => {});
   render(
     <CoderSettingsProvider>
-      <UserMenu identity={identity} wayBack={wayBack} onStopForGood={onStopForGood} />
+      <UserMenu identity={identity} wayBack={wayBack} onStopForGood={onStopForGood} deadline={deadline} />
     </CoderSettingsProvider>,
   );
   return { onStopForGood, button: screen.getByRole("button", { name: "User menu" }) };
@@ -37,6 +38,30 @@ const choose = (item: string) => {
   open();
   fireEvent.click(screen.getByText(item));
 };
+
+describe("the time to finish", () => {
+  it("shows what is left under who the coder is", () => {
+    menu(null, "Anonymous", new Date(Date.now() + (3 * 24 + 1) * 60 * 60_000));
+    open();
+    expect(screen.getByText("3 days left")).toBeTruthy();
+  });
+
+  it("shows nothing without one", () => {
+    menu();
+    open();
+    expect(screen.queryByText(/left$/)).toBeNull();
+  });
+
+  it("is counted in its largest whole unit", () => {
+    const now = Date.UTC(2026, 11, 1);
+    const at = (minutes: number) => timeLeftText(new Date(now + minutes * 60_000), now);
+    expect(at(2 * 24 * 60)).toBe("2 days left");
+    expect(at(47 * 60)).toBe("47 hours left");
+    expect(at(119)).toBe("119 minutes left");
+    expect(at(1)).toBe("1 minute left");
+    expect(at(0)).toBe("Less than a minute left");
+  });
+});
 
 describe("who the coder is", () => {
   const who = (fields: Partial<Parameters<typeof coderIdentity>[0]>) =>

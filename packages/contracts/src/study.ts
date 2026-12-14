@@ -8,6 +8,9 @@ export const DEFAULT_REOPEN_MINUTES = 3 * 60;
 /** The longest reopen time short of "always": a year. */
 export const MAX_REOPEN_MINUTES = 365 * 24 * 60;
 
+/** The longest time to finish after starting: a year. */
+export const MAX_FINISH_MINUTES = 365 * 24 * 60;
+
 /** A study's name, without spaces around it (deleting a study is confirmed by typing its name). */
 export const StudyNameSchema = z.string().trim().min(1).max(256);
 
@@ -24,6 +27,15 @@ export const StudyWriteSchema = z.object({
    * studies: three hours. Left out: unchanged.
    */
   reopenMinutes: z.number().int().min(0).max(MAX_REOPEN_MINUTES).nullable().optional(),
+  /**
+   * The time to finish (contracts session.ts `finishDeadline`): how long a
+   * coder has after they start, in minutes. null: no limit. Left out:
+   * unchanged. After it the coder can't go on (access `timed_out`); their
+   * answers stay.
+   */
+  finishMinutes: z.number().int().min(1).max(MAX_FINISH_MINUTES).nullable().optional(),
+  /** The date coders finish before, with `finishMinutes` the earlier counts. null: no limit. Left out: unchanged. */
+  finishBy: z.coerce.date().nullable().optional(),
   /**
    * Deployment settings (docs/architecture.md §5): per name, the URL end
    * items with that `redirectSetting` send coders to, e.g. a panel's return
@@ -88,6 +100,8 @@ export const StudyResponseSchema = StudyWriteSchema.omit({ existingCoders: true 
   publicId: PublicStudyIdSchema,
   created: z.coerce.date(),
   reopenMinutes: z.number().int().nullable(),
+  finishMinutes: z.number().int().nullable(),
+  finishBy: z.coerce.date().nullable(),
   redirectUrls: z.record(z.string(), z.string()),
   /** Set when a server admin suspended the study: no coding and no changes (reading and deleting data still work). */
   suspendedAt: z.coerce.date().nullable().optional(),

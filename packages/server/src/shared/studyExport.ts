@@ -577,6 +577,8 @@ function checkStudy(current: Rows, name: string | undefined): void {
   const settings = StudyWriteSchema.safeParse({
     name: name ?? study.name,
     reopenMinutes: study.reopen_minutes,
+    finishMinutes: study.finish_minutes ?? null,
+    finishBy: study.finish_by ?? null,
     redirectUrls: study.redirect_urls,
     join: study.join ?? undefined,
   });

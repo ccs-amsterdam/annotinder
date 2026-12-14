@@ -31,7 +31,10 @@ background questions to assign later.
 
 **At random** is what most experiments assume, but group sizes vary (with 40
 coders, 25/15 is quite possible). **Balanced** keeps groups equal; it
-counts everyone who reached it, also those who stopped later.
+counts the coders who reached it and are still coding or completed the
+study. Coders who stopped, were screened out or blocked later, or ran out
+of their [time to finish](coder-experience.md#time-to-finish), free their
+place.
 
 ## Balanced within groups
 
