@@ -2,14 +2,13 @@
 title: Random groups
 section: Question types
 order: 7
-summary: An item that assigns each coder one of its conditions when they reach it, without asking - drawn at random or balanced, optionally set by a URL parameter, optionally with its own units per condition.
+summary: An item that assigns each coder one of its conditions when they reach it, without asking - drawn at random or balanced, optionally set by a URL parameter.
 ---
 
 **Random groups** give every coder one of its **conditions** (groups) when they
 reach it, without asking: drawn at random or balanced. A URL parameter of
 the link can set it instead. Use the condition
-like any answer, to show different questions or texts, or to give each
-condition its own units (see
+like any answer, to show different questions or texts (see
 [Experimental conditions](experimental-conditions.md)).
 
 ## Adding one

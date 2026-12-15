@@ -60,7 +60,7 @@ there are, each with a checkbox, all ticked by default:
 Without units yet the section says **No units yet**, with the way to the
 **Units** page.
 
-With **Units that still need coders**, a coder gets a part's units in the
+With **Automatically divide units**, a coder gets a part's units in the
 first unit block that goes through it. Later unit blocks through the same part give
 each coder the units they finished there, in that order: e.g. a second
 round of questions on the same units.
@@ -88,7 +88,7 @@ average out. **In set order** when order matters (a thread, easy to
 hard); set it with `#` in a role column (`anna#1`, `anna#2` in
 `coder_set`). Which order counts: the coder's group's (if its group set
 has one), else the coder set's (with their own units), else the upload order. With
-**Units that still need coders**, its own [order](shared-queues.md#order-and-batches) applies instead.
+**Automatically divide units**, its own [order](shared-queues.md#order-and-batches) applies instead.
 
 ## When coders run out
 

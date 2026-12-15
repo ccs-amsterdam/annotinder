@@ -19,7 +19,7 @@ New here? Follow [Your first study](first-study.md).
 | ----------- | ------------------------------------------------------------------------------ | ---------------- |
 | **Design**  | The questions, how units are shown and handed out. Versions v1, v2, ...        | Questions        |
 | **Units**   | The material to code: rows with an id and fields such as `headline` and `text` | Units            |
-| **Sets**    | Columns of the units that say which coder (or condition) gets which units      | Units            |
+| **Sets**    | Columns of the units that say which coder (or group) gets which units          | Units            |
 | **Links**   | The links coders open to start, made when you deploy                           | Links            |
 | **Coders**  | Who the coders are, how they get units, and how far they got                   | Coders, Settings |
 | **Results** | All answers, as a zip of CSV files                                             | Results          |

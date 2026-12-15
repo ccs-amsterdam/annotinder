@@ -42,7 +42,7 @@ coders.
 Per unit block and share (a coder's set, a group, a test unit type, or _all units_): **complete**
 units out of all, and coders given units.
 
-- **Units that still need coders**: complete means coded (or agreed on)
+- **Automatically divide units**: complete means coded (or agreed on)
   enough. A full bar means done.
 - **Otherwise**: every coder who got the unit finished it. A coder who
   stopped keeps the bar from filling, so check **Coders** too.
@@ -97,6 +97,14 @@ click saves it as a draft (_"Saved; deploy to apply it."_); deploying
 applies it, for every coder. See
 [Handing out units](unit-distribution.md).
 
+A team can switch while the study runs; the page asks first:
+
+- **I assign them → Automatically divide units**: the units a coder was
+  assigned and hasn't coded go back. Switching back means assigning them
+  again.
+- **Automatically divide units → I assign them**: no harm. Units a coder
+  coded stay theirs; the other units are unassigned.
+
 ## Unit groups
 
 A crowd can assign its coders to unit groups: each coder gets a group
@@ -143,7 +151,7 @@ group set where the unit has a value. A team has no unit groups.
   link without it doesn't work. Coders can be linked across studies or to
   a panel company. The same link opened on another device gets the
   message that this link was used on another device: on their own device
-  the coder continues there, or makes a transfer link there. A coder who
+  the coder continues there, or makes a continue link there. A coder who
   lost their device starts over. Someone who didn't start it writes to
   the contact address in **Settings**.
 - **A single link**: anyone with the link can take part; every visit
@@ -152,13 +160,7 @@ group set where the unit has a value. A team has no unit groups.
 **Save** saves it; it applies at once. See
 [Online panels](online-panels.md).
 
-A team can switch while the study runs; the page asks first:
-
-- **I assign them → Automatically divide units**: the units a coder was
-  assigned and hasn't coded go back. Switching back means assigning them
-  again.
-- **Automatically divide units → I assign them**: no harm. Units a coder
-  coded stay theirs; the other units are unassigned.
+## The coders
 
 ### Coders who sign in
 
@@ -295,8 +297,8 @@ says how many are selected, with **Block…**, **Unblock** and **Delete…** for
 automatically, also **Set a custom max…**). Escape clears the selection.
 
 **Set a custom max…** (a team, **Automatically divide units**): the most
-units these coders get, per part, in place of the default (**Max units
-per coder** in the card above), or **Use the default** again. It is
+units these coders get, per part, in place of the default (**Units per
+coder**, _at most_, in the card above), or **Use the default** again. It is
 stored on the coder and applies at once.
 
 ### Units without a coder
@@ -396,8 +398,8 @@ deletes the **coder**, for good:
   Assign them again ([Assigning units](#assigning-units)) and deploy the
   units.
 
-You can add a coder with the same name again afterwards: a new coder (a
-new id), without the earlier one's units or sessions.
+You can add a coder with the same email address again afterwards: a new
+coder (a new id), without the earlier one's units or sessions.
 
 ## What counts as finished
 
