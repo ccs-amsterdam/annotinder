@@ -36,9 +36,15 @@ function menuItem(externalId: string, item: string) {
 /** The units list on one page of units (`page`), of all the study's (`all`, default: the page). */
 function list(page: UnitResponse[], all: UnitResponse[] = page) {
   const deleted: number[] = [];
+  const puts: { group: string; body: unknown }[] = [];
   const client = {
     studyId: 1,
     deleteUnit: async (id: number) => void deleted.push(id),
+    putSetGroup: async (group: string, body: unknown) => {
+      puts.push({ group, body });
+      return { name: group, sets: [] };
+    },
+    listDesignVersions: async () => [],
     getUnit: async (id: number) => all.find((u) => u.id === id),
   } as unknown as ResearcherApi;
   const ui = (units: UnitResponse[]) => (
@@ -63,7 +69,7 @@ function list(page: UnitResponse[], all: UnitResponse[] = page) {
   const row = (externalId: string) => within(screen.getByText(externalId).closest("tr")!);
   const selected = () =>
     screen.queryByRole("toolbar", { name: "Selected items" })?.textContent?.match(/(\d+) selected/)?.[1] ?? "0";
-  return { deleted, row, selected, showPage: (units: UnitResponse[]) => rerender(ui(units)) };
+  return { deleted, puts, row, selected, showPage: (units: UnitResponse[]) => rerender(ui(units)) };
 }
 
 describe("the units list", () => {
@@ -152,6 +158,41 @@ describe("the units list", () => {
     fireEvent.click(screen.getByText("u2"), { ctrlKey: true });
     expect(selected()).toBe("1");
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("changes a unit's kind from its menu: a test unit, or back to a normal unit", async () => {
+    const { puts } = list([unit(1), unit(2)]);
+    fireEvent.click(menuItem("u1", "Kind…"));
+    let dialog = within(await screen.findByRole("dialog", { name: 'Kind of unit "u1"' }));
+    expect(dialog.getByLabelText<HTMLInputElement>(/^Normal units/).checked).toBe(true);
+    fireEvent.click(dialog.getByLabelText(/^Gold units/));
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]).toEqual({
+      group: "test_set",
+      body: {
+        sets: [
+          { name: "practice", unitIds: [2], ordered: false },
+          { name: "gold", unitIds: [1], ordered: false },
+        ],
+      },
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(menuItem("u2", "Kind…"));
+    dialog = within(await screen.findByRole("dialog", { name: 'Kind of unit "u2"' }));
+    expect(dialog.getByLabelText<HTMLInputElement>(/^Practice units/).checked).toBe(true);
+    fireEvent.click(dialog.getByLabelText(/^Normal units/));
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(puts[1]).toEqual({ group: "test_set", body: { sets: [] } }));
+  });
+
+  it("offers right answers in the menu of a practice or gold unit only", async () => {
+    list([unit(1), unit(2)]);
+    expect(() => menuItem("u1", "Right answers…")).toThrow();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    fireEvent.click(menuItem("u2", "Right answers…"));
+    // The design has no unit block yet
+    expect(await screen.findByText(/no unit block with questions that can be checked/)).toBeTruthy();
   });
 
   it("shows nothing without units", () => {

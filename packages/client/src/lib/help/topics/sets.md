@@ -55,9 +55,10 @@ counts; click a value to see its units. The table shows each unit's cell.
   `part2`, ...) or names, one per line (`pre`, `post`). Units are shuffled
   and divided evenly (also **Make a part set…** in the form of unit
   questions, **Make a condition set…** in that of Random groups).
-- **Test set**: a number of units everyone codes, practice and gold units, drawn at
-  random (practice units in the order drawn). Or put selected units in
-  `overlap`, `practice` or `gold` of `test_set` on **Units**.
+- **Test set**: a number of units everyone codes, practice and gold
+  units: the units with the most coders (practice units in the order
+  taken). Or change a unit's **Kind…** in its menu on **Units** (see
+  [Test units](special-units.md)).
 
 If the column exists, making it again overwrites it, after asking. For a
 part or condition set you can instead **Assign units without a value,

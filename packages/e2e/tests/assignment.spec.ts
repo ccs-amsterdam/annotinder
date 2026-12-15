@@ -383,12 +383,12 @@ test("the Units page creates special sets: a part set anew (asking first), units
   await expect(page).toHaveURL(/\/coders$/);
   await page.getByRole("navigation", { name: "Study" }).getByRole("button", { name: "Units", exact: true }).click();
 
-  // A test set exists: drawn anew after asking; practice units in order
+  // A test set exists: made anew after asking (the units with the most coders); practice units in order
   await create("Test set");
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("Units everyone codes")).toHaveValue("1");
   await dialog.getByLabel("Practice units").fill("2");
-  await dialog.getByRole("button", { name: "Make the test set" }).click();
+  await dialog.getByRole("button", { name: "Assign test units" }).click();
   await expect(dialog.getByText(/The test set exists \(1 overlap\): overwrite it\?/)).toBeVisible();
   await dialog.getByRole("button", { name: "Overwrite" }).click();
   await expect(dialog).toBeHidden();

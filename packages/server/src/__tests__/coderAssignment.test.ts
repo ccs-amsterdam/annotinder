@@ -137,6 +137,32 @@ describe("switching a team between assigning and dividing", () => {
   });
 });
 
+describe("test units back to normal units", () => {
+  it("keep their coders: each coder who coded one gets it, also past the coders per unit", async () => {
+    await createSet("anna", ["unit-2"], "coder_set");
+    await createSet("bob", ["unit-3"], "coder_set");
+    await createSet("overlap", ["unit-1"], "test_set");
+    await redeploy({}, [teamSession()]);
+    expect((await codeAll(await signedInCoder("anna"))).sort()).toEqual(["unit-1", "unit-2"]);
+    expect((await codeAll(await signedInCoder("bob"))).sort()).toEqual(["unit-1", "unit-3"]);
+    expect((await request("PUT", "/sets/test_set", { sets: [] })).status).toBe(200);
+    expect(await draftSets()).toEqual({ anna: ["unit-1", "unit-2"], bob: ["unit-1", "unit-3"] });
+  });
+
+  it("also when the test set goes; not while units are divided automatically", async () => {
+    await createSet("anna", ["unit-2"], "coder_set");
+    await createSet("overlap", ["unit-1"], "test_set");
+    await redeploy({}, [teamSession()]);
+    await codeAll(await signedInCoder("anna"));
+    expect((await request("DELETE", "/sets/test_set")).status).toBe(204);
+    expect(await draftSets()).toEqual({ anna: ["unit-1", "unit-2"] });
+    await createSet("overlap", ["unit-1"], "test_set");
+    await setDistribution({ mode: "divided", divide: {} });
+    expect((await request("PUT", "/sets/test_set", { sets: [] })).status).toBe(200);
+    expect(await draftSets()).toEqual({ anna: ["unit-2"] });
+  });
+});
+
 describe("a coder's own most units", () => {
   const maxOf = async (name: string) =>
     (await codersWithDetails()).find((c: CoderResponse) => c.name === name)!.maxUnits;

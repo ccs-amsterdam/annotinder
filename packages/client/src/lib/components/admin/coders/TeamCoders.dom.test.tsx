@@ -19,8 +19,9 @@ const bob = coder("b2", { name: "Bob" });
 function page(distribution: Distribution = { mode: "own" }, coders: CoderResponse[] = [anna, bob]) {
   const assignCoderUnits = vi.fn<(body: CoderUnitsAssign) => Promise<void>>(async () => {});
   const updateCoders = vi.fn<(body: CodersUpdate) => Promise<{ coders: CoderResponse[] }>>(async () => ({ coders }));
+  const putSetGroup = vi.fn(async (group: string) => ({ name: group, sets: [] }));
   const onDirtyChange = vi.fn();
-  const client = clientWith({ assignCoderUnits, updateCoders });
+  const client = clientWith({ assignCoderUnits, updateCoders, putSetGroup });
   withCache(
     <CodersPage
       client={client}
@@ -40,7 +41,7 @@ function page(distribution: Distribution = { mode: "own" }, coders: CoderRespons
       ],
     ],
   );
-  return { assignCoderUnits, updateCoders, onDirtyChange };
+  return { assignCoderUnits, updateCoders, putSetGroup, onDirtyChange };
 }
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
 const row = (name: string) => screen.getAllByRole("row").find((r) => within(r).queryByText(name))!;
@@ -97,6 +98,23 @@ describe("I assign them", () => {
           { coder: "a1", units: 1 },
           { coder: "b2", units: 1 },
         ],
+      }),
+    );
+  });
+});
+
+describe("test units on the Coders page", () => {
+  it("Assign test units takes the units with the most coders", async () => {
+    const { putSetGroup } = page();
+    expect(screen.getByText(/Test units: none\./)).toBeTruthy();
+    fireEvent.click(button("Assign test units"));
+    const dialog = within(await screen.findByRole("dialog", { name: "Assign test units" }));
+    fireEvent.change(dialog.getByLabelText("Units everyone codes"), { target: { value: "2" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Assign test units" }));
+    // Units 1 and 2 have a coder (anna), 3 and 4 none
+    await waitFor(() =>
+      expect(putSetGroup).toHaveBeenCalledWith("test_set", {
+        sets: [{ name: "overlap", unitIds: expect.arrayContaining([1, 2]), ordered: false }],
       }),
     );
   });

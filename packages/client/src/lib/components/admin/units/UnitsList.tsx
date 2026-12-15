@@ -10,6 +10,9 @@ import { PutInSet } from "./PutInSet";
 import type { ShownSet } from "./SetsBar";
 import { selectedUnitActions, unitActions, type UnitHandlers, type UnitRef } from "./UnitActions";
 import { UnitDialog } from "./UnitDialog";
+import { UnitKindDialog } from "./UnitKindDialog";
+import { UnitAnswersDialog, type AnswerKind } from "./UnitAnswersDialog";
+import { kindOf } from "../../../admin/testUnits";
 import { UnitTable } from "./UnitTable";
 import { useSetChange } from "./useSetChange";
 
@@ -51,12 +54,16 @@ export function UnitsList({
   const ids = selected.map((u) => u.id);
   const [shown, setShown] = useState<number | null>(null);
   const [resetting, setResetting] = useState<ResetScope | null>(null);
+  const [kindOfUnits, setKindOfUnits] = useState<UnitRef[] | null>(null);
+  const [answers, setAnswers] = useState<{ unit: UnitRef; kind: AnswerKind } | null>(null);
   const change = useSetChange(client, groups);
   const remove = useDeleteUnitsMutation(client);
   const confirm = useConfirm();
 
   const on: UnitHandlers = {
     onShow: (unit) => setShown(unit.id),
+    onKind: setKindOfUnits,
+    onAnswers: (unit, kind) => setAnswers({ unit, kind }),
     onRemoveFromSet: (set, chosen) =>
       change.removeFrom(
         set,
@@ -89,12 +96,23 @@ export function UnitsList({
         groups={groups.map((g) => g.name)}
         cells={cells}
         selection={selection}
-        actions={(unit) => unitActions(unit, current, on)}
+        actions={(unit) => unitActions(unit, kindOf(groups, unit.id), current, on)}
         onShow={on.onShow}
         loading={loading}
       />
       <UnitDialog client={client} id={shown} fields={fields} onClose={() => setShown(null)} />
       <ResetAnswersDialog client={client} scope={resetting} onClose={() => setResetting(null)} />
+      {kindOfUnits && (
+        <UnitKindDialog client={client} groups={groups} units={kindOfUnits} onClose={() => setKindOfUnits(null)} />
+      )}
+      {answers && (
+        <UnitAnswersDialog
+          client={client}
+          kind={answers.kind}
+          unitId={answers.unit.id}
+          onClose={() => setAnswers(null)}
+        />
+      )}
     </>
   );
 }
