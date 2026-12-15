@@ -1,6 +1,6 @@
 # Plan: a team or a crowd
 
-Status: being built. Replaces §7 of
+Status: built (0.11). Replaces §7 of
 [when-a-unit-is-done.md](when-a-unit-is-done.md) and the join and
 distribution model of [joining-and-distribution.md](joining-and-distribution.md)
 and [study-in-three-steps.md](study-in-three-steps.md) §3–§4.
