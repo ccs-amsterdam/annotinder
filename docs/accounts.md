@@ -208,8 +208,8 @@ The server's **only admin** can't delete their account either: make another
 user admin first. While something keeps the account, deleting answers 409
 (`account_has_studies` or `last_admin`) and nothing is deleted. So a study
 others work in never disappears with someone's account, and no study is left
-without an ADMIN. In the studies that stay, the deploy history no longer
-says who deployed (`deployment_versions.deployed_by` and `api_key_id`
+without an ADMIN. In the studies that stay, the deploy history doesn't
+say who deployed (`deployment_versions.deployed_by` and `api_key_id`
 become null; how, e.g. through MCP, stays).
 
 A server admin deletes a registered user's account the same way (*Server

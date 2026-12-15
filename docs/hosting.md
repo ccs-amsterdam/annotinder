@@ -335,10 +335,10 @@ Read the release's entry in `CHANGELOG.md` first: a new minor version
 (it prints the new commit). The server is away for some seconds while its
 container is replaced: update at a quiet hour.
 
-- **From 0.10.0 to 0.11.0**: coders the researchers added sign in and
-  personal links stop working; each study gets a setting for how coders
-  join, and each coder their own way of getting units;
-  `plans/pilot-upgrade-0.11.md` has what changes for running
+- **From 0.10.0 to 0.11.0**: a study with expert coders becomes a team,
+  whose coders sign in (personal links stop working), and a study with a
+  crowd stays a crowd; Random groups that selected units become group
+  sets; `plans/pilot-upgrade-0.11.md` has what changes for running
   studies and how to try the update on a copy first.
 - **From 0.9.0**: update straight to 0.11.0 or later; 0.10.0 doesn't start
   on a 0.9.0 database. Do the steps under "Before updating a 0.9.0

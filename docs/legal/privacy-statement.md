@@ -314,8 +314,8 @@ email.
    with an item in the release plan; all three are built now, so check the
    text above against them once more. (a) Built (D15, B2-04; `972692e`,
    `d6d0eb9`): an email address is linked to a coder session only where the
-   study has coders sign in (coders the researcher added, or who signed
-   up); coders who join by a link never sign in, and a
+   study has coders sign in (a team: coders the researcher added); a
+   crowd's coders never sign in, and a
    browser that is merely logged in gets a session without an email
    (`docs/coder-identity.md` §5). §4 above says so. (b) Built (0.10.0): a
    coder is known by a random id that says nothing about them; their name,
@@ -328,18 +328,17 @@ email.
    holds the coders as they are: names, the email addresses researchers
    gave for their coders, participant ids and pseudo-IDs. The address a
    session signed in with (`coder_sessions.email`) goes along for the
-   coders who sign in: coders who join by a link never do
+   coders who sign in: a crowd's coders never do
    (`shared/studyExport.ts`).
    (c) Built (`docs/plans/go-live.md`, P-15):
    the results download is kept as a file on the server until the next
    download of that study is made, and is removed when a coder's data or
    the study is deleted and when answers are reset.
 9. **Email addresses of named coders, entered by the researcher**
-   (`docs/coder-identity.md` §2). Where a study has coders sign in, the
-   researcher keeps a list of them (the Coders page): an email address
-   each, which the coder signs in with, and optionally a name. Where the
-   researcher lets people sign up by the study's link, a coder's address
-   comes from their own login instead. So an address is stored before its owner has logged in or
+   (`docs/coder-identity.md` §2). In a team's study, the researcher
+   keeps a list of the coders (the Coders page): an email address each,
+   which the coder signs in with, and optionally a name. So an address is
+   stored before its owner has logged in or
    opened the study, on the researcher's word. §4 above says so. Check:
    who informs these coders (the researcher, as controller: the terms of
    use should say they must), and the legal basis. The address is in the
