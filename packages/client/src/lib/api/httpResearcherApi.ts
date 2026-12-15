@@ -111,7 +111,20 @@ export class ResearcherApiError extends Error {
     const code = (this.body as { code?: unknown } | undefined)?.code;
     return typeof code === "string" ? code : undefined;
   }
+
+  /**
+   * A sensitive action that needs the researcher to sign in again: for want
+   * of a recent login, or (as the study asks) of a login with a second factor.
+   */
+  get stepUp(): StepUpNeed | null {
+    if (this.code === "step_up_required") return "recent";
+    if (this.code === "second_factor_required") return "secondFactor";
+    return null;
+  }
 }
+
+/** Why a sensitive action needs signing in again (`ResearcherApiError.stepUp`). */
+export type StepUpNeed = "recent" | "secondFactor";
 
 /** A page of a list (contracts paging.ts): the items under `K`; `next` is the `after` of the next page. */
 export type ListPage<K extends string, T> = { [P in K]: T[] } & { next?: number };
@@ -378,7 +391,7 @@ function pageQuery({ before, limit }: LogPageQuery): string {
 }
 
 /** Who is told when the login session ended, or a step-up is needed. */
-type Listeners = { loginEnded: Set<() => void>; stepUpRequired: Set<() => void> };
+type Listeners = { loginEnded: Set<() => void>; stepUpRequired: Set<(need: StepUpNeed) => void> };
 
 export class HttpResearcherApi implements ResearcherApi {
   constructor(
@@ -406,10 +419,11 @@ export class HttpResearcherApi implements ResearcherApi {
 
   /**
    * Calls `listener` whenever the server refuses a sensitive action for want
-   * of a recent login (`step_up_required`): the UI offers to sign in again
-   * (`loginUrl` with `stepUp`). Returns how to stop.
+   * of a recent login, or of a second factor (`ResearcherApiError.stepUp`):
+   * the UI offers to sign in again (`loginUrl` with `stepUp`). Returns how
+   * to stop.
    */
-  onStepUpRequired(listener: () => void): () => void {
+  onStepUpRequired(listener: (need: StepUpNeed) => void): () => void {
     this.listeners.stepUpRequired.add(listener);
     return () => this.listeners.stepUpRequired.delete(listener);
   }
@@ -484,9 +498,9 @@ export class HttpResearcherApi implements ResearcherApi {
       const error = new ResearcherApiError(res.status, `Request to ${path} failed (${res.status}): ${body}`, parsed);
       if (res.status === 401 && !this.config.apiKey && !this.config.devRole)
         for (const listener of this.listeners.loginEnded) listener();
-      // A sensitive action needs a recent login
-      if (error.code === "step_up_required" && !this.config.devRole)
-        for (const listener of this.listeners.stepUpRequired) listener();
+      // A sensitive action needs a recent login, or one with a second factor
+      const need = error.stepUp;
+      if (need && !this.config.devRole) for (const listener of this.listeners.stepUpRequired) listener(need);
       throw error;
     }
     return res;

@@ -18,8 +18,9 @@ people and roles (only admins of the study see it).
 - A role can be _turned off_ for safety (an expired invitation, or someone
   back after a year without a second factor). **Restore** it only if
   you're sure the address is still theirs.
-- Giving or taking admin asks you to confirm it's you (see
-  [Accounts and limits](accounts.md)). A study always keeps one admin.
+- Changing the team is a sensitive action: with the study's extra
+  security, you confirm it's you (see
+  [Accounts and limits](accounts.md#confirm-its-you)). A study always keeps one admin.
 
 ## Roles
 
@@ -69,7 +70,7 @@ and pause**. With any AI, two settings on their own: **AI can read
 answers** and **AI can read unit data**. Coders' personal data is never
 for AI. Deploying and each kind of data need an admin to confirm a
 statement (deploying changes what coders see; open answers can quote the
-units), and that you sign in again to confirm it's you. The page shows who
+units), and, with the study's extra security, that you confirm it's you. The page shows who
 allowed each and when; unticking takes it back at once. What an assistant
 reads goes to its AI provider.
 

@@ -13,12 +13,14 @@ import { Input } from "@/components/ui/input";
 import { Download, Trash2 } from "lucide-react";
 import { downloadFile } from "../../admin/download";
 import { TimeLimitsCard } from "./session/TimeLimitsCard";
+import { SecurityCard } from "./StudySecurityFields";
 import { DeleteStudyDialog } from "./studyList/DeleteStudyDialog";
 
 /**
  * Study settings (docs/client.md §7), on the Settings page: the study's name,
  * archived, its time limits (the time to finish, and keeping finished
- * sessions open), panel return links, exporting the whole study, and deleting it.
+ * sessions open), panel return links, what its sensitive actions need,
+ * exporting the whole study, and deleting it.
  */
 export function StudySettings({ client, onDeleted }: { client: ResearcherApi; onDeleted?: () => void }) {
   const studyQuery = useStudyQuery(client);
@@ -65,6 +67,7 @@ function StudyEditForm({
   const [reopenMinutes, setReopenMinutes] = useState(study.reopenMinutes);
   const [finish, setFinish] = useState(() => timeToFinishOf(study));
   const [redirects, setRedirects] = useState<Record<string, string>>(study.redirectUrls ?? {});
+  const [security, setSecurity] = useState(study.security);
   // The end items' redirect settings in the latest design version, and any URL already set
   const designVersions = useDesignVersionsQuery(client).data ?? [];
   const latest = useDesignVersionQuery(client, designVersions.at(-1)?.id ?? null).data;
@@ -78,7 +81,8 @@ function StudyEditForm({
     archived !== study.archived ||
     reopenMinutes !== study.reopenMinutes ||
     !sameFinish(finish, timeToFinishOf(study)) ||
-    redirectsDirty;
+    redirectsDirty ||
+    JSON.stringify(security) !== JSON.stringify(study.security);
 
   return (
     <div className="max-w-md space-y-6">
@@ -95,6 +99,7 @@ function StudyEditForm({
               reopenMinutes,
               ...finish,
               redirectUrls,
+              security,
             },
           });
         }}
@@ -144,6 +149,8 @@ function StudyEditForm({
             ))}
           </fieldset>
         )}
+
+        <SecurityCard security={security} onChange={setSecurity} />
 
         <div className="pt-2">
           <Button type="submit" disabled={!dirty || updateStudy.isPending}>
@@ -220,7 +227,7 @@ function StudyExport({ client }: { client: ResearcherApi }) {
       downloadFile(bytes, file);
     } catch (e) {
       // A step-up login was offered (the client asks); other errors show
-      if (!(e instanceof ResearcherApiError && e.code === "step_up_required")) setError(errorText(e));
+      if (!(e instanceof ResearcherApiError && e.stepUp)) setError(errorText(e));
     } finally {
       setBusy(false);
     }

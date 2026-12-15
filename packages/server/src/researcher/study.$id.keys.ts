@@ -18,7 +18,7 @@ import type { Db } from "../db/index.js";
 import { studies, studyAiConsents, users } from "../db/schema/index.js";
 import type { Server, Env } from "../context.js";
 import { HttpError } from "../shared/http.js";
-import { checkSensitive, requireStudyUser, webOnly } from "./auth.js";
+import { checkStudySensitive, requireStudyUser, webOnly } from "./auth.js";
 import { studyApiKeys } from "../shared/accounts.js";
 import { parseJson } from "../shared/request.js";
 import { securityLog } from "../shared/securityLog.js";
@@ -173,7 +173,7 @@ export function studyKeys(server: Server): Hono<Env> {
     // Letting AI deploy or read data, and letting API keys do more, are sensitive (before anything changes)
     const keyScopes = body.keyScopes && STUDY_KEY_SCOPES.filter((s) => body.keyScopes!.includes(s));
     const widened = keyScopes?.some((s) => !before.keyScopes.includes(s)) ?? false;
-    if (consents.consented.length || widened) await checkSensitive(server, c.get("researcher"));
+    if (consents.consented.length || widened) await checkStudySensitive(server, c.get("researcher"), c.get("studyId"));
 
     if (keyScopes) await saveKeyScopes(c, keyScopes, before.keyScopes);
     if (policy && changed) {

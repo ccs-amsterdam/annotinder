@@ -219,7 +219,8 @@ it to another AnnoTinder server.
 
 In short: connections are encrypted; researchers log in through a login
 provider, and sensitive actions (deleting data, API keys, admin work)
-need a recent login, and admin work a second factor; session keys and
+need a recent login (in a study: as its researchers choose, also with a
+second factor), and admin work a second factor; session keys and
 API keys are stored only as hashes; the database is not reachable from the internet;
 `[IF SET UP SO: backups are encrypted before they leave the server]`. No system is
 perfectly secure. If something goes wrong with your data, we tell the

@@ -7,6 +7,7 @@ import {
   type AccountRole,
   type ApiScope,
   type Role,
+  type StudySecurity,
   type Via,
 } from "@annotinder/contracts";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
@@ -38,9 +39,11 @@ import { recordedAddress } from "../shared/clientAddress.js";
 // `OIDC_MFA_CLAIM`); server admin access needs one. API keys have no second
 // factor: a key acts as a researcher at most, also an admin's (the admin API
 // needs a web session), and never does sensitive actions
-// (`requireSensitive`): those need a web session with a recent login
-// (step-up: `AUTH_STEP_UP_MAX_AGE`, and `AUTH_STEP_UP_IDLE` since that
-// login or the last sensitive action; each one allowed renews it).
+// (`requireSensitive`): those need a web session; outside a study with a
+// recent login (step-up: `AUTH_STEP_UP_MAX_AGE`, and `AUTH_STEP_UP_IDLE`
+// since that login or the last sensitive action; each one allowed renews
+// it), in a study what the study asks (`requireStudySensitive`: a recent
+// login, a second factor, both or neither).
 // A server admin's sensitive actions need the admin role too, so a login
 // with a second factor. A key has scopes (contracts `API_SCOPES`),
 // may be limited to some studies, and may expire; in a study its scopes are
@@ -333,25 +336,62 @@ export function freshUntil(server: Server, researcher: Researcher): Date | null 
   return stepUpUntil(researcher, server.loginLimits);
 }
 
+/** What a sensitive action outside a study needs (an account's keys and access, server admin work): a recent login. */
+const ACCOUNT_SECURITY: StudySecurity = { stepUp: true, secondFactor: false };
+
 /**
  * Checks a sensitive action (creating or revoking API keys, deleting
  * answers or coders' data, deleting a study, changing a study's team or who is an
  * admin, allowing AI access to a study's data, letting API keys use more
- * scopes in a study):
- * never with an API key (403 `not_with_api_key`), and only with a recent
- * login (403 `step_up_required`: the client logs in again with
- * `?stepUp=1`). A server admin's also need the admin
- * role, which needs a login with a second factor (`requireResearcher`). An
- * allowed one renews the step-up's idle time (`within`: the transaction the
- * action is done in, if any). Development headers pass. Call after
- * authentication.
+ * scopes in a study, turning a study's security down):
+ * never with an API key (403 `not_with_api_key`). `security` says what
+ * else (docs/security.md "Step-up"): in a study, what the study asks
+ * (`checkStudySensitive`); otherwise a recent login. A login with a
+ * second factor (403 `second_factor_required`, unless
+ * AUTH_INSECURE_DISABLE_2FA); a recent login (403 `step_up_required`):
+ * the client logs in again with `?stepUp=1`, which then renews the
+ * step-up's idle time (`within`: the transaction the action is done in,
+ * if any). A server admin's also need the admin role, which needs a login
+ * with a second factor (`requireResearcher`). Development headers pass.
+ * Call after authentication.
  */
-export async function checkSensitive(server: Server, researcher: Researcher, within: Db = server.db): Promise<void> {
+export async function checkSensitive(
+  server: Server,
+  researcher: Researcher,
+  within: Db = server.db,
+  security: StudySecurity = ACCOUNT_SECURITY,
+): Promise<void> {
   if (researcher.via === "key" || researcher.via === "mcp")
     throw new HttpError(403, "This can't be done with an API key: use the web client", "not_with_api_key");
+  if (security.secondFactor && !researcher.mfa && !server.insecure.disable2fa)
+    throw new HttpError(
+      403,
+      "This study asks for a login with a second factor: sign in again with one",
+      "second_factor_required",
+    );
+  if (!security.stepUp) return;
   if (!freshUntil(server, researcher))
     throw new HttpError(403, "Confirm it's you: sign in again to do this", "step_up_required");
   if (researcher.sessionId !== undefined) await recordStepUp(within, researcher.sessionId);
+}
+
+/** What a study's sensitive actions need (contracts `StudySecurity`). */
+export async function studySecurity(db: Db, studyId: number): Promise<StudySecurity> {
+  const [row] = await db
+    .select({ stepUp: studies.stepUp, secondFactor: studies.secondFactor })
+    .from(studies)
+    .where(eq(studies.id, studyId));
+  return row ?? ACCOUNT_SECURITY;
+}
+
+/** `checkSensitive` for a sensitive action in a study, with what the study asks. */
+export async function checkStudySensitive(
+  server: Server,
+  researcher: Researcher,
+  studyId: number,
+  within: Db = server.db,
+): Promise<void> {
+  await checkSensitive(server, researcher, within, await studySecurity(within, studyId));
 }
 
 /** Refuses limiting a key to studies that don't exist or the user has no role in (400 `unknown_study`). */
@@ -400,6 +440,14 @@ export async function webOnly(c: Context<Env>, next: Next) {
 export function requireSensitive(server: Server) {
   return async (c: Context<Env>, next: Next) => {
     await checkSensitive(server, c.get("researcher"));
+    await next();
+  };
+}
+
+/** Middleware: `checkStudySensitive` for every request of the route (after `requireStudyUser`). */
+export function requireStudySensitive(server: Server) {
+  return async (c: Context<Env>, next: Next) => {
+    await checkStudySensitive(server, c.get("researcher"), c.get("studyId"));
     await next();
   };
 }

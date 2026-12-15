@@ -6,6 +6,7 @@ import {
   errorText,
   type HttpResearcherApi,
   type ResearcherApi,
+  type StepUpNeed,
 } from "../../../api/httpResearcherApi";
 import { useReportActivity } from "../../../hooks/useReportActivity";
 import { Button } from "@/components/ui/button";
@@ -136,8 +137,8 @@ export function ResearcherGate({
     useCallback(() => client.reportActivity(), [client]),
     loggedIn,
   );
-  const [stepUp, setStepUp] = useState(false);
-  useEffect(() => client.onStepUpRequired(() => setStepUp(true)), [client]);
+  const [stepUp, setStepUp] = useState<StepUpNeed | null>(null);
+  useEffect(() => client.onStepUpRequired(setStepUp), [client]);
   useEffect(
     () => client.onLoginEnded(() => setState((s) => (s.status === "in" ? { ...s, ended: true } : s))),
     [client],
@@ -168,7 +169,7 @@ export function ResearcherGate({
         {state.ended && <SessionEndedBanner client={client} />}
         {loginError && <LoginErrorBanner error={loginError} accountUrl={state.me.accountUrl} />}
         {state.me.linkNeeded && <LinkBanner client={client} />}
-        {stepUp && <StepUpDialog client={client} onCancel={() => setStepUp(false)} />}
+        {stepUp && <StepUpDialog client={client} need={stepUp} onCancel={() => setStepUp(null)} />}
         {children(state.me)}
       </>
     );

@@ -21,6 +21,7 @@ export function toStudyResponse(row: StudyRow, deployedJoin: Join | null = null)
     redirectUrls: row.redirectUrls ?? {},
     suspendedAt: row.suspendedAt,
     origin: row.origin,
+    security: { stepUp: row.stepUp, secondFactor: row.secondFactor },
   };
 }
 

@@ -23,6 +23,9 @@ const json = (headers: Record<string, string>, method: string, body: unknown) =>
   headers,
   body: JSON.stringify(body),
 });
+/** A study whose sensitive actions need a recent login. */
+const STEP_UP = { security: { stepUp: true, secondFactor: false } };
+
 const bearer = (key: string) => ({ authorization: `Bearer ${key}`, "content-type": "application/json" });
 
 /** An API key (made by hand) of a user. */
@@ -208,9 +211,9 @@ describe("a study's limit on keys", () => {
     expect(await events("key_scopes_changed")).toHaveLength(2);
   });
 
-  it("letting API keys do more needs a recent second factor; less does not", async () => {
+  it("letting API keys do more needs a recent login in a study that asks for one; less does not", async () => {
     const jane = await researcher(db, "jane@uni.nl");
-    const studyId = await createStudy(app, jane);
+    const studyId = await createStudy(app, jane, "Pilot", STEP_UP);
     const stale = await researcher(db, "jane@uni.nl", { stale: true });
     expect((await putKeySettings(stale, studyId, { keyScopes: ["studies:read"] })).status).toBe(200);
     const more = await putKeySettings(stale, studyId, { keyScopes: ["studies:read", "results:read"] });
@@ -241,9 +244,9 @@ describe("a study's limit on keys", () => {
 });
 
 describe("a study's AI policy", () => {
-  it("starts at designing and managing; deploying and each kind of data need a statement and a second factor", async () => {
+  it("starts at designing and managing; deploying and each kind of data need a statement and what the study asks", async () => {
     const jane = await researcher(db, "jane@uni.nl");
-    const studyId = await createStudy(app, jane);
+    const studyId = await createStudy(app, jane, "Pilot", STEP_UP);
     const settings = async () => (await app.request(`/api/study/${studyId}/key-settings`, { headers: jane })).json();
     expect(await settings()).toEqual({
       keyScopes: ["studies:read", "studies:write", "studies:deploy", "units:read", "results:read", "coders:details"],

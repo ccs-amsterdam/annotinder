@@ -1,4 +1,5 @@
 import {
+  DEFAULT_STUDY_SECURITY,
   DESIGN_FORMAT_VERSION,
   type DesignVersion,
   type Distribution,
@@ -57,6 +58,7 @@ const START: SampleState = {
     finishMinutes: null,
     finishBy: null,
     redirectUrls: {},
+    security: DEFAULT_STUDY_SECURITY,
   },
   fields: [],
   units: [],

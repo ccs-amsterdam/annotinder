@@ -34,7 +34,8 @@ import { bigId, timestamptz } from "./columns.js";
  * no limit; contracts `finishDeadline`); redirect_urls: panel return links by
  * setting name; distribution: which units coders get, the draft (deploying applies it); suspended_at: blocked by an admin; key_scopes: what API
  * keys may do in it, ai_level and ai_data: what MCP keys may (its AI policy;
- * docs/security.md "Keys").
+ * docs/security.md "Keys"); step_up and second_factor: what its sensitive
+ * actions need (contracts `StudySecurity`).
  */
 /** The stored answer about the coders who are in when sign-in is turned on; with `block`, what they are told (left out: the default). */
 export interface CoderChoices {
@@ -82,6 +83,10 @@ export const studies = pgTable(
       .$type<AiData[]>()
       .notNull()
       .default(sql`'{}'::text[]`),
+    /** Its sensitive actions need a recent login (contracts `StudySecurity`), set by its ADMINs. */
+    stepUp: boolean().notNull().default(false),
+    /** Its sensitive actions need a login with a second factor. */
+    secondFactor: boolean().notNull().default(false),
   },
   (t) => [
     check("studies_ai_level_check", sql`${t.aiLevel} IN ('none', 'design', 'deploy')`),

@@ -23,17 +23,19 @@ an httpOnly cookie. It checks each requirement itself:
 | **Step-up** | honours `max_age=0` and `prompt=login`, and returns `auth_time`. Can't be turned off |
 | **Session check** (should) | issues a refresh token for the scope `offline_access`, and refuses it (`invalid_grant`) once the session was ended at the provider (by the user, an admin, or disabling the user). Without it: `OIDC_SESSION_CHECK=false` |
 
-**Who needs the second factor:** only server admins, where what they do
-affects others.
+**Who needs the second factor:** server admins, where what they do
+affects others, and researchers in a study that asks for it.
 
 - **Server admins**: the admin role applies only to a login with one;
   otherwise they work as a researcher (`GET /me`: `twoFactor.adminOff`) and
   admin endpoints answer 403 `mfa_required`. Their sensitive actions need a
   recent login (step-up, below) besides, so a recent login and the admin
   role, which only a login with a second factor has.
-- **Everyone else** works without one, also for the sensitive actions in a
-  study or of their account: those need a step-up, a recent login, without
-  a second factor.
+- **A study's sensitive actions** need what the study asks (its security,
+  below): a recent login, a login with a second factor, both, or neither.
+- **Everyone else** works without one, also for the sensitive actions of
+  their account: those need a step-up, a recent login, without a second
+  factor.
 - An orange shield by the account menu advises setting one up and links to
   the provider's account page (`OIDC_ACCOUNT_URL`), where users set it up
   themselves. A passkey there also makes signing in again quick. With 2FA
@@ -59,8 +61,9 @@ recently, by its login, that it is really its user: the login is at most
 `AUTH_STEP_UP_MAX_AGE` if that is shorter) have passed since it or the last
 sensitive action: each sensitive action renews that time, as GitHub's sudo
 mode does. `GET /me` says until when they work (`stepUp.until`). No second
-factor is needed, except that a server admin's actions need the admin role.
-The sensitive actions:
+factor is needed, except that a server admin's actions need the admin role,
+and a study can ask for one. The sensitive actions (those in a study need
+what the study asks instead, below):
 
 - creating or revoking API keys, and giving an API key more scopes or studies;
 - letting API keys use more scopes in a study (`PUT /study/:id/key-settings`
@@ -73,7 +76,8 @@ The sensitive actions:
 - every change of who is a server admin: giving or taking the admin role
   (also inviting someone as admin), and blocking, unblocking, restoring the
   roles of, or withdrawing the invitation of someone who holds it;
-- linking a new login to an account while changing providers (below).
+- linking a new login to an account while changing providers (below);
+- turning a study's security down (below).
 
 Otherwise: 403 `step_up_required`, and the client asks the researcher to
 sign in again (`?stepUp=1`). The server asks the provider for a new login
@@ -84,12 +88,28 @@ step-up login had no second factor is logged in, without the admin role.
 The account menu's "log in again" after setting up a second factor asks
 for `prompt=login` too (`?fresh=1`).
 
+**A study's security.** In a study, the sensitive actions (exporting it,
+deleting it, resetting answers, deleting coders' data, changing its team,
+letting API keys or AI assistants do more) need what the study asks
+(`security`: `stepUp`, `secondFactor`; `POST /study`, `PUT /study/:id`).
+Many studies hold nothing sensitive, and a second factor is a real barrier
+for students, so a new study asks for neither: its sensitive actions need a
+web session, never an API key. Its ADMINs choose when making it (the
+dialog's **Extra security for sensitive actions** asks for both) and
+change it in **Settings** › **Security**. Turning a part off is itself a
+sensitive action, under the security the study has; turning one on is not.
+`stepUp`: a recent login, as above. `secondFactor`: a login with a second
+factor (403 `second_factor_required`: the researcher signs in again with
+one; never asked with `AUTH_INSECURE_DISABLE_2FA`). The sensitive actions
+of an account and of server admins keep the step-up whatever a study asks.
+
 **Weaker security** (teaching, low-sensitivity servers). Two requirements can
 be turned off; never on a server with sensitive research data. Both are
 logged at start and shown as hardening warnings.
 
 - `AUTH_INSECURE_DISABLE_2FA=true`: no second factor for server admin
-  access (their sensitive actions still need a step-up); `OIDC_ACCOUNT_URL`
+  access (their sensitive actions still need a step-up), nor for a study
+  that asks for one; `OIDC_ACCOUNT_URL`
   becomes optional. For providers without a usable 2FA signal (e.g. a free
   Auth0 tenant). Risk: whoever has a server admin's password or mailbox can
   manage the server.
@@ -211,7 +231,7 @@ Wherever AI could directly affect coders or expose data (deploying, and
 each data setting), turning it on needs an ADMIN to confirm its statement
 (`AI_CONSENT_STATEMENTS`; 400 `statement_required` otherwise: deploying
 changes what coders see, open answers can quote the units) and is a
-sensitive action (a step-up). The study records who and when
+sensitive action (as the study asks). The study records who and when
 per setting (`study_ai_consents`, shown in the settings), the security log
 records it with the statement, and turning a setting off deletes its
 record. A study export takes the API key scopes along but not the AI

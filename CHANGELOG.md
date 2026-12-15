@@ -56,12 +56,15 @@ under one version.
   connections: nginx needs a higher `worker_connections`, Caddy has no limit
   (`docs/hosting.md`). `pnpm bench streams` and `pnpm bench streams-5000`
   measure them.
-- **The second factor is needed only for server admin access.** Sensitive
-  actions in a study or of an account (API keys, exporting, deleting,
-  resetting answers, who is a study's admin, key settings and AI policy)
-  need a recent login, without a second factor: the researcher signs in
-  again. `AUTH_INSECURE_DISABLE_2FA` turns off the second factor for admin
-  access.
+- **The second factor is needed only for server admin access**, and in
+  a study that asks for it. Sensitive actions of an account (API keys,
+  deleting it) need a recent login, without a second factor: the
+  researcher signs in again; those in a study need what the study asks.
+  `AUTH_INSECURE_DISABLE_2FA` turns off the second factor for admin access
+  and for studies.
+- **A migration (`0009_study_security`)** adds what a study's sensitive
+  actions need (`step_up`, `second_factor`). Studies made before keep
+  needing a recent login; new ones need neither unless chosen.
 
 ### For researchers
 
@@ -107,9 +110,19 @@ under one version.
 - **Practice units come before the coding units** unless the unit
   block says otherwise. Existing unit blocks keep their placement.
 
-- **Confirming it's you needs no second factor.** Sensitive actions (API
-  keys, exporting, deleting, resetting answers) ask you to sign in again,
-  without a second factor; only managing the server needs one.
+- **Confirming it's you needs no second factor.** Sensitive actions of
+  your account (API keys, deleting it) ask you to sign in again, without a
+  second factor; only managing the server needs one.
+- **Security per study.** A study's sensitive actions (exporting or
+  deleting it, deleting answers or coders' data, changing its team,
+  letting keys or AI assistants do more) ask what the study says: signing
+  in again, a second factor, both, or neither. A new study asks for
+  neither; **Extra security for sensitive actions** in the new-study
+  dialog asks for both. The study's admins change it in **Settings** ›
+  **Security**; turning a part off asks for it once more. Studies made
+  before ask you to sign in again, as they did.
+- **One kind of help icon.** Every help icon opens a short explanation;
+  where the help has more, it ends with **More in help**.
 
 - **No more expert studies and crowd studies.** A study has two settings
   in **Settings**, which can both change while it runs:
@@ -273,6 +286,11 @@ under one version.
   `block`). New: `GET /study/:studyId/coder-changes` (`{ join }`).
 - **Making a study**: `POST /study` takes `join` and `distribution`
   (`StudyCreateSchema`).
+- **A study's security**: `POST /study` and `PUT /study/:id` take
+  `security` (`{ stepUp, secondFactor }`), and studies have it. A study's
+  sensitive actions answer 403 `step_up_required` only when it asks for
+  step-up, and 403 `second_factor_required` when it asks for a second
+  factor and the login had none.
 - **Distribution**: a distribution is one way (`all`, `own`, `divided`)
   or `{ "mode": "mixed", "divide"?: … }`. The body of
   `PUT /study/:studyId/distribution` is `{ "distribution": … }`; one way

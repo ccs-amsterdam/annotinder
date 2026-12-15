@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { Server, Env } from "../context.js";
-import { mayUse, requireResearcher, requireSensitive, requireStudyUser } from "./auth.js";
+import { mayUse, requireResearcher, requireStudySensitive, requireStudyUser } from "./auth.js";
 import { addToKeyStudies, checkNewStudy } from "./study.js";
 import { toStudyResponse } from "../shared/studies.js";
 import { deployedJoin } from "../shared/join.js";
@@ -39,7 +39,7 @@ export function studyExports(server: Server): Hono<Env> {
     return c.json(toStudyResponse(study, await deployedJoin(db, study.id)), 201);
   });
 
-  app.get("/study/:studyId/export", requireStudyUser(server, "ADMIN"), requireSensitive(server), async (c) => {
+  app.get("/study/:studyId/export", requireStudyUser(server, "ADMIN"), requireStudySensitive(server), async (c) => {
     const studyId = c.get("studyId");
     const { name, bytes } = await exportStudy(db, studyId);
     const address = recordedAddress(c, server.trustProxy);

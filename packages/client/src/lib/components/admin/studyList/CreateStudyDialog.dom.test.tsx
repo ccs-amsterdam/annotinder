@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import type { StudyCreate } from "@annotinder/contracts";
+import { DEFAULT_STUDY_SECURITY, type StudyCreate } from "@annotinder/contracts";
 import { clientWith, study, withCache } from "../coders/codersPageFixtures";
 import { CreateStudyDialog } from "./CreateStudyDialog";
 
@@ -35,6 +35,7 @@ describe("making a study", () => {
       archived: false,
       join: { signIn: true },
       distribution: { mode: "own" },
+      security: DEFAULT_STUDY_SECURITY,
     });
   });
 
@@ -59,7 +60,27 @@ describe("making a study", () => {
         archived: false,
         join: { signIn: false },
         distribution: { mode: "divided", divide: { codersPerUnit: { min: 1 } } },
+        security: DEFAULT_STUDY_SECURITY,
       }),
+    );
+  });
+
+  it("asks for extra security last: off, or a recent sign-in with a second factor", async () => {
+    const { createStudy } = dialog();
+    fireEvent.change(screen.getByPlaceholderText(/Sentiment Analysis/), { target: { value: "Interviews" } });
+    fireEvent.click(radio(/Sign in by email/));
+    const extra = screen.getByRole<HTMLInputElement>("checkbox", { name: /Extra security for sensitive actions/ });
+    expect(extra.checked).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "About extra security" }));
+    expect(screen.getByText(/you sign in again, with a second factor/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "More in help" })).toBeTruthy();
+    expect(extra.checked).toBe(false);
+    fireEvent.click(extra);
+    fireEvent.click(create());
+    await waitFor(() =>
+      expect(createStudy).toHaveBeenCalledWith(
+        expect.objectContaining({ security: { stepUp: true, secondFactor: true } }),
+      ),
     );
   });
 });

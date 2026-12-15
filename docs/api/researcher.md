@@ -105,11 +105,14 @@ factor; server admin access needs one (else 403 `mfa_required`;
 `security.md` §1). **Sensitive actions**
 (creating or revoking API keys, resetting answers, deleting coders' data, a
 study or one's account, exporting a study, changing a study's ADMINs or who
-is a server admin) need a step-up: a web session whose login is at most
-`AUTH_STEP_UP_MAX_AGE` seconds old, and at most `AUTH_STEP_UP_IDLE` seconds
-after it or the last sensitive action (403 `step_up_required`: log in again
-with `/auth/login?stepUp=1`). They never work with an API key (403
-`not_with_api_key`).
+is a server admin, turning a study's security down) need a step-up: a web
+session whose login is at most `AUTH_STEP_UP_MAX_AGE` seconds old, and at
+most `AUTH_STEP_UP_IDLE` seconds after it or the last sensitive action (403
+`step_up_required`: log in again with `/auth/login?stepUp=1`). Those in a
+study need what the study asks instead (its `security`): `stepUp`, that
+step-up; `secondFactor`, a login with a second factor (403
+`second_factor_required`: log in again with one); neither, only a web
+session. They never work with an API key (403 `not_with_api_key`).
 
 **API keys** do everything else their user can do as a researcher, except
 managing access: a study's users ([putStudyUsers](#putstudyusers)), the
@@ -126,7 +129,7 @@ also has `requestId`):
 |---|---|
 | 400 | invalid body or parameter (`issues`: what the schema refused); `confirmation_mismatch` (a deletion's `confirm` isn't the name or address); `confirmation_required` (allowing an OAuth client without `confirmed`) |
 | 401 | not logged in, no valid API key |
-| 403 | a role in the study that is too low; `researcher_required` (the account role); `limit_reached` (the owner's limits); `study_suspended` (a server admin suspended the study: only reading, deleting coders' data and deleting the study still work); `step_up_required`, `not_with_api_key` (sensitive actions, managing access); `wrong_audience` (an MCP key outside `/api/mcp`); `reconnect_required` (more scopes or studies for a key made through OAuth) |
+| 403 | a role in the study that is too low; `researcher_required` (the account role); `limit_reached` (the owner's limits); `study_suspended` (a server admin suspended the study: only reading, deleting coders' data and deleting the study still work); `step_up_required`, `second_factor_required`, `not_with_api_key` (sensitive actions, managing access); `wrong_audience` (an MCP key outside `/api/mcp`); `reconnect_required` (more scopes or studies for a key made through OAuth) |
 | 404 | not found, or a study the user has no role in |
 | 409 | not allowed in this state (e.g. editing a deployed design version) |
 | 413 | too large (`request_too_large`, `unit_too_large`) |
@@ -469,7 +472,7 @@ confirmed by typing its name. The body (`StudyCreateSchema`) is
 `studies:deploy` for an API key, as in updateStudy) and how they get
 units (`distribution`, optional, one way: as in
 [putDistribution](#putdistribution); 400 for a set per coder that `join`
-can't have). The response's `join` is how coders join, the draft
+can't have), and `security` (optional; left out: neither part). The response's `join` is how coders join, the draft
 (`null`: not chosen yet), and `deployedJoin` the deployed one (`null`:
 not deployed). Both are changed later with [updateStudy](#updatestudy)
 and [putDistribution](#putdistribution) (`docs/architecture.md` §6.1, §6.3).
@@ -540,6 +543,13 @@ a deploy. Since they can carry coders' `$session` values to another site,
 an API key needs `studies:deploy` to set them. `StudyResponseSchema` also has
 `suspendedAt` (a server admin suspended the study).
 
+`security` is what the study's sensitive actions need (`StudySecuritySchema`;
+"Second factor and sensitive actions" above): `stepUp` (a recent login) and `secondFactor` (a
+login with a second factor), both false for a new study unless `POST /study`
+sets them. Turning one off is itself a sensitive action, under the security
+the study has (403 `step_up_required`, `second_factor_required` or
+`not_with_api_key`); turning one on is not.
+
 `join` is how coders join (contracts `join.ts`, `docs/architecture.md`
 §6.1), one of:
 
@@ -575,8 +585,8 @@ is kept.
 the study and everything in it, also its stored results downloads (a
 download link handed out before stops working). `confirm` is the study's
 name exactly (surrounding spaces don't count): 400 `confirmation_mismatch`
-otherwise. Sensitive: a web session with a step-up (403
-`step_up_required`), never an API key (403 `not_with_api_key`). Logged in
+otherwise. Sensitive: a web session with what the study's `security` asks,
+never an API key (403 `not_with_api_key`). Logged in
 `security_log` (`study_deleted`). Works on a suspended study too.
 
 ### exportStudy
@@ -584,8 +594,8 @@ otherwise. Sensitive: a web session with a step-up (403
 `GET /study/:id/export` → the study export (`application/gzip`, a file
 `<study>_<date>.annotinder.gz`): the whole study, coders and answers
 included, as gzipped JSON lines (a manifest, `StudyExportManifestSchema`,
-then the rows). Study ADMIN, and sensitive: a web session with a step-up
-(403 `step_up_required`), never an API key (403
+then the rows). Study ADMIN, and sensitive: a web session with what the
+study's `security` asks, never an API key (403
 `not_with_api_key`). Logged in `security_log` (`study_exported`). The
 coders go along as they are (ids, how they joined and get units,
 pseudonyms, names, email addresses, participant ids), and so does the
@@ -671,7 +681,7 @@ deleted account).
 400). Each setting it turns on that needs a statement (`deploy`,
 `results`, `units`) must be in `confirmed`: the ADMIN ticked its
 statement (contracts `AI_CONSENT_STATEMENTS`; 400 `statement_required`
-otherwise), and needs a step-up (403 `step_up_required`);
+otherwise), and is sensitive (what the study's `security` asks);
 who and when are recorded, and kept while it stays on. Turning a setting
 off needs neither and deletes its record. Logged in `security_log`
 (`key_scopes_changed`; `ai_access_allowed` per setting, with the
@@ -680,7 +690,7 @@ along, but not the AI policy: an import starts with a new study's.
 
 ### putStudyUsers
 
-`PUT /study/:id/users` → 204. Replaces the whole list; it must keep at least one `ADMIN` (400 otherwise). Emails are stored lowercased, as accounts are; an email twice in the list is a 400. The role goes to the user who has the address now, or to an invitation (a shadow user) that their first login claims. `restore: true` on an entry turns a `disabled` role on again. Web session only: never an API key, also not through MCP (403 `not_with_api_key`); a change in who is `ADMIN` is sensitive, with a step-up (403 `step_up_required`). Every change is logged in `security_log` (`study_users_changed`: who went from which role to which).
+`PUT /study/:id/users` → 204. Replaces the whole list; it must keep at least one `ADMIN` (400 otherwise). Emails are stored lowercased, as accounts are; an email twice in the list is a 400. The role goes to the user who has the address now, or to an invitation (a shadow user) that their first login claims. `restore: true` on an entry turns a `disabled` role on again. Web session only: never an API key, also not through MCP (403 `not_with_api_key`); a change in who is `ADMIN` is sensitive, with what the study's `security` asks. Every change is logged in `security_log` (`study_users_changed`: who went from which role to which).
 
 ### getOverview
 
@@ -1249,7 +1259,7 @@ coders?, participantIds? }`, at least one session or coder) → `{
 sessionIds, answers, coders }`. ADMIN. Deletes the matching coder sessions
 of the study and all their answers, also reset ones, for good (a coder
 withdrew; docs/coder-identity.md §8), and the study's stored results
-downloads. Sensitive, as `createApiKey`. Units nobody has answers for any
+downloads. Sensitive, as the study's `security` asks. Units nobody has answers for any
 more can be deleted again; unit versions stay. Each deleted session is
 logged (listCoderDeletions); `deletedBy` is the researcher's email.
 
@@ -1557,8 +1567,8 @@ analysis, but they no longer count, so the units are coded again. Bumps
 the deployment's `annotationEpoch`: runtimes re-read it and derive the
 finished codings again. Only answers to units are reset. The study's stored
 results downloads are removed (the next download is written again).
-Sensitive: a web session with a step-up (403
-`step_up_required`), never an API key (403 `not_with_api_key`). Written to
+Sensitive: a web session with what the study's `security` asks, never an
+API key (403 `not_with_api_key`). Written to
 the researcher's security log as `answers_reset`, with the study and the
 number retired (`security.md` §1).
 

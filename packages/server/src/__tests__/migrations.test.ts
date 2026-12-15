@@ -62,7 +62,7 @@ describe("migrations", () => {
     await runMigrations(db, { migrationsFolder });
     await upgradeDatabase(onPglite(client));
     expect((await client.query("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations")).rows).toEqual([
-      { n: 9 },
+      { n: 10 },
     ]);
     expect((await client.query(`SELECT "join" FROM studies`)).rows).toEqual([{ join: { signIn: true } }]);
     // A new study hasn't chosen how coders join
@@ -571,6 +571,23 @@ describe("migrations", () => {
     await DATA_STEPS.find((s) => s.name === "0008_until_to_stop_items")!.run(db);
     expect(await query(db, `SELECT distribution IS NULL AS empty FROM studies`)).toEqual([{ empty: true }]);
     expect(await query(db, `SELECT divide FROM deployments`)).toEqual([{ divide: { codersPerUnit: { min: 2 } } }]);
+    await db.close();
+  }, 30_000);
+
+  it("studies made before keep needing a recent login for sensitive actions; new ones don't", async () => {
+    const db = await PGlite.create();
+    const { entries } = JSON.parse(readFileSync(join(migrationsFolder, "meta", "_journal.json"), "utf8")) as {
+      entries: { tag: string }[];
+    };
+    const tags = entries.map((e) => e.tag);
+    for (const tag of tags.slice(0, tags.indexOf("0009_study_security"))) await migrate(db, tag);
+    await db.exec(`INSERT INTO studies (name, public_id) VALUES ('before', 'aaaaaaaaaaaa')`);
+    await migrate(db, "0009_study_security");
+    await db.exec(`INSERT INTO studies (name, public_id) VALUES ('after', 'bbbbbbbbbbbb')`);
+    expect((await db.query(`SELECT name, step_up, second_factor FROM studies ORDER BY id`)).rows).toEqual([
+      { name: "before", step_up: true, second_factor: false },
+      { name: "after", step_up: false, second_factor: false },
+    ]);
     await db.close();
   }, 30_000);
 

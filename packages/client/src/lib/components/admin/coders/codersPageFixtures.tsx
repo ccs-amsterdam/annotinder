@@ -3,6 +3,7 @@ import { render } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   DEFAULT_REOPEN_MINUTES,
+  DEFAULT_STUDY_SECURITY,
   type CoderChange,
   type CoderResponse,
   type StudyResponse,
@@ -26,6 +27,7 @@ export const study = (extra: Partial<StudyResponse> = {}): StudyResponse => ({
   finishMinutes: null,
   finishBy: null,
   redirectUrls: {},
+  security: DEFAULT_STUDY_SECURITY,
   ...extra,
 });
 

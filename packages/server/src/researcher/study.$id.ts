@@ -1,10 +1,10 @@
 import { Hono } from "hono";
 import { deployedJoin, putJoin } from "../shared/join.js";
-import { ConfirmDeletionSchema, StudyWriteSchema } from "@annotinder/contracts";
+import { ConfirmDeletionSchema, StudyWriteSchema, lowersSecurity } from "@annotinder/contracts";
 import { and, eq } from "drizzle-orm";
 import { studies } from "../db/schema/index.js";
 import type { Server, Env } from "../context.js";
-import { checkScope, requireSensitive, requireStudyUser } from "./auth.js";
+import { checkScope, checkSensitive, requireStudySensitive, requireStudyUser, studySecurity } from "./auth.js";
 import { forgetDeletedStudy, toStudyResponse, type StudyRow } from "../shared/studies.js";
 import { HttpError } from "../shared/http.js";
 import { parseJson } from "../shared/request.js";
@@ -27,12 +27,25 @@ export function study(server: Server): Hono<Env> {
   app.put("/study/:studyId", requireStudyUser(server, "ADMIN"), async (c) => {
     const body = await parseJson(c, StudyWriteSchema);
 
-    const { name, archived, reopenMinutes, finishMinutes, finishBy, redirectUrls, join, existingCoders, blockMessage } =
-      body;
+    const {
+      name,
+      archived,
+      reopenMinutes,
+      finishMinutes,
+      finishBy,
+      redirectUrls,
+      join,
+      existingCoders,
+      blockMessage,
+      security,
+    } = body;
     // Where coders go at the end, with their $session values (who they are), and how coders join: as deploying, for an API key
     if (redirectUrls || join) checkScope(c.get("researcher"), "studies:deploy");
     const studyId = c.get("studyId");
     const [before] = await db.select().from(studies).where(eq(studies.id, studyId));
+    // Turning the study's security down is sensitive, under the security it has (turning it up isn't)
+    const current = await studySecurity(db, studyId);
+    if (security && lowersSecurity(current, security)) await checkSensitive(server, c.get("researcher"), db, current);
     const row = await db.transaction(async (tx) => {
       // The draft way of joining: deploying applies it
       if (join) await putJoin(tx, studyId, join, existingCoders, blockMessage);
@@ -46,6 +59,7 @@ export function study(server: Server): Hono<Env> {
           ...(finishMinutes !== undefined ? { finishMinutes } : {}),
           ...(finishBy !== undefined ? { finishBy } : {}),
           ...(redirectUrls ? { redirectUrls } : {}),
+          ...(security ?? {}),
         })
         .where(eq(studies.id, studyId))
         .returning();
@@ -59,6 +73,7 @@ export function study(server: Server): Hono<Env> {
       finishBy,
       redirectUrls,
       join,
+      security,
     }).filter(([, v]) => v !== undefined);
     noteChange(c, "settings_changed", { fields: fields.map(([field]) => field) });
     // The runtime reads whether sessions stay open and the redirect URLs with the deployment.
@@ -71,7 +86,7 @@ export function study(server: Server): Hono<Env> {
 
   // Deleting the study cascades to all of its rows (src/db/schema). It can't be undone, so it
   // is sensitive and the request carries the study's name, typed by whoever deletes it.
-  app.delete("/study/:studyId", requireStudyUser(server, "ADMIN"), requireSensitive(server), async (c) => {
+  app.delete("/study/:studyId", requireStudyUser(server, "ADMIN"), requireStudySensitive(server), async (c) => {
     const studyId = c.get("studyId");
     const { confirm } = await parseJson(c, ConfirmDeletionSchema);
     const named = and(eq(studies.id, studyId), eq(studies.name, confirm.trim()));

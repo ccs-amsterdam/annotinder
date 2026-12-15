@@ -44,10 +44,22 @@ twice afterwards.
 
 To be sure it is really you, some actions ask you to sign in again, unless
 you signed in in the last 15 minutes, or did one of them in the last 15
-minutes (up to an hour after signing in): API keys, deleting answers,
-coders' data, a study or your account, exporting a study, who is a study's
-admin, and what keys and AI may do in a study. API keys can't do these. A
-passkey at your login provider makes signing in again quick.
+minutes (up to an hour after signing in): API keys and deleting your
+account. API keys can't do these. A passkey at your login provider makes
+signing in again quick.
+
+In a study, the sensitive actions are exporting or deleting it, deleting
+answers or coders' data, changing who is on its team, and letting keys or
+AI assistants do more. What they ask is the study's choice: **Extra
+security for sensitive actions** when you make it, and **Settings** ›
+**Security** later (for the study's admins):
+
+- **Sign in again before a sensitive action**: as above;
+- **Sensitive actions need a login with a second factor**: sign in with
+  your second factor (see above).
+
+A new study asks for neither: for studies without sensitive data, and for
+students without a second factor. Turning a part off asks for it once more.
 
 Your login ends after 30 minutes without activity, and 24 hours after
 logging in (the server's operator can change these). Unsaved design changes

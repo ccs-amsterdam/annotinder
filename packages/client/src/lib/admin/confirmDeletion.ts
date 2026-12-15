@@ -55,5 +55,5 @@ export function deletionPlan(deletion: AccountDeletion, whose: Whose): DeletionP
  */
 export function deletionError(error: unknown): string | null {
   if (!(error instanceof ResearcherApiError)) return error instanceof Error ? error.message : String(error);
-  return error.code === "step_up_required" ? null : error.reason;
+  return error.stepUp ? null : error.reason;
 }

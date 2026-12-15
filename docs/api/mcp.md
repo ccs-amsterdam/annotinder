@@ -43,7 +43,7 @@ policy is set by the study's ADMINs (study settings, "API and MCP keys"):
 assistant created) or "AI can also deploy and pause" (`studies:deploy`),
 and on their own "AI can read answers" (`results:read`) and "AI can read
 unit data" (`units:read`). Deploying and each kind of data need an ADMIN
-to confirm a statement, after a step-up; who and when are
+to confirm a statement, as a sensitive action; who and when are
 recorded. The tools that need what a study doesn't allow refuse there,
 saying so.
 

@@ -16,9 +16,9 @@ import { noteChange } from "../shared/studyChanges.js";
 
 // A server hosts any number of studies. A researcher (account role, see
 // docs/accounts.md) may create one within their limits, with how coders
-// join and get units: they own it (it counts against their limits) and
-// become its ADMIN. The list shows the studies
-// a user has a role in (with development headers: all studies), newest first.
+// join and get units, and what its sensitive actions need: they own it
+// (it counts against their limits) and become its ADMIN. The list shows
+// the studies a user has a role in (with development headers: all studies), newest first.
 export function studies(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
@@ -58,6 +58,7 @@ export function studies(server: Server): Hono<Env> {
           ...(body.finishBy !== undefined ? { finishBy: body.finishBy } : {}),
           ...(body.join ? { join: body.join } : {}),
           ...(body.distribution ? { distribution: body.distribution } : {}),
+          ...(body.security ?? {}),
         })
         .returning();
       // Development headers keep the bootstrap rule instead (a study without user roles is open).

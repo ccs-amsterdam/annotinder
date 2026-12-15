@@ -64,6 +64,13 @@
       "when": 1797272223007,
       "tag": "0008_until_to_stop_items",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797333184869,
+      "tag": "0009_study_security",
+      "breakpoints": true
     }
   ]
 }

@@ -57,6 +57,11 @@ policy**. The policy is stored as it is set, `studies.ai_level` (`none`,
 the study. Who allowed deploying and each kind of data, with the statement
 they confirmed, is in `study_ai_consents` (`security.md` "Keys").
 
+**Sensitive actions in a study** need what the study asks
+(`studies.step_up`, `studies.second_factor`; contracts `StudySecurity`):
+`requireStudySensitive` and `checkStudySensitive` in `researcher/auth.ts`
+read it, `checkSensitive` checks it (`security.md` "A study's security").
+
 **The runtime** (`src/runtime/`) runs a deployed study. It resolves coder
 sessions, decides which units a coder gets next (following how the coder
 gets units and the unit loops), validates answers and writes them. It reads

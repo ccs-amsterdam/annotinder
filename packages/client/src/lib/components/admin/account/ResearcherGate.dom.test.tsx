@@ -72,4 +72,21 @@ describe("ResearcherGate", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Sign in again" }));
     expect(assign).toHaveBeenCalledWith("/api/auth/login?returnTo=%2Fresearch%2Fadmin&stepUp=1");
   });
+
+  it("a study that asks for a second factor asks to sign in again with one", async () => {
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (url === "/api/auth/activity") return new Response(null, { status: 204 });
+      if (url === "/api/study/1/links")
+        return new Response(JSON.stringify({ error: "Second factor", code: "second_factor_required" }), {
+          status: 403,
+        });
+      return new Response(JSON.stringify({ email: "jane@uni.nl", linkNeeded: false }), { status: 200 });
+    });
+    const api = new HttpResearcherApi({ baseUrl: "/api" });
+    render(<ResearcherGate client={api}>{() => <p>studies</p>}</ResearcherGate>);
+    expect(await screen.findByText("studies")).toBeTruthy();
+    await act(() => expect(api.forStudy(1).listLinks()).rejects.toMatchObject({ status: 403 }));
+    const dialog = await screen.findByRole("dialog", { name: "Confirm it's you" });
+    expect(dialog.textContent).toContain("sign in again with one");
+  });
 });

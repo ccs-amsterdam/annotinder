@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { StudyUsersWriteSchema, type Role, type StudyUserResponse } from "@annotinder/contracts";
 import type { Server, Env } from "../context.js";
-import { checkSensitive, requireStudyUser, webOnly } from "./auth.js";
+import { checkStudySensitive, requireStudyUser, webOnly } from "./auth.js";
 import { and, asc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { roles, users } from "../db/schema/index.js";
@@ -145,8 +145,8 @@ export function studyUsers(server: Server): Hono<Env> {
       const plan = await planTeam(tx, studyId, users);
       const { changes, restored, emailOf } = plan;
       const changed = changes.length + restored.length > 0;
-      // Every change of the study's team is sensitive: not with an API key, and with a recent login
-      if (changed) await checkSensitive(server, researcher, tx);
+      // Every change of the study's team is sensitive: not with an API key, and what the study asks
+      if (changed) await checkStudySensitive(server, researcher, studyId, tx);
       await saveTeam(tx, studyId, plan, researcher.email);
       if (changed)
         await securityLog(

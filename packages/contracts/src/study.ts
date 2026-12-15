@@ -11,6 +11,26 @@ export const MAX_REOPEN_MINUTES = 365 * 24 * 60;
 /** The longest time to finish after starting: a year. */
 export const MAX_FINISH_MINUTES = 365 * 24 * 60;
 
+/**
+ * What a study's sensitive actions need besides a web session
+ * (docs/security.md "Step-up"): exporting it, deleting it, deleting
+ * answers or coders' data, changing its team, letting keys or AI assistants
+ * do more in it. `stepUp`: a recent login (the researcher signs in again);
+ * `secondFactor`: a login with a second factor. Set by the study's ADMINs.
+ */
+export const StudySecuritySchema = z.object({
+  stepUp: z.boolean(),
+  secondFactor: z.boolean(),
+});
+export type StudySecurity = z.infer<typeof StudySecuritySchema>;
+
+/** A new study's security: nothing beyond a web session. */
+export const DEFAULT_STUDY_SECURITY: StudySecurity = { stepUp: false, secondFactor: false };
+
+/** Whether a change of a study's security turns something off (a sensitive action itself). */
+export const lowersSecurity = (before: StudySecurity, after: StudySecurity): boolean =>
+  (before.stepUp && !after.stepUp) || (before.secondFactor && !after.secondFactor);
+
 /** A study's name, without spaces around it (deleting a study is confirmed by typing its name). */
 export const StudyNameSchema = z.string().trim().min(1).max(256);
 
@@ -64,6 +84,12 @@ export const StudyWriteSchema = z.object({
   existingCoders: ExistingCodersSchema.optional(),
   /** With `existingCoders` block: what the blocked coders are told (left out: `DEFAULT_BLOCK_MESSAGE`). */
   blockMessage: BlockMessageSchema.optional(),
+  /**
+   * What its sensitive actions need (`StudySecuritySchema`). New studies:
+   * `DEFAULT_STUDY_SECURITY`. Left out: unchanged. Turning a part off is
+   * itself a sensitive action, under the security before the change.
+   */
+  security: StudySecuritySchema.optional(),
 });
 export type StudyWrite = z.infer<typeof StudyWriteSchema>;
 
@@ -107,6 +133,7 @@ export const StudyResponseSchema = StudyWriteSchema.omit({ existingCoders: true 
   suspendedAt: z.coerce.date().nullable().optional(),
   /** The example the study was made from (`ExampleSummary.id`), if any. */
   origin: z.string().nullable().optional(),
+  security: StudySecuritySchema,
 });
 export type StudyResponse = z.infer<typeof StudyResponseSchema>;
 

@@ -24,17 +24,27 @@ export function appWithDocuments(db: Db, documents: Map<string, unknown>): App {
   });
 }
 
-/** A researcher's web session (recent second factor unless `stale`), as request headers. */
-export async function researcher(db: Db, email: string, { stale = false } = {}): Promise<Record<string, string>> {
+/** A researcher's web session (a recent login unless `stale`, with a second factor unless not `mfa`), as request headers. */
+export async function researcher(
+  db: Db,
+  email: string,
+  { stale = false, mfa = true } = {},
+): Promise<Record<string, string>> {
   const user = await ensureUser(db, email);
   await setServerRole(db, user.id, "researcher");
   const authTime = stale ? new Date(Date.now() - 60 * 60 * 1000) : new Date();
-  const key = await createSession(db, user.id, { mfa: true, authTime, issuer: "https://idp.test" });
+  const key = await createSession(db, user.id, { mfa, authTime, issuer: "https://idp.test" });
   return { cookie: `annotinder_session=${key}`, "x-annotinder": "1", "content-type": "application/json" };
 }
 
-export async function createStudy(app: App, headers: Record<string, string>, name = "Pilot"): Promise<number> {
-  const res = await app.request("/api/study", { method: "POST", headers, body: JSON.stringify({ name }) });
+/** A new study; `extra`: more of its `POST /study` body, e.g. its security. */
+export async function createStudy(
+  app: App,
+  headers: Record<string, string>,
+  name = "Pilot",
+  extra: object = {},
+): Promise<number> {
+  const res = await app.request("/api/study", { method: "POST", headers, body: JSON.stringify({ name, ...extra }) });
   expect(res.status, await res.clone().text()).toBe(201);
   return ((await res.json()) as { id: number }).id;
 }

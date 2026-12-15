@@ -16,7 +16,7 @@ import {
 } from "@annotinder/contracts";
 import { pageOfRows } from "../shared/paging.js";
 import type { Server, Env } from "../context.js";
-import { mayUse, requireSensitive, requireStudyUser } from "./auth.js";
+import { mayUse, requireStudySensitive, requireStudyUser } from "./auth.js";
 import { coderUnits, listCoderProgress, sessionsWhere, showsSessionEmails } from "../shared/progress.js";
 import { deleteCoders, listCoderDeletions, postponeDeletion, searchDeletions } from "../shared/coderDeletion.js";
 import { HttpError } from "../shared/http.js";
@@ -155,7 +155,7 @@ export function coders(server: Server): Hono<Env> {
   app.post(
     "/study/:studyId/coders/delete",
     requireStudyUser(server, "ADMIN", ["studies:write", "results:read"]),
-    requireSensitive(server),
+    requireStudySensitive(server),
     async (c) => {
       const body = await parseJson(c, DeleteCodersSchema);
       const studyId = c.get("studyId");

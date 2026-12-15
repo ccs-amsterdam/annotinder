@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { ResetAnnotationsSchema, type ResetAnnotations } from "@annotinder/contracts";
 import type { Server, Env } from "../context.js";
-import { requireSensitive, requireStudyUser } from "./auth.js";
+import { requireStudySensitive, requireStudyUser } from "./auth.js";
 import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { anyOf } from "../db/sql.js";
@@ -21,7 +21,7 @@ export function annotationsReset(server: Server): Hono<Env> {
   app.post(
     "/study/:studyId/annotations/reset",
     requireStudyUser(server, "ADMIN"),
-    requireSensitive(server),
+    requireStudySensitive(server),
     async (c) => {
       const body = await parseJson(c, ResetAnnotationsSchema);
       const studyId = c.get("studyId");

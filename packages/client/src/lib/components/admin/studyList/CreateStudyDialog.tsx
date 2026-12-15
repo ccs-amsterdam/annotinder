@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import {
   DEFAULT_DIVIDE,
+  DEFAULT_STUDY_SECURITY,
   ownUnitsProblem,
   type Distribution,
   type DistributionMode,
@@ -13,6 +14,7 @@ import { JOIN_WAYS } from "../../../admin/join";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MODES } from "../coders/distributionText";
+import { ExtraSecurityCheckbox } from "../StudySecurityFields";
 
 const JOINS: { way: (typeof JOIN_WAYS)["signIn"]; join: Join }[] = [
   { way: JOIN_WAYS.signIn, join: { signIn: true } },
@@ -21,7 +23,7 @@ const JOINS: { way: (typeof JOIN_WAYS)["signIn"]; join: Join }[] = [
 
 /**
  * A new, empty study: its name, how coders join and how they get units
- * (one way for every coder). Settings changes both later; units that still
+ * (one way for every coder), and whether its sensitive actions need extra security. Settings changes both later; units that still
  * need coders start with `DEFAULT_DIVIDE`, whose numbers are on the Coders
  * page.
  */
@@ -38,6 +40,7 @@ export function CreateStudyDialog({
   const [name, setName] = useState("");
   const [join, setJoin] = useState<Join | null>(null);
   const [mode, setMode] = useState<DistributionMode>("all");
+  const [security, setSecurity] = useState(DEFAULT_STUDY_SECURITY);
   const noSets = ownUnitsProblem(join);
   const distribution: Distribution = mode === "divided" ? { mode, divide: DEFAULT_DIVIDE } : { mode };
   const ready = name.trim() !== "" && join !== null && !(mode === "own" && noSets);
@@ -45,10 +48,7 @@ export function CreateStudyDialog({
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!ready) return;
-    createStudy.mutate(
-      { name: name.trim(), archived: false, join, distribution },
-      { onSuccess: onCreated },
-    );
+    createStudy.mutate({ name: name.trim(), archived: false, join, distribution, security }, { onSuccess: onCreated });
   };
 
   return (
@@ -104,6 +104,8 @@ export function CreateStudyDialog({
               </p>
             )}
           </Question>
+
+          <ExtraSecurityCheckbox security={security} onChange={setSecurity} />
 
           {createStudy.error && <p className="text-xs text-destructive">{errorText(createStudy.error)}</p>}
 
