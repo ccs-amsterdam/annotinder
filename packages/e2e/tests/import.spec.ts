@@ -62,6 +62,9 @@ test("a design file makes a study with that design and no units; other files are
     buffer: Buffer.from(JSON.stringify(file)),
   });
   await expect(dialog.getByTestId("import-summary")).toContainText("No units");
+  // A design file of this format doesn't say who the coders are: the dialog asks
+  await expect(dialog.getByRole("button", { name: "Create study" })).toBeDisabled();
+  await dialog.getByRole("radio", { name: /^A team/ }).check();
   await dialog.getByRole("button", { name: "Create study" }).click();
   await expect(page).toHaveURL(/\/research\/studies\/\d+\/design/);
   const id = Number(/\/research\/studies\/(\d+)/.exec(page.url())![1]);

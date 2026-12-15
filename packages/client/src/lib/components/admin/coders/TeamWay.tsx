@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { STUDY_KIND_MODES, type DistributionMode } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { distributionWithMode, WAY_LABELS } from "../../../admin/studyKind";
@@ -31,10 +32,14 @@ export function TeamWay({ client, locked }: { client: ResearcherApi; locked: boo
   const live = !!useDeploymentQuery(client).data;
   const save = useDistributionMutation(client);
   const confirm = useConfirm();
+  // The way chosen, while it is saved
+  const [choosing, setChoosing] = useState<DistributionMode | null>(null);
   if (!data) return null;
+  const shown = choosing ?? data.draft.mode;
   const choose = async (mode: DistributionMode) => {
     if (!(await confirm(SWITCH[mode]!))) return;
-    save.mutate({ distribution: distributionWithMode(mode, data) });
+    setChoosing(mode);
+    save.mutate({ distribution: distributionWithMode(mode, data) }, { onSettled: () => setChoosing(null) });
   };
   return (
     <section data-guide="distribution" className="flex flex-col gap-1 text-sm">
@@ -46,7 +51,7 @@ export function TeamWay({ client, locked }: { client: ResearcherApi; locked: boo
           <Answer
             key={mode}
             name="way"
-            checked={data.draft.mode === mode}
+            checked={shown === mode}
             disabled={save.isPending || locked}
             onChoose={() => void choose(mode)}
           >

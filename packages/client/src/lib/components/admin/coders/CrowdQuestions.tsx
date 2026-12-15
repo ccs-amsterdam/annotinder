@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   DEFAULT_PARTICIPANT_PARAM,
   isRoleColumn,
+  type DistributionMode,
   type ParticipantParam,
   type SetGroupResponse,
   type StudyResponse,
@@ -123,8 +124,14 @@ function DivideQuestion({ client, grouped }: { client: ResearcherApi; grouped: b
   const data = useDistributionQuery(client).data;
   const live = !!useDeploymentQuery(client).data;
   const save = useDistributionMutation(client);
+  // The way chosen, while it is saved
+  const [choosing, setChoosing] = useState<DistributionMode | null>(null);
   if (!data) return null;
-  const choose = (mode: "all" | "divided") => save.mutate({ distribution: distributionWithMode(mode, data) });
+  const shown = choosing ?? data.draft.mode;
+  const choose = (mode: "all" | "divided") => {
+    setChoosing(mode);
+    save.mutate({ distribution: distributionWithMode(mode, data) }, { onSettled: () => setChoosing(null) });
+  };
   return (
     <section data-guide="distribution" className="flex flex-col gap-1">
       <Question
@@ -135,7 +142,7 @@ function DivideQuestion({ client, grouped }: { client: ResearcherApi; grouped: b
           <Answer
             key={mode}
             name="divide"
-            checked={data.draft.mode === mode}
+            checked={shown === mode}
             disabled={save.isPending}
             onChoose={() => choose(mode)}
           >
@@ -175,7 +182,7 @@ function TakePartForm({ client, study }: { client: ResearcherApi; study: StudyRe
             Coders can be linked across studies or to a panel company: the id is{" "}
             <span className="font-mono">$session.participant_id</span> (for example in a panel&apos;s return link). A
             link without it doesn&apos;t work. The same link on another device gets the message that this link was used
-            on another device: on their own device the coder continues there, or makes a transfer link there. A coder
+            on another device: on their own device the coder continues there, or makes a continue link there. A coder
             who lost their device starts over. Someone who didn&apos;t start it contacts you (the contact address in
             Settings).
           </HelpButton>

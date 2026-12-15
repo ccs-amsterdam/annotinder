@@ -50,7 +50,8 @@ test("who the coders are is chosen when making the study and shown in Settings; 
   await expect(takePart.getByRole("radio", { name: /A single link/ })).toBeChecked();
   await takePart.getByRole("radio", { name: /Individual links with a participant id/ }).check();
   await expect(page.getByLabel("URL parameter")).toHaveValue("participant_id");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  // Its own Save: units divided automatically have theirs too
+  await page.locator('[data-guide="take-part"]').getByRole("button", { name: "Save", exact: true }).click();
   await expect
     .poll(async () => (await api<StudyResponse>(request, "GET", `/study/${study.id}`)).participantParam)
     .toEqual({ param: "participant_id" });
@@ -58,7 +59,7 @@ test("who the coders are is chosen when making the study and shown in Settings; 
   // Settings: who they are, the most coders and the contact address
   await page.goto(`/research/studies/${study.id}/settings`);
   await expect(page.getByText("Coders: a crowd.")).toBeVisible();
-  await expect(page.getByLabel("Contact email address")).toBeVisible();
+  await expect(page.getByLabel("Contact email address", { exact: true })).toBeVisible();
 });
 
 test("who the coders are can't change; a copy of the study can be of the other kind", async ({ request }) => {
@@ -106,7 +107,7 @@ test("the guide opens on the page's first slide, or where it was; each slide dra
     .click();
   await expect(picture).toContainText("I assign them");
   await guide.getByRole("button", { name: "Close" }).first().click();
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Coders", exact: true }).click();
   await page.getByRole("button", { name: "Guide" }).click();
   await expect(guide.getByRole("heading", { name: "How units are assigned to coders" })).toBeVisible();
 

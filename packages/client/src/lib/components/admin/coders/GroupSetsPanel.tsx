@@ -5,7 +5,8 @@ import { useCodersQuery, useStudyQuery, useUpdateStudyMutation } from "../../../
 import { HelpButton } from "../../../help/HelpButton";
 import { Button } from "@/components/ui/button";
 import { selectClass } from "@/components/ui/select-class";
-import { chipClass, MANY_SETS } from "../units/SetsBar";
+import { chipClass } from "@/components/ui/chip-class";
+import { MANY_SETS } from "../units/SetsBar";
 import { AssignGroupsDialog } from "./AssignGroupsDialog";
 
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
