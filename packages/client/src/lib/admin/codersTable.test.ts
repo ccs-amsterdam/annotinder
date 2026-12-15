@@ -18,6 +18,7 @@ const coder = (id: string, extra: Partial<CoderResponse> = {}): CoderResponse =>
   done: 0,
   remaining: 0,
   sessions: 0,
+  groups: {},
   lastActive: null,
   codingNow: false,
   ...extra,

@@ -7,7 +7,7 @@ import { StudyKindSchema } from "./studyKind.js";
 import { ParticipantParamSchema } from "./design/session.js";
 import { UnitDataSchema } from "./common.js";
 import { StudyNameSchema } from "./study.js";
-import { RoleColumnSchema, SetNameSchema } from "./sets.js";
+import { SetNameSchema } from "./sets.js";
 import { UnitsSpecSchema } from "./unitFields.js";
 import { CoderEmailSchema, CoderNameSchema } from "./coder.js";
 import { DistributionSchema } from "./distribution.js";
@@ -43,11 +43,11 @@ export const RecipeSchema = z.object({
   units: z.array(z.object({ id: z.string().min(1), data: UnitDataSchema })).default([]),
   /** The coders the researchers add, by email address, each with a name or without: `coder_set` names only these (by address; the study gets their ids). */
   coders: z.array(z.object({ email: CoderEmailSchema, name: CoderNameSchema.optional() })).default([]),
-  /** The columns with a role (`coder_set`, `test_set`, ...: stored as sets), by the units' ids (a set's units in order; `ordered`: that order was given). */
+  /** The columns with a role (`coder_set`, `test_set`, ...) and a crowd's group sets, stored as sets, by the units' ids (a set's units in order; `ordered`: that order was given). */
   sets: z
     .array(
       z.object({
-        column: RoleColumnSchema,
+        column: z.string().min(1),
         sets: z.array(
           z.object({ name: SetNameSchema, units: z.array(z.string()), ordered: z.boolean().default(false) }),
         ),

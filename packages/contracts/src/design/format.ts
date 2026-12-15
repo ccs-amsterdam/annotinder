@@ -16,9 +16,12 @@ import { z } from "zod";
  * unit loops); Random groups link groups to condition sets; practice units
  * go before the coding units by default. 7: a unit block can have “Stop
  * this unit” items, which take the place of the study's "until coders
- * agree" (the server's data step `0008_until_to_stop_items`).
+ * agree" (the server's data step `0008_until_to_stop_items`). 8: Random
+ * groups never select units: those that linked groups to condition sets
+ * are group sets of the units, read as `$coder.groups.<name>` (the
+ * server's data step `0011_group_sets`).
  */
-export const DESIGN_FORMAT_VERSION = 7;
+export const DESIGN_FORMAT_VERSION = 8;
 
 /**
  * The format of a design someone sends (a design version, a recipe): left

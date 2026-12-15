@@ -1,6 +1,5 @@
 import {
   CODER_SET,
-  CONDITION_SET,
   PART_SET,
   TEST_SET,
   answerColumn,
@@ -8,19 +7,20 @@ import {
   coderSetChecks,
   collectQuestions,
   deployIssue,
-  designConditionLinks,
+  designGroupSets,
   forEachItem,
+  isRoleColumn,
   loopTitle,
   loopUnits,
   parseAnswerKey,
   own,
   unitLoops,
-  type ConditionLinks,
   type DeployIssue,
   type DesignItem,
   type Distribution,
   type ParticipantParam,
   type SetGroupResponse,
+  type StudyKind,
 } from "@annotinder/contracts";
 import type { Db } from "../db/index.js";
 import { listSetGroups } from "./sets.js";
@@ -35,7 +35,7 @@ import { servedUnits, unitIds } from "./units.js";
 /** A unit loop: its title and which units it shows. */
 type Loop = { title: string; units: ReturnType<typeof loopUnits> };
 /** A way units get to coders, and the units it reaches. */
-type Selection = { label: "coder" | "condition" | "part"; units: Set<number> };
+type Selection = { label: "coder" | "part"; units: Set<number> };
 
 /** The units' columns with a role, to look up: a column's values, a value's units, every unit a column places. */
 function columnsOf(groups: SetGroupResponse[]) {
@@ -51,8 +51,8 @@ function columnsOf(groups: SetGroupResponse[]) {
  * Checks of a design about to be deployed, with the distribution, against
  * the units' columns with a role and a crowd's participant id, as deploy issues.
  * Errors: a set per coder without `coder_set`, coders with a set without
- * an email address; Random groups that give groups condition sets without
- * `condition_set`. Warnings: linked condition sets without units, parts no loop shows and loop parts no unit has, units
+ * an email address; coders' groups the design reads without their group
+ * set, and group sets in a team. Warnings: parts no loop shows and loop parts no unit has, units
  * no coder gets, test units a loop checks without them or without right
  * answers that fit, and a return link with a participant id the link
  * doesn't carry.
@@ -61,32 +61,35 @@ export async function assignmentChecks(
   db: Db,
   studyId: number,
   items: DesignItem[],
-  who: { participantParam: ParticipantParam | null; distribution: Distribution; redirectUrls?: Record<string, string> },
+  who: {
+    kind: StudyKind;
+    participantParam: ParticipantParam | null;
+    distribution: Distribution;
+    redirectUrls?: Record<string, string>;
+  },
   live = false,
 ): Promise<DeployIssue[]> {
   const { participantParam, distribution } = who;
-  const columns = columnsOf(await listSetGroups(db, studyId, live));
+  const groups = await listSetGroups(db, studyId, live);
+  const columns = columnsOf(groups);
   const coders = columns.valuesOf(CODER_SET);
-  const conditions = columns.valuesOf(CONDITION_SET);
   const parts = columns.valuesOf(PART_SET);
-  const links = designConditionLinks(items);
+  const groupSets = groups.map((g) => g.name).filter((name) => !isRoleColumn(name));
   const loops = unitLoops(items).map(({ loop }) => ({ title: loopTitle(loop), units: loopUnits(loop) }));
 
   // A team's survey (no unit blocks) needs no sets
   const ownUnits = distribution.mode === "own" && loops.length > 0;
   const issues = [
     ...(ownUnits ? ownUnitsChecks(coders, await signInCoders(db, studyId)) : []),
-    ...linkChecks(links, conditions),
+    ...groupChecks(who.kind, groupSets, designGroupSets(items)),
     ...partChecks(loops, parts),
     ...participantIdChecks(items, participantParam, who.redirectUrls ?? {}),
   ];
 
-  // Units no coder gets: test units aside, those without a coder, of a condition set no group gets, or a part a loop shows
+  // Units no coder gets: test units aside, those without a coder, or of a part no loop shows
   const all = loops.length > 0 ? await unitIds(db, studyId, live) : [];
   const selections: Selection[] = [];
   if (ownUnits && coders.length > 0) selections.push({ label: "coder", units: columns.placed(CODER_SET) });
-  if (links.length > 0 && conditions.length > 0)
-    selections.push({ label: "condition", units: linkedUnits(all, links, columns) });
   if (everyLoopHasPart(loops) && parts.length > 0) {
     const shown = new Set(loops.flatMap((l) => columns.unitsIn(PART_SET, l.units.part!)));
     selections.push({ label: "part", units: shown });
@@ -132,24 +135,16 @@ function participantIdChecks(
 }
 
 /**
- * Random groups that give groups condition sets: `condition_set` is there,
- * and has the sets they give (a group without units gets none of its own).
+ * Coders' groups: a team's coders have none (no group sets, and a design
+ * that reads none); a crowd's design reads only the group sets there are.
  */
-function linkChecks(links: ConditionLinks[], conditions: string[]): DeployIssue[] {
-  return links.flatMap(({ name: experiment, sets }): DeployIssue[] => {
-    if (conditions.length === 0) return [deployIssue("no_condition_set", { experiment })];
-    const missing = [...sets.values()].filter((set) => !conditions.includes(set));
-    return missing.length > 0 ? [deployIssue("conditions_without_units", { experiment, conditions: missing })] : [];
-  });
-}
-
-/** The units some coder can get by their groups: those of a linked condition set, and those without a condition set. */
-function linkedUnits(all: number[], links: ConditionLinks[], columns: ReturnType<typeof columnsOf>): Set<number> {
-  const withSet = columns.placed(CONDITION_SET);
-  const linked = new Set(
-    links.flatMap((l) => [...l.sets.values()].flatMap((set) => columns.unitsIn(CONDITION_SET, set))),
-  );
-  return new Set(all.filter((id) => linked.has(id) || !withSet.has(id)));
+function groupChecks(kind: StudyKind, sets: string[], read: string[]): DeployIssue[] {
+  if (kind === "team") {
+    const all = [...new Set([...sets, ...read])];
+    return all.length > 0 ? [deployIssue("groups_in_team", { sets: all })] : [];
+  }
+  const unknown = read.filter((set) => !sets.includes(set));
+  return unknown.length > 0 ? [deployIssue("groups_unknown", { sets: unknown })] : [];
 }
 
 /** Every loop shows one part (a loop without a part shows them all). */

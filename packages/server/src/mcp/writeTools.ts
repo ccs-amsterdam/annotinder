@@ -233,14 +233,20 @@ function addUnitsTool(server: McpServer, api: ResearcherApi): void {
   );
 }
 
+/** A column stored as sets: one with a role, or a crowd's group set. */
+const setColumn = z
+  .string()
+  .min(1)
+  .describe(`A column with a role (${ROLE_COLUMNS.join(", ")}), or a crowd's group set by its name`);
+
 function setSetsTool(server: McpServer, api: ResearcherApi): void {
   server.registerTool(
     "set_sets",
     {
       title: "Set a column's sets",
       description:
-        "Sets which units are in which set for a column with a role (e.g. coder_set: the units per coder; test_set: overlap and practice units), by the units' ids, replacing what the column had in the draft. coder_set names the study's coders by their coder id (list_coders, or as the researcher gives them); the researcher adds coders in AnnoTinder. Returns the number of units per set.",
-      inputSchema: { studyId, column: z.enum(ROLE_COLUMNS), sets: setsInput },
+        "Sets which units are in which set for a column with a role (e.g. coder_set: the units per coder; test_set: overlap and practice units) or a crowd's group set (its groups' units; a unit in none is for every group), by the units' ids, replacing what the column had in the draft. coder_set names the study's coders by their coder id (list_coders, or as the researcher gives them); the researcher adds coders in AnnoTinder. Returns the number of units per set.",
+      inputSchema: { studyId, column: setColumn, sets: setsInput },
       annotations: { destructiveHint: true, idempotentHint: true },
     },
     async ({ studyId: study, column, sets }) => {
@@ -305,9 +311,9 @@ export function registerCreateTool(server: McpServer, api: ResearcherApi): void 
         design,
         units: units.optional(),
         sets: z
-          .array(z.object({ column: z.enum(ROLE_COLUMNS), sets: setsInput }))
+          .array(z.object({ column: setColumn, sets: setsInput }))
           .optional()
-          .describe("Columns with a role and their sets, by the units' ids"),
+          .describe("Columns with a role and group sets, with their sets, by the units' ids"),
         note: z.string().max(1000).optional().describe("A note on the first design version"),
       },
       annotations: { destructiveHint: false, idempotentHint: false },

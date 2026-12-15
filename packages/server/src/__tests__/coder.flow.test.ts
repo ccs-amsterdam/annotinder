@@ -333,8 +333,8 @@ describe("the coder's display", () => {
 });
 
 describe("the participant id from the URL", () => {
-  it("is $session.participant_id of a coder with a random id; optional: a link without it starts without one", async () => {
-    await redeploy({}, [crowdSession(undefined, { participantParam: { param: "PID", optional: true } })]);
+  it("is $session.participant_id of a coder with a random id; a link without it doesn't start", async () => {
+    await redeploy({}, [crowdSession(undefined, { participantParam: { param: "PID" } })]);
     const start = (device: string, params: string) =>
       send(device, "/session", {}, { "x-link-secret": "demo-secret", "x-url-params": params });
     const coder = expect.stringMatching(/^[2-9a-z]{8}$/);
@@ -343,12 +343,12 @@ describe("the participant id from the URL", () => {
       participant_id: "abc",
       pseudonym: expect.any(String),
     });
-    const without = await start("o2", "");
-    expect(without.status).toBe(200);
-    expect(((await without.json()) as SessionResponse).session).toEqual({ coder, pseudonym: expect.any(String) });
-    // Required (the default): refused without it
-    await redeploy({}, [crowdSession(undefined, { participantParam: { param: "PID" } })]);
-    expect(await (await start("o3", "")).json()).toMatchObject({ code: "url_param_missing" });
+    expect(await (await start("o2", "")).json()).toMatchObject({ code: "url_param_missing" });
+    // A single link: no participant id
+    await redeploy({}, [crowdSession()]);
+    const single = await start("o3", "");
+    expect(single.status).toBe(200);
+    expect(((await single.json()) as SessionResponse).session).toEqual({ coder, pseudonym: expect.any(String) });
   });
 });
 

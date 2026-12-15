@@ -22,12 +22,13 @@ const IDENTIFIER_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 /** How long one evaluation may run (docs/client.md §5). */
 const EXPRESSION_DEADLINE_MS = 100;
 
-/** Adds the helper methods (`$var.q.is(...)`) to the scope inside the sandbox. */
-const HELPER_SETUP = `$var = ${HELPER_PRELUDE}($var);`;
+/** Adds the helper methods (`$var.q.is(...)`, `$coder.groups.framing.is(...)`) to the scope inside the sandbox. */
+const HELPER_SETUP = `$var = ${HELPER_PRELUDE}($var); $coder.groups = ${HELPER_PRELUDE}($coder.groups);`;
 
 /**
- * Evaluates a codebook script against `{ $unit, $var, $session }` (the only
- * names in scope), with the helper methods on `$var`. A script that is just
+ * Evaluates a codebook script against `{ $unit, $var, $session, $coder }`
+ * (the only names in scope), with the helper methods on `$var` and the
+ * coder's groups. A script that is just
  * one reference is looked up directly, without starting QuickJS.
  */
 export async function evaluateScript(script: string, scope: ReferenceScope): Promise<unknown> {
@@ -35,7 +36,7 @@ export async function evaluateScript(script: string, scope: ReferenceScope): Pro
   if ("ref" in single) return referenceValue(scope, single.ref);
   return evaluateExpression(
     script,
-    { $unit: scope.$unit, $var: scope.$var, $session: scope.$session ?? {} },
+    { $unit: scope.$unit, $var: scope.$var, $session: scope.$session ?? {}, $coder: scope.$coder ?? { groups: {} } },
     HELPER_SETUP,
   );
 }
@@ -45,7 +46,7 @@ export async function scriptSyntaxError(script: string): Promise<string | null> 
   const QuickJS = await loadQuickJS();
   const vm = QuickJS.newContext();
   try {
-    const result = vm.evalCode(`(($unit, $var, $session) => (${script}\n))`);
+    const result = vm.evalCode(`(($unit, $var, $session, $coder) => (${script}\n))`);
     if (result.error) {
       const error = vm.dump(result.error) as { message?: string } | string;
       result.error.dispose();

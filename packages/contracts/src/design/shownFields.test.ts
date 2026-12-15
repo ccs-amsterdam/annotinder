@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loopDependencies, shownUnitFields, fieldUsage, undeclaredFields, designSetColumns } from "./shownFields.js";
-import { linkedConditionSets, linkedSets, loopConditionLinks, withConditionSetGroups } from "./assignment.js";
+import { designGroupSets } from "./assignment.js";
 
 const loop = {
   type: "unit_loop",
@@ -75,14 +75,8 @@ describe("set columns", () => {
     { type: "unit_loop", id: "loop_1", children: [{ type: "layout", template: "" }] },
     {
       type: "coder_block",
-      condition: { script: "true" },
-      children: [
-        {
-          type: "experiment",
-          name: "set",
-          variable: { type: "experiment", draw: "balanced", options: [{ value: "a", units: "set_a" }, { value: "b" }] },
-        },
-      ],
+      condition: { script: '$coder.groups.framing.is("gain")' },
+      children: [{ type: "question", name: "q", variable: { type: "confirm", question: "{{$coder.groups.topic.value}}" } }],
     },
     {
       type: "unit_loop",
@@ -92,13 +86,9 @@ describe("set columns", () => {
     },
   ];
 
-  it("are condition_set (Random groups linked to condition sets) and part_set (loop parts)", () => {
-    expect(designSetColumns(items).sort()).toEqual(["condition_set", "part_set"]);
-    expect(Object.fromEntries(fieldUsage(items))).toEqual({
-      condition_set: "server",
-      part_set: "server",
-      test_set: "server",
-    });
+  it("are part_set (loop parts): group sets are the units', not the design's", () => {
+    expect(designSetColumns(items)).toEqual(["part_set"]);
+    expect(Object.fromEntries(fieldUsage(items))).toEqual({ part_set: "server", test_set: "server" });
     // Deploying checks them against the units: never undeclared fields
     expect(undeclaredFields(items, [])).toEqual([]);
     expect(designSetColumns([{ type: "session" }])).toEqual([]);
@@ -134,49 +124,16 @@ describe("set columns", () => {
     expect(shownUnitFields([gold])).toEqual(["hint"]);
     expect(undeclaredFields([gold], [])).toContain("hint");
   });
-
-  it("select a loop's units: the Random groups before the loop", () => {
-    const links = loopConditionLinks(items);
-    expect(links.get("loop_1")).toEqual([]);
-    expect(links.get("loop_2")).toEqual([{ name: "set", sets: new Map([["a", "set_a"]]) }]);
-    expect(linkedConditionSets(items)).toEqual(["set_a"]);
-  });
-
-  it("of crossed groups: a coder is linked to a set by each item", () => {
-    const groups = (name: string, options: object[]) => ({
-      type: "experiment",
-      name,
-      variable: { type: "experiment", draw: "random", options },
-    });
-    const crossed = [
-      {
-        type: "coder_block",
-        children: [
-          groups("frame", [
-            { value: "gain", units: "gain" },
-            { value: "loss", units: "loss" },
-          ]),
-          groups("source", [{ value: "news", units: "news" }, { value: "none" }]),
-        ],
-      },
-      { type: "unit_loop", id: "loop_1", children: [{ type: "layout", template: "" }] },
-    ];
-    const links = loopConditionLinks(crossed).get("loop_1")!;
-    const coder = (values: Record<string, string>) => linkedSets(links, (name) => values[name]);
-    expect(coder({ frame: "loss", source: "news" })).toEqual(["loss", "news"]);
-    expect(coder({ frame: "gain", source: "none" })).toEqual(["gain"]);
-    expect(linkedConditionSets(crossed)).toEqual(["gain", "loss", "news"]);
-  });
 });
 
-describe("groups from the condition sets", () => {
-  it("link a group of a set's name, add groups for the other sets, and leave linked sets alone", () => {
-    const options = [{ value: "a" }, { value: "control" }, { value: "x", units: "b" }];
-    expect(withConditionSetGroups(options, ["a", "b", "c", "d"], ["d"])).toEqual([
-      { value: "a", units: "a" },
-      { value: "control" },
-      { value: "x", units: "b" },
-      { value: "c", units: "c" },
-    ]);
+describe("the group sets a design reads", () => {
+  it("are those of $coder.groups, in conditions and texts", () => {
+    expect(designGroupSets([{ type: "session" }])).toEqual([]);
+    expect(
+      designGroupSets([
+        { type: "coder_block", condition: { script: '$coder.groups.framing.is("gain")' }, children: [] },
+        { type: "unit_loop", id: "loop_1", children: [{ type: "layout", template: "{{$coder.groups.topic.label}}" }] },
+      ]),
+    ).toEqual(["framing", "topic"]);
   });
 });

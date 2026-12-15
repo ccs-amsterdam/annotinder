@@ -1,11 +1,10 @@
 import {
   ALL_UNITS_SET,
   CODER_SHARE,
-  CONDITION_SET,
   PART_SET,
   TEST_SET,
   divideRule,
-  linkedSets,
+  groupValueName,
   setKey,
   type Divide,
   type DivideRule,
@@ -21,7 +20,7 @@ import { type Deployed } from "./deployed.js";
 // Which units are a coder's in a loop (docs/architecture.md §6): pure lookups in the deployed sets.
 
 /**
- * Divided units of one part, for the coders in one condition: they draw
+ * Divided units of one part, for the coders in the same groups: they draw
  * from it while coding, counting each other's codings in every loop that
  * goes through the part. `key` names it (its leases, a row of the status).
  */
@@ -38,10 +37,9 @@ export interface Queue {
 /**
  * A coder's units in a loop (docs/architecture.md §6), by how the coder
  * gets units (`Coder.distribution`): all units, or for a coder with a set
- * of their own those of their coder set; narrowed by their groups (Random
- * groups linked to condition sets before the loop: the units of the sets
- * they are linked to, and those without a condition set) and to the loop's part
- * (`part_set`). Divided units come from queues (`queues`) in the first
+ * of their own those of their coder set; narrowed by their groups (in each
+ * group set: the units of their group, and those without a group there)
+ * and to the loop's part (`part_set`). Divided units come from queues (`queues`) in the first
  * loop the coder reaches that goes through a part; later loops show the
  * units they finished there (`fixed`). Shared by every coder who gets
  * units the same way with the same values: `key` names it. The test units (`test_set`) come apart,
@@ -124,25 +122,24 @@ function groupUnits(d: Deployed, group: string): Set<number> | null {
 
 /**
  * A coder's units before the loop's part and test units: those of their
- * coder set (`coderSet`, else every unit), narrowed by condition sets
- * (`conditions`, null: not narrowed). In order: the first ordered set's
- * (a condition set's before the coder's), else the units' order.
+ * coder set (`coderSet`, else every unit), narrowed by their groups
+ * (`groups`: per group set the coder's group). In order: the first ordered
+ * set's (a group's before the coder's), else the units' order.
  */
-function shareUnits(d: Deployed, coderSet: string | undefined, conditions: string[] | null): number[] {
+function shareUnits(d: Deployed, coderSet: string | undefined, groups: [string, string][]): number[] {
   const members = coderSet === undefined ? null : new Set(unitsOf(d, coderSet));
-  const allowed = conditions === null ? null : conditionUnits(d, conditions);
-  const orderedBy = [...(conditions ?? []), ...(coderSet === undefined ? [] : [coderSet])].find((s) =>
-    d.ordered.has(s),
-  );
+  const allowed = groups.map(([set, group]) => groupMembers(d, set, group));
+  const groupSets = groups.map(([set, group]) => setKey(set, group));
+  const orderedBy = [...groupSets, ...(coderSet === undefined ? [] : [coderSet])].find((s) => d.ordered.has(s));
   const order = [...(orderedBy ? unitsOf(d, orderedBy) : []), ...unitsOf(d, ALL_UNITS_SET)];
-  return [...new Set(order)].filter((id) => (!members || members.has(id)) && (!allowed || allowed.has(id)));
+  return [...new Set(order)].filter((id) => (!members || members.has(id)) && allowed.every((a) => a.has(id)));
 }
 
-/** The units a coder linked to these condition sets (set keys) gets: those of the sets, and those without a condition set. */
-function conditionUnits(d: Deployed, sets: string[]): Set<number> {
-  const withSet = new Set((d.groups.get(CONDITION_SET) ?? []).flatMap((c) => unitsOf(d, setKey(CONDITION_SET, c))));
-  const linked = new Set(sets.flatMap((s) => unitsOf(d, s)));
-  return new Set(unitsOf(d, ALL_UNITS_SET).filter((id) => linked.has(id) || !withSet.has(id)));
+/** The units of a group set for the coders in one of its groups: those of the group, and those without a group in it. */
+function groupMembers(d: Deployed, set: string, group: string): Set<number> {
+  const withGroup = new Set((d.groups.get(set) ?? []).flatMap((g) => unitsOf(d, setKey(set, g))));
+  const own = new Set(unitsOf(d, setKey(set, group)));
+  return new Set(unitsOf(d, ALL_UNITS_SET).filter((id) => own.has(id) || !withGroup.has(id)));
 }
 
 /** All test units of the study. */
@@ -150,38 +147,34 @@ function allTestUnits(d: Deployed): Set<number> {
   return new Set((d.groups.get(TEST_SET) ?? []).flatMap((type) => unitsOf(d, setKey(TEST_SET, type))));
 }
 
-/** What a coder's units in a loop depend on: their session values ([name, value]), their coder set, the condition sets they are linked to. */
+/** What a coder's units in a loop depend on: their session values ([name, value]), their coder set, their groups. */
 interface ShareValues {
   values: [string, string][];
   coderSet?: string;
-  /** Set keys; null: no Random groups before the loop link condition sets. */
-  conditions: string[] | null;
+  /** Per group set, the coder's group. */
+  groups: [string, string][];
 }
 
 /**
- * The coder's session values a loop's units depend on: their groups of the
- * Random groups linked to condition sets before the loop, and with a set of
- * their own the coder. Null while one is missing.
+ * The coder's session values a loop's units depend on: their groups (one
+ * in each group set), and with a set of their own the coder. Null while
+ * one is missing.
  */
-function shareValues(d: Deployed, coder: Coder, info: LoopInfo): ShareValues | null {
-  const links = d.conditionLinks.get(info.key) ?? [];
-  const values: [string, string][] = [];
-  for (const { name } of links) {
-    const value = own(coder.session, name);
-    if (value === undefined) return null;
-    values.push([name, value]);
+function shareValues(d: Deployed, coder: Coder): ShareValues | null {
+  const groups: [string, string][] = [];
+  for (const set of d.groupSets) {
+    const group = own(coder.session, groupValueName(set));
+    if (group === undefined) return null;
+    groups.push([set, group]);
   }
-  const conditions =
-    links.length === 0
-      ? null
-      : linkedSets(links, (name) => own(coder.session, name)).map((s) => setKey(CONDITION_SET, s));
-  if (wayOf(d) !== "own") return { values, conditions };
+  const values = groups.map(([set, group]): [string, string] => [groupValueName(set), group]);
+  if (wayOf(d) !== "own") return { values, groups };
   const name = own(coder.session, CODER_SHARE.name);
   if (name === undefined) return null;
-  return { values: [...values, [CODER_SHARE.name, name]], coderSet: setKey(CODER_SHARE.column, name), conditions };
+  return { values: [...values, [CODER_SHARE.name, name]], coderSet: setKey(CODER_SHARE.column, name), groups };
 }
 
-/** How a share's values are named in its key: `coder_set=<coder>`, `<groups>=<group>`. */
+/** How a share's values are named in its key: `coder_set=<coder>`, `groups.<set>=<group>`. */
 function valueKeyOf(values: [string, string][]): string {
   return (
     values.map(([name, value]) => `${name === CODER_SHARE.name ? CODER_SHARE.column : name}=${value}`).join(",") ||
@@ -192,12 +185,12 @@ function valueKeyOf(values: [string, string][]): string {
 /**
  * The share of a coder in a loop, from their session values (their
  * groups; with a set of their own, the coder), or null
- * while one of them has no value (Random groups not reached yet, a coder
+ * while one of them has no value (no groups yet, a coder
  * without a coder set). Cached by the key, until the sets change, except
  * units drawn in earlier loops (those are the coder's own).
  */
 function shareOf(d: Deployed, coder: Coder, info: LoopInfo): Share | null {
-  const found = shareValues(d, coder, info);
+  const found = shareValues(d, coder);
   if (!found) return null;
   const { values } = found;
   const loopUnits = unitsFor(d, coder, info);
@@ -217,11 +210,11 @@ function shareOf(d: Deployed, coder: Coder, info: LoopInfo): Share | null {
   if (cached) return cached;
 
   const tests = allTestUnits(d);
-  const units = shareUnits(d, found.coderSet, found.conditions).filter((id) => !tests.has(id));
+  const units = shareUnits(d, found.coderSet, found.groups).filter((id) => !tests.has(id));
   const assignment = coder.assignments[info.key];
   const share: Share = {
     key,
-    // Units drawn before: of those, the ones of the coder's current share (an experiment may have narrowed it since)
+    // Units drawn before: of those, the ones of the coder's current share (the groups may have narrowed it since)
     fixed: !divided ? inGroups(d, units, groups) : inShare(assignment?.units ?? [], units),
     queues: divided ? groups.filter((g) => !reused.includes(g)).map((g) => queueOf(d, values, valueKey, g, units)) : [],
     ...testUnitsIn(d, part),
@@ -284,7 +277,7 @@ function loopsThrough(d: Deployed, group: string): LoopInfo[] {
 }
 
 /**
- * The queue of a part group for coders with these values (a condition):
+ * The queue of a part group for coders with these values (their groups):
  * its units, its rule, and the loops whose codings count.
  */
 function queueOf(d: Deployed, values: [string, string][], valueKey: string, group: string, units: number[]): Queue {

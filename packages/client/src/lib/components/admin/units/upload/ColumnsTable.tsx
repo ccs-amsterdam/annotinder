@@ -2,7 +2,7 @@ import {
   DATA_FIELD_TYPES,
   ROLE_COLUMNS,
   isRoleColumn,
-  type RoleColumn,
+  toUnitFieldName,
   type UnitField,
   type UnitFieldType,
 } from "@annotinder/contracts";
@@ -14,8 +14,20 @@ import type { CsvMapping } from "./useCsvMapping";
 import { selectClass } from "@/components/ui/select-class";
 import { fieldTypeLabel } from "../fieldTypes";
 
-/** The file's columns: per column a few values, as which field it is uploaded, and its type (or: the id, a role column). */
-export function ColumnsTable({ csv, studyFields }: { csv: CsvMapping; studyFields: UnitField[] }) {
+/**
+ * The file's columns: per column a few values, as which field it is
+ * uploaded, and its type (or: the id, a column with a role, a group set;
+ * `groupSets`: a crowd's columns can be).
+ */
+export function ColumnsTable({
+  csv,
+  studyFields,
+  groupSets = false,
+}: {
+  csv: CsvMapping;
+  studyFields: UnitField[];
+  groupSets?: boolean;
+}) {
   const file = csv.csv;
   if (!file) return null;
   return (
@@ -41,6 +53,7 @@ export function ColumnsTable({ csv, studyFields }: { csv: CsvMapping; studyField
               isId={m.column === csv.idColumn}
               role={csv.roles[m.column]}
               problem={csv.problems[i]}
+              groupSets={groupSets}
               onChange={(next) => csv.setColumn(m.column, next)}
               onRole={(role) => csv.setRole(m.column, role)}
               onId={(isId) => csv.setId(m.column, isId)}
@@ -59,14 +72,16 @@ interface ColumnRowProps {
   /** The study's field this column is uploaded as, if it exists. */
   existing: UnitField | undefined;
   isId: boolean;
-  /** For a column with a role: which one. */
-  role: RoleColumn | undefined;
+  /** For a set column: the column with a role, or the group set's name. */
+  role: string | undefined;
   problem: string | null;
+  /** The column can be a group set. */
+  groupSets: boolean;
   onChange: (next: Partial<ColumnMapping>) => void;
   /** This column is (or is no longer) the units' ids. */
   onId: (isId: boolean) => void;
-  /** This column is this column with a role (null: no longer). */
-  onRole: (role: RoleColumn | null) => void;
+  /** This column is this column with a role or group set (null: no longer). */
+  onRole: (role: string | null) => void;
 }
 
 function ColumnRow(props: ColumnRowProps) {
@@ -90,7 +105,7 @@ function ColumnRow(props: ColumnRowProps) {
   );
 }
 
-/** What the column is uploaded as: the units' id, a role column, or a field by its name. */
+/** What the column is uploaded as: the units' id, a role column, a group set by its name, or a field by its name. */
 function UploadAs({ header, mapping, isId, role, onChange, onRole }: ColumnRowProps) {
   if (isId)
     return (
@@ -98,13 +113,22 @@ function UploadAs({ header, mapping, isId, role, onChange, onRole }: ColumnRowPr
         each unit&apos;s id
       </span>
     );
+  if (role !== undefined && !isRoleColumn(role))
+    return (
+      <Input
+        aria-label={`Group set of ${header}`}
+        className="h-8 w-44 font-mono text-xs"
+        value={role}
+        onChange={(e) => onRole(e.target.value.trim())}
+      />
+    );
   if (role !== undefined)
     return (
       <select
         aria-label={`Role of ${header}`}
         className={`${selectClass} font-mono`}
         value={role}
-        onChange={(e) => onRole(e.target.value as RoleColumn)}
+        onChange={(e) => onRole(e.target.value)}
       >
         {ROLE_COLUMNS.map((c) => (
           <option key={c} value={c}>
@@ -124,9 +148,10 @@ function UploadAs({ header, mapping, isId, role, onChange, onRole }: ColumnRowPr
   );
 }
 
-/** The column's type: unit id, a column with a role, or a field type (a field of the study keeps its type). */
-function ColumnType({ header, mapping, existing, isId, role, onChange, onId, onRole }: ColumnRowProps) {
+/** The column's type: unit id, a column with a role, a group set, or a field type (a field of the study keeps its type). */
+function ColumnType({ header, mapping, existing, isId, role, groupSets, onChange, onId, onRole }: ColumnRowProps) {
   const isRole = role !== undefined;
+  const isGroupSet = isRole && !isRoleColumn(role);
   if (existing && !isId && !isRole)
     return (
       <span
@@ -143,6 +168,7 @@ function ColumnType({ header, mapping, existing, isId, role, onChange, onId, onR
       const name = header.trim();
       return onRole(isRoleColumn(name) ? name : "coder_set");
     }
+    if (value === "group") return onRole(toUnitFieldName(header));
     if (isRole) onRole(null);
     onChange({ type: value as UnitFieldType });
   };
@@ -150,11 +176,12 @@ function ColumnType({ header, mapping, existing, isId, role, onChange, onId, onR
     <select
       aria-label={`Type of ${header}`}
       className={`${selectClass} ${isId ? "border-primary font-semibold text-primary" : ""}`}
-      value={isId ? "id" : isRole ? "sets" : mapping.type}
+      value={isId ? "id" : isGroupSet ? "group" : isRole ? "sets" : mapping.type}
       onChange={(e) => choose(e.target.value)}
     >
       <option value="id">unit id</option>
       <option value="sets">column with a role</option>
+      {(groupSets || isGroupSet) && <option value="group">group set</option>}
       {DATA_FIELD_TYPES.map((t) => (
         <option key={t} value={t}>
           {fieldTypeLabel(t)}

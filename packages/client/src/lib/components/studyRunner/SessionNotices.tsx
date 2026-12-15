@@ -23,6 +23,8 @@ interface SessionErrorProps {
   onStartNewSession: () => void;
   /** With `anonymous_start`: the address the coder is signed in with. */
   errorEmail?: string | null;
+  /** With `coder_has_session`: the study's contact address. */
+  errorContactEmail?: string | null;
   /** A researcher of the study codes on a link without sign-in anyway. */
   onCodeAnyway: () => void;
   /** A signed-in person starts on a link without sign-in, anonymously. */
@@ -33,7 +35,9 @@ interface SessionErrorProps {
 
 /** The notice for each error code that has its own. */
 const ERROR_NOTICES: Record<string, ComponentType<SessionErrorProps>> = {
-  coder_has_session: ({ onStartNewSession }) => <CoderElsewhere onStartNewSession={onStartNewSession} />,
+  coder_has_session: ({ onStartNewSession, errorContactEmail }) => (
+    <CoderElsewhere contactEmail={errorContactEmail ?? null} onStartNewSession={onStartNewSession} />
+  ),
   researcher_link: ({ errorStudyId, onCodeAnyway }) => (
     <ResearcherLink studyId={errorStudyId ?? null} onCodeAnyway={onCodeAnyway} />
   ),

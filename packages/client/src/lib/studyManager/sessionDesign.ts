@@ -9,7 +9,7 @@ import type {
   UnitData,
   VariableValue,
 } from "@annotinder/contracts";
-import { buildScope, collectQuestions, itemName, loopDependencies, loopStops, unitLoops } from "@annotinder/contracts";
+import { buildScope, collectQuestions, groupValueName, itemName, loopDependencies, loopStops, unitLoops } from "@annotinder/contracts";
 import { findEnd } from "./items";
 
 /**
@@ -27,8 +27,8 @@ export class SessionDesign {
   readonly coderQuestions: Map<string, AnyVariableType>;
   /** Per loop key, the coder-level questions it depends on (frozen once a unit there is saved). */
   private readonly dependencies: Map<string, string[]>;
-  /** The session's `$session` values (who the coder is, the design's URL parameters). */
-  readonly session: Record<string, string>;
+  /** The session's `$session` values (who the coder is, the design's URL parameters, a crowd's coder's groups). */
+  session: Record<string, string>;
   /** A unit loop has “Stop this unit” items: other coders' answers can take units away and bring them back. */
   readonly hasStops: boolean;
 
@@ -70,6 +70,12 @@ export class SessionDesign {
   /** The `end` item with this name; null if the design no longer has it. */
   findEnd(name: string): EndItem | null {
     return findEnd(this.items, name);
+  }
+
+  /** The coder's groups, given at their first unit block: `$coder.groups` from then on. */
+  addGroups(groups: Record<string, string>): void {
+    const values = Object.entries(groups).map(([set, group]) => [groupValueName(set), group]);
+    this.session = { ...this.session, ...Object.fromEntries(values) };
   }
 
   /** The scope for scripts and templates: answers, the unit's data, and the session's values. */

@@ -327,6 +327,8 @@ async function buildSpec(
     .select({
       kind: studies.kind,
       participantParam: studies.participantParam,
+      contactEmail: studies.contactEmail,
+      groupBalance: studies.groupBalance,
       reopenMinutes: studies.reopenMinutes,
       finishMinutes: studies.finishMinutes,
       finishBy: studies.finishBy,
@@ -341,6 +343,8 @@ async function buildSpec(
     divide: distributionDivide(meta.distribution) ?? null,
     kind: study.kind,
     participantParam: study.participantParam,
+    contactEmail: study.contactEmail,
+    groupBalance: study.groupBalance,
     reopenMinutes: study.reopenMinutes,
     finishMinutes: study.finishMinutes,
     finishBy: study.finishBy,

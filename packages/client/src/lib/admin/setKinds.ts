@@ -10,13 +10,13 @@ import {
   type UnitSet,
 } from "@annotinder/contracts";
 
-// The units' columns with a role (docs/architecture.md §6): how the
-// researcher UI names them and explains what they do.
+// The units' set columns: those with a role and a crowd's group sets
+// (docs/architecture.md §6): how the researcher UI names them and
+// explains what they do.
 
 /** The role columns as people read them. */
 export const ROLE_LABELS: Record<RoleColumn, string> = {
   coder_set: "Coder set",
-  condition_set: "Condition set",
   part_set: "Part set",
   test_set: "Test set",
 };
@@ -24,13 +24,21 @@ export const ROLE_LABELS: Record<RoleColumn, string> = {
 /** What each role column does, for a tooltip. */
 export const ROLE_INFO: Record<RoleColumn, string> = {
   coder_set: "Who codes which units: per unit the ids of its coders (coders who sign in, made on the Coders page).",
-  condition_set: "The units of groups in Random groups: each group can be linked to one condition set.",
   part_set: "Parts of the study, e.g. pre and post: a unit block shows one part.",
   test_set: "Test units: overlap (units everyone codes), practice (with feedback) and gold (checked silently).",
 };
 
 /** A column's label: its role's, or its name. */
 export const roleLabel = (name: string) => (isRoleColumn(name) ? ROLE_LABELS[name] : name);
+
+/** A set column's label: its role's, or a group set's with its name. */
+export const setColumnLabel = (name: string) => (isRoleColumn(name) ? ROLE_LABELS[name] : `Group set ${name}`);
+
+/** What a set column does, for a tooltip. */
+export const columnInfo = (name: string) =>
+  isRoleColumn(name)
+    ? ROLE_INFO[name]
+    : "A group set: each coder gets one of its groups (on the Coders page), and the units of their group or of no group.";
 
 /** The test sets (`test_set` values): what each does, for a tooltip. */
 export const TEST_SET_INFO: Record<TestSetType, string> = {
@@ -53,7 +61,7 @@ export const TEST_LABELS: Record<TestSetType, string> = {
  * The units "Assign units without a value" gives a set column a value:
  * those with no value in it that aren't test units (in no test set).
  */
-export function unitsWithoutValue(unitIds: number[], groups: SetGroupResponse[], column: RoleColumn): number[] {
+export function unitsWithoutValue(unitIds: number[], groups: SetGroupResponse[], column: string): number[] {
   const has = new Set(
     [column, TEST_SET].flatMap((name) => groups.find((g) => g.name === name)?.sets.flatMap((s) => s.unitIds) ?? []),
   );
@@ -68,7 +76,7 @@ export function unitsWithoutValue(unitIds: number[], groups: SetGroupResponse[],
  * (`addToSets`). New units go at the end of ordered sets.
  */
 export function assignWithoutValue(
-  column: RoleColumn,
+  column: string,
   sets: UnitSet[],
   units: number[],
   options: { perUnit?: number; seed?: number } = {},

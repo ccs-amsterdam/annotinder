@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import { coderStream } from "./coderStream.js";
 import { isPreviewId } from "./runtime/registry.js";
 import {
+  coderGroups,
   DeletionKeySchema,
   EndSessionSchema,
   DisplayEntrySchema,
@@ -178,7 +179,11 @@ export function coderApi(server: Server): Hono {
   session.get("/loop/:loop/next", async (c) => {
     const query = NextUnitQuerySchema.safeParse({ count: c.req.query("count") });
     if (!query.success) return c.json({ error: "Invalid count" }, 400);
-    return c.json({ units: await c.get("runtime").nextUnits(c.get("coder"), c.req.param("loop"), query.data.count) });
+    const coder = c.get("coder");
+    const units = await c.get("runtime").nextUnits(coder, c.req.param("loop"), query.data.count);
+    // The coder's groups, given at their first unit block
+    const groups = coderGroups(coder.session);
+    return c.json({ units, ...(Object.keys(groups).length > 0 ? { groups } : {}) });
   });
 
   session.get("/loop/:loop/units/:unitId", async (c) =>

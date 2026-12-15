@@ -27,8 +27,15 @@ export const NextUnitQuerySchema = z.object({
   count: z.coerce.number().int().min(1).max(MAX_UNIT_BATCH).default(1),
 });
 
-/** The coder's next units in a loop, in order; empty when they are done with it. */
-export const NextUnitsResponseSchema = z.object({ units: z.array(CoderUnitResponseSchema) });
+/**
+ * The coder's next units in a loop, in order; empty when they are done
+ * with it. With group sets, the coder's groups (groups.ts; given at their
+ * first unit block): `$coder.groups` from then on.
+ */
+export const NextUnitsResponseSchema = z.object({
+  units: z.array(CoderUnitResponseSchema),
+  groups: z.record(z.string(), z.string()).optional(),
+});
 export type NextUnitsResponse = z.infer<typeof NextUnitsResponseSchema>;
 export type NextUnitQuery = z.infer<typeof NextUnitQuerySchema>;
 

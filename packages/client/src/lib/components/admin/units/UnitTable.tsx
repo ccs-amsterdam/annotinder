@@ -1,7 +1,7 @@
-import { TEST_SET, type RoleColumn, type UnitField, type UnitResponse } from "@annotinder/contracts";
+import { TEST_SET, type UnitField, type UnitResponse } from "@annotinder/contracts";
 import { FlaskConical, Lock, Tags } from "lucide-react";
 import { cn } from "cn";
-import { ROLE_INFO, ROLE_LABELS } from "../../../admin/setKinds";
+import { columnInfo, setColumnLabel } from "../../../admin/setKinds";
 import { unitFieldText } from "../../../admin/unitsTable";
 import type { ListAction } from "../../lists/listAction";
 import { RowMenu } from "../../lists/RowMenu";
@@ -30,7 +30,7 @@ export function UnitTable({
   units: UnitResponse[];
   fields: UnitField[];
   /** The role columns: a column each. */
-  groups: RoleColumn[];
+  groups: string[];
   /** group -> unit id -> the unit's sets in it (a cell as in a CSV). */
   cells: Map<string, Map<number, string>>;
   selection: Selection;
@@ -51,10 +51,10 @@ export function UnitTable({
             </th>
             <th className="p-2 font-medium">id</th>
             {groups.map((g) => (
-              <th key={g} className={cn("p-2 font-medium", ROLE_CELL)} title={`${g}: ${ROLE_INFO[g]}`}>
+              <th key={g} className={cn("p-2 font-medium", ROLE_CELL)} title={`${g}: ${columnInfo(g)}`}>
                 <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 whitespace-nowrap text-primary">
                   {g === TEST_SET ? <FlaskConical className="h-3 w-3" /> : <Tags className="h-3 w-3" />}
-                  {ROLE_LABELS[g]}
+                  {setColumnLabel(g)}
                 </span>
               </th>
             ))}
@@ -99,7 +99,7 @@ function UnitRow({
 }: {
   unit: UnitResponse;
   fields: UnitField[];
-  groups: RoleColumn[];
+  groups: string[];
   cells: Map<string, Map<number, string>>;
   selection: Selection;
   actions: (unit: UnitResponse) => ListAction[];

@@ -34,16 +34,16 @@ const PARAMS = {
   distribution_invalid: { problems: Names },
   /** A team's coders sign in, and these coders have no email address. */
   coders_without_email: { count: Count },
-  /** Random groups give groups the units of condition sets, but there is no `condition_set` column. */
-  no_condition_set: { experiment: z.string() },
-  /** Condition sets Random groups give groups that `condition_set` has no units for: those groups get none of their own. */
-  conditions_without_units: { experiment: z.string(), conditions: Names },
+  /** The design reads coders' groups (`$coder.groups.<set>`) in group sets the units don't have. */
+  groups_unknown: { sets: Names },
+  /** A team has group sets, or a design that reads coders' groups: a team's coders have no groups. */
+  groups_in_team: { sets: Names },
   /** A loop shows a part no unit has (`column`: whether there is a `part_set` column at all). */
   loop_part_empty: { loop: z.string(), part: z.string(), column: z.boolean() },
   /** A part of `part_set` no loop shows. */
   part_not_shown: { part: z.string() },
   /** Units no coder gets: not test units, and outside a way units are given out (`by`). */
-  units_unassigned: { count: Count, by: z.array(z.enum(["coder", "condition", "part"])) },
+  units_unassigned: { count: Count, by: z.array(z.enum(["coder", "part"])) },
   /** A loop checks practice or gold units, and has none. */
   test_units_missing: { loop: z.string(), type: TestType },
   /** Test units whose right answer for a question can never be right. */
@@ -75,7 +75,8 @@ const ERRORS: ReadonlySet<DeployIssueCode> = new Set<DeployIssueCode>([
   "no_coder_set",
   "distribution_invalid",
   "coders_without_email",
-  "no_condition_set",
+  "groups_unknown",
+  "groups_in_team",
 ]);
 
 const variant = <C extends DeployIssueCode>(code: C) =>
@@ -152,10 +153,10 @@ export function deployIssueText(issue: DeployIssue): string {
       const n = issue.params.count;
       return `Coders sign in with their email address, but ${plural(n, "coder has", "coders have")} none. Give them an email address (Coders).`;
     }
-    case "no_condition_set":
-      return `Random groups '${issue.params.experiment}' give their groups the units of condition sets, but the units have no condition_set column yet: make one.`;
-    case "conditions_without_units":
-      return `Random groups '${issue.params.experiment}': condition_set has no units for ${quoted(issue.params.conditions)}: coders in ${issue.params.conditions.length === 1 ? "that group" : "those groups"} get no units of their own.`;
+    case "groups_unknown":
+      return `The design reads coders' groups in ${quoted(issue.params.sets)} ($coder.groups), but the units have no such group set: assign groups on the Coders page, or change the design.`;
+    case "groups_in_team":
+      return `A team's coders have no groups: delete the group sets ${quoted(issue.params.sets)} on the Units page, and take $coder.groups out of the design.`;
     case "loop_part_empty":
       return issue.params.column
         ? `Unit block '${issue.params.loop}' shows part '${issue.params.part}', but no unit has it in part_set: it gets no units.`
@@ -186,7 +187,7 @@ export function deployIssueText(issue: DeployIssue): string {
     case "redirect_unset":
       return `“End here” sends coders on with the setting '${issue.params.setting}', which has no URL yet: set it in the study's Settings.`;
     case "participant_id_unset":
-      return "A return link uses the participant id ($session.participant_id), but the study's link carries none: it stays empty. Let the link carry a participant id (Settings), or take it out of the return link.";
+      return "A return link uses the participant id ($session.participant_id), but the study's link carries none: it stays empty. Use individual links with a participant id (the Coders page), or take it out of the return link.";
   }
 }
 

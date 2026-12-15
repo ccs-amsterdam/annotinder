@@ -29,7 +29,7 @@ function units(
       <UnitsEditor
         units={settings}
         groups={withGroups}
-        context={{ mode, conditions: [], unitCount: count }}
+        context={{ mode, groupSets: [], unitCount: count }}
         checks={{ checkable: [], goldEndIssues: [] }}
         issues={[]}
         onChange={onChange}

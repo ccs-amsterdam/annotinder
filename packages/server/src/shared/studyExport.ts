@@ -583,6 +583,8 @@ function checkStudy(current: Rows, name: string | undefined): void {
     redirectUrls: study.redirect_urls,
     maxCoders: study.max_coders ?? null,
     participantParam: study.participant_param ?? null,
+    contactEmail: study.contact_email ?? null,
+    groupBalance: study.group_balance,
   });
   const kind = StudyKindSchema.safeParse(study.kind);
   if (!kind.success) throw invalid("This study export doesn't say whether its coders are a team or a crowd");

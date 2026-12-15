@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import type { RoleColumn, UnitField } from "@annotinder/contracts";
+import { groupSetNames, type UnitField } from "@annotinder/contracts";
 import { assignAllColumns, initialMapping, mappingProblems, parseCsv, type ColumnMapping } from "../../../../admin/csv";
 import { csvUpload, detectColumns, withRandomIds, type CsvFile, type CsvUpload } from "../../../../admin/uploadUnits";
 
@@ -12,8 +12,8 @@ export interface CsvMapping {
   /** The column with the units' ids; -1: none chosen. */
   idColumn: number;
   mapping: ColumnMapping[];
-  /** Columns with a role: column -> the role column it is. */
-  roles: Record<number, RoleColumn>;
+  /** Set columns: file column -> the column with a role, or the group set, it is. */
+  roles: Record<number, string>;
   /** What is wrong with each column's mapping (null: nothing). */
   problems: (string | null)[];
   /** The units the file makes (with `errors` that block them); null without a file. */
@@ -25,8 +25,8 @@ export interface CsvMapping {
   /** No column is uploaded as a field. */
   clearFields: () => void;
   setColumn: (column: number, next: Partial<ColumnMapping>) => void;
-  /** The column is this role column (null: no longer one). */
-  setRole: (column: number, role: RoleColumn | null) => void;
+  /** The column is this column with a role or group set (null: no longer one). */
+  setRole: (column: number, role: string | null) => void;
   /** The column is (or is no longer) the units' ids. */
   setId: (column: number, isId: boolean) => void;
   /** Adds an `id` column of random ids to the file, as the units' ids. */
@@ -42,7 +42,7 @@ export function useCsvMapping(studyFields: UnitField[]): CsvMapping {
   const [csv, setCsv] = useState<CsvFile | null>(null);
   const [idColumn, setIdColumn] = useState(0);
   const [mapping, setMapping] = useState<ColumnMapping[]>([]);
-  const [roles, setRoles] = useState<Record<number, RoleColumn>>({});
+  const [roles, setRoles] = useState<Record<number, string>>({});
   const [fileError, setFileError] = useState<string | null>(null);
   const result = useMemo(
     () => (csv ? csvUpload(csv, idColumn, mapping, roles, studyFields) : null),
@@ -64,7 +64,7 @@ export function useCsvMapping(studyFields: UnitField[]): CsvMapping {
       setFileError(`${file.name} has no rows: a CSV needs a header row and at least one row of units.`);
       return;
     }
-    const detected = detectColumns(parsed.headers);
+    const detected = detectColumns(parsed.headers, groupSetNames(studyFields));
     setCsv({ name: file.name, headers: parsed.headers, rows: parsed.rows, hints: parsed.hints });
     setRoles(detected.roles);
     setIdColumn(detected.idColumn);

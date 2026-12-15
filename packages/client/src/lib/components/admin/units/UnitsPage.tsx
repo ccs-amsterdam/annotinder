@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { CODER_SET, CONDITION_SET, PART_SET, TEST_SET, isSetType, type RoleColumn } from "@annotinder/contracts";
+import { CODER_SET, PART_SET, TEST_SET, isSetType, type RoleColumn } from "@annotinder/contracts";
 import { Upload } from "lucide-react";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import {
@@ -27,10 +27,10 @@ const PAGE_SIZE = 50;
 /**
  * Units and their columns with a role in one place (docs/client.md §7,
  * docs/architecture.md §6): a table of units with a column per field and
- * per role column (coder set, condition set, part set, test set; its cell
- * as in a CSV). Pick a value to see its units in its order; select units to
+ * per set column (coder set, part set, test set, a crowd's group sets; its
+ * cell as in a CSV). Pick a value to see its units in its order; select units to
  * put them in a set (UnitsList), or create a role column ("Create special set": the
- * coder set dialog, a split into a part or condition set, a test set). The
+ * coder set dialog, a split into a part set, a test set). The
  * coders themselves are on the Coders page (`onOpenCoders`): here a line
  * about them, and the units without a coder.
  */
@@ -111,7 +111,7 @@ export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onO
         onOpenCoders={onOpenCoders}
       />
 
-      {(panel === CONDITION_SET || panel === PART_SET) && (
+      {panel === PART_SET && (
         <SplitIntoSets
           key={panel}
           client={client}

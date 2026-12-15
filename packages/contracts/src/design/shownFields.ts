@@ -1,7 +1,6 @@
 import { unitLoops, type UnitLoopItem } from "./item.js";
 import { forEachItem } from "./walk.js";
-import { conditionLinks } from "./assignment.js";
-import { CONDITION_SET, PART_SET, TEST_SET, isRoleColumn, type RoleColumn } from "../sets.js";
+import { PART_SET, TEST_SET, isRoleColumn, type RoleColumn } from "../sets.js";
 import { UNIT_BUILTINS, answerColumn, feedbackColumn } from "../unitFields.js";
 import { extractReferences, type Reference } from "./references.js";
 import { expandSnippets } from "./snippets.js";
@@ -136,15 +135,13 @@ export function fieldUsage(items: readonly unknown[]): Map<string, FieldUse> {
 }
 
 /**
- * The set columns a design selects units by (docs/architecture.md §6):
- * `condition_set` for Random groups linked to condition sets, `part_set` for
- * loops that show a part. (`coder_set` is the distribution's: a set per
- * coder.)
+ * The role columns a design selects units by (docs/architecture.md §6):
+ * `part_set` for loops that show a part. (`coder_set` is the
+ * distribution's: a set per coder; group sets are the units'.)
  */
 export function designSetColumns(items: readonly unknown[]): RoleColumn[] {
   const columns = new Set<RoleColumn>();
   forEachItem<{ type?: unknown; units?: unknown }>(items, (it) => {
-    if (conditionLinks(it)) columns.add(CONDITION_SET);
     if (it.type === "unit_loop" && typeof (it.units as { part?: unknown } | undefined)?.part === "string")
       columns.add(PART_SET);
   });

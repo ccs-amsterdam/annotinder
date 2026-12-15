@@ -72,7 +72,7 @@ describe("migrations", () => {
     await runMigrations(db, { migrationsFolder });
     await upgradeDatabase(onPglite(client));
     expect((await client.query("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations")).rows).toEqual([
-      { n: 11 },
+      { n: 12 },
     ]);
     // 0.9.0's experts are a team; a new study says what it is
     expect((await client.query(`SELECT kind FROM studies`)).rows).toEqual([{ kind: "team" }]);

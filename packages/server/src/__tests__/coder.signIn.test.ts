@@ -115,11 +115,33 @@ describe("coders who join by the link never sign in", () => {
     expect((await session("first", { params: "pid=P1" })).status).toBe(200);
     await logIn("second", "c@example.org");
     const elsewhere = await session("second", { params: "pid=P1" });
-    expect(elsewhere).toEqual({ status: 409, body: { error: expect.any(String), code: "coder_has_session" } });
+    // With the study's contact address (none here)
+    expect(elsewhere).toEqual({
+      status: 409,
+      body: { error: expect.any(String), code: "coder_has_session", contactEmail: null },
+    });
     const headers = { "x-link-secret": LINK, "x-url-params": "pid=P1", "x-new-session": "1", "x-anonymous-start": "1" };
     const another = (await (await send("second", "/session", {}, headers)).json()) as Session;
     expect(another).toMatchObject({ login: null, signIn: "none" });
     expect(await emails()).toEqual([null, null]);
+  });
+
+  it("tell a coder the study's contact address: with a link used on another device, and in the session", async () => {
+    const name = ((await (await server.request("/api/study/1", { headers: adminHeaders })).json()) as { name: string })
+      .name;
+    const put = await server.request("/api/study/1", {
+      method: "PUT",
+      headers: adminHeaders,
+      body: JSON.stringify({ name, contactEmail: "lab@uni.example" }),
+    });
+    expect(put.status).toBe(200);
+    await redeploy({}, [crowdSession(undefined, { participantParam: { param: "pid" } })]);
+    const first = await session("first", { params: "pid=P1" });
+    expect(first.body.contactEmail).toBe("lab@uni.example");
+    expect((await session("second", { params: "pid=P1" })).body).toMatchObject({
+      code: "coder_has_session",
+      contactEmail: "lab@uni.example",
+    });
   });
 });
 

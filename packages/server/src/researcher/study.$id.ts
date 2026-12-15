@@ -84,6 +84,8 @@ function settingsOf(body: StudyWrite, kind: StudyKind | undefined) {
     redirectUrls,
     maxCoders,
     participantParam,
+    contactEmail,
+    groupBalance,
     security,
   } = body;
   return {
@@ -95,6 +97,8 @@ function settingsOf(body: StudyWrite, kind: StudyKind | undefined) {
     ...(redirectUrls ? { redirectUrls } : {}),
     ...(maxCoders !== undefined ? { maxCoders } : {}),
     ...(participantParam !== undefined && kind === "crowd" ? { participantParam } : {}),
+    ...(contactEmail !== undefined ? { contactEmail } : {}),
+    ...(groupBalance !== undefined ? { groupBalance } : {}),
     ...(security ?? {}),
   };
 }

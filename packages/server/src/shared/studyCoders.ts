@@ -2,6 +2,7 @@ import {
   CODER_SET,
   DEFAULT_BLOCK_MESSAGE,
   TEST_SET,
+  coderGroups,
   duplicateCoders,
   listedCoders,
   nameOfLogin,
@@ -459,6 +460,8 @@ interface CoderListRow {
   started: Date | null;
   firstCompleted: Date | null;
   hasSession: boolean;
+  /** Their latest session's values. */
+  session: Record<string, string> | null;
 }
 
 /** A coder of the list, as the database has them: without whether they are coding now (shared/coderEvents.ts). */
@@ -522,7 +525,7 @@ export async function listCoders(db: Db, studyId: number, only: CoderListOptions
       GROUP BY s.coder
     ),
     latest AS (
-      SELECT DISTINCT ON (coder) coder, ended, deletion_request, created, first_completed FROM coder_sessions
+      SELECT DISTINCT ON (coder) coder, ended, deletion_request, created, first_completed, session FROM coder_sessions
       WHERE study_id = ${studyId} AND coder IN (SELECT coder FROM chosen) ORDER BY coder, id DESC
     )
     SELECT c.coder, c.joined_by AS "joinedBy", c.blocked_at AS "blockedAt", c.block_message AS "blockMessage",
@@ -530,7 +533,7 @@ export async function listCoders(db: Db, studyId: number, only: CoderListOptions
       c.participant_id AS "participantId", c.created,
       a.live, a.draft, a.differs, d.n AS done, r.n AS remaining, s.n AS sessions, v.at AS "lastActive",
       l.ended, l.deletion_request AS "deletionRequest", l.created AS "started",
-      l.first_completed AS "firstCompleted", l.coder IS NOT NULL AS "hasSession"
+      l.first_completed AS "firstCompleted", l.coder IS NOT NULL AS "hasSession", l.session
     FROM coders c
     LEFT JOIN assigned a ON a.coder = c.coder
     LEFT JOIN remaining r ON r.coder = c.coder
@@ -580,6 +583,7 @@ function toCoderResponse(c: CoderListRow, rules: AccessRules, details: boolean):
     done: c.done ?? 0,
     remaining: withSet ? (c.remaining ?? 0) : null,
     sessions: c.sessions ?? 0,
+    groups: coderGroups(c.session ?? {}),
     lastActive: c.lastActive ? new Date(c.lastActive) : null,
   };
 }

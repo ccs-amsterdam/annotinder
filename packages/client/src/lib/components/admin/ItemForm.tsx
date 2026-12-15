@@ -24,7 +24,7 @@ interface ItemFormProps {
   item: DesignItem;
   /** For the forms that ask the server (the Study entry's, a loop's right answers); absent: read only. */
   client?: ResearcherApi;
-  /** The units' columns with a role (coder_set, condition_set, part_set, test_set). */
+  /** The units' set columns (coder_set, part_set, test_set, group sets). */
   groups: SetGroupResponse[];
   /** The `$session` names (declared and built-in). */
   sessionValueNames?: string[];
@@ -48,8 +48,6 @@ interface ItemFormProps {
   unitsContext?: LoopUnitsContext;
   /** The Study entry's URL parameters (an experiment can take its condition from one). */
   urlParams?: UrlParam[];
-  /** For Random groups: the condition sets other Random groups link. */
-  takenSets?: string[];
   onChange: (updated: DesignItem) => void;
 }
 
@@ -88,7 +86,6 @@ function ItemFields({
   validationIssues = [],
   unitsContext,
   urlParams = [],
-  takenSets,
   onChange,
 }: ItemFormProps) {
   const nameError = validationIssues.find((i) => i.path.includes("name"))?.message ?? null;
@@ -120,7 +117,7 @@ function ItemFields({
           <ExperimentForm
             item={item}
             stratifyChoices={stratifyChoices}
-            experiment={{ groups, urlParams, client, takenSets }}
+            experiment={{ urlParams }}
             issues={validationIssues}
             onChange={onChange}
           />

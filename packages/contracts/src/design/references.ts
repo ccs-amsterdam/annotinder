@@ -2,6 +2,7 @@ import type { ValueAnswer, VariableValue } from "../variableValue.js";
 import { optionLabel, specialLabel, type OptionValue, type SpecialKind } from "./options.js";
 import type { AnyVariableType } from "./variableTypes.js";
 import { own } from "../common.js";
+import { coderGroups } from "../groups.js";
 
 // One reference syntax for scripts, templates, question texts and conditions
 // (docs/client.md "References and conditions"). The name says the shape:
@@ -17,12 +18,14 @@ import { own } from "../common.js";
 //   $session.<name>                     who the coder is (`coder`, `coder_name`,
 //                                       `participant_id`, `email`, `pseudonym`), `source`, the
 //                                       URL parameters the design declares
+//   $coder.groups.<set>.value / .label  the coder's group in a group set (null before
+//                                       their first unit block); .is("a"), .isAny(...)
 //
 // Names are always literal, so what a design refers to (and where) can be
 // checked without running anything. All functions here are pure, shared by
 // the client runtime, design validation and the admin editor.
 
-export type ReferenceNamespace = "unit" | "var" | "session";
+export type ReferenceNamespace = "unit" | "var" | "session" | "coder";
 
 /** How a template value is output (`$ref::markdown`); `text` is the default. */
 export const OUTPUT_SUFFIXES = ["text", "markdown", "image", "audio", "video", "html"] as const;
@@ -38,6 +41,8 @@ const SUFFIX_LIST =
 export const VAR_PROPERTIES = ["value", "label", "values", "labels", "texts", "special", "answered", "items"] as const;
 /** Properties of a scale item, `$var.<q>.items.<item>`. */
 export const ITEM_PROPERTIES = ["value", "label", "special"] as const;
+/** Properties of a coder's group in a group set, `$coder.groups.<set>`. */
+export const GROUP_PROPERTIES = ["value", "label"] as const;
 
 /** Helper methods on a question (or a scale item), e.g. `$var.topics.has("sports")`. */
 export const HELPER_METHODS = [
@@ -82,7 +87,7 @@ export interface ExtractedReferences {
 
 const NAME = /[A-Za-z0-9_]/;
 const IDENT_CHAR = /[A-Za-z0-9_$]/;
-const NAMESPACES: ReferenceNamespace[] = ["unit", "var", "session"];
+const NAMESPACES: ReferenceNamespace[] = ["unit", "var", "session", "coder"];
 
 /** The source text of a reference, e.g. `$var.role.value`. */
 export function referenceText(ref: Pick<Reference, "ns" | "path">): string {
@@ -109,7 +114,7 @@ function readReference(
     const name = /^[A-Za-z_]\w*/.exec(source.slice(at + 1))?.[0];
     if (template || !name) return null;
     const end = at + 1 + name.length;
-    return { error: { message: `$${name} is unknown: values are $var, $unit and $session`, start: at, end }, end };
+    return { error: { message: `$${name} is unknown: values are $var, $unit, $session and $coder`, start: at, end }, end };
   }
   let pos = at + 1 + ns.length;
 
@@ -131,27 +136,27 @@ function readReference(
   }
   const path = [first];
   let call = false;
-  if (ns === "var") {
-    // A property, or a called method: of the question or of a scale item.
-    const member = (allowed: readonly string[], label: string): string | { error: string } => {
-      const name = segment();
-      if (name === null)
-        return {
-          error: `${label} needs a property: ${allowed.map((p) => `.${p}`).join(", ")}, or a method like .is(...)`,
-        };
-      if ((HELPER_METHODS as readonly string[]).includes(name)) {
-        if (source[pos] !== "(") return { error: `${label}.${name} is a method: call it, ${label}.${name}(...)` };
-        if (template) return { error: `${label}.${name}(...) can only be used inside {{ }}` };
-        call = true;
-        return name;
-      }
-      if (!allowed.includes(name)) {
-        return {
-          error: `${label}.${name}: unknown property; use ${allowed.map((p) => `.${p}`).join(", ")} or a method`,
-        };
-      }
+  // A property, or a called method: of a question, a scale item or a group set.
+  const member = (allowed: readonly string[], label: string): string | { error: string } => {
+    const name = segment();
+    if (name === null)
+      return {
+        error: `${label} needs a property: ${allowed.map((p) => `.${p}`).join(", ")}, or a method like .is(...)`,
+      };
+    if ((HELPER_METHODS as readonly string[]).includes(name)) {
+      if (source[pos] !== "(") return { error: `${label}.${name} is a method: call it, ${label}.${name}(...)` };
+      if (template) return { error: `${label}.${name}(...) can only be used inside {{ }}` };
+      call = true;
       return name;
-    };
+    }
+    if (!allowed.includes(name)) {
+      return {
+        error: `${label}.${name}: unknown property; use ${allowed.map((p) => `.${p}`).join(", ")} or a method`,
+      };
+    }
+    return name;
+  };
+  if (ns === "var") {
     const second = member(VAR_PROPERTIES, `$var.${first}`);
     if (typeof second !== "string") return fail(second.error);
     path.push(second);
@@ -163,6 +168,15 @@ function readReference(
       if (typeof property !== "string") return fail(property.error);
       path.push(property);
     }
+  }
+  if (ns === "coder") {
+    if (first !== "groups") return fail(`$coder has only groups: $coder.groups.<group set>.value`);
+    const set = segment();
+    if (set === null) return fail("$coder.groups needs a group set's name: $coder.groups.<group set>.value");
+    path.push(set);
+    const property = member(GROUP_PROPERTIES, `$coder.groups.${set}`);
+    if (typeof property !== "string") return fail(property.error);
+    path.push(property);
   }
   if (!call && source[pos] === "[")
     return fail(`Names in ${referenceText({ ns, path })}[...] must be literal, not computed`);
@@ -581,6 +595,7 @@ export function referenceShape(
 ): ReferenceShape {
   if (ref.ns === "unit") return { ok: true, array: false, type: "any" };
   if (ref.ns === "session") return { ok: true, array: false, type: "string" };
+  if (ref.ns === "coder") return groupShape(ref.path, ref.call === true);
   const [name, ...rest] = ref.path;
   const variable = questions.get(name);
   if (!variable) return { ok: false, reason: `'${name}' is not a question` };
@@ -703,6 +718,13 @@ function varShape(name: string, variable: AnyVariableType, rest: string[], call:
   return { ok: true, array, type: "string" };
 }
 
+/** `$coder.groups.<set>.value` (or `.label`): the group's name; called, one answer's methods (`is`, `isAny`). */
+function groupShape(path: string[], call: boolean): ReferenceShape {
+  const [, set, property] = path;
+  if (call) return methodShape(`"${set}"`, "a group set", property, "single");
+  return { ok: true, array: false, type: "string" };
+}
+
 /** `$var.q.special`: the kind of special answer given (null: none), for questions that have special answers. */
 function specialShape(label: string, name: string, variable: AnyVariableType): ReferenceShape {
   const kinds = specialKinds(variable);
@@ -770,11 +792,14 @@ export interface ReferenceScope {
   $var: Record<string, VarScopeEntry>;
   /** The session's values (`$session.<name>`): who the coder is, `source` and the URL parameters. */
   $session?: Record<string, string>;
+  /** The coder's groups (`$coder.groups.<set>`), each as one answer: its value and label are the group's name. */
+  $coder?: { groups: Record<string, VarScopeEntry> };
 }
 
 /**
- * The `{ $unit, $var, $session }` object scripts and conditions are evaluated
- * against. Every question in `questions` is present (null, or `[]` for
+ * The `{ $unit, $var, $session, $coder }` object scripts and conditions are
+ * evaluated against: the coder's groups come from the session's values
+ * (groups.ts `coderGroups`). Every question in `questions` is present (null, or `[]` for
  * lists, when unanswered), so scripts don't throw on later questions. Helper
  * methods are not in here (the scope is plain data): simple conditions apply
  * them with `applyHelper`, the script sandbox adds them (HELPER_PRELUDE).
@@ -789,7 +814,10 @@ export function buildScope(
   const $var = Object.fromEntries(
     [...questions].map(([name, variable]) => [name, varEntry(variable, own(answers, name))]),
   );
-  return { $unit: { ...(unit ?? {}) }, $var, $session: { ...(session ?? {}) } };
+  const groups = Object.fromEntries(
+    Object.entries(coderGroups(session ?? {})).map(([set, group]) => [set, { answered: true, value: group, label: group }]),
+  );
+  return { $unit: { ...(unit ?? {}) }, $var, $session: { ...(session ?? {}) }, $coder: { groups } };
 }
 
 /**

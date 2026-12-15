@@ -1,4 +1,4 @@
-import { own, stopHolds, stopQuestions, stopScope, type StopItem, type VariableValue } from "@annotinder/contracts";
+import { groupValueName, own, stopHolds, stopQuestions, stopScope, type StopItem, type VariableValue } from "@annotinder/contracts";
 import type { Deployed } from "./deployed.js";
 import type { Store } from "./store.js";
 import type { StopAnswer } from "./types.js";
@@ -9,8 +9,8 @@ import type { StopAnswer } from "./types.js";
 // changed answer is taken into account at once. Test units ignore it: only
 // the coder's own units' pools are closed to stopped units.
 
-/** What stopped units are worked out with: the deployed design's loops, and its Random groups that give units. */
-export type StopDesign = Pick<Deployed, "loops" | "conditionLinks">;
+/** What stopped units are worked out with: the deployed design's loops, and the group sets. */
+export type StopDesign = Pick<Deployed, "loops" | "groupSets">;
 
 /** A stop item of the deployed design: its loop and its place there (`LoopInfo.stops`). */
 export interface DeployedStop {
@@ -32,12 +32,12 @@ function stopVariables(d: StopDesign): string[] {
 }
 
 /**
- * A coder's group for a stop with groups "own": their groups of the Random
- * groups that give units in the stop's loop (`name=value`, comma separated;
- * "" without such Random groups).
+ * A coder's group for a stop with groups "own": their groups in the group
+ * sets (`set=group`, comma separated; "" without group sets). The same in
+ * every loop.
  */
-export function stopGroup(d: StopDesign, loop: string, session: Record<string, string>): string {
-  return (d.conditionLinks.get(loop) ?? []).map(({ name }) => `${name}=${own(session, name) ?? ""}`).join(",");
+export function stopGroup(d: StopDesign, session: Record<string, string>): string {
+  return d.groupSets.map((set) => `${set}=${own(session, groupValueName(set)) ?? ""}`).join(",");
 }
 
 /** Coders' answers to the stop questions, per unit, and what holds for them. */
@@ -70,7 +70,7 @@ export class UnitStops {
     let found = this.cache.get(key);
     if (found === undefined) {
       const coders = [...(this.byUnit.get(unitId)?.values() ?? [])]
-        .filter((c) => group === null || stopGroup(this.d, stop.loop, c.session) === group)
+        .filter((c) => group === null || stopGroup(this.d, c.session) === group)
         .map((c) => c.answers);
       found = coders.length > 0 && stopHolds(stop.item, coders);
       this.cache.set(key, found);
@@ -81,7 +81,7 @@ export class UnitStops {
   /** The groups of the coders who answered a unit, for a stop's loop. */
   private groups(stop: DeployedStop, unitId: number): string[] {
     const coders = [...(this.byUnit.get(unitId)?.values() ?? [])];
-    return [...new Set(coders.map((c) => stopGroup(this.d, stop.loop, c.session)))];
+    return [...new Set(coders.map((c) => stopGroup(this.d, c.session)))];
   }
 
   /**
@@ -102,7 +102,7 @@ export class UnitStops {
   }
 
   private holdsForGroup(stop: DeployedStop, unitId: number, session: Record<string, string> | null): boolean {
-    if (session) return this.holds(stop, unitId, stopGroup(this.d, stop.loop, session));
+    if (session) return this.holds(stop, unitId, stopGroup(this.d, session));
     return this.groups(stop, unitId).some((group) => this.holds(stop, unitId, group));
   }
 

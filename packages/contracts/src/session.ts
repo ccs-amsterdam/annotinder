@@ -257,6 +257,8 @@ export const SessionResponseSchema = z.object({
   access: CoderAccessSchema,
   /** With access `blocked`: what the coder is told (the researchers' text, or `DEFAULT_BLOCK_MESSAGE`). */
   blockMessage: z.string().nullable().optional(),
+  /** The study's contact address (null: none): what a coder the study is closed to can write to. */
+  contactEmail: z.string().nullable().optional(),
   /** With `ended`: whether the coder can go back. */
   reopen: ReopenSchema.optional(),
   /** When the coder's time to finish ends (`finishDeadline`); null: no limit. */
@@ -276,7 +278,7 @@ export type SessionResponse = z.infer<typeof SessionResponseSchema>;
  * client handles specially (docs/coder-identity.md).
  */
 export const CoderErrorCodeSchema = z.enum([
-  /** The coder id already has a session; retry with `x-new-session: 1` to start another. */
+  /** The coder id already has a session (409, with the study's `contactEmail` if it has one); retry with `x-new-session: 1` to start another. */
   "coder_has_session",
   /** The coder id has as many sessions in the study as one coder can have (5): no new one, also with `x-new-session` (403). */
   "coder_session_limit",

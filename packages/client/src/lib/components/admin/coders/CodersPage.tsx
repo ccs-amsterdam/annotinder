@@ -33,6 +33,8 @@ import { SetPerCoderForm } from "./SetPerCoderForm";
 import { UnassignedNotice } from "./UnassignedNotice";
 import { useHandOver } from "./useHandOver";
 import { WayChoice } from "./WayChoice";
+import { CrowdQuestions } from "./CrowdQuestions";
+import type { GroupFilter } from "./GroupSetsPanel";
 
 /** What is open on top of the page. */
 type Open =
@@ -43,8 +45,9 @@ type Open =
 
 /**
  * The Coders page (docs/client.md §7, "Coders"): once coders are in, how
- * many; how coders get units (`WayChoice`, the two ways of a team or a
- * crowd); who the coders are in a line (the rest is in Settings); with
+ * many; a team's way coders get units (`WayChoice`) and who the coders are
+ * in a line (the rest is in Settings), or a crowd's three questions
+ * (`CrowdQuestions`: groups, how units are divided, how coders take part); with
  * units divided automatically, their numbers and progress (`DivideCard`);
  * with units the researchers assign, the form that makes the sets
  * (`SetPerCoderForm`). Below, the coders with how they came in and their
@@ -95,6 +98,8 @@ function CodersTab({
   onOpenSettings: () => void;
 }) {
   const ownSets = useCoderSetsUsed(client);
+  const crowd = useStudyQuery(client).data?.kind === "crowd";
+  const [filter, setFilter] = useState<GroupFilter | null>(null);
   return (
     <>
       <section className="flex flex-col gap-3">
@@ -102,12 +107,18 @@ function CodersTab({
           Coders <HelpButton topic="coders-and-progress" label="Help: coders" />
         </h2>
         <CodersIn client={client} />
-        <WayChoice client={client} />
-        <KindLine client={client} onOpenSettings={onOpenSettings} />
+        {crowd ? (
+          <CrowdQuestions client={client} filter={filter} onFilter={setFilter} onOpenUnits={onOpenUnits} />
+        ) : (
+          <>
+            <WayChoice client={client} />
+            <KindLine client={client} onOpenSettings={onOpenSettings} />
+          </>
+        )}
         <DivideCard client={client} />
         {ownSets && <SetPerCoderForm client={client} onOpenUnits={onOpenUnits} />}
       </section>
-      <CodersSection client={client} />
+      <CodersSection client={client} filter={filter} onClearFilter={() => setFilter(null)} />
     </>
   );
 }
@@ -132,11 +143,20 @@ function KindLine({ client, onOpenSettings }: { client: ResearcherApi; onOpenSet
   );
 }
 
-/** The study's coders, with "Add coders" (a team) and their dialogs. */
-function CodersSection({ client }: { client: ResearcherApi }) {
+/** The study's coders (of one group, with `filter`), with "Add coders" (a team) and their dialogs. */
+function CodersSection({
+  client,
+  filter = null,
+  onClearFilter,
+}: {
+  client: ResearcherApi;
+  filter?: GroupFilter | null;
+  onClearFilter?: () => void;
+}) {
   const team = useStudyQuery(client).data?.kind === "team";
   const codersQuery = useCodersQuery(client);
   const all = codersQuery.data?.coders ?? [];
+  const shown = filter ? all.filter((c) => c.groups[filter.set] === filter.group) : all;
   const [open, setOpen] = useState<Open>(null);
   const close = () => setOpen(null);
   return (
@@ -156,6 +176,15 @@ function CodersSection({ client }: { client: ResearcherApi }) {
         )}
       </header>
       <UnassignedNotice client={client} />
+      {filter && (
+        <p className="text-sm">
+          The coders in group <span className="font-mono">{filter.group}</span> of{" "}
+          <span className="font-mono">{filter.set}</span> ({shown.length}) ·{" "}
+          <button type="button" onClick={onClearFilter} className="text-primary hover:underline">
+            Show all coders
+          </button>
+        </p>
+      )}
       {codersQuery.isLoading ? (
         <p className="text-sm text-muted-foreground">Loading coders…</p>
       ) : all.length === 0 ? (
@@ -165,7 +194,7 @@ function CodersSection({ client }: { client: ResearcherApi }) {
             : "No coders yet. Coders appear here when they open the study's link."}
         </p>
       ) : (
-        <SortedCoders client={client} coders={all} onOpen={setOpen} />
+        <SortedCoders client={client} coders={shown} onOpen={setOpen} />
       )}
       {open?.dialog === "add" && <AddCodersDialog client={client} existing={all} onClose={close} />}
       {open?.dialog === "give" && (

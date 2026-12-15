@@ -2,13 +2,13 @@ import { errorText } from "../api/httpResearcherApi";
 import {
   CODER_SET,
   addToSets,
+  fieldNameProblem,
   formatSetCell,
   isRoleColumn,
   listedCoders,
   parseSetCell,
   roleColumnProblem,
   setsFromCells,
-  type RoleColumn,
   type SetGroupResponse,
   type SetGroupWrite,
   type UnitCreate,
@@ -26,15 +26,19 @@ export interface CsvFile {
 
 /**
  * What the headers say: the column with the units' ids (named id,
- * externalid or external_id; else none, -1), and the columns named like a
- * role column, which are that column.
+ * externalid or external_id; else none, -1), and the set columns: those
+ * named like a role column or like one of the study's group sets
+ * (`groupSets`), which are that column.
  */
-export function detectColumns(headers: string[]): { idColumn: number; roles: Record<number, RoleColumn> } {
+export function detectColumns(
+  headers: string[],
+  groupSets: readonly string[] = [],
+): { idColumn: number; roles: Record<number, string> } {
   const idColumn = headers.findIndex((h) => /^(id|externalid|external_id)$/i.test(h.trim()));
-  const roles: Record<number, RoleColumn> = {};
+  const roles: Record<number, string> = {};
   headers.forEach((header, column) => {
     const name = header.trim();
-    if (column !== idColumn && isRoleColumn(name)) roles[column] = name;
+    if (column !== idColumn && (isRoleColumn(name) || groupSets.includes(name))) roles[column] = name;
   });
   return { idColumn, roles };
 }
@@ -69,14 +73,15 @@ export function withRandomIds(csv: CsvFile): CsvFile {
 }
 
 /**
- * What a CSV makes with its columns uploaded so: the units, the role
- * columns, and the errors that block the upload. `idColumn` -1: none chosen.
+ * What a CSV makes with its columns uploaded so: the units, the set
+ * columns (`roles`: per file column, the column with a role or the group
+ * set it is), and the errors that block the upload. `idColumn` -1: none chosen.
  */
 export function csvUpload(
   csv: CsvFile,
   idColumn: number,
   mapping: ColumnMapping[],
-  roles: Record<number, RoleColumn>,
+  roles: Record<number, string>,
   studyFields: UnitField[],
 ): CsvUpload {
   if (idColumn < 0)
@@ -101,10 +106,13 @@ export function csvUpload(
 }
 
 /**
- * What is wrong with a role column's cells: one that can't be read, or sets
- * the role doesn't allow (test_set: only overlap, practice or gold, one per unit).
+ * What is wrong with a set column: a group set's name that can't be a
+ * field's, a cell that can't be read, or sets the role doesn't allow
+ * (test_set: only overlap, practice or gold, one per unit).
  */
-function roleCellsProblem(group: RoleColumn, cells: { cell: string }[]): string | null {
+function roleCellsProblem(group: string, cells: { cell: string }[]): string | null {
+  const name = fieldNameProblem(group);
+  if (name) return `the group set's name '${group}': ${name}`;
   const bad = cells.map((c) => parseSetCell(c.cell)).find((p) => "error" in p);
   if (bad && "error" in bad) return bad.error;
   const sets = setsFromCells(cells.map((c, i) => ({ unitId: i, cell: c.cell })));
@@ -114,9 +122,9 @@ function roleCellsProblem(group: RoleColumn, cells: { cell: string }[]): string 
 /** The most units per `POST /units`. */
 export const UPLOAD_BATCH = 200;
 
-/** A column with a role in the file: which one, and per unit (by id) its cell. */
+/** A set column in the file (one with a role, or a group set): which one, and per unit (by id) its cell. */
 interface CsvSetGroup {
-  group: RoleColumn;
+  group: string;
   cells: { externalId: string; cell: string }[];
 }
 
@@ -273,7 +281,7 @@ export function unitsLosingRole(
   setGroups: CsvSetGroup[],
   studyGroups: SetGroupResponse[],
   studyUnits: { id: number; externalId: string }[],
-): { group: RoleColumn; count: number }[] {
+): { group: string; count: number }[] {
   const externalIds = new Map(studyUnits.map((u) => [u.id, u.externalId]));
   return setGroups.flatMap(({ group, cells }) => {
     const inFile = new Set(cells.map((c) => c.externalId));

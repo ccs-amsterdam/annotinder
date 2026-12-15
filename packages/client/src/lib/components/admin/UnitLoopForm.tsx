@@ -25,7 +25,7 @@ export function UnitLoopForm({
   client,
   groups,
   validationIssues,
-  unitsContext = { mode: "all", conditions: [] },
+  unitsContext = { mode: "all", groupSets: [] },
   onChange,
 }: {
   loop: UnitLoopItem;

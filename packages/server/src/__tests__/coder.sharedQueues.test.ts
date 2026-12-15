@@ -157,9 +157,9 @@ describe("shared queues", () => {
     expect(again).toEqual([unit.id]);
   });
 
-  it("units drawn before Random groups that get units: later loops show those of the coder's group", async () => {
-    await createSet("a", ["unit-1"], "condition_set");
-    await createSet("b", ["unit-2"], "condition_set");
+  it("divided units in groups: each loop draws those of the coder's group and those of no group", async () => {
+    await createSet("a", ["unit-1"], "arm");
+    await createSet("b", ["unit-2"], "arm");
     const first = {
       type: "unit_loop",
       id: "loop_1",
@@ -169,26 +169,22 @@ describe("shared queues", () => {
         { type: "question", name: "other", variable: { type: "confirm", question: "?" } },
       ],
     };
-    const experiment = {
-      type: "experiment",
-      name: "arm",
-      variable: { type: "experiment", draw: "random", options: [{ value: "a", units: "a" }] },
-    };
-    await redeploy({}, [crowdSession({ codersPerUnit: { min: 1 } }), first, experiment]);
+    await redeploy({}, [crowdSession({ codersPerUnit: { min: 1 } }), first]);
     const c = coder("c");
     const drawn: string[] = [];
     for (let u = await c.next("loop_1"); u; u = await c.next("loop_1")) {
       drawn.push(u.externalId);
       expect((await c.submit(u.id, { other: { done: true } }, "loop_1")).status).toBe(200);
     }
-    expect(drawn).toEqual(expect.arrayContaining(["unit-1", "unit-2"]));
+    const group = (await c.session()).session["groups.arm"];
+    const theirs = [group === "a" ? "unit-1" : "unit-2", "unit-3"];
+    expect(drawn.sort()).toEqual(theirs);
     const later: string[] = [];
     for (let u = await c.next("loop_2"); u; u = await c.next("loop_2")) {
       later.push(u.externalId);
       expect((await c.submit(u.id, sentiment("neutral"), "loop_2")).status).toBe(200);
     }
-    // Those of its group's condition set and those in none, not those of another set
-    expect(later.sort()).toEqual(["unit-1", "unit-3"]);
+    expect(later.sort()).toEqual(theirs);
   });
 
   it("draws each part's units in the first loop through it", async () => {

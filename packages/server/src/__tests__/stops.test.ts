@@ -8,12 +8,12 @@ import type { StopAnswer } from "../runtime/types.js";
 
 const value = (v: string): VariableValue => ({ done: true, skip: false, values: [{ value: v }] });
 
-/** A design with one loop and its stop item; its Random groups "arm" give units. */
+/** A design with one loop and its stop item; the units have a group set "arm". */
 function design(item: StopItem): StopDesign {
   const info = { key: "loop_1", stops: [{ item, above: ["q"] }] } as unknown as LoopInfo;
   return {
     loops: new Map([["loop_1", info]]),
-    conditionLinks: new Map([["loop_1", [{ name: "arm", sets: new Map() }]]]),
+    groupSets: ["arm"],
   };
 }
 
@@ -22,7 +22,7 @@ const answer = (sessionId: number, arm: string, v: string): StopAnswer => ({
   sessionId,
   variable: "q",
   value: value(v),
-  session: { arm },
+  session: { "groups.arm": arm },
 });
 
 describe("stopped units", () => {
@@ -33,16 +33,16 @@ describe("stopped units", () => {
       answer(1, "x", "yes"),
       answer(2, "y", "yes"),
     ]);
-    expect(stops.stoppedIn("loop_1", 1, { arm: "x" })?.item.reason).toBe("agreed");
-    expect(stops.stoppedIn("loop_1", 2, { arm: "x" })).toBeNull();
+    expect(stops.stoppedIn("loop_1", 1, { "groups.arm": "x" })?.item.reason).toBe("agreed");
+    expect(stops.stoppedIn("loop_1", 2, { "groups.arm": "x" })).toBeNull();
     expect(stops.all()).toEqual([{ unitId: 1, loop: "loop_1", reason: "agreed" }]);
   });
 
   it("for each group: only the coders of the coder's own group count", () => {
     const item: StopItem = { type: "stop", reason: "agreed", when: [rule], scope: { groups: "own" } };
     const stops = new UnitStops(design(item), [answer(1, "x", "yes"), answer(2, "y", "yes"), answer(3, "y", "yes")]);
-    expect(stops.stoppedIn("loop_1", 1, { arm: "x" })).toBeNull();
-    expect(stops.stoppedIn("loop_1", 1, { arm: "y" })).not.toBeNull();
+    expect(stops.stoppedIn("loop_1", 1, { "groups.arm": "x" })).toBeNull();
+    expect(stops.stoppedIn("loop_1", 1, { "groups.arm": "y" })).not.toBeNull();
     // the status: stopped for some group
     expect(stops.stoppedIn("loop_1", 1, null)).not.toBeNull();
     expect(stops.all()).toEqual([{ unitId: 1, loop: "loop_1", reason: "agreed", group: "arm=y" }]);

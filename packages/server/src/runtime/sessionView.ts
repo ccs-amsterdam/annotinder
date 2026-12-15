@@ -25,6 +25,13 @@ export async function sessionResponse(d: Deployed, coder: Coder): Promise<Sessio
   ]);
   const live = new Set(d.sets.get(ALL_UNITS_SET) ?? []);
   const stopped = await stoppedUnits(d, coder);
+  const access = coderAccess({
+    ...coder,
+    canReopen: reopen(d, coder) !== null,
+    paused: !d.spec.active,
+    pastDeadline: pastDeadline(d, coder),
+    completedOnce: coder.firstCompleted !== null,
+  });
   return {
     sessionId: coder.sessionId,
     // Only what coding needs (contracts toCoderItems): not how units are handed out
@@ -52,13 +59,8 @@ export async function sessionResponse(d: Deployed, coder: Coder): Promise<Sessio
     goldEnd: coder.ended?.gold ? goldEnd(d, coder.ended.gold) : null,
     reopen: reopen(d, coder),
     deadline: deadline(d, coder),
-    access: coderAccess({
-      ...coder,
-      canReopen: reopen(d, coder) !== null,
-      paused: !d.spec.active,
-      pastDeadline: pastDeadline(d, coder),
-      completedOnce: coder.firstCompleted !== null,
-    }),
+    access,
+    contactEmail: d.spec.contactEmail,
     blockMessage: coder.blocked ? (coder.blockMessage ?? DEFAULT_BLOCK_MESSAGE) : null,
     deletionRequest: coder.deletionRequest,
     // Who the coder is, for their own session: read from the coder, not stored with the session

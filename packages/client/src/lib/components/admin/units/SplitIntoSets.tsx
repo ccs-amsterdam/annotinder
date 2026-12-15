@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CONDITION_SET, PART_SET, splitIntoSets, type SetGroupResponse } from "@annotinder/contracts";
+import { PART_SET, splitIntoSets, type SetGroupResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { usePutSetGroupMutation, useUnitsQuery } from "../../../admin/queries";
 import { ROLE_LABELS, assignWithoutValue, unitsWithoutValue } from "../../../admin/setKinds";
@@ -9,8 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { HelpButton } from "../../../help/HelpButton";
 
-/** The role columns made by splitting units (`coder_set` and `test_set` have their dialogs). */
-export type SplitColumn = typeof CONDITION_SET | typeof PART_SET;
+/** The role column made by splitting units (`coder_set` and `test_set` have their dialogs). */
+export type SplitColumn = typeof PART_SET;
 
 const EXAMPLES: Record<SplitColumn, { names: string; prefix: string; use: string }> = {
   part_set: {
@@ -18,18 +18,12 @@ const EXAMPLES: Record<SplitColumn, { names: string; prefix: string; use: string
     prefix: "part",
     use: "A unit block shows one part (its Units settings).",
   },
-  condition_set: {
-    names: "control\ntreatment",
-    prefix: "condition",
-    use: "Random groups that give each group its own units use it (its values are the groups).",
-  },
 };
 
 /**
- * Fills a part set or condition set (docs/architecture.md §6): splits
- * units (all, or those of one set) evenly over values `part1..partN` (or
- * `condition1..`), or over names you give (e.g. `pre` and `post`, or the
- * conditions). The split happens here (`splitIntoSets`, shuffled with a
+ * Fills a part set (docs/architecture.md §6): splits units (all, or those
+ * of one set) evenly over values `part1..partN`, or over names you give
+ * (e.g. `pre` and `post`). The split happens here (`splitIntoSets`, shuffled with a
  * seed); the server stores the column, replacing what it had (after
  * asking). Or, for an existing column, the units without a value (not test
  * units) are spread over its values and the rest stays.

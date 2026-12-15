@@ -32,10 +32,12 @@ describe("the names of types in a stored design", () => {
   });
   const options = [{ value: "a" }, { value: "b" }];
 
-  it("an experiment's variable is `experiment`, and a group gets units with `units`", () => {
+  it("an experiment's variable is `experiment`; its groups get no units", () => {
     expect(errors([session, experiment({ type: "experiment", draw: "balanced", options })])).toEqual([]);
     const linked = [{ value: "a", units: "a" }];
-    expect(errors([session, experiment({ type: "experiment", draw: "balanced", options: linked })])).toEqual([]);
+    expect(errors([session, experiment({ type: "experiment", draw: "balanced", options: linked })])).toEqual([
+      expect.stringContaining("units"),
+    ]);
     // The names from before the release are not accepted
     expect(errors([session, experiment({ type: "random", draw: "balanced", options })])).not.toEqual([]);
     expect(errors([session, experiment({ type: "experiment", draw: "balanced", options, units: true })])).toEqual([

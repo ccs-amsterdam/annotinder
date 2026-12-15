@@ -232,13 +232,25 @@ describe("study exports", { timeout: 60_000 }, () => {
   it("an export from an earlier migration is migrated on import", async () => {
     const { manifest, rows } = unpacked(await exported(await exampleStudy()));
     // As if exported by 0.9.0 (its last migration, 0001): the migrations since run on its rows
-    expect((manifest.migration as { idx: number }).idx).toBe(10);
+    expect((manifest.migration as { idx: number }).idx).toBe(11);
     const older = rows.map(({ table, row }, i) => {
       // Before keys had limits in a study, and studies an AI policy and their own security
       if (table === "studies") {
-        const { key_scopes, ai_level, ai_data, step_up, second_factor, kind, max_coders, participant_param, ...rest } =
-          row;
+        const {
+          key_scopes,
+          ai_level,
+          ai_data,
+          step_up,
+          second_factor,
+          kind,
+          max_coders,
+          participant_param,
+          contact_email,
+          group_balance,
+          ...rest
+        } = row;
         void [key_scopes, ai_level, ai_data, step_up, second_factor, max_coders, participant_param];
+        void [contact_email, group_balance];
         // A study had a kind of coders
         return { table, row: { ...rest, coder_kind: kind === "team" ? "expert" : "crowd" } };
       }

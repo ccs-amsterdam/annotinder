@@ -58,7 +58,7 @@ function makeFlakyServer({
     }),
     getNextUnits: vi.fn(async () => {
       calls.getNextUnit = (calls.getNextUnit ?? 0) + 1;
-      return [];
+      return { units: [] };
     }),
     getLoopUnit: vi.fn(async (_loop: string, id: number) => unit(id)),
     postUnitVariables: vi.fn(async () => {
@@ -83,7 +83,7 @@ function makeFlakyServer({
     ? {
         getNextUnits: vi.fn(async (loop: string) => {
           const unit = await getNextUnit(loop);
-          return unit ? [unit] : [];
+          return { units: unit ? [unit] : [] };
         }),
       }
     : {};
@@ -1036,7 +1036,7 @@ describe("saving in the background", () => {
       getNextUnits: vi.fn(async (_loop: string, count?: number) => {
         expect(count).toBe(5); // a batch
         unitsServed += 1;
-        return unitsServed === 1 ? [unit(1), unit(2)] : [];
+        return { units: unitsServed === 1 ? [unit(1), unit(2)] : [] };
       }),
       postUnitVariables,
       endSession,

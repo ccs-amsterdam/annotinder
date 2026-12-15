@@ -73,33 +73,29 @@ describe("deploy checks of the columns with a role", () => {
     expect(await deploy([loop({ part: "pre" }, "a"), loop({ part: "post" }, "b")])).toEqual([]);
   });
 
-  it("warn about units in no coder set; Random groups that get units need condition_set", async () => {
+  it("warn about units in no coder set", async () => {
     await createSet("anna", ["unit-1"], "coder_set");
     await createSet("overlap", ["unit-2"], "test_set");
     expect(await deploy([teamSession(), loop({})])).toEqual([
       "1 unit is in no coder set and isn't a test unit: no coder gets it.",
     ]);
-    const experiment = {
-      type: "experiment",
-      name: "framing",
-      variable: {
-        type: "experiment",
-        draw: "balanced",
-        options: [
-          { value: "a", units: "a" },
-          { value: "b", units: "b" },
-        ],
-      },
-    };
-    expect(await deploy([crowdSession(), experiment, loop({})])).toEqual({
+  });
+
+  it("need the group sets whose groups the design reads, and none in a team", async () => {
+    const grouped = { ...loop({}), condition: { script: '$coder.groups.framing.is("a")' } };
+    expect(await deploy([crowdSession(), grouped])).toEqual({
       error:
-        "Random groups 'framing' give their groups the units of condition sets, but the units have no condition_set column yet: make one.",
+        "The design reads coders' groups in 'framing' ($coder.groups), but the units have no such group set: assign groups on the Coders page, or change the design.",
     });
-    // unit-3 is in no condition set: every coder gets it
-    await createSet("a", ["unit-1"], "condition_set");
-    expect(await deploy([crowdSession(), experiment, loop({})])).toEqual([
-      "Random groups 'framing': condition_set has no units for 'b': coders in that group get no units of their own.",
-    ]);
+    expect(issues).toEqual([{ code: "groups_unknown", severity: "error", params: { sets: ["framing"] } }]);
+    // unit-2 and unit-3 have no group: they are for every group
+    await createSet("a", ["unit-1"], "framing");
+    expect(await deploy([crowdSession(), grouped])).toEqual([]);
+    expect(await deploy([teamSession(), loop({})])).toEqual({
+      error: expect.stringContaining(
+        "A team's coders have no groups: delete the group sets 'framing' on the Units page, and take $coder.groups out of the design.",
+      ),
+    });
   });
 
   it("warn about a return link with the participant id while the link carries none", async () => {

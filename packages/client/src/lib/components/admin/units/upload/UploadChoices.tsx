@@ -1,7 +1,7 @@
-import { CODER_SET, type RoleColumn, type SetGroupResponse } from "@annotinder/contracts";
+import { CODER_SET, type SetGroupResponse } from "@annotinder/contracts";
 import { AlertCircle } from "lucide-react";
 import type { JoinMode } from "../../../../admin/uploadUnits";
-import { ROLE_LABELS } from "../../../../admin/setKinds";
+import { setColumnLabel } from "../../../../admin/setKinds";
 import { selectClass } from "@/components/ui/select-class";
 
 const plural = (n: number) => (n === 1 ? "" : "s");
@@ -105,7 +105,7 @@ function JoinGroup({
   return (
     <label className="flex flex-wrap items-center gap-2 pl-2">
       <span className="text-xs font-semibold">
-        {ROLE_LABELS[group.name]} <span className="font-mono font-normal">({group.name})</span>
+        {setColumnLabel(group.name)} <span className="font-mono font-normal">({group.name})</span>
       </span>
       <select
         aria-label={`New units in ${group.name}`}
@@ -127,7 +127,7 @@ function JoinGroup({
 }
 
 /** Uploading a role column replaces it: how many units that aren't in the file lose theirs. */
-export function LosingRoles({ losing }: { losing: { group: RoleColumn; count: number }[] }) {
+export function LosingRoles({ losing }: { losing: { group: string; count: number }[] }) {
   if (losing.length === 0) return null;
   return (
     <ul className="flex flex-col gap-1 rounded-md border border-amber-500 bg-amber-500/10 p-3 text-sm">
@@ -136,7 +136,7 @@ export function LosingRoles({ losing }: { losing: { group: RoleColumn; count: nu
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
           <span>
             {count} unit{plural(count)} not in this file lose{count === 1 ? "s" : ""} their{" "}
-            {ROLE_LABELS[group].toLowerCase()} (<span className="font-mono">{group}</span>): uploading the column
+            {setColumnLabel(group).toLowerCase()} (<span className="font-mono">{group}</span>): uploading the column
             replaces it.
           </span>
         </li>

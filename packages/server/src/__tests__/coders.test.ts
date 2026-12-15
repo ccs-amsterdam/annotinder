@@ -52,7 +52,9 @@ const refusal = async (res: Response) => ({ status: res.status, ...((await res.j
 const ID = /^[2-9a-km-np-z]{8}$/;
 
 /** A crowd, by the link, their participant id from the URL (`?pid=`). */
-const panel = () => redeploy({}, [crowdSession(undefined, { participantParam: { param: "pid", optional: true } })]);
+const panel = () => redeploy({}, [crowdSession(undefined, { participantParam: { param: "pid" } })]);
+/** A crowd's single link: no participant id. */
+const singleLink = () => redeploy({}, [crowdSession()]);
 /** A session from the demo link with these URL parameters. */
 const start = (device: string, params = "", headers: Record<string, string> = {}) =>
   send(device, "/session", {}, { "x-link-secret": "demo-secret", "x-url-params": params, ...headers });
@@ -371,17 +373,18 @@ describe("coders who join by the link", () => {
 
   it("every session has one: by the participant id from the link, else a new coder of its own", async () => {
     await panel();
+    expect((await start("p1", "pid=P1")).status).toBe(200);
+    expect((await start("p2", "pid=P2")).status).toBe(200);
+    expect((await rows()).map((r) => r.participant_id)).toEqual(["P1", "P2"]);
+    // Another session of a known coder: the same coder
+    expect((await start("p1-phone", "pid=P1", { "x-new-session": "1" })).status).toBe(200);
+    expect(await rows()).toHaveLength(2);
+    expect((await byName()).get("P1")!.sessions).toBe(2);
+    // A single link: every session another coder
+    await singleLink();
     const anonymous = (await (await start("anonymous")).json()) as SessionResponse;
     expect(anonymous.session.coder).toMatch(ID);
     expect(anonymous.session).not.toHaveProperty("participant_id");
-    expect((await start("p1", "pid=P1")).status).toBe(200);
-    expect((await start("p2", "pid=P2")).status).toBe(200);
-    expect((await rows()).map((r) => r.participant_id)).toEqual([null, "P1", "P2"]);
-    // Another session of a known coder: the same coder
-    expect((await start("p1-phone", "pid=P1", { "x-new-session": "1" })).status).toBe(200);
-    expect(await rows()).toHaveLength(3);
-    expect((await byName()).get("P1")!.sessions).toBe(2);
-    // Another anonymous session: another coder
     expect((await start("anonymous-2")).status).toBe(200);
     expect(await rows()).toHaveLength(4);
   });
@@ -625,6 +628,7 @@ describe("deleting a coder", () => {
     await panel();
     const p1 = (await (await start("p1", "pid=Panel-1")).json()) as SessionResponse;
     const p2 = (await (await start("p2", "pid=Panel-2")).json()) as SessionResponse;
+    await singleLink();
     const anonymous = (await (await start("p3")).json()) as SessionResponse;
     const refused = await request("POST", "/coders/delete", { coders: [p1.session.coder] });
     expect(await refusal(refused)).toMatchObject({ status: 400, code: "participant_ids_choice" });

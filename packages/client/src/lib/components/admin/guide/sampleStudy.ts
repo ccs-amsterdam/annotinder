@@ -55,6 +55,8 @@ const START: SampleState = {
     kind: "team",
     maxCoders: null,
     participantParam: null,
+    contactEmail: null,
+    groupBalance: "each",
     created: now,
     reopenMinutes: null,
     finishMinutes: null,

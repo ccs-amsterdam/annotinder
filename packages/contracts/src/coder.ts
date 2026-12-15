@@ -253,6 +253,8 @@ export const CoderResponseSchema = z.object({
   remaining: z.number().int().nonnegative().nullable(),
   /** How many sessions they started. */
   sessions: z.number().int().nonnegative(),
+  /** A crowd's coder's groups (group set -> group, contracts groups.ts), by their latest session; empty before their first unit block. */
+  groups: z.record(z.string(), z.string()),
   /** Their latest answer; null if they haven't answered anything yet. */
   lastActive: z.coerce.date().nullable(),
   /** They have the coding screen open now: a live updates stream of theirs is open. */

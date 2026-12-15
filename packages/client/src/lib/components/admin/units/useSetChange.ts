@@ -1,4 +1,4 @@
-import { TEST_SET, type RoleColumn, type SetGroupResponse } from "@annotinder/contracts";
+import { TEST_SET, type SetGroupResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { usePutSetGroupMutation } from "../../../admin/queries";
 import type { ShownSet } from "./SetsBar";
@@ -8,7 +8,7 @@ export function useSetChange(client: ResearcherApi, groups: SetGroupResponse[]) 
   const putGroup = usePutSetGroupMutation(client);
 
   /** The group's sets with `change` applied to one set (made if new). */
-  const changed = (groupName: RoleColumn, name: string, ids: number[], change: (old: number[]) => number[]) => {
+  const changed = (groupName: string, name: string, ids: number[], change: (old: number[]) => number[]) => {
     // A unit is in one test set: putting it in one takes it out of the others
     const existing = (groups.find((g) => g.name === groupName)?.sets ?? []).map((s) =>
       groupName === TEST_SET && s.name !== name ? { ...s, unitIds: s.unitIds.filter((id) => !ids.includes(id)) } : s,
@@ -20,7 +20,7 @@ export function useSetChange(client: ResearcherApi, groups: SetGroupResponse[]) 
   };
 
   return {
-    putIn: (group: RoleColumn, name: string, ids: number[]) =>
+    putIn: (group: string, name: string, ids: number[]) =>
       putGroup.mutate({
         group,
         body: { sets: changed(group, name, ids, (old) => [...old, ...ids.filter((id) => !old.includes(id))]) },

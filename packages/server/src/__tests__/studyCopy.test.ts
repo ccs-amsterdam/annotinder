@@ -29,7 +29,7 @@ describe("copying a study", () => {
 
   it("copies the design or the units, never the coders' own sets", async () => {
     await createSet("anna", ["unit-1"], "coder_set");
-    await createSet("x", ["unit-2"], "condition_set");
+    await createSet("x", ["unit-2"], "part_set");
     const designOnly = (await (await copy({ name: "Design", kind: "crowd", design: true, units: false })).json()) as {
       id: number;
     };
@@ -40,7 +40,7 @@ describe("copying a study", () => {
     expect(await units(unitsOnly.id)).toBe(await units(1));
     expect(await latestItems(unitsOnly.id)).toEqual([]);
     const columns = (await read(`${unitsOnly.id}/sets`)) as unknown as { name: string }[];
-    expect(columns.map((c) => c.name)).toEqual(["condition_set"]);
+    expect(columns.map((c) => c.name)).toEqual(["part_set"]);
     expect((await copy({ name: "Nothing", kind: "crowd", design: false, units: false })).status).toBe(400);
   });
 });

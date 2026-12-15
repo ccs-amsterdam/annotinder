@@ -119,7 +119,7 @@ async function planChecks(
   const live = !body.units && !!previous;
   // Who gets which units: the distribution, and the columns with a role (docs/architecture.md §6)
   issues.push(...distributionIssues(distribution, study.kind));
-  const who = { participantParam, distribution, redirectUrls: study.redirectUrls };
+  const who = { kind: study.kind, participantParam, distribution, redirectUrls: study.redirectUrls };
   issues.push(...(await assignmentChecks(db, studyId, items, who, live)));
   if (previous) issues.push(...(await designChangeWarnings(db, studyId, previous.designVersionId, version.id)));
   // Panel return links are deployment settings: say which ones are missing

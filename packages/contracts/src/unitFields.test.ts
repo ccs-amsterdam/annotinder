@@ -3,6 +3,7 @@ import {
   UnitsSpecSchema,
   addedFields,
   checkUnitData,
+  groupSetNames,
   isAnswerColumn,
   fieldsOfUnits,
   inferFieldType,
@@ -91,10 +92,13 @@ describe("unit fields", () => {
       ...fields,
       { name: "coder_set", type: "set" as const },
       { name: "test_set", type: "test_set" as const },
+      { name: "framing", type: "group" as const },
     ];
     expect(checkUnitData({ a: 1, b: "x" }, withSet)).toBeNull();
-    expect(checkUnitData({ a: 1, b: "x", coder_set: "anna" }, withSet)).toMatch(/is a column with a role/);
-    expect(checkUnitData({ a: 1, b: "x", test_set: "gold" }, withSet)).toMatch(/is a column with a role/);
+    expect(checkUnitData({ a: 1, b: "x", coder_set: "anna" }, withSet)).toMatch(/is stored as sets/);
+    expect(checkUnitData({ a: 1, b: "x", test_set: "gold" }, withSet)).toMatch(/is stored as sets/);
+    expect(checkUnitData({ a: 1, b: "x", framing: "gain" }, withSet)).toMatch(/is stored as sets/);
+    expect(groupSetNames(withSet)).toEqual(["framing"]);
     // and can't be added as data
     expect(addedFields([{ a: 1, b: "x", part_set: "pre" }], fields)).toMatchObject({
       error: expect.stringContaining("role"),
@@ -119,6 +123,9 @@ describe("unit fields", () => {
     expect(UnitsSpecSchema.safeParse({ fields: [{ name: "test_set", type: "set" }] }).success).toBe(false);
     expect(UnitsSpecSchema.safeParse({ fields: [{ name: "coder_set", type: "text" }] }).success).toBe(false);
     expect(UnitsSpecSchema.safeParse({ fields: [{ name: "coders", type: "set" }] }).success).toBe(false);
+    // A group set: any other name, of type group
+    expect(UnitsSpecSchema.safeParse({ fields: [{ name: "framing", type: "group" }] }).success).toBe(true);
+    expect(UnitsSpecSchema.safeParse({ fields: [{ name: "part_set", type: "group" }] }).success).toBe(false);
   });
 });
 

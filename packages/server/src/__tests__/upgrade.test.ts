@@ -49,7 +49,7 @@ describe("upgrading a database after its migrations", () => {
     expect(row!.items[1]).toEqual({ type: "coder_block", children: [end] });
   });
 
-  it("lists the condition sets as the groups of format 5 Random groups that took them from the units, and links them", async () => {
+  it("makes format 5 Random groups that took their groups from the units a group set of their name", async () => {
     await query(db, "INSERT INTO studies (name, public_id, kind) VALUES ('s', 'aaaaaaaaaaaa', 'crowd')");
     await query(
       db,
@@ -57,6 +57,8 @@ describe("upgrading a database after its migrations", () => {
          (1, true, 'condition_set', 'b'), (1, true, 'condition_set', 'a'), (1, true, 'part_set', 'p'),
          (1, false, 'condition_set', 'c')`,
     );
+    await query(db, "INSERT INTO units (study_id, external_id, in_draft) VALUES (1, 'u1', true)");
+    await query(db, "INSERT INTO unit_set_members (set_id, unit_id) VALUES (4, 1)");
     const groups = {
       type: "experiment",
       name: "set",
@@ -77,17 +79,36 @@ describe("upgrading a database after its migrations", () => {
        VALUES (1, 1, 1, now(), '{"mode":"all"}')`,
     );
     await upgradeDatabase(db);
-    const designs = await query<{ items: { children?: { variable: object }[] }[] }>(
+    // The deployed design's groups from the deployed sets; the latest design's from the draft's, after the listed ones
+    expect(
+      await query(db, "SELECT live, grp, name FROM unit_sets WHERE grp <> 'part_set' ORDER BY live, name"),
+    ).toEqual([
+      { live: false, grp: "set", name: "b" },
+      { live: false, grp: "set", name: "c" },
+      { live: true, grp: "set", name: "a" },
+      { live: true, grp: "set", name: "b" },
+    ]);
+    // c's units came along
+    expect(
+      await query(
+        db,
+        "SELECT s.name FROM unit_set_members m JOIN unit_sets s ON s.id = m.set_id WHERE s.grp = 'set'",
+      ),
+    ).toEqual([{ name: "c" }]);
+    const designs = await query<{ items: unknown[]; units: { fields: unknown[] } | null }>(
       db,
-      "SELECT items FROM design_versions ORDER BY id",
+      "SELECT items, units FROM design_versions ORDER BY id",
     );
-    const linked = (...options: object[]) => ({ type: "experiment", draw: "balanced", options });
-    const set = (s: string) => ({ value: s, units: s });
-    // The deployed design: the deployed units' sets; the drafts: the draft's, after the listed groups
-    expect(designs.map((d) => d.items[0]!.children![0]!.variable)).toEqual([
-      linked(set("a"), set("b")),
-      linked(set("c")),
-      linked({ ...set("b"), weight: 2 }, set("c")),
+    // The Random groups go; the group set is a unit field of those designs
+    expect(designs.map((d) => d.items.map((i) => (i as { type: string }).type))).toEqual([
+      ["unit_loop"],
+      ["unit_loop"],
+      ["unit_loop"],
+    ]);
+    expect(designs.map((d) => d.units?.fields ?? [])).toEqual([
+      [{ name: "set", type: "group" }],
+      [],
+      [{ name: "set", type: "group" }],
     ]);
   });
 

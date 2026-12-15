@@ -535,7 +535,7 @@ describe("units: fields and pages", () => {
     expect(await json(await app.request(`/api/study/${study.id}/sets`, { headers: adminHeaders }))).toEqual([]);
   });
 
-  it("keeps sets to the study's own units, in the columns with a role, with valid names", async () => {
+  it("keeps sets to the study's own units, in the columns with a role and a crowd's group sets, with valid names", async () => {
     const study = await createStudy();
     const other = await createStudy("Other");
     const [mine] = await json(await upload(study.id, [{ externalId: "u1", data: { n: 1 } }]));
@@ -556,8 +556,9 @@ describe("units: fields and pages", () => {
         ])
       ).status,
     ).toBe(400);
-    // Only the columns with a role; test_set takes the test unit types, one per unit
-    expect((await put("batch", [{ name: "s", unitIds: [mine.id] }])).status).toBe(400);
+    // A column of another name is a group set, by a field's name, not of a data field; test_set takes the test unit types, one per unit
+    expect((await put("1batch", [{ name: "s", unitIds: [mine.id] }])).status).toBe(400);
+    expect((await put("n", [{ name: "s", unitIds: [mine.id] }])).status).toBe(409);
     expect((await put("test_set", [{ name: "_gold", unitIds: [mine.id] }])).status).toBe(400);
     expect(
       (
@@ -569,13 +570,27 @@ describe("units: fields and pages", () => {
     ).toBe(400);
     expect((await put("part_set", [{ name: "s", unitIds: [mine.id] }])).status).toBe(200);
     expect((await put("test_set", [{ name: "gold", unitIds: [mine.id] }])).status).toBe(200);
+    expect((await put("batch", [{ name: "s", unitIds: [mine.id] }])).status).toBe(200);
     const fields = await json(await app.request(`/api/study/${study.id}/units/fields`, { headers: adminHeaders }));
     expect(fields).toEqual(
       expect.arrayContaining([
         { name: "part_set", type: "set" },
         { name: "test_set", type: "test_set" },
+        { name: "batch", type: "group" },
       ]),
     );
+  });
+
+  it("gives only a crowd group sets", async () => {
+    const team = await createStudy("Team", "team");
+    const [unit] = await json(await upload(team.id, [{ externalId: "u1", data: { n: 1 } }]));
+    const res = await app.request(`/api/study/${team.id}/sets/framing`, {
+      method: "PUT",
+      headers: adminHeaders,
+      body: JSON.stringify({ sets: [{ name: "a", unitIds: [unit.id] }] }),
+    });
+    expect(res.status).toBe(400);
+    expect((await json(res)).error).toMatch(/only a crowd has group sets/);
   });
 });
 

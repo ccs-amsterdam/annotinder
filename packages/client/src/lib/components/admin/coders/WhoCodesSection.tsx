@@ -1,18 +1,17 @@
 import { useState } from "react";
-import type { ParticipantParam, StudyResponse } from "@annotinder/contracts";
+import type { StudyResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { KIND_LABELS } from "../../../admin/studyKind";
 import { useStudyQuery, useUpdateStudyMutation } from "../../../admin/queries";
-import { canonicalJson } from "../../../design/jsonFormat";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { HelpButton } from "../../../help/HelpButton";
-import { ParticipantParamChoice } from "./ParticipantParamFields";
 
 /**
  * Who the coders are, in Settings (contracts studyKind.ts): a team or a
- * crowd, fixed when the study was made; the most coders; and a crowd's
- * participant id. Saving applies them at once.
+ * crowd, fixed when the study was made; the most coders; and the contact
+ * address coders see where they need it. Saving applies them at once. (A
+ * crowd's participant id is on the Coders page.)
  */
 export function WhoCodesSection({ client }: { client: ResearcherApi }) {
   const study = useStudyQuery(client).data;
@@ -23,15 +22,11 @@ export function WhoCodesSection({ client }: { client: ResearcherApi }) {
 function WhoCodesForm({ client, study }: { client: ResearcherApi; study: StudyResponse }) {
   const update = useUpdateStudyMutation(client);
   const [maxCoders, setMaxCoders] = useState(study.maxCoders);
-  const [param, setParam] = useState<ParticipantParam | null>(study.participantParam);
+  const [contactEmail, setContactEmail] = useState(study.contactEmail ?? "");
   const crowd = study.kind === "crowd";
-  const dirty =
-    maxCoders !== study.maxCoders || (crowd && canonicalJson(param) !== canonicalJson(study.participantParam));
-  const save = () =>
-    update.mutate({
-      id: study.id,
-      body: { name: study.name, maxCoders, ...(crowd ? { participantParam: param } : {}) },
-    });
+  const contact = contactEmail.trim() || null;
+  const dirty = maxCoders !== study.maxCoders || contact !== study.contactEmail;
+  const save = () => update.mutate({ id: study.id, body: { name: study.name, maxCoders, contactEmail: contact } });
   return (
     <section data-guide="who-codes" className="flex flex-col gap-3 text-sm">
       <p>
@@ -41,8 +36,8 @@ function WhoCodesForm({ client, study }: { client: ResearcherApi; study: StudyRe
           studies list.
         </span>
       </p>
-      {crowd && <ParticipantParamChoice param={param} onChange={setParam} />}
       <MaxCodersField crowd={crowd} value={maxCoders} onChange={setMaxCoders} />
+      <ContactEmailField value={contactEmail} onChange={setContactEmail} />
       {update.isError && <p className="text-xs text-destructive">{update.error.message}</p>}
       <div>
         <Button size="sm" disabled={!dirty || update.isPending} onClick={save}>
@@ -80,6 +75,27 @@ function MaxCodersField({
         {crowd
           ? "The study takes at most this many coders (the sample size); then the link says the study is full."
           : "You can add at most this many coders."}
+      </HelpButton>
+    </label>
+  );
+}
+
+/** The address coders can write to: shown where they need it (a link used on another device, a study closed to them). */
+function ContactEmailField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <label className="flex flex-wrap items-center gap-1.5 text-xs">
+      Contact email address
+      <Input
+        type="email"
+        aria-label="Contact email address"
+        className="h-8 w-64 text-xs"
+        placeholder="none"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <HelpButton label="About the contact email address">
+        Coders see it where they may need you: when their link was used on another device, and when the study is closed
+        to them (paused, their time is up, blocked, screened out).
       </HelpButton>
     </label>
   );

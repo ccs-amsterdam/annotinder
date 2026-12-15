@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { ROLE_COLUMNS, TEST_SET, type RoleColumn, type SetGroupResponse } from "@annotinder/contracts";
+import { ROLE_COLUMNS, TEST_SET, isRoleColumn, type SetGroupResponse } from "@annotinder/contracts";
 import { Button } from "@/components/ui/button";
 import type { ShownSet } from "./SetsBar";
 import type { SetChange } from "./useSetChange";
 
-/** In the bar of the selected units: put them in a set (a new one, or one there is) of a role column. */
+/** In the bar of the selected units: put them in a set (a new one, or one there is) of a set column (with a role, or a group set). */
 export function PutInSet({
   ids,
   groups,
@@ -18,7 +18,7 @@ export function PutInSet({
   current: ShownSet | null;
   change: SetChange;
 }) {
-  const [group, setGroup] = useState<RoleColumn>(current?.group ?? groups[0]?.name ?? TEST_SET);
+  const [group, setGroup] = useState<string>(current?.group ?? groups[0]?.name ?? TEST_SET);
   const [setName, setSetName] = useState("");
   const sets = groups.find((g) => g.name === group)?.sets ?? [];
   const name = setName.trim();
@@ -43,9 +43,9 @@ export function PutInSet({
         aria-label="Group"
         className="h-7 rounded-md border border-input bg-background px-2 font-mono text-xs"
         value={group}
-        onChange={(e) => setGroup(e.target.value as RoleColumn)}
+        onChange={(e) => setGroup(e.target.value)}
       >
-        {ROLE_COLUMNS.map((c) => (
+        {[...ROLE_COLUMNS, ...groups.map((g) => g.name).filter((name) => !isRoleColumn(name))].map((c) => (
           <option key={c} value={c}>
             {c}
           </option>

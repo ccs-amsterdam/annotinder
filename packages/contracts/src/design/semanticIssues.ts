@@ -6,7 +6,6 @@ import { parseSimpleCondition, simpleConditionCalls, type Condition, type Simple
 import { CHECKABLE_TYPES, type LoopUnits } from "./unitLoop.js";
 import { supportsAgreement, supportsStopValue } from "./stop.js";
 import {
-  RESERVED_SESSION_NAMES,
   RESERVED_URL_KEYS,
   STUDY_END_NAME,
   sessionItem,
@@ -15,8 +14,6 @@ import {
   type SessionItem,
   type UrlParam,
 } from "./session.js";
-import { conditionLinks, designConditionLinks, loopConditionLinks } from "./assignment.js";
-import { CONDITION_SET } from "../sets.js";
 import { forEachItem, holdsCoderItems, loopKey } from "./walk.js";
 import { expandSnippets, usesSnippets } from "./snippets.js";
 import {
@@ -140,8 +137,6 @@ class SemanticChecker {
   private readonly coderAvailable = new Set<string>();
   /** Questions of the current loop seen so far. */
   private loopAvailable = new Set<string>();
-  /** The condition sets linked so far: set -> the Random groups and the group linking it. */
-  private readonly linkedSets = new Map<string, { experiment: string; group: string }>();
 
   constructor(
     private readonly items: unknown[],
@@ -156,7 +151,7 @@ class SemanticChecker {
   check(): DesignIssue[] {
     this.walk(this.items, [], null);
     this.checkStudyEnd();
-    this.checkUnitSelection(this.checkLoopIds());
+    this.checkLoopIds();
     return this.issues;
   }
 
@@ -188,13 +183,19 @@ class SemanticChecker {
         return (this.issue(ctx.path, `${text}: no session parameter '${name}' (declare it in the Session item)`), null);
       return referenceShape(this.questions, ref);
     }
+    // A coder's groups exist everywhere (null before their first unit block); which group sets there are is the units'
+    if (ref.ns === "coder") return this.checkShape(referenceShape(this.questions, ref), ctx);
     if (ref.ns !== "var") {
       if (ctx.loop === null) return (this.issue(ctx.path, `${text} can only be used in unit blocks`), null);
       return referenceShape(this.questions, ref);
     }
     const problem = this.varRefProblem(ref.path[0], ctx);
     if (problem) return (this.issue(ctx.path, `${text}: ${problem}`), null);
-    const shape = referenceShape(this.questions, ref);
+    return this.checkShape(referenceShape(this.questions, ref), ctx);
+  }
+
+  /** Reports a shape's problem or warning; the shape. */
+  private checkShape(shape: ReferenceShape, ctx: RefContext): ReferenceShape {
     if (!shape.ok) this.issue(ctx.path, shape.reason);
     else if (shape.warning) this.issue(ctx.path, shape.warning, true);
     return shape;
@@ -226,6 +227,7 @@ class SemanticChecker {
 
   /** The arguments of a helper call in a simple condition: their number, and that they are values of the question. */
   private checkCall(call: SimpleCall, ctx: RefContext): void {
+    if (call.group) return;
     const variable = this.questions.get(call.question);
     const path = call.item ? [call.question, "items", call.item, call.method] : [call.question, call.method];
     const shape = variable && referenceShape(this.questions, { ns: "var", path, call: true });
@@ -583,8 +585,7 @@ class SemanticChecker {
   }
 
   /**
-   * An experiment: outside loops; each condition set linked once at most
-   * (`condition_set`); a condition from a URL parameter of the
+   * An experiment: outside loops; a condition from a URL parameter of the
    * Study entry, whose values are the conditions; stratified on earlier
    * answers or session values.
    */
@@ -593,31 +594,9 @@ class SemanticChecker {
     if (inLoop)
       return this.issue([...itemPath, "type"], `Random groups '${item.name}' can only be used in a coder block`);
     if (variable?.type !== "experiment") return;
-    if (conditionLinks(item)) this.checkLinks(item as { name: string }, variable, itemPath);
     if (typeof variable.param === "string")
       this.checkConditionParam(item, variable, variable.param, [...itemPath, "variable", "param"]);
     this.checkStratify(item, variable, [...itemPath, "variable", "stratify"], available);
-  }
-
-  /** Random groups linked to condition sets: not named as a session value, and each set linked once at most. */
-  private checkLinks(item: { name: string }, variable: RawExperiment, itemPath: Path): void {
-    if (this.sessionNamed.has(item.name) || (RESERVED_SESSION_NAMES as readonly string[]).includes(item.name))
-      this.issue(
-        [...itemPath, "name"],
-        `Random groups '${item.name}' get units: their name can't also be a session value`,
-      );
-    const options = Array.isArray(variable.options) ? (variable.options as { value?: unknown; units?: unknown }[]) : [];
-    options.forEach((option, i) => {
-      if (typeof option?.units !== "string") return;
-      const group = String(option.value);
-      const earlier = this.linkedSets.get(option.units);
-      if (earlier)
-        this.issue(
-          [...itemPath, "variable", "options", i, "units"],
-          `Condition set '${option.units}' already goes to group '${earlier.group}' of Random groups '${earlier.experiment}': a condition set goes to one group at most`,
-        );
-      else this.linkedSets.set(option.units, { experiment: item.name, group });
-    });
   }
 
   /** A condition from a URL parameter: the parameter is declared, and its values are the conditions. */
@@ -960,8 +939,8 @@ class SemanticChecker {
     if (studyEnd) this.checkEndTexts(studyEnd, [studyIndex, "end"], null, this.coderAvailable);
   }
 
-  /** Each unit loop's id is its own (results and coders' progress are kept by it). Returns the loops' paths, by id. */
-  private checkLoopIds(): Map<string, Path> {
+  /** Each unit loop's id is its own (results and coders' progress are kept by it). */
+  private checkLoopIds(): void {
     const loopPaths = new Map<string, Path>();
     forEachItem<RawItem>(this.items, (it, path) => {
       if (it.type === "unit_loop") {
@@ -972,22 +951,6 @@ class SemanticChecker {
       }
       if (!holdsCoderItems(it)) return "skip";
     });
-    return loopPaths;
-  }
-
-  /** Random groups linked to condition sets select units in the loops after them only: a warning for each loop before them. */
-  private checkUnitSelection(loopPaths: Map<string, Path>): void {
-    const linked = designConditionLinks(this.items);
-    for (const [key, before] of loopConditionLinks(this.items)) {
-      for (const condition of linked) {
-        if (before.some((c) => c.name === condition.name)) continue;
-        this.issue(
-          [...(loopPaths.get(key) ?? []), "units"],
-          `${this.loopTitles.get(key)} comes before Random groups '${condition.name}': its units aren't selected by ${CONDITION_SET}`,
-          true,
-        );
-      }
-    }
   }
 }
 

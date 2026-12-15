@@ -11,6 +11,7 @@ import {
   type ApiScope,
   type DeploymentChanges,
   type Distribution,
+  type GroupBalance,
   type ParticipantParam,
   type StudyKind,
   type Via,
@@ -26,7 +27,10 @@ import { bigId, timestamptz } from "./columns.js";
  * example or recipe it came from; kind: who the coders are, a team or a
  * crowd (contracts studyKind.ts), fixed when it is made; max_coders: the
  * most coders (a team's who sign in, a crowd's); participant_param: the
- * URL parameter of a crowd's participant id; reopen_minutes: how long coders can go
+ * URL parameter of a crowd's participant id (its individual links);
+ * contact_email: the address coders can write to; group_balance: how a
+ * crowd's coders are spread over the groups of several group sets
+ * (contracts groups.ts); reopen_minutes: how long coders can go
  * back after finishing (null: always, the session stays open); finish_minutes
  * and finish_by: the time to finish, after a coder starts and a date (null:
  * no limit; contracts `finishDeadline`); redirect_urls: panel return links by
@@ -47,6 +51,8 @@ export const studies = pgTable(
     kind: text().$type<StudyKind>().notNull(),
     maxCoders: integer(),
     participantParam: jsonb().$type<ParticipantParam>(),
+    contactEmail: text(),
+    groupBalance: text().$type<GroupBalance>().notNull().default("each"),
     /** The researcher said the study has no units (a survey): its pages don't wait for an upload. */
     archived: boolean().notNull().default(false),
     reopenMinutes: integer().default(DEFAULT_REOPEN_MINUTES),
@@ -81,6 +87,7 @@ export const studies = pgTable(
   },
   (t) => [
     check("studies_kind_check", sql`${t.kind} IN ('team', 'crowd')`),
+    check("studies_group_balance_check", sql`${t.groupBalance} IN ('each', 'combinations')`),
     check("studies_ai_level_check", sql`${t.aiLevel} IN ('none', 'design', 'deploy')`),
     check(
       "studies_ai_data_check",

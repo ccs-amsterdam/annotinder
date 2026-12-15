@@ -137,6 +137,8 @@ export interface Store {
    * `balanced` assignment), and where they stand (`DrawnCoder`).
    */
   coderValuesOf(variables: string[]): Promise<DrawnCoder[]>;
+  /** The sessions that have groups (contracts `groupValueName`), with where they stand: who takes a place in a group. */
+  groupedCoders(): Promise<GroupedCoder[]>;
   /**
    * Runs `fn` in one transaction holding a lock on `key` (in this study), with
    * a store that works in that transaction. For decisions that count other
@@ -159,9 +161,13 @@ export interface Store {
 }
 
 /** A coder who has a random condition, for a balanced draw: their values, and where they stand. */
-export interface DrawnCoder extends Pick<Coder, "ended" | "started" | "firstCompleted" | "blocked"> {
-  values: Record<string, VariableValue>;
+/** A coder who was drawn or given groups, and where they stand. */
+export interface GroupedCoder extends Pick<Coder, "ended" | "started" | "firstCompleted" | "blocked"> {
   session: Record<string, string>;
+}
+
+export interface DrawnCoder extends GroupedCoder {
+  values: Record<string, VariableValue>;
 }
 
 /** A lease that expired before this is abandoned (`Store.putLeases`): a day before `now`. */

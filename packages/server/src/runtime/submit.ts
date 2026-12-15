@@ -134,7 +134,7 @@ async function submitAtStop(
   const route = routeOf(d, coder, info);
   if (route && testUnits(route).some((s) => s.units.includes(unitId))) return {};
   const stops = await loadStops(d, d.store, unitId);
-  const group = item.scope?.groups === "own" ? stopGroup(d, info.key, coder.session) : null;
+  const group = item.scope?.groups === "own" ? stopGroup(d, coder.session) : null;
   return stops?.holds({ loop: info.key, index: stop, item }, unitId, group) ? { stop: true } : {};
 }
 

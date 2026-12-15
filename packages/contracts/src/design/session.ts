@@ -76,15 +76,17 @@ export const UrlParamSchema = z
 export type UrlParam = z.infer<typeof UrlParamSchema>;
 
 /**
- * The panel's participant id from a URL parameter of the link (e.g.
- * `PROLIFIC_PID`): `$session.participant_id`, how a returning coder is
- * found. Personal data: the coder is known by a random id. Required to
- * start, unless `optional`.
+ * A crowd's individual links: the participant id from a URL parameter of
+ * the link (`participant_id` by default, or e.g. `PROLIFIC_PID`), optionally
+ * matching a pattern: `$session.participant_id`, how a returning coder is
+ * found. Personal data: the coder is known by a random id. A link without
+ * it doesn't start.
  */
+export const DEFAULT_PARTICIPANT_PARAM = "participant_id";
+
 export const ParticipantParamSchema = z.strictObject({
   param: UrlParamNameSchema,
   pattern: UrlParamPatternSchema.optional(),
-  optional: z.boolean().optional(),
 });
 export type ParticipantParam = z.infer<typeof ParticipantParamSchema>;
 

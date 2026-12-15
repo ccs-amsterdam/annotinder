@@ -1,10 +1,9 @@
 import {
   type AnyVariableType,
   type CoderCodebook,
-  type ConditionLinks,
   type TopLevelItem,
+  isRoleColumn,
   loopDependencies,
-  loopConditionLinks,
   resolveRedirects,
   sessionItem,
   shownUnitFields,
@@ -52,10 +51,10 @@ export class Deployed {
   sets = new Map<string, number[]>();
   /** The sets in position order (`DeploymentSpec.sets`): their order decides a coder's (shares.ts). */
   ordered = new Set<string>();
-  /** Column with a role -> its values (sets). */
+  /** Set column (a column with a role, a group set) -> its values (sets). */
   groups = new Map<string, string[]>();
-  /** Loop key -> the Random groups linked to condition sets that select its units (contracts `loopConditionLinks`). */
-  conditionLinks = new Map<string, ConditionLinks[]>();
+  /** The group sets (contracts groups.ts), by name: every coder gets a group in each, at their first unit block. */
+  groupSets: string[] = [];
   /** Shares computed from the current sets, by key. */
   shares = new Map<string, Share>();
   /** Queues of divided units computed from the current sets, by key. */
@@ -88,7 +87,6 @@ export class Deployed {
     this.randomVariables = [...this.coderVariableTypes].filter(
       (e): e is [string, ExperimentVariable] => e[1].type === "experiment",
     );
-    this.conditionLinks = loopConditionLinks(items);
     this.applySets(spec);
     this.shownFields = shownUnitFields(items);
     this.coderCodebook = {
@@ -110,6 +108,8 @@ export class Deployed {
       newUnitsMessage: spec.newUnitsMessage,
       sets: spec.sets,
       redirectUrls: spec.redirectUrls,
+      contactEmail: spec.contactEmail,
+      groupBalance: spec.groupBalance,
     };
     this.applySets(spec);
     // Panel return links are deployment settings: they change without a new version
@@ -132,6 +132,7 @@ export class Deployed {
       if (!this.groups.has(group)) this.groups.set(group, []);
       this.groups.get(group)!.push(set);
     }
+    this.groupSets = [...this.groups.keys()].filter((column) => !isRoleColumn(column));
   }
 }
 

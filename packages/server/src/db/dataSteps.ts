@@ -1,6 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { forEachItem, formatSettings, type FormatSettings } from "@annotinder/contracts";
+import {
+  forEachItem,
+  format7ConditionLinks,
+  formatSettings,
+  groupValueName,
+  upgradeDesign,
+  type FormatSettings,
+} from "@annotinder/contracts";
 import { rows, type Db } from "./index.js";
 
 // Data steps (db/upgrade.ts): conversions of stored data that SQL says
@@ -158,7 +165,67 @@ export const DATA_STEPS: readonly DataStep[] = [
       }
     },
   },
+  {
+    // Random groups that linked groups to condition sets (format 7) are group sets of the units (format 8): a group
+    // set of the item's name, each group with its condition set's units, the draft's from the latest design and the
+    // deployed ones from the deployed design; it is a unit field (type group) of those designs. Coders who had a
+    // group keep it as their group. condition_set goes. Read before the format upgrade drops the items
+    name: "0011_group_sets",
+    after: 11,
+    run: async (db) => {
+      for (const design of await settingDesigns(db)) {
+        const linked = upgradeDesign({ items: design.items, session: design.session }, design.format_version, 7);
+        for (const [name, groups] of format7ConditionLinks(linked.items)) {
+          if (design.latest) await makeGroupSet(db, design, name, groups, false);
+          if (design.deployed) await makeGroupSet(db, design, name, groups, true);
+          await db.execute(
+            sql`UPDATE "coder_sessions" SET "session" = "session" || jsonb_build_object(${groupValueName(name)}::text, "session"->>${name}::text)
+                WHERE "study_id" = ${design.study_id} AND "session" ? ${name}::text`,
+          );
+        }
+      }
+      await db.execute(sql`DELETE FROM "unit_sets" WHERE "grp" = 'condition_set'`);
+      await db.execute(
+        sql`UPDATE "design_versions" SET "units" = jsonb_set("units", '{fields}',
+              COALESCE((SELECT jsonb_agg(f) FROM jsonb_array_elements("units"->'fields') f WHERE f->>'name' <> 'condition_set'), '[]'::jsonb))
+            WHERE "units"->'fields' @> '[{"name": "condition_set"}]'`,
+      );
+    },
+  },
 ];
+
+/**
+ * A group set of the units from the condition sets Random groups linked
+ * their groups to (`groups`: group -> condition set, or none: a group
+ * without units): the draft's or the deployed (`live`) sets, and a unit
+ * field of type group in the design.
+ */
+async function makeGroupSet(
+  db: Db,
+  design: SettingDesign,
+  name: string,
+  groups: Map<string, string | null>,
+  live: boolean,
+): Promise<void> {
+  for (const [group, conditionSet] of groups) {
+    const [made] = await rows<{ id: number }>(
+      db,
+      sql`INSERT INTO "unit_sets" ("study_id", "live", "grp", "name") VALUES (${design.study_id}, ${live}, ${name}, ${group})
+          ON CONFLICT DO NOTHING RETURNING "id"`,
+    );
+    if (!made || conditionSet === null) continue;
+    await db.execute(
+      sql`INSERT INTO "unit_set_members" ("set_id", "unit_id", "position")
+          SELECT ${made.id}, m."unit_id", m."position" FROM "unit_set_members" m JOIN "unit_sets" s ON s."id" = m."set_id"
+          WHERE s."study_id" = ${design.study_id} AND s."live" = ${live} AND s."grp" = 'condition_set' AND s."name" = ${conditionSet}`,
+    );
+  }
+  const field = JSON.stringify([{ name, type: "group" }]);
+  await db.execute(
+    sql`UPDATE "design_versions" SET "units" = jsonb_set("units", '{fields}', COALESCE("units"->'fields', '[]'::jsonb) || ${field}::jsonb)
+        WHERE "id" = ${design.id} AND NOT COALESCE("units"->'fields', '[]'::jsonb) @> ${JSON.stringify([{ name }])}::jsonb`,
+  );
+}
 
 /** "Until coders agree" as stored before format 7: `agree` coders gave the same answer to one of `questions`. */
 interface Until {
@@ -219,6 +286,7 @@ export function withUntilStops(items: unknown[], until: Until): unknown[] {
 
 /** A design a study's settings are read from: its latest (the draft's) or its deployed one. */
 interface SettingDesign {
+  id: number;
   study_id: number;
   deployed: boolean;
   latest: boolean;
@@ -231,7 +299,7 @@ function settingDesigns(db: Db): Promise<SettingDesign[]> {
   return rows<SettingDesign>(
     db,
     sql`SELECT * FROM (
-          SELECT dv."study_id", dv."format_version", dv."items", dv."session",
+          SELECT dv."id", dv."study_id", dv."format_version", dv."items", dv."session",
             dv."id" IS NOT DISTINCT FROM d."design_version_id" AS deployed,
             dv."id" = (SELECT max("id") FROM "design_versions" l WHERE l."study_id" = dv."study_id") AS latest
           FROM "design_versions" dv LEFT JOIN "deployments" d ON d."study_id" = dv."study_id"

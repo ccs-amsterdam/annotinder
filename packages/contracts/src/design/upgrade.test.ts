@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { DESIGN_FORMAT_VERSION } from "./format.js";
 import { DesignWriteSchema } from "./designVersion.js";
 import { RecipeSchema, withFormatSettings } from "../recipe.js";
-import { formatSettings, groupsNeedingUnits, groupsNeedingUnitsMessage, upgradeDesign } from "./upgrade.js";
+import {
+  format7ConditionLinks,
+  formatSettings,
+  groupsNeedingUnits,
+  groupsNeedingUnitsMessage,
+  upgradeDesign,
+} from "./upgrade.js";
 import { semanticIssues } from "./validation.js";
 import { designItems } from "./session.js";
 import { inBlocks } from "./testBlocks.js";
@@ -301,9 +307,11 @@ describe("format 1 designs", () => {
         variable: { type: "experiment", draw: "balanced", ...variable },
       });
       const listed = groups({ selectsUnits: true, options: [{ value: "a", weight: 2 }, { value: "b;c" }] });
-      expect(upgradeDesign({ items: [listed] }, 5).items).toEqual([
+      expect(upgradeDesign({ items: [listed] }, 5, 6).items).toEqual([
         block([groups({ options: [{ value: "a", weight: 2, units: "a" }, { value: "b;c" }] })]),
       ]);
+      // In format 8 they are a group set of the units: the item goes
+      expect(upgradeDesign({ items: [listed, question("q")] }, 5).items).toEqual([block([question("q")])]);
       // Groups that didn't select units: no links
       const plain = groups({ options: [{ value: "a" }] });
       expect(upgradeDesign({ items: [plain] }, 5).items).toEqual([block([plain])]);
@@ -323,6 +331,52 @@ describe("format 1 designs", () => {
         { ...before, units: { practice: "before", gold: "after" } },
         loop("loop_2"),
       ]);
+    });
+  });
+
+  describe("format 7 to 8", () => {
+    const groups = (name: string, options: object[]) => ({
+      type: "experiment",
+      name,
+      variable: { type: "experiment", draw: "balanced", options },
+    });
+    const linked = groups("arm", [{ value: "a", units: "set_a" }, { value: "b" }]);
+    const plain = groups("other", [{ value: "x" }]);
+    const loop = {
+      type: "unit_loop",
+      id: "loop_1",
+      condition: { script: '$var.arm.is("a") && $var.other.is("x")' },
+      children: [{ type: "layout", template: "{{$var.arm.label}} $var.armed.value" }],
+    };
+
+    it("makes Random groups linked to condition sets a group set: the item goes, references read $coder.groups", () => {
+      const design = { items: [{ type: "coder_block", children: [linked, plain] }, loop] };
+      expect(format7ConditionLinks(design.items)).toEqual(
+        new Map([
+          [
+            "arm",
+            new Map([
+              ["a", "set_a"],
+              ["b", null],
+            ]),
+          ],
+        ]),
+      );
+      expect(upgradeDesign(design, 7).items).toEqual([
+        { type: "coder_block", children: [plain] },
+        {
+          ...loop,
+          condition: { script: '$coder.groups.arm.is("a") && $var.other.is("x")' },
+          children: [{ type: "layout", template: "{{$coder.groups.arm.label}} $var.armed.value" }],
+        },
+      ]);
+    });
+
+    it("drops a coder block left empty, and leaves designs without links alone", () => {
+      const design = { items: [{ type: "coder_block", children: [linked] }, loop] };
+      expect(upgradeDesign(design, 7).items).toHaveLength(1);
+      const without = { items: [{ type: "coder_block", children: [plain] }, loop] };
+      expect(upgradeDesign(without, 7)).toEqual(without);
     });
   });
 });

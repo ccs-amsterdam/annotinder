@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { OptionsFromSchema } from "./optionsFrom.js";
 import { SafeNameSchema } from "../common.js";
-import { SetNameSchema } from "../sets.js";
 import {
   NominalOptionSchema,
   NominalOptionsSchema,
@@ -207,14 +206,13 @@ export const TextTypeSchema = VariableBaseSchema.extend({
 export type TextType = z.infer<typeof TextTypeSchema>;
 
 /**
- * An experiment's condition (a group): its value, its weight in a random
- * draw (default 1), and the condition set whose units its coders get
- * (`units`: a value of the units' `condition_set`, docs/architecture.md §6).
+ * An experiment's condition (a group): its value, and its weight in a
+ * random draw (default 1). A design variable: which units a coder gets
+ * is the group sets' (groups.ts), never an experiment's.
  */
 export const ExperimentOptionSchema = z.strictObject({
   value: z.string(),
   weight: z.number().positive().optional(),
-  units: SetNameSchema.optional().describe("The condition set (a value of condition_set) whose units its coders get"),
 });
 export type ExperimentOption = z.infer<typeof ExperimentOptionSchema>;
 
@@ -237,11 +235,7 @@ export const ExperimentVariableSchema = z
     draw: z.enum(["random", "balanced"]),
     /** The URL parameter (its name in the Study entry) whose value, when the link carries it, is the condition. */
     param: SafeNameSchema.optional(),
-    /**
-     * The conditions, with their weight in a random draw (default 1), and
-     * the condition set each one's coders get (`units`). A condition
-     * without one gets no units of its own.
-     */
+    /** The conditions, with their weight in a random draw (default 1). */
     options: z.array(ExperimentOptionSchema, { error: "List the groups" }).min(1, "List at least one group"),
     /**
      * Balanced within groups (stratified): coders count only against coders

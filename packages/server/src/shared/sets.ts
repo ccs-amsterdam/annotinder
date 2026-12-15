@@ -1,10 +1,12 @@
 import {
   ALL_UNITS_SET,
   CODER_SET,
-  RoleColumnSchema,
+  designGroupSets,
   designSetColumns,
+  fieldNameProblem,
+  isRoleColumn,
   roleColumnProblem,
-  roleColumnType,
+  setColumnType,
   setKey,
   type SetGroupResponse,
   type UnitSet,
@@ -18,12 +20,13 @@ import { HttpError } from "./http.js";
 import { firstDuplicate } from "./lists.js";
 import { checkCoderSet } from "./studyCoders.js";
 import { getDistribution } from "./distribution.js";
+import { whoCodes } from "./studies.js";
 import { getUnitFields, setUnitFields, unitIds } from "./units.js";
 import { lockUnits } from "../db/locks.js";
 import type { DeploymentSpec } from "../runtime/types.js";
 
 // The columns with a role (docs/architecture.md §6: `coder_set`,
-// `condition_set`, `part_set`, `test_set`), stored as sets
+// `part_set`, `test_set`) and a crowd's group sets (§6.4), stored as sets
 // (`unit_sets`: column (`grp`), value (`name`)) and their units
 // (`unit_set_members`), with an optional position. A set is in position
 // order if its units have positions, else in the units' order. Two copies
@@ -66,8 +69,9 @@ export async function listSetGroups(db: Db, studyId: number, live = false): Prom
 }
 
 /**
- * Makes or replaces a column with a role of the draft: its sets' units, in
- * order (positions for ordered sets). Units must be the draft's;
+ * Makes or replaces a column with a role or a group set (a column of any
+ * other name, a crowd's only) of the draft: its sets' units, in order
+ * (positions for ordered sets). Units must be the draft's;
  * `test_set` takes only the test sets, one per unit. The column is a
  * unit field of its type in the draft design (`declare`, the default).
  * `coder_set`'s values are coders of the study who sign in (400 naming the ones
@@ -81,10 +85,11 @@ export async function putSetGroup(
   options: { declare?: boolean } = {},
 ): Promise<void> {
   await lockUnits(db, studyId, "write");
-  const column = RoleColumnSchema.safeParse(group);
-  if (!column.success)
-    throw new HttpError(400, `'${group}' is not a column with a role (coder_set, condition_set, part_set, test_set)`);
-  const problem = roleColumnProblem(column.data, sets);
+  const nameProblem = fieldNameProblem(group);
+  if (nameProblem) throw new HttpError(400, `Column '${group}': ${nameProblem}`);
+  if (!isRoleColumn(group) && (await whoCodes(db, studyId)).kind === "team")
+    throw new HttpError(400, `'${group}' is not a column with a role (coder_set, part_set, test_set); only a crowd has group sets`);
+  const problem = roleColumnProblem(group, sets);
   if (problem) throw new HttpError(400, `${group}: ${problem}`);
   if (group === CODER_SET)
     await checkCoderSet(
@@ -94,7 +99,7 @@ export async function putSetGroup(
     );
   if (options.declare !== false) {
     const fields = await getUnitFields(db, studyId);
-    const type = roleColumnType(group);
+    const type = setColumnType(group);
     const field = fields.find((f) => f.name === group);
     if (field && field.type !== type)
       throw new HttpError(409, `'${group}' is a ${field.type} field of the units: delete it first`);
@@ -131,12 +136,12 @@ export async function putSetGroup(
   }
 }
 
-/** Deletes a column with a role of the draft, and its field. */
+/** Deletes a column with a role or a group set of the draft, and its field. */
 export async function deleteSetGroup(db: Db, studyId: number, group: string): Promise<boolean> {
   await lockUnits(db, studyId, "write");
   const deleted = await db.delete(unitSets).where(draftGroup(studyId, group)).returning({ id: unitSets.id });
   const fields = await getUnitFields(db, studyId);
-  const declared = fields.some((f) => f.name === group && f.type === roleColumnType(group));
+  const declared = fields.some((f) => f.name === group && f.type === setColumnType(group));
   if (declared)
     await setUnitFields(
       db,
@@ -161,7 +166,11 @@ export async function runtimeSets(db: Db, studyId: number, live: boolean): Promi
   ];
 }
 
-/** Whether the deployed or latest design selects units by a column (`designSetColumns`), or the distribution by `coder_set` (own units). */
+/**
+ * Whether the deployed or latest design selects units by a column
+ * (`designSetColumns`) or reads coders' groups in a group set
+ * (`designGroupSets`), or the distribution gives out units by `coder_set` (own units).
+ */
 export async function groupInUse(db: Db, studyId: number, group: string): Promise<boolean> {
   if (group === CODER_SET) {
     const distribution = await getDistribution(db, studyId);
@@ -181,5 +190,8 @@ export async function groupInUse(db: Db, studyId: number, group: string): Promis
     .where(
       and(eq(designVersions.studyId, studyId), or(eq(designVersions.id, deployed), eq(designVersions.id, latest))),
     );
-  return rows.some((row) => (designSetColumns(designVersionItems(row)) as string[]).includes(group));
+  return rows.some((row) => {
+    const items = designVersionItems(row);
+    return [...designSetColumns(items), ...designGroupSets(items)].includes(group);
+  });
 }

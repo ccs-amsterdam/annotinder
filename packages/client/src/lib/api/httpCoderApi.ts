@@ -30,6 +30,8 @@ export class CoderApiError extends Error {
     readonly studyId?: number,
     /** With `anonymous_start`: the address the request is signed in with. */
     readonly email?: string,
+    /** With `coder_has_session`: the study's contact address. */
+    readonly contactEmail?: string,
   ) {
     super(message);
   }
@@ -38,12 +40,19 @@ export class CoderApiError extends Error {
 async function toError(res: Response, path: string): Promise<CoderApiError> {
   const text = await res.text();
   try {
-    const body = JSON.parse(text) as { error?: unknown; code?: unknown; studyId?: unknown; email?: unknown };
+    const body = JSON.parse(text) as {
+      error?: unknown;
+      code?: unknown;
+      studyId?: unknown;
+      email?: unknown;
+      contactEmail?: unknown;
+    };
     const message = typeof body.error === "string" ? body.error : text;
     const code = typeof body.code === "string" ? body.code : undefined;
     const studyId = typeof body.studyId === "number" ? body.studyId : undefined;
     const email = typeof body.email === "string" ? body.email : undefined;
-    return new CoderApiError(message, res.status, code, studyId, email);
+    const contactEmail = typeof body.contactEmail === "string" ? body.contactEmail : undefined;
+    return new CoderApiError(message, res.status, code, studyId, email, contactEmail);
   } catch {
     return new CoderApiError(`Request to ${path} failed (${res.status}): ${text}`, res.status);
   }
@@ -57,7 +66,7 @@ async function toError(res: Response, path: string): Promise<CoderApiError> {
 export interface CoderApi {
   getSession(): Promise<SessionResponse>;
   /** The coder's next units in a loop (up to `count`), chosen by the server; empty when the coder is done with it. */
-  getNextUnits(loop: string, count?: number): Promise<CoderUnitResponse[]>;
+  getNextUnits(loop: string, count?: number): Promise<NextUnitsResponse>;
   /** A unit the coder already has in a loop (e.g. finished in an earlier visit), to navigate back to it. */
   getLoopUnit(loop: string, unitId: number): Promise<CoderUnitResponse>;
   /**
@@ -245,10 +254,10 @@ export class HttpCoderApi implements CoderApi, ContinueApi {
     return session.reopen === undefined ? session : { ...session, reopen: ReopenSchema.parse(session.reopen) };
   }
 
-  async getNextUnits(loop: string, count = 1): Promise<CoderUnitResponse[]> {
+  async getNextUnits(loop: string, count = 1): Promise<NextUnitsResponse> {
     const query = new URLSearchParams({ count: String(count) });
     const path = coderEndpoints.getNextUnits.path.replace(":loop", encodeURIComponent(loop));
-    return (await this.request<NextUnitsResponse>(`${path}?${query}`)).units;
+    return this.request<NextUnitsResponse>(`${path}?${query}`);
   }
 
   async getLoopUnit(loop: string, unitId: number): Promise<CoderUnitResponse> {

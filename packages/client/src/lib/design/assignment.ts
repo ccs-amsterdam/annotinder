@@ -1,8 +1,8 @@
 import { type Distribution, type SetGroupResponse } from "@annotinder/contracts";
 
 // Who gets which units (docs/architecture.md §6), as the editor shows it:
-// the study's distribution (the Coders page), narrowed by Random groups
-// whose groups get the units of a condition set (`condition_set`).
+// the study's distribution (the Coders page), narrowed by a crowd's
+// group sets (the coder's groups).
 
 /** A role column's values (its sets). */
 export function columnValues(groups: readonly SetGroupResponse[], column: string): string[] {
@@ -13,8 +13,8 @@ export function columnValues(groups: readonly SetGroupResponse[], column: string
 export interface LoopUnitsContext {
   /** How coders get units (the draft on the Coders page). */
   mode: Distribution["mode"];
-  /** The Random groups before the block whose groups get units (`condition_set`), by name. */
-  conditions: string[];
+  /** The units' group sets: a coder gets the units of their groups. */
+  groupSets: string[];
   /** How many units the study has (undefined: not known yet). */
   unitCount?: number;
 }
@@ -27,10 +27,10 @@ const WHOSE: Record<Distribution["mode"], string> = {
 
 /** A unit block's units in one line: whose they are (the study's distribution, narrowed by the groups), and the block's part. */
 export function shareSummary(
-  { mode, conditions }: Pick<LoopUnitsContext, "mode" | "conditions">,
+  { mode, groupSets }: Pick<LoopUnitsContext, "mode" | "groupSets">,
   part?: string,
 ): string {
-  const whose = WHOSE[mode] + (conditions.length > 0 ? `, of their groups (${conditions.join(", ")})` : "");
+  const whose = WHOSE[mode] + (groupSets.length > 0 ? `, of their groups (${groupSets.join(", ")})` : "");
   if (part === undefined) return `${whose}.`;
   return `${whose}; this block only those of part “${part}”.`;
 }

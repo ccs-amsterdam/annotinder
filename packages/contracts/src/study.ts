@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { IdSchema, RoleSchema, SafeNameSchema } from "./common.js";
-import { ParticipantParamSchema } from "./design/session.js";
+import { ParticipantParamSchema, isEmail } from "./design/session.js";
+import { GroupBalanceSchema } from "./groups.js";
 import { DistributionSchema } from "./distribution.js";
 import { StudyKindSchema } from "./studyKind.js";
 
@@ -84,6 +85,18 @@ export const StudyWriteSchema = z.object({
    */
   participantParam: ParticipantParamSchema.nullable().optional(),
   /**
+   * The address coders can write to (null: none), shown to them where they
+   * need it: a link used on another device, a study closed to them. Left
+   * out: unchanged.
+   */
+  contactEmail: z.string().trim().max(254).refine(isEmail, "Not an email address").nullable().optional(),
+  /**
+   * A crowd with several group sets: whether coders are balanced over each
+   * group set's groups, or over their combinations (groups.ts). Left out:
+   * unchanged.
+   */
+  groupBalance: GroupBalanceSchema.optional(),
+  /**
    * What its sensitive actions need (`StudySecuritySchema`). New studies:
    * `DEFAULT_STUDY_SECURITY`. Left out: unchanged. Turning a part off is
    * itself a sensitive action, under the security before the change.
@@ -148,6 +161,8 @@ export const StudyResponseSchema = StudyWriteSchema.extend({
   kind: StudyKindSchema,
   maxCoders: z.number().int().nullable(),
   participantParam: ParticipantParamSchema.nullable(),
+  contactEmail: z.string().nullable(),
+  groupBalance: GroupBalanceSchema,
   id: IdSchema,
   publicId: PublicStudyIdSchema,
   created: z.coerce.date(),

@@ -77,16 +77,16 @@ export function sessionValues(rules: SessionRules, urlParams: Record<string, str
 }
 
 /**
- * The participant id a crowd's link carries (null: none). A link without a
- * required one, or with one that doesn't fit, is refused as any URL
- * parameter.
+ * The participant id a crowd's link carries (null: the study's link takes
+ * none). A link without it, or with one that doesn't fit, is refused as any
+ * URL parameter.
  */
 export function linkParticipantId(param: ParticipantParam | null, urlParams: Record<string, string>): string | null {
   if (!param) return null;
   const value = read(urlParams, param.param);
-  if (value === undefined && !param.optional) throw missing(param.param);
-  if (value !== undefined && !fits(value, param.pattern)) throw invalid(param.param);
-  return value ?? null;
+  if (value === undefined) throw missing(param.param);
+  if (!fits(value, param.pattern)) throw invalid(param.param);
+  return value;
 }
 
 /**

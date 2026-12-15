@@ -130,10 +130,7 @@ describe("studies from a recipe", () => {
     variable: {
       type: "experiment",
       draw: "random",
-      options: [
-        { value: "x", units: "x" },
-        { value: "y", units: "y" },
-      ],
+      options: [{ value: "x" }, { value: "y" }],
     },
   };
   const items = [
@@ -153,7 +150,7 @@ describe("studies from a recipe", () => {
     units,
     sets: [
       {
-        column: "condition_set",
+        column: "condition",
         sets: [
           { name: "x", units: ["a"] },
           { name: "y", units: ["b"] },
@@ -186,7 +183,7 @@ describe("studies from a recipe", () => {
     }[];
     expect(groups.map((g) => [g.name, g.sets.map((s) => [s.name, s.unitIds.length])])).toEqual([
       [
-        "condition_set",
+        "condition",
         [
           ["x", 1],
           ["y", 1],
@@ -206,7 +203,7 @@ describe("studies from a recipe", () => {
     );
     expect(spec.fields).toEqual([
       { name: "text", type: "text" },
-      { name: "condition_set", type: "set" },
+      { name: "condition", type: "group" },
     ]);
     expect(await (await researcher(`/api/study/${study.id}/deployment`)).json()).toBeNull();
     expect(((await (await researcher(`/api/study/${study.id}/links`)).json()) as { links: unknown[] }).links).toEqual(
@@ -308,8 +305,10 @@ describe("studies from a recipe", () => {
     expect(
       (await post({ ...recipe, sets: [{ column: "part_set", sets: [{ name: "s", units: ["nope"] }] }] })).status,
     ).toBe(400);
-    // Only the columns with a role
-    expect((await post({ ...recipe, sets: [{ column: "g", sets: [{ name: "s", units: ["a"] }] }] })).status).toBe(400);
+    // Columns with a role, and group sets by a field's name
+    expect((await post({ ...recipe, sets: [{ column: "1g", sets: [{ name: "s", units: ["a"] }] }] })).status).toBe(
+      400,
+    );
     expect(await studyCount()).toBe(0);
   });
 
@@ -324,7 +323,7 @@ describe("studies from a recipe", () => {
         items,
         units: {
           fields: [
-            { name: "condition_set", type: "set", description: "The experimental condition" },
+            { name: "condition", type: "group", description: "The experimental condition" },
             { name: "picture", type: "text", description: "Where the picture is" },
             { name: "text", type: "text", description: "The article" },
           ],
@@ -340,7 +339,7 @@ describe("studies from a recipe", () => {
     );
     // Declared ones in their order, then a field only the units have
     expect(spec.fields).toEqual([
-      { name: "condition_set", type: "set", description: "The experimental condition" },
+      { name: "condition", type: "group", description: "The experimental condition" },
       { name: "picture", type: "text", description: "Where the picture is" },
       { name: "text", type: "text", description: "The article" },
       { name: "extra", type: "number" },

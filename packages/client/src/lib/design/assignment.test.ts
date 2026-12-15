@@ -17,8 +17,8 @@ describe("who gets which units, in the editor", () => {
 
 describe("share summaries", () => {
   it("say whose units a unit block hands out, with its part", () => {
-    expect(shareSummary({ mode: "all", conditions: [] })).toBe("Every coder gets all units.");
-    expect(shareSummary({ mode: "own", conditions: ["framing", "tone"] }, "post")).toBe(
+    expect(shareSummary({ mode: "all", groupSets: [] })).toBe("Every coder gets all units.");
+    expect(shareSummary({ mode: "own", groupSets: ["framing", "tone"] }, "post")).toBe(
       "Each coder gets the units of their set, of their groups (framing, tone); this block only those of part “post”.",
     );
   });

@@ -7,9 +7,16 @@ import { SessionNotice } from "./SessionNotice";
  * session on another device or browser (docs/coder-identity.md §4).
  * Normally the coder continues there, or here with the continue link; a new
  * session is only for a coder who can't get back to the earlier one (a lost
- * device, cleared browser data), after confirming that.
+ * device, cleared browser data), after confirming that. Someone who didn't
+ * start it writes to the study's contact address, if it has one.
  */
-export function CoderElsewhere({ onStartNewSession }: { onStartNewSession: () => void }) {
+export function CoderElsewhere({
+  contactEmail,
+  onStartNewSession,
+}: {
+  contactEmail: string | null;
+  onStartNewSession: () => void;
+}) {
   const [cantReturn, setCantReturn] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   return (
@@ -24,6 +31,11 @@ export function CoderElsewhere({ onStartNewSession }: { onStartNewSession: () =>
           To continue <em>here</em>: on that device, open &quot;Continue on another device&quot; (top right) and open
           the link or scan the code it shows here.
         </li>
+        {contactEmail && (
+          <li>
+            Didn&apos;t start this yourself? Write to <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.
+          </li>
+        )}
       </ul>
       {!cantReturn ? (
         <Button type="button" variant="ghost" className="mt-2 self-start" onClick={() => setCantReturn(true)}>

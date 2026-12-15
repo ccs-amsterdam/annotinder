@@ -47,10 +47,8 @@ export type LinkParam = z.infer<typeof LinkParamSchema>;
 /** The link's participant id as a URL parameter (none for a team, or a link without one). */
 function participantParam(participant: ParticipantParam | null): LinkParam[] {
   if (!participant) return [];
-  const { param, pattern, optional } = participant;
-  return [
-    { key: param, name: "participant id", participantId: true, required: !optional, ...(pattern ? { pattern } : {}) },
-  ];
+  const { param, pattern } = participant;
+  return [{ key: param, name: "participant id", participantId: true, required: true, ...(pattern ? { pattern } : {}) }];
 }
 
 /** The URL parameters a study's link takes (its Study entry, a crowd's participant id): the participant id first. */

@@ -12,10 +12,12 @@ import { MEDIA_KINDS, isMediaKind, mediaKindOfUrl, mediaUrl } from "./media.js";
  * any type.
  *
  * The columns with a role (sets.ts, docs/architecture.md §6) have a type
- * of their own: `set` for `coder_set`, `condition_set` and `part_set`
- * (cells name the sets a unit is in: `anna`, `anna;bob`), `test_set` for
- * `test_set` (`overlap`, `practice` or `gold`, or empty). Their cells are
- * stored as sets (sets.ts), not in the units' data.
+ * of their own: `set` for `coder_set` and `part_set` (cells name the sets
+ * a unit is in: `anna`, `anna;bob`), `test_set` for `test_set`
+ * (`overlap`, `practice` or `gold`, or empty). A group set (groups.ts) is
+ * a column of any other name of type `group` (cells name the unit's
+ * groups: `a`, `a;b`). Their cells are stored as sets (sets.ts), not in
+ * the units' data.
  *
  * A `list` field holds a list per unit (`ListItem`s: words, or options with
  * a label and optionally a value and colour), e.g. the topics a unit can be
@@ -28,10 +30,19 @@ import { MEDIA_KINDS, isMediaKind, mediaKindOfUrl, mediaUrl } from "./media.js";
  * upload; a simple layout shows it as one (`::image`, `::audio`, `::video`).
  * Retyping between text and these keeps the values (if they fit).
  */
-export const UnitFieldTypeSchema = z.enum(["text", "number", "boolean", "list", ...MEDIA_KINDS, "set", "test_set"]);
+export const UnitFieldTypeSchema = z.enum([
+  "text",
+  "number",
+  "boolean",
+  "list",
+  ...MEDIA_KINDS,
+  "set",
+  "test_set",
+  "group",
+]);
 export type UnitFieldType = z.infer<typeof UnitFieldTypeSchema>;
 
-/** The types a data column can be given (not the role columns' `set` and `test_set`). */
+/** The types a data column can be given (not the set columns' `set`, `test_set` and `group`). */
 export const DATA_FIELD_TYPES = [
   "text",
   "number",
@@ -64,15 +75,15 @@ export const UnitsSpecSchema = z.object({
       fields.forEach((f, i) => {
         if (fields.findIndex((other) => other.name === f.name) < i)
           ctx.addIssue({ code: "custom", path: [i, "name"], message: `Two fields are named '${f.name}'` });
-        // A role is in the name: such a column has its role's type, and only it has that type
-        const wanted = isRoleColumn(f.name) ? roleColumnType(f.name) : null;
-        if (wanted ? f.type !== wanted : isSetType(f.type))
+        // A role is in the name: such a column has its role's type, and only it has that type (a group set any other name)
+        const wanted = isRoleColumn(f.name) ? setColumnType(f.name) : null;
+        if (wanted ? f.type !== wanted : f.type === "set" || f.type === "test_set")
           ctx.addIssue({
             code: "custom",
             path: [i, "type"],
             message: wanted
               ? `'${f.name}' is a column with a role: its type is ${wanted}`
-              : `Only the columns with a role (coder_set, condition_set, part_set, test_set) are of type ${f.type}`,
+              : `Only the columns with a role (coder_set, part_set, test_set) are of type ${f.type}`,
           });
       }),
     ),
@@ -85,8 +96,8 @@ export type UnitsSpec = z.infer<typeof UnitsSpecSchema>;
  */
 export const UNIT_FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-/** Why a name can't be a field's name (a column with a role included), or null if it can. */
-function fieldNameProblem(name: string): string | null {
+/** Why a name can't be a field's name (a column with a role or a group set included), or null if it can. */
+export function fieldNameProblem(name: string): string | null {
   if (name.length > 64) return "at most 64 characters";
   if (!UNIT_FIELD_NAME.test(name)) return "only letters, digits and _, not starting with a digit";
   if (isReservedName(name)) return `'${name}' can't be used as a name`;
@@ -204,11 +215,16 @@ export function addedFields(units: UnitData[], fields: UnitField[]): { fields: U
   );
 }
 
-/** Whether a field type is a role column's: stored as sets, not data. */
-export const isSetType = (type: UnitFieldType) => type === "set" || type === "test_set";
+/** Whether a field type is a set column's (a role column or a group set): stored as sets, not data. */
+export const isSetType = (type: UnitFieldType) => type === "set" || type === "test_set" || type === "group";
 
-/** The type a role column has (`test_set` for `test_set`, else `set`). */
-export const roleColumnType = (name: string): UnitFieldType => (name === TEST_SET ? "test_set" : "set");
+/** The group sets among the unit fields (groups.ts), by name, in order. */
+export const groupSetNames = (fields: readonly UnitField[]): string[] =>
+  fields.filter((f) => f.type === "group").map((f) => f.name);
+
+/** The type a set column has: `test_set` for `test_set`, `set` for the other role columns, `group` for a group set. */
+export const setColumnType = (name: string): UnitFieldType =>
+  name === TEST_SET ? "test_set" : isRoleColumn(name) ? "set" : "group";
 
 /**
  * Why a stored value doesn't fit a field's type, said after the field's
@@ -233,7 +249,7 @@ export function checkUnitData(data: UnitData, fields: UnitField[]): string | nul
     const type = known.get(name);
     if (type === undefined) return `Unknown field '${name}' (the fields are: ${fields.map((f) => f.name).join(", ")})`;
     if (isSetType(type)) {
-      if (value !== null) return `Field '${name}' is a column with a role: its cells are uploaded as sets`;
+      if (value !== null) return `Field '${name}' is stored as sets: its cells are uploaded as sets`;
       continue;
     }
     const misfit = isAnswerColumn(name) ? null : valueMisfit(value, type);

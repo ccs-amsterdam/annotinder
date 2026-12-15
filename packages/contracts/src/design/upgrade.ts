@@ -35,16 +35,92 @@ export interface WrittenDesign {
   session?: unknown;
 }
 
-/** A design of format `formatVersion` (left out: the current one) in the current format. */
-export function upgradeDesign<T extends WrittenDesign>(design: T, formatVersion = DESIGN_FORMAT_VERSION): T {
+/**
+ * A design of format `formatVersion` (left out: the current one) in format
+ * `to` (left out: the current one; a server's data step may read a design
+ * as an earlier format had it).
+ */
+export function upgradeDesign<T extends WrittenDesign>(
+  design: T,
+  formatVersion = DESIGN_FORMAT_VERSION,
+  to = DESIGN_FORMAT_VERSION,
+): T {
   let upgraded = design;
-  if (formatVersion < 2) upgraded = upgradeFormat1(upgraded);
-  if (formatVersion < 3) upgraded = upgradeFormat2(upgraded);
-  if (formatVersion < 4) upgraded = upgradeFormat3(upgraded);
-  if (formatVersion < 5) upgraded = upgradeFormat4(upgraded);
-  if (formatVersion < 6) upgraded = upgradeFormat5(upgraded);
+  const step = (from: number, upgrade: (d: T) => T) => {
+    if (formatVersion <= from && from < to) upgraded = upgrade(upgraded);
+  };
+  step(1, upgradeFormat1);
+  step(2, upgradeFormat2);
+  step(3, upgradeFormat3);
+  step(4, upgradeFormat4);
+  step(5, upgradeFormat5);
   // Format 6 to 7 adds stop items: nothing changes in a design (the study's "until coders agree" is the server's data step)
+  step(7, upgradeFormat7);
   return upgraded;
+}
+
+/**
+ * Format 7 to 8: Random groups that linked groups to condition sets (an
+ * option's `units`) are group sets of the units (groups.ts): the item goes,
+ * and the design's references to it read the coder's group,
+ * `$var.<name>.` becomes `$coder.groups.<name>.`. The server's data step
+ * `0011_group_sets` makes the group set of the item's name from the
+ * condition sets, before this runs. Other Random groups lose nothing.
+ */
+function upgradeFormat7<T extends WrittenDesign>(design: T): T {
+  const copy = JSON.parse(JSON.stringify(design)) as T;
+  const names = format7GroupSets(copy.items);
+  if (names.length === 0) return copy;
+  const dropped = dropItems(copy.items, (item) => item.type === "experiment" && names.includes(String(item.name)));
+  const rewrite = (value: unknown) =>
+    JSON.parse(
+      JSON.stringify(value).replace(/\$var\.([A-Za-z0-9_]+)\./g, (ref, name: string) =>
+        names.includes(name) ? `$coder.groups.${name}.` : ref,
+      ),
+    ) as unknown;
+  return {
+    ...copy,
+    items: rewrite(dropped) as unknown[],
+    ...(copy.session !== undefined ? { session: rewrite(copy.session) } : {}),
+  };
+}
+
+/**
+ * The Random groups (by name) of a format 7 design that link groups to
+ * condition sets, each with group -> condition set (format 8 makes each a
+ * group set of its name).
+ */
+export function format7GroupSets(items: unknown[]): string[] {
+  return [...format7ConditionLinks(items).keys()];
+}
+
+/** Per Random groups of a format 7 design that link groups to condition sets: its groups, each with its condition set (or none). */
+export function format7ConditionLinks(items: unknown[]): Map<string, Map<string, string | null>> {
+  const found = new Map<string, Map<string, string | null>>();
+  forEachItem<Json>(items, (item) => {
+    const variable = isObject(item.variable) ? item.variable : null;
+    const options = Array.isArray(variable?.options) ? variable.options.filter(isObject) : [];
+    if (item.type !== "experiment" || typeof item.name !== "string") return;
+    if (!options.some((o) => typeof o.units === "string")) return;
+    found.set(
+      item.name,
+      new Map(options.map((o) => [String(o.value), typeof o.units === "string" ? o.units : null])),
+    );
+  });
+  return found;
+}
+
+/** The items without those `drop` picks, at any depth; a coder block left empty goes too. */
+function dropItems(items: unknown[], drop: (item: Json) => boolean): unknown[] {
+  return items.flatMap((item) => {
+    if (!isObject(item)) return [item];
+    if (drop(item)) return [];
+    const copy = { ...item };
+    for (const key of ["children", "elseChildren"])
+      if (Array.isArray(copy[key])) copy[key] = dropItems(copy[key] as unknown[], drop);
+    const emptied = copy.type === "coder_block" && Array.isArray(item.children) && item.children.length > 0;
+    return emptied && (copy.children as unknown[]).length === 0 ? [] : [copy];
+  });
 }
 
 /**
@@ -271,7 +347,9 @@ export function formatSettings(design: WrittenDesign, formatVersion: number): Fo
   if (invite?.mode === "coders") return { kind: "team", distribution: { mode: "own" } };
   const distribution = formatDistribution(design);
   if (invite?.mode !== "crowd") return distribution ? { distribution } : null;
-  const param = ParticipantParamSchema.safeParse(invite.participantParam);
+  // A link without the participant id doesn't start (0.10's `optional` goes)
+  const given = isObject(invite.participantParam) ? invite.participantParam : {};
+  const param = ParticipantParamSchema.safeParse({ param: given.param, pattern: given.pattern });
   const most = z.number().int().positive().safeParse(invite.maxCoders);
   return {
     kind: "crowd",

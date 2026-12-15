@@ -54,6 +54,8 @@ export interface FakeCoderServer extends CoderApi {
   ended: { item?: string; unit?: EndUnit; outcome: "complete" | "quit" } | null;
   /** Units handed out by `getNextUnits` (with repeats), per loop. */
   served: Map<string, number[]>;
+  /** The coder's groups, which units come with (null: the study has no group sets). */
+  groups: Record<string, string> | null;
   /** Every API call, by name. */
   calls: string[];
   /**
@@ -128,6 +130,7 @@ export function fakeCoderServer(options: FakeCoderServerOptions): FakeCoderServe
     done: new Map(),
     ended: null,
     served: new Map(),
+    groups: null,
     calls: [],
 
     redeploy(next: CoderTopLevelItem[]) {
@@ -180,7 +183,7 @@ export function fakeCoderServer(options: FakeCoderServerOptions): FakeCoderServe
       const done = new Set(server.done.get(loop) ?? []);
       const next = (units[loop] ?? []).filter((u) => !done.has(u.id)).slice(0, count);
       server.served.set(loop, [...(server.served.get(loop) ?? []), ...next.map((u) => u.id)]);
-      return next.map((u) => unitResponse(u, {}));
+      return { units: next.map((u) => unitResponse(u, {})), ...(server.groups ? { groups: server.groups } : {}) };
     },
 
     async getLoopUnit(loop: string, unitId: number) {

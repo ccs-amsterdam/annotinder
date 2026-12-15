@@ -27,7 +27,6 @@ import {
   signedInCoder,
   signIn,
   links,
-  reach,
   crowdSession,
   teamSession,
   setWho,
@@ -384,37 +383,25 @@ describe("coders", () => {
 });
 
 describe("assignment edge cases (review of the unit assignment)", () => {
-  it("divided units are counted per condition: a unit in two conditions is coded in each", async () => {
-    // unit-1 is `a;b`: in both conditions
-    await createSet("a", ["unit-1", "unit-2"], "condition_set");
-    await createSet("b", ["unit-1", "unit-3"], "condition_set");
-    const framing = {
-      type: "experiment",
-      name: "framing",
-      variable: {
-        type: "experiment",
-        draw: "balanced",
-        options: [
-          { value: "a", units: "a" },
-          { value: "b", units: "b" },
-        ],
-      },
-    };
-    await redeploy({}, [crowdSession({ codersPerUnit: { max: 1 } }), framing]);
+  it("divided units are counted per group: a unit in two groups is coded in each", async () => {
+    // unit-1 is `a;b`: in both groups
+    await createSet("a", ["unit-1", "unit-2"], "framing");
+    await createSet("b", ["unit-1", "unit-3"], "framing");
+    await redeploy({}, [crowdSession({ codersPerUnit: { max: 1 } })]);
     const x = coder("x");
     const y = coder("y");
-    const values = [...(await reach(x, "framing")), ...(await reach(y, "framing"))].map((v) => v.value).sort();
-    expect(values).toEqual(["a", "b"]);
-    // Each coder gets a unit of their condition; unit-1 counts in each condition's queue
+    // Each coder gets a unit of their group; unit-1 counts in each group's queue
     const [ux, uy] = await Promise.all([x.next(), y.next()]);
     expect(ux).not.toBeNull();
     expect(uy).not.toBeNull();
+    const groups = [(await x.session()).session["groups.framing"], (await y.session()).session["groups.framing"]];
+    expect(groups.sort()).toEqual(["a", "b"]);
     const status = (await (
       await server.request("/api/study/1/deployment/status", { headers: adminHeaders })
     ).json()) as DeploymentStatus;
     expect(status.sources.map((s) => [s.set, s.totalUnits, s.leasedUnits]).sort()).toEqual([
-      ["framing=a | divided", 2, 1],
-      ["framing=b | divided", 2, 1],
+      ["groups.framing=a | divided", 2, 1],
+      ["groups.framing=b | divided", 2, 1],
     ]);
   });
 
@@ -465,23 +452,11 @@ describe("assignment edge cases (review of the unit assignment)", () => {
     expect((await c.call("/loop/loop_2/next?branch=3")).status).toBe(200);
   });
 
-  it("a condition drawn twice at once has one value, in the answers and the session", async () => {
-    await createSet("p1", ["unit-1"], "condition_set");
-    await createSet("p2", ["unit-2", "unit-3"], "condition_set");
-    const part = {
-      type: "experiment",
-      name: "part",
-      variable: {
-        type: "experiment",
-        draw: "random",
-        options: [
-          { value: "p1", units: "p1" },
-          { value: "p2", units: "p2" },
-        ],
-      },
-    };
-    await redeploy({}, [part]);
-    // Routing draws p1 (random() = 0); just after it found no value, another request of this coder drew p2
+  it("a group given twice at once has one value, in the session and the units", async () => {
+    await createSet("p1", ["unit-1"], "part");
+    await createSet("p2", ["unit-2", "unit-3"], "part");
+    await redeploy({}, []);
+    // The balance gives p1 (random() = 0); just after it read the groups, another request of this coder got p2
     let between: ((store: Store) => Promise<void>) | null = null;
     const racing = (store: Store): Store =>
       new Proxy(store, {
@@ -493,7 +468,7 @@ describe("assignment edge cases (review of the unit assignment)", () => {
           return async (...args: unknown[]) => {
             const result = await (value as (...a: unknown[]) => unknown).apply(target, args);
             const finish = between;
-            if (finish && prop === "coderValues") {
+            if (finish && prop === "groupedCoders") {
               between = null;
               await finish(target);
             }
@@ -504,20 +479,10 @@ describe("assignment edge cases (review of the unit assignment)", () => {
     useServer(createApp(db, { secret: "test-secret", runtime: { random: () => 0 }, wrapStore: racing, devMode: true }));
     const c = coder("c");
     const { sessionId } = await c.session();
-    between = async (store) => {
-      await store.putCoderValues({
-        sessionId,
-        values: { part: { done: true, skip: false, values: [{ value: "p2" }] } },
-        assigned: true,
-        designVersionId: (await store.getDeployment()).design.id,
-      });
-      await store.setSessionValue(sessionId, "part", "p2");
-    };
+    between = async (store) => void (await store.setSessionValue(sessionId, "groups.part", "p2"));
     const unit = await c.next();
     expect(between).toBeNull();
-    const session = await c.session();
-    expect(session.session.part).toBe("p2");
-    expect(session.variables.part.values).toEqual([{ value: "p2" }]);
+    expect((await c.session()).session["groups.part"]).toBe("p2");
     expect(unit!.externalId).toBe("unit-2");
   });
 
@@ -623,52 +588,30 @@ describe("loop parts and the overlap", () => {
 });
 
 describe("routing by session values", () => {
-  const condition = {
-    type: "experiment",
-    name: "condition",
-    variable: {
-      type: "experiment",
-      draw: "balanced",
-      options: [
-        { value: "s1", units: "s1" },
-        { value: "s2", units: "s2" },
-      ],
-    },
-  };
-
-  it("Random groups that get units: the group can't be overwritten, and stays across restarts", async () => {
-    await createSet("s1", ["unit-1"], "condition_set");
-    await createSet("s2", ["unit-2", "unit-3"], "condition_set");
-    await redeploy({}, [condition]);
+  it("a coder's group stays across restarts; the balance counts are in the database", async () => {
+    await createSet("s1", ["unit-1"], "condition");
+    await createSet("s2", ["unit-2", "unit-3"], "condition");
+    await redeploy({}, []);
+    useServer(restart({ random: () => 0 }));
     const carol = coder("carol");
-    expect(await reach(carol, "condition")).toEqual([{ value: "s1" }]);
     const first = await carol.next();
     expect(first!.externalId).toBe("unit-1");
-    // the client can't overwrite drawn conditions
-    const tamper = await carol.call("/variables/coder", {
-      method: "POST",
-      body: JSON.stringify({ variables: { condition: { done: true, values: [{ value: "s2" }] } } }),
-    });
-    expect(tamper.status).toBe(204);
-    expect((await carol.session()).variables.condition.values).toEqual([{ value: "s1" }]);
-
     // even after a restart, carol has the same units
-    useServer(restart());
+    useServer(restart({ random: () => 0 }));
     const again = coder("carol", null);
     expect((await again.next())!.id).toBe(first!.id);
-
-    // balanced across a restart: the counts are in the database
+    // balanced across a restart: dave gets the other group
     const dave = coder("dave");
-    expect(await reach(dave, "condition")).toEqual([{ value: "s2" }]);
     expect((await dave.next())!.externalId).toBe("unit-2");
+    expect((await dave.session()).session["groups.condition"]).toBe("s2");
   });
 
   it("a coder's units follow the session when the loop moves or its settings change; what they coded stays theirs", async () => {
-    await createSet("s1", ["unit-1", "unit-3"], "condition_set");
-    await createSet("s2", ["unit-2"], "condition_set");
-    await redeploy({}, [condition]);
+    await createSet("s1", ["unit-1", "unit-3"], "condition");
+    await createSet("s2", ["unit-2"], "condition");
+    await redeploy({}, []);
+    useServer(restart({ random: () => 0 }));
     const b = coder("b");
-    expect(await reach(b, "condition")).toEqual([{ value: "s1" }]);
     const coded = (await b.next())!;
     expect(coded.externalId).toBe("unit-1");
     expect((await b.submit(coded.id, sentiment("positive"))).status).toBe(200);
@@ -680,11 +623,11 @@ describe("routing by session values", () => {
       label: "warm-up",
       children: [{ type: "layout", template: "" }, warmUp],
     };
-    await redeploy({ label: "renamed" }, [condition, before]);
+    await redeploy({ label: "renamed" }, [before]);
     expect((await b.next("loop_2"))!.externalId).toBe("unit-3");
     // A part that leaves out what b coded: b can still go back to it and change the answer
     await createSet("late", ["unit-3"], "part_set");
-    await redeploy({ units: { part: "late" } }, [condition]);
+    await redeploy({ units: { part: "late" } }, []);
     expect((await b.call(`/loop/loop_1/units/${coded.id}`)).status).toBe(200);
     expect((await b.submit(coded.id, sentiment("negative"))).status).toBe(200);
     expect((await b.next())!.externalId).toBe("unit-3");
@@ -713,7 +656,7 @@ describe("columns with a role", () => {
       body: JSON.stringify({ units: [{ externalId: "unit-x", data: { ...data, coder_set: "bob" } }] }),
     });
     expect(upload.status).toBe(400);
-    expect(await upload.json()).toMatchObject({ error: expect.stringContaining("is a column with a role") });
+    expect(await upload.json()).toMatchObject({ error: expect.stringContaining("is stored as sets") });
     // Not while the team's units are assigned by it
     await setDistribution({ mode: "divided", divide: {} });
     expect(

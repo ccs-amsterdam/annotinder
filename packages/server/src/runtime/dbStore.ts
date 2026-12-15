@@ -53,7 +53,7 @@ import { insertCodings, putAnnotation } from "../shared/annotations.js";
 import { addDevice, findOrCreateCoder, knownCoder, type Started } from "./startSession.js";
 import { identityValues } from "./sessionValues.js";
 import { coderIdentity } from "../shared/studyCoders.js";
-import { abandonedBefore, type DrawnCoder, type Store } from "./store.js";
+import { abandonedBefore, type DrawnCoder, type GroupedCoder, type Store } from "./store.js";
 
 /** A study's data in the database. */
 export class DbStore implements Store {
@@ -495,6 +495,26 @@ export class DbStore implements Store {
         target: [unitLeases.studyId, unitLeases.loopKey, unitLeases.setName, unitLeases.sessionId, unitLeases.unitId],
         set: { expires: sql`excluded.expires` },
       });
+  }
+
+  async groupedCoders(): Promise<GroupedCoder[]> {
+    const found = await this.db
+      .select({
+        session: coderSessions.session,
+        ended: coderSessions.ended,
+        started: coderSessions.created,
+        firstCompleted: coderSessions.firstCompleted,
+        blockedAt: coders.blockedAt,
+      })
+      .from(coderSessions)
+      .innerJoin(coders, and(eq(coders.studyId, coderSessions.studyId), eq(coders.coder, coderSessions.coder)))
+      .where(
+        and(
+          eq(coderSessions.studyId, this.studyId),
+          sql`EXISTS (SELECT 1 FROM jsonb_object_keys(${coderSessions.session}) k WHERE starts_with(k, 'groups.'))`,
+        ),
+      );
+    return found.map(({ blockedAt, ...c }) => ({ ...c, blocked: blockedAt !== null }));
   }
 
   async coderValuesOf(variables: string[]): Promise<DrawnCoder[]> {

@@ -31,6 +31,7 @@ const coder = (
   done: 0,
   remaining: 0,
   sessions: 0,
+  groups: {},
   lastActive: null,
   codingNow: false,
   ...extra,

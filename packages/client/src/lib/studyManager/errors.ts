@@ -22,15 +22,20 @@ export interface ErrorFields {
   errorCode: string | null;
   errorStudyId: number | null;
   errorEmail: string | null;
+  errorContactEmail: string | null;
 }
 
-/** An error's message and code, the study it names (`researcher_link`) and the address (`anonymous_start`). */
+/**
+ * An error's message and code, the study it names (`researcher_link`), the
+ * address (`anonymous_start`) and the study's contact address (`coder_has_session`).
+ */
 export function errorFields(err: unknown): ErrorFields {
-  const { studyId, email } = (err ?? {}) as { studyId?: unknown; email?: unknown };
+  const { studyId, email, contactEmail } = (err ?? {}) as { studyId?: unknown; email?: unknown; contactEmail?: unknown };
   return {
     error: err instanceof Error ? err.message : String(err),
     errorCode: errorCodeOf(err),
     errorStudyId: typeof studyId === "number" ? studyId : null,
     errorEmail: typeof email === "string" ? email : null,
+    errorContactEmail: typeof contactEmail === "string" ? contactEmail : null,
   };
 }

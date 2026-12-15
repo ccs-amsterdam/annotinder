@@ -121,6 +121,8 @@ export class StudyManager {
   private visited = false;
   /** The coder has a session here (it loaded): the closed screen has the User menu. */
   private inSession = false;
+  /** The study's contact address, for the closed screen (null: none). */
+  private contactEmail: string | null = null;
   /** The deployment's version the session was loaded under. */
   private version = 0;
   /** "Show unanswered" is on: answered steps are skipped, from one gap to the next (`showUnanswered`). */
@@ -146,7 +148,7 @@ export class StudyManager {
       this.unsent,
     );
     this.histories = new UnitHistories(coderApi, this.drafts);
-    this.queues = new UnitQueues(coderApi, this.outbox);
+    this.queues = new UnitQueues(coderApi, this.outbox, (groups) => this.design.addGroups(groups));
     this.operations = new Operations<Place>({
       place: () => ({ position: this.where.save(), units: this.histories.indexes() }),
       restore: (place) => this.restore(place),
@@ -211,10 +213,12 @@ export class StudyManager {
         errorCode: null,
         errorStudyId: null,
         errorEmail: null,
+        errorContactEmail: null,
         closed: null,
       });
       const session = await this.loadSession();
       this.inSession = true;
+      this.contactEmail = session.contactEmail ?? null;
       if (session.access === "blocked")
         this.showClosed({ access: "blocked", message: session.blockMessage ?? DEFAULT_BLOCK_MESSAGE });
       else if (session.ended) await this.showEndedSession(session, session.ended);
@@ -292,13 +296,13 @@ export class StudyManager {
   }
 
   /** The study is closed for the coder: the closed screen instead of a step. */
-  private showClosed(closed: Omit<ClosedState, "inSession">): void {
+  private showClosed(closed: Omit<ClosedState, "inSession" | "contactEmail">): void {
     this.where.leaveLoop();
     this.publish({
       ...NO_STEP,
       phase: "closed",
       practiceWrong: null,
-      closed: { ...closed, inSession: this.inSession },
+      closed: { ...closed, inSession: this.inSession, contactEmail: this.contactEmail },
     });
   }
 

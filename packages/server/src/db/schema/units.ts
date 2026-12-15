@@ -123,7 +123,7 @@ export const unitVersionFields = pgTable(
   ],
 );
 
-/** Sets of units of the columns with a role (grp: `coder_set`, `condition_set`, `part_set`, `test_set`), the draft's and the deployed ones (live); no history. */
+/** Sets of units of the columns with a role (grp: `coder_set`, `part_set`, `test_set`, or a group set's name), the draft's and the deployed ones (live); no history. */
 export const unitSets = pgTable(
   "unit_sets",
   {

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { loopIds, loopTitle, nextLoopId, unitLoops } from "./item.js";
 import { collectQuestions, validateDesignItems } from "./validation.js";
 import { loopDependencies } from "./shownFields.js";
-import { loopConditionLinks } from "./assignment.js";
 
 const session = { type: "session" };
 const question = (name: string) => ({ type: "question", name, variable: { type: "confirm", question: "?" } });
@@ -59,7 +58,6 @@ describe("a unit loop's id", () => {
     expect(unitLoops(design).map((l) => l.key)).toEqual(["loop_5"]);
     expect(collectQuestions(design).loopOf.get("a")).toBe("loop_5");
     expect(loopDependencies(design)).toEqual(new Map([["loop_5", ["role"]]]));
-    expect([...loopConditionLinks(design).keys()]).toEqual(["loop_5"]);
   });
 
   it("titles a loop without a label", () => {

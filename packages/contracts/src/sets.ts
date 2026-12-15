@@ -2,24 +2,23 @@ import { z } from "zod";
 import { IdSchema } from "./common.js";
 
 // Unit columns with a role (docs/architecture.md §6): a fixed name says
-// what the column does. The set columns (`coder_set`, `condition_set`,
-// `part_set`) name per unit the sets it is in, e.g. `anna`, `anna;bob`, or
-// `pre#3;post#1` (positions); `test_set` says whether a unit is a test unit
-// (`overlap`, `practice` or `gold`; empty: a coding unit). They are stored
-// as sets (per value its units), not in the units' data. Any other column
-// is data.
+// what the column does. The set columns (`coder_set`, `part_set`) name per
+// unit the sets it is in, e.g. `anna`, `anna;bob`, or `pre#3;post#1`
+// (positions); `test_set` says whether a unit is a test unit (`overlap`,
+// `practice` or `gold`; empty: a coding unit). A crowd's units can also
+// have group sets (groups.ts): columns of any name, of type `group`, whose
+// values are groups. All of these are stored as sets (per value its
+// units), not in the units' data. Any other column is data.
 
 /** Who codes which units: the ids of the study's coders with a set. */
 export const CODER_SET = "coder_set";
-/** The units of each condition of the experiment that selects units. */
-export const CONDITION_SET = "condition_set";
 /** Parts of the study, e.g. `pre` and `post`: a unit loop shows one part. */
 export const PART_SET = "part_set";
 /** A unit's test type: overlap, practice or gold. */
 export const TEST_SET = "test_set";
 
 /** The set columns: a unit can be in several of their sets. */
-export const SET_COLUMNS = [CODER_SET, CONDITION_SET, PART_SET] as const;
+export const SET_COLUMNS = [CODER_SET, PART_SET] as const;
 /** Every column with a role, as stored (per value its units). */
 export const ROLE_COLUMNS = [...SET_COLUMNS, TEST_SET] as const;
 export const RoleColumnSchema = z.enum(ROLE_COLUMNS);
@@ -55,19 +54,19 @@ export const UnitSetSchema = z.object({
 });
 export type UnitSet = z.infer<typeof UnitSetSchema>;
 
-/** Body of `PUT /study/:studyId/sets/:column`: a role column's sets (replacing what it had). */
+/** Body of `PUT /study/:studyId/sets/:column`: a role column's or a group set's sets (replacing what it had). */
 export const SetGroupWriteSchema = z.object({ sets: z.array(UnitSetSchema) });
 export type SetGroupWrite = z.input<typeof SetGroupWriteSchema>;
 
-/** A role column with its sets (`GET /study/:studyId/sets`). */
-export const SetGroupResponseSchema = z.object({ name: RoleColumnSchema, sets: z.array(UnitSetSchema) });
+/** A column stored as sets, with its sets (`GET /study/:studyId/sets`): a role column, or a group set (groups.ts). */
+export const SetGroupResponseSchema = z.object({ name: z.string(), sets: z.array(UnitSetSchema) });
 export type SetGroupResponse = z.infer<typeof SetGroupResponseSchema>;
 
 /**
- * Why sets can't be a role column's, or null if they can: `test_set` has
- * only the test sets as values, and one per unit.
+ * Why sets can't be a column's, or null if they can: `test_set` has only
+ * the test sets as values, and one per unit.
  */
-export function roleColumnProblem(column: RoleColumn, sets: readonly UnitSet[]): string | null {
+export function roleColumnProblem(column: string, sets: readonly UnitSet[]): string | null {
   if (column !== TEST_SET) return null;
   const odd = sets.find((s) => !(TEST_SET_TYPES as readonly string[]).includes(s.name));
   if (odd) return `'${odd.name}' is not a test set (${TEST_SET_TYPES.join(", ")})`;
@@ -156,8 +155,9 @@ export function cellsFromSets(sets: UnitSet[]): Map<number, string> {
 }
 
 /**
- * Divides units into `sets` sets (`s1` .. `sN`), e.g. conditions or parts.
- * Seeded, so it is reproducible; sets differ in size by at most one unit.
+ * Divides units into `sets` sets (`s1` .. `sN`, or `names`), e.g. parts
+ * or groups. Seeded, so it is reproducible; sets differ in size by at most
+ * one unit.
  */
 export function splitIntoSets<T>(
   units: T[],
@@ -166,6 +166,8 @@ export function splitIntoSets<T>(
     shuffle?: boolean;
     seed?: number;
     prefix?: string;
+    /** The sets' names (instead of `prefix` and a number), at least `sets` of them. */
+    names?: readonly string[];
     /** Each unit goes to this many sets (default 1, at most `sets`). */
     perUnit?: number;
   },
@@ -173,7 +175,7 @@ export function splitIntoSets<T>(
   const shuffled = options.shuffle === false ? [...units] : seededShuffle(units, options.seed ?? 0);
   const n = Math.max(1, options.sets);
   const perUnit = Math.min(n, Math.max(1, Math.floor(options.perUnit ?? 1)));
-  const name = (p: number) => `${options.prefix ?? "s"}${p + 1}`;
+  const name = (p: number) => options.names?.[p] ?? `${options.prefix ?? "s"}${p + 1}`;
   if (perUnit > 1) {
     // Unit i to sets i, i+1, ... (mod n): every set gets about as many
     const out = Array.from({ length: n }, (_, p) => ({ name: name(p), units: [] as T[] }));

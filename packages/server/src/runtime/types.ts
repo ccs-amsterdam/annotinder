@@ -6,6 +6,7 @@ import type {
   DeletionRequest,
   Distribution,
   Divide,
+  GroupBalance,
   JoinedBy,
   ParticipantParam,
   SessionEnd,
@@ -34,6 +35,10 @@ export interface DeploymentSpec {
   kind: StudyKind;
   /** A crowd's participant id parameter (null: none). */
   participantParam: ParticipantParam | null;
+  /** The address coders can write to (null: none): shown where they need it. */
+  contactEmail: string | null;
+  /** How coders are spread over the groups of several group sets (contracts groups.ts). */
+  groupBalance: GroupBalance;
   /** All sets coders get, keyed `group/set` (contracts `setKey`), plus `__all__` (every unit); `ordered`: in position order. */
   sets: { name: string; unitIds: number[]; ordered: boolean }[];
   /**

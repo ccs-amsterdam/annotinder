@@ -29,6 +29,8 @@ export class UnitQueues {
   constructor(
     private readonly coderApi: Pick<CoderApi, "getNextUnits">,
     private readonly outbox: Outbox,
+    /** The coder's groups, which the server gives with their first units (contracts groups.ts). */
+    private readonly onGroups: (groups: Record<string, string>) => void = () => {},
   ) {}
 
   /**
@@ -65,7 +67,8 @@ export class UnitQueues {
     const queue = this.queue(loopKey);
     queue.filling ??= (async () => {
       try {
-        const units = await this.coderApi.getNextUnits(loopKey, UNIT_BATCH);
+        const { units, groups } = await this.coderApi.getNextUnits(loopKey, UNIT_BATCH);
+        if (groups) this.onGroups(groups);
         const fresh = units.filter((u) => !has(u.id) && !queue.seen.has(u.id));
         for (const u of fresh) queue.seen.add(u.id);
         queue.units.push(...fresh);

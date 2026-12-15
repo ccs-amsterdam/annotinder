@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { sameText } from "../shared/crypto.js";
 import {
+  coderGroups,
   own,
   type DeletionRequest,
   type SessionDevice,
@@ -8,7 +9,7 @@ import {
   type VariableValue,
 } from "@annotinder/contracts";
 import { HttpError } from "../shared/http.js";
-import { abandonedBefore, type DrawnCoder, type Store } from "./store.js";
+import { abandonedBefore, type DrawnCoder, type GroupedCoder, type Store } from "./store.js";
 import { previewSessionValues } from "./sessionValues.js";
 import type {
   Coder,
@@ -285,6 +286,12 @@ export class PreviewStore implements Store {
       if (abandoned) this.leases.delete(key);
     }
     for (const lease of leases) this.leases.set(`${lease.loop}/${lease.set}/${lease.sessionId}/${lease.unitId}`, lease);
+  }
+
+  async groupedCoders(): Promise<GroupedCoder[]> {
+    return [...this.coders.values()].flatMap(({ session, ended, started, firstCompleted, blocked }) =>
+      Object.keys(coderGroups(session)).length > 0 ? [{ session, ended, started, firstCompleted, blocked }] : [],
+    );
   }
 
   async coderValuesOf(variables: string[]): Promise<DrawnCoder[]> {

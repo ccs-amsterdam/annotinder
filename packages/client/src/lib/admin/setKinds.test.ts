@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { SetGroupResponse } from "@annotinder/contracts";
-import { assignWithoutValue, roleLabel, TEST_SET_INFO, unitsWithoutValue } from "./setKinds";
+import { assignWithoutValue, roleLabel, setColumnLabel, TEST_SET_INFO, unitsWithoutValue } from "./setKinds";
 
 describe("set kinds", () => {
   it("label the role columns and explain each test set", () => {
     expect(roleLabel("coder_set")).toBe("Coder set");
     expect(roleLabel("test_set")).toBe("Test set");
     expect(roleLabel("topic")).toBe("topic");
+    expect(setColumnLabel("framing")).toBe("Group set framing");
     for (const name of ["overlap", "practice", "gold"] as const) expect(TEST_SET_INFO[name]).toBeTruthy();
   });
 });
@@ -23,7 +24,7 @@ describe("assigning units without a value", () => {
   it("finds the units with no value that aren't test units", () => {
     expect(unitsWithoutValue(units, groups, "coder_set")).toEqual([5, 6, 7, 8]);
     expect(unitsWithoutValue(units, groups, "part_set")).toEqual([2, 3, 5, 6, 7, 8]);
-    expect(unitsWithoutValue(units, groups, "condition_set")).toEqual([1, 2, 3, 5, 6, 7, 8]);
+    expect(unitsWithoutValue(units, groups, "framing")).toEqual([1, 2, 3, 5, 6, 7, 8]);
   });
 
   it("gives them to the coders, keeping what each has", () => {

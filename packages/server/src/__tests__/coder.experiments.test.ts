@@ -15,76 +15,58 @@ import {
   useServer,
 } from "./coderHarness.js";
 
-/** Groups that each get the units of the condition set of their name. */
-const linked = (...sets: string[]) => sets.map((s) => ({ value: s, units: s }));
+/** The coder's units (all of them), and their groups as the next units come with them. */
+async function unitsAndGroups(c: ReturnType<typeof coder>) {
+  const res = await c.call("/loop/loop_1/next?count=10");
+  expect(res.status).toBe(200);
+  const body = (await res.json()) as { units: { externalId: string }[]; groups?: Record<string, string> };
+  return { units: body.units.map((u) => u.externalId).sort(), groups: body.groups };
+}
 
-describe("Random groups that get units", () => {
-  const part = {
-    type: "experiment",
-    name: "part",
-    variable: { type: "experiment", draw: "balanced", options: linked("p1", "p2") },
-  };
-
-  it("are drawn when reached, or when a loop after them needs them", async () => {
-    await createSet("p1", ["unit-1"], "condition_set");
-    await createSet("p2", ["unit-2", "unit-3"], "condition_set");
-    await redeploy({}, [part]);
+describe("group sets", () => {
+  it("give a coder a group at their first unit block: its units, and those of no group", async () => {
+    await createSet("p1", ["unit-1"], "arm");
+    await createSet("p2", ["unit-2"], "arm");
+    await redeploy({}, []);
     const a = coder("a");
-    expect(await reach(a, "part")).toEqual([{ value: "p1" }]);
-    expect((await a.session()).session).toMatchObject({ part: "p1" });
-    expect((await a.next())!.externalId).toBe("unit-1");
-    // b never reached it (e.g. it was hidden): assigned when the loop needs it
-    const b = coder("b");
-    expect((await b.next())!.externalId).toBe("unit-2");
-    expect((await b.session()).variables.part).toMatchObject({ values: [{ value: "p2" }] });
+    expect((await a.session()).session["groups.arm"]).toBeUndefined();
+    const first = await unitsAndGroups(a);
+    const group = first.groups!.arm!;
+    // unit-3 has no group: every coder gets it
+    expect(first.units).toEqual(group === "p1" ? ["unit-1", "unit-3"] : ["unit-2", "unit-3"]);
+    expect((await a.session()).session).toMatchObject({ "groups.arm": group });
+    // Balanced: the next coder gets the other group; the first keeps theirs
+    const b = await unitsAndGroups(coder("b"));
+    expect(b.groups).toEqual({ arm: group === "p1" ? "p2" : "p1" });
+    expect((await unitsAndGroups(a)).groups).toEqual({ arm: group });
   });
 
-  it("don't select the units of loops before them", async () => {
-    await createSet("p1", ["unit-1"], "condition_set");
-    await createSet("p2", ["unit-2", "unit-3"], "condition_set");
-    const loopBefore = {
-      type: "unit_loop",
-      id: "loop_1",
-      label: "before",
-      units: {},
-      children: [
-        { type: "layout", template: "" },
-        { type: "question", name: "other", variable: { type: "confirm", question: "?" } },
-      ],
-    };
-    await redeploy({}, [loopBefore, part]);
-    const a = coder("a");
-    const first = (await a.batch(10, "loop_1")).map((u) => u.externalId);
-    expect(first.length).toBeGreaterThan(1);
-    expect((await a.batch(10, "loop_2")).map((u) => u.externalId)).toEqual(["unit-1"]);
-  });
-});
-
-describe("crossed Random groups", () => {
-  it("give a coder the units of each of their groups' condition sets, and those in none", async () => {
-    await createSet("fa", ["unit-1"], "condition_set");
-    await createSet("fb", ["unit-2"], "condition_set");
-    await createSet("tx", ["unit-1"], "condition_set");
-    await createSet("ty", ["unit-2"], "condition_set");
-    const groups = (name: string, ...sets: string[]) => ({
-      type: "experiment",
-      name,
-      variable: { type: "experiment", draw: "balanced", options: linked(...sets) },
+  it("balance each group set, or the combinations of groups", async () => {
+    await createSet("fa", ["unit-1"], "frame");
+    await createSet("fb", ["unit-2"], "frame");
+    await createSet("tx", ["unit-1"], "topic");
+    await createSet("ty", ["unit-2"], "topic");
+    const study = (await (await server.request("/api/study/1", { headers: adminHeaders })).json()) as { name: string };
+    const put = await server.request("/api/study/1", {
+      method: "PUT",
+      headers: adminHeaders,
+      body: JSON.stringify({ name: study.name, groupBalance: "combinations" }),
     });
-    await redeploy({}, [groups("frame", "fa", "fb"), groups("topic", "tx", "ty")]);
-    const units: Record<string, string[]> = { fa: ["unit-1"], fb: ["unit-2"], tx: ["unit-1"], ty: ["unit-2"] };
-    const drawn: string[] = [];
+    expect(put.status).toBe(200);
+    await redeploy({}, []);
+    const combinations = new Set<string>();
     for (const name of ["x1", "x2", "x3", "x4"]) {
-      const c = coder(name);
-      const frame = (await reach(c, "frame"))[0]!.value as string;
-      const topic = (await reach(c, "topic"))[0]!.value as string;
-      drawn.push(frame, topic);
-      const got = (await c.batch(10)).map((u) => u.externalId).sort();
-      // unit-3 is in no condition set: every coder gets it
-      expect(got).toEqual([...new Set([...units[frame]!, ...units[topic]!, "unit-3"])].sort());
+      const { groups, units } = await unitsAndGroups(coder(name));
+      combinations.add(`${groups!.frame}/${groups!.topic}`);
+      // A unit is theirs if it matches their group in every group set where it has one
+      const matches = (unit: string) =>
+        unit === "unit-3" ||
+        (unit === "unit-1" && groups!.frame === "fa" && groups!.topic === "tx") ||
+        (unit === "unit-2" && groups!.frame === "fb" && groups!.topic === "ty");
+      expect(units).toEqual(["unit-1", "unit-2", "unit-3"].filter(matches));
     }
-    // Each drawn balanced, on its own: every group twice
-    expect(drawn.sort()).toEqual(["fa", "fa", "fb", "fb", "tx", "tx", "ty", "ty"]);
+    // Every combination once
+    expect([...combinations].sort()).toEqual(["fa/tx", "fa/ty", "fb/tx", "fb/ty"]);
   });
 });
 
@@ -120,17 +102,11 @@ describe("conditions from a URL parameter", () => {
     return coder(device, null);
   };
 
-  it("are the parameter's value, nothing drawn; with units, the condition's units", async () => {
-    await createSet("a", ["unit-1"], "condition_set");
-    await createSet("b", ["unit-2", "unit-3"], "condition_set");
-    await redeploy({}, [study, experiment({ options: linked("a", "b") })]);
+  it("are the parameter's value, nothing drawn; they never select units", async () => {
+    await redeploy({}, [study, experiment({ options: [{ value: "a" }, { value: "b" }] })]);
     const b = await start("b-coder", "b");
     expect(await reach(b, "condition")).toEqual([{ value: "b" }]);
-    expect((await b.batch(10)).map((u) => u.externalId)).toEqual(["unit-2", "unit-3"]);
-    // Reached by a loop first: the same
-    const a = await start("a-coder", "a");
-    expect((await a.batch(10)).map((u) => u.externalId)).toEqual(["unit-1"]);
-    expect((await a.session()).variables.condition).toMatchObject({ values: [{ value: "a" }] });
+    expect((await b.batch(10)).map((u) => u.externalId)).toEqual(["unit-1", "unit-2", "unit-3"]);
   });
 
   it("a link without the parameter starts all the same: the condition is drawn, and the session says which it was", async () => {
@@ -152,7 +128,7 @@ describe("conditions from a URL parameter", () => {
     expect(sessions.map((s) => s.conditionSources)).toEqual([{ condition: "drawn" }, { condition: "link" }]);
   });
 
-  it("must be the design's conditions; a condition set they get the units of must have units", async () => {
+  it("must be the design's conditions", async () => {
     const deploy = async (items: object[]) => {
       const { who: _who, ...body } = await designFor([
         ...items,
@@ -176,10 +152,5 @@ describe("conditions from a URL parameter", () => {
     const designed = await deploy([study, experiment({ options: [{ value: "a" }, { value: "c" }] })]);
     expect(designed.status).toBe(400);
     expect(designed.body.error).toContain("The design has 1 problem");
-    // condition_set lacks b, one of the groups' sets: its coders get no units
-    await createSet("a", ["unit-1"], "condition_set");
-    const deployed = await deploy([study, experiment({ options: linked("a", "b") })]);
-    expect(deployed.status).toBe(200);
-    expect(JSON.stringify(deployed.body.warnings)).toContain("conditions_without_units");
   });
 });

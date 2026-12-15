@@ -6,6 +6,7 @@ import {
   useCreateUnitsMutation,
   usePutSetGroupMutation,
   useSetGroupsQuery,
+  useStudyKind,
   useUnitsQuery,
 } from "../../../../admin/queries";
 import {
@@ -104,7 +105,7 @@ export function UploadUnits({
 
   return (
     <Section onCancel={onDone}>
-      <CsvUnitsForm studyFields={studyFields} onResult={setResult} />
+      <CsvUnitsForm studyFields={studyFields} crowd={useStudyKind(client) === "crowd"} onResult={setResult} />
       {result && (
         <ReplaceExisting
           replaced={replaced.length}

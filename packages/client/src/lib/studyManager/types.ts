@@ -27,12 +27,14 @@ export type StudyManagerPhase =
  * told), it is paused, they were screened out on an earlier visit (the
  * snapshot's `ending`), or their time to finish is over (`timed_out`).
  * `inSession`: the coder has a session here (else nothing started: no
- * User menu).
+ * User menu). `contactEmail`: where the coder can write to.
  */
 export interface ClosedState {
   access: "blocked" | "paused" | "screened_out" | "timed_out";
   message: string | null;
   inSession: boolean;
+  /** The study's contact address (null: none). */
+  contactEmail: string | null;
 }
 
 /** A question's texts, rendered as templates (docs/client.md §4 "Questions and instructions"). */
@@ -139,6 +141,8 @@ export interface StudyManagerSnapshot {
   errorStudyId: number | null;
   /** With `anonymous_start`: the address the coder is signed in with. */
   errorEmail: string | null;
+  /** With `coder_has_session`: the study's contact address (null: none). */
+  errorContactEmail: string | null;
   /**
    * With phase `error`: the finished unit whose answers the server refused
    * (400). Besides `retry()`, the coder can go back to it and answer again

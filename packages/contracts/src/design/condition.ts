@@ -107,10 +107,15 @@ export const HELPER_PRELUDE = `(($var) => {
 export const COUNT_COMPARISONS = [">", ">=", "<", "<=", "===", "!=="] as const;
 export type CountComparison = (typeof COUNT_COMPARISONS)[number];
 
-/** A helper call: `$var.q.method(args)` or `$var.q.items.x.method(args)`; `count()` with a comparison. */
+/**
+ * A helper call: `$var.q.method(args)` or `$var.q.items.x.method(args)`;
+ * `count()` with a comparison. With `group`, on the coder's group in a
+ * group set instead (`$coder.groups.<question>.is(...)`).
+ */
 export interface SimpleCall {
   op: "call";
   question: string;
+  group?: true;
   item?: string;
   method: HelperMethod;
   args: OptionValue[];
@@ -125,7 +130,7 @@ export type SimpleCondition =
   | SimpleCall;
 
 type Token =
-  | { t: "ref"; path: string[] }
+  | { t: "ref"; path: string[]; group?: true }
   | { t: "str"; v: string }
   | { t: "num"; v: number }
   | { t: "sym"; v: string }
@@ -142,9 +147,10 @@ function tokenize(source: string): Token[] | null {
       i++;
       continue;
     }
-    const ref = /^\$var((?:\.[A-Za-z0-9_]+)+)/.exec(source.slice(i));
+    const ref = /^\$(var|coder\.groups)((?:\.[A-Za-z0-9_]+)+)/.exec(source.slice(i));
     if (ref) {
-      tokens.push({ t: "ref", path: ref[1].slice(1).split(".") });
+      const path = ref[2].slice(1).split(".");
+      tokens.push(ref[1] === "var" ? { t: "ref", path } : { t: "ref", path, group: true });
       i += ref[0].length;
       continue;
     }
@@ -234,11 +240,14 @@ export function parseSimpleCondition(script: string): SimpleCondition | null {
     if (token.t !== "ref") return null;
     pos++;
     const path = token.path;
-    if (path.length === 2 && path[1] === "answered") return { op: "answered", question: path[0] };
+    if (path.length === 2 && path[1] === "answered" && !token.group) return { op: "answered", question: path[0] };
     let call: SimpleCall;
     const method = path[path.length - 1] as HelperMethod;
     if (!HELPER_METHODS.includes(method)) return null;
-    if (path.length === 2) call = { op: "call", question: path[0], method, args: [] };
+    if (token.group) {
+      if (path.length !== 2) return null;
+      call = { op: "call", question: path[0], group: true, method, args: [] };
+    } else if (path.length === 2) call = { op: "call", question: path[0], method, args: [] };
     else if (path.length === 4 && path[1] === "items")
       call = { op: "call", question: path[0], item: path[2], method, args: [] };
     else return null;
@@ -277,9 +286,11 @@ export function printSimpleCondition(condition: SimpleCondition, parent: "and" |
     case "answered":
       return `$var.${condition.question}.answered`;
     case "call": {
-      const target = condition.item
-        ? `$var.${condition.question}.items.${condition.item}`
-        : `$var.${condition.question}`;
+      const target = condition.group
+        ? `$coder.groups.${condition.question}`
+        : condition.item
+          ? `$var.${condition.question}.items.${condition.item}`
+          : `$var.${condition.question}`;
       const call = `${target}.${condition.method}(${condition.args.map((a) => JSON.stringify(a)).join(", ")})`;
       if (!condition.compare) return call;
       const text = `${call} ${condition.compare.op} ${condition.compare.value}`;
@@ -328,7 +339,7 @@ export function evaluateSimpleCondition(condition: SimpleCondition, scope: Refer
     case "or":
       return condition.args.some((a) => evaluateSimpleCondition(a, scope));
     case "call": {
-      const entry = own(scope.$var, condition.question);
+      const entry = own(condition.group ? scope.$coder?.groups : scope.$var, condition.question);
       const target = condition.item ? own(entry?.items, condition.item) : entry;
       const result = applyHelper(target, condition.method, condition.args);
       if (condition.compare)

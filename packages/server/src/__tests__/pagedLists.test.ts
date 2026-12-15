@@ -37,7 +37,9 @@ async function inPages<T>(path: string, key: string, limit: number, headers?: Re
 }
 
 /** A crowd, by the link, their participant id from the URL (`?pid=`). */
-const panel = () => redeploy({}, [crowdSession(undefined, { participantParam: { param: "pid", optional: true } })]);
+const panel = () => redeploy({}, [crowdSession(undefined, { participantParam: { param: "pid" } })]);
+/** A crowd's single link: no participant id. */
+const singleLink = () => redeploy({}, [crowdSession()]);
 /** A session from the demo link with these URL parameters. */
 async function start(device: string, params = ""): Promise<SessionResponse> {
   const res = await send(device, "/session", {}, { "x-link-secret": "demo-secret", "x-url-params": params });
@@ -98,7 +100,9 @@ describe("the sessions", () => {
   /** Three sessions of coders who joined by the link: P-1, P-2 and one without a participant id, in that order. */
   async function threeSessions() {
     await panel();
-    return [await start("a", "pid=P-1"), await start("b", "pid=P-2"), await start("c")];
+    const panelists = [await start("a", "pid=P-1"), await start("b", "pid=P-2")];
+    await singleLink();
+    return [...panelists, await start("c")];
   }
 
   it("come newest first in pages; the progress is counted per page", async () => {

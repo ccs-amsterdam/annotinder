@@ -1,6 +1,6 @@
 import {
   RESULTS_EXPORT_FORMAT_VERSION,
-  loopConditionLinks,
+  isRoleColumn,
   type CoderDeletion,
   type TopLevelItem,
   type UnitStop,
@@ -244,7 +244,7 @@ export async function stoppedUnits(tx: Db, studyId: number): Promise<UnitStop[]>
   const items = deployed.items as TopLevelItem[];
   const design = {
     loops: new Map(collectLoops(items).map((l) => [l.key, l])),
-    conditionLinks: loopConditionLinks(items),
+    groupSets: (await listSetGroups(tx, studyId, true)).map((g) => g.name).filter((name) => !isRoleColumn(name)),
   };
   const stops = await loadStops({ ...design, store: new DbStore(tx, studyId) });
   if (!stops) return [];

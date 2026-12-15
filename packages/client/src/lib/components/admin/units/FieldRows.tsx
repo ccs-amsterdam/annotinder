@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
   DATA_FIELD_TYPES,
-  isRoleColumn,
   isSetType,
   type FieldUse,
   type UnitField,
@@ -10,7 +9,7 @@ import {
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ROLE_INFO, roleLabel } from "../../../admin/setKinds";
+import { columnInfo, setColumnLabel } from "../../../admin/setKinds";
 import { useConfirm } from "../../../hooks/useConfirm";
 import { fieldTypeLabel } from "./fieldTypes";
 
@@ -88,12 +87,9 @@ export function FieldRow({
       <td className="px-2 py-1 font-mono">{field.name}</td>
       <td className="px-2 py-1">
         {isSetType(field.type) ? (
-          // A column with a role: its type follows from its name
-          <span
-            className="inline-flex h-7 items-center px-1.5"
-            title={isRoleColumn(field.name) ? `${field.name}: ${ROLE_INFO[field.name]}` : undefined}
-          >
-            {roleLabel(field.name)}
+          // A set column: its type follows from its name
+          <span className="inline-flex h-7 items-center px-1.5" title={`${field.name}: ${columnInfo(field.name)}`}>
+            {setColumnLabel(field.name)}
           </span>
         ) : (
           <TypeSelect name={field.name} value={field.type} onChange={(type) => onChange({ ...field, type })} />

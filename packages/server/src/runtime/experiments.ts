@@ -1,6 +1,6 @@
 import { type VariableValue, own } from "@annotinder/contracts";
 import { HttpError } from "../shared/http.js";
-import type { DrawnCoder, Store } from "./store.js";
+import type { GroupedCoder, Store } from "./store.js";
 import type { Coder } from "./types.js";
 import { singleValue, valueOf } from "./designItems.js";
 import { plainValues, type Deployed, type ExperimentVariable } from "./deployed.js";
@@ -16,46 +16,31 @@ import { assertOpen, pastDeadline } from "./sessionEnd.js";
  * lock; with `stratify`, only among coders with the same answers to those
  * questions, or session values). Where it came from is kept
  * (`condition_sources`: `link` or `drawn`). Once assigned it never changes. Coders who never reach it (screened out
- * before) don't count. The value of Random groups linked to condition
- * sets (an option's `units`) is added to the session's values: it selects
- * the units of the loops after it.
+ * before) don't count. A design variable: it selects no units.
  */
 export async function assignCondition(d: Deployed, coder: Coder, name: string): Promise<VariableValue> {
   assertOpen(d, coder);
   const variable = d.randomVariables.find(([n]) => n === name)?.[1];
   if (!variable) throw new HttpError(404, `No experiment '${name}'`);
   const { options } = variable;
-  // Linked to units: the value goes into the session values, once (a session value never changes, so
-  // the coder's units don't either); the session's value is the variable's
-  const linked = async (value: VariableValue): Promise<VariableValue> => {
-    const plain = valueOf(value);
-    if (!linksUnits(variable) || plain === undefined) return value;
-    const kept = await d.store.setSessionValue(coder.sessionId, name, String(plain));
-    coder.session = { ...coder.session, [name]: kept };
-    return kept === String(plain) ? value : singleValue(kept);
-  };
   const stored = own(await d.store.coderValues(coder.sessionId), name);
-  if (stored) return linked(stored.value);
+  if (stored) return stored.value;
   const fixed = fixedCondition(coder, name, variable, options);
-  return linked(await drawUnderLock(d, coder, name, variable, options, fixed));
+  return drawUnderLock(d, coder, name, variable, options, fixed);
 }
 
 type ConditionOption = { value: string; weight?: number };
 
-/** Whether Random groups link a group to a condition set: their value selects units. */
-const linksUnits = (variable: ExperimentVariable) => variable.options.some((o) => o.units !== undefined);
-
-/** A value that isn't drawn: where it comes from (`kept`: the session has it already). */
+/** A value that isn't drawn: the link's URL parameter gave it. */
 interface Fixed {
   value: string;
-  source: "link" | "kept";
+  source: "link";
 }
 
 /**
- * The value that isn't drawn, if any: the one already in the session (e.g.
- * its answers were reset: the same value again, not a new draw), or the
- * one the link's URL parameter gave, which must be a condition (409
- * otherwise). A session without the parameter's value is drawn.
+ * The value that isn't drawn, if any: the one the link's URL parameter
+ * gave, which must be a condition (409 otherwise). A session without the
+ * parameter's value is drawn.
  */
 function fixedCondition(
   coder: Coder,
@@ -63,8 +48,6 @@ function fixedCondition(
   variable: ExperimentVariable,
   options: ConditionOption[],
 ): Fixed | undefined {
-  const kept = linksUnits(variable) ? own(coder.session, name) : undefined;
-  if (kept !== undefined) return { value: kept, source: "kept" };
   const given = variable.param === undefined ? undefined : own(coder.session, variable.param);
   if (given === undefined) return undefined;
   if (!options.some((o) => o.value === given))
@@ -96,7 +79,7 @@ function drawUnderLock(
       ? await drawBalanced(d, store, coder, plainValues(mine), name, variable.stratify ?? [], options)
       : (fixed?.value ?? drawWeighted(d, options));
     const value = singleValue(drawn);
-    if (fixed?.source !== "kept") await store.setConditionSource(coder.sessionId, name, fixed ? "link" : "drawn");
+    await store.setConditionSource(coder.sessionId, name, fixed ? "link" : "drawn");
     await store.putCoderValues({
       sessionId: coder.sessionId,
       values: { [name]: value },
@@ -147,11 +130,11 @@ async function drawBalanced(
 }
 
 /**
- * Whether a coder who was drawn still takes a place: they are active or
+ * Whether a coder who was drawn (or given groups) still takes a place: they are active or
  * completed the study. Blocked coders, coders who were screened out or
  * stopped, and coders whose time to finish ran out free their place.
  */
-function takesPlace(d: Deployed, c: DrawnCoder): boolean {
+export function takesPlace(d: Deployed, c: GroupedCoder): boolean {
   if (c.blocked) return false;
   if (c.ended) return c.ended.outcome === "complete";
   return c.firstCompleted !== null || !pastDeadline(d, c);
@@ -172,7 +155,7 @@ function drawWeighted(d: Deployed, options: { value: string; weight?: number }[]
  * random (so the first value isn't always the one that runs ahead when
  * sessions drop out). `random`: a number in [0, 1), as `Math.random`.
  */
-function leastUsed(values: readonly string[], count: (value: string) => number, random: () => number): string {
+export function leastUsed(values: readonly string[], count: (value: string) => number, random: () => number): string {
   if (values.length === 0) throw new Error("leastUsed needs at least one value");
   const counts = values.map(count);
   const fewest = Math.min(...counts);

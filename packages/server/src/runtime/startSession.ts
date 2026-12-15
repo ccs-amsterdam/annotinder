@@ -2,7 +2,7 @@ import type { DeviceDetails } from "../shared/devices.js";
 import { DEFAULT_BLOCK_MESSAGE } from "@annotinder/contracts";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { type Db } from "../db/index.js";
-import { sessionDevices, coderSessions, coders, links } from "../db/schema/index.js";
+import { sessionDevices, coderSessions, coders, links, studies } from "../db/schema/index.js";
 import { type SessionRow } from "../shared/coders.js";
 import { HttpError } from "../shared/http.js";
 import { linkParticipantId, sessionValues, type SessionRules } from "./sessionValues.js";
@@ -240,7 +240,8 @@ async function openLink(db: Db, studyId: number, request: ResolveCoderRequest) {
 
 /**
  * Whether the coder id has sessions in the study already: then a new one
- * needs asking for (409 `coder_has_session`), and there is a most (403
+ * needs asking for (409 `coder_has_session`, with the study's contact
+ * address), and there is a most (403
  * `coder_session_limit`).
  */
 async function coderHasSessions(
@@ -253,7 +254,9 @@ async function coderHasSessions(
   await lockCoder(db, studyId, coder);
   const count = await db.$count(coderSessions, and(eq(coderSessions.studyId, studyId), eq(coderSessions.coder, coder)));
   if (count > 0 && !request.newSession) {
-    throw new HttpError(409, "This coder already has a session on another device", "coder_has_session");
+    const [study] = await db.select({ contactEmail: studies.contactEmail }).from(studies).where(eq(studies.id, studyId));
+    const message = "This coder already has a session on another device";
+    throw new HttpError(409, message, "coder_has_session", undefined, { contactEmail: study?.contactEmail ?? null });
   }
   if (count >= MAX_SESSIONS_PER_CODER) {
     throw new HttpError(403, "This coder has started too many sessions", "coder_session_limit");

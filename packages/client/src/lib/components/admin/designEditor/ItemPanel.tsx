@@ -1,16 +1,10 @@
 import { useMemo, useState } from "react";
 import {
   sessionNames,
-  splitDesignItems,
-  loopConditionLinks,
-  conditionLinks,
-  linkedConditionSets,
-  loopKey,
-  type UnitLoopItem,
+  groupSetNames,
   availableQuestions,
   itemName,
   sessionItem,
-  type Distribution,
   type DesignItem,
   type EndItem,
   type SessionItem,
@@ -34,7 +28,6 @@ import { getItemKey, STUDY_END_KEY } from "../designTree/utils";
 import { HelpButton } from "../../../help/HelpButton";
 import { ITEM_TYPES, itemTypeText } from "../designTree/itemTypes";
 import { SegmentedToggle } from "./SegmentedToggle";
-import { type LoopUnitsContext } from "../../../design/assignment";
 import { ItemJsonEditor } from "./ItemJsonEditor";
 import { SessionPartJson } from "../session/SessionPartJson";
 import { SessionPreview } from "../session/SessionPreview";
@@ -238,11 +231,14 @@ export function ItemEditForm({
         validationIssues={itemIssues}
         unitsContext={
           item.type === "unit_loop"
-            ? loopUnitsContext(cleanItems, item, distribution?.draft.mode, unitsQuery.data?.length)
+            ? {
+                mode: distribution?.draft.mode ?? "all",
+                groupSets: groupSetNames(unitFieldsQuery.data ?? []),
+                unitCount: unitsQuery.data?.length,
+              }
             : undefined
         }
         urlParams={sessionItem(cleanItems)?.urlParams}
-        takenSets={item.type === "experiment" ? setsLinkedElsewhere(cleanItems, item) : undefined}
         onChange={(next) => draft.update(key, next)}
       />
     </fieldset>
@@ -269,29 +265,6 @@ export function PreviewPanel({ client, draft }: { client: ResearcherApi; draft: 
       )}
     </div>
   );
-}
-
-/** The condition sets Random groups other than `item` link (contracts `linkedConditionSets`). */
-function setsLinkedElsewhere(cleanItems: readonly unknown[], item: DesignItem): string[] {
-  const own = [...(conditionLinks(item)?.sets.values() ?? [])];
-  return linkedConditionSets(cleanItems).filter((set) => !own.includes(set));
-}
-
-/**
- * What a unit block's Units settings need of the study and the design
- * (`LoopUnitsContext`): which units a coder gets (the draft
- * distribution), the Random groups before it that give groups condition
- * sets, and how many units there are.
- */
-function loopUnitsContext(
-  cleanItems: readonly unknown[],
-  loop: UnitLoopItem,
-  mode: Distribution["mode"] | undefined,
-  unitCount: number | undefined,
-): LoopUnitsContext {
-  const { items: rest } = splitDesignItems(cleanItems);
-  const links = loopConditionLinks(rest).get(loopKey(loop)) ?? [];
-  return { mode: mode ?? "all", conditions: links.map((l) => l.name), unitCount };
 }
 
 /**

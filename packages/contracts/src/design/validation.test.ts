@@ -86,23 +86,19 @@ describe("validateDesignItems", () => {
     expect(DesignItemsSchema.safeParse(inBlocks(loop([{}] as unknown as object))).success).toBe(false);
   });
 
-  it("checks experiments: outside loops; groups linked to condition sets, each set once", () => {
+  it("checks experiments: outside loops, a design variable that selects no units", () => {
     const random = (extra: object, name = "set") => ({
       type: "experiment",
       name,
       variable: { type: "experiment", draw: "balanced", ...extra },
     });
-    const linked = (...sets: string[]) => ({ options: sets.map((s) => ({ value: s, units: s })) });
     const loop = unitLoop("loop", [questionVar("q1")]);
-    expect(messages([random(linked("a", "b")), loop])).toEqual([]);
     expect(messages([random({ options: [{ value: "a" }] }), loop])).toEqual([]);
     expect(messages([random({})])).toEqual(["List the groups"]);
     expect(messages([random({ selectsUnits: true, options: [{ value: "a" }] })])).toEqual([
       'Unrecognized key: "selectsUnits"',
     ]);
-    expect(messages([random({ options: [{ value: "a", units: "a;b" }] })])).toEqual([
-      expect.stringContaining("no ; or #"),
-    ]);
+    expect(messages([random({ options: [{ value: "a", units: "a" }] })])).toEqual(['Unrecognized key: "units"']);
     // Usable as $var.<name> after it
     const after = { ...loop, condition: { script: `$var.set.is("a")` } };
     expect(messages([random({ options: [{ value: "a" }, { value: "b" }] }), after])).toEqual([]);
@@ -115,42 +111,22 @@ describe("validateDesignItems", () => {
         unitLoop("loop", [questionVar("q1"), random({ options: [{ value: "a" }] }, "inner") as unknown as InLoopItem]),
       ]),
     ).toContain("Random groups 'inner' can only be used in a coder block");
-    // A loop before it doesn't use it: a warning
-    expect(validateDesignItems(inBlocks([loop, random(linked("a"))]))).toEqual([
-      expect.objectContaining({ warning: true, message: expect.stringContaining("comes before Random groups 'set'") }),
+  });
+
+  it("checks references to a coder's groups: $coder.groups.<set> with .value, .label, .is or .isAny", () => {
+    const loop = (script: string, template = "") => ({
+      ...unitLoop("loop", [questionVar("q1")]),
+      condition: { script },
+      children: [{ type: "layout", template }, questionVar("q1")],
+    });
+    expect(messages([loop('$coder.groups.framing.is("gain")', "{{$coder.groups.framing.label}}")])).toEqual([]);
+    expect(messages([loop('$coder.groups.framing.isAny("a", "b") && $coder.groups.topic.value === "x"')])).toEqual([]);
+    expect(messages([loop('$coder.groups.framing.has("a")')])).toEqual([
+      expect.stringContaining('"framing" is a group set, which does not support "has"'),
     ]);
-    // Coders who sign in too: groups narrow their units to their condition sets'
-    expect(validateDesignItems(inBlocks([random(linked("a")), loop]))).toEqual([]);
-    const param = { type: "session", urlParams: [{ name: "set" }] };
-    expect(messages([param, random(linked("a"))])).toEqual([
-      "Random groups 'set' get units: their name can't also be a session value",
-    ]);
-    // Crossed: two items each link their own sets, with groups of their own without units
-    const crossed = [
-      random({ options: [{ value: "a", units: "a" }, { value: "b", units: "b" }, { value: "none" }] }),
-      random(linked("x", "y"), "other"),
-      loop,
-    ];
-    expect(messages(crossed)).toEqual([]);
-    // A condition set goes to one group at most
-    expect(validateDesignItems(inBlocks([random(linked("a", "b")), random(linked("b"), "other")]))).toEqual([
-      {
-        path: [0, "children", 1, "variable", "options", 0, "units"],
-        message:
-          "Condition set 'b' already goes to group 'b' of Random groups 'set': a condition set goes to one group at most",
-      },
-    ]);
-    expect(
-      messages([
-        random({
-          options: [
-            { value: "a", units: "s" },
-            { value: "b", units: "s" },
-          ],
-        }),
-      ]),
-    ).toEqual([
-      "Condition set 's' already goes to group 'a' of Random groups 'set': a condition set goes to one group at most",
+    expect(messages([loop("$coder.framing")])).toEqual(["$coder has only groups: $coder.groups.<group set>.value"]);
+    expect(messages([loop("$coder.groups.framing")])).toEqual([
+      expect.stringContaining("$coder.groups.framing needs a property: .value, .label"),
     ]);
   });
 
@@ -166,9 +142,6 @@ describe("validateDesignItems", () => {
     });
     const ab = { options: [{ value: "a" }, { value: "b" }] };
     expect(messages([study(["a", "b"]), experiment(ab)])).toEqual([]);
-    expect(
-      messages([study(["a", "b"]), experiment({ options: [{ value: "a", units: "a" }, { value: "b" }] })]),
-    ).toEqual([]);
     expect(messages([experiment(ab)])).toEqual([
       "Random groups 'arm': no URL parameter 'arm_param' (declare it in the Study entry)",
     ]);
@@ -410,11 +383,11 @@ describe("reference validation", () => {
     expect(
       messages([age, questionVar("q", { ...confirmVariable, question: "Costs $5. {{ $sesion.x + $var.age.foo }}" })]),
     ).toEqual([
-      "$sesion is unknown: values are $var, $unit and $session",
+      "$sesion is unknown: values are $var, $unit, $session and $coder",
       "$var.age.foo: unknown property; use .value, .label, .values, .labels, .texts, .special, .answered, .items or a method",
     ]);
     expect(messages([topBranch("c", [questionVar("q")], { script: "$vars.age > 1 && '$x' !== ''" })])).toEqual([
-      "$vars is unknown: values are $var, $unit and $session",
+      "$vars is unknown: values are $var, $unit, $session and $coder",
     ]);
   });
 

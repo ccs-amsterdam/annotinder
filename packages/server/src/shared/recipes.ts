@@ -8,7 +8,7 @@ import {
   designItems,
   checkUnitData,
   isSetType,
-  roleColumnType,
+  setColumnType,
   type DesignItem,
   deployIssuesText,
   splitIssues,
@@ -145,7 +145,7 @@ async function saveRecipeSets(
     ...declaredSets,
     ...groups
       .filter((name) => !declaredSets.some((f) => f.name === name))
-      .map((name) => ({ name, type: roleColumnType(name) })),
+      .map((name) => ({ name, type: setColumnType(name) })),
   ];
 }
 

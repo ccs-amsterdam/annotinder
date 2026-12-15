@@ -1,23 +1,31 @@
 import { CODER_SET, TEST_SET, type RoleColumn, type SetGroupResponse, type TestSetType } from "@annotinder/contracts";
+import { selectClass } from "@/components/ui/select-class";
 import { Sparkles, Trash2, Users } from "lucide-react";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useDeleteSetGroupMutation } from "../../../admin/queries";
 import { useConfirm } from "../../../hooks/useConfirm";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
-import { ROLE_INFO, ROLE_LABELS, TEST_SET_INFO } from "../../../admin/setKinds";
+import { columnInfo, setColumnLabel, TEST_SET_INFO } from "../../../admin/setKinds";
 import { HelpButton } from "../../../help/HelpButton";
 import { CreateSetMenu } from "./CreateSetMenu";
 
-/** A set (value) of a column with a role being shown. */
+/** A set (value) of a set column being shown. */
 export interface ShownSet {
-  group: RoleColumn;
+  group: string;
   set: string;
 }
 
+/** A column with more sets than this shows them in a dropdown. */
+export const MANY_SETS = 12;
+
 const isTestSetType = (group: string, set: string): set is TestSetType => group === TEST_SET && set in TEST_SET_INFO;
 
-/** The role columns with their values as chips: pick one to see its units; create or delete a column. */
+/**
+ * The set columns (with a role, and group sets) with their values as chips
+ * (a dropdown when there are many): pick one to see its units; create or
+ * delete a column.
+ */
 export function SetsBar({
   client,
   groups,
@@ -59,33 +67,48 @@ export function SetsBar({
       </div>
       {groups.map((g) => (
         <div key={g.name} className="flex items-center gap-1.5">
-          <span className="w-28 truncate text-xs font-semibold" title={`${g.name}: ${ROLE_INFO[g.name]}`}>
-            {ROLE_LABELS[g.name]}
+          <span className="w-28 truncate text-xs font-semibold" title={`${g.name}: ${columnInfo(g.name)}`}>
+            {setColumnLabel(g.name)}
           </span>
           {g.name === CODER_SET && (
             <Button size="sm" variant="outline" className="h-7 shrink-0 gap-1 text-xs" onClick={onOpenCoders}>
               <Users className="h-3.5 w-3.5" /> Coders
             </Button>
           )}
-          {/* Many values: the row scrolls */}
-          <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto py-0.5">
-            {g.sets.map((set) => (
-              <button
-                key={set.name}
-                type="button"
-                title={isTestSetType(g.name, set.name) ? TEST_SET_INFO[set.name] : undefined}
-                className={cn(
-                  chip(current?.group === g.name && current.set === set.name),
-                  g.name === TEST_SET && "border-dashed italic",
-                )}
-                onClick={() => onSelect({ group: g.name, set: set.name })}
-              >
-                {g.name === TEST_SET && <Sparkles className="mr-0.5 inline h-3 w-3 text-ember" aria-hidden="true" />}
-                <span className="font-mono">{setLabel(g.name, set.name)}</span>{" "}
-                <span className="text-muted-foreground">{set.unitIds.length}</span>
-              </button>
-            ))}
-          </div>
+          {g.sets.length > MANY_SETS ? (
+            <select
+              aria-label={`Sets of ${g.name}`}
+              className={`${selectClass} min-w-0 flex-1 font-mono`}
+              value={current?.group === g.name ? current.set : ""}
+              onChange={(e) => onSelect(e.target.value ? { group: g.name, set: e.target.value } : null)}
+            >
+              <option value="">{g.sets.length} sets: choose one…</option>
+              {g.sets.map((set) => (
+                <option key={set.name} value={set.name}>
+                  {setLabel(g.name, set.name)} ({set.unitIds.length})
+                </option>
+              ))}
+            </select>
+          ) : (
+            <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto py-0.5">
+              {g.sets.map((set) => (
+                <button
+                  key={set.name}
+                  type="button"
+                  title={isTestSetType(g.name, set.name) ? TEST_SET_INFO[set.name] : undefined}
+                  className={cn(
+                    chip(current?.group === g.name && current.set === set.name),
+                    g.name === TEST_SET && "border-dashed italic",
+                  )}
+                  onClick={() => onSelect({ group: g.name, set: set.name })}
+                >
+                  {g.name === TEST_SET && <Sparkles className="mr-0.5 inline h-3 w-3 text-ember" aria-hidden="true" />}
+                  <span className="font-mono">{setLabel(g.name, set.name)}</span>{" "}
+                  <span className="text-muted-foreground">{set.unitIds.length}</span>
+                </button>
+              ))}
+            </div>
+          )}
           <Button
             size="icon-sm"
             variant="ghost"
@@ -94,7 +117,7 @@ export function SetsBar({
             disabled={deleteGroup.isPending}
             onClick={async () => {
               const yes = await confirm({
-                title: `Delete the ${ROLE_LABELS[g.name].toLowerCase()} (${g.name})?`,
+                title: `Delete the ${setColumnLabel(g.name).toLowerCase()} (${g.name})?`,
                 text: "Its units stay.",
                 confirmLabel: "Delete",
                 destructive: true,
