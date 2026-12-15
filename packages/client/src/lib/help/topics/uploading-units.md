@@ -103,12 +103,17 @@ recognized by themselves; choose `list` for a column of words with `;`.
 
 ### Role columns
 
-Columns named `coder_set`, `condition_set`, `part_set` or `test_set` are
+Columns named `coder_set`, `part_set` or `test_set` are
 those [columns with a role](sets.md), not fields: who codes each unit
-(`anna@uni.nl`, `anna@uni.nl;bob@uni.nl`), each condition's or part's units, and the
+(`anna@uni.nl`, `anna@uni.nl;bob@uni.nl`), each part's units, and the
 test units (`overlap`, `practice`, `gold`). Their **Type** is **column with
 a role**; any column can be made one. See
 [Role columns in your CSV](sets.md#role-columns-in-your-csv).
+
+In a crowd, a column of type **group set** holds each unit's
+[unit groups](coders-and-progress.md#unit-groups) (`a`, `a;b`; empty: for
+every group). A column named like an existing group set is that group
+set, and uploading it replaces its groups.
 
 > **A `coder_set` column names your coders who sign in**: by email address or
 > coder id (capitals don't count). A file that names anyone else isn't
@@ -148,7 +153,7 @@ keeps its type; new columns become new fields (empty for earlier units).
 The fields are listed at the top of **Units**; **Details** shows how the
 design uses each (_shown_, _sent, not shown_, _server only_, _not used_;
 the test set is used by all unit blocks; the coder set when coders get
-a set each, the condition set when Random groups link it, the part set
+a set each, a group set when the design reads it, the part set
 when a unit block has a part).
 Unused fields can be removed; a field the design uses but no upload
 brought can be declared there.
@@ -179,6 +184,6 @@ them all from the bar above the table.
 Only the fields the design uses (How the unit looks, texts, conditions). Metadata such
 as dates or weights stays on the server.
 
-Next: [coder, condition and part sets](sets.md), [handing out units](unit-distribution.md),
+Next: [coder, group and part sets](sets.md), [handing out units](unit-distribution.md),
 [How the unit looks](layout-templates.md). Scripts can upload too: see
 [Scripts and the researcher API](researcher-api.md).

@@ -8,7 +8,7 @@ summary: Test units - every coder codes them (units everyone codes), their known
 **Test units** are the units with a value in the units' `test_set`
 column: `overlap`, `practice` or `gold` (one per unit; empty: a coding
 unit). They are everyone's: every coder gets them besides their own units
-(`coder_set` and `condition_set` don't select them). A test unit with a
+(`coder_set` and group sets don't select them). A test unit with a
 part (`part_set`) is only in the unit blocks of that part.
 
 A unit block mixes them in with each coder's units. Its **Units**

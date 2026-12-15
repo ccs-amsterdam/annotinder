@@ -89,14 +89,14 @@ You chose who the coders are when you made the study, and it stays (to
 change it, copy the study in the studies list):
 
 - **A crowd**: one link for anyone. At first every coder codes all
-  units. Optionally the link carries a participant id (for a panel); in
-  **Settings** you can set it, and at most a number of coders.
+  units. Optionally individual links with a participant id (for a
+  panel), on **Coders**; in **Settings** at most a number of coders.
 - **A team**: coders you know. You add them on **Coders** by email
   address. They open the link, or their **Code** page, and sign in with
   that address.
 
 For this study, choose **A crowd**: its link needs no settings. Which
-units each coder gets is on **Coders**, under **How coders get units**;
+units each coder gets is on **Coders**, under **How are units divided?**;
 here it is **Everyone codes all units**.
 More:
 [Links](links.md#a-team-or-a-crowd),

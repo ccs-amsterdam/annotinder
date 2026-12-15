@@ -2,7 +2,7 @@
 title: Referring to answers and unit data
 section: Editor
 order: 3
-summary: Use a unit's data ($unit), earlier answers ($var) and session values ($session) in texts, how the unit looks, conditions and redirect links.
+summary: Use a unit's data ($unit), earlier answers ($var), session values ($session) and the coder's groups ($coder) in texts, how the unit looks, conditions and redirect links.
 ---
 
 A **reference** is replaced with a value while the coder works: a field of
@@ -92,6 +92,14 @@ A [scale](scale.md) item: `$var.trust.items.media.value`.
 | `$session.<name>` | a URL parameter of the design, e.g. a wave                         |
 
 See [URL parameters](session-parameters.md).
+
+## The coder's groups: $coder
+
+In a crowd with [unit groups](coders-and-progress.md#unit-groups),
+`$coder.groups.<group set>` is the coder's group in that group set, as
+one answer: `$coder.groups.tone.value` is its name, and
+`$coder.groups.tone.is("positive")` works in conditions. A coder gets
+their groups at their first unit block; before it, the value is empty.
 
 ## Where references work
 

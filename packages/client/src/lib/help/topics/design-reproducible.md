@@ -12,16 +12,16 @@ and coders.
 
 ## Three layers
 
-| Layer            | Holds                                                               | Shared?                         |
-| ---------------- | ------------------------------------------------------------------- | ------------------------------- |
-| **Design**       | questions, conditions, layouts, distribution rules, URL parameters  | yes: the instrument             |
-| **Role columns** | which coder, condition or part each unit is for, and the test units | as data, if you may share units |
-| **Links**        | made at the first deploy, with their secrets and uses               | no: about your coders           |
+| Layer           | Holds                                                              | Shared?                         |
+| --------------- | ------------------------------------------------------------------ | ------------------------------- |
+| **Design**      | questions, conditions, layouts, distribution rules, URL parameters | yes: the instrument             |
+| **Set columns** | which coder, group or part each unit is for, and the test units    | as data, if you may share units |
+| **Links**       | made at the first deploy, with their secrets and uses              | no: about your coders           |
 
 ## The design names, but never binds
 
 The design may name a part (`post`) or conditions (`control`), and use
-the units' coder set or condition set, but never contains a unit id,
+the units' coder set or group sets, but never contains a unit id,
 coder, email address or link (a condition on `$session.coder` would: use
 a unit's sets instead). So the same design runs on next year's
 news, a replication runs it with other coders, and a shared design reveals
@@ -46,7 +46,7 @@ Copy the whole **JSON** view of the editor (or use **Export**) and paste it
 into another study's JSON view, or use the
 [researcher API](researcher-api.md). The other study needs units with the
 fields the design uses (the Units page lists them) and the role columns
-it uses (a coder set, a condition set, a part set); deploying checks this.
+it uses (a coder set, a group set, a part set); deploying checks this.
 
 ## What to archive with a study
 

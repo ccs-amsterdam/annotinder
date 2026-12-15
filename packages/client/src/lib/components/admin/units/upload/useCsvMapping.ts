@@ -25,7 +25,7 @@ export interface CsvMapping {
   /** No column is uploaded as a field. */
   clearFields: () => void;
   setColumn: (column: number, next: Partial<ColumnMapping>) => void;
-  /** The column is this column with a role or group set (null: no longer one). */
+  /** The column is this column with a role or group set (null: a data field). */
   setRole: (column: number, role: string | null) => void;
   /** The column is (or is no longer) the units' ids. */
   setId: (column: number, isId: boolean) => void;

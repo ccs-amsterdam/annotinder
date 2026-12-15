@@ -2,7 +2,7 @@
 title: Experimental conditions
 section: Units and distribution
 order: 4.5
-summary: Random groups - how coders get a condition, using it in the design, and giving each condition its own units.
+summary: Random groups - how coders get a condition and using it in the design; unit groups give coders their own units.
 ---
 
 A **condition** (such as `control` or `treatment`) is assigned by a
@@ -18,7 +18,7 @@ balanced; a URL parameter of the link can set it instead.
    (independent, as most experiments assume; optionally weighted).
    Optionally tick **A URL parameter can set the condition** (e.g. a
    panel that sends each group its own link).
-4. **Conditions**: the groups, each listed (with condition sets, each can get one: below).
+4. **Conditions**: the groups, each listed.
 
 Put it first to assign at the start, or later, after screening or to balance on earlier answers.
 
@@ -30,23 +30,15 @@ How the unit looks, or the return link of **End here**. To show the unit
 differently per condition, put a **How the unit looks** item in **Only for some
 coders** (see [How the unit looks](layout-templates.md#in-the-tree)).
 
-## Giving each condition its own units
+## Giving each group its own units
 
-1. Give the units a **condition set**: a column `condition_set` with each
-   unit's condition (see [Coder, condition and part sets](sets.md)), or
-   **Make a condition set…** in the form of Random groups.
-2. Beside each group, choose **units: <set>**, or click **Add groups
-   from the condition sets**: each free condition set goes to the group
-   of its name, or to a new group. Unit blocks after it give each coder
-   the units of their groups' sets, the units without a condition set,
-   and the test units.
-
-Deploying checks that every condition set a group gets has units. A group
-without a condition set gets no units of its own, and a condition set
-goes to one group at most.
-
-Two Random groups items (a crossed design) each give their own condition
-sets: a coder gets the units of both their groups' sets.
+Random groups never choose the units. In a crowd, assign the coders to
+**unit groups** instead: on **Coders**, answer **Assign coders to unit
+groups?** with **Yes**, then import the groups with the units or divide
+the units into groups at random (see
+[Coders and progress](coders-and-progress.md#unit-groups)). Each coder
+gets a group and its units; in the design the group is
+`$coder.groups.<group set>`, e.g. `$coder.groups.framing.is("treatment")`.
 
 ## Conditions from a URL parameter
 
@@ -68,6 +60,5 @@ The results say how each condition was assigned (see
 
 One Random groups item per factor: `framing` (control, treatment) and
 `valence` (positive, neutral, negative), each its own column in the
-results. Each can link its own condition sets (see above): a coder gets
-the units of both. For units per combination, make one with the
-combinations as conditions (`control_positive`, ...).
+results. For units per factor, use two group sets of unit groups: a
+coder gets the units of both their groups.

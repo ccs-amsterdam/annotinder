@@ -1,17 +1,18 @@
 ---
-title: Coder, condition and part sets
+title: Coder, group and part sets
 section: Units and distribution
 order: 2
-summary: The units' columns with a role - who codes each unit (coder_set), each condition's units (condition_set), parts of the study (part_set) and test units (test_set).
+summary: The units' set columns - who codes each unit (coder_set), parts of the study (part_set), test units (test_set) and a crowd's unit groups (group sets).
 ---
 
-Four columns of your units have a fixed name and meaning. Any other column
-is data (text to show, metadata).
+Three columns of your units have a fixed name and meaning. Any other column
+is data (text to show, metadata), or in a crowd a group set of
+[unit groups](coders-and-progress.md#unit-groups): each value a group,
+empty for every group.
 
 | Column          | Label         | Says                                                   | Used by                                                                                    |
 | --------------- | ------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
 | `coder_set`     | Coder set     | who codes the unit, by email address: `anna@uni.nl`    | the **Coders** page (see [Giving each coder their own units](own-units.md))                |
-| `condition_set` | Condition set | the conditions of Random groups the unit is for        | [Random groups](experimental-conditions.md) that give each condition its own units         |
 | `part_set`      | Part set      | the part of the study, e.g. `pre`, `post`              | unit blocks show one part (see [Handing out units](unit-distribution.md))               |
 | `test_set`      | Test set      | `overlap`, `practice` or `gold` (empty: a coding unit) | where unit blocks put test units, and their checks (see [Test units](special-units.md)) |
 
@@ -51,17 +52,17 @@ counts; click a value to see its units. The table shows each unit's cell.
 - **Coder set**: opens the **Coders** page, where **+**, **−** and
   **Distribute units** assign the units to the coders who sign in (see
   [Assigning units](coders-and-progress.md#assigning-units)).
-- **Part set** or **condition set**: a number of values (`part1`,
-  `part2`, ...) or names, one per line (`pre`, `post`). Units are shuffled
-  and divided evenly (also **Make a part set…** in the form of unit
-  questions, **Make a condition set…** in that of Random groups).
+- **Part set**: a number of values (`part1`, `part2`, ...) or names, one
+  per line (`pre`, `post`). Units are shuffled and divided evenly (also
+  **Make a part set…** in the form of unit questions).
+- A crowd's **group sets** are made on **Coders** (**Assign groups…**).
 - **Test set**: a number of units everyone codes, practice and gold
   units: the units with the most coders (practice units in the order
   taken). Or change a unit's **Kind…** in its menu on **Units** (see
   [Test units](special-units.md)).
 
 If the column exists, making it again overwrites it, after asking. For a
-part or condition set you can instead **Assign units without a value,
+part set you can instead **Assign units without a value,
 keep the rest**: units with no value that aren't test units get one,
 spread evenly over its values, at random. Every current value stays.
 

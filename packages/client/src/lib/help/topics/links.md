@@ -19,7 +19,7 @@ change it, copy the study (the study's menu in the studies list,
 | ---------------------------- | ----------------------------------------- | --------------------------------------------- |
 | Coders are                   | the people you add by email address       | anyone who opens the link                     |
 | For instance                 | trained coders, each with their own units | a panel, a class, a newsletter, an experiment |
-| Option                       |                                           | **The link carries a participant id**         |
+| Option                       |                                           | **Individual links with a participant id**    |
 | On the coder's **Code** page | listed, also before they start            | listed in the browser where they started      |
 | On another device            | they sign in there                        | the continue link                             |
 | At most N coders             | **At most … coders who sign in**          | **At most … coders**                          |
@@ -34,17 +34,17 @@ To give each coder their own units, see
 
 **A crowd**, optionally with:
 
-- **The link carries a participant id**, e.g. a panel's `PROLIFIC_PID`
-  (see [Coder ids](#coder-ids)). A link without one is a public link:
-  anyone who opens it is a new coder;
-- **At most … coders**: the sample size (see
+- **Individual links with a participant id** (on **Coders**, under **How
+  do coders take part?**), e.g. a panel's `PROLIFIC_PID` (see
+  [Coder ids](#coder-ids)). Otherwise a single link: anyone who opens it
+  is a new coder;
+- **At most … coders** (in **Settings**): the sample size (see
   [At most N coders](#at-most-n-coders)).
 
 These settings apply when you save them. Which units each coder gets is
-set on **Coders**, under **How coders get units** (see
-[Handing out units](unit-distribution.md)).
-Groups that should get other units:
-[Random groups](experimental-conditions.md).
+set on **Coders**, under **How are units divided?** (see
+[Handing out units](unit-distribution.md)). Groups of coders that should
+get other units: [Unit groups](coders-and-progress.md#unit-groups).
 
 ## Retired links
 
@@ -66,16 +66,15 @@ holds it only if you choose so (see [Results](results.md)). In the design:
 `$session.coder_name`, `$session.participant_id`, `$session.email` and
 `$session.pseudonym`.
 
-| Who the coders are                                 | Who the coder is                                        |
-| -------------------------------------------------- | ------------------------------------------------------- |
-| A team                                             | the coder with the address they sign in with            |
-| A crowd                                            | a new coder per session                                 |
-| A crowd, with a link that carries a participant id | the coder with that participant id (new the first time) |
+| Who the coders are             | Who the coder is                                        |
+| ------------------------------ | ------------------------------------------------------- |
+| A team                         | the coder with the address they sign in with            |
+| A crowd                        | a new coder per session                                 |
+| A crowd, with individual links | the coder with that participant id (new the first time) |
 
-**The link carries a participant id**: name the **URL parameter**,
-optionally a **Pattern** (e.g. `[0-9]{6}`), and whether it is **Required**
-(default: a link without it doesn't start; not required: a link without
-it starts a new coder). Copied links end in
+**Individual links with a participant id**: name the **URL parameter**
+(`participant_id` by default) and optionally a **Pattern** (e.g.
+`[0-9]{6}`). A link without it doesn't start. Copied links end in
 `PROLIFIC_PID=<participant id>`: fill it in, or let a panel do so (see
 [Online panels and crowd coding](online-panels.md)). The same participant
 id (also in other capitals) is the same coder. The parameter can't be
@@ -85,8 +84,9 @@ itself.
 A participant id is a label, **never a key**: anyone could type it.
 Opening a link with a participant id that already has
 a session elsewhere shows _"You already started on another device"_, with
-how to continue there. Only if they can't get back can they start a new,
-empty session; the results then have two `session_id`s with the same
+how to continue there, and the study's contact address for someone who
+didn't start it (**Contact email address** in **Settings**). Only if they
+can't get back can they start a new, empty session; the results then have two `session_id`s with the same
 `coder`. Often? A link with a participant id may have been shared.
 
 One coder can have **at most 5 sessions** in a study. After that the

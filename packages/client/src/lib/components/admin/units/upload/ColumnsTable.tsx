@@ -80,7 +80,7 @@ interface ColumnRowProps {
   onChange: (next: Partial<ColumnMapping>) => void;
   /** This column is (or is no longer) the units' ids. */
   onId: (isId: boolean) => void;
-  /** This column is this column with a role or group set (null: no longer). */
+  /** This column is this column with a role or group set (null: a data field). */
   onRole: (role: string | null) => void;
 }
 

@@ -58,6 +58,14 @@ under one version.
   and for studies.
 - **A migration (`0011_coder_max_units`)** adds a coder's own most units
   (`coders.max_units`). No coder has one until it is set.
+- **A migration and a data step (`0012_crowd_groups`, `0012_group_sets`)**
+  add a study's contact address and how a crowd's coders are balanced
+  over its group sets (`contact_email`, `group_balance`), make a crowd's
+  individual links always need the participant id, and turn Random groups
+  that gave their groups the units of condition sets into group sets of
+  the units (draft and deployed), keeping each coder's group.
+  `condition_set` goes. Deployed designs are brought to format 8 at the
+  start; nothing needs a redeploy.
 - **A migration (`0009_study_security`)** adds what a study's sensitive
   actions need (`step_up`, `second_factor`). Studies made before keep
   needing a recent login; new ones need neither unless chosen.
@@ -99,13 +107,19 @@ under one version.
   kinds of units the study has (normal, units everyone codes, practice,
   gold), each ticked, and can be added before there are units. The
   selection only deletes.
-- **Random groups list every group**, each with the condition set whose
-  units it gets, and **Add groups from the condition sets** gives each
-  group the units of one condition set. Two Random groups
-  items (a crossed design) each give their own condition sets: a coder gets
-  the units of the sets of all their groups, and the units without a
-  condition set. A group without a set gets no units of its own; a
-  condition set goes to one group at most.
+- **Random groups list every group.** They never choose units.
+- **A crowd's Coders page asks three questions.** **Assign coders to
+  unit groups?**: import the groups with the units (a CSV column of type
+  group set) or divide the units into groups at random; each coder gets a
+  group in each group set at their first unit block, balanced by places,
+  and codes its units. Several group sets can be balanced each on its own
+  or by their combinations; a group filters the coders table; the design
+  reads a coder's group as `$coder.groups.<group set>`. **How are units
+  divided?**: everyone all units, or divided automatically (within their
+  group). **How do coders take part?**: individual links with a
+  participant id (a link without it doesn't work), or a single link.
+- **A contact address** (**Settings** › **Coders**) shows to coders whose
+  link was used on another device and to coders the study is closed to.
 - **Practice units come before the coding units** unless the unit
   block says otherwise. Existing unit blocks keep their placement.
 
@@ -127,8 +141,7 @@ under one version.
   the ones you add by email address; they sign in, and find the study on
   their Code page. A **crowd** takes part by the study's link, optionally
   with a panel's participant id. **Settings** › **Coders** has the most
-  coders and a crowd's participant id; both apply when saved. Nobody signs
-  up.
+  coders; it applies when saved. Nobody signs up.
 - **How coders get units is on the Coders page**, one way for the whole
   study: a team **I assign them** (the default) or **Automatically divide
   units**; a crowd **Everyone codes all units** (the default) or

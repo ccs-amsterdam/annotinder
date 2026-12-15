@@ -94,14 +94,8 @@ answers:
 $unit.text
 ```
 
-- **Units**: with condition sets in the units (`condition_set`), each
-  group has a select beside it: **units: <set>** links it to that
-  condition set (`units` in the design format), **No units of its own**
-  not. **Add groups from the condition sets** links a group of each free
-  set's name, or adds one. Unit blocks after it give each coder the units
-  of the sets their groups link, the units without a condition set, and
-  the test units. A condition set is linked once at most: sets other
-  Random groups link aren't offered. See
-  [Experimental conditions](experimental-conditions.md).
+- **Units**: Random groups never choose the units. To give coders their
+  own units, a crowd assigns them to unit groups on **Coders** (see
+  [Experimental conditions](experimental-conditions.md#giving-each-group-its-own-units)).
 
 The conditions are in `sessions.csv` (see [Downloading results](results.md)).

@@ -2,16 +2,16 @@
 title: Handing out units
 section: Units and distribution
 order: 3
-summary: Which units a coder codes - all units, units that still need coders or a set per coder, random groups, the kinds and part a unit block shows, test units and the order of units.
+summary: Which units a coder codes - all units, units that still need coders or a set per coder, unit groups, the kinds and part a unit block shows, test units and the order of units.
 ---
 
 Three things decide which units a coder gets:
 
 1. **How the coders get units**: all units, units that still need
    coders, or the units of their set: one way for the whole study.
-2. **Random groups** whose groups are linked to condition sets
-   (`condition_set`) narrow this: a coder gets the units of their
-   group's set, and the units without a condition set.
+2. A crowd's **unit groups** narrow this: a coder gets the units of
+   their group, in every group set where the unit has a value (see
+   [Unit groups](coders-and-progress.md#unit-groups)).
 3. **Unit blocks** select from those: all by default, or one part
    (`part_set`), with the test units (units everyone codes, practice,
    gold) placed among them.
@@ -20,7 +20,7 @@ Three things decide which units a coder gets:
 
 On the **Coders** page, two choices, by who the coders are (a team or a
 crowd, chosen when you make the study; a team's question is **How are
-units assigned to coders?**, a crowd's **How coders get units**):
+units assigned to coders?**, a crowd's **How are units divided?**):
 
 | Choice                         | For     | A coder gets                                                                                                        |
 | ------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -86,8 +86,8 @@ Under **Order** (folded) in the form of a unit block:
 **Random** is safer for most content analysis: fatigue and learning
 average out. **In set order** when order matters (a thread, easy to
 hard); set it with `#` in a role column (`anna#1`, `anna#2` in
-`coder_set`). Which order counts: the condition set's (if it has
-one), else the coder set's (with their own units), else the upload order. With
+`coder_set`). Which order counts: the coder's group's (if its group set
+has one), else the coder set's (with their own units), else the upload order. With
 **Units that still need coders**, its own [order](shared-queues.md#order-and-batches) applies instead.
 
 ## When coders run out

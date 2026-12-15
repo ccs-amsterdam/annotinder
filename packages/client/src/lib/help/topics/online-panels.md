@@ -23,16 +23,17 @@ expect them back when done.
 
 ## The link for the panel
 
-1. Make the study with **A crowd** as who the coders are. In
-   **Settings**, tick **The link carries a participant id**, and type the panel's
-   name for it under **URL parameter** (`PROLIFIC_PID`). Keep
-   **Required** on; optionally a **Pattern** such as `[0-9a-f]{24}`.
-   Click **Save**.
+1. Make the study with **A crowd** as who the coders are. On **Coders**,
+   under **How do coders take part?**, choose **Individual links with a
+   participant id**, and type the panel's name for it under **URL
+   parameter** (`PROLIFIC_PID`); optionally a **Pattern** such as
+   `[0-9a-f]{24}`. Click **Save**. In **Settings**, give a **Contact email
+   address** for participants who need you.
 2. Deploy. The link under **Links** ends in
    `PROLIFIC_PID=<participant id>`.
 3. Replace `<participant id>` with the panel's placeholder (Prolific:
    `{{%PROLIFIC_PID%}}`) and give that link to the panel.
-4. Optionally set **At most … coders** (in the same dialog) a bit above
+4. Optionally set **At most … coders** (in **Settings**) a bit above
    the number of places. Deploy to apply a change.
 
 The participant id shows on **Coders** and finds a returning participant;
@@ -124,10 +125,10 @@ questions, or
 
 ## How many coders?
 
-For crowd coding, set **How coders get units** to **Units that still need
-coders** in **Settings** (see
-[Units that still need coders](shared-queues.md)), and on the **Coders**
-page set **Units per coder**, **at most**:
+For crowd coding, set **How are units divided?** on **Coders** to
+**Automatically divide units** (see
+[Units that still need coders](shared-queues.md)), and set **Units per
+coder**, **at most**:
 
 ```text
 coders ≈ units × coders per unit ÷ units per coder

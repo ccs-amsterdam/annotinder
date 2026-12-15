@@ -27,7 +27,7 @@ download the [results](results.md).
 
 | Tile                 | Number                         | Below it                                  |
 | -------------------- | ------------------------------ | ----------------------------------------- |
-| **Units**            | units in the study             | coder, condition and part sets            |
+| **Units**            | units in the study             | coder sets, group sets and part sets      |
 | **Coders started**   | coders who answered a question | all who opened a link; active in 24 hours |
 | **Finished codings** | units finished, per coder      | all answers, and the last one             |
 | **Active links**     | links not revoked or retired   | all links                                 |
@@ -39,7 +39,7 @@ coders.
 
 ### Progress
 
-Per unit block and share (a coder's set, a condition, a test unit type, or _all units_): **complete**
+Per unit block and share (a coder's set, a group, a test unit type, or _all units_): **complete**
 units out of all, and coders given units.
 
 - **Units that still need coders**: complete means coded (or agreed on)
@@ -54,10 +54,13 @@ The page has two tabs: **Coders**, and **Sessions** (see
 
 Once coders are in, the top of **Coders** says how many, and how many
 can still continue: _"8 coders are in; 5 can still continue."_ Below it,
-how coders get units (a team: **How are units assigned to coders?**, a
-crowd: **How coders get units**; see [below](#how-coders-get-units)), and
-a line says who the coders are, such as _"Coders: a team: coders sign in
-· Change in Settings"_. With **Automatically divide units**, a card holds
+a team has how units are assigned to coders (see
+[below](#how-coders-get-units)) and a line that says who the coders are,
+such as _"Coders: a team: coders sign in · Change in Settings"_. A crowd
+has three questions: **Assign coders to unit groups?** (see
+[Unit groups](#unit-groups)), **How are units divided?** (see
+[below](#how-coders-get-units)) and **How do coders take part?** (see
+[How a crowd takes part](#how-a-crowd-takes-part)). With **Automatically divide units**, a card holds
 their numbers and progress (see
 [Units that still need coders](shared-queues.md)). With **I assign
 them**, a table counts the units by their number of coders (see
@@ -70,24 +73,83 @@ coders** for a team.
 
 You choose it when you make the study, and it stays (to change it, copy
 the study): **A team**, people you add by email address who sign in, or
-**A crowd**, anyone with the link. **Settings**, under **Coders**, shows
-it, with the most coders and, for a crowd, the participant id the link
-carries. See [Links](links.md#a-team-or-a-crowd).
+**A crowd**, who come by a link. **Settings**, under **Coders**, shows
+it, with the most coders and a **Contact email address**: coders see it
+when their link was used on another device, and when the study is closed
+to them (paused, their time is up, blocked, screened out). See
+[Links](links.md#a-team-or-a-crowd).
 
 ## How coders get units
 
 At the top of **Coders**, two choices, by who the coders are (a team:
-**How are units assigned to coders?**; a crowd: **How coders get
-units**):
+**How are units assigned to coders?**; a crowd: **How are units
+divided?**):
 
 | A team                                               | A crowd                        |
 | ---------------------------------------------------- | ------------------------------ |
 | **I assign them**: each coder the units of their set | **Everyone codes all units**   |
 | **Automatically divide units**                       | **Automatically divide units** |
 
-A click saves it as a draft (_"Saved; deploy to apply it."_); deploying
+With unit groups, a crowd's choices read **Everyone codes all units in
+their group** and **Automatically divide units within their group**. A
+click saves it as a draft (_"Saved; deploy to apply it."_); deploying
 applies it, for every coder. See
 [Handing out units](unit-distribution.md).
+
+## Unit groups
+
+A crowd can assign its coders to unit groups: each coder gets a group
+and codes its units. Use this if you expect the unit sets to affect the
+answers or the coders, and you want to analyse or control for it. You can
+also use the group names in the Questions editor:
+`$coder.groups.<group set>`, e.g. `$coder.groups.tone.is("positive")`.
+
+Answer **Assign coders to unit groups?** with **Yes**. A **group set**
+is a column of the units: each value a group, a unit can be in several
+groups, and a unit without a value is for every group. A study can have
+several group sets, e.g. `tone` and `length`. **Assign groups…** offers
+two ways:
+
+- **Import them with the units**: on **Units**, upload a CSV with a
+  column per group set, of type **group set** (see
+  [Uploading units](uploading-units.md)). Groups imported with the units
+  turn **Yes** on.
+- **Divide the units into groups at random**: a new group set (its name
+  is how the design reads it) or one to replace, the groups by their
+  names or a number of groups (`g1`, `g2`, …), and how many groups each
+  unit is in. Test units are for every group.
+
+Each group set shows its groups, with their units and coders; with many
+groups, a dropdown. Click a group to see only its coders in the table.
+**No** is off while there are group sets: remove the groups first
+(**Reassign groups…**, **Remove group set**).
+
+A coder gets a group in each group set at their first unit block, so
+coders screened out before it never take a place: the group with the
+fewest places taken. A place counts while the coder is active or
+finished; their time to finish running out frees it. With several group
+sets, choose whether each group set is balanced on its own or the
+combinations of groups. A coder's units are those of their group in every
+group set where the unit has a value. A team has no unit groups.
+
+## How a crowd takes part
+
+**How do coders take part?**
+
+- **Individual links with a participant id**: each coder's link carries
+  their id in a URL parameter (`participant_id`, or the one your panel
+  uses, such as `PROLIFIC_PID`; optionally a pattern it must match). A
+  link without it doesn't work. Coders can be linked across studies or to
+  a panel company. The same link opened on another device gets the
+  message that this link was used on another device: on their own device
+  the coder continues there, or makes a transfer link there. A coder who
+  lost their device starts over. Someone who didn't start it writes to
+  the contact address in **Settings**.
+- **A single link**: anyone with the link can take part; every visit
+  without a session on that device is a new coder.
+
+**Save** saves it; it applies at once. See
+[Online panels](online-panels.md).
 
 A team can switch while the study runs; the page asks first:
 
