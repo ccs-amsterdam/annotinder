@@ -110,7 +110,7 @@ export const UNIT_QUESTIONS = [
 
 /** Which units coders get, per mode: in `shared`, every unit is coded by two coders of the crowd. */
 const DISTRIBUTIONS = {
-  shared: { mode: "divided", divide: { codersPerUnit: { min: 2, max: 2 }, priority: "random" } },
+  shared: { mode: "divided", divide: { codersPerUnit: { min: 2, max: 2 } } },
   all: { mode: "all" },
   experts: { mode: "own" },
 };

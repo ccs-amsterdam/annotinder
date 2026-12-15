@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { seededShuffle, type DivideRule } from "@annotinder/contracts";
-import {
-  Codings,
-  UnitPool,
-  pickNext,
-  randomOrder,
-  type TestUnitPlacement,
-} from "../runtime/distribution.js";
+import { Codings, UnitPool, pickNext, randomOrder, type TestUnitPlacement } from "../runtime/distribution.js";
 
 /** A queue's rule, with the defaults of contracts `divideRule`. */
 const shared = (rule: Partial<DivideRule> = {}): DivideRule => ({
