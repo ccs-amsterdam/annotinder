@@ -1284,16 +1284,22 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   their label; pick a value to see its units in order; "Create special
   set…", a menu of the role columns: the coder set (it opens the Coders
   page), a split into a part or condition set (`SplitIntoSets.tsx`), a
-  test set (`TestSetDialog.tsx`: counts per type, drawn at random,
-  practice units ordered). The notice of units without a coder has
+  test set (`TestSetDialog.tsx`, **Assign test units**: counts per
+  type, the units with the most coders first, `admin/testUnits.ts`
+  `pickTestUnits`; practice units ordered; also from the test units line
+  of a team's Coders page). The notice of units without a coder has
   **Open Coders**. An existing column is overwritten after asking, or
   (part, condition set) its units without a value that aren't test units
   get one and the rest stays (`AssignMode.tsx`, `admin/setKinds.ts`
   `assignWithoutValue`). The table is a list as **Lists** (§7) describes
   (`units/UnitsList.tsx`, `units/UnitActions.ts`): a unit's menu has
-  **Show**, **Remove from** the set shown, **Reset answers…** and
-  **Delete…** (not for a coded unit); the selected units have the last
-  three, and **Put in set** (`units/PutInSet.tsx`), in the bar. Deleting
+  **Show**, **Right answers…** (a practice or gold unit:
+  `UnitAnswersDialog.tsx`, the answer-key dialog of the first unit block
+  that checks that kind, else of the first with questions that can be
+  checked), **Kind…** (`UnitKindDialog.tsx`: normal or a test set),
+  **Remove from** the set shown, **Reset answers…** and **Delete…** (not
+  for a coded unit); the selected units have all but the first two, and
+  **Put in set** (`units/PutInSet.tsx`), in the bar. Deleting
   several sends a request per unit; coded ones stay. A coded unit is replaced only by
   uploading it again, after a warning.
 - **Overview** (`overview/`), kept simple: live/paused/not deployed with

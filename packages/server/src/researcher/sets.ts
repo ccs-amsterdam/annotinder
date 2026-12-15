@@ -1,9 +1,11 @@
 import { Hono } from "hono";
-import { SetGroupWriteSchema } from "@annotinder/contracts";
+import { SetGroupWriteSchema, TEST_SET } from "@annotinder/contracts";
+import type { Db } from "../db/index.js";
 import type { Server, Env } from "../context.js";
 import { requireStudyUser } from "./auth.js";
 import { deleteSetGroup, groupInUse, listSetGroups, putSetGroup } from "../shared/sets.js";
 import { parseJson } from "../shared/request.js";
+import { changeTestUnits } from "../shared/coderAssignment.js";
 
 // The columns with a role (docs/architecture.md §6), stored as sets: the draft's.
 // Coders and links get them when they are deployed (docs/architecture.md §8.4).
@@ -20,7 +22,7 @@ export function sets(server: Server): Hono<Env> {
     const body = await parseJson(c, SetGroupWriteSchema);
     const studyId = c.get("studyId");
     const group = c.req.param("group")!;
-    await db.transaction((tx) => putSetGroup(tx, studyId, group, body.sets));
+    await db.transaction((tx) => whenTestUnits(tx, studyId, group, () => putSetGroup(tx, studyId, group, body.sets)));
     const stored = (await listSetGroups(db, studyId)).find((g) => g.name === group) ?? { name: group, sets: [] };
     return c.json(stored);
   });
@@ -30,10 +32,16 @@ export function sets(server: Server): Hono<Env> {
     const group = c.req.param("group")!;
     if (await groupInUse(db, studyId, group))
       return c.json({ error: `The design uses column '${group}': change it first` }, 409);
-    const deleted = await db.transaction((tx) => deleteSetGroup(tx, studyId, group));
+    const deleted = await db.transaction((tx) =>
+      whenTestUnits(tx, studyId, group, () => deleteSetGroup(tx, studyId, group)),
+    );
     if (!deleted) return c.json({ error: "Group not found" }, 404);
     return c.body(null, 204);
   });
 
   return app;
 }
+
+/** A change to a column: through `changeTestUnits` for `test_set` (former test units keep their coders). */
+const whenTestUnits = <T>(db: Db, studyId: number, group: string, change: () => Promise<T>) =>
+  group === TEST_SET ? changeTestUnits(db, studyId, change) : change();

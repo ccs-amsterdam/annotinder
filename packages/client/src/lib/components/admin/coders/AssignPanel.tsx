@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ownCodersPerUnit, TEST_SET_TYPES, type AssignRow } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useDistributionMutation, useDistributionQuery } from "../../../admin/queries";
+import { TestSetDialog } from "../units/TestSetDialog";
 import { TEST_LABELS } from "../../../admin/setKinds";
 import { testUnitCounts, type AssignData } from "../../../admin/teamUnits";
 import { HelpButton } from "../../../help/HelpButton";
@@ -44,7 +45,7 @@ export function AssignPanel({
     >
       <UnitsTable rows={preview.rows()} changed={draft.dirty} />
       <CodersPerUnit client={client} />
-      <TestUnitsLine data={data} />
+      <TestUnitsLine client={client} data={data} />
     </section>
   );
 }
@@ -127,16 +128,28 @@ function CodersPerUnit({ client }: { client: ResearcherApi }) {
 
 /**
  * The test units per kind: every coder gets them, besides their own units.
- * Assigning them is on the Units page (Create special set, Test set).
+ * "Assign test units" (none yet) or "Reassign test units" opens the dialog
+ * that makes them; a unit's kind also changes in its menu on the Units page.
  */
-function TestUnitsLine({ data }: { data: AssignData }) {
+function TestUnitsLine({ client, data }: { client: ResearcherApi; data: AssignData }) {
+  const [open, setOpen] = useState(false);
   const counts = testUnitCounts(data.groups);
   const kinds = TEST_SET_TYPES.filter((t) => counts[t] > 0);
   return (
-    <p className="text-xs text-muted-foreground">
-      Test units:{" "}
-      {kinds.length === 0 ? "none" : kinds.map((t) => `${TEST_LABELS[t].toLowerCase()} ${counts[t]}`).join(", ")}. Every
-      coder gets them, besides their own units.
-    </p>
+    <div className="flex flex-wrap items-center gap-2">
+      <p className="text-xs text-muted-foreground">
+        Test units:{" "}
+        {kinds.length === 0 ? "none" : kinds.map((t) => `${TEST_LABELS[t].toLowerCase()} ${counts[t]}`).join(", ")}.
+        Every coder gets them, besides their own units.
+      </p>
+      <Button size="xs" variant="outline" onClick={() => setOpen(true)}>
+        {kinds.length === 0 ? "Assign test units" : "Reassign test units"}
+      </Button>
+      <HelpButton topic="special-units" label="Help: test units">
+        Test units are for all coders, not the coders per unit. A unit that stops being a test unit keeps the coders who
+        coded it, also past the coders per unit.
+      </HelpButton>
+      {open && <TestSetDialog client={client} groups={[...data.groups]} onDone={() => setOpen(false)} />}
+    </div>
   );
 }

@@ -33,6 +33,7 @@ export function AnswerKeyDialog({
   column,
   messageColumn,
   layout,
+  startUnit,
   onClose,
 }: {
   client: ResearcherApi;
@@ -45,11 +46,14 @@ export function AnswerKeyDialog({
   /** Practice: the column of a unit's own feedback per question. */
   messageColumn?: (question: string) => string;
   layout: UnitLayout;
+  /** The unit shown first (its id; default: the set's first). */
+  startUnit?: number;
   onClose: () => void;
 }) {
   const key = useAnswerKeyUnits(client, group, set);
   const { units, cell, setCell } = key;
-  const [index, setIndex] = useState(0);
+  const [chosen, setIndex] = useState<number | null>(null);
+  const index = chosen ?? Math.max(0, units?.findIndex((u) => u.id === startUnit) ?? 0);
   const unit = units?.[index];
   const rendered = useUnitAsSeen(unit, layout, questions, group, set);
 

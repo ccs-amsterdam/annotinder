@@ -39,10 +39,6 @@ export const TEST_SET_INFO: Record<TestSetType, string> = {
   gold: "Gold units: with known right answers, coders are checked on them without noticing.",
 };
 
-/** Drawn test units as the test set's sets: practice units in the order drawn (`practice#1`, ...). */
-export const testSetsOf = (testUnits: { name: TestSetType; units: number[] }[]) =>
-  testUnits.map((s) => ({ name: s.name, unitIds: s.units, ordered: s.name === "practice" }));
-
 export const TEST_LABELS: Record<TestSetType, string> = {
   overlap: "Units everyone codes",
   practice: "Practice units",

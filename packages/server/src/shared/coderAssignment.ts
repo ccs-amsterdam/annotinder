@@ -115,3 +115,39 @@ export async function saveDistribution(db: Db, studyId: number, write: Distribut
   const after = write.distribution.mode;
   if (kind === "team" && before !== after) await keepCodedUnits(db, studyId);
 }
+
+/** The draft's test units. */
+const testUnitIds = (groups: readonly SetGroupResponse[]) =>
+  new Set(columnSets(groups, TEST_SET).flatMap((s) => s.unitIds));
+
+/**
+ * Changes the draft's test units (`change`: writes or deletes `test_set`).
+ * Test units that become normal units keep their coders: in a team whose
+ * researchers assign the units, each coder who coded one gets it in their
+ * coder set, also past the coders per unit. Run it in a transaction.
+ */
+export async function changeTestUnits<T>(db: Db, studyId: number, change: () => Promise<T>): Promise<T> {
+  await lockUnits(db, studyId, "write");
+  const before = testUnitIds(await listSetGroups(db, studyId));
+  const result = await change();
+  await keepCoders(db, studyId, before);
+  return result;
+}
+
+/** In a team whose researchers assign the units: the units of `before` that aren't test units any more go to the coders who coded them. */
+async function keepCoders(db: Db, studyId: number, before: ReadonlySet<number>): Promise<void> {
+  const { kind } = await whoCodes(db, studyId);
+  if (kind !== "team" || (await draftDistribution(db, studyId)).mode !== "own") return;
+  const groups = await listSetGroups(db, studyId);
+  const after = testUnitIds(groups);
+  const normal = [...before].filter((id) => !after.has(id));
+  if (normal.length === 0) return;
+  const coded = await codedUnits(db, studyId);
+  const sets = new Map(columnSets(groups, CODER_SET).map((s) => [s.name, s.unitIds]));
+  const kept = (await signInCoders(db, studyId)).map(({ coder }) => {
+    const mine = sets.get(coder) ?? [];
+    const theirs = new Set(coded.get(coder) ?? []);
+    return { name: coder, unitIds: [...mine, ...normal.filter((id) => theirs.has(id) && !mine.includes(id))] };
+  });
+  await putCoderSets(db, studyId, kept);
+}

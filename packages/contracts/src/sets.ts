@@ -196,14 +196,13 @@ export function splitIntoSets<T>(
 
 /**
  * Divides units over named coders (`coder_set`, docs/architecture.md §6):
- * test units aside (`testUnits`, e.g. those of an existing `test_set`
- * column, and `newTestUnits`: this many units of each type, drawn now),
- * every other unit to `perUnit` coders, each unit to the coders with the
- * fewest so far. Test units are no coder's own: overlap, practice and gold
- * units go to everyone. With `keep`, units a coder already has (e.g. saw
- * while coding) stay theirs first, so redistributing loses nobody's work;
- * such a unit may end up with more coders than `perUnit`. Seeded:
- * reproducible. Returns the coders' sets and the test units drawn.
+ * test units aside (`testUnits`, e.g. those of `test_set`), every other
+ * unit to `perUnit` coders, each unit to the coders with the fewest so far.
+ * Test units are no coder's own: overlap, practice and gold units go to
+ * everyone. With `keep`, units a coder already has (e.g. saw while coding)
+ * stay theirs first, so redistributing loses nobody's work; such a unit
+ * may end up with more coders than `perUnit`. Seeded: reproducible.
+ * Returns the coders' sets.
  */
 export function distributeUnits(
   units: number[],
@@ -212,25 +211,16 @@ export function distributeUnits(
     perUnit?: number;
     /** Units that are test units already: not given to coders. */
     testUnits?: Iterable<number>;
-    /** Test units to draw from the other units, per type. */
-    newTestUnits?: Partial<Record<TestSetType, number>>;
     seed?: number;
     /** Coder -> units to keep with them. */
     keep?: ReadonlyMap<string, Iterable<number>>;
   } = {},
-): { sets: { name: string; units: number[] }[]; testUnits: { name: TestSetType; units: number[] }[]; kept: number } {
+): { sets: { name: string; units: number[] }[]; kept: number } {
   const tests = new Set(options.testUnits ?? []);
-  let left = seededShuffle(
+  const rest = seededShuffle(
     units.filter((u) => !tests.has(u)),
     options.seed ?? 0,
   );
-  const testUnits = TEST_SET_TYPES.flatMap((name) => {
-    const n = Math.min(left.length, Math.max(0, Math.floor(options.newTestUnits?.[name] ?? 0)));
-    const taken = left.slice(0, n);
-    left = left.slice(n);
-    return taken.length > 0 ? [{ name, units: taken }] : [];
-  });
-  const rest = left;
   const perUnit = Math.min(coders.length, Math.max(1, Math.floor(options.perUnit ?? 1)));
   const assigned = new Map<string, Set<number>>(coders.map((c) => [c, new Set()]));
   const coderCount = new Map<number, number>();
@@ -262,7 +252,7 @@ export function distributeUnits(
     name,
     units: [...assigned.get(name)!].sort((a, b) => order.get(a)! - order.get(b)!),
   }));
-  return { sets, testUnits, kept };
+  return { sets, kept };
 }
 
 /** Deterministic shuffle (Mulberry32). */

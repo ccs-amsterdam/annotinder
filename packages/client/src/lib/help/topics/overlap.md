@@ -13,9 +13,10 @@ only some coders, write `anna;bob` in `coder_set` instead.
 
 ## Setting it up
 
-1. Mark the units: **Create special set…** → **Test set** on **Units**; or
-   write `overlap` in a `test_set` column of your CSV; or put selected
-   units in `overlap` on **Units**.
+1. Mark the units: **Create special set…** → **Test set** on **Units**
+   (or **Assign test units** on **Coders**); or write `overlap` in a
+   `test_set` column of your CSV; or **Kind…** in a unit's menu on
+   **Units**.
 2. Select the unit block: **Units everyone codes** shows the count;
    choose where they go.
 

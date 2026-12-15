@@ -239,6 +239,14 @@ under one version.
   over the selected coders** divides units evenly or to who has fewest
   uncoded. Changes stay a draft until **Save**, shown as +n/−n; leaving
   the page asks to save them. The form **A set per coder** is gone.
+- **Test units can be assigned at any time.** **Assign test units** (or
+  **Reassign test units**) on a team's Coders page, and **Create special
+  set…** → **Test set** on the Units page, take the units with the most
+  coders. A unit's menu on the Units page has **Kind…** (normal, units
+  everyone codes, practice or gold; also for the selected units) and, on
+  a practice or gold unit, **Right answers…**. A test unit that becomes a
+  normal unit keeps the coders who coded it, also past the coders per
+  unit.
 - **A custom max per coder**: with **Automatically divide units**, **Set
   a custom max…** gives selected coders their own most units; the
   coders table shows each coder's **Max units**.

@@ -148,8 +148,10 @@ With **I assign them** (see also
 - **Coders per unit**: the most coders you assign a unit to. 1 means no
   overlap between coders.
 - **Test units**: how many of each kind (units everyone codes, practice,
-  gold). Every coder gets them, besides their own units. Make them on the
-  **Units** page (**Create special set…**, **Test set**).
+  gold). Every coder gets them, besides their own units. **Assign test
+  units** (or **Reassign test units**) makes them from the units with the
+  most coders; a single unit's kind is in its menu on the **Units** page.
+  A test unit that becomes a normal unit keeps the coders who coded it.
 - **Uncoded**, a column of the coders table: the units of the coder's set
   they haven't coded, with **−** and **+**. **−** takes uncoded units
   away (off when there are none); **+** adds units that have fewer coders

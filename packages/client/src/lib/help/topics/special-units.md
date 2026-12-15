@@ -46,18 +46,28 @@ get the answer and feedback columns (_server only_).
 ## Or make them in AnnoTinder
 
 - **A number of test units**: **Create special set…** → **Test set** on
-  **Units**: give a number of units everyone codes, practice and gold units and they are
-  drawn at random (an existing test set is overwritten, after asking).
-  With **I assign them**, the **Coders** page shows how many of each kind
-  there are.
-- **Single units**: select units on **Units** → **Put in** `gold`,
-  `practice` or `overlap` of `test_set`.
-- **Right answers**: in the form of the unit block, under **Gold
-  units** or **Practice units** in **Units**, tick the questions and click **Create gold values…**
-  or **Write practice answers…**: step through the units (shown with the
-  first How the unit looks) and pick the right answer (and feedback). They are
-  written to `answer_<question>` (and `feedback_<question>`). Drafts until
-  deployed.
+  **Units**, or **Assign test units** on the **Coders** page with **I
+  assign them**: give a number of units everyone codes, practice and gold
+  units, and the units with the most coders become them (equals at
+  random). An existing test set is overwritten, after asking
+  (**Reassign test units**).
+- **Single units**: **Kind…** in a unit's menu on **Units** (or for the
+  selected units, in the bar): a normal unit, or `overlap`, `practice` or
+  `gold`. You can change it at any time.
+- **Right answers**: **Right answers…** in the menu of a practice or gold
+  unit on **Units**, or in the form of the unit block, under **Gold
+  units** or **Practice units** in **Units**: tick the questions and click **Create gold values…**
+  or **Write practice answers…**. Step through the units (shown with the
+  first How the unit looks) and pick the right answer (and, for practice
+  units, the message when wrong). They are written to `answer_<question>`
+  (and `feedback_<question>`). Drafts until deployed.
+
+## Test units and coders
+
+A test unit is for all coders, not for the coders per unit. A test unit
+that becomes a normal unit again keeps its coders: with **I assign
+them**, each coder who coded it keeps it, also when that is more than
+the coders per unit.
 
 ## Right answers
 

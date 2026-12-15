@@ -563,7 +563,10 @@ applies a batch of such changes at once, or none (server
 `Assignment`): additions take the units with the fewest coders first,
 never more than the coders per unit (`own.codersPerUnit`, default 1);
 removals take only units the coder hasn't coded. Test units are not
-touched. Saving writes the draft; deploying applies it. Switching a team
+touched: they are for all coders, not the coders per unit. A test unit
+that becomes a normal unit keeps its coders: each coder who coded it gets
+it in their `coder_set`, also past the coders per unit
+(`changeTestUnits`, on every change to `test_set`). Saving writes the draft; deploying applies it. Switching a team
 between `own` and `divided` rewrites the draft `coder_set` to the units
 each coder coded. The Units page's split tooling makes `condition_set` or `part_set`
 (`splitIntoSets`).
