@@ -16,8 +16,8 @@ import {
 // Who gets which units (docs/architecture.md §6):
 // the Coders page shows the coders of the units' coder_set, and assigns
 // units to the study's signed-in coders;
-// Random groups whose groups link condition sets give each session the
-// units of its group's set (condition_set); a loop shows one part (part_set).
+// a crowd's group set gives each coder a group and its units; a loop shows
+// one part (part_set).
 
 const loop = (overlap?: unknown) => ({
   type: "unit_loop",
@@ -34,7 +34,7 @@ const loop = (overlap?: unknown) => ({
 });
 
 /**
- * A study with a unit per text, and role columns: per column, per text its
+ * A study with a unit per text, and set columns: per column, per text its
  * value (texts without one: none). A coder set's values are made coders
  * (who sign in) first: with a coder set the study is a team, else a crowd.
  */
@@ -66,7 +66,7 @@ async function studyWithSets(
   return { study, units, ids: coderIds };
 }
 
-/** A study whose units are in one role column: per text its value. */
+/** A study whose units are in one set column (a role column or a group set): per text its value. */
 async function studyWithColumn(
   request: Parameters<typeof api>[0],
   name: string,
@@ -127,35 +127,16 @@ test("the coders show; assigning units adds them to coders, keeping the test uni
   expect(await list(request, `/study/${study.id}/links`)).toHaveLength(1);
 });
 
-test("Random groups linked to condition sets: balanced, each session codes its condition's units", async ({
-  request,
-  browser,
-}) => {
-  const study = await studyWithColumn(request, "Framing", "condition_set", {
+test("a group set: balanced, each coder codes their group's units", async ({ request, browser }) => {
+  const study = await studyWithColumn(request, "Framing", "framing", {
     "Calm report": "control",
     "Alarming report": "experiment",
   });
-  await deployDesign(request, study.id, {
-    items: [
-      {
-        type: "experiment",
-        name: "framing",
-        variable: {
-          type: "experiment",
-          draw: "balanced",
-          options: [
-            { value: "control", units: "control" },
-            { value: "experiment", units: "experiment" },
-          ],
-        },
-      },
-      loop(),
-    ],
-  });
+  await deployDesign(request, study.id, { items: [loop()] });
   const links = await list<{ secret: string }>(request, `/study/${study.id}/links`);
   expect(links).toHaveLength(1);
 
-  // Two sessions on the one link: one of each condition, each with only its own unit
+  // Two coders on the one link: one in each group, each with only its own unit
   const seen: string[] = [];
   for (let i = 0; i < 2; i++) {
     const coder = await (await browser.newContext()).newPage();
@@ -170,51 +151,6 @@ test("Random groups linked to condition sets: balanced, each session codes its c
     await expect(coder.getByText(/completed|Thank you/i).first()).toBeVisible();
   }
   expect(seen.sort()).toEqual(["Alarming report", "Calm report"]);
-});
-
-test("an experiment whose condition is a URL parameter's value selects that condition's units", async ({
-  request,
-  browser,
-}) => {
-  const study = await studyWithColumn(request, "Framing by link", "condition_set", {
-    "Calm report": "control",
-    "Alarming report": "experiment",
-  });
-  await deployDesign(request, study.id, {
-    session: {
-      urlParams: [{ name: "framing_arm", param: "arm", values: [{ value: "control" }, { value: "experiment" }] }],
-    },
-    items: [
-      {
-        type: "experiment",
-        name: "framing",
-        variable: {
-          type: "experiment",
-          draw: "balanced",
-          param: "framing_arm",
-          options: [
-            { value: "control", units: "control" },
-            { value: "experiment", units: "experiment" },
-          ],
-        },
-      },
-      loop(),
-    ],
-  });
-  const [link] = await list<{ secret: string }>(request, `/study/${study.id}/links`);
-
-  // The same condition every time: the link's
-  for (const [arm, text, other] of [
-    ["experiment", "Alarming report", "Calm report"],
-    ["experiment", "Alarming report", "Calm report"],
-    ["control", "Calm report", "Alarming report"],
-  ]) {
-    const coder = await (await browser.newContext()).newPage();
-    await coder.goto(`/code/${study.publicId}?link=${link.secret}&arm=${arm}`);
-    await question(coder, "Topic?");
-    await expect(coder.getByText(text)).toBeVisible();
-    await expect(coder.getByText(other)).toHaveCount(0);
-  }
 });
 
 test("two loops each show one part: first the pre units, then the post units", async ({ request, browser }) => {
@@ -393,7 +329,7 @@ test("a team gets units by set at first; a crowd can't: its two ways are all uni
   });
   expect(refused.status()).toBe(400);
   await page.goto(`/research/studies/${crowd.id}/coders`);
-  const ways = page.getByRole("radiogroup", { name: "How coders get units" });
+  const ways = page.getByRole("radiogroup", { name: "How are units divided?" });
   await expect(ways.getByRole("radio", { name: "Everyone codes all units" })).toBeChecked();
   await expect(ways.getByRole("radio", { name: "I assign them" })).toHaveCount(0);
 });

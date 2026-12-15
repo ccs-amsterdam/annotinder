@@ -66,20 +66,8 @@ test("writing a design in the editor, as the help describes it, and saving it", 
   ]);
 });
 
-test("Random groups: balanced, each group with the units of its condition set", async ({ page, request }) => {
+test("Random groups: balanced, with its groups", async ({ page, request }) => {
   const study = await api<StudyResponse>(request, "POST", "/study", { name: "Conditions in the editor" });
-  const units = await api<{ id: number; externalId: string }[]>(request, "POST", `/study/${study.id}/units`, {
-    units: [
-      { externalId: "u1", data: { text: "One" } },
-      { externalId: "u2", data: { text: "Two" } },
-    ],
-  });
-  await api(request, "PUT", `/study/${study.id}/sets/condition_set`, {
-    sets: [
-      { name: "control", unitIds: [units[0].id] },
-      { name: "experiment", unitIds: [units[1].id] },
-    ],
-  });
   await page.goto("/research");
   await page.getByText("Conditions in the editor").click();
   await page.getByRole("button", { name: "Questions", exact: true }).click();
@@ -97,14 +85,9 @@ test("Random groups: balanced, each group with the units of its condition set", 
   await page.getByPlaceholder("e.g. sentiment, age").fill("framing");
   await expect(page.getByText("never shown to the coder")).toBeVisible();
   await page.getByLabel("Assigned").selectOption("balanced");
-  // A group per condition set, each linked to its units
-  await page.getByRole("button", { name: "Add groups from the condition sets" }).click();
-  await expect(page.getByLabel("Units of condition 1")).toHaveValue("control");
-  await expect(page.getByLabel("Units of condition 2")).toHaveValue("experiment");
-  // A set linked once isn't offered to another group
-  await page.getByRole("button", { name: "Add a condition" }).click();
-  await expect(page.getByLabel("Units of condition 3").getByRole("option")).toHaveText(["No units of its own"]);
-  await page.getByRole("button", { name: "Remove condition 3" }).click();
+  // Its groups, to start with
+  await expect(page.getByLabel("Condition 1")).toHaveValue("control");
+  await expect(page.getByLabel("Condition 2")).toHaveValue("experiment");
 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect
@@ -117,11 +100,8 @@ test("Random groups: balanced, each group with the units of its condition set", 
   expect(items).toMatchObject([
     { type: "coder_block", children: [{ type: "experiment", name: "framing", variable: { draw: "balanced" } }] },
   ]);
-  const [framing] = (items[0] as { children: { variable: { options: { units?: string }[] } }[] }).children;
-  expect(framing.variable.options.filter((o) => o.units)).toEqual([
-    { value: "control", units: "control" },
-    { value: "experiment", units: "experiment" },
-  ]);
+  const [framing] = (items[0] as { children: { variable: { options: { value: string }[] } }[] }).children;
+  expect(framing.variable.options).toEqual([{ value: "control" }, { value: "experiment" }]);
 });
 
 test("branches: a label and a condition, else items; blocks at the top level; the study's end", async ({

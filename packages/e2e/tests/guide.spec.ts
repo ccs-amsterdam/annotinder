@@ -32,9 +32,12 @@ test("who the coders are is chosen when making the study and shown in Settings; 
   const study = (await list<StudyResponse>(request, "/study")).find((s) => s.name === "Crowd study")!;
   expect(study.kind).toBe("crowd");
 
-  // The Coders page: a crowd's two ways, saved at once as a draft
+  // The Coders page: a crowd's questions; how units are divided is saved at once as a draft
   await page.goto(`/research/studies/${study.id}/coders`);
-  const ways = page.getByRole("radiogroup", { name: "How coders get units" });
+  await expect(
+    page.getByRole("radiogroup", { name: "Assign coders to unit groups?" }).getByRole("radio", { name: "No" }),
+  ).toBeChecked();
+  const ways = page.getByRole("radiogroup", { name: "How are units divided?" });
   await expect(ways.getByRole("radio", { name: "Everyone codes all units" })).toBeChecked();
   await expect(ways.getByRole("radio", { name: "I assign them" })).toHaveCount(0);
   await ways.getByRole("radio", { name: "Automatically divide units" }).check();
@@ -42,11 +45,20 @@ test("who the coders are is chosen when making the study and shown in Settings; 
     .poll(async () => (await api<DistributionResponse>(request, "GET", `/study/${study.id}/distribution`)).draft.mode)
     .toBe("divided");
 
-  // Who they are, in a line, and in Settings
-  await expect(page.getByText(/Coders: a crowd, by the link ·/)).toBeVisible();
-  await page.getByRole("button", { name: "Change in Settings" }).click();
+  // How coders take part: individual links with a participant id, saved
+  const takePart = page.getByRole("radiogroup", { name: "How do coders take part?" });
+  await expect(takePart.getByRole("radio", { name: /A single link/ })).toBeChecked();
+  await takePart.getByRole("radio", { name: /Individual links with a participant id/ }).check();
+  await expect(page.getByLabel("URL parameter")).toHaveValue("participant_id");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect
+    .poll(async () => (await api<StudyResponse>(request, "GET", `/study/${study.id}`)).participantParam)
+    .toEqual({ param: "participant_id" });
+
+  // Settings: who they are, the most coders and the contact address
+  await page.goto(`/research/studies/${study.id}/settings`);
   await expect(page.getByText("Coders: a crowd.")).toBeVisible();
-  await expect(page.getByText("The link carries a participant id")).toBeVisible();
+  await expect(page.getByLabel("Contact email address")).toBeVisible();
 });
 
 test("who the coders are can't change; a copy of the study can be of the other kind", async ({ request }) => {
