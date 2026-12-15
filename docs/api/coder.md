@@ -222,8 +222,8 @@ opened (`client/src/lib/session/studies.ts`) and asks each.
 `coderAccountEndpoints`): the studies of a logged-in coder who signs in, on any
 device: the sessions they signed in to (`signedInSessionsOf`; never a
 session started by the link, which the coder home finds by device only), then the studies where the
-address is a coder's who may start (not blocked; with a set of their own:
-with units in the deployed `coder_set`) and has no session yet (`started` and
+address is a coder's who may start (not blocked; with a set of their own,
+where the design has unit blocks: with units in the deployed `coder_set`) and has no session yet (`started` and
 `lastActive` null, `link`: the secret of the study's link, to start there;
 `unopenedStudies`, `shared/coderStudies.ts`). 401 `auth_required` without a
 login. To continue one on a device that has no session in that study, the

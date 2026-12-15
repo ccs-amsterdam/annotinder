@@ -76,9 +76,9 @@ export function coderStudiesQuery(db: Db, where: SQL | undefined) {
 
 /**
  * The team studies where this address is a coder's who may start and has
- * no session yet, for the coder home: where the researchers assign units,
- * only once the coder has units in the deployed `coder_set`. Not a blocked
- * coder.
+ * no session yet, for the coder home: where the researchers assign units
+ * (and the design has unit blocks), only once the coder has units in the
+ * deployed `coder_set`. Not a blocked coder.
  * With the study's link, to start there. Only studies that are deployed, not
  * suspended, and have a link that takes new coders.
  */
@@ -94,7 +94,9 @@ export async function unopenedStudies(db: Db, email: string): Promise<CoderStudy
           SELECT secret FROM links WHERE study_id = s.id AND retired_at IS NULL AND revoked_at IS NULL ORDER BY id LIMIT 1
         ) l ON true
         WHERE lower(c.email) = lower(${email}) AND c.joined_by = 'invited' AND c.blocked_at IS NULL
-          AND (d.distribution->>'mode' <> 'own' OR EXISTS (
+          AND (d.distribution->>'mode' <> 'own'
+            OR NOT jsonb_path_exists(dv.items, 'lax $.**.type ? (@ == "unit_loop")')
+            OR EXISTS (
             SELECT 1 FROM unit_sets us JOIN unit_set_members m ON m.set_id = us.id
             WHERE us.study_id = s.id AND us.live AND us.grp = 'coder_set' AND us.name = c.coder))
           AND NOT EXISTS (SELECT 1 FROM coder_sessions cs WHERE cs.study_id = c.study_id AND cs.coder = c.coder)

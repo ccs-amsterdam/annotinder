@@ -31,6 +31,7 @@ import {
   teamSession,
   setWho,
   setDistribution,
+  designFor,
   useServer,
   devices,
 } from "./coderHarness.js";
@@ -128,6 +129,30 @@ describe("coders", () => {
     expect(opened).toHaveLength(1);
     expect(opened[0]!.started).not.toBeNull();
     expect(opened[0]).not.toHaveProperty("link");
+  });
+
+  it("the coder home lists a team's survey (no unit blocks) to every coder, without a coder set", async () => {
+    await addCoders([{ name: "anna", email: "anna@example.org" }]);
+    const age = { type: "question", name: "age", variable: { type: "numeric", question: "Age?" } };
+    const { who, ...design } = await designFor([teamSession(), age]);
+    void who;
+    await setDistribution({ mode: "own" });
+    const saved = await server.request("/api/study/1/design", {
+      method: "POST",
+      headers: adminHeaders,
+      body: JSON.stringify(design),
+    });
+    const { id } = (await saved.json()) as { id: number };
+    const deployed = await server.request("/api/study/1/deployment", {
+      method: "PUT",
+      headers: adminHeaders,
+      body: JSON.stringify({ designVersionId: id, units: true }),
+    });
+    expect(deployed.status, await deployed.clone().text()).toBe(200);
+    await signIn("home", "anna@example.org");
+    const cookie = [...devices.get("home")!.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
+    const home = await server.request("/api/coder/sessions", { headers: { "x-annotinder": "1", cookie } });
+    expect(await home.json()).toEqual([expect.objectContaining({ deployment: "demostudy001", started: null })]);
   });
 
   it("with units divided automatically, every coder who signs in starts without a coder set", async () => {

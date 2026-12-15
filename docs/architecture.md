@@ -472,7 +472,8 @@ divide:
 - **`own`**: the coder gets the units of their set in `coder_set`. A coder
   without a set can't start (403 `email_not_allowed`), and the coder home
   doesn't list the study for them (`shared/coderStudies.ts`
-  `unopenedStudies`).
+  `unopenedStudies`). A survey (a design without unit blocks) needs no
+  sets.
 - **`divided`** (in the researcher UI: **Automatically divide units**):
   units are drawn while coders code, from queues that count every coding
   of a unit, whoever made it (below).
