@@ -47,10 +47,9 @@ get the answer and feedback columns (_server only_).
 
 - **A number of test units**: **Create special set…** → **Test set** on
   **Units**: give a number of units everyone codes, practice and gold units and they are
-  drawn at random (an existing test set is overwritten, after asking). Or
-  the form **A set per coder** (on **Coders**), which shows the current
-  test units; untick **Keep the current test units** to add or remove
-  units of a type at random.
+  drawn at random (an existing test set is overwritten, after asking).
+  With **I assign them**, the **Coders** page shows how many of each kind
+  there are.
 - **Single units**: select units on **Units** → **Put in** `gold`,
   `practice` or `overlap` of `test_set`.
 - **Right answers**: in the form of the unit block, under **Gold

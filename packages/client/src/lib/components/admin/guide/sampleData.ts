@@ -30,7 +30,7 @@ export const SAMPLE_HEADLINES: [string, string][] = [
 /** The coders' ids (random, as every coder's), by name. */
 export const SAMPLE_CODER_IDS: Record<string, string> = { anna: "a7k2m9xt", bob: "b3n8q4wz", carla: "c5r6t2hy" };
 
-/** A set per coder (units 1–10), and two overlap units every coder codes. */
+/** Units 1–10 assigned to coders, and two overlap units every coder codes. */
 const SETS: Record<string, number[]> = { anna: [1, 2, 3, 4], bob: [5, 6, 7], carla: [8, 9, 10] };
 const OVERLAP = [11, 12];
 
@@ -62,6 +62,7 @@ export function sampleCoder(name: string, done: number, deployed: boolean): Code
     draftDiffers: !deployed,
     done,
     remaining: deployed ? assigned - done : 0,
+    maxUnits: null,
     sessions: done > 0 ? 1 : 0,
     groups: {},
     lastActive: done > 0 ? now : null,

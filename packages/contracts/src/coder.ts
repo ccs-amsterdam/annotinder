@@ -251,6 +251,8 @@ export const CoderResponseSchema = z.object({
   draftDiffers: z.boolean(),
   done: z.number().int().nonnegative(),
   remaining: z.number().int().nonnegative().nullable(),
+  /** Their own most units per part where units are divided automatically (null: the study's `unitsPerCoder.max`). */
+  maxUnits: z.number().int().positive().nullable(),
   /** How many sessions they started. */
   sessions: z.number().int().nonnegative(),
   /** A crowd's coder's groups (group set -> group, contracts groups.ts), by their latest session; empty before their first unit block. */
@@ -349,14 +351,20 @@ export const BlockMessageSchema = z.string().trim().min(1).max(2000);
 /**
  * Body of `POST /study/:studyId/coders/update`: whether these coders (by
  * id) are blocked, with what blocked coders are told (`blockMessage`; left
- * out: `DEFAULT_BLOCK_MESSAGE`). Applies at once. Unblocking clears the
- * message.
+ * out: `DEFAULT_BLOCK_MESSAGE`), and/or their own most units (`maxUnits`,
+ * units divided automatically: in place of `unitsPerCoder.max`; null: that
+ * default). Applies at once. Unblocking clears the message.
  */
-export const CodersUpdateSchema = z.object({
-  coders: z.array(z.string().min(1)).min(1).max(MAX_CODERS_PER_REQUEST),
-  blocked: z.boolean(),
-  blockMessage: BlockMessageSchema.optional(),
-});
+export const CodersUpdateSchema = z
+  .object({
+    coders: z.array(z.string().min(1)).min(1).max(MAX_CODERS_PER_REQUEST),
+    blocked: z.boolean().optional(),
+    blockMessage: BlockMessageSchema.optional(),
+    maxUnits: z.number().int().positive().nullable().optional(),
+  })
+  .refine((u) => u.blocked !== undefined || u.maxUnits !== undefined, {
+    message: "Say whether the coders are blocked, or their most units",
+  });
 export type CodersUpdate = z.infer<typeof CodersUpdateSchema>;
 
 /**

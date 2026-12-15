@@ -6,6 +6,7 @@ import {
   CoderDeletionsQuerySchema,
   CodersQuerySchema,
   CodersUpdateSchema,
+  CoderUnitsAssignSchema,
   DEFAULT_LIST_LIMIT,
   SessionsQuerySchema,
   DeleteCodersSchema,
@@ -33,6 +34,7 @@ import {
 } from "../shared/studyCoders.js";
 import { idParam, parseJson, parseQuery } from "../shared/request.js";
 import { noteChange } from "../shared/studyChanges.js";
+import { assignCoderUnits } from "../shared/coderAssignment.js";
 
 /**
  * Whether the request may see coders' personal data (their names, email
@@ -124,7 +126,7 @@ export function coders(server: Server): Hono<Env> {
     return c.json({ coders: ids.map((id) => made.get(id)!) }, 201);
   });
 
-  // How these coders get units, and whether they are blocked: at once, also while they code
+  // Whether these coders are blocked, and their own most units: at once, also while they code
   app.post("/study/:studyId/coders/update", requireStudyUser(server, "WRITE", "studies:write"), async (c) => {
     const body = await parseJson(c, CodersUpdateSchema);
     const studyId = c.get("studyId");
@@ -132,7 +134,8 @@ export function coders(server: Server): Hono<Env> {
     noteChange(c, "coder_changed", { count: body.coders.length });
     const ids = [...new Set(body.coders)];
     // Their coding screens ask again (shared/coderEvents.ts)
-    server.coderEvents.send(studyId, { type: "access", change: body.blocked ? "blocked" : "unblocked" }, ids);
+    if (body.blocked !== undefined)
+      server.coderEvents.send(studyId, { type: "access", change: body.blocked ? "blocked" : "unblocked" }, ids);
     return c.json({ coders: await listed(studyId, { ids, details: maySeeCoderDetails(c) }) });
   });
 
@@ -144,6 +147,14 @@ export function coders(server: Server): Hono<Env> {
     await namingTakenWithDetails(c, () => db.transaction((tx) => updateCoder(tx, studyId, coder, patch)));
     const [updated] = await listed(studyId, { ids: [coder], details: maySeeCoderDetails(c) });
     return c.json(updated);
+  });
+
+  // Units added to coders or taken away, in the draft's coder set (all or nothing)
+  app.post("/study/:studyId/coders/assign", requireStudyUser(server, "WRITE", "studies:write"), async (c) => {
+    const body = await parseJson(c, CoderUnitsAssignSchema);
+    const studyId = c.get("studyId");
+    await db.transaction((tx) => assignCoderUnits(tx, studyId, body));
+    return c.body(null, 204);
   });
 
   app.get("/study/:studyId/coders/units", requireStudyUser(server, "READ", "studies:read"), async (c) =>

@@ -170,8 +170,8 @@ export const DATA_STEPS: readonly DataStep[] = [
     // set of the item's name, each group with its condition set's units, the draft's from the latest design and the
     // deployed ones from the deployed design; it is a unit field (type group) of those designs. Coders who had a
     // group keep it as their group. condition_set goes. Read before the format upgrade drops the items
-    name: "0011_group_sets",
-    after: 11,
+    name: "0012_group_sets",
+    after: 12,
     run: async (db) => {
       for (const design of await settingDesigns(db)) {
         const linked = upgradeDesign({ items: design.items, session: design.session }, design.format_version, 7);

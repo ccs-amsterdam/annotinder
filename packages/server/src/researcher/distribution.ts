@@ -2,12 +2,13 @@ import { Hono } from "hono";
 import { DistributionWriteSchema } from "@annotinder/contracts";
 import type { Server, Env } from "../context.js";
 import { requireStudyUser } from "./auth.js";
-import { getDistribution, putDistribution } from "../shared/distribution.js";
-import { whoCodes } from "../shared/studies.js";
+import { getDistribution } from "../shared/distribution.js";
+import { saveDistribution } from "../shared/coderAssignment.js";
 import { parseJson } from "../shared/request.js";
 
 // Which units coders get (contracts distribution.ts): the Coders page saves
-// the draft; deploying applies it.
+// the draft; deploying applies it. A team switching ways keeps only the
+// units its coders coded (shared/coderAssignment.ts).
 export function distribution(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
@@ -19,7 +20,7 @@ export function distribution(server: Server): Hono<Env> {
   app.put("/study/:studyId/distribution", requireStudyUser(server, "WRITE"), async (c) => {
     const body = await parseJson(c, DistributionWriteSchema);
     const studyId = c.get("studyId");
-    await putDistribution(db, studyId, body, (await whoCodes(db, studyId)).kind);
+    await db.transaction((tx) => saveDistribution(tx, studyId, body));
     return c.json(await getDistribution(db, studyId));
   });
 

@@ -25,7 +25,9 @@ export interface StudyUnits {
 
 const unitIdsOf = (groups: readonly SetGroupResponse[], column: string, set?: string): Set<number> =>
   new Set(
-    (groups.find((g) => g.name === column)?.sets ?? []).filter((s) => set === undefined || s.name === set).flatMap((s) => s.unitIds),
+    (groups.find((g) => g.name === column)?.sets ?? [])
+      .filter((s) => set === undefined || s.name === set)
+      .flatMap((s) => s.unitIds),
   );
 
 /**

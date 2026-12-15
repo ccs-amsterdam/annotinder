@@ -7,8 +7,8 @@ import { listActions, type ListAction } from "../../lists/listAction";
 
 /** The dialogs about one coder. */
 export type OneCoderDialog = "edit" | "give";
-/** The dialogs about one or more coders. */
-export type CodersDialog = "block" | "delete";
+/** The dialogs about one or more coders (`maxUnits`: a team's "Set a custom max"). */
+export type CodersDialog = "block" | "delete" | "maxUnits";
 
 interface Handlers {
   onOne: (dialog: OneCoderDialog, coder: CoderResponse) => void;
@@ -20,10 +20,10 @@ interface Handlers {
 /**
  * A coder's menu: changing their name, email address (coders who sign in)
  * or pseudonym, giving the units of their set to other coders (`units`:
- * their units in the draft's set), blocking or unblocking them, and
- * deleting them.
+ * their units in the draft's set), the page's own (`more`), blocking or
+ * unblocking them, and deleting them.
  */
-export function coderActions(coder: CoderResponse, units: number, on: Handlers): ListAction[] {
+export function coderActions(coder: CoderResponse, units: number, on: Handlers, more: ListAction[] = []): ListAction[] {
   return listActions([
     { label: "Edit…", icon: Pencil, onSelect: () => on.onOne("edit", coder) },
     signsIn(coder.joinedBy) && {
@@ -32,15 +32,16 @@ export function coderActions(coder: CoderResponse, units: number, on: Handlers):
       disabled: units === 0,
       onSelect: () => on.onOne("give", coder),
     },
-    ...selectedActions([coder], on),
+    ...selectedActions([coder], on, more),
   ]);
 }
 
-/** The actions that work on several coders at once: the bar's for the selected coders. */
-export function selectedActions(coders: CoderResponse[], on: Handlers): ListAction[] {
+/** The actions that work on several coders at once: the bar's for the selected coders; `more`: the page's own, first. */
+export function selectedActions(coders: CoderResponse[], on: Handlers, more: ListAction[] = []): ListAction[] {
   const open = coders.filter((c) => c.blockedAt === null);
   const blocked = coders.filter((c) => c.blockedAt !== null);
   return listActions([
+    ...more,
     open.length > 0 && { label: "Block…", icon: Ban, onSelect: () => on.onMany("block", open) },
     blocked.length > 0 && { label: "Unblock", icon: CircleCheck, onSelect: () => on.onUnblock(blocked) },
     { label: "Delete…", icon: Trash2, destructive: true, onSelect: () => on.onMany("delete", coders) },

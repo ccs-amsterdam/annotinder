@@ -1016,7 +1016,7 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
       states (`screening`, `comments`, `highlights`, `spans`, ...).
     - `mark`: the `data-guide` name of the element outlined (`tree`,
       `item-form`, `item-preview`, `upload-units`, `who-codes`,
-      `distribution`, `divide-numbers`, `set-per-coder`, `coders-table`, `deploy`, `links`,
+      `distribution`, `divide-numbers`, `assign-units`, `coders-table`, `deploy`, `links`,
       `recruiter`, `download`, ...).
     - `select` (with `page: Design`): the item selected, by name or by its
       fixed key (`loop`, `layout`, `screening`).
@@ -1411,28 +1411,36 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   `AddCodersForm.tsx`, parsed by `admin/parseCoders.ts`): one text box, a coder per line: an email address, optionally with a name
   (a comma, semicolon or tab between them), an optional header line. What
   was read shows as a table, with what is wrong per line, before saving.
-  With **I assign them** (as the draft's or the deployed way:
-  `useCoderSetsUsed`, also for the Units page's line and the notice
-  below), the form **A set per coder**
-  (`coders/SetPerCoderForm.tsx`, `SetPerCoderFields.tsx`; the plan as
-  plain functions in `admin/coderSet.ts`, saved by
-  `useSaveSetPerCoder.ts`): **Coders**, a text area of email addresses,
-  one per line, optionally ", name" (`admin/coderLines.ts`), prefilled
-  with the study's coders who sign in; a new address makes a new coder on
-  save, and a coder whose address is removed gets no units but stays a
-  coder. **Coders per unit**, a number (1: no overlap between coders).
-  **Test units**: per type (overlap, practice, gold) the current number
-  and an input; **Keep the current test units**, ticked by default,
-  disables the inputs; unticked, units of a type are added or removed at
-  random and the other test units stay. **Units without a coder**: that
-  many units get no coder, to give out later. **Save the sets** writes the
-  draft's coder set (and the test set when it changed); deploying applies
-  it. Units a coder already coded always stay theirs; the other units are
-  divided anew at random on each save (contracts `distributeUnits`).
-  Without units, the form says to upload units on the Units page.
+  A team's way is a radio group **How are units assigned to coders?**
+  (`coders/TeamWay.tsx`): **I assign them** or **Automatically divide
+  units**; switching asks first, saying that units a coder hasn't coded
+  go back, and is disabled while assigned units are unsaved. The team's
+  coders table is `coders/TeamCodersSection.tsx`; a crowd keeps
+  `CodersSection.tsx`.
+  With **I assign them** as the draft's way, the panel **Assigned units**
+  (`coders/AssignPanel.tsx`): a table of the units by their number of
+  coders (from 0 up to **Coders per unit**), with the columns unassigned,
+  assigned and done; **Coders per unit**, saved as the draft's
+  `own.codersPerUnit`; and the test units per kind (they are not
+  assigned here). The coders table adds **Uncoded** per coder, with a −
+  and + popover (`coders/UncodedCell.tsx`: a number, −10/+10, all), and
+  the bar **Distribute units over the selected coders (all)**: divide
+  evenly or fewest uncoded first, never beyond the coders per unit. The
+  changes are a draft in the page (`coders/useAssignDraft.ts`; plain
+  functions in `admin/teamUnits.ts` over contracts `Assignment`), shown
+  coloured with +n/−n under the number and in the table; **Save** sends
+  them in one request (`POST /study/:id/coders/assign`), **Revert**
+  drops them, and leaving the page (also the Coders tab of the study)
+  asks to save, revert or stay (`study/useSaveBeforeLeaving.ts`).
+  Without units, the panel says to upload units on the Units page.
+  With **Automatically divide units**, the table adds **Max units** per
+  coder (the default from the divide numbers, or a custom one in bold),
+  and **Set a custom max…** on the selected coders
+  (`coders/MaxUnitsDialog.tsx`, `POST /study/:id/coders/update` with
+  `maxUnits`; **Use the default** clears it).
   A notice says how many units no coder has, deployed and in the draft
   (`UnassignedNotice.tsx`, also on Units and Deploy, there with **Open
-  Coders**): "Divide them over the coders (A set per coder), then deploy
+  Coders**): "Assign them to coders (+ in the coders table), then deploy
   the units."
   The **Sessions** tab (`coders/SessionsPanel.tsx`, deletion in `coders/`): per coder session the link, started, last active, answers,
   finished units per loop, and how it ended. Deletion requests come first

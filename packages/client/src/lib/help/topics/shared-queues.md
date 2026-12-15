@@ -12,8 +12,9 @@ know how many coders will come; those who do more code more. A
 [Stop this unit](stop-this-unit.md) item in the unit block can stop a
 unit sooner: when coders agree on it, or a coder says it is irrelevant.
 
-Choose **Automatically divide units** on the **Coders** page, under
-**How coders get units**: a team and a crowd both have it. It starts
+Choose **Automatically divide units** on the **Coders** page (a team:
+**How are units assigned to coders?**; a crowd: **How coders get
+units**): a team and a crowd both have it. It starts
 with one coder per unit. The numbers below are
 on the **Coders** page, in the card **Units that still need coders**:
 you can change them while the study runs (saved as a draft; deploying
@@ -51,6 +52,10 @@ Only coders who **finished** a unit count.
 **At most units per coder** (per part) is worth setting: it limits fatigue, fixes the task size
 for panel payment, lets coders see their progress (_unit 12 of 40_), and is
 needed to spread [units everyone codes](overlap.md).
+
+A team can give some coders their own most: select them on **Coders**,
+then **Set a custom max…** (the **Max units** column shows each coder's).
+It is stored on the coder and applies at once.
 
 Sample size: 1000 units × 3 coders / 50 units per coder = at least 60
 coders who finish. Recruit a few more.

@@ -41,6 +41,7 @@ export * from "./media.js";
 export * from "./sets.js";
 export * from "./groups.js";
 export * from "./distribution.js";
+export * from "./assignUnits.js";
 export * from "./paging.js";
 export * from "./exportColumns.js";
 export * from "./answerKey.js";

@@ -9,6 +9,7 @@ import {
   drawnUnits,
   expectedUnits,
   fixedUnits,
+  maxUnitsOf,
   queueCodings,
   routeOf,
   routeQueues,
@@ -109,7 +110,7 @@ function pools(d: Deployed, request: PickRequest, state: TurnState, answered: Re
     pool.loadLeases(
       state.leases.filter((l) => l.set === queue.key).map((l) => ({ ...l, expires: new Date(l.expires).getTime() })),
     );
-    return { pool, maxUnits: perCoder?.max, minUnits: perCoder?.min };
+    return { pool, maxUnits: maxUnitsOf(d, coder), minUnits: perCoder?.min };
   });
   const extras = testUnits(route).map((s): TestUnitPlacement => ({
     pool: new UnitPool(s.set, s.units, null, codings),
@@ -148,7 +149,7 @@ async function enterLoop(d: Deployed, coder: Coder, info: LoopInfo): Promise<Rou
 
 /** The units of a loop the coder enters are theirs from the start: not new units (`noticeNewUnits`). */
 async function knowLoopUnits(d: Deployed, coder: Coder, info: LoopInfo): Promise<void> {
-  const expected = expectedUnits(d, routeOf(d, coder, info)) ?? 0;
+  const expected = expectedUnits(d, coder, routeOf(d, coder, info)) ?? 0;
   if (coder.knownUnits === null || expected === 0) return;
   coder.knownUnits += expected;
   await d.store.setKnownUnits(coder.sessionId, coder.knownUnits);

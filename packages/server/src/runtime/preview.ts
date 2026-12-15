@@ -99,6 +99,7 @@ export class PreviewStore implements Store {
       linkId: null,
       email: null,
       knownUnits: null,
+      maxUnits: null,
     };
     this.coders.set(coder.sessionId, coder);
     this.devices.set(request.coderKey, coder.sessionId);

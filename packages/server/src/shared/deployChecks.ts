@@ -104,7 +104,7 @@ export async function assignmentChecks(
 }
 
 /**
- * A set per coder needs a `coder_set` column, and its coders (`coders`:
+ * Assigning units (team mode own) needs a `coder_set` column, and its coders (`coders`:
  * the column's values) sign in: each needs an email address (contracts
  * `coderSetChecks`). `known`: the study's coders who sign in.
  */

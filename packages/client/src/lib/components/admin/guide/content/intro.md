@@ -60,25 +60,25 @@ You choose who the coders are when you make the study, and it stays that way. **
 
 This study's coders are a team. To make a crowd's study from it, copy it in the studies list.
 
-## How coders get units {#distribution}
+## How units are assigned to coders {#distribution}
 
 <!-- page: Coders, state: topic, mark: distribution -->
 
-**How coders get units**, at the top of the **Coders** page, says which units each coder gets. A team's coders get:
+**How are units assigned to coders?**, at the top of the **Coders** page, says which units each coder gets. A team's coders get:
 
-- **I assign them**: each coder gets their own set.
+- **I assign them**: you give each coder their units.
 - **Automatically divide units**: coders get units while they code, until each unit has enough coders (how many: below it).
 
-A crowd chooses between **Everyone codes all units** and **Automatically divide units**. This study gives each coder a set. You can change it while the study runs: deploying applies it.
+A crowd chooses between **Everyone codes all units** and **Automatically divide units**. This study's researchers assign the units. You can change it while the study runs: deploying applies it.
 
-## A set per coder {#sets}
+## Assign units {#sets}
 
-<!-- page: Coders, state: sets, mark: set-per-coder -->
+<!-- page: Coders, state: sets, mark: assign-units -->
 
-On the **Coders** page, fill in the coders' email addresses, one per line, and how many coders code each unit.
+On the **Coders** page, add the coders by email address. In the coders table, **+** gives a coder units and **−** takes uncoded units away; **Distribute units** gives every unit its coders at once. **Save** keeps the changes.
 
-- Here: three coders, and two units that all of them code.
-- Units coded by more than one coder let you check how well coders agree.
+- The table at the top counts the units by their number of coders: unassigned, assigned and done.
+- **Coders per unit** above 1 lets you check how well coders agree.
 
 ## Deploy {#deploy}
 

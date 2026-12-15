@@ -13,9 +13,7 @@ only some coders, write `anna;bob` in `coder_set` instead.
 
 ## Setting it up
 
-1. Mark the units: in the form **A set per coder** on **Coders**, untick
-   **Keep the current test units** and give a number of **Units everyone
-   codes**; or **Create special set…** → **Test set** on **Units**; or
+1. Mark the units: **Create special set…** → **Test set** on **Units**; or
    write `overlap` in a `test_set` column of your CSV; or put selected
    units in `overlap` on **Units**.
 2. Select the unit block: **Units everyone codes** shows the count;

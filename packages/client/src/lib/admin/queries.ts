@@ -21,6 +21,7 @@ import type {
   AccountActivityPage,
   StudyHistory,
   CoderUnits,
+  CoderUnitsAssign,
   ResultsAgreement,
   ResultsAnswers,
   ResultsCoders,
@@ -429,6 +430,14 @@ export function useCoderSetsUsed(client: ResearcherApi): boolean {
   return !!data && (data.draft.mode === "own" || data.deployed?.mode === "own");
 }
 
+/**
+ * Adds units to coders or takes uncoded units away (the draft's coder set):
+ * the sets and the coders change.
+ */
+export function useAssignCoderUnitsMutation(client: ResearcherApi): UseMutationResult<void, Error, CoderUnitsAssign> {
+  return useSetGroupMutation(client, (body: CoderUnitsAssign) => client.assignCoderUnits(body));
+}
+
 /** Changes the draft distribution. */
 export function useDistributionMutation(client: ResearcherApi): UseMutationResult<void, Error, DistributionWrite> {
   const queryClient = useQueryClient();
@@ -438,6 +447,9 @@ export function useDistributionMutation(client: ResearcherApi): UseMutationResul
       Promise.all([
         queryClient.invalidateQueries({ queryKey: keys.distribution(client.studyId) }),
         queryClient.invalidateQueries({ queryKey: keys.pending(client.studyId) }),
+        // A team switching ways keeps only the units its coders coded
+        queryClient.invalidateQueries({ queryKey: keys.sets(client.studyId) }),
+        queryClient.invalidateQueries({ queryKey: keys.coders(client.studyId) }),
       ]),
   });
 }

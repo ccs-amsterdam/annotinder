@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { DistributionSchema, defaultDistribution, distributionProblem, divideRule } from "./distribution.js";
+import {
+  DistributionSchema,
+  defaultDistribution,
+  distributionProblem,
+  divideRule,
+  ownCodersPerUnit,
+} from "./distribution.js";
 
 /** The schema's messages for a distribution. */
 const schemaErrors = (value: unknown) => {
@@ -11,6 +17,13 @@ describe("a study's distribution", () => {
   it("starts as the kind of study says: a team's assigned, a crowd's all units", () => {
     expect(defaultDistribution("team")).toEqual({ mode: "own" });
     expect(defaultDistribution("crowd")).toEqual({ mode: "all" });
+  });
+
+  it("keeps a team's coders per unit with the way the researchers assign units", () => {
+    expect(schemaErrors({ mode: "own", codersPerUnit: 2 })).toEqual([]);
+    expect(schemaErrors({ mode: "own", codersPerUnit: 0 })).not.toEqual([]);
+    expect(ownCodersPerUnit({ mode: "own" })).toBe(1);
+    expect(ownCodersPerUnit({ mode: "own", codersPerUnit: 3 })).toBe(3);
   });
 
   it("is one way: no Mixed", () => {

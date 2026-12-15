@@ -1,25 +1,28 @@
 import { useRef, useState } from "react";
 import { clearBackup } from "../../../design/localBackup";
+import type { TabId } from "../../../admin/tabs";
 import type { LeaveGuard } from "../AdminApp";
-import type { SaveFn } from "../DesignEditor";
 
 /** Asks before doing something that replaces the editor's unsaved edits; without any, does it at once. */
 export type AskFirst = (action: () => void) => void;
 
+/** The pages whose unsaved changes are asked about: the editor, and the Coders page's changes to who has which units. */
+const GUARDED: readonly TabId[] = ["Design", "Coders"];
+
 /**
- * Unsaved edits in the editor are asked about (save, discard or stay) before
- * they are lost: on leaving it (another page, another study, the browser's
- * back button), and before something opens the editor anew (`askFirst`:
- * continuing with edits from an earlier session, opening another version).
- * The editor reports whether it has unsaved edits (`setDirty`) and how to
- * save them (`registerSave`); `dialog` are the props of the
- * `UnsavedChangesDialog`.
+ * Unsaved edits in the editor or on the Coders page are asked about (save,
+ * discard or stay) before they are lost: on leaving the page (another page,
+ * another study, the browser's back button), and before something opens
+ * the editor anew (`askFirst`: continuing with edits from an earlier
+ * session, opening another version). The page reports whether it has
+ * unsaved edits (`setDirty`) and how to save them (`registerSave`);
+ * `dialog` are the props of the `UnsavedChangesDialog`.
  */
-export function useSaveBeforeLeaving(useLeaveGuard: LeaveGuard, studyId: number, onDesignPage: boolean) {
+export function useSaveBeforeLeaving(useLeaveGuard: LeaveGuard, studyId: number, tab: TabId) {
   const [dirty, setDirty] = useState(false);
-  const unsaved = dirty && onDesignPage;
+  const unsaved = dirty && GUARDED.includes(tab);
   const leave = useLeaveGuard(unsaved);
-  const save = useRef<SaveFn | null>(null);
+  const save = useRef<(() => Promise<unknown>) | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // What waits for an answer, other than leaving
@@ -55,7 +58,7 @@ export function useSaveBeforeLeaving(useLeaveGuard: LeaveGuard, studyId: number,
 
   return {
     setDirty,
-    registerSave: (fn: SaveFn | null) => {
+    registerSave: (fn: (() => Promise<unknown>) | null) => {
       save.current = fn;
     },
     askFirst,
@@ -69,7 +72,8 @@ export function useSaveBeforeLeaving(useLeaveGuard: LeaveGuard, studyId: number,
         setError(null);
       },
       onDiscard: () => {
-        clearBackup(studyId);
+        // The editor's unsaved edits are also kept in the browser (design/localBackup.ts)
+        if (tab === "Design") clearBackup(studyId);
         proceed();
       },
       onSave: saveAndProceed,

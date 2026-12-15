@@ -417,8 +417,8 @@ export async function blockCoders(
 }
 
 /**
- * Blocks coders or lifts their block (contracts `CodersUpdateSchema`). 404
- * for an unknown coder.
+ * Blocks coders or lifts their block, and/or sets their own most units
+ * (contracts `CodersUpdateSchema`). 404 for an unknown coder.
  */
 export async function updateCoders(db: Db, studyId: number, update: CodersUpdate): Promise<void> {
   await lockCoders(db, studyId);
@@ -432,7 +432,12 @@ export async function updateCoders(db: Db, studyId: number, update: CodersUpdate
     found.map((c) => c.coder),
   );
   if (unknown.length > 0) throw new HttpError(404, `No such coders in this study: ${listedCoders(unknown)}`);
-  await blockCoders(db, studyId, ids, update.blocked, update.blockMessage);
+  if (update.blocked !== undefined) await blockCoders(db, studyId, ids, update.blocked, update.blockMessage);
+  if (update.maxUnits !== undefined)
+    await db
+      .update(coders)
+      .set({ maxUnits: update.maxUnits })
+      .where(and(eq(coders.studyId, studyId), anyOf(coders.coder, ids)));
 }
 
 /** What the list's query gives per coder; counts are missing where there is nothing to count. */
@@ -446,6 +451,7 @@ interface CoderListRow {
   email: string | null;
   emailVerifiedAt: Date | null;
   participantId: string | null;
+  maxUnits: number | null;
   created: Date;
   live: number | null;
   draft: number | null;
@@ -530,7 +536,7 @@ export async function listCoders(db: Db, studyId: number, only: CoderListOptions
     )
     SELECT c.coder, c.joined_by AS "joinedBy", c.blocked_at AS "blockedAt", c.block_message AS "blockMessage",
       c.pseudonym, c.name, c.email, c.email_verified_at AS "emailVerifiedAt",
-      c.participant_id AS "participantId", c.created,
+      c.participant_id AS "participantId", c.max_units AS "maxUnits", c.created,
       a.live, a.draft, a.differs, d.n AS done, r.n AS remaining, s.n AS sessions, v.at AS "lastActive",
       l.ended, l.deletion_request AS "deletionRequest", l.created AS "started",
       l.first_completed AS "firstCompleted", l.coder IS NOT NULL AS "hasSession", l.session
@@ -582,6 +588,7 @@ function toCoderResponse(c: CoderListRow, rules: AccessRules, details: boolean):
     draftDiffers: withSet && (c.differs ?? false),
     done: c.done ?? 0,
     remaining: withSet ? (c.remaining ?? 0) : null,
+    maxUnits: c.maxUnits,
     sessions: c.sessions ?? 0,
     groups: coderGroups(c.session ?? {}),
     lastActive: c.lastActive ? new Date(c.lastActive) : null,

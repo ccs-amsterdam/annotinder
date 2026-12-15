@@ -64,7 +64,7 @@ export function upgradeDesign<T extends WrittenDesign>(
  * option's `units`) are group sets of the units (groups.ts): the item goes,
  * and the design's references to it read the coder's group,
  * `$var.<name>.` becomes `$coder.groups.<name>.`. The server's data step
- * `0011_group_sets` makes the group set of the item's name from the
+ * `0012_group_sets` makes the group set of the item's name from the
  * condition sets, before this runs. Other Random groups lose nothing.
  */
 function upgradeFormat7<T extends WrittenDesign>(design: T): T {

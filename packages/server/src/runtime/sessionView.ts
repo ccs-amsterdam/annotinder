@@ -42,7 +42,7 @@ export async function sessionResponse(d: Deployed, coder: Coder): Promise<Sessio
       const units = routeUnits(route);
       // Units the coder coded here stay theirs, also once moved to another coder (not once deleted)
       const done = codings.filter((c) => c.loop === info.key && (units.has(c.unitId) || live.has(c.unitId)));
-      const expected = expectedUnits(d, route);
+      const expected = expectedUnits(d, coder, route);
       const elsewhere = done.filter((c) => !units.has(c.unitId)).length;
       return {
         loop: info.key,

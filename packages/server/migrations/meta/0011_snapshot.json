@@ -1,5 +1,5 @@
 {
-  "id": "61ab12ba-b5e3-4bd9-9b12-a3f0241a745f",
+  "id": "87b7d7d9-1196-4921-9423-61d457fd2734",
   "prevId": "c9b6a5a2-96c1-4c20-8d32-507443d1bc3a",
   "version": "7",
   "dialect": "postgresql",
@@ -1828,19 +1828,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "contact_email": {
-          "name": "contact_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "group_balance": {
-          "name": "group_balance",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'each'"
-        },
         "archived": {
           "name": "archived",
           "type": "boolean",
@@ -1960,10 +1947,6 @@
         "studies_kind_check": {
           "name": "studies_kind_check",
           "value": "\"studies\".\"kind\" IN ('team', 'crowd')"
-        },
-        "studies_group_balance_check": {
-          "name": "studies_group_balance_check",
-          "value": "\"studies\".\"group_balance\" IN ('each', 'combinations')"
         },
         "studies_ai_level_check": {
           "name": "studies_ai_level_check",
@@ -3585,6 +3568,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "max_units": {
+          "name": "max_units",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created": {
           "name": "created",
           "type": "timestamp with time zone",
@@ -3728,6 +3717,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "coders_max_units_check": {
+          "name": "coders_max_units_check",
+          "value": "\"coders\".\"max_units\" > 0"
+        },
         "coders_joined_by_check": {
           "name": "coders_joined_by_check",
           "value": "\"coders\".\"joined_by\" IN ('invited', 'participant_id', 'public')"

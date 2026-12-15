@@ -16,6 +16,7 @@ import { UnitsCreateBodySchema, UnitMetaSchema, UnitPageSchema, UnitResponseSche
 import { UnitFieldSchema, UnitsSpecSchema } from "../unitFields.js";
 import { SetGroupResponseSchema, SetGroupWriteSchema } from "../sets.js";
 import { DistributionResponseSchema, DistributionWriteSchema } from "../distribution.js";
+import { CoderUnitsAssignSchema } from "../assignUnits.js";
 import {
   CoderProgressSchema,
   CoderDeletionsQuerySchema,
@@ -386,7 +387,7 @@ export const researcherEndpoints = {
     request: CodersCreateSchema,
     response: CodersCreatedSchema,
   },
-  /** Blocks or unblocks these coders (WRITE). Applies at once. Returns them as they are now. */
+  /** Blocks or unblocks these coders, or sets their own most units (WRITE). Applies at once. Returns them as they are now. */
   updateCoders: {
     method: "POST",
     path: "/study/:studyId/coders/update",
@@ -407,6 +408,17 @@ export const researcherEndpoints = {
     query: SessionsQuerySchema,
     request: z.void(),
     response: listResponse("sessions", CoderProgressSchema),
+  },
+  /**
+   * Adds units to coders or takes uncoded units away (WRITE), in the draft's coder set, all or nothing: a team
+   * whose draft says the researchers assign the units (`own`); a unit gets no more coders than its coders per
+   * unit (assignUnits.ts). 409 when a change doesn't fit; 204 when done.
+   */
+  assignCoderUnits: {
+    method: "POST",
+    path: "/study/:studyId/coders/assign",
+    request: CoderUnitsAssignSchema,
+    response: z.void(),
   },
   /** Per coder id: the units they answered, and the ones they were sent but didn't answer (coders.ts). */
   listCoderUnits: {
