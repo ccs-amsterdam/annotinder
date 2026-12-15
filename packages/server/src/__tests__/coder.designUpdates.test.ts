@@ -84,7 +84,7 @@ describe("finished units follow the current codebook", () => {
     await query(db, "INSERT INTO units (study_id, external_id) SELECT 1, 'bulk-' || n FROM generate_series(1, 200) n");
     await query(
       db,
-      "INSERT INTO coders (study_id, coder, joined_by, pseudonym) SELECT 1, 'c' || n, 'public', 'p' || n FROM generate_series(1, 100) n",
+      "INSERT INTO coders (study_id, coder, joined_by, pseudo_id) SELECT 1, 'c' || n, 'public', 'p' || n FROM generate_series(1, 100) n",
     );
     await query(
       db,

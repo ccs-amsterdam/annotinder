@@ -75,14 +75,16 @@ export type CoderProgress = z.infer<typeof CoderProgressSchema>;
 
 /**
  * The query of `GET /study/:studyId/sessions` (newest first): a page of the
- * sessions whose coder `q` finds (by pseudonym or coder id, a number also by
+ * sessions whose coder `q` finds (by pseudo-ID or coder id, a number also by
  * session id; for who may see coders' details also by name, email address
  * or participant id), only those with a deletion request (`requested`), or
- * only those signed in with an email address the caller is shown (`signedIn`).
+ * only those signed in with an email address the caller is shown (`signedIn`),
+ * or only the sessions of one coder (`coder`, their id).
  */
 export const SessionsQuerySchema = SearchListQuerySchema.extend({
   requested: QueryFlagSchema,
   signedIn: QueryFlagSchema,
+  coder: z.string().min(1).max(64).optional(),
 });
 export type SessionsQuery = z.infer<typeof SessionsQuerySchema>;
 
@@ -90,21 +92,23 @@ export type SessionsQuery = z.infer<typeof SessionsQuerySchema>;
 // researchers (by email address), a crowd's when someone opens the link
 // (`joinedBy`). A coder is
 // known by a random id (`coder`, local to the study, never changed), which
-// says nothing about the person, and has a pseudonym. What does say
-// something (a signed-in coder's name and email address, a link's
-// participant id) is personal data: shown only to who may see it
-// (`listCoders` with `details`).
+// says nothing about the person, and has a pseudo-ID: what researchers see
+// and download, unique in the study (a crowd's link's participant id where
+// there is one, else three random words), which they can change. What does
+// say something (a signed-in coder's name and email address, a link's
+// participant id, coder details from the link marked personal data) is
+// personal data: shown only to who may see it (`listCoders` with `details`).
 
 /** How long a coder id is: 8 characters of `CODER_ID_ALPHABET`. */
 export const CODER_ID_LENGTH = 8;
 /** The characters of a coder id: lower case letters and digits without look-alikes (no 0, 1, l, o). */
 export const CODER_ID_ALPHABET = "23456789abcdefghijkmnpqrstuvwxyz";
 
-/** The longest name of a coder, and the longest pseudonym. */
+/** The longest name of a coder, and the longest pseudo-ID. */
 export const MAX_CODER_NAME = 64;
 
 /**
- * Why a text can't be a coder's name (or a pseudonym), or null if it
+ * Why a text can't be a coder's name (or a pseudo-ID), or null if it
  * can: 1 to 64 characters, no spaces at its ends, no control characters, and
  * no `;` or `#` (a CSV's `coder_set` cells name coders, and use them as
  * separators).
@@ -118,7 +122,7 @@ export function coderNameProblem(name: string): string | null {
   return null;
 }
 
-/** A coder's name, or a pseudonym (`coderNameProblem`). */
+/** A coder's name, or a pseudo-ID (`coderNameProblem`). */
 export const CoderNameSchema = z.string().superRefine((name, ctx) => {
   const problem = coderNameProblem(name);
   if (problem) ctx.addIssue({ code: "custom", message: problem });
@@ -192,11 +196,11 @@ export function nameOfLogin(name: string | null | undefined): string | null {
 
 /**
  * How researchers see a coder (`[id] [name | email | participant id |
- * pseudonym]`): the first of name, email address and participant id the
- * coder has (where the researcher may see them), else the pseudonym.
+ * pseudo-ID]`): the first of name, email address and participant id the
+ * coder has (where the researcher may see them), else the pseudo-ID.
  */
-export function coderLabel(c: Pick<CoderResponse, "pseudonym" | "name" | "email" | "participantId">): string {
-  return c.name || c.email || c.participantId || c.pseudonym;
+export function coderLabel(c: Pick<CoderResponse, "pseudoId" | "name" | "email" | "participantId">): string {
+  return c.name || c.email || c.participantId || c.pseudoId;
 }
 
 /**
@@ -221,8 +225,8 @@ export function coderSetChecks(
  * same units; deploying the units applies the draft); `remaining`: the
  * deployed ones they haven't answered. Coders who joined by the link have
  * no units of their own: null. `done`: the units their sessions answered. `name`,
- * `email`, `emailVerifiedAt` and `participantId` (personal data) only with
- * `details`.
+ * `email`, `emailVerifiedAt`, `participantId` and personal `urlDetails`
+ * (personal data) only with `details`.
  */
 export const CoderResponseSchema = z.object({
   /** The coder's id: random, local to the study, never changed (`$session.coder`, the results' `coder`). */
@@ -235,8 +239,12 @@ export const CoderResponseSchema = z.object({
   blockMessage: z.string().nullable(),
   /** Where the coder stands (`CoderAccess`), by their latest session. */
   access: CoderAccessSchema,
-  /** A readable id ("fast blue heron"), unique in the study; the researchers can change it. Not personal data. */
-  pseudonym: z.string(),
+  /**
+   * What researchers see and download: unique in the study (ignoring case),
+   * the link's participant id where it has one (and it fits a name), else
+   * three random words ("fast blue heron"). The researchers can change it.
+   */
+  pseudoId: z.string(),
   /** A signed-in coder's name (with `details`). */
   name: z.string().nullable().optional(),
   /** The address a coder signs in with (with `details`). */
@@ -259,6 +267,14 @@ export const CoderResponseSchema = z.object({
   groups: z.record(z.string(), z.string()),
   /** Their latest answer; null if they haven't answered anything yet. */
   lastActive: z.coerce.date().nullable(),
+  /** When they were last there: their latest answer, or the start of their latest session if later (null: no session). */
+  lastSession: z.coerce.date().nullable(),
+  /**
+   * A crowd's coder's details from the link (the Study entry's URL
+   * parameters marked a coder detail), by name: those marked personal data
+   * only with `details`.
+   */
+  urlDetails: z.record(z.string(), z.string()),
   /** They have the coding screen open now: a live updates stream of theirs is open. */
   codingNow: z.boolean(),
 });
@@ -329,16 +345,16 @@ export type CodersCreated = z.infer<typeof CodersCreatedSchema>;
 
 /**
  * Body of `PATCH /study/:studyId/coders/:coder`: a signed-in coder's name
- * (null: none) or email address, or any coder's pseudonym. At least one.
+ * (null: none) or email address, or any coder's pseudo-ID. At least one.
  */
 export const CoderPatchSchema = z
   .object({
     name: CoderNameSchema.nullable().optional(),
     email: CoderEmailSchema.optional(),
-    pseudonym: CoderNameSchema.optional(),
+    pseudoId: CoderNameSchema.optional(),
   })
-  .refine((p) => p.name !== undefined || p.email !== undefined || p.pseudonym !== undefined, {
-    message: "Give a name, an email address or a pseudonym",
+  .refine((p) => p.name !== undefined || p.email !== undefined || p.pseudoId !== undefined, {
+    message: "Give a name, an email address or a pseudo-ID",
   });
 export type CoderPatch = z.infer<typeof CoderPatchSchema>;
 

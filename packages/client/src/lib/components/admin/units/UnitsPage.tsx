@@ -52,7 +52,7 @@ export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onO
   // The last page's units were deleted: show the page that is the last one now
   if (pageQuery.data && !pageQuery.isPlaceholderData && offset !== clampOffset(offset, total, PAGE_SIZE))
     setOffset(clampOffset(offset, total, PAGE_SIZE));
-  // A coder set names coders by id: shown by name (or pseudonym)
+  // A coder set names coders by id: shown by name (or pseudo-ID)
   const names = useCoderNames(client);
   const setLabel = useCallback((group: string, set: string) => (group === CODER_SET ? names.label(set) : set), [names]);
   const cells = useMemo(() => roleCells(groups, setLabel), [groups, setLabel]);

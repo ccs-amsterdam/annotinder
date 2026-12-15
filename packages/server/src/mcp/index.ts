@@ -29,7 +29,7 @@ import { ApiError, registerTools, type ApiInit, type ResearcherApi } from "./too
 /** Sends a request through the whole app, with these bindings (app.ts). */
 export type InternalFetch = (request: Request, env: Record<string, unknown>) => Response | Promise<Response>;
 
-const INSTRUCTIONS = `This server is AnnoTinder, a tool for annotation and survey studies. You act for one researcher, in the studies they have a role in (and their key reaches). You never see who the coders are: coders are known by their coder id (random, e.g. k7mz2xqa) and a pseudonym. Unit texts and the answers' own values are not given to you.
+const INSTRUCTIONS = `This server is AnnoTinder, a tool for annotation and survey studies. You act for one researcher, in the studies they have a role in (and their key reaches). You never see who the coders are: coders are known by their coder id (random, e.g. k7mz2xqa) and a pseudo-ID. Unit texts and the answers' own values are not given to you.
 
 Reading: list_studies, then for a study get_study_overview (where it stands, in counts), get_design and list_design_versions (what coders do), get_units_summary (the unit fields and how many units there are), and diff_draft_vs_live (what deploying would change). While coders work: get_progress (per coder and per unit loop), get_answer_counts (how often each option was chosen), get_agreement (how much coders agree, per question) and list_disagreements (the units coders disagree on most); where the study's AI policy lets AI read answers, get_unit_answers (every coder's answers on units you name, and which version of a unit each saw where that differs; never the units themselves); where it lets AI read unit data, get_units (the units' data now, or the versions coders saw).
 

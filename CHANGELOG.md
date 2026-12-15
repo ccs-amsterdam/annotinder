@@ -66,6 +66,12 @@ under one version.
   the units (draft and deployed), keeping each coder's group.
   `condition_set` goes. Deployed designs are brought to format 8 at the
   start; nothing needs a redeploy.
+- **A migration and a data step (`0013_coder_pseudo_id`,
+  `0013_pseudo_id`)** rename `coders.pseudonym` to `pseudo_id`, add the
+  coders' details from the link (`url_details`), and rename
+  `$session.pseudonym` in return links (and a URL parameter named
+  `pseudo_id`, with its sessions' values). Deployed designs are brought to
+  format 9 at the start; nothing needs a redeploy.
 - **A migration (`0009_study_security`)** adds what a study's sensitive
   actions need (`step_up`, `second_factor`). Studies made before keep
   needing a recent login; new ones need neither unless chosen.
@@ -263,6 +269,23 @@ under one version.
 - **A custom max per coder**: with **Automatically divide units**, **Set
   a custom max…** gives selected coders their own most units; the
   coders table shows each coder's **Max units**.
+- **Pseudonyms are called pseudo-IDs**: the **Pseudo-ID** column, the
+  API field `pseudoId`, `pseudo_id` in `coders.csv`, and
+  `$session.pseudo_id` in the design (designs are converted, format 9; a
+  URL parameter named `pseudo_id` becomes `pseudo_id_param`, keeping its
+  key in links). A crowd's new coder with a participant id gets it as
+  their pseudo-ID; existing coders keep theirs. Changing a pseudo-ID
+  warns that analyses made with the old one can break.
+- **The Coders page has no Sessions tab.** The coders table shows each
+  coder's **Last session** (or **Coding now**); **Sessions…** in a coder's
+  menu lists their sessions. Deletion requests, **Reset answers…** and
+  **Delete a coder's data…** are under **Coders' data** at the bottom,
+  with a notice at the top when coders ask for deletion.
+- **A crowd's URL parameter can be a coder detail** (**Use** in the
+  Study entry): kept with the coder, shown in **Edit…** and as
+  `detail.<name>` in `coders.csv`, not usable in the design. **Personal
+  data** (on by default) shows it only to who may see coders' personal
+  data, and in a download only when chosen.
 
 ### For coders
 

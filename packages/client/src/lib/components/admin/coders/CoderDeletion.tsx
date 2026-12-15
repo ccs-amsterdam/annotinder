@@ -126,7 +126,7 @@ const splitIds = (text: string) =>
     .filter(Boolean);
 
 /**
- * Finds coders by name, email address, participant id, pseudonym or coder
+ * Finds coders by name, email address, participant id, pseudo-ID or coder
  * id (one per line), for deleting their data: each coder with all their
  * sessions (also a coder who signs in without any).
  */
@@ -146,7 +146,7 @@ export function DeleteByIdDialog({
   const isWanted = (known: (string | null | undefined)[]) => known.some((k) => k && wanted.includes(k.toLowerCase()));
   const matches = names
     .all()
-    .filter((c) => isWanted([c.coder, c.name, c.email, c.participantId, c.pseudonym]))
+    .filter((c) => isWanted([c.coder, c.name, c.email, c.participantId, c.pseudoId]))
     .map((c) => c.coder);
   const sessions = matches.reduce((n, id) => n + (names.get(id)?.sessions ?? 0), 0);
   const found = matches.map((id) => names.label(id));
@@ -156,7 +156,7 @@ export function DeleteByIdDialog({
         <DialogHeader>
           <DialogTitle>Delete a coder&apos;s data</DialogTitle>
           <DialogDescription>
-            For instance when a coder withdraws. Give their name, email address, participant id, pseudonym or coder id,
+            For instance when a coder withdraws. Give their name, email address, participant id, pseudo-ID or coder id,
             one per line.
           </DialogDescription>
         </DialogHeader>

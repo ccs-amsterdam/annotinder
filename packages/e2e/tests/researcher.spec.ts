@@ -62,7 +62,7 @@ test("a study from an example: the dialog, the overview note, and its results in
   // The study's coders, by id, with their names as chosen
   const coders = csvRows(files["coders.csv"]);
   expect(coders).toHaveLength(1 + 3);
-  expect(coders[0]).toBe("coder,joined_by,coder_blocked,pseudonym,name,created");
+  expect(coders[0]).toBe("coder,joined_by,coder_blocked,pseudo_id,name,created");
   expect(coders.some((row) => row.includes(",anna,"))).toBe(true);
 
   // For spreadsheets: one workbook, a sheet per table

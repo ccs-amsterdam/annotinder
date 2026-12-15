@@ -197,6 +197,7 @@ export function ItemEditForm({
   const unitFieldsQuery = useUnitFieldsQuery(client);
   const unitsQuery = useUnitsQuery(client);
   const distribution = useDistributionQuery(client).data;
+  const studyKind = useStudyQuery(client).data?.kind;
   const { items, cleanItems, validationIssues } = draft;
   const key = getItemKey(item);
 
@@ -239,6 +240,7 @@ export function ItemEditForm({
             : undefined
         }
         urlParams={sessionItem(cleanItems)?.urlParams}
+        studyKind={studyKind}
         onChange={(next) => draft.update(key, next)}
       />
     </fieldset>

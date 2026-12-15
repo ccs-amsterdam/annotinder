@@ -38,7 +38,7 @@ const raw: RawExport = {
     {
       coder: "k7m2q9xt",
       joinedBy: "invited",
-      pseudonym: "fast blue heron",
+      pseudoId: "fast blue heron",
       created: "2026-01-05T10:00:00.000Z",
     },
   ],

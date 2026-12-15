@@ -56,7 +56,35 @@ export function upgradeDesign<T extends WrittenDesign>(
   step(5, upgradeFormat5);
   // Format 6 to 7 adds stop items: nothing changes in a design (the study's "until coders agree" is the server's data step)
   step(7, upgradeFormat7);
+  step(8, upgradeFormat8);
   return upgraded;
+}
+
+/**
+ * Format 8 to 9: the coder's pseudo-ID is `$session.pseudo_id` (was
+ * `$session.pseudonym`). A URL parameter named `pseudo_id` gets `_param`
+ * after it (keeping its key in links), and the references to it follow.
+ */
+function upgradeFormat8<T extends WrittenDesign>(design: T): T {
+  const copy = JSON.parse(JSON.stringify(design)) as T;
+  const renames = renameUrlParams(isObject(copy.session) ? copy.session : undefined, ["pseudo_id"]);
+  renames.set("pseudonym", "pseudo_id");
+  const rewrite = (value: unknown) =>
+    JSON.parse(
+      JSON.stringify(value)
+        .replace(/\$session\.([A-Za-z0-9_]+)/g, (ref, name: string) =>
+          renames.has(name) ? `$session.${renames.get(name)}` : ref,
+        )
+        // A balanced draw's groups (`stratify`) name them without the `$`
+        .replace(/"session\.([A-Za-z0-9_]+)"/g, (ref, name: string) =>
+          renames.has(name) ? `"session.${renames.get(name)}"` : ref,
+        ),
+    ) as unknown;
+  return {
+    ...copy,
+    items: rewrite(copy.items) as unknown[],
+    ...(copy.session !== undefined ? { session: rewrite(copy.session) } : {}),
+  };
 }
 
 /**
@@ -102,10 +130,7 @@ export function format7ConditionLinks(items: unknown[]): Map<string, Map<string,
     const options = Array.isArray(variable?.options) ? variable.options.filter(isObject) : [];
     if (item.type !== "experiment" || typeof item.name !== "string") return;
     if (!options.some((o) => typeof o.units === "string")) return;
-    found.set(
-      item.name,
-      new Map(options.map((o) => [String(o.value), typeof o.units === "string" ? o.units : null])),
-    );
+    found.set(item.name, new Map(options.map((o) => [String(o.value), typeof o.units === "string" ? o.units : null])));
   });
   return found;
 }
@@ -427,7 +452,7 @@ function upgradeFormat1<T extends WrittenDesign>(design: T): T {
     invite.participantParam = invite.coderParam;
     delete invite.coderParam;
   }
-  const sessionRenames = renameUrlParams(session);
+  const sessionRenames = renameUrlParams(session, FORMAT_2_SESSION_NAMES);
   const experimentRenames = renameExperiments(copy.items, sessionRenames);
   for (const [from, to] of experimentRenames) sessionRenames.set(from, to);
   const coder = CODER_NOW[String(invite?.mode)];
@@ -460,14 +485,14 @@ function freeName(name: string, taken: Set<string>): string {
   return free;
 }
 
-/** Renames the URL parameters with a name now built in (in place), keeping their key in links; old -> new. */
-function renameUrlParams(session: Json | undefined): Map<string, string> {
+/** Renames the URL parameters with a name now built in (`builtIn`; in place), keeping their key in links; old -> new. */
+function renameUrlParams(session: Json | undefined, builtIn: readonly string[]): Map<string, string> {
   const renames = new Map<string, string>();
   const params = Array.isArray(session?.urlParams) ? session.urlParams.filter(isObject) : [];
   const taken = new Set(params.map((p) => p.name).filter((n): n is string => typeof n === "string"));
   for (const param of params) {
     const name = param.name;
-    if (typeof name !== "string" || !FORMAT_2_SESSION_NAMES.includes(name)) continue;
+    if (typeof name !== "string" || !builtIn.includes(name)) continue;
     param.name = freeName(name, taken);
     param.param ??= name;
     renames.set(name, param.name as string);

@@ -10,6 +10,7 @@ import {
   STUDY_END_NAME,
   sessionItem,
   sessionNames,
+  coderDetailParams,
   type ParticipantParam,
   type SessionItem,
   type UrlParam,
@@ -129,6 +130,8 @@ class SemanticChecker {
   private readonly loopTitles: Map<string, string>;
   /** `$session` names (declared URL parameters and the built-in ones). */
   private readonly sessionNamed: Set<string>;
+  /** URL parameters that are coder details: not usable in the design. */
+  private readonly coderDetails: Set<string>;
   /** Item names so far, by the name in lower case: names are unique without regard to capitals. */
   private readonly seenNames = new Map<string, string>();
   /** Span questions seen so far: name -> their loop and option values (what relation rules can name). */
@@ -145,6 +148,7 @@ class SemanticChecker {
     ({ questions: this.questions, loopOf: this.loopOf } = collectQuestions(items));
     this.loopTitles = new Map(unitLoops(items).map(({ key, loop }) => [key, loopTitle(loop)]));
     this.sessionNamed = new Set(sessionNames(items));
+    this.coderDetails = new Set(coderDetailParams(items).map((p) => p.name));
   }
 
   /** Walks the design, then checks what needs all of it. */
@@ -179,6 +183,7 @@ class SemanticChecker {
     // Session values exist everywhere: the Study entry's URL parameters and the built-in ones.
     if (ref.ns === "session") {
       const name = ref.path[0];
+      if (this.coderDetails.has(name)) return (this.issue(ctx.path, `${text}: ${coderDetailProblem(name)}`), null);
       if (!this.sessionNamed.has(name))
         return (this.issue(ctx.path, `${text}: no session parameter '${name}' (declare it in the Session item)`), null);
       return referenceShape(this.questions, ref);
@@ -607,6 +612,7 @@ class SemanticChecker {
       : null;
     if (!param)
       return this.issue(at, `Random groups '${item.name}': no URL parameter '${name}' (declare it in the Study entry)`);
+    if (param.coderDetail) return this.issue(at, `Random groups '${item.name}': ${coderDetailProblem(name)}`);
     if (!param.values)
       return this.issue(
         at,
@@ -628,9 +634,12 @@ class SemanticChecker {
   /** Groups for a balanced draw: answers given before it, or session values. */
   private checkStratify(item: RawItem, variable: RawExperiment, at: Path, available: ReadonlySet<string>): void {
     for (const name of Array.isArray(variable.stratify) ? (variable.stratify as string[]) : []) {
-      const known = name.startsWith("session.")
-        ? this.sessionNamed.has(name.slice("session.".length))
-        : available.has(name);
+      const session = name.startsWith("session.") ? name.slice("session.".length) : null;
+      if (session !== null && this.coderDetails.has(session)) {
+        this.issue(at, `Random groups '${item.name}': ${coderDetailProblem(session)}`);
+        continue;
+      }
+      const known = session !== null ? this.sessionNamed.has(session) : available.has(name);
       if (!known)
         this.issue(
           at,
@@ -1046,3 +1055,7 @@ function displayBlocks(source: string): DisplayNode[] {
   walk(parseTemplateBlocks(source).nodes);
   return found;
 }
+
+/** Why a URL parameter that is a coder detail can't be used in the design. */
+const coderDetailProblem = (name: string) =>
+  `URL parameter '${name}' is a coder detail, not a design value: it can't be used in the design (make it a design value in the Study entry)`;

@@ -5,21 +5,23 @@ import { urlPatternError } from "./urlPattern.js";
 // What a session starts with (docs/architecture.md §6-7): who the coders
 // are is the study's (contracts studyKind.ts), and the design's Study entry has the
 // URL parameters a link may carry (context such as a distribution channel,
-// or a panel's ids for its return link). All are `$session.<name>` values,
-// stored on the session when it starts.
+// or a panel's ids for its return link). They are `$session.<name>` values,
+// stored on the session when it starts; in a crowd, a parameter can be a
+// coder detail instead (`coderDetail`): stored on the coder, not usable in
+// the design.
 
 /**
  * Session values that can't be declared: who the coder is (`coder`, their
  * random id; `coder_name`, a signed-in coder's name; `participant_id`, the
  * id from the link; `email`, the address the session signed in
- * with; `pseudonym`), and the `source` URL parameter.
+ * with; `pseudo_id`, the coder's pseudo-ID), and the `source` URL parameter.
  */
 export const RESERVED_SESSION_NAMES = [
   "coder",
   "coder_name",
   "participant_id",
   "email",
-  "pseudonym",
+  "pseudo_id",
   "source",
 ] as const;
 
@@ -47,12 +49,22 @@ export const UrlParamPatternSchema = z
   });
 
 /**
+ * A URL parameter that is a coder detail (a crowd's only), not a design
+ * value: stored on the coder when they first come, never `$session`.
+ * `personalData`: shown only to who may see coders' personal data (the
+ * `coders:details` scope); otherwise to whoever sees the coders.
+ */
+export const UrlDetailSchema = z.strictObject({ personalData: z.boolean() });
+export type UrlDetail = z.infer<typeof UrlDetailSchema>;
+
+/**
  * A URL parameter (docs/architecture.md §7): added to the link as
  * `?<param>=<value>` by whoever shares it (default key: the name), e.g. a
  * distribution channel or a panel's id for its return link. Required unless
  * it has a `default` or sets an experiment's condition (`conditionParams`:
  * a coder without a value is drawn). Its value may be any (up to 256 characters), match a
- * `pattern`, or be one of `values`.
+ * `pattern`, or be one of `values`. A design value (`$session.<name>`),
+ * or a coder detail (`coderDetail`).
  */
 export const UrlParamSchema = z
   .strictObject({
@@ -67,6 +79,8 @@ export const UrlParamSchema = z
     default: z.string().max(MAX_SESSION_VALUE).optional(),
     /** What it is, for the researcher. */
     description: z.string().max(500).optional(),
+    /** A coder detail instead of a design value (a crowd's). */
+    coderDetail: UrlDetailSchema.optional(),
   })
   .refine((p) => !(RESERVED_SESSION_NAMES as readonly string[]).includes(p.name), {
     message: `${RESERVED_SESSION_NAMES.join(", ")} are built in: choose another name`,
@@ -213,10 +227,15 @@ export function sessionItem(items: readonly unknown[]): SessionItem | null {
   return (found as SessionItem | undefined) ?? null;
 }
 
-/** The names `$session` has under a design: its URL parameters and the built-in ones. */
+/** The names `$session` has under a design: its URL parameters that are design values, and the built-in ones. */
 export function sessionNames(items: readonly unknown[]): string[] {
-  const named = (sessionItem(items)?.urlParams ?? []).map((p) => p?.name);
+  const named = (sessionItem(items)?.urlParams ?? []).filter((p) => !p?.coderDetail).map((p) => p?.name);
   return [...RESERVED_SESSION_NAMES, ...named.filter((n): n is string => typeof n === "string")];
+}
+
+/** The URL parameters of a design that are coder details (`coderDetail`), not design values. */
+export function coderDetailParams(items: readonly unknown[]): UrlParam[] {
+  return (sessionItem(items)?.urlParams ?? []).filter((p) => !!p?.coderDetail);
 }
 
 /** A simple email address check: one `@`, a dot inside the domain, no spaces, `;` or `#`. */

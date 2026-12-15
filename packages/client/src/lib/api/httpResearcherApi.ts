@@ -265,7 +265,7 @@ export interface ResearcherApi {
   deleteSetGroup(group: string): Promise<void>;
 
   /**
-   * The study's coders by id, with their pseudonyms and units, and the units in no
+   * The study's coders by id, with their pseudo-IDs and units, and the units in no
    * coder's set; `details`: also their names, email addresses and participant ids (403 for who may not see them).
    */
   listCoders(options?: { details?: boolean }): Promise<CoderList>;
@@ -275,7 +275,7 @@ export interface ResearcherApi {
   updateCoders(body: CodersUpdate): Promise<CodersCreated>;
   /** Adds units to coders or takes uncoded units away, in the draft's coder set, all or nothing (409 when a change doesn't fit). */
   assignCoderUnits(body: CoderUnitsAssign): Promise<void>;
-  /** Changes a coder's name, email address or pseudonym, by id. */
+  /** Changes a coder's name, email address or pseudoId, by id. */
   updateCoder(coder: string, body: CoderPatch): Promise<CoderResponse>;
   /** A page of the coder sessions with their progress, newest first; `q` finds them by their coder (contracts `SessionsQuery`). */
   listSessions(query?: SessionsQuery): Promise<ListPage<"sessions", CoderProgress>>;

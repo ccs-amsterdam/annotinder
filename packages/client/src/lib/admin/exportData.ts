@@ -524,17 +524,32 @@ function detailCells(
 
 /**
  * The study's coders, also ones who haven't started: their id, how they
- * came in, whether they are blocked, their pseudonym,
- * and the details the researcher chose (`DetailsOut`).
+ * came in, whether they are blocked, their pseudo-ID, their details from
+ * the link (`detail.<name>`; those that are personal data as chosen), and
+ * the other details the researcher chose (`DetailsOut`).
  */
 export function coderListTable(coders: ExportedCoder[], details: DetailsOut = NO_DETAILS): Table {
+  const fromLink = (c: ExportedCoder) => ({
+    ...c.urlDetails,
+    ...(details.choices.urlDetails === "include" ? c.personalUrlDetails : {}),
+  });
+  const names = [...new Set(coders.flatMap((c) => Object.keys(fromLink(c))))].sort();
   return {
-    headers: ["coder", "joined_by", "coder_blocked", "pseudonym", ...detailColumns(details), "created"],
+    headers: [
+      "coder",
+      "joined_by",
+      "coder_blocked",
+      "pseudo_id",
+      ...names.map((n) => `detail.${n}`),
+      ...detailColumns(details),
+      "created",
+    ],
     rows: coders.map((c) => [
       c.coder,
       c.joinedBy ?? "",
       String(!!c.blockedAt),
-      c.pseudonym,
+      c.pseudoId,
+      ...names.map((n) => fromLink(c)[n] ?? ""),
       ...detailCells(c, details),
       time(c.created),
     ]),

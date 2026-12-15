@@ -370,7 +370,7 @@ export const researcherEndpoints = {
   },
 
   /**
-   * The study's coders by id, with their pseudonyms and units; `?signedIn=true|false` for those who sign in or
+   * The study's coders by id, with their pseudo-IDs and units; `?signedIn=true|false` for those who sign in or
    * those who joined by the link; `?details=true` also their names, email addresses and participant ids (personal data: 403 for who
    * may not see it).
    */
@@ -394,7 +394,7 @@ export const researcherEndpoints = {
     request: CodersUpdateSchema,
     response: CodersCreatedSchema,
   },
-  /** Changes a coder's name, email address or pseudonym, by their id (WRITE); the id never changes. */
+  /** Changes a coder's name, email address or pseudoId, by their id (WRITE); the id never changes. */
   updateCoder: {
     method: "PATCH",
     path: "/study/:studyId/coders/:coder",

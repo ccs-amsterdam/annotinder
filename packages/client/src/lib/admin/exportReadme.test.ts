@@ -19,7 +19,7 @@ describe("the download's README", () => {
 
   it("says how coders are named, the details chosen, and how the participant id's hash is made (R, Python)", () => {
     const text = readme("Framing", at, true, "csv", { name: "include", participantId: "hash" });
-    expect(text).toContain("pseudonym");
+    expect(text).toContain("pseudo_id");
     expect(text).toContain("name (of a coder who signs in)");
     expect(text).toContain("participant_id_hash");
     expect(text).not.toContain("email (the address a coder signs in with)");

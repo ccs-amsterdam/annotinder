@@ -7,8 +7,9 @@ import { JOINED_BY_LABELS } from "./studyKind";
 /**
  * The table's columns, by what they show. `coder`: the id, and how
  * researchers see the coder (`coderLabel`: name, email address, participant
- * id or pseudonym). `joined`: how they came in; `units`: the units they did (of their set's, with one); `access`:
- * whether they can code (contracts `CoderAccess`). A team's: `uncoded`, the
+ * id or pseudo-ID). `joined`: how they came in; `units`: the units they did (of their set's, with one); `access`:
+ * whether they can code (contracts `CoderAccess`); `lastSession`: when they
+ * were last there, or "Coding now". A team's: `uncoded`, the
  * units of their set they haven't coded, with + and − (I assign them);
  * `maxUnits`, the most units they get (units divided automatically).
  */
@@ -16,25 +17,25 @@ export type CoderColumn =
   | "coder"
   | "email"
   | "joined"
-  | "pseudonym"
+  | "pseudoId"
   | "units"
   | "uncoded"
   | "maxUnits"
   | "unitsDraft"
   | "access"
-  | "lastActive";
+  | "lastSession";
 
 export const CODER_COLUMN_LABELS: Record<CoderColumn, string> = {
   coder: "Coder",
   email: "Email",
   joined: "Joined",
-  pseudonym: "Pseudonym",
+  pseudoId: "Pseudo-ID",
   units: "Coded",
   uncoded: "Uncoded",
   maxUnits: "Max units",
   unitsDraft: "Set (draft)",
   access: "Access",
-  lastActive: "Last active",
+  lastSession: "Last session",
 };
 
 /** How the table names a coder's access. */
@@ -59,12 +60,12 @@ export function coderColumns(coders: readonly CoderResponse[], extra: readonly C
     "coder",
     ...(email ? ["email" as const] : []),
     "joined",
-    "pseudonym",
+    "pseudoId",
     "units",
     ...extra,
     ...(draft ? ["unitsDraft" as const] : []),
     "access",
-    "lastActive",
+    "lastSession",
   ];
 }
 
@@ -84,7 +85,7 @@ export interface CoderSort {
 /** Who is least far first. */
 export const DEFAULT_CODER_SORT: CoderSort = { column: "units", descending: false };
 
-const TEXT_COLUMNS: CoderColumn[] = ["coder", "email", "joined", "pseudonym", "access"];
+const TEXT_COLUMNS: CoderColumn[] = ["coder", "email", "joined", "pseudoId", "access"];
 
 /** The order after a click on a column's header: the other way round, or a new column (texts A to Z, numbers and dates highest first). */
 export function nextSort(current: CoderSort, column: CoderColumn): CoderSort {
@@ -98,6 +99,10 @@ const progress = (coder: CoderResponse) => (hasSet(coder) && coder.assigned ? co
 /** A column's values that only the page knows (a team's draft, the study's numbers), to sort by. */
 export type SortValues = Partial<Record<CoderColumn, (coder: CoderResponse) => number | null>>;
 
+/** When a coder was last there, to compare: now while they are coding. */
+const lastSeen = (coder: CoderResponse) =>
+  coder.codingNow ? Date.now() : coder.lastSession ? new Date(coder.lastSession).getTime() : null;
+
 /** A coder's value in a column, to compare: a text, a number, or null without one. */
 function sortValue(coder: CoderResponse, column: CoderColumn, values: SortValues): string | number | null {
   const known = values[column];
@@ -106,9 +111,9 @@ function sortValue(coder: CoderResponse, column: CoderColumn, values: SortValues
   if (column === "joined") return JOINED_BY_LABELS[coder.joinedBy];
   if (column === "access") return ACCESS_LABELS[coder.access];
   if (column === "uncoded") return coder.remaining;
+  if (column === "lastSession") return lastSeen(coder);
   const value = column === "coder" ? coderLabel(coder) : column === "unitsDraft" ? coder.assignedDraft : coder[column];
   if (value === null || value === undefined) return null;
-  if (column === "lastActive") return new Date(value).getTime();
   return typeof value === "string" ? value.toLowerCase() : (value as number);
 }
 

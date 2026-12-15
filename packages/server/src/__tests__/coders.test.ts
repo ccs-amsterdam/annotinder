@@ -69,7 +69,7 @@ async function loggedIn(device: string, email: string) {
 }
 
 describe("coders a researcher adds", () => {
-  it("are made by email address, with a name or without; each gets a random id and a pseudonym", async () => {
+  it("are made by email address, with a name or without; each gets a random id and a pseudo-ID", async () => {
     const res = await create([{ name: "Anna de Vries", email: "Anna@Uni.nl" }, { email: "bob@uni.nl" }]);
     expect(res.status).toBe(201);
     const made = ((await res.json()) as { coders: CoderResponse[] }).coders;
@@ -79,9 +79,9 @@ describe("coders a researcher adds", () => {
     ]);
     for (const c of made) {
       expect(c.coder).toMatch(ID);
-      expect(c.pseudonym).toMatch(/^[a-z]+ [a-z]+ [a-z]+$/);
+      expect(c.pseudoId).toMatch(/^[a-z]+ [a-z]+ [a-z]+$/);
     }
-    expect(made[0]!.pseudonym).not.toBe(made[1]!.pseudonym);
+    expect(made[0]!.pseudoId).not.toBe(made[1]!.pseudoId);
     expect(made[1]).toMatchObject({
       assigned: 0,
       assignedDraft: 0,
@@ -94,7 +94,7 @@ describe("coders a researcher adds", () => {
     expect((await coderList()).coders.map((c) => c.coder).sort()).toEqual(made.map((c) => c.coder).sort());
   });
 
-  it("are listed by id and pseudonym; names, email addresses and participant ids only with details", async () => {
+  it("are listed by id and pseudo-ID; names, email addresses and participant ids only with details", async () => {
     await addCoders([{ name: "anna", email: "anna@uni.nl" }]);
     const [plain] = (await coderList()).coders;
     expect(plain).not.toHaveProperty("name");
@@ -165,7 +165,7 @@ describe("coders a researcher adds", () => {
     expect(other.status).toBe(201);
   });
 
-  it("their name, email address and pseudonym can change, by id; the id never changes", async () => {
+  it("their name, email address and pseudo-ID can change, by id; the id never changes", async () => {
     await addCoders(["anna", { name: "bob", email: "bob@uni.nl" }]);
     const anna = await coderId("anna");
     const set = await patch(anna, { email: "Anna@Uni.nl" });
@@ -178,26 +178,35 @@ describe("coders a researcher adds", () => {
     });
     // An address stays: it can't be removed
     expect((await patch(await coderId("bob"), { email: null })).status).toBe(400);
-    // A name changes or goes; it may be another coder's too; another coder's pseudonym is refused (ignoring case)
+    // A name changes or goes; it may be another coder's too; another coder's pseudo-ID is refused (ignoring case)
     expect(await (await patch(anna, { name: "Anna de Vries" })).json()).toMatchObject({ coder: anna });
     expect((await patch(anna, { name: "BOB" })).status).toBe(200);
     expect(await (await patch(anna, { name: null })).json()).toMatchObject({ name: null });
     expect(await (await patch(anna, { name: "anna" })).json()).toMatchObject({ name: "anna" });
     const bob = (await byName()).get("bob")!;
-    expect((await refusal(await patch(anna, { pseudonym: bob.pseudonym.toUpperCase() }))).status).toBe(409);
-    expect(await (await patch(anna, { pseudonym: "a***s" })).json()).toMatchObject({ pseudonym: "a***s" });
+    expect((await refusal(await patch(anna, { pseudoId: bob.pseudoId.toUpperCase() }))).status).toBe(409);
+    expect(await (await patch(anna, { pseudoId: "a***s" })).json()).toMatchObject({ pseudoId: "a***s" });
     expect((await patch("nobody12", { email: "n@uni.nl" })).status).toBe(404);
     expect((await patch(anna, { email: "not an address" })).status).toBe(400);
     expect((await patch(anna, {})).status).toBe(400);
   });
 
-  it("a coder who joined by the link has no name or email address to change; their pseudonym can", async () => {
+  it("a coder who joined by the link has no name or email address to change; their pseudo-ID can", async () => {
     await panel();
     expect((await start("p1", "pid=P1")).status).toBe(200);
-    const p1 = (await byName()).get("P1")!.coder;
-    expect((await patch(p1, { name: "Paula" })).status).toBe(400);
-    expect((await patch(p1, { email: "p@uni.nl" })).status).toBe(400);
-    expect((await patch(p1, { pseudonym: "panel one" })).status).toBe(200);
+    expect((await start("p2", "pid=P2")).status).toBe(200);
+    // Their pseudo-ID is the participant id
+    const p1 = (await byName()).get("P1")!;
+    expect(p1.pseudoId).toBe("P1");
+    expect((await patch(p1.coder, { name: "Paula" })).status).toBe(400);
+    expect((await patch(p1.coder, { email: "p@uni.nl" })).status).toBe(400);
+    // Unique in the study (ignoring case); an editor may change it, a reader not
+    expect((await refusal(await patch(p1.coder, { pseudoId: "p2" }))).status).toBe(409);
+    const editor = { ...adminHeaders, "x-dev-role": "WRITE" };
+    const reader = { ...adminHeaders, "x-dev-role": "READ" };
+    expect((await request("PATCH", `/coders/${p1.coder}`, { pseudoId: "panel one" }, reader)).status).toBe(403);
+    expect((await request("PATCH", `/coders/${p1.coder}`, { pseudoId: "panel one" }, editor)).status).toBe(200);
+    expect((await byName()).get("P1")!.pseudoId).toBe("panel one");
   });
 });
 
@@ -392,12 +401,35 @@ describe("coders who join by the link", () => {
   it("a participant id that differs only in case is the same coder; it is kept as first written", async () => {
     await panel();
     const first = (await (await start("p1", "pid=Panel-7")).json()) as SessionResponse;
-    expect(first.session).toMatchObject({ participant_id: "Panel-7", pseudonym: expect.any(String) });
+    expect(first.session).toMatchObject({ participant_id: "Panel-7", pseudo_id: "Panel-7" });
     const again = await start("p2", "pid=PANEL-7");
     expect(await refusal(again)).toMatchObject({ status: 409, code: "coder_has_session" });
     const session = (await (await start("p2", "pid=PANEL-7", { "x-new-session": "1" })).json()) as SessionResponse;
     expect(session.session.coder).toBe(first.session.coder);
     expect((await rows()).map((r) => r.participant_id)).toEqual(["Panel-7"]);
+  });
+
+  it("bring their details from the link: on the coder, not the session; personal ones only with details", async () => {
+    const urlParams = [
+      { name: "age", coderDetail: { personalData: true } },
+      { name: "panel", coderDetail: { personalData: false } },
+      { name: "wave", default: "1" },
+    ];
+    await redeploy({}, [{ ...crowdSession(undefined, { participantParam: { param: "pid" } }), urlParams }]);
+    const { session } = (await (await start("p1", "pid=P1&age=34&panel=prolific")).json()) as SessionResponse;
+    expect(session).toMatchObject({ wave: "1" });
+    expect(Object.keys(session)).not.toContain("age");
+    expect(Object.keys(session)).not.toContain("panel");
+    expect((await byName()).get("P1")!.urlDetails).toEqual({ age: "34", panel: "prolific" });
+    expect((await coderList()).coders[0]!.urlDetails).toEqual({ panel: "prolific" });
+    // Required as any URL parameter; a known coder keeps the details they came with
+    expect(await refusal(await start("p2", "pid=P2&panel=x"))).toMatchObject({
+      status: 400,
+      code: "url_param_missing",
+    });
+    const again = await start("p1-phone", "pid=P1&age=35&panel=other", { "x-new-session": "1" });
+    expect(again.status).toBe(200);
+    expect((await byName()).get("P1")!.urlDetails).toEqual({ age: "34", panel: "prolific" });
   });
 
   it("a participant id like the name of a coder who signs in is just a participant id", async () => {

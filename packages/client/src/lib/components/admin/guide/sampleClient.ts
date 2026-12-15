@@ -58,6 +58,7 @@ function coderAnswers(state: SampleState): Answers {
     listCoderUnits: () => ({ coders: [] }),
     listSessions: () => ({ sessions: [], next: null }),
     listDeletionRequests: () => [],
+    listCoderDeletions: () => ({ deletions: [] }),
     listLinks: () => (state.deployed ? SAMPLE_LINKS : []),
   };
 }

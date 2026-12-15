@@ -5,7 +5,7 @@ import { type Db } from "../db/index.js";
 import { sessionDevices, coderSessions, coders, links, studies } from "../db/schema/index.js";
 import { type SessionRow } from "../shared/coders.js";
 import { HttpError } from "../shared/http.js";
-import { linkParticipantId, sessionValues, type SessionRules } from "./sessionValues.js";
+import { coderDetailValues, linkParticipantId, sessionValues, type SessionRules } from "./sessionValues.js";
 import { coderOfEmail, confirmCoderEmail, linkCoder, type StudyCoder } from "../shared/studyCoders.js";
 import { nothingHere } from "./session.js";
 import type { ResolveCoderRequest } from "./types.js";
@@ -171,8 +171,9 @@ async function linkSession(
   const link = await openLink(db, studyId, request);
   const values = sessionValues(rules, request.urlParams ?? {});
   const participantId = linkParticipantId(rules.participantParam, request.urlParams ?? {});
+  const details = coderDetailValues(rules, request.urlParams ?? {});
   if (participantId !== null) await advisoryLock(db, `participant:${studyId}:${participantId.toLowerCase()}`);
-  const coder = await linkCoder(db, studyId, participantId);
+  const coder = await linkCoder(db, studyId, participantId, details);
   if (coder.blockedAt) throw coderBlocked(coder.blockMessage);
   const coderHasSession = await coderHasSessions(db, studyId, request, coder.coder);
   if (request.paused) throw new HttpError(409, "This study is paused", "study_paused");
@@ -254,7 +255,10 @@ async function coderHasSessions(
   await lockCoder(db, studyId, coder);
   const count = await db.$count(coderSessions, and(eq(coderSessions.studyId, studyId), eq(coderSessions.coder, coder)));
   if (count > 0 && !request.newSession) {
-    const [study] = await db.select({ contactEmail: studies.contactEmail }).from(studies).where(eq(studies.id, studyId));
+    const [study] = await db
+      .select({ contactEmail: studies.contactEmail })
+      .from(studies)
+      .where(eq(studies.id, studyId));
     const message = "This coder already has a session on another device";
     throw new HttpError(409, message, "coder_has_session", undefined, { contactEmail: study?.contactEmail ?? null });
   }

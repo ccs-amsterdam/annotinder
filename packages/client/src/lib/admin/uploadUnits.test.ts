@@ -212,7 +212,7 @@ describe("a file's coder_set column", () => {
   ];
 
   const coder = (c: string, name: string, email: string | null = null) =>
-    ({ coder: c, name, email, participantId: null, pseudonym: `p ${c}`, joinedBy: "invited" }) as CoderResponse;
+    ({ coder: c, name, email, participantId: null, pseudoId: `p ${c}`, joinedBy: "invited" }) as CoderResponse;
   const experts = coderNames([coder("k7m2q9xt", "Anna", "anna@uni.nl"), coder("x3x3x3x3", "carl", "carl@uni.nl")]);
 
   it("names coders by email address (ignoring case) or id: the others are found, each once", () => {

@@ -74,7 +74,7 @@ async function namingTakenWithDetails<T>(c: Context<Env>, work: () => Promise<T>
 /**
  * Changing a coder's name or email address (personal data, and what a
  * coder signs in with) needs coders' details (403
- * `insufficient_scope`); a pseudonym only `studies:write`.
+ * `insufficient_scope`); a pseudo-ID only `studies:write`.
  */
 function checkMayChangeDetails(c: Context<Env>, patch: CoderPatch): void {
   if (patch.name === undefined && patch.email === undefined) return;

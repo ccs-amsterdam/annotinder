@@ -27,10 +27,10 @@ export type CoderCells = Partial<Record<CoderColumn, (coder: CoderResponse) => R
 const align = (column: CoderColumn) => (NUMBERS.includes(column) ? "text-right" : "text-left");
 
 /**
- * The study's coders, a row each: who they are (with a mark while they are
- * coding now), how they joined, how they get units, the units they coded (of their set's; the draft's set while it
- * differs, with a marker), whether they can code (Access), and when they
- * were last active. Every column sorts. A list as docs/client.md, "Lists",
+ * The study's coders, a row each: who they are, how they joined, how they
+ * get units, the units they coded (of their set's; the draft's set while it
+ * differs, with a marker), whether they can code (Access), and their last
+ * session (when they were last there, or "Coding now"). Every column sorts. A list as docs/client.md, "Lists",
  * describes: a checkbox per row (`selection`), and each row's menu
  * (`actions`).
  */
@@ -160,18 +160,17 @@ function ColumnHeader({
 
 /** A coder's value in a column, as the table shows it. */
 function CoderCell({ coder, column }: { coder: CoderResponse; column: CoderColumn }) {
-  if (column === "coder")
-    return (
-      <>
-        <CoderName id={coder.coder} label={coderLabel(coder)} />
-        {coder.codingNow && <CodingNowBadge />}
-      </>
-    );
+  if (column === "coder") return <CoderName id={coder.coder} label={coderLabel(coder)} />;
   if (column === "access") return <AccessCell coder={coder} />;
   if (column === "joined") return <span className="whitespace-nowrap">{JOINED_BY_LABELS[coder.joinedBy]}</span>;
   if (column === "email") return <EmailCell coder={coder} />;
-  if (column === "pseudonym") return <span className="text-muted-foreground">{coder.pseudonym}</span>;
-  if (column === "lastActive") return <span className="whitespace-nowrap">{formatWhen(coder.lastActive)}</span>;
+  if (column === "pseudoId") return <span className="text-muted-foreground">{coder.pseudoId}</span>;
+  if (column === "lastSession")
+    return coder.codingNow ? (
+      <CodingNowBadge />
+    ) : (
+      <span className="whitespace-nowrap">{formatWhen(coder.lastSession)}</span>
+    );
   if (column === "units") return <span className="tabular-nums">{unitsText(coder)}</span>;
   if (column === "uncoded") return <span className="tabular-nums">{coder.remaining ?? "–"}</span>;
   if (column === "maxUnits") return <span className="tabular-nums">{coder.maxUnits ?? "–"}</span>;
@@ -187,7 +186,7 @@ function CoderCell({ coder, column }: { coder: CoderResponse; column: CoderColum
 function CodingNowBadge() {
   return (
     <span
-      className="ml-1.5 inline-flex items-center gap-1 text-xs whitespace-nowrap text-emerald-700 dark:text-emerald-400"
+      className="inline-flex items-center gap-1 text-xs whitespace-nowrap text-emerald-700 dark:text-emerald-400"
       title="The coding screen is open now"
     >
       <span aria-hidden className="size-1.5 rounded-full bg-current" />

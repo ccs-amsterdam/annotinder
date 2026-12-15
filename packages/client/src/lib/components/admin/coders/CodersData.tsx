@@ -9,29 +9,23 @@ import {
   useCoderNames,
   useDeletionRequestsQuery,
   useDeletionSearch,
-  useSessionPages,
 } from "../../../admin/queries";
 import { HelpButton } from "../../../help/HelpButton";
 import { ResetAnswersDialog, type ResetScope } from "../ResetAnswersDialog";
 import { ConfirmDeleteDialog, DeleteByIdDialog, DeletionLog } from "./CoderDeletion";
 import { sessionsTarget, type DeletionTarget } from "./deletionTarget";
-import { coderName } from "./coderName";
-import { SessionsTable } from "./SessionsTable";
-import type { CoderNames } from "../../../admin/coderNames";
 import { DeletionRequests } from "./DeletionRequests";
-import { MoreButton, SearchBox } from "../listControls";
+
+/** Where the Coders page has its coders' data (`CodersData`): the notice of deletion requests links here. */
+export const CODERS_DATA_ID = "coders-data";
 
 /**
- * The coder sessions, on the Coders page (docs/client.md §7): per session
- * the link, when it started and was last active, how it ended, and the units
- * finished per loop of the live design version; newest first, a page at a
- * time, and found by their coder. Requests to delete answers come first
- * (delete now, one or all, or later: then they stay marked on the row). Any
- * session's data can be deleted, or its answers reset.
+ * The coders' data, on the Coders page (docs/client.md §7): the requests
+ * to delete answers (delete now, one or all, or later: then they stay
+ * marked on the session), resetting answers, deleting a coder's data found
+ * by who they are, and the deletion log.
  */
-export function SessionsPanel({ client }: { client: ResearcherApi }) {
-  const [q, setQ] = useState("");
-  const sessions = useSessionPages(client, q);
+export function CodersData({ client }: { client: ResearcherApi }) {
   const requests = useDeletionRequestsQuery(client).data ?? [];
   const names = useCoderNames(client);
   const { remove, postpone } = useCoderDeletionMutations(client);
@@ -39,18 +33,17 @@ export function SessionsPanel({ client }: { client: ResearcherApi }) {
   const [byId, setById] = useState(false);
   const [resetting, setResetting] = useState<ResetScope | null>(null);
   const deleteSessions = (selected: CoderProgress[]) => setDeleting(sessionsTarget(selected, names));
-  const deleteCoder = (c: CoderProgress) => deleteSessions([c]);
 
   return (
-    <div className="flex flex-col gap-2">
+    <section id={CODERS_DATA_ID} className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1.5 text-lg font-medium">
-          Sessions
-          <HelpButton label="About sessions">
-            A session is one coder&apos;s run through the study on a device; a coder can have several. Finished units
-            count, per unit block of the live design, the units where the session answered every question there.
+        <h3 className="flex items-center gap-1.5 text-base font-medium">
+          Coders&apos; data
+          <HelpButton topic="coders-and-progress#deleting-a-coders-data" label="Help: coders' data">
+            Reset answers to let coders code again, or delete a coder&apos;s data for good, for instance when they
+            withdraw. A coder&apos;s own sessions are under Sessions… in their row&apos;s menu.
           </HelpButton>
-        </h2>
+        </h3>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setResetting({ label: "" })}>
             <RotateCcw className="h-3.5 w-3.5" /> Reset answers…
@@ -68,19 +61,6 @@ export function SessionsPanel({ client }: { client: ResearcherApi }) {
         onDelete={deleteSessions}
         onPostpone={(c) => postpone.mutate(c.id)}
       />
-
-      {(q !== "" || sessions.items.length > 0) && (
-        <SearchBox placeholder="Search sessions by coder" value={q} onChange={setQ} />
-      )}
-      <CoderSessions
-        loading={sessions.list.isLoading}
-        searched={q !== ""}
-        coders={sessions.items}
-        names={names}
-        onReset={(c) => setResetting({ sessionIds: [c.id], label: coderName(c, names) })}
-        onDelete={deleteCoder}
-      />
-      <MoreButton list={sessions.list} />
 
       <DeletedCoders client={client} />
 
@@ -104,34 +84,8 @@ export function SessionsPanel({ client }: { client: ResearcherApi }) {
         }}
         onConfirm={(kept) => remove.mutate({ ...deleting!.select, ...kept }, { onSuccess: () => setDeleting(null) })}
       />
-    </div>
+    </section>
   );
-}
-
-/** The sessions as a table; while loading and without any, a line that says so. */
-function CoderSessions({
-  loading,
-  searched,
-  ...table
-}: {
-  loading: boolean;
-  /** The sessions are the ones a search found. */
-  searched: boolean;
-  coders: CoderProgress[];
-  names: CoderNames;
-  onReset: (coder: CoderProgress) => void;
-  onDelete: (coder: CoderProgress) => void;
-}) {
-  if (loading) return <p className="text-sm text-muted-foreground">Loading sessions...</p>;
-  if (table.coders.length === 0)
-    return (
-      <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-        {searched
-          ? "No session's coder matches this search."
-          : "No sessions yet. They appear here once coders open a link."}
-      </p>
-    );
-  return <SessionsTable {...table} />;
 }
 
 /** The deletion log, once a coder's data was deleted. */

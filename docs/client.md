@@ -674,7 +674,10 @@ the public title and has a button per part (**URL parameters**,
 **Display**) that opens that part alone (`SessionItemForm.tsx`, the open
 part in `session/sessionTab.ts`); its JSON is that part only
 (`SessionPartJson.tsx`) and its preview shows what it means for coders
-(`SessionPreview.tsx`: the links, what a link must carry, the screen). The
+(`SessionPreview.tsx`: the links, what a link must carry, the screen). In a
+crowd, each URL parameter has **Use**: a design value (`$session.<name>`)
+or a coder detail, with **Personal data** (on by default; `coderDetail`,
+`coder-identity.md` §2). The
 tree's Start row shows who the coders are as text, from the study
 (`admin/studyKind.ts` `kindBrief`: "a team: coders sign in", "a crowd,
 participant id from ?PROLIFIC_PID").
@@ -712,7 +715,7 @@ redirect links (`design/references.ts`).
 | `$var.<q>.items.<item>.value`, `.label`                                                          | one item                                                                                                                                                                                                                                                                                               | scale                                               |
 | `$var.<q>.special`, `.items.<item>.special`                                                      | the special answer given (`dont_know`, `not_applicable`), else `null`; helpers also match it (`.is("dont_know")`)                                                                                                                                                                                      | questions with `specials`                           |
 | `$var.<q>.answered`                                                                              | answered and not skipped                                                                                                                                                                                                                                                                               | any                                                 |
-| `$session.coder`, `.coder_name`, `.participant_id`, `.email`, `.pseudonym`, `.source`, `.<name>` | the coder's random id, their name, participant id, signed-in address and pseudonym, `?source=`, the declared URL parameters (strings; empty when absent)                                                                                                                                               |                                                     |
+| `$session.coder`, `.coder_name`, `.participant_id`, `.email`, `.pseudo_id`, `.source`, `.<name>` | the coder's random id, their name, participant id, signed-in address and pseudo-ID, `?source=`, the declared URL parameters (strings; empty when absent)                                                                                                                                               |                                                     |
 
 `.value` on a multiple-answer question (or `.values` on a single one) is a
 validation error. Every question is in `$var`, so scripts never throw on an
@@ -1364,10 +1367,9 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   and the sessions started, completed, screened out, stopped and not ended,
   in all and per day for the last 14 days, with **Refresh**. A wrong or old
   address shows "Nothing here".
-- **Coders** (`coders/CodersPage.tsx`; `coder-identity.md` §2): two
-  tabs, **Coders** and **Sessions** (the label counts deletion requests
-  when there are any: "Sessions (2 deletion requests)"). On **Coders**,
-  first, once coders are in, one line: "8 coders are in; 5 can still
+- **Coders** (`coders/CodersPage.tsx`; `coder-identity.md` §2): one
+  page. Open deletion requests put a notice at the top ("2 coders ask to
+  delete their answers", linking to **Coders' data** below). First, once coders are in, one line: "8 coders are in; 5 can still
   continue" (`coders/codersInText.ts`: a coder can continue while their
   access is open). A team then has its way (below) and who the coders
   are in one line, with **Change in Settings** ("Coders: a team: coders
@@ -1420,21 +1422,26 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   `admin/codersTable.ts`) that sorts on every column, least far first
   (the share of their units done): coder (`[id] name`, `coders/CoderName.tsx`: the first of name,
   email address and participant id the researcher may see, else the
-  pseudonym; **Blocked** when they are), their email address (when a coder
+  pseudo-ID; **Blocked** when they are), their email address (when a coder
   signs in), **Joined** (_Added by you_, _Participant id_ or
-  _Public link_), the pseudonym, **Coded**
+  _Public link_), the pseudo-ID, **Coded**
   ("done / assigned" with a set, else the units done), **Set (draft)**
-  only while the draft gives some coder other units, last
-  active. The coders come from one cached
+  only while the draft gives some coder other units, **Last session**
+  (the latest answer or session start, `lastSession`; "Coding now" while
+  the coder has the coding screen open). The coders come from one cached
   query with their details (`useCodersQuery`, `listCoders` with `details`;
   `useCoderNames` and `admin/coderNames.ts` join them to the ids wherever
   coders are shown, and `CoderNamesContext` hands them to the Results views
   and the editor). The table is a list as **Lists** (above) describes. A
   coder's menu (`coders/CoderActions.ts`): **Edit…**, changing
   the coder (`EditCoderDialog.tsx`: the email address and optional name of
-  a coder who signs in, any coder's pseudonym, which `PseudonymFrom.tsx` can make from
+  a coder who signs in, any coder's pseudo-ID, which `PseudoIdFrom.tsx` can make from
   the name or address with the first and last characters and the domain:
-  `k***s@uni.nl`, saying it then holds a hint of who the coder is), moving the units
+  `k***s@uni.nl`, saying it then holds a hint of who the coder is; a
+  changed pseudo-ID gets a warning that it works as a real, unique id; a
+  crowd's coder's participant id and details from the link are shown),
+  **Sessions…** (`coders/CoderSessions.tsx`, off before a first session),
+  moving the units
   they haven't coded to the other coders of the draft (**Give units to
   other coders…**, `useHandOver.ts`, `admin/moveUnits.ts`: a unit in
   several coders' sets leaves only this coder's, and the dialog says who
@@ -1477,11 +1484,14 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   (`UnassignedNotice.tsx`, also on Units and Deploy, there with **Open
   Coders**): "Assign them to coders (+ in the coders table), then deploy
   the units."
-  The **Sessions** tab (`coders/SessionsPanel.tsx`, deletion in `coders/`): per coder session the link, started, last active, answers,
-  finished units per loop, and how it ended. Deletion requests come first
-  (**Delete all requests** for all at once). Reset or delete data per
-  session, or find coders by name, email address, participant id,
-  pseudonym or id. Deleting a coder with a participant id asks what the deletion log keeps
+  **Sessions…** opens a dialog with the coder's sessions (`listSessions`
+  with `coder`, newest first, a page at a time): per session the link, started, last active, answers,
+  finished units per loop, and how it ended; reset or delete data per
+  session. **Coders' data** at the bottom (`coders/CodersData.tsx`,
+  deletion in `coders/`): deletion requests (**Delete all requests** for
+  all at once), **Reset answers…** for all coders, and **Delete a coder's
+  data…**, finding coders by name, email address, participant id,
+  pseudo-ID or id. Deleting a coder with a participant id asks what the deletion log keeps
   of their participant ids (the ids or their hash), listing them to copy;
   the log (**Deleted coders**) is searched by pasted participant ids
   (`coder-identity.md` §8).
@@ -1506,7 +1516,7 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
     version), a column per question (scales a column per item);
   - `sessions.csv`: per coder session the coder-level answers, how it ended, units finished;
   - `coders.csv`: the study's coders, also ones who haven't started (coder id,
-    kind, pseudonym, and the details chosen: name, email address,
+    kind, pseudo-ID, and the details chosen: name, email address,
     participant id or its hash, `participant_id_hash`);
   - `units.csv`: the unit versions answered (`architecture.md` §8.4);
   - `variables.csv`: labels per design version, question and option;

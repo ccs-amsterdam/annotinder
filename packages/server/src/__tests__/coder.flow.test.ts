@@ -287,7 +287,7 @@ describe("URL parameters", () => {
     expect(ok.session).toEqual({
       coder: expect.stringMatching(/^[2-9a-z]{8}$/),
       participant_id: "ab12",
-      pseudonym: expect.any(String),
+      pseudo_id: "ab12",
       study: "s1",
       src: "mail",
       wave: "1",
@@ -341,14 +341,14 @@ describe("the participant id from the URL", () => {
     expect(((await (await start("o1", "PID=abc")).json()) as SessionResponse).session).toEqual({
       coder,
       participant_id: "abc",
-      pseudonym: expect.any(String),
+      pseudo_id: "abc",
     });
     expect(await (await start("o2", "")).json()).toMatchObject({ code: "url_param_missing" });
     // A single link: no participant id
     await redeploy({}, [crowdSession()]);
     const single = await start("o3", "");
     expect(single.status).toBe(200);
-    expect(((await single.json()) as SessionResponse).session).toEqual({ coder, pseudonym: expect.any(String) });
+    expect(((await single.json()) as SessionResponse).session).toEqual({ coder, pseudo_id: expect.any(String) });
   });
 });
 

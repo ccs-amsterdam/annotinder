@@ -5,7 +5,7 @@ export const SCOPE_TEXT: Record<ApiScope, { label: string; description: string }
   "studies:read": {
     label: "Read studies",
     description:
-      "Studies, their overview, designs and unit fields, coders by id and pseudonym, and how coding goes: progress, agreement, counts of answers per option. No unit texts or answers.",
+      "Studies, their overview, designs and unit fields, coders by id and pseudoId, and how coding goes: progress, agreement, counts of answers per option. No unit texts or answers.",
   },
   "studies:create": {
     label: "Create studies",

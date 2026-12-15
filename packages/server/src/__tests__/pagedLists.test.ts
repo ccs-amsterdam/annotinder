@@ -41,8 +41,13 @@ const panel = () => redeploy({}, [crowdSession(undefined, { participantParam: { 
 /** A crowd's single link: no participant id. */
 const singleLink = () => redeploy({}, [crowdSession()]);
 /** A session from the demo link with these URL parameters. */
-async function start(device: string, params = ""): Promise<SessionResponse> {
-  const res = await send(device, "/session", {}, { "x-link-secret": "demo-secret", "x-url-params": params });
+async function start(device: string, params = "", headers: Record<string, string> = {}): Promise<SessionResponse> {
+  const res = await send(
+    device,
+    "/session",
+    {},
+    { "x-link-secret": "demo-secret", "x-url-params": params, ...headers },
+  );
   return (await res.json()) as SessionResponse;
 }
 
@@ -113,25 +118,44 @@ describe("the sessions", () => {
     expect(paged.items.every((s) => s.answers === 0)).toBe(true);
   });
 
-  it("are found by their coder's pseudonym or id, and by participant id for who may see coders' details", async () => {
+  it("are found by their coder's pseudo-ID or id, and by participant id for who may see coders' details", async () => {
     const [p1, p2] = await threeSessions();
+    // A pseudo-ID other than the participant id (it is that by default)
+    await query(db, "UPDATE coders SET pseudo_id = 'calm red fox' WHERE coder = $1", [p1!.session.coder]);
     const coder = p2!.session.coder;
-    const [pseudonym] = await query<{ pseudonym: string }>(db, "SELECT pseudonym FROM coders WHERE coder = $1", [
-      coder,
-    ]);
+    const [pseudoId] = await query<{ pseudoId: string }>(
+      db,
+      `SELECT pseudo_id AS "pseudoId" FROM coders WHERE coder = $1`,
+      [coder],
+    );
     const found = async (q: string, headers?: Record<string, string>) =>
       (await page<CoderProgress>(`/study/1/sessions?q=${encodeURIComponent(q)}`, "sessions", headers)).items.map(
         (s) => s.id,
       );
     expect(await found("p-1")).toEqual([p1!.sessionId]);
-    expect(await found(pseudonym!.pseudonym.toUpperCase())).toEqual([p2!.sessionId]);
+    expect(await found(pseudoId!.pseudoId.toUpperCase())).toEqual([p2!.sessionId]);
     expect(await found(coder)).toEqual([p2!.sessionId]);
     expect(await found(`#${p1!.sessionId}`)).toEqual([p1!.sessionId]);
 
     // A key without coders:details: not by participant id (it would tell who is a coder)
     const reader = await keyWith(["studies:read", "results:read"]);
     expect(await found("P-1", reader)).toEqual([]);
-    expect(await found(pseudonym!.pseudonym, reader)).toEqual([p2!.sessionId]);
+    expect(await found(pseudoId!.pseudoId, reader)).toEqual([p2!.sessionId]);
+  });
+
+  it("of one coder, by their id, when asked; their last session is on the coders list", async () => {
+    const [p1, , c] = await threeSessions();
+    const coder = p1!.session.coder;
+    await panel();
+    const again = await start("a-phone", "pid=P-1", { "x-new-session": "1" });
+    const ofCoder = await page<CoderProgress>(`/study/1/sessions?coder=${coder}`, "sessions");
+    expect(ofCoder.items.map((s) => s.id)).toEqual([again.sessionId, p1!.sessionId]);
+    const coders = (await page<CoderResponse>("/study/1/coders", "coders")).items;
+    const lastSession = (id: string) => coders.find((x) => x.coder === id)!.lastSession;
+    expect(lastSession(coder)).not.toBeNull();
+    expect(new Date(lastSession(coder)!).getTime()).toBeGreaterThanOrEqual(
+      new Date(lastSession(c!.session.coder)!).getTime(),
+    );
   });
 
   it("with a deletion request only, when asked", async () => {

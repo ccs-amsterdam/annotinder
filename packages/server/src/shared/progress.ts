@@ -172,13 +172,18 @@ export interface SessionSearch {
 
 /**
  * The sessions a query of `GET /sessions` selects (contracts
- * `SessionsQuery`): `q` finds a session by its coder's pseudonym or id, a
+ * `SessionsQuery`): `q` finds a session by its coder's pseudo-ID or id, a
  * number by session id; with `details` also by the coder's name, email
- * address or participant id, and with `emails` by the address it signed in with.
+ * address or participant id, and with `emails` by the address it signed in with;
+ * `coder`: only that coder's sessions.
  */
-export function sessionsWhere({ q = "", requested, signedIn }: SessionsQuery, may: SessionSearch): SQL | undefined {
+export function sessionsWhere(
+  { q = "", requested, signedIn, coder }: SessionsQuery,
+  may: SessionSearch,
+): SQL | undefined {
   return and(
     q === "" ? undefined : sessionsMatching(q, may),
+    coder === undefined ? undefined : eq(coderSessions.coder, coder),
     requested ? isNotNull(coderSessions.deletionRequest) : undefined,
     signedIn ? (may.emails ? isNotNull(coderSessions.email) : sql`false`) : undefined,
   );
@@ -187,7 +192,7 @@ export function sessionsWhere({ q = "", requested, signedIn }: SessionsQuery, ma
 function sessionsMatching(q: string, may: SessionSearch): SQL | undefined {
   const id = idIn(q);
   return or(
-    holds(coders.pseudonym, q),
+    holds(coders.pseudoId, q),
     holds(coders.coder, q),
     id === null ? undefined : eq(coderSessions.id, id),
     ...(may.details ? [holds(coders.name, q), holds(coders.email, q), holds(coders.participantId, q)] : []),

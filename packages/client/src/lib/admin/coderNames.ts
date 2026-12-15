@@ -12,7 +12,7 @@ export interface CoderNames {
   all(): readonly CoderResponse[];
   /** The coder with this id, if the study has them. */
   get(id: string): CoderResponse | undefined;
-  /** How researchers see a coder (`coderLabel`): name, email address, participant id or pseudonym; an unknown id as it is. */
+  /** How researchers see a coder (`coderLabel`): name, email address, participant id or pseudo-ID; an unknown id as it is. */
   label(id: string): string;
   /**
    * The id of the coder a CSV's `coder_set` value names: an email address

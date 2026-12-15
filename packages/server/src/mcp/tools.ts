@@ -23,7 +23,7 @@ import type {
 // field values, answers, coders' names, email addresses and participant ids,
 // `$session` values and link secrets (the routes these tools call return
 // none of them). Coders are named by their coder id (random, it says
-// nothing about the person: docs/coder-identity.md) and pseudonym only.
+// nothing about the person: docs/coder-identity.md) and pseudo-ID only.
 
 /** All of a study's draft units' ids, by the researcher's unit id. */
 export async function unitIds(api: ResearcherApi, study: number): Promise<Map<string, number>> {
@@ -400,14 +400,14 @@ function getUnitsTool(server: McpServer, api: ResearcherApi): void {
   );
 }
 
-/** The study's coders, by coder id and pseudonym (`listCoders` without details). */
+/** The study's coders, by coder id and pseudo-ID (`listCoders` without details). */
 function listCodersTool(server: McpServer, api: ResearcherApi): void {
   server.registerTool(
     "list_coders",
     {
       title: "List coders",
       description:
-        "A study's coders by their coder id (random, the id coder_set uses) and pseudonym, never who they are: how they joined (invited: a team's coder, who signs in; participant_id or public: by the link), whether they are blocked, their units (assigned in the deployed and the draft coder_set, done, remaining) and sessions.",
+        "A study's coders by their coder id (random, the id coder_set uses) and pseudoId, never who they are: how they joined (invited: a team's coder, who signs in; participant_id or public: by the link), whether they are blocked, their units (assigned in the deployed and the draft coder_set, done, remaining) and sessions.",
       inputSchema: { studyId },
       annotations: { readOnlyHint: true },
     },
@@ -420,7 +420,7 @@ function listCodersTool(server: McpServer, api: ResearcherApi): void {
             coder: c.coder,
             joinedBy: c.joinedBy,
             blocked: c.blockedAt !== null,
-            pseudonym: c.pseudonym,
+            pseudoId: c.pseudoId,
             assigned: c.assigned,
             assignedDraft: c.assignedDraft,
             done: c.done,

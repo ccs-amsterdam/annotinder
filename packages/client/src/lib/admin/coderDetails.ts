@@ -3,14 +3,14 @@ import type { ExportedCoder } from "./rawExport";
 import { readStoredJson, writeStored } from "../utils/browserStorage";
 
 // Coders' details in the data download (docs/coder-identity.md, "Results"):
-// files name coders by id, with their pseudonym. Their name, email address
+// files name coders by id, with their pseudo-ID. Their name, email address
 // and participant id (personal data) go along only as the researcher
 // chooses, one by one, without a default: include or leave out, and a
 // participant id also as its hash (SHA-256 of the id as stored, hex), so it
 // can still be matched with the panel's.
 
-/** A coder's detail the download asks about. */
-export type CoderDetail = "name" | "email" | "participantId";
+/** A coder's detail the download asks about (`urlDetails`: their details from the link that are personal data). */
+export type CoderDetail = "name" | "email" | "participantId" | "urlDetails";
 export type DetailChoice = "include" | "hash" | "leave";
 export type CoderDetailChoices = Partial<Record<CoderDetail, DetailChoice>>;
 
@@ -19,17 +19,19 @@ export const DETAIL_CHOICES: Record<CoderDetail, DetailChoice[]> = {
   name: ["include", "leave"],
   email: ["include", "leave"],
   participantId: ["include", "hash", "leave"],
+  urlDetails: ["include", "leave"],
 };
 
 export const DETAIL_LABELS: Record<CoderDetail, string> = {
   name: "Name",
   email: "Email address",
   participantId: "Participant id",
+  urlDetails: "Personal details from the link",
 };
 
 export const CHOICE_LABELS: Record<DetailChoice, string> = { include: "Include", hash: "Hash", leave: "Leave out" };
 
-const DETAILS: CoderDetail[] = ["name", "email", "participantId"];
+const DETAILS: CoderDetail[] = ["name", "email", "participantId", "urlDetails"];
 
 /**
  * The details the study's coders have (the export has them only for who may
@@ -37,7 +39,7 @@ const DETAILS: CoderDetail[] = ["name", "email", "participantId"];
  * address too.
  */
 export function detailsOf(
-  coders: readonly Pick<ExportedCoder, CoderDetail>[],
+  coders: readonly Pick<ExportedCoder, "name" | "email" | "participantId" | "personalUrlDetails">[],
   deletions: readonly Omit<CoderDeletion, "id">[] = [],
   sessions: readonly { email?: string | null }[] = [],
 ): CoderDetail[] {
@@ -45,8 +47,9 @@ export function detailsOf(
     name: false,
     email: sessions.some((s) => s.email),
     participantId: deletions.some((x) => x.participantId),
+    urlDetails: coders.some((c) => Object.keys(c.personalUrlDetails ?? {}).length > 0),
   };
-  return DETAILS.filter((d) => coders.some((c) => c[d]) || other[d]);
+  return DETAILS.filter((d) => (d !== "urlDetails" && coders.some((c) => c[d])) || other[d]);
 }
 
 /** Whether each of these details has a choice (the Download button waits for it). */

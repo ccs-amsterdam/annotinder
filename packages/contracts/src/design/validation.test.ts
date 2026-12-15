@@ -11,6 +11,7 @@ import { availableQuestions, semanticIssues, validateDesignItems } from "./valid
 import { DesignItemsSchema, DesignWriteSchema } from "./designVersion.js";
 import type { Condition } from "./condition.js";
 import { inBlocks } from "./testBlocks.js";
+import { sessionNames } from "./session.js";
 
 /** An item of a test design: a block, or a coder item (`inBlocks` puts those in coder blocks). */
 type AnyItem = TopLevelItem | CoderItem;
@@ -176,7 +177,7 @@ describe("the Session item", () => {
       variable: {
         type: "confirm",
         question:
-          "Hi $session.channel, $session.source, $session.coder, $session.coder_name, $session.participant_id, $session.email, $session.pseudonym",
+          "Hi $session.channel, $session.source, $session.coder, $session.coder_name, $session.participant_id, $session.email, $session.pseudo_id",
       },
     };
     expect(messages([session({ urlParams: [{ name: "channel" }] }), text])).toEqual([]);
@@ -187,6 +188,29 @@ describe("the Session item", () => {
     expect(messages([{ ...text, variable: { type: "confirm", question: "$session.group" } }])).toEqual([
       "$session.group: no session parameter 'group' (declare it in the Session item)",
     ]);
+  });
+
+  it("has URL parameters that are coder details: not usable in the design", () => {
+    const detail = session({
+      urlParams: [{ name: "age", coderDetail: { personalData: true }, values: [{ value: "18-30" }] }, { name: "wave" }],
+    });
+    const problem =
+      "URL parameter 'age' is a coder detail, not a design value: it can't be used in the design (make it a design value in the Study entry)";
+    const text = { type: "question", name: "q", variable: { type: "confirm", question: "$session.age $session.wave" } };
+    expect(messages([detail, text])).toEqual([`$session.age: ${problem}`]);
+    const groups = {
+      type: "experiment",
+      name: "arm",
+      variable: {
+        type: "experiment",
+        draw: "balanced",
+        param: "age",
+        options: [{ value: "18-30" }],
+        stratify: ["session.age"],
+      },
+    };
+    expect(messages([detail, groups])).toEqual([`Random groups 'arm': ${problem}`, `Random groups 'arm': ${problem}`]);
+    expect(sessionNames([detail])).not.toContain("age");
   });
 
   it("comes first, once; its URL parameters are named once, not built in, with one key each", () => {
@@ -210,7 +234,7 @@ describe("the Session item", () => {
       "'continue' is part of every study link (link, continue, login): use another key",
     ]);
     expect(messages([session({ urlParams: [{ name: "source" }] })])).toContain(
-      "coder, coder_name, participant_id, email, pseudonym, source are built in: choose another name",
+      "coder, coder_name, participant_id, email, pseudo_id, source are built in: choose another name",
     );
     expect(messages([session({ urlParams: [{ name: "x", values: [{ value: "a" }], default: "b" }] })])).toEqual([
       "The default 'b' is not one of the values",

@@ -21,6 +21,7 @@ import { AddCodersDialog } from "./AddCodersDialog";
 import { BlockCodersDialog } from "./BlockCodersDialog";
 import { coderActions, selectedActions, type CodersDialog, type OneCoderDialog } from "./CoderActions";
 import { ConfirmDeleteDialog } from "./CoderDeletion";
+import { CoderSessionsDialog } from "./CoderSessions";
 import { CodersTable, type CoderCells } from "./CodersTable";
 import { deletionTarget } from "./deletionTarget";
 import { EditCoderDialog } from "./EditCoderDialog";
@@ -111,6 +112,7 @@ export function CodersSection({
         <HandOverDialog client={client} coder={open.coder} coders={signedInCoders(all)} onClose={close} />
       )}
       {open?.dialog === "edit" && <EditCoderDialog client={client} coder={open.coder} onClose={close} />}
+      {open?.dialog === "sessions" && <CoderSessionsDialog client={client} coder={open.coder} onClose={close} />}
       {open?.dialog === "block" && <BlockCodersDialog client={client} coders={open.coders} onClose={close} />}
       {open?.dialog === "maxUnits" && <MaxUnitsDialog client={client} coders={open.coders} onClose={close} />}
       <DeleteCoders client={client} coders={open?.dialog === "delete" ? open.coders : null} onClose={close} />

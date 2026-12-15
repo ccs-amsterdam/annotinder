@@ -454,16 +454,16 @@ export function useDistributionMutation(client: ResearcherApi): UseMutationResul
   });
 }
 
-/** Sessions per page of the Sessions panel. */
+/** Sessions per page of a coder's sessions. */
 const SESSIONS_PAGE = 100;
 
 /**
- * The coder sessions with their progress whose coder `q` finds, newest
- * first, a page at a time (kept up to date by live updates, admin/studyEvents.ts).
+ * A coder's sessions (by their id) with their progress, newest first, a
+ * page at a time (kept up to date by live updates, admin/studyEvents.ts).
  */
-export function useSessionPages(client: ResearcherApi, q: string) {
-  return usePagedList([...keys.sessions(client.studyId), "pages", q], "sessions", (after) =>
-    client.listSessions({ q, after, limit: SESSIONS_PAGE }),
+export function useSessionPages(client: ResearcherApi, coder: string) {
+  return usePagedList([...keys.sessions(client.studyId), "pages", coder], "sessions", (after) =>
+    client.listSessions({ coder, after, limit: SESSIONS_PAGE }),
   );
 }
 
@@ -478,7 +478,7 @@ export function useDeletionRequestsQuery(client: ResearcherApi): UseQueryResult<
 /**
  * The study's coders with their units, and the units in no coder's set:
  * with their names, email addresses and participant ids where the
- * researcher may see them, else by id and pseudonym.
+ * researcher may see them, else by id and pseudo-ID.
  */
 export function useCodersQuery(client: ResearcherApi): UseQueryResult<CoderList> {
   return useQuery({ queryKey: keys.coders(client.studyId), queryFn: () => codersWithDetails(client) });
@@ -494,14 +494,14 @@ async function codersWithDetails(client: ResearcherApi): Promise<CoderList> {
   }
 }
 
-/** The study's coders by id, to show them by name (or pseudonym) and look them up (admin/coderNames.ts). */
+/** The study's coders by id, to show them by name (or pseudo-ID) and look them up (admin/coderNames.ts). */
 export function useCoderNames(client: ResearcherApi): CoderNames {
   const coders = useCodersQuery(client).data?.coders;
   return useMemo(() => coderNames(coders ?? []), [coders]);
 }
 
 /**
- * Making coders, changing a coder's name, email address or pseudonym
+ * Making coders, changing a coder's name, email address or pseudo-ID
  * (`update`), and how coders get units or whether they are blocked
  * (`change`); each refreshes the coders.
  */

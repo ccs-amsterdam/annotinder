@@ -16,7 +16,7 @@ import { coderGroups } from "../groups.js";
 //   $var.<q>.answered                   true if answered and not skipped
 //   $var.<q>.is("x"), .gte(3), ...      helper methods (HELPER_METHODS)
 //   $session.<name>                     who the coder is (`coder`, `coder_name`,
-//                                       `participant_id`, `email`, `pseudonym`), `source`, the
+//                                       `participant_id`, `email`, `pseudo_id`), `source`, the
 //                                       URL parameters the design declares
 //   $coder.groups.<set>.value / .label  the coder's group in a group set (null before
 //                                       their first unit block); .is("a"), .isAny(...)
@@ -114,7 +114,10 @@ function readReference(
     const name = /^[A-Za-z_]\w*/.exec(source.slice(at + 1))?.[0];
     if (template || !name) return null;
     const end = at + 1 + name.length;
-    return { error: { message: `$${name} is unknown: values are $var, $unit, $session and $coder`, start: at, end }, end };
+    return {
+      error: { message: `$${name} is unknown: values are $var, $unit, $session and $coder`, start: at, end },
+      end,
+    };
   }
   let pos = at + 1 + ns.length;
 
@@ -815,7 +818,10 @@ export function buildScope(
     [...questions].map(([name, variable]) => [name, varEntry(variable, own(answers, name))]),
   );
   const groups = Object.fromEntries(
-    Object.entries(coderGroups(session ?? {})).map(([set, group]) => [set, { answered: true, value: group, label: group }]),
+    Object.entries(coderGroups(session ?? {})).map(([set, group]) => [
+      set,
+      { answered: true, value: group, label: group },
+    ]),
   );
   return { $unit: { ...(unit ?? {}) }, $var, $session: { ...(session ?? {}) }, $coder: { groups } };
 }

@@ -9,7 +9,7 @@ import {
 /**
  * Which of the coders' details go into the download, one by one, with no
  * default (docs/coder-identity.md, "Results"): files name coders by id and
- * pseudonym; a name and an email address can be included or left out, a
+ * pseudo-ID; a name and an email address can be included or left out, a
  * participant id also included as its hash.
  */
 export function CoderDetailsChoice({
@@ -27,7 +27,7 @@ export function CoderDetailsChoice({
     <fieldset className="flex flex-col gap-2 rounded-md border p-3 text-sm">
       <legend className="px-1 text-xs font-semibold">Coders&apos; details (personal data)</legend>
       <p className="text-xs text-muted-foreground">
-        The files name coders by their id and pseudonym. Choose for each detail whether it goes along: the download
+        The files name coders by their id and pseudo-ID. Choose for each detail whether it goes along: the download
         waits for your choice.
       </p>
       {details.map((detail) => (

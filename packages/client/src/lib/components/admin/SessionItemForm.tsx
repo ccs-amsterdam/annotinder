@@ -16,16 +16,18 @@ const labelClass = "flex flex-col gap-1 text-xs font-semibold";
 /**
  * One part of the design's Study entry (docs/architecture.md §6), the one
  * opened from the buttons above the tree: the URL parameters (values a link carries, e.g.
- * from a panel: `$session.<name>`) or the display. The public title is
+ * from a panel: `$session.<name>`; in a crowd, `crowd`, also coder details) or the display. The public title is
  * edited above the tree, the normal end in its "At the end" row.
  */
 export function SessionItemForm({
   item,
   issues,
+  crowd = false,
   onChange,
 }: {
   item: SessionItem;
   issues: DesignIssue[];
+  crowd?: boolean;
   onChange: (item: SessionItem) => void;
 }) {
   const [tab] = useSessionTab();
@@ -39,6 +41,7 @@ export function SessionItemForm({
         <UrlParamsSettings
           params={item.urlParams ?? []}
           issues={issuesAt(issues, "urlParams")}
+          crowd={crowd}
           onChange={(params) => onChange(withUrlParams(item, params))}
         />
       )}
@@ -51,10 +54,12 @@ export function SessionItemForm({
 function UrlParamsSettings({
   params,
   issues,
+  crowd,
   onChange,
 }: {
   params: UrlParam[];
   issues: DesignIssue[];
+  crowd: boolean;
   onChange: (params: UrlParam[]) => void;
 }) {
   const add = () => {
@@ -73,7 +78,8 @@ function UrlParamsSettings({
           of any link), and who the coder is: <span className="font-mono">$session.coder</span> (their random id),{" "}
           <span className="font-mono">$session.coder_name</span>,{" "}
           <span className="font-mono">$session.participant_id</span> (a panel&apos;s id from the link),{" "}
-          <span className="font-mono">$session.email</span> and <span className="font-mono">$session.pseudonym</span>.
+          <span className="font-mono">$session.email</span> and <span className="font-mono">$session.pseudo_id</span>{" "}
+          (their pseudo-ID).
         </HelpButton>
         <HelpButton topic="session-parameters" label="Help: URL parameters" />
       </p>
@@ -81,6 +87,7 @@ function UrlParamsSettings({
         <ParamEditor
           key={i}
           param={param}
+          crowd={crowd}
           issues={issuesAt(issues, i)}
           onChange={(next) => onChange(params.map((p, j) => (j === i ? next : p)))}
           onRemove={() => onChange(params.filter((_, j) => j !== i))}
@@ -95,14 +102,16 @@ function UrlParamsSettings({
 
 type ValuesKind = "any" | "list" | "pattern";
 
-/** One URL parameter: its name, URL key, values (any, a list or a pattern) and default. */
+/** One URL parameter: its name, URL key, values (any, a list or a pattern), default, and what it is (`UseChoice`). */
 function ParamEditor({
   param,
+  crowd,
   issues,
   onChange,
   onRemove,
 }: {
   param: UrlParam;
+  crowd: boolean;
   issues: DesignIssue[];
   onChange: (param: UrlParam) => void;
   onRemove: () => void;
@@ -190,6 +199,9 @@ function ParamEditor({
             : "Used when the link has none."}
         </span>
       </div>
+      {(crowd || param.coderDetail) && (
+        <UseChoice detail={param.coderDetail} onChange={(coderDetail) => update({ coderDetail })} />
+      )}
       <label className={labelClass}>
         Description (optional)
         <Input
@@ -199,6 +211,52 @@ function ParamEditor({
         />
       </label>
       <IssueList issues={issues} />
+    </div>
+  );
+}
+
+/**
+ * A crowd's URL parameter: a design value (`$session.<name>`) or a coder
+ * detail, kept with the coder and not usable in the design; a coder detail
+ * with "personal data" is shown only to who may see coders' personal data.
+ */
+function UseChoice({
+  detail,
+  onChange,
+}: {
+  detail: UrlParam["coderDetail"];
+  onChange: (detail: UrlParam["coderDetail"]) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      <label className={labelClass}>
+        Use
+        <select
+          className={`${selectClass} font-normal`}
+          value={detail ? "detail" : "design"}
+          onChange={(e) => onChange(e.target.value === "detail" ? { personalData: true } : undefined)}
+        >
+          <option value="design">A design value ($session)</option>
+          <option value="detail">A coder detail</option>
+        </select>
+      </label>
+      {detail && (
+        <span className="flex items-center gap-1.5 text-xs">
+          <label className="flex items-center gap-1.5">
+            <input
+              type="checkbox"
+              checked={detail.personalData}
+              onChange={(e) => onChange({ personalData: e.target.checked })}
+            />
+            Personal data
+          </label>
+          <HelpButton topic="session-parameters#coder-details" label="About coder details">
+            A coder detail is kept with the coder, shown on the Coders page and in downloads, and can&apos;t be used in
+            the design. Personal data is shown only to who may see coders&apos; personal data (API keys need the
+            coders:details scope); without it, to whoever sees the coders.
+          </HelpButton>
+        </span>
+      )}
     </div>
   );
 }

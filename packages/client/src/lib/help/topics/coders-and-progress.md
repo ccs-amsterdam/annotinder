@@ -6,7 +6,7 @@ summary: The Coders page and the Overview - who the coders are, how they get uni
 ---
 
 **Overview** shows the study as a whole; **Coders** shows every coder,
-and its **Sessions** tab every session. Both refresh while open. For full data,
+and their sessions. Both refresh while open. For full data,
 download the [results](results.md).
 
 ## The Overview page
@@ -49,9 +49,6 @@ units out of all, and coders given units.
 
 ## The Coders page
 
-The page has two tabs: **Coders**, and **Sessions** (see
-[Sessions](#sessions)).
-
 Once coders are in, the top of **Coders** says how many, and how many
 can still continue: _"8 coders are in; 5 can still continue."_ Below it,
 a team has how units are assigned to coders (see
@@ -67,7 +64,11 @@ them**, a table counts the units by their number of coders (see
 [Assigning units](#assigning-units)).
 
 Below, **The coders** lists every coder of the study, with **Add
-coders** for a team.
+coders** for a team, and at the bottom **Coders' data**: deletion
+requests, resetting answers and deleting a coder's data (see
+[Deleting a coder's data](#deleting-a-coders-data)). When coders ask for
+their answers to be deleted, a notice at the top of the page says how
+many, with a link to it.
 
 ## Who the coders are
 
@@ -185,15 +186,17 @@ or `#`, and two coders may have the same name. You can change it any time
 (**Edit…** in the coder's menu), also to fix a typo. Each coder gets a **coder id**, 8 random
 characters such as `k7m2q9xt`: what your results call the coder (the
 `coder` column), and what the units' [coder set](sets.md) holds; **it
-never changes**. And a **pseudonym** ("fast blue heron"), which you can
+never changes**. And a **pseudo-ID** ("fast blue heron"), which you can
 change too, or make from the name or address (`k***s@uni.nl`: how many
-first and last characters, whether the domain stays). The coder
+first and last characters, whether the domain stays). The pseudo-ID works
+as a real, unique id: it names the coder in downloads and analyses, so
+changing it can break analyses made with the old one. The coder
 [signs in](links.md#login) with their **email address**. You can change
 it any time.
 
 Names, email addresses and participant ids are personal data: you see
 them here, and a download holds them only if you choose so. Coder ids and
-pseudonyms may go anywhere, but a pseudonym made from a name or an address
+pseudo-IDs may go anywhere, but a pseudo-ID made from a name or an address
 holds a hint of who the coder is.
 
 > You enter these addresses before your coders ever log in. Tell them, and
@@ -237,16 +240,16 @@ units, the page says to upload them on the **Units** page first.
 
 | Column          | Shows                                                                                                                           |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| **Coder**       | the coder id, and their name, email address, participant id or pseudonym; **Coding now** while they have the coding screen open |
+| **Coder**       | the coder id, and their name, email address, participant id or pseudo-ID                                                        |
 | **Email**       | the address they sign in with; confirmed?                                                                                       |
 | **Joined**      | how they came in: _Added by you_, _Participant id_ or _Public link_                                                             |
-| **Pseudonym**   | their pseudonym                                                                                                                 |
+| **Pseudo-ID**   | their pseudo-ID                                                                                                                 |
 | **Coded**       | the units they coded; with a set, done / assigned                                                                               |
 | **Uncoded**     | a team, **I assign them**: the units of their set they haven't coded, with **−** and **+** (see [above](#assigning-units))      |
 | **Max units**   | a team, **Automatically divide units**: the most units they get, the default or their own (**Set a custom max…**)               |
 | **Set (draft)** | the units of their set in the draft, what they get when you deploy                                                              |
 | **Access**      | whether they can go on: _Open_, _Finished_, _Screened out_, _Blocked_, _Paused_ or _Time's up_                                  |
-| **Last active** | their last answer                                                                                                               |
+| **Last session** | their last answer or session start; **Coding now** while they have the coding screen open                                     |
 
 **Email** shows when a coder signs in. **Set (draft)** shows only while the
 draft gives some coder other units than they have now.
@@ -264,8 +267,10 @@ Each coder has a menu: the **⋯** button at the end of their row, or a
 right-click on the row (on a phone: the **⋯** button). With the keyboard,
 go to the row and press Shift+F10 or the menu key.
 
-- **Edit…**: their **name**, **email address** and **pseudonym** (for a
-  crowd's coder: their pseudonym);
+- **Edit…**: their **name**, **email address** and **pseudo-ID** (for a
+  crowd's coder: their pseudo-ID; it also shows their participant id and
+  [details from the link](session-parameters.md#coder-details));
+- **Sessions…**: [their sessions](#sessions) (off before their first);
 - **Give units to other coders…** (coders who sign in): move
   the units of their set they haven't coded to the other coders (those
   with the fewest left first), to one coder or to a new coder; or copy
@@ -308,21 +313,22 @@ the coders table), then deploy the units."_ (see
 In a crowd's study, a coder appears here when someone
 starts: one per **participant id** (when the link carries one, such as a
 panel's `PROLIFIC_PID`), or one per session without one. You don't add
-them. The table shows the coder id with their participant id (or
-pseudonym), **Joined** (_Participant id_ or _Public link_), the units
-they coded and when they were last active.
+them. Their pseudo-ID is their participant id (when it is at most 64
+characters, without `;` or `#`, and no other coder has it), else three
+random words. The table shows the coder id with their participant id (or
+pseudo-ID), **Joined** (_Participant id_ or _Public link_), the units
+they coded and their last session.
 
 ## Sessions
 
-The **Sessions** tab has a row per **session**: one coder's run through the study
-on a device. A coder who restarted on another device has two. The newest
-come first, a hundred at a time (**Show more** for the next); the search
-box finds sessions by their coder: pseudonym or coder id, and name, email
-address or participant id where you may see them.
+**Sessions…** in a coder's menu lists their **sessions**: each one run
+through the study on a device. A coder who restarted on another device
+has two. The newest come first, a hundred at a time (**Show more** for
+the next).
 
 | Column            | Shows                                                                                                                                                                                                    |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Coder**         | the coder id, and their name (or pseudonym); _researcher_ for a session a researcher of the study coded on the study's link anyway ([What coders see](coder-experience.md)), to leave out of the results |
+| **Coder**         | the coder id, and their name (or pseudo-ID); _researcher_ for a session a researcher of the study coded on the study's link anyway ([What coders see](coder-experience.md)), to leave out of the results |
 | **Link**          | the link's label                                                                                                                                                                                         |
 | **Started**       | first opened the link                                                                                                                                                                                    |
 | **Last active**   | last answer                                                                                                                                                                                              |
@@ -343,9 +349,9 @@ Coders can **ask** with their **deletion link**. They get it on the last
 screen: at once after **Stop for good** (in the user menu), or with **Ask
 to delete my answers**. They tick _I want my answers deleted_, and
 **Ask now** sends the request; the link also
-works later, on any device. The request shows at the
-top of the **Sessions** tab, and the tab's label counts them
-(_Sessions (2 deletion requests)_):
+works later, on any device. The request shows under **Coders' data**,
+and a notice at the top of the page counts them
+(_2 coders ask to delete their answers_):
 
 - **Delete now**: deletes the session and its answers (**Delete all
   requests** does so for every open request at once);
@@ -355,12 +361,12 @@ top of the **Sessions** tab, and the tab's label counts them
 It is a request, not automatic, because you may have downloaded the data,
 and paid coders could otherwise take back paid work. Check your consent
 text and institution's rules. A coder who writes to you can be found by
-name, email address, participant id, pseudonym or coder id.
+name, email address, participant id, pseudo-ID or coder id.
 
 ### Deleting a session yourself
 
-On the **Sessions** tab: the bin icon in a row, or **Delete a coder's data…** to
-find coders by name, email address, participant id, pseudonym or coder
+In a coder's **Sessions…**: the bin icon in a row; or under **Coders' data**, **Delete a coder's data…** to
+find coders by name, email address, participant id, pseudo-ID or coder
 id (one per line), with all their sessions. This deletes for good the
 sessions and all their answers (also reset ones). Your own downloads aren't affected: **Deleted coders**
 below the table (and `deleted_coders.csv`) lists what was deleted (the

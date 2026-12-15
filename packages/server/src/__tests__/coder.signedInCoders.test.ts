@@ -54,9 +54,9 @@ describe("coders", () => {
     await redeploy({ units: { overlap: "before" } }, [coders]);
     const secret = await studyLink();
     const anna = await signedInCoder("anna");
-    // Who the coder is: their id, and for their own session their name and pseudonym
+    // Who the coder is: their id, and for their own session their name and pseudo-ID
     const { session, sessionId } = await anna.session();
-    expect(session).toMatchObject({ coder: await coderId("anna"), coder_name: "anna", pseudonym: expect.any(String) });
+    expect(session).toMatchObject({ coder: await coderId("anna"), coder_name: "anna", pseudo_id: expect.any(String) });
     expect(await order(anna)).toEqual(["unit-3", "unit-1"]);
     expect(await order(await signedInCoder("bob"))).toEqual(["unit-3", "unit-1", "unit-2"]);
     // Signing in on another device continues the coder's session

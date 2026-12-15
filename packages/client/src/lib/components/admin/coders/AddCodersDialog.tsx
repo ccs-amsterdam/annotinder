@@ -19,7 +19,7 @@ export function AddCodersDialog({
           <DialogTitle>Add coders</DialogTitle>
           <DialogDescription>
             These coders sign in with their email address. You can change it later, and the name too. Each coder gets a
-            random id, which your results use, and a pseudonym.
+            random id, which your results use, and a pseudo-ID.
           </DialogDescription>
         </DialogHeader>
         <AddCodersForm client={client} existing={existing} onAdded={onClose} />

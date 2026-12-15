@@ -19,9 +19,10 @@ import { z } from "zod";
  * agree" (the server's data step `0008_until_to_stop_items`). 8: Random
  * groups never select units: those that linked groups to condition sets
  * are group sets of the units, read as `$coder.groups.<name>` (the
- * server's data step `0012_group_sets`).
+ * server's data step `0012_group_sets`). 9: the coder's pseudo-ID is
+ * `$session.pseudo_id`.
  */
-export const DESIGN_FORMAT_VERSION = 8;
+export const DESIGN_FORMAT_VERSION = 9;
 
 /**
  * The format of a design someone sends (a design version, a recipe): left

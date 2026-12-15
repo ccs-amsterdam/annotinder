@@ -621,7 +621,7 @@ describe("the coders table of the download", () => {
       coder: "k7m2q9xt",
       joinedBy: "invited",
       blockedAt: null,
-      pseudonym: "fast blue heron",
+      pseudoId: "fast blue heron",
       name: "Anna",
       email: "anna@uni.nl",
       emailVerifiedAt: "2026-11-03T09:00:00.000Z",
@@ -632,7 +632,7 @@ describe("the coders table of the download", () => {
       coder: "x3x3x3x3",
       joinedBy: "participant_id",
       blockedAt: "2026-11-04T10:00:00.000Z",
-      pseudonym: "old red fox",
+      pseudoId: "old red fox",
       name: null,
       email: null,
       participantId: "P77",
@@ -640,9 +640,9 @@ describe("the coders table of the download", () => {
     },
   ];
 
-  it("is a row per coder of the study: id, how they came in, blocked or not, and pseudonym, without details unless chosen", () => {
+  it("is a row per coder of the study: id, how they came in, blocked or not, and pseudo-ID, without details unless chosen", () => {
     const table = coderListTable(coders);
-    expect(table.headers).toEqual(["coder", "joined_by", "coder_blocked", "pseudonym", "created"]);
+    expect(table.headers).toEqual(["coder", "joined_by", "coder_blocked", "pseudo_id", "created"]);
     expect(table.rows).toEqual([
       ["k7m2q9xt", "invited", "false", "fast blue heron", "2026-11-01T10:00:00.000Z"],
       ["x3x3x3x3", "participant_id", "true", "old red fox", "2026-11-02T10:00:00.000Z"],
@@ -659,7 +659,7 @@ describe("the coders table of the download", () => {
       "coder",
       "joined_by",
       "coder_blocked",
-      "pseudonym",
+      "pseudo_id",
       "name",
       "email",
       "email_verified_at",
@@ -676,10 +676,23 @@ describe("the coders table of the download", () => {
       "coder",
       "joined_by",
       "coder_blocked",
-      "pseudonym",
+      "pseudo_id",
       "participant_id_hash",
       "created",
     ]);
     expect(hashed.rows.map((r) => r[4])).toEqual(["", "abc123"]);
+  });
+
+  it("has the details from the link: those that are personal data only when chosen", () => {
+    const withLink = [
+      { ...coders[1]!, urlDetails: { panel: "prolific" }, personalUrlDetails: { age: "34" } },
+      coders[0]!,
+    ];
+    const open = coderListTable(withLink);
+    expect(open.headers).toEqual(["coder", "joined_by", "coder_blocked", "pseudo_id", "detail.panel", "created"]);
+    expect(open.rows.map((r) => r[4])).toEqual(["prolific", ""]);
+    const all = coderListTable(withLink, { choices: { urlDetails: "include" }, hashes: new Map() });
+    expect(all.headers.slice(4, 6)).toEqual(["detail.age", "detail.panel"]);
+    expect(all.rows[0]!.slice(4, 6)).toEqual(["34", "prolific"]);
   });
 });

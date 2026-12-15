@@ -40,7 +40,7 @@ export const coder = (id: string, extra: Partial<CoderResponse> = {}): CoderResp
   blockedAt: null,
   blockMessage: null,
   access: "open",
-  pseudonym: `pseudonym ${id}`,
+  pseudoId: `pseudo-ID ${id}`,
   name: `Coder ${id}`,
   email: `${id}@uni.nl`,
   emailVerifiedAt: null,
@@ -55,6 +55,8 @@ export const coder = (id: string, extra: Partial<CoderResponse> = {}): CoderResp
   sessions: 0,
   groups: {},
   lastActive: null,
+  lastSession: null,
+  urlDetails: {},
   codingNow: false,
   ...extra,
 });

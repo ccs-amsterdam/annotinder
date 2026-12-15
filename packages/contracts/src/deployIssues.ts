@@ -38,6 +38,8 @@ const PARAMS = {
   groups_unknown: { sets: Names },
   /** A team has group sets, or a design that reads coders' groups: a team's coders have no groups. */
   groups_in_team: { sets: Names },
+  /** A team's design has URL parameters that are coder details: only a crowd's coders have them. */
+  coder_details_in_team: { params: Names },
   /** A loop shows a part no unit has (`column`: whether there is a `part_set` column at all). */
   loop_part_empty: { loop: z.string(), part: z.string(), column: z.boolean() },
   /** A part of `part_set` no loop shows. */
@@ -77,6 +79,7 @@ const ERRORS: ReadonlySet<DeployIssueCode> = new Set<DeployIssueCode>([
   "coders_without_email",
   "groups_unknown",
   "groups_in_team",
+  "coder_details_in_team",
 ]);
 
 const variant = <C extends DeployIssueCode>(code: C) =>
@@ -157,6 +160,8 @@ export function deployIssueText(issue: DeployIssue): string {
       return `The design reads coders' groups in ${quoted(issue.params.sets)} ($coder.groups), but the units have no such group set: assign groups on the Coders page, or change the design.`;
     case "groups_in_team":
       return `A team's coders have no groups: delete the group sets ${quoted(issue.params.sets)} on the Units page, and take $coder.groups out of the design.`;
+    case "coder_details_in_team":
+      return `A team's coders have no details from the link: make ${quoted(issue.params.params)} design values in the Study entry, or remove them.`;
     case "loop_part_empty":
       return issue.params.column
         ? `Unit block '${issue.params.loop}' shows part '${issue.params.part}', but no unit has it in part_set: it gets no units.`

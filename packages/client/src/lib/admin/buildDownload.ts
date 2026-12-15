@@ -36,7 +36,7 @@ export interface DownloadOptions {
   format: "csv" | "xlsx";
   /** When it is downloaded. */
   now: Date;
-  /** Coders' details as the researcher chose them (none: by id and pseudonym only). */
+  /** Coders' details as the researcher chose them (none: by id and pseudo-ID only). */
   details?: DetailsOut;
 }
 

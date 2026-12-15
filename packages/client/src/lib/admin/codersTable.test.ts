@@ -8,7 +8,7 @@ const coder = (id: string, extra: Partial<CoderResponse> = {}): CoderResponse =>
   blockedAt: null,
   blockMessage: null,
   access: "open",
-  pseudonym: `p ${id}`,
+  pseudoId: `p ${id}`,
   name: id,
   email: null,
   created: new Date("2026-01-01"),
@@ -21,6 +21,8 @@ const coder = (id: string, extra: Partial<CoderResponse> = {}): CoderResponse =>
   sessions: 0,
   groups: {},
   lastActive: null,
+  lastSession: null,
+  urlDetails: {},
   codingNow: false,
   ...extra,
 });
@@ -35,13 +37,13 @@ describe("the table's columns", () => {
       "coder",
       "email",
       "joined",
-      "pseudonym",
+      "pseudoId",
       "units",
       "access",
-      "lastActive",
+      "lastSession",
     ]);
     expect(coderColumns([coder("anna", { draftDiffers: true })])).toContain("unitsDraft");
-    expect(coderColumns([byLink("p1")])).toEqual(["coder", "joined", "pseudonym", "units", "access", "lastActive"]);
+    expect(coderColumns([byLink("p1")])).toEqual(["coder", "joined", "pseudoId", "units", "access", "lastSession"]);
     expect(coderColumns([byLink("p1"), coder("anna")])).toContain("email");
   });
 
@@ -54,9 +56,9 @@ describe("the table's columns", () => {
 
 describe("the table's order", () => {
   const coders = [
-    coder("carl", { assigned: 10, done: 8, email: "c@uni.nl", lastActive: new Date("2026-03-02") }),
-    coder("Anna", { assigned: 10, done: 0, email: null, lastActive: null }),
-    coder("bob", { assigned: 4, done: 3, email: "B@uni.nl", lastActive: new Date("2026-03-05") }),
+    coder("carl", { assigned: 10, done: 8, email: "c@uni.nl", lastSession: new Date("2026-03-02") }),
+    coder("Anna", { assigned: 10, done: 0, email: null, lastSession: null }),
+    coder("bob", { assigned: 4, done: 3, email: "B@uni.nl", lastSession: new Date("2026-03-05") }),
   ];
 
   it("starts with who is least far (the share of their units done); equal coders by their id", () => {
@@ -78,8 +80,8 @@ describe("the table's order", () => {
   it("puts coders without a value last, whichever way", () => {
     expect(ids(sortCoders(coders, { column: "email", descending: false }))).toEqual(["bob", "carl", "Anna"]);
     expect(ids(sortCoders(coders, { column: "email", descending: true }))).toEqual(["carl", "bob", "Anna"]);
-    expect(ids(sortCoders(coders, { column: "lastActive", descending: true }))).toEqual(["bob", "carl", "Anna"]);
-    expect(ids(sortCoders(coders, { column: "lastActive", descending: false }))).toEqual(["carl", "bob", "Anna"]);
+    expect(ids(sortCoders(coders, { column: "lastSession", descending: true }))).toEqual(["bob", "carl", "Anna"]);
+    expect(ids(sortCoders(coders, { column: "lastSession", descending: false }))).toEqual(["carl", "bob", "Anna"]);
   });
 
   it("doesn't change the list it is given", () => {
@@ -92,8 +94,8 @@ describe("the table's order", () => {
     expect(nextSort(DEFAULT_CODER_SORT, "coder")).toEqual({ column: "coder", descending: false });
     expect(nextSort(DEFAULT_CODER_SORT, "email")).toEqual({ column: "email", descending: false });
     expect(nextSort({ column: "coder", descending: false }, "units")).toEqual({ column: "units", descending: true });
-    expect(nextSort({ column: "coder", descending: false }, "lastActive")).toEqual({
-      column: "lastActive",
+    expect(nextSort({ column: "coder", descending: false }, "lastSession")).toEqual({
+      column: "lastSession",
       descending: true,
     });
   });

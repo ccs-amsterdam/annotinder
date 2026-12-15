@@ -163,7 +163,7 @@ export type EndedSessions = z.infer<typeof EndedSessionsSchema>;
  * each study and the study's own limit (`StudyKeySettings`), in tiers:
  * `studies:read`: studies, designs, overview, unit fields and counts, and
  * results metadata (agreement, progress per coder and per unit, counts of
- * closed answers), with coders by id and pseudonym only.
+ * closed answers), with coders by id and pseudo-ID only.
  * `studies:create`: create studies (also from examples, recipes, imports);
  * a key limited to studies reaches the ones it creates. `studies:write`:
  * save design drafts, add units and sets, change a study's settings.

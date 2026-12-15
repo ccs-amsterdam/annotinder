@@ -12,12 +12,12 @@ const names = coderNames([
   {
     coder: "k7m2q9xt",
     joinedBy: "participant_id",
-    pseudonym: "fast blue heron",
+    pseudoId: "fast blue heron",
     participantId: "P77",
     sessions: 1,
   } as CoderResponse,
-  { coder: "b3n8q4wz", joinedBy: "invited", pseudonym: "old red fox", name: "Anna", sessions: 2 } as CoderResponse,
-  { coder: "x3x3x3x3", joinedBy: "invited", pseudonym: "calm green owl", name: "Bob", sessions: 0 } as CoderResponse,
+  { coder: "b3n8q4wz", joinedBy: "invited", pseudoId: "old red fox", name: "Anna", sessions: 2 } as CoderResponse,
+  { coder: "x3x3x3x3", joinedBy: "invited", pseudoId: "calm green owl", name: "Bob", sessions: 0 } as CoderResponse,
 ]);
 
 /** The dialog for deleting these coders; returns what was confirmed. */

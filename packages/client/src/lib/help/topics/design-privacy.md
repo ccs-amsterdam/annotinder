@@ -18,7 +18,7 @@ On the AnnoTinder server you use:
 | **Units**               | your upload, and each unit as coders saw it                                                                                                                                                                                                                |
 | **Design versions**     | every saved and deployed version                                                                                                                                                                                                                           |
 | **Links**               | label, the values it carries (a coder or set), uses                                                                                                                                                                                                        |
-| **Coders**              | a random coder id and a pseudonym each; the name and email address of a coder who signs in, a link's participant id (personal data); how they joined; per session: link, survey answers, URL parameters the design reads, units given, start, how it ended |
+| **Coders**              | a random coder id and a pseudo-ID each; the name and email address of a coder who signs in, a link's participant id and the URL parameters marked a coder detail (personal data, unless you mark a detail otherwise); how they joined; per session: link, survey answers, URL parameters the design reads, units given, start, how it ended |
 | **Devices and display** | kind of device, browser, operating system; shortcut style, screen width, theme                                                                                                                                                                             |
 | **Answers**             | per unit and question, with times, design version and unit version                                                                                                                                                                                         |
 | **Response times**      | per question, measured in the browser; per unit, when the server handed it out. Always recorded: mention it to coders if it matters                                                                                                                        |
@@ -48,10 +48,12 @@ in-house.
 
 ## Coder ids and personal data
 
-Every coder has a random **coder id** (`k7m2q9xt`) and a **pseudonym**:
+Every coder has a random **coder id** (`k7m2q9xt`) and a **pseudo-ID**:
 those name coders in sessions, links, results and the deletion log, and
-say nothing about the person (unless you make a pseudonym from a name or
-an address). Names, email addresses and panels' **participant ids** are
+say nothing about the person (unless you make a pseudo-ID from a name or
+an address). A crowd's pseudo-ID is their participant id where the link
+carries one: make sure the panel's ids are pseudonymous, as they then go
+wherever pseudo-IDs go. Names, email addresses and panels' **participant ids** are
 personal data: you see them on **Coders**, and a download holds them only
 if you choose so, a participant id possibly as its hash. Participant ids
 are pseudonymous personal data, hashed or not: keep them out of published
@@ -104,7 +106,7 @@ It never sees coders' names, email addresses or participant ids.
   units, coders and their answers, and results downloads kept on the
   server. You type the study's name to confirm; it can't be undone.
 - **Deleting a coder's data** (**Coders**) deletes one coder, found by
-  name, email address, participant id, pseudonym or coder id; the deletion
+  name, email address, participant id, pseudo-ID or coder id; the deletion
   log keeps their participant id or only its hash, as you choose; coders
   can ask for it (see
   [Deleting a coder's data](coders-and-progress.md#deleting-a-coders-data)).

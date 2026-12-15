@@ -4,6 +4,7 @@ import {
   TEST_SET,
   answerColumn,
   answerKeyProblems,
+  coderDetailParams,
   coderSetChecks,
   collectQuestions,
   deployIssue,
@@ -52,7 +53,7 @@ function columnsOf(groups: SetGroupResponse[]) {
  * the units' columns with a role and a crowd's participant id, as deploy issues.
  * Errors: a set per coder without `coder_set`, coders with a set without
  * an email address; coders' groups the design reads without their group
- * set, and group sets in a team. Warnings: parts no loop shows and loop parts no unit has, units
+ * set, group sets in a team, and URL parameters that are coder details in a team. Warnings: parts no loop shows and loop parts no unit has, units
  * no coder gets, test units a loop checks without them or without right
  * answers that fit, and a return link with a participant id the link
  * doesn't carry.
@@ -82,6 +83,7 @@ export async function assignmentChecks(
   const issues = [
     ...(ownUnits ? ownUnitsChecks(coders, await signInCoders(db, studyId)) : []),
     ...groupChecks(who.kind, groupSets, designGroupSets(items)),
+    ...coderDetailChecks(who.kind, items),
     ...partChecks(loops, parts),
     ...participantIdChecks(items, participantParam, who.redirectUrls ?? {}),
   ];
@@ -145,6 +147,12 @@ function groupChecks(kind: StudyKind, sets: string[], read: string[]): DeployIss
   }
   const unknown = read.filter((set) => !sets.includes(set));
   return unknown.length > 0 ? [deployIssue("groups_unknown", { sets: unknown })] : [];
+}
+
+/** A team's design has no URL parameters that are coder details: only a crowd's coders come by the link. */
+function coderDetailChecks(kind: StudyKind, items: DesignItem[]): DeployIssue[] {
+  const params = coderDetailParams(items).map((p) => p.name);
+  return kind === "team" && params.length > 0 ? [deployIssue("coder_details_in_team", { params })] : [];
 }
 
 /** Every loop shows one part (a loop without a part shows them all). */

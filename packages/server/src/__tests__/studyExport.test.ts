@@ -232,7 +232,7 @@ describe("study exports", { timeout: 60_000 }, () => {
   it("an export from an earlier migration is migrated on import", async () => {
     const { manifest, rows } = unpacked(await exported(await exampleStudy()));
     // As if exported by 0.9.0 (its last migration, 0001): the migrations since run on its rows
-    expect((manifest.migration as { idx: number }).idx).toBe(12);
+    expect((manifest.migration as { idx: number }).idx).toBe(13);
     const older = rows.map(({ table, row }, i) => {
       // Before keys had limits in a study, and studies an AI policy and their own security
       if (table === "studies") {
@@ -269,9 +269,9 @@ describe("study exports", { timeout: 60_000 }, () => {
         return { table, row: { ...rest, params: {}, link_key: "[]" } };
       }
       if (table !== "coders") return { table, row };
-      // Before coders had names, pseudonyms, confirmed addresses and block messages
-      const { pseudonym, name, participant_id, email_verified_at, block_message, ...rest } = row;
-      void [pseudonym, participant_id, email_verified_at, block_message];
+      // Before coders had names, pseudo-IDs, confirmed addresses, block messages and details from the link
+      const { pseudo_id, name, participant_id, email_verified_at, block_message, url_details, ...rest } = row;
+      void [pseudo_id, participant_id, email_verified_at, block_message, url_details];
       return {
         table,
         row: { ...rest, id: i + 1, coder: name, kind: row.joined_by === "invited" ? "expert" : "crowd" },
@@ -284,19 +284,19 @@ describe("study exports", { timeout: 60_000 }, () => {
     const migration = { idx: 1, tag: "0001_seed" };
     const res = await imported(packed({ ...manifest, migration }, kept));
     expect(res.status, await res.clone().text()).toBe(201);
-    // Their ids were their names; now those are their names too, and they have pseudonyms
+    // Their ids were their names; now those are their names too, and they have pseudo-IDs
     const { id, security, kind } = StudyResponseSchema.parse(await res.json());
     // Its experts are a team
     expect(kind).toBe("team");
     // A study made before security per study keeps needing a recent login
     expect(security).toEqual({ stepUp: true, secondFactor: false });
-    const coders = await query<{ coder: string; name: string; pseudonym: string }>(
+    const coders = await query<{ coder: string; name: string; pseudoId: string }>(
       db,
-      "SELECT coder, name, pseudonym FROM coders WHERE study_id = $1",
+      `SELECT coder, name, pseudo_id AS "pseudoId" FROM coders WHERE study_id = $1`,
       [id],
     );
     expect(coders.map((c) => c.coder).sort()).toEqual([...names.values()].sort());
-    for (const c of coders) expect([c.name, c.pseudonym]).toEqual([c.coder, expect.any(String)]);
+    for (const c of coders) expect([c.name, c.pseudoId]).toEqual([c.coder, expect.any(String)]);
   });
 
   it("refuses what isn't an export, or comes from a newer or unknown database", async () => {
@@ -526,7 +526,7 @@ describe("study exports", { timeout: 60_000 }, () => {
     await query(db, "UPDATE coder_sessions SET email = 'coder' || id || '@uni.nl' WHERE study_id = $1", [study]);
     await query(db, "UPDATE coders SET email = 'coder' || coder || '@uni.nl' WHERE study_id = $1", [study]);
     const rowsOfTable = async (table: string) => rowsOf(unpacked(await exported(study)).rows, table);
-    // The researchers' coders go along whole: names, the addresses they gave, pseudonyms
+    // The researchers' coders go along whole: names, the addresses they gave, pseudo-IDs
     const coders = await rowsOfTable("coders");
     expect(coders.length).toBeGreaterThan(0);
     for (const c of coders) expect(String(c.email)).toMatch(/^coder\w+@uni\.nl$/);

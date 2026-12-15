@@ -87,7 +87,7 @@ A [scale](scale.md) item: `$var.trust.items.media.value`.
 | `$session.coder_name` | the name of a coder who signs in                               |
 | `$session.participant_id` | the participant id the link carries, e.g. a panel's        |
 | `$session.email`  | the address the session signed in with, if any                     |
-| `$session.pseudonym` | the coder's pseudonym                                           |
+| `$session.pseudo_id` | the coder's pseudo-ID                                           |
 | `$session.source` | the link's `?source=`                                              |
 | `$session.<name>` | a URL parameter of the design, e.g. a wave                         |
 

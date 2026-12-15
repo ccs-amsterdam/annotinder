@@ -144,7 +144,7 @@ step-up, so it can do less than its user:
   session;
 - it has **scopes** (`api/researcher.md` "Scopes"), checked on every route
   (403 `insufficient_scope`): `studies:read` (studies, designs, unit
-  fields and counts, coders by id and pseudonym, and how coding goes:
+  fields and counts, coders by id and pseudo-ID, and how coding goes:
   progress, agreement, counts of closed answers), `studies:create` (new
   studies, also from examples, recipes and imports; an import comes
   paused without `studies:deploy`), `studies:write` (drafts, units, sets,
@@ -159,7 +159,7 @@ step-up, so it can do less than its user:
   `coders:details` (coders' names, email addresses and participant ids,
   only with `results:read`; also needed to change the name or email
   address of a coder who signs in, and to be told which one another coder has already),
-  which an MCP key never has: the MCP endpoint names coders only by their coder id and pseudonym. Through
+  which an MCP key never has: the MCP endpoint names coders only by their coder id and pseudo-ID. Through
   OAuth, an API key gets it only when its application asks for it (never
   by default) and the researcher ticks it on the consent page (unticked,
   with a warning); an MCP client asking for it gets `invalid_scope`, and

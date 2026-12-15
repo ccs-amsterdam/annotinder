@@ -19,7 +19,7 @@ const coder = (
   blockedAt: null,
   blockMessage: null,
   access: "open",
-  pseudonym: `pseudonym ${id}`,
+  pseudoId: `pseudo-ID ${id}`,
   name: `Coder ${id}`,
   email,
   emailVerifiedAt,
@@ -34,6 +34,8 @@ const coder = (
   sessions: 0,
   groups: {},
   lastActive: null,
+  lastSession: null,
+  urlDetails: {},
   codingNow: false,
   ...extra,
 });
@@ -87,7 +89,7 @@ describe("the coders table", () => {
       coder("c3", null, null, { joinedBy: "participant_id", name: null, participantId: "P7" }),
       coder("d4", null, null, { joinedBy: "public", name: null }),
     ]);
-    expect(headers()).toEqual(["Coder", "Email", "Joined", "Pseudonym", "Coded", "Access", "Last active", "Actions"]);
+    expect(headers()).toEqual(["Coder", "Email", "Joined", "Pseudo-ID", "Coded", "Access", "Last session", "Actions"]);
     expect(row("anna@uni.nl").getByText("Added by you")).toBeTruthy();
     expect(row("P7").getByText("Participant id")).toBeTruthy();
     expect(row("Public link")).toBeTruthy();

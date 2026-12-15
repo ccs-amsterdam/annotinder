@@ -92,9 +92,9 @@ study the user has a role in.
 
 | Scope | Gives |
 | --- | --- |
-| `studies:read` | reading studies: list, overview, designs, unit fields, unit ids (`GET /units`: no data), sets, deployment, its status and pending changes, examples; coders by coder id and pseudonym, their sessions (their coder-level answers and `$session` values only with `results:read`); results metadata: agreement, progress per coder and per unit (`results/units`, `results/coders`), counts of answers per option (open values only with `results:read` too) |
+| `studies:read` | reading studies: list, overview, designs, unit fields, unit ids (`GET /units`: no data), sets, deployment, its status and pending changes, examples; coders by coder id and pseudo-ID, their sessions (their coder-level answers and `$session` values only with `results:read`); results metadata: agreement, progress per coder and per unit (`results/units`, `results/coders`), counts of answers per option (open values only with `results:read` too) |
 | `studies:create` | creating studies: [createStudy](#createstudy), from an example, a recipe (deploying it at once needs `studies:deploy` too) or an export (its deployment comes paused without `studies:deploy`) |
-| `studies:write` | saving designs, adding units and sets, adding coders and changing their pseudonyms, study settings |
+| `studies:write` | saving designs, adding units and sets, adding coders and changing their pseudo-IDs, study settings |
 | `studies:deploy` | deploying, pausing and resuming ([putDeployment](#putdeployment)); setting a study's `redirectUrls` and a crowd's participant id (`participantParam`; [updateStudy](#updatestudy)) |
 | `units:read` | unit content (texts, fields) wherever it appears: units with their data (`units/page`, `units/:id`), unit versions, previews, a unit with its answers (`results/units/:unitId`, with `results:read` too), the units' data in the results export |
 | `results:read` | the answers themselves: annotations, devices, links, the deletion log, counts of open values, the results export (its `units.jsonl` with `data` only with `units:read` too; else the ids and hashes, to join the answers); writes there need `studies:write` too |
@@ -603,7 +603,7 @@ then the rows). Study ADMIN, and sensitive: a web session with what the
 study's `security` asks, never an API key (403
 `not_with_api_key`). Logged in `security_log` (`study_exported`). The
 coders go along as they are (ids, how they came in,
-pseudonyms, names, email addresses, participant ids), and so does the
+pseudo-IDs, names, email addresses, participant ids), and so does the
 deletion log, with what was chosen at each deletion. The address a
 session signed in with (`coder_sessions.email`, a coder's own login) goes
 along for coders who sign in; a session started by the link has none. See
@@ -807,7 +807,7 @@ deploying and previewing require. Versions also have `updated`,
 `updatedBy` (the email of who saved last) and `revision`.
 
 **The design format.** A design version has a `formatVersion` (contracts
-`DESIGN_FORMAT_VERSION`, 8): what a write sends may say which format its
+`DESIGN_FORMAT_VERSION`, 9): what a write sends may say which format its
 design is in (left out: the current one; a newer one is refused). A design
 of format 1 (AnnoTinder 0.9: design files, recipes, scripts) is converted
 first (`contracts/src/design/upgrade.ts`), as the database migration
@@ -817,7 +817,7 @@ converted stored designs (where coders the researchers named kept their id, the 
 becomes `$session.participant_id` and in a design for named coders (`mode: "coders"`)
 `$session.coder_name` (the name: it was the id the researcher gave); and a URL parameter, or
 Random groups that selected units, named `coder_name`, `participant_id`,
-`email` or `pseudonym` (built-in session values now) gets `_param` after
+`email` or `pseudonym` (built-in session values) gets `_param` after
 its name, keeping its key in links (`param`), with the references to it.
 A design of format 2 (AnnoTinder 0.10) is converted too: the display's
 `layouts` goes, and so do who codes (`session.invite`) and a loop's
@@ -850,7 +850,10 @@ the deployed units) and keeps the coders' groups; a design file or a
 recipe has no units, so only the item goes. A format 2 loop's `divide.until` becomes a `stop` item at the end
 of the loop (reason `agreed`), its `agree` the least coders per unit; for
 stored designs the database's data step `0008_until_to_stop_items` does
-the same with the study's distribution.
+the same with the study's distribution. A design of format 8 is converted too: a URL parameter named `pseudo_id`
+gets `_param` after its name (keeping its key), and `$session.pseudonym`
+becomes `$session.pseudo_id`; for stored studies the data step
+`0013_pseudo_id` does the same in the return links and the sessions' values.
 
 **Stop items.** A unit loop's `children` can hold `stop` items (directly,
 not in a branch): `{ type: "stop", reason, when, scope? }`. `reason` (up
@@ -871,7 +874,9 @@ A design version is `{ public, session, units, items }`: `public` what
 coders see about the study (`{ title }`, or null), `session` how a coder's
 session starts (URL parameters `urlParams`, the normal end `end`, the
 display `display`; `{}` without; a URL parameter's key can't be `link`,
-`continue`, `login` or `source`: not `valid`). Who the coders are is not in the
+`continue`, `login` or `source`: not `valid`). In a crowd a URL parameter can be a coder
+detail (`coderDetail: { personalData }`): stored with the coder (`urlDetails`),
+not a `$session` value, so the design can't use it. Who the coders are is not in the
 design: it is the study's (`kind`, `participantParam`; [updateStudy](#updatestudy)),
 and validation takes the participant id as context. `units.fields` the declared unit
 fields, `items` the blocks: coder blocks (`type: "coder_block"`, an
@@ -1128,8 +1133,8 @@ link). Per coder:
   id; `public`, a link without one), `blockedAt` (when the researchers blocked them, or null), `blockMessage`
   (what a blocked coder sees; null: the default text), `access` (whether
   they can go on, by their latest session: `open`, `finished`,
-  `screened_out`, `blocked`, `paused` or `timed_out`), `pseudonym` (a readable id, e.g.
-  "fast blue heron") and `created`.
+  `screened_out`, `blocked`, `paused` or `timed_out`), `pseudoId` (the participant id where it fits, else a readable id, e.g.
+  "fast blue heron"), `urlDetails` (a crowd's coder's values of the URL parameters that the Study entry marks a coder detail, from their first link: those not marked personal data, all of them with `?details=true`) and `created`.
 - With `?details=true` also their personal data: `name` (of a coder who
   signs in), `email` (the address they sign in with, or null),
   `emailVerifiedAt` (when the coder first signed in with that address;
@@ -1145,7 +1150,7 @@ link). Per coder:
   sessions answered.
 - `done`: the units their sessions answered (also test units, and units
   that were theirs before); `sessions`: how many sessions they started;
-  `lastActive`: their latest answer, or null.
+  `lastActive`: their latest answer, or null; `lastSession`: their latest answer or session start, or null.
 - `groups`: a crowd's coder's group in each group set (group set → group,
   by their latest session; `{}` before their first unit block).
 - `codingNow`: they have the coding screen open now (a live updates
@@ -1163,9 +1168,9 @@ the reader: clients sort it (the researcher UI does, by any column).
 `POST /study/:studyId/coders` (`CodersCreateSchema`: `{ coders: [{ email,
 name? }] }`, 1 to 5000 coders) → 201 `{ coders:
 CoderResponseSchema[] }`, the new coders in the order given, with their
-ids, pseudonyms and details. WRITE. A team's only (400 for a crowd, whose
+ids, pseudo-IDs and details. WRITE. A team's only (400 for a crowd, whose
 coders come by the link). Makes coders who sign in
-(`joinedBy: invited`), each with a random id and a pseudonym. They get
+(`joinedBy: invited`), each with a random id and a pseudo-ID. They get
 units as the study's distribution says. Within the owner's limits on
 coders (`codersPerStudy`, `signInCodersPerStudy`) and the study's
 `maxCoders` (403 `limit_reached`). The email
@@ -1218,14 +1223,14 @@ same `Assignment` the client previews with.
 
 ### updateCoder
 
-`PATCH /study/:studyId/coders/:coder` (`{ name?, email?, pseudonym? }`, at
+`PATCH /study/:studyId/coders/:coder` (`{ name?, email?, pseudoId? }`, at
 least one; `name: null` for none) → `CoderResponseSchema`. WRITE. Changes
 a coder, by id: the name and email address of a coder who signs in, any coder's
-pseudonym; the id never changes. 404 for an unknown coder, 400 for a
+pseudo-ID; the id never changes. 404 for an unknown coder, 400 for a
 name or address for a coder who came by the link, 409 `coder_exists` for another coder's
-address or pseudonym (ignoring case; the address named only
+address or pseudo-ID (ignoring case; the address named only
 to who may see coders' details). A key changes a name or an address only
-with `coders:details` (403 `insufficient_scope`); a pseudonym with
+with `coders:details` (403 `insufficient_scope`); a pseudo-ID with
 `studies:write`. Signing in uses the new
 address from then on; a session keeps the address it started with. A
 changed address isn't confirmed (`emailVerifiedAt: null`) until
@@ -1236,11 +1241,11 @@ the coder signs in with it.
 `GET /study/:studyId/sessions` → `{ sessions: CoderProgressSchema[], next? }` (a [list](README.md#lists), newest first, read in
 pages in the database; an `after` that is no session continues with the
 older ones). Query (`SessionsQuerySchema`): `q` finds sessions by their
-coder's pseudonym or coder id, and a number (`12` or `#12`) by session
+coder's pseudo-ID or coder id, and a number (`12` or `#12`) by session
 id; for who may see coders' details (`coders:details` and `results:read`
 for a key) also by the coder's name, email address or participant id, and
 by the address the session signed in with where the study shows it.
-`requested=true`: only sessions with a deletion request; `signedIn=true`:
+`coder=<coder id>`: only that coder's sessions; `requested=true`: only sessions with a deletion request; `signedIn=true`:
 only sessions signed in with an email address the caller is shown. The
 progress below is counted for the sessions of the page. Per coder session
 (`id`) the link, the coder's id (`coder`), `researcher`: a researcher of the
@@ -1413,7 +1418,8 @@ out: unchanged, the first deploy: "{n} new units were added for you.";
    (`no_coder_set` for a set per coder without sets,
    `coders_without_email` for coders with a set but without an address,
    `groups_unknown` for a design that reads coders' groups in group sets
-   the units don't have, `groups_in_team` for group sets in a team;
+   the units don't have, `groups_in_team` for group sets in a team, `coder_details_in_team` for URL
+   parameters that are coder details in a team;
    `shared/deployChecks.ts`
    `assignmentChecks`). Refused: 400 `deploy_invalid` with the errors as
    `deployIssues` (see [Deploy issues](#deploy-issues));
@@ -1456,7 +1462,7 @@ many), never coders' names, email addresses or participant ids, the
 researcher's unit ids or unit data. `deployIssueText` writes an issue as plain text; a refused
 deploy's `error` is its errors' texts. Codes: `design_invalid`,
 `undeclared_fields`, `no_coder_set`, `distribution_invalid`, `coders_without_email`,
-`groups_unknown`, `groups_in_team`, `loop_part_empty`, `part_not_shown`,
+`groups_unknown`, `groups_in_team`, `coder_details_in_team`, `loop_part_empty`, `part_not_shown`,
 `units_unassigned`, `test_units_missing`, `answer_keys_unfit`,
 `answer_keys_missing`, `loop_removed`, `loop_reopens`, `redirect_unset`,
 `participant_id_unset`.
@@ -1670,8 +1676,8 @@ The export is a zip of JSON-lines files, one per table, rows in this API's
 shapes: `answers.jsonl` (`AnnotationRow`, also reset answers with
 `retiredAt`), `units.jsonl` (`UnitVersion`), `sessions.jsonl`
 (`CoderProgress`), `coders.jsonl` (the study's coders, also ones who
-haven't started: `coder`, `joinedBy`, `blockedAt`, `pseudonym`, `created`, and `name`,
-`email` and `participantId` for who may see personal data: a role in the
+haven't started: `coder`, `joinedBy`, `blockedAt`, `pseudoId`, `urlDetails`, `created`, and `name`,
+`email`, `participantId` and `personalUrlDetails` (the coder details marked personal data) for who may see personal data: a role in the
 study, through an API key with `coders:details`; otherwise a separate export without them, where `deletions.jsonl`
 has no participant ids and `sessions.jsonl` no `email` either), `design_versions.jsonl` (`DesignVersion` plus its
 `number`), `deployments.jsonl`, `sets.jsonl`, `devices.jsonl`,

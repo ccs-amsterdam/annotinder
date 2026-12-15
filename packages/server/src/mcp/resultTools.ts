@@ -16,7 +16,7 @@ import { ApiError, failure, result, studyId, unitsQuery, type ResearcherApi } fr
 
 // The MCP tools for following a study while coders work (docs/api/mcp.md),
 // with studies:read: progress, counts of the answers per option, agreement.
-// Metadata only: coders by coder id and pseudonym, never who they are; the
+// Metadata only: coders by coder id and pseudo-ID, never who they are; the
 // values coders typed (open answers, values from units) only where the
 // route gives them (results:read, where the study's AI policy allows reading answers).
 // Compact: rounded numbers, no pairs of coders. With results:read (where the
@@ -27,10 +27,10 @@ import { ApiError, failure, result, studyId, unitsQuery, type ResearcherApi } fr
 
 const round = (n: number | null) => (n === null ? null : Math.round(n * 1000) / 1000);
 
-/** The study's coders' pseudonyms by coder id. */
-async function pseudonyms(api: ResearcherApi, study: number): Promise<Map<string, string>> {
+/** The study's coders' pseudo-IDs by coder id. */
+async function pseudoIds(api: ResearcherApi, study: number): Promise<Map<string, string>> {
   const list = await api<CoderList>(`/study/${study}/coders`);
-  return new Map(list.coders.map((c) => [c.coder, c.pseudonym]));
+  return new Map(list.coders.map((c) => [c.coder, c.pseudoId]));
 }
 
 /** The deployed study's units per loop; null before the first deploy. */
@@ -78,7 +78,7 @@ function compactAnswer(value: VariableValue) {
 }
 
 /**
- * A unit's answers per coder session (coder id and pseudonym), each
+ * A unit's answers per coder session (coder id and pseudo-ID), each
  * question's answer under its variable; with the unit version each coder
  * saw only where they saw different ones.
  */
@@ -97,7 +97,7 @@ function unitAnswers(externalId: string, rows: AnnotationRow[], names: Map<strin
     unit: externalId,
     coders: [...sessions.values()].map((s) => ({
       coder: s.coder,
-      pseudonym: s.coder ? (names.get(s.coder) ?? null) : null,
+      pseudoId: s.coder ? (names.get(s.coder) ?? null) : null,
       ...(versions.size > 1 ? { version: s.version } : {}),
       answers: s.answers,
     })),
@@ -136,7 +136,7 @@ function getProgressTool(server: McpServer, api: ResearcherApi): void {
     {
       title: "Coding progress",
       description:
-        "How far coding is: per unit loop of the deployed study, its units started, complete (they have the coders they need, or stopped), full (no new coder gets them) and stopped (a stop item holds); per coder (coder id and pseudonym, never who they are), the units they answered, their median seconds per unit and, with practice questions, their tries until right.",
+        "How far coding is: per unit loop of the deployed study, its units started, complete (they have the coders they need, or stopped), full (no new coder gets them) and stopped (a stop item holds); per coder (coder id and pseudo-ID, never who they are), the units they answered, their median seconds per unit and, with practice questions, their tries until right.",
       inputSchema: { studyId },
       annotations: { readOnlyHint: true },
     },
@@ -145,14 +145,14 @@ function getProgressTool(server: McpServer, api: ResearcherApi): void {
         const [loops, { coders }, names] = await Promise.all([
           unitProgress(api, study),
           api<ResultsCoders>(`/study/${study}/results/coders`),
-          pseudonyms(api, study),
+          pseudoIds(api, study),
         ]);
         return result({
           deployed: loops !== null,
           loops: loops ?? [],
           coders: coders.map((c) => ({
             coder: c.coder,
-            pseudonym: c.coder ? (names.get(c.coder) ?? null) : null,
+            pseudoId: c.coder ? (names.get(c.coder) ?? null) : null,
             units: c.units,
             medianUnitSeconds: round(c.medianUnitSeconds),
             practiceTries: round(c.practiceTries),
@@ -288,7 +288,7 @@ function getUnitAnswersTool(server: McpServer, api: ResearcherApi): void {
     "get_unit_answers",
     {
       title: "Answers on units",
-      description: `Every coder's answers on up to ${MAX_UNITS} units, by your unit ids: per coder (coder id and pseudonym, never who they are) each question's answer under its variable, as stored (option values, not labels), and where coders of a unit saw different versions of it, which one each saw (get_units can show a version). Never the units themselves (get_units gives those, where allowed): spans by their offset and length in the unit's field only. Only answers on units: not the questions coders answer outside unit loops. Needs the study's AI policy to let AI read answers.`,
+      description: `Every coder's answers on up to ${MAX_UNITS} units, by your unit ids: per coder (coder id and pseudo-ID, never who they are) each question's answer under its variable, as stored (option values, not labels), and where coders of a unit saw different versions of it, which one each saw (get_units can show a version). Never the units themselves (get_units gives those, where allowed): spans by their offset and length in the unit's field only. Only answers on units: not the questions coders answer outside unit loops. Needs the study's AI policy to let AI read answers.`,
       inputSchema: {
         studyId,
         units: z.array(z.string()).min(1).max(MAX_UNITS).describe("Your unit ids (the units' id column)"),
@@ -298,7 +298,7 @@ function getUnitAnswersTool(server: McpServer, api: ResearcherApi): void {
     async ({ studyId: study, units }) => {
       try {
         const wanted = [...new Set(units)];
-        const [rows, names] = await Promise.all([answersOn(api, study, wanted), pseudonyms(api, study)]);
+        const [rows, names] = await Promise.all([answersOn(api, study, wanted), pseudoIds(api, study)]);
         const byUnit = new Map<string, AnnotationRow[]>();
         for (const row of rows) {
           if (row.externalId === null) continue;

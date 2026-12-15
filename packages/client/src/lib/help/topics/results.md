@@ -11,8 +11,9 @@ click **Download**: everything answered so far, as a zip. Download as often
 as you like, also while coding runs. **Download settings** (folded) has the
 label columns, reset answers, and the raw export.
 
-The files name coders by their coder id and pseudonym. Where your coders
-have a **name**, **email address** or **participant id**, the download asks
+The files name coders by their coder id and pseudo-ID. Where your coders
+have a **name**, **email address**, **participant id** or **personal
+details from the link** ([coder details](session-parameters.md#coder-details)), the download asks
 for each whether it goes along, and **Download** waits for your choice:
 _Include_ or _Leave out_, and for a participant id also _Hash_ (see
 [coders.csv](#coderscsv)). Your browser remembers the choice per study.
@@ -21,7 +22,7 @@ _Include_ or _Leave out_, and for a participant id also _Hash_ (see
 | --------------------- | -------------------------------- | ------------------------------------------------------- |
 | `annotations.csv`     | unit and coder                   | answers to annotation questions                         |
 | `sessions.csv`        | coder session                    | who, how far, and answers to survey questions           |
-| `coders.csv`          | coder                            | the study's coders: id, pseudonym, and what you chose   |
+| `coders.csv`          | coder                            | the study's coders: id, pseudo-ID, and what you chose  |
 | `units.csv`           | unit version                     | the units as coders saw them                            |
 | `variables.csv`       | design version, question, option | the codebook: values and labels                         |
 | `designs/v<n>.json`   | design version                   | the whole design, with the AnnoTinder release it ran on |
@@ -144,7 +145,8 @@ who haven't started; join `sessions.csv` and `annotations.csv` on `coder`.
 | `coder`               | the coder id (random, the same in every download)              |
 | `joined_by`           | `invited`, `participant_id` or `public` (as in `sessions.csv`) |
 | `coder_blocked`       | `true`: you blocked the coder                                  |
-| `pseudonym`           | their pseudonym                                                |
+| `pseudo_id`           | their pseudo-ID                                                |
+| `detail.<name>`       | a [coder detail](session-parameters.md#coder-details) from their first link; personal ones if you chose to include them |
 | `name`                | the name of a coder who signs in, if you chose to include it   |
 | `email`               | their email address, if you chose to include it                |
 | `email_verified_at`   | with `email`: when the coder first signed in with it           |

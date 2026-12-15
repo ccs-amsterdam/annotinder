@@ -46,7 +46,7 @@ export interface Store {
   listCoders(): Promise<Coder[]>;
   /**
    * Who a session's coder is, for their own session (`$session.coder_name`,
-   * `participant_id`, `pseudonym`, `email`): read from the coder, never
+   * `participant_id`, `pseudo_id`, `email`): read from the coder, never
    * stored with the session (sessionValues.ts `identityValues`).
    */
   sessionIdentity(coder: Coder): Promise<Record<string, string>>;

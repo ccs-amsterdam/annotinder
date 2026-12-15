@@ -4,12 +4,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 /**
- * Makes a pseudonym from a coder's name or email address: its first and
+ * Makes a pseudo-ID from a coder's name or email address: its first and
  * last characters (1 and 1 by default) and, of an address, the domain if
- * kept (`k***s@uni.nl`). Says that the pseudonym then holds a hint of who
- * the coder is: it goes where pseudonyms go (downloads, assistants).
+ * kept (`k***s@uni.nl`). Says that the pseudo-ID then holds a hint of who
+ * the coder is: it goes where pseudo-IDs go (downloads, assistants).
  */
-export function PseudonymFrom({ sources, onMake }: { sources: string[]; onMake: (pseudonym: string) => void }) {
+export function PseudoIdFrom({ sources, onMake }: { sources: string[]; onMake: (pseudoId: string) => void }) {
   const [source, setSource] = useState(sources[0] ?? "");
   const [first, setFirst] = useState(1);
   const [last, setLast] = useState(1);
@@ -51,7 +51,7 @@ export function PseudonymFrom({ sources, onMake }: { sources: string[]; onMake: 
           </Button>
         </div>
         <p className="text-amber-700 dark:text-amber-400">
-          The pseudonym then holds a hint of who the coder is, and it goes where pseudonyms go: downloads and AI
+          The pseudo-ID then holds a hint of who the coder is, and it goes where pseudo-IDs go: downloads and AI
           assistants.
         </p>
       </div>

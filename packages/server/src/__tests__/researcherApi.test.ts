@@ -219,7 +219,7 @@ describe("authentication", () => {
     expect((await call(reader, "listDesignVersions", id)).status).toBe(200);
     expect((await call(reader, "getUnitFields", id)).status).toBe(200);
     expect((await call(reader, "listUnits", id)).status).toBe(200); // ids and hashes, no data
-    // Coders by id and pseudonym, sets, and results metadata too
+    // Coders by id and pseudo-ID, sets, and results metadata too
     for (const path of ["coders", "sets", "results/answers", "results/coders", "sessions"]) {
       const res = await app.request(`/api/study/${study.id}/${path}`, {
         headers: { authorization: `Bearer ${reader}` },
@@ -303,7 +303,7 @@ describe("authentication", () => {
       (await as(owner, "/coders", { method: "POST", body: JSON.stringify({ coders: [{ email: "anna@uni.nl" }] }) }))
         .status,
     ).toBe(201);
-    // By id and pseudonym only
+    // By id and pseudo-ID only
     const plain = (await (await as(results, "/coders")).json()) as { coders: Record<string, unknown>[] };
     expect(plain.coders).toHaveLength(1);
     expect(plain.coders[0]).not.toHaveProperty("email");
@@ -464,7 +464,7 @@ describe("what a key's scopes keep from it", () => {
       expect(changed.status).toBe(403);
       expect(await changed.json()).toMatchObject({ code: "insufficient_scope" });
     }
-    expect((await as(writer, `${coders}/${id}`, sent("PATCH", { pseudonym: "a. nonymous" }))).status).toBe(200);
+    expect((await as(writer, `${coders}/${id}`, sent("PATCH", { pseudoId: "a. nonymous" }))).status).toBe(200);
     expect((await as(owner, `${coders}/${id}`, sent("PATCH", { email: "anna@vu.nl" }))).status).toBe(200);
   });
 });

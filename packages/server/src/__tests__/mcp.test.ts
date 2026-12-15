@@ -12,7 +12,7 @@ import { BASE, appWithDocuments, connect, createStudy, researcher } from "./oaut
 // the researcher's studies through the researcher API, within the key's
 // scopes and the researcher's roles, and never gets unit texts, answers,
 // coders' names, email addresses or participant ids, or link secrets
-// (coders only by their coder id and pseudonym).
+// (coders only by their coder id and pseudo-ID).
 
 let db: Db;
 let app: ReturnType<typeof createApp>;
@@ -261,7 +261,7 @@ describe("the read tools", () => {
       ["/units/page", "/coders?details=true", "/sessions", "/links", "/sets", "/annotations"].map(get),
     );
     // What a researcher may say to an assistant: the design and the study's settings, the
-    // sets' names, and the coders without their details (coder ids and pseudonyms)
+    // sets' names, and the coders without their details (coder ids and pseudo-IDs)
     const versionId = ((await get("/design")) as { versions: { id: number }[] }).versions.at(-1)!.id;
     const { groups } = (await get("/overview")) as { groups: { name: string }[] };
     const allowed = JSON.stringify([await get(`/design/${versionId}`), await get(""), groups, await get("/coders")]);
@@ -290,8 +290,8 @@ describe("the read tools", () => {
       await call(key, "diff_draft_vs_live", { studyId }),
     ];
     for (const version of [1, 2, 3]) outputs.push(await call(key, "get_design", { studyId, version }));
-    // The coders, by id and pseudonym
-    expect((outputs[0]!.structuredContent!.coders as { pseudonym: string }[]).length).toBeGreaterThan(0);
+    // The coders, by id and pseudo-ID
+    expect((outputs[0]!.structuredContent!.coders as { pseudoId: string }[]).length).toBeGreaterThan(0);
     const text = JSON.stringify(outputs);
     expect(text).toContain("coder_set");
     for (const s of strings) expect(text, `a tool returned "${s}"`).not.toContain(s);
@@ -329,20 +329,20 @@ describe("the answer tools", () => {
     await setAiPolicy(jane, studyId, { level: "design", data: ["results", "units"] });
     const answers = (await call(key, "get_unit_answers", { studyId, units: [...wanted, "no-such-unit"] }))
       .structuredContent!;
-    type Unit = { unit: string; coders: { coder: string; pseudonym: string; answers: Record<string, unknown> }[] };
+    type Unit = { unit: string; coders: { coder: string; pseudoId: string; answers: Record<string, unknown> }[] };
     const got = answers.units as Unit[];
     expect(got.map((u) => u.unit)).toEqual(wanted);
     expect(answers.noAnswers).toEqual(["no-such-unit"]);
     expect(got.every((u) => Object.keys(u).sort().join() === "coders,unit" && u.coders.length === 3)).toBe(true);
     // One version per unit: no version per coder
     expect(got[0]!.coders.every((c) => !("version" in c))).toBe(true);
-    // Coders by coder id and pseudonym, never who they are
+    // Coders by coder id and pseudo-ID, never who they are
     const listed = (await call(key, "list_coders", { studyId })).structuredContent!.coders as {
       coder: string;
-      pseudonym: string;
+      pseudoId: string;
     }[];
-    const pseudonymOf = new Map(listed.map((c) => [c.coder, c.pseudonym]));
-    for (const c of got[0]!.coders) expect(c.pseudonym).toBe(pseudonymOf.get(c.coder));
+    const pseudoIdOf = new Map(listed.map((c) => [c.coder, c.pseudoId]));
+    for (const c of got[0]!.coders) expect(c.pseudoId).toBe(pseudoIdOf.get(c.coder));
     const text = JSON.stringify(answers);
     expect(text).not.toContain("Example coder");
     expect(text).not.toContain("@");

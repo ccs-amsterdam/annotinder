@@ -36,11 +36,14 @@ import { units, unitVersions } from "./units.js";
  * signs in; `participant_id` or `public` (a crowd's coder, made when a
  * session starts on the link). blocked_at:
  * the researchers blocked the coder, who can't continue; block_message:
- * what they are told then (null: contracts `DEFAULT_BLOCK_MESSAGE`). pseudonym: a
- * readable id, changeable, unique per study. Personal data: name (of a
- * coder who signs in, optional, needn't be unique), email (the address a
- * coder signs in with, one coder's per study) and participant_id (the id
- * from the link, unique per study). email_verified_at: when the coder
+ * what they are told then (null: contracts `DEFAULT_BLOCK_MESSAGE`). pseudo_id:
+ * what researchers see and download (the participant id where there is one,
+ * else three random words), changeable, unique per study. Personal data:
+ * name (of a coder who signs in, optional, needn't be unique), email (the
+ * address a coder signs in with, one coder's per study), participant_id
+ * (the id from the link, unique per study) and url_details (a crowd's
+ * coder's details from the link, by URL parameter name: those the design
+ * marks personal data). email_verified_at: when the coder
  * first signed in with that address (cleared when the researchers change
  * it). max_units: the coder's own most units per part where units are
  * divided automatically (null: the distribution's `unitsPerCoder.max`).
@@ -56,11 +59,12 @@ export const coders = pgTable(
     joinedBy: text().$type<JoinedBy>().notNull(),
     blockedAt: timestamptz(),
     blockMessage: text(),
-    pseudonym: text().notNull(),
+    pseudoId: text().notNull(),
     name: text(),
     email: text(),
     emailVerifiedAt: timestamptz(),
     participantId: text(),
+    urlDetails: jsonb().$type<Record<string, string>>().notNull().default({}),
     maxUnits: integer(),
     created: timestamptz().notNull().defaultNow(),
   },
@@ -72,7 +76,7 @@ export const coders = pgTable(
       .on(sql`lower(${t.email})`)
       .where(sql`${t.email} IS NOT NULL`),
     uniqueIndex("coders_participant_id_lower").on(t.studyId, sql`lower(${t.participantId})`),
-    uniqueIndex("coders_pseudonym_lower").on(t.studyId, sql`lower(${t.pseudonym})`),
+    uniqueIndex("coders_pseudo_id_lower").on(t.studyId, sql`lower(${t.pseudoId})`),
     index("coders_created").on(t.studyId, t.created, t.coder),
     check("coders_max_units_check", sql`${t.maxUnits} > 0`),
     check("coders_joined_by_check", sql`${t.joinedBy} IN ('invited', 'participant_id', 'public')`),

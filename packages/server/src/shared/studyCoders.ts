@@ -2,7 +2,9 @@ import {
   CODER_SET,
   DEFAULT_BLOCK_MESSAGE,
   TEST_SET,
+  coderDetailParams,
   coderGroups,
+  coderNameProblem,
   duplicateCoders,
   listedCoders,
   nameOfLogin,
@@ -25,7 +27,8 @@ import { coderSessions, coders, deployments, studies, unitLeases } from "../db/s
 import { HttpError } from "./http.js";
 import { accessOf, accessRules, type AccessRules } from "./coders.js";
 import { checkNewCoders } from "./limits.js";
-import { randomCoderIds, randomPseudonym } from "./pseudonyms.js";
+import { deployedDesignItems } from "./designVersions.js";
+import { randomCoderIds, randomPseudoId } from "./pseudoIds.js";
 
 // The study's coders (`coders`, docs/coder-identity.md §2): the researchers
 // add a team's coders, who sign in, here; a crowd's are made when someone
@@ -37,8 +40,9 @@ import { randomCoderIds, randomPseudonym } from "./pseudonyms.js";
 /** A row of `coders`. */
 export type StudyCoder = typeof coders.$inferSelect;
 
-/** What a new coder has besides its id and pseudonym. */
-type NewCoder = Pick<StudyCoder, "joinedBy"> & Partial<Pick<StudyCoder, "name" | "email" | "participantId">>;
+/** What a new coder has besides its id and pseudo-ID. */
+type NewCoder = Pick<StudyCoder, "joinedBy"> &
+  Partial<Pick<StudyCoder, "name" | "email" | "participantId" | "urlDetails">>;
 
 /** The ways of joining by the link, without sign-in (contracts `signsIn`). */
 const BY_LINK: JoinedBy[] = ["participant_id", "public"];
@@ -72,14 +76,16 @@ export function signInCoders(
 /** One at a time per study: creating coders and changing their names or addresses check what is there, then write. */
 export const lockCoders = (db: Db, studyId: number) => advisoryLock(db, `coders:${studyId}`);
 
-/** How often a coder whose id or pseudonym was taken is tried again with new ones. */
+/** How often a coder whose id or pseudo-ID was taken is tried again with new ones. */
 const INSERT_TRIES = 8;
 
 /**
- * Inserts coders, each with a new random id and pseudonym (distinct within
- * the batch), in the order given: their `created` follows it (lists show
- * coders so). A row that doesn't go in because its id or pseudonym was
- * taken (the unique indexes say so) is tried again with new ones; one
+ * Inserts coders, each with a new random id and a pseudo-ID: their
+ * participant id where it fits one (`participantPseudoId`), else random
+ * words (distinct within the batch). In the order given: their `created`
+ * follows it (lists show coders so). A row that doesn't go in because its
+ * id or pseudo-ID was taken (the unique indexes say so) is tried again with
+ * new ones (random words); one
  * whose email address or participant id is another coder's already
  * (ignoring case) refuses the whole batch: 409 `coder_exists`. Returns the
  * rows in the order given.
@@ -91,15 +97,15 @@ export async function insertCoders(db: Db, studyId: number, wanted: NewCoder[]):
   const at = (await row<{ now: string }>(db, sql`SELECT now()::text AS now`))!.now;
   for (let tried = 0; tried < INSERT_TRIES && left.length > 0; tried++) {
     const ids = randomCoderIds(left.length);
-    const pseudonyms = distinctPseudonyms(left.length, tried);
+    const pseudoIds = distinctPseudoIds(left.length, tried);
     const values = left.map((i, n) => ({
       ...wanted[i]!,
       studyId,
       coder: ids[n]!,
-      pseudonym: pseudonyms[n]!,
+      pseudoId: (tried === 0 && participantPseudoId(wanted[i]!)) || pseudoIds[n]!,
       created: sql`${at}::timestamptz + ${i}::int * interval '1 microsecond'`,
     }));
-    // Any unique index: the id and pseudonym are tried again; an address or participant id is refused below
+    // Any unique index: the id and pseudo-ID are tried again; an address or participant id is refused below
     const inserted = await db.insert(coders).values(values).onConflictDoNothing().returning();
     const byId = new Map(inserted.map((c) => [c.coder, c]));
     left = left.filter((i, n) => {
@@ -118,10 +124,16 @@ export async function insertCoders(db: Db, studyId: number, wanted: NewCoder[]):
   return wanted.map((_, i) => made.get(i)!);
 }
 
-/** `n` random pseudonyms, none twice; `taken`: how often these coders' pseudonyms were taken (`randomPseudonym`). */
-function distinctPseudonyms(n: number, taken: number): string[] {
+/** A new coder's participant id as their pseudo-ID, if it can be one (`coderNameProblem`); else null. */
+function participantPseudoId(coder: NewCoder): string | null {
+  const id = coder.participantId;
+  return id && coderNameProblem(id) === null ? id : null;
+}
+
+/** `n` random pseudo-IDs, none twice; `taken`: how often these coders' pseudo-IDs were taken (`randomPseudoId`). */
+function distinctPseudoIds(n: number, taken: number): string[] {
   const drawn = new Set<string>();
-  while (drawn.size < n) drawn.add(randomPseudonym(taken));
+  while (drawn.size < n) drawn.add(randomPseudoId(taken));
   return [...drawn];
 }
 
@@ -210,9 +222,9 @@ const capitalised = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 /**
  * Changes a coder: the name or email address of one who signs in (what
  * they sign in with from now on, not confirmed until they do; sessions keep
- * the address they signed in with), or any coder's pseudonym. 404 for an
+ * the address they signed in with), or any coder's pseudo-ID. 404 for an
  * unknown coder, 400 for the name or address of a coder who joined by the
- * link, 409 for another coder's address or pseudonym (ignoring case).
+ * link, 409 for another coder's address or pseudo-ID (ignoring case).
  * Names needn't be unique.
  */
 export async function updateCoder(db: Db, studyId: number, coder: string, patch: CoderPatch): Promise<void> {
@@ -225,13 +237,13 @@ export async function updateCoder(db: Db, studyId: number, coder: string, patch:
       "Only a team's coders have a name and an email address: a coder who came by the link isn't known by one",
     );
   await refuseTaken(db, studyId, coder, "email address", patch.email);
-  await refuseTaken(db, studyId, coder, "pseudonym", patch.pseudonym);
+  await refuseTaken(db, studyId, coder, "pseudo-ID", patch.pseudoId);
   await db
     .update(coders)
     .set({
       ...(patch.name !== undefined ? { name: patch.name } : {}),
       ...(patch.email !== undefined ? newEmail(found, patch.email) : {}),
-      ...(patch.pseudonym !== undefined ? { pseudonym: patch.pseudonym } : {}),
+      ...(patch.pseudoId !== undefined ? { pseudoId: patch.pseudoId } : {}),
     })
     .where(and(eq(coders.studyId, studyId), eq(coders.coder, coder)));
 }
@@ -242,7 +254,7 @@ function newEmail(found: StudyCoder, given: string): { email: string; emailVerif
   return email === found.email ? { email } : { email, emailVerifiedAt: null };
 }
 
-const COLUMN = { "email address": coders.email, pseudonym: coders.pseudonym } as const;
+const COLUMN = { "email address": coders.email, "pseudo-ID": coders.pseudoId } as const;
 
 /** 409 when another coder of the study has this value already (ignoring case). */
 async function refuseTaken(
@@ -260,8 +272,8 @@ async function refuseTaken(
   );
   if (taken === 0) return;
   const message = `${value} is another coder's ${what}`;
-  // A pseudonym is no personal data: whoever sees the coders sees it
-  throw what === "pseudonym" ? new HttpError(409, message, "coder_exists") : new TakenByOtherCoders(message);
+  // A pseudo-ID is no personal data: whoever sees the coders sees it
+  throw what === "pseudo-ID" ? new HttpError(409, message, "coder_exists") : new TakenByOtherCoders(message);
 }
 
 /** Refuses ids in the units' `coder_set` that aren't coders of the study who sign in (400, naming them). */
@@ -314,9 +326,15 @@ export async function confirmCoderEmail(
  * The coder of a session about to start by the link: the coder with this
  * participant id (ignoring case), else a new one (with it, or without a
  * participant id when the link has none; 403 `study_full` past the study's
- * limits on coders).
+ * limits on coders), with its details from the link (`urlDetails`; a known
+ * coder keeps the ones of their first link).
  */
-export async function linkCoder(db: Db, studyId: number, participantId: string | null): Promise<StudyCoder> {
+export async function linkCoder(
+  db: Db,
+  studyId: number,
+  participantId: string | null,
+  urlDetails: Record<string, string> = {},
+): Promise<StudyCoder> {
   if (participantId !== null) {
     const [found] = await db
       .select()
@@ -328,12 +346,12 @@ export async function linkCoder(db: Db, studyId: number, participantId: string |
   await checkNewCoders(db, studyId, { added: 1, code: "study_full" });
   const joinedBy = participantId === null ? "public" : "participant_id";
   try {
-    const [made] = await insertCoders(db, studyId, [{ joinedBy, participantId }]);
+    const [made] = await insertCoders(db, studyId, [{ joinedBy, participantId, urlDetails }]);
     return made!;
   } catch (error) {
     // Made meanwhile, by another session of that participant id: theirs
     const found = participantId !== null && error instanceof HttpError && error.code === "coder_exists";
-    if (found) return linkCoder(db, studyId, participantId);
+    if (found) return linkCoder(db, studyId, participantId, urlDetails);
     throw error;
   }
 }
@@ -446,11 +464,12 @@ interface CoderListRow {
   joinedBy: JoinedBy;
   blockedAt: Date | null;
   blockMessage: string | null;
-  pseudonym: string;
+  pseudoId: string;
   name: string | null;
   email: string | null;
   emailVerifiedAt: Date | null;
   participantId: string | null;
+  urlDetails: Record<string, string>;
   maxUnits: number | null;
   created: Date;
   live: number | null;
@@ -460,6 +479,7 @@ interface CoderListRow {
   remaining: number | null;
   sessions: number | null;
   lastActive: Date | null;
+  lastSession: Date | null;
   /** Their latest session's ending, deletion request, start and first completion (null: no session). */
   ended: SessionEnd | null;
   deletionRequest: DeletionRequest | null;
@@ -535,9 +555,10 @@ export async function listCoders(db: Db, studyId: number, only: CoderListOptions
       WHERE study_id = ${studyId} AND coder IN (SELECT coder FROM chosen) ORDER BY coder, id DESC
     )
     SELECT c.coder, c.joined_by AS "joinedBy", c.blocked_at AS "blockedAt", c.block_message AS "blockMessage",
-      c.pseudonym, c.name, c.email, c.email_verified_at AS "emailVerifiedAt",
-      c.participant_id AS "participantId", c.max_units AS "maxUnits", c.created,
+      c.pseudo_id AS "pseudoId", c.name, c.email, c.email_verified_at AS "emailVerifiedAt",
+      c.participant_id AS "participantId", c.url_details AS "urlDetails", c.max_units AS "maxUnits", c.created,
       a.live, a.draft, a.differs, d.n AS done, r.n AS remaining, s.n AS sessions, v.at AS "lastActive",
+      greatest(v.at, l.created) AS "lastSession",
       l.ended, l.deletion_request AS "deletionRequest", l.created AS "started",
       l.first_completed AS "firstCompleted", l.coder IS NOT NULL AS "hasSession", l.session
     FROM coders c
@@ -551,7 +572,8 @@ export async function listCoders(db: Db, studyId: number, only: CoderListOptions
     ORDER BY c.created, c.coder`,
   );
   const rules = await accessRules(db, studyId);
-  return found.map((c) => toCoderResponse(c, rules, only.details ?? false));
+  const shown = only.details ? null : await openUrlDetails(db, studyId);
+  return found.map((c) => toCoderResponse(c, rules, shown));
 }
 
 /** The ids of the coders `listCoders` gives, in its order. */
@@ -570,8 +592,28 @@ function chosenCoders(studyId: number, only: CoderListOptions): SQL {
 const coderAt = (studyId: number, coder: string) =>
   sql`SELECT created, coder FROM coders WHERE study_id = ${studyId} AND coder = ${coder}`;
 
-/** A coder of the list: only coders who sign in have units of their own; personal data only with `details`. */
-function toCoderResponse(c: CoderListRow, rules: AccessRules, details: boolean): CoderRow {
+/**
+ * The names of the URL parameters that are coder details and not personal
+ * data, in the deployed design: whoever sees the coders sees those. A
+ * detail the deployed design doesn't have (any more) counts as personal.
+ */
+export async function openUrlDetails(db: Db, studyId: number): Promise<Set<string>> {
+  const items = (await deployedDesignItems(db, studyId)) ?? [];
+  return new Set(coderDetailParams(items).flatMap((p) => (p.coderDetail?.personalData ? [] : [p.name])));
+}
+
+/** A coder's details from the link that `shown` names (null: all, with coders' personal data). */
+export function shownUrlDetails(details: Record<string, string>, shown: ReadonlySet<string> | null) {
+  return shown ? Object.fromEntries(Object.entries(details).filter(([name]) => shown.has(name))) : details;
+}
+
+/**
+ * A coder of the list: only coders who sign in have units of their own;
+ * personal data only with `details` (`shown`: null; else the details from
+ * the link that aren't personal data, `openUrlDetails`).
+ */
+function toCoderResponse(c: CoderListRow, rules: AccessRules, shown: ReadonlySet<string> | null): CoderRow {
+  const details = shown === null;
   const withSet = signsIn(c.joinedBy);
   const verifiedAt = c.emailVerifiedAt ? new Date(c.emailVerifiedAt) : null;
   return {
@@ -580,7 +622,7 @@ function toCoderResponse(c: CoderListRow, rules: AccessRules, details: boolean):
     blockedAt: c.blockedAt ? new Date(c.blockedAt) : null,
     blockMessage: c.blockMessage,
     access: accessOf(rules, c.blockedAt !== null, c.hasSession ? { ...c, created: c.started ?? c.created } : null),
-    pseudonym: c.pseudonym,
+    pseudoId: c.pseudoId,
     ...(details ? { name: c.name, email: c.email, emailVerifiedAt: verifiedAt, participantId: c.participantId } : {}),
     created: new Date(c.created),
     assigned: withSet ? (c.live ?? 0) : null,
@@ -592,6 +634,8 @@ function toCoderResponse(c: CoderListRow, rules: AccessRules, details: boolean):
     sessions: c.sessions ?? 0,
     groups: coderGroups(c.session ?? {}),
     lastActive: c.lastActive ? new Date(c.lastActive) : null,
+    lastSession: c.lastSession ? new Date(c.lastSession) : null,
+    urlDetails: shownUrlDetails(c.urlDetails, shown),
   };
 }
 
@@ -620,13 +664,13 @@ export async function unassignedUnits(db: Db, studyId: number): Promise<Unassign
 /**
  * Who a session's coder is, for their own session (`$session`): the name
  * of a coder who signs in, the participant id from the link, and the
- * pseudonym.
+ * pseudo-ID.
  */
 export async function coderIdentity(
   db: Db,
   studyId: number,
   coder: string,
-): Promise<{ name: string | null; participantId: string | null; pseudonym: string } | undefined> {
+): Promise<{ name: string | null; participantId: string | null; pseudoId: string } | undefined> {
   const found = await findCoder(db, studyId, coder);
-  return found && { name: found.name, participantId: found.participantId, pseudonym: found.pseudonym };
+  return found && { name: found.name, participantId: found.participantId, pseudoId: found.pseudoId };
 }

@@ -56,13 +56,13 @@ describe("creating coders who sign in", () => {
 });
 
 describe("changing a coder", () => {
-  it("sets a name, an email address (or clears it), or a pseudonym", () => {
+  it("sets a name, an email address (or clears it), or a pseudo-ID", () => {
     expect(CoderPatchSchema.parse({ email: "anna@uni.nl" })).toEqual({ email: "anna@uni.nl" });
     expect(CoderPatchSchema.parse({ name: null })).toEqual({ name: null });
     expect(CoderPatchSchema.safeParse({ email: null }).success).toBe(false);
-    expect(CoderPatchSchema.parse({ name: "Anna", pseudonym: "old red fox" })).toEqual({
+    expect(CoderPatchSchema.parse({ name: "Anna", pseudoId: "old red fox" })).toEqual({
       name: "Anna",
-      pseudonym: "old red fox",
+      pseudoId: "old red fox",
     });
     expect(CoderPatchSchema.safeParse({ email: "anna" }).success).toBe(false);
     expect(CoderPatchSchema.safeParse({ name: "a#b" }).success).toBe(false);
@@ -125,12 +125,12 @@ describe("shortened names and addresses", () => {
 });
 
 describe("how researchers see a coder", () => {
-  it("by name, email address, participant id, else pseudonym", () => {
-    const pseudonym = "fast blue heron";
-    expect(coderLabel({ pseudonym, name: "Anna", email: "anna@uni.nl" })).toBe("Anna");
-    expect(coderLabel({ pseudonym, name: null, email: "anna@uni.nl" })).toBe("anna@uni.nl");
-    expect(coderLabel({ pseudonym, participantId: "P1" })).toBe("P1");
-    expect(coderLabel({ pseudonym })).toBe(pseudonym);
+  it("by name, email address, participant id, else pseudo-ID", () => {
+    const pseudoId = "fast blue heron";
+    expect(coderLabel({ pseudoId, name: "Anna", email: "anna@uni.nl" })).toBe("Anna");
+    expect(coderLabel({ pseudoId, name: null, email: "anna@uni.nl" })).toBe("anna@uni.nl");
+    expect(coderLabel({ pseudoId, participantId: "P1" })).toBe("P1");
+    expect(coderLabel({ pseudoId })).toBe(pseudoId);
   });
 });
 

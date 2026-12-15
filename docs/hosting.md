@@ -999,7 +999,7 @@ coders' data.
 - **Format** (`StudyExportManifestSchema`): gzipped JSON lines, a manifest
   (release, last migration), then each row as stored.
 - **Coders** go along as they are: names, the email addresses researchers
-  gave for their coders, participant ids, pseudonyms. The address a
+  gave for their coders, participant ids, pseudo-IDs. The address a
   session signed in with is in the file for the coders who sign in (a
   crowd's coders never do).
 - **Import** loads the rows into an empty in-memory database at that

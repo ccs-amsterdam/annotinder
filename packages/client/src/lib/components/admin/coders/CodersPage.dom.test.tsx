@@ -25,7 +25,7 @@ afterEach(cleanup);
 
 const anna = coder("a1", { name: "Anna" });
 const bob = coder("b2", { name: "Bob" });
-const visitor = coder("d4", { name: null, email: null, joinedBy: "public", pseudonym: "calm green owl" });
+const visitor = coder("d4", { name: null, email: null, joinedBy: "public", pseudoId: "calm green owl" });
 
 /** The Coders page of a team (or a crowd) with these coders, how they get units (deployed) and group sets; its calls. */
 function page(
@@ -215,5 +215,23 @@ describe("deleting coders", () => {
     const dialog = within(screen.getByRole("dialog", { name: "Delete these coders' data?" }));
     fireEvent.click(dialog.getByRole("button", { name: "Delete for good" }));
     await waitFor(() => expect(deleteCoders).toHaveBeenCalledWith({ coders: ["a1", "b2"] }));
+  });
+
+  it("has no tabs; a coder's last session, or Coding now, and their sessions from their menu", async () => {
+    const seen = new Date("2026-11-03T09:00:00Z");
+    page([
+      coder("a1", { name: "Anna", sessions: 1, lastSession: seen }),
+      coder("b2", { name: "Bob", codingNow: true }),
+    ]);
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.getByRole("columnheader", { name: "Last session" })).toBeTruthy();
+    expect(within(screen.getByText("Bob").closest("tr")!).getByText("Coding now")).toBeTruthy();
+    fireEvent.keyDown(button("Actions for Bob"), { key: "Enter" });
+    expect(
+      within(screen.getByRole("menu")).getByRole("menuitem", { name: "Sessions…" }).hasAttribute("data-disabled"),
+    ).toBe(true);
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    fromMenu("Anna", "Sessions…");
+    expect(await screen.findByRole("dialog", { name: "Sessions of Anna" })).toBeTruthy();
   });
 });

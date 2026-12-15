@@ -21,19 +21,25 @@ import {
 /**
  * A coder as the export lists them (the server's `coders.jsonl`): by id,
  * with how they came in, when they were blocked (null:
- * not), and their pseudonym; their name, email address (and when it was
- * confirmed) and participant id where the researcher may see them.
+ * not), their pseudo-ID and their details from the link that aren't
+ * personal data; their name, email address (and when it was confirmed),
+ * participant id and personal details from the link where the researcher
+ * may see them.
  */
 export interface ExportedCoder {
   coder: string;
   joinedBy: JoinedBy;
   blockedAt?: string | null;
-  pseudonym: string;
+  pseudoId: string;
   name?: string | null;
   email?: string | null;
   /** When the coder first signed in with that address where the study requires sign-in. */
   emailVerifiedAt?: string | null;
   participantId?: string | null;
+  /** Details from the link (the Study entry's URL parameters that are coder details), by name: those not personal data. */
+  urlDetails?: Record<string, string>;
+  /** Those that are personal data. */
+  personalUrlDetails?: Record<string, string>;
   created: string;
 }
 

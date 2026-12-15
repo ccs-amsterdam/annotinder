@@ -11,8 +11,8 @@ import { HandOverDialog } from "./HandOverDialog";
 afterEach(cleanup);
 
 const coders = [
-  { coder: "aaaa2222", joinedBy: "invited", pseudonym: "heron", name: "Anna" },
-  { coder: "bbbb3333", joinedBy: "invited", pseudonym: "fox", name: "Bob" },
+  { coder: "aaaa2222", joinedBy: "invited", pseudoId: "heron", name: "Anna" },
+  { coder: "bbbb3333", joinedBy: "invited", pseudoId: "fox", name: "Bob" },
 ] as CoderResponse[];
 
 function renderDialog(client: Partial<ResearcherApi> = {}) {

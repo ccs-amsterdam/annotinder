@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { DesignItem, SessionItem } from "@annotinder/contracts";
+import type { DesignItem, SessionItem, StudyKind } from "@annotinder/contracts";
 import { SessionHeader } from "./designEditor/SessionHeader";
 import type { DesignDraft } from "./designEditor/useDesignDraft";
 import { ItemForm } from "./ItemForm";
@@ -14,12 +14,12 @@ import { ItemForm } from "./ItemForm";
 afterEach(cleanup);
 
 /** The form of an item, which keeps what the form changes; `item()` is the item as it is now. */
-function edited<T extends DesignItem>(start: T, inLoop = false) {
+function edited<T extends DesignItem>(start: T, inLoop = false, studyKind?: StudyKind) {
   let latest: DesignItem = start;
   function Form() {
     const [item, setItem] = useState<DesignItem>(start);
     latest = item;
-    return <ItemForm item={item} groups={[]} inLoop={inLoop} onChange={setItem} />;
+    return <ItemForm item={item} groups={[]} inLoop={inLoop} studyKind={studyKind} onChange={setItem} />;
   }
   render(<Form />);
   return { item: () => latest as T & Record<string, unknown> };
@@ -151,5 +151,18 @@ describe("the Study entry", () => {
     expect(item()).toEqual({ type: "session" });
     fireEvent.click(screen.getByText("URL parameter"));
     expect(item().urlParams).toEqual([{ name: "param_1" }]);
+  });
+
+  it("in a crowd, a URL parameter can be a coder detail, personal data or not; a team's are design values", () => {
+    const { item } = edited({ type: "session", urlParams: [{ name: "age" }] } as DesignItem, false, "crowd");
+    type(screen.getByLabelText("Use"), "detail");
+    expect(item().urlParams).toEqual([{ name: "age", coderDetail: { personalData: true } }]);
+    fireEvent.click(screen.getByLabelText("Personal data"));
+    expect(item().urlParams).toEqual([{ name: "age", coderDetail: { personalData: false } }]);
+    type(screen.getByLabelText("Use"), "design");
+    expect(item().urlParams).toEqual([{ name: "age" }]);
+    cleanup();
+    edited({ type: "session", urlParams: [{ name: "age" }] } as DesignItem, false, "team");
+    expect(screen.queryByLabelText("Use")).toBeNull();
   });
 });

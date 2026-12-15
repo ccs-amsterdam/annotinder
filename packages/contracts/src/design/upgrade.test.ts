@@ -379,4 +379,28 @@ describe("format 1 designs", () => {
       expect(upgradeDesign(without, 7)).toEqual(without);
     });
   });
+
+  describe("format 8 to 9", () => {
+    it("reads the pseudo-ID as $session.pseudo_id; a URL parameter of that name gets _param, keeping its key", () => {
+      const design = {
+        session: {
+          urlParams: [{ name: "pseudo_id" }, { name: "wave" }],
+          end: { redirectUrl: "x?p=$session.pseudo_id" },
+        },
+        items: [
+          confirm("q", "Hi $session.pseudonym ($session.pseudo_id, $session.pseudonym_x, $session.wave)"),
+          { type: "experiment", name: "arm", variable: { type: "experiment", stratify: ["session.pseudo_id"] } },
+        ],
+      };
+      const upgraded = upgradeDesign(design, 8);
+      expect(upgraded.session).toEqual({
+        urlParams: [{ name: "pseudo_id_param", param: "pseudo_id" }, { name: "wave" }],
+        end: { redirectUrl: "x?p=$session.pseudo_id_param" },
+      });
+      expect(upgraded.items).toEqual([
+        confirm("q", "Hi $session.pseudo_id ($session.pseudo_id_param, $session.pseudonym_x, $session.wave)"),
+        { type: "experiment", name: "arm", variable: { type: "experiment", stratify: ["session.pseudo_id_param"] } },
+      ]);
+    });
+  });
 });

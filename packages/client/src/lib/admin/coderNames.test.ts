@@ -3,7 +3,7 @@ import type { CoderResponse } from "@annotinder/contracts";
 import { coderNames } from "./coderNames";
 
 const coder = (c: string, extra: Partial<CoderResponse>): CoderResponse =>
-  ({ coder: c, joinedBy: "invited", pseudonym: `pseudonym ${c}`, ...extra }) as CoderResponse;
+  ({ coder: c, joinedBy: "invited", pseudoId: `pseudo-ID ${c}`, ...extra }) as CoderResponse;
 
 const names = coderNames([
   coder("k7m2q9xt", { name: "Anna", email: "anna@uni.nl" }),
@@ -13,10 +13,10 @@ const names = coderNames([
 ]);
 
 describe("the study's coders by id", () => {
-  it("show by name, email address, participant id or pseudonym; an unknown id as it is", () => {
+  it("show by name, email address, participant id or pseudo-ID; an unknown id as it is", () => {
     expect(names.label("k7m2q9xt")).toBe("Anna");
     expect(names.label("x3x3x3x3")).toBe("P77");
-    expect(names.label("z9z9z9z9")).toBe("pseudonym z9z9z9z9");
+    expect(names.label("z9z9z9z9")).toBe("pseudo-ID z9z9z9z9");
     expect(names.label("gone2222")).toBe("gone2222");
   });
 

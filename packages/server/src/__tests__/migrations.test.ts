@@ -72,7 +72,7 @@ describe("migrations", () => {
     await runMigrations(db, { migrationsFolder });
     await upgradeDatabase(onPglite(client));
     expect((await client.query("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations")).rows).toEqual([
-      { n: 13 },
+      { n: 14 },
     ]);
     // 0.9.0's experts are a team; a new study says what it is
     expect((await client.query(`SELECT kind FROM studies`)).rows).toEqual([{ kind: "team" }]);
@@ -175,7 +175,7 @@ describe("migrations", () => {
     await query(db, "INSERT INTO studies (name, public_id, kind) VALUES ('s', 'abcdefghijkl', 'crowd')");
     await query(db, "INSERT INTO design_versions (study_id, format_version, items) VALUES (1, 2, '[]')");
     await query(db, "INSERT INTO links (study_id, label, secret) VALUES (1, 'l', 'x')");
-    await query(db, "INSERT INTO coders (study_id, coder, joined_by, pseudonym) VALUES (1, 'c', 'public', 'p')");
+    await query(db, "INSERT INTO coders (study_id, coder, joined_by, pseudo_id) VALUES (1, 'c', 'public', 'p')");
     await query(db, "INSERT INTO coder_sessions (study_id, link_id, coder) VALUES (1, 1, 'c')");
     await query(db, "INSERT INTO units (study_id, external_id) VALUES (1, 'u')");
     await query(db, "INSERT INTO unit_versions (study_id, unit_id, from_deploy) VALUES (1, 1, 1)");
@@ -561,6 +561,42 @@ describe("migrations", () => {
     ]);
     expect(await query(db, `SELECT distribution FROM deployments`)).toEqual([
       { distribution: { mode: "divided", divide } },
+    ]);
+    await db.close();
+  }, 30_000);
+
+  it("a URL parameter named pseudo_id takes its sessions' values and return links along; $session.pseudonym is $session.pseudo_id", async () => {
+    const db = await openPglite();
+    const redirects = { complete: "https://panel.example/?p=$session.pseudo_id&n=$session.pseudonym" };
+    await query(
+      db,
+      `INSERT INTO studies (name, public_id, kind, redirect_urls) VALUES
+        ('s', 'aaaaaaaaaaaa', 'crowd', '${JSON.stringify(redirects)}'), ('t', 'bbbbbbbbbbbb', 'crowd', '${JSON.stringify(redirects)}')`,
+    );
+    const session = { urlParams: [{ name: "wave" }, { name: "pseudo_id", param: "pid" }] };
+    await query(
+      db,
+      `INSERT INTO design_versions (study_id, format_version, items, session) VALUES
+        (1, 8, '[]', '${JSON.stringify(session)}'), (2, 8, '[]', '{}')`,
+    );
+    await query(db, "INSERT INTO links (study_id, label, secret) VALUES (1, 'l', 'x'), (2, 'l', 'y')");
+    await query(
+      db,
+      "INSERT INTO coders (study_id, coder, joined_by, pseudo_id) VALUES (1, 'a', 'public', 'p'), (2, 'b', 'public', 'p')",
+    );
+    await query(
+      db,
+      `INSERT INTO coder_sessions (study_id, link_id, coder, session) VALUES
+        (1, 1, 'a', '{"wave": "1", "pseudo_id": "x"}'), (2, 2, 'b', '{"pseudo_id": "y"}')`,
+    );
+    await DATA_STEPS.find((s) => s.name === "0013_pseudo_id")!.run(db);
+    expect(await query(db, `SELECT session FROM coder_sessions ORDER BY id`)).toEqual([
+      { session: { wave: "1", pseudo_id_param: "x" } },
+      { session: { pseudo_id: "y" } },
+    ]);
+    expect(await query(db, `SELECT redirect_urls FROM studies ORDER BY id`)).toEqual([
+      { redirect_urls: { complete: "https://panel.example/?p=$session.pseudo_id_param&n=$session.pseudo_id" } },
+      { redirect_urls: { complete: "https://panel.example/?p=$session.pseudo_id&n=$session.pseudo_id" } },
     ]);
     await db.close();
   }, 30_000);

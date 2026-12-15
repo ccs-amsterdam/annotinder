@@ -4,6 +4,7 @@ import type {
   DesignItem,
   SetGroupResponse,
   DesignIssue,
+  StudyKind,
   UnitFieldType,
   UrlParam,
 } from "@annotinder/contracts";
@@ -48,6 +49,8 @@ interface ItemFormProps {
   unitsContext?: LoopUnitsContext;
   /** The Study entry's URL parameters (an experiment can take its condition from one). */
   urlParams?: UrlParam[];
+  /** A team or a crowd (only a crowd's URL parameters can be coder details); undefined until read. */
+  studyKind?: StudyKind;
   onChange: (updated: DesignItem) => void;
 }
 
@@ -86,6 +89,7 @@ function ItemFields({
   validationIssues = [],
   unitsContext,
   urlParams = [],
+  studyKind,
   onChange,
 }: ItemFormProps) {
   const nameError = validationIssues.find((i) => i.path.includes("name"))?.message ?? null;
@@ -95,7 +99,9 @@ function ItemFields({
 
   switch (item.type) {
     case "session":
-      return <SessionItemForm item={item} issues={validationIssues} onChange={onChange} />;
+      return (
+        <SessionItemForm item={item} issues={validationIssues} crowd={studyKind === "crowd"} onChange={onChange} />
+      );
     case "question":
       return (
         <>

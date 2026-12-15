@@ -98,6 +98,18 @@ describe("deploy checks of the columns with a role", () => {
     });
   });
 
+  it("refuse coder details from the link in a team, and their use in the design", async () => {
+    const urlParams = [{ name: "age", coderDetail: { personalData: true } }];
+    expect(await deploy([{ ...crowdSession(), urlParams }, loop({})])).toEqual([]);
+    expect(await deploy([{ ...teamSession(), urlParams }, loop({})])).toEqual({
+      error: expect.stringContaining("A team's coders have no details from the link: make 'age' design values"),
+    });
+    expect(issues).toContainEqual({ code: "coder_details_in_team", severity: "error", params: { params: ["age"] } });
+    const reads = { ...loop({}), condition: { script: '$session.age == "30"' } };
+    expect(await deploy([{ ...crowdSession(), urlParams }, reads])).toEqual({ error: expect.any(String) });
+    expect(JSON.stringify(issues)).toContain("URL parameter 'age' is a coder detail");
+  });
+
   it("warn about a return link with the participant id while the link carries none", async () => {
     const end = { redirectUrl: "https://panel.example/done?id=$session.participant_id" };
     const warnings = await deploy([sessionItem({ end }), loop({})]);

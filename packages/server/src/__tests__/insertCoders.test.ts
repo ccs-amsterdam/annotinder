@@ -5,20 +5,20 @@ import { linkCoder, insertCoders } from "../shared/studyCoders.js";
 import { emptyDb, query } from "./testDb.js";
 
 // Inserting coders (shared/studyCoders.ts `insertCoders`): random ids and
-// pseudonyms, tried again when the unique indexes say they are taken,
-// without reading the study's pseudonyms; the order given; and a name,
+// pseudo-IDs, tried again when the unique indexes say they are taken,
+// without reading the study's pseudo-IDs; the order given; and a name,
 // address or participant id that is taken refused as a conflict.
 
-/** Pseudonyms to draw first (then random ones), and how often each draw had been taken. */
+/** Pseudo-IDs to draw first (then random ones), and how often each draw had been taken. */
 const queued: string[] = [];
 const takenCounts: number[] = [];
-vi.mock("../shared/pseudonyms.js", async (original) => {
-  const actual = await original<typeof import("../shared/pseudonyms.js")>();
+vi.mock("../shared/pseudoIds.js", async (original) => {
+  const actual = await original<typeof import("../shared/pseudoIds.js")>();
   return {
     ...actual,
-    randomPseudonym: (taken = 0) => {
+    randomPseudoId: (taken = 0) => {
       takenCounts.push(taken);
-      return queued.shift() ?? actual.randomPseudonym(taken);
+      return queued.shift() ?? actual.randomPseudoId(taken);
     },
   };
 });
@@ -31,22 +31,35 @@ beforeEach(async () => {
   await query(db, "INSERT INTO studies (name, public_id, kind) VALUES ('s', 'aaaaaaaaaaaa', 'crowd')");
 });
 
-const pseudonyms = async () =>
-  (await query<{ pseudonym: string }>(db, "SELECT pseudonym FROM coders ORDER BY created")).map((c) => c.pseudonym);
+const pseudoIds = async () =>
+  (await query<{ pseudoId: string }>(db, `SELECT pseudo_id AS "pseudoId" FROM coders ORDER BY created`)).map(
+    (c) => c.pseudoId,
+  );
 
 describe("inserting coders", () => {
-  it("draws a new pseudonym for a coder whose pseudonym the study has (ignoring case)", async () => {
+  it("draws a new pseudo-ID for a coder whose pseudo-ID the study has (ignoring case)", async () => {
     await insertCoders(db, 1, [{ joinedBy: "public" }]);
-    const [first] = await pseudonyms();
+    const [first] = await pseudoIds();
     queued.push(first!.toUpperCase(), "fast blue heron");
-    const [made] = await insertCoders(db, 1, [{ joinedBy: "participant_id", participantId: "P1" }]);
-    expect(made!.pseudonym).toBe("fast blue heron");
+    const [made] = await insertCoders(db, 1, [{ joinedBy: "public" }]);
+    expect(made!.pseudoId).toBe("fast blue heron");
     expect(takenCounts.slice(-2)).toEqual([0, 1]);
+  });
+
+  it("makes a link's participant id the pseudo-ID; random words where it can't be one or is taken", async () => {
+    const [panel] = await insertCoders(db, 1, [{ joinedBy: "participant_id", participantId: "P-1" }]);
+    expect(panel!.pseudoId).toBe("P-1");
+    queued.push("calm red fox");
+    const [unfit] = await insertCoders(db, 1, [{ joinedBy: "participant_id", participantId: "a;b" }]);
+    expect(unfit!.pseudoId).toBe("calm red fox");
+    await query(db, "UPDATE coders SET pseudo_id = 'P-3' WHERE coder = $1", [unfit!.coder]);
+    const [taken] = await insertCoders(db, 1, [{ joinedBy: "participant_id", participantId: "p-3" }]);
+    expect(taken!.pseudoId).toMatch(/^[a-z]+ [a-z]+ [a-z]+$/);
   });
 
   it("keeps the order given, also when some had to be tried again", async () => {
     await insertCoders(db, 1, [{ joinedBy: "invited", name: "zed" }]);
-    const [taken] = await pseudonyms();
+    const [taken] = await pseudoIds();
     queued.push("p one", taken!, "p three", "p four");
     const names = ["e", "d", "c", "b"];
     await insertCoders(
@@ -71,7 +84,7 @@ describe("inserting coders", () => {
       await expect(refused).rejects.toBeInstanceOf(HttpError);
       await expect(refused).rejects.toMatchObject({ status: 409, code: "coder_exists" });
     }
-    expect(await pseudonyms()).toHaveLength(2);
+    expect(await pseudoIds()).toHaveLength(2);
   });
 
   it("the coder of a link's participant id is found, also in another case", async () => {

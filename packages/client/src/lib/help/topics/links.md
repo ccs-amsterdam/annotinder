@@ -58,13 +58,14 @@ Every coder has a **coder id**: 8 random characters such as `k7m2q9xt`,
 made by AnnoTinder, the same in every download of the study, and saying
 nothing about the person. It is the `coder` column of the results, to link
 to your other data. In the design: `$session.coder`. Each coder also has a
-**pseudonym** ("fast blue heron") you can change on **Coders**.
+**pseudo-ID**: a crowd's participant id where the link carries one, else
+three random words ("fast blue heron"). You can change it on **Coders**.
 
 What says who the coder is (their name, email address or a panel's
 participant id) is personal data: you see it on **Coders**, and a download
 holds it only if you choose so (see [Results](results.md)). In the design:
 `$session.coder_name`, `$session.participant_id`, `$session.email` and
-`$session.pseudonym`.
+`$session.pseudo_id`.
 
 | Who the coders are             | Who the coder is                                        |
 | ------------------------------ | ------------------------------------------------------- |

@@ -98,18 +98,20 @@ describe("results export", () => {
     for (const row of lines("answers.jsonl")) AnnotationRowSchema.parse(row);
     for (const row of lines("units.jsonl")) UnitVersionSchema.parse(row);
     for (const row of lines("sessions.jsonl")) CoderProgressSchema.parse(row);
-    // The study's coders by id with their pseudonyms, and their details: the download asks which to include
+    // The study's coders by id with their pseudo-IDs, and their details: the download asks which to include
     const coders = lines("coders.jsonl") as { name: string }[];
     expect([...coders].sort((a, b) => a.name.localeCompare(b.name))).toEqual(
       ["anna", "bob", "carla"].map((name) => ({
         coder: expect.stringMatching(/^[2-9a-z]{8}$/),
         joinedBy: "invited",
         blockedAt: null,
-        pseudonym: expect.any(String),
+        pseudoId: expect.any(String),
         name,
         email: `${name}@example.org`,
         emailVerifiedAt: null,
         participantId: null,
+        urlDetails: {},
+        personalUrlDetails: {},
         created: expect.any(String),
       })),
     );
@@ -191,7 +193,7 @@ describe("results export", () => {
       emailVerifiedAt?: string | null;
     }[];
     expect(confirmed.filter((c) => c.emailVerifiedAt)).toHaveLength(1);
-    // Without details: an export of its own, by id and pseudonym only
+    // Without details: an export of its own, by id and pseudo-ID only
     const { key } = await ensureResultsExport(db, files, study, { details: false });
     const res = await app.request(`/api/files/${fileToken(secret, key, "x.zip", Date.now() + 60_000)}`);
     const zip = unzipSync(new Uint8Array(await res.arrayBuffer()));
@@ -200,7 +202,7 @@ describe("results export", () => {
       .split("\n")
       .map((l) => JSON.parse(l) as object);
     for (const c of coders)
-      expect(Object.keys(c).sort()).toEqual(["blockedAt", "coder", "created", "joinedBy", "pseudonym"]);
+      expect(Object.keys(c).sort()).toEqual(["blockedAt", "coder", "created", "joinedBy", "pseudoId", "urlDetails"]);
   });
 
   it("has the units' data only for a key with units:read; without, their ids to join the answers", async () => {
@@ -280,7 +282,7 @@ describe("results export", () => {
     );
     const [hashed, kept] = sessions.map((s) => Number(s.id));
     await db.execute(
-      sql`INSERT INTO coders (study_id, coder, joined_by, pseudonym, participant_id)
+      sql`INSERT INTO coders (study_id, coder, joined_by, pseudo_id, participant_id)
           VALUES (${study}, 'aaaa2222', 'participant_id', 'p1', 'Ann@Uni.nl'), (${study}, 'bbbb3333', 'participant_id', 'p2', 'P-7')`,
     );
     await db.execute(sql`UPDATE coder_sessions SET coder = 'aaaa2222' WHERE id = ${hashed}`);

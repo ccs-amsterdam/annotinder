@@ -65,7 +65,7 @@ again.
 AI assistants (MCP keys) follow the study's **AI policy** instead, on the
 same page. One level: **No AI** (assistants don't see the study), **AI can
 design and manage** (the default for a new study: designs, units, sets,
-coders by id and pseudonym, and how coding goes), or **AI can also deploy
+coders by id and pseudo-ID, and how coding goes), or **AI can also deploy
 and pause**. With any AI, two settings on their own: **AI can read
 answers** and **AI can read unit data**. Coders' personal data is never
 for AI. Deploying and each kind of data need an admin to confirm a

@@ -1,7 +1,7 @@
 /**
  * A coder as researchers see them (docs/coder-identity.md §2): their id, and
  * next to it the first of name, email address and participant id they have
- * and the researcher may see, else the pseudonym (`label`).
+ * and the researcher may see, else the pseudo-ID (`label`).
  */
 export function CoderName({ id, label }: { id: string; label: string }) {
   return (

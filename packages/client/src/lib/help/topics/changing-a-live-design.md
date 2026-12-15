@@ -58,8 +58,8 @@ To have units coded again (a question changed meaning, a coder
 misunderstood), **reset** answers. They are kept for analysis but no
 longer count: the units are unfinished again, also for the same coders.
 
-- **Coders** → **Sessions** → **Reset answers…**: all coders;
-- the reset icon in a session's row: that session;
+- **Coders** → **Coders' data** → **Reset answers…**: all coders;
+- the reset icon in a session's row (**Sessions…** in a coder's menu): that session;
 - **Units**: select units → **Reset answers…**.
 
 Then choose the questions (all unit blocks, or some). Only answers to

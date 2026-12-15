@@ -192,7 +192,51 @@ export const DATA_STEPS: readonly DataStep[] = [
       );
     },
   },
+  {
+    // The pseudo-ID is `$session.pseudo_id` (format 9, was `$session.pseudonym`), and a URL parameter named
+    // `pseudo_id` gets another name in the format upgrade: the sessions' values under it and the study's return
+    // links follow, by the deployed design (else the latest). Read before the format upgrade renames it
+    name: "0013_pseudo_id",
+    after: 13,
+    run: async (db) => {
+      const designs = await settingDesigns(db);
+      for (const design of designs.filter(
+        (d) => d.deployed || !designs.some((o) => o.study_id === d.study_id && o.deployed),
+      )) {
+        const renamed = pseudoIdParamName(design);
+        if (!renamed) continue;
+        await db.execute(
+          sql`UPDATE "coder_sessions" SET "session" = ("session" - 'pseudo_id') || jsonb_build_object(${renamed}::text, "session"->'pseudo_id')
+              WHERE "study_id" = ${design.study_id} AND "session" ? 'pseudo_id'`,
+        );
+        await db.execute(
+          sql`UPDATE "studies" SET "redirect_urls" = regexp_replace("redirect_urls"::text, '[$]session[.]pseudo_id(?![A-Za-z0-9_])', ${`$session.${renamed}`}, 'g')::jsonb
+              WHERE "id" = ${design.study_id}`,
+        );
+      }
+      await db.execute(
+        sql`UPDATE "studies" SET "redirect_urls" = regexp_replace("redirect_urls"::text, '[$]session[.]pseudonym(?![A-Za-z0-9_])', '$session.pseudo_id', 'g')::jsonb
+            WHERE "redirect_urls"::text LIKE '%$session.pseudonym%'`,
+      );
+    },
+  },
 ];
+
+/** The name the format upgrade gives a design's URL parameter `pseudo_id` (the parameters keep their order), if it has one. */
+function pseudoIdParamName(design: SettingDesign): string | null {
+  const names = (session: unknown) =>
+    isObject(session) && Array.isArray(session.urlParams)
+      ? session.urlParams.map((p: unknown) => (isObject(p) ? p.name : undefined))
+      : [];
+  const at = names(design.session).indexOf("pseudo_id");
+  if (at < 0) return null;
+  const upgraded = upgradeDesign({ items: design.items, session: design.session }, design.format_version);
+  const name = names(upgraded.session)[at];
+  return typeof name === "string" ? name : null;
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /**
  * A group set of the units from the condition sets Random groups linked

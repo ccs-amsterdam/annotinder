@@ -24,7 +24,7 @@ sessions (§9) and response times (§10). Complements `architecture.md`.
 | **Device key** | SHA-256 of device id, deployment and the participant id from the link's URL (if any): the device's key to its session in one study. Only this is stored, so a device's sessions in different studies can't be linked. One per device of a session; a device that joined with the continue link has two (without and with the participant id), one row pointing at the other (`same_device_as`) | `session_devices` |
 | **Coder** | Someone who codes in a study: added by the researchers (by email address, a team), or made when someone opens the link (a crowd). A coder keeps how they came in (`joined_by`) | `coders` |
 | **Coder id** (`coder`) | Who the coder is: `$session.coder`, the results' `coder` column, the values of the units' `coder_set`. Random, 8 characters, per study, never changed, and saying nothing about the person. Not personal data, except in studies from before 0.10.0 (below) | `coders.coder`, `coder_sessions.coder` |
-| **Pseudonym** | A readable id ("fast blue heron"), made with the coder; the researchers can change it. Unique per study. Not personal data, but see below | `coders.pseudonym` |
+| **Pseudo-ID** | What the researchers see and download: a crowd's coder's participant id where it fits, else a readable id ("fast blue heron"), made with the coder; the researchers can change it. Unique per study. Not personal data, but see below | `coders.pseudo_id` |
 | **Name** | The name of a coder who signs in: optional, given by the researchers or, when they gave none, taken from the coder's login the first time they sign in. Not unique. Personal data | `coders.name` |
 | **Coder's email address** | The address a coder signs in with, and how researchers name the coder (in a CSV's `coder_set`). Given by the researchers, who can change it (§2). Personal data | `coders.email` |
 | **Confirmed address** | When the coder first signed in with that address (§5); none until then, and again after the researchers change it | `coders.email_verified_at` |
@@ -126,11 +126,12 @@ A study's coders are rows of `coders`:
 | `distribution` | How the coder gets units: `all`, `own` (the units of their set) or `divided` (units that still need coders) | no | yes |
 | `blocked_at` | When the researchers blocked the coder; none: not blocked | no | yes |
 | `block_message` | What a blocked coder sees; none: the default text | no | yes |
-| `pseudonym` | Made by the server (below), changeable. Unique per study, ignoring case | no (but see below) | yes |
+| `pseudo_id` | Made by the server (below), changeable. Unique per study, ignoring case | no (but see below) | yes |
 | `name` | Coders who sign in: optional, not unique, 1 to 64 characters, no `;` or `#`, no control characters, no spaces at its ends. Filled from the login's name at the coder's first sign-in when empty. Coders who joined by the link: none | yes | yes |
 | `email` | Coders who sign in: the address they sign in with, required, unique per study ignoring case (coders from before 0.11.0 may have none). Coders who joined by the link: none | yes | yes |
 | `email_verified_at` | When the coder first signed in with `email` (§5): the address is right. None until then; cleared when the researchers change or remove the address | yes (with the address) | yes |
 | `participant_id` | Coders who joined by a link with a participant id: that id, unique per study ignoring case. Other coders: none | yes | never |
+| `url_details` | A crowd's coder's coder details from their first link (below): URL parameter name → value | as the design marks each | never |
 | `created` | When the coder was made | no | never |
 
 The database checks that a coder who signs in has no participant id, and
@@ -140,7 +141,7 @@ the coders were made: `created`, then `coder` (an index on study, created,
 coder; `created` alone isn't unique: coders made in one request share it),
 and a page goes on after a coder id (`after`). A session's coder is one of
 them (`coder_sessions.coder`, never empty; it goes when the coder is
-deleted). Code: `shared/studyCoders.ts`, `shared/pseudonyms.ts`; the
+deleted). Code: `shared/studyCoders.ts`, `shared/pseudoIds.ts`; the
 researcher API is in `api/researcher.md` (listCoders, createCoders,
 updateCoder, deleteCoders), the researcher UI on the Coders page
 (`client.md` §7).
@@ -149,31 +150,38 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   case letters and digits without `0 1 l o`), e.g. `k7m2q9xt`, unique per
   study. Made by the server when a coder is made, distinct within a batch,
   and inserted with `ON CONFLICT DO NOTHING`: a coder that didn't go in
-  because its id or pseudonym was taken gets new ones and is tried again,
+  because its id or pseudo-ID was taken gets new ones and is tried again,
   a few times, then the request fails; one whose email address or
   participant id another coder has (made meanwhile) refuses the request
   with 409 `coder_exists` (a session started by a link with that
   participant id then continues its coder). Coders made in one request are made a microsecond
   apart in the order given (`created`), so lists show them in that order.
-- **Pseudonyms**: an adjective, a colour and an animal, e.g. "fast blue
+- **Pseudo-IDs**: a crowd's coder who came with a participant id gets it
+  as their pseudo-ID, where it fits a name (1 to 64 characters, no `;`,
+  `#` or control characters) and no other coder of the study has it. It
+  is the researchers' task that the panel's ids are pseudonymous: the
+  pseudo-ID goes wherever pseudo-IDs go. Other coders get an adjective, a
+  colour and an animal, e.g. "fast blue
   heron", "old red fox": lists of short, common, neutral words (no words
   that read as a judgement of the person, such as "slow"), 40 × 15 × 60, so
   36,000 combinations per study. Drawn at random, without reading the
-  study's pseudonyms: the unique index refuses one that is taken, and the
+  study's pseudo-IDs: the unique index refuses one that is taken, and the
   coder is tried again with another; after 3 taken ones, with a number
   ("fast blue heron 2", from a range that grows with each try), as in a
   study that uses most combinations. (The migration that gave existing
-  coders pseudonyms, `0002_release_0_10.sql`, numbered them in order.) The
-  researchers can change a pseudonym, and the Coders page can make it from
+  coders pseudo-IDs, `0002_release_0_10.sql`, numbered them in order.) The
+  researchers can change a pseudo-ID (a WRITE role; a key with
+  `studies:write`); the Coders page warns that it works as a real, unique
+  id, so changing it can break analyses made with the old one. It can make it from
   the name or the email address: the first and last characters (1 and 1 by
   default) with `***` between, and whether an address's domain stays
-  (`k***s@uni.nl`). Whatever is in it goes where pseudonyms go (downloads,
+  (`k***s@uni.nl`). Whatever is in it goes where pseudo-IDs go (downloads,
   AI assistants): the page says so when it is made from a name or an
   address, because it then holds a hint of who the coder is.
 - **The researchers add a team's coders** (`joined_by: invited`; the
   Coders page's "Add coders", `POST /study/:studyId/coders`), by email
   address, optionally with a name, before or after there are units; each
-  gets an id and a pseudonym. A crowd has no coders to add (400). An address that another coder of the study
+  gets an id and a pseudo-ID. A crowd has no coders to add (400). An address that another coder of the study
   has is refused (ignoring case), with the list. Add coders takes a line
   per coder: the cell that is an address, and optionally a name.
 - **The units' `coder_set` holds the ids of coders who sign in.** A coder set that
@@ -191,9 +199,20 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   own (`joined_by: public`). A returning coder on the same device still
   finds their session by the device key (§4). A coder who came by the
   link goes with their last session, when the researchers delete it (§8).
-- **The id never changes; the name, email address and pseudonym can.**
-  `PATCH /study/:studyId/coders/:coder { name?, email?, pseudonym? }` (a
-  coder who came by the link: only the pseudonym). Signing in uses the
+- **Coder details from the link.** In a crowd, the Study entry can mark a
+  URL parameter a coder detail (`coderDetail: { personalData }`) instead
+  of a design value: its value (checked as any URL parameter) is stored
+  with the coder when the coder is made (`url_details`; a returning coder
+  keeps the first link's), not in the session, so the design can't use
+  it (`$session.<name>` is a validation error, and a deploy says so). A
+  team has no link to bring them (deploy error `coder_details_in_team`).
+  `listCoders` gives `urlDetails`: those the deployed design doesn't mark
+  personal data, to whoever sees the coders; all of them with
+  `details=true`. A detail the deployed design doesn't have counts as
+  personal.
+- **The id never changes; the name, email address and pseudo-ID can.**
+  `PATCH /study/:studyId/coders/:coder { name?, email?, pseudoId? }` (a
+  coder who came by the link: only the pseudo-ID). Signing in uses the
   address as it is now (§5); a session keeps the address it was started
   with.
 - **A confirmed address.** The researchers can type an address wrong, so
@@ -207,26 +226,26 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   first session of the coder that signed in with that address (ignoring
   case), where the study's deployed design requires sign-in.
 - **What researchers see**: `[id] [name | email | participant id |
-  pseudonym]`: next to the id, the first of name, email address and
+  pseudo-ID]`: next to the id, the first of name, email address and
   participant id that the coder has and the researcher may see, else the
-  pseudonym. The client fetches the coders once (one cached query) and
+  pseudo-ID. The client fetches the coders once (one cached query) and
   joins them to the ids where it shows coders (the Coders, Units, Links,
   Results and Preview pages, the editor's
   conditions).
 - **Who may see personal data**: `listCoders` gives ids, how they joined,
-  how they get units, whether they are blocked, pseudonyms and units; with
+  how they get units, whether they are blocked, pseudo-IDs and units; with
   `details=true` also names, email addresses
-  (with `emailVerifiedAt`) and participant ids, only for who may see personal data: a role in the study,
+  (with `emailVerifiedAt`), participant ids and personal coder details from the link, only for who may see personal data: a role in the study,
   through an API key only with the scope `coders:details`, and never
   through the MCP endpoint (AI assistants), else 403
-  (`maySeeCoderDetails`, `researcher/coders.ts`: the one place to decide). Through the MCP endpoint even the ids and pseudonyms (`list_coders`) only in a study whose ADMIN allowed AI access to its data (`security.md` "Keys"). The results export holds them likewise. The
+  (`maySeeCoderDetails`, `researcher/coders.ts`: the one place to decide). Through the MCP endpoint even the ids and pseudo-IDs (`list_coders`) only in a study whose ADMIN allowed AI access to its data (`security.md` "Keys"). The results export holds them likewise. The
   names and email addresses are stored before a coder ever signs in, which
   the privacy statement says (`legal/privacy-statement.md`).
 - **`$session`**: `$session.coder` is the coder's id; `$session.coder_name`
   (the name of a coder who signs in), `$session.participant_id`,
   `$session.email` (the verified address a signed-in coder's session
   started with; a session started by the link has none) and
-  `$session.pseudonym` are read from the coder for their own session
+  `$session.pseudo_id` are read from the coder for their own session
   (`GET /session`), never stored with the session (`coder_sessions.session`
   keeps only the id): the researchers' session list has the id only. A
   design of format 1 (AnnoTinder 0.9, contracts `design/upgrade.ts`) is
@@ -238,7 +257,7 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
 ### Results and downloads
 
 - **Every file names coders by `coder`** (the id); `coders.csv` has their
-  `joined_by`, `coder_blocked` and `pseudonym`; `sessions.csv` has
+  `joined_by`, `coder_blocked` and `pseudo_id`; `sessions.csv` has
   `joined_by` and `coder_blocked` too, marks a
   researcher's session (`researcher`, §5) and has `first_completed`: when
   the session was first completed (§9).
@@ -248,7 +267,7 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   when it was confirmed, empty if not), participant id (include / hash /
   leave out). Download works once each is chosen; the browser
   remembers the last choice per study. Only who may see personal data gets
-  these choices; others get the pseudonyms only (the server makes a raw
+  these choices; others get the pseudo-IDs only (the server makes a raw
   export without the details for them).
 - **`participant_id_hash`**: the SHA-256 of the participant id exactly as
   stored (the panel's spelling), as hexadecimal, so researchers can still
@@ -260,7 +279,7 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
 
 ### Study export and import
 
-The coders go along as they are (ids, pseudonyms, names, the email
+The coders go along as they are (ids, pseudo-IDs, names, the email
 addresses the researchers gave and when they were confirmed, participant
 ids), so results from before
 and after an import match by coder; so does the deletion log, with what was
@@ -321,7 +340,7 @@ sessions in a study (§4).
   once (`runtime/sessionValues.ts`). With the coder's id and the optional
   `?source=` they are stored in `coder_sessions.session` and are
   `$session.coder`, `$session.source` and `$session.<name>`; who the coder
-  is (`$session.coder_name`, `.participant_id`, `.email`, `.pseudonym`) is
+  is (`$session.coder_name`, `.participant_id`, `.email`, `.pseudo_id`) is
   read from the coder (§2).
 - **Same device later.** The cookie resumes the session whatever link (or
   none) the coder comes back with, as long as the URL carries the same
@@ -615,7 +634,7 @@ holds the data elsewhere, and immediate deletion would let a paid coder
 withdraw the work after payment. It needs no proof of identity: whoever
 holds the deletion link got it from the session itself.
 
-**Researcher side** (Coders › Sessions): open requests come first, with *Delete now*
+**Researcher side** (the Coders page's "Coders' data", with a notice at the top of the page): open requests come first, with *Delete now*
 or *Delete later* (`POST /study/:studyId/sessions/:id/deletion-request/postpone`
 sets `postponedAt`; the request stays until the data is deleted), and
 **Delete all requests** for all open requests at once, through the same
@@ -623,19 +642,19 @@ dialog. Declining isn't a button: that is for the researcher's protocol. Any
 coder's data can be deleted (`POST /study/:studyId/coders/delete {
 sessionIds?, coders?, participantIds? }`, ADMIN; coders by id; "Delete a
 coder's data…" finds them by name, email address, participant id,
-pseudonym or id): the sessions (device keys, coder id, the request) and all their
+pseudo-ID or id): the sessions (device keys, coder id, the request) and all their
 answers, also retired ones, and the study's stored results downloads (a file
 made before holds the answers; a download link for it stops working). Unit
 versions stay. It is a sensitive action (`security.md` §1). A deleted
 coder's browser later starts a new session from its link.
 
 **Deleting a coder** (the Coders page's row action; the same request by
-coder id; the Sessions panel sends the sessions of a coder who signs in
+coder id; a coder's Sessions… dialog sends the sessions of a coder who signs in
 this way too, and "Delete a coder's data…" every coder it finds, with all
 their sessions, also coders who sign in without a session)
 removes more than the sessions (`removeCoders`, `shared/coderDeletion.ts`):
 
-- the coder's row, with their name, email address and participant id;
+- the coder's row, with their name, email address, participant id and coder details from the link;
 - every session of theirs and its answers, as above;
 - their set in the units' `coder_set`, in the draft **and** as deployed: the
   units have no coder from that moment (the runtimes read the sets again).

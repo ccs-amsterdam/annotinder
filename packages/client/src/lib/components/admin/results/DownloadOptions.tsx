@@ -17,7 +17,7 @@ export function ZipContents() {
         </li>
         <li>
           <strong>coders.csv</strong>: the study&apos;s coders, also the ones who haven&apos;t started: coder id, how
-          they joined and get units, pseudonym, and the details you chose (name, email address, participant id or its
+          they joined and get units, pseudoId, and the details you chose (name, email address, participant id or its
           hash)
         </li>
         <li>

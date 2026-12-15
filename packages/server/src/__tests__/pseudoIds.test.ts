@@ -9,10 +9,10 @@ import {
   PLAIN_TRIES,
   randomCoderId,
   randomCoderIds,
-  randomPseudonym,
-} from "../shared/pseudonyms.js";
+  randomPseudoId,
+} from "../shared/pseudoIds.js";
 
-// Coders' random ids and pseudonyms (shared/pseudonyms.ts).
+// Coders' random ids and pseudo-IDs (shared/pseudoIds.ts).
 
 describe("a coder id", () => {
   it("is 8 characters without look-alikes (no 0, 1, l, o)", () => {
@@ -24,11 +24,11 @@ describe("a coder id", () => {
   });
 });
 
-describe("a pseudonym", () => {
+describe("a pseudo-ID", () => {
   it("is an adjective, a colour and an animal from lists of about 40, 15 and 60 short words", () => {
     expect([ADJECTIVES.length, COLOURS.length, ANIMALS.length]).toEqual([40, 15, 60]);
     for (const word of [...ADJECTIVES, ...COLOURS, ...ANIMALS]) expect(word).toMatch(/^[a-z]{2,8}$/);
-    const [adjective, colour, animal] = randomPseudonym().split(" ");
+    const [adjective, colour, animal] = randomPseudoId().split(" ");
     expect([ADJECTIVES.includes(adjective!), COLOURS.includes(colour!), ANIMALS.includes(animal!)]).toEqual([
       true,
       true,
@@ -37,15 +37,15 @@ describe("a pseudonym", () => {
   });
 
   it("is drawn at random; with a number once a coder's earlier ones were taken a few times", () => {
-    const made = Array.from({ length: 200 }, () => randomPseudonym());
+    const made = Array.from({ length: 200 }, () => randomPseudoId());
     expect(new Set(made).size).toBeGreaterThan(150);
     expect(made.every((p) => /^[a-z]+ [a-z]+ [a-z]+$/.test(p))).toBe(true);
-    expect(randomPseudonym(PLAIN_TRIES - 1)).toMatch(/^[a-z]+ [a-z]+ [a-z]+$/);
+    expect(randomPseudoId(PLAIN_TRIES - 1)).toMatch(/^[a-z]+ [a-z]+ [a-z]+$/);
     for (let taken = PLAIN_TRIES; taken < PLAIN_TRIES + 5; taken++)
-      expect(randomPseudonym(taken)).toMatch(/^[a-z]+ [a-z]+ [a-z]+ \d+$/);
+      expect(randomPseudoId(taken)).toMatch(/^[a-z]+ [a-z]+ [a-z]+ \d+$/);
   });
 
-  it("the migration that gave existing coders pseudonyms has the same lists", () => {
+  it("the migration that gave existing coders pseudo-IDs has the same lists", () => {
     const migration = readFileSync(join(migrationsFolder, "0002_release_0_10.sql"), "utf8");
     for (const words of [ADJECTIVES, COLOURS, ANIMALS])
       expect(migration.replace(/\s+/g, "")).toContain(words.map((w) => `'${w}'`).join(","));

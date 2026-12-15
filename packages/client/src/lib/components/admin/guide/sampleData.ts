@@ -51,7 +51,7 @@ export function sampleCoder(name: string, done: number, deployed: boolean): Code
     blockedAt: null,
     blockMessage: null,
     access: "open",
-    pseudonym: { anna: "fast blue heron", bob: "old red fox", carla: "spotted grey owl" }[name]!,
+    pseudoId: { anna: "fast blue heron", bob: "old red fox", carla: "spotted grey owl" }[name]!,
     name: name[0]!.toUpperCase() + name.slice(1),
     email: `${name}@uni.example`,
     emailVerifiedAt: done > 0 ? now : null,
@@ -66,6 +66,8 @@ export function sampleCoder(name: string, done: number, deployed: boolean): Code
     sessions: done > 0 ? 1 : 0,
     groups: {},
     lastActive: done > 0 ? now : null,
+    lastSession: done > 0 ? now : null,
+    urlDetails: {},
     codingNow: false,
   };
 }

@@ -308,7 +308,7 @@ experiments): one link for everyone, without signing in.
 **Who the coder is** (`$session.coder`): the coder's random id
 (`coder-identity.md` §2); every session is of one of
 the study's coders (`coders`). `$session.coder_name`,
-`$session.participant_id`, `$session.email` and `$session.pseudonym` say
+`$session.participant_id`, `$session.email` and `$session.pseudo_id` say
 more, for the coder's own session (read from the coder). A new
 device for a coder who already has a session is asked first (409
 `coder_has_session`, `coder-identity.md` §4).
@@ -679,12 +679,17 @@ session:
   is at most 256 characters. Missing: 400
   `url_param_missing`; not fitting: 400 `url_param_invalid`.
 
-All are `$session.<name>`, stored on the session when it starts. Built in:
+All are `$session.<name>`, stored on the session when it starts, except
+in a crowd a URL parameter marked a coder detail (`coderDetail: {
+personalData }`): checked the same way, but stored with the coder
+(`coders.url_details`, `coder-identity.md` §2), never a design value
+(validation refuses `$session.<name>` for it; a team's deploy refuses
+the mark, `coder_details_in_team`). Built in:
 `$session.source` (an optional `?source=` on any link), `$session.coder`
 (the coder's id), and who the coder is (`$session.coder_name`,
-`$session.participant_id`, `$session.email`, `$session.pseudonym`; read
+`$session.participant_id`, `$session.email`, `$session.pseudo_id`; read
 from the coder, not stored with the session); `coder`, `coder_name`,
-`participant_id`, `email`, `pseudonym` and `source` are reserved names. Reserved as keys
+`participant_id`, `email`, `pseudo_id` and `source` are reserved names. Reserved as keys
 in the URL are `source` and the link's own query names `link`, `continue`
 and `login` (contracts `RESERVED_URL_KEYS`): a URL parameter can't have one
 as its key (`param`, or its name without one), nor can `participantParam`. The
@@ -989,7 +994,7 @@ transaction.
 | `server/src/shared/` | queries shared by the APIs; `results/` (the results summaries), `deployChecks.ts` (a design against the role columns) |
 | `server/src/shared/distribution.ts`, `researcher/distribution.ts` | the study's distribution (§6.3): the draft and its default, the deployed one, the deploy check, the route |
 | `server/src/shared/studyCopy.ts` | copying a study (§6.1): its design and/or units, as a recipe |
-| `server/src/shared/studyCoders.ts`, `pseudonyms.ts`, `coderDeletion.ts` | the study's coders (`coders`): random ids and pseudonyms, adding coders by email address, the coder of a new session by the link, blocking coders, the list with their units (and details), the units without a coder; deleting coders and sessions, the deletion log and its search |
+| `server/src/shared/studyCoders.ts`, `pseudoIds.ts`, `coderDeletion.ts` | the study's coders (`coders`): random ids and pseudo-IDs, adding coders by email address, the coder of a new session by the link, blocking coders, the list with their units (and details), the units without a coder; deleting coders and sessions, the deletion log and its search |
 | `server/src/shared/request.ts`, `http.ts` | reading a request (`parseJson`, `parseQuery`, `idParam`) and the one error shape |
 | `server/src/shared/studyEvents.ts`, `researcher/events.ts` | live updates (§8.5): the event bus and what a write changes; the event stream and the middleware that publishes researcher writes |
 | `server/src/shared/coderEvents.ts`, `coderStream.ts` | coders' live updates (§8.5): the events per study and coder, the open streams (coding now, the cap); the coding session's stream |

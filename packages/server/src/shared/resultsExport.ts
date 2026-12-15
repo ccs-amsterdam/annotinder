@@ -22,6 +22,7 @@ import { whoCodes } from "./studies.js";
 import { fileDate, fileNamePart, type FileStore } from "./files.js";
 import { listCoderProgress } from "./progress.js";
 import { listSetGroups } from "./sets.js";
+import { openUrlDetails, shownUrlDetails } from "./studyCoders.js";
 
 // The raw results export (docs/plans/exports-and-files.md): a zip of
 // JSON-lines files, one per table, in the researcher API's shapes. The
@@ -49,7 +50,7 @@ const EXPORT_REVISION = 2;
  * What an export of the study holds, as a short hash: it changes when
  * answers, unit versions, design versions, deployments, sessions (their
  * ending, deletion requests, display), coders (their names, email addresses
- * and when those were confirmed, pseudonyms), devices, deletions or sets
+ * and when those were confirmed, pseudo-IDs), devices, deletions or sets
  * change.
  */
 export async function exportStamp(db: Db, studyId: number): Promise<string> {
@@ -62,7 +63,7 @@ export async function exportStamp(db: Db, studyId: number): Promise<string> {
       (SELECT max(version) FROM deployment_versions WHERE study_id = ${studyId}) AS deployments,
       (SELECT md5(string_agg(concat_ws('/', id, ended, deletion_request, display, coder), ',' ORDER BY id))
         FROM coder_sessions WHERE study_id = ${studyId}) AS sessions,
-      (SELECT md5(string_agg(concat_ws('/', coder, name, email, email_verified_at, pseudonym), ',' ORDER BY coder))
+      (SELECT md5(string_agg(concat_ws('/', coder, name, email, email_verified_at, pseudo_id), ',' ORDER BY coder))
         FROM coders WHERE study_id = ${studyId}) AS coders,
       (SELECT max(id) FROM session_devices WHERE study_id = ${studyId}) AS devices,
       (SELECT max(id) FROM session_deletions WHERE study_id = ${studyId}) AS deletions,
@@ -103,10 +104,11 @@ const unitsQuery = (studyId: number, withData: boolean): SQL => sql`
 
 /**
  * The study's coders (however they joined), also ones who haven't started,
- * by id, with how they joined and their pseudonyms. Their names, email addresses (with when each
- * was confirmed) and participant ids (personal data) only with `details`:
- * the download then asks which to include (docs/coder-identity.md,
- * "Results").
+ * by id, with how they joined, their pseudo-IDs and their details from the
+ * link that aren't personal data (`urlDetails`). Their names, email
+ * addresses (with when each was confirmed), participant ids and personal
+ * details from the link (`personalUrlDetails`) only with `details`: the
+ * download then asks which to include (docs/coder-identity.md, "Results").
  */
 async function coderRows(tx: Db, studyId: number, details: boolean) {
   const found = await tx
@@ -114,20 +116,26 @@ async function coderRows(tx: Db, studyId: number, details: boolean) {
       coder: coders.coder,
       joinedBy: coders.joinedBy,
       blockedAt: coders.blockedAt,
-      pseudonym: coders.pseudonym,
+      pseudoId: coders.pseudoId,
       name: coders.name,
       email: coders.email,
       emailVerifiedAt: coders.emailVerifiedAt,
       participantId: coders.participantId,
+      urlDetails: coders.urlDetails,
       created: coders.created,
     })
     .from(coders)
     .where(eq(coders.studyId, studyId))
     .orderBy(asc(coders.created), asc(coders.coder));
-  return found.map(({ name, email, emailVerifiedAt, participantId, ...coder }) => ({
-    ...coder,
-    ...(details ? { name, email, emailVerifiedAt, participantId } : {}),
-  }));
+  const open = await openUrlDetails(tx, studyId);
+  return found.map(({ name, email, emailVerifiedAt, participantId, urlDetails, ...coder }) => {
+    const personal = Object.fromEntries(Object.entries(urlDetails).filter(([key]) => !open.has(key)));
+    return {
+      ...coder,
+      urlDetails: shownUrlDetails(urlDetails, open),
+      ...(details ? { name, email, emailVerifiedAt, participantId, personalUrlDetails: personal } : {}),
+    };
+  });
 }
 
 /** The coders' sessions; without `details`, not the address a coder signed in with. */
@@ -333,7 +341,7 @@ export async function ensureResultsExport(
   const name = study?.name ?? `study ${studyId}`;
   const filename = `${fileNamePart(name)}_results_${fileDate()}.zip`;
   const stamp = await exportStamp(db, studyId);
-  const key = `${exportPrefix(studyId)}/${stamp}${details ? "" : "-pseudonyms"}${unitData ? "" : "-no-units"}.zip`;
+  const key = `${exportPrefix(studyId)}/${stamp}${details ? "" : "-pseudo-ids"}${unitData ? "" : "-no-units"}.zip`;
   const stored = await files.size(key);
   if (stored !== null) return { key, size: stored, filename };
 

@@ -61,7 +61,11 @@ sessions.csv     A row per coder session (session_id): the coder (their coder
                  it) or drawn.
 coders.csv       A row per coder of the study, also the ones who haven't
                  started: coder (their coder id), joined_by and
-                 coder_blocked (as in sessions.csv), pseudonym (a readable id, e.g. fast blue heron),${detailsText(details)}
+                 coder_blocked (as in sessions.csv), pseudo_id (what you
+                 see on the Coders page: the participant id from the
+                 link, or a readable id such as fast blue heron), their
+                 details from the link (detail.<name>; those marked
+                 personal data only where you chose so),${detailsText(details)}
                  and created. Join sessions on coder.
 units.csv        The units as deployed, a row per version: a unit replaced
                  after it was coded has a row per version (deployed: when).
@@ -146,12 +150,13 @@ function detailsText(details: CoderDetailChoices): string {
   return `\n                 ${parts.join(",\n                 ")},`;
 }
 
-/** About coder ids, pseudonyms and the participant ids' hash. */
+/** About coder ids, pseudo-IDs and the participant ids' hash. */
 const CODER_IDS = `
 Coders are named by their coder id: random, the same in every download of
-the study, and saying nothing about the person. Names, email addresses and
-participant ids are personal data: a download has them only where you chose
-so. participant_id_hash is the SHA-256 of the participant id exactly as
+the study, and saying nothing about the person. Names, email addresses,
+participant ids and details from the link marked personal data are personal
+data: a download has them only where you chose so. A pseudo-ID can be the
+participant id. participant_id_hash is the SHA-256 of the participant id exactly as
 stored (the panel's spelling), as hexadecimal: hash the panel's ids the same
 way to match them. In R:
   digest::digest(participant_id, algo = "sha256", serialize = FALSE)

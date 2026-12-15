@@ -26,7 +26,7 @@ Opening the link of your own crowd's study, while logged in as
 one of its researchers, first says _"You're a researcher in this study"_:
 answers there count as a real coder. Choose **Preview instead** or **Code
 anyway**. A session coded anyway is marked as a researcher's:
-_researcher_ in **Coders › Sessions** and a `researcher` column in the
+_researcher_ in a coder's **Sessions…** on **Coders** and a `researcher` column in the
 download's `sessions.csv`, so you can leave it out of the results
 (nothing is left out by itself).
 
