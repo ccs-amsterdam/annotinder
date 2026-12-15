@@ -1,6 +1,6 @@
 import { PART_SET, type DesignIssue, type SetGroupResponse, type LoopUnits } from "@annotinder/contracts";
 import { cn } from "cn";
-import { InfoTip } from "@/components/ui/info-tip";
+import { HelpButton } from "../../../help/HelpButton";
 import { IssueList } from "../IssueList";
 import { shareSummary, type LoopUnitsContext } from "../../../design/assignment";
 import { unitKindCounts } from "../../../design/unitKinds";
@@ -92,12 +92,12 @@ function PartEditor({
       <label className={labelClass}>
         <span className="flex items-center gap-1">
           Part
-          <InfoTip label="About parts">
+          <HelpButton label="About parts">
             Code only one part of the units in this block: those with this value in the units&apos;{" "}
             <span className="font-mono">part_set</span> (e.g. <span className="font-mono">pre</span> and{" "}
             <span className="font-mono">post</span>, a unit block for each). Test units without a part are in every unit
             block.
-          </InfoTip>
+          </HelpButton>
         </span>
         <select
           aria-label="Part"

@@ -7,7 +7,7 @@ import {
   useStudyQuery,
   useUpdateStudyMutation,
 } from "../../admin/queries";
-import { InfoTip } from "@/components/ui/info-tip";
+import { HelpButton } from "../../help/HelpButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Download, Trash2 } from "lucide-react";
@@ -125,10 +125,10 @@ function StudyEditForm({
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 flex items-center gap-1 text-sm font-medium text-foreground">
               Panel return links
-              <InfoTip label="About panel return links">
+              <HelpButton label="About panel return links">
                 “End here” sends coders on to these. They belong to this run (a panel gives each study its own links),
                 not to the design, and take effect without deploying. May use $var and $session values.
-              </InfoTip>
+              </HelpButton>
             </legend>
             {settingNames.map((setting) => (
               <label key={setting} className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
@@ -230,11 +230,11 @@ function StudyExport({ client }: { client: ResearcherApi }) {
     <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
       <h3 className="flex items-center gap-1 text-sm font-semibold">
         Export the whole study
-        <InfoTip label="About the study export">
+        <HelpButton label="About the study export">
           One file with everything: units, design versions, links, coders and their answers. Import it with Create new
           study › From a file, on this or another AnnoTinder server (the same release or a newer one). It holds
           coders&apos; data: keep it as safe as the study. For an analysis, use the download on the Results page.
-        </InfoTip>
+        </HelpButton>
       </h3>
       <p className="mt-1 text-xs text-muted-foreground">To back up the study, or move it to another server.</p>
       <Button type="button" variant="outline" size="sm" className="mt-3 gap-1.5" disabled={busy} onClick={download}>

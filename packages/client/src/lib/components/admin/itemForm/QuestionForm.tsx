@@ -104,7 +104,10 @@ export function QuestionForm({
               onChange={(e) => onChange(withComments(item, e.target.checked))}
             />
             Coders can add a comment
-            <HelpButton topic="questions#comments" label="Help: comments" />
+            <HelpButton topic="questions#comments" label="Help: comments">
+              Coders can add a note to their answer: something odd in the unit, a doubt. The results have it in a
+              comment column.
+            </HelpButton>
           </label>
           {loop?.names && <FocusSelect variable={item.variable} loopIds={loop.names.shown} onChange={setVariable} />}
         </>

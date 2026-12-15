@@ -30,7 +30,10 @@ export function SessionsPage({
         </Button>
         <h1 className="flex items-center gap-1.5 text-2xl font-bold tracking-tight">
           Sessions and API keys{" "}
-          <HelpButton topic="accounts#sessions-and-api-keys" label="Help: sessions and API keys" />
+          <HelpButton topic="accounts#sessions-and-api-keys" label="Help: sessions and API keys">
+            The browsers you are logged in on, and your keys with how much they were used. End what you don&apos;t
+            recognize.
+          </HelpButton>
         </h1>
       </div>
       <LoginSessions client={client} accountUrl={me?.accountUrl ?? null} />

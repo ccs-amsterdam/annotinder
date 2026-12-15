@@ -3,7 +3,6 @@ import { Plus, Trash2 } from "lucide-react";
 import { urlParamKey, type DesignIssue, type SessionItem, type UrlParam } from "@annotinder/contracts";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { InfoTip } from "@/components/ui/info-tip";
 import { HelpButton } from "../../help/HelpButton";
 import { IssueList } from "./IssueList";
 import { issuesAt } from "./issues";
@@ -68,14 +67,14 @@ function UrlParamsSettings({
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         Values a link carries, added by whoever shares it (e.g. <span className="font-mono">?wave=2</span>, or a
         panel&apos;s study id). Use them as <span className="font-mono">$session.name</span> in conditions and texts.
-        <InfoTip label="About URL parameters">
+        <HelpButton label="About URL parameters">
           A parameter without a default is required: a link without it doesn&apos;t start. Built in:{" "}
           <span className="font-mono">$session.source</span> (the optional <span className="font-mono">?source=</span>{" "}
           of any link), and who the coder is: <span className="font-mono">$session.coder</span> (their random id),{" "}
           <span className="font-mono">$session.coder_name</span>,{" "}
           <span className="font-mono">$session.participant_id</span> (a panel&apos;s id from the link),{" "}
           <span className="font-mono">$session.email</span> and <span className="font-mono">$session.pseudonym</span>.
-        </InfoTip>
+        </HelpButton>
         <HelpButton topic="session-parameters" label="Help: URL parameters" />
       </p>
       {params.map((param, i) => (

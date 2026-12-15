@@ -18,7 +18,6 @@ import {
   useLiveJoin,
 } from "../../admin/queries";
 import { HelpButton } from "../../help/HelpButton";
-import { InfoTip } from "@/components/ui/info-tip";
 import { codeLinkWithParams } from "../../session/coderSession";
 import { LinkTable } from "./links/LinkTable";
 import { LinksPerValue } from "./links/LinksPerValue";
@@ -63,10 +62,10 @@ export function LinksPanel({ client }: LinksPanelProps) {
       <section data-guide="links" className="flex flex-col gap-2">
         <h2 className="flex items-center gap-1.5 text-lg font-medium">
           Links
-          <InfoTip label="About links">
+          <HelpButton label="About links">
             The first deploy makes the study&apos;s link. Revoking it stops new coders from joining; coders who already
             started keep working. Renewing gives it a new secret, so the old link stops working.
-          </InfoTip>
+          </HelpButton>
           <HelpButton topic="links" label="Help: links" />
         </h2>
         {urlParams.length > 0 && (

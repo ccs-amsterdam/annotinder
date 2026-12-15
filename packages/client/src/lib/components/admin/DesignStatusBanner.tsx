@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { CircleDot, FilePen, History, Sparkles } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
-import { InfoTip } from "@/components/ui/info-tip";
+import { HelpButton } from "../../help/HelpButton";
 import type { DesignEditorMode } from "../../design/versions";
 
 interface DesignStatusBannerProps {
@@ -132,7 +132,7 @@ function Banner({
       >
         <Icon className={cn("h-3.5 w-3.5 shrink-0", TONES[tone].icon)} />
         <span className="truncate">{title}</span>
-        <InfoTip label="About this version">{children}</InfoTip>
+        <HelpButton label="About this version">{children}</HelpButton>
       </span>
       {actions && <div className="flex shrink-0 items-center gap-1.5">{actions}</div>}
     </div>

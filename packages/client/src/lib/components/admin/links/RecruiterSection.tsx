@@ -6,7 +6,7 @@ import { useRecruiterPageMutations, useRecruiterPageQuery } from "../../../admin
 import { formatWhen } from "../../../admin/format";
 import { useConfirm } from "../../../hooks/useConfirm";
 import { Button } from "@/components/ui/button";
-import { InfoTip } from "@/components/ui/info-tip";
+import { HelpButton } from "../../../help/HelpButton";
 import { useCopied } from "./useCopied";
 
 /**
@@ -22,12 +22,12 @@ export function RecruiterSection({ client, publicId }: { client: ResearcherApi; 
     <section data-guide="recruiter" className="flex flex-col gap-2">
       <h2 className="flex items-center gap-1.5 text-lg font-medium">
         Recruiter page
-        <InfoTip label="About the recruiter page">
+        <HelpButton label="About the recruiter page">
           A page for whoever recruits participants, such as a panel company or a research assistant. It shows the
           study&apos;s public title, the link with its URL parameters, where participants are sent at the end, and how
           many started, finished or were screened out. No answers and nothing about who the participants are. Anyone
           with its address can open it, without signing in.
-        </InfoTip>
+        </HelpButton>
       </h2>
       {page.isLoading ? null : page.data ? (
         <PageAddress

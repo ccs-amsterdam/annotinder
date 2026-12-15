@@ -1204,7 +1204,10 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   views.
 - **Help** (`lib/help/`): one markdown file per topic in `help/topics/`
   (front matter `title`, `section`, `order`, `summary`), shown in one
-  `HelpDialog`; `openHelp("topic#heading")` opens it. Code blocks in the
+  `HelpDialog`; `openHelp("topic#heading")` opens it. Help icons are one
+  component, `HelpButton`: the icon opens a short popover (its own text, or
+  the topic's title and summary), which ends with **More in help** when it
+  has a topic; `HelpLink` is a link in a sentence that opens a topic. Code blocks in the
   language `example` are live, editable template examples. A test checks
   front matter, links, the topics the UI opens, and every example. The
   Markdown itself is rendered by `HelpMarkdown.tsx` (the guide's steps use

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { SPECIAL_NAMES, type SpecialAnswer, type SpecialKind } from "@annotinder/contracts";
 import { Button } from "@/components/ui/button";
-import { InfoTip } from "@/components/ui/info-tip";
+import { HelpButton } from "../../../help/HelpButton";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 /** The kinds in the order the menu shows them. */
@@ -45,11 +45,11 @@ export function AddSpecialButton({
           </PopoverContent>
         </Popover>
       )}
-      <InfoTip label="About special options">
+      <HelpButton label="About special options">
         Answers outside the options: don&apos;t know and not applicable, with your own label. Without a code the answer
         is stored as missing. Coders choose the first with the key 0 and the second with - (or . in the numpad layout);
         with several answers allowed, one is the only answer; on a scale every item has them.
-      </InfoTip>
+      </HelpButton>
     </span>
   );
 }

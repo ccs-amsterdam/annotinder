@@ -26,7 +26,7 @@ import {
 import { RuleRowEditor } from "./conditionEditor/RuleRowEditor";
 import { SegmentedToggle } from "./designEditor/SegmentedToggle";
 import { IssueList } from "./IssueList";
-import { HelpButton } from "../../help/HelpButton";
+import { HelpLink } from "../../help/HelpButton";
 import { CoderNamesContext } from "./coders/CoderNamesContext";
 import type { CoderNames } from "../../admin/coderNames";
 import { signedInCoders } from "../../admin/join";
@@ -232,9 +232,9 @@ function ScriptEditor({
           (lists: <code>[]</code>), and every helper is false for them. Prefer the helpers: validation checks their
           values.
         </p>
-        <HelpButton topic="scripts" className="mt-1">
+        <HelpLink topic="scripts" className="mt-1 block">
           More about scripts
-        </HelpButton>
+        </HelpLink>
       </details>
     </div>
   );

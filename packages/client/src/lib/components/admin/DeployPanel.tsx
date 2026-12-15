@@ -5,7 +5,6 @@ import { firstDeployReopenMinutes } from "../../admin/deploy";
 import { Loader2, Rocket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { diffDesigns, summarizeChanges, valueChanges, type DesignChange } from "../../design/diff";
-import { InfoTip } from "@/components/ui/info-tip";
 import { HelpButton } from "../../help/HelpButton";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
 import { useDeploymentQuery, usePendingChangesQuery } from "../../admin/queries";
@@ -157,7 +156,7 @@ export function DeployPanel({
         )}
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
           What happens when you deploy
-          <InfoTip label="What happens when you deploy">
+          <HelpButton label="What happens when you deploy">
             <ul className="list-disc space-y-1 pl-4">
               <li>
                 {firstDeploy
@@ -173,7 +172,7 @@ export function DeployPanel({
                 </li>
               )}
             </ul>
-          </InfoTip>
+          </HelpButton>
           <HelpButton topic="changing-a-live-design" label="Help: changing a live design" />
         </div>
 

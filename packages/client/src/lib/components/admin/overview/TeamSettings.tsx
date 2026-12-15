@@ -3,7 +3,7 @@ import { Plus } from "lucide-react";
 import type { StudyUser, StudyUserResponse, Role } from "@annotinder/contracts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { InfoTip } from "@/components/ui/info-tip";
+import { HelpButton } from "../../../help/HelpButton";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useStudyUsersMutation, useStudyUsersQuery } from "../../../admin/queries";
 import { RoleSelect, RolesHelp } from "./TeamRoles";
@@ -92,9 +92,9 @@ function AddMemberForm({
       <Button type="submit" size="sm" variant="outline" disabled={saving || !email.trim()}>
         <Plus className="h-3.5 w-3.5" /> Add
       </Button>
-      <InfoTip label="About roles">
+      <HelpButton label="About roles">
         <RolesHelp />
-      </InfoTip>
+      </HelpButton>
     </form>
   );
 }

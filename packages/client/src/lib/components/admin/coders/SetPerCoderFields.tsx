@@ -4,7 +4,7 @@ import type { CoderLine } from "../../../admin/coderLines";
 import type { CoderSetChoices } from "../../../admin/coderSet";
 import { TEST_LABELS } from "../../../admin/setKinds";
 import { Input } from "@/components/ui/input";
-import { InfoTip } from "@/components/ui/info-tip";
+import { HelpButton } from "../../../help/HelpButton";
 import { Textarea } from "@/components/ui/textarea";
 
 /** A change to the form's numbers. */
@@ -28,10 +28,10 @@ export function CoderEmailsField({
     <label className="flex flex-col gap-1 text-xs font-semibold">
       <span className="flex items-center gap-1">
         Coders
-        <InfoTip label="About the coders">
+        <HelpButton label="About the coders">
           Email addresses, one per line, optionally with a name after a comma. A new address makes a new coder when you
           save. A coder whose address you remove gets no units, but stays a coder of the study.
-        </InfoTip>
+        </HelpButton>
       </span>
       <Textarea
         rows={5}
@@ -78,7 +78,7 @@ export function NumberField({
         value={value}
         onChange={(e) => onChange(Math.max(min, Math.floor(Number(e.target.value))))}
       />
-      {info && <InfoTip label={`About ${label.toLowerCase()}`}>{info}</InfoTip>}
+      {info && <HelpButton label={`About ${label.toLowerCase()}`}>{info}</HelpButton>}
     </label>
   );
 }
@@ -98,12 +98,12 @@ export function TestUnitsField({
     <fieldset className="flex flex-col gap-1.5">
       <legend className="flex items-center gap-1 text-xs font-semibold">
         Test units
-        <InfoTip label="About test units">
+        <HelpButton label="About test units">
           Units every coder codes, besides their own. Units everyone codes are for comparing coders (agreement).
           Practice units give coders feedback on the correct answers; gold units check those answers without coders
           noticing. Practice and gold units need a column <span className="font-mono">answer_&lt;question&gt;</span> in
           the units.
-        </InfoTip>
+        </HelpButton>
       </legend>
       <label className="flex items-center gap-2 text-xs">
         <input

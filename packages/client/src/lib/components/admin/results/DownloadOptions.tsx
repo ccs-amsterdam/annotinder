@@ -1,12 +1,12 @@
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { InfoTip } from "@/components/ui/info-tip";
+import { HelpButton } from "../../../help/HelpButton";
 import { CSV_FORMULA_ADVICE, CSV_FORMULA_WARNING } from "../../../admin/exportReadme";
 
 /** What the zip holds, behind an info button. */
 export function ZipContents() {
   return (
-    <InfoTip label="What's in the zip">
+    <HelpButton label="What's in the zip">
       <ul className="list-disc pl-4">
         <li>
           <strong>annotations.csv</strong>: a row per unit and coder, with a column per question (a scale: per item)
@@ -56,7 +56,7 @@ export function ZipContents() {
         As CSV files (UTF-8), or as one Excel workbook with a sheet per table. Scripts (R, Python) can get the same data
         from the API with an API key (account menu).
       </p>
-    </InfoTip>
+    </HelpButton>
   );
 }
 
@@ -127,11 +127,11 @@ export function DownloadSettings({
           <Button variant="outline" size="sm" disabled={busy} onClick={onDownloadRaw}>
             Raw export
           </Button>
-          <InfoTip label="About the raw export">
+          <HelpButton label="About the raw export">
             The data as the server keeps it, for scripts: a zip with a JSON-lines file per table (answers, units,
             coders, design versions, ...) and manifest.json. R: <code>jsonlite::stream_in</code>; Python:{" "}
             <code>pandas.read_json(..., lines=True)</code>. Labels and wide tables are up to you.
-          </InfoTip>
+          </HelpButton>
         </div>
       </div>
     </details>

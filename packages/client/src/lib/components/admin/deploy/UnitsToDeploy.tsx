@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { PendingChanges } from "@annotinder/contracts";
-import { InfoTip } from "@/components/ui/info-tip";
+import { HelpButton } from "../../../help/HelpButton";
 import { describeUnitChanges } from "../../../admin/unitChanges";
 
 type UnitChanges = PendingChanges["units"];
@@ -50,11 +50,11 @@ export function NewUnitsMessage({ value, onChange }: { value: string; onChange: 
     <label className="block space-y-1">
       <span className="flex items-center gap-1 font-medium text-foreground">
         Coders who get new units are told
-        <InfoTip label="About the new units message">
+        <HelpButton label="About the new units message">
           Shown once, when a coder comes back and has units they didn&apos;t have before (you added units or moved units
           to them). {"{n}"} is how many. Leave it empty to tell them nothing. A finished session opens again for them,
           unless it has closed.
-        </InfoTip>
+        </HelpButton>
       </span>
       <input
         aria-label="Message for coders who get new units"

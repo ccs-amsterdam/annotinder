@@ -1,7 +1,7 @@
 import { Link2, Monitor, type LucideIcon } from "lucide-react";
 import { sessionItem, type SessionItem } from "@annotinder/contracts";
 import { cn } from "cn";
-import { InfoTip } from "@/components/ui/info-tip";
+import { HelpButton } from "../../../help/HelpButton";
 import { getItemKey } from "../designTree/utils";
 import type { DesignDraft } from "./useDesignDraft";
 import { useSessionTab, type SessionTab } from "../session/sessionTab";
@@ -40,10 +40,10 @@ export function SessionHeader({ draft, readOnly }: { draft: DesignDraft; readOnl
           value={session.public?.title ?? ""}
           onChange={(e) => draft.update(key, withSessionTitle(session, e.target.value))}
         />
-        <InfoTip label="About the title">
+        <HelpButton label="About the title">
           What coders see as the study&apos;s name: on their list of studies and while coding. The study&apos;s own name
           stays private, so it can say what the study is about.
-        </InfoTip>
+        </HelpButton>
       </div>
       <div className="flex flex-wrap items-start gap-1 px-1">
         <HeaderButton

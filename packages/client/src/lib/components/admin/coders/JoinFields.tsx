@@ -1,5 +1,4 @@
 import type { CoderSignup, ParticipantParam } from "@annotinder/contracts";
-import { InfoTip } from "@/components/ui/info-tip";
 import { Input } from "@/components/ui/input";
 import { HelpButton } from "../../../help/HelpButton";
 import { withOptional } from "../../../design/itemSettings";
@@ -16,9 +15,9 @@ export function SignupFields({ signup, onChange }: { signup: CoderSignup; onChan
       <label className={boxLabel}>
         <input type="checkbox" checked={signup.open} onChange={(e) => change({ open: e.target.checked })} />
         Anyone with the link can sign up
-        <InfoTip label="About signing up">
+        <HelpButton label="About signing up">
           Anyone who signs in on the study&apos;s link becomes a coder, named after their login.
-        </InfoTip>
+        </HelpButton>
       </label>
       {signup.open && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pl-6 text-xs">
@@ -87,7 +86,9 @@ export function LinkFields({ link, onChange }: { link: LinkSettings; onChange: (
           }
         />
         coders
-        <InfoTip label="About the most coders">The link takes at most this many coders (the sample size).</InfoTip>
+        <HelpButton label="About the most coders">
+          The link takes at most this many coders (the sample size).
+        </HelpButton>
       </label>
     </div>
   );
@@ -128,13 +129,13 @@ function ParticipantParamFields({
         />
         Required
       </label>
-      <InfoTip label="About participant ids">
+      <HelpButton label="About participant ids">
         The panel&apos;s id of the participant: <span className="font-mono">$session.participant_id</span> (use it in a
         panel&apos;s return link). It finds a returning coder; the coder has a random id of their own (the{" "}
         <span className="font-mono">coder</span> column of the results), and the participant id is personal data, in a
         download only if you choose so. Required: a link without it, or with a value not matching the pattern,
         doesn&apos;t start. Not required: a link without it starts a new coder.
-      </InfoTip>
+      </HelpButton>
     </div>
   );
 }

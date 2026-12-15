@@ -1,5 +1,5 @@
 import { MAX_TEXT_LENGTH, SCALE_LAYOUTS, type AnyVariableType } from "@annotinder/contracts";
-import { InfoTip } from "@/components/ui/info-tip";
+import { HelpButton } from "../../../help/HelpButton";
 import { withOptional, withOptionals } from "../../../design/itemSettings";
 import { OptionsEditor } from "../OptionsEditor";
 import { ScaleItemsEditor } from "../ScaleItemsEditor";
@@ -50,10 +50,10 @@ export function SwipeFields({ variable: v, onChange }: { variable: Variable<"swi
           />
           Show the unit on a card while this question is asked
         </label>
-        <InfoTip label="About the card">
+        <HelpButton label="About the card">
           For annotation questions. Without a card the unit is shown as it is, so it doesn&apos;t change between
           questions.
-        </InfoTip>
+        </HelpButton>
       </div>
     </>
   );

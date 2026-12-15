@@ -32,7 +32,9 @@ export function DeletionRequests({
         <section className="flex flex-col gap-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3">
           <h3 className="flex items-center gap-1.5 text-sm font-semibold">
             {requests.length === 1 ? "A coder asks" : `${requests.length} coders ask`} to delete their answers
-            <HelpButton topic="coders-and-progress#deleting-a-coders-data" label="Help: deleting a coder's data" />
+            <HelpButton topic="coders-and-progress#deleting-a-coders-data" label="Help: deleting a coder's data">
+              Coders may withdraw, and laws such as the GDPR can give them a right to deletion of their answers.
+            </HelpButton>
             {requests.length > 1 && (
               <Button size="xs" variant="destructive" className="ml-auto" onClick={() => onDelete(requests)}>
                 Delete all requests

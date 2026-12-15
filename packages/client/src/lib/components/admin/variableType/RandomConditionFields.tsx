@@ -5,7 +5,7 @@ import {
   type SetGroupResponse,
   type UrlParam,
 } from "@annotinder/contracts";
-import { InfoTip } from "@/components/ui/info-tip";
+import { HelpButton } from "../../../help/HelpButton";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { ConditionsEditor } from "./ConditionsEditor";
 import { MakeSetColumnButton } from "../units/SplitIntoSets";
@@ -98,10 +98,10 @@ function AssignedSelect({ variable: v, onChange }: FieldsProps) {
     <div className="flex flex-col gap-1">
       <label className="flex items-center gap-1 text-sm font-medium">
         Assigned
-        <InfoTip label="About random groups">
+        <HelpButton label="About random groups">
           Assigned when a coder reaches this item, so earlier questions can come first (coders screened out before
           don&apos;t count). Use it as <span className="font-mono">$var.name</span>.
-        </InfoTip>
+        </HelpButton>
       </label>
       <select
         aria-label="Assigned"

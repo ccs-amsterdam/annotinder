@@ -14,7 +14,6 @@ import {
   type StudyKeySettingsWrite,
 } from "@annotinder/contracts";
 import { Button } from "@/components/ui/button";
-import { InfoTip } from "@/components/ui/info-tip";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useStudyKeySettingsMutation, useStudyKeySettingsQuery, useStudyKeysQuery } from "../../../admin/queries";
 import { SCOPE_TEXT, expiryText, keyClientText } from "../../../admin/apiScopes";
@@ -104,13 +103,16 @@ function AiPolicyCard({
     <section className="flex flex-col gap-2 text-xs">
       <h3 className="flex items-center gap-1.5 text-sm font-medium">
         AI assistants (MCP keys)
-        <HelpButton topic="ai-assistant#what-it-may-do-in-a-study" label="Help: AI assistants" />
-        <InfoTip label="About AI in this study">
+        <HelpButton topic="ai-assistant#what-it-may-do-in-a-study" label="Help: AI assistants">
+          On top of its key, an AI assistant may do in this study only what its AI policy allows: nothing, design and
+          manage, also deploy, or also read answers or unit data.
+        </HelpButton>
+        <HelpButton label="About AI in this study">
           <p>
             What AI assistants connected by your team may do here, whatever their keys allow. What they read goes to
             their AI provider. Deploying and reading data each need an admin&apos;s statement and a recent login.
           </p>
-        </InfoTip>
+        </HelpButton>
       </h3>
       <fieldset className="flex flex-col gap-1" disabled={pending}>
         <legend className="sr-only">What AI may do</legend>
@@ -210,13 +212,13 @@ function StudyKeys({ client }: { client: ResearcherApi }) {
     <section className="flex flex-col gap-1.5">
       <h3 className="flex items-center gap-1.5 text-sm font-medium">
         Keys with access
-        <InfoTip label="About keys">
+        <HelpButton label="About keys">
           <p>
             Scripts (R, Python) use API keys, AI assistants MCP keys. A key acts as its owner, in the studies it
             reaches, within its scopes and what this study allows. Its owner revokes it in their account menu (API
             keys); removing them from the study also takes its access here.
           </p>
-        </InfoTip>
+        </HelpButton>
       </h3>
       {studyKeys.length === 0 ? (
         <p className="text-xs text-muted-foreground">None: no active key reaches this study.</p>

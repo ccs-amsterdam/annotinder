@@ -11,7 +11,7 @@ import {
   useDeletionSearch,
   useSessionPages,
 } from "../../../admin/queries";
-import { InfoTip } from "@/components/ui/info-tip";
+import { HelpButton } from "../../../help/HelpButton";
 import { ResetAnswersDialog, type ResetScope } from "../ResetAnswersDialog";
 import { ConfirmDeleteDialog, DeleteByIdDialog, DeletionLog } from "./CoderDeletion";
 import { sessionsTarget, type DeletionTarget } from "./deletionTarget";
@@ -46,10 +46,10 @@ export function SessionsPanel({ client }: { client: ResearcherApi }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-1.5 text-lg font-medium">
           Sessions
-          <InfoTip label="About sessions">
+          <HelpButton label="About sessions">
             A session is one coder&apos;s run through the study on a device; a coder can have several. Finished units
             count, per unit block of the live design, the units where the session answered every question there.
-          </InfoTip>
+          </HelpButton>
         </h2>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setResetting({ label: "" })}>

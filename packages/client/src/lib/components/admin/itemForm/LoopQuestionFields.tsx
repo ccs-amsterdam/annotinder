@@ -38,7 +38,10 @@ export function FocusSelect({
     <div className="flex flex-col gap-1.5">
       <span className="flex items-center gap-1.5">
         <span className="text-xs font-semibold text-foreground">Focus on (optional)</span>
-        <HelpButton topic="typed-blocks#ids" label="Help: ids in How the unit looks" />
+        <HelpButton topic="typed-blocks#ids" label="Help: ids in How the unit looks">
+          Parts of How the unit looks have ids, such as <code>unit.headline</code> or a named block, that a question can
+          point at.
+        </HelpButton>
       </span>
       {ids.length === 0 ? (
         <p className="text-[11px] text-muted-foreground">
@@ -109,7 +112,9 @@ export function InstructionFields({
           }}
         />
         Add instruction
-        <HelpButton topic="questions#instructions" label="Help: instructions" />
+        <HelpButton topic="questions#instructions" label="Help: instructions">
+          How to apply the question, for coders to look up while coding: your codebook text for it.
+        </HelpButton>
       </label>
       {adding && (
         <>
