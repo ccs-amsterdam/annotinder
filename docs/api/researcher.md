@@ -485,7 +485,8 @@ assigned, a crowd gets all units; 400 for a way of the other kind) and
 (the same role, limits and ownership; a key needs `studies:create`), with
 what is copied of study `:id`: its latest design version (`design: true`;
 reading the study is enough) and/or its draft units with their columns
-with a role but `coder_set` (`units: true`; a key needs `units:read`). At
+with a role but `coder_set`, and a crowd's group sets into a crowd
+(`units: true`; a key needs `units:read`). At
 least one (400). The copy has its own `kind`, no coders, answers or
 settings, the kind's default distribution, and isn't deployed. This is
 how a study changes from a team to a crowd, or back.

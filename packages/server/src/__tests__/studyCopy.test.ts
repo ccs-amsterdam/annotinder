@@ -43,4 +43,24 @@ describe("copying a study", () => {
     expect(columns.map((c) => c.name)).toEqual(["part_set"]);
     expect((await copy({ name: "Nothing", kind: "crowd", design: false, units: false })).status).toBe(400);
   });
+
+  it("copies a crowd's group sets into a crowd, not into a team", async () => {
+    const send = (method: string, path: string, body: object) =>
+      server.request(`/api/${path}`, { method, headers: adminHeaders, body: JSON.stringify(body) });
+    const crowd = (await (await send("POST", "study", { name: "Crowd", kind: "crowd" })).json()) as { id: number };
+    expect(
+      (await send("POST", `study/${crowd.id}/units`, { units: [{ externalId: "u1", data: { n: 1 } }] })).status,
+    ).toBe(201);
+    const [unit] = (await read(`${crowd.id}/units`)).units as { id: number }[];
+    const framing = { sets: [{ name: "a", unitIds: [unit!.id] }] };
+    expect((await send("PUT", `study/${crowd.id}/sets/framing`, framing)).status).toBe(200);
+    const copiedSets = async (kind: string) => {
+      const res = await send("POST", `study/${crowd.id}/copy`, { name: `As ${kind}`, kind, design: true, units: true });
+      expect(res.status, await res.clone().text()).toBe(201);
+      const { id } = (await res.json()) as { id: number };
+      return ((await read(`${id}/sets`)) as unknown as { name: string }[]).map((c) => c.name);
+    };
+    expect(await copiedSets("crowd")).toEqual(["framing"]);
+    expect(await copiedSets("team")).toEqual([]);
+  });
 });
