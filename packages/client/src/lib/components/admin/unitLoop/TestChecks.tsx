@@ -32,7 +32,7 @@ function CheckedQuestions({
   if (checkable.length === 0)
     return (
       <p className="text-[11px] text-muted-foreground">
-        This block has no questions that can be checked (choices, numbers or confirm).
+        This block has no questions that can be checked (choices or numbers).
       </p>
     );
   return (
