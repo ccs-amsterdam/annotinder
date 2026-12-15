@@ -83,6 +83,15 @@ describe("evaluateCondition", () => {
     expect("special" in scope.$var.role).toBe(false);
   });
 
+  it("has the coder's groups, $coder.groups.<group set>, from the session's values, with their methods", async () => {
+    const grouped = buildScope(questions, {}, null, { "groups.tone": "positive" });
+    expect(await evaluateScript(`$coder.groups.tone.value`, grouped)).toBe("positive");
+    expect(
+      await evaluateScript(`$coder.groups.tone.is("positive") && !$coder.groups.tone.is("negative")`, grouped),
+    ).toBe(true);
+    expect(await evaluateScript(`$coder.groups.tone.isAny("a", "positive") ? 1 : 0`, grouped)).toBe(1);
+  });
+
   it("has no bare-name globals", async () => {
     expect(
       await evaluateCondition({ script: "typeof role === 'undefined' && typeof count === 'undefined'" }, scope),

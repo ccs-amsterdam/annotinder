@@ -39,6 +39,16 @@ describe("SessionErrorScreen", () => {
     expect(html).toContain("I can&#x27;t get back to my earlier session");
   });
 
+  it("tells someone who didn't start on the other device to write to the study's contact address", () => {
+    const html = renderToStaticMarkup(
+      <SessionErrorScreen {...props} errorCode="coder_has_session" errorContactEmail="lab@uni.nl" />,
+    );
+    expect(html).toContain("start this yourself? Write to");
+    expect(html).toContain('href="mailto:lab@uni.nl"');
+    const without = renderToStaticMarkup(<SessionErrorScreen {...props} errorCode="coder_has_session" />);
+    expect(without).not.toContain("Write to");
+  });
+
   it("treats a code that is a property of every object as any unknown code", () => {
     for (const errorCode of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
       const html = renderToStaticMarkup(<SessionErrorScreen {...props} errorCode={errorCode} />);

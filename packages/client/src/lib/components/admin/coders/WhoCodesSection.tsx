@@ -83,20 +83,21 @@ function MaxCodersField({
 /** The address coders can write to: shown where they need it (a link used on another device, a study closed to them). */
 function ContactEmailField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
-    <label className="flex flex-wrap items-center gap-1.5 text-xs">
-      Contact email address
-      <Input
-        type="email"
-        aria-label="Contact email address"
-        className="h-8 w-64 text-xs"
-        placeholder="none"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
+    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+      <label className="flex items-center gap-1.5">
+        Contact email address
+        <Input
+          type="email"
+          className="h-8 w-64 text-xs"
+          placeholder="none"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </label>
       <HelpButton label="About the contact email address">
         Coders see it where they may need you: when their link was used on another device, and when the study is closed
         to them (paused, their time is up, blocked, screened out).
       </HelpButton>
-    </label>
+    </div>
   );
 }

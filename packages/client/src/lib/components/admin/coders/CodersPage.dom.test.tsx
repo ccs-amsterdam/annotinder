@@ -8,7 +8,10 @@ import {
   type DeleteCoders,
   type Distribution,
   type DistributionWrite,
+  type SetGroupResponse,
   type StudyKind,
+  type StudyResponse,
+  type StudyWrite,
 } from "@annotinder/contracts";
 import { CodersPage } from "./CodersPage";
 import { clientWith, coder, study, STUDY_KEY, withCache } from "./codersPageFixtures";
@@ -24,21 +27,28 @@ const anna = coder("a1", { name: "Anna" });
 const bob = coder("b2", { name: "Bob" });
 const visitor = coder("d4", { name: null, email: null, joinedBy: "public", pseudonym: "calm green owl" });
 
-/** The Coders page of a team (or a crowd) with these coders and how they get units (deployed); its calls. */
-function page(coders: CoderResponse[], kind: StudyKind = "team", distribution: Distribution = { mode: "own" }) {
+/** The Coders page of a team (or a crowd) with these coders, how they get units (deployed) and group sets; its calls. */
+function page(
+  coders: CoderResponse[],
+  kind: StudyKind = "team",
+  distribution: Distribution = { mode: "own" },
+  groupSets: SetGroupResponse[] = [],
+) {
   const updateCoders = vi.fn<(body: CodersUpdate) => Promise<{ coders: CoderResponse[] }>>(async () => ({ coders }));
   const deleteCoders = vi.fn<(body: DeleteCoders) => Promise<object>>(async () => ({}));
   const putDistribution = vi.fn<(body: DistributionWrite) => Promise<void>>(async () => {});
   const onOpenSettings = vi.fn();
   const createCoders = vi.fn(async () => ({ coders: [] }));
-  const client = clientWith({ updateCoders, deleteCoders, createCoders, putDistribution });
+  const updateStudy = vi.fn<(id: number, body: StudyWrite) => Promise<StudyResponse>>(async () => study({ kind }));
+  const client = clientWith({ updateCoders, deleteCoders, createCoders, putDistribution, updateStudy });
   withCache(<CodersPage client={client} onOpenUnits={() => {}} onOpenSettings={onOpenSettings} />, [
     [STUDY_KEY, study({ kind })],
     [[...STUDY_KEY, "coders"], { coders, unassigned: { live: null, draft: 0 } }],
     [[...STUDY_KEY, "coders", "distribution"], { draft: distribution, deployed: distribution }],
     [[...STUDY_KEY, "units"], [{ id: "u1" }]],
+    [[...STUDY_KEY, "sets", "draft"], groupSets],
   ]);
-  return { updateCoders, deleteCoders, createCoders, putDistribution, onOpenSettings };
+  return { updateCoders, deleteCoders, createCoders, putDistribution, updateStudy, onOpenSettings };
 }
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
 /** Opens a coder's menu by its ⋯ button and picks an item. */
@@ -50,6 +60,9 @@ const select = (who: string) => fireEvent.click(screen.getByRole("checkbox", { n
 const bar = () => within(screen.getByRole("toolbar", { name: "Selected items" }));
 const way = (name: string, group = "How coders get units") =>
   within(screen.getByRole("radiogroup", { name: group })).getByRole<HTMLInputElement>("radio", { name });
+const GROUPS = "Assign coders to unit groups?";
+const DIVIDED = "How are units divided?";
+const TAKE_PART = "How do coders take part?";
 const teamWay = (name: string) => way(name, "How are units assigned to coders?");
 
 describe("the Coders page, simple first", () => {
@@ -85,15 +98,59 @@ describe("how coders get units", () => {
 
   it("a crowd: everyone all units, or automatically divided; no Add coders", async () => {
     const { putDistribution } = page([visitor], "crowd", { mode: "divided", divide: { codersPerUnit: { min: 3 } } });
-    expect(way("Automatically divide units").checked).toBe(true);
+    expect(way("Automatically divide units", DIVIDED).checked).toBe(true);
     expect(screen.queryByRole("button", { name: "Add coders" })).toBeNull();
-    fireEvent.click(way("Everyone codes all units"));
+    fireEvent.click(way("Everyone codes all units", DIVIDED));
     await waitFor(() => expect(putDistribution).toHaveBeenCalledWith({ distribution: { mode: "all" } }));
   });
 
   it("a crowd without coders says they come by the link", () => {
     page([], "crowd", { mode: "all" });
     expect(screen.getByText(/Coders appear here when they open the study's link/)).toBeTruthy();
+  });
+});
+
+describe("a crowd's questions", () => {
+  const groupSet = (name: string, groups: string[]): SetGroupResponse => ({
+    name,
+    sets: groups.map((g, i) => ({ name: g, unitIds: [i + 1], ordered: false })),
+  });
+
+  it("without groups: no unit groups until Yes, which offers to assign them", () => {
+    page([visitor], "crowd", { mode: "all" });
+    expect(way("No", GROUPS).checked).toBe(true);
+    expect(screen.queryByRole("button", { name: "Assign groups…" })).toBeNull();
+    fireEvent.click(way("Yes", GROUPS));
+    expect(button("Assign groups…")).toBeTruthy();
+    expect(way("Everyone codes all units", DIVIDED)).toBeTruthy();
+  });
+
+  it("with groups: Yes (No only once they are gone), divided in their group, and a group filters the coders", () => {
+    const inA = coder("e5", { name: "Eva", groups: { tone: "a" } });
+    const inB = coder("f6", { name: "Finn", groups: { tone: "b" } });
+    page([inA, inB], "crowd", { mode: "all" }, [groupSet("tone", ["a", "b"])]);
+    expect(way("Yes", GROUPS).checked).toBe(true);
+    expect(way("No", GROUPS).disabled).toBe(true);
+    expect(way("Everyone codes all units in their group", DIVIDED).checked).toBe(true);
+    fireEvent.click(screen.getByTitle("a: 1 unit, 1 coders"));
+    expect(screen.getByText(/The coders in group/).textContent).toBe(
+      "The coders in group a of tone (1) · Show all coders",
+    );
+    expect(screen.getByText("Eva")).toBeTruthy();
+    expect(screen.queryByText("Finn")).toBeNull();
+    fireEvent.click(button("Show all coders"));
+    expect(screen.getByText("Finn")).toBeTruthy();
+  });
+
+  it("individual links carry a participant id, in a URL parameter; or a single link", async () => {
+    const { updateStudy } = page([], "crowd", { mode: "all" });
+    expect(way("A single link", TAKE_PART).checked).toBe(true);
+    fireEvent.click(way("Individual links with a participant id", TAKE_PART));
+    fireEvent.change(screen.getByLabelText("URL parameter"), { target: { value: "PROLIFIC_PID" } });
+    fireEvent.click(button("Save"));
+    await waitFor(() =>
+      expect(updateStudy).toHaveBeenCalledWith(1, { name: "News", participantParam: { param: "PROLIFIC_PID" } }),
+    );
   });
 });
 

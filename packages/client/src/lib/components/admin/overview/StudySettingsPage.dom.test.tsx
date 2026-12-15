@@ -7,18 +7,17 @@ import { StudySettingsPage } from "./StudyOverview";
 afterEach(cleanup);
 
 describe("the Settings page", () => {
-  it("says who the coders are, under Coders; a crowd's link can carry a participant id", () => {
+  it("says who the coders are, under Coders, with the most coders and the contact email address", () => {
     withCache(<StudySettingsPage client={clientWith({})} />, [[STUDY_KEY, study({ kind: "crowd" })]]);
     expect(screen.getByText("Who the coders are")).toBeTruthy();
     expect(screen.getByText("Coders: a crowd.")).toBeTruthy();
-    expect(screen.getByText("The link carries a participant id")).toBeTruthy();
     expect(screen.getByLabelText("Most coders")).toBeTruthy();
+    expect(screen.getByLabelText("Contact email address")).toBeTruthy();
   });
 
-  it("a team has no participant id", () => {
+  it("a team's coders sign in", () => {
     withCache(<StudySettingsPage client={clientWith({})} />, [[STUDY_KEY, study({ kind: "team" })]]);
     expect(screen.getByText("Coders: a team.")).toBeTruthy();
-    expect(screen.queryByText("The link carries a participant id")).toBeNull();
     expect(screen.getByText(/coders who sign in/)).toBeTruthy();
   });
 });

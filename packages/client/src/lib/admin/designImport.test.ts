@@ -73,10 +73,10 @@ describe("a new study from a design file", () => {
     const f = designFile(design, { name: "x", version: 1, client });
     const old = { ...f, formatVersion: 5, design: { ...f.design, items: [groups, ...f.design.items] } };
     expect(() => readDesignFile(bytes(old))).toThrow(/Random groups 'set' take their groups from the units/);
-    // With its groups listed, it is read
+    // With its groups listed, it is read: its groups are a group set of the units (format 8), so the item goes
     const listed = { ...groups, variable: { ...groups.variable, options: [{ value: "a" }] } };
     const { recipe } = readDesignFile(bytes({ ...old, design: { ...old.design, items: [listed, ...f.design.items] } }));
-    expect(recipe.design.items[0]).toMatchObject({ type: "coder_block", children: [{ name: "set" }] });
+    expect(recipe.design.items).toMatchObject([{ type: "unit_loop", id: "loop_1" }]);
   });
 });
 
