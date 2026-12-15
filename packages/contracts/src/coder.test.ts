@@ -71,15 +71,14 @@ describe("changing a coder", () => {
 });
 
 describe("listing coders", () => {
-  it("takes coders who sign in or not, a page after a coder id, and whether to give details", () => {
-    expect(CodersQuerySchema.parse({ signedIn: "true", limit: "10", after: "k7m2q9xt", details: "true" })).toEqual({
-      signedIn: true,
+  it("takes a page after a coder id, and whether to give details", () => {
+    expect(CodersQuerySchema.parse({ limit: "10", after: "k7m2q9xt", details: "true" })).toEqual({
       limit: 10,
       after: "k7m2q9xt",
       details: true,
     });
     expect(CodersQuerySchema.parse({ details: "false" })).toEqual({ details: false });
-    expect(CodersQuerySchema.safeParse({ signedIn: "panel" }).success).toBe(false);
+    expect(CodersQuerySchema.safeParse({ details: "panel" }).success).toBe(false);
   });
 });
 
