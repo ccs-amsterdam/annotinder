@@ -5,7 +5,7 @@ order: 4
 summary: Coders get units while they code, until each unit has enough coders - how many codings a unit needs, parts, limits per coder, batches, progress and what it means for analysis.
 ---
 
-With **Units that still need coders**, coders get units from one queue
+With **Automatically divide units**, coders get units from one queue
 while they code. Each unit gets coders until it has enough: at least a
 number of coders, then extra coders up to the most. You don't need to
 know how many coders will come; those who do more code more. A
@@ -13,8 +13,8 @@ know how many coders will come; those who do more code more. A
 unit sooner: when coders agree on it, or a coder says it is irrelevant.
 
 Choose **Automatically divide units** on the **Coders** page (a team:
-**How are units assigned to coders?**; a crowd: **How coders get
-units**): a team and a crowd both have it. It starts
+**How are units assigned to coders?**; a crowd: **How are units
+divided?**): a team and a crowd both have it. It starts
 with one coder per unit. The numbers below are
 on the **Coders** page, in the card **Units that still need coders**:
 you can change them while the study runs (saved as a draft; deploying
@@ -24,8 +24,8 @@ applies them). They are one set for the whole study.
 got the unit: a unit that three coders coded while everyone coded all
 units has three codings.
 
-Each condition of Random groups that give each condition its own units
-has its own queue (see [Handing out units](unit-distribution.md)).
+With [unit groups](coders-and-progress.md#unit-groups), each group (or
+combination of groups) has its own queue.
 
 ## The settings
 
@@ -49,7 +49,7 @@ Only coders who **finished** a unit count.
 
 ## Limits
 
-**At most units per coder** (per part) is worth setting: it limits fatigue, fixes the task size
+**Units per coder**, _at most_ (per part), is worth setting: it limits fatigue, fixes the task size
 for panel payment, lets coders see their progress (_unit 12 of 40_), and is
 needed to spread [units everyone codes](overlap.md).
 
@@ -69,7 +69,7 @@ full do they get nothing.
 
 ### A minimum per coder
 
-A late coder could get few units or none. **At least units per coder**
+A late coder could get few units or none. **Units per coder**, _at least_,
 lets such a coder exceed _at most coders per unit_ (never on stopped
 units), least-coded first. It costs extra codings:
 set it only as high as needed (e.g. a panel paying for 20 units).

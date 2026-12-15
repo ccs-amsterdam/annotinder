@@ -91,5 +91,5 @@ a session.
   units**.
 - Coders come and go, each unit needs e.g. two codings:
   [Units that still need coders](shared-queues.md).
-- Units per experimental **condition**:
-  [Experimental conditions](experimental-conditions.md).
+- Each group of coders its own units (a crowd):
+  [Unit groups](coders-and-progress.md#unit-groups).

@@ -126,7 +126,7 @@ More: [Links](links.md), [What coders see](coder-experience.md).
 ## 8. Follow progress and download results
 
 - **Overview** shows coders started, answers per day and progress per
-  unit block; **Coders** has a row per coder and per session. See
+  unit block; **Coders** has a row per coder. See
   [Following progress](coders-and-progress.md).
 - **Results › Download** → **Download**: CSV files (or one Excel workbook), with a row per unit and coder
   in `annotations.csv`. See [Downloading results](results.md).

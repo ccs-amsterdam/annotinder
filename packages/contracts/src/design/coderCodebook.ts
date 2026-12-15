@@ -21,7 +21,7 @@ import { DisplaySchema, STUDY_END_NAME, type SessionItem } from "./session.js";
 // Left out: the editor's labels of branches and layouts, how units are handed out (the loop's `units`: filters,
 // part, overlap, practice and gold settings), the Study entry (its
 // values come with the session), and how experiments' conditions are assigned (draw,
-// URL parameter, weights, groups to balance within, links to condition sets).
+// URL parameter, weights, groups to balance within).
 
 /** An experiment's variable as coders get it: its groups' values. */
 export type CoderRandomVariable = Pick<ExperimentVariable, "type"> & { options: { value: string }[] };

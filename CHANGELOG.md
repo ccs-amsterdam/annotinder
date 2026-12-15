@@ -13,37 +13,45 @@ under one version.
   applies the migrations of 0.10 and 0.11 to it.
 - What changes for running studies, and how to try the update on a copy
   of the database first: `docs/plans/pilot-upgrade-0.11.md`.
-- **Migrations (`0004_joining` to `0010_team_or_crowd`) and a data step
-  make every study a team or a crowd.** An expert study becomes a team
-  (its coders sign in), a crowd study stays a crowd (with its participant
-  id parameter and maximum of coders); expert coders become coders "added
-  by you", a crowd's coders ones who came by the link. Each study has one
-  way of getting units, of its kind's: a team's coders get their own
-  units or units divided automatically, a crowd's all units or divided
-  ones. A team's coders who came by a link keep their answers but are
-  blocked; each study keeps one active link. No coder, session or answer
-  is deleted. Deployed designs are brought to format 6 at the start;
-  nothing needs a redeploy.
-- **A migration (`0005_block_message`)** adds what a blocked coder is
-  told. **A data step (`0005_condition_groups`)** lists every value of
-  the units' `condition_set` as a group of the Random groups that selected
-  units (the deployed units for a deployed design; listed groups keep
-  their weight), so the format upgrade can link each to its condition set.
-- **A data step (`0006_divide_without_priority`)** takes the order out of
-  stored numbers of units that still need coders: random ones lose it,
-  batches keep their batch size.
-- **A migration (`0007_time_to_finish`)** adds the studies' time to
-  finish (`finish_minutes`, `finish_by`). No study has one until it is
-  set.
-- **A migration and a data step (`0008_until_to_stop_items`) turn "until
-  coders agree" into a "Stop this unit" item** at the end of each unit
-  block that asks the agreement question, in the latest and the deployed
-  design (reason `agreed`). The agreeing coders become the least coders
-  per unit. Deployed designs are brought to format 7 at the start;
-  nothing needs a redeploy.
+- **Every study becomes a team or a crowd** (migrations `0004_joining`,
+  `0006_link_ways` and `0010_team_or_crowd`). An expert study becomes a
+  team (its coders sign in), a crowd study stays a crowd (with its
+  participant id parameter and maximum of coders); expert coders become
+  coders "added by you", a crowd's coders ones who came by the link. Each
+  study has one way of getting units, of its kind's: a team's coders get
+  their own units or units divided automatically, a crowd's all units or
+  divided ones. A team's coders who came by a link keep their answers but
+  are blocked; each study keeps one active link. No coder, session or
+  answer is deleted.
+- **Random groups that selected units become group sets of the units**
+  (data steps `0005_condition_groups` and `0012_group_sets`), in the draft
+  and the deployed units, keeping each coder's group; `condition_set`
+  goes. Migration `0012_crowd_groups` adds a study's contact address and
+  how a crowd's coders are balanced over its group sets (`contact_email`,
+  `group_balance`), and makes a crowd's individual links always need the
+  participant id.
+- **Pseudonyms become pseudo-IDs** (migration `0013_coder_pseudo_id`, data
+  step `0013_pseudo_id`): `coders.pseudonym` is `pseudo_id`, the coders'
+  details from the link are `url_details`, and `$session.pseudonym` in
+  return links is `$session.pseudo_id` (a URL parameter named `pseudo_id`
+  is renamed, with its sessions' values).
+- **"Until coders agree" becomes a "Stop this unit" item** (migration and
+  data step `0008_until_to_stop_items`) at the end of each unit block that
+  asks the agreement question, in the latest and the deployed design
+  (reason `agreed`). The agreeing coders become the least coders per unit.
+- **New columns**: what a blocked coder is told (`0005_block_message`),
+  the studies' time to finish (`0007_time_to_finish`: `finish_minutes`,
+  `finish_by`), what a study's sensitive actions need (`0009_study_security`:
+  `step_up`, `second_factor`; studies made before keep needing a recent
+  login, new ones need neither unless chosen) and a coder's own most units
+  (`0011_coder_max_units`). A data step (`0006_divide_without_priority`)
+  takes the order out of stored numbers of units that still need coders:
+  random ones lose it, batches keep their batch size.
+- **Deployed designs are brought to format 9 at the start**; nothing needs
+  a redeploy.
 - **A new limit, `signInCodersPerStudy`**, in plans and users' own limits:
-  the most coders who sign in a study can have (added by its researchers). `codersPerStudy` still counts all coders. No limit unless
-  set.
+  the most coders who sign in a study can have (added by its researchers).
+  `codersPerStudy` still counts all coders. No limit unless set.
 - **Live updates for coders**: every open coding screen keeps one
   connection open (`GET /api/d/<study>/events`). `ANNOTINDER_CODER_STREAMS`
   caps them (default 5,000). A proxy in front must allow that many
@@ -56,47 +64,146 @@ under one version.
   researcher signs in again; those in a study need what the study asks.
   `AUTH_INSECURE_DISABLE_2FA` turns off the second factor for admin access
   and for studies.
-- **A migration (`0011_coder_max_units`)** adds a coder's own most units
-  (`coders.max_units`). No coder has one until it is set.
-- **A migration and a data step (`0012_crowd_groups`, `0012_group_sets`)**
-  add a study's contact address and how a crowd's coders are balanced
-  over its group sets (`contact_email`, `group_balance`), make a crowd's
-  individual links always need the participant id, and turn Random groups
-  that gave their groups the units of condition sets into group sets of
-  the units (draft and deployed), keeping each coder's group.
-  `condition_set` goes. Deployed designs are brought to format 8 at the
-  start; nothing needs a redeploy.
-- **A migration and a data step (`0013_coder_pseudo_id`,
-  `0013_pseudo_id`)** rename `coders.pseudonym` to `pseudo_id`, add the
-  coders' details from the link (`url_details`), and rename
-  `$session.pseudonym` in return links (and a URL parameter named
-  `pseudo_id`, with its sessions' values). Deployed designs are brought to
-  format 9 at the start; nothing needs a redeploy.
-- **A migration (`0009_study_security`)** adds what a study's sensitive
-  actions need (`step_up`, `second_factor`). Studies made before keep
-  needing a recent login; new ones need neither unless chosen.
 
 ### For researchers
+
+#### A team or a crowd
+
+- **Making a study asks who its coders are**: **a team** (expert coders
+  in 0.10) or **a crowd**, which can't change later. A team's coders are
+  the ones you add by email address; they sign in, and find the study on
+  their **Code** page. A crowd takes part by the study's link, optionally
+  with a participant id. The Coders page says it in one line ("Coders: a
+  team: coders sign in · Change in Settings").
+- **Copy a study** (the "⋯" menu of a study in the studies list): its
+  design, its units or both, into a new study, which can be of the other
+  kind. Coders, answers and settings stay with the original.
+- **Settings › Coders** has the most coders (of a team: coders who sign
+  in) and a **contact address**, shown to coders whose link was used on
+  another device and to coders the study is closed to. Both apply when
+  saved.
+- **The Code page** lists your team studies when you are signed in, and
+  the crowd studies you opened on this device.
+- **A signed-in person on a crowd's link** takes part anonymously,
+  after a notice: the session isn't linked to their account.
+- **Security per study.** A study's sensitive actions (exporting or
+  deleting it, deleting answers or coders' data, changing its team,
+  letting keys or AI assistants do more) ask what the study says: signing
+  in again, a second factor, both, or neither. A new study asks for
+  neither; **Extra security for sensitive actions** in the new-study
+  dialog asks for both. The study's admins change it in **Settings** ›
+  **Security**; turning a part off asks for it once more. Studies made
+  before ask you to sign in again, as they did. Sensitive actions of your
+  account (API keys, deleting it) ask you to sign in again, without a
+  second factor; only managing the server needs one.
+
+#### How coders get units
+
+- **How coders get units is on the Coders page**, one way for the whole
+  study: a team **I assign them** (the default) or **Automatically divide
+  units**; a crowd **Everyone codes all units** (the default) or
+  **Automatically divide units** (was "Divided from a shared queue"). It
+  can change while the study runs; a deploy applies it, for every coder.
+- **A team: I assign them.** A table counts the units by their number of
+  coders (unassigned, assigned, done), next to **Coders per unit** and the
+  test units per kind. Each coder's **Uncoded** has − and + (a number, 10,
+  all), and **Distribute units over the selected coders** divides units
+  evenly or to who has fewest uncoded. Changes stay a draft until
+  **Save**, shown as +n/−n; leaving the page asks to save them. Switching
+  to **Automatically divide units** asks first, and keeps only the units
+  each coder coded. The form **A set per coder** is gone.
+- **Automatically divide units**: its numbers are on the Coders page,
+  next to their progress (how many units have their least coders, and the
+  most), each with a help icon, and can change while the study runs. It
+  starts with one coder per unit. **Set a custom max…** gives a team's
+  selected coders their own most units (the **Max units** column). A
+  deploy that finds the numbers wrong points to the Coders page.
+- **A crowd's Coders page asks three questions.** **Assign coders to
+  unit groups?**: import the groups with the units (a CSV column of type
+  group set) or divide the units into groups at random; each coder gets a
+  group in each group set at their first unit block, balanced by places,
+  and codes its units. Several group sets can be balanced each on its own
+  or by their combinations; a group filters the coders table; the design
+  reads a coder's group as `$coder.groups.<group set>`. **How are units
+  divided?**: everyone all units, or divided automatically (within their
+  group). **How do coders take part?**: individual links with a
+  participant id (a link without it doesn't work), or a single link.
+- **Random groups list every group, and never choose units**: unit groups
+  do.
+- **Test units can be assigned at any time.** **Assign test units** (or
+  **Reassign test units**) on a team's Coders page, and **Create special
+  set…** → **Test set** on the Units page, take the units with the most
+  coders. A unit's menu on the Units page has **Kind…** (normal, units
+  everyone codes, practice or gold; also for the selected units) and, on
+  a practice or gold unit, **Right answers…**. For handing out, a test
+  unit is for all coders; one that becomes a normal unit keeps the coders
+  who coded it, also past the coders per unit.
+- **Units that still need coders go out in one random order, from a
+  rolling batch.** A queue holds its units in one random order, the same
+  for all coders. Coders get the least-coded units of the batch: the next
+  **Units in a batch** units that still need coders (empty: all units, so
+  every unit gets a first coder before any gets a second). A unit whose
+  coder left without finishing needs a coder again and is back in the
+  batch. Existing queues: "cover all units first" has no batch size,
+  "finish units first" becomes batches of 1.
+- **At most coders per unit is a second round.** Once every unit has
+  _at least_ coders, coders still get units, up to _at most_, the least
+  coded first. Without _at most_, _at least_ is the limit.
+- **Units that still need coders count every coding of a unit**, whoever
+  made it and however they got the unit.
+
+#### The coders
+
+- **The Coders page starts simple**: once coders are in, one line says how
+  many, and how many can still continue.
+- **Pseudonyms are called pseudo-IDs**: the **Pseudo-ID** column,
+  `pseudo_id` in `coders.csv`, and `$session.pseudo_id` in the design. A
+  crowd's new coder with a participant id gets it as their pseudo-ID;
+  existing coders keep theirs. Changing a pseudo-ID warns that analyses
+  made with the old one can break.
+- **A crowd's URL parameter can be a coder detail** (**Use** in the
+  Study entry): kept with the coder, shown in **Edit…** and as
+  `detail.<name>` in `coders.csv`, not usable in the design. **Personal
+  data** (on by default) shows it only to who may see coders' personal
+  data, and in a download only when chosen.
+- **The Coders page has no Sessions tab.** The coders table shows each
+  coder's **Last session** (or **Coding now**, while they have the coding
+  screen open); **Sessions…** in a coder's menu lists their sessions.
+  Deletion requests, **Reset answers…** and **Delete a coder's data…** are
+  under **Coders' data** at the bottom, with a notice at the top when
+  coders ask for deletion.
+- **Blocking a coder** (the Coders table): they can't continue, their
+  answers stay; it can be undone. You write what they see (it starts with
+  a default text).
+- **An Access column** in the Coders table: Open, Finished, Screened out,
+  Blocked, Paused or Time's up.
+- **The Coders table: a menu per coder, and several coders at once.** Each
+  coder's actions (edit, sessions, give units, block or unblock, delete)
+  are in a menu: the "⋯" button, a right-click on the row, Shift+F10 or
+  the menu key. Tick coders (Shift-click for a range, Ctrl- or Cmd-click
+  for one, a long press on a phone) to block, unblock or delete them all
+  at once from the bar above the table; Escape clears the selection.
+- **Giving a coder's units to other coders** takes a unit that is also in
+  other coders' sets (`anna;bob`) out of this coder's set only: the
+  others keep it, and the dialog says who ("Also in: bob").
+- **Recruiter page.** A crowd's study can have a read-only page for whoever
+  recruits its participants (a panel company, a research assistant),
+  reached by a secret address without signing in: the public title, the
+  link and its URL parameters, where participants are sent at the end, and
+  how many started, completed, were screened out or stopped. Made, given a
+  new address or turned off under **Links**.
+
+#### The design
 
 - **The Design page is called Questions.** The navigation: Overview,
   Units, Questions, Coders, then Deploy, Links, Results and Settings. Its
   address stays `/design`.
-
-- **Making a study asks two things**: its name, and whether its coders
-  are **a team** or **a crowd**, which can't change later. The Coders page
-  says it in one line ("Coders: a team: coders sign in · Change in
-  Settings").
-- **Copy a study** (the "⋯" menu of a study in the studies list): its
-  design, its units or both, into a new study, which can be of the other
-  kind. Coders, answers and settings stay with the original.
-
 - **Plainer words in the design editor, the help and the guide.** A unit
-  loop is a **Unit block**, a
-  question outside it a **Survey question** and inside it an **Annotation
-  question**, a branch **Only for some coders**, an experiment **Random
-  groups**, an end item **End here**, a layout **How the unit looks**, and
-  overlap units **Units everyone codes**. The design format (JSON) keeps
-  its names.
+  loop is a **Unit block**, a question outside it a **Survey question**
+  and inside it an **Annotation question**, a branch **Only for some
+  coders**, an experiment **Random groups**, an end item **End here**, a
+  layout **How the unit looks**, and overlap units **Units everyone
+  codes**. The design format (JSON) keeps its names.
 - **The design is a list of blocks**: coder blocks (survey questions and
   Random groups, optionally with a label and a condition) and unit
   blocks. Existing designs are converted: their survey questions go in
@@ -113,60 +220,6 @@ under one version.
   kinds of units the study has (normal, units everyone codes, practice,
   gold), each ticked, and can be added before there are units. The
   selection only deletes.
-- **Random groups list every group.** They never choose units.
-- **A crowd's Coders page asks three questions.** **Assign coders to
-  unit groups?**: import the groups with the units (a CSV column of type
-  group set) or divide the units into groups at random; each coder gets a
-  group in each group set at their first unit block, balanced by places,
-  and codes its units. Several group sets can be balanced each on its own
-  or by their combinations; a group filters the coders table; the design
-  reads a coder's group as `$coder.groups.<group set>`. **How are units
-  divided?**: everyone all units, or divided automatically (within their
-  group). **How do coders take part?**: individual links with a
-  participant id (a link without it doesn't work), or a single link.
-- **A contact address** (**Settings** › **Coders**) shows to coders whose
-  link was used on another device and to coders the study is closed to.
-- **Practice units come before the coding units** unless the unit
-  block says otherwise. Existing unit blocks keep their placement.
-
-- **Confirming it's you needs no second factor.** Sensitive actions of
-  your account (API keys, deleting it) ask you to sign in again, without a
-  second factor; only managing the server needs one.
-- **Security per study.** A study's sensitive actions (exporting or
-  deleting it, deleting answers or coders' data, changing its team,
-  letting keys or AI assistants do more) ask what the study says: signing
-  in again, a second factor, both, or neither. A new study asks for
-  neither; **Extra security for sensitive actions** in the new-study
-  dialog asks for both. The study's admins change it in **Settings** ›
-  **Security**; turning a part off asks for it once more. Studies made
-  before ask you to sign in again, as they did.
-- **One kind of help icon.** Every help icon opens a short explanation;
-  where the help has more, it ends with **More in help**.
-
-- **Expert studies are called team studies.** A **team**'s coders are
-  the ones you add by email address; they sign in, and find the study on
-  their Code page. A **crowd** takes part by the study's link, optionally
-  with a panel's participant id. **Settings** › **Coders** has the most
-  coders; it applies when saved. Nobody signs up.
-- **How coders get units is on the Coders page**, one way for the whole
-  study: a team **I assign them** (the default) or **Automatically divide
-  units**; a crowd **Everyone codes all units** (the default) or
-  **Automatically divide units** (was "Divided from a shared queue"). It
-  can change while the study runs; a deploy applies it, for every coder.
-- **The Code page** lists your team studies when you are signed in, and
-  the crowd studies you opened on this device.
-- **Blocking a coder** (the Coders table): they can't continue, their
-  answers stay; it can be undone. You write what they see (it starts with
-  a default text).
-- **An Access column** in the Coders table: Open, Finished, Screened out,
-  Blocked or Paused.
-- **The Coders table: a menu per coder, and several coders at once.** Each
-  coder's actions (edit, give units, block or unblock, delete) are in a
-  menu: the "⋯" button, a right-click on the row,
-  Shift+F10 or the menu key. Tick coders (Shift-click for a range,
-  Ctrl- or Cmd-click for one, a long press on a phone) to block, unblock
-  or delete them all at once from the bar above
-  the table; Escape clears the selection.
 - **The same menus and selection in the design tree, the options of a
   question, the units and the links.** Each item, option, unit and link
   has a "⋯" menu (also a right-click, Shift+F10 or the menu key) with its
@@ -175,59 +228,6 @@ under one version.
   options or units to act on several at once from the bar above the
   list: move or delete items, remove options, and reset, delete or put
   units in a set. Units can be deleted several at once.
-- **The Coders page starts simple**: once coders are in, one line says how
-  many, and how many can still continue.
-- **A gold check has its own end**: under **At 0: screened out**, a
-  message and where to send coders, as **End here** has them. A gold
-  check that named an end item gets that item's message and redirect;
-  the end item stays.
-- **Units that still need coders counts every coding of a unit**, whoever
-  made it and however they got the unit.
-- **A signed-in person on a crowd's link** takes part anonymously,
-  after a notice: the session isn't linked to their account.
-- **Experiments: a URL parameter can set the condition** of an experiment
-  drawn at random or balanced; a coder whose link carries no value is
-  drawn one. "Condition from a URL parameter" as a way of drawing is gone:
-  such experiments become balanced ones with the parameter, where a link
-  without a value was refused.
-- **Results**: sessions and coders have `joined_by` and `coder_blocked`; sessions have
-  `first_completed` (it stays when a coder reopens a finished session, so
-  later answers can be told apart); an experiment has `<name>.assigned`:
-  `link` or `drawn`.
-- **A deploy warns** when a return link uses the participant id and the
-  study's link carries none.
-- **Plans can limit the coders who sign in** per study, apart from all
-  coders.
-- **Recruiter page.** A crowd's study can have a read-only page for whoever
-  recruits its participants (a panel company, a research assistant),
-  reached by a secret address without signing in: the public title, the
-  link and its URL parameters, where participants are sent at the end, and
-  how many started, completed, were screened out or stopped. Made, given a
-  new address or turned off under **Links**.
-- **Finished sessions close after three hours** in a new study, was a
-  day (**When coders finish** in the study's **Settings**; the first deploy
-  of a crowd's study recommends it). Existing studies keep their setting.
-- **Units that still need coders go out in one random order, from a
-  rolling batch.** A queue holds its units in one random order, the same
-  for all coders. Coders get the least-coded units of the batch: the next
-  **Units in a batch** units that still need coders (empty: all units, so
-  every unit gets a first coder before any gets a second). A unit whose
-  coder left without finishing needs a coder again and is back in the
-  batch. Existing queues: "cover all units first" has no batch size,
-  "finish units first" becomes batches of 1.
-- **At most coders per unit is a second round.** Once every unit has
-  _at least_ coders, coders still get units, up to _at most_, the least
-  coded first. Without _at most_, _at least_ is the limit.
-- **The numbers of units that still need coders are on the Coders page**,
-  next to their progress (how many units have their least coders, and
-  the most), and can change while the study runs. Units divided
-  automatically start with one coder per unit. A deploy that finds the numbers wrong
-  points to the Coders page.
-- **Giving a coder's units to other coders** takes a unit that is also in
-  other coders' sets (`anna;bob`) out of this coder's set only: the
-  others keep it, and the dialog says who ("Also in: bob").
-- **Coding now**: the Coders table marks each coder who has the coding
-  screen open (`codingNow` in the coder list).
 - **Stop this unit**: a new item in a unit block stops a unit early when
   coders' answers say so: "3 coders gave the same answer to sentiment",
   "1 coder answered relevant = no", or both. It has a reason (kept in the
@@ -238,54 +238,40 @@ under one version.
   back. It replaces "until coders agree" in Units that still need
   coders: existing rules become stop items. Test units never stop. The
   results export has `stops.jsonl`, the units table a `stopped` column.
+- **Practice units come before the coding units** unless the unit
+  block says otherwise. Existing unit blocks keep their placement.
+- **A gold check has its own end**: under **At 0: screened out**, a
+  message and where to send coders, as **End here** has them. A gold
+  check that named an end item gets that item's message and redirect;
+  the end item stays.
+- **Experiments: a URL parameter can set the condition** of an experiment
+  drawn at random or balanced; a coder whose link carries no value is
+  drawn one. "Condition from a URL parameter" as a way of drawing is gone:
+  such experiments become balanced ones with the parameter, where a link
+  without a value was refused.
+- **Balanced Random groups count only coders who take a place**: still
+  coding, or completed. Coders who stopped, were screened out, blocked or
+  ran out of time free their place.
+- **One kind of help icon.** Every help icon opens a short explanation;
+  where the help has more, it ends with **More in help**.
+
+#### Running the study
 
 - **Time to finish**: a new card in Settings, **Time limits**, holds a
   time after starting (for example 3 days) and/or a date to finish before,
   next to the reopen time. After it, coders who haven't completed see
   "Time's up"; their answers stay. The Coders page shows them as _Time's
   up_. Going back after finishing ends at the time to finish at the latest.
-- **Balanced Random groups count only coders who take a place**: still
-  coding, or completed. Coders who stopped, were screened out, blocked or
-  ran out of time free their place.
-
-- **A team's Coders page assigns units per coder.** The question **How
-  are units assigned to coders?** has **I assign them** and
-  **Automatically divide units**; switching asks first, and keeps only
-  the units each coder coded. With **I assign them**, a table counts the
-  units by their number of coders (unassigned, assigned, done), next to
-  **Coders per unit** and the test units per kind; each coder's
-  **Uncoded** has − and + (a number, 10, all), and **Distribute units
-  over the selected coders** divides units evenly or to who has fewest
-  uncoded. Changes stay a draft until **Save**, shown as +n/−n; leaving
-  the page asks to save them. The form **A set per coder** is gone.
-- **Test units can be assigned at any time.** **Assign test units** (or
-  **Reassign test units**) on a team's Coders page, and **Create special
-  set…** → **Test set** on the Units page, take the units with the most
-  coders. A unit's menu on the Units page has **Kind…** (normal, units
-  everyone codes, practice or gold; also for the selected units) and, on
-  a practice or gold unit, **Right answers…**. A test unit that becomes a
-  normal unit keeps the coders who coded it, also past the coders per
-  unit.
-- **A custom max per coder**: with **Automatically divide units**, **Set
-  a custom max…** gives selected coders their own most units; the
-  coders table shows each coder's **Max units**.
-- **Pseudonyms are called pseudo-IDs**: the **Pseudo-ID** column, the
-  API field `pseudoId`, `pseudo_id` in `coders.csv`, and
-  `$session.pseudo_id` in the design (designs are converted, format 9; a
-  URL parameter named `pseudo_id` becomes `pseudo_id_param`, keeping its
-  key in links). A crowd's new coder with a participant id gets it as
-  their pseudo-ID; existing coders keep theirs. Changing a pseudo-ID
-  warns that analyses made with the old one can break.
-- **The Coders page has no Sessions tab.** The coders table shows each
-  coder's **Last session** (or **Coding now**); **Sessions…** in a coder's
-  menu lists their sessions. Deletion requests, **Reset answers…** and
-  **Delete a coder's data…** are under **Coders' data** at the bottom,
-  with a notice at the top when coders ask for deletion.
-- **A crowd's URL parameter can be a coder detail** (**Use** in the
-  Study entry): kept with the coder, shown in **Edit…** and as
-  `detail.<name>` in `coders.csv`, not usable in the design. **Personal
-  data** (on by default) shows it only to who may see coders' personal
-  data, and in a download only when chosen.
+- **Finished sessions close after three hours** in a new study, was a
+  day (**When coders finish** in the study's **Settings**; the first deploy
+  of a crowd's study recommends it). Existing studies keep their setting.
+- **Results**: sessions and coders have `joined_by` and `coder_blocked`;
+  sessions have `first_completed` (it stays when a coder reopens a
+  finished session, so later answers can be told apart); an experiment has
+  `<name>.assigned`: `link` or `drawn`.
+- **A deploy warns** when a return link uses the participant id and the
+  study's link carries none, and stops on group sets the design reads but
+  the units don't have, and on group sets or coder details in a team.
 
 ### For coders
 
@@ -303,7 +289,10 @@ under one version.
   their answers to be deleted.
 - **A closed study shows where the unit would be**: blocked, paused (with
   **Check again**), or screened out on a later visit (the end's message,
-  and a button to go on to the panel).
+  and a button to go on to the panel), with the study's contact address
+  where it has one.
+- **A link used on another device** says so, with how to continue on your
+  own device and the study's contact address.
 - **A time to finish**, where the study has one: told at the start ("Please
   finish by …"), what is left in the user menu ("3 days left"), and "Time's
   up" after it.
@@ -319,8 +308,8 @@ under one version.
   and recipes (`StudyCreateSchema`), never changed (`PUT` with `kind`:
   400, where 409 `coder_kind_fixed` was). `maxCoders` and
   `participantParam` (a crowd's only; with an API key it needs
-  `studies:deploy`) replace the crowd's settings. `POST /study` takes
-  `distribution` too.
+  `studies:deploy`) replace the crowd's settings; `contactEmail` and
+  `groupBalance` are new. `POST /study` takes `distribution` too.
 - **Copying a study**: `POST /study/:id/copy` (`{ name, kind, design,
   units }`).
 - **A study's security**: `POST /study` and `PUT /study/:id` take
@@ -332,40 +321,48 @@ under one version.
   the two its kind has (a team `own` or `divided`, a crowd `all` or
   `divided`; another is refused, 400, and at a deploy
   `distribution_invalid`). The body of `PUT /study/:studyId/distribution`
-  is `{ "distribution": … }`. `divide` has no `priority`:
-  `batchSize` is optional (left out: one batch of all units). `divide`
-  has no `until`: a `stop` item in a unit block takes its place (design
-  format 7). The deployment status has `fullUnits` and `stoppedUnits`
-  beside `completeUnits`.
-- **Stop items while coding**: `POST /variables/unit` takes `stop` (the
-  stop item's number in its unit block) with the answers above it: a
-  save point, answered with `stop: true` when the coder skips the rest. A
-  test unit has `ignoresStops`. The results export (format 3) has
-  `stops.jsonl`.
+  is `{ "distribution": … }`; `own` takes `codersPerUnit`, and a team's
+  switch of way rewrites the draft's coder set to the units each coder
+  coded. `divide` has no `priority`: `batchSize` is optional (left out:
+  one batch of all units). `divide` has no `until`: a `stop` item in a
+  unit block takes its place (design format 7). The deployment status has
+  `fullUnits` and `stoppedUnits` beside `completeUnits`.
+- **Assigning units**: `POST /study/:id/coders/assign` adds or takes away
+  units per coder in the draft's coder set, all or none.
 - **Coders**: a coder has `joinedBy` (`invited`, `participant_id`,
-  `public`) and `blockedAt` instead of `kind`, and `blockMessage` and
-  `access`; `GET /study/:studyId/coders` takes `?signedIn=true|false`
-  instead of `?kind=`. New: `POST /study/:studyId/coders/update` (whether
-  these coders are blocked, with `blockMessage`). `POST
+  `public`) and `blockedAt` instead of `kind`, `pseudoId` instead of
+  `pseudonym`, and `blockMessage`, `access`, `maxUnits`, `groups`,
+  `urlDetails`, `lastSession` and `codingNow`; `GET /study/:studyId/coders`
+  takes `?signedIn=true|false` instead of `?kind=`. New: `POST
+  /study/:studyId/coders/update` (whether these coders are blocked, with
+  `blockMessage`, and/or their `maxUnits`). `PATCH
+  /study/:studyId/coders/:coder` takes `pseudoId`. `POST
   /study/:studyId/coders` is a team's only (400 for a crowd). Links have
   no `maxUses`: past a crowd's `maxCoders` its link answers 403
-  `study_full`. Sessions have `joinedBy`, `blocked`, `firstCompleted` and
-  `conditionSources`.
-- **Deploying**: the plan's `firstDeploy` is a boolean; a new warning
-  `participant_id_unset`.
+  `study_full` (`link_used_up` is gone). Sessions have `joinedBy`,
+  `blocked`, `firstCompleted` and `conditionSources`.
+- **Group sets**: a unit field of type `group` (any name but the role
+  columns'), whose sets `PUT /study/:studyId/sets/:column` writes;
+  `condition_set` is gone. The coder's next units carry their `groups`.
+- **Deploying**: the plan's `firstDeploy` is a boolean. New warning
+  `participant_id_unset`; new errors `groups_unknown`,
+  `groups_in_team` and `coder_details_in_team`, where `no_condition_set`
+  and `conditions_without_units` were.
 - **Recruiter page**: 409 `no_link_join` replaces `not_crowd`.
-- **Designs** are format 6: an experiment's `draw` is `random` or
+- **Designs** are format 9: an experiment's `draw` is `random` or
   `balanced`, with an optional `param`; `url_param` is gone. A gold
   check's `health` has `message`, `redirectUrl` and `redirectSetting`
   instead of `end`. The top level is a list of blocks: `coder_block`
   (survey questions, Random groups, branches and end items, with an
   optional `label` and `condition`) and `unit_loop`. Random groups always
-  list their groups, and a group can get the units of a condition set
-  (`options[].units`); `selectsUnits` is gone, and so is the deploy warning
-  `conditions_not_listed`. A design of an older format is converted.
-  A design file or recipe whose Random groups took their groups from the
-  units' `condition_set` without listing them is refused (400): it has no
-  units to take them from.
+  list their groups and never select units: `selectsUnits` is gone, and
+  so is the deploy warning `conditions_not_listed`; conditions on such
+  groups read `$coder.groups.<name>`. `$session.pseudonym` is
+  `$session.pseudo_id`, and a URL parameter can be a coder detail
+  (`coderDetail`). A design of an older format is converted. A design
+  file or recipe whose Random groups took their groups from the units'
+  `condition_set` without listing them is refused (400): it has no units
+  to take them from.
 - **Coder API**: `POST /quit` takes no body and returns
   `{ "deletionKey": … }`; `requestDeletion` is gone. New: `POST /deletion`
   with `{ "key": … }`, which needs no session (404
@@ -374,21 +371,21 @@ under one version.
   header `x-anonymous-start: 1`. A blocked coder's requests answer 403
   `coder_blocked`, with the researchers' message, except `GET /session`,
   `POST /quit`, the continue link, devices and `POST /deletion`.
-  `GET /session` has `joinedBy`, `access`, `blockMessage` and `goldEnd`.
-  A gold unit that ends the session answers `goldEnd` instead of `end`.
+  `GET /session` has `joinedBy`, `access`, `blockMessage`, `contactEmail`
+  and `goldEnd`. A gold unit that ends the session answers `goldEnd`
+  instead of `end`.
+- **Stop items while coding**: `POST /variables/unit` takes `stop` (the
+  stop item's number in its unit block) with the answers above it: a
+  save point, answered with `stop: true` when the coder skips the rest. A
+  test unit has `ignoresStops`. The results export (format 3) has
+  `stops.jsonl`.
 - **Limits**: `signInCodersPerStudy`. A researcher adding coders over a
   limit gets 403 `limit_reached`; someone opening a crowd's link 403
   `study_full`.
-- **Assigning units**: `POST /study/:id/coders/assign` adds or takes away
-  units per coder in the draft's coder set, all or none. The distribution
-  `own` takes `codersPerUnit`. `POST /study/:id/coders/update` takes
-  `maxUnits`, and `blocked` is optional; coders have `maxUnits`. A team's
-  `PUT /study/:id/distribution` that switches way rewrites the draft's
-  coder set to the units each coder coded.
 - **MCP**: `list_studies` gives `kind` instead of `coderKind`;
   `create_study` takes `kind`; `list_coders` gives how each coder came in
   and whether they are blocked; `set_distribution` takes one way of the
-  study's kind.
+  study's kind; `set_sets` also writes a crowd's group sets.
 
 ## 0.10.1 (2026-12-07)
 

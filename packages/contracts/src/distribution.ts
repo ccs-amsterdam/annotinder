@@ -5,13 +5,13 @@ import type { StudyKind } from "./studyKind.js";
 // the Coders page, not part of the design. The study has one way, which
 // every coder gets: all units, their own units (the units of their
 // `coder_set`), or units that still need coders, divided while they code.
-// Random groups whose groups get the units of condition sets narrow the
-// list to the coder's groups, and a unit loop shows one part of it
-// (unitLoop.ts). Saved as a draft; deploying applies it.
+// A crowd's group sets narrow the list to the coder's groups (groups.ts),
+// and a unit loop shows one part of it (unitLoop.ts). Saved as a draft;
+// deploying applies it.
 
 /**
  * How units are divided (`mode: "divided"`): drawn while coders code, per
- * part and counted per condition. A unit needs `codersPerUnit.min` coders
+ * part and per combination of groups. A unit needs `codersPerUnit.min` coders
  * (default 1). Units go out in one random order, from a rolling window: the
  * first `batchSize` units that still need coders (left out: all of them).
  * Once no unit needs coders, coders get units up to `codersPerUnit.max`,

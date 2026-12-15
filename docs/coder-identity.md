@@ -56,7 +56,7 @@ Who the coders are is fixed when the study is made, its `kind`
 (contracts `studyKind.ts`, `architecture.md` §6.1):
 
 - **a team**: the researchers add the coders by email address, and they
-  sign in with it; nobody signs up;
+  sign in with it;
 - **a crowd**: coders come by the link, without signing in. With
   `participantParam`, individual links: each carries a participant id,
   and a link without it doesn't work; without it, a single link, and

@@ -27,13 +27,13 @@ When anyone with the link can take part, coders are often also the participants 
 When you make (or copy) the study, choose **A crowd** as who the coders are.
 
 - Everyone starts from one link. You can share it yourself, or have a panel company invite many coders at once.
-- A panel's link can carry a participant id: on the **Coders** page, answer **How do coders take part?** with **Individual links with a participant id**.
+- A panel's link can carry a participant id: on the **Coders** page, under **How do coders take part?**, choose **Individual links with a participant id**.
 
 ## Units that still need coders {#crowd-queue}
 
 <!-- page: Coders, state: crowd-queue, mark: divide-numbers -->
 
-When many coders each code a few units, answer **How are units divided?** with **Automatically divide units**, on the **Coders** page.
+When many coders each code a few units, set **How are units divided?** to **Automatically divide units**, on the **Coders** page.
 
 - Then recruit coders. Each new coder gets units that still need coders.
 - This codes many units with little work: you never divide units yourself.
@@ -74,7 +74,7 @@ To continue on another device, a coder opens **Continue on another device** on t
 When a coder finishes, they can change their answers for a while; then their answers are locked.
 
 - The first deploy asks how long: for a crowd it recommends three hours. You can change it in the study's settings.
-- This protects coders on a shared device, and you know when the data can no longer change.
+- This protects coders on a shared device, and you know when the data is final.
 
 ## Following progress {#crowd-progress}
 

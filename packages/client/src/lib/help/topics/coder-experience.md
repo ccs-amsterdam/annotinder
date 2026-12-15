@@ -113,7 +113,7 @@ Coders can close the page any time. Opening the link again **in the same
 browser** continues where they left off. A crowd's coder who
 comes back to units they already finished reads _"Welcome back: you
 continue where you left off (12 of 40 done)"_ at the top (or _"(12
-done)"_ when they get **Units that still need coders**, where the total
+done)"_ when units are divided automatically, where the total
 depends on the other coders). A unit left halfway is asked again from the
 start. (With [Units that still need coders](shared-queues.md), loaded
 units are held for a coder for 15 minutes.)

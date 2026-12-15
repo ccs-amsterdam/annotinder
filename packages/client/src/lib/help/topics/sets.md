@@ -85,8 +85,8 @@ closed (**When coders finish** in the study's **Settings**).
 units done of those they have (and their units in the draft, where it
 differs), and how many units no coder has. Units a coder coded always stay theirs.
 
-- The hand icon in a coder's row gives all the units they haven't coded to
-  the others, those with the fewest left first (the ones never sent to
+- **Give units to other coders…** in a coder's menu gives the units they
+  haven't coded to the others, those with the fewest left first (the ones never sent to
   them first: a unit they were sent may be on their screen). A coder who
   coded nothing leaves the coder set (they can't start a session).
 - **+** and **−** in a coder's **Uncoded** cell add units or take uncoded
@@ -96,7 +96,7 @@ differs), and how many units no coder has. Units a coder coded always stay their
   coder coded stay theirs.
 
 Like every change to sets, these are drafts until you deploy the units;
-the Coders page shows **Units (draft)** while the draft differs from what
+the Coders page shows **Set (draft)** while the draft differs from what
 is deployed.
 
 ## Changing values by hand
