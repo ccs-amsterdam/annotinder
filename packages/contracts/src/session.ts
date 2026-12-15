@@ -247,7 +247,7 @@ export const SessionResponseSchema = z.object({
    * a coder who joined by the link (and previews). Absent: none.
    */
   signIn: SignInSchema.optional(),
-  /** How the session's coder joined (contracts join.ts); absent in previews. */
+  /** How the session's coder came in (studyKind.ts); absent in previews. */
   joinedBy: JoinedBySchema.optional(),
   /** With `ended`: what its end screen shows. */
   endValues: EndValuesSchema.nullable().optional(),

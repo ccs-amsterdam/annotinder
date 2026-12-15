@@ -105,7 +105,7 @@ Changing the codebook during coding: see
 - **Random order** spreads learning and fatigue over units (see
   [Order](unit-distribution.md#order)); keep set order when order matters.
 - **Limit work per coder**: quality drops after about an hour. Coders can
-  stop and resume. With **Units that still need coders**, set **Units per
+  stop and resume. With **Automatically divide units**, set **Units per
   coder**, **at most** (see
   [Units that still need coders](shared-queues.md)).
 - **Look at timing**: `timings.csv` shows implausibly fast coders.

@@ -34,7 +34,7 @@ expect them back when done.
 3. Replace `<participant id>` with the panel's placeholder (Prolific:
    `{{%PROLIFIC_PID%}}`) and give that link to the panel.
 4. Optionally set **At most … coders** (in **Settings**) a bit above
-   the number of places. Deploy to apply a change.
+   the number of places. It applies when you save it.
 
 The participant id shows on **Coders** and finds a returning participant;
 the results name the coder by their random `coder` id, and add the
@@ -141,7 +141,7 @@ the **Coders** page shows the units have their coders (see
 [Units that still need coders](shared-queues.md#progress)).
 
 For an experiment where everyone judges the same few messages, keep
-**All units**; consider **Random** order.
+**Everyone codes all units**; consider **Random** order.
 
 ## Before you launch
 

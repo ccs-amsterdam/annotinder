@@ -76,7 +76,7 @@ holds it only if you choose so (see [Results](results.md)). In the design:
 **Individual links with a participant id**: name the **URL parameter**
 (`participant_id` by default) and optionally a **Pattern** (e.g.
 `[0-9]{6}`). A link without it doesn't start. Copied links end in
-`PROLIFIC_PID=<participant id>`: fill it in, or let a panel do so (see
+`participant_id=<participant id>` (or your parameter's name): fill it in, or let a panel do so (see
 [Online panels and crowd coding](online-panels.md)). The same participant
 id (also in other capitals) is the same coder. The parameter can't be
 called `link`, `continue`, `login` or `source`: every study link uses those
@@ -93,8 +93,8 @@ can't get back can they start a new, empty session; the results then have two `s
 One coder can have **at most 5 sessions** in a study. After that the
 coder sees _"You can't start another session"_ and has to continue where
 they started. If they really can't, delete one of their sessions (see
-[Coders and progress](coders-and-progress.md)); a deleted session no
-longer counts.
+[Coders and progress](coders-and-progress.md)); a deleted session doesn't
+count.
 
 ## Coming back to a session
 

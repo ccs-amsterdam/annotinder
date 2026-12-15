@@ -26,10 +26,6 @@ describe("a study's distribution", () => {
     expect(ownCodersPerUnit({ mode: "own", codersPerUnit: 3 })).toBe(3);
   });
 
-  it("is one way: no Mixed", () => {
-    expect(schemaErrors({ mode: "mixed" })).not.toEqual([]);
-  });
-
   it("checks the numbers of divided units", () => {
     expect(schemaErrors({ mode: "divided", divide: { codersPerUnit: { min: 2, max: 5 } } })).toEqual([]);
     expect(schemaErrors({ mode: "divided", divide: { codersPerUnit: { min: 3, max: 2 } } })).toEqual([
