@@ -438,7 +438,7 @@ test("the Coders page: adding coders from a list, their units deployed and in th
   await expect(page.getByText(/1 unit has no coder in the draft/)).toBeVisible();
   // Every column sorts
   await page.getByRole("button", { name: "Coder", exact: true }).click();
-  await expect(page.getByRole("row").nth(1)).toContainText("anna");
+  await expect(page.getByRole("table", { name: "Coders", exact: true }).getByRole("row").nth(1)).toContainText("anna");
 
   // Who the coders are, in a line; the way: I assign them
   await expect(page.getByText(/Coders: a team: coders sign in ·/)).toBeVisible();

@@ -5,9 +5,11 @@ import { useCodersQuery, useStudyQuery, useUpdateStudyMutation } from "../../../
 import { HelpButton } from "../../../help/HelpButton";
 import { Button } from "@/components/ui/button";
 import { selectClass } from "@/components/ui/select-class";
-import { cn } from "cn";
+import { chipClass } from "@/components/ui/chip-class";
 import { MANY_SETS } from "../units/SetsBar";
 import { AssignGroupsDialog } from "./AssignGroupsDialog";
+
+const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
 
 /** A group whose coders the coders table shows. */
 export interface GroupFilter {
@@ -39,14 +41,9 @@ export function GroupSetsPanel({
   const study = useStudyQuery(client).data;
   const [assigning, setAssigning] = useState(false);
   const codersIn = (set: string, group: string) => coders.filter((c) => c.groups[set] === group).length;
-  const chip = (active: boolean) =>
-    cn(
-      "shrink-0 rounded-full border px-2.5 py-1 text-xs whitespace-nowrap transition-colors",
-      active ? "border-primary bg-primary/10 font-semibold text-foreground" : "border-border hover:border-primary/50",
-    );
   /** A group's units and coders, in words. */
   const label = (set: string, group: SetGroupResponse["sets"][number]) =>
-    `${group.name}: ${group.unitIds.length} unit${group.unitIds.length === 1 ? "" : "s"}, ${codersIn(set, group.name)} coders`;
+    `${group.name}: ${count(group.unitIds.length, "unit")}, ${count(codersIn(set, group.name), "coder")}`;
   return (
     <div className="flex flex-col gap-2 pl-6">
       {groupSets.length === 0 && (
@@ -79,13 +76,13 @@ export function GroupSetsPanel({
                   <button
                     key={s.name}
                     type="button"
-                    className={chip(active)}
+                    className={chipClass(active)}
                     title={label(g.name, s)}
                     onClick={() => onFilter(active ? null : { set: g.name, group: s.name })}
                   >
                     <span className="font-mono">{s.name}</span>{" "}
                     <span className="text-muted-foreground">
-                      {s.unitIds.length} · {codersIn(g.name, s.name)} coders
+                      {s.unitIds.length} · {count(codersIn(g.name, s.name), "coder")}
                     </span>
                   </button>
                 );

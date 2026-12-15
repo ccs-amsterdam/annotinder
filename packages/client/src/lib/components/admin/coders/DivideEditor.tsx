@@ -131,37 +131,31 @@ function BatchSize({
   onChange: (size: number | undefined) => void;
 }) {
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-2">
-        <label className="flex items-center gap-2 font-semibold">
-          Units in a batch
-          <Input
-            type="number"
-            min={1}
-            className="h-8 w-20 text-xs"
-            aria-label="Units in a batch"
-            value={size ?? ""}
-            placeholder="all"
-            onChange={(e) => onChange(numberOrUndefined(e.target.value))}
-          />
-          {size !== undefined && units !== undefined && units > 0 && (
-            <span className="text-muted-foreground">
-              {size} of {units} units ({Math.round((Math.min(size, units) / units) * 100)}%)
-            </span>
-          )}
-        </label>
-        <HelpButton label="Help: units in a batch">
-          The units that go out next, in a random order. Empty: all units, so every unit gets its first coder before any
-          gets a second.
-        </HelpButton>
-      </div>
-      <p className="text-[11px] text-muted-foreground">
+    <div className="flex items-center gap-2">
+      <label className="flex items-center gap-2 font-semibold">
+        Units in a batch
+        <Input
+          type="number"
+          min={1}
+          className="h-8 w-20 text-xs"
+          aria-label="Units in a batch"
+          value={size ?? ""}
+          placeholder="all"
+          onChange={(e) => onChange(numberOrUndefined(e.target.value))}
+        />
+        {size !== undefined && units !== undefined && units > 0 && (
+          <span className="text-muted-foreground">
+            {size} of {units} units ({Math.round((Math.min(size, units) / units) * 100)}%)
+          </span>
+        )}
+      </label>
+      <HelpButton label="Help: units in a batch">
         Units go out in a random order, from a rolling batch: the next units that need coders. A unit with its coders
         makes room for the next. Empty: one batch of all units, so every unit gets its first coder before any gets a
         second (the least bias, but units are done only near the end). With a batch, units are done along the way: if
         you stop early, about this many are half coded. Make it at least as large as the number of coders who work at
         the same time.
-      </p>
+      </HelpButton>
     </div>
   );
 }

@@ -12,7 +12,7 @@ import {
 } from "../../../admin/queries";
 import { HelpButton } from "../../../help/HelpButton";
 import { ResetAnswersDialog, type ResetScope } from "../ResetAnswersDialog";
-import { ConfirmDeleteDialog, DeleteByIdDialog, DeletionLog } from "./CoderDeletion";
+import { DeleteByIdDialog, DeleteDataDialog, DeletionLog } from "./CoderDeletion";
 import { sessionsTarget, type DeletionTarget } from "./deletionTarget";
 import { DeletionRequests } from "./DeletionRequests";
 
@@ -28,7 +28,7 @@ export const CODERS_DATA_ID = "coders-data";
 export function CodersData({ client }: { client: ResearcherApi }) {
   const requests = useDeletionRequestsQuery(client).data ?? [];
   const names = useCoderNames(client);
-  const { remove, postpone } = useCoderDeletionMutations(client);
+  const { postpone } = useCoderDeletionMutations(client);
   const [deleting, setDeleting] = useState<DeletionTarget | null>(null);
   const [byId, setById] = useState(false);
   const [resetting, setResetting] = useState<ResetScope | null>(null);
@@ -74,16 +74,7 @@ export function CodersData({ client }: { client: ResearcherApi }) {
           setDeleting(target);
         }}
       />
-      <ConfirmDeleteDialog
-        target={deleting}
-        busy={remove.isPending}
-        error={remove.error instanceof Error ? remove.error.message : null}
-        onClose={() => {
-          remove.reset();
-          setDeleting(null);
-        }}
-        onConfirm={(kept) => remove.mutate({ ...deleting!.select, ...kept }, { onSuccess: () => setDeleting(null) })}
-      />
+      <DeleteDataDialog client={client} target={deleting} onClose={() => setDeleting(null)} />
     </section>
   );
 }

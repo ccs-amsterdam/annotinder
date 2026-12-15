@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  assignmentWith,
-  changeList,
-  changeText,
-  distributed,
-  testUnitCounts,
-  withChange,
-  type AssignData,
-} from "./teamUnits";
+import { assignmentWith, changeList, changeText, distributed, withChange, type AssignData } from "./teamUnits";
 
 /** Six units, the sixth a test unit; anna has units 1 and 2 and coded 1. */
 const data = (extra: Partial<AssignData> = {}): AssignData => ({
@@ -23,8 +15,7 @@ const data = (extra: Partial<AssignData> = {}): AssignData => ({
 });
 
 describe("a team's units on the Coders page", () => {
-  it("counts the test units per kind, and leaves them out of assigning", () => {
-    expect(testUnitCounts(data().groups)).toEqual({ overlap: 1, practice: 0, gold: 0 });
+  it("leaves the test units out of assigning", () => {
     // Units 3, 4 and 5 are left for bob: not the test unit
     expect(assignmentWith(data(), new Map()).room("bob")).toBe(3);
   });

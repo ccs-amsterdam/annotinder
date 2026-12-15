@@ -57,7 +57,7 @@ export function CodersTable({
   return (
     <div className="flex flex-col gap-2">
       <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full text-sm">
+        <table aria-label="Coders" className="w-full text-sm">
           <thead>
             <tr className="border-b bg-muted/50 text-xs text-muted-foreground">
               <th className="w-8 p-2">

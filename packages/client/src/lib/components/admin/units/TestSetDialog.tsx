@@ -3,7 +3,7 @@ import { TEST_SET, TEST_SET_TYPES, type SetGroupResponse, type TestSetType } fro
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useCoderUnitsQuery, usePutSetGroupMutation, useUnitsQuery } from "../../../admin/queries";
 import { TEST_LABELS, TEST_SET_INFO } from "../../../admin/setKinds";
-import { pickTestUnits, unitCoderCounts } from "../../../admin/testUnits";
+import { pickTestUnits, testUnitCounts, unitCoderCounts } from "../../../admin/testUnits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -27,12 +27,7 @@ export function TestSetDialog({
   const coderUnits = useCoderUnitsQuery(client).data;
   const putGroup = usePutSetGroupMutation(client);
   const existing = groups.find((g) => g.name === TEST_SET);
-  const [counts, setCounts] = useState<Record<TestSetType, number>>(
-    () =>
-      Object.fromEntries(
-        TEST_SET_TYPES.map((t) => [t, existing?.sets.find((s) => s.name === t)?.unitIds.length ?? 0]),
-      ) as Record<TestSetType, number>,
-  );
+  const [counts, setCounts] = useState<Record<TestSetType, number>>(() => testUnitCounts(groups));
   const [confirming, setConfirming] = useState(false);
   const [seed] = useState(() => Math.floor(Math.random() * 1_000_000));
   const total = TEST_SET_TYPES.reduce((n, t) => n + counts[t], 0);

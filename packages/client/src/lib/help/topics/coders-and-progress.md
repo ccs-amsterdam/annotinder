@@ -53,7 +53,8 @@ Once coders are in, the top of **Coders** says how many, and how many
 can still continue: _"8 coders are in; 5 can still continue."_ Below it,
 a team has how units are assigned to coders (see
 [below](#how-coders-get-units)) and a line that says who the coders are,
-such as _"Coders: a team: coders sign in · Change in Settings"_. A crowd
+such as _"Coders: a team: coders sign in · Most coders and contact
+address in Settings"_. A crowd
 has three questions: **Assign coders to unit groups?** (see
 [Unit groups](#unit-groups)), **How are units divided?** (see
 [below](#how-coders-get-units)) and **How do coders take part?** (see

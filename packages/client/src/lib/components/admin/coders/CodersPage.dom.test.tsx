@@ -58,7 +58,7 @@ const fromMenu = (who: string, item: string) => {
 };
 const select = (who: string) => fireEvent.click(screen.getByRole("checkbox", { name: `Select ${who}` }));
 const bar = () => within(screen.getByRole("toolbar", { name: "Selected items" }));
-const way = (name: string, group = "How coders get units") =>
+const way = (name: string, group: string) =>
   within(screen.getByRole("radiogroup", { name: group })).getByRole<HTMLInputElement>("radio", { name });
 const GROUPS = "Assign coders to unit groups?";
 const DIVIDED = "How are units divided?";
@@ -70,7 +70,7 @@ describe("the Coders page, simple first", () => {
     const { onOpenSettings } = page([]);
     expect(screen.queryByText(/are in;|is in;/)).toBeNull();
     expect(screen.getByText(/Coders: a team: coders sign in ·/)).toBeTruthy();
-    fireEvent.click(button("Change in Settings"));
+    fireEvent.click(button("Most coders and contact address in Settings"));
     expect(onOpenSettings).toHaveBeenCalled();
   });
 
@@ -96,12 +96,15 @@ describe("how coders get units", () => {
     );
   });
 
-  it("a crowd: everyone all units, or automatically divided; no Add coders", async () => {
+  it("a crowd: everyone all units, or automatically divided, chosen at once; no Add coders", async () => {
     const { putDistribution } = page([visitor], "crowd", { mode: "divided", divide: { codersPerUnit: { min: 3 } } });
     expect(way("Automatically divide units", DIVIDED).checked).toBe(true);
     expect(screen.queryByRole("button", { name: "Add coders" })).toBeNull();
+    // The way chosen shows as chosen while it is saved
+    putDistribution.mockImplementation(() => new Promise(() => {}));
     fireEvent.click(way("Everyone codes all units", DIVIDED));
     await waitFor(() => expect(putDistribution).toHaveBeenCalledWith({ distribution: { mode: "all" } }));
+    await waitFor(() => expect(way("Everyone codes all units", DIVIDED).checked).toBe(true));
   });
 
   it("a crowd without coders says they come by the link", () => {
@@ -132,7 +135,7 @@ describe("a crowd's questions", () => {
     expect(way("Yes", GROUPS).checked).toBe(true);
     expect(way("No", GROUPS).disabled).toBe(true);
     expect(way("Everyone codes all units in their group", DIVIDED).checked).toBe(true);
-    fireEvent.click(screen.getByTitle("a: 1 unit, 1 coders"));
+    fireEvent.click(screen.getByTitle("a: 1 unit, 1 coder"));
     expect(screen.getByText(/The coders in group/).textContent).toBe(
       "The coders in group a of tone (1) · Show all coders",
     );

@@ -71,10 +71,10 @@ units.csv        The units as deployed, a row per version: a unit replaced
                  after it was coded has a row per version (deployed: when).
                  Coders saw only the fields the design shows; the others
                  are for your analysis. Join annotations on unit_version_id.
-                 A column per column with a role (coder_set,
-                 condition_set, part_set: e.g. anna or anna;bob, #n its
-                 position in an ordered set; test_set: overlap,
-                 practice or gold). stopped: the reasons of the
+                 A column per column with a role (coder_set, part_set:
+                 e.g. anna or anna;bob, #n its position in an ordered
+                 set; test_set: overlap, practice or gold) and per
+                 group set (the unit's groups). stopped: the reasons of the
                  "Stop this unit" items that hold for the unit (with
                  their group, if they count per group).
 variables.csv    Per design version (design_version), question and option: the

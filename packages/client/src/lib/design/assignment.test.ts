@@ -6,7 +6,7 @@ const group = (name: SetGroupResponse["name"], sets: string[]): SetGroupResponse
   name,
   sets: sets.map((s) => ({ name: s, unitIds: [], ordered: false })),
 });
-const groups = [group("coder_set", ["anna", "bob"]), group("condition_set", ["control", "experiment"])];
+const groups = [group("coder_set", ["anna", "bob"]), group("tone", ["positive", "negative"])];
 
 describe("who gets which units, in the editor", () => {
   it("a column's values", () => {

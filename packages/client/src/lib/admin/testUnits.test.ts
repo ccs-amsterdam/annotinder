@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SetGroupResponse } from "@annotinder/contracts";
-import { kindOf, pickTestUnits, testSetsWithKind, unitCoderCounts } from "./testUnits";
+import { kindOf, pickTestUnits, testSetsWithKind, testUnitCounts, unitCoderCounts } from "./testUnits";
 
 const groups: SetGroupResponse[] = [
   {
@@ -14,6 +14,10 @@ const groups: SetGroupResponse[] = [
 ];
 
 describe("test units", () => {
+  it("counts the test units per type", () => {
+    expect(testUnitCounts(groups)).toEqual({ overlap: 0, practice: 2, gold: 0 });
+  });
+
   it("counts each unit's coders: in their coder set or coded by them, once each", () => {
     const counts = unitCoderCounts(groups, {
       coders: [

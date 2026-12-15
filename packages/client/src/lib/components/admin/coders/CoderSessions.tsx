@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { coderLabel, type CoderProgress, type CoderResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { useCoderDeletionMutations, useCoderNames, useSessionPages } from "../../../admin/queries";
+import { useCoderNames, useSessionPages } from "../../../admin/queries";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ResetAnswersDialog, type ResetScope } from "../ResetAnswersDialog";
-import { ConfirmDeleteDialog } from "./CoderDeletion";
+import { DeleteDataDialog } from "./CoderDeletion";
 import { sessionsTarget, type DeletionTarget } from "./deletionTarget";
 import { coderName } from "./coderName";
 import { SessionsTable } from "./SessionsTable";
@@ -46,7 +46,6 @@ export function CoderSessionsDialog({
 export function SessionsList({ client, coder }: { client: ResearcherApi; coder: string }) {
   const sessions = useSessionPages(client, coder);
   const names = useCoderNames(client);
-  const { remove } = useCoderDeletionMutations(client);
   const [deleting, setDeleting] = useState<DeletionTarget | null>(null);
   const [resetting, setResetting] = useState<ResetScope | null>(null);
   const onDelete = (session: CoderProgress) => setDeleting(sessionsTarget([session], names));
@@ -64,16 +63,7 @@ export function SessionsList({ client, coder }: { client: ResearcherApi; coder: 
       )}
       <MoreButton list={sessions.list} />
       <ResetAnswersDialog client={client} scope={resetting} onClose={() => setResetting(null)} />
-      <ConfirmDeleteDialog
-        target={deleting}
-        busy={remove.isPending}
-        error={remove.error instanceof Error ? remove.error.message : null}
-        onClose={() => {
-          remove.reset();
-          setDeleting(null);
-        }}
-        onConfirm={(kept) => remove.mutate({ ...deleting!.select, ...kept }, { onSuccess: () => setDeleting(null) })}
-      />
+      <DeleteDataDialog client={client} target={deleting} onClose={() => setDeleting(null)} />
     </div>
   );
 }

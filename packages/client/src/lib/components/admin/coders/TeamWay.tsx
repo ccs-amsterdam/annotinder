@@ -1,16 +1,11 @@
-import {
-  DEFAULT_DIVIDE,
-  distributionDivide,
-  STUDY_KIND_MODES,
-  type Distribution,
-  type DistributionMode,
-  type DistributionResponse,
-} from "@annotinder/contracts";
+import { useState } from "react";
+import { STUDY_KIND_MODES, type DistributionMode } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { WAY_LABELS } from "../../../admin/studyKind";
+import { distributionWithMode, WAY_LABELS } from "../../../admin/studyKind";
 import { useDeploymentQuery, useDistributionMutation, useDistributionQuery } from "../../../admin/queries";
 import { HelpButton } from "../../../help/HelpButton";
 import { useConfirm, type ConfirmOptions } from "../../../hooks/useConfirm";
+import { Answer, DeployToApply, Question } from "./RadioQuestion";
 
 /** What switching a team's way does (the server keeps each coder only the units they coded), asked before it happens. */
 const SWITCH: Partial<Record<DistributionMode, ConfirmOptions>> = {
@@ -37,48 +32,36 @@ export function TeamWay({ client, locked }: { client: ResearcherApi; locked: boo
   const live = !!useDeploymentQuery(client).data;
   const save = useDistributionMutation(client);
   const confirm = useConfirm();
+  // The way chosen, while it is saved
+  const [choosing, setChoosing] = useState<DistributionMode | null>(null);
   if (!data) return null;
+  const shown = choosing ?? data.draft.mode;
   const choose = async (mode: DistributionMode) => {
     if (!(await confirm(SWITCH[mode]!))) return;
-    save.mutate({ distribution: teamDistribution(mode, data) });
+    setChoosing(mode);
+    save.mutate({ distribution: distributionWithMode(mode, data) }, { onSettled: () => setChoosing(null) });
   };
   return (
     <section data-guide="distribution" className="flex flex-col gap-1 text-sm">
-      <div
-        role="radiogroup"
-        aria-label="How are units assigned to coders?"
-        className="flex flex-wrap items-center gap-x-4 gap-y-1"
+      <Question
+        title="How are units assigned to coders?"
+        help={<HelpButton topic="coders-and-progress" label="Help: how units are assigned" />}
       >
-        <span className="flex items-center gap-1.5 font-medium">
-          How are units assigned to coders?{" "}
-          <HelpButton topic="coders-and-progress" label="Help: how units are assigned" />
-        </span>
         {STUDY_KIND_MODES.team.map((mode) => (
-          <label key={mode} className="flex items-center gap-2">
-            <input
-              type="radio"
-              name="way"
-              checked={data.draft.mode === mode}
-              disabled={save.isPending || locked}
-              onChange={() => void choose(mode)}
-            />
+          <Answer
+            key={mode}
+            name="way"
+            checked={shown === mode}
+            disabled={save.isPending || locked}
+            onChoose={() => void choose(mode)}
+          >
             {WAY_LABELS.team[mode]}
-          </label>
+          </Answer>
         ))}
-      </div>
+      </Question>
       {locked && <p className="text-xs text-muted-foreground">Save or revert the changes below first.</p>}
-      {live && data.deployed?.mode !== data.draft.mode && (
-        <p className="text-xs text-muted-foreground">Saved; deploy to apply it.</p>
-      )}
+      <DeployToApply data={data} live={live} />
       {save.isError && <p className="text-xs text-destructive">{save.error.message}</p>}
     </section>
   );
-}
-
-/** A team's distribution with this way: each keeps the numbers the draft or the deployed one has. */
-function teamDistribution(mode: DistributionMode, data: DistributionResponse): Distribution {
-  const kept = [data.draft, data.deployed].find((d) => d?.mode === mode);
-  if (mode === "own") return kept?.mode === "own" ? kept : { mode };
-  const divide = (kept && distributionDivide(kept)) ?? DEFAULT_DIVIDE;
-  return { mode: "divided", divide };
 }

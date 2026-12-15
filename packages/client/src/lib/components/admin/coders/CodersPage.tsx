@@ -116,7 +116,7 @@ function CodersIn({ client }: { client: ResearcherApi }) {
   return text && <p className="text-sm">{text}</p>;
 }
 
-/** Who the coders are, in a line: "Coders: a team: coders sign in · Settings". */
+/** Who the coders are, in a line, with the way to the rest in Settings: the most coders and the contact address. */
 function KindLine({ client, onOpenSettings }: { client: ResearcherApi; onOpenSettings: () => void }) {
   const study = useStudyQuery(client).data;
   if (!study) return null;
@@ -124,7 +124,7 @@ function KindLine({ client, onOpenSettings }: { client: ResearcherApi; onOpenSet
     <p className="text-sm text-muted-foreground">
       Coders: {kindBrief(study.kind, study.participantParam)} ·{" "}
       <button type="button" onClick={onOpenSettings} className="text-primary hover:underline">
-        Change in Settings
+        Most coders and contact address in Settings
       </button>
     </p>
   );

@@ -86,8 +86,8 @@ test("Random groups: balanced, with its groups", async ({ page, request }) => {
   await expect(page.getByText("never shown to the coder")).toBeVisible();
   await page.getByLabel("Assigned").selectOption("balanced");
   // Its groups, to start with
-  await expect(page.getByLabel("Condition 1")).toHaveValue("control");
-  await expect(page.getByLabel("Condition 2")).toHaveValue("experiment");
+  await expect(page.getByLabel("Condition 1", { exact: true })).toHaveValue("control");
+  await expect(page.getByLabel("Condition 2", { exact: true })).toHaveValue("experiment");
 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect

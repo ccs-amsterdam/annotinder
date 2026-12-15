@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { CoderResponse } from "@annotinder/contracts";
-import { kindBrief, signedInCoders } from "./studyKind";
+import { DEFAULT_DIVIDE, type CoderResponse, type DistributionResponse } from "@annotinder/contracts";
+import { distributionWithMode, kindBrief, signedInCoders } from "./studyKind";
 
 describe("who the coders are, in words", () => {
   it("says a team or a crowd, with a crowd's participant id", () => {
@@ -14,5 +14,24 @@ describe("who the coders are, in words", () => {
       (joinedBy) => ({ coder: joinedBy, joinedBy }) as CoderResponse,
     );
     expect(signedInCoders(coders).map((c) => c.coder)).toEqual(["invited"]);
+  });
+});
+
+describe("choosing a way on the Coders page", () => {
+  const divide = { codersPerUnit: { min: 2 } };
+  it("keeps the numbers the draft or the deployed distribution has", () => {
+    const data: DistributionResponse = {
+      draft: { mode: "own", codersPerUnit: 3 },
+      deployed: { mode: "divided", divide },
+    };
+    expect(distributionWithMode("divided", data)).toEqual({ mode: "divided", divide });
+    expect(distributionWithMode("own", data)).toEqual({ mode: "own", codersPerUnit: 3 });
+    expect(distributionWithMode("all", data)).toEqual({ mode: "all" });
+  });
+
+  it("starts dividing with the default numbers", () => {
+    const data: DistributionResponse = { draft: { mode: "all" }, deployed: null };
+    expect(distributionWithMode("divided", data)).toEqual({ mode: "divided", divide: DEFAULT_DIVIDE });
+    expect(distributionWithMode("own", data)).toEqual({ mode: "own" });
   });
 });

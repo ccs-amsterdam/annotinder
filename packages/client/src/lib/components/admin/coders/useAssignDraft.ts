@@ -17,7 +17,7 @@ export interface UnsavedReport {
   registerSave: (save: (() => Promise<unknown>) | null) => void;
 }
 
-/** The page's changes per coder ("I assign them"), a draft until Save: kept by the Coders page, so they outlast its tabs. */
+/** The page's changes per coder ("I assign them"), a draft until Save, kept by the Coders page. */
 export interface AssignDraft {
   changes: AssignChanges;
   setChanges: (changes: AssignChanges) => void;

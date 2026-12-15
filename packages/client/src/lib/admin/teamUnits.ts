@@ -2,11 +2,9 @@ import {
   Assignment,
   CODER_SET,
   TEST_SET,
-  TEST_SET_TYPES,
   type CoderUnitsChange,
   type DistributeWay,
   type SetGroupResponse,
-  type TestSetType,
 } from "@annotinder/contracts";
 
 // A team's units as the researchers assign them, on the Coders page
@@ -31,16 +29,8 @@ export type AssignChanges = ReadonlyMap<string, number>;
 const setsOf = (groups: readonly SetGroupResponse[], column: string) =>
   groups.find((g) => g.name === column)?.sets ?? [];
 
-/** The draft's test units, per type. */
-export function testUnitCounts(groups: readonly SetGroupResponse[]): Record<TestSetType, number> {
-  const tests = setsOf(groups, TEST_SET);
-  return Object.fromEntries(
-    TEST_SET_TYPES.map((t) => [t, tests.find((s) => s.name === t)?.unitIds.length ?? 0]),
-  ) as Record<TestSetType, number>;
-}
-
 /** The assignment as saved (seeded: the page's preview is the same on every render). */
-export function savedAssignment(data: AssignData): Assignment {
+function savedAssignment(data: AssignData): Assignment {
   const tests = new Set(setsOf(data.groups, TEST_SET).flatMap((s) => s.unitIds));
   const sets = new Map(setsOf(data.groups, CODER_SET).map((s) => [s.name, s.unitIds]));
   return new Assignment({
