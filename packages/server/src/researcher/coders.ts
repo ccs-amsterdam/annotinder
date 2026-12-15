@@ -109,11 +109,11 @@ export function coders(server: Server): Hono<Env> {
 
   app.get("/study/:studyId/coders", requireStudyUser(server, "READ", "studies:read"), async (c) => {
     const studyId = c.get("studyId");
-    const { signedIn, details = false, after, limit = DEFAULT_LIST_LIMIT } = parseQuery(c, CodersQuerySchema);
+    const { details = false, after, limit = DEFAULT_LIST_LIMIT } = parseQuery(c, CodersQuerySchema);
     if (details && !maySeeCoderDetails(c)) return c.json({ error: "You can't see coders' personal data" }, 403);
     if (after !== undefined && !(await findCoder(db, studyId, after)))
       throw new HttpError(400, `after: no coder ${after} in this list (start again without after)`);
-    const rows = await listed(studyId, { signedIn, details, after, limit: limit + 1 });
+    const rows = await listed(studyId, { details, after, limit: limit + 1 });
     return c.json({ ...coderPage(rows, limit), unassigned: await unassignedUnits(db, studyId) });
   });
 

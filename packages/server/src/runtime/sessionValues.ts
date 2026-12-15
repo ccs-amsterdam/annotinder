@@ -57,14 +57,13 @@ function read(urlParams: Record<string, string>, key: string): string | undefine
  * A new session's `$session` values from its link: the URL parameters that
  * are design values, and `source`. A missing required URL parameter or one
  * with a value the design doesn't accept is refused (400
- * `url_param_missing` / `url_param_invalid`), so such a link doesn't start;
- * so are those that are coder details (`coderDetailValues`). A parameter
- * that sets an experiment's condition may be left out: the condition is
- * drawn then.
+ * `url_param_missing` / `url_param_invalid`), so such a link doesn't start
+ * (those that are coder details: `coderDetailValues`). A parameter that
+ * sets an experiment's condition may be left out: the condition is drawn
+ * then.
  */
 export function sessionValues(rules: SessionRules, urlParams: Record<string, string>): Record<string, string> {
   const session = paramValues(rules, urlParams, (p) => !p.coderDetail);
-  paramValues(rules, urlParams, (p) => !!p.coderDetail);
   const source = read(urlParams, "source");
   if (source !== undefined) session.source = source;
   return session;
@@ -72,8 +71,8 @@ export function sessionValues(rules: SessionRules, urlParams: Record<string, str
 
 /**
  * A crowd's new coder's details from the link (the URL parameters that are
- * coder details), by name; a team's coders have none (the deploy refuses
- * them).
+ * coder details), by name, refused as `sessionValues` says; a team's coders
+ * have none (the deploy refuses them).
  */
 export function coderDetailValues(rules: SessionRules, urlParams: Record<string, string>): Record<string, string> {
   return rules.kind === "crowd" ? paramValues(rules, urlParams, (p) => !!p.coderDetail) : {};

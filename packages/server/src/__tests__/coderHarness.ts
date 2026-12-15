@@ -81,7 +81,7 @@ export let server: ReturnType<typeof createApp>;
 export let storeCalls: string[] = [];
 
 /** Records every Store call in `storeCalls`. */
-export function recording(store: Store): Store {
+function recording(store: Store): Store {
   return new Proxy(store, {
     get(target, prop, receiver) {
       const value = Reflect.get(target, prop, receiver);
@@ -238,7 +238,7 @@ export const sentimentQuestion = {
 };
 
 /** The main loop's id in `redeploy`: the first of loop_1, loop_2, … that the other items' loops don't have. */
-export function mainLoopId(extraItems: object[]): string {
+function mainLoopId(extraItems: object[]): string {
   const taken = new Set(JSON.stringify(extraItems).match(/loop_\d+/g) ?? []);
   for (let n = 1; ; n++) if (!taken.has(`loop_${n}`)) return `loop_${n}`;
 }
@@ -510,7 +510,7 @@ export function forgetStoreCalls(): void {
 }
 
 /** Items as the design format's blocks: each run of coder items (not the Study entry, not a unit loop) in a coder block. */
-export function inBlocks<T>(items: readonly T[]): T[] {
+function inBlocks<T>(items: readonly T[]): T[] {
   const out: T[] = [];
   let block: { type: "coder_block"; children: T[] } | null = null;
   for (const item of items) {

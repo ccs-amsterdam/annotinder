@@ -211,7 +211,7 @@ describe("coders a researcher adds", () => {
 });
 
 describe("the list of coders", () => {
-  it("comes in pages, in the order the coders were made, those who sign in or those who joined by the link when asked", async () => {
+  it("comes in pages, in the order the coders were made", async () => {
     // A team with a coder from the link (from before it was a team)
     await panel();
     expect((await start("p1", "pid=P1")).status).toBe(200);
@@ -226,9 +226,6 @@ describe("the list of coders", () => {
     const rest = await coderList(`?limit=2&after=${first.next}`);
     expect(rest.coders.map((c) => c.coder)).toEqual(all.slice(2));
     expect(rest.next).toBeUndefined();
-    expect((await coderList("?signedIn=true")).coders.map((c) => c.coder)).toEqual(all.slice(1));
-    expect((await coderList("?signedIn=false")).coders.map((c) => c.coder)).toEqual(all.slice(0, 1));
-    expect((await request("GET", "/coders?signedIn=panel")).status).toBe(400);
     expect((await request("GET", "/coders?after=nobody12")).status).toBe(400);
   });
 

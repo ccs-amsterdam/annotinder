@@ -1,4 +1,12 @@
-import { groupValueName, own, stopHolds, stopQuestions, stopScope, type StopItem, type VariableValue } from "@annotinder/contracts";
+import {
+  groupValueName,
+  own,
+  stopHolds,
+  stopQuestions,
+  stopScope,
+  type StopItem,
+  type VariableValue,
+} from "@annotinder/contracts";
 import type { Deployed } from "./deployed.js";
 import type { Store } from "./store.js";
 import type { StopAnswer } from "./types.js";

@@ -306,9 +306,7 @@ describe("studies from a recipe", () => {
       (await post({ ...recipe, sets: [{ column: "part_set", sets: [{ name: "s", units: ["nope"] }] }] })).status,
     ).toBe(400);
     // Columns with a role, and group sets by a field's name
-    expect((await post({ ...recipe, sets: [{ column: "1g", sets: [{ name: "s", units: ["a"] }] }] })).status).toBe(
-      400,
-    );
+    expect((await post({ ...recipe, sets: [{ column: "1g", sets: [{ name: "s", units: ["a"] }] }] })).status).toBe(400);
     expect(await studyCount()).toBe(0);
   });
 

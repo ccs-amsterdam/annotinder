@@ -25,10 +25,14 @@ import { unitIds } from "./units.js";
 const columnSets = (groups: readonly SetGroupResponse[], column: string) =>
   groups.find((g) => g.name === column)?.sets ?? [];
 
+/** The draft's test units. */
+const testUnitIds = (groups: readonly SetGroupResponse[]) =>
+  new Set(columnSets(groups, TEST_SET).flatMap((s) => s.unitIds));
+
 /** The draft's sets, and the units coders can be assigned: the draft's units that aren't test units. */
 async function draftUnits(db: Db, studyId: number) {
   const groups = await listSetGroups(db, studyId);
-  const tests = new Set(columnSets(groups, TEST_SET).flatMap((s) => s.unitIds));
+  const tests = testUnitIds(groups);
   return { groups, units: (await unitIds(db, studyId, false)).filter((id) => !tests.has(id)) };
 }
 
@@ -115,10 +119,6 @@ export async function saveDistribution(db: Db, studyId: number, write: Distribut
   const after = write.distribution.mode;
   if (kind === "team" && before !== after) await keepCodedUnits(db, studyId);
 }
-
-/** The draft's test units. */
-const testUnitIds = (groups: readonly SetGroupResponse[]) =>
-  new Set(columnSets(groups, TEST_SET).flatMap((s) => s.unitIds));
 
 /**
  * Changes the draft's test units (`change`: writes or deletes `test_set`).

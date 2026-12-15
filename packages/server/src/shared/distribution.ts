@@ -43,11 +43,6 @@ export async function getDistribution(db: Db, studyId: number): Promise<Distribu
   return { draft: await draftDistribution(db, studyId), deployed: await deployedDistribution(db, studyId) };
 }
 
-/** The distribution coders get: as deployed; before the first deploy, as the draft says. */
-export async function currentDistribution(db: Db, studyId: number): Promise<Distribution> {
-  return (await deployedDistribution(db, studyId)) ?? (await draftDistribution(db, studyId));
-}
-
 /** Saves the draft distribution, if it fits the study's kind (400 otherwise, contracts `distributionProblem`). */
 export async function putDistribution(
   db: Db,

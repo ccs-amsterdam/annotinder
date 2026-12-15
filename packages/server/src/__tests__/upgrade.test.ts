@@ -90,10 +90,7 @@ describe("upgrading a database after its migrations", () => {
     ]);
     // c's units came along
     expect(
-      await query(
-        db,
-        "SELECT s.name FROM unit_set_members m JOIN unit_sets s ON s.id = m.set_id WHERE s.grp = 'set'",
-      ),
+      await query(db, "SELECT s.name FROM unit_set_members m JOIN unit_sets s ON s.id = m.set_id WHERE s.grp = 'set'"),
     ).toEqual([{ name: "c" }]);
     const designs = await query<{ items: unknown[]; units: { fields: unknown[] } | null }>(
       db,

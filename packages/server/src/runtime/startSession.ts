@@ -169,9 +169,10 @@ async function linkSession(
 ): Promise<Started> {
   const { coderKey, device } = request;
   const link = await openLink(db, studyId, request);
-  const values = sessionValues(rules, request.urlParams ?? {});
-  const participantId = linkParticipantId(rules.participantParam, request.urlParams ?? {});
-  const details = coderDetailValues(rules, request.urlParams ?? {});
+  const params = request.urlParams ?? {};
+  const values = sessionValues(rules, params);
+  const participantId = linkParticipantId(rules.participantParam, params);
+  const details = coderDetailValues(rules, params);
   if (participantId !== null) await advisoryLock(db, `participant:${studyId}:${participantId.toLowerCase()}`);
   const coder = await linkCoder(db, studyId, participantId, details);
   if (coder.blockedAt) throw coderBlocked(coder.blockMessage);

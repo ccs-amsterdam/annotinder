@@ -305,18 +305,12 @@ export type CoderList = z.infer<typeof CoderListSchema>;
 
 /**
  * The query of `GET /study/:studyId/coders`: a page (`after`: the id of the
- * last coder of the page before), optionally only the coders who sign in
- * (`signedIn=true`) or only those who joined by the link (`false`), and
- * `details=true` for their names, email addresses and participant ids (only
+ * last coder of the page before), and `details=true` for their names, email addresses and participant ids (only
  * for who may see personal data: else 403).
  */
 export const CodersQuerySchema = z.object({
   after: z.string().min(1).optional(),
   limit: ListQuerySchema.shape.limit,
-  signedIn: z
-    .enum(["true", "false"])
-    .transform((v) => v === "true")
-    .optional(),
   details: z
     .enum(["true", "false"])
     .transform((v) => v === "true")

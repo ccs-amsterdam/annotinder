@@ -313,7 +313,7 @@ async function addStopItems(db: Db, designVersionId: number, until: Until): Prom
 }
 
 /** Items with a stop item ("agreed") at the end of each unit loop that asks one of `until.questions` (not twice). */
-export function withUntilStops(items: unknown[], until: Until): unknown[] {
+function withUntilStops(items: unknown[], until: Until): unknown[] {
   const copy = structuredClone(items);
   type Raw = { type?: unknown; name?: unknown; children?: unknown; when?: unknown };
   forEachItem<Raw>(copy, (item) => {

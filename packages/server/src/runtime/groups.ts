@@ -66,7 +66,7 @@ function places(sessions: GroupedCoder[]): Record<string, string>[] {
  * with the fewest (`combinations`); ties at random. `places`: the groups of
  * the coders who take a place.
  */
-export function balancedGroups(
+function balancedGroups(
   sets: [string, string[]][],
   places: Record<string, string>[],
   balance: GroupBalance,

@@ -25,7 +25,7 @@ export type CoderStanding = Pick<
 >;
 
 /** What a team's coder without an email address is told: they sign in with one. */
-export const NO_EMAIL_MESSAGE =
+const NO_EMAIL_MESSAGE =
   "You sign in to this study with your email address, which the researchers haven't set yet: ask them to add it";
 
 /**

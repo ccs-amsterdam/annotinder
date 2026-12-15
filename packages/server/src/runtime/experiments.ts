@@ -31,12 +31,6 @@ export async function assignCondition(d: Deployed, coder: Coder, name: string): 
 
 type ConditionOption = { value: string; weight?: number };
 
-/** A value that isn't drawn: the link's URL parameter gave it. */
-interface Fixed {
-  value: string;
-  source: "link";
-}
-
 /**
  * The value that isn't drawn, if any: the one the link's URL parameter
  * gave, which must be a condition (409 otherwise). A session without the
@@ -47,12 +41,12 @@ function fixedCondition(
   name: string,
   variable: ExperimentVariable,
   options: ConditionOption[],
-): Fixed | undefined {
+): string | undefined {
   const given = variable.param === undefined ? undefined : own(coder.session, variable.param);
   if (given === undefined) return undefined;
   if (!options.some((o) => o.value === given))
     throw new HttpError(409, `Experiment '${name}': the link's ${variable.param} is not one of its conditions`);
-  return { value: given, source: "link" };
+  return given;
 }
 
 /**
@@ -67,7 +61,7 @@ function drawUnderLock(
   name: string,
   variable: ExperimentVariable,
   options: ConditionOption[],
-  fixed: Fixed | undefined,
+  fixed: string | undefined,
 ): Promise<VariableValue> {
   const balanced = variable.draw === "balanced" && fixed === undefined;
   const lock = balanced ? `balanced/${name}` : `condition/${name}/${coder.sessionId}`;
@@ -77,9 +71,9 @@ function drawUnderLock(
     if (again) return again.value;
     const drawn = balanced
       ? await drawBalanced(d, store, coder, plainValues(mine), name, variable.stratify ?? [], options)
-      : (fixed?.value ?? drawWeighted(d, options));
+      : (fixed ?? drawWeighted(d, options));
     const value = singleValue(drawn);
-    await store.setConditionSource(coder.sessionId, name, fixed ? "link" : "drawn");
+    await store.setConditionSource(coder.sessionId, name, fixed !== undefined ? "link" : "drawn");
     await store.putCoderValues({
       sessionId: coder.sessionId,
       values: { [name]: value },

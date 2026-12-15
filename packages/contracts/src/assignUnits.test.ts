@@ -23,10 +23,12 @@ describe("assigning units to a team's coders", () => {
   it("adds units with the fewest coders first, never past the coders per unit", () => {
     const a = assignment({ sets: { anna: [1, 2], bob: [] }, perUnit: 2 });
     expect(a.room("bob")).toBe(6);
-    expect(a.add("bob", 4)).toBe(4);
+    expect(a.apply([{ coder: "bob", units: 4 }])).toEqual([]);
     // The four units nobody had
     expect(setOf(a, "bob")).toEqual([3, 4, 5, 6]);
-    expect(a.add("bob", 5)).toBe(2);
+    // Five more don't fit: the two left go
+    expect(a.apply([{ coder: "bob", units: 5 }])).toEqual(["bob"]);
+    expect(setOf(a, "bob")).toEqual([1, 2, 3, 4, 5, 6]);
     expect(a.canAdd("bob")).toBe(false);
     expect(a.room("anna")).toBe(4);
   });

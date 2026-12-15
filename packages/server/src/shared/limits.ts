@@ -4,6 +4,7 @@ import type { Db } from "../db/index.js";
 import { coders, studies, units as unitsTable } from "../db/schema/index.js";
 import { effectiveLimits, getSettings, usage } from "./accounts.js";
 import { HttpError } from "./http.js";
+import { whoCodes } from "./studies.js";
 
 // Limits (docs/accounts.md): a study's owner's plan says how much the study may
 // hold; the server's settings how large one unit or answer may be. Checked
@@ -70,10 +71,7 @@ export async function checkNewCoders(
   { added, code }: { added: number; code: "limit_reached" | "study_full" },
 ): Promise<void> {
   const { limits } = await studyLimits(db, studyId);
-  const [study] = await db
-    .select({ kind: studies.kind, maxCoders: studies.maxCoders })
-    .from(studies)
-    .where(eq(studies.id, studyId));
+  const study = await whoCodes(db, studyId);
   const refuse = (most: number, what: string, has: number) =>
     code === "study_full"
       ? new HttpError(403, "This study doesn't take new coders any more", "study_full")
@@ -81,8 +79,8 @@ export async function checkNewCoders(
   const all = await db.$count(coders, eq(coders.studyId, studyId));
   if (limits.codersPerStudy != null && all + added > limits.codersPerStudy)
     throw refuse(limits.codersPerStudy, "coders", all);
-  if (study?.kind !== "team") {
-    if (study?.maxCoders != null && all + added > study.maxCoders) throw refuse(study.maxCoders, "coders", all);
+  if (study.kind !== "team") {
+    if (study.maxCoders != null && all + added > study.maxCoders) throw refuse(study.maxCoders, "coders", all);
     return;
   }
   const team = await db.$count(coders, and(eq(coders.studyId, studyId), eq(coders.joinedBy, "invited")));

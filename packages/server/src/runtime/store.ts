@@ -160,12 +160,12 @@ export interface Store {
   checkAnswers(variables: Record<string, VariableValue>): Promise<void>;
 }
 
-/** A coder who has a random condition, for a balanced draw: their values, and where they stand. */
-/** A coder who was drawn or given groups, and where they stand. */
+/** A coder who was drawn or given groups, with their session values, and where they stand. */
 export interface GroupedCoder extends Pick<Coder, "ended" | "started" | "firstCompleted" | "blocked"> {
   session: Record<string, string>;
 }
 
+/** A coder who has a random condition, for a balanced draw: their values too. */
 export interface DrawnCoder extends GroupedCoder {
   values: Record<string, VariableValue>;
 }

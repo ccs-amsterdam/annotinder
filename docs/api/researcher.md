@@ -865,8 +865,8 @@ same answer: nominal with one answer, ordinal or swipe) or
 `{ question, value, coders: n }` (n coders answered that option). `scope`:
 `blocks` `this` (default) or `all` (the unit stops in every loop),
 `groups` `all` (default: every coder's answers count) or `own` (only
-those of the coder's groups of the Random groups that give units, for
-that group). A stopped unit goes to no new coder; a coder who reaches the
+those of coders in the same groups of every group set, for that
+group). A stopped unit goes to no new coder; a coder who reaches the
 item skips the rest of the unit ([coder API](coder.md)). Whether a unit is
 stopped is worked out from the current answers: a changed answer brings
 it back. Test units never stop.
@@ -1124,9 +1124,7 @@ page out.
 `GET /study/:studyId/coders` → `CoderListSchema`: `{ coders:
 CoderResponseSchema[], next?, unassigned }` (a page of the coders in the
 order they were made: `created`, then `coder`; `?limit=`, and
-`?after=<coder id>`, the `next` of the page before; `?signedIn=true` for
-the coders who sign in, `?signedIn=false` for those who came by the
-link). Per coder:
+`?after=<coder id>`, the `next` of the page before). Per coder:
 
 - `coder` (their random id, local to the study, never changed),
   `joinedBy` (how they came in, never changed: `invited`, the researchers

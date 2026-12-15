@@ -88,7 +88,10 @@ export async function putSetGroup(
   const nameProblem = fieldNameProblem(group);
   if (nameProblem) throw new HttpError(400, `Column '${group}': ${nameProblem}`);
   if (!isRoleColumn(group) && (await whoCodes(db, studyId)).kind === "team")
-    throw new HttpError(400, `'${group}' is not a column with a role (coder_set, part_set, test_set); only a crowd has group sets`);
+    throw new HttpError(
+      400,
+      `'${group}' is not a column with a role (coder_set, part_set, test_set); only a crowd has group sets`,
+    );
   const problem = roleColumnProblem(group, sets);
   if (problem) throw new HttpError(400, `${group}: ${problem}`);
   if (group === CODER_SET)

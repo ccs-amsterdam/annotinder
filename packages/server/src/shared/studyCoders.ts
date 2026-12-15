@@ -23,12 +23,13 @@ import { and, asc, eq, inArray, isNull, notExists, or, sql, type SQL } from "dri
 import { row, rows, type Db } from "../db/index.js";
 import { advisoryLock } from "../db/locks.js";
 import { anyOf } from "../db/sql.js";
-import { coderSessions, coders, deployments, studies, unitLeases } from "../db/schema/index.js";
+import { coderSessions, coders, deployments, unitLeases } from "../db/schema/index.js";
 import { HttpError } from "./http.js";
 import { accessOf, accessRules, type AccessRules } from "./coders.js";
 import { checkNewCoders } from "./limits.js";
 import { deployedDesignItems } from "./designVersions.js";
 import { randomCoderIds, randomPseudoId } from "./pseudoIds.js";
+import { whoCodes } from "./studies.js";
 
 // The study's coders (`coders`, docs/coder-identity.md §2): the researchers
 // add a team's coders, who sign in, here; a crowd's are made when someone
@@ -74,7 +75,7 @@ export function signInCoders(
 }
 
 /** One at a time per study: creating coders and changing their names or addresses check what is there, then write. */
-export const lockCoders = (db: Db, studyId: number) => advisoryLock(db, `coders:${studyId}`);
+const lockCoders = (db: Db, studyId: number) => advisoryLock(db, `coders:${studyId}`);
 
 /** How often a coder whose id or pseudo-ID was taken is tried again with new ones. */
 const INSERT_TRIES = 8;
@@ -189,8 +190,7 @@ export async function createCoders(db: Db, studyId: number, body: CodersCreate):
 
 /** 400 for a crowd: its coders come by the link, and the researchers add none. */
 async function refuseCrowd(db: Db, studyId: number): Promise<void> {
-  const [study] = await db.select({ kind: studies.kind }).from(studies).where(eq(studies.id, studyId));
-  if (study?.kind === "crowd")
+  if ((await whoCodes(db, studyId)).kind === "crowd")
     throw new HttpError(400, "A crowd's coders come by the study's link: only a team has coders you add");
 }
 
@@ -409,7 +409,7 @@ export async function loginHasSession(db: Db, studyId: number, email: string): P
  * stored as null), or lifts their block and clears the message. Unknown ids
  * are passed over.
  */
-export async function blockCoders(
+async function blockCoders(
   db: Db,
   studyId: number,
   ids: readonly string[],
@@ -495,12 +495,10 @@ export type CoderRow = Omit<CoderResponse, "codingNow">;
 
 /**
  * Which coders `listCoders` gives, and whether with their personal data
- * (`details`): those who sign in (`signedIn`) or those who joined by the
- * link, or the coders with these `ids`; at most `limit`, after the coder
- * `after`.
+ * (`details`): all, or the coders with these `ids`; at most `limit`, after
+ * the coder `after`.
  */
 export interface CoderListOptions {
-  signedIn?: boolean;
   ids?: string[];
   details?: boolean;
   after?: string;
@@ -581,7 +579,6 @@ function chosenCoders(studyId: number, only: CoderListOptions): SQL {
   return sql`
     SELECT c.coder FROM coders c
     WHERE c.study_id = ${studyId}
-      ${only.signedIn === undefined ? sql`` : sql`AND (c.joined_by = 'invited') = ${only.signedIn}`}
       ${only.ids ? sql`AND ${anyOf(sql`c.coder`, only.ids)}` : sql``}
       ${only.after !== undefined ? sql`AND (c.created, c.coder) > (${coderAt(studyId, only.after)})` : sql``}
     ORDER BY c.created, c.coder

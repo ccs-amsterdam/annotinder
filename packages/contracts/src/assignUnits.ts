@@ -106,13 +106,6 @@ export class Assignment {
     return this.nextFor(coder) !== undefined;
   }
 
-  /** Adds up to `n` units to the coder, the units with the fewest coders first; returns how many it added. */
-  add(coder: string, n: number): number {
-    let added = 0;
-    while (added < n && this.addOne(coder)) added++;
-    return added;
-  }
-
   /** Takes up to `n` uncoded units from the coder, those with the most coders first; returns how many it took. */
   remove(coder: string, n: number): number {
     const mine = this.sets.get(coder);
