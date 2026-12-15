@@ -131,7 +131,9 @@ it so.
 - `packages/contracts/src/distribution.ts:14`: the comment still says "an
   experiment that selects units".
 
-## 7. Open: sets, groups and Random groups
+## 7. Sets, groups and Random groups
+
+Decided in [team-and-crowd.md](team-and-crowd.md); the notes below led to it.
 
 Not decided, so not part of the build. Notes so far:
 
