@@ -1372,8 +1372,9 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   delete their answers", linking to **Coders' data** below). First, once coders are in, one line: "8 coders are in; 5 can still
   continue" (`coders/codersInText.ts`: a coder can continue while their
   access is open). A team then has its way (below) and who the coders
-  are in one line, with **Change in Settings** ("Coders: a team: coders
-  sign in · Change in Settings", `kindBrief`). A crowd has three
+  are in one line, with a link to the rest in Settings ("Coders: a team:
+  coders sign in · Most coders and contact address in Settings",
+  `kindBrief`). A crowd has three
   questions (`coders/CrowdQuestions.tsx`):
 
   1. **Assign coders to unit groups?** No by default; Yes while the units
