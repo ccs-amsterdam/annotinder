@@ -253,7 +253,7 @@ export interface ResearcherApi {
   createUnits(body: UnitsCreateBody): Promise<UnitResponse[]>;
   deleteUnit(id: number): Promise<void>;
 
-  /** The columns with a role (coder_set, condition_set, part_set, test_set), each with its sets. */
+  /** The set columns (coder_set, part_set, test_set, and a crowd's group sets), each with its sets. */
   listSetGroups(live?: boolean): Promise<SetGroupResponse[]>;
   /** Makes or replaces a column with a role. */
   putSetGroup(group: string, body: SetGroupWrite): Promise<SetGroupResponse>;

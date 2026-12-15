@@ -14,6 +14,14 @@ import type { UnitKind } from "../design/unitKinds";
 // their own. Made on the Units page (a unit's kind, or "Make test units")
 // and on a team's Coders page ("Assign test units").
 
+/** The test units per type. */
+export function testUnitCounts(groups: readonly SetGroupResponse[]): Record<TestSetType, number> {
+  const tests = groups.find((g) => g.name === TEST_SET)?.sets ?? [];
+  return Object.fromEntries(
+    TEST_SET_TYPES.map((t) => [t, tests.find((s) => s.name === t)?.unitIds.length ?? 0]),
+  ) as Record<TestSetType, number>;
+}
+
 /** Per unit, how many coders it has: those with it in their coder set, and those who coded it. */
 export function unitCoderCounts(groups: readonly SetGroupResponse[], coderUnits: CoderUnits): Map<number, number> {
   const coders = new Map<number, Set<string>>();

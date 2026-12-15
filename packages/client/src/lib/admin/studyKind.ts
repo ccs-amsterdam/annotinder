@@ -1,7 +1,11 @@
 import {
+  DEFAULT_DIVIDE,
+  distributionDivide,
   signsIn,
   type CoderResponse,
+  type Distribution,
   type DistributionMode,
+  type DistributionResponse,
   type JoinedBy,
   type ParticipantParam,
   type StudyKind,
@@ -31,6 +35,18 @@ export const WAY_LABELS: Record<StudyKind, Partial<Record<DistributionMode, stri
   team: { own: "I assign them", divided: "Automatically divide units" },
   crowd: { all: "Everyone codes all units", divided: "Automatically divide units" },
 };
+
+/**
+ * The distribution after choosing this way on the Coders page: `own` and
+ * `divided` keep the numbers the draft or the deployed one has (dividing
+ * starts with `DEFAULT_DIVIDE` otherwise).
+ */
+export function distributionWithMode(mode: DistributionMode, data: DistributionResponse): Distribution {
+  const kept = [data.draft, data.deployed].find((d) => d?.mode === mode);
+  if (mode === "all") return { mode };
+  if (mode === "own") return kept?.mode === "own" ? kept : { mode };
+  return { mode, divide: (kept && distributionDivide(kept)) ?? DEFAULT_DIVIDE };
+}
 
 /** The coders who sign in: the ones a set of units can be for. */
 export const signedInCoders = (coders: readonly CoderResponse[]): CoderResponse[] =>

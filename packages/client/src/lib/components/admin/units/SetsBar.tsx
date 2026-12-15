@@ -19,6 +19,13 @@ export interface ShownSet {
 /** A column with more sets than this shows them in a dropdown. */
 export const MANY_SETS = 12;
 
+/** A set's chip in a row of them (the Units page's sets, the Coders page's groups); `active`: the one shown. */
+export const chipClass = (active: boolean) =>
+  cn(
+    "shrink-0 rounded-full border px-2.5 py-1 text-xs whitespace-nowrap transition-colors",
+    active ? "border-primary bg-primary/10 font-semibold text-foreground" : "border-border hover:border-primary/50",
+  );
+
 const isTestSetType = (group: string, set: string): set is TestSetType => group === TEST_SET && set in TEST_SET_INFO;
 
 /**
@@ -49,15 +56,10 @@ export function SetsBar({
 }) {
   const deleteGroup = useDeleteSetGroupMutation(client);
   const confirm = useConfirm();
-  const chip = (active: boolean) =>
-    `shrink-0 rounded-full border px-2.5 py-1 text-xs whitespace-nowrap transition-colors ${
-      active ? "border-primary bg-primary/10 font-semibold text-foreground" : "border-border hover:border-primary/50"
-    }`;
-
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-1.5">
-        <button type="button" className={chip(current === null)} onClick={() => onSelect(null)}>
+        <button type="button" className={chipClass(current === null)} onClick={() => onSelect(null)}>
           All units <span className="text-muted-foreground">{allCount}</span>
         </button>
         <div className="ml-auto flex gap-1.5">
@@ -97,7 +99,7 @@ export function SetsBar({
                   type="button"
                   title={isTestSetType(g.name, set.name) ? TEST_SET_INFO[set.name] : undefined}
                   className={cn(
-                    chip(current?.group === g.name && current.set === set.name),
+                    chipClass(current?.group === g.name && current.set === set.name),
                     g.name === TEST_SET && "border-dashed italic",
                   )}
                   onClick={() => onSelect({ group: g.name, set: set.name })}

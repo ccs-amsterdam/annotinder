@@ -15,7 +15,6 @@ import type {
   CodersUpdate,
   DistributionResponse,
   DistributionWrite,
-  ParticipantParam,
   StudyCopy,
   StudyKind,
   AccountActivityPage,
@@ -265,11 +264,6 @@ export function useDesignVersionQuery(client: ResearcherApi, id: number | null):
 /** Whether the study's coders are a team or a crowd (contracts studyKind.ts). Undefined until the study is read. */
 export function useStudyKind(client: ResearcherApi): StudyKind | undefined {
   return useStudyQuery(client).data?.kind;
-}
-
-/** A crowd's participant id parameter (null: none, or a team). Undefined until the study is read. */
-export function useParticipantParam(client: ResearcherApi): ParticipantParam | null | undefined {
-  return useStudyQuery(client).data?.participantParam;
 }
 
 export function useCreateDesignVersionMutation(

@@ -132,7 +132,7 @@ describe("a crowd's questions", () => {
     expect(way("Yes", GROUPS).checked).toBe(true);
     expect(way("No", GROUPS).disabled).toBe(true);
     expect(way("Everyone codes all units in their group", DIVIDED).checked).toBe(true);
-    fireEvent.click(screen.getByTitle("a: 1 unit, 1 coders"));
+    fireEvent.click(screen.getByTitle("a: 1 unit, 1 coder"));
     expect(screen.getByText(/The coders in group/).textContent).toBe(
       "The coders in group a of tone (1) · Show all coders",
     );

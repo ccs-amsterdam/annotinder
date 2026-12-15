@@ -11,7 +11,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import type { CoderNames } from "../../../admin/coderNames";
+import { useCoderDeletionMutations } from "../../../admin/queries";
 import { deletionTarget, type DeletionTarget } from "./deletionTarget";
 import { formatWhen } from "../../../admin/format";
 import { MoreButton } from "../listControls";
@@ -191,6 +193,31 @@ export function DeleteByIdDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Deletes `target` for good once confirmed (`ConfirmDeleteDialog`); `onClose` after deleting, or on Cancel. */
+export function DeleteDataDialog({
+  client,
+  target,
+  onClose,
+}: {
+  client: ResearcherApi;
+  target: DeletionTarget | null;
+  onClose: () => void;
+}) {
+  const { remove } = useCoderDeletionMutations(client);
+  return (
+    <ConfirmDeleteDialog
+      target={target}
+      busy={remove.isPending}
+      error={remove.error?.message ?? null}
+      onClose={() => {
+        remove.reset();
+        onClose();
+      }}
+      onConfirm={(kept) => target && remove.mutate({ ...target.select, ...kept }, { onSuccess: onClose })}
+    />
   );
 }
 

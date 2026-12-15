@@ -11,7 +11,7 @@ import {
   type SortValues,
 } from "../../../admin/codersTable";
 import { signedInCoders } from "../../../admin/studyKind";
-import { useCoderDeletionMutations, useCoderMutations, useCodersQuery, useStudyQuery } from "../../../admin/queries";
+import { useCoderMutations, useCodersQuery, useStudyKind } from "../../../admin/queries";
 import { coderNames } from "../../../admin/coderNames";
 import { Button } from "@/components/ui/button";
 import { SelectionBar } from "../../lists/SelectionBar";
@@ -20,7 +20,7 @@ import type { ListAction } from "../../lists/listAction";
 import { AddCodersDialog } from "./AddCodersDialog";
 import { BlockCodersDialog } from "./BlockCodersDialog";
 import { coderActions, selectedActions, type CodersDialog, type OneCoderDialog } from "./CoderActions";
-import { ConfirmDeleteDialog } from "./CoderDeletion";
+import { DeleteDataDialog } from "./CoderDeletion";
 import { CoderSessionsDialog } from "./CoderSessions";
 import { CodersTable, type CoderCells } from "./CodersTable";
 import { deletionTarget } from "./deletionTarget";
@@ -31,6 +31,12 @@ import { UnassignedNotice } from "./UnassignedNotice";
 import type { GroupFilter } from "./GroupSetsPanel";
 import { useHandOver } from "./useHandOver";
 
+/** Deleting these coders, as the dialog says it. */
+const coderDeletion = (coders: CoderResponse[]) => {
+  const ids = coders.map((c) => c.coder);
+  return deletionTarget({ coders: ids }, ids, coderNames(coders));
+};
+
 /** What is open on top of the page. */
 type Open =
   | { dialog: "add" }
@@ -39,7 +45,7 @@ type Open =
   | null;
 
 /**
- * What a team's way adds to the coders table (TeamCoders.tsx): columns
+ * What a team's way adds to the coders table (`TeamCodersSection`): columns
  * (after Coded), their cells and values to sort by, what goes above the
  * table for the selected coders (none selected: all), and actions for the
  * selected coders and in each row's menu.
@@ -64,7 +70,7 @@ export function CodersSection({
   filter?: GroupFilter | null;
   onClearFilter?: () => void;
 }) {
-  const team = useStudyQuery(client).data?.kind === "team";
+  const team = useStudyKind(client) === "team";
   const codersQuery = useCodersQuery(client);
   const all = codersQuery.data?.coders ?? [];
   const shown = filter ? all.filter((c) => c.groups[filter.set] === filter.group) : all;
@@ -115,7 +121,11 @@ export function CodersSection({
       {open?.dialog === "sessions" && <CoderSessionsDialog client={client} coder={open.coder} onClose={close} />}
       {open?.dialog === "block" && <BlockCodersDialog client={client} coders={open.coders} onClose={close} />}
       {open?.dialog === "maxUnits" && <MaxUnitsDialog client={client} coders={open.coders} onClose={close} />}
-      <DeleteCoders client={client} coders={open?.dialog === "delete" ? open.coders : null} onClose={close} />
+      <DeleteDataDialog
+        client={client}
+        target={open?.dialog === "delete" ? coderDeletion(open.coders) : null}
+        onClose={close}
+      />
     </section>
   );
 }
@@ -167,32 +177,5 @@ function SortedCoders({
       />
       {change.isError && <p className="text-xs text-destructive">{change.error.message}</p>}
     </>
-  );
-}
-
-/** Deleting coders for good, after confirming. */
-function DeleteCoders({
-  client,
-  coders,
-  onClose,
-}: {
-  client: ResearcherApi;
-  coders: CoderResponse[] | null;
-  onClose: () => void;
-}) {
-  const { remove } = useCoderDeletionMutations(client);
-  const ids = coders?.map((c) => c.coder) ?? [];
-  const select = { coders: ids };
-  return (
-    <ConfirmDeleteDialog
-      target={coders ? deletionTarget(select, ids, coderNames(coders)) : null}
-      busy={remove.isPending}
-      error={remove.error instanceof Error ? remove.error.message : null}
-      onClose={() => {
-        remove.reset();
-        onClose();
-      }}
-      onConfirm={(kept) => remove.mutate({ ...select, ...kept }, { onSuccess: onClose })}
-    />
   );
 }

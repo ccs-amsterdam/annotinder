@@ -1,11 +1,7 @@
 import { useState } from "react";
 import {
-  DEFAULT_DIVIDE,
   DEFAULT_PARTICIPANT_PARAM,
-  distributionDivide,
   isRoleColumn,
-  type Distribution,
-  type DistributionResponse,
   type ParticipantParam,
   type SetGroupResponse,
   type StudyResponse,
@@ -19,11 +15,13 @@ import {
   useStudyQuery,
   useUpdateStudyMutation,
 } from "../../../admin/queries";
+import { distributionWithMode, WAY_LABELS } from "../../../admin/studyKind";
 import { canonicalJson } from "../../../design/jsonFormat";
 import { HelpButton } from "../../../help/HelpButton";
 import { Button } from "@/components/ui/button";
 import { GroupSetsPanel, type GroupFilter } from "./GroupSetsPanel";
 import { ParticipantParamFields } from "./ParticipantParamFields";
+import { Answer, DeployToApply, Question } from "./RadioQuestion";
 
 /** A crowd's group sets: the units' set columns without a role. */
 const groupSetsOf = (groups: readonly SetGroupResponse[]) => groups.filter((g) => !isRoleColumn(g.name));
@@ -58,42 +56,6 @@ export function CrowdQuestions({
       <DivideQuestion client={client} grouped={groupSets.length > 0} />
       <TakePartQuestion client={client} />
     </div>
-  );
-}
-
-/** A question with its answers as a radio. */
-function Question({ title, help, children }: { title: string; help?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <div role="radiogroup" aria-label={title} className="flex flex-wrap items-center gap-x-4 gap-y-1">
-      <span className="flex items-center gap-1.5 font-medium">
-        {title}
-        {help}
-      </span>
-      {children}
-    </div>
-  );
-}
-
-function Answer({
-  name,
-  checked,
-  disabled,
-  title,
-  onChoose,
-  children,
-}: {
-  name: string;
-  checked: boolean;
-  disabled?: boolean;
-  title?: string;
-  onChoose: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="flex items-center gap-2" title={title}>
-      <input type="radio" name={name} checked={checked} disabled={disabled} onChange={onChoose} />
-      {children}
-    </label>
   );
 }
 
@@ -153,18 +115,8 @@ function GroupsQuestion({
   );
 }
 
-const DIVIDE_LABELS: Record<"all" | "divided", [string, string]> = {
-  all: ["Everyone codes all units", "Everyone codes all units in their group"],
-  divided: ["Automatically divide units", "Automatically divide units within their group"],
-};
-
-/** The distribution with this way: dividing keeps the numbers the draft or the deployed one has. */
-function crowdDistribution(mode: "all" | "divided", data: DistributionResponse): Distribution {
-  if (mode === "all") return { mode };
-  const divide =
-    distributionDivide(data.draft) ?? (data.deployed && distributionDivide(data.deployed)) ?? DEFAULT_DIVIDE;
-  return { mode, divide };
-}
+/** How a crowd's way reads with group sets: within the coder's group. */
+const IN_GROUP: Record<"all" | "divided", string> = { all: " in their group", divided: " within their group" };
 
 /** 2. How are units divided? Saved into the draft at once (deploying applies it); the numbers are below. */
 function DivideQuestion({ client, grouped }: { client: ResearcherApi; grouped: boolean }) {
@@ -172,7 +124,7 @@ function DivideQuestion({ client, grouped }: { client: ResearcherApi; grouped: b
   const live = !!useDeploymentQuery(client).data;
   const save = useDistributionMutation(client);
   if (!data) return null;
-  const choose = (mode: "all" | "divided") => save.mutate({ distribution: crowdDistribution(mode, data) });
+  const choose = (mode: "all" | "divided") => save.mutate({ distribution: distributionWithMode(mode, data) });
   return (
     <section data-guide="distribution" className="flex flex-col gap-1">
       <Question
@@ -187,13 +139,12 @@ function DivideQuestion({ client, grouped }: { client: ResearcherApi; grouped: b
             disabled={save.isPending}
             onChoose={() => choose(mode)}
           >
-            {DIVIDE_LABELS[mode][grouped ? 1 : 0]}
+            {WAY_LABELS.crowd[mode]}
+            {grouped && IN_GROUP[mode]}
           </Answer>
         ))}
       </Question>
-      {live && data.deployed?.mode !== data.draft.mode && (
-        <p className="text-xs text-muted-foreground">Saved; deploy to apply it.</p>
-      )}
+      <DeployToApply data={data} live={live} />
       {save.isError && <p className="text-xs text-destructive">{save.error.message}</p>}
     </section>
   );
