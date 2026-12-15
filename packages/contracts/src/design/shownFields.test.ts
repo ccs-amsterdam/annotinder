@@ -76,7 +76,9 @@ describe("set columns", () => {
     {
       type: "coder_block",
       condition: { script: '$coder.groups.framing.is("gain")' },
-      children: [{ type: "question", name: "q", variable: { type: "confirm", question: "{{$coder.groups.topic.value}}" } }],
+      children: [
+        { type: "question", name: "q", variable: { type: "confirm", question: "{{$coder.groups.topic.value}}" } },
+      ],
     },
     {
       type: "unit_loop",

@@ -38,7 +38,14 @@ export const numberedGroups = (count: number): string[] =>
 
 /** Group names as written in a list (commas or new lines between them): each once, valid as a set's name. */
 export function parseGroupNames(text: string): { names: string[] } | { error: string } {
-  const names = [...new Set(text.split(/[,\n]/).map((n) => n.trim()).filter((n) => n !== ""))];
+  const names = [
+    ...new Set(
+      text
+        .split(/[,\n]/)
+        .map((n) => n.trim())
+        .filter((n) => n !== ""),
+    ),
+  ];
   const bad = names.find((n) => !SetNameSchema.safeParse(n).success);
   if (bad !== undefined) return { error: `"${bad}": a group's name has no ; or #` };
   return names.length > 0 ? { names } : { error: "Name at least one group" };
