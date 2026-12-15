@@ -515,7 +515,7 @@ recipe (`contracts/src/recipe.ts`), as importing a design file writes one, like
   `coders`: the coders the researchers add, by email address (`[{ email, name? }]`, as
   [createCoders](#createcoders); each gets an id), and `sets`: role columns by the units' ids
   (`[{ group, sets: [{ name, units, ordered? }] }]`, `group` one of
-  `coder_set`, `condition_set`, `part_set`, `test_set`). A `coder_set` names
+  `coder_set`, `part_set`, `test_set`, or a crowd's group set by its name). A `coder_set` names
   the recipe's `coders` only, by email address, ignoring case (400 otherwise);
 - `design` (`{ formatVersion?, note?, public?, session?, units?, items }`; a design of
   an earlier format is converted, see [createDesignVersion](#createdesignversion)): the first version, saved as a draft that
@@ -564,16 +564,23 @@ the study has (403 `step_up_required`, `second_factor_required` or
 
 Who the coders are (`kind`) is fixed when the study is made: a `kind` in
 the body is refused (400); [copyStudy](#copystudy) makes a study of the
-other kind. Two settings go with it (`docs/architecture.md` §6.1), and
+other kind. These settings go with it (`docs/architecture.md` §6.1), and
 apply when saved:
 
 - `maxCoders`: the most coders the study takes (null: no maximum). Of a
   team, the coders the researchers add (past it 403 `limit_reached`); of a
   crowd, every coder (past it the link answers 403 `study_full`).
-- `participantParam` (`{ param, pattern?, optional? }`), a crowd's only
-  (400 for a team): the link carries a participant id in that URL
-  parameter; null: everyone who opens the link is a new coder. It needs
-  `studies:deploy` for an API key.
+- `participantParam` (`{ param, pattern? }`), a crowd's only (400 for a
+  team): individual links, each with a participant id in that URL
+  parameter (a link without it doesn't work); null: a single link, and
+  everyone who opens it is a new coder. It needs `studies:deploy` for an
+  API key.
+- `groupBalance` (`each` or `combinations`, default `each`): how a crowd's
+  coders are balanced over its group sets, each group set on its own or
+  the combinations of groups.
+- `contactEmail`: an address coders can write to (null: none), shown when
+  their link was used on another device and when the study is closed to
+  them.
 
 Left out, each field is kept.
 
@@ -800,7 +807,7 @@ deploying and previewing require. Versions also have `updated`,
 `updatedBy` (the email of who saved last) and `revision`.
 
 **The design format.** A design version has a `formatVersion` (contracts
-`DESIGN_FORMAT_VERSION`, 7): what a write sends may say which format its
+`DESIGN_FORMAT_VERSION`, 8): what a write sends may say which format its
 design is in (left out: the current one; a newer one is refused). A design
 of format 1 (AnnoTinder 0.9: design files, recipes, scripts) is converted
 first (`contracts/src/design/upgrade.ts`), as the database migration
@@ -834,7 +841,13 @@ name (`units`). Such Random groups took their groups from the units'
 study import add the ones not listed from the units first; a design file
 or a recipe that lists none is refused (400), as it has no units to take
 them from. A design of format 6 needs no change: format 7 adds `stop`
-items. A format 2 loop's `divide.until` becomes a `stop` item at the end
+items. A design of format 7 is converted too: Random groups whose groups
+link condition sets (`units`) become a group set of the units of the
+item's name, each group with its condition set's units, and the item
+goes; `$var.<name>.` becomes `$coder.groups.<name>.`. For stored designs
+the database's data step `0012_group_sets` makes the group sets (also of
+the deployed units) and keeps the coders' groups; a design file or a
+recipe has no units, so only the item goes. A format 2 loop's `divide.until` becomes a `stop` item at the end
 of the loop (reason `agreed`), its `agree` the least coders per unit; for
 stored designs the database's data step `0008_until_to_stop_items` does
 the same with the study's distribution.
@@ -914,8 +927,8 @@ starting with a digit (`UNIT_FIELD_NAME`), so designs can refer to them
 as `$unit.<name>`. Deleting all units resets the fields. Clients infer the
 types of CSV columns (`inferFieldType`; a column of https links to image,
 audio or video files by their extension) and send typed values, with the
-types of new link columns in `fields`. The role
-columns (`coder_set`, `condition_set`, `part_set`, `test_set`) aren't
+types of new link columns in `fields`. The set
+columns (`coder_set`, `part_set`, `test_set`, a crowd's group sets) aren't
 unit data: the client's CSV upload writes them with
 [putSetGroup](#putsetgroup).
 
@@ -984,11 +997,12 @@ version (a new content hash), once they are deployed
 is kept for those, and comes back when uploaded again. Deleting the last
 unit resets the fields.
 
-**Role columns.** Four unit columns have a fixed name and meaning
-(`docs/architecture.md` §6): `coder_set` (who
-codes a unit, for coders with a set of their own), `condition_set` (condition
-sets, whose units groups of Random groups get), `part_set` (a loop shows one part) and
-`test_set` (`overlap`, `practice` or `gold`). Their values are named sets
+**Set columns.** Three unit columns have a fixed name and meaning, the
+role columns (`docs/architecture.md` §6): `coder_set` (who
+codes a unit, for coders with a set of their own), `part_set` (a loop shows one part) and
+`test_set` (`overlap`, `practice` or `gold`). A crowd also has group sets:
+set columns of any other field name, each value a group of units, a unit
+without a value for every group (§6.1). Their values are named sets
 of units (tables `unit_sets`, `unit_set_members`). The endpoints call a
 column a *group* and its values *sets*. Values are at most 128 characters,
 without `;` or `#`. A unit can have several values of a `*_set` column, and
@@ -998,7 +1012,7 @@ deployed with `units: true`.
 
 ### listSetGroups
 
-`GET /study/:studyId/sets` → `SetGroupResponseSchema[]`: per role column its values,
+`GET /study/:studyId/sets` → `SetGroupResponseSchema[]`: per set column its values,
 each with its unit ids in order and `ordered` (positions were given). The
 draft's sets; `?live=true`: the deployed ones (what coders and links get).
 
@@ -1007,8 +1021,9 @@ draft's sets; `?live=true`: the deployed ones (what coders and links get).
 `PUT /study/:studyId/sets/:group` (`{ sets: [{ name, unitIds, ordered? }] }`)
 → `SetGroupResponseSchema`. Makes or replaces the whole column, and
 declares it in the draft as a unit field (type `set`; `test_set`:
-`test_set`; 409 if a field of another type has the name). `:group` must be
-a role column (400 otherwise); `test_set` takes only `overlap`,
+`test_set`; a group set: `group`; 409 if a field of another type has the
+name). `:group` must be a role column, or of a crowd a field name for a
+group set (400 otherwise, also for a team); `test_set` takes only `overlap`,
 `practice` and `gold`, one per unit (400). The unit ids in order: the order coders get
 them in, for loops in set order. Only the study's own units (400
 otherwise). `coder_set`'s set names are ids of the study's coders who sign in
@@ -1018,12 +1033,12 @@ request is refused, 400 `unknown_coders`, listing them.
 ### deleteSetGroup
 
 `DELETE /study/:studyId/sets/:group` → 204. 409 while the deployed or latest
-design uses the column (`coder_set` with a set per coder, `condition_set`
-with groups that get the units of a condition set, `part_set` with a loop's part).
+design uses the column (`coder_set` with a set per coder, a group set
+the design reads as `$coder.groups.<set>`, `part_set` with a loop's part).
 
 Filling a column is done by the client (`distributeUnits` for test units,
-`splitIntoSets` for `condition_set` and `part_set`, in contracts
-`sets.ts`), which then writes it with [putSetGroup](#putsetgroup); a
+`splitIntoSets` for `part_set`, in contracts `sets.ts`; `divideIntoGroups`
+for a group set, in contracts `groups.ts`), which then writes it with [putSetGroup](#putsetgroup); a
 team's `coder_set` also changes per coder with
 [assignCoderUnits](#assigncoderunits).
 
@@ -1131,6 +1146,8 @@ link). Per coder:
 - `done`: the units their sessions answered (also test units, and units
   that were theirs before); `sessions`: how many sessions they started;
   `lastActive`: their latest answer, or null.
+- `groups`: a crowd's coder's group in each group set (group set → group,
+  by their latest session; `{}` before their first unit block).
 - `codingNow`: they have the coding screen open now (a live updates
   stream of theirs is open, `docs/api/coder.md` "coderEvents"). When it
   changes, the study's live updates send `coders` (by `coder`, at most every
@@ -1358,9 +1375,8 @@ A team switching between `own` and `divided` rewrites the draft's
 `coder_set` to the units each coder who signs in coded (test units
 aside): the units they were assigned and haven't coded go back.
 
-Random groups whose groups get units narrow each mode, in the loops after
-them, to the units of the coder's groups' condition sets and those without
-a condition set. MCP: `set_distribution`. Implementation:
+A crowd's group sets narrow each mode to the units of the coder's group
+in every group set where the unit has a value. MCP: `set_distribution`. Implementation:
 [`researcher/distribution.ts`](../../packages/server/src/researcher/distribution.ts),
 [`shared/distribution.ts`](../../packages/server/src/shared/distribution.ts).
 
@@ -1395,8 +1411,10 @@ out: unchanged, the first deploy: "{n} new units were added for you.";
    check the draft distribution against the study's kind
    (`distribution_invalid`), and the design against the role columns
    (`no_coder_set` for a set per coder without sets,
-   `coders_without_email` for coders with a set but without an address, `no_condition_set` for
-   groups that get units without a `condition_set` column; `shared/deployChecks.ts`
+   `coders_without_email` for coders with a set but without an address,
+   `groups_unknown` for a design that reads coders' groups in group sets
+   the units don't have, `groups_in_team` for group sets in a team;
+   `shared/deployChecks.ts`
    `assignmentChecks`). Refused: 400 `deploy_invalid` with the errors as
    `deployIssues` (see [Deploy issues](#deploy-issues));
 2. with `units`: new versions of the units the draft changed (versions
@@ -1419,7 +1437,6 @@ study is paused) until it is resumed.
 Return `warnings` the researcher should see, as deploy issues: a loop that
 gained questions, which makes units coders finished unfinished again
 (`loop_reopens`), a loop coders worked in that is gone (`loop_removed`),
-a condition set a group gets that has no units (`conditions_without_units`),
 a loop's part
 `part_set` doesn't have, a part no loop shows, units no coder gets, practice or gold
 units a loop checks but doesn't have (or without right answers in
@@ -1432,14 +1449,14 @@ while the study's link carries none (`participant_id_unset`).
 Contracts `DeployIssueSchema` (`deployIssues.ts`): `{ code, severity:
 "error" | "warning", params, coders?, units? }`. `params` holds only what
 comes from the design and the set columns (loops, questions, columns,
-parts, conditions, counts); `coders` are coder ids (random, saying
+parts, group sets, counts); `coders` are coder ids (random, saying
 nothing about the person: `docs/coder-identity.md` §2) and `units`
 database ids (`units.id`; at most 1000 units, `params.count` says how
 many), never coders' names, email addresses or participant ids, the
 researcher's unit ids or unit data. `deployIssueText` writes an issue as plain text; a refused
 deploy's `error` is its errors' texts. Codes: `design_invalid`,
 `undeclared_fields`, `no_coder_set`, `distribution_invalid`, `coders_without_email`,
-`no_condition_set`, `conditions_without_units`, `loop_part_empty`, `part_not_shown`,
+`groups_unknown`, `groups_in_team`, `loop_part_empty`, `part_not_shown`,
 `units_unassigned`, `test_units_missing`, `answer_keys_unfit`,
 `answer_keys_missing`, `loop_removed`, `loop_reopens`, `redirect_unset`,
 `participant_id_unset`.

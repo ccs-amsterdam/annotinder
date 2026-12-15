@@ -58,12 +58,17 @@ Who the coders are is fixed when the study is made, its `kind`
 - **a team**: the researchers add the coders by email address, and they
   sign in with it; nobody signs up;
 - **a crowd**: coders come by the link, without signing in. With
-  `participantParam` the link carries a participant id; without it, the
-  link is a public link, and everyone who opens it is a new coder.
+  `participantParam`, individual links: each carries a participant id,
+  and a link without it doesn't work; without it, a single link, and
+  everyone who opens it is a new coder.
 
 The researchers choose it when making the study (`POST /study`, `kind`);
-to change it they copy the study. A crowd's participant id and the most
-coders are in Settings (`PUT /study/:id`), and apply when saved.
+to change it they copy the study. A crowd's participant id is on the
+Coders page (**How do coders take part?**), the most coders and the
+contact address in Settings (`PUT /study/:id`); they apply when saved.
+The contact address is shown to a coder whose link was used on another
+device (someone who didn't start that session writes to it) and to a
+coder the study is closed to.
 
 **How a coder came in** (`joined_by`) is set when the coder is made: a
 team's coders sign in, a crowd's continue on their device or with their

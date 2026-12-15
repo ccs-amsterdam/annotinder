@@ -84,8 +84,8 @@ coder's settings, the keyboard) around `CoderSessionGate`. Its parts are in
 | `userMenu/` (`UserMenu.tsx`, `SettingsDialog.tsx`, `StopForNowDialog.tsx`, `StopForGoodDialog.tsx`, `coderIdentity.ts`) | The top bar's User menu: who the coder is (the address they signed in with, "Participant 12345" or "Anonymous") and, with a time to finish, what is left ("3 days left", `timeLeft.ts`), **Settings** (light or dark, the keyboard shortcuts), **Stop for now** (how to continue: signing in, or the continue link with Copy) and **Stop for good** (`POST /quit`, after confirming; `coder-identity.md` §8) |
 | `ConnectionNotices.tsx`, `NewUnitsBanner.tsx`, `PracticeCorrectFlash.tsx`                                                       | What shows over or under the top bar                                                                                                                                                                                                                                                                                                                                                                                 |
 | `unanswered/` (`UnansweredMenu.tsx`, `UnansweredScreen.tsx`)                                                                    | What the coder left unanswered: the top bar's icon with its popover and **Show unanswered**, and the screen at the end that asks before finishing                                                                                                                                                                                                                                                                    |
-| `SessionNotices.tsx`, `SessionNotice.tsx`, `CoderElsewhere.tsx`, `ResearcherLink.tsx`                                           | What shows instead of a question: a notice per server error code, else the message with Retry. "You already started on another device" (409 `coder_has_session`, a link's participant id) offers starting a new session. "You're a researcher in this study" (409 `researcher_link`, `coder-identity.md` §5) offers **Preview instead** (the study's Preview page) and **Code anyway** (`x-researcher-codes`, once). "You're signed in as …, but in this study you take part anonymously" (409 `anonymous_start`) offers **Start** (`x-anonymous-start`, once). |
-| `ClosedFrame.tsx`, `ClosedNotice.tsx`, `CoderMenus.tsx`  | The study is closed for the coder (snapshot `closed`: blocked, paused, screened out on a later visit, time's up): the message where the unit would be, in the usual frame with the user menu. Blocked: the researchers' message. Paused: **Check again**. Screened out: the end's message and a **Continue** button for its redirect. Time's up (access `timed_out`, or 403 `time_up`): that the time to finish is over and the answers are saved |
+| `SessionNotices.tsx`, `SessionNotice.tsx`, `CoderElsewhere.tsx`, `ResearcherLink.tsx`                                           | What shows instead of a question: a notice per server error code, else the message with Retry. "You already started on another device" (409 `coder_has_session`, a link's participant id) offers starting a new session, and gives the study's contact address to someone who didn't start it ("Didn't start this yourself? Write to …"). "You're a researcher in this study" (409 `researcher_link`, `coder-identity.md` §5) offers **Preview instead** (the study's Preview page) and **Code anyway** (`x-researcher-codes`, once). "You're signed in as …, but in this study you take part anonymously" (409 `anonymous_start`) offers **Start** (`x-anonymous-start`, once). |
+| `ClosedFrame.tsx`, `ClosedNotice.tsx`, `CoderMenus.tsx`  | The study is closed for the coder (snapshot `closed`: blocked, paused, screened out on a later visit, time's up): the message where the unit would be, in the usual frame with the user menu. Blocked: the researchers' message. Paused: **Check again**. Screened out: the end's message and a **Continue** button for its redirect. Time's up (access `timed_out`, or 403 `time_up`): that the time to finish is over and the answers are saved. Below each, the study's contact address, if it has one |
 | `hooks.ts`, `useCurrentQuestion.ts`, `useUnitSlide.ts`, `practiceFeedback.ts`                                                   | The screen's hooks (display, leave warning, document title, slide direction)                                                                                                                                                                                                                                                                                                                                         |
 
 `useStudyManager` starts the manager when the screen mounts and calls
@@ -734,6 +734,10 @@ unanswered.
 They compare values, never labels; `is(2)` matches the value `"2"`
 (`sameValue`). `applyHelper` is the TypeScript implementation,
 `HELPER_PRELUDE` the same inside QuickJS (a test checks they agree).
+A crowd's coder's group in a group set, `$coder.groups.<set>`, is one
+answer too (`value`, `label`, `is`, `isAny`); the client gets the groups
+with the coder's units (`GET /loop/:loop/next`, `groups`) and adds them
+to the session's values.
 
 A **condition** (`design/condition.ts`) is a script; truthy = holds:
 
@@ -1188,13 +1192,9 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   random or balanced; optionally a URL parameter (one with values, from the
   Study entry) sets the condition instead, and a coder whose link doesn't
   carry it is drawn; the groups (`variableType/ConditionsEditor.tsx`: a value
-  each, with a random draw also a weight, default 1, always listed, and a
-  select of the condition set whose units it gets, "units: <set>", offering
-  only sets no other group in the design links); a line says what a link
-  does, and "Add groups from the condition sets" links each condition set
-  no group has to the group of its name, or adds a group for it (contracts
-  `withConditionSetGroups`; "Make a condition set…" without a
-  `condition_set` column).
+  each, with a random draw also a weight, default 1, always listed); a
+  line says what a link does. Random groups never select units: a crowd's
+  group sets do (Coders page).
 - **Layout items** (`unitLoop/LayoutForm.tsx`, opened by selecting the
   item): a simple form (title, byline, body; the units' fields with `id`
   and `test_set`, none while the study has no units) or **Advanced**: the
@@ -1259,7 +1259,10 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   `id`, `externalid` or `external_id`; without one, **Create ids for me** adds an
   `id` column of random ids), which columns to upload as which field,
   and their types (inferred and checked); columns named like a role column
-  (`coder_set`, `condition_set`, `part_set`, `test_set`) are that column.
+  (`coder_set`, `part_set`, `test_set`) are that column. A crowd's upload
+  also offers the type **group set** (a column of groups, `a;b`, empty for
+  every group); a column named like an existing group set is that group
+  set.
   The parser reads commas, or semicolons when the first line has semicolons
   and no comma, and says what the researcher should know about how the file
   was read (`hints`: read as semicolons, a quote never closed, rows with
@@ -1279,17 +1282,18 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   A line says how many coders who sign in the study has, with the way to the
   Coders page (`units/CodersSummary.tsx`), and a notice how many units have
   no coder.
-  The role columns with their labels (Coder set, Condition set, Part set,
-  Test set); a paged table of units, the role columns tinted and headed by
+  The set columns with their labels (Coder set, Part set, Test set, and a
+  crowd's group sets by name; above 12 sets a column's sets are a
+  dropdown); a paged table of units, the role columns tinted and headed by
   their label; pick a value to see its units in order; "Create special
   set…", a menu of the role columns: the coder set (it opens the Coders
-  page), a split into a part or condition set (`SplitIntoSets.tsx`), a
+  page), a split into a part set (`SplitIntoSets.tsx`), a
   test set (`TestSetDialog.tsx`, **Assign test units**: counts per
   type, the units with the most coders first, `admin/testUnits.ts`
   `pickTestUnits`; practice units ordered; also from the test units line
   of a team's Coders page). The notice of units without a coder has
   **Open Coders**. An existing column is overwritten after asking, or
-  (part, condition set) its units without a value that aren't test units
+  (part set) its units without a value that aren't test units
   get one and the rest stays (`AssignMode.tsx`, `admin/setKinds.ts`
   `assignWithoutValue`). The table is a list as **Lists** (§7) describes
   (`units/UnitsList.tsx`, `units/UnitActions.ts`): a unit's menu has
@@ -1337,11 +1341,11 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
 
   **Coders** (`coders/WhoCodesSection.tsx`): "Coders: a team." or "Coders:
   a crowd.", what that means, and that it is fixed when the study is
-  made (to change it, copy the study in the studies list). A crowd's
-  **The link carries a participant id** (`coders/ParticipantParamFields.tsx`:
-  the URL parameter, an optional pattern, **Required**), and **Most
-  coders** (of a team, coders who sign in). **Save** saves them
-  (`PUT /study/:id`); they apply at once.
+  made (to change it, copy the study in the studies list). **Most
+  coders** (of a team, coders who sign in) and **Contact email address**
+  (shown to coders when their link was used on another device and when
+  the study is closed to them). **Save** saves them (`PUT /study/:id`);
+  they apply at once. A crowd's participant id is on the Coders page.
 - **Links** (`LinksPanel.tsx`, `links/`): the links deploying made, with their
   label ("Open link"), uses, status and the URL
   parameters they take (copied with placeholders). Per link, **Copy link**
@@ -1365,16 +1369,41 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   when there are any: "Sessions (2 deletion requests)"). On **Coders**,
   first, once coders are in, one line: "8 coders are in; 5 can still
   continue" (`coders/codersInText.ts`: a coder can continue while their
-  access is open). Then **How coders get units** (`coders/WayChoice.tsx`):
-  the two ways of the study's kind as radio buttons (a team **I assign
-  them** or **Automatically divide units**, a crowd **Everyone codes all
-  units** or **Automatically divide units**; `admin/studyKind.ts`
-  `WAY_LABELS`), saved at once to the draft (`PUT /study/:id/distribution`;
-  units divided automatically keep their numbers, or start with contracts
-  `DEFAULT_DIVIDE`, one coder per unit), with "Saved; deploy to apply
-  it." while the deployed way differs. Then who the coders are in one
-  line, with **Change in Settings** ("Coders: a team: coders sign in ·
-  Change in Settings", `kindBrief`). Where the draft divides units, the card
+  access is open). A team then has its way (below) and who the coders
+  are in one line, with **Change in Settings** ("Coders: a team: coders
+  sign in · Change in Settings", `kindBrief`). A crowd has three
+  questions (`coders/CrowdQuestions.tsx`):
+
+  1. **Assign coders to unit groups?** No by default; Yes while the units
+     have group sets (groups imported with the units turn it on), and No
+     is off then ("Remove the groups first"). With Yes, the group sets
+     (`coders/GroupSetsPanel.tsx`): per group set its groups, each with
+     its units and coders, as chips (a dropdown above 12 groups); clicking
+     one shows only its coders in the coders table ("The coders in group
+     a of tone (3) · Show all coders"). **Assign groups…** / **Reassign
+     groups…** (`coders/AssignGroupsDialog.tsx`): import them with the
+     units (a CSV column of type group set, on the Units page), or divide
+     the units at random, test units aside (for every group): a group set
+     (new, by a field name, or one to replace), the groups by names or a
+     number (`g1`, `g2`, …), and the groups per unit (contracts
+     `divideIntoGroups`); a group set can also be removed. With several
+     group sets, whether each group set or the combinations are balanced
+     (`groupBalance`).
+  2. **How are units divided?** **Everyone codes all units** or
+     **Automatically divide units** (with group sets: "in their group",
+     "within their group"), saved at once to the draft
+     (`PUT /study/:id/distribution`; units divided automatically keep
+     their numbers, or start with contracts `DEFAULT_DIVIDE`, one coder
+     per unit), with "Saved; deploy to apply it." while the deployed way
+     differs.
+  3. **How do coders take part?** **Individual links with a participant
+     id** (`coders/ParticipantParamFields.tsx`: the URL parameter,
+     `participant_id` by default, and an optional pattern; its help says
+     what happens on another device, with a lost device, and that someone
+     who didn't start it writes to the contact address) or **A single
+     link** (anyone can take part); **Save** saves it.
+
+  Where the draft divides units, the card
   **Units that still need coders** (`coders/DivideCard.tsx`,
   `coders/DivideEditor.tsx`): once deployed, per queue how many units
   have their least coders and how many the most, by finished codings

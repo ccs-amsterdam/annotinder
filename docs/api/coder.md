@@ -70,10 +70,12 @@ that coder (`coder-identity.md` §2, §5); any other login gets 403
 has no units in the deployed coder set gets 403 `email_not_allowed` too.
 
 **A crowd**: the session is of the coder with
-the link's participant id (`participantParam`, ignoring case), made the
-first time; without one, of a new coder (past the study's most coders,
+the link's participant id (`participantParam`, ignoring case; a link
+without it gets 400 `url_param_missing`), made the first time; with a
+single link (no `participantParam`), of a new coder (past the study's most coders,
 403 `study_full`). Either way the coder has a random id (`$session.coder`). A coder who already has a session on another
-device gets 409 `coder_has_session` (`{ error, code }`); with
+device gets 409 `coder_has_session` (`{ error, code, contactEmail }`: the
+study's contact address, or null); with
 `x-new-session: 1` they start another session. A login never names such a
 session: it has no email, and a login never finds it. When one would
 start and the request is signed in, the person is asked first:
@@ -193,7 +195,8 @@ units in a loop that depends on them (contracts `loopDependencies`).
 `access`: whether the coder can go on (contracts `coderAccess`): `open`,
 `finished`, `screened_out`, `blocked`, `paused` (the deployment is
 paused) or `timed_out` (their time to finish is over); `blockMessage`:
-what a blocked coder sees. `deadline`: when the coder's time to finish
+what a blocked coder sees. `contactEmail`: the study's contact address
+(null: none), shown with a closed state. `deadline`: when the coder's time to finish
 ends (contracts `finishDeadline`), or null; a completed session can be
 reopened until then at the latest. `goldEnd`: with a
 session that a gold check ended (`ended.gold`, the loop's key), that
@@ -230,7 +233,9 @@ the server adds the device to the coder's session, without a link
 
 ### getNextUnits
 
-`GET /loop/:loop/next?count=<k>` → `NextUnitsResponseSchema` (`{ units }`)
+`GET /loop/:loop/next?count=<k>` → `NextUnitsResponseSchema` (`{ units,
+groups? }`; `groups`: a crowd's coder's group in each group set, once
+given, for `$coder.groups` in the design)
 
 `:loop` is the loop's `id` in the design (`loop_1`, `loop_2`, ...; contracts
 `unitLoops`): the same loop in every version of the design. The same goes for
@@ -264,10 +269,10 @@ to no coder who has no answers to it; a coder who has it keeps it.
 
 The server works out the units from how the coder gets units and the
 session's values (`architecture.md` §6.3): all units, units that still
-need coders, or their set in `coder_set`; in loops after Random groups
-whose groups get units, narrowed to the units of the condition sets of
-the coder's groups and the units without a condition set (a group the
-coder has none of yet is assigned now); plus the test units, within the loop's
+need coders, or their set in `coder_set`; of a crowd with group sets,
+narrowed to the units of the coder's group in every group set where the
+unit has a value (at the coder's first unit block they get a group in
+each group set: `architecture.md` §6.1); plus the test units, within the loop's
 part and placements (§6.2). With divided units a coder draws a part's
 units from its queue in the first loop they reach that goes through that
 part; a later loop through the same part gives them the units they

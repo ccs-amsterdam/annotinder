@@ -2,8 +2,8 @@
 
 A **recipe** (contracts `recipe.ts`) is everything a new study starts
 with, in one document: units, the coders the researchers add (`coders`: each by email
-address, with a name or without), role columns (`sets`: `coder_set`,
-`condition_set`, `part_set`, `test_set`, by the units' ids; a `coder_set`
+address, with a name or without), set columns (`sets`: `coder_set`,
+`part_set`, `test_set` or a crowd's group set, by the units' ids; a `coder_set`
 names the recipe's coders only), the first
 design version (a draft, or deployed with `deploy`, with its declared unit
 fields), who the coders are (the study's `kind`: `"team"` or `"crowd"`,

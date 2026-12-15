@@ -61,7 +61,7 @@ saying so.
 | `create_study` | `studies:create` | a new study (`from-recipe`) of a `kind` (team or crowd, fixed once made: the assistant asks the researcher) with a draft design, up to 200 units and sets; never coders or a deploy (its AI policy is a new study's: design and manage). A key limited to studies reaches it. Returns its id and the validation issues |
 | `save_design_draft` | `studies:write` | saves the whole design as the draft (a new version if the latest is deployed). With a draft, the revision from `get_design` is required; saved since by someone else: refused, without saying by whom |
 | `add_units` | `studies:write` | up to 200 units into the draft (`overwrite`, `overwriteCoded` as the API); returns counts and the unit fields, never the units |
-| `set_sets` | `studies:write` | a role column's sets by the researcher's unit ids (mapped with `GET /units`); `coder_set` names coders by their coder id, coders added in the web client. Returns units per set |
+| `set_sets` | `studies:write` | a role column's sets, or a crowd's group set's groups, by the researcher's unit ids (mapped with `GET /units`); `coder_set` names coders by their coder id, coders added in the web client. Returns units per set |
 | `set_distribution` | `studies:write` | how coders get units (the Coders page): one way for every coder, of the two the study's kind has (a team: a set per coder, or divided among coders with its numbers; a crowd: all units, or divided; another is refused); in the draft, applied by the next deploy. Returns the draft and what is deployed |
 | `deploy_study` | `studies:deploy` | in two calls: a dry run ([checkDeployment](researcher.md#checkdeployment)) with what would happen, the warnings as texts and the coders they are about (coder ids), and a `confirm` token; then, with the token, the deploy. `design` and `units` (both default true) as the Deploy page's switches. Link counts, never links |
 | `pause_study` | `studies:deploy` | pauses or resumes a deployed study (`active`), without a dry run |
@@ -79,7 +79,7 @@ deployed. Coders are added in the web client.
 **Who the coders are.** A study's kind (a team, who sign in, or a crowd,
 by the link) is fixed when it is made; copying the study in AnnoTinder
 makes one of the other kind. No MCP tool changes a study's settings for
-coders (its most coders, a crowd's participant id), adds coders or blocks
+coders (its most coders, contact address, a crowd's participant id and group balance), adds coders or blocks
 one: the researcher does that in AnnoTinder (Settings, and the Coders
 page).
 
