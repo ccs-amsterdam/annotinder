@@ -30,6 +30,7 @@ const coder = (
   draftDiffers: false,
   done: 0,
   remaining: 0,
+  maxUnits: null,
   sessions: 0,
   lastActive: null,
   codingNow: false,

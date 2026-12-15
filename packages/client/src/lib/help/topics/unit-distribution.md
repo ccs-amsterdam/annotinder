@@ -18,8 +18,9 @@ Three things decide which units a coder gets:
 
 ## How coders get units
 
-On the **Coders** page, **How coders get units** has two choices, by who
-the coders are (a team or a crowd, chosen when you make the study):
+On the **Coders** page, two choices, by who the coders are (a team or a
+crowd, chosen when you make the study; a team's question is **How are
+units assigned to coders?**, a crowd's **How coders get units**):
 
 | Choice                         | For     | A coder gets                                                                                                        |
 | ------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -34,7 +35,9 @@ units per coder, the batch) are below the choice, so you can adjust them
 while the study runs.
 
 A choice is saved as a draft: deploying applies it, for every coder.
-Answers already given stay.
+Answers already given stay. A team switching ways keeps only the units
+each coder coded: the rest go back (see
+[How coders get units](coders-and-progress.md#how-coders-get-units)).
 
 Test units (`test_set`) are for everyone, besides these. The form of a
 unit block sums up what a coder gets.

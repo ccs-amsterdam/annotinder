@@ -88,12 +88,15 @@ test("the guide opens on the page's first slide, or where it was; each slide dra
   await expect(picture).toContainText("Headlines");
 
   // The menu goes to any slide; opened again on its page, the guide is where it was
-  await guide.getByRole("navigation", { name: "Guide" }).getByRole("button", { name: "How coders get units" }).click();
-  await expect(picture).toContainText("A set per coder");
+  await guide
+    .getByRole("navigation", { name: "Guide" })
+    .getByRole("button", { name: "How units are assigned to coders" })
+    .click();
+  await expect(picture).toContainText("I assign them");
   await guide.getByRole("button", { name: "Close" }).first().click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Guide" }).click();
-  await expect(guide.getByRole("heading", { name: "How coders get units" })).toBeVisible();
+  await expect(guide.getByRole("heading", { name: "How units are assigned to coders" })).toBeVisible();
 
   // The coding slide is the real coding screen, run in memory
   await guide

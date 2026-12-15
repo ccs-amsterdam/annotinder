@@ -81,6 +81,10 @@ const TEST_UNITS = [
 /** How the study's coders get units (its one way, as deployed). */
 export const wayOf = (d: Deployed) => d.spec.distribution.mode;
 
+/** The most divided units a coder gets per part: their own (`Coder.maxUnits`), else the study's (undefined: no most). */
+export const maxUnitsOf = (d: Deployed, coder: Coder): number | undefined =>
+  coder.maxUnits ?? d.spec.divide?.unitsPerCoder?.max;
+
 /** How divided units are handed out where no divided distribution was deployed: at random, each to one coder. */
 const UNDIVIDED: Divide = {};
 
@@ -89,7 +93,7 @@ const UNDIVIDED: Divide = {};
  * per coder, how many they get isn't known (`LoopInfo.openUnits`).
  */
 function unitsFor(d: Deployed, coder: Coder, info: LoopInfo): ResolvedLoopUnits {
-  const openEnded = wayOf(d) === "divided" && d.spec.divide?.unitsPerCoder?.max === undefined;
+  const openEnded = wayOf(d) === "divided" && maxUnitsOf(d, coder) === undefined;
   return openEnded ? info.openUnits : info.units;
 }
 
@@ -405,9 +409,9 @@ export function routeUnits(route: Route | null): Set<number> {
 }
 
 /** How many units the coder will get in a loop, if that doesn't depend on other coders. */
-export function expectedUnits(d: Deployed, route: Route | null): number | null {
+export function expectedUnits(d: Deployed, coder: Coder, route: Route | null): number | null {
   if (!route || route.share.pending) return null;
-  const max = d.spec.divide?.unitsPerCoder?.max;
+  const max = maxUnitsOf(d, coder);
   let count = fixedUnits(route).length;
   for (const queue of routeQueues(route)) {
     if (max === undefined) return null;
@@ -420,7 +424,7 @@ export function expectedUnits(d: Deployed, route: Route | null): number | null {
 export function reachedUnits(d: Deployed, coder: Coder): number {
   let total = 0;
   for (const info of d.loops.values()) {
-    if (coder.assignments[info.key]) total += expectedUnits(d, routeOf(d, coder, info)) ?? 0;
+    if (coder.assignments[info.key]) total += expectedUnits(d, coder, routeOf(d, coder, info)) ?? 0;
   }
   return total;
 }

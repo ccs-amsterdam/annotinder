@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { coderLabel, DEFAULT_BLOCK_MESSAGE, type CoderResponse } from "@annotinder/contracts";
 import {
@@ -19,7 +20,10 @@ import { CoderName } from "./CoderName";
 import { DraftMarker } from "./DraftMarker";
 import { usePage } from "../usePage";
 
-const NUMBERS: CoderColumn[] = ["units", "unitsDraft"];
+const NUMBERS: CoderColumn[] = ["units", "uncoded", "maxUnits", "unitsDraft"];
+
+/** Cells the page draws itself (a team's columns: they show its draft, and its numbers). */
+export type CoderCells = Partial<Record<CoderColumn, (coder: CoderResponse) => ReactNode>>;
 const align = (column: CoderColumn) => (NUMBERS.includes(column) ? "text-right" : "text-left");
 
 /**
@@ -37,6 +41,7 @@ export function CodersTable({
   onSort,
   selection,
   actions,
+  cells = {},
 }: {
   /** In the table's order. */
   coders: CoderResponse[];
@@ -46,6 +51,7 @@ export function CodersTable({
   onSort: (sort: CoderSort) => void;
   selection: Selection;
   actions: (coder: CoderResponse) => ListAction[];
+  cells?: CoderCells;
 }) {
   const { rows: pageRows, pager } = usePage(coders);
   return (
@@ -67,7 +73,14 @@ export function CodersTable({
           </thead>
           <tbody>
             {pageRows.map((coder) => (
-              <CoderRow key={coder.coder} coder={coder} columns={columns} selection={selection} actions={actions} />
+              <CoderRow
+                key={coder.coder}
+                coder={coder}
+                columns={columns}
+                selection={selection}
+                actions={actions}
+                cells={cells}
+              />
             ))}
           </tbody>
         </table>
@@ -83,11 +96,13 @@ function CoderRow({
   columns,
   selection,
   actions,
+  cells,
 }: {
   coder: CoderResponse;
   columns: CoderColumn[];
   selection: Selection;
   actions: (coder: CoderResponse) => ListAction[];
+  cells: CoderCells;
 }) {
   const { rowProps, menu } = useRowMenu({ onLongPress: () => selection.startSelecting(coder.coder) });
   const label = coderLabel(coder);
@@ -103,7 +118,7 @@ function CoderRow({
       </td>
       {columns.map((column) => (
         <td key={column} className={`p-2 ${align(column)}`}>
-          <CoderCell coder={coder} column={column} />
+          {cells[column]?.(coder) ?? <CoderCell coder={coder} column={column} />}
         </td>
       ))}
       <td className="p-2 text-right whitespace-nowrap">
@@ -158,6 +173,8 @@ function CoderCell({ coder, column }: { coder: CoderResponse; column: CoderColum
   if (column === "pseudonym") return <span className="text-muted-foreground">{coder.pseudonym}</span>;
   if (column === "lastActive") return <span className="whitespace-nowrap">{formatWhen(coder.lastActive)}</span>;
   if (column === "units") return <span className="tabular-nums">{unitsText(coder)}</span>;
+  if (column === "uncoded") return <span className="tabular-nums">{coder.remaining ?? "–"}</span>;
+  if (column === "maxUnits") return <span className="tabular-nums">{coder.maxUnits ?? "–"}</span>;
   return (
     <span className="tabular-nums">
       {coder.assignedDraft ?? "–"}

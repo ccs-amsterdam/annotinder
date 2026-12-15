@@ -555,13 +555,17 @@ anyone else is refused, listing them (400 `unknown_coders`,
 `checkCoderSet`); the researcher UI checks an uploaded file before it
 uploads anything.
 
-The Coders page's form **A set per coder** makes `coder_set` (client
-`admin/coderSet.ts` `planCoderSet`, with `distributeUnits`, contracts
-`sets.ts`) for the coders listed in it: units a coder already coded stay
-theirs; the rest is shuffled with a seed and divided over the coders,
-with a number of coders per unit, leaving a number of units without a
-coder. It keeps the existing test units, or adds or removes units of each
-type at random. Saving writes the draft; deploying applies it. The Units page's split tooling makes `condition_set` or `part_set`
+A team with **I assign them** (mode `own`) makes `coder_set` on the
+Coders page: per coder, a number of units to add or take away, or units
+distributed over selected coders. `POST /study/:id/coders/assign`
+applies a batch of such changes at once, or none (server
+`shared/coderAssignment.ts`, with contracts `assignUnits.ts`
+`Assignment`): additions take the units with the fewest coders first,
+never more than the coders per unit (`own.codersPerUnit`, default 1);
+removals take only units the coder hasn't coded. Test units are not
+touched. Saving writes the draft; deploying applies it. Switching a team
+between `own` and `divided` rewrites the draft `coder_set` to the units
+each coder coded. The Units page's split tooling makes `condition_set` or `part_set`
 (`splitIntoSets`).
 
 **Deploy checks** (server `shared/deployChecks.ts`, `assignmentChecks`):
@@ -942,6 +946,7 @@ transaction.
 | `contracts/src/design/unitLoop.ts` | a loop's `units`: part, coding units or not, placements of test units, practice and gold checks (`effectiveLoopUnits`) |
 | `contracts/src/design/stop.ts` | "Stop this unit" items: their rules, scope and when they hold (`stopHolds`) |
 | `contracts/src/distribution.ts` | which units coders get (`DistributionSchema`, `DivideSchema`), the ways of each kind (`STUDY_KIND_MODES`), `defaultDistribution`, `distributionProblem` |
+| `contracts/src/assignUnits.ts` | assigning units to a team's coders: `Assignment` (add, take away, distribute, the units by their number of coders), `CoderUnitsAssignSchema` |
 | `contracts/src/studyKind.ts` | who the coders are (`StudyKindSchema`: team or crowd), how a coder came in (`JoinedBySchema`, `signsIn`) |
 | `contracts/src/design/session.ts` | the Study entry: URL parameters, normal end, display; the participant id's URL parameter (`ParticipantParamSchema`) |
 | `contracts/src/design/references.ts`, `condition.ts` | `$unit`/`$var`/`$session` references, templates, conditions, helpers |

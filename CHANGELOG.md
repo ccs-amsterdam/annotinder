@@ -56,6 +56,8 @@ under one version.
   researcher signs in again; those in a study need what the study asks.
   `AUTH_INSECURE_DISABLE_2FA` turns off the second factor for admin access
   and for studies.
+- **A migration (`0011_coder_max_units`)** adds a coder's own most units
+  (`coders.max_units`). No coder has one until it is set.
 - **A migration (`0009_study_security`)** adds what a study's sensitive
   actions need (`step_up`, `second_factor`). Studies made before keep
   needing a recent login; new ones need neither unless chosen.
@@ -227,6 +229,20 @@ under one version.
   coding, or completed. Coders who stopped, were screened out, blocked or
   ran out of time free their place.
 
+- **A team's Coders page assigns units per coder.** The question **How
+  are units assigned to coders?** has **I assign them** and
+  **Automatically divide units**; switching asks first, and keeps only
+  the units each coder coded. With **I assign them**, a table counts the
+  units by their number of coders (unassigned, assigned, done), next to
+  **Coders per unit** and the test units per kind; each coder's
+  **Uncoded** has − and + (a number, 10, all), and **Distribute units
+  over the selected coders** divides units evenly or to who has fewest
+  uncoded. Changes stay a draft until **Save**, shown as +n/−n; leaving
+  the page asks to save them. The form **A set per coder** is gone.
+- **A custom max per coder**: with **Automatically divide units**, **Set
+  a custom max…** gives selected coders their own most units; the
+  coders table shows each coder's **Max units**.
+
 ### For coders
 
 - **A menu on the coding screen** with who you are (your email address,
@@ -319,6 +335,12 @@ under one version.
 - **Limits**: `signInCodersPerStudy`. A researcher adding coders over a
   limit gets 403 `limit_reached`; someone opening a crowd's link 403
   `study_full`.
+- **Assigning units**: `POST /study/:id/coders/assign` adds or takes away
+  units per coder in the draft's coder set, all or none. The distribution
+  `own` takes `codersPerUnit`. `POST /study/:id/coders/update` takes
+  `maxUnits`, and `blocked` is optional; coders have `maxUnits`. A team's
+  `PUT /study/:id/distribution` that switches way rewrites the draft's
+  coder set to the units each coder coded.
 - **MCP**: `list_studies` gives `kind` instead of `coderKind`;
   `create_study` takes `kind`; `list_coders` gives how each coder came in
   and whether they are blocked; `set_distribution` takes one way of the

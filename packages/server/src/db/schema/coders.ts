@@ -42,7 +42,9 @@ import { units, unitVersions } from "./units.js";
  * coder signs in with, one coder's per study) and participant_id (the id
  * from the link, unique per study). email_verified_at: when the coder
  * first signed in with that address (cleared when the researchers change
- * it). Lists go by created, then coder.
+ * it). max_units: the coder's own most units per part where units are
+ * divided automatically (null: the distribution's `unitsPerCoder.max`).
+ * Lists go by created, then coder.
  */
 export const coders = pgTable(
   "coders",
@@ -59,6 +61,7 @@ export const coders = pgTable(
     email: text(),
     emailVerifiedAt: timestamptz(),
     participantId: text(),
+    maxUnits: integer(),
     created: timestamptz().notNull().defaultNow(),
   },
   (t) => [
@@ -71,6 +74,7 @@ export const coders = pgTable(
     uniqueIndex("coders_participant_id_lower").on(t.studyId, sql`lower(${t.participantId})`),
     uniqueIndex("coders_pseudonym_lower").on(t.studyId, sql`lower(${t.pseudonym})`),
     index("coders_created").on(t.studyId, t.created, t.coder),
+    check("coders_max_units_check", sql`${t.maxUnits} > 0`),
     check("coders_joined_by_check", sql`${t.joinedBy} IN ('invited', 'participant_id', 'public')`),
     // A coder who signs in has no participant id; one who joined by a link no name and no email address
     check("coders_sign_in_check", sql`${t.joinedBy} <> 'invited' OR ${t.participantId} IS NULL`),

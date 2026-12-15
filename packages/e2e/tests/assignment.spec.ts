@@ -14,8 +14,8 @@ import {
 } from "./helpers";
 
 // Who gets which units (docs/architecture.md §6):
-// the Coders page shows the coders of the units' coder_set, and a
-// form makes it from the study's signed-in coders;
+// the Coders page shows the coders of the units' coder_set, and assigns
+// units to the study's signed-in coders;
 // Random groups whose groups link condition sets give each session the
 // units of its group's set (condition_set); a loop shows one part (part_set).
 
@@ -78,11 +78,11 @@ async function studyWithColumn(
 
 type Groups = { name: string; sets: { name: string; unitIds: number[]; ordered?: boolean }[] }[];
 
-test("the coders show; A set per coder makes the coder set anew, keeping the test units; one link", async ({
+test("the coders show; assigning units adds them to coders, keeping the test units; one link", async ({
   page,
   request,
 }) => {
-  const { study, units } = await studyWithSets(request, "Two coders", ["Anna's text", "Bob's text", "Shared text"], {
+  const { study } = await studyWithSets(request, "Two coders", ["Anna's text", "Bob's text", "Shared text"], {
     coder_set: { "Anna's text": "anna", "Bob's text": "bob" },
     test_set: { "Shared text": "overlap" },
   });
@@ -92,30 +92,31 @@ test("the coders show; A set per coder makes the coder set anew, keeping the tes
 
   await page.goto(`/research/studies/${study.id}/coders`);
 
-  // The form starts with the study's coders; three new coders replace them, two per unit
-  const form = page.getByRole("region", { name: "A set per coder" });
-  const coders = form.getByRole("textbox");
-  await expect(coders).toHaveValue(/anna@/);
-  await coders.fill("carla@uni.nl, carla\ncarla@uni.nl");
-  await expect(form.getByText("Line 2: Another coder has this email address")).toBeVisible();
-  await expect(form.getByRole("button", { name: "Save the sets" })).toBeDisabled();
-  await coders.fill("carla@uni.nl, carla\ndave@uni.nl, dave\nemma@uni.nl, emma");
-  await expect(form.getByText("3 coders, 3 new")).toBeVisible();
-  await form.getByRole("spinbutton", { name: "Coders per unit" }).fill("2");
-  // The current test units are shown, and kept
-  await expect(form.getByRole("spinbutton", { name: "Units everyone codes" })).toHaveValue("1");
-  await expect(form.getByRole("spinbutton", { name: "Units everyone codes" })).toBeDisabled();
-  await form.getByRole("button", { name: "Save the sets" }).click();
-  await expect(form.getByText("Saved; deploy to apply it.")).toBeVisible();
-  // The overlap unit is still the test unit, and in no coder's set
+  // Two coders per unit: each unit can take one more coder
+  const panel = page.getByRole("region", { name: "Assigned units" });
+  await panel.getByRole("spinbutton", { name: "Coders per unit" }).fill("2");
+  await panel.getByRole("button", { name: "Save" }).click();
+  await expect(panel.getByRole("button", { name: "Save" })).toHaveCount(0);
+  // Distributed over all coders: a draft until saved
+  await page.getByRole("button", { name: "Distribute units over the selected coders (all)" }).click();
+  await page.getByRole("button", { name: /Divide evenly/ }).click();
+  const unsaved = page.getByRole("status").filter({ hasText: "Changes for 2 coders, not saved" });
+  await expect(unsaved).toBeVisible();
+  await unsaved.getByRole("button", { name: "Save" }).click();
+  await expect(unsaved).toHaveCount(0);
+  // Each coder has both units; the overlap unit is still the test unit, in no coder's set
   const groups = await api<Groups>(request, "GET", `/study/${study.id}/sets`);
-  const shared = units.find((u) => u.data.text === "Shared text")!.id;
+  const units = await list<{ id: number; externalId: string }>(request, `/study/${study.id}/units`);
+  const shared = units.find((u) => u.externalId === "u3")!.id;
   expect(groups.find((g) => g.name === "test_set")!.sets).toMatchObject([{ name: "overlap", unitIds: [shared] }]);
-  const coderSet = groups.find((g) => g.name === "coder_set")!;
-  // The coder set holds the coders' ids
   const named = await coderIds(request, study.id);
-  expect(coderSet.sets.map((s) => s.name).sort()).toEqual([named.carla, named.dave, named.emma].sort());
-  expect(coderSet.sets.flatMap((s) => s.unitIds)).not.toContain(shared);
+  const coderSet = groups.find((g) => g.name === "coder_set")!;
+  expect(coderSet.sets.map((s) => [s.name, s.unitIds.length]).sort()).toEqual(
+    [
+      [named.anna, 2],
+      [named.bob, 2],
+    ].sort(),
+  );
 
   // Deployed: the study's one link on the Links page
   await page.getByRole("navigation", { name: "Study" }).getByRole("button", { name: "Deploy", exact: true }).click();
@@ -124,33 +125,6 @@ test("the coders show; A set per coder makes the coder set anew, keeping the tes
   await page.getByRole("button", { name: "Links", exact: true }).click();
   await expect(page.getByRole("cell", { name: "Open link", exact: true })).toBeVisible();
   expect(await list(request, `/study/${study.id}/links`)).toHaveLength(1);
-});
-
-test("A set per coder draws test units when they aren't kept", async ({ page, request }) => {
-  const texts = ["One", "Two", "Three", "Four", "Five", "Six"];
-  const { study } = await studyWithSets(request, "Redistribute tests", texts, {}, "team");
-  await api(request, "POST", `/study/${study.id}/design`, {
-    items: [loop()],
-  });
-  await page.goto(`/research/studies/${study.id}/coders`);
-  const form = page.getByRole("region", { name: "A set per coder" });
-  await form.getByRole("textbox").fill("anna@uni.nl, anna\nbob@uni.nl, bob");
-  await form.getByLabel("Keep the current test units").uncheck();
-  await form.getByRole("spinbutton", { name: "Units everyone codes" }).fill("2");
-  await form.getByRole("spinbutton", { name: "Gold units" }).fill("1");
-  await form.getByRole("button", { name: "Save the sets" }).click();
-  await expect(form.getByText("Saved; deploy to apply it.")).toBeVisible();
-
-  const groups = await api<Groups>(request, "GET", `/study/${study.id}/sets`);
-  const tests = groups.find((g) => g.name === "test_set")!.sets;
-  expect(tests.map((s) => [s.name, s.unitIds.length]).sort()).toEqual([
-    ["gold", 1],
-    ["overlap", 2],
-  ]);
-  // The coders divide the other three units
-  const coded = groups.find((g) => g.name === "coder_set")!.sets.flatMap((s) => s.unitIds);
-  expect(new Set(coded).size).toBe(3);
-  for (const id of tests.flatMap((s) => s.unitIds)) expect(coded).not.toContain(id);
 });
 
 test("Random groups linked to condition sets: balanced, each session codes its condition's units", async ({
@@ -356,7 +330,7 @@ test("the preview runs as a coder picked above it", async ({ page, request }) =>
   await expect(page.getByText("Bob's text")).toBeVisible();
 });
 
-test("dividing units again keeps the units coders already coded", async ({ page, request, browser }) => {
+test("taking units away keeps the units coders already coded", async ({ page, request, browser }) => {
   const study = await studyWithColumn(request, "Redistribute", "coder_set", {
     "Anna's text": "anna",
     "Bob's text": "bob",
@@ -379,13 +353,13 @@ test("dividing units again keeps the units coders already coded", async ({ page,
     .toBe(1);
 
   await page.goto(`/research/studies/${study.id}/coders`);
-  // A third coder joins anna and bob
-  const form = page.getByRole("region", { name: "A set per coder" });
-  const coders = form.getByRole("textbox");
-  await coders.fill(`${await coders.inputValue()}\ncarla@uni.nl, carla`);
-  await expect(form.getByText(/coders keep the 1 units they coded/)).toBeVisible();
-  await form.getByRole("button", { name: "Save the sets" }).click();
-  await expect(form.getByText("Saved; deploy to apply it.")).toBeVisible();
+  // Anna has no uncoded unit to take away; bob's goes back
+  await expect(page.getByRole("button", { name: "Take units from anna" })).toBeDisabled();
+  await page.getByRole("button", { name: "Take units from bob" }).click();
+  await page.getByRole("dialog", { name: "Take units from bob" }).getByRole("button", { name: "Take away 1" }).click();
+  const unsaved = page.getByRole("status").filter({ hasText: "Changes for 1 coder, not saved" });
+  await unsaved.getByRole("button", { name: "Save" }).click();
+  await expect(unsaved).toHaveCount(0);
   const groups = await api<{ name: string; sets: { name: string; unitIds: number[] }[] }[]>(
     request,
     "GET",
@@ -397,6 +371,7 @@ test("dividing units again keeps the units coders already coded", async ({ page,
   const column = groups.find((g) => g.name === "coder_set")!;
   const named = await coderIds(request, study.id);
   expect(column.sets.find((s) => s.name === named.anna)!.unitIds).toContain(annaUnit);
+  expect(column.sets.find((s) => s.name === named.bob)).toBeUndefined();
 });
 
 test("a team gets units by set at first; a crowd can't: its two ways are all units or divided", async ({
@@ -406,9 +381,9 @@ test("a team gets units by set at first; a crowd can't: its two ways are all uni
   const team = await api<StudyResponse>(request, "POST", "/study", { name: "A team", kind: "team" });
   await api(request, "POST", `/study/${team.id}/units`, { units: [{ externalId: "u1", data: { text: "A text" } }] });
   await page.goto(`/research/studies/${team.id}/coders`);
-  const ways = page.getByRole("radiogroup", { name: "How coders get units" });
-  await expect(ways.getByRole("radio", { name: "I assign them" })).toBeChecked();
-  await expect(page.getByRole("region", { name: "A set per coder" })).toBeVisible();
+  const teamWays = page.getByRole("radiogroup", { name: "How are units assigned to coders?" });
+  await expect(teamWays.getByRole("radio", { name: "I assign them" })).toBeChecked();
+  await expect(page.getByRole("region", { name: "Assigned units" })).toBeVisible();
 
   const crowd = await api<StudyResponse>(request, "POST", "/study", { name: "A crowd" });
   const refused = await request.fetch(`/api/study/${crowd.id}/distribution`, {
@@ -418,6 +393,7 @@ test("a team gets units by set at first; a crowd can't: its two ways are all uni
   });
   expect(refused.status()).toBe(400);
   await page.goto(`/research/studies/${crowd.id}/coders`);
+  const ways = page.getByRole("radiogroup", { name: "How coders get units" });
   await expect(ways.getByRole("radio", { name: "Everyone codes all units" })).toBeChecked();
   await expect(ways.getByRole("radio", { name: "I assign them" })).toHaveCount(0);
 });
@@ -466,7 +442,7 @@ test("the Units page creates special sets: a part set anew (asking first), units
     await page.getByRole("button", { name: "Cancel" }).click({ timeout: 1000 });
   }).toPass();
 
-  // The coder set is made on the Coders page (A set per coder)
+  // The coder set is made on the Coders page (by assigning units)
   await create("Coder set");
   await expect(page).toHaveURL(/\/coders$/);
   await page.getByRole("navigation", { name: "Study" }).getByRole("button", { name: "Units", exact: true }).click();

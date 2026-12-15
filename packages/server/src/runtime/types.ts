@@ -108,6 +108,8 @@ export interface Coder {
   email: string | null;
   /** How many units the coder had in the loops they reached when they last loaded the session (null: not yet). */
   knownUnits: number | null;
+  /** The coder's own most units per part, where units are divided (`coders.max_units`; null: the study's). */
+  maxUnits: number | null;
 }
 
 /** The coder for a device's request (docs/coder-identity.md §4). */

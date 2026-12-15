@@ -19,7 +19,10 @@ import { annotationValues as a, coderSessions, coders, deployments, studies } fr
 export type SessionRow = typeof coderSessions.$inferSelect;
 
 /** What a session's coder says of how the runtime treats them (`coders`). */
-export type CoderStanding = Pick<typeof coders.$inferSelect, "joinedBy" | "blockedAt" | "blockMessage" | "email">;
+export type CoderStanding = Pick<
+  typeof coders.$inferSelect,
+  "joinedBy" | "blockedAt" | "blockMessage" | "email" | "maxUnits"
+>;
 
 /** What a team's coder without an email address is told: they sign in with one. */
 export const NO_EMAIL_MESSAGE =
@@ -46,6 +49,7 @@ export function toCoder(row: SessionRow, who: CoderStanding): Coder {
     linkId: row.linkId,
     email: row.email,
     knownUnits: row.knownUnits,
+    maxUnits: who.maxUnits,
   };
 }
 

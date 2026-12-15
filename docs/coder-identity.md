@@ -206,7 +206,7 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   participant id that the coder has and the researcher may see, else the
   pseudonym. The client fetches the coders once (one cached query) and
   joins them to the ids where it shows coders (the Coders, Units, Links,
-  Results and Preview pages, the form **A set per coder**, the editor's
+  Results and Preview pages, the editor's
   conditions).
 - **Who may see personal data**: `listCoders` gives ids, how they joined,
   how they get units, whether they are blocked, pseudonyms and units; with
@@ -635,8 +635,8 @@ removes more than the sessions (`removeCoders`, `shared/coderDeletion.ts`):
 - their set in the units' `coder_set`, in the draft **and** as deployed: the
   units have no coder from that moment (the runtimes read the sets again).
   The Coders, Units and Deploy pages say how many units have none; the
-  researcher divides them again (the form **A set per coder** on the
-  Coders page) and deploys the units.
+  researcher assigns them again (**I assign them** on the Coders
+  page) and deploys the units.
 
 The name can be given again afterwards: a new coder (a new id), without
 the earlier one's units, sessions or address. By session id a coder who

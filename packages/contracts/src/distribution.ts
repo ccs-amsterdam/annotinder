@@ -58,14 +58,16 @@ export type Divide = z.infer<typeof DivideSchema>;
 /**
  * Which units the coders get, one way for the whole study: `all` units
  * (a crowd: everyone codes all units), `own` (a team: the researchers
- * assign them, each coder the units of their coder set) or `divided`
+ * assign them, each coder the units of their coder set; `codersPerUnit`,
+ * default 1: how many coders a unit gets at most when assigning, see
+ * assignUnits.ts) or `divided`
  * (automatically, while coders code: units that still need coders, a
  * unit's codings count whoever made them). It can change while the study
  * runs (`STUDY_KIND_MODES`: which ways a study's kind has).
  */
 export const DistributionSchema = z.discriminatedUnion("mode", [
   z.strictObject({ mode: z.literal("all") }),
-  z.strictObject({ mode: z.literal("own") }),
+  z.strictObject({ mode: z.literal("own"), codersPerUnit: z.number().int().min(1).optional() }),
   z.strictObject({ mode: z.literal("divided"), divide: DivideSchema }),
 ]);
 export type Distribution = z.infer<typeof DistributionSchema>;
@@ -87,6 +89,10 @@ export function distributionProblem(distribution: Distribution, kind: StudyKind)
     ? "A team's coders get the units you assign them, or units divided automatically"
     : "A crowd's coders get all units, or units divided automatically";
 }
+
+/** How many coders the researchers assign a unit to (`own`): 1 unless set. */
+export const ownCodersPerUnit = (distribution: Distribution): number =>
+  distribution.mode === "own" ? (distribution.codersPerUnit ?? 1) : 1;
 
 /** The numbers units that still need coders start with: one coder per unit, one window of all units. */
 export const DEFAULT_DIVIDE: Divide = { codersPerUnit: { min: 1 } };
