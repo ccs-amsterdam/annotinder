@@ -159,7 +159,7 @@ client with the deployment id and the link's secret.
    design), per-loop progress and the coder's variables (so client-side
    conditions can use drawn values).
 3. **`GET /loop/:loop/next?count=k`** works out the coder's units from their
-   session values (§6), drawing the group of Random groups that give units if the loop needs it,
+   session values (§6), giving the coder their groups in a crowd's group sets at their first unit block,
    and marks the loop as reached (`coder_sessions.assignments`, for
    progress). It picks the next k units (unfinished first); divided units it
    draws from their queue and leases (§6.3); it records the versions shown (`unit_serves`). The client
@@ -191,20 +191,20 @@ never which unit ids or which people.
 
 | Layer | Contains | Reproducible? |
 | --- | --- | --- |
-| Design | a list of blocks: coder blocks (survey questions, Random groups, branches: items only some coders get, with a condition, optionally a label and else items; end items in a branch or in a block with a condition; a block optionally has a label and a condition) and unit loops (optionally a condition; a part, placements of test units, checks, order; stop items), the session (URL parameters, the normal end, display). Refers to role columns' values (a part, conditions) by name, to coders only via `$session` values | yes |
+| Design | a list of blocks: coder blocks (survey questions, Random groups, branches: items only some coders get, with a condition, optionally a label and else items; end items in a branch or in a block with a condition; a block optionally has a label and a condition) and unit loops (optionally a condition; a part, placements of test units, checks, order; stop items), the session (URL parameters, the normal end, display). Refers to role columns' values (a part) by name, to coders only via `$session` values and their groups (`$coder.groups`) | yes |
 | Distribution | which units the coders get: all units, units that still need coders (with its numbers) or a set per coder (`coder_set`), one way for the whole study (§6.3). A study setting (the Coders page), next to the design | yes |
 | Who codes | a team, who sign in, or a crowd, by the link (§6.1). Fixed when the study is made | yes |
-| Role columns | the units' `coder_set`, `condition_set`, `part_set` and `test_set`: per value, its units in order | data |
+| Role columns | the units' `coder_set`, `part_set` and `test_set`: per value, its units in order | data |
+| Group sets | a crowd's set columns without a role, each with its groups of units (§6.1) | data |
 | Links | made by the first deploy (one per study), with their secrets and uses | no (server only) |
 
-**Role columns** (contracts `sets.ts`). Four unit columns have a fixed name
+**Role columns** (contracts `sets.ts`). Three unit columns have a fixed name
 and meaning; any other column is data, and a column with one of these
 names is always that role's column (uploads, the Units page, validation):
 
 | Column | Values | Used by |
 | --- | --- | --- |
 | `coder_set` | the study's coders who sign in, by their random id (stored), or as people write them in a CSV: an email address or an id (`anna@uni.nl;bob@uni.nl`: several; `coder-identity.md` §2) | coders with a set of their own: who codes the unit |
-| `condition_set` | condition sets (several per unit) | Random groups whose groups get the units of a condition set |
 | `part_set` | parts of the study, e.g. `pre`, `post` (several per unit) | a loop shows one part |
 | `test_set` | one of `overlap`, `practice`, `gold`, or empty (a coding unit) | where loops place test units, and their checks |
 
@@ -214,8 +214,8 @@ Right answers of practice and gold units are in the unit columns
 
 One idea, *who is this session for*, decides a session's units: how its
 coder gets units (all units, units that still need coders, or their
-set in `coder_set`; §6.3), narrowed to the condition sets of the coder's
-groups (`condition_set`, §7). Loops only select (a part) and place
+set in `coder_set`; §6.3), narrowed to the units of the coder's groups
+(a crowd's group sets, below). Loops only select (a part) and place
 test units within those. "My three coders, each their own units, with
 some overlap" is then one setting and two columns (`coder_set`, and
 `test_set` with a few `overlap` units).
@@ -239,14 +239,21 @@ maxCoders: 50                                                      # optional: t
 
 ```yaml
 kind: crowd
-participantParam: { param: PROLIFIC_PID, pattern: "[0-9a-f]{24}" }   # optional: the link carries a participant id
+participantParam: { param: PROLIFIC_PID, pattern: "[0-9a-f]{24}" }   # optional: individual links with a participant id
 maxCoders: 200                                                     # optional: the most coders the study takes
+groupBalance: each                                                 # each | combinations: how coders are balanced over group sets
+contactEmail: lab@uni.nl                                           # optional: shown to coders who may need it
 ```
 
-The two settings are in Settings (**Coders**), or a client sends them with
-`PUT /study/:id` (`maxCoders`, `participantParam`), and apply when saved
-(`studies.max_coders`, `studies.participant_param`). `participantParam`
-is a crowd's only (400 for a team).
+A client sends them with `PUT /study/:id`, and they apply when saved
+(`studies.max_coders`, `studies.participant_param`,
+`studies.group_balance`, `studies.contact_email`). The researcher UI has
+the most coders and the contact address in Settings (**Coders**), and how
+coders take part (`participantParam`) and the balance on the Coders page.
+`participantParam` is a crowd's only (400 for a team). The contact address
+is shown to coders where they may need it: when their link was used on
+another device (`coder_has_session`, its `details.contactEmail`), and when
+the study is closed to them (`GET /session`'s `contactEmail`).
 
 **Copying a study** (`POST /study/:id/copy`, `shared/studyCopy.ts`; the
 row menu in the studies list, **Copy…**): a new study with a name and a
@@ -282,13 +289,14 @@ caps the coders the researchers add (403 `limit_reached`).
 **A crowd's coders come by the link** (also for surveys and survey
 experiments): one link for everyone, without signing in.
 
-- `participantParam`: the link carries a participant id in a URL
-  parameter, required (400 `url_param_missing` / `url_param_invalid`)
-  unless `optional: true`. It finds the coder with that participant id
+- `participantParam`: individual links, each with a participant id in a
+  URL parameter (`participant_id` by default), required (400
+  `url_param_missing` / `url_param_invalid`): a link without it doesn't
+  work. It finds the coder with that participant id
   (ignoring case); a new one becomes a coder of the study
   (`joined_by: participant_id`, with a random id). Without
-  `participantParam` the link is a public link: every session gets a new
-  coder (`joined_by: public`).
+  `participantParam` the link is a single link for anyone: every session
+  gets a new coder (`joined_by: public`).
 - `maxCoders`: the study takes at most this many coders; past it the link
   says the study is full (403 `study_full`; counted under the study's
   lock, `shared/limits.ts` `checkNewCoders`).
@@ -308,15 +316,38 @@ device for a coder who already has a session is asked first (409
 **Without a unit loop** the unit settings are kept but unused (validation
 warns); who the coders are still applies, e.g. a survey of a team.
 
-**Random groups** (`type: "experiment"`, §7) assign a group when reached;
-a group can get the units of a condition set (`units`), for the loops
-after the Random groups item.
+**A crowd's group sets** (contracts `groups.ts`; server `runtime/groups.ts`)
+divide the units into groups, to analyse or control for the units a coder
+gets. A group set is a set column of the units without a role (a unit
+field of type `group`, any field name): each value is a group, a unit can
+be in several groups, and a unit without a value is for every group. The
+researcher imports them with the units (a CSV column of type group set) or
+divides the units at random on the Coders page (contracts
+`divideIntoGroups`). Only a crowd has group sets (`PUT` of a team's 400; a
+deploy error `groups_in_team`).
+
+- A coder gets a group in each group set at their first unit block, so
+  coders screened out before it never take a place. It is kept as the
+  session's value `groups.<set>` (contracts `groupValueName`), fixed once
+  given; the coder's other sessions get the same groups.
+- Balanced by places, under the study's lock on groups: the group with
+  the fewest places taken, ties at random. A place counts while the coder
+  is active or finished; their time to finish running out frees it.
+  `groupBalance` balances each group set on its own (`each`, the default)
+  or the combinations of groups (`combinations`).
+- The design reads a coder's group as `$coder.groups.<set>` (`.value`,
+  `.label`, `.is(...)`, `.isAny(...)`); a design that reads a group set the
+  deployed units don't have is a deploy error (`groups_unknown`).
+- `GET /study/:id/coders` gives each coder's groups (`groups`), and
+  `POST /loop/:loop/next` gives the coder theirs once given (`groups`).
+
+**Random groups** (`type: "experiment"`, §7) assign a group when reached,
+a design variable that never selects units.
 
 A session's units are those its coder's way of getting units gives it
-(§6.3), narrowed in loops after Random groups that give units: the units
-of the condition sets of the coder's groups, and the units without a
-condition set. Test units are everyone's, not selected by `coder_set` or
-`condition_set`.
+(§6.3), narrowed to the units of the coder's group in every group set
+where the unit has a value. Test units are everyone's, not selected by
+`coder_set` or a group set.
 
 ### 6.2 Unit loops
 
@@ -349,7 +380,7 @@ units:
   settings (`openEnded`: divided units without `unitsPerCoder.max`).
 
 **Order.** The coder's units come in the order of the first ordered
-condition set (`condition_set`, values with a position `a#1`), else of
+group set of their groups (values with a position `a#1`), else of
 their coder set if it is ordered (own units), else the units' order; the
 runtime's sets carry `ordered`. `order: random` shuffles them per coder
 (the same order on every reload). With divided units the queue's order
@@ -412,7 +443,8 @@ gives a warning. Answers and "finished" are keyed by the loop's questions
 
 A study setting next to the design (contracts `distribution.ts`), the same
 for every loop and every coder. The draft is `studies.distribution`,
-chosen on the Coders page (**How coders get units**;
+chosen on the Coders page (a team: **How are units assigned to coders?**;
+a crowd: **How are units divided?**;
 `GET`/`PUT /study/:studyId/distribution`, MCP `set_distribution`);
 deploying copies it to `deployments.distribution` and makes a new
 deployment version when it changed (`changes.distribution`). Unsaved, it
@@ -445,21 +477,18 @@ divide:
   units are drawn while coders code, from queues that count every coding
   of a unit, whoever made it (below).
 
-**Random groups narrow every mode.** In loops after Random groups whose
-groups get units, a coder gets the units of their groups' condition sets
-(`options: [{ value, weight?, units? }]`), and the units without a
-condition set. With several such Random groups (a crossed design), those
-of each of the coder's groups. A group without `units` gets no units of
-its own; a condition set without units gives its group's coders none of
-their own.
+**A crowd's groups narrow every mode** (§6.1): a coder gets the units of
+their group in every group set where the unit has a value (on the Coders
+page: **Everyone codes all units in their group**, **Automatically divide
+units within their group**).
 
 **Divided units** (`runtime/shares.ts`, `picking.ts`, `distribution.ts`):
 
 - **Queues.** One per part group and groups: each value of `part_set`
   and the units without a part (one group, all units, without a
-  `part_set`), for each combination of groups of the Random groups that
-  give units. Its key names it: `all | divided`, `all | part pre | divided`,
-  `all | no part | divided`, `arm=a | divided` (group `a` of Random groups
+  `part_set`), for each combination of groups of a crowd's group sets.
+  Its key names it: `all | divided`, `all | part pre | divided`,
+  `all | no part | divided`, `arm=a | divided` (group `a` of group set
   `arm`).
 - **Drawn in one loop, reused later.** A coder draws a part's units in the
   first loop they reach that goes through that part (a loop with that
@@ -470,10 +499,9 @@ their own.
   the units they finished in the drawing loop, in that order, fixed when
   they reach it (`assignment.units`, `drawnUnits`): e.g. a second round of
   questions on the same units. Of those, a loop shows the ones of the
-  coder's current share (Random groups that give units may have narrowed
-  it since).
+  coder's current share.
 - **Counting.** A queue's codings are those of every loop through its
-  part, by sessions with its condition, once per session (`queueCodings`).
+  part, by sessions with its groups, once per session (`queueCodings`).
 - A unit **has its coders** once `codersPerUnit.min` coders finished it
   (default 1). It is **full** once `codersPerUnit.max` coders finished it,
   or it has its coders and there is no `max`. A stopped unit (below) has
@@ -512,8 +540,7 @@ categorical answer) or `{ question, value, coders: n }` (n coders answered
 that option). Its `reason` goes with the unit into the results. Scope:
 `blocks` `this` (default: the item's loop) or `all` (every loop); `groups`
 `all` (default: every coder's answers) or `own` (the answers of the
-coders in the same groups of the Random groups that give units in the
-loop, for that group only).
+coders in the same groups of a crowd's group sets, for that group only).
 
 - **Never stored.** Whether a unit is stopped is worked out from the
   live answers to the stop questions whenever it is needed: picking, a
@@ -537,18 +564,19 @@ loop, for that group only).
 - **Status.** A queue counts stopped units as complete and full, and
   apart (`stoppedUnits`).
 
-### 6.4 Role columns are stored lists
+### 6.4 Set columns are stored lists
 
 Sets are stored lists, not recipes, so adding units never changes an
-existing distribution. A role column is a unit field (`units.fields`; type
-`set`, `test_set` type `test_set`), stored as a set group (`unit_sets`,
+existing distribution. A set column (a role column or a crowd's group
+set) is a unit field (`units.fields`; type `set`, `test_set` type
+`test_set`, a group set type `group`), stored as a set group (`unit_sets`,
 `unit_set_members`, draft and `live`). Each unit's cell names its values:
 `anna`, `anna;bob`, `anna#3` (with a position); `test_set` one of
 `overlap`, `practice`, `gold`. Sets aren't unit data: changing them makes no
-new unit version. Only the role columns can be written
+new unit version. Only set columns can be written
 (`PUT /study/:studyId/sets/:group`, `group` one of `coder_set`,
-`condition_set`, `part_set`, `test_set`); an upload can't give them as
-data.
+`part_set`, `test_set`, or a crowd's group set by its name); an upload
+can't give them as data.
 
 `coder_set` names coders of the study who sign in only: a coder set naming
 anyone else is refused, listing them (400 `unknown_coders`,
@@ -565,8 +593,8 @@ never more than the coders per unit (`own.codersPerUnit`, default 1);
 removals take only units the coder hasn't coded. Test units are not
 touched. Saving writes the draft; deploying applies it. Switching a team
 between `own` and `divided` rewrites the draft `coder_set` to the units
-each coder coded. The Units page's split tooling makes `condition_set` or `part_set`
-(`splitIntoSets`).
+each coder coded. The Units page's split tooling makes `part_set`
+(`splitIntoSets`); a crowd's group sets are made on the Coders page (§6.1).
 
 **Deploy checks** (server `shared/deployChecks.ts`, `assignmentChecks`):
 
@@ -576,15 +604,16 @@ their coder id and units by database id, never names or unit data.
 - errors: a set per coder without `coder_set` values
   (`no_coder_set`); coders with a set but without an email address
   (`coders_without_email`, contracts `coderSetChecks`); a distribution
-  that doesn't fit (`distribution_invalid`, §6.3); Random groups whose
-  groups get units without a `condition_set` column (`no_condition_set`);
-- warnings: a condition set a group gets that has no units
-  (`conditions_without_units`); a return link that uses
+  that doesn't fit (`distribution_invalid`, §6.3); a design that reads
+  coders' groups in group sets the units don't have (`groups_unknown`);
+  group sets, or a design that reads coders' groups, in a team
+  (`groups_in_team`);
+- warnings: a return link that uses
   `$session.participant_id` while the link carries none
   (`participant_id_unset`); a
   loop's part `part_set` doesn't have; a part no loop shows (when every loop
   has a part); units no coder gets (not test units, and without a coder
-  with own units, a condition, or a part a loop shows); loops that check practice or gold
+  with own units, or a part a loop shows); loops that check practice or gold
   units without such units, or without right answers (or with answers that
   can never be right).
 
@@ -610,13 +639,7 @@ goes on with the condition. Coders screened out before one don't count.
 - How each condition was assigned is kept per session
   (`coder_sessions.condition_sources`: `link` or `drawn`), and is in the
   results (`<experiment>.assigned`).
-- A group with `units: <condition set>` gets that set's units in the
-  loops after the item (§6.3), with the units without a condition set. A
-  condition set goes to one group at most, in the whole design (a
-  validation error). The editor's "Add groups from the condition sets"
-  makes a group per condition set no group has (contracts
-  `withConditionSetGroups`). Not yet reached when a loop needs it, the
-  group is assigned then.
+- Random groups never select units: a crowd's group sets do (§6.1).
 
 The client can't overwrite assigned values.
 
@@ -950,7 +973,8 @@ transaction.
 | `contracts/src/studyKind.ts` | who the coders are (`StudyKindSchema`: team or crowd), how a coder came in (`JoinedBySchema`, `signsIn`) |
 | `contracts/src/design/session.ts` | the Study entry: URL parameters, normal end, display; the participant id's URL parameter (`ParticipantParamSchema`) |
 | `contracts/src/design/references.ts`, `condition.ts` | `$unit`/`$var`/`$session` references, templates, conditions, helpers |
-| `contracts/src/sets.ts` | role columns (`coder_set`, `condition_set`, `part_set`, `test_set`), `distributeUnits`, `splitIntoSets` |
+| `contracts/src/sets.ts` | role columns (`coder_set`, `part_set`, `test_set`), `distributeUnits`, `splitIntoSets` |
+| `contracts/src/groups.ts` | a crowd's group sets: a coder's groups in the session's values, `divideIntoGroups` |
 | `contracts/src/deployment.ts` | deployment, reset, status and preview schemas |
 | `contracts/src/endpoints/` | the API registries ([docs/api](api/README.md)) |
 | `server/src/app.ts` | the Hono app: all APIs under `/api`, the error response, `/api/health` and `/api/ready`, plus the built client (`ANNOTINDER_CLIENT_DIR`) |
