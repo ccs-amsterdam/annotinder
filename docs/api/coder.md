@@ -47,37 +47,32 @@ Request headers:
 | Header | When | What |
 |---|---|---|
 | `x-annotinder: 1` | always | CSRF: cross-site forms can't send it |
-| `x-link-secret` | from the URL (`/code/<deployment>?link=<secret>`) | starts a session on first use. Without a link or with an unknown one: 404 `link_not_found` ([below](#requests-that-dont-belong-to-the-study)); revoked: 403 `link_revoked`; at its maximum: 403 `link_used_up`; retired: 403 `link_inactive`. Started sessions go on |
+| `x-link-secret` | from the URL (`/code/<deployment>?link=<secret>`) | starts a session on first use. Without a link or with an unknown one: 404 `link_not_found` ([below](#requests-that-dont-belong-to-the-study)); revoked: 403 `link_revoked`; retired: 403 `link_inactive`; a crowd's study at its most coders: 403 `study_full`. Started sessions go on |
 | `x-url-params` | the page's other query parameters | the declared URL parameters (`urlParams`), the participant id's parameter (`participantParam`, where the link carries one) and `source`, stored as `$session` values (at most 256 characters; missing or invalid: 400 `url_param_missing` / `url_param_invalid`). The participant id is part of the device key, so a device keeps a session per participant id |
 | `x-new-session: 1` | first request only | start another session for a coder who already has one (after 409 `coder_has_session`). A coder has at most 5 sessions in a study (`MAX_SESSIONS_PER_CODER`, `runtime/startSession.ts`): asking for a sixth with this header gets 403 `coder_session_limit` (without it, 409 `coder_has_session` as before) |
 | `x-researcher-codes: 1` | first request only | a researcher of the study codes on its link without sign-in anyway (after 409 `researcher_link`, [below](#login)): the session starts, marked as a researcher's |
 | `x-anonymous-start: 1` | first request only | someone who is signed in starts on a link without sign-in (after 409 `anonymous_start`, [below](#login)): the session starts, without their address |
-| `x-use-login: 1` | the page of a coder who signs in, when it follows the login | the device moves to the login's session (after **Sign in with another account**, or a study opened from the coder home; [below](#login)). Ignored for a session of a coder who joined by the link |
+| `x-use-login: 1` | the page of a coder who signs in, when it follows the login | the device moves to the login's session (after **Sign in with another account**, or a study opened from the coder home; [below](#login)). Ignored for a session of a coder who came by the link |
 | `x-annotinder-version` | after `GET /session` | the loaded session's `version` (below) |
 
 ### Login
 
-How a new coder gets in follows from how coders join as deployed (the
-study's `join`, `architecture.md` §6.1); a coder who is in gets back in
-the way they joined. The login cookie (`annotinder_session`) is read only
+How a coder gets in follows from who the study's coders are (the study's
+`kind`, `architecture.md` §6.1): a team's coders sign in, a crowd's come
+by the link. The login cookie (`annotinder_session`) is read only
 on a device without a session here, to find the coder's session or start
 it, and with `x-use-login: 1` (`coder-identity.md` §5). Never in previews.
 
-**A login whose address is a coder of the study is that coder**
-(`coder-identity.md` §2, §5), however new coders join. A coder with a set
-of their own who has no units in the deployed coder set gets 403
-`email_not_allowed`.
+**A team**: a new session without a login gets 401 `auth_required` (401
+means nothing else). A login whose address is a coder of the study is
+that coder (`coder-identity.md` §2, §5); any other login gets 403
+`email_not_allowed`. Where the researchers assign the units, a coder who
+has no units in the deployed coder set gets 403 `email_not_allowed` too.
 
-**Where new coders sign in**, a new session without a login gets 401
-`auth_required` (401 means nothing else). A login that is no coder's
-becomes one where the study lets anyone sign up (within its email domain
-and its most coders: 403 `email_not_allowed`, 403 `study_full`); otherwise
-403 `email_not_allowed`.
-
-**Where new coders join by the link**, the session is of the coder with
+**A crowd**: the session is of the coder with
 the link's participant id (`participantParam`, ignoring case), made the
-first time; without one, of a new coder. Either way the coder has a
-random id (`$session.coder`). A coder who already has a session on another
+first time; without one, of a new coder (past the study's most coders,
+403 `study_full`). Either way the coder has a random id (`$session.coder`). A coder who already has a session on another
 device gets 409 `coder_has_session` (`{ error, code }`); with
 `x-new-session: 1` they start another session. A login never names such a
 session: it has no email, and a login never finds it. When one would
@@ -128,7 +123,7 @@ Before a study is loaded, a request must show that it belongs there
   session started with, or the coder's address now (the researchers changed
   it since; `loginHasSession`). This only loads the study (e.g. after
   the server restarted): the session itself is found by the login as
-  described above. A login never finds the session of a coder who joined by the link.
+  described above. A login never finds the session of a coder who came by the link.
 
 Anything else gets one answer, the same whether the study exists, is
 deployed or is suspended, and for a deployment id that isn't one. Status
@@ -184,15 +179,15 @@ their options (an invisible step: the client asks `assignCondition`). Creates
 the session on first use, with its `$session` values: the coder
 (`coder`: who the coder is, `coder-identity.md` §2), the URL parameters and `source`.
 `login`: the address the session of a coder who signs in signed in with; null for a
-coder who joined by the link. `joinedBy`: how the session's coder joined
-(`invited`, `signup`, `participant_id` or `public`; absent in previews).
+coder who came by the link. `joinedBy`: how the session's coder came in
+(`invited`, `participant_id` or `public`; absent in previews).
 `progress` also tells a coder coming back where they left off: the
-client welcomes back a coder who joined by the link and whose session has finished units on
+client welcomes back a coder who came by the link and whose session has finished units on
 the page's first load (`docs/client.md`). Per loop, `totalUnits` is how
 many units the coder gets and `openUnits` how many of them they haven't
 finished (both null when that depends on other coders): the client shows
 units left open in a loop the coder already left as unanswered. `signIn`: how signing in stands in the session: `required` (its coder
-signs in) or `none` (a coder who joined by the link, and previews). `frozen`: the
+signs in) or `none` (a coder who came by the link, and previews). `frozen`: the
 coder-level answers that can't change any more, because the coder coded
 units in a loop that depends on them (contracts `loopDependencies`).
 `access`: whether the coder can go on (contracts `coderAccess`): `open`,
@@ -401,7 +396,7 @@ The session's continue link ("Continue on another device",
 `docs/coder-identity.md` §4): made the first time, the same token after
 that. The client shows it as `/code/<deployment>?continue=<token>`. It has
 no expiry of its own: it works as long as the session can be opened.
-Continue links are for coders who joined by the link: coders who sign in
+Continue links are for coders who came by the link: coders who sign in
 do so on the other device
 instead, and get 403 `continue_not_allowed` here, as for
 [newContinueLink](#newcontinuelink), [listDevices](#listdevices) and

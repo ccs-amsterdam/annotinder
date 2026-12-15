@@ -51,21 +51,21 @@ saying so.
 
 | Tool | Scope | What it returns |
 | --- | --- | --- |
-| `list_studies` | `studies:read` | the researcher's studies the key reaches: id, name, archived, how coders join (`join`: by signing in, or by a link without; null: not chosen yet) |
+| `list_studies` | `studies:read` | the researcher's studies the key reaches: id, name, archived, who its coders are (`kind`: `team`, who sign in, or `crowd`, by the link) |
 | `get_study_overview` | `studies:read` | counts (units, sets, coders, answers, codings), the deployment, what is waiting to be deployed |
 | `list_design_versions` | `studies:read` | the versions (v1, v2, …) with their status (live, draft, history) |
 | `get_design` | `studies:read` | a version's design: items, session, public info, unit fields |
 | `get_units_summary` | `studies:read` | the number of units, the declared unit fields, set sizes |
 | `diff_draft_vs_live` | `studies:read` | what deploying would change: items added, removed, changed, moved or reordered; the Study entry, public info and unit fields; unit counts |
 | `validate_design` | `studies:write` | a design's errors and warnings, by path, without saving it |
-| `create_study` | `studies:create` | a new study (`from-recipe`) with a draft design, up to 200 units and sets; never coders or a deploy (its AI policy is a new study's: design and manage). A key limited to studies reaches it. Returns its id and the validation issues |
+| `create_study` | `studies:create` | a new study (`from-recipe`) of a `kind` (team or crowd, fixed once made: the assistant asks the researcher) with a draft design, up to 200 units and sets; never coders or a deploy (its AI policy is a new study's: design and manage). A key limited to studies reaches it. Returns its id and the validation issues |
 | `save_design_draft` | `studies:write` | saves the whole design as the draft (a new version if the latest is deployed). With a draft, the revision from `get_design` is required; saved since by someone else: refused, without saying by whom |
 | `add_units` | `studies:write` | up to 200 units into the draft (`overwrite`, `overwriteCoded` as the API); returns counts and the unit fields, never the units |
 | `set_sets` | `studies:write` | a role column's sets by the researcher's unit ids (mapped with `GET /units`); `coder_set` names coders by their coder id, coders added in the web client. Returns units per set |
-| `set_distribution` | `studies:write` | how coders get units (the study's Settings): one way for every coder (all units, divided among coders with its numbers, or a set per coder, only where coders sign in and can't sign up), or Mixed (each coder their own way, with optional numbers for divided units); in the draft, applied by the next deploy. Once coders are in, one way can be set only if every coder who can still continue has it (else 409 `coders_other_way`): the change is to Mixed. Returns the draft, what is deployed and the ways the coders who are in have (`inUse`) |
+| `set_distribution` | `studies:write` | how coders get units (the Coders page): one way for every coder, of the two the study's kind has (a team: a set per coder, or divided among coders with its numbers; a crowd: all units, or divided; another is refused); in the draft, applied by the next deploy. Returns the draft and what is deployed |
 | `deploy_study` | `studies:deploy` | in two calls: a dry run ([checkDeployment](researcher.md#checkdeployment)) with what would happen, the warnings as texts and the coders they are about (coder ids), and a `confirm` token; then, with the token, the deploy. `design` and `units` (both default true) as the Deploy page's switches. Link counts, never links |
 | `pause_study` | `studies:deploy` | pauses or resumes a deployed study (`active`), without a dry run |
-| `list_coders` | `studies:read` | the coders by coder id and pseudonym, with how they joined, how they get units, whether they are blocked, their units and sessions (`listCoders` without details) |
+| `list_coders` | `studies:read` | the coders by coder id and pseudonym, with how they came in, whether they are blocked, their units and sessions (`listCoders` without details) |
 | `get_progress` | `studies:read` | per unit loop of the deployed study its units started and complete; per coder (id, pseudonym) units answered, median seconds per unit, practice tries |
 | `get_answer_counts` | `studies:read` | per question how often each option was chosen; values coders or units wrote (open answers, values from units) only where the study lets AI read answers |
 | `get_agreement` | `studies:read` | per question how much coders agree (Krippendorff's alpha, percent agreement), rounded |
@@ -76,12 +76,12 @@ saying so.
 Everything the write tools change is a draft: coders get it when it is
 deployed. Coders are added in the web client.
 
-**How coders join.** No MCP tool sets how coders join (by signing in, or
-by a link without), or changes one coder's way of getting units or blocks
-a coder. The researcher does that in AnnoTinder (Settings, and the Coders page). Until
-how coders join is chosen the deploy's dry run has the error "Choose how
-coders join first, in Settings: signed in, or by a link", and
-nothing can be deployed.
+**Who the coders are.** A study's kind (a team, who sign in, or a crowd,
+by the link) is fixed when it is made; copying the study in AnnoTinder
+makes one of the other kind. No MCP tool changes a study's settings for
+coders (its most coders, a crowd's participant id), adds coders or blocks
+one: the researcher does that in AnnoTinder (Settings, and the Coders
+page).
 
 **Deploying.** The server checks that the assistant deploys what the dry
 run showed: a deploy through MCP needs the token (except pausing and
@@ -92,9 +92,8 @@ deploying. That the researcher agreed rests on the instructions:
 instructions say to show the researcher what happens and every warning,
 with what it means for coders, and to deploy only after they explicitly
 agree to that plan, never in the same turn as the dry run: a request to
-deploy made before they saw it ("deploy as is") doesn't count. The dry run says when it is the first deploy, when how coders join or
-which units they get changes, and what happens to the coders who are in
-(as the researcher chose in Settings).
+deploy made before they saw it ("deploy as is") doesn't count. The dry run says when it is the first deploy and when which units
+coders get changes.
 `deploy_study` leaves the reopen time and the message for returning
 coders as they are (study settings; a study whose coders sign in keeps the
 default of three hours, where the web client's first deploy recommends "stays

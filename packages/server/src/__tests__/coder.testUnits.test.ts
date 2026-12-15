@@ -12,8 +12,8 @@ import {
   draftUnit,
   createSet,
   listOf,
-  joinByLink,
-  joinSignedIn,
+  crowdSession,
+  teamSession,
 } from "./coderHarness.js";
 
 describe("practice and gold units", () => {
@@ -66,7 +66,7 @@ describe("practice and gold units", () => {
           },
         },
       },
-      [joinByLink()],
+      [crowdSession()],
     );
     const c = coder("trainee");
     const submit = async (unitId: number, code: string) => {
@@ -115,7 +115,7 @@ describe("practice and gold units", () => {
     // A design that uses `$unit.test_set` gets it with every unit (null for a coding unit)
     await redeploy(
       { units: { part: "s1", practice: "before", gold: "after" }, layout: { template: "$unit.test_set" } },
-      [joinByLink()],
+      [crowdSession()],
     );
     const d = coder("designer");
     const types: unknown[] = [];
@@ -143,7 +143,7 @@ describe("test units per coder", () => {
     await createSet("overlap", ["unit-2"], "test_set");
     await createSet("gold", ["g1"], "test_set");
     await redeploy({ units: { overlap: "after", gold: "after", goldCheck: { questions: ["sentiment"] } } }, [
-      joinSignedIn(),
+      teamSession(),
     ]);
     const c = await signedInCoder("s1");
     const seen: string[] = [];

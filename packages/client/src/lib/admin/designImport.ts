@@ -7,6 +7,7 @@ import {
   groupsNeedingUnitsMessage,
   upgradeDesign,
   type RecipeInput,
+  type StudyKind,
 } from "@annotinder/contracts";
 import { Gunzip } from "fflate";
 
@@ -19,8 +20,10 @@ import { Gunzip } from "fflate";
 
 /** What a design file holds, to show before making the study. */
 export interface DesignImport {
-  /** What to send; its name can be changed. */
-  recipe: RecipeInput;
+  /** What to send, with who the coders are (`kind`, asked); its name can be changed. */
+  recipe: Omit<RecipeInput, "kind">;
+  /** Who the coders are, as a file of an earlier format said (null: the file doesn't say). */
+  kind: StudyKind | null;
   /** Questions and loops at the top of the design. */
   items: number;
   /** The release the file was made with. */
@@ -54,8 +57,8 @@ export function readDesignFile(bytes: Uint8Array): DesignImport {
   const needUnits = groupsNeedingUnits(written, format);
   if (needUnits.length > 0) throw new Error(`${groupsNeedingUnitsMessage(needUnits)}.`);
   const design = upgradeDesign(written, format);
-  // What an earlier format's design said that is the study's: how coders join, the distribution
-  const settings = formatSettings(written, format) ?? {};
+  // What an earlier format's design said that is the study's: who the coders are, the distribution
+  const { kind = null, ...settings } = formatSettings(written, format) ?? {};
   const recipe = {
     name: typeof file.name === "string" && file.name.trim() ? file.name : "Imported design",
     design: {
@@ -67,8 +70,8 @@ export function readDesignFile(bytes: Uint8Array): DesignImport {
     },
     ...settings,
     deploy: false,
-  } as RecipeInput;
-  return { recipe, items: design.items.length, release };
+  } as Omit<RecipeInput, "kind">;
+  return { recipe, kind, items: design.items.length, release };
 }
 
 /** What a study export holds (its manifest, read in the browser), to show before importing it. */

@@ -1,19 +1,23 @@
-import type { Join, StudyResponse } from "@annotinder/contracts";
+import type { ParticipantParam, StudyKind, StudyResponse } from "@annotinder/contracts";
+import { eq } from "drizzle-orm";
 import type { Server } from "../context.js";
-import type { studies } from "../db/schema/index.js";
+import type { Db } from "../db/index.js";
+import { studies } from "../db/schema/index.js";
+import { HttpError } from "./http.js";
 import { removeResultsExports } from "./resultsExport.js";
 
 export type StudyRow = typeof studies.$inferSelect;
 
-/** A study for its researchers; `deployedJoin`: how coders join now (null: not deployed). */
-export function toStudyResponse(row: StudyRow, deployedJoin: Join | null = null): StudyResponse {
+/** A study for its researchers. */
+export function toStudyResponse(row: StudyRow): StudyResponse {
   return {
     id: row.id,
     publicId: row.publicId,
     name: row.name,
     archived: row.archived,
-    join: row.join,
-    deployedJoin,
+    kind: row.kind,
+    maxCoders: row.maxCoders,
+    participantParam: row.participantParam,
     created: row.created,
     reopenMinutes: row.reopenMinutes,
     finishMinutes: row.finishMinutes,
@@ -23,6 +27,23 @@ export function toStudyResponse(row: StudyRow, deployedJoin: Join | null = null)
     origin: row.origin,
     security: { stepUp: row.stepUp, secondFactor: row.secondFactor },
   };
+}
+
+/** Who a study's coders are (contracts studyKind.ts), a crowd's participant id, and the most coders. */
+export interface WhoCodes {
+  kind: StudyKind;
+  participantParam: ParticipantParam | null;
+  maxCoders: number | null;
+}
+
+/** Who a study's coders are (`WhoCodes`). 404 for a study that doesn't exist. */
+export async function whoCodes(db: Db, studyId: number): Promise<WhoCodes> {
+  const [study] = await db
+    .select({ kind: studies.kind, participantParam: studies.participantParam, maxCoders: studies.maxCoders })
+    .from(studies)
+    .where(eq(studies.id, studyId));
+  if (!study) throw new HttpError(404, "Study not found");
+  return study;
 }
 
 /**

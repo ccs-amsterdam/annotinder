@@ -203,7 +203,7 @@ describe("the read tools", () => {
     const { key } = await connect(app, jane);
 
     const studies = (await call(key, "list_studies")).structuredContent!;
-    expect(studies).toEqual({ studies: [expect.objectContaining({ id: studyId, name: "Pilot", join: null })] });
+    expect(studies).toEqual({ studies: [expect.objectContaining({ id: studyId, name: "Pilot", kind: "crowd" })] });
 
     const overview = (await call(key, "get_study_overview", { studyId })).structuredContent!;
     expect(overview).toMatchObject({ units: 0, sets: [], coders: { total: 0 }, deployment: null });
@@ -500,6 +500,7 @@ describe("the write tools", () => {
 
     const text = (i: number) => `A secret unit text number ${i}`;
     const created = await call(key, "create_study", {
+      kind: "crowd",
       name: "From the chat",
       design: { items: design.items, session: design.session },
       units: [1, 2, 3].map((i) => ({ id: `u${i}`, data: { text: text(i) } })),
@@ -554,7 +555,7 @@ describe("the write tools", () => {
     const divided = { mode: "divided", divide: { codersPerUnit: { min: 2, max: 2 } } };
     const distribution = await call(key, "set_distribution", { studyId, distribution: divided });
     expect(distribution.isError, distribution.content[0]!.text).toBeFalsy();
-    expect(distribution.structuredContent).toEqual({ inUse: [], draft: divided, deployed: null });
+    expect(distribution.structuredContent).toEqual({ draft: divided, deployed: null });
 
     // Not deployed: everything is new
     const diff = (await call(key, "diff_draft_vs_live", { studyId })).structuredContent!;
@@ -572,7 +573,7 @@ describe("the write tools", () => {
     const jane = await researcher(db, "jane@uni.nl");
     const { key } = await connect(app, jane);
     const { studyId: exampleId, design } = await exampleStudy(jane, key);
-    const created = await call(key, "create_study", { name: "Drafts", design });
+    const created = await call(key, "create_study", { name: "Drafts", kind: "crowd", design });
     const studyId = created.structuredContent!.studyId as number;
 
     // A draft exists: its revision is required
@@ -671,19 +672,12 @@ describe("the deploy tools", () => {
     const { design } = await exampleStudy(jane, key);
     const text = (i: number) => `A secret unit text number ${i}`;
     const created = await call(key, "create_study", {
+      kind: "crowd",
       name: "From the chat",
       design,
       units: [1, 2].map((i) => ({ id: `u${i}`, data: { headline: text(i) } })),
     });
     const studyId = created.structuredContent!.studyId as number;
-    // The researcher chooses how coders join in AnnoTinder: by the link, no coders to add
-    const chosen = await app.request(`/api/study/${studyId}`, {
-      method: "PUT",
-      headers: jane,
-      body: JSON.stringify({ name: "From the chat", join: { signIn: false } }),
-    });
-    expect(chosen.status, await chosen.clone().text()).toBe(200);
-
     // Deploying only once the study's ADMIN let AI deploy (a new study: AI can design and manage)
     const refused = await call(key, "deploy_study", { studyId, confirm: "a token" });
     expect(refused.isError).toBe(true);
@@ -801,21 +795,21 @@ describe("in development mode", () => {
     const made = await app.request("/api/study", {
       method: "POST",
       headers: dev,
-      body: JSON.stringify({ name: "Dev" }),
+      body: JSON.stringify({ kind: "crowd", name: "Dev" }),
     });
     expect(made.status).toBe(201);
     // The consent page's key is dev@localhost's, who has no roles
     const key = await keyFor("dev@localhost", ["studies:read", "studies:create", "studies:write"]);
     const studies = (await call(key, "list_studies")).structuredContent!;
     expect(studies).toEqual({ studies: [expect.objectContaining({ name: "Dev" })] });
-    const created = await call(key, "create_study", { name: "From the chat", design: { items: [] } });
+    const created = await call(key, "create_study", { name: "From the chat", kind: "crowd", design: { items: [] } });
     expect(created.isError, created.content[0]!.text).toBeFalsy();
     // Its scopes still apply
     const reader = await keyFor("dev@localhost", ["studies:read"]);
     const refused = await app.request("/api/study", {
       method: "POST",
       headers: { authorization: `Bearer ${reader}`, "content-type": "application/json" },
-      body: JSON.stringify({ name: "No" }),
+      body: JSON.stringify({ kind: "crowd", name: "No" }),
     });
     expect(refused.status).toBe(403);
   });

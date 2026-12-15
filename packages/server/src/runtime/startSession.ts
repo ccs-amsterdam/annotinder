@@ -1,20 +1,19 @@
 import type { DeviceDetails } from "../shared/devices.js";
-import { DEFAULT_BLOCK_MESSAGE, joinSignup, linkMaxCoders, type LinkJoin } from "@annotinder/contracts";
-import { and, eq, inArray, lt, sql } from "drizzle-orm";
+import { DEFAULT_BLOCK_MESSAGE } from "@annotinder/contracts";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { type Db } from "../db/index.js";
 import { sessionDevices, coderSessions, coders, links } from "../db/schema/index.js";
 import { type SessionRow } from "../shared/coders.js";
 import { HttpError } from "../shared/http.js";
 import { linkParticipantId, sessionValues, type SessionRules } from "./sessionValues.js";
-import { signUpCoder } from "../shared/join.js";
 import { coderOfEmail, confirmCoderEmail, linkCoder, type StudyCoder } from "../shared/studyCoders.js";
 import { nothingHere } from "./session.js";
 import type { ResolveCoderRequest } from "./types.js";
 import { advisoryLock } from "../db/locks.js";
 
 // Starting a coder's session (docs/coder-identity.md §4-5): the session a
-// device has, the session of the coder the login is, or a new one by how
-// coders join now.
+// device has, the session of the team's coder the login is, or a crowd's
+// new one.
 
 /**
  * The most sessions one coder id has in a study. A new session of a known
@@ -91,10 +90,9 @@ export const coderBlocked = (message: string | null) =>
 
 /**
  * The session of a device that has none here (docs/coder-identity.md §5).
- * A login whose address is a coder of the study is that coder, however
- * coders join now: once in, always in. Anyone else comes in as new coders
- * do (`SessionRules.join`): signed in, or by the link, and gets units the
- * link's way.
+ * A team's coders sign in: a login whose address is one of them is that
+ * coder (401 `auth_required` without a login, 403 `email_not_allowed` for
+ * anyone else). A crowd's coders come by the link.
  */
 export async function findOrCreateCoder(
   db: Db,
@@ -104,21 +102,26 @@ export async function findOrCreateCoder(
 ): Promise<Started> {
   const rules = request.sessionRules;
   if (!rules) throw nothingHere();
+  if (rules.kind === "crowd") return linkSession(db, studyId, request, rules, opener);
   const { login } = opener;
-  const mine = login && (await coderOfEmail(db, studyId, login.email));
-  if (mine) return signedInSession(db, studyId, request, rules, mine, login);
-  if (!rules.join.signIn) return linkSession(db, studyId, request, rules, rules.join, opener);
   if (!login) throw new HttpError(401, "This study requires login", "auth_required");
-  // Checked before anyone is made a coder: a link that doesn't start sessions signs nobody up
-  const link = await openLink(db, studyId, request);
-  const signedUp = await signUpCoder(db, studyId, login.email, joinSignup(rules.join), link.distribution);
-  return signedInSession(db, studyId, request, rules, signedUp, login);
+  const mine = await coderOfEmail(db, studyId, login.email);
+  if (!mine) {
+    // Without a link that starts sessions, nothing here (404), as for anyone
+    await openLink(db, studyId, request);
+    throw noAccess();
+  }
+  return signedInSession(db, studyId, request, rules, mine, login);
 }
 
+/** 403 `email_not_allowed`: the login isn't one of the team's coders, or has no units of their own yet. */
+const noAccess = () => new HttpError(403, "This email address has no access to this study", "email_not_allowed");
+
 /**
- * The session of a coder who signs in (one each, also when a new one is
- * asked for): theirs, or their first, started from the link. A coder with a
- * set of their own starts only once they have one (403 `email_not_allowed`).
+ * The session of a team's coder (one each, also when a new one is asked
+ * for): theirs, or their first, started from the link. Where the
+ * researchers assign units, a coder starts only once they have a set of
+ * their own (403 `email_not_allowed`).
  */
 async function signedInSession(
   db: Db,
@@ -136,8 +139,7 @@ async function signedInSession(
   if (mine) return { session: mine, coder, deviceId: await addDevice(db, studyId, mine.id, coderKey, device) };
   if (coder.blockedAt) throw coderBlocked(coder.blockMessage);
   const link = await openLink(db, studyId, request);
-  if (coder.distribution === "own" && !rules.ownCoders.includes(coder.coder))
-    throw new HttpError(403, "This email address has no access to this study", "email_not_allowed");
+  if (rules.setPerCoder && !rules.ownCoders.includes(coder.coder)) throw noAccess();
   const session = { ...sessionValues(rules, request.urlParams ?? {}), coder: coder.coder };
   if (request.paused) throw new HttpError(409, "This study is paused", "study_paused");
   await countLinkUse(db, link.id);
@@ -163,22 +165,21 @@ async function linkSession(
   studyId: number,
   request: ResolveCoderRequest,
   rules: SessionRules,
-  join: LinkJoin,
   { login, researcher }: Opener,
 ): Promise<Started> {
   const { coderKey, device } = request;
   const link = await openLink(db, studyId, request);
   const values = sessionValues(rules, request.urlParams ?? {});
-  const participantId = linkParticipantId(join, request.urlParams ?? {});
+  const participantId = linkParticipantId(rules.participantParam, request.urlParams ?? {});
   if (participantId !== null) await advisoryLock(db, `participant:${studyId}:${participantId.toLowerCase()}`);
-  const coder = await linkCoder(db, studyId, participantId, link.distribution);
+  const coder = await linkCoder(db, studyId, participantId);
   if (coder.blockedAt) throw coderBlocked(coder.blockMessage);
   const coderHasSession = await coderHasSessions(db, studyId, request, coder.coder);
   if (request.paused) throw new HttpError(409, "This study is paused", "study_paused");
   if (researcher && !request.researcherCodes) throw researcherLink(studyId);
   if (login && !researcher && !request.anonymousStart) throw anonymousStart(login.email);
   // A new session of a known coder is the same person: it doesn't use up the link.
-  if (!coderHasSession) await countLinkUse(db, link.id, linkMaxCoders(join));
+  if (!coderHasSession) await countLinkUse(db, link.id);
   const session = { ...values, coder: coder.coder };
   const [created] = await db
     .insert(coderSessions)
@@ -260,16 +261,10 @@ async function coderHasSessions(
   return count > 0;
 }
 
-/**
- * Counts a new coder on the link. Checked and counted in one statement, so
- * concurrent coders can't overrun the link's most coders (`maxCoders`: of
- * those who join by it without signing in; docs/architecture.md §5).
- */
-async function countLinkUse(db: Db, linkId: number, maxCoders?: number): Promise<void> {
-  const used = await db
+/** Counts a new session on the link (`links.uses`). */
+async function countLinkUse(db: Db, linkId: number): Promise<void> {
+  await db
     .update(links)
     .set({ uses: sql`${links.uses} + 1` })
-    .where(and(eq(links.id, linkId), maxCoders === undefined ? undefined : lt(links.uses, maxCoders)))
-    .returning({ id: links.id });
-  if (used.length === 0) throw new HttpError(403, "This link has been used up", "link_used_up");
+    .where(eq(links.id, linkId));
 }

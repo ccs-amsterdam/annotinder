@@ -13,7 +13,6 @@ const link = (id: number, changes: Partial<LinkResponse> = {}): LinkResponse => 
   id,
   studyId: 1,
   label: `Link ${id}`,
-  distribution: "all",
   secret: `s${id}`,
   uses: 0,
   created: new Date("2026-01-01"),

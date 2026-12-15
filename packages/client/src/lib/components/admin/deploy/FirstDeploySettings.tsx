@@ -1,8 +1,8 @@
 import { ReopenSetting, type ReopenLabels } from "../session/ReopenSetting";
 
-/** The first deploy's words for "When coders finish": the choice that fits how coders join is recommended. */
+/** The first deploy's words for "When coders finish": the choice that fits who the coders are is recommended. */
 function firstDeployLabels(byLink: boolean): ReopenLabels {
-  const why = byLink ? "coders join by a link, without signing in" : "coders sign in";
+  const why = byLink ? "coders come by the link, without signing in" : "coders sign in";
   const recommended = (fits: boolean, text: string) => (fits ? `Recommended because ${why}. ${text}` : text);
   return {
     legend: "When coders finish a study, should they lose access?",
@@ -22,7 +22,7 @@ export function FirstDeploySettings({
   reopenMinutes,
   onReopenMinutesChange,
 }: {
-  /** Coders join by a link, without signing in (else they sign in). */
+  /** A crowd: coders come by the link, without signing in (a team signs in). */
   byLink: boolean;
   reopenMinutes: number | null;
   onReopenMinutesChange: (minutes: number | null) => void;

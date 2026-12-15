@@ -239,7 +239,7 @@ export function ConfirmDeleteDialog({
           {target?.signedIn ? (
             <p className="text-muted-foreground">
               The coder leaves the study with their name and email address, and their units, deployed and in the draft,
-              have no coder until you divide them again (A set per coder). The email address can be added again
+              have no coder until you divide them again (I assign them). The email address can be added again
               afterwards: a new coder.
             </p>
           ) : (

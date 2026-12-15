@@ -9,7 +9,6 @@ import {
   deployDesign,
   fromExample,
   question,
-  setPerCoder,
   signIn,
   studyLink,
   swipeExample,
@@ -198,14 +197,13 @@ test("on a phone: a scale, special answers and the instruction fit and work by t
 });
 
 test("on a phone, a coder signs in and codes their units", async ({ request, browser }) => {
-  const study = await api<StudyResponse>(request, "POST", "/study", { name: "Signed in on a phone" });
+  const study = await api<StudyResponse>(request, "POST", "/study", { name: "Signed in on a phone", kind: "team" });
   const units = await api<UnitResponse[]>(request, "POST", `/study/${study.id}/units`, {
     units: [
       { externalId: "a1", data: { text: "Anna's text" } },
       { externalId: "b1", data: { text: "Bob's text" } },
     ],
   });
-  await setPerCoder(request, study.id);
   const ids = await addCoders(request, study.id, ["anna", "bob"]);
   await api(request, "PUT", `/study/${study.id}/sets/coder_set`, {
     sets: [

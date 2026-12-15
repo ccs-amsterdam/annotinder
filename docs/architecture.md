@@ -192,8 +192,8 @@ never which unit ids or which people.
 | Layer | Contains | Reproducible? |
 | --- | --- | --- |
 | Design | a list of blocks: coder blocks (survey questions, Random groups, branches: items only some coders get, with a condition, optionally a label and else items; end items in a branch or in a block with a condition; a block optionally has a label and a condition) and unit loops (optionally a condition; a part, placements of test units, checks, order; stop items), the session (URL parameters, the normal end, display). Refers to role columns' values (a part, conditions) by name, to coders only via `$session` values | yes |
-| Distribution | which units a coder gets: all units, units that still need coders (with its numbers) or a set per coder (`coder_set`), one way for every coder or Mixed (§6.3). A study setting (Settings), next to the design | yes |
-| Joining | how coders join: signed in, or by the link (§6.1). A study setting (Settings), next to the design | yes |
+| Distribution | which units the coders get: all units, units that still need coders (with its numbers) or a set per coder (`coder_set`), one way for the whole study (§6.3). A study setting (the Coders page), next to the design | yes |
+| Who codes | a team, who sign in, or a crowd, by the link (§6.1). Fixed when the study is made | yes |
 | Role columns | the units' `coder_set`, `condition_set`, `part_set` and `test_set`: per value, its units in order | data |
 | Links | made by the first deploy (one per study), with their secrets and uses | no (server only) |
 
@@ -222,64 +222,65 @@ some overlap" is then one setting and two columns (`coder_set`, and
 
 ### 6.1 A session's units
 
-Decided per session, for the whole study (contracts `join.ts`,
+Decided per session, for the whole study (contracts `studyKind.ts`,
 `distribution.ts`; `shareOf` in the runtime).
 
-**How coders join is a study setting**, `join` (contracts `join.ts`): one
-question, do coders sign in, with one refinement on each side.
+**Who the coders are is fixed when the study is made**, `kind` (contracts
+`studyKind.ts`): a **team** or a **crowd**. The researcher chooses it in
+the new-study dialog (`POST /study`, `kind`, required); `PUT /study/:id`
+refuses it (400). To change it, the researcher copies the study
+(`POST /study/:id/copy`, below). `GET /study/:id` gives it (`kind`), and
+the studies list shows it. The design itself says nothing about who codes.
 
 ```yaml
-join:
-  signIn: true
-  signup: { open: true, emailDomain: uni.nl, maxCoders: 50 }   # optional: anyone with the link can sign up
+kind: team
+maxCoders: 50                                                      # optional: the most coders who sign in
 ```
 
 ```yaml
-join:
-  signIn: false
-  participantParam: { param: PROLIFIC_PID, pattern: "[0-9a-f]{24}" }   # optional: the link carries a participant id
-  maxCoders: 200                                                     # optional: the most coders the link takes
+kind: crowd
+participantParam: { param: PROLIFIC_PID, pattern: "[0-9a-f]{24}" }   # optional: the link carries a participant id
+maxCoders: 200                                                     # optional: the most coders the study takes
 ```
 
-The researcher chooses it when making the study (`POST /study`, `join`),
-and changes it in Settings (**How coders join**: **Sign in by email** or
-**By a link, without signing in**), or a client sends it with
-`PUT /study/:id` (`join`). It is saved as a draft (`studies.join`;
-null: not chosen yet) and a deploy applies it (`deployments.join`;
-`changes.join`). `GET /study/:id` gives both (`join`, `deployedJoin`). The
-design itself says nothing about who codes.
+The two settings are in Settings (**Coders**), or a client sends them with
+`PUT /study/:id` (`maxCoders`, `participantParam`), and apply when saved
+(`studies.max_coders`, `studies.participant_param`). `participantParam`
+is a crowd's only (400 for a team).
 
-Design validation takes the way of joining as context
-(`validateDesignItems(items, join)`, `deployErrors(items, join)`): without
-it a design saves and previews (as joining by a public link, `PUBLIC_JOIN`),
-and deploying is refused ("Choose how coders join first, on the Coders
-page: signed in, or by a link", `NO_JOIN`). A design of format 2 had
-`session.invite`; upgrading or importing it hands that to the study
-(contracts `design/upgrade.ts`, `formatSettings`).
+**Copying a study** (`POST /study/:id/copy`, `shared/studyCopy.ts`; the
+row menu in the studies list, **Copy…**): a new study with a name and a
+kind, and its latest design, its draft units with their columns with a
+role but `coder_set`, or both. Coders, answers, settings and coder sets
+stay with the original; the copy starts with its kind's distribution and
+isn't deployed. It needs reading the design or the units, as copied.
 
-**Once in, always in.** The setting decides how *new* coders get in. A
-coder keeps how they joined (`coders.joined_by`: `invited`, `signup`,
-`participant_id` or `public`; `coder-identity.md` §2) and gets back in that
-way, whatever the setting is: a coder who signed in signs in, a coder who
-joined by the link continues on their device or with their continue link.
+Design validation takes the participant id as context
+(`validateDesignItems(items, participantParam)`): a design referring to
+`$session.participant_id` gets a warning when the link carries none. A
+design of format 2 had `session.invite`; upgrading or importing it hands
+that to the study (contracts `design/upgrade.ts`, `formatSettings`: a
+kind, a participant id, the most coders); importing a design file without
+one asks the researcher for the kind.
 
-**Coders sign in** (`signIn: true`): the researchers add the study's
-coders by email address (`joined_by: invited`; `coder-identity.md` §2).
-With `signup` open, anyone who signs in on the link becomes a coder
-(`joined_by: signup`), within its email domain and its most coders.
+**How a coder came in** is fixed when the coder is made
+(`coders.joined_by`: `invited`, `participant_id` or `public`;
+`coder-identity.md` §2): a team's coders are `invited` and sign in, a
+crowd's continue on their device or with their continue link.
 
-Coders get in on the study's link and sign in (401 `auth_required`
-without a login): the coder is the one whose email address
-(`coders.email`) the login has, and their id is the session's coder. A
-login that is no coder's and can't sign up gets 403 `email_not_allowed`.
-**Sign in with another account** on the start screen moves the device to
-the new login's session, so coders can share a device. Coders who sign in
-have no continue link (403 `continue_not_allowed`): they sign in on the
-other device.
+**A team's coders sign in.** The researchers add them by email address
+(`joined_by: invited`; `coder-identity.md` §2); nobody signs up. Coders
+get in on the study's link and sign in (401 `auth_required` without a
+login): the coder is the one whose email address (`coders.email`) the
+login has, and their id is the session's coder. Any other login gets 403
+`email_not_allowed`. **Sign in with another account** on the start screen
+moves the device to the new login's session, so coders can share a
+device. Coders who sign in have no continue link (403
+`continue_not_allowed`): they sign in on the other device. `maxCoders`
+caps the coders the researchers add (403 `limit_reached`).
 
-**Coders join by the link** (`signIn: false`; also for surveys and survey
-experiments): one link for everyone (in a Mixed study, one per way of
-getting units), without signing in.
+**A crowd's coders come by the link** (also for surveys and survey
+experiments): one link for everyone, without signing in.
 
 - `participantParam`: the link carries a participant id in a URL
   parameter, required (400 `url_param_missing` / `url_param_invalid`)
@@ -288,11 +289,11 @@ getting units), without signing in.
   (`joined_by: participant_id`, with a random id). Without
   `participantParam` the link is a public link: every session gets a new
   coder (`joined_by: public`).
-- `maxCoders`: the link takes at most this many coders (contracts
-  `linkMaxCoders`; 403 `link_used_up`).
-- Someone who is signed in and isn't one of the study's coders takes part
-  anonymously, and is told so first (409 `anonymous_start`;
-  `coder-identity.md` §5).
+- `maxCoders`: the study takes at most this many coders; past it the link
+  says the study is full (403 `study_full`; counted under the study's
+  lock, `shared/limits.ts` `checkNewCoders`).
+- Someone who is signed in takes part anonymously, and is told so first
+  (409 `anonymous_start`; `coder-identity.md` §5).
 - A deploy warns when a return link uses `$session.participant_id` and the
   link carries none (`participant_id_unset`).
 
@@ -305,7 +306,7 @@ device for a coder who already has a session is asked first (409
 `coder_has_session`, `coder-identity.md` §4).
 
 **Without a unit loop** the unit settings are kept but unused (validation
-warns); how coders join still applies, e.g. a survey of coders who sign in.
+warns); who the coders are still applies, e.g. a survey of a team.
 
 **Random groups** (`type: "experiment"`, §7) assign a group when reached;
 a group can get the units of a condition set (`units`), for the loops
@@ -410,50 +411,24 @@ gives a warning. Answers and "finished" are keyed by the loop's questions
 ### 6.3 The distribution: which units a coder gets
 
 A study setting next to the design (contracts `distribution.ts`), the same
-for every loop. It is chosen when the study is made (`POST /study`,
-`distribution`); the draft is `studies.distribution`, saved in Settings
-(`GET`/`PUT /study/:studyId/distribution`, MCP `set_distribution`);
+for every loop and every coder. The draft is `studies.distribution`,
+chosen on the Coders page (**How coders get units**;
+`GET`/`PUT /study/:studyId/distribution`, MCP `set_distribution`);
 deploying copies it to `deployments.distribution` and makes a new
 deployment version when it changed (`changes.distribution`). Unsaved, it
-is every coder all units (`DEFAULT_DISTRIBUTION`).
+is the kind's default (`defaultDistribution`): a team's coders get the
+units assigned to them, a crowd's all units. It can change while the
+study runs; the change counts for every coder once deployed.
 
-**Every coder has one way of getting units** (`coders.distribution`:
-`all`, `own` or `divided`). The study's setting is **one way** for every
-coder (`all`, `own`, `divided`), or **Mixed** (`mixed`): each coder their
-own way. New coders follow the current setting (the deployed one; before
-the first deploy, the draft): with one way they get it; in a Mixed study
-a coder added by email gets the way chosen when adding them
-(`POST /study/:studyId/coders` `distribution`, required there), and a
-coder who joins by a link gets that link's way (`links.distribution`).
-The numbers of divided units are one set per study (`deployments.divide`,
-from a divided or a Mixed distribution's `divide`): every coder with
-`divided` draws with them, and they stay when the setting becomes one
-without numbers.
-
-**Once coders are in, they keep their way.** Coders are in after the
-first deploy: those who aren't blocked and can still continue (no session
-yet, an open session, or a completed one that can still be reopened).
-`GET /study/:studyId/distribution` gives their ways (`inUse`). One way can
-be saved only while every coder who is in has it (contracts `oneWayOpen`;
-else 409 `coders_other_way`): once coders are in, the change is to Mixed,
-and back to one way once every coder who can still continue has it. A
-deploy refuses a one-way draft that coders who are in don't match
-(`distribution_invalid`). In a Mixed study the researchers change coders
-one by one, at once and without a deploy:
-`POST /study/:studyId/coders/update { coders, distribution }` (`own` only
-for coders who sign in; `divided` only once the study deployed how units
-are divided); with one way, a coder's way can't be changed (400).
-
-**Links per way.** The first deploy makes the study's link
-(`shared/links.ts` `ensureLinks`); each deploy keeps a link per way: with
-one way, one link with that way; in a Mixed study one for `all` and,
-once divided units are deployed, one for `divided` (a set per coder needs
-coders added by email, so no link has it). Where coders sign in without
-signing up, the one link is only the way in, and the coder's own way
-counts.
+**Each kind has two ways** (contracts `STUDY_KIND_MODES`): a team **I
+assign them** (`own`) or **Automatically divide units** (`divided`); a
+crowd **Everyone codes all units** (`all`) or **Automatically divide
+units** (`divided`). A way of the other kind is refused (`PUT` 400,
+`distributionProblem`; a deploy error `distribution_invalid`, fixed on the
+Coders page).
 
 ```yaml
-mode: divided                                # all | own | divided | mixed
+mode: divided                                # all | own | divided
 divide:
   codersPerUnit: { min: 2, max: 5 }
   unitsPerCoder: { max: 100 }
@@ -462,31 +437,13 @@ divide:
 ```
 
 - **`all`**: the coder gets every unit.
-- **`own`**: the coder gets the units of their set in `coder_set`. Only
-  for coders who sign in and whom the researchers add: as the study's
-  setting it needs sign-in without sign-up (contracts `ownUnitsProblem`;
-  `PUT` 400, and a deploy error). A coder without a set
-  can't start (403 `email_not_allowed`), and the coder home doesn't list
-  the study for them (`shared/coderStudies.ts` `unopenedStudies`).
-- **`divided`** (in the researcher UI: **Units that still need coders**):
+- **`own`**: the coder gets the units of their set in `coder_set`. A coder
+  without a set can't start (403 `email_not_allowed`), and the coder home
+  doesn't list the study for them (`shared/coderStudies.ts`
+  `unopenedStudies`).
+- **`divided`** (in the researcher UI: **Automatically divide units**):
   units are drawn while coders code, from queues that count every coding
-  of a unit, whoever made it and however they got the unit (below).
-
-**Turning sign-in on while coders are in** (`shared/coderChanges.ts`).
-`join` is a draft a deploy applies. Turning sign-in on affects the coders
-who joined by the link and can still continue. Saving it needs an answer
-(`existingCoders`, `keep` or `block`, in the body of `PUT /study/:id`):
-without one the save is refused with 409 `existing_coders_choice`, and the
-response's `change` says who it is about (`affected`: `canContinue`, of
-those `reopenable`, and `finished`) and what can be answered (`choices`).
-The answer is stored with the draft (`studies.coder_choices`);
-`GET /study/:studyId/coder-changes` gives the change with its answer,
-counted at that moment, and a deploy's dry run repeats it
-(`coderChanges`). The deploy applies the answer to the coders the change
-is about then (`applyCoderChoices`): `keep` leaves them as they are,
-`block` blocks them (`coders.blocked_at`; `coder-identity.md` §2).
-Turning sign-in off asks nothing. Before the first deploy nobody is in,
-and nothing is asked.
+  of a unit, whoever made it (below).
 
 **Random groups narrow every mode.** In loops after Random groups whose
 groups get units, a coder gets the units of their groups' condition sets
@@ -495,10 +452,6 @@ condition set. With several such Random groups (a crossed design), those
 of each of the coder's groups. A group without `units` gets no units of
 its own; a condition set without units gives its group's coders none of
 their own.
-
-A deploy checks the distribution against the design and how coders join
-(`distributionProblems`): `own` without sign-in or with sign-up (error
-`distribution_invalid`, fixed in Settings).
 
 **Divided units** (`runtime/shares.ts`, `picking.ts`, `distribution.ts`):
 
@@ -670,7 +623,7 @@ frozen once the coder coded a unit in that loop
 
 **The session.** The design's `session` (the Study entry, edited above the
 item tree) holds the URL parameters, the normal end, the public title and
-the display settings. How coders join is the study's (§6.1).
+the display settings. Who the coders are is the study's (§6.1).
 
 ```yaml
 session:
@@ -711,27 +664,24 @@ session values.
 
 **Links** (on the server, never in the design): the first deploy makes the
 study's link, an "Open link" (server `shared/links.ts` `ensureLinks`),
-however coders join; a Mixed study has one per way of getting units
-(§6.3). A **retired** link takes no new
+for a team (who sign in on it) and a crowd alike. A **retired** link takes no new
 coders (403 `link_inactive`; started coders go on); a study whose links are
 all retired gets a new one at its next deploy. A
-revoked link stays revoked through a redeploy until reopened. A link's only
-setting of its own is the way its coders get units (`links.distribution`):
-its `maxUses` is the deployed `join.maxCoders`. The researcher can only revoke,
-reopen or renew its secret.
+revoked link stays revoked through a redeploy until reopened. A link has no settings of its own: the researcher can only
+revoke, reopen or renew its secret.
 
-**The recruiter page.** A study coders join by the link (as drafted or as
-deployed) can have one (`recruiter_pages`, a
+**The recruiter page.** A crowd's study can have one (else 409
+`no_link_join`) (`recruiter_pages`, a
 secret made like a link's): a read-only page for whoever recruits its
 participants, `GET /recruit/:publicId` with the secret in a header
 (`recruit.ts`, `shared/recruiter.ts`). The study is found by its public id
 and the secret compared in constant time; anything else is the same 404.
 It gives the study's public title, its links and their URL parameters, the
 endings' redirects and counts of the sessions, by outcome, of the coders
-who joined by the link,
+who came by the link,
 never who the coders are or what they answered.
 
-**Sign-in** follows from how a coder joined (§6.1).
+**Sign-in** follows from how a coder came in (§6.1).
 Details: `coder-identity.md` §5.
 
 ## 8. Resuming, and design updates
@@ -991,8 +941,8 @@ transaction.
 | --- | --- |
 | `contracts/src/design/unitLoop.ts` | a loop's `units`: part, coding units or not, placements of test units, practice and gold checks (`effectiveLoopUnits`) |
 | `contracts/src/design/stop.ts` | "Stop this unit" items: their rules, scope and when they hold (`stopHolds`) |
-| `contracts/src/distribution.ts` | which units coders get (`DistributionSchema`, `DivideSchema`), `DEFAULT_DISTRIBUTION`, one way or Mixed (`oneWay`, `oneWayOpen`), `ownUnitsProblem`, `distributionProblems` |
-| `contracts/src/join.ts` | how coders join (`JoinSchema`), how a coder joined (`JoinedBySchema`, `signsIn`), and turning sign-in on while coders are in (`ExistingCodersSchema`, `CoderChangesSchema`) |
+| `contracts/src/distribution.ts` | which units coders get (`DistributionSchema`, `DivideSchema`), the ways of each kind (`STUDY_KIND_MODES`), `defaultDistribution`, `distributionProblem` |
+| `contracts/src/studyKind.ts` | who the coders are (`StudyKindSchema`: team or crowd), how a coder came in (`JoinedBySchema`, `signsIn`) |
 | `contracts/src/design/session.ts` | the Study entry: URL parameters, normal end, display; the participant id's URL parameter (`ParticipantParamSchema`) |
 | `contracts/src/design/references.ts`, `condition.ts` | `$unit`/`$var`/`$session` references, templates, conditions, helpers |
 | `contracts/src/sets.ts` | role columns (`coder_set`, `condition_set`, `part_set`, `test_set`), `distributeUnits`, `splitIntoSets` |
@@ -1005,9 +955,9 @@ transaction.
 | `server/src/researcher/` | researcher API, one file per path; `auth.ts`, `login.ts`; the admin API in `admin.ts` with a file per section (`admin.*.ts`) |
 | `server/src/oidc.ts`, `shared/accounts.ts`, `shared/sessions.ts` | researcher login, users and API keys, sessions |
 | `server/src/shared/` | queries shared by the APIs; `results/` (the results summaries), `deployChecks.ts` (a design against the role columns) |
-| `server/src/shared/distribution.ts`, `researcher/distribution.ts` | the study's distribution (§6.3): the draft and its default, the ways in use, one way or Mixed, a new coder's way, the deploy check, the route |
-| `server/src/shared/join.ts`, `coderChanges.ts` | how coders join (§6.1): the draft and the deployed setting, signing up; a draft's changes that affect coders who are in, the stored answers and applying them at a deploy (§6.3) |
-| `server/src/shared/studyCoders.ts`, `pseudonyms.ts`, `coderDeletion.ts` | the study's coders (`coders`): random ids and pseudonyms, adding coders by email address, the coder of a new session by the link, changing how coders get units and blocking them, the list with their units (and details), the units without a coder; deleting coders and sessions, the deletion log and its search |
+| `server/src/shared/distribution.ts`, `researcher/distribution.ts` | the study's distribution (§6.3): the draft and its default, the deployed one, the deploy check, the route |
+| `server/src/shared/studyCopy.ts` | copying a study (§6.1): its design and/or units, as a recipe |
+| `server/src/shared/studyCoders.ts`, `pseudonyms.ts`, `coderDeletion.ts` | the study's coders (`coders`): random ids and pseudonyms, adding coders by email address, the coder of a new session by the link, blocking coders, the list with their units (and details), the units without a coder; deleting coders and sessions, the deletion log and its search |
 | `server/src/shared/request.ts`, `http.ts` | reading a request (`parseJson`, `parseQuery`, `idParam`) and the one error shape |
 | `server/src/shared/studyEvents.ts`, `researcher/events.ts` | live updates (§8.5): the event bus and what a write changes; the event stream and the middleware that publishes researcher writes |
 | `server/src/shared/coderEvents.ts`, `coderStream.ts` | coders' live updates (§8.5): the events per study and coder, the open streams (coding now, the cap); the coding session's stream |
@@ -1038,8 +988,7 @@ transaction.
 Tests (`server/src/__tests__/`) run through the app's fetch handler on
 PGlite (or Postgres with `TEST_DATABASE_URL`). The `coder.*.test.ts` files
 run coders end to end, a file per subject (`coder.flow`, `.sessions`,
-`.sharedQueues`, `.signedInCoders`, `.signIn`, `.coderSignup`,
-`.coderChanges`, `.experiments`, `.testUnits`, `.designUpdates`,
+`.sharedQueues`, `.signedInCoders`, `.signIn`, `.experiments`, `.testUnits`, `.designUpdates`,
 `.redeploy`, `.liveUpdates`, `.unitVersions`, `.endItems`, `.stops`, `.preview`,
 `.deployChecks`, `.deployPlan`); what they share is in `coderHarness.ts` (the app on the
 seeded demo study, coders as devices with cookies, deploying a design, a

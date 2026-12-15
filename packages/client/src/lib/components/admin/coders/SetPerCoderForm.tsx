@@ -12,7 +12,7 @@ import {
   type CoderSetInput,
   type CoderSetPlan,
 } from "../../../admin/coderSet";
-import { signedInCoders } from "../../../admin/join";
+import { signedInCoders } from "../../../admin/studyKind";
 import { useCoderUnitsQuery, useCodersQuery, useSetGroupsQuery, useUnitsQuery } from "../../../admin/queries";
 import { Button } from "@/components/ui/button";
 import { CoderEmailsField, NumberField, TestUnitsField } from "./SetPerCoderFields";

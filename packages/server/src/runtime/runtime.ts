@@ -2,10 +2,8 @@ import {
   type AnswerTiming,
   CODER_SET,
   conditionParams,
-  joinParticipantParam,
   sessionItem,
-  loginRequired,
-  oneWay,
+  unitLoops,
   type SubmitUnitResponse,
   type CoderUnitResponse,
   type DeploymentStatus,
@@ -159,27 +157,28 @@ export class DeploymentRuntime {
 
   // --- starting a session -----------------------------------------------------
 
-  /** What a new session goes by: the design's Study entry, and how new coders join and get units. */
+  /** What a new session goes by: the design's Study entry, who the coders are, and how they get units. */
   private get sessionRules(): SessionRules {
     const { spec, groups } = this.deployed;
     const items = spec.design.items as TopLevelItem[];
     return {
       item: sessionItem(items),
-      join: spec.join,
-      distribution: oneWay(spec.distribution),
+      kind: spec.kind,
+      participantParam: spec.participantParam,
+      setPerCoder: spec.distribution.mode === "own" && unitLoops(items).length > 0,
       ownCoders: groups.get(CODER_SET) ?? [],
       conditionParams: conditionParams(items),
     };
   }
 
-  /** Whether new coders must sign in to start. */
+  /** Whether new coders must sign in to start: a team's. */
   get loginRequired(): boolean {
-    return loginRequired(this.deployed.spec.join);
+    return this.deployed.spec.kind === "team";
   }
 
-  /** The URL parameter with the participant id of a coder who joins by the link, if any: part of a device's session key. */
+  /** The URL parameter with a crowd coder's participant id, if any: part of a device's session key. */
   get participantParam(): string | null {
-    return joinParticipantParam(this.deployed.spec.join)?.param ?? null;
+    return this.deployed.spec.participantParam?.param ?? null;
   }
 
   /**

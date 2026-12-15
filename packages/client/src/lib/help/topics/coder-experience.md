@@ -5,25 +5,24 @@ order: 4
 summary: The coding screen, moving back and forward, saving and resuming, continuing on another device, keyboard shortcuts, phones, light or dark mode, and stopping.
 ---
 
-Coders open the study's link. How they get in depends on how coders join
-the study (see [Links](links.md#how-coders-join)):
+Coders open the study's link. How they get in depends on who the coders
+are (see [Links](links.md#a-team-or-a-crowd)):
 
-- **By a link, without signing in**: they start right away, without an
-  account.
-- **Sign in by email**: they [sign in](links.md#login) first. The screen
+- **A crowd**: they start right away, without an account.
+- **A team**: they [sign in](links.md#login) first. The screen
   then shows _"Signed in as … (N units)"_, with **Sign in with another
   account** for a shared computer.
 
 To see it yourself, use **Preview** (see
 [Preview, save and deploy](previewing-and-publishing.md#previewing)).
 
-Someone who is logged in and opens the link of a study without sign-in
+Someone who is logged in and opens the link of a crowd's study
 takes part anonymously, like everyone else. A notice says so first: _"You
 take part anonymously"_, with **Start**. The session is not linked to
 their account. (A coder who signs in to the study continues as that
 coder.)
 
-Opening the link of your own study without sign-in, while logged in as
+Opening the link of your own crowd's study, while logged in as
 one of its researchers, first says _"You're a researcher in this study"_:
 answers there count as a real coder. Choose **Preview instead** or **Code
 anyway**. A session coded anyway is marked as a researcher's:
@@ -64,7 +63,7 @@ several answers, sliders, numbers and scales have **Continue**. See
 | `3`                    | the 3rd question                                                  |
 | Stack icon and `4 · 2` | unit 4, its 2nd question (`4` with one question); the units' menu |
 | **<** and **>**        | back and forward                                                  |
-| Monitor-and-phone icon | **Continue on another device** (coders who joined by a link)      |
+| Monitor-and-phone icon | **Continue on another device** (a crowd's coders)                 |
 | Person icon            | **User menu** (below)                                             |
 
 ### The user menu
@@ -111,7 +110,7 @@ Saving runs in the background, and without a connection answers wait in
 the page until it is back.
 
 Coders can close the page any time. Opening the link again **in the same
-browser** continues where they left off. A coder who joined by a link and
+browser** continues where they left off. A crowd's coder who
 comes back to units they already finished reads _"Welcome back: you
 continue where you left off (12 of 40 done)"_ at the top (or _"(12
 done)"_ when they get **Units that still need coders**, where the total
@@ -129,13 +128,13 @@ session** (see [Coder ids](links.md#coder-ids)).
 
 ## Continuing on another device
 
-- **Code** (`/code`) lists the studies started in this browser (by
-  their public title), to continue without the link. **Log in** there adds
-  the studies a coder signs in to: those on other devices, and those they
-  have units in and haven't opened yet (_"Not started yet"_, with
+- **Code** (`/code`) lists the crowd studies started in this browser (by
+  their public title, under **On this device**), to continue without the
+  link. **Log in** there adds a team's studies (under **Your team
+  studies**): those on other devices, and those they have units in and
+  haven't opened yet (_"Not started yet"_, with
   **Start**).
-- **Continue on another device** (top bar; for coders who joined by a
-  link) shows the session's **continue link**: a QR code, the link
+- **Continue on another device** (top bar; for a crowd's coders) shows the session's **continue link**: a QR code, the link
   with **Copy**, and **Email it to yourself** (the coder's own mail app
   sends it). The link works more than once, on any device, for as long as
   the session can be opened. Anyone with it can continue the coder's work,
@@ -147,8 +146,6 @@ session** (see [Coder ids](links.md#coder-ids)).
 - Coders who sign in open the link on the other device and sign in. Or
   they open **Code** (`/code`) and log in: the study is listed there as
   "on another device", and **Continue** opens it with their account.
-- A coder gets back in the way they joined, whatever the study's setting
-  is at that moment: signed in, or with their device and continue link.
 - A login ends after 30 minutes without use, and 24 hours after logging in.
   Coding doesn't need it: the device continues its session.
 
@@ -263,8 +260,8 @@ dark. See [Light or dark](colours-and-styles.md#light-or-dark).
 The **User menu** at the top right has two ways to stop:
 
 - **Stop for now** says how to continue later; nothing is lost. A coder
-  who signs in reads _"Sign in on any device to continue."_ A coder who
-  joined by a link reads that the same link continues on this device, in
+  who signs in reads _"Sign in on any device to continue."_ A crowd's
+  coder reads that the same link continues on this device, in
   this browser, and gets their continue link with **Copy**, for another
   device.
 - **Stop for good** ends the session, after confirming. The answers so
@@ -288,9 +285,9 @@ seen or changed, so data doesn't change afterwards. For a while after
 finishing (three hours, unless you set another time), **Go back to my answers**
 lets a coder fix a mistake. To keep sessions open, choose **Keep their
 session open** under **When coders finish** in the study's **Settings**
-(the **Time limits** card). The first deploy asks, and recommends by how
-coders join: keeping the session open for coders who sign in, three hours
-for coders who join by a link.
+(the **Time limits** card). The first deploy asks, and recommends by who
+the coders are: keeping the session open for a team, three hours for a
+crowd.
 
 ### Time to finish
 

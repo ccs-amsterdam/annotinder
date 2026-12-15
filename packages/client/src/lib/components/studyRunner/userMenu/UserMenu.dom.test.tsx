@@ -69,7 +69,6 @@ describe("who the coder is", () => {
 
   it("is the address of a coder who signs in", () => {
     expect(who({ joinedBy: "invited", login: "ada@example.org" })).toBe("ada@example.org");
-    expect(who({ joinedBy: "signup", login: "bob@example.org" })).toBe("bob@example.org");
   });
 
   it("is the participant id of a link that carries one", () => {

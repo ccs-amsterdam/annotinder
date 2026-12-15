@@ -5,8 +5,7 @@ import { DesignEditor } from "../DesignEditor";
 import { DeployPage } from "../DeployPage";
 import { LinksPanel } from "../LinksPanel";
 import { CodersPage } from "../coders/CodersPage";
-import { DistributionSection } from "../coders/DistributionSection";
-import { JoinSection } from "../coders/JoinSection";
+import { WhoCodesSection } from "../coders/WhoCodesSection";
 import { designLabels } from "../results/designLabels";
 import { DownloadView } from "../results/DownloadView";
 import { QuestionsView } from "../results/QuestionsView";
@@ -62,7 +61,7 @@ function SamplePage({ sample, client }: { sample: Sample; client: ResearcherApi 
         <div style={{ height: EDITOR_HEIGHT }}>
           <DesignEditor
             client={client}
-            join={state.study.join}
+            who={state.study}
             version={sampleDesign(state)}
             mode="history"
             wideLayout
@@ -84,8 +83,7 @@ function SamplePage({ sample, client }: { sample: Sample; client: ResearcherApi 
     case "Settings":
       return (
         <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
-          <JoinSection client={client} />
-          <DistributionSection client={client} />
+          <WhoCodesSection client={client} />
         </div>
       );
     case "Overview":

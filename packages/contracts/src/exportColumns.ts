@@ -28,7 +28,6 @@ export const CODER_COLUMNS = [
   "coder",
   "email",
   "joined_by",
-  "coder_units",
   "coder_blocked",
   "link",
   "researcher",

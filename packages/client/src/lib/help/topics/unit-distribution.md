@@ -7,9 +7,8 @@ summary: Which units a coder codes - all units, units that still need coders or 
 
 Three things decide which units a coder gets:
 
-1. **How the coder gets units**: all units, units that still need
-   coders, or the units of their set. Every coder has one way: the
-   study's, or in a **Mixed** study their own.
+1. **How the coders get units**: all units, units that still need
+   coders, or the units of their set: one way for the whole study.
 2. **Random groups** whose groups are linked to condition sets
    (`condition_set`) narrow this: a coder gets the units of their
    group's set, and the units without a condition set.
@@ -19,48 +18,23 @@ Three things decide which units a coder gets:
 
 ## How coders get units
 
-You choose it when you make the study. In **Settings**, under
-**Coders**, the line **How coders get units** has **Change**:
+On the **Coders** page, **How coders get units** has two choices, by who
+the coders are (a team or a crowd, chosen when you make the study):
 
-| Choice                           | A coder gets                                                                                                        |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| **All units**                    | every unit, in all unit blocks                                                                                      |
-| **Units that still need coders** | units while they code, until each unit has enough coders (see [Units that still need coders](shared-queues.md))     |
-| **A set per coder**              | the units of their set: those with the coder in `coder_set` (see [Giving each coder their own units](own-units.md)) |
-| **Mixed**                        | each coder their own way (offered once coders are in)                                                               |
+| Choice                         | For     | A coder gets                                                                                                        |
+| ------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------- |
+| **I assign them**              | a team  | the units of their set: those with the coder in `coder_set` (see [Giving each coder their own units](own-units.md)) |
+| **Everyone codes all units**   | a crowd | every unit, in all unit blocks                                                                                      |
+| **Automatically divide units** | both    | units while they code, until each unit has enough coders (see [Units that still need coders](shared-queues.md))     |
 
-**A set per coder** needs coders who sign in and whom you add yourself
-(**Sign in by email**, without **Anyone with the link can sign up**).
-With it, a coder without a set can't start.
+A team starts with **I assign them**, a crowd with **Everyone codes all
+units**. With **I assign them**, a coder without a set can't start.
+The numbers of units that still need coders (how many coders per unit,
+units per coder, the batch) are below the choice, so you can adjust them
+while the study runs.
 
-Settings holds only the way. The numbers of **Units that still need
-coders** (how many coders per unit, units per coder, the batch) are on
-the **Coders** page, so you can adjust them while the study runs.
-
-The setting is saved as a draft: deploying applies it. A study without
-units has one line instead of the setting: _"This study has no units:
-every coder answers the questions."_
-
-### Once coders are in
-
-Before coders are in, you can switch freely. A coder who is in keeps
-their way. So once coders are in, one way for every coder is offered only
-if every coder who can still continue has it. To give new coders another
-way, choose **Mixed**:
-
-- Coders who are in keep their way.
-- When you add coders by email address, you choose how they get units.
-- The study has a link per way (**All units**, and **Units that still
-  need coders** once that is set up): a coder who joins by a link gets
-  that link's way.
-- The coders table shows each coder's way in the **Units** column, and
-  their menu has **Change how they get units…**, which applies at once
-  (see [How a coder gets units](coders-and-progress.md#how-a-coder-gets-units)).
-- **Units that still need coders** has one set of numbers for the study,
-  which every coder with that way shares.
-
-When every coder who can still continue has the same way, you can go back
-to that one way.
+A choice is saved as a draft: deploying applies it, for every coder.
+Answers already given stay.
 
 Test units (`test_set`) are for everyone, besides these. The form of a
 unit block sums up what a coder gets.

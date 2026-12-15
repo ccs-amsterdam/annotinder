@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { StudyResponse } from "@annotinder/contracts";
+import type { StudyKind, StudyResponse } from "@annotinder/contracts";
 import { FileUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { errorText, type ResearcherApi } from "../../api/httpResearcherApi";
 import { useCreateStudyFromRecipeMutation } from "../../admin/queries";
 import { readDesignFile, readExportSummary, type DesignImport, type ExportSummary } from "../../admin/designImport";
+import { KindChoice } from "./studyList/KindChoice";
 
 type Chosen = { kind: "export"; bytes: Uint8Array; summary: ExportSummary } | { kind: "design"; design: DesignImport };
 
@@ -14,7 +15,8 @@ type Chosen = { kind: "export"; bytes: Uint8Array; summary: ExportSummary } | { 
  * "New study from a file" (docs/client.md §7): a study export
  * (`.annotinder.gz`, from a study's Settings) makes a copy of that study,
  * with or without its coders and answers; a design file (.json) makes a
- * study with that design as a draft, and no units yet.
+ * study with that design as a draft, and no units yet: who its coders are
+ * is asked, unless a file of an earlier format says it.
  */
 export function ImportStudyDialog({
   client,
@@ -31,6 +33,7 @@ export function ImportStudyDialog({
   const [fileName, setFileName] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [name, setName] = useState("");
+  const [kind, setKind] = useState<StudyKind | null>(null);
   const [withCoders, setWithCoders] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -51,6 +54,7 @@ export function ImportStudyDialog({
         const design = readDesignFile(bytes);
         setChosen({ kind: "design", design });
         setName(design.recipe.name);
+        setKind(design.kind);
       }
     } catch (e) {
       setProblem(e instanceof Error ? e.message : String(e));
@@ -60,7 +64,7 @@ export function ImportStudyDialog({
   async function create() {
     if (!chosen || !name.trim()) return;
     if (chosen.kind === "design") {
-      fromDesign.mutate({ ...chosen.design.recipe, name: name.trim() }, { onSuccess: onCreated });
+      if (kind) fromDesign.mutate({ ...chosen.design.recipe, kind, name: name.trim() }, { onSuccess: onCreated });
       return;
     }
     setBusy(true);
@@ -160,12 +164,13 @@ export function ImportStudyDialog({
               placeholder="Choose a file first"
             />
           </label>
+          {chosen?.kind === "design" && <KindChoice kind={kind} onChoose={setKind} />}
           {fromDesign.isError && <p className="text-xs text-destructive">{errorText(fromDesign.error)}</p>}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
               Cancel
             </Button>
-            <Button type="submit" disabled={!chosen || !name.trim() || pending}>
+            <Button type="submit" disabled={!chosen || !name.trim() || pending || (chosen.kind === "design" && !kind)}>
               {pending ? "Creating..." : "Create study"}
             </Button>
           </div>

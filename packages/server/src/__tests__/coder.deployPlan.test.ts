@@ -6,7 +6,7 @@ import {
   server,
   designFor,
   sentimentQuestion,
-  joinByLink,
+  crowdSession,
   draftUnit,
   unitByExternalId,
   setDistribution,
@@ -23,8 +23,8 @@ const loop = (children: object[] = [sentimentQuestion]) => ({
   children: [{ type: "layout", template: "" }, ...children],
 });
 
-/** Saves a design (coders join by the link; the loop) as a new version: its id. */
-async function saveDesign(items: object[] = [joinByLink(), loop()]): Promise<number> {
+/** Saves a design (a crowd's session; the loop) as a new version: its id. */
+async function saveDesign(items: object[] = [crowdSession(), loop()]): Promise<number> {
   const res = await server.request("/api/study/1/design", {
     method: "POST",
     headers: adminHeaders,
@@ -105,7 +105,7 @@ describe("a deploy's dry run", () => {
 
   it("gives the errors and no token; the deploy is refused with them", async () => {
     // A question name used twice
-    const id = await saveDesign([joinByLink(), loop([sentimentQuestion, sentimentQuestion])]);
+    const id = await saveDesign([crowdSession(), loop([sentimentQuestion, sentimentQuestion])]);
     const plan = (await (await check({ designVersionId: id, units: true })).json()) as DeploymentPlan;
     expect(plan.errors.map((e) => e.code)).toEqual(["design_invalid"]);
     expect(plan.token).toBeNull();

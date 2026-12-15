@@ -53,7 +53,6 @@ const coder = (variables: Record<string, VariableValue> = {}): CoderProgress => 
   variables,
   conditionSources: {},
   joinedBy: "public",
-  distribution: "all",
   blocked: false,
   access: "open",
   ended: null,

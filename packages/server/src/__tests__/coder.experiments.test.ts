@@ -108,7 +108,6 @@ describe("balanced draws", () => {
 
 describe("conditions from a URL parameter", () => {
   const study = sessionItem({
-    join: { signIn: false },
     urlParams: [{ name: "arm", values: [{ value: "a" }, { value: "b" }], default: "a" }],
   });
   const experiment = (extra: object) => ({
@@ -136,7 +135,6 @@ describe("conditions from a URL parameter", () => {
 
   it("a link without the parameter starts all the same: the condition is drawn, and the session says which it was", async () => {
     const open = sessionItem({
-      join: { signIn: false },
       urlParams: [{ name: "arm", values: [{ value: "a" }, { value: "b" }] }],
     });
     await redeploy({}, [open, experiment({ options: [{ value: "a" }, { value: "b" }] })]);
@@ -156,11 +154,11 @@ describe("conditions from a URL parameter", () => {
 
   it("must be the design's conditions; a condition set they get the units of must have units", async () => {
     const deploy = async (items: object[]) => {
-      const { join: _join, ...body } = await designFor([
+      const { who: _who, ...body } = await designFor([
         ...items,
         { type: "unit_loop", id: "loop_1", children: [{ type: "layout", template: "" }, sentimentQuestion] },
       ]);
-      void _join;
+      void _who;
       const design = await server.request("/api/study/1/design", {
         method: "POST",
         headers: adminHeaders,

@@ -1,17 +1,12 @@
 import { CLIENT_VERSION } from "../version.js";
 import {
-  PUBLIC_JOIN,
-  ownUnitsProblem,
   loopTitle,
   innerItems,
   unitLoops,
   DesignItemsSchema,
   type DesignItem,
   DEFAULT_NEW_UNITS_MESSAGE,
-  DEFAULT_REOPEN_MINUTES,
-  DEFAULT_DISTRIBUTION,
   distributionDivide,
-  oneWay,
   deployIssue,
   type DeployIssue,
   type DeploymentChanges,
@@ -25,7 +20,6 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import {
   coderSessions,
-  coders,
   deployments,
   deploymentVersions as deploymentVersionsTable,
   unitCodings,
@@ -42,9 +36,7 @@ import { listFinished } from "./finished.js";
 import type { DeploymentSpec } from "../runtime/types.js";
 import { runtimeSets } from "./sets.js";
 import { anyUnitChanges, deployDraftUnits, unitChanges } from "./units.js";
-import { applyCoderChoices } from "./coderChanges.js";
 import { draftDistribution, sameDistribution } from "./distribution.js";
-import { draftJoin, sameJoin } from "./join.js";
 
 /** A study's deployment row, if it is deployed. */
 export async function deploymentRow(db: Db, studyId: number) {
@@ -85,14 +77,11 @@ export interface Deployer {
 
 /**
  * Deploys: a design version, with the draft units and sets (`units`, always on
- * the first deploy) or the deployed ones, the draft distribution (which
- * units new coders get) and the draft way of joining. A new deployment
- * version when the design version, the units, the distribution or the way
- * of joining change (docs/architecture.md §8.4), recorded with what
- * changed. The coders who are in get what was answered about them
- * (shared/coderChanges.ts); at the first deploy every coder gets the one
- * way deployed (in a Mixed study they keep the way they were given). Freezes the design version. What it warns about is planned
- * before (shared/deployPlan.ts).
+ * the first deploy) or the deployed ones, and the draft distribution (which
+ * units coders get). A new deployment version when the design version, the
+ * units or the distribution change (docs/architecture.md §8.4), recorded
+ * with what changed. Freezes the design version. What it warns about is
+ * planned before (shared/deployPlan.ts).
  */
 export async function putDeployment(
   db: Db,
@@ -104,30 +93,20 @@ export async function putDeployment(
   const units = !previous || body.units ? await unitChanges(db, studyId) : null;
   const newUnits = units !== null && (!previous || anyUnitChanges(units));
   const distribution = await draftDistribution(db, studyId);
-  const join = await draftJoin(db, studyId);
   const changes: DeploymentChanges = {
     design: previous?.designVersionId !== body.designVersionId,
     units: newUnits ? units : null,
     distribution: !previous || !sameDistribution(previous.distribution, distribution),
-    join: !previous || !sameJoin(previous.join, join),
   };
-  const changed = changes.design || changes.units !== null || changes.distribution || changes.join;
+  const changed = changes.design || changes.units !== null || changes.distribution;
   const version = !previous ? 1 : previous.version + (changed ? 1 : 0);
   // The units of this version: new versions of changed units, the draft's sets
   if (newUnits) await deployDraftUnits(db, studyId, version);
-  // The coders who are in, while the deployment still says what they came from; before the first deploy nobody is
-  // in: every coder gets the one way
-  const one = oneWay(distribution);
-  if (previous) await applyCoderChoices(db, studyId, join);
-  else if (one) await db.update(coders).set({ distribution: one }).where(eq(coders.studyId, studyId));
   const deployment = {
     designVersionId: body.designVersionId,
     active: body.active,
     version,
     distribution,
-    join,
-    // The numbers of the last divided distribution stay: coders who still get units that way draw with them
-    divide: distributionDivide(distribution) ?? previous?.divide ?? null,
     // Left out: kept (the first deploy: the default)
     newUnitsMessage:
       body.newUnitsMessage !== undefined
@@ -161,7 +140,7 @@ export async function putDeployment(
   return (await getDeployment(db, studyId))!;
 }
 
-/** What deploying the drafts would change: the units, the latest design version if it isn't deployed, the distribution and how coders join. */
+/** What deploying the drafts would change: the units, the latest design version if it isn't deployed, the distribution. */
 export async function pendingChanges(db: Db, studyId: number): Promise<PendingChanges> {
   const deployed = await deploymentRow(db, studyId);
   const latest = await designVersion(db, studyId);
@@ -169,7 +148,6 @@ export async function pendingChanges(db: Db, studyId: number): Promise<PendingCh
     units: await unitChanges(db, studyId),
     designVersionId: latest && latest.id !== deployed?.designVersionId ? latest.id : null,
     distribution: !deployed || !sameDistribution(deployed.distribution, await draftDistribution(db, studyId)),
-    join: !deployed || !sameJoin(deployed.join, await draftJoin(db, studyId)),
   };
 }
 
@@ -309,8 +287,6 @@ export async function getDeploymentSpec(db: Db, studyId: number): Promise<Deploy
     liveUnits: true,
     newUnitsMessage: deployment.newUnitsMessage,
     distribution: deployment.distribution,
-    divide: deployment.divide,
-    join: deployment.join ?? PUBLIC_JOIN,
   });
 }
 
@@ -322,12 +298,6 @@ export async function getDeploymentSpec(db: Db, studyId: number): Promise<Deploy
 export async function getPreviewSpec(db: Db, studyId: number): Promise<DeploymentSpec | null> {
   const versionRow = await designVersion(db, studyId);
   if (!versionRow) return null;
-  const join = await draftJoin(db, studyId);
-  if (!itemsValid(designVersionItems(versionRow), join))
-    throw new HttpError(409, "The latest design version has issues: fix them to preview it", "design_invalid");
-  // A set per coder where the way of joining can't have one (yet): the preview shows all units
-  const draft = await draftDistribution(db, studyId);
-  const distribution = draft.mode === "own" && ownUnitsProblem(join ?? PUBLIC_JOIN) ? DEFAULT_DISTRIBUTION : draft;
   // The drafts: the latest design version with the draft units and sets.
   const spec = await buildSpec(db, studyId, versionRow, {
     version: 1,
@@ -335,11 +305,11 @@ export async function getPreviewSpec(db: Db, studyId: number): Promise<Deploymen
     annotationEpoch: 0,
     liveUnits: false,
     newUnitsMessage: null,
-    distribution,
-    divide: distributionDivide(distribution) ?? null,
-    join: join ?? PUBLIC_JOIN,
+    distribution: await draftDistribution(db, studyId),
   });
-  const digest = sha256Hex(JSON.stringify([spec.design, spec.sets, spec.distribution, spec.join]));
+  if (!itemsValid(spec.design.items, spec.participantParam))
+    throw new HttpError(409, "The latest design version has issues: fix them to preview it", "design_invalid");
+  const digest = sha256Hex(JSON.stringify([spec.design, spec.sets, spec.distribution, spec.participantParam]));
   return { ...spec, version: (parseInt(digest.slice(0, 7), 16) % 2 ** 30) + 1 };
 }
 
@@ -350,11 +320,13 @@ async function buildSpec(
   versionRow: DesignVersionRow,
   meta: Pick<
     DeploymentSpec,
-    "version" | "active" | "annotationEpoch" | "liveUnits" | "newUnitsMessage" | "distribution" | "divide" | "join"
+    "version" | "active" | "annotationEpoch" | "liveUnits" | "newUnitsMessage" | "distribution"
   >,
 ): Promise<DeploymentSpec> {
   const [study] = await db
     .select({
+      kind: studies.kind,
+      participantParam: studies.participantParam,
       reopenMinutes: studies.reopenMinutes,
       finishMinutes: studies.finishMinutes,
       finishBy: studies.finishBy,
@@ -362,15 +334,19 @@ async function buildSpec(
     })
     .from(studies)
     .where(eq(studies.id, studyId));
+  if (!study) throw new HttpError(404, "Study not found");
   return {
     studyId,
     ...meta,
-    reopenMinutes: study ? study.reopenMinutes : DEFAULT_REOPEN_MINUTES,
-    finishMinutes: study?.finishMinutes ?? null,
-    finishBy: study?.finishBy ?? null,
-    redirectUrls: study?.redirectUrls ?? {},
+    divide: distributionDivide(meta.distribution) ?? null,
+    kind: study.kind,
+    participantParam: study.participantParam,
+    reopenMinutes: study.reopenMinutes,
+    finishMinutes: study.finishMinutes,
+    finishBy: study.finishBy,
+    redirectUrls: study.redirectUrls,
     // The runtime works on the items with the session first
-    design: { ...toDesignVersion(versionRow, meta.join), items: designVersionItems(versionRow) },
+    design: { ...toDesignVersion(versionRow, study.participantParam), items: designVersionItems(versionRow) },
     sets: await runtimeSets(db, studyId, meta.liveUnits),
   };
 }

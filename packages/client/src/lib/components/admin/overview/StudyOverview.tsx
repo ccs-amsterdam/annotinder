@@ -6,13 +6,12 @@ import {
   useDeploymentQuery,
   useLinksQuery,
   useOverviewQuery,
-  useLiveJoin,
+  useStudyKind,
 } from "../../../admin/queries";
 import { describeVersions } from "../../../design/versions";
 import { formatWhen } from "../../../admin/format";
 import { StudySettings } from "../StudySettings";
-import { DistributionSection } from "../coders/DistributionSection";
-import { JoinSection } from "../coders/JoinSection";
+import { WhoCodesSection } from "../coders/WhoCodesSection";
 import { ActivityChart } from "./ActivityChart";
 import { TeamSettings } from "./TeamSettings";
 import { KeySettings } from "./KeySettings";
@@ -32,7 +31,7 @@ interface StudyOverviewProps {
 /**
  * The study's front page (docs/client.md §7), kept simple: whether it's
  * live (and which design versions are live and in draft), the study in a
- * few facts (how coders join, units, coded, last activity, links), the answers
+ * few facts (who the coders are, units, coded, last activity, links), the answers
  * per day, and its history (who changed what). The study's settings are on
  * their own page (`StudySettingsPage`).
  */
@@ -45,11 +44,9 @@ export function StudyOverview({ client, onNavigate, onOpenDesign }: StudyOvervie
 
   const designVersions = designVersionsQuery.data ?? [];
   const versions = describeVersions(designVersions, deployment?.designVersionId ?? null);
-  const join = useLiveJoin(client);
+  const kind = useStudyKind(client);
   const overview = overviewQuery.data;
-  const openLinks = (linksQuery.data ?? []).filter(
-    (link) => !link.revokedAt && !link.retiredAt && (link.maxUses === undefined || link.uses < link.maxUses),
-  ).length;
+  const openLinks = (linksQuery.data ?? []).filter((link) => !link.revokedAt && !link.retiredAt).length;
   const count = (n: number | undefined, one: string, many = `${one}s`) =>
     n === undefined ? "…" : `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
@@ -91,11 +88,9 @@ export function StudyOverview({ client, onNavigate, onOpenDesign }: StudyOvervie
             label="Coders"
             onClick={() => onNavigate("Coders")}
             value={
-              join === undefined
+              kind === undefined
                 ? "…"
-                : join === null
-                  ? "how they join isn't chosen yet"
-                  : `${join.signIn ? "sign in by email" : "join by a link"} · ${count(overview?.coders.started, "coder")} started`
+                : `${kind === "team" ? "a team, signing in" : "a crowd, by the link"} · ${count(overview?.coders.started, "coder")} started`
             }
           />
           <Fact label="Units" value={count(overview?.units, "unit")} onClick={() => onNavigate("Units")} />
@@ -151,8 +146,8 @@ function Fact({ label, value, onClick }: { label: string; value: string; onClick
 const SETTINGS_TABS = ["Study", "API and MCP keys"] as const;
 
 /**
- * The study's Settings page: the study (who has access, how coders join
- * and get units, its settings: name, sessions, archive, delete), and on
+ * The study's Settings page: the study (who has access, who the coders
+ * are, its settings: name, sessions, archive, delete), and on
  * their own tab what API keys and MCP keys may do.
  */
 export function StudySettingsPage({ client, onDeleted }: { client: ResearcherApi; onDeleted?: () => void }) {
@@ -165,11 +160,8 @@ export function StudySettingsPage({ client, onDeleted }: { client: ResearcherApi
           <Card title="Who has access" subtitle="People who can see and work on this study">
             <TeamSettings client={client} />
           </Card>
-          <Card title="Coders" subtitle="How coders join and get units">
-            <div className="flex flex-col gap-3">
-              <JoinSection client={client} />
-              <DistributionSection client={client} />
-            </div>
+          <Card title="Coders" subtitle="Who the coders are">
+            <WhoCodesSection client={client} />
           </Card>
           <Card title="Settings">
             <StudySettings client={client} onDeleted={onDeleted} />

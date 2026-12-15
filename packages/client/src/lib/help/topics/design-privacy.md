@@ -24,8 +24,7 @@ On the AnnoTinder server you use:
 | **Response times**      | per question, measured in the browser; per unit, when the server handed it out. Always recorded: mention it to coders if it matters                                                                                                                        |
 
 Not stored: coders' names and email addresses (except those of coders
-who [sign in](links.md#login): the ones you enter on **Coders**, and the
-ones coders sign up with; coders who join by a link never sign in, and
+who [sign in](links.md#login): the ones you enter on **Coders**; a crowd's coders never sign in, and
 being logged in on the server for something else stores nothing), IP
 addresses, other device details, or URL parameters the design doesn't
 declare. The web server or proxy in front may keep access
@@ -65,7 +64,7 @@ The cookie lets the same browser continue its session for up to about a
 year; even a copy of the database can't take over sessions.
 
 - **Other devices**: via **Continue on another device**, the continue
-  link of a coder who joined by a link (one per session; the coder can
+  link of a crowd's coder (one per session; the coder can
   remove devices and make a new link).
 - **Cleared cookies or private windows** lose the session (answers so far
   stay on the server).

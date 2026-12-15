@@ -23,6 +23,7 @@ export async function coderStudies(db: Db, where: SQL | undefined): Promise<Code
     const lastActive = r.lastActive ? new Date(r.lastActive) : null;
     return {
       deployment: r.publicId,
+      kind: r.kind,
       title: r.title,
       started: r.created,
       lastActive: lastActive && lastActive > r.created ? lastActive : r.created,
@@ -58,6 +59,7 @@ export function coderStudiesQuery(db: Db, where: SQL | undefined) {
   return db
     .select({
       publicId: studies.publicId,
+      kind: studies.kind,
       title: sql<string | null>`${designVersions.public}->>'title'`,
       created: coderSessions.created,
       ended: coderSessions.ended,
@@ -73,9 +75,10 @@ export function coderStudiesQuery(db: Db, where: SQL | undefined) {
 }
 
 /**
- * The studies where this address is a coder's who may start and has no
- * session yet, for the coder home: a coder with a set of their own only
- * once they have units in the deployed `coder_set`. Not a blocked coder.
+ * The team studies where this address is a coder's who may start and has
+ * no session yet, for the coder home: where the researchers assign units,
+ * only once the coder has units in the deployed `coder_set`. Not a blocked
+ * coder.
  * With the study's link, to start there. Only studies that are deployed, not
  * suspended, and have a link that takes new coders.
  */
@@ -90,8 +93,8 @@ export async function unopenedStudies(db: Db, email: string): Promise<CoderStudy
         JOIN LATERAL (
           SELECT secret FROM links WHERE study_id = s.id AND retired_at IS NULL AND revoked_at IS NULL ORDER BY id LIMIT 1
         ) l ON true
-        WHERE lower(c.email) = lower(${email}) AND c.email IS NOT NULL AND c.blocked_at IS NULL
-          AND (c.distribution <> 'own' OR EXISTS (
+        WHERE lower(c.email) = lower(${email}) AND c.joined_by = 'invited' AND c.blocked_at IS NULL
+          AND (d.distribution->>'mode' <> 'own' OR EXISTS (
             SELECT 1 FROM unit_sets us JOIN unit_set_members m ON m.set_id = us.id
             WHERE us.study_id = s.id AND us.live AND us.grp = 'coder_set' AND us.name = c.coder))
           AND NOT EXISTS (SELECT 1 FROM coder_sessions cs WHERE cs.study_id = c.study_id AND cs.coder = c.coder)
@@ -99,6 +102,7 @@ export async function unopenedStudies(db: Db, email: string): Promise<CoderStudy
   );
   return found.map((r) => ({
     deployment: r.publicId,
+    kind: "team" as const,
     title: r.title,
     started: null,
     lastActive: null,

@@ -22,15 +22,15 @@ sessions (§9) and response times (§10). Complements `architecture.md`.
 | **Coder session** (`sessionId`) | One coder's run through a study: answers, progress. Everything is keyed by it | `coder_sessions` |
 | **Device id** | A random secret the server gives a browser once, for all studies, in the httpOnly cookie `annotinder_device`. Never stored by the server | the browser |
 | **Device key** | SHA-256 of device id, deployment and the participant id from the link's URL (if any): the device's key to its session in one study. Only this is stored, so a device's sessions in different studies can't be linked. One per device of a session; a device that joined with the continue link has two (without and with the participant id), one row pointing at the other (`same_device_as`) | `session_devices` |
-| **Coder** | Someone who codes in a study: added by the researchers (by email address), or made when someone signs up or opens the link. A coder keeps how they joined (`joined_by`) and has their own way of getting units (`distribution`) | `coders` |
+| **Coder** | Someone who codes in a study: added by the researchers (by email address, a team), or made when someone opens the link (a crowd). A coder keeps how they came in (`joined_by`) | `coders` |
 | **Coder id** (`coder`) | Who the coder is: `$session.coder`, the results' `coder` column, the values of the units' `coder_set`. Random, 8 characters, per study, never changed, and saying nothing about the person. Not personal data, except in studies from before 0.10.0 (below) | `coders.coder`, `coder_sessions.coder` |
 | **Pseudonym** | A readable id ("fast blue heron"), made with the coder; the researchers can change it. Unique per study. Not personal data, but see below | `coders.pseudonym` |
 | **Name** | The name of a coder who signs in: optional, given by the researchers or, when they gave none, taken from the coder's login the first time they sign in. Not unique. Personal data | `coders.name` |
-| **Coder's email address** | The address a coder signs in with, and how researchers name the coder (in a CSV's `coder_set`). Given by the researchers, who can change it, or by the coder when they sign up (§2). Personal data | `coders.email` |
+| **Coder's email address** | The address a coder signs in with, and how researchers name the coder (in a CSV's `coder_set`). Given by the researchers, who can change it (§2). Personal data | `coders.email` |
 | **Confirmed address** | When the coder first signed in with that address (§5); none until then, and again after the researchers change it | `coders.email_verified_at` |
-| **Participant id** | The id from the link's URL parameter (`participantParam`, e.g. `PROLIFIC_PID`), where coders join by a link that carries one: how a returning coder is found and how the panel pays. Personal data; never changes. A label, never a credential | `coders.participant_id` |
+| **Participant id** | The id from the link's URL parameter (`participantParam`, e.g. `PROLIFIC_PID`), where a crowd's link carries one: how a returning coder is found and how the panel pays. Personal data; never changes. A label, never a credential | `coders.participant_id` |
 | **Session's email** | The verified address the session of a coder who signs in started with (§5); a session started by the link has none | `coder_sessions.email` |
-| **Continue link** | The link that adds another device to the session of a coder who joined by the link: one per session, usable more than once, no expiry of its own; a new one replaces it | `coder_sessions.continue_key` |
+| **Continue link** | The link that adds another device to the session of a coder who came by the link: one per session, usable more than once, no expiry of its own; a new one replaces it | `coder_sessions.continue_key` |
 | **Deletion key** | The key in a session's deletion link (§8): made when the coder stops for good, or asks for it on the end screen | `coder_sessions.deletion_key` |
 | **Researcher's session** | A session a researcher of the study started on its link without sign-in (§5): marked, to leave out of the results | `coder_sessions.researcher` |
 
@@ -52,33 +52,25 @@ since have random ids. Sessions without a coder got a random id.
 
 ### The study's coders
 
-How coders join is one study setting, `join` (contracts `join.ts`,
-`architecture.md` §6.1):
+Who the coders are is fixed when the study is made, its `kind`
+(contracts `studyKind.ts`, `architecture.md` §6.1):
 
-- **coders sign in** (`{ signIn: true }`): the researchers add them by
-  email address; with `signup`, anyone with the link can sign up;
-- **coders join by the link, without signing in** (`{ signIn: false }`):
-  with `participantParam` the link carries a participant id; without it,
-  the link is a public link, and everyone who opens it is a new coder.
+- **a team**: the researchers add the coders by email address, and they
+  sign in with it; nobody signs up;
+- **a crowd**: coders come by the link, without signing in. With
+  `participantParam` the link carries a participant id; without it, the
+  link is a public link, and everyone who opens it is a new coder.
 
-The researchers choose it when making the study (`POST /study`, `join`)
-and change it in Settings (`PUT /study/:id`, `join`).
-It is saved as a draft (`studies.join`; NULL: not chosen yet) and applied
-by a deploy (`deployments.join`).
+The researchers choose it when making the study (`POST /study`, `kind`);
+to change it they copy the study. A crowd's participant id and the most
+coders are in Settings (`PUT /study/:id`), and apply when saved.
 
-**Once in, always in.** The setting says how new coders get in. A coder
-who is in gets back in the way they joined (`joined_by`), whatever the
-setting is: a coder who signed in signs in, and a coder who joined by the
-link continues on their device or with their continue link. The Coders
-page lists every coder of the study, however they joined.
+**How a coder came in** (`joined_by`) is set when the coder is made: a
+team's coders sign in, a crowd's continue on their device or with their
+continue link. The Coders page lists every coder of the study.
 
-**Every coder has one way of getting units** (`coders.distribution`:
-`all`, `own` or `divided`; `architecture.md` §6.3): the study's one way,
-or in a Mixed study the way chosen when adding them, or the way of the
-link they joined by (`links.distribution`). A coder who is in keeps their
-way. In a Mixed study the researchers can change it per coder
-(`POST /study/:studyId/coders/update`, at once; `own` only for coders who
-sign in).
+**Every coder gets units the study's way** (`architecture.md` §6.3): one
+way for the whole study, set on the Coders page and applied by a deploy.
 
 **A blocked coder can't continue** (`coders.blocked_at`). They keep a few
 rights: `GET /session` (with `access: "blocked"` and their message),
@@ -92,9 +84,8 @@ researchers' (`coders.block_message`), or by default "You can't continue
 in this study. Your answers are saved." The units reserved for them are
 free again. Their answers stay, and how their sessions ended doesn't
 change. The researchers block and unblock coders on the Coders page
-(`POST /study/:studyId/coders/update`, `blocked` and `blockMessage`), or
-by answering **Block** when a setting changes (below), with a message
-too. Unblocking clears the message.
+(`POST /study/:studyId/coders/update`, `blocked` and `blockMessage`).
+Unblocking clears the message.
 
 **The time to finish** (the study's Settings, "Time limits";
 `studies.finish_minutes` and `studies.finish_by`): how long a coder has
@@ -121,20 +112,12 @@ counts; also a coder who completed once and whose time to finish is
 over), `timed_out` (their time to finish is over before they completed),
 `paused` (the deployment is paused) or `open`.
 
-**Turning sign-in on while coders are in.** When a draft turns sign-in on
-while coders who joined by the link can still continue, saving it asks
-what happens to them: `keep` or `block`. Without an answer the save is
-refused (409 `existing_coders_choice`); the answer is stored with the
-draft and the next deploy applies it (`shared/coderChanges.ts`,
-`architecture.md` §6.3). How coders get units asks nothing: coders who
-are in keep their way, and a new way for new coders comes with Mixed.
-
 A study's coders are rows of `coders`:
 
 | Column | What | Personal data | Changes |
 | --- | --- | --- | --- |
 | `coder` | The random id (below); the key is study and id | no | never |
-| `joined_by` | How the coder joined: `invited` (the researchers added their email address), `signup` (signed up by the link), `participant_id` (a link with a participant id) or `public` (a link without one). The first two sign in | no | never |
+| `joined_by` | How the coder came in: `invited` (a team's coder: the researchers added their email address; signs in), `participant_id` (a crowd's link with a participant id) or `public` (a crowd's link without one) | no | never |
 | `distribution` | How the coder gets units: `all`, `own` (the units of their set) or `divided` (units that still need coders) | no | yes |
 | `blocked_at` | When the researchers blocked the coder; none: not blocked | no | yes |
 | `block_message` | What a blocked coder sees; none: the default text | no | yes |
@@ -182,23 +165,12 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   (`k***s@uni.nl`). Whatever is in it goes where pseudonyms go (downloads,
   AI assistants): the page says so when it is made from a name or an
   address, because it then holds a hint of who the coder is.
-- **The researchers add coders who sign in** (`joined_by: invited`; the
+- **The researchers add a team's coders** (`joined_by: invited`; the
   Coders page's "Add coders", `POST /study/:studyId/coders`), by email
   address, optionally with a name, before or after there are units; each
-  gets an id and a pseudonym, and in a Mixed study the way of getting
-  units chosen when adding them. An address that another coder of the study
+  gets an id and a pseudonym. A crowd has no coders to add (400). An address that another coder of the study
   has is refused (ignoring case), with the list. Add coders takes a line
   per coder: the cell that is an address, and optionally a name.
-- **Or they sign up** (`joined_by: signup`). With `join.signup`
-  (`{ open, emailDomain, maxCoders }`, "Anyone with the link can sign up"
-  in Settings, under **Sign in by email**), someone who signs in on
-  the study link and is not a coder yet becomes one, with their login's
-  address (`signUpCoder`, `shared/join.ts`, called from
-  `runtime/startSession.ts`). Only addresses in `emailDomain` (when set;
-  else 403 `email_not_allowed`), at most `maxCoders` coders who sign in,
-  and within the owner's limits on coders (`accounts.md` §3; else 403
-  `study_full`). Sign-up doesn't go with a set per coder (contracts
-  `ownUnitsProblem`): the researchers make those coders, with their sets.
 - **The units' `coder_set` holds the ids of coders who sign in.** A coder set that
   names anyone else is refused, listing the unknown ids (400
   `unknown_coders`). People write email addresses: a CSV's `coder_set`
@@ -207,16 +179,16 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   uploaded by id. Unknown addresses are offered as new coders ("Add these
   coders"). A recipe names its coders and its `coder_set` by email
   address; the study gets ids. The server never makes coders on the way.
-- **A session started by the link always has a coder.** With a participant
-  id in the link (`join.participantParam`), the coder with that participant
+- **A crowd's session started by the link always has a coder.** With a participant
+  id in the link (`participantParam`), the coder with that participant
   id (ignoring case; kept as first written; `joined_by: participant_id`),
   made the first time it starts a session; without one, a new coder of its
   own (`joined_by: public`). A returning coder on the same device still
-  finds their session by the device key (§4). A coder who joined by the
+  finds their session by the device key (§4). A coder who came by the
   link goes with their last session, when the researchers delete it (§8).
 - **The id never changes; the name, email address and pseudonym can.**
   `PATCH /study/:studyId/coders/:coder { name?, email?, pseudonym? }` (a
-  coder who joined by the link: only the pseudonym). Signing in uses the
+  coder who came by the link: only the pseudonym). Signing in uses the
   address as it is now (§5); a session keeps the address it was started
   with.
 - **A confirmed address.** The researchers can type an address wrong, so
@@ -261,8 +233,8 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
 ### Results and downloads
 
 - **Every file names coders by `coder`** (the id); `coders.csv` has their
-  `joined_by`, `coder_units` (how they get units), `coder_blocked` and
-  `pseudonym`; `sessions.csv` has the same three columns, marks a
+  `joined_by`, `coder_blocked` and `pseudonym`; `sessions.csv` has
+  `joined_by` and `coder_blocked` too, marks a
   researcher's session (`researcher`, §5) and has `first_completed`: when
   the session was first completed (§9).
 - **Coders' details are chosen one by one, with no default**: for each
@@ -295,24 +267,21 @@ none (`shared/studyExport.ts`). Whether a session is a researcher's
 
 ## 3. Links
 
-The first deploy makes the study's link (`architecture.md` §7; a Mixed
-study has one per way of getting units, and a coder who joins by it gets
-its way). A
+The first deploy makes the study's link (`architecture.md` §7), for a
+team and a crowd alike. A
 retired link takes no new sessions (403 `link_inactive`; started sessions
 go on). A
-revoked link (403 `link_revoked`) can be reopened. How coders join as
-deployed (`architecture.md` §6.1) decides how a new coder's session starts;
-a coder who is in gets back in the way they joined (§2):
+revoked link (403 `link_revoked`) can be reopened. Who the study's coders
+are (`architecture.md` §6.1) decides how a session starts:
 
-| How coders join | Sign-in | The coder (`$session.coder`) |
+| The coders | Sign-in | The coder (`$session.coder`) |
 | --- | --- | --- |
-| signed in | required (401 `auth_required`); the login's address is a coder's, or signs up where the study lets it (403 `email_not_allowed` otherwise; also for a coder with a set of their own who isn't in the deployed coder set) | the coder with the login's address (`coders.email`) |
-| by the link | none: a login in the browser never names the session (§5) | the coder with the participant id of `participantParam` (`?<param>=…`, required unless `optional: true`), else a new coder |
+| a team | required (401 `auth_required`); the login's address is a coder's (403 `email_not_allowed` otherwise; also for a coder with a set of their own who isn't in the deployed coder set) | the coder with the login's address (`coders.email`) |
+| a crowd | none: a login in the browser never names the session (§5) | the coder with the participant id of `participantParam` (`?<param>=…`, required unless `optional: true`), else a new coder |
 
 Coders who sign in have no continue link (403
-`continue_not_allowed`): they sign in on each device. With joining by the
-link, `maxCoders` caps the coders the link takes (403 `link_used_up`; the
-link's `maxUses`).
+`continue_not_allowed`): they sign in on each device. A crowd's
+`maxCoders` caps the coders the study takes (403 `study_full`).
 
 **A coder can have several sessions**: a coder who can't reach their first
 session (§4) starts another, as can anyone holding a link with that
@@ -340,7 +309,7 @@ sessions in a study (§4).
   agent. Each answer records its device (`annotation_values.device_id`);
   researchers get them via `GET /study/:studyId/devices` and `devices.csv`.
 - **Session values.** The design declares URL parameters (`urlParams`,
-  `architecture.md` §7), and how coders join can name the participant id's parameter (`participantParam`). A new
+  `architecture.md` §7), and a crowd's study can name the participant id's parameter (`participantParam`). A new
   session without a required value, or with one that doesn't fit (a list, or
   a pattern matched in full; at most 256 characters) is refused with 400
   `url_param_missing` / `url_param_invalid`, so a broken panel link shows at
@@ -436,8 +405,8 @@ sessions in a study (§4).
 
 ## 5. Coder login
 
-Coders who joined signed in (`joined_by` `invited` or `signup`) sign in;
-coders who joined by the link don't. It is the researcher login (§7), with
+A team's coders (`joined_by: invited`) sign in; a crowd's coders, who come
+by the link, don't. It is the researcher login (§7), with
 the same login cookie (`annotinder_session`). A login doesn't replace the
 session: the session is started with the login's address, and after that
 the device key is the session as for anyone, so logging out doesn't affect
@@ -445,15 +414,11 @@ coding. Code: `runtime/requestCoder.ts`, `DeploymentRuntime.resolveCoder`,
 `runtime/dbStore.ts` (`resolveCoder`), `runtime/startSession.ts`; client
 `pages/CodePage.tsx`, `session/coderSession.ts`.
 
-- **Who signs in.** New coders, where the study's deployed way of joining
-  says so (`join.signIn`, contracts `loginRequired`); and every coder who
-  joined signed in, whatever the setting is. Only of their sessions do
+- **Who signs in.** A team's coders (the runtime's `loginRequired`). Only
+  of their sessions do
   researchers see the email a session signed in with (Coders › Sessions,
   export).
-- **A login whose address is a coder's is that coder** (`coderOfEmail`,
-  the first thing `findOrCreateCoder` looks at), also where new coders
-  join by the link.
-- **Anyone else at a study without sign-in takes part anonymously.** A
+- **Anyone signed in at a crowd's study takes part anonymously.** A
   login in the browser never names a session started by the link: the
   session has no email, the login never finds it on another device or
   loads the study for a request (`loginHasSession`), and the coder home
@@ -480,17 +445,17 @@ coding. Code: `runtime/requestCoder.ts`, `DeploymentRuntime.resolveCoder`,
   study export have the column, so it is easy to leave out of the results;
   nothing leaves it out by itself. A researcher is asked this instead of
   about taking part anonymously. A device that has a session is never
-  asked. Where new coders sign in, a researcher is a coder only if their
+  asked. In a team's study, a researcher is a coder only if their
   address is one.
 - **What a session says** (`GET /session`): `signIn`, how signing in stands
   in the session: `required` (its coder signs in), else `none` (a coder who
-  joined by the link, and previews); `joinedBy`, how its coder joined; and
+  came by the link, and previews); `joinedBy`, how its coder came in; and
   `login`, the address the session signed in with.
-- **Coders who sign in** are the coder whose email address
+- **A team's coders** are the coder whose email address
   (`coders.email`) the login has, ignoring case; `$session.coder` is that
-  coder's id, never the address. A coder with a set of their own
-  (`distribution` `own`) starts only once they have units in the deployed
-  coder set. A login that is no coder's and can't sign up (§2), or whose
+  coder's id, never the address. Where the researchers assign the units
+  (the study's distribution `own`), a coder starts only once they have
+  units in the deployed coder set. A login that is no coder's, or whose
   coder has no set yet, gets 403 `email_not_allowed`, and the coding screen
   offers **Sign in with another account**: it logs out, also at the login
   provider (so the provider doesn't sign the same account in again), and
@@ -523,7 +488,7 @@ coding. Code: `runtime/requestCoder.ts`, `DeploymentRuntime.resolveCoder`,
   session check found no longer confirmed signs in as no one, and **Your
   studies** lists nothing for it.
 - **When a login is read**: on a device without a session in this study
-  (to find the coder's session or start it; where coders join by the link,
+  (to find the coder's session or start it; in a crowd's study,
   also whether it is a researcher of the study), and with `x-use-login: 1`.
   Never while coding, never in previews.
 - **Required**: where new coders sign in, a request without a login gets
@@ -708,7 +673,7 @@ and a `deletion_requested` column.
 A session that ended (an `end` item, finishing the study, or stopping for
 good) is **closed** unless the study keeps sessions open
 (`studies.reopen_minutes` null; the first deploy recommends this where
-coders sign in, and three hours where they join by the link). So finished data won't change, and someone who later gets
+coders sign in, and three hours for a crowd). So finished data won't change, and someone who later gets
 into a coder's login or device doesn't see their answers.
 
 - A closed session gets only what its end screen shows: `GET /session`

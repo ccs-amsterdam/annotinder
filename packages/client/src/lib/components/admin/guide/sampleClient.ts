@@ -24,8 +24,6 @@ function deploymentOf(state: SampleState): DeploymentResponse | null {
 }
 
 const NO_UNIT_CHANGES = { added: 0, changed: 0, removed: 0, sets: false };
-/** No setting of the sample study changes anything for coders who are in. */
-const NO_CODER_CHANGES = { join: null };
 
 /** The study's units, design and settings. */
 function studyAnswers(state: SampleState): Answers {
@@ -48,10 +46,6 @@ function studyAnswers(state: SampleState): Answers {
     getDistribution: () => ({
       draft: state.distribution,
       deployed: state.deployed ? state.distribution : null,
-      inUse:
-        state.deployed && state.coders.length > 0 && state.distribution.mode !== "mixed"
-          ? [state.distribution.mode]
-          : [],
     }),
   };
 }
@@ -61,7 +55,6 @@ function coderAnswers(state: SampleState): Answers {
   const coders = state.coders.map((name) => sampleCoder(name, state.coded[name] ?? 0, state.deployed));
   return {
     listCoders: () => ({ coders, unassigned: { live: null, draft: 0 } }),
-    getCoderChanges: () => NO_CODER_CHANGES,
     listCoderUnits: () => ({ coders: [] }),
     listSessions: () => ({ sessions: [], next: null }),
     listDeletionRequests: () => [],
@@ -76,24 +69,21 @@ function deployAnswers(state: SampleState): Answers {
     getDeployment: () => deployment,
     getPendingChanges: () =>
       state.deployed
-        ? { units: NO_UNIT_CHANGES, designVersionId: null, distribution: false, join: false }
+        ? { units: NO_UNIT_CHANGES, designVersionId: null, distribution: false }
         : {
             units: { ...NO_UNIT_CHANGES, added: state.units.length },
             designVersionId: SAMPLE_DESIGN_ID,
             distribution: true,
-            join: true,
           },
     checkDeployment: () => ({
       designVersionId: SAMPLE_DESIGN_ID,
       errors: [],
       warnings: [],
       firstDeploy: !state.deployed,
-      coderChanges: NO_CODER_CHANGES,
       changes: {
         design: true,
         units: { ...NO_UNIT_CHANGES, added: state.units.length },
         distribution: true,
-        join: true,
       },
       reopenMinutes: state.study.reopenMinutes,
       newUnitsMessage: null,
@@ -109,7 +99,6 @@ function deployAnswers(state: SampleState): Answers {
                 design: true,
                 units: { ...NO_UNIT_CHANGES, added: state.units.length },
                 distribution: true,
-                join: true,
               },
               client: { release: "", commit: "" },
               deployedBy: "you@uni.example",

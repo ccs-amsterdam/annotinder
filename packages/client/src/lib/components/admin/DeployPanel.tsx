@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { designItems, type CoderChanges, type DesignVersion, type TopLevelItem } from "@annotinder/contracts";
+import { designItems, type DesignVersion, type TopLevelItem } from "@annotinder/contracts";
 import { hasUnitChanges } from "../../admin/unitChanges";
 import { firstDeployReopenMinutes } from "../../admin/deploy";
 import { Loader2, Rocket } from "lucide-react";
@@ -8,7 +8,6 @@ import { diffDesigns, summarizeChanges, valueChanges, type DesignChange } from "
 import { HelpButton } from "../../help/HelpButton";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
 import { useDeploymentQuery, usePendingChangesQuery } from "../../admin/queries";
-import { CoderChangeLines } from "./deploy/CoderChangeLines";
 import { DesignToDeploy } from "./deploy/DesignToDeploy";
 import { FirstDeploySettings } from "./deploy/FirstDeploySettings";
 import { NewUnitsMessage, UnitsToDeploy } from "./deploy/UnitsToDeploy";
@@ -25,10 +24,8 @@ interface DeployPanelProps {
   client: ResearcherApi;
   /** "When coders finish" in the study's Settings: where the first deploy's choice starts. */
   studyReopenMinutes: number | null;
-  /** Coders join by a link, without signing in (the draft): what the first deploy recommends goes by it. */
+  /** A crowd study (coders come by the link): what the first deploy recommends goes by it. */
   byLink: boolean;
-  /** What the deploy does to coders who are in (the deploy check's `coderChanges`); null: not known. */
-  coderChanges: CoderChanges | null;
   /** A design version to deploy (a draft that isn't live); null: none, the live one stays. */
   version: DesignVersion | null;
   versionNumber: number;
@@ -48,11 +45,9 @@ interface DeployPanelProps {
  * with the live version, and a version note) and the draft units and sets,
  * each with a checkbox; what is left out stays a draft. The first deploy
  * shows neither (everything goes, as the first version): it asks whether
- * coders lose access when they finish (recommended by how coders join: those
- * who sign in keep it, those who join by a link lose it after three hours).
- * Later deploys say which settings (Settings page) they apply, and what
- * that does to coders who are in (as answered when the settings were
- * saved; it isn't asked again). Later deploys of units ask what returning
+ * coders lose access when they finish (recommended by the kind of study: a
+ * team keeps it, a crowd loses it after three hours). Later deploys say
+ * whether they apply a new way of getting units (Coders page). Later deploys of units ask what returning
  * coders who get new ones are told. The Deploy page's
  * content; the page says when it was deployed.
  *
@@ -63,7 +58,6 @@ export function DeployPanel({
   client,
   studyReopenMinutes,
   byLink,
-  coderChanges,
   version,
   versionNumber,
   live,
@@ -104,10 +98,9 @@ export function DeployPanel({
     }
   }
 
-  // How coders join and get units (Settings) go with every deploy
+  // How coders get units (the Coders page) goes with every deploy
   const distributionChanged = !firstDeploy && !!pending?.distribution;
-  const joinChanged = !firstDeploy && !!pending?.join;
-  const nothing = !deployDesign && !deployUnits && !distributionChanged && !joinChanged;
+  const nothing = !deployDesign && !deployUnits && !distributionChanged;
   return (
     <div data-guide="deploy" className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
       <div>
@@ -141,17 +134,11 @@ export function DeployPanel({
             >
               <NewUnitsMessage value={newUnitsMessage} onChange={setMessage} />
             </UnitsToDeploy>
-            {joinChanged && (
-              <p>
-                <strong>How coders join</strong> changed in Settings: deploying applies it.
-              </p>
-            )}
             {distributionChanged && (
               <p>
-                <strong>How coders get units</strong> changed in Settings: deploying applies it.
+                <strong>How coders get units</strong> changed on the Coders page: deploying applies it.
               </p>
             )}
-            {coderChanges && <CoderChangeLines changes={coderChanges} />}
           </>
         )}
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">

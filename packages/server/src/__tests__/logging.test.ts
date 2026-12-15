@@ -186,7 +186,7 @@ describe("a key's activity per day", () => {
     // The first request is written at once
     expect(await usageRows()).toEqual([{ requests: 1, writes: 0, address: "145.1.2.3" }]);
     expect((await query(db, "SELECT last_used FROM api_keys"))[0]!.last_used).not.toBeNull();
-    await json(request(bearer(key, "145.1.2.4"), "/study", "POST", { name: "By script" }));
+    await json(request(bearer(key, "145.1.2.4"), "/study", "POST", { name: "By script", kind: "crowd" }));
     await json(request(bearer(key), "/study"));
     // Within the minute: still in memory
     expect(await usageRows()).toEqual([{ requests: 1, writes: 0, address: "145.1.2.3" }]);
@@ -233,7 +233,7 @@ describe("a key's activity per day", () => {
     // Creating a study is several requests inside the server
     const created = await rpc("tools/call", {
       name: "create_study",
-      arguments: { name: "From the chat", design: { items: [] } },
+      arguments: { name: "From the chat", kind: "crowd", design: { items: [] } },
     });
     expect(created.status).toBe(200);
     await server.server.keyUsage.flush();
@@ -328,7 +328,7 @@ describe("the study's history", () => {
     forAssistants();
     const jane = await researcher(db, "jane@uni.nl");
     await query(db, "UPDATE users SET name = 'Jane Doe' WHERE email = 'jane@uni.nl'");
-    const studyId = await createStudy(server.app, jane);
+    const studyId = await createStudy(server.app, jane, "Pilot", { kind: "team" });
     const units = [1, 2].map((i) => ({ externalId: `u${i}`, data: { text: `${SECRET_TEXT} ${i}` } }));
     await json(request(jane, `/study/${studyId}/units`, "POST", { units }));
     const { coders } = await json<{ coders: { coder: string }[] }>(

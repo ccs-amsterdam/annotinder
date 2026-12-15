@@ -42,11 +42,9 @@ annotations.csv  A row per unit and coder: the unit's id (unit_id), the unit
                  }
 sessions.csv     A row per coder session (session_id): the coder (their coder
                  id), email (where the coder signed in), joined_by (invited:
-                 added by the researchers; signup: signed up by the link;
-                 participant_id: a link with a participant id; public: a
-                 link without one), coder_units (how the coder gets units
-                 now: all, own, the units of their set, or divided, units
-                 that still need coders), coder_blocked (true: the
+                 a team's coder, added by the researchers; participant_id:
+                 by a link with a participant id; public: by a link
+                 without one), coder_blocked (true: the
                  researchers blocked the coder), link,
                  researcher (true: a researcher of the study coded it on
                  the study's link anyway; leave it out of the results if it
@@ -62,7 +60,7 @@ sessions.csv     A row per coder session (session_id): the coder (their coder
                  <experiment>.assigned: link (the link's URL parameter set
                  it) or drawn.
 coders.csv       A row per coder of the study, also the ones who haven't
-                 started: coder (their coder id), joined_by, coder_units and
+                 started: coder (their coder id), joined_by and
                  coder_blocked (as in sessions.csv), pseudonym (a readable id, e.g. fast blue heron),${detailsText(details)}
                  and created. Join sessions on coder.
 units.csv        The units as deployed, a row per version: a unit replaced

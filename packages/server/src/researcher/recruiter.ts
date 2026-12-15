@@ -8,7 +8,7 @@ import { newLinkSecret } from "../shared/links.js";
 import { joinsByLink, toRecruiterPage } from "../shared/recruiter.js";
 import { noteNoChange } from "../shared/studyChanges.js";
 
-// The recruiter page of a study coders join by the link (contracts
+// The recruiter page of a crowd (contracts
 // recruiter.ts): made, given a new secret, turned off. Who may manage the study's link may manage it.
 
 const MANAGE: ScopeNeed = ["studies:write", "results:read"];
@@ -23,11 +23,11 @@ export function recruiter(server: Server): Hono<Env> {
     return c.json(row ? toRecruiterPage(row) : null);
   });
 
-  // Only while coders join by the link; a page that exists stays as it is
+  // Only for a crowd
   app.post("/study/:studyId/recruiter", requireStudyUser(server, "WRITE", MANAGE), async (c) => {
     const studyId = c.get("studyId");
     if (!(await joinsByLink(db, studyId)))
-      throw new HttpError(409, "A recruiter page is for a study coders join by the link", "no_link_join");
+      throw new HttpError(409, "A recruiter page is for a crowd, whose coders come by the link", "no_link_join");
     const [made] = await db
       .insert(recruiterPages)
       .values({ studyId, secret: newLinkSecret() })

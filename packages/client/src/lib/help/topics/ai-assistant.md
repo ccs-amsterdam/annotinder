@@ -81,7 +81,7 @@ setting: ask the study's admins.
 
 Everything the assistant changes is a draft until it is deployed (see
 [Preview, save and deploy](previewing-and-publishing.md)). Before deploying
-it shows you what will happen: how coders join and get units,
+it shows you what will happen: how coders get units,
 unit changes, links, and every warning. It deploys only after you agree to
 that plan. If something changed in the meantime (a colleague saved), it
 shows you the new plan and asks again. The study's deploy history records

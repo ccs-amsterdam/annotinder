@@ -11,10 +11,11 @@ import {
   STUDY_EXPORT_FORMAT_VERSION,
   StudyExportManifestSchema,
   StudyWriteSchema,
-  deployErrors,
-  JoinSchema,
+  designErrors,
+  ParticipantParamSchema,
+  StudyKindSchema,
   signsIn,
-  type Join,
+  type ParticipantParam,
   type JoinedBy,
   sessionItem,
   undeclaredFields,
@@ -580,8 +581,11 @@ function checkStudy(current: Rows, name: string | undefined): void {
     finishMinutes: study.finish_minutes ?? null,
     finishBy: study.finish_by ?? null,
     redirectUrls: study.redirect_urls,
-    join: study.join ?? undefined,
+    maxCoders: study.max_coders ?? null,
+    participantParam: study.participant_param ?? null,
   });
+  const kind = StudyKindSchema.safeParse(study.kind);
+  if (!kind.success) throw invalid("This study export doesn't say whether its coders are a team or a crowd");
   if (!settings.success)
     throw invalid("This study export's settings aren't valid: it can't be imported", issuesOf(settings.error.issues));
 }
@@ -618,13 +622,11 @@ function checkDesigns(current: Rows): void {
       Pick<DesignVersionRow, "items" | "session" | "units" | "public"> | undefined;
     // A deployment without its design version: `checkReferences` refuses it
     if (!deployed) continue;
-    // How coders join, as deployed (else as the study says)
-    const join = storedJoin(deployment.join ?? study.join);
-    if (join === null) throw invalid("This study export is deployed without how coders join: it can't be imported");
+    const participantParam = storedParticipantParam(study.participant_param);
     const items = designVersionItems(deployed);
-    const errors = deployErrors(items, join);
+    const errors = designErrors(items, participantParam);
     const undeclared = undeclaredFields(items, designVersionUnits(deployed).fields);
-    if (errors.length > 0 || !itemsValid(items, join) || undeclared.length > 0)
+    if (errors.length > 0 || !itemsValid(items, participantParam) || undeclared.length > 0)
       throw invalid("The deployed design in this study export has issues: it can't be imported", [
         ...issuesOf(errors),
         ...undeclared.map((field) => ({
@@ -635,9 +637,9 @@ function checkDesigns(current: Rows): void {
   }
 }
 
-/** A stored way of joining, if it is one (null: none, or not valid). */
-function storedJoin(value: unknown): Join | null {
-  const parsed = JoinSchema.safeParse(value);
+/** The study's stored participant id parameter (null: none; `checkStudy` refused one that isn't valid). */
+function storedParticipantParam(value: unknown): ParticipantParam | null {
+  const parsed = ParticipantParamSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
 }
 

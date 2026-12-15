@@ -31,7 +31,7 @@ describe("the request log", () => {
     await app.request("/api/study", {
       method: "POST",
       headers: { ...adminHeaders, authorization: "Bearer keysecret" },
-      body: JSON.stringify({ name: "bodysecret" }),
+      body: JSON.stringify({ kind: "crowd", name: "bodysecret" }),
     });
     await app.request("/api/files/tokensecret");
     expect(lines.map((line) => line.split(" ").slice(0, 2).join(" "))).toEqual([

@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { IdSchema, RoleSchema, SafeNameSchema } from "./common.js";
+import { ParticipantParamSchema } from "./design/session.js";
 import { DistributionSchema } from "./distribution.js";
-import { BlockMessageSchema, ExistingCodersSchema, JoinSchema } from "./join.js";
+import { StudyKindSchema } from "./studyKind.js";
 
 /** The reopen time of new studies (`reopenMinutes`): three hours. */
 export const DEFAULT_REOPEN_MINUTES = 3 * 60;
@@ -72,18 +73,16 @@ export const StudyWriteSchema = z.object({
     )
     .optional(),
   /**
-   * How coders join (contracts join.ts): signed in, or by the link. The
-   * draft: deploying applies it. Left out: unchanged.
+   * The most coders the study takes: of a team, coders who sign in (adding
+   * more is refused); of a crowd, coders (then the link says the study is
+   * full). null: no maximum. Left out: unchanged.
    */
-  join: JoinSchema.optional(),
+  maxCoders: z.number().int().positive().max(1_000_000).nullable().optional(),
   /**
-   * With `join`, when it turns sign-in on while coders who joined without
-   * signing in can still continue: what happens to them at the deploy
-   * (`keep` or `block`). Required then (409 `existing_coders_choice`).
+   * A crowd's link carries a participant id (from this URL parameter; null:
+   * it carries none). Only for a crowd (400 for a team). Left out: unchanged.
    */
-  existingCoders: ExistingCodersSchema.optional(),
-  /** With `existingCoders` block: what the blocked coders are told (left out: `DEFAULT_BLOCK_MESSAGE`). */
-  blockMessage: BlockMessageSchema.optional(),
+  participantParam: ParticipantParamSchema.nullable().optional(),
   /**
    * What its sensitive actions need (`StudySecuritySchema`). New studies:
    * `DEFAULT_STUDY_SECURITY`. Left out: unchanged. Turning a part off is
@@ -94,15 +93,42 @@ export const StudyWriteSchema = z.object({
 export type StudyWrite = z.infer<typeof StudyWriteSchema>;
 
 /**
- * Body of `POST /study`: a new study, with how coders join and how they get
- * units (`distribution`, one way; left out: all units). Both can change
- * later in Settings (the way of getting units, once coders are in, only to
- * Mixed).
+ * Body of `PUT /study/:studyId`: the settings. Who the coders are (`kind`)
+ * is fixed when the study is made (400): copy the study to change it.
  */
-export const StudyCreateSchema = StudyWriteSchema.omit({ existingCoders: true, blockMessage: true }).extend({
+export const StudyUpdateSchema = StudyWriteSchema.extend({
+  kind: z
+    .never({ error: "Who the coders are (a team or a crowd) is fixed when the study is made: copy the study instead" })
+    .optional(),
+});
+
+/**
+ * Body of `POST /study`: a new study, with who its coders are (`kind`,
+ * never changed), and how they get units (`distribution`; left out: a
+ * team's units are assigned, a crowd gets all units; contracts
+ * `defaultDistribution`), which changes later on the Coders page.
+ */
+export const StudyCreateSchema = StudyWriteSchema.extend({
+  kind: StudyKindSchema,
   distribution: DistributionSchema.optional(),
 });
 export type StudyCreate = z.infer<typeof StudyCreateSchema>;
+
+/**
+ * Body of `POST /study/:studyId/copy`: a new study with what to copy of
+ * this one (at least one): its latest design (`design`), and its units
+ * with their columns with a role but coder sets (`units`; the copy has no
+ * coders). Its name and who its coders are, as a new study.
+ */
+export const StudyCopySchema = z
+  .object({
+    name: StudyNameSchema,
+    kind: StudyKindSchema,
+    design: z.boolean(),
+    units: z.boolean(),
+  })
+  .refine((c) => c.design || c.units, { message: "Copy the design, the units or both" });
+export type StudyCopy = z.infer<typeof StudyCopySchema>;
 
 /** How long a study's public id is. */
 export const PUBLIC_STUDY_ID_LENGTH = 12;
@@ -116,12 +142,12 @@ export const PUBLIC_STUDY_ID_LENGTH = 12;
  */
 export const PublicStudyIdSchema = z.string().regex(new RegExp(`^[a-z0-9]{${PUBLIC_STUDY_ID_LENGTH}}$`));
 
-export const StudyResponseSchema = StudyWriteSchema.omit({ existingCoders: true }).extend({
+export const StudyResponseSchema = StudyWriteSchema.extend({
   archived: z.boolean(),
-  /** How coders join, the draft (`StudyWriteSchema`); null: not chosen yet. */
-  join: JoinSchema.nullable(),
-  /** How coders join as deployed; null: not deployed, or deployed before it was chosen. */
-  deployedJoin: JoinSchema.nullable(),
+  /** Who the coders are: a team or a crowd (contracts studyKind.ts), never changed. */
+  kind: StudyKindSchema,
+  maxCoders: z.number().int().nullable(),
+  participantParam: ParticipantParamSchema.nullable(),
   id: IdSchema,
   publicId: PublicStudyIdSchema,
   created: z.coerce.date(),

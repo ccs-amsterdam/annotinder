@@ -9,10 +9,10 @@ import {
   addCoders,
   adminHeaders,
   coderId,
-  joinSignedIn,
+  teamSession,
   codersWithDetails,
   createSet,
-  joinByLink,
+  crowdSession,
   db,
   deployDrafts,
   devices,
@@ -26,6 +26,7 @@ import {
   sentiment,
   server,
   useServer,
+  setWho,
 } from "./coderHarness.js";
 
 // The study's coders (shared/studyCoders.ts, docs/coder-identity.md §2): the
@@ -41,13 +42,17 @@ const request = (method: string, path: string, body?: object, headers = adminHea
 const coderList = async (search = "") => (await (await request("GET", `/coders${search}`)).json()) as CoderList;
 /** The coders with their details, by name (coders who sign in) or participant id (coders who joined by the link). */
 const byName = async () => new Map((await codersWithDetails()).map((c) => [c.name ?? c.participantId ?? c.coder, c]));
-const create = (coders: { name?: string; email: string }[]) => request("POST", "/coders", { coders });
+/** Adds coders to study 1, a team. */
+const create = async (coders: { name?: string; email: string }[]) => {
+  await setWho({ kind: "team" });
+  return request("POST", "/coders", { coders });
+};
 const patch = (coder: string, body: object) => request("PATCH", `/coders/${coder}`, body);
 const refusal = async (res: Response) => ({ status: res.status, ...((await res.json()) as { error: string }) });
 const ID = /^[2-9a-km-np-z]{8}$/;
 
-/** Coders join by the link, their participant id from the URL (`?pid=`). */
-const panel = () => redeploy({}, [joinByLink(undefined, { participantParam: { param: "pid", optional: true } })]);
+/** A crowd, by the link, their participant id from the URL (`?pid=`). */
+const panel = () => redeploy({}, [crowdSession(undefined, { participantParam: { param: "pid", optional: true } })]);
 /** A session from the demo link with these URL parameters. */
 const start = (device: string, params = "", headers: Record<string, string> = {}) =>
   send(device, "/session", {}, { "x-link-secret": "demo-secret", "x-url-params": params, ...headers });
@@ -148,7 +153,7 @@ describe("coders a researcher adds", () => {
         ]),
       ),
     ).toMatchObject({ status: 409, error: "Email addresses given twice: B@uni.nl" });
-    await query(db, "INSERT INTO studies (name, public_id) VALUES ('other', 'otherstudy01')");
+    await query(db, "INSERT INTO studies (name, public_id, kind) VALUES ('other', 'otherstudy01', 'team')");
     // Another study's coder may have the same name and address
     const other = await server.request("/api/study/2/coders", {
       method: "POST",
@@ -196,11 +201,12 @@ describe("coders a researcher adds", () => {
 
 describe("the list of coders", () => {
   it("comes in pages, in the order the coders were made, those who sign in or those who joined by the link when asked", async () => {
+    // A team with a coder from the link (from before it was a team)
     await panel();
+    expect((await start("p1", "pid=P1")).status).toBe(200);
     await addCoders(["anna"]);
     await addCoders(["bob"]);
     await addCoders(["carl"]);
-    expect((await start("p1", "pid=P1")).status).toBe(200);
     const all = (await coderList()).coders.map((c) => c.coder);
     expect(all).toHaveLength(4);
     const first = await coderList("?limit=2");
@@ -209,8 +215,8 @@ describe("the list of coders", () => {
     const rest = await coderList(`?limit=2&after=${first.next}`);
     expect(rest.coders.map((c) => c.coder)).toEqual(all.slice(2));
     expect(rest.next).toBeUndefined();
-    expect((await coderList("?signedIn=true")).coders.map((c) => c.coder)).toEqual(all.slice(0, 3));
-    expect((await coderList("?signedIn=false")).coders.map((c) => c.coder)).toEqual(all.slice(3));
+    expect((await coderList("?signedIn=true")).coders.map((c) => c.coder)).toEqual(all.slice(1));
+    expect((await coderList("?signedIn=false")).coders.map((c) => c.coder)).toEqual(all.slice(0, 1));
     expect((await request("GET", "/coders?signedIn=panel")).status).toBe(400);
     expect((await request("GET", "/coders?after=nobody12")).status).toBe(400);
   });
@@ -218,7 +224,7 @@ describe("the list of coders", () => {
   it("counts the units of each coder with a set of their own: deployed, in the draft, answered and still to do", async () => {
     await createSet("anna", ["unit-1", "unit-2"], "coder_set");
     await createSet("bob", ["unit-3"], "coder_set");
-    await redeploy({}, [joinSignedIn()]);
+    await redeploy({}, [teamSession()]);
     const anna = await signedInCoder("anna");
     const unit = (await anna.next())!;
     expect((await anna.submit(unit.id, sentiment("positive"))).status).toBe(200);
@@ -257,7 +263,7 @@ describe("the list of coders", () => {
 
   it("the same number of units, but other units: the draft differs", async () => {
     await createSet("anna", ["unit-1"], "coder_set");
-    await redeploy({}, [joinSignedIn()]);
+    await redeploy({}, [teamSession()]);
     await createSet("anna", ["unit-2"], "coder_set");
     expect((await byName()).get("anna")).toMatchObject({ assigned: 1, assignedDraft: 1, draftDiffers: true });
   });
@@ -272,7 +278,6 @@ describe("the list of coders", () => {
     expect((await send("p1", "/variables/unit", { method: "POST", body }, asP1)).status).toBe(200);
     expect((await byName()).get("P1")).toMatchObject({
       joinedBy: "participant_id",
-      distribution: "all",
       name: null,
       email: null,
       participantId: "P1",
@@ -290,14 +295,14 @@ describe("the list of coders", () => {
     await createSet("anna", ["unit-1"], "coder_set");
     await createSet("overlap", ["unit-2"], "test_set");
     expect((await coderList()).unassigned).toEqual({ live: 3, draft: 1 });
-    await redeploy({}, [joinSignedIn()]);
+    await redeploy({}, [teamSession()]);
     expect((await coderList()).unassigned).toEqual({ live: 1, draft: 1 });
     await createSet("bob", ["unit-3", "unit-1"], "coder_set");
     expect((await coderList()).unassigned).toEqual({ live: 1, draft: 0 });
   });
 
   it("before the first deploy there are no deployed units to count", async () => {
-    await query(db, "INSERT INTO studies (name, public_id) VALUES ('new', 'newstudy0001')");
+    await query(db, "INSERT INTO studies (name, public_id, kind) VALUES ('new', 'newstudy0001', 'crowd')");
     const res = await server.request("/api/study/2/coders", { headers: adminHeaders });
     expect(((await res.json()) as CoderList).unassigned).toEqual({ live: null, draft: 0 });
   });
@@ -335,6 +340,7 @@ describe("the units' coder_set", () => {
         headers: { ...adminHeaders, "x-dev-email": "r@uni.nl", "x-dev-account-role": "researcher" },
         body: JSON.stringify({
           name: "From a recipe",
+          kind: "team",
           units: [{ id: "u1", data: { text: "one" } }],
           coders,
           sets: [{ column: "coder_set", sets: [{ name: "Anna@uni.nl", units: ["u1"] }] }],
@@ -424,7 +430,7 @@ describe("coders who sign in", () => {
     await addCoders([{ name: "anna", email: "anna@uni.nl" }, { name: "bob", email: "bob@uni.nl" }, "carl"]);
     await createSet("anna", ["unit-1"], "coder_set");
     await createSet("bob", ["unit-2"], "coder_set");
-    await redeploy({}, [joinSignedIn()]);
+    await redeploy({}, [teamSession()]);
     return (await links()).filter((l) => !l.retiredAt)[0]!.secret;
   };
 
@@ -502,7 +508,7 @@ describe("deleting a coder", () => {
     ]);
     await createSet("anna", ["unit-1", "unit-2"], "coder_set");
     await createSet("bob", ["unit-3"], "coder_set");
-    await redeploy({}, [joinSignedIn()]);
+    await redeploy({}, [teamSession()]);
     const anna = await signedInCoder("anna");
     const unit = (await anna.next())!;
     expect((await anna.submit(unit.id, sentiment("positive"))).status).toBe(200);
@@ -644,5 +650,28 @@ describe("deleting a coder", () => {
       ["panel-1", p1.session.coder],
     ]);
     expect(found.notFound).toEqual(["P9"]);
+  });
+});
+
+describe("a team's coder without an email address", () => {
+  it("keeps their answers but can't continue until the researchers set one", async () => {
+    await createSet("anna", ["unit-1"], "coder_set");
+    await redeploy({}, [teamSession()]);
+    const anna = await signedInCoder("anna");
+    expect((await anna.next())?.externalId).toBe("unit-1");
+    const id = await coderId("anna");
+    await query(db, "UPDATE coders SET email = NULL WHERE coder = $1", [id]);
+    useServer(restart());
+    const refused = await anna.call("/loop/loop_1/next");
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({ code: "coder_blocked", error: expect.stringContaining("email") });
+    const set = await server.request(`/api/study/1/coders/${id}`, {
+      method: "PATCH",
+      headers: adminHeaders,
+      body: JSON.stringify({ email: "anna@example.org" }),
+    });
+    expect(set.status).toBe(200);
+    useServer(restart());
+    expect((await anna.call("/loop/loop_1/next")).status).toBe(200);
   });
 });

@@ -1,7 +1,6 @@
 import pg from "pg";
 import { sql, type SQL } from "drizzle-orm";
 import { openPglite, openPostgres, rows, type Database, type Db } from "../db/index.js";
-import { PUBLIC_JOIN } from "@annotinder/contracts";
 import type { SessionRules } from "../runtime/sessionValues.js";
 
 // One database per test file, emptied before each test: a PGlite instance
@@ -47,11 +46,12 @@ export function query<T = Record<string, unknown>>(database: Db, text: string, p
   return rows<T>(database, sql.join(parts));
 }
 
-/** What a new session goes by where coders join by a public link and the design asks nothing of the session: for tests that call a store directly. */
+/** What a new session goes by in a crowd without a participant id whose design asks nothing of the session: for tests that call a store directly. */
 export const PUBLIC_LINK_RULES: SessionRules = {
   item: null,
-  join: PUBLIC_JOIN,
-  distribution: "all",
+  kind: "crowd",
+  participantParam: null,
+  setPerCoder: false,
   ownCoders: [],
   conditionParams: new Set(),
 };

@@ -51,6 +51,7 @@ const name = (key: string) => (m: RegExpExecArray) => ({ [key]: decodeURICompone
 const ROUTE_CHANGES: RouteChange[] = [
   ["PUT", /^$/, "settings_changed"],
   ["DELETE", /^$/, null],
+  ["POST", /^\/copy$/, null],
   ["PUT", /^\/users$/, "team_changed"],
   ["PUT", /^\/key-settings$/, null],
   ["POST", /^\/design$/, "design_version_created"],

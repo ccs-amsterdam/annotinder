@@ -11,9 +11,9 @@ import {
   coderId,
   studyLink,
   coder,
-  joinSignedIn,
+  teamSession,
   createSet,
-  joinByLink,
+  crowdSession,
   db,
   devices,
   redeploy,
@@ -25,9 +25,9 @@ import {
   useServer,
 } from "./coderHarness.js";
 
-// Signing in (docs/coder-identity.md §5): a coder the researchers added or
-// who signed up always signs in; one who joined by the link never does, and
-// a login in the browser never names their session.
+// Signing in (docs/coder-identity.md §5): a team's coder, whom the
+// researchers added, always signs in; a crowd's coder, who came by the
+// link, never does, and a login in the browser never names their session.
 
 const LINK = "demo-secret";
 type Session = SessionResponse & { code?: string };
@@ -111,7 +111,7 @@ describe("coders who join by the link never sign in", () => {
   });
 
   it("a coder id that started elsewhere, signed in or not, can only start another session", async () => {
-    await redeploy({}, [joinByLink(undefined, { participantParam: { param: "pid" } })]);
+    await redeploy({}, [crowdSession(undefined, { participantParam: { param: "pid" } })]);
     expect((await session("first", { params: "pid=P1" })).status).toBe(200);
     await logIn("second", "c@example.org");
     const elsewhere = await session("second", { params: "pid=P1" });
@@ -130,13 +130,13 @@ describe("coders the researchers added", () => {
   });
 
   it("who must sign in: the session says so, and has nothing more to offer", async () => {
-    await redeploy({}, [joinSignedIn()]);
+    await redeploy({}, [teamSession()]);
     await logIn("laptop", "anna@uni.nl");
     expect((await session("laptop")).body).toMatchObject({ login: "anna@uni.nl", signIn: "required" });
   });
 
   it("who must sign in confirm their address the first time; changing it makes it unconfirmed", async () => {
-    await redeploy({}, [joinSignedIn()]);
+    await redeploy({}, [teamSession()]);
     expect(await confirmedAt()).toBeNull();
     await logIn("laptop", "Anna@uni.nl");
     await session("laptop");
@@ -157,7 +157,7 @@ describe("coders the researchers added", () => {
   });
 
   it("don't sign in with a login whose address the provider doesn't confirm", async () => {
-    await redeploy({}, [joinSignedIn()]);
+    await redeploy({}, [teamSession()]);
     await logIn("laptop", "anna@uni.nl");
     await query(db, "UPDATE users SET email_verified = false");
     expect(await session("laptop")).toMatchObject({ status: 401, body: { code: "auth_required" } });
@@ -166,7 +166,7 @@ describe("coders the researchers added", () => {
   });
 
   it("on a server without a login: the link doesn't start", async () => {
-    await redeploy({}, [joinSignedIn()]);
+    await redeploy({}, [teamSession()]);
     useServer(restart());
     const res = await send("laptop", "/session", {}, { "x-link-secret": await studyLink() });
     expect(await res.json()).toMatchObject({ code: "auth_required" });
@@ -180,7 +180,7 @@ describe("a coder whose login ends while coding", () => {
   });
 
   it("goes on coding on the device: its session is linked to the email, and no longer needs the login", async () => {
-    await redeploy({}, [joinSignedIn()]);
+    await redeploy({}, [teamSession()]);
     await logIn("laptop", "anna@uni.nl");
     const laptop = coder("laptop", LINK);
     const started = await laptop.session();

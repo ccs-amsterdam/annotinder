@@ -35,8 +35,8 @@ export function DeployPage({ client, onOpen }: { client: ResearcherApi; onOpen: 
   const liveNumber = deployment ? versions.numberOf(deployment.designVersionId) : null;
   const candidateNumber = candidateId !== null ? (versions.numberOf(candidateId) ?? 0) : 0;
   const errors = deployErrorLines(check.data?.errors ?? []);
-  // Units, which units coders get or how they join: deployed with or without a new design
-  const otherChanges = !!pending && (hasUnitChanges(pending.units) || pending.distribution || pending.join);
+  // Units, or which units coders get: deployed with or without a new design
+  const otherChanges = !!pending && (hasUnitChanges(pending.units) || pending.distribution);
   const openCoders = (
     <Button variant="link" className="h-auto p-0" onClick={() => onOpen("Coders")}>
       Open Coders
@@ -65,8 +65,7 @@ export function DeployPage({ client, onOpen }: { client: ResearcherApi; onOpen: 
               key={deployPanelKey(candidate)}
               client={client}
               studyReopenMinutes={study.reopenMinutes}
-              byLink={study.join?.signIn === false}
-              coderChanges={check.data?.coderChanges ?? null}
+              byLink={study.kind === "crowd"}
               version={candidate}
               versionNumber={candidateNumber}
               live={live}

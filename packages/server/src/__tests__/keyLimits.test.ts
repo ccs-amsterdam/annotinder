@@ -124,7 +124,7 @@ describe("a key limited to studies", () => {
     const creator = await apiKey("jane@uni.nl", ["studies:read", "studies:create", "studies:write"], [mine]);
     const made: number[] = [];
     for (const [path, body] of [
-      ["/api/study", { name: "New" }],
+      ["/api/study", { name: "New", kind: "crowd" }],
       ["/api/study/from-example", { example: "swipe-sentiment" }],
     ] as const) {
       const res = await app.request(path, json(bearer(creator.key), "POST", body));
@@ -144,7 +144,7 @@ describe("a key limited to studies", () => {
   it("creates a study from a recipe, deploying it only with studies:deploy", async () => {
     await researcher(db, "jane@uni.nl");
     const creator = bearer((await apiKey("jane@uni.nl", ["studies:read", "studies:create"])).key);
-    const recipe = { name: "R", design: { items: [] }, deploy: true };
+    const recipe = { name: "R", kind: "crowd", design: { items: [] }, deploy: true };
     const res = await app.request("/api/study/from-recipe", json(creator, "POST", recipe));
     expect(res.status).toBe(403);
     expect(await res.json()).toMatchObject({

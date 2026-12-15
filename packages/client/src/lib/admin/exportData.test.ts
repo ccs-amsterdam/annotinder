@@ -52,7 +52,6 @@ const coder = (id: number, extra: Partial<CoderProgress> = {}): CoderProgress =>
   variables: {},
   conditionSources: {},
   joinedBy: "public",
-  distribution: "all",
   blocked: false,
   access: "open",
   ended: null,
@@ -195,7 +194,6 @@ describe("data download", () => {
       "session_id",
       "coder",
       "joined_by",
-      "coder_units",
       "coder_blocked",
       "link",
       "researcher",
@@ -213,7 +211,6 @@ describe("data download", () => {
       "1",
       "p1",
       "public",
-      "all",
       "false",
       "Open link",
       "false",
@@ -229,15 +226,14 @@ describe("data download", () => {
     ]);
   });
 
-  it("says how the coder joined, how they get units, whether they are blocked, and when the session was first completed", () => {
+  it("says how the coder came in, whether they are blocked, and when the session was first completed", () => {
     const first = new Date("2026-01-02T09:00:00Z");
     const table = codersTable([
-      coder(1, { joinedBy: "invited", distribution: "own", blocked: true, firstCompleted: first }),
-      coder(2, { joinedBy: "participant_id", distribution: "divided" }),
+      coder(1, { joinedBy: "invited", blocked: true, firstCompleted: first }),
+      coder(2, { joinedBy: "participant_id" }),
     ]);
     const cells = (name: string) => table.rows.map((row) => row[table.headers.indexOf(name)]);
     expect(cells("joined_by")).toEqual(["invited", "participant_id"]);
-    expect(cells("coder_units")).toEqual(["own", "divided"]);
     expect(cells("coder_blocked")).toEqual(["true", "false"]);
     expect(cells("first_completed")).toEqual([first.toISOString(), ""]);
   });
@@ -624,7 +620,6 @@ describe("the coders table of the download", () => {
     {
       coder: "k7m2q9xt",
       joinedBy: "invited",
-      distribution: "own",
       blockedAt: null,
       pseudonym: "fast blue heron",
       name: "Anna",
@@ -636,7 +631,6 @@ describe("the coders table of the download", () => {
     {
       coder: "x3x3x3x3",
       joinedBy: "participant_id",
-      distribution: "divided",
       blockedAt: "2026-11-04T10:00:00.000Z",
       pseudonym: "old red fox",
       name: null,
@@ -646,12 +640,12 @@ describe("the coders table of the download", () => {
     },
   ];
 
-  it("is a row per coder of the study: id, how they joined and get units, blocked or not, and pseudonym, without details unless chosen", () => {
+  it("is a row per coder of the study: id, how they came in, blocked or not, and pseudonym, without details unless chosen", () => {
     const table = coderListTable(coders);
-    expect(table.headers).toEqual(["coder", "joined_by", "coder_units", "coder_blocked", "pseudonym", "created"]);
+    expect(table.headers).toEqual(["coder", "joined_by", "coder_blocked", "pseudonym", "created"]);
     expect(table.rows).toEqual([
-      ["k7m2q9xt", "invited", "own", "false", "fast blue heron", "2026-11-01T10:00:00.000Z"],
-      ["x3x3x3x3", "participant_id", "divided", "true", "old red fox", "2026-11-02T10:00:00.000Z"],
+      ["k7m2q9xt", "invited", "false", "fast blue heron", "2026-11-01T10:00:00.000Z"],
+      ["x3x3x3x3", "participant_id", "true", "old red fox", "2026-11-02T10:00:00.000Z"],
     ]);
   });
 
@@ -664,7 +658,6 @@ describe("the coders table of the download", () => {
     expect(all.headers).toEqual([
       "coder",
       "joined_by",
-      "coder_units",
       "coder_blocked",
       "pseudonym",
       "name",
@@ -673,8 +666,8 @@ describe("the coders table of the download", () => {
       "participant_id",
       "created",
     ]);
-    expect(all.rows[0]!.slice(5, 9)).toEqual(["Anna", "anna@uni.nl", "2026-11-03T09:00:00.000Z", ""]);
-    expect(all.rows[1]!.slice(5, 9)).toEqual(["", "", "", "P77"]);
+    expect(all.rows[0]!.slice(4, 8)).toEqual(["Anna", "anna@uni.nl", "2026-11-03T09:00:00.000Z", ""]);
+    expect(all.rows[1]!.slice(4, 8)).toEqual(["", "", "", "P77"]);
     const hashed = coderListTable(coders, {
       choices: { name: "leave", email: "leave", participantId: "hash" },
       hashes,
@@ -682,12 +675,11 @@ describe("the coders table of the download", () => {
     expect(hashed.headers).toEqual([
       "coder",
       "joined_by",
-      "coder_units",
       "coder_blocked",
       "pseudonym",
       "participant_id_hash",
       "created",
     ]);
-    expect(hashed.rows.map((r) => r[5])).toEqual(["", "abc123"]);
+    expect(hashed.rows.map((r) => r[4])).toEqual(["", "abc123"]);
   });
 });

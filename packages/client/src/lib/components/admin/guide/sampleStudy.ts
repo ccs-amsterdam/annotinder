@@ -1,9 +1,10 @@
 import {
   DEFAULT_STUDY_SECURITY,
   DESIGN_FORMAT_VERSION,
+  defaultDistribution,
   type DesignVersion,
   type Distribution,
-  type Join,
+  type StudyKind,
   type SetGroupResponse,
   type StudyResponse,
   type SessionSpec,
@@ -17,9 +18,9 @@ import * as I from "./sampleItems";
 
 // The guide's sample study (docs/client.md §7, "Guide"): a small news
 // headlines study as it grows, step by step. Each state is the study after
-// a step of a tutorial: a state before it with one change. The tutorials
-// branch: the study coders join by a link and the features start from the
-// first study's design, the layouts from its units. The guide draws the real pages from a
+// a step of a tutorial: a state before it with one change. The first
+// study's coders are a team; the tutorials branch: the crowd's study and
+// the features start from its design, the layouts from its units. The guide draws the real pages from a
 // state, read only (`sampleClient.ts`).
 
 export const SAMPLE_STUDY_ID = -1;
@@ -51,8 +52,9 @@ const START: SampleState = {
     publicId: "samplestudy1",
     name: "News headlines",
     archived: false,
-    join: null,
-    deployedJoin: null,
+    kind: "team",
+    maxCoders: null,
+    participantParam: null,
     created: now,
     reopenMinutes: null,
     finishMinutes: null,
@@ -64,7 +66,7 @@ const START: SampleState = {
   units: [],
   items: null,
   session: {},
-  distribution: { mode: "all" },
+  distribution: defaultDistribution("team"),
   coders: [],
   groups: [],
   deployed: false,
@@ -72,16 +74,13 @@ const START: SampleState = {
   activity: [],
 };
 
-const withJoin = (state: SampleState, join: Join): SampleState => ({
+/** The study as one of this kind would be, with its kind's first way of getting units (a picture: a study's kind never changes). */
+const withKind = (state: SampleState, kind: StudyKind): SampleState => ({
   ...state,
-  study: { ...state.study, join },
+  study: { ...state.study, kind },
+  distribution: defaultDistribution(kind),
 });
-/** The state deployed: its settings are the deployed ones. */
-const deployed = (state: SampleState): SampleState => ({
-  ...state,
-  deployed: true,
-  study: { ...state.study, deployedJoin: state.study.join },
-});
+const deployed = (state: SampleState): SampleState => ({ ...state, deployed: true });
 const withItems = (state: SampleState, ...items: object[]): SampleState => ({
   ...state,
   items: items as unknown as TopLevelItem[],
@@ -103,7 +102,7 @@ type Step = [from: string, change: (s: SampleState) => SampleState];
 
 /** Each state: the state it starts from, and what changes. In order: a state comes after the one it starts from. */
 const STEPS = {
-  // A simple study with coders who sign in, each with a set of units
+  // A simple study with a team of coders, who sign in, each with a set of units
   units: [
     "start",
     (s) => ({
@@ -122,16 +121,15 @@ const STEPS = {
   ],
   loop: ["units", (s) => withItems(s, I.loop())],
   topic: ["loop", (s) => withItems(s, I.loop(I.TOPIC))],
-  expert: ["topic", (s) => ({ ...withJoin(s, { signIn: true }), distribution: { mode: "own" } })],
-  sets: ["expert", (s) => ({ ...s, coders: ["anna", "bob", "carla"], groups: SAMPLE_SETS })],
+  sets: ["topic", (s) => ({ ...s, coders: ["anna", "bob", "carla"], groups: SAMPLE_SETS })],
   deployed: ["sets", deployed],
   coded: [
     "deployed",
     (s) => ({ ...s, units: s.units.map((u) => ({ ...u, coded: true })), coded: { anna: 6, bob: 4, carla: 2 } }),
   ],
-  // A simple study coders join by a link
+  // A simple study with a crowd, who come by the link
   "crowd-age": ["topic", (s) => withItems(s, I.block(I.AGE), I.loop(I.TOPIC))],
-  crowd: ["crowd-age", (s) => withJoin(s, { signIn: false })],
+  crowd: ["crowd-age", (s) => withKind(s, "crowd")],
   "crowd-queue": [
     "crowd",
     (s) => ({

@@ -10,7 +10,6 @@ import {
   availableQuestions,
   itemName,
   sessionItem,
-  DEFAULT_DISTRIBUTION,
   type Distribution,
   type DesignItem,
   type EndItem,
@@ -292,7 +291,7 @@ function loopUnitsContext(
 ): LoopUnitsContext {
   const { items: rest } = splitDesignItems(cleanItems);
   const links = loopConditionLinks(rest).get(loopKey(loop)) ?? [];
-  return { mode: mode ?? DEFAULT_DISTRIBUTION.mode, conditions: links.map((l) => l.name), unitCount };
+  return { mode: mode ?? "all", conditions: links.map((l) => l.name), unitCount };
 }
 
 /**

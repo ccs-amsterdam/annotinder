@@ -18,7 +18,7 @@ import { answerWithoutUnitText, anyOf, unitDataHash, unitVersionData } from "../
 import { listCoderDeletions } from "./coderDeletion.js";
 import { deploymentVersions } from "./deployments.js";
 import { toDesignVersion } from "./designVersions.js";
-import { draftJoin } from "./join.js";
+import { whoCodes } from "./studies.js";
 import { fileDate, fileNamePart, type FileStore } from "./files.js";
 import { listCoderProgress } from "./progress.js";
 import { listSetGroups } from "./sets.js";
@@ -103,7 +103,7 @@ const unitsQuery = (studyId: number, withData: boolean): SQL => sql`
 
 /**
  * The study's coders (however they joined), also ones who haven't started,
- * by id, with how they joined and get units and their pseudonyms. Their names, email addresses (with when each
+ * by id, with how they joined and their pseudonyms. Their names, email addresses (with when each
  * was confirmed) and participant ids (personal data) only with `details`:
  * the download then asks which to include (docs/coder-identity.md,
  * "Results").
@@ -113,7 +113,6 @@ async function coderRows(tx: Db, studyId: number, details: boolean) {
     .select({
       coder: coders.coder,
       joinedBy: coders.joinedBy,
-      distribution: coders.distribution,
       blockedAt: coders.blockedAt,
       pseudonym: coders.pseudonym,
       name: coders.name,
@@ -207,13 +206,13 @@ class JsonLinesZip {
 
 /** The design versions; `number`: the version's number as researchers see it (its place among the study's versions). */
 async function designVersionRows(tx: Db, studyId: number) {
-  const join = await draftJoin(tx, studyId);
+  const { participantParam } = await whoCodes(tx, studyId);
   const versions = await tx
     .select()
     .from(designVersions)
     .where(eq(designVersions.studyId, studyId))
     .orderBy(asc(designVersions.id));
-  return versions.map((v, i) => ({ ...toDesignVersion(v, join), number: i + 1 }));
+  return versions.map((v, i) => ({ ...toDesignVersion(v, participantParam), number: i + 1 }));
 }
 
 /** The devices coders' sessions ran on. */

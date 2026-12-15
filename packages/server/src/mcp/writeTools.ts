@@ -4,6 +4,7 @@ import {
   DesignWriteSchema,
   DistributionSchema,
   ROLE_COLUMNS,
+  StudyKindSchema,
   UnitDataSchema,
   designItems,
   validateDesignItems,
@@ -78,7 +79,7 @@ function check(input: DesignInput, study: StudyResponse | null) {
     session: (input.session as SessionSpec | undefined) ?? null,
     public: (input.public as PublicInfo | null | undefined) ?? null,
   });
-  for (const issue of validateDesignItems(items, study?.join ?? null)) {
+  for (const issue of validateDesignItems(items, study?.participantParam ?? null)) {
     // The Study entry is first among the items validation sees
     const [at, ...rest] = issue.path;
     const path = at === 0 ? ["session", ...rest] : typeof at === "number" ? ["items", at - 1, ...rest] : issue.path;
@@ -275,7 +276,7 @@ function setDistributionTool(server: McpServer, api: ResearcherApi): void {
     {
       title: "Set which units coders get",
       description:
-        "Sets how coders get units (the way is in Settings, the numbers of divided units on the Coders page), in the draft: the next deploy applies it. One way for every coder: mode all: every coder codes every unit; own: coders who sign in code the units of their coder set (coder_set; not where coders join by the link or sign up); divided: units are divided among coders while they code, with divide's numbers (codersPerUnit min/max, unitsPerCoder min/max, batchSize, leaseSeconds). Units go out in one random order: first the units of a rolling window, the first batchSize units that still need coders (codersPerUnit.min, leases count), the least coded first; without batchSize one window of all units (every unit gets a coder before any gets a second; least biased), with it units are done along the way, so stopping early leaves usable data. Once no unit needs coders, coders get units up to codersPerUnit.max, the least coded first (without max, a unit with its coders is done). When a unit is done otherwise (coders agree, it is irrelevant) is a stop item in the design's unit block (type stop), not a number here. Or mode mixed: each coder has their own way (coders who are in keep theirs; a coder added by email gets the way chosen when adding them, a coder who joins by a link that link's way), with optional divide numbers for the coders who get units that still need coders. Once coders are in (inUse lists their ways), one way can be set only if every coder who can still continue has it (else 409 coders_other_way): the change is to mixed. Random groups whose groups get the units of condition sets narrow each coder's units, in every mode, to those of their groups' sets and those without a condition set. Returns the draft, what is deployed and the ways in use.",
+        "Sets how coders get units (the Coders page), in the draft: the next deploy applies it. One way for every coder, of the study's kind: a team's coders get the units of their coder set (mode own: coder_set, the researchers assign them) or units divided automatically (divided); a crowd's every unit (all) or units divided automatically (divided); another mode is refused (400). divided: units are divided among coders while they code, with divide's numbers (codersPerUnit min/max, unitsPerCoder min/max, batchSize, leaseSeconds). Units go out in one random order: first the units of a rolling window, the first batchSize units that still need coders (codersPerUnit.min, leases count), the least coded first; without batchSize one window of all units (every unit gets a coder before any gets a second; least biased), with it units are done along the way, so stopping early leaves usable data. Once no unit needs coders, coders get units up to codersPerUnit.max, the least coded first (without max, a unit with its coders is done). When a unit is done otherwise (coders agree, it is irrelevant) is a stop item in the design's unit block (type stop), not a number here. Random groups whose groups get the units of condition sets narrow each coder's units, in every mode, to those of their groups' sets and those without a condition set. Returns the draft and what is deployed.",
       inputSchema: { studyId, distribution: DistributionSchema },
       annotations: { destructiveHint: false, idempotentHint: true },
     },
@@ -297,9 +298,10 @@ export function registerCreateTool(server: McpServer, api: ResearcherApi): void 
     {
       title: "Create a study",
       description:
-        "Creates a study owned by the researcher, with its design (a draft) and optionally its first units (at most 200; add more with add_units) and sets. Coders are added, and the study deployed, by the researcher in AnnoTinder. Returns the study's id and the design's validation errors and warnings.",
+        "Creates a study owned by the researcher, with who its coders are (kind: team, coders the researchers add who sign in; crowd, anyone with the study's link; fixed once made: ask the researcher which), its design (a draft) and optionally its first units (at most 200; add more with add_units) and sets. Coders are added, and the study deployed, by the researcher in AnnoTinder. Returns the study's id and the design's validation errors and warnings.",
       inputSchema: {
         name: z.string().min(1).max(200).describe("The study's name"),
+        kind: StudyKindSchema.describe("Who the coders are: team or crowd"),
         design,
         units: units.optional(),
         sets: z
@@ -310,12 +312,13 @@ export function registerCreateTool(server: McpServer, api: ResearcherApi): void 
       },
       annotations: { destructiveHint: false, idempotentHint: false },
     },
-    async ({ name, design: input, units: given, sets, note }) => {
+    async ({ name, kind, design: input, units: given, sets, note }) => {
       try {
         const study = await api<StudyResponse>("/study/from-recipe", {
           method: "POST",
           body: {
             name,
+            kind,
             units: given ?? [],
             sets: sets ?? [],
             // Never coders or a deploy from an assistant (docs/api/mcp.md)

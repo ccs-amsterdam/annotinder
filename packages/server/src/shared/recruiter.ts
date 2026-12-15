@@ -1,7 +1,6 @@
 import {
   RECRUITER_DAYS,
   designEndings,
-  linkMaxCoders,
   linkParams,
   sessionItem,
   type RecruiterCounts,
@@ -14,10 +13,10 @@ import { coderSessions, coders, links, recruiterPages, studies } from "../db/sch
 import { sameText } from "./crypto.js";
 import { deploymentRow } from "./deployments.js";
 import { deployedDesignItems } from "./designVersions.js";
-import { deployedJoin, draftJoin } from "./join.js";
+import { whoCodes } from "./studies.js";
 
 // The recruiter page (contracts recruiter.ts): what the recruiter of a
-// study coders join by the link sees. Counts of sessions only: nothing of
+// crowd sees. Counts of sessions only: nothing of
 // who the coders are or what they answered.
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -28,16 +27,16 @@ export const toRecruiterPage = (row: typeof recruiterPages.$inferSelect): Recrui
   created: row.created,
 });
 
-/** Whether coders join the study by the link: as drafted, or as deployed. */
+/** Whether the study's coders are a crowd, who come by the link. */
 export async function joinsByLink(db: Db, studyId: number): Promise<boolean> {
-  const joins = [await draftJoin(db, studyId), await deployedJoin(db, studyId)];
-  return joins.some((join) => join?.signIn === false);
+  const [study] = await db.select({ kind: studies.kind }).from(studies).where(eq(studies.id, studyId));
+  return study?.kind === "crowd";
 }
 
 /**
  * The study whose recruiter page has this secret, by the study's public id;
- * null for any other secret, a suspended study, one without a page or one
- * coders don't join by the link. The secret is compared in constant time.
+ * null for any other secret, a suspended study, one without a page or a
+ * team. The secret is compared in constant time.
  */
 export async function recruiterStudy(db: Db, publicId: string, secret: string): Promise<number | null> {
   const [row] = await db
@@ -103,16 +102,16 @@ async function sessionCounts(db: Db, studyId: number, now: Date): Promise<Pick<R
   };
 }
 
-/** The study's links that aren't retired: open while not revoked or used up. */
-async function studyLinks(db: Db, studyId: number, maxUses: number | undefined) {
+/** The study's links that aren't retired: open while not revoked. */
+async function studyLinks(db: Db, studyId: number) {
   const rows = await db
-    .select({ secret: links.secret, uses: links.uses, revokedAt: links.revokedAt })
+    .select({ secret: links.secret, revokedAt: links.revokedAt })
     .from(links)
     .where(and(eq(links.studyId, studyId), isNull(links.retiredAt)))
     .orderBy(links.id);
   return rows.map((l) => ({
     secret: l.secret,
-    open: l.revokedAt === null && (maxUses === undefined || l.uses < maxUses),
+    open: l.revokedAt === null,
   }));
 }
 
@@ -121,13 +120,12 @@ export async function recruiterView(db: Db, studyId: number, now = new Date()): 
   const items = (await deployedDesignItems(db, studyId)) ?? [];
   const session = sessionItem(items);
   const [study] = await db.select({ redirectUrls: studies.redirectUrls }).from(studies).where(eq(studies.id, studyId));
-  // How coders join now; before a deploy, as drafted
-  const join = (await deployedJoin(db, studyId)) ?? (await draftJoin(db, studyId));
+  const { participantParam } = await whoCodes(db, studyId);
   return {
     title: session?.public?.title ?? null,
     live: (await deploymentRow(db, studyId))?.active ?? false,
-    links: await studyLinks(db, studyId, linkMaxCoders(join)),
-    params: linkParams(session, join),
+    links: await studyLinks(db, studyId),
+    params: linkParams(session, participantParam),
     endings: items.length ? designEndings(items, study?.redirectUrls ?? {}) : [],
     ...(await sessionCounts(db, studyId, now)),
   };

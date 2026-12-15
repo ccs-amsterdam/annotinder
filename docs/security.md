@@ -150,8 +150,7 @@ step-up, so it can do less than its user:
   paused without `studies:deploy`), `studies:write` (drafts, units, sets,
   settings, adding coders), `studies:deploy` (deploying, pausing, and a
   study's redirect URLs, which can pass coders' `$session` values to
-  another site, and how coders join: `join`, with sign-up and the link's
-  settings), `units:read` (unit content, wherever it appears: units,
+  another site, and a crowd's participant id: `participantParam`), `units:read` (unit content, wherever it appears: units,
   unit versions, previews, a unit with its answers, the units' data in the
   results export), `results:read` (the answers themselves, coders'
   coder-level answers and `$session` values, annotations, links, the
@@ -568,13 +567,13 @@ coders' answers; who can get them, and when they are removed:
   nothing.
 - **Blocked coders** (`coders.blocked_at`) get 403 `coder_blocked` on
   every session request, whatever device, link or login they come with.
-- **The recruiter page** (of a study coders join by the link, `api/researcher.md`) is read
+- **The recruiter page** (of a crowd's study, `api/researcher.md`) is read
   without signing in, by a secret as unguessable as a link's (128 random
   bits). The secret is the address's fragment, which browsers don't send to
   a server; the page sends it in the `x-recruiter-secret` header, and the
   server compares it in constant time. A wrong secret, a page turned off or
-  renewed, and an unknown or suspended study, or one coders don't join by
-  the link, get one 404;
+  renewed, and an unknown or suspended study, or a team's study, get one
+  404;
   requests are rate limited per address (§3). The page gives counts of
   sessions, the study's link and its public title: no answers, coder ids,
   participant ids or email addresses, nor the study's own name. Study

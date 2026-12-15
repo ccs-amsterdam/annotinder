@@ -1,16 +1,13 @@
 import { z } from "zod";
-import { joinSignup, type Join } from "./join.js";
+import type { StudyKind } from "./studyKind.js";
 
-// Which units a coder gets (docs/architecture.md §6): a study setting in
-// Settings, not part of the design. Every coder has one list of units: all
-// units, their own units (the units of their `coder_set`), or units that
-// still need coders, divided while they code (`CoderResponse.distribution`).
-// The study's setting is one way, which every coder gets, or Mixed: coders
-// who are in keep their way, and new coders get the way chosen when adding
-// them or the way of the link they joined by. Random groups whose groups
-// get the units of condition sets narrow the list to the coder's groups,
-// and a unit loop shows one part of it (unitLoop.ts). Saved as a draft;
-// deploying applies it.
+// Which units the coders get (docs/architecture.md §6): a study setting on
+// the Coders page, not part of the design. The study has one way, which
+// every coder gets: all units, their own units (the units of their
+// `coder_set`), or units that still need coders, divided while they code.
+// Random groups whose groups get the units of condition sets narrow the
+// list to the coder's groups, and a unit loop shows one part of it
+// (unitLoop.ts). Saved as a draft; deploying applies it.
 
 /**
  * How units are divided (`mode: "divided"`): drawn while coders code, per
@@ -59,65 +56,60 @@ export const DivideSchema = z
 export type Divide = z.infer<typeof DivideSchema>;
 
 /**
- * Which units coders get: one way for every coder, `all` units, their
- * `own` units (coders who sign in: the units of their coder set), or
- * `divided` while coding (units that still need coders: a unit's codings
- * count whoever made them); or `mixed`: each coder their own way, chosen
- * per coder and per link, with one set of numbers for every coder who gets
- * units that still need coders (`divide`; left out: none can).
+ * Which units the coders get, one way for the whole study: `all` units
+ * (a crowd: everyone codes all units), `own` (a team: the researchers
+ * assign them, each coder the units of their coder set) or `divided`
+ * (automatically, while coders code: units that still need coders, a
+ * unit's codings count whoever made them). It can change while the study
+ * runs (`STUDY_KIND_MODES`: which ways a study's kind has).
  */
 export const DistributionSchema = z.discriminatedUnion("mode", [
   z.strictObject({ mode: z.literal("all") }),
   z.strictObject({ mode: z.literal("own") }),
   z.strictObject({ mode: z.literal("divided"), divide: DivideSchema }),
-  z.strictObject({ mode: z.literal("mixed"), divide: DivideSchema.optional() }),
 ]);
 export type Distribution = z.infer<typeof DistributionSchema>;
-/** One coder's way of getting units. */
-export const DistributionModeSchema = z.enum(["all", "own", "divided"]);
-export type DistributionMode = z.infer<typeof DistributionModeSchema>;
+export type DistributionMode = Distribution["mode"];
 
-/** What a study starts with: every coder all units. */
-export const DEFAULT_DISTRIBUTION: Distribution = { mode: "all" };
+/** The ways of getting units each kind of study has: a team's coders are assigned units or get them divided; a crowd's all, or divided. */
+export const STUDY_KIND_MODES: Record<StudyKind, readonly DistributionMode[]> = {
+  team: ["own", "divided"],
+  crowd: ["all", "divided"],
+};
+
+/** What a new study of this kind starts with: a team, "I assign them"; a crowd, everyone all units. */
+export const defaultDistribution = (kind: StudyKind): Distribution => ({ mode: kind === "team" ? "own" : "all" });
+
+/** Why a distribution doesn't fit a study of this kind (null: it does). */
+export function distributionProblem(distribution: Distribution, kind: StudyKind): string | null {
+  if (STUDY_KIND_MODES[kind].includes(distribution.mode)) return null;
+  return kind === "team"
+    ? "A team's coders get the units you assign them, or units divided automatically"
+    : "A crowd's coders get all units, or units divided automatically";
+}
 
 /** The numbers units that still need coders start with: one coder per unit, one window of all units. */
 export const DEFAULT_DIVIDE: Divide = { codersPerUnit: { min: 1 } };
 
-/** The way every new coder gets: the study's one way (null: Mixed, the way comes with the coder or the link). */
-export const oneWay = (distribution: Distribution): DistributionMode | null =>
-  distribution.mode === "mixed" ? null : distribution.mode;
-
-/** How units that still need coders are divided: the numbers of a divided or a Mixed distribution (undefined: none). */
+/** How units that still need coders are divided: the numbers of a divided distribution (undefined: none). */
 export const distributionDivide = (distribution: Distribution): Divide | undefined =>
-  distribution.mode === "divided" || distribution.mode === "mixed" ? distribution.divide : undefined;
+  distribution.mode === "divided" ? distribution.divide : undefined;
 
 /**
- * Body of `PUT /study/:studyId/distribution`: the draft. One way can be
- * saved only while no coder who is in gets units another way
- * (`DistributionResponse.inUse`; 409 `coders_other_way` otherwise): once
- * coders are in, the change is to Mixed.
+ * Body of `PUT /study/:studyId/distribution`: the draft, which deploying
+ * applies. It must fit the study's kind (400, `distributionProblem`).
  */
 export const DistributionWriteSchema = z.object({
   distribution: DistributionSchema,
 });
 export type DistributionWrite = z.infer<typeof DistributionWriteSchema>;
 
-/**
- * `GET /study/:studyId/distribution`: the draft (what deploying applies),
- * the deployed one (null: not deployed), and the ways of getting units the
- * coders who are in have (`inUse`: coders who aren't blocked and can still
- * continue; empty before the first deploy).
- */
+/** `GET /study/:studyId/distribution`: the draft (what deploying applies), and the deployed one (null: not deployed). */
 export const DistributionResponseSchema = z.object({
   draft: DistributionSchema,
   deployed: DistributionSchema.nullable(),
-  inUse: z.array(DistributionModeSchema),
 });
 export type DistributionResponse = z.infer<typeof DistributionResponseSchema>;
-
-/** Whether one way can be chosen while the coders who are in have these ways: only theirs, or any while none is in. */
-export const oneWayOpen = (mode: DistributionMode, inUse: readonly DistributionMode[]): boolean =>
-  inUse.every((way) => way === mode);
 
 /** A divided distribution's numbers with their defaults filled in, as the server hands units out. */
 export function divideRule(divide: Divide) {
@@ -129,18 +121,3 @@ export function divideRule(divide: Divide) {
   };
 }
 export type DivideRule = ReturnType<typeof divideRule>;
-
-/** Why new coders can't each have a set of their own with this way of joining (null: they can). */
-export function ownUnitsProblem(join: Join | null): string | null {
-  if (join?.signIn === false)
-    return "A set per coder needs coders who sign in: give every coder all units, or units that still need coders";
-  if (joinSignup(join).open)
-    return "A set per coder needs coders you add yourself: turn off signing up, or choose another way of getting units";
-  return null;
-}
-
-/** What is wrong with a distribution for a way of joining: own units need sign-in without sign-up (`ownUnitsProblem`). */
-export function distributionProblems(distribution: Distribution, join: Join | null): string[] {
-  if (distribution.mode !== "own") return [];
-  return [ownUnitsProblem(join)].filter((p): p is string => p !== null);
-}

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { forEachItem, formatSettings, type Distribution, type Join } from "@annotinder/contracts";
+import { forEachItem, formatSettings, type FormatSettings } from "@annotinder/contracts";
 import { rows, type Db } from "./index.js";
 
 // Data steps (db/upgrade.ts): conversions of stored data that SQL says
@@ -45,17 +45,17 @@ export const DATA_STEPS: readonly DataStep[] = [
     },
   },
   {
-    // How coders join and dividing units were the design's (format 2): they are the study's now. Read from the
+    // Who codes and dividing units were the design's (format 2, 0.10): they are the study's now. Read from the
     // designs before they are upgraded: the latest design for the draft, the deployed one for the deployment
     name: "0003_study_settings",
     after: 3,
     run: async (db) => {
-      // The deployed design last: its way of joining wins
+      // The deployed design last: who codes in it wins
       const designs = (await settingDesigns(db)).sort((a, b) => Number(a.deployed) - Number(b.deployed));
       for (const design of designs) {
         const settings = formatSettings({ items: design.items, session: design.session }, design.format_version);
-        if (settings?.join) await applyJoin(db, design, settings.join);
-        if (settings?.distribution) await applyDistribution(db, design, settings.distribution);
+        if (settings?.kind) await applyKind(db, design.study_id, settings);
+        if (settings?.distribution) await applyDistribution(db, design, settings);
       }
     },
   },
@@ -109,48 +109,6 @@ export const DATA_STEPS: readonly DataStep[] = [
     },
   },
   {
-    // How coders get units is one way or Mixed: a link has its study's deployed way; a deployed study whose
-    // coders have different ways is Mixed, with the deployed numbers for divided units, and a link for each way a
-    // new coder can get by a link. A draft distribution asks nothing about the coders who are in: answers to that go
-    name: "0006_mixed_distribution",
-    after: 6,
-    run: async (db) => {
-      await db.execute(
-        sql`UPDATE "studies" SET "coder_choices" = ("coder_choices" - 'distribution') #- '{blockMessages,distribution}'
-            WHERE "coder_choices" ? 'distribution' OR "coder_choices"->'blockMessages' ? 'distribution'`,
-      );
-      await db.execute(
-        sql`UPDATE "links" l SET "distribution" = d."distribution"->>'mode' FROM "deployments" d
-            WHERE d."study_id" = l."study_id" AND d."distribution"->>'mode' <> 'mixed'`,
-      );
-      const mixed = await rows<{
-        study_id: number;
-        divide: unknown;
-        draft: { mode?: string; divide?: unknown } | null;
-      }>(
-        db,
-        sql`SELECT d."study_id", d."divide", s."distribution" AS draft FROM "deployments" d JOIN "studies" s ON s."id" = d."study_id"
-            WHERE d."distribution"->>'mode' <> 'mixed' AND EXISTS (SELECT 1 FROM "coders" c WHERE c."study_id" = d."study_id" AND c."blocked_at" IS NULL
-              AND c."distribution" <> d."distribution"->>'mode')`,
-      );
-      for (const { study_id, divide, draft } of mixed) {
-        const deployed = JSON.stringify({ mode: "mixed", ...(divide ? { divide } : {}) });
-        const draftDivide = draft?.mode === "divided" ? draft.divide : divide;
-        const drafted = JSON.stringify({ mode: "mixed", ...(draftDivide ? { divide: draftDivide } : {}) });
-        await db.execute(
-          sql`UPDATE "deployments" SET "distribution" = ${deployed}::jsonb WHERE "study_id" = ${study_id}`,
-        );
-        await db.execute(sql`UPDATE "studies" SET "distribution" = ${drafted}::jsonb WHERE "id" = ${study_id}`);
-        for (const way of divide ? ["all", "divided"] : ["all"])
-          await db.execute(
-            sql`INSERT INTO "links" ("study_id", "label", "secret", "distribution")
-                SELECT ${study_id}, 'Open link', ${randomBytes(16).toString("hex")}, ${way}
-                WHERE NOT EXISTS (SELECT 1 FROM "links" WHERE "study_id" = ${study_id} AND "retired_at" IS NULL AND "distribution" = ${way})`,
-          );
-      }
-    },
-  },
-  {
     // The order units that still need coders go out in (`priority`) is no setting: units go out from a window of
     // `batchSize` units, all of them without one. Random had no batch size; batches keep theirs
     name: "0006_divide_without_priority",
@@ -175,14 +133,14 @@ export const DATA_STEPS: readonly DataStep[] = [
     run: async (db) => {
       const studies = await rows<UntilStudy>(
         db,
-        sql`SELECT s."id", s."distribution" AS draft, d."distribution" AS deployed, d."divide",
+        sql`SELECT s."id", s."distribution" AS draft, d."distribution" AS deployed,
               (SELECT max("id") FROM "design_versions" v WHERE v."study_id" = s."id") AS latest,
               d."design_version_id" AS live
             FROM "studies" s LEFT JOIN "deployments" d ON d."study_id" = s."id"
-            WHERE s."distribution"->'divide' ? 'until' OR d."distribution"->'divide' ? 'until' OR d."divide" ? 'until'`,
+            WHERE s."distribution"->'divide' ? 'until' OR d."distribution"->'divide' ? 'until'`,
       );
       for (const study of studies) {
-        const deployedUntil = untilOf(study.divide) ?? untilOf(study.deployed?.divide);
+        const deployedUntil = untilOf(study.deployed?.divide);
         const designs: [number | null, Until | null][] = [
           [study.latest, untilOf(study.draft?.divide)],
           [study.live, deployedUntil],
@@ -194,8 +152,7 @@ export const DATA_STEPS: readonly DataStep[] = [
           );
         if (study.deployed)
           await db.execute(
-            sql`UPDATE "deployments" SET "distribution" = ${JSON.stringify(withoutUntil(study.deployed))}::jsonb,
-                "divide" = ${study.divide ? JSON.stringify(divideWithoutUntil(study.divide)) : null}::jsonb
+            sql`UPDATE "deployments" SET "distribution" = ${JSON.stringify(withoutUntil(study.deployed))}::jsonb
                 WHERE "study_id" = ${study.id}`,
           );
       }
@@ -213,7 +170,6 @@ interface UntilStudy {
   id: number;
   draft: { divide?: StoredDivide } | null;
   deployed: { divide?: StoredDivide } | null;
-  divide: StoredDivide | null;
   latest: number | null;
   live: number | null;
 }
@@ -283,37 +239,26 @@ function settingDesigns(db: Db): Promise<SettingDesign[]> {
   );
 }
 
-/**
- * A design's way of joining as the study's: where the study has none yet,
- * or for a link, where the study joins by a link too (the design has the
- * link's participant id and most coders).
- */
-async function applyJoin(db: Db, design: SettingDesign, join: Join): Promise<void> {
-  const value = JSON.stringify(join);
-  const link = join.signIn ? sql`false` : sql`"join"->>'signIn' = 'false'`;
-  const merged = sql`CASE WHEN "join" IS NULL OR ${link} THEN ${value}::jsonb ELSE "join" END`;
-  await db.execute(sql`UPDATE "studies" SET "join" = ${merged} WHERE "id" = ${design.study_id}`);
-  if (design.deployed)
-    await db.execute(sql`UPDATE "deployments" SET "join" = ${merged} WHERE "study_id" = ${design.study_id}`);
+/** Who codes in a 0.10 design, as the study's: a team or a crowd, with a crowd's participant id and most coders. */
+async function applyKind(db: Db, studyId: number, settings: FormatSettings): Promise<void> {
+  const crowd = settings.kind === "crowd";
+  const param = crowd && settings.participantParam ? JSON.stringify(settings.participantParam) : null;
+  const most = crowd ? (settings.maxCoders ?? null) : null;
+  await db.execute(
+    sql`UPDATE "studies" SET "kind" = ${settings.kind}, "participant_param" = ${param}::jsonb, "max_coders" = ${most}
+        WHERE "id" = ${studyId}`,
+  );
 }
 
-/** A design's distribution as the study's: the deployed design's as deployed (its coders get units that way), the latest as the draft. */
-async function applyDistribution(db: Db, design: SettingDesign, distribution: Distribution): Promise<void> {
+/** A design's distribution as the study's: the deployed design's as deployed, the latest as the draft. */
+async function applyDistribution(db: Db, design: SettingDesign, { distribution }: FormatSettings): Promise<void> {
   const value = JSON.stringify(distribution);
-  const divide = distribution.mode === "divided" ? JSON.stringify(distribution.divide) : null;
-  const study = design.study_id;
-  if (design.deployed) {
+  if (design.deployed)
     await db.execute(
-      sql`UPDATE "deployments" SET "distribution" = ${value}::jsonb, "divide" = ${divide}::jsonb WHERE "study_id" = ${study}`,
+      sql`UPDATE "deployments" SET "distribution" = ${value}::jsonb WHERE "study_id" = ${design.study_id}`,
     );
-    await db.execute(sql`UPDATE "coders" SET "distribution" = ${distribution.mode} WHERE "study_id" = ${study}`);
-  }
-  if (!design.latest) return;
-  await db.execute(sql`UPDATE "studies" SET "distribution" = ${value}::jsonb WHERE "id" = ${study}`);
-  await db.execute(
-    sql`UPDATE "coders" SET "distribution" = ${distribution.mode}
-        WHERE "study_id" = ${study} AND NOT EXISTS (SELECT 1 FROM "deployments" d WHERE d."study_id" = ${study})`,
-  );
+  if (design.latest)
+    await db.execute(sql`UPDATE "studies" SET "distribution" = ${value}::jsonb WHERE "id" = ${design.study_id}`);
 }
 
 /** The experiments of a format 3 design whose condition came from a URL parameter, by name. */
@@ -360,7 +305,6 @@ function withConditionGroups(items: unknown[], sets: string[]): unknown[] {
 const DIVIDE_COLUMNS = [
   ["studies", "distribution", "->'divide'"],
   ["deployments", "distribution", "->'divide'"],
-  ["deployments", "divide", ""],
 ] as const;
 
 /** The stored value without the divide's `priority`, and without a batch size unless it went with batches. */

@@ -105,7 +105,7 @@ async function contents(studyId: number) {
     `/api/study/${studyId}/deployment`,
   );
   const { links } = await json<{
-    links: { label: string; maxUses?: number; uses: number; secret: string }[];
+    links: { label: string; uses: number; secret: string }[];
   }>(`/api/study/${studyId}/links`);
   const { sessions: coders } = await json<{ sessions: CoderProgress[] }>(`/api/study/${studyId}/sessions`);
   const coderList = (await json<{ coders: CoderResponse[] }>(`/api/study/${studyId}/coders`)).coders;
@@ -129,7 +129,7 @@ async function contents(studyId: number) {
       version: deployment.version,
       active: deployment.active,
     },
-    links: links.map((l) => ({ label: l.label, maxUses: l.maxUses, uses: l.uses })),
+    links: links.map((l) => ({ label: l.label, uses: l.uses })),
     coders: coders.map((c) => ({ ...c, id: undefined, link: undefined, linkId: undefined, lastActive: undefined })),
     coderList: coderList.map((c) => ({ ...c, id: undefined, lastActive: undefined })),
     answers: answers.map((a) => ({
@@ -232,14 +232,15 @@ describe("study exports", { timeout: 60_000 }, () => {
   it("an export from an earlier migration is migrated on import", async () => {
     const { manifest, rows } = unpacked(await exported(await exampleStudy()));
     // As if exported by 0.9.0 (its last migration, 0001): the migrations since run on its rows
-    expect((manifest.migration as { idx: number }).idx).toBe(9);
+    expect((manifest.migration as { idx: number }).idx).toBe(10);
     const older = rows.map(({ table, row }, i) => {
       // Before keys had limits in a study, and studies an AI policy and their own security
       if (table === "studies") {
-        const { key_scopes, ai_level, ai_data, step_up, second_factor, ...rest } = row;
-        void [key_scopes, ai_level, ai_data, step_up, second_factor];
+        const { key_scopes, ai_level, ai_data, step_up, second_factor, kind, max_coders, participant_param, ...rest } =
+          row;
+        void [key_scopes, ai_level, ai_data, step_up, second_factor, max_coders, participant_param];
         // A study had a kind of coders
-        return { table, row: { ...rest, coder_kind: (row.join as { signIn: boolean }).signIn ? "expert" : "crowd" } };
+        return { table, row: { ...rest, coder_kind: kind === "team" ? "expert" : "crowd" } };
       }
       // Before the study had a history
       if (table === "study_changes") return null;
@@ -272,7 +273,9 @@ describe("study exports", { timeout: 60_000 }, () => {
     const res = await imported(packed({ ...manifest, migration }, kept));
     expect(res.status, await res.clone().text()).toBe(201);
     // Their ids were their names; now those are their names too, and they have pseudonyms
-    const { id, security } = StudyResponseSchema.parse(await res.json());
+    const { id, security, kind } = StudyResponseSchema.parse(await res.json());
+    // Its experts are a team
+    expect(kind).toBe("team");
     // A study made before security per study keeps needing a recent login
     expect(security).toEqual({ stepUp: true, secondFactor: false });
     const coders = await query<{ coder: string; name: string; pseudonym: string }>(
@@ -341,16 +344,13 @@ describe("study exports", { timeout: 60_000 }, () => {
       400,
       expect.objectContaining({ code: "export_invalid", error: expect.stringContaining("settings") }),
     ]);
-    // How coders join: a deployed study has it, and it is one of the ways
-    expect(rowsOf(rows, "deployments")[0]!.join).toEqual({ signIn: true });
-    const joinless = rows.map((r) =>
-      r.table === "studies" || r.table === "deployments" ? { table: r.table, row: { ...r.row, join: null } } : r,
-    );
-    expect(await refusal(packed(manifest, joinless))).toEqual([
+    // Who the coders are: a team or a crowd
+    expect(rowsOf(rows, "studies")[0]!.kind).toBe("team");
+    expect(await refusal(changed("studies", () => true, { kind: "experts" }))).toEqual([
       400,
-      expect.objectContaining({ code: "export_invalid", error: expect.stringContaining("how coders join") }),
+      expect.objectContaining({ code: "export_invalid" }),
     ]);
-    expect(await refusal(changed("studies", () => true, { join: { signIn: "panel" } }))).toEqual([
+    expect(await refusal(changed("studies", () => true, { participant_param: { param: 3 } }))).toEqual([
       400,
       expect.objectContaining({ code: "export_invalid", error: expect.stringContaining("settings") }),
     ]);

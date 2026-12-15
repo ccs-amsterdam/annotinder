@@ -49,28 +49,27 @@ The preview beside the form shows the question as coders see it, with a unit.
 
 - Options get keys, so coders can answer with the keyboard.
 
-## How coders join {#who-codes}
+## Who the coders are {#who-codes}
 
 <!-- page: Settings, state: topic, mark: who-codes -->
 
-You choose how coders join when you make the study. To change it, go to **Settings** and click **Change** beside **How coders join**.
+You choose who the coders are when you make the study, and it stays that way. **Settings** shows it.
 
-- **Sign in by email**: you add coders by email address, and they sign in with it.
-- **By a link, without signing in**: anyone with the link takes part, such as a panel or a class.
+- **A team**: you add coders by email address, and they sign in with it.
+- **A crowd**: anyone with the link takes part, such as a panel or a class.
 
-In this study, coders sign in.
+This study's coders are a team. To make a crowd's study from it, copy it in the studies list.
 
 ## How coders get units {#distribution}
 
-<!-- page: Settings, state: expert, mark: distribution -->
+<!-- page: Coders, state: topic, mark: distribution -->
 
-**How coders get units**, in **Settings**, says which units each coder gets.
+**How coders get units**, at the top of the **Coders** page, says which units each coder gets. A team's coders get:
 
-- **All units**: every coder codes everything.
-- **Units that still need coders**: coders get units while they code, until each unit has enough coders (how many: on the **Coders** page).
-- **A set per coder**: each coder gets their own set.
+- **I assign them**: each coder gets their own set.
+- **Automatically divide units**: coders get units while they code, until each unit has enough coders (how many: below it).
 
-This study gives each coder a set. Once coders are in, they keep their way: to give new coders another way, choose **Mixed**.
+A crowd chooses between **Everyone codes all units** and **Automatically divide units**. This study gives each coder a set. You can change it while the study runs: deploying applies it.
 
 ## A set per coder {#sets}
 

@@ -62,7 +62,7 @@ test("a study from an example: the dialog, the overview note, and its results in
   // The study's coders, by id, with their names as chosen
   const coders = csvRows(files["coders.csv"]);
   expect(coders).toHaveLength(1 + 3);
-  expect(coders[0]).toBe("coder,joined_by,coder_units,coder_blocked,pseudonym,name,created");
+  expect(coders[0]).toBe("coder,joined_by,coder_blocked,pseudonym,name,created");
   expect(coders.some((row) => row.includes(",anna,"))).toBe(true);
 
   // For spreadsheets: one workbook, a sheet per table
@@ -124,11 +124,11 @@ test("your first study, as the help describes it: units, a design, deploy, a lin
   request,
   browser,
 }) => {
-  // 1. Create a study: coders join by a link, without signing in
+  // 1. Create a study: a crowd, who come by the link
   await page.goto("/research");
   await page.getByRole("button", { name: /Create new study/ }).click();
   await page.getByRole("menuitem", { name: /Empty study/ }).click();
-  await createStudy(page, "News pilot", { join: "By a link, without signing in" });
+  await createStudy(page, "News pilot", "crowd");
   await expect(page.getByRole("button", { name: "Overview" })).toBeVisible();
   const study = (await list<StudyResponse>(request, "/study")).find((j) => j.name === "News pilot")!;
 
@@ -150,7 +150,7 @@ test("your first study, as the help describes it: units, a design, deploy, a lin
   await page.getByRole("button", { name: /Upload 3 units/ }).click();
   await expect.poll(async () => (await list<unknown>(request, `/study/${study.id}/units`)).length).toBe(3);
 
-  expect((await api<StudyResponse>(request, "GET", `/study/${study.id}`)).join).toEqual({ signIn: false });
+  expect((await api<StudyResponse>(request, "GET", `/study/${study.id}`)).kind).toBe("crowd");
 
   // 3-6. A design (written through the API: the editor has its own unit tests), published
   const codebook = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {

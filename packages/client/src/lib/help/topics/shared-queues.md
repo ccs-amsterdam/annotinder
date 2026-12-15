@@ -12,17 +12,16 @@ know how many coders will come; those who do more code more. A
 [Stop this unit](stop-this-unit.md) item in the unit block can stop a
 unit sooner: when coders agree on it, or a coder says it is irrelevant.
 
-Choose it when you make the study, or in **Settings**, under **How coders
-get units**. It works for coders who sign in and for coders who join by a
-link. A new study starts with one coder per unit. The numbers below are
+Choose **Automatically divide units** on the **Coders** page, under
+**How coders get units**: a team and a crowd both have it. It starts
+with one coder per unit. The numbers below are
 on the **Coders** page, in the card **Units that still need coders**:
 you can change them while the study runs (saved as a draft; deploying
-applies them). They are one set for the whole study, also in a **Mixed**
-study, where every coder with this way shares them.
+applies them). They are one set for the whole study.
 
 **Every coding of a unit counts**, whoever made it and however that coder
-got the unit: a unit that three coders with **All units** coded has three
-codings.
+got the unit: a unit that three coders coded while everyone coded all
+units has three codings.
 
 Each condition of Random groups that give each condition its own units
 has its own queue (see [Handing out units](unit-distribution.md)).

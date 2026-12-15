@@ -129,7 +129,7 @@ owner's limits (`studies.owner_id`).
 
 Checked when something is added (`shared/limits.ts`): a study, new units, a
 new coder (403 `limit_reached` for a researcher adding coders, 403
-`study_full` for someone signing up or opening the link; existing coders go
+`study_full` for someone opening a crowd's link; existing coders go
 on), answers (counted at most once
 a minute per process, so approximate). Nothing is removed when limits shrink.
 

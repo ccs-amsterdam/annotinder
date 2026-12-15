@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { IdSchema } from "./common.js";
 import { CoderCodebookSchema } from "./design/coderCodebook.js";
-import { JoinedBySchema } from "./join.js";
+import { JoinedBySchema, StudyKindSchema } from "./studyKind.js";
 import { VariableValueSchema } from "./variableValue.js";
 
 /**
@@ -308,7 +308,7 @@ export const CoderErrorCodeSchema = z.enum([
    */
   "time_up",
   /**
-   * The login's address isn't the email address of a coder of the study (and it can't sign up):
+   * The login's address isn't the email address of one of the team's coders:
    * "This email address has no access to this study".
    */
   "email_not_allowed",
@@ -316,8 +316,6 @@ export const CoderErrorCodeSchema = z.enum([
   "link_not_found",
   /** The researchers revoked the link: no new sessions (403). */
   "link_revoked",
-  /** The link reached its maximum number of sessions (403). */
-  "link_used_up",
   /** The link is retired: no new sessions (403). */
   "link_inactive",
   /** The device's session key belongs to another study (403). */
@@ -348,7 +346,7 @@ export const CoderErrorCodeSchema = z.enum([
   "study_paused",
   /** An admin suspended the study (docs/accounts.md). */
   "study_suspended",
-  /** The study reached its owner's limit on coders or answers, or its most coders who register themselves (403). */
+  /** The study reached its owner's limit on coders or answers, or a crowd's most coders (`maxCoders`, 403). */
   "study_full",
   /** An answer is larger than the server allows. */
   "answer_too_large",
@@ -396,11 +394,13 @@ export type SessionDevices = z.infer<typeof SessionDevicesSchema>;
  * this device's session in a deployment (`GET /d/<id>/summary`), or a
  * signed-in coder's studies on any device (`GET /coder/sessions`):
  * their sessions, and the studies they have units in but haven't opened yet (`link`: its secret, to start there; `started` and
- * `lastActive` null). `ended`: how it ended (null: still going); `units`:
- * units finished.
+ * `lastActive` null). `kind`: the study's coders are a team (signed in) or
+ * a crowd. `ended`: how it ended (null: still going); `units`: units
+ * finished.
  */
 export const CoderStudySchema = z.object({
   deployment: z.string(),
+  kind: StudyKindSchema,
   /** The deployed design's public title (`public.title`); null without one. Never the study's name, which is private. */
   title: z.string().nullable(),
   started: z.coerce.date().nullable(),

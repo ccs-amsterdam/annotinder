@@ -9,7 +9,7 @@ import type {
 } from "@annotinder/contracts";
 import { createApiKey, ensureUser } from "../shared/accounts.js";
 import { query } from "./testDb.js";
-import { adminHeaders, joinByLink, db, link, quit, redeploy, requestDeletion, send, server } from "./coderHarness.js";
+import { adminHeaders, crowdSession, db, link, quit, redeploy, requestDeletion, send, server } from "./coderHarness.js";
 
 // The researcher's lists that grow with use, read in pages in the database
 // (shared/paging.ts): the studies, units, links, sessions, the deletion
@@ -36,8 +36,8 @@ async function inPages<T>(path: string, key: string, limit: number, headers?: Re
   }
 }
 
-/** Coders join by the link, their participant id from the URL (`?pid=`). */
-const panel = () => redeploy({}, [joinByLink(undefined, { participantParam: { param: "pid", optional: true } })]);
+/** A crowd, by the link, their participant id from the URL (`?pid=`). */
+const panel = () => redeploy({}, [crowdSession(undefined, { participantParam: { param: "pid", optional: true } })]);
 /** A session from the demo link with these URL parameters. */
 async function start(device: string, params = ""): Promise<SessionResponse> {
   const res = await send(device, "/session", {}, { "x-link-secret": "demo-secret", "x-url-params": params });
@@ -59,7 +59,7 @@ describe("the studies", () => {
       const res = await server.request("/api/study", {
         method: "POST",
         headers: adminHeaders,
-        body: JSON.stringify({ name }),
+        body: JSON.stringify({ kind: "crowd", name }),
       });
       made.push(((await res.json()) as { id: number }).id);
     }

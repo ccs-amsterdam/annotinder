@@ -10,8 +10,8 @@ beforeEach(async () => {
 });
 
 describe("upgrading a database after its migrations", () => {
-  it("brings designs of an older format to the current one, deployed ones too; their invitation is how coders join the study", async () => {
-    await query(db, "INSERT INTO studies (name, public_id) VALUES ('s', 'aaaaaaaaaaaa')");
+  it("brings designs of an older format to the current one, deployed ones too; their invitation says who the coders are", async () => {
+    await query(db, "INSERT INTO studies (name, public_id, kind) VALUES ('s', 'aaaaaaaaaaaa', 'team')");
     await query(
       db,
       `INSERT INTO design_versions (study_id, format_version, items, session, immutable)
@@ -21,13 +21,13 @@ describe("upgrading a database after its migrations", () => {
     expect(await query(db, "SELECT format_version AS format, session FROM design_versions")).toEqual([
       { format: DESIGN_FORMAT_VERSION, session: {} },
     ]);
-    expect(await query(db, `SELECT "join" FROM studies`)).toEqual([
-      { join: { signIn: false, participantParam: { param: "pid" } } },
+    expect(await query(db, "SELECT kind, participant_param FROM studies")).toEqual([
+      { kind: "crowd", participant_param: { param: "pid" } },
     ]);
   });
 
   it("gives a gold check of a format 4 design the message and redirect of the end item it named", async () => {
-    await query(db, "INSERT INTO studies (name, public_id) VALUES ('s', 'aaaaaaaaaaaa')");
+    await query(db, "INSERT INTO studies (name, public_id, kind) VALUES ('s', 'aaaaaaaaaaaa', 'crowd')");
     const loop = {
       type: "unit_loop",
       id: "loop_1",
@@ -50,7 +50,7 @@ describe("upgrading a database after its migrations", () => {
   });
 
   it("lists the condition sets as the groups of format 5 Random groups that took them from the units, and links them", async () => {
-    await query(db, "INSERT INTO studies (name, public_id) VALUES ('s', 'aaaaaaaaaaaa')");
+    await query(db, "INSERT INTO studies (name, public_id, kind) VALUES ('s', 'aaaaaaaaaaaa', 'crowd')");
     await query(
       db,
       `INSERT INTO unit_sets (study_id, live, grp, name) VALUES
@@ -92,7 +92,7 @@ describe("upgrading a database after its migrations", () => {
   });
 
   it("makes a loop's divided units of an older design the study's distribution, the draft's and the deployed one", async () => {
-    await query(db, "INSERT INTO studies (name, public_id) VALUES ('s', 'aaaaaaaaaaaa')");
+    await query(db, "INSERT INTO studies (name, public_id, kind) VALUES ('s', 'aaaaaaaaaaaa', 'crowd')");
     const loop = (until: object) =>
       JSON.stringify([
         { type: "unit_loop", id: "l", children: [], units: { divide: { codersPerUnit: { max: 4 }, until } } },
@@ -138,7 +138,10 @@ describe("upgrading a database after its migrations", () => {
   });
 
   it("gives a deployed study without an active link one; a study with one keeps it", async () => {
-    await query(db, "INSERT INTO studies (name, public_id) VALUES ('a', 'aaaaaaaaaaaa'), ('b', 'bbbbbbbbbbbb')");
+    await query(
+      db,
+      "INSERT INTO studies (name, public_id, kind) VALUES ('a', 'aaaaaaaaaaaa', 'crowd'), ('b', 'bbbbbbbbbbbb', 'crowd')",
+    );
     await query(db, "INSERT INTO design_versions (study_id, format_version, items) VALUES (1, 3, '[]'), (2, 3, '[]')");
     await query(
       db,

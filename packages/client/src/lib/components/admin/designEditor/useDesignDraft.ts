@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState } from "react";
 import {
-  type Join,
   type DesignItem,
   type InLoopItem,
   type StudyEnd,
@@ -47,11 +46,12 @@ import { deletedLoopWarning, newLoopId, rememberLoopIds } from "../../../design/
 import { withOptional } from "../../../design/itemSettings";
 import { getItemKey, type ItemType } from "../designTree/utils";
 import { useConfirm } from "../../../hooks/useConfirm";
+import type { StudyWho } from "../session/studyWho";
 
 interface UseDesignDraftOptions {
   client: ResearcherApi;
-  /** How coders join the study (null: not chosen yet): the design is checked for it. */
-  join: Join | null;
+  /** Who the study's coders are: the design is checked for it (a crowd's participant id). */
+  who: StudyWho | null;
   /** The version being edited; null/undefined for a new design version. */
   version?: DesignVersion | null;
   readOnly: boolean;
@@ -77,7 +77,7 @@ interface UseDesignDraftOptions {
  */
 export function useDesignDraft({
   client,
-  join,
+  who,
   version,
   readOnly,
   onSaved,
@@ -105,7 +105,12 @@ export function useDesignDraft({
   const updateDesignVersion = useUpdateDesignVersionMutation(client);
 
   const cleanItems = useMemo(() => stripKeys(items), [items]);
-  const { undeclared, validationIssues, validationErrors } = useDraftValidation(client, version, join, cleanItems);
+  const { undeclared, validationIssues, validationErrors } = useDraftValidation(
+    client,
+    version,
+    who?.participantParam ?? null,
+    cleanItems,
+  );
   const dirty = useMemo(() => isDirty({ items, saved }), [items, saved]);
   const valid = items.length > 0 && validationErrors.length === 0;
   const canSave = !readOnly && dirty;

@@ -174,7 +174,7 @@
       ]
     }
   ],
-  "join": { "signIn": true },
+  "kind": "team",
   "distribution": { "mode": "own" },
   "design": {
     "note": "Example: sentiment by swiping",

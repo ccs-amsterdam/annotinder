@@ -30,9 +30,9 @@ const PARAMS = {
   undeclared_fields: { fields: Names },
   /** Coders code their own units, but there is no `coder_set` column. */
   no_coder_set: {},
-  /** The study's way of getting units doesn't fit how coders join or the coders who are in (Settings). */
+  /** The study's way of getting units doesn't fit who its coders are (the Coders page). */
   distribution_invalid: { problems: Names },
-  /** Coders sign in, and these coders have no email address. */
+  /** A team's coders sign in, and these coders have no email address. */
   coders_without_email: { count: Count },
   /** Random groups give groups the units of condition sets, but there is no `condition_set` column. */
   no_condition_set: { experiment: z.string() },
@@ -62,7 +62,7 @@ const PARAMS = {
   loop_reopens: { loop: z.string(), id: z.string(), questions: Names, codings: Count },
   /** End items send coders on with a return link setting that has no URL. */
   redirect_unset: { setting: z.string() },
-  /** A return link uses the participant id (`$session.participant_id`), and the link coders join by carries none. */
+  /** A return link uses the participant id (`$session.participant_id`), and the study's link carries none (a team, or a crowd without one). */
   participant_id_unset: {},
 } satisfies Record<string, z.ZodRawShape>;
 
@@ -147,7 +147,7 @@ export function deployIssueText(issue: DeployIssue): string {
     case "no_coder_set":
       return "Each coder codes their own units, but the units have no coder_set column yet, which says who codes which units: make one.";
     case "distribution_invalid":
-      return `How coders get units (Settings): ${issue.params.problems.join("; ")}.`;
+      return `How coders get units (the Coders page): ${issue.params.problems.join("; ")}.`;
     case "coders_without_email": {
       const n = issue.params.count;
       return `Coders sign in with their email address, but ${plural(n, "coder has", "coders have")} none. Give them an email address (Coders).`;
@@ -186,7 +186,7 @@ export function deployIssueText(issue: DeployIssue): string {
     case "redirect_unset":
       return `“End here” sends coders on with the setting '${issue.params.setting}', which has no URL yet: set it in the study's Settings.`;
     case "participant_id_unset":
-      return "A return link uses the participant id ($session.participant_id), but coders don't join by a link that carries one: it stays empty. Let the link carry a participant id (Settings, How coders join), or take it out of the return link.";
+      return "A return link uses the participant id ($session.participant_id), but the study's link carries none: it stays empty. Let the link carry a participant id (Settings), or take it out of the return link.";
   }
 }
 

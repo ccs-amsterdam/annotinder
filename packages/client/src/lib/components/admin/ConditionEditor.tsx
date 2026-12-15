@@ -29,7 +29,7 @@ import { IssueList } from "./IssueList";
 import { HelpLink } from "../../help/HelpButton";
 import { CoderNamesContext } from "./coders/CoderNamesContext";
 import type { CoderNames } from "../../admin/coderNames";
-import { signedInCoders } from "../../admin/join";
+import { signedInCoders } from "../../admin/studyKind";
 import { useConfirm } from "../../hooks/useConfirm";
 import { selectClass } from "@/components/ui/select-class";
 

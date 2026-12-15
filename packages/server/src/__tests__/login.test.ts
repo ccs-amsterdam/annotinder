@@ -128,7 +128,9 @@ describe("researcher login", () => {
     expect(await (await b.api("/api/me")).json()).toMatchObject({ email: "jane@uni.nl", role: "researcher" });
 
     // Their studies: the same user as an API key for the same address.
-    expect((await b.api("/api/study", { method: "POST", body: JSON.stringify({ name: "Mine" }) })).status).toBe(201);
+    expect(
+      (await b.api("/api/study", { method: "POST", body: JSON.stringify({ kind: "crowd", name: "Mine" }) })).status,
+    ).toBe(201);
     expect(((await (await b.api("/api/study")).json()) as { studies: unknown[] }).studies.length).toBe(1);
 
     // A second login with the same identity (another device) is the same user
@@ -145,7 +147,9 @@ describe("researcher login", () => {
     const b = browser();
     await b.logIn(verified);
     expect((await b.request("/api/me")).status).toBe(401);
-    expect((await b.request("/api/study", { method: "POST", body: JSON.stringify({ name: "x" }) })).status).toBe(401);
+    expect(
+      (await b.request("/api/study", { method: "POST", body: JSON.stringify({ kind: "crowd", name: "x" }) })).status,
+    ).toBe(401);
   });
 
   it("refuses unverified email addresses", async () => {
@@ -208,7 +212,9 @@ describe("researcher login", () => {
       twoFactor: { enabled: false, used: false, adminOff: false },
       stepUp: { until: null },
     });
-    expect((await b.api("/api/study", { method: "POST", body: JSON.stringify({ name: "x" }) })).status).toBe(201);
+    expect(
+      (await b.api("/api/study", { method: "POST", body: JSON.stringify({ kind: "crowd", name: "x" }) })).status,
+    ).toBe(201);
     const key = await b.api("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("R")) });
     expect(key.status).toBe(403);
     expect(await key.json()).toMatchObject({ code: "step_up_required" });
@@ -237,7 +243,9 @@ describe("researcher login", () => {
       twoFactor: { enabled: true, used: false, adminOff: false },
       stepUp: { until: null },
     });
-    expect((await b.api("/api/study", { method: "POST", body: JSON.stringify({ name: "x" }) })).status).toBe(201);
+    expect(
+      (await b.api("/api/study", { method: "POST", body: JSON.stringify({ kind: "crowd", name: "x" }) })).status,
+    ).toBe(201);
     // ... and a recent login, without a second factor, for sensitive actions (step-up)
     expect(
       await (await b.api("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("R")) })).json(),
@@ -283,7 +291,9 @@ describe("researcher login", () => {
     // Logged in with a second factor, but 20 minutes ago (AUTH_STEP_UP_IDLE: 15): normal work goes on, an API key needs a new login
     await b.logIn({ ...verified, auth_time: secondsAgo(20 * 60) });
     expect(await (await b.api("/api/me")).json()).toMatchObject({ twoFactor: { used: true }, stepUp: { until: null } });
-    expect((await b.api("/api/study", { method: "POST", body: JSON.stringify({ name: "x" }) })).status).toBe(201);
+    expect(
+      (await b.api("/api/study", { method: "POST", body: JSON.stringify({ kind: "crowd", name: "x" }) })).status,
+    ).toBe(201);
     const key = await b.api("/api/me/keys", { method: "POST", body: JSON.stringify(newKey("R")) });
     expect(key.status).toBe(403);
     expect(await key.json()).toMatchObject({ code: "step_up_required" });
@@ -325,7 +335,7 @@ describe("researcher login", () => {
     const asKey = (path: string, init: RequestInit = {}) =>
       app.request(path, { ...init, headers: { "content-type": "application/json", authorization: `Bearer ${key}` } });
     const study = (await (
-      await asKey("/api/study", { method: "POST", body: JSON.stringify({ name: "Keyed" }) })
+      await asKey("/api/study", { method: "POST", body: JSON.stringify({ kind: "crowd", name: "Keyed" }) })
     ).json()) as { id: number };
     expect(study.id).toBeGreaterThan(0);
     const refused = async (res: Response) => {
@@ -384,7 +394,7 @@ describe("researcher login", () => {
     await query(db, "DELETE FROM roles WHERE user_id IS NULL AND email_domain IS NULL");
     const b = browser();
     await b.logIn({ ...verified, email: "student@gmail.com", sub: "student" });
-    const res = await b.api("/api/study", { method: "POST", body: JSON.stringify({ name: "x" }) });
+    const res = await b.api("/api/study", { method: "POST", body: JSON.stringify({ kind: "crowd", name: "x" }) });
     expect(res.status).toBe(403);
     expect(await res.json()).toMatchObject({ code: "researcher_required" });
   });
@@ -480,12 +490,14 @@ describe("researcher login", () => {
     await ago("last_active_at", 20);
     expect((await b.api("/api/me")).status).toBe(200);
     expect(await lastActive()).toBe(20);
-    expect((await b.api("/api/study", { method: "POST", body: JSON.stringify({ name: "x" }) })).status).toBe(201);
+    expect(
+      (await b.api("/api/study", { method: "POST", body: JSON.stringify({ kind: "crowd", name: "x" }) })).status,
+    ).toBe(201);
     expect(await lastActive()).toBe(0);
     // Not written again within the minute
     await query(db, "UPDATE sessions SET last_active_at = now() - interval '30 seconds'");
     const written = await query(db, "SELECT last_active_at FROM sessions");
-    await b.api("/api/study", { method: "POST", body: JSON.stringify({ name: "y" }) });
+    await b.api("/api/study", { method: "POST", body: JSON.stringify({ kind: "crowd", name: "y" }) });
     expect(await query(db, "SELECT last_active_at FROM sessions")).toEqual(written);
     // The client reports activity: the user types or clicks without making requests
     await ago("last_active_at", 20);

@@ -32,7 +32,7 @@
       }
     }
   ],
-  "join": { "signIn": false },
+  "kind": "crowd",
   "design": {
     "note": "Demo: a tour of AnnoTinder's question types and features",
     "public": {

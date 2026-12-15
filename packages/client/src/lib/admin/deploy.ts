@@ -14,7 +14,7 @@ export function deployPanelKey(candidate: Pick<DesignVersion, "id"> | null): str
  * "When coders finish" as the first deploy offers it: what the study's
  * Settings say if changed there (a new study has the default); otherwise open
  * for coders who sign in, who usually come back, and closed after three
- * hours for coders who join by a link (`byLink`).
+ * hours for a crowd, whose coders come by the link (`byLink`).
  */
 export function firstDeployReopenMinutes(studyReopenMinutes: number | null, byLink: boolean): number | null {
   if (studyReopenMinutes !== DEFAULT_REOPEN_MINUTES) return studyReopenMinutes;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { RecruiterPageSchema, RecruiterViewSchema, type RecruiterPage } from "@annotinder/contracts";
 import { DEMO_PUBLIC_ID } from "../db/publicId.js";
-import { adminHeaders, joinByLink, redeploy, restart, send, server, setJoin, useServer } from "./coderHarness.js";
+import { adminHeaders, crowdSession, redeploy, restart, send, server, setWho, useServer } from "./coderHarness.js";
 
 // The recruiter page (contracts recruiter.ts): made, renewed and turned off
 // by the researchers; read without sign-in by its secret, counts only.
@@ -60,13 +60,12 @@ describe("the recruiter page, for the researchers", () => {
     );
   });
 
-  it("is only for a study whose coders join by the link, in the draft or as deployed", async () => {
-    await setJoin({ signIn: true }, { deployed: true });
+  it("is only for a crowd", async () => {
+    await setWho({ kind: "team" });
     const res = await researcher("POST");
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ code: "no_link_join" });
-    // The draft is enough: the page can be made before the deploy
-    await setJoin({ signIn: false });
+    await setWho({ kind: "crowd" });
     expect((await researcher("POST")).status).toBe(200);
   });
 
@@ -85,7 +84,7 @@ describe("the recruiter page, for the recruiter", () => {
     });
     await redeploy({}, [
       {
-        ...joinByLink(undefined, { participantParam: { param: "PROLIFIC_PID" } }),
+        ...crowdSession(undefined, { participantParam: { param: "PROLIFIC_PID" } }),
         urlParams: [{ name: "wave", values: [{ value: "1" }, { value: "2" }], default: "1" }],
         end: { redirectSetting: "done" },
         public: { title: "News and you" },
@@ -140,7 +139,7 @@ describe("the recruiter page, for the recruiter", () => {
     expect((await view(secret, "zzzzzzzzzzzz")).status).toBe(404);
     expect((await view("")).status).toBe(404);
     expect(await (await view("nope")).json()).toMatchObject({ code: "not_found" });
-    await setJoin({ signIn: true }, { deployed: true });
+    await setWho({ kind: "team" });
     expect((await view(secret)).status).toBe(404);
   });
 

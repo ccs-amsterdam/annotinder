@@ -1,11 +1,10 @@
 import { z } from "zod";
 import { own } from "./common.js";
-import { sessionItem, urlParamKey, type SessionItem } from "./design/session.js";
-import { joinParticipantParam, type Join } from "./join.js";
+import { sessionItem, urlParamKey, type ParticipantParam, type SessionItem } from "./design/session.js";
 import { forEachItem } from "./design/walk.js";
 
 // The recruiter page (docs/client.md §7 "Links"): a read-only page for
-// whoever recruits the participants of a study coders join by a link (a panel company, a
+// whoever recruits the participants of a crowd study (a panel company, a
 // research assistant), reached by a secret address without signing in. What
 // a recruiter needs, never answers or who the coders are.
 
@@ -45,9 +44,8 @@ export const LinkParamSchema = z.object({
 });
 export type LinkParam = z.infer<typeof LinkParamSchema>;
 
-/** The link's participant id as a URL parameter (none with sign-in, or a link without one). */
-function participantParam(join: Join | null): LinkParam[] {
-  const participant = joinParticipantParam(join);
+/** The link's participant id as a URL parameter (none for a team, or a link without one). */
+function participantParam(participant: ParticipantParam | null): LinkParam[] {
   if (!participant) return [];
   const { param, pattern, optional } = participant;
   return [
@@ -55,8 +53,8 @@ function participantParam(join: Join | null): LinkParam[] {
   ];
 }
 
-/** The URL parameters a study's link takes (its Study entry, how coders join): the participant id first. */
-export function linkParams(session: SessionItem | null, join: Join | null): LinkParam[] {
+/** The URL parameters a study's link takes (its Study entry, a crowd's participant id): the participant id first. */
+export function linkParams(session: SessionItem | null, participant: ParticipantParam | null): LinkParam[] {
   const declared = (session?.urlParams ?? []).map((p): LinkParam => ({
     key: urlParamKey(p),
     name: p.name,
@@ -67,7 +65,7 @@ export function linkParams(session: SessionItem | null, join: Join | null): Link
     ...(p.default !== undefined ? { default: p.default } : {}),
     ...(p.description ? { description: p.description } : {}),
   }));
-  return [...participantParam(join), ...declared];
+  return [...participantParam(participant), ...declared];
 }
 
 /** A link's required URL parameters with placeholders, as `KEY=<name>` (filled in by whoever shares the link). */

@@ -5,7 +5,6 @@ import { DEFAULT_CODER_SORT, coderColumns, nextSort, sortCoders, unassignedText,
 const coder = (id: string, extra: Partial<CoderResponse> = {}): CoderResponse => ({
   coder: id,
   joinedBy: "invited",
-  distribution: "own",
   blockedAt: null,
   blockMessage: null,
   access: "open",
@@ -26,7 +25,7 @@ const coder = (id: string, extra: Partial<CoderResponse> = {}): CoderResponse =>
 const ids = (coders: CoderResponse[]) => coders.map((c) => c.coder);
 
 const byLink = (id: string, extra: Partial<CoderResponse> = {}) =>
-  coder(id, { joinedBy: "public", distribution: "all", assigned: null, ...extra });
+  coder(id, { joinedBy: "public", assigned: null, ...extra });
 
 describe("the table's columns", () => {
   it("Joined and Access always; Email when a coder signs in; Set (draft) only while a draft differs", () => {
@@ -44,14 +43,9 @@ describe("the table's columns", () => {
     expect(coderColumns([byLink("p1"), coder("anna")])).toContain("email");
   });
 
-  it("Units (how they get units) only in a Mixed study", () => {
-    expect(coderColumns([coder("anna"), byLink("p1", { distribution: "all" })])).not.toContain("distribution");
-    expect(coderColumns([coder("anna")], true)).toContain("distribution");
-  });
-
   it("Coded says done / assigned for a coder with a set, what they did for others", () => {
     expect(unitsText(coder("anna", { done: 3, assigned: 10 }))).toBe("3 / 10");
-    expect(unitsText(coder("bob", { distribution: "divided", done: 3, assigned: 10 }))).toBe("3");
+    expect(unitsText(coder("bob", { done: 3, assigned: 0 }))).toBe("3");
     expect(unitsText(byLink("p1", { done: 4 }))).toBe("4");
   });
 });
@@ -74,10 +68,9 @@ describe("the table's order", () => {
     expect(ids(sortCoders(coders, { column: "units", descending: true }))).toEqual(["carl", "bob", "Anna"]);
   });
 
-  it("is by how coders joined and how they get units, as the table words them", () => {
-    const mixed = [byLink("p1"), coder("anna"), byLink("p2", { joinedBy: "participant_id", distribution: "divided" })];
+  it("is by how coders came in, as the table words it", () => {
+    const mixed = [byLink("p1"), coder("anna"), byLink("p2", { joinedBy: "participant_id" })];
     expect(ids(sortCoders(mixed, { column: "joined", descending: false }))).toEqual(["anna", "p2", "p1"]);
-    expect(ids(sortCoders(mixed, { column: "distribution", descending: false }))).toEqual(["p1", "anna", "p2"]);
   });
 
   it("puts coders without a value last, whichever way", () => {
@@ -106,7 +99,7 @@ describe("the table's order", () => {
 
 describe("the notice about units without a coder", () => {
   it("says where they are: deployed, in the draft, or both", () => {
-    const divide = "Divide them over the coders (A set per coder), then deploy the units.";
+    const divide = "Divide them over the coders (I assign them), then deploy the units.";
     expect(unassignedText({ live: 3, draft: 3 }, true)).toBe(
       `3 units have no coder, deployed and in the draft: nobody codes them. ${divide}`,
     );

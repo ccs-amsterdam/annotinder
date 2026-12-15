@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NO_JOIN, type CoderUnitResponse, type SessionResponse } from "@annotinder/contracts";
+import type { CoderUnitResponse, SessionResponse } from "@annotinder/contracts";
 import { query } from "./testDb.js";
 import { DEMO_PUBLIC_ID } from "../db/publicId.js";
 import { ensureUser } from "../shared/accounts.js";
@@ -70,26 +70,6 @@ describe("researcher preview", () => {
 
     await draft("draft 2");
     expect(label((await (await call("/session")).json()) as SessionResponse)).toBe("draft 2");
-  });
-
-  it("a study that hasn't chosen how coders join previews as with a public link: units for anyone, though it can't be deployed", async () => {
-    await draft("no way of joining");
-    await query(db, 'UPDATE studies SET "join" = NULL WHERE id = 1');
-    const { versions } = (await (await server.request("/api/study/1/design", { headers: adminHeaders })).json()) as {
-      versions: { id: number }[];
-    };
-    const latest = versions.at(-1)!.id;
-    const { deploymentId, token } = await openPreview();
-    const call = previewer(deploymentId, token);
-    const next = (await (await call("/loop/loop_1/next")).json()) as { units: CoderUnitResponse[] };
-    expect(next.units.length).toBeGreaterThan(0);
-    const deploy = await server.request("/api/study/1/deployment", {
-      method: "PUT",
-      headers: adminHeaders,
-      body: JSON.stringify({ designVersionId: latest }),
-    });
-    expect(deploy.status).toBe(400);
-    expect(((await deploy.json()) as { error: string }).error).toContain(NO_JOIN);
   });
 
   it("keeps the preview's coders and answers out of the database", async () => {

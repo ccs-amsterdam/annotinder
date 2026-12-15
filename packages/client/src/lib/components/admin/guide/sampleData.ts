@@ -48,7 +48,6 @@ export function sampleCoder(name: string, done: number, deployed: boolean): Code
   return {
     coder: SAMPLE_CODER_IDS[name]!,
     joinedBy: "invited",
-    distribution: "own",
     blockedAt: null,
     blockMessage: null,
     access: "open",
@@ -75,7 +74,6 @@ export const SAMPLE_LINKS: LinkResponse[] = [
     id: 1,
     studyId: -1,
     label: "Open link",
-    distribution: "all",
     secret: "sample-link",
     uses: 3,
     created: now,

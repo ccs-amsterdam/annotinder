@@ -21,8 +21,8 @@ import {
   demo,
   redeploy,
   listOf,
-  joinByLink,
-  joinSignedIn,
+  crowdSession,
+  teamSession,
   addCoders,
   createSet,
   useServer,
@@ -36,7 +36,7 @@ import {
 
 describe("quitting and deleting a coder's data", () => {
   it("lets a coder quit and ask for deletion with the session's deletion key; the researcher deletes later, then now, and the deletion is logged", async () => {
-    await redeploy({}, [joinByLink(undefined, { participantParam: { param: "participant" } })]);
+    await redeploy({}, [crowdSession(undefined, { participantParam: { param: "participant" } })]);
     const link = { "x-link-secret": "demo-secret", "x-url-params": "participant=P77" };
     const unit = (
       (await (await send("quitter", "/loop/loop_1/next", {}, link)).json()) as { units: CoderUnitResponse[] }
@@ -133,7 +133,7 @@ describe("coder login", () => {
   async function codersSignIn() {
     await addCoders([{ name: "anna", email: "a@example.org" }]);
     await createSet("anna", ["unit-1"], "coder_set");
-    await redeploy({}, [joinSignedIn()]);
+    await redeploy({}, [teamSession()]);
   }
 
   it("where coders sign in: the email is linked once; another device finds the session by logging in", async () => {
@@ -229,7 +229,7 @@ describe("a login in the browser, on a link without sign-in", () => {
   });
 
   it("doesn't join a second panel link's session to the first", async () => {
-    await redeploy({}, [joinByLink(undefined, { participantParam: { param: "PID" } })]);
+    await redeploy({}, [crowdSession(undefined, { participantParam: { param: "PID" } })]);
     await researcherBrowser("shared");
     const open = async (pid: string) =>
       (await (
@@ -244,7 +244,7 @@ describe("a login in the browser, on a link without sign-in", () => {
   });
 
   it("is no way to sign in on another study's link", async () => {
-    await query(db, "INSERT INTO studies (name, public_id) VALUES ('other', 'bbbbbbbbbbbb')");
+    await query(db, "INSERT INTO studies (name, public_id, kind) VALUES ('other', 'bbbbbbbbbbbb', 'crowd')");
     await query(db, "INSERT INTO links (study_id, label, secret) VALUES (2, 'x', 'other-secret')");
     const c = coder("mixed");
     const mine = await c.session();
@@ -317,7 +317,7 @@ describe("a researcher of the study on its link without sign-in", () => {
 
   it("isn't asked where coders sign in: there the researcher is a coder if their address is", async () => {
     await createSet("anna", ["unit-1"], "coder_set");
-    await redeploy({}, [joinSignedIn()]);
+    await redeploy({}, [teamSession()]);
     const anna = await signedInCoder("anna");
     await query(db, "INSERT INTO roles (role, study_id, user_id) SELECT 'ADMIN', 1, id FROM users WHERE email = $1", [
       "anna@example.org",
@@ -394,7 +394,7 @@ describe("sessions across devices", () => {
   });
 
   it("a device that continued is one device, also when it comes back with the participant's link", async () => {
-    await redeploy({}, [joinByLink(undefined, { participantParam: { param: "participant" } })]);
+    await redeploy({}, [crowdSession(undefined, { participantParam: { param: "participant" } })]);
     const link = { "x-link-secret": "demo-secret", "x-url-params": "participant=P5" };
     const started = (await (await send("phone", "/session", {}, link)).json()) as SessionResponse;
     const token = ((await (await send("phone", "/continue", {}, link)).json()) as { token: string }).token;
@@ -413,7 +413,7 @@ describe("sessions across devices", () => {
   });
 
   it("never resumes a participant's session from a link alone", async () => {
-    await redeploy({}, [joinByLink(undefined, { participantParam: { param: "participant" } })]);
+    await redeploy({}, [crowdSession(undefined, { participantParam: { param: "participant" } })]);
     const secret = "demo-secret";
     const link = { "x-link-secret": secret, "x-url-params": "participant=P123" };
 
@@ -472,7 +472,7 @@ describe("sessions across devices", () => {
   });
 
   it("gives one coder id at most five sessions, however many are asked for", async () => {
-    await redeploy({}, [joinByLink(undefined, { participantParam: { param: "participant" } })]);
+    await redeploy({}, [crowdSession(undefined, { participantParam: { param: "participant" } })]);
     const start = (device: string, participant = "P123") =>
       send(
         device,
@@ -527,7 +527,7 @@ describe("sessions across devices", () => {
   it("refuses sessions without a login when the invitation requires sign-in", async () => {
     await addCoders([{ name: "anna", email: "a@example.org" }]);
     await createSet("anna", ["unit-1"], "coder_set");
-    await redeploy({}, [joinSignedIn()]);
+    await redeploy({}, [teamSession()]);
     const res = await send("login", "/session", {}, { "x-link-secret": "demo-secret" });
     expect(res.status).toBe(401);
     expect(await res.json()).toMatchObject({ code: "auth_required" });
@@ -563,7 +563,7 @@ describe("the coder home", () => {
   it("lists a signed-in coder's sessions, by their login's email, on any device", async () => {
     await addCoders([{ name: "anna", email: "coder@uni.nl" }]);
     await createSet("anna", ["unit-1"], "coder_set");
-    await redeploy({}, [joinSignedIn()]);
+    await redeploy({}, [teamSession()]);
     const user = await ensureUser(db, "coder@uni.nl");
     devices.set("laptop", {
       cookies: new Map([[SESSION_COOKIE, await createSession(db, user.id, CODER_LOGIN)]]),

@@ -44,7 +44,11 @@ export async function createStudy(
   name = "Pilot",
   extra: object = {},
 ): Promise<number> {
-  const res = await app.request("/api/study", { method: "POST", headers, body: JSON.stringify({ name, ...extra }) });
+  const res = await app.request("/api/study", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ kind: "crowd", name, ...extra }),
+  });
   expect(res.status, await res.clone().text()).toBe(201);
   return ((await res.json()) as { id: number }).id;
 }

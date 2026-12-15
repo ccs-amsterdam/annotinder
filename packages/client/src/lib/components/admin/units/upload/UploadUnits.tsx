@@ -18,7 +18,7 @@ import {
 } from "../../../../admin/uploadUnits";
 import { Button } from "@/components/ui/button";
 import { HelpButton } from "../../../../help/HelpButton";
-import { signedInCoders } from "../../../../admin/join";
+import { signedInCoders } from "../../../../admin/studyKind";
 import { coderNames } from "../../../../admin/coderNames";
 import { AddUnknownCoders } from "./AddUnknownCoders";
 import { CsvUnitsForm } from "./CsvUnitsForm";

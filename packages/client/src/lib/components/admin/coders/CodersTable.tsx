@@ -9,7 +9,7 @@ import {
   type CoderSort,
 } from "../../../admin/codersTable";
 import { formatWhen } from "../../../admin/format";
-import { CODER_UNITS_LABELS, JOINED_BY_LABELS } from "../../../admin/join";
+import { JOINED_BY_LABELS } from "../../../admin/studyKind";
 import { RowMenu } from "../../lists/RowMenu";
 import { useRowMenu } from "../../lists/useRowMenu";
 import { SelectBox } from "../../lists/SelectBox";
@@ -154,7 +154,6 @@ function CoderCell({ coder, column }: { coder: CoderResponse; column: CoderColum
     );
   if (column === "access") return <AccessCell coder={coder} />;
   if (column === "joined") return <span className="whitespace-nowrap">{JOINED_BY_LABELS[coder.joinedBy]}</span>;
-  if (column === "distribution") return <span>{CODER_UNITS_LABELS[coder.distribution]}</span>;
   if (column === "email") return <EmailCell coder={coder} />;
   if (column === "pseudonym") return <span className="text-muted-foreground">{coder.pseudonym}</span>;
   if (column === "lastActive") return <span className="whitespace-nowrap">{formatWhen(coder.lastActive)}</span>;

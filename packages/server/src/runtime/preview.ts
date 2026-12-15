@@ -86,9 +86,7 @@ export class PreviewStore implements Store {
     if (!valid) throw new HttpError(401, "This preview link has expired; open the preview again");
     const coder: Coder = {
       sessionId: this.coders.size + 1,
-      // A preview shows the draft: how its new coders would get units
       joinedBy: "public",
-      distribution: request.sessionRules?.distribution ?? "all",
       blocked: false,
       blockMessage: null,
       assignments: {},

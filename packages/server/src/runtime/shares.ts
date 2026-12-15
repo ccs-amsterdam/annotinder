@@ -78,6 +78,9 @@ const TEST_UNITS = [
   { set: "gold", units: (s: Share) => s.gold, settings: (u: ResolvedLoopUnits) => u.gold },
 ] as const;
 
+/** How the study's coders get units (its one way, as deployed). */
+export const wayOf = (d: Deployed) => d.spec.distribution.mode;
+
 /** How divided units are handed out where no divided distribution was deployed: at random, each to one coder. */
 const UNDIVIDED: Divide = {};
 
@@ -86,7 +89,7 @@ const UNDIVIDED: Divide = {};
  * per coder, how many they get isn't known (`LoopInfo.openUnits`).
  */
 function unitsFor(d: Deployed, coder: Coder, info: LoopInfo): ResolvedLoopUnits {
-  const openEnded = coder.distribution === "divided" && d.spec.divide?.unitsPerCoder?.max === undefined;
+  const openEnded = wayOf(d) === "divided" && d.spec.divide?.unitsPerCoder?.max === undefined;
   return openEnded ? info.openUnits : info.units;
 }
 
@@ -172,7 +175,7 @@ function shareValues(d: Deployed, coder: Coder, info: LoopInfo): ShareValues | n
     links.length === 0
       ? null
       : linkedSets(links, (name) => own(coder.session, name)).map((s) => setKey(CONDITION_SET, s));
-  if (coder.distribution !== "own") return { values, conditions };
+  if (wayOf(d) !== "own") return { values, conditions };
   const name = own(coder.session, CODER_SHARE.name);
   if (name === undefined) return null;
   return { values: [...values, [CODER_SHARE.name, name]], coderSet: setKey(CODER_SHARE.column, name), conditions };
@@ -190,9 +193,8 @@ function valueKeyOf(values: [string, string][]): string {
  * The share of a coder in a loop, from their session values (their
  * groups; with a set of their own, the coder), or null
  * while one of them has no value (Random groups not reached yet, a coder
- * without a coder set). Cached by how the coder gets units and the key,
- * until the sets change, except units drawn in earlier loops (those are
- * the coder's own).
+ * without a coder set). Cached by the key, until the sets change, except
+ * units drawn in earlier loops (those are the coder's own).
  */
 function shareOf(d: Deployed, coder: Coder, info: LoopInfo): Share | null {
   const found = shareValues(d, coder, info);
@@ -200,7 +202,7 @@ function shareOf(d: Deployed, coder: Coder, info: LoopInfo): Share | null {
   const { values } = found;
   const loopUnits = unitsFor(d, coder, info);
   const { part } = loopUnits;
-  const divided = coder.distribution === "divided";
+  const divided = wayOf(d) === "divided";
   const valueKey = valueKeyOf(values);
   const groups = loopGroups(d, part);
   const reused = divided ? groups.filter((g) => drawnElsewhere(d, coder, info.key, g)) : [];
@@ -211,8 +213,7 @@ function shareOf(d: Deployed, coder: Coder, info: LoopInfo): Share | null {
     (loopUnits.overlap && !["spread", "rate"].includes(loopUnits.overlap.placement)
       ? ` | overlap ${loopUnits.overlap.placement}`
       : "");
-  const cacheKey = `${coder.distribution} | ${key}`;
-  const cached = reused.length === 0 ? d.shares.get(cacheKey) : undefined;
+  const cached = reused.length === 0 ? d.shares.get(key) : undefined;
   if (cached) return cached;
 
   const tests = allTestUnits(d);
@@ -226,7 +227,7 @@ function shareOf(d: Deployed, coder: Coder, info: LoopInfo): Share | null {
     ...testUnitsIn(d, part),
     ...(reused.length > 0 && !assignment ? { pending: true } : {}),
   };
-  if (reused.length === 0) d.shares.set(cacheKey, share);
+  if (reused.length === 0) d.shares.set(key, share);
   return share;
 }
 

@@ -5,7 +5,6 @@ import {
   type CoderDeletion,
   type CoderProgress,
   type DeploymentVersion,
-  type DistributionMode,
   type JoinedBy,
   type DesignVersion,
   type Device,
@@ -21,14 +20,13 @@ import {
 
 /**
  * A coder as the export lists them (the server's `coders.jsonl`): by id,
- * with how they joined, how they get units, when they were blocked (null:
+ * with how they came in, when they were blocked (null:
  * not), and their pseudonym; their name, email address (and when it was
  * confirmed) and participant id where the researcher may see them.
  */
 export interface ExportedCoder {
   coder: string;
   joinedBy: JoinedBy;
-  distribution: DistributionMode;
   blockedAt?: string | null;
   pseudonym: string;
   name?: string | null;

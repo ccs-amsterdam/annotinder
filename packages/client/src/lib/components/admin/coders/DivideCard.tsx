@@ -1,18 +1,11 @@
 import { useState } from "react";
-import {
-  distributionDivide,
-  distributionProblems,
-  DistributionSchema,
-  type Distribution,
-  type Divide,
-} from "@annotinder/contracts";
+import { distributionDivide, DistributionSchema, type Distribution, type Divide } from "@annotinder/contracts";
 import { errorText, type ResearcherApi } from "../../../api/httpResearcherApi";
 import {
   useDeploymentQuery,
   useDeploymentStatusQuery,
   useDistributionMutation,
   useDistributionQuery,
-  useDraftJoin,
   useUnitsQuery,
 } from "../../../admin/queries";
 import { canonicalJson } from "../../../design/jsonFormat";
@@ -24,7 +17,7 @@ import { queueProgressText } from "./distributionText";
 /**
  * The numbers of units that still need coders (contracts `DivideSchema`),
  * on the Coders page, with their progress: shown where the draft has them
- * (Settings chooses the way). Saved in the draft distribution, which
+ * (the way is chosen above it). Saved in the draft distribution, which
  * deploying applies; they can change while the study runs.
  */
 export function DivideCard({ client }: { client: ResearcherApi }) {
@@ -50,15 +43,12 @@ export function DivideCard({ client }: { client: ResearcherApi }) {
 
 /** The numbers, saved into the draft distribution. */
 function DivideForm({ client, draft, saved }: { client: ResearcherApi; draft: Distribution; saved: Divide }) {
-  const join = useDraftJoin(client) ?? null;
   const units = useUnitsQuery(client).data?.length;
   const save = useDistributionMutation(client);
   const [divide, setDivide] = useState<Divide>(saved);
   const [error, setError] = useState<string | null>(null);
   const parsed = DistributionSchema.safeParse({ ...draft, divide });
-  const problems = parsed.success
-    ? distributionProblems(parsed.data, join)
-    : [...new Set(parsed.error.issues.map((i) => i.message))];
+  const problems = parsed.success ? [] : [...new Set(parsed.error.issues.map((i) => i.message))];
   const changed = canonicalJson(divide) !== canonicalJson(saved);
   const submit = async (distribution: Distribution) => {
     setError(null);

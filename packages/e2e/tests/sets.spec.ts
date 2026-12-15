@@ -1,17 +1,6 @@
 import { expect, test } from "./fixtures";
 import type { StudyResponse, SetGroupResponse } from "@annotinder/contracts";
-import {
-  addCoders,
-  answers,
-  api,
-  createStudy,
-  deployDesign,
-  list,
-  question,
-  setPerCoder,
-  signIn,
-  studyLink,
-} from "./helpers";
+import { addCoders, answers, api, createStudy, deployDesign, list, question, signIn, studyLink } from "./helpers";
 
 // Sets (docs/architecture.md §6): columns of the CSV named like a role
 // column (coder_set, test_set) are that column; a coder signs in on
@@ -33,7 +22,6 @@ test("a coder_set column makes the coder set; a signed-in coder codes their unit
   await expect(page.getByRole("button", { name: "Overview" })).toBeVisible();
   const study = (await list<StudyResponse>(request, "/study")).find((j) => j.name === "Signed-in coders")!;
   // The coders the file's coder_set column names
-  await setPerCoder(request, study.id);
   const ids = await addCoders(request, study.id, ["s1", "s2"]);
   // The coder set holds the coders' ids; the page shows their names
   const names: Record<string, string> = { [ids.s1!]: "s1", [ids.s2!]: "s2" };

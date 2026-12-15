@@ -16,11 +16,11 @@ function when(date: Date): string {
 }
 
 /**
- * The coder section's home (`/code`): the studies this browser (or the
- * signed-in person, on any device) takes part in, to continue them, and
- * those a signed-in coder has units in but hasn't opened, to start; how to
- * start one: from the link a researcher gives you; and logging in, for the
- * studies a coder signs in to.
+ * The coder section's home (`/code`): a team's studies, for a coder who
+ * signed in (on any device; also ones they haven't opened, to start), and
+ * the crowd studies this browser takes part in, to continue them; how to
+ * start one: from the link a researcher gives you; and logging in, for a
+ * team's studies.
  */
 export function CodeHomePage({
   apiUrl,
@@ -49,18 +49,10 @@ export function CodeHomePage({
           <Loader2 className="h-4 w-4 animate-spin" /> Looking for your studies…
         </p>
       ) : (
-        studies.length > 0 && (
-          <section className="mt-6" aria-label="Your studies">
-            <h2 className="text-sm font-semibold text-muted-foreground">Your studies</h2>
-            <ul className="mt-2 flex flex-col gap-2">
-              {studies.map((entry) => (
-                <li key={continueUrl(entry)}>
-                  <StudyCard entry={entry} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        )
+        <>
+          <StudySection title="Your team studies" entries={studies.filter((e) => e.study.kind === "team")} />
+          <StudySection title="On this device" entries={studies.filter((e) => e.study.kind === "crowd")} />
+        </>
       )}
       <div className="mt-6 rounded-xl border border-dashed border-border bg-card p-6 text-center">
         <Link2 className="mx-auto h-8 w-8 text-muted-foreground" />
@@ -89,13 +81,28 @@ export function CodeHomePage({
   );
 }
 
-/** For a coder who signs in: logs in and comes back here, where their studies are listed. */
+/** A list of studies under its title; nothing without studies. */
+function StudySection({ title, entries }: { title: string; entries: StudyEntry[] }) {
+  if (entries.length === 0) return null;
+  return (
+    <section className="mt-6" aria-label={title}>
+      <h2 className="text-sm font-semibold text-muted-foreground">{title}</h2>
+      <ul className="mt-2 flex flex-col gap-2">
+        {entries.map((entry) => (
+          <li key={continueUrl(entry)}>
+            <StudyCard entry={entry} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** For a team's coder: logs in and comes back here, where their team studies are listed. */
 function LogInCard() {
   return (
     <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
-      <p className="text-sm text-muted-foreground">
-        Taking part in a study you sign in to? Log in to see your studies.
-      </p>
+      <p className="text-sm text-muted-foreground">Coding in a team? Log in to see your team studies.</p>
       <Button type="button" variant="outline" onClick={() => window.location.assign(coderLoginUrl())}>
         Log in
       </Button>

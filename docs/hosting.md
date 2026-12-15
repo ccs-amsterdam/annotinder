@@ -1000,8 +1000,8 @@ coders' data.
   (release, last migration), then each row as stored.
 - **Coders** go along as they are: names, the email addresses researchers
   gave for their coders, participant ids, pseudonyms. The address a
-  session signed in with is in the file for the coders who sign in (coders
-  who join by a link never do).
+  session signed in with is in the file for the coders who sign in (a
+  crowd's coders never do).
 - **Import** loads the rows into an empty in-memory database at that
   migration, applies newer migrations, and copies the result in one
   transaction. Exports from older releases open on newer ones; from a newer
@@ -1091,9 +1091,9 @@ server on a fresh PGlite database, or on the Postgres of `DATABASE_URL`
 preset's studies and lets simulated coders code: each starts a session,
 answers a question about themselves, then fetches units five at a time and
 submits them one by one, waiting the time per unit (+-50%) in between. The
-studies are of three kinds, as coders meet them: joined by a link with
-divided units (two coders per unit), joined by a link where everyone codes
-all units, and coders with a set of their own, each signed in (development login) on the one link. Coders arrive at ten a second. It
+studies are of three kinds, as coders meet them: a crowd with
+divided units (two coders per unit), a crowd where everyone codes
+all units, and a team with a set of their own, each signed in (development login) on the one link. Coders arrive at ten a second. It
 prints, and writes to `bench/<date>-<preset>-<database>.json`, the latency
 percentiles per kind of request, the errors, a probe that calls
 `GET /api/health` every 100 ms (a slow answer means the one server process

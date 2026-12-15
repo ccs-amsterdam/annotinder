@@ -72,8 +72,10 @@ describe("account roles", () => {
     const user = await keyFor("student@gmail.com", "user");
     const researcher = await keyFor("r@uni.nl", "researcher");
     expect((await call(researcher, "getSettings")).status).toBe(403);
-    expect((await call(user, "createStudy", {}, { name: "x" })).data).toMatchObject({ code: "researcher_required" });
-    expect((await call(researcher, "createStudy", {}, { name: "x" })).status).toBe(201);
+    expect((await call(user, "createStudy", {}, { kind: "crowd", name: "x" })).data).toMatchObject({
+      code: "researcher_required",
+    });
+    expect((await call(researcher, "createStudy", {}, { kind: "crowd", name: "x" })).status).toBe(201);
   });
 
   it("a user asks to become a researcher; an admin approves", async () => {
@@ -231,7 +233,7 @@ describe("identities and invitations (JIT account claiming, safeguards)", () => 
   it("study roles for an email address wait for its owner (pending), and are theirs at login", async () => {
     const owner = await sessionFor("owner@uni.nl");
     await setServerRole(db, (await ensureUser(db, "owner@uni.nl")).id, "researcher");
-    const study = (await call(owner, "createStudy", {}, { name: "Shared" })).data;
+    const study = (await call(owner, "createStudy", {}, { kind: "crowd", name: "Shared" })).data;
     const users = [
       { email: "owner@uni.nl", role: "ADMIN" },
       { email: "coll@uni.nl", role: "WRITE" },
@@ -323,8 +325,10 @@ describe("limits", () => {
       { registration: { open: false, requests: true }, defaultPlanId: plan.id, unitBytes: 2048, answerBytes: 1024 },
     );
     const r = await keyFor("r@uni.nl", "researcher");
-    const study = (await call(r, "createStudy", {}, { name: "one" })).data;
-    expect((await call(r, "createStudy", {}, { name: "two" })).data).toMatchObject({ code: "limit_reached" });
+    const study = (await call(r, "createStudy", {}, { kind: "crowd", name: "one" })).data;
+    expect((await call(r, "createStudy", {}, { kind: "crowd", name: "two" })).data).toMatchObject({
+      code: "limit_reached",
+    });
 
     const units = (n: number, text = "x") => ({
       units: Array.from({ length: n }, (_, i) => ({ externalId: `u${i}`, data: { text } })),
@@ -376,7 +380,7 @@ describe("admin", () => {
     expect((await call(key, "getMe")).data).toMatchObject({ role: "researcher" });
     expect((await call(key, "listUsers")).data).toMatchObject({ code: "admin_required" });
     expect((await call(key, "putSettings", {}, {})).status).toBe(403);
-    expect((await call(key, "createStudy", {}, { name: "mine" })).status).toBe(201);
+    expect((await call(key, "createStudy", {}, { kind: "crowd", name: "mine" })).status).toBe(201);
   });
 
   it("changing who is admin needs a recent second factor, whichever way", async () => {
@@ -427,7 +431,7 @@ describe("admin", () => {
   it("suspends a study: it can be read and deleted, not changed; admins see no study data; everything is logged", async () => {
     const admin = await adminSession("boss@uni.nl");
     const r = await keyFor("r@uni.nl", "researcher");
-    const study = (await call(r, "createStudy", {}, { name: "spam" })).data;
+    const study = (await call(r, "createStudy", {}, { kind: "crowd", name: "spam" })).data;
     expect((await call(admin, "listAdminStudies")).data.studies).toEqual([
       expect.objectContaining({ id: study.id, owner: "r@uni.nl", units: 0 }),
     ]);
@@ -503,7 +507,7 @@ describe("the admin's long lists: in pages, searchable", () => {
       ["bob@uni.nl", "Tweets 100%"],
       ["ann@uni.nl", "Speeches"],
     ]) {
-      ids.push((await call(await keyFor(email!, "researcher"), "createStudy", {}, { name })).data.id);
+      ids.push((await call(await keyFor(email!, "researcher"), "createStudy", {}, { kind: "crowd", name })).data.id);
     }
     const newest = [...ids].reverse();
     const names = async (q: string) => (await list(admin, "listAdminStudies", { q })).studies.map((s) => s.name).sort();
@@ -552,7 +556,7 @@ describe("deleting an account", () => {
     return sessionFor(email);
   };
   const studyOf = async (session: string, name: string) =>
-    (await call(session, "createStudy", {}, { name })).data.id as number;
+    (await call(session, "createStudy", {}, { kind: "crowd", name })).data.id as number;
   const count = async (table: string) =>
     (await query<{ n: number }>(db, `SELECT count(*)::int AS n FROM ${table}`))[0]!.n;
 
@@ -681,7 +685,7 @@ describe("rate limits", () => {
     app = createApp(db, { rateLimits: { researcher: 3 } });
     const jane = await keyFor("jane@uni.nl", "researcher");
     const other = await keyFor("other@uni.nl", "researcher");
-    const study = (await call(jane, "createStudy", {}, { name: "Counted" })).data;
+    const study = (await call(jane, "createStudy", {}, { kind: "crowd", name: "Counted" })).data;
     expect((await call(jane, "getMe")).status).toBe(200);
     // Routes of a study count too
     expect((await call(jane, "getStudy", { id: study.id })).status).toBe(200);

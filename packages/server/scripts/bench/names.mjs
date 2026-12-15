@@ -131,9 +131,9 @@ export function designBody() {
   return { items: [nominal(CODER_QUESTION.name, "Your age?", CODER_QUESTION.values), loop] };
 }
 
-/** The body of `PUT /study/:id` for a mode: its name, and how coders join (experts sign in, a crowd comes by the link). */
-export function joinBody(name, mode) {
-  return { name, join: { signIn: mode === "experts" } };
+/** The body of `POST /study` for a mode: its name, and who its coders are (experts are a team, who sign in; else a crowd, by the link). */
+export function studyBody(name, mode) {
+  return { name, kind: mode === "experts" ? "team" : "crowd" };
 }
 
 /** The body of `PUT /distribution` for a mode. */
@@ -143,7 +143,7 @@ export function distributionBody(mode) {
 
 /** The mode a stored study and distribution resolve to, read back from the server (`GET /study/:id`, `GET /distribution`). */
 export function modeOf(study, distribution) {
-  if (study.join?.signIn) return "experts";
+  if (study.kind === "team") return "experts";
   return distribution.draft.mode === "divided" ? "shared" : "all";
 }
 

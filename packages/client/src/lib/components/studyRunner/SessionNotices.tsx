@@ -43,7 +43,7 @@ const ERROR_NOTICES: Record<string, ComponentType<SessionErrorProps>> = {
   link_not_found: LinkNotice,
   coder_session_limit: LinkNotice,
   link_revoked: LinkNotice,
-  link_used_up: LinkNotice,
+  study_full: LinkNotice,
   link_inactive: LinkNotice,
   url_param_missing: IncompleteLinkNotice,
   url_param_invalid: IncompleteLinkNotice,
@@ -132,10 +132,10 @@ const LINK_NOTICES = new Map<string, { title: string; text: string }>([
     },
   ],
   [
-    "link_used_up",
+    "study_full",
     {
-      title: "This link is full",
-      text: "As many people as the researchers planned have already started through this link. Thank you for your interest.",
+      title: "This study is full",
+      text: "As many people as the researchers planned have already taken part. Thank you for your interest.",
     },
   ],
   [

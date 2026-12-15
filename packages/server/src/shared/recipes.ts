@@ -1,10 +1,9 @@
-import { CODER_SET, DESIGN_FORMAT_VERSION } from "@annotinder/contracts";
+import { CODER_SET, DESIGN_FORMAT_VERSION, distributionProblem } from "@annotinder/contracts";
 import {
   DesignItemsSchema,
   EMPTY_SESSION,
   addedFields,
   collectQuestions,
-  NO_JOIN,
   reservedColumnError,
   designItems,
   checkUnitData,
@@ -26,7 +25,7 @@ import type { StudyRow } from "./studies.js";
 import { checkUnitUpload } from "./limits.js";
 import { ensureLinks } from "./links.js";
 import { assignmentChecks } from "./deployChecks.js";
-import { distributionIssues, draftDistribution } from "./distribution.js";
+import { draftDistribution } from "./distribution.js";
 import { putSetGroup } from "./sets.js";
 import { createCoders } from "./studyCoders.js";
 import { saveUnits } from "./units.js";
@@ -161,8 +160,10 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
     const parsed = DesignItemsSchema.safeParse(designItems(recipe.design));
     if (!parsed.success)
       throw invalid(`The design can't be deployed: ${parsed.error.issues.map((i) => i.message).join("; ")}`);
-    if (!recipe.join) throw invalid(`The design can't be deployed: ${NO_JOIN}`);
   }
+  const problem = recipe.distribution && distributionProblem(recipe.distribution, recipe.kind);
+  if (problem) throw invalid(problem);
+  if (recipe.kind === "team" && recipe.participantParam) throw invalid("A team's link carries no participant id");
 
   const [made] = await tx
     .insert(studies)
@@ -171,7 +172,9 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
       ...(options.publicId ? { publicId: options.publicId } : {}),
       ownerId: options.ownerId,
       origin: options.origin ?? null,
-      join: recipe.join ?? null,
+      kind: recipe.kind,
+      participantParam: recipe.participantParam ?? null,
+      maxCoders: recipe.maxCoders ?? null,
       distribution: recipe.distribution ?? null,
     })
     .returning();
@@ -216,11 +219,8 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
     );
     const items = designItems(recipe.design) as DesignItem[];
     const distribution = await draftDistribution(tx, study.id);
-    const join = recipe.join!;
-    const { errors } = splitIssues([
-      ...distributionIssues(distribution, join),
-      ...(await assignmentChecks(tx, study.id, items, { join, distribution }, true)),
-    ]);
+    const who = { kind: recipe.kind, participantParam: recipe.participantParam ?? null };
+    const { errors } = splitIssues(await assignmentChecks(tx, study.id, items, { ...who, distribution }, true));
     if (errors.length > 0)
       throw new HttpError(400, deployIssuesText(errors), "recipe_invalid", undefined, { deployIssues: errors });
     await ensureLinks(tx, study.id, { secret: options.secret });

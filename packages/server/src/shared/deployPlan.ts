@@ -1,7 +1,7 @@
 import {
   DEFAULT_NEW_UNITS_MESSAGE,
   DEPLOY_TOKEN_MINUTES,
-  deployErrors,
+  designErrors,
   deployIssue,
   own,
   redirectSettings,
@@ -9,7 +9,6 @@ import {
   undeclaredFields,
   type DeployIssue,
   type Distribution,
-  type Join,
   type DeploymentChanges,
   type DeploymentPlan,
   type DeploymentWrite,
@@ -17,12 +16,10 @@ import {
 import { and, eq } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { designVersions, studies } from "../db/schema/index.js";
-import { coderChanges } from "./coderChanges.js";
-import { draftJoin, sameJoin } from "./join.js";
 import { hmacHex, sameText, sha256Hex } from "./crypto.js";
 import { stableJson } from "./stableJson.js";
 import { assignmentChecks } from "./deployChecks.js";
-import { distributionIssues, draftDistribution, otherWaysProblem, sameDistribution } from "./distribution.js";
+import { distributionIssues, draftDistribution, sameDistribution } from "./distribution.js";
 import { deploymentRow, designChangeWarnings } from "./deployments.js";
 import { designVersionItems, designVersionUnits, itemsValid } from "./designVersions.js";
 import { HttpError } from "./http.js";
@@ -42,16 +39,15 @@ export interface Plan extends Omit<DeploymentPlan, "token"> {
   onlyActive: boolean;
 }
 
-/** What a plan is made from: the request, the design version to deploy, the study's settings, its deployment, and the draft distribution and way of joining. */
+/** What a plan is made from: the request, the design version to deploy, the study's settings, its deployment, and the draft distribution. */
 interface PlanInputs {
   studyId: number;
   body: DeploymentWrite;
   version: typeof designVersions.$inferSelect;
-  study: Pick<typeof studies.$inferSelect, "reopenMinutes" | "redirectUrls"> | undefined;
+  study: Pick<typeof studies.$inferSelect, "reopenMinutes" | "redirectUrls" | "kind" | "participantParam">;
   /** The current deployment; undefined before the first deploy. */
   previous: Awaited<ReturnType<typeof deploymentRow>>;
   distribution: Distribution;
-  join: Join | null;
 }
 
 /** Loads what a plan is made from (404 for an unknown design version). */
@@ -62,13 +58,18 @@ async function planInputs(db: Db, studyId: number, body: DeploymentWrite): Promi
     .where(and(eq(designVersions.studyId, studyId), eq(designVersions.id, body.designVersionId)));
   if (!version) throw new HttpError(404, "Design version not found");
   const [study] = await db
-    .select({ reopenMinutes: studies.reopenMinutes, redirectUrls: studies.redirectUrls })
+    .select({
+      reopenMinutes: studies.reopenMinutes,
+      redirectUrls: studies.redirectUrls,
+      kind: studies.kind,
+      participantParam: studies.participantParam,
+    })
     .from(studies)
     .where(eq(studies.id, studyId));
+  if (!study) throw new HttpError(404, "Study not found");
   const previous = await deploymentRow(db, studyId);
   const distribution = await draftDistribution(db, studyId);
-  const join = await draftJoin(db, studyId);
-  return { studyId, body, version, study, previous, distribution, join };
+  return { studyId, body, version, study, previous, distribution };
 }
 
 /** What a deploy is for and changes: the plan as the API shows it, before its token. */
@@ -86,29 +87,29 @@ export async function planDeployment(db: Db, studyId: number, body: DeploymentWr
     errors,
     warnings,
     firstDeploy: !previous,
-    coderChanges: await coderChanges(db, studyId),
     changes,
-    reopenMinutes: study?.reopenMinutes ?? null,
+    reopenMinutes: study.reopenMinutes,
     newUnitsMessage: newUnitsMessageOf(inputs),
   };
   const fingerprint = await planFingerprint(db, inputs, plan);
-  const onlyActive = !!previous && !changes.design && changes.units === null && !changes.distribution && !changes.join;
+  const onlyActive = !!previous && !changes.design && changes.units === null && !changes.distribution;
   return { ...plan, fingerprint, onlyActive };
 }
 
 /**
  * The checks that can refuse a deploy and the warnings it gives. Drafts
  * may be saved with issues; coders only ever get a valid design version,
- * with how coders join chosen, whose unit fields are declared
+ * whose unit fields are declared
  * (docs/architecture.md §8.4).
  */
 async function planChecks(
   db: Db,
-  { studyId, body, version, study, previous, distribution, join }: PlanInputs,
+  { studyId, body, version, study, previous, distribution }: PlanInputs,
 ): Promise<DeployIssue[]> {
   const items = designVersionItems(version);
-  const designIssues = deployErrors(items, join);
-  if (join === null || designIssues.length > 0 || !itemsValid(items, join))
+  const { participantParam } = study;
+  const designIssues = designErrors(items, participantParam);
+  if (designIssues.length > 0 || !itemsValid(items, participantParam))
     return [deployIssue("design_invalid", { issues: designIssues })];
   const undeclared = undeclaredFields(items, designVersionUnits(version).fields);
   if (undeclared.length > 0) return [deployIssue("undeclared_fields", { fields: undeclared })];
@@ -117,28 +118,23 @@ async function planChecks(
   // The units it runs: the drafts (`units`, and always the first time), or the deployed ones.
   const live = !body.units && !!previous;
   // Who gets which units: the distribution, and the columns with a role (docs/architecture.md §6)
-  issues.push(...distributionIssues(distribution, join));
-  // One way coders who are in don't have (a coder joined another way since it was saved)
-  const otherWays = await otherWaysProblem(db, studyId, distribution);
-  if (otherWays) issues.push(deployIssue("distribution_invalid", { problems: [otherWays] }));
-  issues.push(
-    ...(await assignmentChecks(db, studyId, items, { join, distribution, redirectUrls: study?.redirectUrls }, live)),
-  );
+  issues.push(...distributionIssues(distribution, study.kind));
+  const who = { participantParam, distribution, redirectUrls: study.redirectUrls };
+  issues.push(...(await assignmentChecks(db, studyId, items, who, live)));
   if (previous) issues.push(...(await designChangeWarnings(db, studyId, previous.designVersionId, version.id)));
   // Panel return links are deployment settings: say which ones are missing
   for (const setting of redirectSettings(items))
-    if (!own(study?.redirectUrls, setting)) issues.push(deployIssue("redirect_unset", { setting }));
+    if (!own(study.redirectUrls, setting)) issues.push(deployIssue("redirect_unset", { setting }));
   return issues;
 }
 
-/** What a deploy changes: the design version, the units (when it deploys the drafts), the distribution, how coders join. */
-async function planChanges(db: Db, { studyId, body, version, previous, distribution, join }: PlanInputs) {
+/** What a deploy changes: the design version, the units (when it deploys the drafts), the distribution. */
+async function planChanges(db: Db, { studyId, body, version, previous, distribution }: PlanInputs) {
   const units = !previous || body.units ? await unitChanges(db, studyId) : null;
   const changes: DeploymentChanges = {
     design: previous?.designVersionId !== version.id,
     units: units !== null && (!previous || anyUnitChanges(units)) ? units : null,
     distribution: !previous || !sameDistribution(previous.distribution, distribution),
-    join: !previous || !sameJoin(previous.join, join),
   };
   return changes;
 }
@@ -152,7 +148,7 @@ function newUnitsMessageOf({ body, previous }: PlanInputs): string | null {
 /** A digest of the plan and everything deploying it depends on (a token covers it). */
 async function planFingerprint(
   db: Db,
-  { studyId, body, version, previous, distribution, join }: PlanInputs,
+  { studyId, body, version, study, previous, distribution }: PlanInputs,
   plan: PlanBody,
 ): Promise<string> {
   return sha256Hex(
@@ -162,9 +158,9 @@ async function planFingerprint(
       deployed: previous ? { version: previous.version, active: previous.active } : null,
       revision: version.revision,
       active: body.active,
-      // What deploying applies of which units coders get, and of how they join
+      // What deploying applies of which units coders get, and what the checks read of the study
       distribution,
-      join,
+      participantParam: study.participantParam,
       // The draft units and sets matter when they are deployed
       draft: body.units || !previous ? await draftFingerprint(db, studyId) : null,
     }),

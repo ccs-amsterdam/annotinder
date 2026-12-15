@@ -254,7 +254,6 @@ export async function listCoderProgress(db: Db, studyId: number, page?: Sessions
     variables: values.get(c.id) ?? {},
     conditionSources: c.conditionSources,
     joinedBy: who.joinedBy,
-    distribution: who.distribution,
     blocked: who.blockedAt !== null,
     access: accessOf(rules, who.blockedAt !== null, c),
     ended: c.ended,

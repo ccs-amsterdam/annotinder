@@ -55,10 +55,8 @@ describe("example studies", () => {
       expect(res.status).toBe(201);
       const study = StudyResponseSchema.parse(await res.json());
       expect(study.origin).toBe(id);
-      // Coders join as the example says: draft and deployed
-      const signIn = id === "swipe-sentiment";
-      expect(study.join).toEqual({ signIn });
-      expect(study.deployedJoin).toEqual({ signIn });
+      // A team or a crowd, as the example says
+      expect(study.kind).toBe(id === "swipe-sentiment" ? "team" : "crowd");
 
       // The researcher owns it, and it is deployed with an invitation
       expect((await researcher(`/api/study/${study.id}`)).status).toBe(200);
@@ -91,11 +89,11 @@ describe("example studies", () => {
         expect(page.annotations.every((a: AnnotationRow) => new Date(a.created).getTime() <= Date.now())).toBe(true);
       }
 
-      // A coder can start (where coders sign in, after signing in)
+      // A coder can start (a team's, after signing in)
       const coder = await app.request(`/api/d/${study.publicId}/session`, {
         headers: { "x-annotinder": "1", "x-link-secret": link.secret },
       });
-      expect(coder.status).toBe(signIn ? 401 : 200);
+      expect(coder.status).toBe(study.kind === "team" ? 401 : 200);
     },
   );
 
@@ -151,6 +149,7 @@ describe("studies from a recipe", () => {
   ];
   const recipe = {
     name: "From a design file",
+    kind: "crowd",
     units,
     sets: [
       {
@@ -166,31 +165,14 @@ describe("studies from a recipe", () => {
   const post = (body: object) => researcher("/api/study/from-recipe", { method: "POST", body: JSON.stringify(body) });
   const studyCount = async () => (await query<{ n: number }>(db, "SELECT count(*)::int AS n FROM studies"))[0].n;
 
-  it("how coders join: as the recipe says, not chosen when it leaves it out", async () => {
-    const made = async (extra: object) => {
-      const res = await post({ name: "Join", design: { items: [] }, ...extra });
-      expect(res.status, await res.clone().text()).toBe(201);
-      return StudyResponseSchema.parse(await res.json());
-    };
-    expect((await made({})).join).toBeNull();
-    // A draft: nothing is deployed yet
-    expect(await made({ join: { signIn: true } })).toMatchObject({ join: { signIn: true }, deployedJoin: null });
-
-    const specified = structuredClone(items);
-    (specified[1] as { children: { variable: object }[] }).children[1].variable = { type: "confirm", question: "?" };
-    const deployed = await post({ ...recipe, design: { items: specified }, join: { signIn: false }, deploy: true });
-    expect(deployed.status, await deployed.clone().text()).toBe(201);
-    expect(StudyResponseSchema.parse(await deployed.json())).toMatchObject({
-      join: { signIn: false },
-      deployedJoin: { signIn: false },
-    });
-    // Deployed, the recipe must have chosen how coders join
-    const unchosen = await post({ ...recipe, design: { items: specified }, deploy: true });
-    expect(unchosen.status).toBe(400);
-    expect(await unchosen.json()).toMatchObject({
-      code: "recipe_invalid",
-      error: expect.stringContaining("Choose how coders join first"),
-    });
+  it("a team or a crowd, as the recipe says: it must say", async () => {
+    const made = async (extra: object) => post({ name: "Who", design: { items: [] }, ...extra });
+    const team = await made({ kind: "team" });
+    expect(team.status, await team.clone().text()).toBe(201);
+    expect(StudyResponseSchema.parse(await team.json())).toMatchObject({ kind: "team" });
+    expect((await made({})).status).toBe(400);
+    expect((await made({ kind: "team", participantParam: { param: "PID" } })).status).toBe(400);
+    expect((await made({ kind: "crowd", distribution: { mode: "own" } })).status).toBe(400);
   });
 
   it("makes the units, columns with a role and a draft design; deploying makes its links", async () => {
@@ -235,7 +217,7 @@ describe("studies from a recipe", () => {
     const specified = structuredClone(items);
     // (Its first child is the layout item)
     (specified[1] as { children: { variable: object }[] }).children[1].variable = { type: "confirm", question: "?" };
-    const published = await post({ ...recipe, design: { items: specified }, join: { signIn: false }, deploy: true });
+    const published = await post({ ...recipe, design: { items: specified }, deploy: true });
     expect(published.status, await published.clone().text()).toBe(201);
     const { id } = StudyResponseSchema.parse(await published.json());
     expect(
@@ -248,6 +230,7 @@ describe("studies from a recipe", () => {
   it("its coder_set names coders by email address, ignoring case", async () => {
     const res = await post({
       ...recipe,
+      kind: "team",
       coders: [{ name: "Anna", email: "anna@uni.nl" }, { email: "bob@uni.nl" }],
       sets: [
         {
@@ -288,9 +271,9 @@ describe("studies from a recipe", () => {
     };
     const res = await post({ ...recipe, sets: [], design: old });
     expect(res.status, await res.clone().text()).toBe(201);
-    const { id, join } = StudyResponseSchema.parse(await res.json());
-    // What the design said about who codes is the study's way of joining
-    expect(join).toEqual({ signIn: false, participantParam: { param: "PID" } });
+    const { id, kind, participantParam } = StudyResponseSchema.parse(await res.json());
+    // What the design said about who codes is the study's
+    expect({ kind, participantParam }).toEqual({ kind: "crowd", participantParam: { param: "PID" } });
     const [version] = await query<{ session: unknown; format_version: number }>(
       db,
       "SELECT session, format_version FROM design_versions WHERE study_id = $1",

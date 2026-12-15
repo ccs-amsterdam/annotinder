@@ -5,7 +5,6 @@ import {
   duplicateCoders,
   listedCoders,
   nameOfLogin,
-  oneWay,
   signsIn,
   unknownCoders,
   type CoderPatch,
@@ -13,7 +12,6 @@ import {
   type CodersCreate,
   type CodersUpdate,
   type DeletionRequest,
-  type DistributionMode,
   type JoinedBy,
   type SessionEnd,
   type UnassignedUnits,
@@ -22,15 +20,14 @@ import { and, asc, eq, inArray, isNull, notExists, or, sql, type SQL } from "dri
 import { row, rows, type Db } from "../db/index.js";
 import { advisoryLock } from "../db/locks.js";
 import { anyOf } from "../db/sql.js";
-import { coderSessions, coders, deployments, unitLeases } from "../db/schema/index.js";
-import { currentDistribution, newCoderDistribution, oneWayOnly } from "./distribution.js";
+import { coderSessions, coders, deployments, studies, unitLeases } from "../db/schema/index.js";
 import { HttpError } from "./http.js";
 import { accessOf, accessRules, type AccessRules } from "./coders.js";
 import { checkNewCoders } from "./limits.js";
 import { randomCoderIds, randomPseudonym } from "./pseudonyms.js";
 
 // The study's coders (`coders`, docs/coder-identity.md §2): the researchers
-// add coders who sign in, here; others are made when someone signs up or
+// add a team's coders, who sign in, here; a crowd's are made when someone
 // opens the link (`linkCoder`). A coder is known by a random id that never
 // changes, and remembers how they joined (`joined_by`); their name, email
 // address and participant id are personal data, and can change (not the
@@ -40,15 +37,13 @@ import { randomCoderIds, randomPseudonym } from "./pseudonyms.js";
 export type StudyCoder = typeof coders.$inferSelect;
 
 /** What a new coder has besides its id and pseudonym. */
-type NewCoder = Pick<StudyCoder, "joinedBy" | "distribution"> &
-  Partial<Pick<StudyCoder, "name" | "email" | "participantId">>;
+type NewCoder = Pick<StudyCoder, "joinedBy"> & Partial<Pick<StudyCoder, "name" | "email" | "participantId">>;
 
-/** The ways of joining with sign-in, and without (contracts `signsIn`). */
-const SIGN_IN: JoinedBy[] = ["invited", "signup"];
+/** The ways of joining by the link, without sign-in (contracts `signsIn`). */
 const BY_LINK: JoinedBy[] = ["participant_id", "public"];
 
-/** The coders who sign in (`coders.joined_by`). */
-export const signsInWhere = inArray(coders.joinedBy, SIGN_IN);
+/** The coders who sign in (`coders.joined_by`): a team's. */
+export const signsInWhere = eq(coders.joinedBy, "invited");
 
 const lower = (text: string) => text.toLowerCase();
 
@@ -150,15 +145,15 @@ async function refuseTakenDetails(db: Db, studyId: number, rows: NewCoder[]): Pr
 }
 
 /**
- * Creates coders by email address (`joined_by: invited`), with a name or
- * without, getting units the study's one way, or in a Mixed study the way
- * given (`newCoderDistribution`). Refused as a whole when an address is given twice or is another
- * coder's already (ignoring case): 409, naming them; or past the study's
- * limits on coders (403 `limit_reached`). Returns the new coders' ids, in
- * the order given.
+ * Adds coders to a team by email address (`joined_by: invited`), with a
+ * name or without. Refused as a whole for a crowd (400), when an address
+ * is given twice or is another coder's already (ignoring case): 409, naming
+ * them; or past the study's limits on coders (403 `limit_reached`).
+ * Returns the new coders' ids, in the order given.
  */
 export async function createCoders(db: Db, studyId: number, body: CodersCreate): Promise<string[]> {
   await lockCoders(db, studyId);
+  await refuseCrowd(db, studyId);
   const existing = await db.select({ email: coders.email }).from(coders).where(eq(coders.studyId, studyId));
   const emails = body.coders.map((c) => c.email);
   refuseDuplicates("email addresses given twice", duplicateCoders(emails));
@@ -166,20 +161,24 @@ export async function createCoders(db: Db, studyId: number, body: CodersCreate):
     "email addresses of other coders already",
     duplicateCoders(emails, present(existing.map((c) => c.email))),
   );
-  await checkNewCoders(db, studyId, { added: body.coders.length, signIn: true, code: "limit_reached" });
-  const distribution = await newCoderDistribution(db, studyId, body.distribution);
-  if (body.distribution) await checkCoderDistribution(db, studyId, distribution, []);
+  await checkNewCoders(db, studyId, { added: body.coders.length, code: "limit_reached" });
   const created = await insertCoders(
     db,
     studyId,
     body.coders.map((c) => ({
       joinedBy: "invited" as const,
-      distribution,
       name: c.name ?? null,
       email: lower(c.email),
     })),
   );
   return created.map((c) => c.coder);
+}
+
+/** 400 for a crowd: its coders come by the link, and the researchers add none. */
+async function refuseCrowd(db: Db, studyId: number): Promise<void> {
+  const [study] = await db.select({ kind: studies.kind }).from(studies).where(eq(studies.id, studyId));
+  if (study?.kind === "crowd")
+    throw new HttpError(400, "A crowd's coders come by the study's link: only a team has coders you add");
 }
 
 const present = (values: (string | null)[]) => values.filter((v): v is string => v !== null);
@@ -222,7 +221,7 @@ export async function updateCoder(db: Db, studyId: number, coder: string, patch:
   if (!signsIn(found.joinedBy) && (patch.name !== undefined || patch.email !== undefined))
     throw new HttpError(
       400,
-      "Only coders who sign in have a name and an email address: a coder who joined by the link isn't known by one",
+      "Only a team's coders have a name and an email address: a coder who came by the link isn't known by one",
     );
   await refuseTaken(db, studyId, coder, "email address", patch.email);
   await refuseTaken(db, studyId, coder, "pseudonym", patch.pseudonym);
@@ -314,14 +313,9 @@ export async function confirmCoderEmail(
  * The coder of a session about to start by the link: the coder with this
  * participant id (ignoring case), else a new one (with it, or without a
  * participant id when the link has none; 403 `study_full` past the study's
- * limit on coders) who gets units the link's way (`distribution`).
+ * limits on coders).
  */
-export async function linkCoder(
-  db: Db,
-  studyId: number,
-  participantId: string | null,
-  distribution: DistributionMode,
-): Promise<StudyCoder> {
+export async function linkCoder(db: Db, studyId: number, participantId: string | null): Promise<StudyCoder> {
   if (participantId !== null) {
     const [found] = await db
       .select()
@@ -329,15 +323,16 @@ export async function linkCoder(
       .where(and(eq(coders.studyId, studyId), sql`lower(${coders.participantId}) = ${lower(participantId)}`));
     if (found) return found;
   }
-  await checkNewCoders(db, studyId, { added: 1, signIn: false, code: "study_full" });
+  await lockCoders(db, studyId);
+  await checkNewCoders(db, studyId, { added: 1, code: "study_full" });
   const joinedBy = participantId === null ? "public" : "participant_id";
   try {
-    const [made] = await insertCoders(db, studyId, [{ joinedBy, participantId, distribution }]);
+    const [made] = await insertCoders(db, studyId, [{ joinedBy, participantId }]);
     return made!;
   } catch (error) {
     // Made meanwhile, by another session of that participant id: theirs
     const found = participantId !== null && error instanceof HttpError && error.code === "coder_exists";
-    if (found) return linkCoder(db, studyId, participantId, distribution);
+    if (found) return linkCoder(db, studyId, participantId);
     throw error;
   }
 }
@@ -421,11 +416,8 @@ export async function blockCoders(
 }
 
 /**
- * Changes how coders get units, and whether they are blocked, at once
- * (contracts `CodersUpdateSchema`). 404 for an unknown coder; 400 for a way
- * of getting units in a study with one way (only a Mixed one has a way per
- * coder), a set of their own (`own`) for a coder who joined by the link,
- * and `divided` while the study never deployed how units are divided.
+ * Blocks coders or lifts their block (contracts `CodersUpdateSchema`). 404
+ * for an unknown coder.
  */
 export async function updateCoders(db: Db, studyId: number, update: CodersUpdate): Promise<void> {
   await lockCoders(db, studyId);
@@ -439,44 +431,13 @@ export async function updateCoders(db: Db, studyId: number, update: CodersUpdate
     found.map((c) => c.coder),
   );
   if (unknown.length > 0) throw new HttpError(404, `No such coders in this study: ${listedCoders(unknown)}`);
-  if (update.distribution !== undefined) {
-    if (oneWay(await currentDistribution(db, studyId))) throw oneWayOnly();
-    await checkCoderDistribution(db, studyId, update.distribution, found);
-    await db
-      .update(coders)
-      .set({ distribution: update.distribution })
-      .where(and(eq(coders.studyId, studyId), anyOf(coders.coder, ids)));
-  }
-  if (update.blocked !== undefined) await blockCoders(db, studyId, ids, update.blocked, update.blockMessage);
-}
-
-/** Refuses a way of getting units these coders can't have (400). */
-async function checkCoderDistribution(
-  db: Db,
-  studyId: number,
-  mode: DistributionMode,
-  found: { coder: string; joinedBy: JoinedBy }[],
-): Promise<void> {
-  const byLink = found.filter((c) => !signsIn(c.joinedBy)).map((c) => c.coder);
-  if (mode === "own" && byLink.length > 0)
-    throw new HttpError(400, `A set per coder needs coders who sign in, which these aren't: ${listedCoders(byLink)}`);
-  if (mode !== "divided") return;
-  const [deployed] = await db
-    .select({ divide: deployments.divide })
-    .from(deployments)
-    .where(eq(deployments.studyId, studyId));
-  if (!deployed?.divide)
-    throw new HttpError(
-      400,
-      "This study hasn't deployed how units that still need coders are handed out: choose that distribution and deploy it first",
-    );
+  await blockCoders(db, studyId, ids, update.blocked, update.blockMessage);
 }
 
 /** What the list's query gives per coder; counts are missing where there is nothing to count. */
 interface CoderListRow {
   coder: string;
   joinedBy: JoinedBy;
-  distribution: DistributionMode;
   blockedAt: Date | null;
   blockMessage: string | null;
   pseudonym: string;
@@ -564,7 +525,7 @@ export async function listCoders(db: Db, studyId: number, only: CoderListOptions
       SELECT DISTINCT ON (coder) coder, ended, deletion_request, created, first_completed FROM coder_sessions
       WHERE study_id = ${studyId} AND coder IN (SELECT coder FROM chosen) ORDER BY coder, id DESC
     )
-    SELECT c.coder, c.joined_by AS "joinedBy", c.distribution, c.blocked_at AS "blockedAt", c.block_message AS "blockMessage",
+    SELECT c.coder, c.joined_by AS "joinedBy", c.blocked_at AS "blockedAt", c.block_message AS "blockMessage",
       c.pseudonym, c.name, c.email, c.email_verified_at AS "emailVerifiedAt",
       c.participant_id AS "participantId", c.created,
       a.live, a.draft, a.differs, d.n AS done, r.n AS remaining, s.n AS sessions, v.at AS "lastActive",
@@ -589,7 +550,7 @@ function chosenCoders(studyId: number, only: CoderListOptions): SQL {
   return sql`
     SELECT c.coder FROM coders c
     WHERE c.study_id = ${studyId}
-      ${only.signedIn === undefined ? sql`` : sql`AND (c.joined_by IN ('invited', 'signup')) = ${only.signedIn}`}
+      ${only.signedIn === undefined ? sql`` : sql`AND (c.joined_by = 'invited') = ${only.signedIn}`}
       ${only.ids ? sql`AND ${anyOf(sql`c.coder`, only.ids)}` : sql``}
       ${only.after !== undefined ? sql`AND (c.created, c.coder) > (${coderAt(studyId, only.after)})` : sql``}
     ORDER BY c.created, c.coder
@@ -607,7 +568,6 @@ function toCoderResponse(c: CoderListRow, rules: AccessRules, details: boolean):
   return {
     coder: c.coder,
     joinedBy: c.joinedBy,
-    distribution: c.distribution,
     blockedAt: c.blockedAt ? new Date(c.blockedAt) : null,
     blockMessage: c.blockMessage,
     access: accessOf(rules, c.blockedAt !== null, c.hasSession ? { ...c, created: c.started ?? c.created } : null),

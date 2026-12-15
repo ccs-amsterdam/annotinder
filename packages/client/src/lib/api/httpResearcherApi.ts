@@ -4,6 +4,7 @@ import {
   type ApiKeyListed,
   type LogPageQuery,
   type StudyHistory,
+  type StudyCopy,
   type StudyCreate,
   type StudyWrite,
   type LogoutResponse,
@@ -25,7 +26,6 @@ import {
   type UnitResponse,
   type UnitsCreateBody,
   type SetGroupResponse,
-  type CoderChanges,
   type CodersUpdate,
   type DistributionResponse,
   type DistributionWrite,
@@ -217,6 +217,8 @@ export interface ResearcherApi {
   createStudyFromExample(body: StudyFromExample): Promise<StudyResponse>;
   /** A new study from a recipe (a design file, contracts `recipe.ts`): units, their columns with a role, a design (a draft unless `publish`; deploying makes its links). */
   createStudyFromRecipe(body: RecipeInput): Promise<StudyResponse>;
+  /** A new study with a study's latest design and/or its draft units (`POST /study/:id/copy`). */
+  copyStudy(id: number, body: StudyCopy): Promise<StudyResponse>;
   /** The study export (coders and answers included), with its file name. Sensitive: may ask for a step-up login. */
   exportStudy(): Promise<{ file: string; bytes: Blob }>;
   /** A new study from a study export's bytes; `coders: false` leaves out coders and their answers. */
@@ -254,15 +256,10 @@ export interface ResearcherApi {
   listSetGroups(live?: boolean): Promise<SetGroupResponse[]>;
   /** Makes or replaces a column with a role. */
   putSetGroup(group: string, body: SetGroupWrite): Promise<SetGroupResponse>;
-  /** How coders get units: the draft, what is deployed, and the ways of the coders who are in. */
+  /** How coders get units: the draft, and what is deployed. */
   getDistribution(): Promise<DistributionResponse>;
-  /**
-   * Sets the draft of which units coders get (deploying applies it). 409
-   * `existing_coders_choice` until `existingCoders` says what happens to coders who are in.
-   */
+  /** Sets the draft of which units coders get (deploying applies it); 400 for a way of another kind of study. */
   putDistribution(body: DistributionWrite): Promise<void>;
-  /** The draft's changes that affect coders who are in (how coders join, which units they get), with what was answered. */
-  getCoderChanges(): Promise<CoderChanges>;
   /** Refused (409) while the design uses the column. */
   deleteSetGroup(group: string): Promise<void>;
 
@@ -300,7 +297,7 @@ export interface ResearcherApi {
   renewLinkSecret(id: number): Promise<LinkResponse>;
   /** The study's recruiter page (its secret); null when it has none. */
   getRecruiterPage(): Promise<RecruiterPage | null>;
-  /** Makes the recruiter page (a study coders join by a link); one that exists stays. */
+  /** Makes the recruiter page (a crowd's study); one that exists stays. */
   createRecruiterPage(): Promise<RecruiterPage>;
   /** A new secret for the recruiter page: the old address stops working. */
   renewRecruiterSecret(): Promise<RecruiterPage>;
@@ -699,6 +696,13 @@ export class HttpResearcherApi implements ResearcherApi {
     return this.request(researcherEndpoints.createStudyFromRecipe.path, { method: "POST", body: JSON.stringify(body) });
   }
 
+  async copyStudy(id: number, body: StudyCopy): Promise<StudyResponse> {
+    return this.request(researcherEndpoints.copyStudy.path.replace(":id", String(id)), {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
   async updateStudy(id: number, body: StudyWrite): Promise<StudyResponse> {
     return this.request(researcherEndpoints.updateStudy.path.replace(":id", String(id)), {
       method: "PUT",
@@ -851,17 +855,12 @@ export class HttpResearcherApi implements ResearcherApi {
     return this.request(this.studyPath(researcherEndpoints.getDistribution.path));
   }
 
-  /** Saves the draft distribution; 409 `existing_coders_choice` until `existingCoders` says what happens to coders who are in. */
+  /** Saves the draft distribution. */
   async putDistribution(body: DistributionWrite): Promise<void> {
     await this.request(this.studyPath(researcherEndpoints.putDistribution.path), {
       method: "PUT",
       body: JSON.stringify(body),
     });
-  }
-
-  /** The draft's changes that affect coders who are in, with what was answered. */
-  async getCoderChanges(): Promise<CoderChanges> {
-    return this.request(this.studyPath(researcherEndpoints.getCoderChanges.path));
   }
 
   async deleteSetGroup(group: string): Promise<void> {

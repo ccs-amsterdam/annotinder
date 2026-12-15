@@ -23,8 +23,8 @@ expect them back when done.
 
 ## The link for the panel
 
-1. In **Settings**, set **How coders join** to **By a link, without signing
-   in** → tick **The link carries a participant id**, and type the panel's
+1. Make the study with **A crowd** as who the coders are. In
+   **Settings**, tick **The link carries a participant id**, and type the panel's
    name for it under **URL parameter** (`PROLIFIC_PID`). Keep
    **Required** on; optionally a **Pattern** such as `[0-9a-f]{24}`.
    Click **Save**.
@@ -92,8 +92,8 @@ panel.
 
 Whoever recruits for you (the panel company, a research assistant) can
 follow the study on a **recruiter page**, without an account. The page is
-there while coders join by a link, and counts the coders who joined by
-one. Under **Links**, **Make a recruiter page** and send them its
+there for a crowd's study, and counts the coders who came by the
+link. Under **Links**, **Make a recruiter page** and send them its
 address. It shows
 the study's public title, the link with its URL parameters, where
 participants are sent at the end (so they can check their return links),

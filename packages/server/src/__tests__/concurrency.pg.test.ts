@@ -24,19 +24,19 @@ beforeEach(async () => {
   app = createApp(db, { secret: "test-secret", devMode: true, runtime: { random: Math.random } });
 });
 
-/** Coders join the study by the link, with these settings (contracts `LinkJoin`). */
-async function joinByLink(settings: object) {
+/** The crowd's link settings: its participant id and most coders (contracts `StudyWriteSchema`). */
+async function crowdSettings(settings: object) {
   const res = await app.request("/api/study/1", {
     method: "PUT",
     headers: adminHeaders,
-    body: JSON.stringify({ name: "Concurrency", join: { signIn: false, ...settings }, existingCoders: "keep" }),
+    body: JSON.stringify({ name: "Concurrency", ...settings }),
   });
   expect(res.status, await res.clone().text()).toBe(200);
 }
 
-/** Deploys a design of one loop with one question (`sentiment`) for coders who join by the link, with these other items. */
-async function deploy(join: object, distribution: object = { mode: "all" }, items: object[] = []) {
-  await joinByLink(join);
+/** Deploys a design of one loop with one question (`sentiment`) for the crowd, with these settings and other items. */
+async function deploy(settings: object, distribution: object = { mode: "all" }, items: object[] = []) {
+  await crowdSettings(settings);
   const design = {
     items: [
       ...items,

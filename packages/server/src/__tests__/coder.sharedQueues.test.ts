@@ -20,8 +20,8 @@ import {
   deployDrafts,
   draftUnit,
   createSet,
-  joinByLink,
-  joinSignedIn,
+  crowdSession,
+  teamSession,
   useServer,
   forgetStoreCalls,
 } from "./coderHarness.js";
@@ -33,7 +33,7 @@ describe("shared queues", () => {
   it("pick up a redeploy and code each unit until it stops", async () => {
     await coder("warmup").session(); // the server has the old version loaded
     await redeploy({ children: [{ type: "layout", template: "" }, sentimentQuestion, agreed] }, [
-      joinByLink({ codersPerUnit: { min: 3, max: 3 }, batchSize: 1 }),
+      crowdSession({ codersPerUnit: { min: 3, max: 3 }, batchSize: 1 }),
     ]);
 
     const answers: Record<string, string> = { a: "positive", b: "negative", c: "positive" };
@@ -82,7 +82,7 @@ describe("shared queues", () => {
         { type: "question", name: "other", variable: { type: "confirm", question: "?" } },
       ],
     };
-    await redeploy({}, [joinByLink({ codersPerUnit: { min: 1, max: 1 }, unitsPerCoder: { max: 2 } }), first]);
+    await redeploy({}, [crowdSession({ codersPerUnit: { min: 1, max: 1 }, unitsPerCoder: { max: 2 } }), first]);
     const a = coder("a");
     const got: number[] = [];
     for (let unit = await a.next("loop_1"); unit; unit = await a.next("loop_1")) {
@@ -124,7 +124,7 @@ describe("shared queues", () => {
         { type: "question", name: "other", variable: { type: "confirm", question: "?" } },
       ],
     };
-    await redeploy({}, [joinByLink({ codersPerUnit: { min: 1 } }), practice]);
+    await redeploy({}, [crowdSession({ codersPerUnit: { min: 1 } }), practice]);
     const a = coder("a");
     const unit = (await a.next("loop_1"))!;
     expect(unit.externalId).toBe("unit-3");
@@ -144,11 +144,11 @@ describe("shared queues", () => {
         { type: "question", name: "other", variable: { type: "confirm", question: "?" } },
       ],
     };
-    await redeploy({}, [joinByLink(), first]);
+    await redeploy({}, [crowdSession(), first]);
     const a = coder("a");
     const unit = (await a.next("loop_1"))!;
     expect((await a.submit(unit.id, { other: { done: true } }, "loop_1")).status).toBe(200);
-    await redeploy({}, [joinByLink({ codersPerUnit: { min: 1 } }), first]);
+    await redeploy({}, [crowdSession({ codersPerUnit: { min: 1 } }), first]);
     const again: number[] = [];
     for (let u = await a.next("loop_2"); u; u = await a.next("loop_2")) {
       again.push(u.id);
@@ -174,7 +174,7 @@ describe("shared queues", () => {
       name: "arm",
       variable: { type: "experiment", draw: "random", options: [{ value: "a", units: "a" }] },
     };
-    await redeploy({}, [joinByLink({ codersPerUnit: { min: 1 } }), first, experiment]);
+    await redeploy({}, [crowdSession({ codersPerUnit: { min: 1 } }), first, experiment]);
     const c = coder("c");
     const drawn: string[] = [];
     for (let u = await c.next("loop_1"); u; u = await c.next("loop_1")) {
@@ -203,7 +203,7 @@ describe("shared queues", () => {
       ],
     };
     await createSet("pair", ["unit-1", "unit-2"], "part_set");
-    await redeploy({}, [joinByLink({ codersPerUnit: { min: 1, max: 1 } }), first]);
+    await redeploy({}, [crowdSession({ codersPerUnit: { min: 1, max: 1 } }), first]);
     const a = coder("a");
     for (let unit = await a.next("loop_1"); unit; unit = await a.next("loop_1"))
       expect((await a.submit(unit.id, { other: { done: true } }, "loop_1")).status).toBe(200);
@@ -222,7 +222,7 @@ describe("shared queues", () => {
   });
 
   it("a loop inserted before another leaves the coders, their units and their progress in their own loop", async () => {
-    await redeploy({}, [joinByLink({ codersPerUnit: { min: 1, max: 1 } })]);
+    await redeploy({}, [crowdSession({ codersPerUnit: { min: 1, max: 1 } })]);
     const a = coder("a");
     const held = await a.next("loop_1");
 
@@ -237,7 +237,7 @@ describe("shared queues", () => {
         { type: "question", name: "other", variable: { type: "confirm", question: "?" } },
       ],
     };
-    await redeploy({}, [joinByLink({ codersPerUnit: { min: 1, max: 1 } }), intro]);
+    await redeploy({}, [crowdSession({ codersPerUnit: { min: 1, max: 1 } }), intro]);
 
     // The unit a holds in the main loop is still theirs: another coder gets the next one
     expect((await coder("b").next("loop_1"))!.id).not.toBe(held!.id);
@@ -281,13 +281,13 @@ describe("shared queues", () => {
         { type: "question", name: "other", variable: { type: "confirm", question: "?" } },
       ],
     };
-    await redeploy({}, [joinByLink(), other]);
+    await redeploy({}, [crowdSession(), other]);
     const a = coder("a");
     const unit = await a.next("loop_1");
     expect((await a.submit(unit!.id, sentiment("neutral"), "loop_1")).status).toBe(200);
 
     // The main loop (loop_1) replaced by a new loop, with a new id
-    const deployed = await redeploy({ id: "loop_3", label: "new" }, [joinByLink(), other]);
+    const deployed = await redeploy({ id: "loop_3", label: "new" }, [crowdSession(), other]);
     expect(deployed.warnings).toEqual([
       {
         code: "loop_removed",
@@ -296,11 +296,11 @@ describe("shared queues", () => {
       },
     ]);
     // A loop nobody reached goes without a warning
-    expect((await redeploy({ id: "loop_3", label: "new" }, [joinByLink()])).warnings ?? []).toEqual([]);
+    expect((await redeploy({ id: "loop_3", label: "new" }, [crowdSession()])).warnings ?? []).toEqual([]);
   });
 
   it("refuse annotations for units that were not handed to the coder", async () => {
-    await redeploy({}, [joinByLink({ codersPerUnit: { min: 1, max: 1 } })]);
+    await redeploy({}, [crowdSession({ codersPerUnit: { min: 1, max: 1 } })]);
     const a = coder("a");
     const b = coder("b");
     const unitA = await a.next();
@@ -336,7 +336,7 @@ describe("shared queues under concurrency", () => {
         },
       });
     useServer(createApp(db, { secret: "test-secret", wrapStore: racing, devMode: true }));
-    await redeploy({}, [joinByLink({ codersPerUnit: { min: 1, max: 1 } })]);
+    await redeploy({}, [crowdSession({ codersPerUnit: { min: 1, max: 1 } })]);
     const a = coder("a");
     const unitA = (await a.next())!;
     const { sessionId } = await a.session();
@@ -354,7 +354,7 @@ describe("shared queues under concurrency", () => {
   });
 
   it("requests at once are picked together, as if one after the other; a coder asking twice gets the same unit", async () => {
-    await redeploy({}, [joinByLink({ codersPerUnit: { min: 1, max: 1 } })]);
+    await redeploy({}, [crowdSession({ codersPerUnit: { min: 1, max: 1 } })]);
     const names = ["a", "b", "c"];
     for (const name of names) await coder(name).session();
     const units = await Promise.all([...names, "a"].map((name) => coder(name).next()));
@@ -373,7 +373,7 @@ describe("rebuilding from the database", () => {
 
   it("keeps saturation the same across a restart with a stop item", async () => {
     await redeploy({ children: [{ type: "layout", template: "" }, sentimentQuestion, agreed] }, [
-      joinByLink({ codersPerUnit: { min: 3, max: 3 }, batchSize: 1 }),
+      crowdSession({ codersPerUnit: { min: 3, max: 3 }, batchSize: 1 }),
     ]);
     // two codings that disagree: the unit still needs a third coder
     const a = coder("a");
@@ -489,7 +489,7 @@ describe("state in the database, not in memory", () => {
 
   it("hands out a shared queue's units once, also when two processes are asked at the same time", async () => {
     await createSet("pair", ["unit-1", "unit-2"], "part_set");
-    await redeploy({ units: { part: "pair" } }, [joinByLink({ codersPerUnit: { min: 1, max: 1 } })]);
+    await redeploy({ units: { part: "pair" } }, [crowdSession({ codersPerUnit: { min: 1, max: 1 } })]);
     const other = restart();
     const [a, b] = await Promise.all([coder("left").next(), coder("right", "demo-secret", () => other).next()]);
     expect(new Set([a!.id, b!.id]).size).toBe(2);
@@ -507,7 +507,7 @@ describe("state in the database, not in memory", () => {
 
   it("leases a batch of a shared queue: other coders get what is left first", async () => {
     await createSet("queue", ["unit-1", "unit-2", "unit-3"], "part_set");
-    await redeploy({ units: { part: "queue" } }, [joinByLink({ codersPerUnit: { min: 1, max: 1 } })]);
+    await redeploy({ units: { part: "queue" } }, [crowdSession({ codersPerUnit: { min: 1, max: 1 } })]);
     const a = coder("a-batch");
     const b = coder("b-batch");
     const held = await a.batch(2);
@@ -523,7 +523,7 @@ describe("state in the database, not in memory", () => {
   it("hands an abandoned unit of a shared queue to another coder; old leases and those of ended sessions go", async () => {
     let now = Date.now();
     useServer(restart({ now: () => now }));
-    await redeploy({}, [joinByLink({ codersPerUnit: { min: 1, max: 1 }, leaseSeconds: 60 })]);
+    await redeploy({}, [crowdSession({ codersPerUnit: { min: 1, max: 1 }, leaseSeconds: 60 })]);
     const leases = () =>
       query<{ sessionId: number; externalId: string }>(
         db,
@@ -577,7 +577,7 @@ describe("the status of a large study", () => {
   it("counts each share's units once, however many coders have it", async () => {
     await createSet("a", ["unit-1"], "coder_set");
     await createSet("b", ["unit-2"], "coder_set");
-    await redeploy({}, [joinSignedIn()]);
+    await redeploy({}, [teamSession()]);
     // 200 coders reached the loop, half with each of two shares of 150,000 units
     const UNITS = 150_000;
     const ids = (from: number) => Array.from({ length: UNITS }, (_, i) => from + i);

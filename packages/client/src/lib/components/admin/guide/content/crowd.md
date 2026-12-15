@@ -7,9 +7,9 @@ order: 2
 
 <!-- page: Design, state: topic, select: topic, mark: tree -->
 
-This tutorial starts with the design of the first one: the same units, the unit block, how the unit looks and the topic question.
+This tutorial starts with the design of the first one: the same units, the unit block, how the unit looks and the topic question. To start from it, open the first study's menu in the studies list, choose **Copy…** with its design and units, and choose **A crowd**.
 
-Here the headlines are coded by many people who each code a few. They join by a link, without signing in.
+Here the headlines are coded by many people who each code a few. They are a crowd: they come by the link, without signing in.
 
 ## Coders are participants too {#crowd-age}
 
@@ -20,20 +20,20 @@ When anyone with the link can take part, coders are often also the participants 
 - Click **Add a block** above the unit block, choose **Coder block**, and add a **Survey question** with its **+**: here, their age.
 - A survey question, in a coder block, is asked once per coder.
 
-## Join by a link {#crowd}
+## A crowd {#crowd}
 
 <!-- page: Settings, state: crowd, mark: who-codes -->
 
-When you make the study, or later in **Settings**, set **How coders join** to **By a link, without signing in**.
+When you make (or copy) the study, choose **A crowd** as who the coders are.
 
 - Everyone starts from one link. You can share it yourself, or have a panel company invite many coders at once.
-- A panel's link can carry a participant id: tick **The link carries a participant id**.
+- A panel's link can carry a participant id: in **Settings**, tick **The link carries a participant id**.
 
 ## Units that still need coders {#crowd-queue}
 
 <!-- page: Coders, state: crowd-queue, mark: divide-numbers -->
 
-When many coders each code a few units, set **How coders get units** to **Units that still need coders** (in **Settings**, or when you make the study).
+When many coders each code a few units, set **How coders get units** to **Automatically divide units**, on the **Coders** page.
 
 - Then recruit coders. Each new coder gets units that still need coders.
 - This codes many units with little work: you never divide units yourself.
@@ -44,7 +44,7 @@ When many coders each code a few units, set **How coders get units** to **Units 
 
 <!-- page: Coding, state: crowd-deployed -->
 
-Coders who join by a link don't sign in: they open the link and start right away.
+A crowd's coders don't sign in: they open the link and start right away.
 
 - Their session is anonymous, and lives on the device they use.
 - Someone who gets hold of their link can't see their answers: the link starts a new session.
@@ -73,7 +73,7 @@ To continue on another device, a coder opens **Continue on another device** on t
 
 When a coder finishes, they can change their answers for a while; then their answers are locked.
 
-- The first deploy asks how long: for coders who join by a link it recommends three hours. You can change it in the study's settings.
+- The first deploy asks how long: for a crowd it recommends three hours. You can change it in the study's settings.
 - This protects coders on a shared device, and you know when the data can no longer change.
 
 ## Following progress {#crowd-progress}

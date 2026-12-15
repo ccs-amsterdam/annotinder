@@ -2,8 +2,7 @@ import { z } from "zod";
 import { IdSchema } from "./common.js";
 import { deployIssue, type DeployIssue } from "./deployIssues.js";
 import { isEmail } from "./design/session.js";
-import { DistributionModeSchema } from "./distribution.js";
-import { BlockMessageSchema, JoinedBySchema } from "./join.js";
+import { JoinedBySchema } from "./studyKind.js";
 import { ListQuerySchema, QueryFlagSchema, SearchListQuerySchema } from "./paging.js";
 import { CoderAccessSchema, DeletionRequestSchema, DisplayChangeSchema, SessionEndSchema } from "./session.js";
 import { VariableValueSchema } from "./variableValue.js";
@@ -55,10 +54,8 @@ export const CoderProgressSchema = z.object({
   variables: z.record(z.string(), VariableValueSchema),
   /** How each experiment's condition was assigned: from the link's URL parameter, or drawn. */
   conditionSources: z.record(z.string(), ConditionSourceSchema),
-  /** How the session's coder joined (contracts join.ts). */
+  /** How the session's coder came in (contracts studyKind.ts). */
   joinedBy: JoinedBySchema,
-  /** How the session's coder gets units now (contracts distribution.ts). */
-  distribution: DistributionModeSchema,
   /** The session's coder is blocked: they can't continue. */
   blocked: z.boolean(),
   /** Where the session's coder stands with this session (`CoderAccess`). */
@@ -89,8 +86,8 @@ export const SessionsQuerySchema = SearchListQuerySchema.extend({
 });
 export type SessionsQuery = z.infer<typeof SessionsQuerySchema>;
 
-// The study's coders (docs/coder-identity.md §2): made by the researchers
-// (by email address), or when someone signs up or opens the link
+// The study's coders (docs/coder-identity.md §2): a team's are made by the
+// researchers (by email address), a crowd's when someone opens the link
 // (`joinedBy`). A coder is
 // known by a random id (`coder`, local to the study, never changed), which
 // says nothing about the person, and has a pseudonym. What does say
@@ -230,13 +227,8 @@ export function coderSetChecks(
 export const CoderResponseSchema = z.object({
   /** The coder's id: random, local to the study, never changed (`$session.coder`, the results' `coder`). */
   coder: z.string(),
-  /** How they joined (contracts join.ts): never changed. */
+  /** How they came in (contracts studyKind.ts): never changed. */
   joinedBy: JoinedBySchema,
-  /**
-   * How they get units (contracts distribution.ts): the study's one way, or
-   * in a Mixed study the way chosen when adding them or their link's.
-   */
-  distribution: DistributionModeSchema,
   /** Set when the researchers blocked the coder: they can't continue (their answers stay). */
   blockedAt: z.coerce.date().nullable(),
   /** What a blocked coder is told, as the researchers wrote it (null: `DEFAULT_BLOCK_MESSAGE`). */
@@ -315,17 +307,15 @@ export const CodersQuerySchema = z.object({
 export const MAX_CODERS_PER_REQUEST = 5000;
 
 /**
- * Body of `POST /study/:studyId/coders`: coders to create (`joinedBy:
- * invited`), each with an email address (unique in the study) and
- * optionally a name, and how they get units (`distribution`): required in
- * a Mixed study, left out otherwise (they get the study's one way).
+ * Body of `POST /study/:studyId/coders`: a team's coders to create
+ * (`joinedBy: invited`), each with an email address (unique in the study)
+ * and optionally a name. A crowd has no coders the researchers add (400).
  */
 export const CodersCreateSchema = z.object({
   coders: z
     .array(z.object({ email: CoderEmailSchema, name: CoderNameSchema.optional() }))
     .min(1)
     .max(MAX_CODERS_PER_REQUEST),
-  distribution: DistributionModeSchema.optional(),
 });
 export type CodersCreate = z.infer<typeof CodersCreateSchema>;
 
@@ -348,24 +338,23 @@ export const CoderPatchSchema = z
   });
 export type CoderPatch = z.infer<typeof CoderPatchSchema>;
 
+/** What a blocked coder sees when the researchers wrote nothing else. */
+export const DEFAULT_BLOCK_MESSAGE = "You can't continue in this study. Your answers are saved.";
+
+/** The message for blocked coders the researchers write (plain text). */
+export const BlockMessageSchema = z.string().trim().min(1).max(2000);
+
 /**
- * Body of `POST /study/:studyId/coders/update`: for these coders (by id),
- * how they get units (`distribution`; only in a Mixed study, `own` only for
- * coders who sign in)
- * and whether they are blocked, with what blocked coders are told
- * (`blockMessage`; left out: `DEFAULT_BLOCK_MESSAGE`). At least one.
- * Applies at once. Unblocking clears the message.
+ * Body of `POST /study/:studyId/coders/update`: whether these coders (by
+ * id) are blocked, with what blocked coders are told (`blockMessage`; left
+ * out: `DEFAULT_BLOCK_MESSAGE`). Applies at once. Unblocking clears the
+ * message.
  */
-export const CodersUpdateSchema = z
-  .object({
-    coders: z.array(z.string().min(1)).min(1).max(MAX_CODERS_PER_REQUEST),
-    distribution: DistributionModeSchema.optional(),
-    blocked: z.boolean().optional(),
-    blockMessage: BlockMessageSchema.optional(),
-  })
-  .refine((u) => u.distribution !== undefined || u.blocked !== undefined, {
-    message: "Give how they get units, or whether they are blocked",
-  });
+export const CodersUpdateSchema = z.object({
+  coders: z.array(z.string().min(1)).min(1).max(MAX_CODERS_PER_REQUEST),
+  blocked: z.boolean(),
+  blockMessage: BlockMessageSchema.optional(),
+});
 export type CodersUpdate = z.infer<typeof CodersUpdateSchema>;
 
 /**
@@ -459,17 +448,13 @@ export type DeletionSearchResponse = z.infer<typeof DeletionSearchResponseSchema
 
 /**
  * A study's link (docs/coder-identity.md §3): one per study, made at its
- * first deploy (docs/architecture.md §7); in a Mixed study one per way of
- * getting units a new coder can have by a link. The researcher can revoke
- * it, reopen it, or give it a new secret.
+ * first deploy (docs/architecture.md §7). A crowd takes part by it; a
+ * team's coders open it to sign in. The researcher can revoke it, reopen
+ * it, or give it a new secret.
  */
 export const LinkResponseSchema = z.object({
   /** Its name ("Open link"). */
   label: z.string(),
-  /** How a coder the link makes gets units (the study's one way, or in a Mixed study the link's). */
-  distribution: DistributionModeSchema,
-  /** The most coders it takes (the link's own limit, contracts join.ts), as deployed. */
-  maxUses: z.number().int().positive().optional(),
   id: IdSchema,
   studyId: IdSchema,
   /** Opaque secret used to build the link URL; not the same as a coder session token. */

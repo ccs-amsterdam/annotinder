@@ -10,10 +10,10 @@ afterEach(cleanup);
 
 /** The card with this draft (and deployed) distribution, and a client that saves it. */
 function card(draft: Distribution, deployed: Distribution | null = null, status?: DeploymentStatus) {
-  const putDistribution = vi.fn(async (body: DistributionWrite) => ({ draft: body.distribution, deployed, inUse: [] }));
+  const putDistribution = vi.fn(async (body: DistributionWrite) => ({ draft: body.distribution, deployed }));
   withCache(<DivideCard client={clientWith({ putDistribution })} />, [
-    [STUDY_KEY, study({ join: { signIn: false } })],
-    [[...STUDY_KEY, "coders", "distribution"], { draft, deployed, inUse: [] }],
+    [STUDY_KEY, study({ kind: "crowd" })],
+    [[...STUDY_KEY, "coders", "distribution"], { draft, deployed }],
     [
       [...STUDY_KEY, "units"],
       [{ id: 1 }, { id: 2 }],
@@ -48,7 +48,7 @@ describe("the numbers of units that still need coders, on the Coders page", () =
   });
 
   it("saves the numbers into the draft, keeping the way", async () => {
-    const put = card({ mode: "mixed", divide: { codersPerUnit: { min: 1 } } });
+    const put = card({ mode: "divided", divide: { codersPerUnit: { min: 1 } } });
     const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save" });
     expect(save.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("Coders per unit"), { target: { value: "2" } });
@@ -57,7 +57,7 @@ describe("the numbers of units that still need coders, on the Coders page", () =
     fireEvent.click(save);
     await waitFor(() =>
       expect(put).toHaveBeenCalledWith({
-        distribution: { mode: "mixed", divide: { codersPerUnit: { min: 2, max: 3 }, batchSize: 20 } },
+        distribution: { mode: "divided", divide: { codersPerUnit: { min: 2, max: 3 }, batchSize: 20 } },
       }),
     );
   });

@@ -7,14 +7,7 @@ import {
   type TopLevelQuestionItem,
   type InLoopQuestionItem,
 } from "./item.js";
-import {
-  NO_JOIN,
-  availableQuestions,
-  deployErrors,
-  designErrors,
-  semanticIssues,
-  validateDesignItems,
-} from "./validation.js";
+import { availableQuestions, semanticIssues, validateDesignItems } from "./validation.js";
 import { DesignItemsSchema, DesignWriteSchema } from "./designVersion.js";
 import type { Condition } from "./condition.js";
 import { inBlocks } from "./testBlocks.js";
@@ -127,7 +120,7 @@ describe("validateDesignItems", () => {
       expect.objectContaining({ warning: true, message: expect.stringContaining("comes before Random groups 'set'") }),
     ]);
     // Coders who sign in too: groups narrow their units to their condition sets'
-    expect(validateDesignItems(inBlocks([random(linked("a")), loop]), { signIn: true })).toEqual([]);
+    expect(validateDesignItems(inBlocks([random(linked("a")), loop]))).toEqual([]);
     const param = { type: "session", urlParams: [{ name: "set" }] };
     expect(messages([param, random(linked("a"))])).toEqual([
       "Random groups 'set' get units: their name can't also be a session value",
@@ -232,7 +225,7 @@ describe("the Session item", () => {
     expect(messages([session({ urlParams: [{ name: "a" }, { name: "b", param: "a" }] })])).toEqual([
       "Two URL parameters use the key 'a'",
     ]);
-    const panel = { signIn: false, participantParam: { param: "PID" } } as const;
+    const panel = { param: "PID" };
     expect(
       validateDesignItems(inBlocks([session({ urlParams: [{ name: "a", param: "PID" }] })]), panel).map(
         (i) => i.message,
@@ -252,13 +245,6 @@ describe("the Session item", () => {
     expect(messages([session({ urlParams: [{ name: "x", values: [{ value: "a" }], pattern: "a" }] })])).toEqual([
       "Give values or a pattern, not both",
     ]);
-  });
-
-  it("deploying asks for how coders join: without it, one error more", () => {
-    const loop = unitLoop("loop", [questionVar("q1", select(["a", "b"]))]);
-    expect(designErrors(inBlocks([session({}), loop]))).toEqual([]);
-    expect(deployErrors(inBlocks([session({}), loop]), null)).toEqual([{ path: [], message: NO_JOIN }]);
-    expect(deployErrors(inBlocks([session({}), loop]), { signIn: false })).toEqual([]);
   });
 
   it("a loop shows a part of the coder's units", () => {

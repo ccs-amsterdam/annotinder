@@ -19,8 +19,8 @@ import { DesignTreeProvider, useDesignTree, type DesignTreeState } from "./desig
 import { MainLine } from "./designTree/TreeList";
 import { Knot, TreeRow } from "./designTree/TreeRow";
 import { ITEM_TYPES } from "./designTree/itemTypes";
-import { joinBrief } from "../../admin/join";
-import { useStudyJoin } from "./session/studyJoin";
+import { kindBrief } from "../../admin/studyKind";
+import { useStudyWho } from "./session/studyWho";
 import { useSessionTab } from "./session/sessionTab";
 import { rowTitle } from "./designTree/rowLabels";
 import { useBlockFolds } from "./designTree/useBlockFolds";
@@ -257,7 +257,7 @@ function StartRow({
 }) {
   const tree = useDesignTree();
   const [, setTab] = useSessionTab();
-  const join = useStudyJoin();
+  const who = useStudyWho();
   const session = sessionItem(items);
   if (!session) return null;
   const key = getItemKey(session as DesignItem);
@@ -267,7 +267,7 @@ function StartRow({
     <TreeRow rails={["root"]} knot={<Knot icon={icon} className={cn("h-5 w-5", knotClass)} iconClass={color} />}>
       <button
         type="button"
-        title="Where coders come in: how they join (Settings) and the values a link carries. Open to edit"
+        title="Where coders come in: who they are (Settings) and the values a link carries. Open to edit"
         onClick={() => {
           setTab("urlParams");
           onSelect(key);
@@ -278,7 +278,11 @@ function StartRow({
         )}
       >
         <span className={nameClass}>Start</span>
-        {join && <span className="truncate px-1 text-[11px] text-muted-foreground">{joinBrief(join)}</span>}
+        {who && (
+          <span className="truncate px-1 text-[11px] text-muted-foreground">
+            {kindBrief(who.kind, who.participantParam)}
+          </span>
+        )}
         {tree.isChanged(session as DesignItem) && (
           <span
             title="Unsaved changes"

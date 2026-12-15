@@ -2,7 +2,6 @@ import { z } from "zod";
 import { ClientVersionSchema } from "./version.js";
 import { IdSchema } from "./common.js";
 import { DeployIssueSchema } from "./deployIssues.js";
-import { CoderChangesSchema } from "./join.js";
 import { ViaSchema } from "./logs.js";
 
 // Deploying a study (researcher API): which design version coders get, its status,
@@ -21,12 +20,11 @@ export const UnitChangesSchema = z.object({
 });
 export type UnitChanges = z.infer<typeof UnitChangesSchema>;
 
-/** What a deployed version changed: the design version, the units (null: kept), which units coders get (contracts distribution.ts) and how coders join (contracts join.ts). */
+/** What a deployed version changed: the design version, the units (null: kept), and which units coders get (contracts distribution.ts). */
 export const DeploymentChangesSchema = z.object({
   design: z.boolean(),
   units: UnitChangesSchema.nullable(),
   distribution: z.boolean(),
-  join: z.boolean(),
 });
 export type DeploymentChanges = z.infer<typeof DeploymentChangesSchema>;
 
@@ -52,10 +50,8 @@ export const PendingChangesSchema = z.object({
   units: UnitChangesSchema,
   /** The latest design version, if it isn't the deployed one. */
   designVersionId: IdSchema.nullable(),
-  /** Which units coders get differs from the deployed one (the draft in Settings). */
+  /** Which units coders get differs from the deployed one (the draft on the Coders page). */
   distribution: z.boolean(),
-  /** How coders join differs from the deployed one (the draft in Settings). */
-  join: z.boolean(),
 });
 export type PendingChanges = z.infer<typeof PendingChangesSchema>;
 
@@ -103,11 +99,6 @@ export const DeploymentPlanSchema = z.object({
   warnings: z.array(DeployIssueSchema),
   /** The study's first deploy. */
   firstDeploy: z.boolean(),
-  /**
-   * What the deploy does to coders who are in, as answered when the
-   * settings were saved (`CoderChange.choice`), counted now.
-   */
-  coderChanges: CoderChangesSchema,
   /** What it changes: the design version, and the units (null: kept). */
   changes: DeploymentChangesSchema,
   /** The study's reopen time in effect (null: stays open); changed in its Settings. */

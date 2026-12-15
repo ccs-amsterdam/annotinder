@@ -49,8 +49,8 @@ In the design format (JSON) the blocks are `coder_block`s and
 `branch`es (Only for some coders), `end`s and `layout`s (How the unit
 looks).
 
-The **Start** row says how coders join, as you chose it in **Settings**
-(see [Links](links.md#how-coders-join)).
+The **Start** row says who the coders are, as you chose it when you made
+the study (see [Links](links.md#a-team-or-a-crowd)).
 
 ## The tree
 

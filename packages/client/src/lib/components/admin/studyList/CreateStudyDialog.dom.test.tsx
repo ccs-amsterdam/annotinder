@@ -19,56 +19,32 @@ const radio = (name: RegExp) => screen.getByRole<HTMLInputElement>("radio", { na
 const create = () => screen.getByRole<HTMLButtonElement>("button", { name: "Create study" });
 
 describe("making a study", () => {
-  it("asks its name, how coders join and how they get units, and what can change later", async () => {
+  it("asks its name and who its coders are, which can't change later", async () => {
     const { createStudy, onCreated } = dialog();
-    expect(screen.getAllByText(/You can change this later in Settings/)).toHaveLength(2);
-    expect(screen.getByText(/Once coders are in, they keep their way/)).toBeTruthy();
+    expect(screen.getByText(/This can't change later: to change it, copy the study/)).toBeTruthy();
     fireEvent.change(screen.getByPlaceholderText(/Sentiment Analysis/), { target: { value: "Coding news" } });
     expect(create().disabled).toBe(true);
-    fireEvent.click(radio(/Sign in by email/));
-    expect(radio(/All units/).checked).toBe(true);
-    fireEvent.click(radio(/A set per coder/));
+    fireEvent.click(radio(/A team/));
     fireEvent.click(create());
     await waitFor(() => expect(onCreated).toHaveBeenCalled());
     expect(createStudy).toHaveBeenCalledWith({
       name: "Coding news",
       archived: false,
-      join: { signIn: true },
-      distribution: { mode: "own" },
+      kind: "team",
       security: DEFAULT_STUDY_SECURITY,
     });
   });
 
-  it("a set per coder needs coders who sign in", () => {
+  it("asks nothing about how coders get units (the Coders page does)", () => {
     dialog();
-    fireEvent.click(radio(/By a link/));
-    expect(radio(/A set per coder/).disabled).toBe(true);
-    expect(screen.getByText(/A set per coder needs coders who sign in/)).toBeTruthy();
-  });
-
-  it("units that still need coders start with one coder per unit, their numbers on the Coders page", async () => {
-    const { createStudy } = dialog();
-    fireEvent.change(screen.getByPlaceholderText(/Sentiment Analysis/), { target: { value: "Crowd" } });
-    fireEvent.click(radio(/By a link/));
-    fireEvent.click(radio(/Units that still need coders/));
-    expect(screen.getByText(/on the Coders page/)).toBeTruthy();
-    expect(screen.queryByLabelText("Coders per unit")).toBeNull();
-    fireEvent.click(create());
-    await waitFor(() =>
-      expect(createStudy).toHaveBeenCalledWith({
-        name: "Crowd",
-        archived: false,
-        join: { signIn: false },
-        distribution: { mode: "divided", divide: { codersPerUnit: { min: 1 } } },
-        security: DEFAULT_STUDY_SECURITY,
-      }),
-    );
+    expect(screen.queryByRole("radio", { name: /units/ })).toBeNull();
+    expect(screen.getByRole("radio", { name: /A crowd/ })).toBeTruthy();
   });
 
   it("asks for extra security last: off, or a recent sign-in with a second factor", async () => {
     const { createStudy } = dialog();
     fireEvent.change(screen.getByPlaceholderText(/Sentiment Analysis/), { target: { value: "Interviews" } });
-    fireEvent.click(radio(/Sign in by email/));
+    fireEvent.click(radio(/A crowd/));
     const extra = screen.getByRole<HTMLInputElement>("checkbox", { name: /Extra security for sensitive actions/ });
     expect(extra.checked).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "About extra security" }));

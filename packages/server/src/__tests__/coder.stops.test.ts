@@ -11,7 +11,7 @@ import {
   sentimentQuestion,
   redeploy,
   createSet,
-  joinByLink,
+  crowdSession,
 } from "./coderHarness.js";
 
 // "Stop this unit" items (contracts design/stop.ts, runtime/stops.ts).
@@ -30,7 +30,7 @@ const status = async () =>
 
 describe("stop items", () => {
   it("save the answers above at a stop item and say when the coder skips the rest", async () => {
-    await redeploy({ children }, [joinByLink({ codersPerUnit: { min: 3, max: 3 }, batchSize: 1 })]);
+    await redeploy({ children }, [crowdSession({ codersPerUnit: { min: 3, max: 3 }, batchSize: 1 })]);
     const a = coder("a");
     const unit = (await a.next())!;
     // the questions above it must be answered
@@ -57,7 +57,7 @@ describe("stop items", () => {
   });
 
   it("a unit comes back for new coders when a changed answer means its rule no longer holds", async () => {
-    await redeploy({ children }, [joinByLink({ codersPerUnit: { min: 3, max: 3 }, batchSize: 1 })]);
+    await redeploy({ children }, [crowdSession({ codersPerUnit: { min: 3, max: 3 }, batchSize: 1 })]);
     const a = coder("a");
     const b = coder("b");
     const unit = (await a.next())!;
@@ -80,7 +80,7 @@ describe("stop items", () => {
     };
     const everywhere = { ...agreed, scope: { blocks: "all" } };
     await redeploy({ children: [{ type: "layout", template: "" }, sentimentQuestion, everywhere] }, [
-      joinByLink({ codersPerUnit: { min: 3, max: 3 }, batchSize: 1 }),
+      crowdSession({ codersPerUnit: { min: 3, max: 3 }, batchSize: 1 }),
       second,
     ]);
     const unit = (await coder("a").next("loop_1"))!;
@@ -100,7 +100,7 @@ describe("stop items", () => {
   });
 
   it("with every coder coding every unit, a stopped unit isn't open for a coder who hasn't got it, until it returns", async () => {
-    await redeploy({ children }, [joinByLink()]);
+    await redeploy({ children }, [crowdSession()]);
     const open = async (name: string) => (await coder(name).session()).progress[0].openUnits;
     const before = await open("c");
     const a = coder("a");
@@ -116,7 +116,7 @@ describe("stop items", () => {
 
   it("test units never stop", async () => {
     await createSet("overlap", ["unit-3"], "test_set");
-    await redeploy({ children, units: { overlap: "before" } }, [joinByLink({ codersPerUnit: { min: 3, max: 3 } })]);
+    await redeploy({ children, units: { overlap: "before" } }, [crowdSession({ codersPerUnit: { min: 3, max: 3 } })]);
     for (const name of ["a", "b"]) {
       const c = coder(name);
       const unit = (await c.next())!;

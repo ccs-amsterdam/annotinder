@@ -142,7 +142,7 @@ function listStudiesTool(server: McpServer, api: ResearcherApi): void {
     {
       title: "List studies",
       description:
-        "The studies the researcher has a role in, newest first: id, name, whether it is archived, and how new coders join (join: by signing in, or by the link without; null until the researcher chooses).",
+        "The studies the researcher has a role in, newest first: id, name, whether it is archived, and who its coders are (kind: team, coders the researchers add who sign in; crowd, anyone with the link).",
       inputSchema: { after: z.number().int().positive().optional().describe("For the next page: `next` of the last") },
       annotations: { readOnlyHint: true },
     },
@@ -156,7 +156,7 @@ function listStudiesTool(server: McpServer, api: ResearcherApi): void {
             id: s.id,
             name: s.name,
             archived: s.archived,
-            join: s.join,
+            kind: s.kind,
             created: s.created,
             ...(s.suspendedAt ? { suspended: true } : {}),
           })),
@@ -407,7 +407,7 @@ function listCodersTool(server: McpServer, api: ResearcherApi): void {
     {
       title: "List coders",
       description:
-        "A study's coders by their coder id (random, the id coder_set uses) and pseudonym, never who they are: how they joined (invited or signup: they sign in; participant_id or public: by the link), how they get units (all, own, divided), whether they are blocked, their units (assigned in the deployed and the draft coder_set, done, remaining) and sessions.",
+        "A study's coders by their coder id (random, the id coder_set uses) and pseudonym, never who they are: how they joined (invited: a team's coder, who signs in; participant_id or public: by the link), whether they are blocked, their units (assigned in the deployed and the draft coder_set, done, remaining) and sessions.",
       inputSchema: { studyId },
       annotations: { readOnlyHint: true },
     },
@@ -419,7 +419,6 @@ function listCodersTool(server: McpServer, api: ResearcherApi): void {
           coders: list.coders.map((c) => ({
             coder: c.coder,
             joinedBy: c.joinedBy,
-            distribution: c.distribution,
             blocked: c.blockedAt !== null,
             pseudonym: c.pseudonym,
             assigned: c.assigned,

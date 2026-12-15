@@ -95,7 +95,7 @@ study the user has a role in.
 | `studies:read` | reading studies: list, overview, designs, unit fields, unit ids (`GET /units`: no data), sets, deployment, its status and pending changes, examples; coders by coder id and pseudonym, their sessions (their coder-level answers and `$session` values only with `results:read`); results metadata: agreement, progress per coder and per unit (`results/units`, `results/coders`), counts of answers per option (open values only with `results:read` too) |
 | `studies:create` | creating studies: [createStudy](#createstudy), from an example, a recipe (deploying it at once needs `studies:deploy` too) or an export (its deployment comes paused without `studies:deploy`) |
 | `studies:write` | saving designs, adding units and sets, adding coders and changing their pseudonyms, study settings |
-| `studies:deploy` | deploying, pausing and resuming ([putDeployment](#putdeployment)); setting a study's `redirectUrls` and how coders join (`join`; [updateStudy](#updatestudy)) |
+| `studies:deploy` | deploying, pausing and resuming ([putDeployment](#putdeployment)); setting a study's `redirectUrls` and a crowd's participant id (`participantParam`; [updateStudy](#updatestudy)) |
 | `units:read` | unit content (texts, fields) wherever it appears: units with their data (`units/page`, `units/:id`), unit versions, previews, a unit with its answers (`results/units/:unitId`, with `results:read` too), the units' data in the results export |
 | `results:read` | the answers themselves: annotations, devices, links, the deletion log, counts of open values, the results export (its `units.jsonl` with `data` only with `units:read` too; else the ids and hashes, to join the answers); writes there need `studies:write` too |
 | `coders:details` | with `results:read` (a key with it and without `results:read` is a 400): coders' personal data, their names, email addresses and participant ids (`listCoders?details=true`, the results export with them, sessions' email addresses, the deletion log's participant ids and its search); with `studies:write`, changing the name or email address of a coder who signs in ([updateCoder](#updatecoder)), and refusals that name another coder's name, address or participant id. Through OAuth only for an API key (resource `<public URL>/api`), when the application asks for it with `results:read` and the researcher ticks it; never for an MCP key (through `/api/mcp` no key sees them) |
@@ -158,14 +158,15 @@ also has `requestId`):
 | [denyOAuthRequest](#denyoauthrequest) | `POST /oauth/requests/:id/deny` | any | – | `OAuthRedirectSchema` |
 | **Studies** | | | | |
 | [listStudies](#liststudies) | `GET /study` | any | – | `{ studies: StudyResponseSchema[], next? }` |
-| [createStudy](#createstudy) | `POST /study` | any | `StudyWriteSchema` | `StudyResponseSchema` |
+| [createStudy](#createstudy) | `POST /study` | any | `StudyCreateSchema` | `StudyResponseSchema` |
+| [copyStudy](#copystudy) | `POST /study/:id/copy` | READ | `StudyCopySchema` | `StudyResponseSchema` |
 | [listExamples](#listexamples) | `GET /examples` | any | – | `ExampleSummarySchema[]` |
 | [createStudyFromExample](#createstudyfromexample) | `POST /study/from-example` | any | `StudyFromExampleSchema` | `StudyResponseSchema` |
 | [createStudyFromRecipe](#createstudyfromrecipe) | `POST /study/from-recipe` | any | `RecipeSchema` | `StudyResponseSchema` |
 | [exportStudy](#exportstudy) | `GET /study/:id/export` | ADMIN | – | gzip file |
 | [importStudy](#importstudy) | `POST /study/import` | any | the export's bytes | `StudyResponseSchema` |
 | [getStudy](#getstudy) | `GET /study/:id` | READ | – | `StudyResponseSchema` |
-| [updateStudy](#updatestudy) | `PUT /study/:id` | ADMIN | `StudyWriteSchema` | `StudyResponseSchema` |
+| [updateStudy](#updatestudy) | `PUT /study/:id` | ADMIN | `StudyUpdateSchema` | `StudyResponseSchema` |
 | [deleteStudy](#deletestudy) | `DELETE /study/:id` | ADMIN | `ConfirmDeletionSchema` | – |
 | [getStudyUsers](#getstudyusers) | `GET /study/:id/users` | ADMIN | – | `StudyUserResponseSchema[]` |
 | [putStudyUsers](#putstudyusers) | `PUT /study/:id/users` | ADMIN | `StudyUsersWriteSchema` | – |
@@ -215,7 +216,6 @@ also has `requestId`):
 | [searchCoderDeletions](#searchcoderdeletions) | `POST /study/:studyId/coders/deletions/search` | READ | `DeletionSearchSchema` | `DeletionSearchResponseSchema` |
 | [getDistribution](#getdistribution) | `GET /study/:studyId/distribution` | READ | – | `DistributionResponseSchema` |
 | [putDistribution](#putdistribution) | `PUT /study/:studyId/distribution` | WRITE | `DistributionWriteSchema` | `DistributionResponseSchema` |
-| [getCoderChanges](#getcoderchanges) | `GET /study/:studyId/coder-changes` | READ | – | `CoderChangesSchema` |
 | **Deploying** | | | | |
 | [getDeployment](#getdeployment) | `GET /study/:studyId/deployment` | READ | – | `DeploymentResponseSchema \| null` |
 | [putDeployment](#putdeployment) | `PUT /study/:studyId/deployment` | ADMIN | `DeploymentWriteSchema` | `DeploymentResponseSchema` |
@@ -467,15 +467,27 @@ gets in.) The `name` is stored without spaces around it (`StudyNameSchema`:
 1 to 256 characters after trimming; also in `updateStudy`,
 `createStudyFromExample` and a recipe), since deleting a study is
 confirmed by typing its name. The body (`StudyCreateSchema`) is
-`updateStudy`'s without `existingCoders` and `blockMessage`, with
-`distribution` too: how coders join (`join`, optional; it needs
-`studies:deploy` for an API key, as in updateStudy) and how they get
-units (`distribution`, optional, one way: as in
-[putDistribution](#putdistribution); 400 for a set per coder that `join`
-can't have), and `security` (optional; left out: neither part). The response's `join` is how coders join, the draft
-(`null`: not chosen yet), and `deployedJoin` the deployed one (`null`:
-not deployed). Both are changed later with [updateStudy](#updatestudy)
-and [putDistribution](#putdistribution) (`docs/architecture.md` §6.1, §6.3).
+`updateStudy`'s with `kind` (required): who the coders are, `team` (they
+sign in by email address; the researchers add them) or `crowd` (by the
+link, without signing in), fixed for the study's life
+(`docs/architecture.md` §6.1). Also `distribution` (optional, as
+[putDistribution](#putdistribution); left out: a team's units are
+assigned, a crowd gets all units; 400 for a way of the other kind) and
+`security` (optional; left out: neither part). A team has no
+`participantParam` (400). The response has `kind`, `maxCoders` and
+`participantParam`.
+
+### copyStudy
+
+`POST /study/:id/copy` (`StudyCopySchema`: `{ name, kind, design, units }`)
+→ `StudyResponseSchema` (201): a new study, as [createStudy](#createstudy)
+(the same role, limits and ownership; a key needs `studies:create`), with
+what is copied of study `:id`: its latest design version (`design: true`;
+reading the study is enough) and/or its draft units with their columns
+with a role but `coder_set` (`units: true`; a key needs `units:read`). At
+least one (400). The copy has its own `kind`, no coders, answers or
+settings, the kind's default distribution, and isn't deployed. This is
+how a study changes from a team to a crowd, or back.
 
 ### listExamples
 
@@ -489,7 +501,7 @@ shows and what to try (`docs/examples.md`).
 (201): a new study from an example, like `createStudy` (the same role, limits
 and ownership): its units and sets, its design deployed (which makes
 its links), and its example answers (coders named "Example coder n").
-The study's `origin` is the example's id, its `join` the
+The study's `origin` is the example's id, its `kind` the
 example's (`docs/examples.md`). 404 for an unknown example.
 
 ### createStudyFromRecipe
@@ -507,20 +519,19 @@ recipe (`contracts/src/recipe.ts`), as importing a design file writes one, like
 - `design` (`{ formatVersion?, note?, public?, session?, units?, items }`; a design of
   an earlier format is converted, see [createDesignVersion](#createdesignversion)): the first version, saved as a draft that
   may have issues (e.g. questions without an answer type yet). With
-  `deploy: true` it is deployed, and must then pass validation, and the
-  recipe must have a `join`. `units`:
+  `deploy: true` it is deployed, and must then pass validation. `units`:
   the unit fields, declared (types, descriptions, in their order), as a
   design file has them; the units' values must fit them, and
   fields only the units have are added after them;
-- `join` (optional): how coders join, the study's (as [updateStudy](#updatestudy));
-  left out, not chosen yet;
+- `kind`: who the coders are (`team` or `crowd`, as [createStudy](#createstudy)),
+  with a crowd's `participantParam` and the most coders `maxCoders`
+  (optional, as [updateStudy](#updatestudy));
 - `distribution` (optional, as [putDistribution](#putdistribution)): which
-  units coders get; left out, all units.
+  units coders get; left out, the kind's default.
 
 A recipe has no links: deploying its design makes them. 400
 `recipe_invalid` for a unit id used twice, a set naming an unknown unit, a
-column defined twice, or a design to deploy that has issues (also without
-a `join`: "Choose how coders join first…") or fails the
+column defined twice, or a design to deploy that has issues or fails the
 deploy's errors ([putDeployment](#putdeployment); those as `deployIssues`); nothing is created then. Example studies are recipes too
 (`packages/server/examples/`), with example answers.
 
@@ -550,34 +561,20 @@ sets them. Turning one off is itself a sensitive action, under the security
 the study has (403 `step_up_required`, `second_factor_required` or
 `not_with_api_key`); turning one on is not.
 
-`join` is how coders join (contracts `join.ts`, `docs/architecture.md`
-§6.1), one of:
+Who the coders are (`kind`) is fixed when the study is made: a `kind` in
+the body is refused (400); [copyStudy](#copystudy) makes a study of the
+other kind. Two settings go with it (`docs/architecture.md` §6.1), and
+apply when saved:
 
-- `{ signIn: true, signup? }`: coders sign in; the researchers add them by
-  email address ([createCoders](#createcoders)). `signup`
-  (`{ open, emailDomain, maxCoders }`): with `open`, anyone who signs in at
-  the study link becomes a coder, within the email domain and the most
-  coders who sign in (each `null`: no limit; `docs/coder-identity.md` §2);
-- `{ signIn: false, participantParam?, maxCoders? }`: coders join by the
-  link, without signing in. `participantParam`
-  (`{ param, pattern?, optional? }`): the link carries a participant id in
-  that URL parameter; without it, everyone who opens the link is a new
-  coder. `maxCoders`: the most coders the link takes.
+- `maxCoders`: the most coders the study takes (null: no maximum). Of a
+  team, the coders the researchers add (past it 403 `limit_reached`); of a
+  crowd, every coder (past it the link answers 403 `study_full`).
+- `participantParam` (`{ param, pattern?, optional? }`), a crowd's only
+  (400 for a team): the link carries a participant id in that URL
+  parameter; null: everyone who opens the link is a new coder. It needs
+  `studies:deploy` for an API key.
 
-It needs `studies:deploy` for an API key. It is saved as a draft
-(the response's `join`); a deploy applies it (`deployedJoin`), and it then
-says how new coders get in: a coder who is in gets back in the way they
-joined. 400 while the draft distribution is a set per coder and the new
-`join` can't have one (no sign-in, or sign-up open).
-
-When the new `join` turns sign-in on while coders who joined by the link
-can still continue, the body must say what happens to them at the deploy:
-`existingCoders`, `keep` or `block`; with `block`, `blockMessage`: what
-they see (left out: the default text). Without it: 409
-`existing_coders_choice`, with the change in the response
-(`{ error, code, change }`; `change` as in [getCoderChanges](#getcoderchanges)).
-Another answer than the change offers is a 400. Left out, each field
-is kept.
+Left out, each field is kept.
 
 ### deleteStudy
 
@@ -597,7 +594,7 @@ included, as gzipped JSON lines (a manifest, `StudyExportManifestSchema`,
 then the rows). Study ADMIN, and sensitive: a web session with what the
 study's `security` asks, never an API key (403
 `not_with_api_key`). Logged in `security_log` (`study_exported`). The
-coders go along as they are (ids, how they joined and get units,
+coders go along as they are (ids, how they came in,
 pseudonyms, names, email addresses, participant ids), and so does the
 deletion log, with what was chosen at each deletion. The address a
 session signed in with (`coder_sessions.email`, a coder's own login) goes
@@ -610,7 +607,7 @@ along for coders who sign in; a session started by the link has none. See
 (201): a new study from it, owned by the importer (a researcher, within
 their limits). Query: `name` (else the exported one), `coders=false`
 (without coders' sessions, devices and answers, and without the coders who
-joined by the link; the coders who sign in come along, since the units'
+came by the link; the coders who sign in come along, since the units'
 `coder_set` names them; links' uses start at 0). Without `studies:deploy` (a key) the
 deployment comes paused; else as exported. The
 export's rows are migrated to this release first; every id is new and
@@ -815,12 +812,12 @@ Random groups that selected units, named `coder_name`, `participant_id`,
 `email` or `pseudonym` (built-in session values now) gets `_param` after
 its name, keeping its key in links (`param`), with the references to it.
 A design of format 2 (AnnoTinder 0.10) is converted too: the display's
-`layouts` goes, and so do how coders join (`session.invite`) and a loop's
+`layouts` goes, and so do who codes (`session.invite`) and a loop's
 `divide` and `sameAsPrevious`, which are the study's settings from format 3 on.
 Importing a design file, a recipe (`POST /study/from-recipe`, where the
 recipe doesn't say them itself) and the database migration hand them to
-the study (contracts `formatSettings`: its `join` and
-distribution); a design version written through the API loses them.
+the study (contracts `formatSettings`: its `kind`, participant id, most
+coders and distribution); a design version written through the API loses them.
 A design of format 3 (AnnoTinder 0.11) is converted too: an experiment
 with `draw: "url_param"` becomes `draw: "balanced"` and keeps its `param`,
 so the link's value still sets the condition, and a coder without a value
@@ -860,9 +857,9 @@ A design version is `{ public, session, units, items }`: `public` what
 coders see about the study (`{ title }`, or null), `session` how a coder's
 session starts (URL parameters `urlParams`, the normal end `end`, the
 display `display`; `{}` without; a URL parameter's key can't be `link`,
-`continue`, `login` or `source`: not `valid`). How coders join is not in the
-design: it is the study's (`join`; [updateStudy](#updatestudy)),
-and validation takes it as context. `units.fields` the declared unit
+`continue`, `login` or `source`: not `valid`). Who the coders are is not in the
+design: it is the study's (`kind`, `participantParam`; [updateStudy](#updatestudy)),
+and validation takes the participant id as context. `units.fields` the declared unit
 fields, `items` the blocks: coder blocks (`type: "coder_block"`, an
 optional `label` and `condition`, its `children`: questions, Random
 groups, branches and end items) and unit loops (questions, layouts, end
@@ -1036,21 +1033,18 @@ The coders and their ids: [`docs/coder-identity.md`](../coder-identity.md) §2.
 See [`docs/coder-identity.md`](../coder-identity.md) for what links do.
 
 Links are not created by hand: the first deploy makes the study's one
-link, an "Open link" ([putDeployment](#putdeployment)), however coders
-join. Coders who sign in all open it and sign in with their email
-address. A **retired** link (`retiredAt`) takes no new coders (403
+link, an "Open link" ([putDeployment](#putdeployment)), for a team and a
+crowd alike. A crowd takes part by it; a team's coders open it and sign
+in with their email address. A **retired** link (`retiredAt`) takes no new coders (403
 `link_inactive`); coders who started keep working. A study whose links are
 all retired gets a new one at its next deploy. A link has no settings of
-its own: its `maxUses` (read-only) is the deployed `join.maxCoders`
-([updateStudy](#updatestudy)).
+its own (the study's `maxCoders` caps its coders, [updateStudy](#updatestudy)).
 
 ### listLinks
 
 `GET /study/:studyId/links` → `{ links: LinkResponseSchema[], next? }` (a [list](README.md#lists), read in pages in the database), active links
-first (then by id), with `label` ("Open link"), `distribution` (how a
-coder who joins by it gets units: in a Mixed study a link per way, else
-the study's one way), `uses`, `maxUses`, `created`, `revokedAt` and
-`retiredAt`. The address to send a coder is
+first (then by id), with `label` ("Open link"), `uses`, `created`,
+`revokedAt` and `retiredAt`. The address to send a coder is
 `<server>/code/<publicId>?link=<secret>`, with the study's `publicId` (from
 `GET /study/:id`), not its `id`.
 
@@ -1063,7 +1057,7 @@ keeps it revoked.
 ### reopenLink
 
 `POST /study/:studyId/links/:id/reopen` → `LinkResponseSchema`. Undoes a
-revoke: new coders can join with the link again.
+revoke: new coders can start with the link again.
 
 ### renewLinkSecret
 
@@ -1073,11 +1067,11 @@ coders who already started keep working.
 
 ### The recruiter page
 
-The recruiter page of a study coders join by the link is a read-only page for whoever recruits its
+The recruiter page of a crowd's study is a read-only page for whoever recruits its
 participants (a panel company, a research assistant), reached without
 signing in at `<server>/recruit/<publicId>#<secret>`. It shows the study's
 public title, its link with the URL parameters it takes, where participants
-are sent at the end, and how many sessions of coders who joined by the
+are sent at the end, and how many sessions of coders who came by the
 link started and ended (in all, and
 per day for the last 14 days; the researchers' own sessions on the link
 left out). No answers, coder ids, participant ids or email addresses.
@@ -1092,8 +1086,7 @@ page reads its data from the public `GET /recruit/:publicId`
   without a page.
 - `POST /study/:studyId/recruiter` → `{ secret, created }`: makes the page,
   with a new secret (as unguessable as a link's); a page that exists stays
-  as it is. 409 `no_link_join` unless coders join the study by the link
-  (its `join`, as drafted or as deployed).
+  as it is. 409 `no_link_join` unless the study's coders are a crowd.
 - `POST /study/:studyId/recruiter/secret` → `{ secret, created }`: a new
   secret; the old address stops working. 404 without a page.
 - `DELETE /study/:studyId/recruiter` → 204: turns the page off; its address
@@ -1109,15 +1102,13 @@ page out.
 CoderResponseSchema[], next?, unassigned }` (a page of the coders in the
 order they were made: `created`, then `coder`; `?limit=`, and
 `?after=<coder id>`, the `next` of the page before; `?signedIn=true` for
-the coders who sign in, `?signedIn=false` for those who joined by the
+the coders who sign in, `?signedIn=false` for those who came by the
 link). Per coder:
 
 - `coder` (their random id, local to the study, never changed),
-  `joinedBy` (how they joined, never changed: `invited`, the researchers
-  added their email address; `signup`, they signed up by the link;
-  `participant_id`, a link with a participant id; `public`, a link without
-  one), `distribution` (how they get units: `all`, `own` or `divided`),
-  `blockedAt` (when the researchers blocked them, or null), `blockMessage`
+  `joinedBy` (how they came in, never changed: `invited`, the researchers
+  added their email address; `participant_id`, a link with a participant
+  id; `public`, a link without one), `blockedAt` (when the researchers blocked them, or null), `blockMessage`
   (what a blocked coder sees; null: the default text), `access` (whether
   they can go on, by their latest session: `open`, `finished`,
   `screened_out`, `blocked`, `paused` or `timed_out`), `pseudonym` (a readable id, e.g.
@@ -1130,7 +1121,7 @@ link). Per coder:
   may see personal data (a role in the study; through an API key only with
   the scope `coders:details`, never through MCP), else 403
   (`docs/coder-identity.md` §2).
-- Their units, for coders who sign in (null for coders who joined by the link): `assigned`, the units
+- Their units, for coders who sign in (null for coders who came by the link): `assigned`, the units
   of their set in the deployed `coder_set`; `assignedDraft`, in the
   draft's; `draftDiffers`, whether those are other units (deploying the
   units applies the draft); `remaining`, the deployed ones none of their
@@ -1151,15 +1142,14 @@ the reader: clients sort it (the researcher UI does, by any column).
 ### createCoders
 
 `POST /study/:studyId/coders` (`CodersCreateSchema`: `{ coders: [{ email,
-name? }], distribution? }`, 1 to 5000 coders) → 201 `{ coders:
+name? }] }`, 1 to 5000 coders) → 201 `{ coders:
 CoderResponseSchema[] }`, the new coders in the order given, with their
-ids, pseudonyms and details. WRITE. Makes coders who sign in
+ids, pseudonyms and details. WRITE. A team's only (400 for a crowd, whose
+coders come by the link). Makes coders who sign in
 (`joinedBy: invited`), each with a random id and a pseudonym. They get
-units as the study's distribution says (the deployed one; before the
-first deploy, the draft): its one way, or in a Mixed study the
-`distribution` given (`all`, `own` or `divided`; required there, 400
-without). With one way, a `distribution` other than that way is a 400. Within the owner's limits on coders (`codersPerStudy`,
-`signInCodersPerStudy`; 403 `limit_reached`). The email
+units as the study's distribution says. Within the owner's limits on
+coders (`codersPerStudy`, `signInCodersPerStudy`) and the study's
+`maxCoders` (403 `limit_reached`). The email
 address is required; a name is optional (1 to 64 characters, without
 spaces at its ends, control characters, `;` or `#`, 400 otherwise; not
 unique), and else taken from the coder's login at their first sign-in.
@@ -1172,15 +1162,11 @@ lower case.
 ### updateCoders
 
 `POST /study/:studyId/coders/update` (`CodersUpdateSchema`:
-`{ coders, distribution?, blocked?, blockMessage? }`, `coders` 1 to 5000
-coder ids, and `distribution` or `blocked`) → `{ coders: CoderResponseSchema[] }`, the
-coders as they are then. WRITE, scope `studies:write`. Applies at once,
-without a deploy, also while they code:
+`{ coders, blocked, blockMessage? }`, `coders` 1 to 5000 coder ids) →
+`{ coders: CoderResponseSchema[] }`, the coders as they are then. WRITE,
+scope `studies:write`. Applies at once, without a deploy, also while they
+code:
 
-- `distribution` (`all`, `own` or `divided`): how these coders get units,
-  only in a Mixed study (400 with one way). 400 for `own` when one of
-  them joined by the link, and for `divided` while the study never
-  deployed how units are divided.
 - `blocked`: `true` blocks them: they can't continue (their requests get
   403 `coder_blocked`, except their session, Stop for good, the continue
   link, devices and asking for deletion), and the units reserved for them
@@ -1197,7 +1183,7 @@ without a deploy, also while they code:
 least one; `name: null` for none) → `CoderResponseSchema`. WRITE. Changes
 a coder, by id: the name and email address of a coder who signs in, any coder's
 pseudonym; the id never changes. 404 for an unknown coder, 400 for a
-name or address for a coder who joined by the link, 409 `coder_exists` for another coder's
+name or address for a coder who came by the link, 409 `coder_exists` for another coder's
 address or pseudonym (ignoring case; the address named only
 to who may see coders' details). A key changes a name or an address only
 with `coders:details` (403 `insufficient_scope`); a pseudonym with
@@ -1229,8 +1215,8 @@ the kinds the study has), `variables`: their coder-level values
 the link's URL parameter set it; `drawn`), `session`: their
 stored `$session` values (URL parameters, `source`, the coder's id); both
 empty for a key without `results:read`; `email` only for sessions of
-coders who sign in; `joinedBy`, `distribution` and `blocked`: how the
-session's coder joined, how they get units and whether they are blocked;
+coders who sign in; `joinedBy` and `blocked`: how the session's coder
+came in and whether they are blocked;
 `ended`: how the
 session ended (at an `end` item: item, outcome `screenout` or `complete`;
 at a gold check: `gold`, the loop's key, outcome `screenout`; or outcome
@@ -1264,7 +1250,7 @@ more can be deleted again; unit versions stay. Each deleted session is
 logged (listCoderDeletions); `deletedBy` is the researcher's email.
 
 - `sessionIds`: those sessions. A coder who signs in stays; a coder who
-  joined by the link and whose last session this was goes too.
+  came by the link and whose last session this was goes too.
 - `coders` (coder ids): the coders, with every session of theirs. Also a
   coder who never started.
 - `participantIds`: what the deletion log keeps of the deleted coders'
@@ -1312,30 +1298,25 @@ server hashes each id as given).
 ### getDistribution
 
 `GET /study/:studyId/distribution` → `DistributionResponseSchema`: `{ draft,
-deployed, inUse }`, which units coders get (contracts
+deployed }`, which units coders get (contracts
 [`distribution.ts`](../../packages/contracts/src/distribution.ts),
 `docs/architecture.md` §6.3): the draft, which the next deploy applies,
-the deployed one (null: not deployed), and the ways the coders who are in
-have (`inUse`: coders who aren't blocked and can still continue; empty
-before the first deploy). READ, scope `studies:read`. A
-study that never saved one has every coder all units as its draft
-(`{ mode: "all" }`).
-
-Every coder has one way of getting units (`distribution` in
-[listCoders](#listcoders)): the study's one way, or in a Mixed study their
-own. A coder who is in keeps it.
+and the deployed one (null: not deployed). READ, scope `studies:read`. A
+study that never saved one has its kind's default as its draft: a team
+`{ mode: "own" }`, a crowd `{ mode: "all" }`.
 
 ### putDistribution
 
 `PUT /study/:studyId/distribution` (`DistributionWriteSchema`:
 `{ distribution }`) → `DistributionResponseSchema`. WRITE. Saves the draft; deploying applies
-it ([putDeployment](#putdeployment)). `distribution` is one of:
+it ([putDeployment](#putdeployment)), for every coder. One way for the
+whole study, of the two its kind has (contracts `STUDY_KIND_MODES`; 400
+for another): a team `own` or `divided`, a crowd `all` or `divided`.
+`distribution` is one of:
 
-- `{ mode: "all" }`: every coder gets every unit;
+- `{ mode: "all" }`: every coder gets every unit (a crowd);
 - `{ mode: "own" }`: a coder gets the units of their set in the
-  units' `coder_set`, and one without a set can't start. It needs coders
-  who sign in and whom the researchers add: 400 while the study's draft
-  `join` is without sign-in, or has sign-up open;
+  units' `coder_set`, and one without a set can't start (a team);
 - `{ mode: "divided", divide }`: units that still need coders, drawn while
   coders code; every coding of a unit counts, whoever made it.
   `divide` (`DivideSchema`, all optional): `codersPerUnit: { min, max }`,
@@ -1347,50 +1328,13 @@ it ([putDeployment](#putdeployment)). `distribution` is one of:
   first (without `max`, a unit with its coders is done). When a unit is
   done otherwise (coders agree, it is irrelevant) is a `stop` item in the
   design's unit loop (**Stop items**, with the design format). A body
-  that breaks these rules is refused, 400;
-- `{ mode: "mixed", divide? }`: each coder their own way. A coder who is
-  in keeps theirs; a coder added by email gets the way given in
-  [createCoders](#createcoders), and a coder who joins by a link that
-  link's way (a link per way, [listLinks](#listlinks)). `divide`: the
-  numbers for every coder who gets units that still need coders (one set
-  for the study; left out, those of the last deploy).
-
-One way can be saved only while every coder who is in has it (`inUse` in
-[getDistribution](#getdistribution)): otherwise 409 `coders_other_way`.
-Once coders are in, the change is to Mixed; back to one way once every
-coder who can still continue has it. A deploy refuses a one-way draft
-that coders who are in don't match (`distribution_invalid`).
+  that breaks these rules is refused, 400.
 
 Random groups whose groups get units narrow each mode, in the loops after
 them, to the units of the coder's groups' condition sets and those without
-a condition set. Whether the way fits how coders join is checked at
-deploy (`distributionProblems`). MCP:
-`set_distribution`. Implementation:
+a condition set. MCP: `set_distribution`. Implementation:
 [`researcher/distribution.ts`](../../packages/server/src/researcher/distribution.ts),
 [`shared/distribution.ts`](../../packages/server/src/shared/distribution.ts).
-
-### getCoderChanges
-
-`GET /study/:studyId/coder-changes` → `CoderChangesSchema`:
-`{ join }`, the draft's change of how coders join that affects coders who
-are in (contracts [`join.ts`](../../packages/contracts/src/join.ts),
-`docs/architecture.md` §6.3), null when it affects nobody. READ, scope
-`studies:read`. A change is `{ choice, choices, affected }`:
-
-- `affected`: `canContinue`, the coders it is about (they can still
-  continue: no session yet, an open one, or a completed one that can be
-  reopened); `reopenable`, how many of those finished but can reopen; and
-  `finished`, coders who finished for good (nothing changes for them);
-- `choices`: what can be answered: `keep` or `block`;
-- `choice`: what was answered when the draft was saved, or null; with
-  `block`, `blockMessage`: what the blocked coders see (null: the default
-  text).
-
-`join`: the draft turns sign-in on while coders joined by the link. The
-counts are of the moment of the request; the deploy applies the answer to
-the coders the change is about then, and forgets it. Before the first
-deploy it is null. Implementation:
-[`shared/coderChanges.ts`](../../packages/server/src/shared/coderChanges.ts).
 
 ## Deploying
 
@@ -1416,38 +1360,28 @@ out: unchanged, the first deploy: "{n} new units were added for you.";
 `docs/coder-identity.md` §9). Units and sets are drafts until deployed
 (`docs/architecture.md` §8.4):
 
-1. check that the design version passes validation and that how coders
-   join is chosen (issue `design_invalid`, its params the design's `issues`: drafts
-   may be saved with issues, coders only get valid designs; while the
-   study's `join` is null the issue is "Choose how coders join first, in
-   Settings: signed in, or by a link"), that it
+1. check that the design version passes validation (issue
+   `design_invalid`, its params the design's `issues`: drafts
+   may be saved with issues, coders only get valid designs), that it
    declares the unit fields it uses (`undeclared_fields`), and
-   check the draft distribution against the design and how coders join
+   check the draft distribution against the study's kind
    (`distribution_invalid`), and the design against the role columns
    (`no_coder_set` for a set per coder without sets,
    `coders_without_email` for coders with a set but without an address, `no_condition_set` for
    groups that get units without a `condition_set` column; `shared/deployChecks.ts`
    `assignmentChecks`). Refused: 400 `deploy_invalid` with the errors as
    `deployIssues` (see [Deploy issues](#deploy-issues));
-2. apply the draft's way of joining to the coders who are in
-   ([getCoderChanges](#getcoderchanges)): what was answered when the
-   draft was saved: `block` blocks them, `keep` or no answer leaves them
-   as they are. The first deploy gives the coders made before it the
-   distribution it deploys, when that is one way. No deploy deletes
-   coders;
-3. with `units`: new versions of the units the draft changed (versions
+2. with `units`: new versions of the units the draft changed (versions
    they replace that no answer points to are deleted), and the draft's
    sets become the deployed ones;
-4. store it with the draft distribution and the draft way of joining
-   (`deployments.distribution`, `deployments.join`), bump
-   `version` if the design version, the units, the distribution or how coders join changed (pausing
+3. store it with the draft distribution (`deployments.distribution`), bump
+   `version` if the design version, the units or the distribution changed (pausing
    and resuming don't: coders don't reload), record the version with what
    it changed ([listDeploymentVersions](#listdeploymentversions)), and make
    the design version immutable;
-5. give the study its links (`shared/links.ts` `ensureLinks`): one, made
-   at the first deploy; in a Mixed study one per way of getting units
-   (`all`, and `divided` once its numbers are deployed);
-6. bump the deployment's revision, so every server process re-reads it on
+4. give the study its link (`shared/links.ts` `ensureLinks`): one, made
+   at the first deploy. No deploy deletes coders;
+5. bump the deployment's revision, so every server process re-reads it on
    its next request.
 
 Paused (`active: false`): coders save what they have open, but get no new
@@ -1463,7 +1397,7 @@ a loop's part
 units a loop checks but doesn't have (or without right answers in
 `answer_<q>`), an end item's redirect setting without a URL
 (`redirect_unset`), or a return link that uses `$session.participant_id`
-while the link coders join by carries none (`participant_id_unset`).
+while the study's link carries none (`participant_id_unset`).
 
 #### Deploy issues
 
@@ -1488,7 +1422,7 @@ that plan. `confirm`: the `token` of a dry run
 ([checkDeployment](#checkdeployment)) with the same body: the deploy
 happens only if its plan is still the same (the design version and its
 revision, the draft units and sets when they are deployed, the draft
-distribution and way of joining, the options,
+distribution, the options,
 the reopen time and the issues) and the token hasn't
 expired (15 minutes); otherwise 409 `deploy_changed` with the new plan as
 `plan`. Through MCP a token is required
@@ -1503,10 +1437,8 @@ scope `studies:read`) → `DeploymentPlanSchema`: what
 [putDeployment](#putdeployment) with this body would do, without doing
 it. `errors` and `warnings` as deploy issues;
 `firstDeploy`: whether it is the study's first deploy;
-`coderChanges`: what the deploy does to coders who are in, as answered
-when the settings were saved ([getCoderChanges](#getcoderchanges));
 `changes`: whether the design version changes, the units (null:
-kept), and whether the distribution and how coders join change; `reopenMinutes` and `newUnitsMessage` in effect; `token`: confirms
+kept), and whether the distribution changes; `reopenMinutes` and `newUnitsMessage` in effect; `token`: confirms
 deploying exactly this (`confirm`), null when there are errors. Nothing is
 written; a study without errors is not refused here.
 
@@ -1516,15 +1448,15 @@ written; a study without errors is not refused here.
 deploying the drafts would change: `units` (`added`, `changed`, `removed`,
 and whether the `sets` differ; all added before the first deploy),
 `designVersionId`, the latest design version if it isn't the deployed one,
-and `distribution` and `join`, whether the draft distribution and the
-draft way of joining differ from the deployed ones.
+and `distribution`, whether the draft distribution differs from the
+deployed one.
 
 ### listDeploymentVersions
 
 `GET /study/:studyId/deployment/versions` → `DeploymentVersionSchema[]`,
 newest first: each deployed version with its design version and what it changed
 (`changes.design`, `changes.units`: null when the units stayed,
-`changes.distribution`, `changes.join`), and the
+`changes.distribution`), and the
 client it ran on (`client: { release, commit }`; null for deployments
 before this was recorded), who deployed it (`deployedBy`: their email
 address; `deployedVia`: `web`, `key` or `mcp`; `keyName`: the
@@ -1693,7 +1625,7 @@ The export is a zip of JSON-lines files, one per table, rows in this API's
 shapes: `answers.jsonl` (`AnnotationRow`, also reset answers with
 `retiredAt`), `units.jsonl` (`UnitVersion`), `sessions.jsonl`
 (`CoderProgress`), `coders.jsonl` (the study's coders, also ones who
-haven't started: `coder`, `joinedBy`, `distribution`, `blockedAt`, `pseudonym`, `created`, and `name`,
+haven't started: `coder`, `joinedBy`, `blockedAt`, `pseudonym`, `created`, and `name`,
 `email` and `participantId` for who may see personal data: a role in the
 study, through an API key with `coders:details`; otherwise a separate export without them, where `deletions.jsonl`
 has no participant ids and `sessions.jsonl` no `email` either), `design_versions.jsonl` (`DesignVersion` plus its

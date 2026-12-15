@@ -26,19 +26,18 @@ import {
   studyLink,
   signedInCoder,
   signIn,
-  listOf,
   links,
   reach,
-  joinByLink,
-  joinSignedIn,
-  setJoin,
+  crowdSession,
+  teamSession,
+  setWho,
   setDistribution,
   useServer,
   devices,
 } from "./coderHarness.js";
 
 describe("coders", () => {
-  const coders = joinSignedIn();
+  const coders = teamSession();
   /** The units a coder gets, finishing each. */
   const order = async (c: ReturnType<typeof coder>, loop = "loop_1") => {
     const seen: string[] = [];
@@ -132,19 +131,19 @@ describe("coders", () => {
     expect(opened[0]).not.toHaveProperty("link");
   });
 
-  it("with all units, every coder who signs in starts without a coder set and gets every unit", async () => {
+  it("with units divided automatically, every coder who signs in starts without a coder set", async () => {
     await addCoders([
       { name: "anna", email: "anna@example.org" },
       { name: "bob", email: "bob@example.org" },
     ]);
-    await redeploy({}, [joinSignedIn({ mode: "all" })]);
+    await redeploy({}, [teamSession({ mode: "divided", divide: {} })]);
     // The coder home offers it to every coder who signs in
     await signIn("home", "bob@example.org");
     const cookie = [...devices.get("home")!.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
     const home = await server.request("/api/coder/sessions", { headers: { "x-annotinder": "1", cookie } });
     expect(await home.json()).toEqual([expect.objectContaining({ deployment: "demostudy001", started: null })]);
-    expect(await order(await signedInCoder("anna"))).toEqual(["unit-1", "unit-2", "unit-3"]);
-    expect(await order(await signedInCoder("bob"))).toEqual(["unit-1", "unit-2", "unit-3"]);
+    const units = [...(await order(await signedInCoder("anna"))), ...(await order(await signedInCoder("bob")))];
+    expect(units.sort()).toEqual(["unit-1", "unit-2", "unit-3"]);
   });
 
   it("only the coders' addresses: without a login, or with another address, the link doesn't start", async () => {
@@ -154,7 +153,7 @@ describe("coders", () => {
     ]);
     await createSet("anna", ["unit-1"], "coder_set");
     await createSet("bob", ["unit-2"], "coder_set");
-    await redeploy({}, [joinSignedIn()]);
+    await redeploy({}, [teamSession()]);
     const secret = await studyLink();
     expect(await (await send("anon", "/session", {}, { "x-link-secret": secret })).json()).toMatchObject({
       code: "auth_required",
@@ -179,7 +178,7 @@ describe("coders", () => {
     await createSet("bob", ["unit-2"], "coder_set");
     // Coders made before an address was required: anna and carl have none
     await db.execute(sql`UPDATE coders SET email = NULL WHERE name IN ('anna', 'carl')`);
-    await setJoin({ signIn: true });
+    await setWho({ kind: "team" });
     await setDistribution({ mode: "own" });
     const design = await server.request("/api/study/1/design", {
       method: "POST",
@@ -220,7 +219,7 @@ describe("coders", () => {
   });
 
   it("a set per coder without coder_set gives nobody units: the draft saves, deploying is refused", async () => {
-    await setJoin({ signIn: true });
+    await setWho({ kind: "team" });
     await setDistribution({ mode: "own" });
     const design = await server.request("/api/study/1/design", {
       method: "POST",
@@ -401,7 +400,7 @@ describe("assignment edge cases (review of the unit assignment)", () => {
         ],
       },
     };
-    await redeploy({}, [joinByLink({ codersPerUnit: { max: 1 } }), framing]);
+    await redeploy({}, [crowdSession({ codersPerUnit: { max: 1 } }), framing]);
     const x = coder("x");
     const y = coder("y");
     const values = [...(await reach(x, "framing")), ...(await reach(y, "framing"))].map((v) => v.value).sort();
@@ -431,7 +430,7 @@ describe("assignment edge cases (review of the unit assignment)", () => {
         { type: "question", name: "other", variable: { type: "confirm", question: "?" } },
       ],
     };
-    await redeploy({ units: { overlap: "before" } }, [joinByLink(), first]);
+    await redeploy({ units: { overlap: "before" } }, [crowdSession(), first]);
     const c = coder("c");
     // Loop 2 first: the order in which a server computes them doesn't matter
     const second = (await c.batch(20, "loop_2")).length;
@@ -525,7 +524,7 @@ describe("assignment edge cases (review of the unit assignment)", () => {
   it("coders keep the units they coded when the column changes; the new coder gets them too", async () => {
     await createSet("anna", ["unit-1"], "coder_set");
     await createSet("bob", ["unit-2"], "coder_set");
-    await redeploy({}, [joinSignedIn()]);
+    await redeploy({}, [teamSession()]);
     const anna = await signedInCoder("anna");
     const unit1 = await anna.next();
     expect((await anna.submit(unit1!.id, sentiment("positive"))).status).toBe(200);
@@ -545,7 +544,7 @@ describe("assignment edge cases (review of the unit assignment)", () => {
   it("an email coder asking for a new session continues their own", async () => {
     await addCoders([{ name: "anna", email: "a@example.org" }]);
     await createSet("anna", ["unit-1"], "coder_set");
-    await redeploy({}, [joinSignedIn()]);
+    await redeploy({}, [teamSession()]);
     const [{ secret }] = (await links()).filter((l) => !l.retiredAt);
     await signIn("a", "a@example.org");
     const first = (await (await send("a", "/session", {}, { "x-link-secret": secret })).json()) as SessionResponse;
@@ -554,26 +553,10 @@ describe("assignment edge cases (review of the unit assignment)", () => {
     ).json()) as SessionResponse;
     expect(again.sessionId).toBe(first.sessionId);
   });
-
-  it("in a Mixed study a coder who joined by the link keeps all units, and a coder with a set gets theirs", async () => {
-    const early = coder("early");
-    await early.session();
-    await createSet("anna", ["unit-1"], "coder_set");
-    await redeploy({}, [joinSignedIn({ mode: "mixed" })]);
-    const own = { coders: [await coderId("anna")], distribution: "own" };
-    const moved = await server.request("/api/study/1/coders/update", {
-      method: "POST",
-      headers: adminHeaders,
-      body: JSON.stringify(own),
-    });
-    expect(moved.status).toBe(200);
-    expect((await early.batch(10)).length).toBeGreaterThan(1);
-    expect((await (await signedInCoder("anna")).batch(10)).map((u) => u.externalId)).toEqual(["unit-1"]);
-  });
 });
 
 describe("loop parts and the overlap", () => {
-  const coders = joinSignedIn();
+  const coders = teamSession();
   /** The units coder `name` gets, finishing each: the coder of that name (signed in), else a coder who joins by the link. */
   const order = async (name: string) => {
     const c = name in (await coderIds()) ? await signedInCoder(name) : coder(name, await studyLink());
@@ -608,7 +591,7 @@ describe("loop parts and the overlap", () => {
 
   it("overlap units of coders who join by the link: the queue divides the rest, every coder gets the overlap", async () => {
     await createSet("overlap", ["unit-3"], "test_set");
-    await redeploy({ units: { overlap: "after" } }, [joinByLink({ codersPerUnit: { min: 1, max: 1 } })]);
+    await redeploy({ units: { overlap: "after" } }, [crowdSession({ codersPerUnit: { min: 1, max: 1 } })]);
     const first = await order("first-coder");
     expect([...first.slice(0, 2)].sort()).toEqual(["unit-1", "unit-2"]);
     expect(first[2]).toBe("unit-3");
@@ -731,6 +714,8 @@ describe("columns with a role", () => {
     });
     expect(upload.status).toBe(400);
     expect(await upload.json()).toMatchObject({ error: expect.stringContaining("is a column with a role") });
+    // Not while the team's units are assigned by it
+    await setDistribution({ mode: "divided", divide: {} });
     expect(
       (await server.request("/api/study/1/sets/coder_set", { method: "DELETE", headers: adminHeaders })).status,
     ).toBe(204);
@@ -738,16 +723,14 @@ describe("columns with a role", () => {
   });
 });
 
-describe("joining by the link", () => {
-  it("has one link, which takes at most the most coders", async () => {
-    await redeploy({}, [joinByLink(undefined, { maxCoders: 1 })]);
+describe("a crowd's link", () => {
+  it("is one link, which takes at most the study's most coders", async () => {
+    await redeploy({}, [crowdSession(undefined, { maxCoders: 1 })]);
     const active = (await links()).filter((l) => !l.retiredAt);
     expect(active).toHaveLength(1);
-    const listed = (await listOf("links")) as {
-      maxUses?: number;
-    }[];
-    expect(listed.map((l) => l.maxUses)).toContain(1);
-    expect((await send("ann", "/session", {}, { "x-link-secret": active[0].secret })).status).toBe(200);
-    expect((await send("bo", "/session", {}, { "x-link-secret": active[0].secret })).status).toBe(403);
+    expect((await send("ann", "/session", {}, { "x-link-secret": active[0]!.secret })).status).toBe(200);
+    const full = await send("bo", "/session", {}, { "x-link-secret": active[0]!.secret });
+    expect(full.status).toBe(403);
+    expect(await full.json()).toMatchObject({ code: "study_full" });
   });
 });

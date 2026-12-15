@@ -132,9 +132,7 @@ export function coders(server: Server): Hono<Env> {
     noteChange(c, "coder_changed", { count: body.coders.length });
     const ids = [...new Set(body.coders)];
     // Their coding screens ask again (shared/coderEvents.ts)
-    if (body.blocked !== undefined)
-      server.coderEvents.send(studyId, { type: "access", change: body.blocked ? "blocked" : "unblocked" }, ids);
-    if (body.distribution !== undefined) server.coderEvents.send(studyId, { type: "units" }, ids);
+    server.coderEvents.send(studyId, { type: "access", change: body.blocked ? "blocked" : "unblocked" }, ids);
     return c.json({ coders: await listed(studyId, { ids, details: maySeeCoderDetails(c) }) });
   });
 

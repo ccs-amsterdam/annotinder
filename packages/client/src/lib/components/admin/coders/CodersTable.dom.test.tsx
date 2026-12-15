@@ -16,7 +16,6 @@ const coder = (
 ): CoderResponse => ({
   coder: id,
   joinedBy: "invited",
-  distribution: "own",
   blockedAt: null,
   blockMessage: null,
   access: "open",
@@ -37,12 +36,12 @@ const coder = (
   ...extra,
 });
 
-function Table({ coders, mixed }: { coders: CoderResponse[]; mixed: boolean }) {
+function Table({ coders }: { coders: CoderResponse[] }) {
   const selection = useSelection(coders.map((c) => c.coder));
   return (
     <CodersTable
       coders={coders}
-      columns={coderColumns(coders, mixed)}
+      columns={coderColumns(coders)}
       sort={DEFAULT_CODER_SORT}
       onSort={() => {}}
       selection={selection}
@@ -52,8 +51,8 @@ function Table({ coders, mixed }: { coders: CoderResponse[]; mixed: boolean }) {
 }
 
 /** The table with these coders; `row`: the row with this text. */
-function table(coders: CoderResponse[], mixed = false) {
-  render(<Table coders={coders} mixed={mixed} />);
+function table(coders: CoderResponse[]) {
+  render(<Table coders={coders} />);
   return (text: string) => within(screen.getByText(text).closest("tr")!);
 }
 /** The column headers with a name (the first holds the checkbox for all). */
@@ -80,43 +79,20 @@ describe("the coders table", () => {
     expect(row("Coder c3").queryByText(/confirmed/)).toBeNull();
   });
 
-  it("says how each coder joined and, in a Mixed study, how they get units", () => {
-    const row = table(
-      [
-        coder("a1", "anna@uni.nl", null),
-        coder("b2", "bob@uni.nl", null, { joinedBy: "signup", distribution: "all" }),
-        coder("c3", null, null, {
-          joinedBy: "participant_id",
-          distribution: "divided",
-          name: null,
-          participantId: "P7",
-        }),
-        coder("d4", null, null, { joinedBy: "public", distribution: "all", name: null }),
-      ],
-      true,
-    );
-    expect(headers()).toEqual([
-      "Coder",
-      "Email",
-      "Joined",
-      "Pseudonym",
-      "Units",
-      "Coded",
-      "Access",
-      "Last active",
-      "Actions",
+  it("says how each coder came in", () => {
+    const row = table([
+      coder("a1", "anna@uni.nl", null),
+      coder("c3", null, null, { joinedBy: "participant_id", name: null, participantId: "P7" }),
+      coder("d4", null, null, { joinedBy: "public", name: null }),
     ]);
+    expect(headers()).toEqual(["Coder", "Email", "Joined", "Pseudonym", "Coded", "Access", "Last active", "Actions"]);
     expect(row("anna@uni.nl").getByText("Added by you")).toBeTruthy();
-    expect(row("anna@uni.nl").getByText("Their set")).toBeTruthy();
-    expect(row("bob@uni.nl").getByText("Signed up")).toBeTruthy();
-    expect(row("bob@uni.nl").getByText("All units")).toBeTruthy();
     expect(row("P7").getByText("Participant id")).toBeTruthy();
-    expect(row("P7").getByText("Units that still need coders")).toBeTruthy();
-    expect(row("Public link").getByText("All units")).toBeTruthy();
+    expect(row("Public link")).toBeTruthy();
   });
 
   it("has no Email column when no coder signs in", () => {
-    table([coder("d4", null, null, { joinedBy: "public", distribution: "all" })]);
+    table([coder("d4", null, null, { joinedBy: "public" })]);
     expect(headers()).not.toContain("Email");
   });
 

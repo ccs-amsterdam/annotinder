@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import type { Join, DesignVersion, DesignVersionMeta } from "@annotinder/contracts";
+import type { DesignVersion, DesignVersionMeta } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
 import { useCoderNames, useStudyQuery } from "../../admin/queries";
 import { DeployedValuesContext } from "../../design/deployedValues";
@@ -19,7 +19,7 @@ import { useStudyPresence } from "../../admin/presence";
 import { NewLoopDialog } from "./designEditor/NewLoopDialog";
 import { OpenUnitsContext } from "./designEditor/openUnits";
 import { ItemPanel, PreviewPanel } from "./designEditor/ItemPanel";
-import { StudyJoinContext } from "./session/studyJoin";
+import { StudyWhoContext, type StudyWho } from "./session/studyWho";
 import { CoderNamesContext } from "./coders/CoderNamesContext";
 import { useEditorIssues } from "./designEditor/useEditorIssues";
 import { useDeployedDesign } from "./designEditor/useDeployedDesign";
@@ -31,8 +31,8 @@ export type SaveFn = () => Promise<DesignVersion>;
 
 interface DesignEditorProps {
   client: ResearcherApi;
-  /** How coders join the study (the draft setting; null: not chosen yet): the design is checked for it. */
-  join: Join | null;
+  /** Who the study's coders are: the design is checked for it (a crowd's participant id). */
+  who: StudyWho | null;
   /** The version's number as people see it (v1, v2, ...): in an exported design file. */
   versionNumber?: number | null;
   /** The version to edit; null/undefined for a new design version. Mount with a `key` per version. */
@@ -80,7 +80,7 @@ const NARROW_SCREEN = "(max-width: 767px)";
  */
 export function DesignEditor({
   client,
-  join,
+  who,
   versionNumber,
   version,
   mode = "draft",
@@ -103,7 +103,7 @@ export function DesignEditor({
   const coderNames = useCoderNames(client);
   const draft = useDesignDraft({
     client,
-    join,
+    who,
     version,
     readOnly,
     onSaved,
@@ -126,7 +126,7 @@ export function DesignEditor({
 
   return (
     <OpenUnitsContext.Provider value={onOpenUnits}>
-      <StudyJoinContext.Provider value={join}>
+      <StudyWhoContext.Provider value={who}>
         <CoderNamesContext.Provider value={coderNames}>
           <DeployedValuesContext.Provider value={deployedValues}>
             <div className="flex h-full min-h-[32rem] flex-col gap-2">
@@ -178,7 +178,7 @@ export function DesignEditor({
             </div>
           </DeployedValuesContext.Provider>
         </CoderNamesContext.Provider>
-      </StudyJoinContext.Provider>
+      </StudyWhoContext.Provider>
     </OpenUnitsContext.Provider>
   );
 }

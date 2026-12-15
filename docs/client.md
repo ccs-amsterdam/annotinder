@@ -16,10 +16,10 @@ How the web client (`packages/client`) works and why. Server side:
 | `/research/sessions`               | Sessions and API keys (`account/SessionsPage.tsx`, §7)                                                                                                                                                                                                                                                                                                                                                                    |
 | `/research/connect?request=<id>`   | The consent page for an OAuth client (`pages/ConnectPage.tsx`, §7)                                                                                                                                                                                                                                                                                                                                                        |
 | `/about`                           | About this server: who runs it, where it is hosted, contact, privacy statement, terms and version, as its operator set them (`pages/AboutPage.tsx`, `GET /api/info`); linked under the start page and the coder home                                                                                                                                                                                                      |
-| `/code`                            | The coder home: studies on this device, and a logged-in coder's sessions on other devices (`pages/CodeHomePage.tsx`); those open with `?login=1` (`session/studies.ts`, `continueUrl`). The studies a coder who signs in may start and hasn't opened show "Not started yet" with **Start**, which opens the study's link                                                                                                                 |
+| `/code`                            | The coder home: **Your team studies** (a logged-in coder's team studies, also from other devices) and **On this device** (the crowd studies opened in this browser) (`pages/CodeHomePage.tsx`); those open with `?login=1` (`session/studies.ts`, `continueUrl`). The studies a coder who signs in may start and hasn't opened show "Not started yet" with **Start**, which opens the study's link                                                                                                                 |
 | `/code/<deployment>?link=<secret>` | Coding (`pages/CodePage.tsx`; `<deployment>` is the study's public id), plus the link's URL parameters; `?continue=<token>` (a continue link) adds this device to the session first; without either, this device's session. `?login=1`: the coder chose to code with their account; read once, then taken out of the URL, like `continue` (`useLoginChoice`; the API then sends `x-use-login: 1`, `coder-identity.md` §5) |
 | `/code/<deployment>/delete?key=<deletion key>` | The deletion page (`pages/CodeDeletionPage.tsx`): the deletion link a coder got when they stopped for good or finished. **Ask to delete my answers** sends `POST /deletion`; no session is needed, so it works on any device (`coder-identity.md` §8) |
-| `/recruit/<publicId>#<secret>`     | The recruiter page of a study coders join by the link (`pages/RecruiterPage.tsx`, `lib/components/recruiter/`, `GET /recruit/:publicId`): read-only, without the app's header or signing in; the secret is the fragment, which the browser never sends to a server, and the page sends it in a header (`lib/api/recruiterView.ts`) |
+| `/recruit/<publicId>#<secret>`     | The recruiter page of a crowd's study (`pages/RecruiterPage.tsx`, `lib/components/recruiter/`, `GET /recruit/:publicId`): read-only, without the app's header or signing in; the secret is the fragment, which the browser never sends to a server, and the page sends it in a header (`lib/api/recruiterView.ts`) |
 
 - A reload stays where it was. The researcher section is one `AdminApp`
   whose place comes from the URL (`AdminLocation`). Leaving the editor with
@@ -79,7 +79,7 @@ coder's settings, the keyboard) around `CoderSessionGate`. Its parts are in
 | `AnsweredQuestion.tsx`, `QuestionPanel.tsx`, `SwipeArea.tsx`                                                                    | The question with the coder's earlier answer, practice feedback or a frozen answer's Continue, and the swipe                                                                                                                                                                                                                                                                                                         |
 | `CodingTopBar.tsx`, `ContinueMenu.tsx` (`ContinueLinkPanel.tsx`, `DeviceList.tsx`) | The top bar and its menus. "Continue on another device": the continue link (QR code, Copy, Email it to yourself, New continue link) and the session's devices with Remove; not for coders who sign in (they sign in on the other device) nor in previews                                                                                                                                                 |
 | `SignedInAsLine.tsx`                                                                                                            | The line a coder who signs in sees (`signIn: "required"`; `coder-identity.md` §5): "Signed in as X (N units)" with **Sign in with another account**, for a shared computer                                                                                                                                                                                                                                                |
-| `WelcomeBackLine.tsx`                                                                                                           | The line a coder who joined by the link sees on coming back to a session with finished units (not in previews): "Welcome back: you continue where you left off (12 of 40 done)", or "(12 done)" when the total isn't known (divided units without a maximum per coder). From the session's `progress` on the page's first load (`studyManager/welcomeBack.ts`; a reload after a deploy is the same visit), until dismissed          |
+| `WelcomeBackLine.tsx`                                                                                                           | The line a coder who came by the link sees on coming back to a session with finished units (not in previews): "Welcome back: you continue where you left off (12 of 40 done)", or "(12 done)" when the total isn't known (divided units without a maximum per coder). From the session's `progress` on the page's first load (`studyManager/welcomeBack.ts`; a reload after a deploy is the same visit), until dismissed          |
 | `DeadlineLine.tsx` | A new coder's time to finish (the session's `deadline`, on the first load of a session without finished units): "Please finish by Tue 16 Dec, 14:00", until dismissed |
 | `userMenu/` (`UserMenu.tsx`, `SettingsDialog.tsx`, `StopForNowDialog.tsx`, `StopForGoodDialog.tsx`, `coderIdentity.ts`) | The top bar's User menu: who the coder is (the address they signed in with, "Participant 12345" or "Anonymous") and, with a time to finish, what is left ("3 days left", `timeLeft.ts`), **Settings** (light or dark, the keyboard shortcuts), **Stop for now** (how to continue: signing in, or the continue link with Copy) and **Stop for good** (`POST /quit`, after confirming; `coder-identity.md` §8) |
 | `ConnectionNotices.tsx`, `NewUnitsBanner.tsx`, `PracticeCorrectFlash.tsx`                                                       | What shows over or under the top bar                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -675,9 +675,9 @@ the public title and has a button per part (**URL parameters**,
 part in `session/sessionTab.ts`); its JSON is that part only
 (`SessionPartJson.tsx`) and its preview shows what it means for coders
 (`SessionPreview.tsx`: the links, what a link must carry, the screen). The
-tree's Start row shows how coders join as text, from the study
-(`admin/join.ts` `joinBrief`); before the choice it shows
-nothing (a study made through the API without it; Settings sets it).
+tree's Start row shows who the coders are as text, from the study
+(`admin/studyKind.ts` `kindBrief`: "a team: coders sign in", "a crowd,
+participant id from ?PROLIFIC_PID").
 
 **At the end**, a button below the tree, edits the normal end
 (`session.end`).
@@ -788,7 +788,7 @@ versions, the backup), each with its tests.
 | Folder under `components/admin/`                                              | Holds                                                                                                                                                                                                                                                                                                                        |
 | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `study/`                                                                      | A study's shell: `StudyAdminView.tsx` (loads the study; "doesn't exist, or no access" for a 404), `StudyHeader.tsx`, `PresenceIndicator.tsx`, `StudyPage.tsx`, `useSaveBeforeLeaving.ts`                                                                                                                                     |
-| `studyList/`                                                                  | The studies list's cards, the create menu and dialog, `DeleteStudyDialog.tsx`                                                                                                                                                                                                                                                |
+| `studyList/`                                                                  | The studies list's cards (with the study's kind, and a row menu: **Copy…**, **Delete…**), the create menu and dialog (`CreateStudyDialog.tsx`, `KindChoice.tsx`), `CopyStudyDialog.tsx`, `DeleteStudyDialog.tsx`                                                                                                                                                                                                                                                |
 | `account/`                                                                    | `ResearcherGate.tsx`, `AccountMenu.tsx`, `ResearcherAccess.tsx`, `DeleteAccountDialog.tsx`                                                                                                                                                                                                                                   |
 | `server/`                                                                     | The server admin page, a tab per file (`UsersTab.tsx`, `PlansTab.tsx`, `RequestsTab.tsx`, `StudiesTab.tsx`)                                                                                                                                                                                                                  |
 | `designEditor/`                                                               | The editor's parts: `useDesignDraft.ts` (the draft, saving, the backup), `EditorToolbar.tsx`, `LiveUpdateBanner.tsx`, `TreePanel.tsx`, `ItemPanel.tsx`, `ItemPreview.tsx`, `ItemJsonEditor.tsx`, `SessionHeader.tsx`, `NewLoopDialog.tsx` (after adding a unit loop: its layout, or a link to Units when the study has none) |
@@ -1010,8 +1010,8 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
       (the end of the study).
     - `state`: the sample study after a step of the tutorial
       (`sampleStudy.ts`, `SAMPLE_STATES`, each state built on an earlier
-      one): `start`, `units`, `loop`, `topic`, `expert`, `sets`,
-      `deployed`, `coded`; for the public link `crowd-age`, `crowd`, `crowd-queue`,
+      one): `start` (a team), `units`, `loop`, `topic`, `sets`,
+      `deployed`, `coded`; for a crowd `crowd-age`, `crowd`, `crowd-queue`,
       `crowd-deployed`, `crowd-coded`; then the features' and layouts'
       states (`screening`, `comments`, `highlights`, `spans`, ...).
     - `mark`: the `data-guide` name of the element outlined (`tree`,
@@ -1042,15 +1042,18 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   name in `parseGuide.ts` (`GUIDE_PAGES`), its width in `GuideSample.tsx`
   and what it draws there.
 
-- **How coders join and get units**: the study's, not the design's.
-  Making a study (`studyList/CreateStudyDialog.tsx`) asks its name, how
-  coders join and how they get units (one way, no numbers: units that
-  still need coders start with one coder per unit), each saying what can
-  change later; Settings changes them (`coders/JoinSection.tsx`,
-  `coders/DistributionSection.tsx`). A study made without `join` (through
-  the API) says "not chosen yet" and deploying needs the choice. Pages
-  that show it (Coders, the overview, the design tree's Start row) read
-  the study's `join` (`admin/join.ts`).
+- **Who the coders are and how they get units**: the study's, not the
+  design's. Making a study (`studyList/CreateStudyDialog.tsx`) asks its
+  name, whether its coders are **A team** or **A crowd**
+  (`studyList/KindChoice.tsx`, saying it can't change later) and **Extra
+  security for sensitive actions**. Copying a study
+  (`studyList/CopyStudyDialog.tsx`, from a study's row menu in the studies
+  list) asks what to copy (**The design (its latest version)**, **The
+  units**), then the same dialog without the security box
+  (`POST /study/:id/copy`). Importing a design file asks the kind too,
+  unless the file says it (`ImportStudyDialog.tsx`). Pages that show it
+  (Coders, the overview, Settings, the design tree's Start row) read the
+  study's `kind` (`admin/studyKind.ts`).
 - **Words**: the editor, the help and the guide name the items
   differently from the design format (`designTree/itemTypes.ts`,
   `ITEM_TYPES` and `itemTypeText`; the glossary has the table): a unit
@@ -1223,15 +1226,12 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   changed types). With a set per coder it also says, before deploying, which
   coders lack an email address (`coders/CoderSetChecks.tsx`), and how many
   units have no coder (`coders/UnassignedNotice.tsx`), with the way to the
-  Coders page, and when **How coders join** or **How coders get units**
-  changed in Settings, that deploying applies it (`pending.join`,
-  `pending.distribution`; the pending bar and the deploy history name them
-  too). Under **Coders who are in** it says what the deploy does to them,
-  as answered in Settings (`deploy/CoderChangeLines.tsx`, the deploy
-  check's `coderChanges`). The first deploy asks when coders' sessions
-  close (`deploy/FirstDeploySettings.tsx`), and recommends by how coders
-  join: keeping the session open for coders who sign in, three hours for
-  coders who join by a link. Below, it lists every deploy with its design version's note
+  Coders page, and when how coders get units changed on the Coders page,
+  that deploying applies it (`pending.distribution`; the pending bar and
+  the deploy history name it too). The first deploy asks when coders'
+  sessions close (`deploy/FirstDeploySettings.tsx`), and recommends by
+  who the coders are: keeping the session open for a team, three hours
+  for a crowd. Below, it lists every deploy with its design version's note
   (`DeployHistory.tsx`). Coders switch to the new version on their next
   request (§2).
 - **Question forms** (`VariableTypeForm.tsx` picks the form per type in
@@ -1297,8 +1297,8 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   several sends a request per unit; coded ones stay. A coded unit is replaced only by
   uploading it again, after a warning.
 - **Overview** (`overview/`), kept simple: live/paused/not deployed with
-  the live and draft versions; the study in one card of facts (how coders join, "sign in by email" or
-  "join by a link", and how many started;
+  the live and draft versions; the study in one card of facts (who the coders are, "a team, signing in" or
+  "a crowd, by the link", and how many started;
   units; finished units and answers; last activity; active links), each
   opening its page; the answers per day; and the study's **History**
   (`overview/StudyHistory.tsx`, `GET /study/:id/history`,
@@ -1320,7 +1320,7 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   unit data**, with who allowed each and when; deploying and each kind of
   data first show their statement to confirm, and widening asks for a
   step-up; then the keys that reach the study with their activity),
-  **Coders** (how coders join and get units, below) and
+  **Coders** (who the coders are, below) and
   `StudySettings.tsx`: rename, archive,
   the **Time limits** card (`session/TimeLimitsCard.tsx`: the time to
   finish, after starting and/or before a date, and when coders finish, the
@@ -1329,46 +1329,20 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   list) says what goes (design versions, units, coders and their answers,
   sessions, results downloads) and asks to type the study's name.
 
-  **How coders join** (`coders/JoinSection.tsx`, `JoinFields.tsx`,
-  `joinDraft.ts`): the setting in one line with **Change** ("not chosen
-  yet" with **Choose** in a study made without it). The dialog has two
-  choices: **Sign in by email**, with the tick box **Anyone with the link
-  can sign up** (then **Only addresses at**, an email domain, and **At
-  most … coders**), and **By a link, without signing in**, with **The link
-  carries a participant id** (the URL parameter, an optional pattern,
-  **Required**) and **At most … coders**. **Save** saves the draft
-  (`PUT /study/:id`, `join`): "Saved; deploy to apply it." When turning
-  sign-in on is refused because it affects coders who joined by the link
-  (409 `existing_coders_choice`), a dialog asks what happens to them
-  (`coders/ExistingCodersDialog.tsx`, `existingCodersText.ts`,
-  `useSaveWithChoice.ts`): **Keep** or **Block**, or **Cancel**; the save
-  is sent again with the answer (`existingCoders`), and the setting's line
-  repeats it until the deploy ("At the next deploy: 6 coders are
-  blocked.", `coders/CoderChangeNote.tsx`, `GET /study/:id/coder-changes`).
-
-  **How coders get units** (`coders/DistributionSection.tsx`; contracts
-  `distribution.ts`, `GET`/`PUT /study/:id/distribution`): one line and
-  **Change**, a dialog with **All units**, **Units that still need
-  coders**, **A set per coder** (only with sign-in and without sign-up:
-  contracts `ownUnitsProblem`), and once coders are in **Mixed**. Once
-  coders are in, a way for every coder is offered only if every coder who
-  can still continue has it (contracts `oneWayOpen` with `inUse`); the
-  others say "Coders who are in get units another way". In Mixed a tick
-  box says whether new coders can get units that still need coders. Only
-  the way is chosen here: units that still need coders keep their
-  numbers, or start with contracts `DEFAULT_DIVIDE` (one coder per unit),
-  which the Coders page changes. A study without units has one line
-  instead: "This study has no units: every coder answers the questions."
-  **Save** saves the draft; "Saved; deploy to apply it." while the
-  deployed way differs (the numbers' own note is on the Coders page).
+  **Coders** (`coders/WhoCodesSection.tsx`): "Coders: a team." or "Coders:
+  a crowd.", what that means, and that it is fixed when the study is
+  made (to change it, copy the study in the studies list). A crowd's
+  **The link carries a participant id** (`coders/ParticipantParamFields.tsx`:
+  the URL parameter, an optional pattern, **Required**), and **Most
+  coders** (of a team, coders who sign in). **Save** saves them
+  (`PUT /study/:id`); they apply at once.
 - **Links** (`LinksPanel.tsx`, `links/`): the links deploying made, with their
-  label ("Open link"; in a Mixed study with how its coders get units),
-  uses (of the link's most coders), status and the URL
+  label ("Open link"), uses, status and the URL
   parameters they take (copied with placeholders). Per link, **Copy link**
   on its row, and in its menu (§7, **Lists**) **New link…** (a new secret),
   **Revoke…** and **Reopen**; no settings of their own.
   Retired links are listed apart. There is no "create": deploying makes
-  the study's link (in a Mixed study one per way of getting units). A study coders join by the link also has the **Recruiter page**
+  the study's link. A crowd's study also has the **Recruiter page**
   (`links/RecruiterSection.tsx`): **Make a recruiter page**, then its
   address with **Copy address**, **Open**, **New address** (after asking:
   the old one stops working) and **Turn off**. The page
@@ -1385,11 +1359,16 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   when there are any: "Sessions (2 deletion requests)"). On **Coders**,
   first, once coders are in, one line: "8 coders are in; 5 can still
   continue" (`coders/codersInText.ts`: a coder can continue while their
-  access is open). Then how coders join and get units in one line, with
-  **Change in Settings** ("Coders sign in · All units · Change in
-  Settings", `admin/join.ts` `joinBrief`, `distributionText.ts`
-  `distributionLabel`): the settings themselves are in Settings
-  (below). Where the draft has units that still need coders, the card
+  access is open). Then **How coders get units** (`coders/WayChoice.tsx`):
+  the two ways of the study's kind as radio buttons (a team **I assign
+  them** or **Automatically divide units**, a crowd **Everyone codes all
+  units** or **Automatically divide units**; `admin/studyKind.ts`
+  `WAY_LABELS`), saved at once to the draft (`PUT /study/:id/distribution`;
+  units divided automatically keep their numbers, or start with contracts
+  `DEFAULT_DIVIDE`, one coder per unit), with "Saved; deploy to apply
+  it." while the deployed way differs. Then who the coders are in one
+  line, with **Change in Settings** ("Coders: a team: coders sign in ·
+  Change in Settings", `kindBrief`). Where the draft divides units, the card
   **Units that still need coders** (`coders/DivideCard.tsx`,
   `coders/DivideEditor.tsx`): once deployed, per queue how many units
   have their least coders and how many the most, by finished codings
@@ -1398,19 +1377,17 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   coder and coders per unit at least and at most, and **Units in a
   batch** (empty: all units; with the share of the units it is). Save
   stays off until the draft parses (`DistributionSchema`); its messages
-  and the draft's problems (`distributionProblems`) show. **Save** puts
+  show. **Save** puts
   the draft distribution with these numbers (the way unchanged); "Saved;
   deploy to apply it." while the deployed numbers differ. Then **The
-  coders**: every coder of the study, however they joined, in a table
+  coders**: every coder of the study, in a table
   (`coders/CodersTable.tsx`, its columns and order in
   `admin/codersTable.ts`) that sorts on every column, least far first
   (the share of their units done): coder (`[id] name`, `coders/CoderName.tsx`: the first of name,
   email address and participant id the researcher may see, else the
   pseudonym; **Blocked** when they are), their email address (when a coder
-  signs in), **Joined** (_Added by you_, _Signed up_, _Participant id_ or
-  _Public link_), the pseudonym, **Units** (how they get units: _All
-  units_, _Their set_ or _Units that still need coders_; only in a Mixed
-  study, `useCurrentDistribution`), **Coded**
+  signs in), **Joined** (_Added by you_, _Participant id_ or
+  _Public link_), the pseudonym, **Coded**
   ("done / assigned" with a set, else the units done), **Set (draft)**
   only while the draft gives some coder other units, last
   active. The coders come from one cached
@@ -1426,22 +1403,16 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   they haven't coded to the other coders of the draft (**Give units to
   other coders…**, `useHandOver.ts`, `admin/moveUnits.ts`: a unit in
   several coders' sets leaves only this coder's, and the dialog says who
-  else has them, "Also in: bob (3 units)"), in a Mixed
-  study **Change how they get units…** (`CoderUnitsDialog.tsx`: all units,
-  units that still need coders, or, for coders who sign in, their set;
-  `POST /study/:id/coders/update`, at once), **Block…** or **Unblock**
-  (the same request, `blocked`), and **Delete…** (`coder-identity.md` §8).
+  else has them, "Also in: bob (3 units)"), **Block…** or **Unblock**
+  (`POST /study/:id/coders/update`, `blocked`), and **Delete…** (`coder-identity.md` §8).
   These also work on the selected coders, from the bar (one request for
-  all; Block for those not blocked, Unblock for those blocked); with
-  different ways of getting units, the dialog starts with none chosen.
-  **Add coders** in the table's header (`AddCodersDialog.tsx`,
+  all; Block for those not blocked, Unblock for those blocked).
+  **Add coders** in the table's header, for a team only (`AddCodersDialog.tsx`,
   `AddCodersForm.tsx`, parsed by `admin/parseCoders.ts`): one text box, a coder per line: an email address, optionally with a name
   (a comma, semicolon or tab between them), an optional header line. What
   was read shows as a table, with what is wrong per line, before saving.
-  In a Mixed study it also asks how these coders get units (sent as
-  `distribution`).
-  With **A set per coder** (as the draft's one way, or for coders who are
-  in: `useCoderSetsUsed`, also for the Units page's line and the notice
+  With **I assign them** (as the draft's or the deployed way:
+  `useCoderSetsUsed`, also for the Units page's line and the notice
   below), the form **A set per coder**
   (`coders/SetPerCoderForm.tsx`, `SetPerCoderFields.tsx`; the plan as
   plain functions in `admin/coderSet.ts`, saved by

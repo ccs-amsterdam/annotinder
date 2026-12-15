@@ -22,8 +22,8 @@ a003,Local team wins cup,"Thousands celebrated in the city centre after the fina
 
 On the **Studies** page, click **Create new study** and choose:
 
-- **Empty study**: type a name, choose how coders join and how they get
-  units (step 5 says more), and click **Create study**. Follow the steps
+- **Empty study**: type a name, choose who the coders are (step 5 says
+  more), and click **Create study**. Follow the steps
   below.
 - **From an example**: a ready study to look around in.
 
@@ -83,22 +83,23 @@ $unit.text
 Select the unit block itself to see which units it shows: by default all
 the coder's units, of every kind there is. More: [How the unit looks](layout-templates.md).
 
-## 5. How coders join
+## 5. Who the coders are
 
-You chose how coders join when you made the study. To change it, open
-**Settings**: the line **How coders join** has **Change**. The two ways:
+You chose who the coders are when you made the study, and it stays (to
+change it, copy the study in the studies list):
 
-- **By a link, without signing in**: one link for anyone. Without more
-  settings, every coder codes all units. Optionally the link carries a
-  participant id (for a panel), or takes at most a number of coders.
-- **Sign in by email**: coders you know. You add them on **Coders** by
-  email address. They all open one link and sign in with that address.
+- **A crowd**: one link for anyone. At first every coder codes all
+  units. Optionally the link carries a participant id (for a panel); in
+  **Settings** you can set it, and at most a number of coders.
+- **A team**: coders you know. You add them on **Coders** by email
+  address. They open the link, or their **Code** page, and sign in with
+  that address.
 
-For this study, choose **By a link, without signing in**: its link needs
-no settings. Which units each coder gets is in **Settings** too, under
-**How coders get units**; here it is **All units**.
+For this study, choose **A crowd**: its link needs no settings. Which
+units each coder gets is on **Coders**, under **How coders get units**;
+here it is **Everyone codes all units**.
 More:
-[Links](links.md#how-coders-join),
+[Links](links.md#a-team-or-a-crowd),
 [Giving each coder their own units](own-units.md).
 
 ## 6. Save and preview

@@ -132,7 +132,7 @@ export function DesignManager({
     return <LoadError error={loadError} onOpenCurrent={toCurrent} />;
   }
 
-  // The study too: the editor checks the design for how its coders join
+  // The study too: the editor checks the design for who its coders are
   if (
     !study ||
     shown.fromUrl ||
@@ -149,7 +149,7 @@ export function DesignManager({
         <DesignEditor
           key={`${openId ?? "new"}:${editorEpoch}`}
           client={client}
-          join={study.join}
+          who={study}
           version={openVersion}
           versionNumber={openId === null ? null : versions.numberOf(openId)}
           mode={mode}

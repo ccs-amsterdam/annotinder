@@ -83,7 +83,11 @@ beforeEach(async () => {
 });
 
 async function newStudy(name: string, headers: Record<string, string> = dev): Promise<number> {
-  const res = await app.request("/api/study", { method: "POST", headers, body: JSON.stringify({ name }) });
+  const res = await app.request("/api/study", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ kind: "crowd", name }),
+  });
   return StudyResponseSchema.parse(await res.json()).id;
 }
 

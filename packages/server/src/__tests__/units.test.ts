@@ -19,7 +19,7 @@ beforeEach(async () => {
 /** A study with units `a` and `b`; returns its id. */
 async function studyWithUnits(name: string): Promise<number> {
   const study = (await (
-    await app.request("/api/study", { method: "POST", headers, body: JSON.stringify({ name }) })
+    await app.request("/api/study", { method: "POST", headers, body: JSON.stringify({ kind: "crowd", name }) })
   ).json()) as { id: number };
   const units = ["a", "b"].map((externalId) => ({ externalId, data: { text: `${name} ${externalId}` } }));
   const res = await app.request(`/api/study/${study.id}/units`, {

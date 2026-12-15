@@ -10,7 +10,6 @@ import {
   deployIssue,
   designConditionLinks,
   forEachItem,
-  joinParticipantParam,
   loopTitle,
   loopUnits,
   parseAnswerKey,
@@ -20,7 +19,7 @@ import {
   type DeployIssue,
   type DesignItem,
   type Distribution,
-  type Join,
+  type ParticipantParam,
   type SetGroupResponse,
 } from "@annotinder/contracts";
 import type { Db } from "../db/index.js";
@@ -50,7 +49,7 @@ function columnsOf(groups: SetGroupResponse[]) {
 
 /**
  * Checks of a design about to be deployed, with the distribution, against
- * the units' columns with a role and the way of joining, as deploy issues.
+ * the units' columns with a role and a crowd's participant id, as deploy issues.
  * Errors: a set per coder without `coder_set`, coders with a set without
  * an email address; Random groups that give groups condition sets without
  * `condition_set`. Warnings: linked condition sets without units, parts no loop shows and loop parts no unit has, units
@@ -62,10 +61,10 @@ export async function assignmentChecks(
   db: Db,
   studyId: number,
   items: DesignItem[],
-  who: { join: Join; distribution: Distribution; redirectUrls?: Record<string, string> },
+  who: { participantParam: ParticipantParam | null; distribution: Distribution; redirectUrls?: Record<string, string> },
   live = false,
 ): Promise<DeployIssue[]> {
-  const { join, distribution } = who;
+  const { participantParam, distribution } = who;
   const columns = columnsOf(await listSetGroups(db, studyId, live));
   const coders = columns.valuesOf(CODER_SET);
   const conditions = columns.valuesOf(CONDITION_SET);
@@ -73,12 +72,13 @@ export async function assignmentChecks(
   const links = designConditionLinks(items);
   const loops = unitLoops(items).map(({ loop }) => ({ title: loopTitle(loop), units: loopUnits(loop) }));
 
-  const ownUnits = distribution.mode === "own";
+  // A team's survey (no unit blocks) needs no sets
+  const ownUnits = distribution.mode === "own" && loops.length > 0;
   const issues = [
     ...(ownUnits ? ownUnitsChecks(coders, await signInCoders(db, studyId)) : []),
     ...linkChecks(links, conditions),
     ...partChecks(loops, parts),
-    ...participantIdChecks(items, join, who.redirectUrls ?? {}),
+    ...participantIdChecks(items, participantParam, who.redirectUrls ?? {}),
   ];
 
   // Units no coder gets: test units aside, those without a coder, of a condition set no group gets, or a part a loop shows
@@ -113,9 +113,13 @@ function ownUnitsChecks(coders: string[], known: { coder: string; email: string 
   );
 }
 
-/** A return link (an end's redirect) that uses `$session.participant_id` while the link coders join by carries none. */
-function participantIdChecks(items: DesignItem[], join: Join, redirectUrls: Record<string, string>): DeployIssue[] {
-  if (joinParticipantParam(join)) return [];
+/** A return link (an end's redirect) that uses `$session.participant_id` while the study's link carries none. */
+function participantIdChecks(
+  items: DesignItem[],
+  participantParam: ParticipantParam | null,
+  redirectUrls: Record<string, string>,
+): DeployIssue[] {
+  if (participantParam) return [];
   type End = { redirectUrl?: unknown; redirectSetting?: unknown };
   const urlOf = (end: End | undefined) =>
     typeof end?.redirectSetting === "string" ? own(redirectUrls, end.redirectSetting) : end?.redirectUrl;

@@ -1,20 +1,20 @@
 import { Hono, type Context } from "hono";
-import { StudyFromExampleSchema, RecipeSchema, withFormatSettings } from "@annotinder/contracts";
+import { StudyCopySchema, StudyFromExampleSchema, RecipeSchema, withFormatSettings } from "@annotinder/contracts";
 import { z } from "zod";
 import type { Server, Env } from "../context.js";
-import { checkScope, requireResearcher } from "./auth.js";
+import { checkScope, requireResearcher, requireStudyUser } from "./auth.js";
 import { addToKeyStudies, checkNewStudy } from "./study.js";
 import { HttpError } from "../shared/http.js";
 import { createStudyFromExample, listExamples } from "../examples.js";
 import { toStudyResponse } from "../shared/studies.js";
-import { deployedJoin } from "../shared/join.js";
 import { createStudyFromRecipe } from "../shared/recipes.js";
+import { copyStudy } from "../shared/studyCopy.js";
 import { parseJson } from "../shared/request.js";
 import { noteChange } from "../shared/studyChanges.js";
 
 // New studies made for the researcher, owned by them like any study they
-// create: from an example, and from a recipe, as importing a design file writes one
-// (docs/examples.md).
+// create: from an example, from a recipe, as importing a design file writes one
+// (docs/examples.md), and as a copy of a study they can read.
 export function examples(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
@@ -40,7 +40,7 @@ export function examples(server: Server): Hono<Env> {
       });
       await addToKeyStudies(db, c.get("researcher"), study.id);
       noteChange(c, "study_created", { example: body.example }, study.id);
-      return c.json(toStudyResponse(study, await deployedJoin(db, study.id)), 201);
+      return c.json(toStudyResponse(study), 201);
     },
   );
 
@@ -63,7 +63,24 @@ export function examples(server: Server): Hono<Env> {
       const { study } = await db.transaction((tx) => createStudyFromRecipe(tx, body, options));
       await addToKeyStudies(db, researcher, study.id);
       noteChange(c, "study_created", { recipe: true }, study.id);
-      return c.json(toStudyResponse(study, await deployedJoin(db, study.id)), 201);
+      return c.json(toStudyResponse(study), 201);
+    },
+  );
+
+  // A copy: with the design (as reading the study) and/or the units (as reading them)
+  app.post(
+    "/study/:studyId/copy",
+    requireResearcher(server, { role: "researcher", scope: "studies:create" }),
+    requireStudyUser(server, "READ", "studies:read"),
+    async (c) => {
+      const body = await parseJson(c, StudyCopySchema);
+      const researcher = c.get("researcher");
+      if (body.units) checkScope(researcher, "units:read");
+      const options = await owner(c);
+      const study = await db.transaction((tx) => copyStudy(tx, c.get("studyId"), body, options));
+      await addToKeyStudies(db, researcher, study.id);
+      noteChange(c, "study_created", { copiedFrom: c.get("studyId") }, study.id);
+      return c.json(toStudyResponse(study), 201);
     },
   );
 

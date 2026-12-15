@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  DistributionSchema,
-  DEFAULT_DISTRIBUTION,
-  ownUnitsProblem,
-  distributionProblems,
-  divideRule,
-} from "./distribution.js";
+import { DistributionSchema, defaultDistribution, distributionProblem, divideRule } from "./distribution.js";
 
 /** The schema's messages for a distribution. */
 const schemaErrors = (value: unknown) => {
@@ -14,8 +8,13 @@ const schemaErrors = (value: unknown) => {
 };
 
 describe("a study's distribution", () => {
-  it("starts as all units", () => {
-    expect(DEFAULT_DISTRIBUTION).toEqual({ mode: "all" });
+  it("starts as the kind of study says: a team's assigned, a crowd's all units", () => {
+    expect(defaultDistribution("team")).toEqual({ mode: "own" });
+    expect(defaultDistribution("crowd")).toEqual({ mode: "all" });
+  });
+
+  it("is one way: no Mixed", () => {
+    expect(schemaErrors({ mode: "mixed" })).not.toEqual([]);
   });
 
   it("checks the numbers of divided units", () => {
@@ -47,14 +46,13 @@ describe("a study's distribution", () => {
     expect(divideRule({ codersPerUnit: { min: 3, max: 5 } })).toMatchObject({ minCoders: 3, maxCoders: 5 });
   });
 
-  it("gives own units only to coders who sign in and can't sign up", () => {
-    expect(distributionProblems({ mode: "own" }, { signIn: true })).toEqual([]);
-    expect(distributionProblems({ mode: "own" }, null)).toEqual([]);
-    const open = { open: true, emailDomain: null, maxCoders: null };
-    expect(ownUnitsProblem({ signIn: true, signup: open })).toMatch(/turn off signing up/);
-    expect(distributionProblems({ mode: "own" }, { signIn: false })).toEqual([
-      "A set per coder needs coders who sign in: give every coder all units, or units that still need coders",
-    ]);
-    expect(distributionProblems({ mode: "all" }, { signIn: false })).toEqual([]);
+  it("fits the kind of study: a team's assigned or divided, a crowd's all or divided", () => {
+    const divided = { mode: "divided" as const, divide: {} };
+    expect(distributionProblem({ mode: "own" }, "team")).toBeNull();
+    expect(distributionProblem(divided, "team")).toBeNull();
+    expect(distributionProblem({ mode: "all" }, "team")).toMatch(/assign/);
+    expect(distributionProblem({ mode: "all" }, "crowd")).toBeNull();
+    expect(distributionProblem(divided, "crowd")).toBeNull();
+    expect(distributionProblem({ mode: "own" }, "crowd")).toMatch(/all units/);
   });
 });

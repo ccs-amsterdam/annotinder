@@ -17,7 +17,6 @@ import type {
   ConditionSource,
   DeletionRequest,
   DisplayChange,
-  DistributionMode,
   JoinedBy,
   SessionEnd,
   VariableValue,
@@ -32,11 +31,10 @@ import { units, unitVersions } from "./units.js";
 /**
  * The study's coders (docs/coder-identity.md §2), by their id (`coder`):
  * random, per study, never changed, and saying nothing about the person.
- * joined_by: how the coder came in, never changed (contracts join.ts):
- * `invited` (the researchers added their address) or `signup` (they signed
- * up by the link), who sign in; `participant_id` or `public` (made when a
- * session starts on the link). distribution: how the coder gets units
- * (`all`, `own`: the units of their `coder_set`, `divided`). blocked_at:
+ * joined_by: how the coder came in, never changed (contracts studyKind.ts):
+ * `invited` (a team's coder: the researchers added their address), who
+ * signs in; `participant_id` or `public` (a crowd's coder, made when a
+ * session starts on the link). blocked_at:
  * the researchers blocked the coder, who can't continue; block_message:
  * what they are told then (null: contracts `DEFAULT_BLOCK_MESSAGE`). pseudonym: a
  * readable id, changeable, unique per study. Personal data: name (of a
@@ -54,7 +52,6 @@ export const coders = pgTable(
       .references(() => studies.id, { onDelete: "cascade" }),
     coder: text().notNull(),
     joinedBy: text().$type<JoinedBy>().notNull(),
-    distribution: text().$type<DistributionMode>().notNull(),
     blockedAt: timestamptz(),
     blockMessage: text(),
     pseudonym: text().notNull(),
@@ -74,10 +71,9 @@ export const coders = pgTable(
     uniqueIndex("coders_participant_id_lower").on(t.studyId, sql`lower(${t.participantId})`),
     uniqueIndex("coders_pseudonym_lower").on(t.studyId, sql`lower(${t.pseudonym})`),
     index("coders_created").on(t.studyId, t.created, t.coder),
-    check("coders_joined_by_check", sql`${t.joinedBy} IN ('invited', 'signup', 'participant_id', 'public')`),
-    check("coders_distribution_check", sql`${t.distribution} IN ('all', 'own', 'divided')`),
+    check("coders_joined_by_check", sql`${t.joinedBy} IN ('invited', 'participant_id', 'public')`),
     // A coder who signs in has no participant id; one who joined by a link no name and no email address
-    check("coders_sign_in_check", sql`${t.joinedBy} NOT IN ('invited', 'signup') OR ${t.participantId} IS NULL`),
+    check("coders_sign_in_check", sql`${t.joinedBy} <> 'invited' OR ${t.participantId} IS NULL`),
     check(
       "coders_link_check",
       sql`${t.joinedBy} NOT IN ('participant_id', 'public') OR (${t.name} IS NULL AND ${t.email} IS NULL)`,

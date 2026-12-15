@@ -21,7 +21,6 @@ import { HttpError } from "./shared/http.js";
 import type { StudyRow } from "./shared/studies.js";
 import { createStudyFromRecipe, type MadeStudy } from "./shared/recipes.js";
 import { insertCoders, type StudyCoder } from "./shared/studyCoders.js";
-import { newCoderDistribution } from "./shared/distribution.js";
 
 // Example studies (docs/examples.md): recipes (shared/recipes.ts) that
 // ship with AnnoTinder, as files in `examples/<id>.json`, with a deployed
@@ -116,10 +115,10 @@ export interface FromExampleOptions {
   publicId?: string;
 }
 
-/** An example's design items without its Study entry, checked with it and how coders join (an error names the file). */
+/** An example's design items without its Study entry, checked with it and its participant id (an error names the file). */
 function checkedExampleItems(id: string, example: ExampleFile): TopLevelItem[] {
   const withSession = DesignItemsSchema.parse(designItems(example.design)) as TopLevelItem[];
-  const issues = validateDesignItems(withSession, example.join ?? null);
+  const issues = validateDesignItems(withSession, example.participantParam ?? null);
   if (issues.length > 0) throw new Error(`examples/${id}.json: ${issues.map((i) => i.message).join("; ")}`);
   return withSession.filter((item) => item.type !== "session");
 }
@@ -198,7 +197,7 @@ function checkAnswer(id: string, name: string, type: AnyVariableType | undefined
 /**
  * Adds an example coder's session, complete, through the first link: a
  * coder named in the session values (one the example adds) answers as that
- * coder; anyone else is a new coder who joined by the link. Returns the
+ * coder; in a crowd anyone else is a new coder who came by the link. Returns the
  * session's id.
  */
 async function insertExampleSession(
@@ -210,15 +209,11 @@ async function insertExampleSession(
   const linkId = made.firstLink;
   if (linkId === null) throw new Error(`examples/${id}.json: example coders need a deployed study (deploy)`);
   const named = coder.session.coder;
-  if (!named && example.join?.signIn !== false)
-    throw new Error(`examples/${id}.json: where coders sign in, example answers name their coder`);
+  if (!named && example.kind === "team")
+    throw new Error(`examples/${id}.json: a team's example answers name their coder`);
   const exampleCoder = named
     ? made.coderIds.get(named.toLowerCase())
-    : (
-        (await insertCoders(tx, made.study.id, [
-          { joinedBy: "public", distribution: await newCoderDistribution(tx, made.study.id) },
-        ])) as [StudyCoder]
-      )[0].coder;
+    : ((await insertCoders(tx, made.study.id, [{ joinedBy: "public" }])) as [StudyCoder])[0].coder;
   if (!exampleCoder) throw new Error(`examples/${id}.json: no coder ${named}`);
   const [session] = await tx
     .insert(coderSessions)

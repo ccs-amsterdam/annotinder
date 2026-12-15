@@ -10,7 +10,7 @@ import { HelpButton } from "../../../help/HelpButton";
 import { useCopied } from "./useCopied";
 
 /**
- * The recruiter page of a study coders join by a link (contracts recruiter.ts): a read-only page
+ * The recruiter page of a crowd's study (contracts recruiter.ts): a read-only page
  * for whoever recruits its participants, at a secret address. Here it is
  * made, given a new address, or turned off.
  */

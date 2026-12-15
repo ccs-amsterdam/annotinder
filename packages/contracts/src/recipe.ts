@@ -3,7 +3,8 @@ import { formatSettings, upgradeWrittenDesign, type WrittenDesign } from "./desi
 import { z } from "zod";
 import { DraftItemsSchema } from "./design/designVersion.js";
 import { PublicInfoSchema, SessionSpecSchema } from "./design/session.js";
-import { JoinSchema } from "./join.js";
+import { StudyKindSchema } from "./studyKind.js";
+import { ParticipantParamSchema } from "./design/session.js";
 import { UnitDataSchema } from "./common.js";
 import { StudyNameSchema } from "./study.js";
 import { RoleColumnSchema, SetNameSchema } from "./sets.js";
@@ -62,9 +63,13 @@ export const RecipeSchema = z.object({
     upgradeWrittenDesign,
     RecipeDesignSchema,
   ),
-  /** How coders join (the study's `join`); required to deploy. Left out: not chosen yet. */
-  join: JoinSchema.optional(),
-  /** Which units coders get (contracts distribution.ts); left out: all units. */
+  /** Who the coders are: a team or a crowd (the study's `kind`). */
+  kind: StudyKindSchema,
+  /** A crowd's link carries a participant id (the study's `participantParam`). */
+  participantParam: ParticipantParamSchema.optional(),
+  /** The most coders the study takes (the study's `maxCoders`). */
+  maxCoders: z.number().int().positive().optional(),
+  /** Which units coders get (contracts distribution.ts); left out: the kind's default (`defaultDistribution`). */
   distribution: DistributionSchema.optional(),
   /** Deploy the design, so coders can start right away (examples). Default: a draft. */
   deploy: z.boolean().default(false),

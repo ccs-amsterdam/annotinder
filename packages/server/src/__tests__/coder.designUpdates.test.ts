@@ -19,7 +19,7 @@ import {
   draftUnit,
   createSet,
   listOf,
-  joinByLink,
+  crowdSession,
 } from "./coderHarness.js";
 
 describe("resuming and codebook updates", () => {
@@ -84,7 +84,7 @@ describe("finished units follow the current codebook", () => {
     await query(db, "INSERT INTO units (study_id, external_id) SELECT 1, 'bulk-' || n FROM generate_series(1, 200) n");
     await query(
       db,
-      "INSERT INTO coders (study_id, coder, joined_by, distribution, pseudonym) SELECT 1, 'c' || n, 'public', 'all', 'p' || n FROM generate_series(1, 100) n",
+      "INSERT INTO coders (study_id, coder, joined_by, pseudonym) SELECT 1, 'c' || n, 'public', 'p' || n FROM generate_series(1, 100) n",
     );
     await query(
       db,
@@ -188,9 +188,9 @@ describe("finished units follow the current codebook", () => {
 });
 
 describe("deployment settings", () => {
-  it("fill in end items' panel return links, and the design's sample size per link limits its sessions", async () => {
+  it("fill in end items' panel return links, and the study's most coders limits its coders", async () => {
     const end = { type: "end", name: "done", outcome: "complete", redirectSetting: "panel_done" };
-    const deployed = await redeploy({}, [joinByLink(undefined, { maxCoders: 1 }), end]);
+    const deployed = await redeploy({}, [crowdSession(undefined, { maxCoders: 1 }), end]);
     expect(deployed.warnings).toContainEqual(
       expect.objectContaining({ code: "redirect_unset", params: { setting: "panel_done" } }),
     );
@@ -212,10 +212,10 @@ describe("deployment settings", () => {
     const items = (await coder("first").session()).codebook.items as Item[];
     const served = items.flatMap((i) => (i.type === "branch" ? (i.children ?? []) : [i])).find((i) => i.type === "end");
     expect(served?.redirectUrl).toBe("https://panel.example/done?id=$session.coder");
-    // maxUses 1: the demo link took "first"; a second new coder is refused
+    // At most 1 coder: "first" came; a second new coder is refused
     const second = await send("second", "/session", {}, { "x-link-secret": "demo-secret" });
     expect(second.status).toBe(403);
-    expect(await second.json()).toMatchObject({ code: "link_used_up" });
+    expect(await second.json()).toMatchObject({ code: "study_full" });
   });
 });
 

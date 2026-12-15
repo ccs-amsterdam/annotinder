@@ -44,8 +44,9 @@ const studyCount = async () => (await query<{ n: number }>(db, "SELECT count(*):
 describe("deleting a study", () => {
   it("a name given with spaces around it is stored without them, so it can be typed to confirm", async () => {
     const body = JSON.stringify({ name: "  Spaced out " });
+    const created = JSON.stringify({ name: "  Spaced out ", kind: "crowd" });
     const made = StudyResponseSchema.parse(
-      await (await app.request("/api/study", { method: "POST", headers, body })).json(),
+      await (await app.request("/api/study", { method: "POST", headers, body: created })).json(),
     );
     expect(made.name).toBe("Spaced out");
     const renamed = await app.request(`/api/study/${made.id}`, { method: "PUT", headers, body });

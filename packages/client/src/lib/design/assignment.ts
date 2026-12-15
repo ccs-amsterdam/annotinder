@@ -1,7 +1,7 @@
 import { type Distribution, type SetGroupResponse } from "@annotinder/contracts";
 
 // Who gets which units (docs/architecture.md §6), as the editor shows it:
-// the study's distribution (Settings), narrowed by Random groups
+// the study's distribution (the Coders page), narrowed by Random groups
 // whose groups get the units of a condition set (`condition_set`).
 
 /** A role column's values (its sets). */
@@ -11,7 +11,7 @@ export function columnValues(groups: readonly SetGroupResponse[], column: string
 
 /** What the loop's Units settings need to know of the study and the rest of the design. */
 export interface LoopUnitsContext {
-  /** How coders get units (the draft in Settings). */
+  /** How coders get units (the draft on the Coders page). */
   mode: Distribution["mode"];
   /** The Random groups before the block whose groups get units (`condition_set`), by name. */
   conditions: string[];
@@ -23,7 +23,6 @@ const WHOSE: Record<Distribution["mode"], string> = {
   all: "Every coder gets all units",
   own: "Each coder gets the units of their set",
   divided: "Coders get units that still need coders",
-  mixed: "Each coder gets units their own way (Mixed)",
 };
 
 /** A unit block's units in one line: whose they are (the study's distribution, narrowed by the groups), and the block's part. */

@@ -1,10 +1,11 @@
-import type { z } from "zod";
+import { z } from "zod";
 import { DESIGN_FORMAT_VERSION } from "./format.js";
 import { bothConditions, oppositeCondition, type Condition } from "./condition.js";
 import { forEachItem } from "./walk.js";
 import { SetNameSchema } from "../sets.js";
 import { DistributionSchema, type Distribution } from "../distribution.js";
-import { LinkJoinSchema, type Join } from "../join.js";
+import type { StudyKind } from "../studyKind.js";
+import { ParticipantParamSchema, type ParticipantParam } from "./session.js";
 
 // Designs of an earlier format in the current one (`DESIGN_FORMAT_VERSION`):
 // the one place designs are converted, for a design file, a recipe, the
@@ -250,9 +251,15 @@ function untilStop(divide: unknown): Json | null {
   return { type: "stop", reason: "agreed", when: [{ question: until.on, agree: until.agree }] };
 }
 
-/** What a design of an older format said that are study settings now: how coders join, and the distribution. */
+/**
+ * What a design of an older format said that are study settings now: who
+ * the coders are (0.10's expert coders a team, its crowd a crowd), a
+ * crowd's participant id and most coders, and the distribution.
+ */
 export interface FormatSettings {
-  join?: Join;
+  kind?: StudyKind;
+  participantParam?: ParticipantParam;
+  maxCoders?: number;
   distribution?: Distribution;
 }
 
@@ -261,15 +268,17 @@ export function formatSettings(design: WrittenDesign, formatVersion: number): Fo
   if (formatVersion >= 3) return null;
   const { session } = formatVersion < 2 ? upgradeFormat1(design) : design;
   const invite = isObject(session) && isObject(session.invite) ? session.invite : null;
-  if (invite?.mode === "coders") return { join: { signIn: true }, distribution: { mode: "own" } };
+  if (invite?.mode === "coders") return { kind: "team", distribution: { mode: "own" } };
   const distribution = formatDistribution(design);
   if (invite?.mode !== "crowd") return distribution ? { distribution } : null;
-  const link = LinkJoinSchema.safeParse({
-    signIn: false,
-    ...(invite.participantParam !== undefined ? { participantParam: invite.participantParam } : {}),
-    ...(invite.maxCoders !== undefined ? { maxCoders: invite.maxCoders } : {}),
-  });
-  return { join: link.success ? link.data : { signIn: false }, ...(distribution ? { distribution } : {}) };
+  const param = ParticipantParamSchema.safeParse(invite.participantParam);
+  const most = z.number().int().positive().safeParse(invite.maxCoders);
+  return {
+    kind: "crowd",
+    ...(param.success ? { participantParam: param.data } : {}),
+    ...(most.success ? { maxCoders: most.data } : {}),
+    ...(distribution ? { distribution } : {}),
+  };
 }
 
 /**

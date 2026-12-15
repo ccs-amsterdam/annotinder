@@ -1,7 +1,8 @@
 import { z } from "zod";
 import {
+  StudyCopySchema,
   StudyCreateSchema,
-  StudyWriteSchema,
+  StudyUpdateSchema,
   StudyResponseSchema,
   StudyUsersWriteSchema,
   StudyUserResponseSchema,
@@ -15,7 +16,6 @@ import { UnitsCreateBodySchema, UnitMetaSchema, UnitPageSchema, UnitResponseSche
 import { UnitFieldSchema, UnitsSpecSchema } from "../unitFields.js";
 import { SetGroupResponseSchema, SetGroupWriteSchema } from "../sets.js";
 import { DistributionResponseSchema, DistributionWriteSchema } from "../distribution.js";
-import { CoderChangesSchema } from "../join.js";
 import {
   CoderProgressSchema,
   CoderDeletionsQuerySchema,
@@ -201,6 +201,12 @@ export const researcherEndpoints = {
     request: StudyFromExampleSchema,
     response: StudyResponseSchema,
   },
+  /**
+   * A new study with this study's latest design and/or its units (their
+   * columns with a role, but coder sets: no coders), as a new study: its
+   * own name, and who its coders are. Study READ; the caller makes studies.
+   */
+  copyStudy: { method: "POST", path: "/study/:id/copy", request: StudyCopySchema, response: StudyResponseSchema },
   /** A new study from a recipe (a design file, contracts `recipe.ts`): units, their columns with a role, a design (a draft unless `publish`; deploying makes its links). */
   createStudyFromRecipe: {
     method: "POST",
@@ -222,7 +228,7 @@ export const researcherEndpoints = {
    */
   importStudy: { method: "POST", path: "/study/import", request: z.void(), response: StudyResponseSchema },
   getStudy: { method: "GET", path: "/study/:id", request: z.void(), response: StudyResponseSchema },
-  updateStudy: { method: "PUT", path: "/study/:id", request: StudyWriteSchema, response: StudyResponseSchema },
+  updateStudy: { method: "PUT", path: "/study/:id", request: StudyUpdateSchema, response: StudyResponseSchema },
   /**
    * Deletes the study with all its data. Sensitive, as createApiKey; `confirm`
    * is the study's name, typed out (400 `confirmation_mismatch` otherwise).
@@ -342,8 +348,8 @@ export const researcherEndpoints = {
   deleteSetGroup: { method: "DELETE", path: "/study/:studyId/sets/:group", request: z.void(), response: z.void() },
 
   /**
-   * Which units coders get (one way: all units, their own units, or divided; or Mixed): the draft (what deploying
-   * applies), the deployed one, and the ways the coders who are in have.
+   * Which units coders get (one way: all units, their own units, or divided): the draft (what deploying
+   * applies), and the deployed one.
    */
   getDistribution: {
     method: "GET",
@@ -352,25 +358,14 @@ export const researcherEndpoints = {
     response: DistributionResponseSchema,
   },
   /**
-   * Saves the draft distribution; deploying applies it. One way while a
-   * coder who is in gets units another way: 409 `coders_other_way` (choose
-   * Mixed: they keep their way).
+   * Saves the draft distribution; deploying applies it. A way the study's
+   * kind doesn't have: 400 (contracts `distributionProblem`).
    */
   putDistribution: {
     method: "PUT",
     path: "/study/:studyId/distribution",
     request: DistributionWriteSchema,
     response: DistributionResponseSchema,
-  },
-  /**
-   * The draft's changes that affect coders who are in (how coders join),
-   * with what was answered and who they are about.
-   */
-  getCoderChanges: {
-    method: "GET",
-    path: "/study/:studyId/coder-changes",
-    request: z.void(),
-    response: CoderChangesSchema,
   },
 
   /**
@@ -384,17 +379,14 @@ export const researcherEndpoints = {
     request: z.void(),
     response: CoderListSchema,
   },
-  /** Creates coders by email address, each with a name or without (WRITE); returns them with their new ids. */
+  /** Creates a team's coders by email address, each with a name or without (WRITE; 400 for a crowd); returns them with their new ids. */
   createCoders: {
     method: "POST",
     path: "/study/:studyId/coders",
     request: CodersCreateSchema,
     response: CodersCreatedSchema,
   },
-  /**
-   * For these coders: how they get units, and whether they are blocked (WRITE). Applies at once. `own` only for
-   * coders who sign in (400 otherwise). Returns them as they are now.
-   */
+  /** Blocks or unblocks these coders (WRITE). Applies at once. Returns them as they are now. */
   updateCoders: {
     method: "POST",
     path: "/study/:studyId/coders/update",
@@ -489,7 +481,7 @@ export const researcherEndpoints = {
     request: z.void(),
     response: RecruiterPageSchema.nullable(),
   },
-  /** Makes the recruiter page (only while coders join by a link; 409 `no_link_join` otherwise); one that exists stays as it is. */
+  /** Makes the recruiter page (only for a crowd; 409 `no_link_join` otherwise); one that exists stays as it is. */
   createRecruiterPage: {
     method: "POST",
     path: "/study/:studyId/recruiter",

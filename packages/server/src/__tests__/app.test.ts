@@ -6,7 +6,6 @@ import { DbStore } from "../runtime/dbStore.js";
 import { HttpError } from "../shared/http.js";
 import {
   DESIGN_FORMAT_VERSION,
-  NO_JOIN,
   ServerInfoSchema,
   splitDesignItems,
   type DesignItem,
@@ -30,25 +29,14 @@ beforeEach(async () => {
   app = createApp(db, { devMode: true });
 });
 
-async function createStudy(name = "Test study") {
+async function createStudy(name = "Test study", kind = "crowd") {
   const res = await app.request("/api/study", {
     method: "POST",
     headers: adminHeaders,
-    body: JSON.stringify({ name }),
+    body: JSON.stringify({ name, kind }),
   });
   expect(res.status).toBe(201);
-  return res.json() as Promise<{ id: number; name: string; join: object | null }>;
-}
-
-/** Coders join the study by its link, without signing in. */
-async function chooseLinkJoin(studyId: number) {
-  const { name } = await json(await app.request(`/api/study/${studyId}`, { headers: adminHeaders }));
-  const res = await app.request(`/api/study/${studyId}`, {
-    method: "PUT",
-    headers: adminHeaders,
-    body: JSON.stringify({ name, join: { signIn: false } }),
-  });
-  expect(res.status).toBe(200);
+  return res.json() as Promise<{ id: number; name: string; kind: string }>;
 }
 
 describe("responses", () => {
@@ -146,7 +134,7 @@ describe("study routes", () => {
     expect((await put({ name: "Renamed", archived: false })).archived).toBe(false);
   });
 
-  describe("how coders join: signed in, or by the link", () => {
+  describe("a team or a crowd", () => {
     const loop = {
       type: "unit_loop",
       id: "loop_1",
@@ -161,16 +149,65 @@ describe("study routes", () => {
     const postDesign = async (studyId: number) => json(await call("POST", `${studyId}/design`, { items: [loop] }));
     const deploy = (studyId: number, designVersionId: number) =>
       call("PUT", `${studyId}/deployment`, { designVersionId, units: true });
-    /** Saves how coders join the study (PUT study, as Settings does). */
-    const choose = (studyId: number, settings: object) => call("PUT", `${studyId}`, { name: "Joining", ...settings });
-    /** How coders join the study: the draft, and as deployed. */
-    const join = async (studyId: number) => {
-      const study = await read(`${studyId}`);
-      return { join: study.join, deployedJoin: study.deployedJoin };
-    };
-    /** A study with two units, each in the set of a coder the researchers added. */
-    const studyWithCoders = async (name: string) => {
-      const study = await createStudy(name);
+    const create = (body: object) =>
+      app.request("/api/study", { method: "POST", headers: adminHeaders, body: JSON.stringify(body) });
+    /** Saves the study's settings (PUT study, as Settings does). */
+    const save = (studyId: number, settings: object) => call("PUT", `${studyId}`, { name: "Settings", ...settings });
+
+    it("is chosen when a study is made, and fixed: PUT refuses it", async () => {
+      expect((await create({ name: "Unsaid" })).status).toBe(400);
+      const team = await json(await create({ name: "Team", kind: "team" }));
+      expect(team).toMatchObject({ kind: "team", maxCoders: null, participantParam: null });
+      expect(await read(`${team.id}/distribution`)).toEqual({ draft: { mode: "own" }, deployed: null });
+      const crowd = await json(await create({ name: "Crowd", kind: "crowd" }));
+      expect(await read(`${crowd.id}/distribution`)).toEqual({ draft: { mode: "all" }, deployed: null });
+      const refused = await save(team.id, { kind: "crowd" });
+      expect(refused.status).toBe(400);
+      expect(await read(`${team.id}`)).toMatchObject({ kind: "team" });
+    });
+
+    it("a crowd's link may carry a participant id; both kinds may have a most coders", async () => {
+      const crowd = await createStudy("Crowd");
+      const settings = { participantParam: { param: "PID" }, maxCoders: 50 };
+      expect(await json(await save(crowd.id, settings))).toMatchObject(settings);
+      // Left out: kept; null: none
+      expect(await json(await save(crowd.id, {}))).toMatchObject(settings);
+      expect(await json(await save(crowd.id, { participantParam: null }))).toMatchObject({ participantParam: null });
+      const team = await createStudy("Team", "team");
+      expect((await save(team.id, { maxCoders: 5 })).status).toBe(200);
+      expect((await save(team.id, { participantParam: { param: "PID" } })).status).toBe(400);
+      expect((await create({ name: "Team", kind: "team", participantParam: { param: "PID" } })).status).toBe(400);
+    });
+
+    it("coders get units the kind's ways: a team's assigned or divided, a crowd's all or divided", async () => {
+      const divided = { mode: "divided", divide: { codersPerUnit: { min: 2 } } };
+      expect((await create({ name: "Team", kind: "team", distribution: { mode: "all" } })).status).toBe(400);
+      expect((await create({ name: "Crowd", kind: "crowd", distribution: { mode: "own" } })).status).toBe(400);
+      const team = await json(await create({ name: "Team", kind: "team", distribution: divided }));
+      expect(await read(`${team.id}/distribution`)).toEqual({ draft: divided, deployed: null });
+      expect((await call("PUT", `${team.id}/distribution`, { distribution: { mode: "own" } })).status).toBe(200);
+      expect((await call("PUT", `${team.id}/distribution`, { distribution: { mode: "all" } })).status).toBe(400);
+      const crowd = await createStudy("Crowd");
+      expect((await call("PUT", `${crowd.id}/distribution`, { distribution: { mode: "own" } })).status).toBe(400);
+    });
+
+    it("units uploaded before any design start a design without settings", async () => {
+      const study = await createStudy("First units");
+      const units = [{ externalId: "u1", data: { text: "A text" } }];
+      expect((await call("POST", `${study.id}/units`, { units })).status).toBe(201);
+      const { versions } = await read(`${study.id}/design`);
+      expect(versions).toHaveLength(1);
+      expect((await read(`${study.id}/design/${versions[0].id}`)).session).toEqual({});
+    });
+
+    it("the researchers add a team's coders, not a crowd's", async () => {
+      const crowd = await createStudy("Crowd");
+      const coders = [{ name: "anna", email: "anna@example.org" }];
+      expect((await call("POST", `${crowd.id}/coders`, { coders })).status).toBe(400);
+    });
+
+    it("a team's coders get their own units at the first deploy", async () => {
+      const study = await createStudy("Own units", "team");
       const units = ["u1", "u2"].map((externalId) => ({ externalId, data: { text: "A text" } }));
       expect((await call("POST", `${study.id}/units`, { units })).status).toBe(201);
       const coders = [
@@ -186,140 +223,12 @@ describe("study routes", () => {
         { name: bob, unitIds: [ids[1]] },
       ];
       expect((await call("PUT", `${study.id}/sets/coder_set`, { sets })).status).toBe(200);
-      return study;
-    };
-    const coderNames = async (studyId: number) =>
-      (await read(`${studyId}/coders?details=true`)).coders.map((c: { name: string }) => c.name).sort();
-
-    it("isn't chosen when a study is made: the researcher chooses it, as a draft", async () => {
-      const study = await createStudy("New");
-      expect(study.join).toBeNull();
-      // Saving a design doesn't choose
-      expect((await postDesign(study.id)).valid).toBe(true);
-      expect(await join(study.id)).toEqual({ join: null, deployedJoin: null });
-      const chosen = await choose(study.id, { join: { signIn: true } });
-      expect(chosen.status).toBe(200);
-      expect(await json(chosen)).toMatchObject({ join: { signIn: true }, deployedJoin: null });
-      const byLink = { signIn: false, participantParam: { param: "PID" }, maxCoders: 50 };
-      expect(await json(await choose(study.id, { join: byLink }))).toMatchObject({ join: byLink, deployedJoin: null });
-      // Left out: kept
-      expect(await json(await choose(study.id, {}))).toMatchObject({ join: byLink });
-    });
-
-    it("deploying requires how coders join: a study that hasn't chosen is refused, its draft saves", async () => {
-      const study = await createStudy("Not chosen");
-      const draft = await postDesign(study.id);
-      expect(draft).toMatchObject({ valid: true, session: {} });
-      const refused = await deploy(study.id, draft.id);
-      expect(refused.status).toBe(400);
-      expect(await json(refused)).toEqual({
-        error: `The design has 1 problem: fix it before deploying (${NO_JOIN}).`,
-        code: "deploy_invalid",
-        deployIssues: [
-          {
-            code: "design_invalid",
-            severity: "error",
-            params: { issues: [{ path: [], message: NO_JOIN }] },
-          },
-        ],
-      });
-      expect(await read(`${study.id}/deployment`)).toBeNull();
-      expect(await join(study.id)).toEqual({ join: null, deployedJoin: null });
-    });
-
-    it("a new study is made with how coders join and get units; both can change before coders are in", async () => {
-      const divided = { mode: "divided", divide: { codersPerUnit: { min: 2 } } };
-      const create = (body: object) =>
-        app.request("/api/study", { method: "POST", headers: adminHeaders, body: JSON.stringify(body) });
-      const made = await create({ name: "Set up", join: { signIn: false }, distribution: divided });
-      expect(made.status).toBe(201);
-      const study = await json(made);
-      expect(study).toMatchObject({ join: { signIn: false }, deployedJoin: null });
-      expect(await read(`${study.id}/distribution`)).toEqual({ draft: divided, deployed: null, inUse: [] });
-      // A set per coder needs coders who sign in
-      const own = { name: "Own", join: { signIn: false }, distribution: { mode: "own" } };
-      expect((await create(own)).status).toBe(400);
-      expect((await create({ ...own, join: { signIn: true } })).status).toBe(201);
-      // Nobody is in: any one way
-      expect((await call("PUT", `${study.id}/distribution`, { distribution: { mode: "all" } })).status).toBe(200);
-    });
-
-    it("can change after a deploy: saved as the draft, and the next deploy applies it", async () => {
-      const study = await createStudy("Changes");
-      expect((await choose(study.id, { join: { signIn: false } })).status).toBe(200);
       expect((await deploy(study.id, (await postDesign(study.id)).id)).status).toBe(200);
-      expect(await join(study.id)).toEqual({ join: { signIn: false }, deployedJoin: { signIn: false } });
-      // Nobody joined by the link yet: nothing to ask
-      const changed = await choose(study.id, { join: { signIn: true } });
-      expect(changed.status).toBe(200);
-      expect(await json(changed)).toMatchObject({ join: { signIn: true }, deployedJoin: { signIn: false } });
-      expect(await read(`${study.id}/deployment/pending`)).toMatchObject({ join: true });
-      expect((await deploy(study.id, (await postDesign(study.id)).id)).status).toBe(200);
-      expect(await join(study.id)).toEqual({ join: { signIn: true }, deployedJoin: { signIn: true } });
-      expect(await read(`${study.id}/deployment/pending`)).toMatchObject({ join: false });
-    });
-
-    it("a set per coder is only for coders who sign in: a link join is refused while the draft has it", async () => {
-      const study = await createStudy("Own units");
-      expect((await choose(study.id, { join: { signIn: true } })).status).toBe(200);
-      const own = { distribution: { mode: "own" } };
-      expect((await call("PUT", `${study.id}/distribution`, own)).status).toBe(200);
-      const refused = await choose(study.id, { join: { signIn: false } });
-      expect(refused.status).toBe(400);
-      expect(await join(study.id)).toMatchObject({ join: { signIn: true } });
-      // And the other way round
-      expect((await call("PUT", `${study.id}/distribution`, { distribution: { mode: "all" } })).status).toBe(200);
-      expect((await choose(study.id, { join: { signIn: false } })).status).toBe(200);
-      expect((await call("PUT", `${study.id}/distribution`, own)).status).toBe(400);
-    });
-
-    it("units uploaded before any design start a design without settings", async () => {
-      const study = await createStudy("First units");
-      const units = [{ externalId: "u1", data: { text: "A text" } }];
-      expect((await call("POST", `${study.id}/units`, { units })).status).toBe(201);
-      const { versions } = await read(`${study.id}/design`);
-      expect(versions).toHaveLength(1);
-      expect((await read(`${study.id}/design/${versions[0].id}`)).session).toEqual({});
-    });
-
-    it("the coders the researchers added stay whatever the join setting, and get units the deployed way at the first deploy", async () => {
-      const study = await studyWithCoders("By the link after all");
-      expect(await coderNames(study.id)).toEqual(["anna", "bob"]);
-      expect((await choose(study.id, { join: { signIn: false } })).status).toBe(200);
-      const design = await postDesign(study.id);
-      const plan = await json(await call("POST", `${study.id}/deployment/check`, { designVersionId: design.id }));
-      expect(plan).toMatchObject({ firstDeploy: true, coderChanges: { join: null } });
-      expect((await deploy(study.id, design.id)).status).toBe(200);
-      expect(await coderNames(study.id)).toEqual(["anna", "bob"]);
-      const stored = await query<{ joined_by: string; distribution: string }>(
-        db,
-        "SELECT joined_by, distribution FROM coders WHERE study_id = $1",
-        [study.id],
-      );
-      expect(stored).toEqual(Array(2).fill({ joined_by: "invited", distribution: "all" }));
-      const columns = await read(`${study.id}/sets`);
-      expect(columns.find((g: { name: string }) => g.name === "coder_set").sets).toHaveLength(2);
-    });
-
-    it("with a set per coder, the first deploy gives the coders added before their own units", async () => {
-      const study = await studyWithCoders("Own units");
-      expect((await choose(study.id, { join: { signIn: true } })).status).toBe(200);
-      // Added before any deploy: they get units the draft way
-      const before = (await read(`${study.id}/coders`)).coders.map((c: { distribution: string }) => c.distribution);
-      expect(before).toEqual(["all", "all"]);
-      expect((await call("PUT", `${study.id}/distribution`, { distribution: { mode: "own" } })).status).toBe(200);
-      expect((await deploy(study.id, (await postDesign(study.id)).id)).status).toBe(200);
-      expect(await coderNames(study.id)).toEqual(["anna", "bob"]);
-      expect((await deploy(study.id, (await postDesign(study.id)).id)).status).toBe(200);
-      const anna = (await read(`${study.id}/coders?details=true`)).coders.find(
-        (c: { name: string }) => c.name === "anna",
-      );
-      expect(anna).toMatchObject({
-        name: "anna",
+      const listed = (await read(`${study.id}/coders?details=true`)).coders;
+      expect(listed.find((c: { name: string }) => c.name === "anna")).toMatchObject({
         email: "anna@example.org",
         assigned: 1,
         joinedBy: "invited",
-        distribution: "own",
         blockedAt: null,
       });
     });
@@ -412,14 +321,6 @@ describe("codebook routes", () => {
 
     expect((await post("not a list")).status).toBe(400);
 
-    // Saved without issues, but how coders join isn't chosen, so not deployed
-    const open = await json(await post(validItems));
-    expect(open.valid).toBe(true);
-    const unchosen = await publish(open.id);
-    expect(unchosen.status).toBe(400);
-    expect((await json(unchosen)).deployIssues[0].params.issues).toEqual([{ path: [], message: NO_JOIN }]);
-
-    await chooseLinkJoin(study.id);
     const good = await json(await post(validItems));
     expect(good.valid).toBe(true);
     expect((await publish(good.id)).status).toBe(200);
@@ -700,7 +601,6 @@ async function deployConfirmLoop(studyId: number): Promise<number> {
       body: JSON.stringify({ items: [loop] }),
     }),
   );
-  await chooseLinkJoin(studyId);
   const deployed = await app.request(`/api/study/${studyId}/deployment`, {
     method: "PUT",
     headers: adminHeaders,
@@ -802,7 +702,6 @@ describe("links, coder progress and overview", () => {
 
   async function setup() {
     const study = await createStudy("Test study");
-    await chooseLinkJoin(study.id);
     const store = new DbStore(db, study.id);
     const units = (await json(
       await app.request(`/api/study/${study.id}/units`, {

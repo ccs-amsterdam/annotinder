@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
   designItems,
-  joinSignup,
   linkParamPlaceholders,
   linkParams,
   sessionItem,
@@ -9,14 +8,7 @@ import {
   type TopLevelItem,
 } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
-import {
-  useCurrentDistribution,
-  useDesignVersionQuery,
-  useDeploymentQuery,
-  useLinksQuery,
-  useStudyQuery,
-  useLiveJoin,
-} from "../../admin/queries";
+import { useDesignVersionQuery, useDeploymentQuery, useLinksQuery, useStudyQuery } from "../../admin/queries";
 import { HelpButton } from "../../help/HelpButton";
 import { codeLinkWithParams } from "../../session/coderSession";
 import { LinkTable } from "./links/LinkTable";
@@ -29,30 +21,26 @@ interface LinksPanelProps {
 
 /**
  * The Links page (docs/architecture.md §7): the study's link, which the
- * first deploy makes (in a Mixed study a link per way of getting units),
- * with revoking, reopening and renewing it; while coders join by a link,
- * the recruiter page. Retired links are kept, never deleted: coders and their answers refer to the
+ * first deploy makes, with revoking, reopening and renewing it; for a
+ * crowd, the recruiter page. Retired links are kept, never deleted: coders and their answers refer to the
  * link they came from.
  */
 export function LinksPanel({ client }: LinksPanelProps) {
   const linksQuery = useLinksQuery(client);
   const deployment = useDeploymentQuery(client).data;
   // Links name the study by its public id
-  const publicId = useStudyQuery(client).data?.publicId ?? "";
+  const study = useStudyQuery(client).data;
+  const publicId = study?.publicId ?? "";
   const version = useDesignVersionQuery(client, deployment?.designVersionId ?? null).data;
   const items = (version ? designItems(version) : []) as TopLevelItem[];
   const session = sessionItem(items);
-  // How coders join now: what the link does
-  const join = useLiveJoin(client) ?? null;
-  const mixed = useCurrentDistribution(client)?.mode === "mixed";
   const [showRetired, setShowRetired] = useState(false);
 
   // The URL parameters a link takes, with placeholders the panel (or the researcher) fills in.
-  const urlParams = linkParamPlaceholders(linkParams(session, join));
+  const urlParams = linkParamPlaceholders(linkParams(session, study?.participantParam ?? null));
   const linkOf = (link: LinkResponse) => codeLinkWithParams(publicId, link.secret, urlParams);
-  // Coders sign in: only the coders' addresses may code, unless anyone can sign up
-  const signIn = join?.signIn === true;
-  const signup = joinSignup(join).open;
+  // A team signs in: only the coders' addresses may code
+  const team = study?.kind === "team";
   const links = linksQuery.data ?? [];
   const active = links.filter((l) => !l.retiredAt);
   const retired = links.filter((l) => l.retiredAt);
@@ -75,11 +63,11 @@ export function LinksPanel({ client }: LinksPanelProps) {
             <span className="font-mono">source=…</span> ($session.source).
           </p>
         )}
-        {signIn && (
+        {team && (
           <div className="rounded-md border border-amber-500 bg-amber-500/10 p-2.5 text-xs">
-            {signup
-              ? "Coders sign in: anyone with the link can sign up (Settings says who)."
-              : 'Coders sign in with the email address you added them by (the Coders page has the addresses). Other email addresses get "This email address has no access to this study".'}
+            Coders sign in with the email address you added them by (the Coders page has the addresses). They find the
+            study on their Code page; the link leads there too. Other email addresses get &quot;This email address has
+            no access to this study&quot;.
           </div>
         )}
         {linksQuery.isLoading ? (
@@ -89,7 +77,7 @@ export function LinksPanel({ client }: LinksPanelProps) {
             {deployment ? "The study has no active link." : "Deploy the design to get its link."}
           </p>
         ) : (
-          <LinkTable client={client} links={active} linkOf={linkOf} ways={mixed} />
+          <LinkTable client={client} links={active} linkOf={linkOf} />
         )}
       </section>
 
@@ -97,7 +85,7 @@ export function LinksPanel({ client }: LinksPanelProps) {
         <LinksPerValue session={session} links={active.map((l) => ({ label: l.label ?? "", link: linkOf(l) }))} />
       )}
 
-      {join?.signIn === false && <RecruiterSection client={client} publicId={publicId} />}
+      {study?.kind === "crowd" && <RecruiterSection client={client} publicId={publicId} />}
 
       {retired.length > 0 && (
         <section className="flex flex-col gap-2">
@@ -109,7 +97,7 @@ export function LinksPanel({ client }: LinksPanelProps) {
             {showRetired ? "▾" : "▸"} Retired links ({retired.length}): they show &quot;This link is no longer
             active&quot;
           </button>
-          {showRetired && <LinkTable client={client} links={retired} linkOf={linkOf} ways={mixed} />}
+          {showRetired && <LinkTable client={client} links={retired} linkOf={linkOf} />}
         </section>
       )}
     </div>

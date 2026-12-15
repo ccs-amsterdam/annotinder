@@ -7,16 +7,18 @@ import { StudySettingsPage } from "./StudyOverview";
 afterEach(cleanup);
 
 describe("the Settings page", () => {
-  it("has how coders join and how coders get units, under Coders", () => {
-    withCache(<StudySettingsPage client={clientWith({})} />, [
-      [STUDY_KEY, study({ join: { signIn: true } })],
-      [[...STUDY_KEY, "coders", "distribution"], { draft: { mode: "all" }, deployed: null, inUse: [] }],
-      [[...STUDY_KEY, "units"], [{ id: "u1" }]],
-    ]);
-    expect(screen.getByText("How coders join and get units")).toBeTruthy();
-    expect(screen.getByText("How coders join:")).toBeTruthy();
-    expect(screen.getByText("Sign in by email")).toBeTruthy();
-    expect(screen.getByText("How coders get units:")).toBeTruthy();
-    expect(screen.getByText("All units")).toBeTruthy();
+  it("says who the coders are, under Coders; a crowd's link can carry a participant id", () => {
+    withCache(<StudySettingsPage client={clientWith({})} />, [[STUDY_KEY, study({ kind: "crowd" })]]);
+    expect(screen.getByText("Who the coders are")).toBeTruthy();
+    expect(screen.getByText("Coders: a crowd.")).toBeTruthy();
+    expect(screen.getByText("The link carries a participant id")).toBeTruthy();
+    expect(screen.getByLabelText("Most coders")).toBeTruthy();
+  });
+
+  it("a team has no participant id", () => {
+    withCache(<StudySettingsPage client={clientWith({})} />, [[STUDY_KEY, study({ kind: "team" })]]);
+    expect(screen.getByText("Coders: a team.")).toBeTruthy();
+    expect(screen.queryByText("The link carries a participant id")).toBeNull();
+    expect(screen.getByText(/coders who sign in/)).toBeTruthy();
   });
 });

@@ -10,11 +10,12 @@ import { StudyList } from "./StudyList";
 
 afterEach(cleanup);
 
-const study = (id: number, name: string) => ({ id, name, archived: false, created: new Date() }) as StudyResponse;
+const study = (id: number, name: string, kind: StudyResponse["kind"] = "crowd") =>
+  ({ id, name, kind, archived: false, created: new Date() }) as StudyResponse;
 
-function renderList(listStudyPage: (query: SearchListQuery) => Promise<object>) {
+function renderList(listStudyPage: (query: SearchListQuery) => Promise<object>, calls: object = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const client = { listStudyPage } as unknown as ResearcherApi;
+  const client = { listStudyPage, ...calls } as unknown as ResearcherApi;
   render(
     <QueryClientProvider client={queryClient}>
       <StudyList client={client} onSelectStudy={() => {}} />
@@ -52,5 +53,29 @@ describe("the studies list", () => {
     renderList(async () => ({ studies: [] }));
     await screen.findByText("No studies yet");
     expect(screen.queryByLabelText("Search studies")).toBeNull();
+  });
+
+  it("says who each study's coders are", async () => {
+    renderList(async () => ({ studies: [study(3, "Speeches", "team"), study(2, "Tweets")] }));
+    await screen.findByText("Speeches");
+    expect(screen.getByText("A team")).toBeTruthy();
+    expect(screen.getByText("A crowd")).toBeTruthy();
+  });
+
+  it("copies a study from its menu: what to copy, then the new study's name and who its coders are", async () => {
+    const copyStudy = vi.fn(async () => study(4, "Speeches 2", "team"));
+    renderList(async () => ({ studies: [study(3, "Speeches")] }), { copyStudy });
+    await screen.findByText("Speeches");
+    fireEvent.keyDown(screen.getByRole("button", { name: "Actions for Speeches" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Copy…" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "The units" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.change(screen.getByPlaceholderText(/Sentiment Analysis/), { target: { value: "Speeches 2" } });
+    fireEvent.click(screen.getByRole("radio", { name: /A team/ }));
+    expect(screen.queryByRole("checkbox", { name: /Extra security/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Copy study" }));
+    await waitFor(() =>
+      expect(copyStudy).toHaveBeenCalledWith(3, { name: "Speeches 2", kind: "team", design: true, units: false }),
+    );
   });
 });

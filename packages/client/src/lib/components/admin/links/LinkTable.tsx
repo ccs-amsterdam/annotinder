@@ -3,7 +3,6 @@ import { Ban, Check, Copy, KeyRound, RotateCcw } from "lucide-react";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useRenewLinkSecretMutation, useRevokeLinkMutation, useReopenLinkMutation } from "../../../admin/queries";
 import { formatWhen } from "../../../admin/format";
-import { CODER_UNITS_LABELS } from "../../../admin/join";
 import { useConfirm } from "../../../hooks/useConfirm";
 import { listActions } from "../../lists/listAction";
 import { RowMenu } from "../../lists/RowMenu";
@@ -11,17 +10,15 @@ import { useRowMenu } from "../../lists/useRowMenu";
 import { useCopied } from "./useCopied";
 import { usePage } from "../usePage";
 
-/** The links, a row each, with its menu (docs/client.md, "Lists"); in a Mixed study with how its coders get units (`ways`). */
+/** The links, a row each, with its menu (docs/client.md, "Lists"). */
 export function LinkTable({
   client,
   links,
   linkOf,
-  ways = false,
 }: {
   client: ResearcherApi;
   links: LinkResponse[];
   linkOf: (link: LinkResponse) => string;
-  ways?: boolean;
 }) {
   const { rows: pageRows, pager } = usePage(links);
   return (
@@ -42,7 +39,7 @@ export function LinkTable({
           </thead>
           <tbody>
             {pageRows.map((link) => (
-              <LinkRow key={link.id} client={client} link={link} url={linkOf(link)} way={ways} />
+              <LinkRow key={link.id} client={client} link={link} url={linkOf(link)} />
             ))}
           </tbody>
         </table>
@@ -52,28 +49,26 @@ export function LinkTable({
   );
 }
 
-type LinkStatus = "open" | "used up" | "revoked" | "retired";
+type LinkStatus = "open" | "revoked" | "retired";
 
 function statusOf(link: LinkResponse): LinkStatus {
   if (link.retiredAt) return "retired";
   if (link.revokedAt) return "revoked";
-  if (link.maxUses !== undefined && link.uses >= link.maxUses) return "used up";
   return "open";
 }
 
 const STATUS_STYLE: Record<LinkStatus, string> = {
   open: "bg-primary/15 text-primary",
-  "used up": "bg-muted text-muted-foreground",
   revoked: "bg-destructive/10 text-destructive",
   retired: "bg-muted text-muted-foreground",
 };
 
 /**
- * A link: its URL (with how its coders get units: `way`), uses (of at most) and status, and its menu: a new link
+ * A link: its URL, uses and status, and its menu: a new link
  * (a new secret), revoking, reopening. The menu opens by right-click and
  * keyboard too.
  */
-function LinkRow({ client, link, url, way }: { client: ResearcherApi; link: LinkResponse; url: string; way: boolean }) {
+function LinkRow({ client, link, url }: { client: ResearcherApi; link: LinkResponse; url: string }) {
   const revoke = useRevokeLinkMutation(client);
   const reopen = useReopenLinkMutation(client);
   const renew = useRenewLinkSecretMutation(client);
@@ -125,21 +120,11 @@ function LinkRow({ client, link, url, way }: { client: ResearcherApi; link: Link
       {...rowProps}
       className="border-b align-top last:border-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
     >
-      <td className="p-2 font-medium">
-        {link.label}
-        {way && (
-          <span className="block text-xs font-normal text-muted-foreground">
-            {CODER_UNITS_LABELS[link.distribution]}
-          </span>
-        )}
-      </td>
+      <td className="p-2 font-medium">{link.label}</td>
       <td className="p-2">
         <CopyLink link={url} disabled={!open} />
       </td>
-      <td className="p-2 tabular-nums">
-        {link.uses}
-        {link.maxUses !== undefined && <span className="text-muted-foreground"> / {link.maxUses}</span>}
-      </td>
+      <td className="p-2 tabular-nums">{link.uses}</td>
       <td className="p-2">
         <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${STATUS_STYLE[status]}`}>{status}</span>
       </td>

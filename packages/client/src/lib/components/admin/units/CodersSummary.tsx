@@ -1,5 +1,5 @@
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { signedInCoders } from "../../../admin/join";
+import { signedInCoders } from "../../../admin/studyKind";
 import { useCodersQuery, useCoderSetsUsed } from "../../../admin/queries";
 import { Button } from "@/components/ui/button";
 

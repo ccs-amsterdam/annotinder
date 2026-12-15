@@ -1,12 +1,11 @@
 import {
   MAX_SESSION_VALUE,
-  joinParticipantParam,
   matchesUrlPattern,
   urlParamKey,
   own,
-  type DistributionMode,
-  type Join,
+  type ParticipantParam,
   type SessionItem,
+  type StudyKind,
 } from "@annotinder/contracts";
 import { HttpError } from "../shared/http.js";
 
@@ -20,16 +19,18 @@ import { HttpError } from "../shared/http.js";
 // stored with the session.
 
 /**
- * What a new session goes by: the design's Study entry, how new coders
- * join and get units (as deployed; `distribution` null: Mixed, a new coder
- * gets their link's way), the coders with a set of their own
+ * What a new session goes by: the design's Study entry, who the coders are
+ * (a team or a crowd, a crowd's participant id, the most coders), whether
+ * each coder gets the units of their set (`setPerCoder`: a team's units
+ * assigned, with unit blocks), the coders with a set of their own
  * (`coder_set`'s values), and the URL parameters that set an experiment's
  * condition (a link may leave those out).
  */
 export interface SessionRules {
   item: SessionItem | null;
-  join: Join;
-  distribution: DistributionMode | null;
+  kind: StudyKind;
+  participantParam: ParticipantParam | null;
+  setPerCoder: boolean;
   ownCoders: readonly string[];
   conditionParams: ReadonlySet<string>;
 }
@@ -76,12 +77,11 @@ export function sessionValues(rules: SessionRules, urlParams: Record<string, str
 }
 
 /**
- * The participant id a link carries, where coders join by a link with one
- * (null: none). A link without a required one, or with one that doesn't
- * fit, is refused as any URL parameter.
+ * The participant id a crowd's link carries (null: none). A link without a
+ * required one, or with one that doesn't fit, is refused as any URL
+ * parameter.
  */
-export function linkParticipantId(join: Join, urlParams: Record<string, string>): string | null {
-  const param = joinParticipantParam(join);
+export function linkParticipantId(param: ParticipantParam | null, urlParams: Record<string, string>): string | null {
   if (!param) return null;
   const value = read(urlParams, param.param);
   if (value === undefined && !param.optional) throw missing(param.param);
@@ -105,11 +105,11 @@ export function previewSessionValues(rules: SessionRules, urlParams: Record<stri
     const value = given(urlParamKey(p)) ?? p.default ?? first;
     if (value !== undefined) session[p.name] = value;
   }
-  if (rules.distribution === "own") {
+  if (rules.setPerCoder) {
     const coder = given("coder") ?? rules.ownCoders[0];
     if (coder !== undefined) session.coder = coder;
   }
-  const participant = joinParticipantParam(rules.join);
+  const participant = rules.participantParam;
   const participantId = participant ? given(participant.param) : undefined;
   if (participantId) session.participant_id = participantId;
   return session;

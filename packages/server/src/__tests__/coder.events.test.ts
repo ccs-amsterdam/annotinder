@@ -63,19 +63,6 @@ describe("a coding session's live updates", () => {
     await Promise.all([mine.close(), other.close()]);
   });
 
-  it("tell a coder their units changed when the researchers move them", async () => {
-    const mine = await codingScreen("mine");
-    const id = await latestCoder();
-    // A way per coder: a Mixed study
-    expect((await researcher("PUT", "/distribution", { distribution: { mode: "mixed" } })).status).toBe(200);
-    const deployed = { designVersionId: await deployedVersion() };
-    expect((await researcher("PUT", "/deployment", deployed)).status).toBe(200);
-    expect((await researcher("POST", "/coders/update", { coders: [id], distribution: "all" })).status).toBe(200);
-    expect(await mine.until((t) => coderEvents(t).length > 1)).toBe(true);
-    expect(coderEvents(mine.text)).toEqual([{ type: "deployed" }, { type: "units" }]);
-    await mine.close();
-  });
-
   it("tell every coder of the study of a pause, a resume and a new version", async () => {
     const a = await codingScreen("a");
     const b = await codingScreen("b");

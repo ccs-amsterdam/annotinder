@@ -11,10 +11,10 @@ import {
   STUDY_END_NAME,
   sessionItem,
   sessionNames,
+  type ParticipantParam,
   type SessionItem,
   type UrlParam,
 } from "./session.js";
-import { joinParticipantParam, type Join } from "../join.js";
 import { conditionLinks, designConditionLinks, loopConditionLinks } from "./assignment.js";
 import { CONDITION_SET } from "../sets.js";
 import { forEachItem, holdsCoderItems, loopKey } from "./walk.js";
@@ -116,8 +116,8 @@ type RawExperiment = {
 type RawUnitCheck = { questions?: unknown; health?: EndTexts };
 
 /** What the item schemas can't check: names, structure, references (see validateDesignItems). */
-export function semanticIssues(items: unknown[], join: Join | null = null): DesignIssue[] {
-  return new SemanticChecker(items, join).check();
+export function semanticIssues(items: unknown[], participantParam: ParticipantParam | null = null): DesignIssue[] {
+  return new SemanticChecker(items, participantParam).check();
 }
 
 /** One check of a design: what it found so far, and what the walk has seen. */
@@ -145,7 +145,7 @@ class SemanticChecker {
 
   constructor(
     private readonly items: unknown[],
-    private readonly join: Join | null,
+    private readonly participantParam: ParticipantParam | null,
   ) {
     ({ questions: this.questions, loopOf: this.loopOf } = collectQuestions(items));
     this.loopTitles = new Map(unitLoops(items).map(({ key, loop }) => [key, loopTitle(loop)]));
@@ -559,7 +559,7 @@ class SemanticChecker {
         this.issue([...itemPath, "urlParams", i, "name"], `Two URL parameters are named '${name}'`);
     });
     const keys = params.map((p) => p?.param ?? p?.name);
-    const participantKey = joinParticipantParam(this.join)?.param;
+    const participantKey = this.participantParam?.param;
     const at = [...itemPath, "urlParams"];
     keys.forEach((key, i) => {
       if (keys.indexOf(key) !== i) this.issue(at, `Two URL parameters use the key '${key}'`);

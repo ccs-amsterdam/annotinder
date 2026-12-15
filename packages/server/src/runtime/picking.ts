@@ -13,6 +13,7 @@ import {
   routeOf,
   routeQueues,
   testUnits,
+  wayOf,
   type Route,
 } from "./shares.js";
 import { assignCondition } from "./experiments.js";
@@ -137,7 +138,7 @@ async function enterLoop(d: Deployed, coder: Coder, info: LoopInfo): Promise<Rou
   const route = routeOf(d, coder, info);
   if (!route) throw new HttpError(409, "No units are assigned to you yet: ask the researcher", "not_assigned");
   if (coder.assignments[info.key]) return route;
-  const divided = coder.distribution === "divided";
+  const divided = wayOf(d) === "divided";
   const drawn = divided ? drawnUnits(d, coder, info, await d.store.listCodings({ sessionId: coder.sessionId })) : {};
   const assignment = { at: d.options.now(), ...drawn };
   await d.store.routeCoder(coder.sessionId, info.key, assignment);

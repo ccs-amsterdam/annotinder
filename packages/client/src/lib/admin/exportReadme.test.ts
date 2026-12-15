@@ -36,7 +36,7 @@ describe("the download's README", () => {
 
   it("says what the columns about joining, units, blocking and conditions mean", () => {
     const text = readme("Framing", at, true);
-    for (const column of ["joined_by", "coder_units", "coder_blocked", "first_completed", "<experiment>.assigned"])
+    for (const column of ["joined_by", "coder_blocked", "first_completed", "<experiment>.assigned"])
       expect(text).toContain(column);
   });
 

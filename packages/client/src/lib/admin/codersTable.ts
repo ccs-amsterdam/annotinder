@@ -1,5 +1,5 @@
 import { coderLabel, signsIn, type CoderAccess, type CoderResponse, type UnassignedUnits } from "@annotinder/contracts";
-import { CODER_UNITS_LABELS, JOINED_BY_LABELS } from "./join";
+import { JOINED_BY_LABELS } from "./studyKind";
 
 // The Coders page's table (docs/client.md §7, "Coders"): which coders and
 // columns it shows, and its order.
@@ -7,19 +7,16 @@ import { CODER_UNITS_LABELS, JOINED_BY_LABELS } from "./join";
 /**
  * The table's columns, by what they show. `coder`: the id, and how
  * researchers see the coder (`coderLabel`: name, email address, participant
- * id or pseudonym). `joined`: how they joined; `distribution`: how they get
- * units; `units`: the units they did (of their set's, with one); `access`:
+ * id or pseudonym). `joined`: how they came in; `units`: the units they did (of their set's, with one); `access`:
  * whether they can code (contracts `CoderAccess`).
  */
-export type CoderColumn =
-  "coder" | "email" | "joined" | "pseudonym" | "distribution" | "units" | "unitsDraft" | "access" | "lastActive";
+export type CoderColumn = "coder" | "email" | "joined" | "pseudonym" | "units" | "unitsDraft" | "access" | "lastActive";
 
 export const CODER_COLUMN_LABELS: Record<CoderColumn, string> = {
   coder: "Coder",
   email: "Email",
   joined: "Joined",
   pseudonym: "Pseudonym",
-  distribution: "Units",
   units: "Coded",
   unitsDraft: "Set (draft)",
   access: "Access",
@@ -37,11 +34,10 @@ export const ACCESS_LABELS: Record<CoderAccess, string> = {
 };
 
 /**
- * The columns: Email shows when a coder signs in, Units (how they get
- * units) in a Mixed study (`mixed`), and Set (draft) while the draft gives
- * a coder other units than the deployed set.
+ * The columns: Email shows when a coder signs in, and Set (draft) while
+ * the draft gives a coder other units than the deployed set.
  */
-export function coderColumns(coders: readonly CoderResponse[], mixed = false): CoderColumn[] {
+export function coderColumns(coders: readonly CoderResponse[]): CoderColumn[] {
   const email = coders.some((c) => signsIn(c.joinedBy));
   const draft = coders.some((c) => c.draftDiffers);
   return [
@@ -49,7 +45,6 @@ export function coderColumns(coders: readonly CoderResponse[], mixed = false): C
     ...(email ? ["email" as const] : []),
     "joined",
     "pseudonym",
-    ...(mixed ? ["distribution" as const] : []),
     "units",
     ...(draft ? ["unitsDraft" as const] : []),
     "access",
@@ -57,8 +52,8 @@ export function coderColumns(coders: readonly CoderResponse[], mixed = false): C
   ];
 }
 
-/** Whether a coder codes the units of their set: their progress is a share of it. */
-const hasSet = (coder: CoderResponse) => coder.distribution === "own";
+/** Whether a coder has units in their set (a team's coder): their progress is a share of it. */
+const hasSet = (coder: CoderResponse) => !!coder.assigned;
 
 /** A coder's Coded: "done / assigned" (the units of their set), or what they did. */
 export const unitsText = (coder: CoderResponse): string =>
@@ -73,7 +68,7 @@ export interface CoderSort {
 /** Who is least far first. */
 export const DEFAULT_CODER_SORT: CoderSort = { column: "units", descending: false };
 
-const TEXT_COLUMNS: CoderColumn[] = ["coder", "email", "joined", "pseudonym", "distribution", "access"];
+const TEXT_COLUMNS: CoderColumn[] = ["coder", "email", "joined", "pseudonym", "access"];
 
 /** The order after a click on a column's header: the other way round, or a new column (texts A to Z, numbers and dates highest first). */
 export function nextSort(current: CoderSort, column: CoderColumn): CoderSort {
@@ -88,7 +83,6 @@ const progress = (coder: CoderResponse) => (hasSet(coder) && coder.assigned ? co
 function sortValue(coder: CoderResponse, column: CoderColumn): string | number | null {
   if (column === "units") return progress(coder);
   if (column === "joined") return JOINED_BY_LABELS[coder.joinedBy];
-  if (column === "distribution") return CODER_UNITS_LABELS[coder.distribution];
   if (column === "access") return ACCESS_LABELS[coder.access];
   const value = column === "coder" ? coderLabel(coder) : column === "unitsDraft" ? coder.assignedDraft : coder[column];
   if (value === null || value === undefined) return null;
@@ -109,7 +103,7 @@ export function sortCoders(coders: readonly CoderResponse[], sort: CoderSort): C
   });
 }
 
-const DIVIDE = "Divide them over the coders (A set per coder), then deploy the units.";
+const DIVIDE = "Divide them over the coders (I assign them), then deploy the units.";
 
 /**
  * What to say about units in no coder's set, and what to do about it; null

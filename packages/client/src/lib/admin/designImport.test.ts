@@ -31,7 +31,8 @@ describe("a new study from a design file", () => {
       deploy: false,
       design: { note: "v3", units: { fields: [{ name: "text" }] } },
     });
-    expect(RecipeSchema.safeParse(read.recipe).success).toBe(true);
+    expect(RecipeSchema.safeParse({ ...read.recipe, kind: "team" }).success).toBe(true);
+    expect(read.kind).toBeNull();
   });
 
   it("a file of AnnoTinder 0.9 (design format 1) in this release's format", () => {
@@ -44,14 +45,15 @@ describe("a new study from a design file", () => {
       urlParams: [{ name: "email" }],
       end: { redirectUrl: "https://p.example/?id=$session.coder&m=$session.email" },
     } as never;
-    const { recipe } = readDesignFile(bytes(old));
-    // How coders join is the study's
-    expect(recipe).toMatchObject({ join: { signIn: false, participantParam: { param: "PID" } } });
+    const { recipe, kind } = readDesignFile(bytes(old));
+    // Who the coders are is the study's
+    expect(kind).toBe("crowd");
+    expect(recipe).toMatchObject({ participantParam: { param: "PID" } });
     expect(recipe.design.session).toEqual({
       urlParams: [{ name: "email_param", param: "email" }],
       end: { redirectUrl: "https://p.example/?id=$session.participant_id&m=$session.email_param" },
     });
-    expect(RecipeSchema.safeParse(recipe).success).toBe(true);
+    expect(RecipeSchema.safeParse({ ...recipe, kind }).success).toBe(true);
   });
 
   it("says what is wrong with other files", () => {

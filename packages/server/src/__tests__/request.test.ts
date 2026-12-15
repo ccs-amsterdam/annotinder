@@ -19,7 +19,7 @@ afterEach(() => vi.restoreAllMocks());
 const send = (method: string, path: string, body?: string) => app.request(`/api${path}`, { method, headers, body });
 
 async function createStudy(): Promise<number> {
-  const res = await send("POST", "/study", JSON.stringify({ name: "Study" }));
+  const res = await send("POST", "/study", JSON.stringify({ name: "Study", kind: "crowd" }));
   expect(res.status).toBe(201);
   return ((await res.json()) as { id: number }).id;
 }
@@ -46,7 +46,7 @@ describe("bad input is a 400, never a 500", () => {
   });
 
   it("a body or query the schema refuses: one shape everywhere, a message with the issues", async () => {
-    const study = await send("POST", "/study", JSON.stringify({ name: 3 }));
+    const study = await send("POST", "/study", JSON.stringify({ name: 3, kind: "crowd" }));
     expect(study.status).toBe(400);
     expect(await study.json()).toEqual({
       error: "Invalid request body",

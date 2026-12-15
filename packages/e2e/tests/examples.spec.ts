@@ -3,7 +3,7 @@ import { expect, test } from "./fixtures";
 import { fromExample } from "./helpers";
 
 // Every example study (packages/server/examples): made, each of its pages
-// opened, and, where coders join by the link, its link started, without an error.
+// opened, and, for a crowd, its link started, without an error.
 
 const EXAMPLES = readdirSync(new URL("../../server/examples", import.meta.url))
   .filter((f) => f.endsWith(".json"))
@@ -20,8 +20,8 @@ for (const example of EXAMPLES) {
       await page.waitForTimeout(500);
       await expect(crashed, `${slug} page`).toHaveCount(0);
     }
-    // Coders who sign in: their coding is tested with the swipe example elsewhere
-    if (study.join?.signIn) return;
+    // A team, who sign in: their coding is tested with the swipe example elsewhere
+    if (study.kind === "team") return;
     await page.goto(link);
     await expect(page.getByRole("button").first()).toBeVisible();
     await page.waitForTimeout(500);

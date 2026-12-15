@@ -15,14 +15,14 @@ New here? Follow [Your first study](first-study.md).
 
 ## The parts of a study
 
-| Part        | What it is                                                                      | Where            |
-| ----------- | ------------------------------------------------------------------------------- | ---------------- |
-| **Design**  | The questions, how units are shown and handed out. Versions v1, v2, ...         | Questions        |
-| **Units**   | The material to code: rows with an id and fields such as `headline` and `text`  | Units            |
-| **Sets**    | Columns of the units that say which coder (or condition) gets which units       | Units            |
-| **Links**   | The links coders open to start, made when you deploy                            | Links            |
-| **Coders**  | How coders join and get units (in Settings), who they are, and how far they got | Coders, Settings |
-| **Results** | All answers, as a zip of CSV files                                              | Results          |
+| Part        | What it is                                                                     | Where            |
+| ----------- | ------------------------------------------------------------------------------ | ---------------- |
+| **Design**  | The questions, how units are shown and handed out. Versions v1, v2, ...        | Questions        |
+| **Units**   | The material to code: rows with an id and fields such as `headline` and `text` | Units            |
+| **Sets**    | Columns of the units that say which coder (or condition) gets which units      | Units            |
+| **Links**   | The links coders open to start, made when you deploy                           | Links            |
+| **Coders**  | Who the coders are, how they get units, and how far they got                   | Coders, Settings |
+| **Results** | All answers, as a zip of CSV files                                             | Results          |
 
 ## How a design is built
 
@@ -41,8 +41,9 @@ only some coders get, if a condition holds (see
 [Only for some coders, and conditions](conditions.md)), and in it **End
 here** (see [Ending a session](end-items.md)). A whole block can be only
 for some coders too. Above the tree, **URL parameters** say what a link
-carries, and **Display** how the screen looks. How coders join (signed
-in, or by a link) is the study's: you choose it in **Settings**.
+carries, and **Display** how the screen looks. Who the coders are (a
+team who sign in, or a crowd by the link) is the study's: you choose it
+when you make the study.
 
 ```text
 Coder block           1 survey question

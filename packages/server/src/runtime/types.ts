@@ -5,11 +5,11 @@ import type {
   DesignVersion,
   DeletionRequest,
   Distribution,
-  DistributionMode,
   Divide,
-  Join,
   JoinedBy,
+  ParticipantParam,
   SessionEnd,
+  StudyKind,
   UnitData,
   VariableValue,
 } from "@annotinder/contracts";
@@ -26,16 +26,14 @@ export interface DeploymentSpec {
   design: DesignVersion;
   /** The deployed units (docs/architecture.md §8.4); false: the drafts (a preview). */
   liveUnits: boolean;
-  /** Which units new coders get (contracts distribution.ts): as deployed; a preview: the draft. */
+  /** Which units coders get (contracts distribution.ts): as deployed; a preview: the draft. */
   distribution: Distribution;
-  /**
-   * The numbers divided units are handed out with: those of the last
-   * deployed `divided` distribution (null: none yet). Coders on `divided`
-   * draw with them.
-   */
+  /** The numbers divided units are handed out with: those of a `divided` distribution (null: another way). */
   divide: Divide | null;
-  /** How new coders join (contracts join.ts): as deployed; a preview: the draft, or a public link. */
-  join: Join;
+  /** Who the coders are: a team (they sign in) or a crowd (by the link; contracts studyKind.ts). */
+  kind: StudyKind;
+  /** A crowd's participant id parameter (null: none). */
+  participantParam: ParticipantParam | null;
   /** All sets coders get, keyed `group/set` (contracts `setKey`), plus `__all__` (every unit); `ordered`: in position order. */
   sets: { name: string; unitIds: number[]; ordered: boolean }[];
   /**
@@ -87,10 +85,8 @@ export type CoderAssignments = Record<string, LoopAssignment>;
 /** A coder as the runtime sees it. No email or other identifying data. */
 export interface Coder {
   sessionId: number;
-  /** How the coder joined (`coders.joined_by`): how they get back in. */
+  /** How the coder came in (`coders.joined_by`): how they get back in. */
   joinedBy: JoinedBy;
-  /** How the coder gets units now (`coders.distribution`): the researchers can change it while they code. */
-  distribution: DistributionMode;
   /** The researchers blocked the coder: they can't continue. */
   blocked: boolean;
   /** What a blocked coder is told, as the researchers wrote it (null: contracts `DEFAULT_BLOCK_MESSAGE`). */

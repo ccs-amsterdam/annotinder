@@ -1,5 +1,5 @@
 import type { Limits } from "@annotinder/contracts";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { coders, studies, units as unitsTable } from "../db/schema/index.js";
 import { effectiveLimits, getSettings, usage } from "./accounts.js";
@@ -58,33 +58,36 @@ export async function checkUnitUpload(
 }
 
 /**
- * Refuses `added` new coders past the study's limits: on all its coders,
- * and (`signIn`) on its coders who sign in. `code`: `limit_reached` for the
- * researchers, with what the limit is; `study_full` for someone who opens
- * the link or signs up.
+ * Refuses `added` new coders past the study's limits: its owner's plan (on
+ * all its coders, and on its team's), and the study's own most coders
+ * (Settings: of a team, its coders who sign in; of a crowd, all). `code`:
+ * `limit_reached` for the researchers, with what the limit is; `study_full`
+ * for someone who opens the link.
  */
 export async function checkNewCoders(
   db: Db,
   studyId: number,
-  { added, signIn, code }: { added: number; signIn: boolean; code: "limit_reached" | "study_full" },
+  { added, code }: { added: number; code: "limit_reached" | "study_full" },
 ): Promise<void> {
   const { limits } = await studyLimits(db, studyId);
+  const [study] = await db
+    .select({ kind: studies.kind, maxCoders: studies.maxCoders })
+    .from(studies)
+    .where(eq(studies.id, studyId));
   const refuse = (most: number, what: string, has: number) =>
     code === "study_full"
       ? new HttpError(403, "This study doesn't take new coders any more", "study_full")
       : limitReached(`A study can have at most ${most} ${what} (this one has ${has})`);
-  if (limits.codersPerStudy != null) {
-    const all = await db.$count(coders, eq(coders.studyId, studyId));
-    if (all + added > limits.codersPerStudy) throw refuse(limits.codersPerStudy, "coders", all);
+  const all = await db.$count(coders, eq(coders.studyId, studyId));
+  if (limits.codersPerStudy != null && all + added > limits.codersPerStudy)
+    throw refuse(limits.codersPerStudy, "coders", all);
+  if (study?.kind !== "team") {
+    if (study?.maxCoders != null && all + added > study.maxCoders) throw refuse(study.maxCoders, "coders", all);
+    return;
   }
-  if (signIn && limits.signInCodersPerStudy != null) {
-    const signedIn = await db.$count(
-      coders,
-      and(eq(coders.studyId, studyId), inArray(coders.joinedBy, ["invited", "signup"])),
-    );
-    if (signedIn + added > limits.signInCodersPerStudy)
-      throw refuse(limits.signInCodersPerStudy, "coders who sign in", signedIn);
-  }
+  const team = await db.$count(coders, and(eq(coders.studyId, studyId), eq(coders.joinedBy, "invited")));
+  for (const most of [limits.signInCodersPerStudy, study.maxCoders])
+    if (most != null && team + added > most) throw refuse(most, "coders who sign in", team);
 }
 
 /** Refuses an answer larger than the server allows. */

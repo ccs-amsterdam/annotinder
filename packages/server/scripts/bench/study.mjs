@@ -7,7 +7,7 @@ import {
   expertCodersBody,
   designBody,
   expertEmail,
-  joinBody,
+  studyBody,
   distributionBody,
   modeOf,
   paths,
@@ -29,12 +29,11 @@ async function uploadUnits(api, studyId, count) {
 }
 
 /**
- * Saves the design, how coders join and the distribution, and reads them
+ * Saves the design and the distribution, and reads them
  * back: fails if the server kept another mode than asked (e.g. dropped a setting).
  */
-async function saveDesign(api, studyId, name, mode) {
+async function saveDesign(api, studyId, mode) {
   const saved = await api("POST", paths.design(studyId), designBody());
-  await api("PUT", paths.study(studyId), joinBody(name, mode));
   await api("PUT", paths.distribution(studyId), distributionBody(mode));
   const stored = await api("GET", paths.study(studyId));
   const resolved = modeOf(stored, await api("GET", paths.distribution(studyId)));
@@ -58,14 +57,14 @@ async function coderLogins(api, studyId, mode, coders) {
  * study's id in the coder API; `logins[n]`: how coder n comes in, `{ secret, email }`).
  */
 export async function createStudy(api, { name, mode, units, coders }) {
-  const study = await api("POST", paths.studies, { name });
+  const study = await api("POST", paths.studies, studyBody(name, mode));
   const unitIds = await uploadUnits(api, study.id, units);
   if (mode === "experts") {
     const created = await api("POST", paths.coders(study.id), expertCodersBody(coders));
     const ids = created.coders.map((c) => c.coder);
     await api("PUT", paths.codersColumn(study.id), codersColumnBody(unitIds, ids));
   }
-  const designVersionId = await saveDesign(api, study.id, name, mode);
+  const designVersionId = await saveDesign(api, study.id, mode);
   await api("PUT", paths.deployment(study.id), { designVersionId });
   const logins = await coderLogins(api, study.id, mode, coders);
   return { studyId: study.id, coderStudyId: coderStudyId(study), mode, units, coders, logins };

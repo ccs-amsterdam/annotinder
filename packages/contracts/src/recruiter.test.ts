@@ -11,10 +11,7 @@ describe("linkParams", () => {
         { name: "wave", values: [{ value: "1" }, { value: "2" }], default: "1" },
       ],
     };
-    const params = linkParams(session, {
-      signIn: false,
-      participantParam: { param: "PROLIFIC_PID", pattern: "[0-9a-f]{24}" },
-    });
+    const params = linkParams(session, { param: "PROLIFIC_PID", pattern: "[0-9a-f]{24}" });
     expect(params.map((p) => [p.key, p.required])).toEqual([
       ["PROLIFIC_PID", true],
       ["STUDY_ID", true],
@@ -25,8 +22,7 @@ describe("linkParams", () => {
     expect(linkParamPlaceholders(params)).toEqual(["PROLIFIC_PID=<participant id>", "STUDY_ID=<study>"]);
   });
 
-  it("has no participant id for coders who sign in, nor without a design", () => {
-    expect(linkParams(null, { signIn: true })).toEqual([]);
+  it("has no participant id without one, nor without a design", () => {
     expect(linkParams(null, null)).toEqual([]);
   });
 });

@@ -7,6 +7,7 @@ const remembered = () => JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]") a
 
 const summary = (deployment: string) => ({
   deployment,
+  kind: "crowd",
   title: `Study ${deployment}`,
   started: "2026-01-01T10:00:00Z",
   lastActive: "2026-01-02T10:00:00Z",

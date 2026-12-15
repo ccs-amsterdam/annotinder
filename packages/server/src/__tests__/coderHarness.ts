@@ -7,7 +7,14 @@ import type {
   UnitData,
   VariableValue,
 } from "@annotinder/contracts";
-import { PUBLIC_JOIN, splitDesignItems, type Distribution, type Join, type SessionSpec } from "@annotinder/contracts";
+import {
+  defaultDistribution,
+  splitDesignItems,
+  type Distribution,
+  type ParticipantParam,
+  type SessionSpec,
+  type StudyKind,
+} from "@annotinder/contracts";
 import type { Db } from "../db/index.js";
 import { eq } from "drizzle-orm";
 import { units } from "../db/schema/index.js";
@@ -30,31 +37,39 @@ import type { Store } from "../runtime/store.js";
 /** A coder's login: a verified email, no second factor needed. */
 export const CODER_LOGIN = { mfa: false, authTime: null, issuer: "https://idp.test" };
 
+/** Who study 1's coders are (the study's kind and its crowd's link settings). */
+export interface Who {
+  kind: StudyKind;
+  participantParam?: ParticipantParam;
+  maxCoders?: number;
+}
+
 /**
- * Makes this how coders join study 1: the draft (the next deploy applies
- * it), set without asking about the coders who are in. `deployed`: also
- * what is deployed now, as if a deploy had applied it.
+ * Makes study 1 a team or a crowd. The kind is fixed for a real study; the
+ * tests run both on the one seeded study, so they set it directly (the
+ * runtime reloads the study's settings).
  */
-export async function setJoin(join: Join, { deployed = false } = {}): Promise<void> {
-  await query(db, 'UPDATE studies SET "join" = $1 WHERE id = 1', [JSON.stringify(join)]);
-  if (deployed)
-    await query(db, 'UPDATE deployments SET "join" = $1, revision = revision + 1 WHERE study_id = 1', [
-      JSON.stringify(join),
-    ]);
+export async function setWho({ kind, participantParam, maxCoders }: Who): Promise<void> {
+  await query(db, "UPDATE studies SET kind = $1, participant_param = $2, max_coders = $3 WHERE id = 1", [
+    kind,
+    participantParam ? JSON.stringify(participantParam) : null,
+    maxCoders ?? null,
+  ]);
+  await query(db, "UPDATE deployments SET revision = revision + 1 WHERE study_id = 1");
 }
 
 /**
  * Design items as a design to save (their Session item as its `session`,
  * coder items in coder blocks: `inBlocks`).
- * A test's Session item may say how coders join (`join`, the study's
- * setting): study 1 gets it (`setJoin`), by a public link when it says
- * nothing. Returns the design and the way of joining.
+ * A test's Session item may say who the coders are (`who`: `crowdSession`,
+ * `teamSession`): study 1 gets it (`setWho`), a crowd when it says
+ * nothing. Returns the design and who codes.
  */
 export async function designFor(items: object[]) {
   const split = splitDesignItems(inBlocks(items));
-  const { join = PUBLIC_JOIN, ...session } = split.session as SessionSpec & { join?: Join };
-  await setJoin(join);
-  return { ...split, session, join };
+  const { [WHO]: who = { kind: "crowd" as const }, ...session } = split.session as SessionSpec & { [WHO]?: Who };
+  await setWho(who);
+  return { ...split, session, who };
 }
 
 export const adminHeaders = { "content-type": "application/json", "x-dev-role": "ADMIN" };
@@ -230,11 +245,10 @@ export function mainLoopId(extraItems: object[]): string {
 
 /**
  * Creates a design with the given unit_loop settings (by default with one
- * question, `sentiment`) and deploys it as a new version, with the way of
- * joining its Session item asks for (`setJoin`) and its distribution
- * (`withDistribution`; else a set per coder where coders sign in, and all
- * units where they join by the link). The coders who are in get units the
- * deployed way too (`moveCoders`). Returns the deployment response.
+ * question, `sentiment`) and deploys it as a new version, with who codes as
+ * its Session item says (`setWho`) and its distribution
+ * (`withDistribution`; else the kind's default: a set per coder for a
+ * team, all units for a crowd). Returns the deployment response.
  */
 export async function redeploy(
   { layout, ...loop }: { layout?: object } & Record<string, unknown>,
@@ -251,8 +265,8 @@ export async function redeploy(
   };
   // A Session item among them goes into `session` (docs/architecture.md §6)
   const { items, distribution } = withDistribution([...extraItems, mainLoop]);
-  const { join, ...design } = await designFor(items);
-  await setDistribution(distribution ?? { mode: join.signIn ? "own" : "all" });
+  const { who, ...design } = await designFor(items);
+  await setDistribution(distribution ?? defaultDistribution(who.kind));
   const res = await server.request("/api/study/1/design", {
     method: "POST",
     headers: adminHeaders,
@@ -266,23 +280,7 @@ export async function redeploy(
     body: JSON.stringify({ designVersionId: codebook.id, units: true }),
   });
   expect(deploy.status, await deploy.clone().text()).toBe(200);
-  await moveCoders();
   return (await deploy.json()) as DeploymentResponse;
-}
-
-/**
- * Gives study 1's coders a way of getting units (`mode`; else the deployed
- * one; a set per coder only those who sign in): the tests run every way on
- * the one seeded study, so the coders it has follow each deploy.
- */
-export async function moveCoders(mode?: string): Promise<void> {
-  const to = mode === undefined ? `d.distribution->>'mode'` : `'${mode}'`;
-  await query(
-    db,
-    `UPDATE coders c SET distribution = ${to} FROM deployments d
-     WHERE d.study_id = c.study_id AND c.study_id = 1 AND ${to} <> 'mixed'
-       AND (${to} <> 'own' OR c.joined_by IN ('invited', 'signup'))`,
-  );
 }
 
 /** Deploys the draft units and sets with the deployed design version (docs/architecture.md §8.4). */
@@ -308,8 +306,14 @@ export async function draftUnit(id: number): Promise<{ externalId: string; data:
   return row!;
 }
 
-/** Adds coders who sign in to study 1 by name (those there already stay as they are); `email`: what they sign in with (default name@example.org). */
+/**
+ * Adds coders to study 1's team by name (those there already stay as they
+ * are; a crowd becomes a team first); `email`: what they sign in with
+ * (default name@example.org).
+ */
 export async function addCoders(coders: (string | { name: string; email?: string })[]): Promise<void> {
+  const [study] = await query<{ kind: string }>(db, "SELECT kind FROM studies WHERE id = 1");
+  if (study?.kind !== "team") await setWho({ kind: "team" });
   const known = await coderIds();
   const fresh = coders
     .map((c) => (typeof c === "string" ? { name: c } : c))
@@ -428,33 +432,30 @@ export async function reach(c: ReturnType<typeof coder>, name: string) {
 /** A Session item (contracts SessionItemSchema). */
 export const sessionItem = (extra: object) => ({ type: "session", ...extra });
 /**
- * A Session item for coders who join by the link without signing in
- * (contracts `LinkJoin`; `extra`: its participant id parameter or most
- * coders); `divide`: the units are divided among the coders with these
- * numbers (the study's distribution, set by `redeploy`), at random unless
- * they say otherwise.
+ * A Session item for a crowd, whose coders come by the link (`extra`: its
+ * participant id parameter or most coders); `divide`: the units are divided
+ * among the coders with these numbers (the study's distribution, set by
+ * `redeploy`), at random unless they say otherwise.
  */
-export const joinByLink = (divide?: object, extra: object = {}) =>
+export const crowdSession = (divide?: object, extra: Omit<Who, "kind"> = {}) =>
   sessionItem({
-    join: { signIn: false, ...extra },
+    [WHO]: { kind: "crowd", ...extra },
     ...(divide ? { [DISTRIBUTION]: { mode: "divided", divide: { ...divide } } } : {}),
   });
 /**
- * A Session item for coders who sign in with their email address;
- * `distribution`: other than a set per coder (`coder_set`); `signup`: who
- * may register themselves (contracts `CoderSignup`).
+ * A Session item for a team, whose coders sign in with their email
+ * address; `distribution`: other than a set per coder (`coder_set`).
  */
-export const joinSignedIn = (distribution?: object, signup?: object) =>
-  sessionItem({
-    join: { signIn: true, ...(signup ? { signup } : {}) },
-    ...(distribution ? { [DISTRIBUTION]: distribution } : {}),
-  });
-/** Where `joinByLink` and `joinSignedIn` keep the distribution they ask for (`withDistribution`). */
+export const teamSession = (distribution?: object) =>
+  sessionItem({ [WHO]: { kind: "team" }, ...(distribution ? { [DISTRIBUTION]: distribution } : {}) });
+/** Where `crowdSession` and `teamSession` keep the distribution they ask for (`withDistribution`). */
 const DISTRIBUTION = "__distribution";
+/** Where they keep who codes (`designFor`). */
+const WHO = "__who";
 
 /**
  * The items without the distribution their Session item asks for
- * (`joinByLink`, `joinSignedIn`), and that distribution; end items in a
+ * (`crowdSession`, `teamSession`), and that distribution; end items in a
  * branch (they go in one).
  */
 export function withDistribution(items: object[]): { items: object[]; distribution?: Distribution } {
@@ -475,13 +476,9 @@ export function withDistribution(items: object[]): { items: object[]; distributi
 
 /**
  * Sets study 1's distribution (contracts `Distribution`): which units
- * coders get, applied by the next deploy. The tests run every way on the
- * one seeded study: its coders get a new one way first (`moveCoders`), as
- * if none were in. What saving does while coders are in has tests of its
- * own (coder.coderChanges.test.ts).
+ * coders get, applied by the next deploy.
  */
 export async function setDistribution(distribution: { mode: string }): Promise<void> {
-  if (distribution.mode !== "mixed") await moveCoders(distribution.mode);
   const res = await server.request("/api/study/1/distribution", {
     method: "PUT",
     headers: adminHeaders,

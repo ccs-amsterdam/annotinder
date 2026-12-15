@@ -2,8 +2,8 @@ import { z } from "zod";
 import { SafeNameSchema } from "../common.js";
 import { urlPatternError } from "./urlPattern.js";
 
-// What a session starts with (docs/architecture.md §6-7): how coders join
-// is the study's (contracts join.ts), and the design's Study entry has the
+// What a session starts with (docs/architecture.md §6-7): who the coders
+// are is the study's (contracts studyKind.ts), and the design's Study entry has the
 // URL parameters a link may carry (context such as a distribution channel,
 // or a panel's ids for its return link). All are `$session.<name>` values,
 // stored on the session when it starts.

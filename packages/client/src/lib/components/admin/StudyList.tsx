@@ -12,6 +12,7 @@ import { ExamplesDialog } from "./ExamplesDialog";
 import { ImportStudyDialog } from "./ImportStudyDialog";
 import { HelpButton } from "../../help/HelpButton";
 import { requestGuidePrompt } from "./guide/guideStore";
+import { CopyStudyDialog } from "./studyList/CopyStudyDialog";
 import { CreateStudyDialog } from "./studyList/CreateStudyDialog";
 import { CreateStudyMenu } from "./studyList/CreateStudyMenu";
 import { DeleteStudyDialog } from "./studyList/DeleteStudyDialog";
@@ -31,7 +32,8 @@ interface StudyListProps {
 
 /**
  * The researcher's studies, newest first, a page at a time: search, open,
- * delete, and (for researchers) create one: empty, from an example or from a file.
+ * delete, and (for researchers) create one: empty, from an example, from a
+ * file, or as a copy of one in the list.
  */
 export function StudyList({ client, onSelectStudy, me = null, server, onMe, onOpenServerAdmin }: StudyListProps) {
   const canCreate = me?.role !== "user";
@@ -40,6 +42,7 @@ export function StudyList({ client, onSelectStudy, me = null, server, onMe, onOp
   // The open dialog: a way to create a study
   const [creating, setCreating] = useState<"empty" | "example" | "file" | null>(null);
   const [studyToDelete, setStudyToDelete] = useState<StudyResponse | null>(null);
+  const [studyToCopy, setStudyToCopy] = useState<StudyResponse | null>(null);
 
   if (studiesQuery.isLoading) {
     return (
@@ -66,6 +69,7 @@ export function StudyList({ client, onSelectStudy, me = null, server, onMe, onOp
   // A new study opens; the researcher's first one asks whether to take the guide
   const openNew = (study: StudyResponse, open?: "design") => {
     setCreating(null);
+    setStudyToCopy(null);
     if (none) requestGuidePrompt();
     onSelectStudy(study.id, open);
   };
@@ -125,6 +129,7 @@ export function StudyList({ client, onSelectStudy, me = null, server, onMe, onOp
               key={study.id}
               study={study}
               onOpen={() => onSelectStudy(study.id)}
+              onCopy={canCreate ? () => setStudyToCopy(study) : null}
               onDelete={() => setStudyToDelete(study)}
             />
           ))}
@@ -147,6 +152,14 @@ export function StudyList({ client, onSelectStudy, me = null, server, onMe, onOp
           client={client}
           onClose={() => setCreating(null)}
           onCreated={(study) => openNew(study, "design")}
+        />
+      )}
+      {studyToCopy && (
+        <CopyStudyDialog
+          client={client}
+          study={studyToCopy}
+          onClose={() => setStudyToCopy(null)}
+          onCreated={(study) => openNew(study)}
         />
       )}
       {studyToDelete && (

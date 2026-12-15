@@ -19,19 +19,24 @@ import { annotationValues as a, coderSessions, coders, deployments, studies } fr
 export type SessionRow = typeof coderSessions.$inferSelect;
 
 /** What a session's coder says of how the runtime treats them (`coders`). */
-export type CoderStanding = Pick<
-  typeof coders.$inferSelect,
-  "joinedBy" | "distribution" | "blockedAt" | "blockMessage"
->;
+export type CoderStanding = Pick<typeof coders.$inferSelect, "joinedBy" | "blockedAt" | "blockMessage" | "email">;
 
-/** A coder as the runtime sees it: no identifying data, except the email the coder linked themselves. */
+/** What a team's coder without an email address is told: they sign in with one. */
+export const NO_EMAIL_MESSAGE =
+  "You sign in to this study with your email address, which the researchers haven't set yet: ask them to add it";
+
+/**
+ * A coder as the runtime sees it: no identifying data, except the email the
+ * coder linked themselves. A team's coder without an email address can't
+ * continue (as if blocked) until the researchers set one.
+ */
 export function toCoder(row: SessionRow, who: CoderStanding): Coder {
+  const noEmail = who.joinedBy === "invited" && who.email === null;
   return {
     sessionId: row.id,
     joinedBy: who.joinedBy,
-    distribution: who.distribution,
-    blocked: who.blockedAt !== null,
-    blockMessage: who.blockMessage,
+    blocked: who.blockedAt !== null || noEmail,
+    blockMessage: noEmail && who.blockedAt === null ? NO_EMAIL_MESSAGE : who.blockMessage,
     assignments: row.assignments ?? {},
     ended: row.ended,
     started: row.created,

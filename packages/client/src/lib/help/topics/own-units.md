@@ -2,7 +2,7 @@
 title: Giving each coder their own units
 section: Units and distribution
 order: 0.5
-summary: A common setup - coders who sign in on one link, each with their own units, and some overlap for reliability - in five steps.
+summary: A common setup - a team of coders who sign in, each with their own units, and some overlap for reliability - in five steps.
 ---
 
 A few coders, each coding their own part, with some units everyone codes
@@ -10,11 +10,10 @@ for reliability.
 
 ## In five steps
 
-1. **Coders sign in**: when you make the study (or later in **Settings**),
-   set **How coders join** to **Sign in by email**, and leave **Anyone with the link can sign up** unticked:
-   a set is for coders you add yourself.
-2. **A set per coder**: set **How coders get units** to **A set per
-   coder** (when you make the study, or in **Settings**).
+1. **A team**: when you make the study, choose **A team** as who the
+   coders are: they sign in, and you add them yourself.
+2. **I assign them**: on **Coders**, **How coders get units** starts at
+   **I assign them** for a team.
 3. **The coder set**: the units' `coder_set` column names the coder(s) of
    each unit. From your CSV (a column named `coder_set`, see
    [Uploading units](uploading-units.md)), or the form **A set per coder**
@@ -89,7 +88,8 @@ coder who isn't in the coder set can't start a session.
 
 ## When this isn't what you need
 
-- Every coder codes **all** units: **All units**.
+- Every coder codes **all** units: a crowd, with **Everyone codes all
+  units**.
 - Coders come and go, each unit needs e.g. two codings:
   [Units that still need coders](shared-queues.md).
 - Units per experimental **condition**:

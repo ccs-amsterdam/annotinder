@@ -20,8 +20,8 @@ describe("SessionErrorScreen", () => {
   });
 
   it("shows a link's own notice by its error code", () => {
-    const html = renderToStaticMarkup(<SessionErrorScreen {...props} errorCode="link_used_up" />);
-    expect(html).toContain("This link is full");
+    const html = renderToStaticMarkup(<SessionErrorScreen {...props} errorCode="study_full" />);
+    expect(html).toContain("This study is full");
     expect(html).not.toContain("Retry");
   });
 

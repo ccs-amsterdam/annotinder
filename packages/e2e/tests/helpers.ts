@@ -1,11 +1,5 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
-import {
-  PUBLIC_JOIN,
-  type AnnotationRow,
-  type CoderProgress,
-  type Join,
-  type StudyResponse,
-} from "@annotinder/contracts";
+import type { AnnotationRow, CoderProgress, StudyKind, StudyResponse } from "@annotinder/contracts";
 
 /** The researcher API, as the development user (the test server takes development auth headers). */
 export const DEV_HEADERS = {
@@ -13,31 +7,6 @@ export const DEV_HEADERS = {
   "x-dev-email": "dev@example.com",
   "content-type": "application/json",
 };
-
-/** Sets how coders join a study (the Coders page's setting, a draft the next deploy applies). */
-export async function setJoin(request: APIRequestContext, studyId: number, join: Join): Promise<void> {
-  const study = await api<StudyResponse>(request, "GET", `/study/${studyId}`);
-  await api(request, "PUT", `/study/${studyId}`, { name: study.name, join });
-}
-
-/** Coders sign in: the researchers add them by email address. */
-export const SIGN_IN: Join = { signIn: true };
-
-/**
- * A set per coder: coders sign in, and each gets the units of their set
- * (`coder_set`). Before the coders are made: a coder gets units the way the
- * study says when they are made.
- */
-export async function setPerCoder(request: APIRequestContext, studyId: number): Promise<void> {
-  await setJoin(request, studyId, SIGN_IN);
-  await api(request, "PUT", `/study/${studyId}/distribution`, { distribution: { mode: "own" } });
-}
-
-/** Before a test's design is saved: a public link when the study hasn't chosen how coders join (deploying needs it). */
-async function chooseJoin(request: APIRequestContext, studyId: number): Promise<void> {
-  const study = await api<StudyResponse>(request, "GET", `/study/${studyId}`);
-  if (study.join === null) await setJoin(request, studyId, PUBLIC_JOIN);
-}
 
 /** A design's top-level end items go in a branch. */
 const endsInBranches = (items: unknown[]) =>
@@ -67,10 +36,10 @@ export async function api<T>(request: APIRequestContext, method: string, path: s
   const newDesign = method === "POST" && /^\/study\/(\d+)\/design$/.exec(path);
   let body = data;
   if (newDesign && Array.isArray(items)) {
-    await chooseJoin(request, Number(newDesign[1]));
     body = { ...(data as object), items: inBlocks(endsInBranches(items)) };
-  } else if (method === "POST" && path === "/study/from-recipe") {
-    body = { join: PUBLIC_JOIN, ...(data as object) };
+  } else if (method === "POST" && (path === "/study" || path === "/study/from-recipe")) {
+    // A test's study is a crowd unless it says otherwise
+    body = { kind: "crowd", ...(data as object) };
   }
   const res = await request.fetch(`/api${path}`, {
     method,
@@ -252,14 +221,9 @@ export async function shortcutStyle(page: Page, name: string): Promise<void> {
   await page.keyboard.press("Escape");
 }
 
-/** In the New study dialog: names the study, chooses how coders join and get units, and creates it. */
-export async function createStudy(
-  page: Page,
-  name: string,
-  { join = "Sign in by email", units = "All units" }: { join?: string; units?: string } = {},
-): Promise<void> {
+/** In the New study dialog: names the study, chooses who its coders are (a team or a crowd), and creates it. */
+export async function createStudy(page: Page, name: string, kind: StudyKind = "team"): Promise<void> {
   await page.getByPlaceholder(/Sentiment Analysis/).fill(name);
-  await page.getByRole("radio", { name: new RegExp(`^${join}`) }).check();
-  await page.getByRole("radio", { name: new RegExp(`^${units}`) }).check();
+  await page.getByRole("radio", { name: new RegExp(`^A ${kind}`) }).check();
   await page.getByRole("button", { name: "Create study" }).click();
 }

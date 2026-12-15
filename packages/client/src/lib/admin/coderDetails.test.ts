@@ -6,7 +6,6 @@ import type { ExportedCoder } from "./rawExport";
 const coder = (extra: Partial<ExportedCoder>): ExportedCoder => ({
   coder: "k7m2q9xt",
   joinedBy: "invited",
-  distribution: "own",
   pseudonym: "fast blue heron",
   created: "2026-01-01T00:00:00.000Z",
   ...extra,

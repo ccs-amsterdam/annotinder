@@ -245,7 +245,6 @@ export function codersTable(
       c.coder ?? "",
       ...(withEmail ? [c.email ?? ""] : []),
       c.joinedBy ?? "",
-      c.distribution ?? "",
       String(c.blocked ?? false),
       c.linkLabel ?? "",
       String(c.researcher),
@@ -525,16 +524,15 @@ function detailCells(
 
 /**
  * The study's coders, also ones who haven't started: their id, how they
- * joined, how they get units, whether they are blocked, their pseudonym,
+ * came in, whether they are blocked, their pseudonym,
  * and the details the researcher chose (`DetailsOut`).
  */
 export function coderListTable(coders: ExportedCoder[], details: DetailsOut = NO_DETAILS): Table {
   return {
-    headers: ["coder", "joined_by", "coder_units", "coder_blocked", "pseudonym", ...detailColumns(details), "created"],
+    headers: ["coder", "joined_by", "coder_blocked", "pseudonym", ...detailColumns(details), "created"],
     rows: coders.map((c) => [
       c.coder,
       c.joinedBy ?? "",
-      c.distribution ?? "",
       String(!!c.blockedAt),
       c.pseudonym,
       ...detailCells(c, details),
