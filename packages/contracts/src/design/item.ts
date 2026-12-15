@@ -101,8 +101,8 @@ export type EndItem = z.infer<typeof EndItemSchema>;
 /**
  * An experiment: each coder gets one of its conditions, assigned by the
  * server when the coder reaches it (at random, balanced, or a URL
- * parameter's value), never asked. A condition linked to a condition set
- * (its option's `units`) gets that set's units (assignment.ts).
+ * parameter's value), never asked. It never selects units (group sets do,
+ * groups.ts).
  * Its `name` is the variable's name (`$var.<name>`); stored like an answer.
  * Coder level only (not inside a unit loop).
  */

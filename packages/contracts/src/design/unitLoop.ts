@@ -4,8 +4,8 @@ import { SetNameSchema } from "../sets.js";
 
 // Which of a coder's units a unit_loop shows (docs/architecture.md §6.2).
 // Which units a coder has is the study's distribution (contracts
-// distribution.ts: all units, their own units, or divided), narrowed by an
-// experiment that selects units (`condition_set`). A loop only filters that
+// distribution.ts: all units, their own units, or divided), narrowed by a
+// crowd's group sets (groups.ts). A loop only filters that
 // list: one part of the study (`part`, a value of `part_set`), the coding
 // units yes or no, and where the test units (`test_set`: overlap, practice,
 // gold) go (left out, before, after or spread throughout), with the checks

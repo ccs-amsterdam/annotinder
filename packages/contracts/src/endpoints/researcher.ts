@@ -394,7 +394,7 @@ export const researcherEndpoints = {
     request: CodersUpdateSchema,
     response: CodersCreatedSchema,
   },
-  /** Changes a coder's name, email address or pseudoId, by their id (WRITE); the id never changes. */
+  /** Changes a coder's name, email address or pseudo-ID, by their id (WRITE); the id never changes. */
   updateCoder: {
     method: "PATCH",
     path: "/study/:studyId/coders/:coder",
