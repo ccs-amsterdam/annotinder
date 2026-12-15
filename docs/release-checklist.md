@@ -85,7 +85,7 @@ To do on the server (the guide's steps):
    (`hosting.md`, "Backups").
 8. **Coders who sign in, by hand.** Use a study whose coders sign in (**How
    coders join**: **Sign in by email**), each coder added by email address
-   (the Coders page), with **A set per coder** (Settings). Each coder gets
+   (the Coders page), with **I assign them** (the Coders page). Each coder gets
    their own units, under their coder's id; any other address gets 403 `email_not_allowed`.
    The e2e tests sign coders in with the development login
    (`POST /api/auth/dev-login`), not through the login provider.

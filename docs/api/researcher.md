@@ -207,6 +207,7 @@ also has `requestId`):
 | [listCoders](#listcoders) | `GET /study/:studyId/coders` | READ | – | `CoderListSchema` (`{ coders, next?, unassigned }`) |
 | [createCoders](#createcoders) | `POST /study/:studyId/coders` | WRITE | `CodersCreateSchema` | `CodersCreatedSchema` |
 | [updateCoders](#updatecoders) | `POST /study/:studyId/coders/update` | WRITE | `CodersUpdateSchema` | `CodersCreatedSchema` |
+| [assignCoderUnits](#assigncoderunits) | `POST /study/:studyId/coders/assign` | WRITE | `CoderUnitsAssignSchema` | – |
 | [updateCoder](#updatecoder) | `PATCH /study/:studyId/coders/:coder` | WRITE | `CoderPatchSchema` | `CoderResponseSchema` |
 | [listCoderUnits](#listcoderunits) | `GET /study/:studyId/coders/units` | READ | – | `CoderUnitsSchema` |
 | [deleteCoders](#deletecoders) | `POST /study/:studyId/coders/delete` | ADMIN | `DeleteCodersSchema` | `DeleteCodersResponseSchema` |
@@ -1020,10 +1021,11 @@ request is refused, 400 `unknown_coders`, listing them.
 design uses the column (`coder_set` with a set per coder, `condition_set`
 with groups that get the units of a condition set, `part_set` with a loop's part).
 
-Filling a column is done by the client (`distributeUnits` for `coder_set`
-with its test units, `splitIntoSets` for `condition_set` and `part_set`, in
-contracts `sets.ts`), which then writes it with
-[putSetGroup](#putsetgroup): the server only stores sets.
+Filling a column is done by the client (`distributeUnits` for test units,
+`splitIntoSets` for `condition_set` and `part_set`, in contracts
+`sets.ts`), which then writes it with [putSetGroup](#putsetgroup); a
+team's `coder_set` also changes per coder with
+[assignCoderUnits](#assigncoderunits).
 
 ## Links and coders
 
@@ -1162,7 +1164,8 @@ lower case.
 ### updateCoders
 
 `POST /study/:studyId/coders/update` (`CodersUpdateSchema`:
-`{ coders, blocked, blockMessage? }`, `coders` 1 to 5000 coder ids) →
+`{ coders, blocked?, blockMessage?, maxUnits? }`, `coders` 1 to 5000
+coder ids, `blocked` or `maxUnits` given, 400 otherwise) →
 `{ coders: CoderResponseSchema[] }`, the coders as they are then. WRITE,
 scope `studies:write`. Applies at once, without a deploy, also while they
 code:
@@ -1174,8 +1177,27 @@ code:
   characters) is what they see; left out, the default text. Blocking a
   blocked coder again changes the message and keeps when they were
   blocked. `false` lifts the block and clears the message.
+- `maxUnits`: the most units each of these coders codes per part with
+  `divided`, in place of `divide.unitsPerCoder.max`; `null` uses the
+  study's again. Stored on the coder (`CoderResponseSchema.maxUnits`).
 
 404 when one of the ids is no coder of the study; nothing changes then.
+
+### assignCoderUnits
+
+`POST /study/:studyId/coders/assign` (`CoderUnitsAssignSchema`:
+`{ changes: { coder, units }[] }`, 1 to 5000 changes, `units` a whole
+number that isn't 0) → 204. WRITE, scope `studies:write`. Changes the
+draft's `coder_set` (deploying applies it), for a team whose draft
+distribution is `own` (409 `not_assigning` otherwise). `units > 0` adds
+that many units to the coder, those with the fewest coders first, never
+beyond `own.codersPerUnit`; `units < 0` takes away that many units the
+coder hasn't coded, those with the most coders first. Test units are not
+touched. All or nothing: 409 `assignment_short` (naming the coders) when
+a change doesn't fit, 404 for an id that is no coder of the study who
+signs in. Contracts
+[`assignUnits.ts`](../../packages/contracts/src/assignUnits.ts) has the
+same `Assignment` the client previews with.
 
 ### updateCoder
 
@@ -1234,8 +1256,8 @@ researcher chose to delete later), or null.
 coder, coded, served }] }`): per coder id, the units their sessions
 answered (`coded`; retired answers left out) and the ones they were sent
 but didn't answer (`served`: prefetched, or on their screen). The
-researcher UI keeps coded units with their coders when it makes the coder
-set (`coder_set`) again (contracts `distributeUnits`) or moves units
+researcher UI keeps coded units with their coders when it assigns units
+(contracts `Assignment`) or moves units
 between coders (a row action on the Coders page, `admin/moveUnits.ts`).
 
 ### deleteCoders
@@ -1315,8 +1337,10 @@ for another): a team `own` or `divided`, a crowd `all` or `divided`.
 `distribution` is one of:
 
 - `{ mode: "all" }`: every coder gets every unit (a crowd);
-- `{ mode: "own" }`: a coder gets the units of their set in the
-  units' `coder_set`, and one without a set can't start (a team);
+- `{ mode: "own", codersPerUnit? }`: a coder gets the units of their set
+  in the units' `coder_set`, and one without a set can't start (a team).
+  `codersPerUnit` (default 1) is the most coders
+  [assignCoderUnits](#assigncoderunits) gives a unit;
 - `{ mode: "divided", divide }`: units that still need coders, drawn while
   coders code; every coding of a unit counts, whoever made it.
   `divide` (`DivideSchema`, all optional): `codersPerUnit: { min, max }`,
@@ -1329,6 +1353,10 @@ for another): a team `own` or `divided`, a crowd `all` or `divided`.
   done otherwise (coders agree, it is irrelevant) is a `stop` item in the
   design's unit loop (**Stop items**, with the design format). A body
   that breaks these rules is refused, 400.
+
+A team switching between `own` and `divided` rewrites the draft's
+`coder_set` to the units each coder who signs in coded (test units
+aside): the units they were assigned and haven't coded go back.
 
 Random groups whose groups get units narrow each mode, in the loops after
 them, to the units of the coder's groups' condition sets and those without

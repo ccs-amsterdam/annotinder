@@ -54,13 +54,14 @@ The page has two tabs: **Coders**, and **Sessions** (see
 
 Once coders are in, the top of **Coders** says how many, and how many
 can still continue: _"8 coders are in; 5 can still continue."_ Below it,
-**How coders get units** (see [below](#how-coders-get-units)), and a line
-says who the coders are, such as _"Coders: a team: coders sign in ·
-Change in Settings"_. With **Automatically divide units**, a card holds
+how coders get units (a team: **How are units assigned to coders?**, a
+crowd: **How coders get units**; see [below](#how-coders-get-units)), and
+a line says who the coders are, such as _"Coders: a team: coders sign in
+· Change in Settings"_. With **Automatically divide units**, a card holds
 their numbers and progress (see
 [Units that still need coders](shared-queues.md)). With **I assign
-them**, the form that makes each coder's set follows (see
-[Making the sets](#making-the-sets)).
+them**, a table counts the units by their number of coders (see
+[Assigning units](#assigning-units)).
 
 Below, **The coders** lists every coder of the study, with **Add
 coders** for a team.
@@ -75,8 +76,9 @@ carries. See [Links](links.md#a-team-or-a-crowd).
 
 ## How coders get units
 
-At the top of **Coders**, **How coders get units** has two choices, by
-who the coders are:
+At the top of **Coders**, two choices, by who the coders are (a team:
+**How are units assigned to coders?**; a crowd: **How coders get
+units**):
 
 | A team                                               | A crowd                        |
 | ---------------------------------------------------- | ------------------------------ |
@@ -86,6 +88,14 @@ who the coders are:
 A click saves it as a draft (_"Saved; deploy to apply it."_); deploying
 applies it, for every coder. See
 [Handing out units](unit-distribution.md).
+
+A team can switch while the study runs; the page asks first:
+
+- **I assign them → Automatically divide units**: the units a coder was
+  assigned and hasn't coded go back. Switching back means assigning them
+  again.
+- **Automatically divide units → I assign them**: no harm. Units a coder
+  coded stay theirs; the other units are unassigned.
 
 ### Coders who sign in
 
@@ -127,28 +137,37 @@ holds a hint of who the coder is.
 > You enter these addresses before your coders ever log in. Tell them, and
 > mention it in your information to coders.
 
-### Making the sets
+### Assigning units
 
-With **I assign them**, one form makes each coder's set (see also
+With **I assign them** (see also
 [Giving each coder their own units](own-units.md)):
 
-- **Coders**: the coders' email addresses, one per line, optionally with
-  a name (`bob@uni.nl, Bob`). It starts with the study's coders who sign in. A
-  new address makes a new coder when you save. A coder whose address you
-  remove gets no units, but stays a coder.
-- **Coders per unit**: how many coders get each unit. 1 means no overlap
-  between coders.
-- **Test units**: per type (units everyone codes, practice, gold) the current number,
-  and a number to change it. **Keep the current test units** is ticked at
-  first: the test units stay as they are. Untick it to add or remove units
-  of a type at random; the other test units stay.
-- **Units without a coder**: how many units get no coder, to give out
-  later, for instance to the coder who finishes first.
+- **A table** counts the units by their number of coders (0 up to the
+  coders per unit): **unassigned** (no coder yet), **assigned** and
+  **done** (every coder of the unit coded it). Test units aren't counted.
+- **Coders per unit**: the most coders you assign a unit to. 1 means no
+  overlap between coders.
+- **Test units**: how many of each kind (units everyone codes, practice,
+  gold). Every coder gets them, besides their own units. Make them on the
+  **Units** page (**Create special set…**, **Test set**).
+- **Uncoded**, a column of the coders table: the units of the coder's set
+  they haven't coded, with **−** and **+**. **−** takes uncoded units
+  away (off when there are none); **+** adds units that have fewer coders
+  than the coders per unit, those with the fewest first (off when none
+  can go to this coder). Each opens a number, with **−10**, **+10** and
+  **All**.
+- **Distribute units over the selected coders (all)**: every unit that
+  can still take a coder goes to the selected coders (none selected: all
+  of them). **Divide evenly** gives each as many new units;
+  **Fewest uncoded first** gives units first to those with the fewest
+  uncoded units left. It always keeps to the coders per unit.
 
-**Save the sets** writes the draft's coder set; deploying applies it.
-Units a coder already coded always stay theirs. The other units are
-divided anew, at random, each time you save. Without units, the form says
-to upload them on the **Units** page first.
+The changes are a draft of the page: a changed number shows in colour,
+with the change (+3, −2) below it. **Save** writes the draft's coder set,
+all changes together; **Revert** forgets them. Leaving the page with
+changes asks whether to save them, throw them away, or stay. Deploying
+applies the coder set. Units a coder coded always stay theirs. Without
+units, the page says to upload them on the **Units** page first.
 
 ### The coders table
 
@@ -159,6 +178,8 @@ to upload them on the **Units** page first.
 | **Joined**      | how they came in: _Added by you_, _Participant id_ or _Public link_                                                             |
 | **Pseudonym**   | their pseudonym                                                                                                                 |
 | **Coded**       | the units they coded; with a set, done / assigned                                                                               |
+| **Uncoded**     | a team, **I assign them**: the units of their set they haven't coded, with **−** and **+** (see [above](#assigning-units))      |
+| **Max units**   | a team, **Automatically divide units**: the most units they get, the default or their own (**Set a custom max…**)               |
 | **Set (draft)** | the units of their set in the draft, what they get when you deploy                                                              |
 | **Access**      | whether they can go on: _Open_, _Finished_, _Screened out_, _Blocked_, _Paused_ or _Time's up_                                  |
 | **Last active** | their last answer                                                                                                               |
@@ -201,18 +222,22 @@ To do this for several coders at once, tick them: the box at the start
 of each row, or the one above for all. Shift-click ticks a range,
 Ctrl-click (Cmd-click on a Mac) on a row adds or removes one. On a phone,
 press a row long to start, then tap the others. A bar above the table
-says how many are selected, with **Block…**, **Unblock** and **Delete…** for all of them. Escape clears the
-selection.
+says how many are selected, with **Block…**, **Unblock** and **Delete…** for all of them (with units divided
+automatically, also **Set a custom max…**). Escape clears the selection.
+
+**Set a custom max…** (a team, **Automatically divide units**): the most
+units these coders get, per part, in place of the default (**Max units
+per coder** in the card above), or **Use the default** again. It is
+stored on the coder and applies at once.
 
 ### Units without a coder
 
 A notice says how many units **no coder has** (test units aside): among
 the deployed units, for instance after you deleted a coder, and in the
-draft. Nobody codes those. The notice says: _"Divide them over the coders
-(I assign them), then deploy the units."_ Saving the sets
-([Making the sets](#making-the-sets)) gives them to the coders, apart
-from the number you leave without a coder. The same notice is on
-**Units** and **Deploy**, with **Open Coders**.
+draft. Nobody codes those. The notice says: _"Assign them to coders (+ in
+the coders table), then deploy the units."_ (see
+[Assigning units](#assigning-units)). The same notice is on **Units** and
+**Deploy**, with **Open Coders**.
 
 ### A crowd's coders
 
@@ -298,7 +323,7 @@ deletes the **coder**, for good:
 - the coder, with their name and email address;
 - **their units**: they leave the coder set, as deployed and in the draft.
   From that moment those units have no coder: the page says how many.
-  Divide them again ([Making the sets](#making-the-sets)) and deploy the
+  Assign them again ([Assigning units](#assigning-units)) and deploy the
   units.
 
 You can add a coder with the same name again afterwards: a new coder (a

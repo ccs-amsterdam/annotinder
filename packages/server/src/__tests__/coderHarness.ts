@@ -478,7 +478,7 @@ export function withDistribution(items: object[]): { items: object[]; distributi
  * Sets study 1's distribution (contracts `Distribution`): which units
  * coders get, applied by the next deploy.
  */
-export async function setDistribution(distribution: { mode: string }): Promise<void> {
+export async function setDistribution(distribution: { mode: string; [key: string]: unknown }): Promise<void> {
   const res = await server.request("/api/study/1/distribution", {
     method: "PUT",
     headers: adminHeaders,

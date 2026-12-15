@@ -11,6 +11,7 @@ import { ResultsPanel } from "../results/ResultsPanel";
 import { StudyPreview } from "../StudyPreview";
 import { UnitsPage } from "../units/UnitsPage";
 import { CodersPage } from "../coders/CodersPage";
+import type { UnsavedReport } from "../coders/useAssignDraft";
 
 /** What a study's pages get. */
 export interface StudyPageProps {
@@ -33,6 +34,8 @@ export interface StudyPageProps {
     onDirtyChange: (dirty: boolean) => void;
     registerSave: (save: SaveFn | null) => void;
   };
+  /** The Coders page's unsaved changes (who has which units), for the leave-page guard. */
+  unsaved: UnsavedReport;
 }
 
 const PAGES: Record<TabId, (props: StudyPageProps) => ReactNode> = {
@@ -56,8 +59,13 @@ const PAGES: Record<TabId, (props: StudyPageProps) => ReactNode> = {
   ),
   Deploy: ({ client, goTo }) => <DeployPage client={client} onOpen={goTo} />,
   Units: ({ client, goTo }) => <UnitsPage client={client} onOpenCoders={() => goTo("Coders")} />,
-  Coders: ({ client, goTo }) => (
-    <CodersPage client={client} onOpenUnits={() => goTo("Units")} onOpenSettings={() => goTo("Settings")} />
+  Coders: ({ client, goTo, unsaved }) => (
+    <CodersPage
+      client={client}
+      onOpenUnits={() => goTo("Units")}
+      onOpenSettings={() => goTo("Settings")}
+      unsaved={unsaved}
+    />
   ),
   Links: ({ client }) => <LinksPanel client={client} />,
   Results: ({ client }) => <ResultsPanel client={client} />,

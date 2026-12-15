@@ -56,7 +56,7 @@ export function StudyAdminView({
   const allStudiesQuery = useStudiesQuery(rootClient);
   const undeployed = usePendingParts(client).length > 0;
   const study = studyQuery.data;
-  const unsaved = useSaveBeforeLeaving(useLeaveGuard, client.studyId!, tab === "Design");
+  const unsaved = useSaveBeforeLeaving(useLeaveGuard, client.studyId!, tab);
   // A design version to open, from the overview; `n` remounts the manager on each request
   const [designTarget, setDesignTarget] = useState<{ id: number; n: number } | null>(null);
 
@@ -115,6 +115,7 @@ export function StudyAdminView({
             onDirtyChange: unsaved.setDirty,
             registerSave: unsaved.registerSave,
           }}
+          unsaved={{ onDirtyChange: unsaved.setDirty, registerSave: unsaved.registerSave }}
         />
       </main>
 

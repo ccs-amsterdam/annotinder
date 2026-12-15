@@ -8,9 +8,21 @@ import { JOINED_BY_LABELS } from "./studyKind";
  * The table's columns, by what they show. `coder`: the id, and how
  * researchers see the coder (`coderLabel`: name, email address, participant
  * id or pseudonym). `joined`: how they came in; `units`: the units they did (of their set's, with one); `access`:
- * whether they can code (contracts `CoderAccess`).
+ * whether they can code (contracts `CoderAccess`). A team's: `uncoded`, the
+ * units of their set they haven't coded, with + and − (I assign them);
+ * `maxUnits`, the most units they get (units divided automatically).
  */
-export type CoderColumn = "coder" | "email" | "joined" | "pseudonym" | "units" | "unitsDraft" | "access" | "lastActive";
+export type CoderColumn =
+  | "coder"
+  | "email"
+  | "joined"
+  | "pseudonym"
+  | "units"
+  | "uncoded"
+  | "maxUnits"
+  | "unitsDraft"
+  | "access"
+  | "lastActive";
 
 export const CODER_COLUMN_LABELS: Record<CoderColumn, string> = {
   coder: "Coder",
@@ -18,6 +30,8 @@ export const CODER_COLUMN_LABELS: Record<CoderColumn, string> = {
   joined: "Joined",
   pseudonym: "Pseudonym",
   units: "Coded",
+  uncoded: "Uncoded",
+  maxUnits: "Max units",
   unitsDraft: "Set (draft)",
   access: "Access",
   lastActive: "Last active",
@@ -35,9 +49,10 @@ export const ACCESS_LABELS: Record<CoderAccess, string> = {
 
 /**
  * The columns: Email shows when a coder signs in, and Set (draft) while
- * the draft gives a coder other units than the deployed set.
+ * the draft gives a coder other units than the deployed set; `extra` (a
+ * team's) after Coded.
  */
-export function coderColumns(coders: readonly CoderResponse[]): CoderColumn[] {
+export function coderColumns(coders: readonly CoderResponse[], extra: readonly CoderColumn[] = []): CoderColumn[] {
   const email = coders.some((c) => signsIn(c.joinedBy));
   const draft = coders.some((c) => c.draftDiffers);
   return [
@@ -46,6 +61,7 @@ export function coderColumns(coders: readonly CoderResponse[]): CoderColumn[] {
     "joined",
     "pseudonym",
     "units",
+    ...extra,
     ...(draft ? ["unitsDraft" as const] : []),
     "access",
     "lastActive",
@@ -79,11 +95,17 @@ export function nextSort(current: CoderSort, column: CoderColumn): CoderSort {
 /** How far a coder is: the share of their set done (a coder with a set), or the units done. */
 const progress = (coder: CoderResponse) => (hasSet(coder) && coder.assigned ? coder.done / coder.assigned : coder.done);
 
+/** A column's values that only the page knows (a team's draft, the study's numbers), to sort by. */
+export type SortValues = Partial<Record<CoderColumn, (coder: CoderResponse) => number | null>>;
+
 /** A coder's value in a column, to compare: a text, a number, or null without one. */
-function sortValue(coder: CoderResponse, column: CoderColumn): string | number | null {
+function sortValue(coder: CoderResponse, column: CoderColumn, values: SortValues): string | number | null {
+  const known = values[column];
+  if (known) return known(coder);
   if (column === "units") return progress(coder);
   if (column === "joined") return JOINED_BY_LABELS[coder.joinedBy];
   if (column === "access") return ACCESS_LABELS[coder.access];
+  if (column === "uncoded") return coder.remaining;
   const value = column === "coder" ? coderLabel(coder) : column === "unitsDraft" ? coder.assignedDraft : coder[column];
   if (value === null || value === undefined) return null;
   if (column === "lastActive") return new Date(value).getTime();
@@ -94,16 +116,20 @@ const compare = (a: string | number, b: string | number) =>
   typeof a === "string" && typeof b === "string" ? a.localeCompare(b) : Number(a) - Number(b);
 
 /** The coders in the table's order. Coders without a value come last either way; equal ones are in the order of their ids. */
-export function sortCoders(coders: readonly CoderResponse[], sort: CoderSort): CoderResponse[] {
+export function sortCoders(
+  coders: readonly CoderResponse[],
+  sort: CoderSort,
+  values: SortValues = {},
+): CoderResponse[] {
   const direction = sort.descending ? -1 : 1;
   return [...coders].sort((a, b) => {
-    const [x, y] = [sortValue(a, sort.column), sortValue(b, sort.column)];
+    const [x, y] = [sortValue(a, sort.column, values), sortValue(b, sort.column, values)];
     if (x === null || y === null) return Number(x === null) - Number(y === null) || a.coder.localeCompare(b.coder);
     return direction * compare(x, y) || a.coder.localeCompare(b.coder);
   });
 }
 
-const DIVIDE = "Divide them over the coders (I assign them), then deploy the units.";
+const DIVIDE = "Assign them to coders (+ in the coders table), then deploy the units.";
 
 /**
  * What to say about units in no coder's set, and what to do about it; null

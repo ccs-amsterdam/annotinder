@@ -10,7 +10,7 @@ is data (text to show, metadata).
 
 | Column          | Label         | Says                                                   | Used by                                                                                    |
 | --------------- | ------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| `coder_set`     | Coder set     | who codes the unit, by email address: `anna@uni.nl`    | **A set per coder** (see [Giving each coder their own units](own-units.md))                |
+| `coder_set`     | Coder set     | who codes the unit, by email address: `anna@uni.nl`    | the **Coders** page (see [Giving each coder their own units](own-units.md))                |
 | `condition_set` | Condition set | the conditions of Random groups the unit is for        | [Random groups](experimental-conditions.md) that give each condition its own units         |
 | `part_set`      | Part set      | the part of the study, e.g. `pre`, `post`              | unit blocks show one part (see [Handing out units](unit-distribution.md))               |
 | `test_set`      | Test set      | `overlap`, `practice` or `gold` (empty: a coding unit) | where unit blocks put test units, and their checks (see [Test units](special-units.md)) |
@@ -48,16 +48,15 @@ counts; click a value to see its units. The table shows each unit's cell.
 
 **Create special set…** on **Units** makes any of them:
 
-- **Coder set**: opens the **Coders** page, where the form **A set per
-  coder** divides the units over the coders who sign in (see
-  [Making the sets](coders-and-progress.md#making-the-sets)).
+- **Coder set**: opens the **Coders** page, where **+**, **−** and
+  **Distribute units** assign the units to the coders who sign in (see
+  [Assigning units](coders-and-progress.md#assigning-units)).
 - **Part set** or **condition set**: a number of values (`part1`,
   `part2`, ...) or names, one per line (`pre`, `post`). Units are shuffled
   and divided evenly (also **Make a part set…** in the form of unit
   questions, **Make a condition set…** in that of Random groups).
 - **Test set**: a number of units everyone codes, practice and gold units, drawn at
-  random (practice units in the order drawn). The form **A set per
-  coder** can change their numbers too. Or put selected units in
+  random (practice units in the order drawn). Or put selected units in
   `overlap`, `practice` or `gold` of `test_set` on **Units**.
 
 If the column exists, making it again overwrites it, after asking. For a
@@ -88,10 +87,11 @@ differs), and how many units no coder has. Units a coder coded always stay their
   the others, those with the fewest left first (the ones never sent to
   them first: a unit they were sent may be on their screen). A coder who
   coded nothing leaves the coder set (they can't start a session).
-- **Save the sets** in the form **A set per coder** divides the units
-  again: units a coder coded stay theirs, the others are divided anew at
-  random, apart from the number you leave without a coder (see
-  [Making the sets](coders-and-progress.md#making-the-sets)).
+- **+** and **−** in a coder's **Uncoded** cell add units or take uncoded
+  units away, and **Distribute units over the selected coders** gives out
+  every unit that can still take a coder; **Save** writes them (see
+  [Assigning units](coders-and-progress.md#assigning-units)). Units a
+  coder coded stay theirs.
 
 Like every change to sets, these are drafts until you deploy the units;
 the Coders page shows **Units (draft)** while the draft differs from what

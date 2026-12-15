@@ -48,10 +48,9 @@ const fromMenu = (who: string, item: string) => {
 };
 const select = (who: string) => fireEvent.click(screen.getByRole("checkbox", { name: `Select ${who}` }));
 const bar = () => within(screen.getByRole("toolbar", { name: "Selected items" }));
-const way = (name: string) =>
-  within(screen.getByRole("radiogroup", { name: "How coders get units" })).getByRole<HTMLInputElement>("radio", {
-    name,
-  });
+const way = (name: string, group = "How coders get units") =>
+  within(screen.getByRole("radiogroup", { name: group })).getByRole<HTMLInputElement>("radio", { name });
+const teamWay = (name: string) => way(name, "How are units assigned to coders?");
 
 describe("the Coders page, simple first", () => {
   it("without coders: who the coders are in a line, with the way to Settings, and nothing about coders who are in", () => {
@@ -69,11 +68,14 @@ describe("the Coders page, simple first", () => {
 });
 
 describe("how coders get units", () => {
-  it("a team: I assign them, or automatically divided; saved at once with the numbers to start with", async () => {
+  it("a team: I assign them, or automatically divided; saved after a warning, with the numbers to start with", async () => {
     const { putDistribution } = page([anna]);
-    expect(way("I assign them").checked).toBe(true);
+    expect(teamWay("I assign them").checked).toBe(true);
     expect(screen.queryByRole("radio", { name: "Everyone codes all units" })).toBeNull();
-    fireEvent.click(way("Automatically divide units"));
+    fireEvent.click(teamWay("Automatically divide units"));
+    const warning = within(await screen.findByRole("dialog", { name: "Divide units automatically?" }));
+    expect(warning.getByText(/Switching back means assigning them again/)).toBeTruthy();
+    fireEvent.click(warning.getByRole("button", { name: "Divide automatically" }));
     await waitFor(() =>
       expect(putDistribution).toHaveBeenCalledWith({
         distribution: { mode: "divided", divide: { codersPerUnit: { min: 1 } } },

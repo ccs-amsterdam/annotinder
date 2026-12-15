@@ -11,7 +11,7 @@ interface UnsavedChangesDialogProps {
   error?: string | null;
 }
 
-/** Asks before leaving unsaved design edits: stay (Cancel), discard them, or save them, then go on. */
+/** Asks before leaving unsaved edits (the design, or the Coders page's): stay (Cancel), discard them, or save them, then go on. */
 export function UnsavedChangesDialog({
   open,
   onCancel,
@@ -31,7 +31,7 @@ export function UnsavedChangesDialog({
           </div>
           <div>
             <h3 className="text-base font-bold text-foreground">Unsaved Changes</h3>
-            <p className="text-xs text-muted-foreground">You have unsaved changes in your design.</p>
+            <p className="text-xs text-muted-foreground">You have unsaved changes on this page.</p>
           </div>
         </div>
 

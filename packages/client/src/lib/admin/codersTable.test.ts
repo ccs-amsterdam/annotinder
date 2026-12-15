@@ -17,6 +17,7 @@ const coder = (id: string, extra: Partial<CoderResponse> = {}): CoderResponse =>
   draftDiffers: false,
   done: 0,
   remaining: 0,
+  maxUnits: null,
   sessions: 0,
   lastActive: null,
   codingNow: false,
@@ -99,7 +100,7 @@ describe("the table's order", () => {
 
 describe("the notice about units without a coder", () => {
   it("says where they are: deployed, in the draft, or both", () => {
-    const divide = "Divide them over the coders (I assign them), then deploy the units.";
+    const divide = "Assign them to coders (+ in the coders table), then deploy the units.";
     expect(unassignedText({ live: 3, draft: 3 }, true)).toBe(
       `3 units have no coder, deployed and in the draft: nobody codes them. ${divide}`,
     );

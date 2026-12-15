@@ -8,6 +8,7 @@ import {
   type StudyResponse,
 } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
+import { ConfirmProvider } from "@/components/ui/confirm-dialog";
 
 // What the Coders page's tests share: a study (a team unless said
 // otherwise), coders, and a client that answers only some calls.
@@ -48,6 +49,7 @@ export const coder = (id: string, extra: Partial<CoderResponse> = {}): CoderResp
   draftDiffers: false,
   done: 0,
   remaining: 0,
+  maxUnits: null,
   sessions: 0,
   lastActive: null,
   codingNow: false,
@@ -60,10 +62,14 @@ export const clientWith = (calls: Record<string, unknown>) =>
     get: (target, key: string) => (key in target ? target[key] : () => Promise.reject(new Error(`no ${key}`))),
   }) as unknown as ResearcherApi;
 
-/** Renders a page with its own query cache, holding what the server would have answered. */
+/** Renders a page with its own query cache, holding what the server would have answered (and the app's questions). */
 export function withCache(page: ReactNode, cached: [unknown[], unknown][] = []) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   for (const [key, data] of cached) queryClient.setQueryData(key, data);
-  render(<QueryClientProvider client={queryClient}>{page}</QueryClientProvider>);
+  render(
+    <QueryClientProvider client={queryClient}>
+      <ConfirmProvider>{page}</ConfirmProvider>
+    </QueryClientProvider>,
+  );
   return queryClient;
 }

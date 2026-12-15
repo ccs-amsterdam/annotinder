@@ -40,6 +40,7 @@ import {
   type ResultsAnswers,
   type ResultsCoders,
   type CoderUnits,
+  type CoderUnitsAssign,
   type ResultsExport,
   type ResultsUnit,
   type ResultsUnits,
@@ -272,6 +273,8 @@ export interface ResearcherApi {
   createCoders(body: CodersCreate): Promise<CodersCreated>;
   /** For these coders: how they get units, and whether they are blocked. Applies at once. */
   updateCoders(body: CodersUpdate): Promise<CodersCreated>;
+  /** Adds units to coders or takes uncoded units away, in the draft's coder set, all or nothing (409 when a change doesn't fit). */
+  assignCoderUnits(body: CoderUnitsAssign): Promise<void>;
   /** Changes a coder's name, email address or pseudonym, by id. */
   updateCoder(coder: string, body: CoderPatch): Promise<CoderResponse>;
   /** A page of the coder sessions with their progress, newest first; `q` finds them by their coder (contracts `SessionsQuery`). */
@@ -893,6 +896,13 @@ export class HttpResearcherApi implements ResearcherApi {
   /** How these coders get units, and whether they are blocked; applies at once. */
   async updateCoders(body: CodersUpdate): Promise<CodersCreated> {
     return this.request(this.studyPath(researcherEndpoints.updateCoders.path), {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  async assignCoderUnits(body: CoderUnitsAssign): Promise<void> {
+    await this.request(this.studyPath(researcherEndpoints.assignCoderUnits.path), {
       method: "POST",
       body: JSON.stringify(body),
     });
