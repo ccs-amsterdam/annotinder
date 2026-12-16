@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { ROLE_COLUMNS, TEST_SET, TEST_SET_TYPES, type SetGroupResponse } from "@annotinder/contracts";
-import { groupSetNames } from "../../../admin/setKinds";
+import { TEST_SET, TEST_SET_TYPES, type SetGroupResponse } from "@annotinder/contracts";
+import { setColumnChoices } from "../../../admin/setsFromColumn";
 import { Button } from "@/components/ui/button";
 import type { ShownSet } from "./SetsBar";
 import type { SetChange } from "./useSetChange";
@@ -11,6 +11,7 @@ export function PutInSet({
   groups,
   current,
   change,
+  crowd,
 }: {
   /** The selected units. */
   ids: number[];
@@ -18,6 +19,8 @@ export function PutInSet({
   /** The set shown, if any: its column is the one chosen first. */
   current: ShownSet | null;
   change: SetChange;
+  /** A crowd's study: group sets, and no coder set. */
+  crowd: boolean;
 }) {
   const [group, setGroup] = useState<string>(current?.group ?? groups[0]?.name ?? TEST_SET);
   const [setName, setSetName] = useState("");
@@ -46,7 +49,7 @@ export function PutInSet({
         value={group}
         onChange={(e) => setGroup(e.target.value)}
       >
-        {[...ROLE_COLUMNS, ...groupSetNames(groups)].map((c) => (
+        {setColumnChoices(groups, crowd).map((c) => (
           <option key={c} value={c}>
             {c}
           </option>

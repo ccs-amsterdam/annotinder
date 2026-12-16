@@ -7,7 +7,8 @@ import { groupSetNames } from "./setKinds";
 
 /** The set columns a field can be made into: those with a role and, in a crowd, its group sets. */
 export function setColumnChoices(groups: readonly SetGroupResponse[], crowd: boolean): string[] {
-  return [...ROLE_COLUMNS, ...(crowd ? groupSetNames(groups) : [])];
+  // A crowd has no coder set; only a crowd has group sets
+  return crowd ? [...ROLE_COLUMNS.filter((c) => c !== CODER_SET), ...groupSetNames(groups)] : [...ROLE_COLUMNS];
 }
 
 /** The set column a field is made into first: the one it is named like, else a part set. */

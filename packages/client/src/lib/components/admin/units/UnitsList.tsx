@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { SetGroupResponse, UnitField, UnitResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { useDeleteUnitsMutation } from "../../../admin/queries";
+import { useDeleteUnitsMutation, useStudyKind } from "../../../admin/queries";
 import { useConfirm } from "../../../hooks/useConfirm";
 import { SelectionBar } from "../../lists/SelectionBar";
 import type { UnitSelection } from "./useUnitSelection";
@@ -58,6 +58,7 @@ export function UnitsList({
   const [kindOfUnits, setKindOfUnits] = useState<UnitRef[] | null>(null);
   const [answers, setAnswers] = useState<{ unit: UnitRef; kind: AnswerKind } | null>(null);
   const change = useSetChange(client, groups);
+  const crowd = useStudyKind(client) === "crowd";
   const remove = useDeleteUnitsMutation(client);
   const confirm = useConfirm();
 
@@ -88,7 +89,7 @@ export function UnitsList({
   return (
     <>
       <SelectionBar count={ids.length} actions={selectedUnitActions(selected, current, on)} onClear={selection.clear}>
-        <PutInSet ids={ids} groups={groups} current={current} change={change} />
+        <PutInSet ids={ids} groups={groups} current={current} change={change} crowd={crowd} />
       </SelectionBar>
       {error && <p className="text-sm text-destructive">{error.message}</p>}
       <UnitTable
