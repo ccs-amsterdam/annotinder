@@ -42,6 +42,10 @@ export function ZipContents() {
           coded has several)
         </li>
         <li>
+          <strong>sets.csv</strong>: a row per unit per set it is in (parts, groups, coders, test units), with its
+          position in an ordered set
+        </li>
+        <li>
           <strong>variables.csv</strong>: per design version, each question&apos;s options and labels
         </li>
         <li>
