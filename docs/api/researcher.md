@@ -808,7 +808,7 @@ deploying and previewing require. Versions also have `updated`,
 `updatedBy` (the email of who saved last) and `revision`.
 
 **The design format.** A design version has a `formatVersion` (contracts
-`DESIGN_FORMAT_VERSION`, 9): what a write sends may say which format its
+`DESIGN_FORMAT_VERSION`, 11): what a write sends may say which format its
 design is in (left out: the current one; a newer one is refused). A design
 of format 1 (AnnoTinder 0.9: design files, recipes, scripts) is converted
 first (`contracts/src/design/upgrade.ts`), as the database migration
@@ -855,6 +855,17 @@ the same with the study's distribution. A design of format 8 is converted too: a
 gets `_param` after its name (keeping its key), and `$session.pseudonym`
 becomes `$session.pseudo_id`; for stored studies the data step
 `0013_pseudo_id` does the same in the return links and the sessions' values.
+A design of format 9 is converted too: a stop item's `scope.groups` becomes
+`scope.for` (`own` is `group`; `all`, the default, goes). Format 10 also
+lets an `experiment` item be directly in a unit loop (`draw: "random"`,
+no `param`): a condition per coder and unit. A design of format 10 is
+converted too: gold units become check units (`units.gold` is
+`units.check`, `goldCheck` is `checkAnswers`, `practiceCheck` is
+`practiceAnswers`, and `$unit.test_set` compares with `"check"`); each
+checked question names its right-answer column, `answer_<question>`, and
+a practice question gets the message `$unit.feedback_<question>`. The
+migration `0014_check_units` renames the units' `gold` test sets to
+`check`.
 
 **Stop items.** A unit loop's `children` can hold `stop` items (directly,
 not in a branch): `{ type: "stop", reason, when, scope? }`. `reason` (up
@@ -863,10 +874,11 @@ lists rules over the questions above the item in the same loop, all of
 which must hold: `{ question, agree: n }` (n coders, at least 2, gave the
 same answer: nominal with one answer, ordinal or swipe) or
 `{ question, value, coders: n }` (n coders answered that option). `scope`:
-`blocks` `this` (default) or `all` (the unit stops in every loop),
-`groups` `all` (default: every coder's answers count) or `own` (only
-those of coders in the same groups of every group set, for that
-group). A stopped unit goes to no new coder; a coder who reaches the
+`for` `everyone` (default: every coder's answers count), `group` (only
+those of coders in the same groups of every group set, for that group)
+or `me` (the coder's own answers: every rule `coders: 1`; the coder skips
+the unit in their later loops; no `blocks`), and `blocks` `this`
+(default) or `all` (the unit stops in every loop). A stopped unit goes to no new coder; a coder who reaches the
 item skips the rest of the unit ([coder API](coder.md)). Whether a unit is
 stopped is worked out from the current answers: a changed answer brings
 it back. Test units never stop.

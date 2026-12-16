@@ -104,7 +104,9 @@ export type EndItem = z.infer<typeof EndItemSchema>;
  * parameter's value), never asked. It never selects units (group sets do,
  * groups.ts).
  * Its `name` is the variable's name (`$var.<name>`); stored like an answer.
- * Coder level only (not inside a unit loop).
+ * In a coder block, per coder; directly in a unit loop, per coder and unit:
+ * drawn at random (by weight, no URL parameter) when the server hands out
+ * the unit, stored as an answer on it, read in the whole loop.
  */
 export const ExperimentItemSchema = ItemBaseSchema.extend({
   type: z.literal("experiment"),
@@ -183,6 +185,7 @@ export type LayoutItem = z.infer<typeof LayoutItemSchema>;
  * - Layout items (how the unit is shown from there on)
  * - End items
  * - Stop items ("Stop this unit", stop.ts: directly in the unit block)
+ * - Experiments (Random groups per unit: directly in the unit block)
  * - Branches (whose children can only be in-loop items)
  */
 export type InLoopItem =
@@ -190,6 +193,7 @@ export type InLoopItem =
   | LayoutItem
   | EndItem
   | StopItem
+  | ExperimentItem
   | {
       type: "branch";
       label?: string;
@@ -209,7 +213,14 @@ export const InLoopBranchItemSchema: z.ZodType<Extract<InLoopItem, { type: "bran
 );
 
 export const InLoopItemSchema: z.ZodType<InLoopItem> = z.lazy(() =>
-  z.union([InLoopQuestionItemSchema, LayoutItemSchema, EndItemSchema, StopItemSchema, InLoopBranchItemSchema]),
+  z.union([
+    InLoopQuestionItemSchema,
+    LayoutItemSchema,
+    EndItemSchema,
+    StopItemSchema,
+    ExperimentItemSchema,
+    InLoopBranchItemSchema,
+  ]),
 );
 
 /** The grammar of a loop's id: `loop_1`, `loop_2`, … */

@@ -8,11 +8,15 @@ import type { StopAnswer } from "../runtime/types.js";
 
 const value = (v: string): VariableValue => ({ done: true, skip: false, values: [{ value: v }] });
 
-/** A design with one loop and its stop item; the units have a group set "arm". */
+/** A design with a loop with this stop item, and a loop after it; the units have a group set "arm". */
 function design(item: StopItem): StopDesign {
   const info = { key: "loop_1", stops: [{ item, above: ["q"] }] } as unknown as LoopInfo;
+  const next = { key: "loop_2", stops: [] } as unknown as LoopInfo;
   return {
-    loops: new Map([["loop_1", info]]),
+    loops: new Map([
+      ["loop_1", info],
+      ["loop_2", next],
+    ]),
     groupSets: ["arm"],
   };
 }
@@ -28,7 +32,7 @@ const answer = (sessionId: number, arm: string, v: string): StopAnswer => ({
 describe("stopped units", () => {
   const rule = { question: "q", agree: 2 };
 
-  it("for all groups: any two coders who agree stop the unit for everyone", () => {
+  it("for everyone: any two coders who agree stop the unit for everyone", () => {
     const stops = new UnitStops(design({ type: "stop", reason: "agreed", when: [rule] }), [
       answer(1, "x", "yes"),
       answer(2, "y", "yes"),
@@ -38,8 +42,8 @@ describe("stopped units", () => {
     expect(stops.all()).toEqual([{ unitId: 1, loop: "loop_1", reason: "agreed" }]);
   });
 
-  it("for each group: only the coders of the coder's own group count", () => {
-    const item: StopItem = { type: "stop", reason: "agreed", when: [rule], scope: { groups: "own" } };
+  it("for the group: only the coders of the coder's own group count", () => {
+    const item: StopItem = { type: "stop", reason: "agreed", when: [rule], scope: { for: "group" } };
     const stops = new UnitStops(design(item), [answer(1, "x", "yes"), answer(2, "y", "yes"), answer(3, "y", "yes")]);
     expect(stops.stoppedIn("loop_1", 1, { "groups.arm": "x" })).toBeNull();
     expect(stops.stoppedIn("loop_1", 1, { "groups.arm": "y" })).not.toBeNull();
@@ -55,5 +59,23 @@ describe("stopped units", () => {
     ).toBeNull();
     const all: StopItem = { type: "stop", reason: "a", when: [rule], scope: { blocks: "all" } };
     expect(new UnitStops(design(all), rows).stoppedIn("loop_2", 1, null)).not.toBeNull();
+  });
+
+  it("for me: the coder's own answer, skipping the unit in their later blocks only", () => {
+    const item: StopItem = {
+      type: "stop",
+      reason: "irrelevant",
+      when: [{ question: "q", value: "no", coders: 1 }],
+      scope: { for: "me" },
+    };
+    const stops = new UnitStops(design(item), [answer(1, "x", "no"), answer(2, "x", "yes")]);
+    expect(stops.skippedFor("loop_2", 1, 1)).toBe(true);
+    expect(stops.skippedFor("loop_1", 1, 1)).toBe(false);
+    expect(stops.skippedFor("loop_2", 1, 2)).toBe(false);
+    expect(stops.skippedFor("loop_2", 1, 3)).toBe(false);
+    // Not stopped for other coders, nor in the results
+    expect(stops.stoppedIn("loop_1", 1, { "groups.arm": "x" })).toBeNull();
+    expect(stops.stoppedIn("loop_2", 1, null)).toBeNull();
+    expect(stops.all()).toEqual([]);
   });
 });

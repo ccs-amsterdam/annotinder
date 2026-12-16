@@ -313,8 +313,8 @@ next loop is not a change.
 items, from 0): the coder reached that stop item. The body has the
 answers to the loop's questions above it (`skip` for hidden ones; 400 if
 one is missing); they are stored, and the item's rules are checked over
-every coder's current answers to the unit (with `groups: "own"`, those of
-the coder's group). `stop: true` when they hold: the coder skips the rest
+every coder's current answers to the unit (with `for: "group"`, those of
+the coder's group; with `for: "me"`, the coder's). `stop: true` when they hold: the coder skips the rest
 of the unit, and the client then posts the finished unit with those
 questions skipped. A test unit's answer is always `{}`. A stop item whose
 rules only count the coder's own answer (each rule `coders: 1`) is

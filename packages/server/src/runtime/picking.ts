@@ -21,6 +21,7 @@ import { assignGroups } from "./groups.js";
 import { coderUnit, getUnits, markServed } from "./coderUnit.js";
 import { assertOpen } from "./sessionEnd.js";
 import { loadStops, type UnitStops } from "./stops.js";
+import { drawUnitConditions } from "./experiments.js";
 
 // A coder's next units in a loop; divided units picked under a lock, counting every coder.
 
@@ -87,14 +88,16 @@ interface TurnState {
 
 /**
  * The units a coder doesn't get in a loop: stopped ones (stops.ts) they have
- * no answers for (`answered`). Units they answered, finished or hold a lease
- * on stay theirs.
+ * no answers for (`answered`), and those a stop for me skips for them. Units
+ * they answered, finished or hold a lease on stay theirs.
  */
 function closedUnits(state: TurnState, request: PickRequest, answered: ReadonlySet<number>) {
   const { stops } = state;
   if (!stops) return undefined;
+  const { info, coder } = request;
   return (unitId: number) =>
-    !answered.has(unitId) && stops.stoppedIn(request.info.key, unitId, request.coder.session) !== null;
+    stops.skippedFor(info.key, unitId, coder.sessionId) ||
+    (!answered.has(unitId) && stops.stoppedIn(info.key, unitId, coder.session) !== null);
 }
 
 /** A route's pools, working on the turn's codings and leases; `answered`: the units the coder has answers for. */
@@ -176,7 +179,8 @@ export async function nextUnits(d: Deployed, coder: Coder, loopName: string, cou
         markServed(d, coder.sessionId, unit, route),
         d.store.unitAnswers(coder.sessionId, unit.id),
       ]);
-      return coderUnit(d, route, unit, shown.data, answers);
+      const drawn = await drawUnitConditions(d, coder, info, { id: unit.id, versionId: shown.versionId }, answers);
+      return coderUnit(d, route, unit, shown.data, drawn);
     }),
   );
 }

@@ -30,6 +30,12 @@ How the unit looks, or the return link of **End here**. To show the unit
 differently per condition, put a **How the unit looks** item in **Only for some
 coders** (see [How the unit looks](layout-templates.md#in-the-tree)).
 
+## A condition per unit
+
+To compare conditions within coders, put Random groups directly in a
+unit block: each unit a coder gets is drawn a condition at random (see
+[Random groups in a unit block](random-condition.md#in-a-unit-block)).
+
 ## Giving each group its own units
 
 Random groups never choose the units. In a crowd, assign the coders to

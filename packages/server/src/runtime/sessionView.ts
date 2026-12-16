@@ -87,12 +87,14 @@ function openUnits(
   return [...units].filter((id) => !finished.has(id) && (test.has(id) || !stopped(id))).length;
 }
 
-/** Whether a stop keeps a unit of a loop from the coder (runtime/stops.ts): they have no answers to it. */
+/** Whether a stop keeps a unit of a loop from the coder (runtime/stops.ts): they have no answers to it, or a stop for me skips it. */
 async function stoppedUnits(d: Deployed, coder: Coder): Promise<(loop: string, unitId: number) => boolean> {
   const stops = await loadStops(d);
   if (!stops) return () => false;
   const answered = new Set(await d.store.answeredUnits(coder.sessionId));
-  return (loop, unitId) => !answered.has(unitId) && stops.stoppedIn(loop, unitId, coder.session) !== null;
+  return (loop, unitId) =>
+    stops.skippedFor(loop, unitId, coder.sessionId) ||
+    (!answered.has(unitId) && stops.stoppedIn(loop, unitId, coder.session) !== null);
 }
 
 /**

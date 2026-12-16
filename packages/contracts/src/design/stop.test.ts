@@ -19,7 +19,7 @@ const issues = (items: object[]) =>
   validateDesignItems(items).map((i) => [i.path.join("."), i.message] as [string, string]);
 
 describe("a stop item", () => {
-  it("has a reason and rules; scope defaults to this block and all groups", () => {
+  it("has a reason and rules; scope defaults to this block and everyone", () => {
     expect(StopItemSchema.safeParse(stop([{ question: "q", agree: 3 }])).success).toBe(true);
     expect(StopItemSchema.safeParse(stop([{ question: "q", value: "yes", coders: 1 }])).success).toBe(true);
     expect(StopItemSchema.safeParse(stop([{ question: "q", agree: 1 }])).success).toBe(false);
@@ -77,6 +77,30 @@ describe("a stop item", () => {
       ],
       ["0.children.3.when.6.question", "'nope' is not a question of this unit block"],
     ]);
+  });
+
+  it("for me: rules on the coder's own answer, no blocks", () => {
+    const items = [
+      loop([
+        question("tone"),
+        stop(
+          [
+            { question: "tone", value: "yes", coders: 1 },
+            { question: "tone", agree: 2 },
+            { question: "tone", value: "no", coders: 2 },
+          ],
+          { scope: { for: "me", blocks: "all" } },
+        ),
+      ]),
+    ];
+    expect(issues(items)).toEqual([
+      ["0.children.1.scope.blocks", expect.stringContaining("leave out the unit blocks")],
+      ["0.children.1.when.1.agree", expect.stringContaining("coders agreeing means nothing for one coder")],
+      ["0.children.1.when.2.coders", "For the coder only, a rule counts 1 coder: the coder"],
+    ]);
+    const mine = stop([{ question: "tone", value: "no", coders: 1 }], { scope: { for: "me" } }) as StopItem;
+    expect(issues([loop([question("tone"), mine])])).toEqual([]);
+    expect(stopSummary(mine)).toBe("the coder answered tone = no");
   });
 
   it("needs a reason and a rule (a new one in the editor has neither)", () => {

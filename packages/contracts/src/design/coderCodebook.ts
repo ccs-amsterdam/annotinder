@@ -99,19 +99,26 @@ function coderBlockItems(items: readonly CoderItem[]): CoderTopLevelItem[] {
           ...(item.elseChildren ? { elseChildren: coderBlockItems(item.elseChildren) } : {}),
         };
       case "experiment":
-        return {
-          ...item,
-          variable: { type: "experiment", options: item.variable.options.map(({ value }) => ({ value })) },
-        };
+        return coderExperiment(item);
       default:
         return item;
     }
   });
 }
 
-/** A loop's items without the editor's labels of branches and layouts. */
+/** An experiment as coders get it: its groups' values, not how they are drawn. */
+function coderExperiment(item: ExperimentItem): CoderExperimentItem {
+  return { ...item, variable: { type: "experiment", options: item.variable.options.map(({ value }) => ({ value })) } };
+}
+
+/**
+ * A loop's items without the editor's labels of branches and layouts, and
+ * experiments without how they are drawn (their values come with the unit).
+ */
 function coderLoopItems(items: readonly InLoopItem[]): InLoopItem[] {
   return items.map((item): InLoopItem => {
+    // The variable's drawing settings stay on the server: coders only read the values
+    if (item.type === "experiment") return coderExperiment(item) as unknown as InLoopItem;
     if (item.type !== "branch" && item.type !== "layout") return item;
     const { label: _label, ...rest } = item;
     void _label;

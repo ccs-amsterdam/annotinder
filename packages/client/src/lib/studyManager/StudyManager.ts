@@ -14,7 +14,7 @@ import type {
 import { DEFAULT_BLOCK_MESSAGE, unitScopeData, itemName, validateAnswer } from "@annotinder/contracts";
 import type { CoderApi } from "../api/httpCoderApi";
 import { ExpressionCache } from "../codebook/expressionCache";
-import { computeLoopSteps, computeTopLevelSteps, type StepContext } from "../codebook/tree";
+import { computeLoopSteps, computeTopLevelSteps, unitConditions, type StepContext } from "../codebook/tree";
 import { QuestionTimer } from "./timing";
 import { checkEndItem, endScope, renderEnding } from "./endings";
 import { errorCodeOf, errorFields, isRefusal, isTransient } from "./errors";
@@ -1049,7 +1049,8 @@ export class StudyManager {
     const { activeLoop, coderVisible, unit } = this.where;
     if (!activeLoop || !unit) return;
     const data = unitScopeData(unit.unit) as UnitData;
-    const all = await computeLoopSteps(activeLoop, coderVisible, unit.answers, data, this.stepContext);
+    const visible = { ...coderVisible, ...unitConditions(activeLoop, unit.unit.variables) };
+    const all = await computeLoopSteps(activeLoop, visible, unit.answers, data, this.stepContext);
     const cut = stopCut(all, unit.stopped, !!unit.unit.ignoresStops);
     const steps = cut === undefined ? all : cutSteps(all, cut);
     unit.steps = steps.steps;

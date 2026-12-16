@@ -13,6 +13,7 @@ import type { Coder, Unit } from "./types.js";
 import { type Deployed } from "./deployed.js";
 import { routeOf, routeUnits, testUnits, type Route } from "./shares.js";
 import { closed } from "./sessionEnd.js";
+import { drawUnitConditions } from "./experiments.js";
 
 // A unit as a coder gets it.
 
@@ -44,7 +45,9 @@ export async function loopUnit(
   const unit = (await getUnits(d, [unitId])).get(unitId);
   if (!unit) throw new HttpError(404, "Unit not found");
   const shown = await markServed(d, coder.sessionId, unit, route);
-  return coderUnit(d, route, unit, shown.data, answers);
+  const info = d.loops.get(loopName)!;
+  const drawn = await drawUnitConditions(d, coder, info, { id: unit.id, versionId: shown.versionId }, answers);
+  return coderUnit(d, route, unit, shown.data, drawn);
 }
 
 /**

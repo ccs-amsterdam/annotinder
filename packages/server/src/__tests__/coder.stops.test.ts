@@ -99,6 +99,43 @@ describe("stop items", () => {
     expect(got).not.toContain(unit.id);
   });
 
+  it("for me, the coder's own answer skips the unit in their later blocks, for nobody else", async () => {
+    const mine = {
+      type: "stop",
+      reason: "irrelevant",
+      when: [{ question: "sentiment", value: "negative", coders: 1 }],
+      scope: { for: "me" },
+    };
+    // The first block (loop_2) has the stop; the main block (loop_1) comes after it
+    const first = {
+      type: "unit_loop",
+      id: "loop_2",
+      label: "first",
+      children: [{ type: "layout", template: "" }, sentimentQuestion, mine],
+    };
+    await redeploy({ children: [{ type: "layout", template: "" }, detail] }, [crowdSession(), first]);
+    /** The units a coder gets in a block, finishing each; in the first block answering `negative` to unit-2. */
+    const unitsIn = async (c: ReturnType<typeof coder>, loop: string, unit2 = "positive") => {
+      const got: string[] = [];
+      for (let next = await c.next(loop); next; next = await c.next(loop)) {
+        got.push(next.externalId);
+        const answers =
+          loop === "loop_2"
+            ? sentiment(next.externalId === "unit-2" ? unit2 : "positive")
+            : { detail: { done: true, skip: true } };
+        await c.submit(next.id, answers, loop);
+      }
+      return got;
+    };
+    const a = coder("a");
+    expect(await unitsIn(a, "loop_2", "negative")).toEqual(["unit-1", "unit-2", "unit-3"]);
+    expect(await unitsIn(a, "loop_1")).toEqual(["unit-1", "unit-3"]);
+    const b = coder("b");
+    expect(await unitsIn(b, "loop_2")).toEqual(["unit-1", "unit-2", "unit-3"]);
+    expect(await unitsIn(b, "loop_1")).toEqual(["unit-1", "unit-2", "unit-3"]);
+    expect(await stoppedUnits(db, 1)).toEqual([]);
+  });
+
   it("with every coder coding every unit, a stopped unit isn't open for a coder who hasn't got it, until it returns", async () => {
     await redeploy({ children }, [crowdSession()]);
     const open = async (name: string) => (await coder(name).session()).progress[0].openUnits;

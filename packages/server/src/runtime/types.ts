@@ -292,6 +292,8 @@ export interface AnnotationWrite {
   timings?: Record<string, AnswerTiming>;
   /** The loops these answers finish the unit in (`Coding`). */
   codings?: string[];
+  /** Set by the server, not answered (a unit's drawn Random groups): never changed once written. */
+  assigned?: boolean;
 }
 
 /** A coder's live answer to a question stop items ask about (`Store.stopAnswers`), with their session values. */

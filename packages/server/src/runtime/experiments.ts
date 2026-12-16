@@ -2,11 +2,13 @@ import { type VariableValue, own } from "@annotinder/contracts";
 import { HttpError } from "../shared/http.js";
 import type { GroupedCoder, Store } from "./store.js";
 import type { Coder } from "./types.js";
-import { singleValue, valueOf } from "./designItems.js";
+import { singleValue, valueOf, type LoopInfo } from "./designItems.js";
 import { plainValues, type Deployed, type ExperimentVariable } from "./deployed.js";
 import { assertOpen, pastDeadline } from "./sessionEnd.js";
 
-// Experiments (random conditions): a coder's value, drawn once when they reach it.
+// Experiments (random conditions): a coder's value, drawn once when they
+// reach it; in a unit loop, a value per coder and unit, drawn when the
+// coder gets the unit.
 
 /**
  * The coder reached an experiment (a random variable): its value, assigned now if the
@@ -27,6 +29,32 @@ export async function assignCondition(d: Deployed, coder: Coder, name: string): 
   if (stored) return stored.value;
   const fixed = fixedCondition(coder, name, variable, options);
   return drawUnderLock(d, coder, name, variable, options, fixed);
+}
+
+/**
+ * A unit's answers with the loop's Random groups drawn (docs/architecture.md
+ * §7, per unit): those the coder has no value for yet are drawn now, at
+ * random by weight, and stored as answers on the unit (`assigned`: they
+ * never change). Two requests at once draw once: the first write stays.
+ */
+export async function drawUnitConditions(
+  d: Deployed,
+  coder: Coder,
+  info: LoopInfo,
+  unit: { id: number; versionId: number },
+  answers: Record<string, VariableValue>,
+): Promise<Record<string, VariableValue>> {
+  const missing = info.experiments.filter(([name]) => !Object.hasOwn(answers, name));
+  if (missing.length === 0) return answers;
+  await d.store.putAnnotation({
+    unitId: unit.id,
+    sessionId: coder.sessionId,
+    variables: Object.fromEntries(missing.map(([name, v]) => [name, singleValue(drawWeighted(d, v.options))])),
+    designVersionId: d.spec.design.id,
+    unitVersionId: unit.versionId,
+    assigned: true,
+  });
+  return d.store.unitAnswers(coder.sessionId, unit.id);
 }
 
 type ConditionOption = { value: string; weight?: number };

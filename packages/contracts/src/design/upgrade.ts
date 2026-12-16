@@ -58,18 +58,37 @@ export function upgradeDesign<T extends WrittenDesign>(
   step(7, upgradeFormat7);
   step(8, upgradeFormat8);
   step(9, upgradeFormat9);
+  step(10, upgradeFormat10);
   return upgraded;
 }
 
 /**
- * Format 9 to 10: gold units are check units (`units.gold` is
+ * Format 9 to 10: a stop item says for whom it stops the unit
+ * (`scope.for`: everyone, group, me) instead of whose answers count
+ * (`scope.groups`: all, own). Random groups can be in a unit block: nothing
+ * changes for those.
+ */
+function upgradeFormat9<T extends WrittenDesign>(design: T): T {
+  const copy = JSON.parse(JSON.stringify(design)) as T;
+  forEachItem<Json>(copy.items, (item) => {
+    if (item.type !== "stop" || !isObject(item.scope)) return;
+    const { groups, ...scope } = item.scope;
+    if (groups === "own") scope.for = "group";
+    if (Object.keys(scope).length > 0) item.scope = scope;
+    else delete item.scope;
+  });
+  return copy;
+}
+
+/**
+ * Format 10 to 11: gold units are check units (`units.gold` is
  * `units.check`, `goldCheck` is `checkAnswers`, and `$unit.test_set` is
  * "check" on them). A practice or check question names the column of its
  * right answer, `answer_<question>` as before; a practice question's
  * message is the unit's `feedback_<question>` (`practiceCheck` is
  * `practiceAnswers`; its own message stays the fallback).
  */
-function upgradeFormat9<T extends WrittenDesign>(design: T): T {
+function upgradeFormat10<T extends WrittenDesign>(design: T): T {
   const copy = JSON.parse(JSON.stringify(design)) as T;
   forEachItem<Json>(copy.items, (item) => {
     if (item.type !== "unit_loop" || !isObject(item.units)) return;

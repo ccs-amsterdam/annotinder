@@ -30,12 +30,18 @@ export const StopRuleSchema = z.union([
 ]);
 export type StopRule = z.infer<typeof StopRuleSchema>;
 
+/** For whom a stop item stops the unit: every coder, the coders of the coder's group, or only the coder. */
+export const StopForSchema = z.enum(["everyone", "group", "me"]);
+export type StopFor = z.infer<typeof StopForSchema>;
+
 /**
  * Stops the unit when all of `when` hold. `reason` (e.g. done, irrelevant)
- * is kept with the unit in the results. Scope: this unit block (default) or
- * every unit block; the answers of all groups (default) or only those of
- * the coder's group (Random groups that give units), and then only for that
- * group.
+ * is kept with the unit in the results. For whom (`scope.for`): everyone
+ * (default; every coder's answers count), the coder's group (only the
+ * answers of the coders in it, and the unit stops for that group), or me
+ * (the coder's own answers: the unit is skipped in the coder's later unit
+ * blocks, so no `blocks`). Blocks: this unit block (default) or every unit
+ * block.
  */
 export const StopItemSchema = z.strictObject({
   type: z.literal("stop"),
@@ -48,18 +54,17 @@ export const StopItemSchema = z.strictObject({
   scope: z
     .strictObject({
       blocks: z.enum(["this", "all"]).optional().describe("Default this: the unit stops in this unit block only"),
-      groups: z
-        .enum(["all", "own"])
-        .optional()
-        .describe("Default all: every coder's answers count; own: those of the coder's group, for that group"),
+      for: StopForSchema.optional().describe(
+        "Default everyone: every coder's answers count; group: those of the coder's group, for that group; me: the coder's own answers, for that coder in their later unit blocks",
+      ),
     })
     .optional(),
 });
 export type StopItem = z.infer<typeof StopItemSchema>;
 
 /** A stop item's scope with its defaults. */
-export function stopScope(stop: Pick<StopItem, "scope">): { blocks: "this" | "all"; groups: "all" | "own" } {
-  return { blocks: stop.scope?.blocks ?? "this", groups: stop.scope?.groups ?? "all" };
+export function stopScope(stop: Pick<StopItem, "scope">): { blocks: "this" | "all"; for: StopFor } {
+  return { blocks: stop.scope?.blocks ?? "this", for: stop.scope?.for ?? "everyone" };
 }
 
 /** Whether coders' answers to a question can agree: one categorical answer (nominal without `multiple`, ordinal, swipe). */
@@ -106,7 +111,10 @@ export function stopHolds(stop: Pick<StopItem, "when">, coders: readonly Record<
   return stop.when.length > 0 && stop.when.every((rule) => ruleHolds(rule, coders));
 }
 
-/** Whether one coder's own answers decide a stop item (every rule is "1 coder answered ..."): checked in the browser. */
+/**
+ * Whether one coder's own answers decide a stop item (every rule is "1
+ * coder answered ...", as with for me): checked in the browser.
+ */
 export function decidedByOwnAnswers(stop: Pick<StopItem, "when">): boolean {
   return stop.when.length > 0 && stop.when.every((rule) => "coders" in rule && rule.coders === 1);
 }
@@ -121,13 +129,18 @@ export function loopStops(children: readonly unknown[]): StopItem[] {
   return children.filter((item): item is StopItem => (item as { type?: unknown } | null)?.type === "stop");
 }
 
-/** A stop item's rules in words, as the editor shows them: "1 coder answered relevant = no and 2 coders gave the same answer to tone". */
-export function stopSummary(stop: Pick<StopItem, "when">): string {
+/**
+ * A stop item's rules in words, as the editor shows them: "1 coder
+ * answered relevant = no and 2 coders gave the same answer to tone"; for
+ * me "the coder answered relevant = no".
+ */
+export function stopSummary(stop: Pick<StopItem, "when" | "scope">): string {
+  const me = stopScope(stop).for === "me";
   return stop.when
-    .map((rule) =>
-      "value" in rule
-        ? `${rule.coders} ${rule.coders === 1 ? "coder" : "coders"} answered ${rule.question} = ${rule.value}`
-        : `${rule.agree} coders gave the same answer to ${rule.question}`,
-    )
+    .map((rule) => {
+      if (!("value" in rule)) return `${rule.agree} coders gave the same answer to ${rule.question}`;
+      const who = me ? "the coder" : `${rule.coders} ${rule.coders === 1 ? "coder" : "coders"}`;
+      return `${who} answered ${rule.question} = ${rule.value}`;
+    })
     .join(" and ");
 }

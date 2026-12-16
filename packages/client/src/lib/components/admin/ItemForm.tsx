@@ -123,7 +123,7 @@ function ItemFields({
           <ExperimentForm
             item={item}
             stratifyChoices={stratifyChoices}
-            experiment={{ urlParams }}
+            experiment={{ urlParams, perUnit: inLoop }}
             issues={validationIssues}
             onChange={onChange}
           />

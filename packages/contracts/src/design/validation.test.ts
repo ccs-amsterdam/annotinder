@@ -106,12 +106,31 @@ describe("validateDesignItems", () => {
     expect(messages([after, random({ options: [{ value: "a" }] })])).toEqual([
       "$var.set.is: 'set' is asked after this point",
     ]);
-    // Not in a loop
-    expect(
-      messages([
-        unitLoop("loop", [questionVar("q1"), random({ options: [{ value: "a" }] }, "inner") as unknown as InLoopItem]),
-      ]),
-    ).toContain("Random groups 'inner' can only be used in a coder block");
+  });
+
+  it("checks Random groups in a unit block: directly in it, at random, no URL parameter; read in the whole block", () => {
+    const random = (variable: object, name = "arm") => ({
+      type: "experiment",
+      name,
+      variable: { type: "experiment", draw: "random", options: [{ value: "a" }, { value: "b" }], ...variable },
+    });
+    const layout = { type: "layout", template: "{$var.arm.value}" };
+    const loop = (children: object[]) => unitLoop("loop", children as InLoopItem[]);
+    expect(messages([loop([layout, questionVar("q1"), random({ options: [{ value: "a", weight: 2 }] })])])).toEqual([]);
+    expect(messages([loop([questionVar("q1"), random({ draw: "balanced" })])])).toEqual([
+      "Random groups 'arm' in a unit block are drawn at random for each unit: not balanced",
+    ]);
+    const session = { type: "session", urlParams: [{ name: "p", values: [{ value: "a" }, { value: "b" }] }] };
+    expect(messages([session, loop([questionVar("q1"), random({ param: "p" })])])).toEqual([
+      "Random groups 'arm' in a unit block are drawn for each unit: no URL parameter",
+    ]);
+    const inBranch = { type: "branch", condition: { script: "true" }, children: [random({})] };
+    expect(messages([loop([questionVar("q1"), inBranch])])).toEqual([
+      "Random groups 'arm' go directly in the unit block, not in “Only for some coders”",
+    ]);
+    // Not outside its block
+    const after = { ...loop([questionVar("q2")]), id: "loop_2", condition: { script: `$var.arm.is("a")` } };
+    expect(messages([loop([questionVar("q1"), random({})]), after])).not.toEqual([]);
   });
 
   it("checks references to a coder's groups: $coder.groups.<set> with .value, .label, .is or .isAny", () => {

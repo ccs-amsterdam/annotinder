@@ -5,9 +5,10 @@ import { ToggleChip } from "./ToggleChip";
 
 type ExperimentVariable = Extract<AnyVariableType, { type: "experiment" }>;
 
-/** What an experiment's form needs of the design: the Study entry's URL parameters. */
+/** What an experiment's form needs of the design: the Study entry's URL parameters; `perUnit`: in a unit block. */
 export interface ExperimentContext {
   urlParams: UrlParam[];
+  perUnit?: boolean;
 }
 
 interface FieldsProps {
@@ -46,7 +47,8 @@ const paramsWithValues = (experiment: ExperimentContext) =>
 /**
  * An experiment's conditions: how they are drawn (at random or balanced),
  * whether a URL parameter can set the condition instead, what a balanced
- * draw balances within, and its groups.
+ * draw balances within, and its groups. In a unit block (`perUnit`) only
+ * the groups and their weights: drawn at random for each unit.
  */
 export function RandomConditionFields({
   variable: v,
@@ -60,6 +62,8 @@ export function RandomConditionFields({
   onChange: (next: AnyVariableType) => void;
 }) {
   const fields = { variable: v, experiment, onChange };
+  if (experiment.perUnit)
+    return <ConditionsEditor options={v.options} weights onChange={(options) => onChange({ ...v, options })} />;
   return (
     <>
       <AssignedSelect {...fields} />

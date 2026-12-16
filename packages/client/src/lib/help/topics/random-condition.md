@@ -2,7 +2,7 @@
 title: Random groups
 section: Question types
 order: 7
-summary: An item that assigns each coder one of its conditions when they reach it, without asking - drawn at random or balanced, optionally set by a URL parameter.
+summary: An item that assigns each coder (or, in a unit block, each unit a coder gets) one of its conditions, without asking - drawn at random or balanced, optionally set by a URL parameter.
 ---
 
 **Random groups** give every coder one of its **conditions** (groups) when they
@@ -15,8 +15,9 @@ like any answer, to show different questions or texts (see
 
 In a coder block, click **+** → **Random groups**. Give it an
 **Item Name**, e.g. `group`, and its **Conditions** (the groups: every
-group is listed). It goes in coder blocks only. (In the design format it
-is an `experiment` item.)
+group is listed). It can also go in a unit block: see
+[In a unit block](#in-a-unit-block). (In the design format it is an
+`experiment` item.)
 
 Put it first to assign the condition at the start, or after screening or
 background questions to assign later.
@@ -69,6 +70,22 @@ condition** and choose the parameter.
 In `sessions.csv`, the column `<name>.assigned` says how each
 condition was assigned: `link` (the link's URL parameter set it) or
 `drawn`.
+
+## In a unit block
+
+Random groups directly in a unit block give a condition **per unit**:
+each unit a coder gets is drawn at random (by the weights) when the
+coder gets it. That compares conditions within coders: every coder sees
+units in each condition.
+
+- Only conditions and weights: no URL parameter, no balance.
+- The condition is stored as an answer on the unit, and never changes.
+- Read it as `$var.<name>` anywhere in that unit block, also in **How the
+  unit looks** (the unit is drawn before it is shown). Other blocks can't
+  read it.
+- Not in **Only for some coders**: every unit gets one.
+
+A condition that is the same for every coder belongs in the unit data.
 
 ## Using the condition
 
