@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest";
 import {
   computeLoopSteps,
   computeTopLevelSteps,
+  unitConditions,
   findItem,
   findParent,
   flattenTree,
@@ -143,6 +144,20 @@ describe("tree utilities", () => {
         (await computeLoopSteps(loopNode, {}, unitAnswers, { n }, ctx)).steps.map(id);
       expect(await names({ sentiment: code("A") }, 1)).toEqual(["sentiment", "followup"]);
       expect(await names({ sentiment: code("B") }, 2)).toEqual(["sentiment", "long"]);
+    });
+
+    it("reads a unit's Random groups, drawn by the server, in the whole loop: never a step", async () => {
+      const arm = {
+        type: "experiment",
+        name: "arm",
+        variable: { type: "experiment", draw: "random", options: [{ value: "A" }, { value: "B" }] },
+      } as InLoopItem;
+      const loop = { children: [...loopNode.children, arm] };
+      const conditions = unitConditions(loop, { arm: code("B"), sentiment: code("A") });
+      expect(conditions).toEqual({ arm: code("B") });
+      const steps = await computeLoopSteps(loop, conditions, { sentiment: code("A") }, { n: 1 }, ctx);
+      expect(steps.steps.map(id)).toEqual(["sentiment", "followup"]);
+      expect(steps.visible.arm).toEqual(code("B"));
     });
   });
 

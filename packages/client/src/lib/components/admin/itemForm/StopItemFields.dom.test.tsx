@@ -69,4 +69,28 @@ describe("the stop item's form", () => {
     fireEvent.change(screen.getByDisplayValue("Every unit block"), { target: { value: "this" } });
     expect(item().scope).toBeUndefined();
   });
+
+  it("for the coder only: rules on their own answer, no unit blocks", () => {
+    const item = edited({
+      type: "stop",
+      reason: "done",
+      when: [
+        { question: "relevant", agree: 2 },
+        { question: "topics", value: "b", coders: 3 },
+      ],
+      scope: { blocks: "all" },
+    });
+    fireEvent.change(screen.getByDisplayValue("Everyone"), { target: { value: "me" } });
+    expect(item().scope).toEqual({ for: "me" });
+    expect(item().when).toEqual([
+      { question: "relevant", value: "yes", coders: 1 },
+      { question: "topics", value: "b", coders: 1 },
+    ]);
+    expect(screen.queryByDisplayValue("Every unit block")).toBeNull();
+    expect(screen.queryByLabelText("Coders")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add a rule" }));
+    expect(item().when[2]).toEqual({ question: "relevant", value: "yes", coders: 1 });
+    fireEvent.change(screen.getByDisplayValue("Only this coder"), { target: { value: "everyone" } });
+    expect(item().scope).toBeUndefined();
+  });
 });

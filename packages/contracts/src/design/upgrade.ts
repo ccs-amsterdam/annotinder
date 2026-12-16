@@ -59,21 +59,40 @@ export function upgradeDesign<T extends WrittenDesign>(
   step(7, upgradeFormat7);
   step(8, upgradeFormat8);
   step(9, upgradeFormat9);
+  step(11, upgradeFormat11);
   return upgraded;
 }
 
-/** The unit field types of format 9 that were sets (their cells stored as sets, not data). */
-const FORMAT_9_SET_TYPES: readonly unknown[] = ["set", "test_set", "group"];
+/** The unit field types of format 11 that were sets (their cells stored as sets, not data). */
+const FORMAT_11_SET_TYPES: readonly unknown[] = ["set", "test_set", "group"];
 
 /**
- * Format 9 to 10: sets are no unit fields. The fields of type `set`,
+ * Format 11 to 12: sets are no unit fields. The fields of type `set`,
  * `test_set` and `group` (coder_set, part_set, test_set and group sets)
  * go; their sets stay as they are.
  */
-function upgradeFormat9<T extends WrittenDesign>(design: T): T {
+function upgradeFormat11<T extends WrittenDesign>(design: T): T {
   if (!isObject(design.units) || !Array.isArray(design.units.fields)) return design;
-  const fields = design.units.fields.filter((f) => !(isObject(f) && FORMAT_9_SET_TYPES.includes(f.type)));
+  const fields = design.units.fields.filter((f) => !(isObject(f) && FORMAT_11_SET_TYPES.includes(f.type)));
   return { ...design, units: { ...design.units, fields } };
+}
+
+/**
+ * Format 9 to 10: a stop item says for whom it stops the unit
+ * (`scope.for`: everyone, group, me) instead of whose answers count
+ * (`scope.groups`: all, own). Random groups can be in a unit block: nothing
+ * changes for those.
+ */
+function upgradeFormat9<T extends WrittenDesign>(design: T): T {
+  const copy = JSON.parse(JSON.stringify(design)) as T;
+  forEachItem<Json>(copy.items, (item) => {
+    if (item.type !== "stop" || !isObject(item.scope)) return;
+    const { groups, ...scope } = item.scope;
+    if (groups === "own") scope.for = "group";
+    if (Object.keys(scope).length > 0) item.scope = scope;
+    else delete item.scope;
+  });
+  return copy;
 }
 
 /**

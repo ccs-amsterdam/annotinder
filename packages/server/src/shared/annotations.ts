@@ -65,6 +65,7 @@ async function writeUnitAnswers(tx: Db, studyId: number, write: AnnotationWrite,
         unitVersionId,
         deviceId: write.deviceId ?? null,
         timing: own(write.timings, variable) ?? null,
+        assigned: write.assigned ?? false,
         created: sql`now()`,
         updated: sql`now()`,
       })
@@ -80,6 +81,8 @@ async function writeUnitAnswers(tx: Db, studyId: number, write: AnnotationWrite,
           timing: sql`excluded.timing`,
           updated: sql`excluded.updated`,
         },
+        // A drawn value stays
+        setWhere: sql`NOT ${a.assigned}`,
       });
   }
 }

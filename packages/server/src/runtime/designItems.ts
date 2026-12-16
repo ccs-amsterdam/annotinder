@@ -14,6 +14,7 @@ import {
   type VariableValue,
   type InLoopItem,
   type StopItem,
+  type ExperimentVariable,
   loopStops,
 } from "@annotinder/contracts";
 
@@ -30,6 +31,8 @@ export interface LoopInfo {
   openUnits: ResolvedLoopUnits;
   /** Its “Stop this unit” items (contracts `loopStops`), each with the questions above it. */
   stops: LoopStop[];
+  /** Its Random groups (directly in it), by name: drawn per unit when the coder gets it (experiments.ts `drawUnitConditions`). */
+  experiments: [string, ExperimentVariable][];
 }
 
 /** A stop item of a loop, and the loop's questions above it (what a coder answers before reaching it). */
@@ -41,20 +44,29 @@ export interface LoopStop {
 /** The design's unit loops. */
 export function collectLoops(items: TopLevelItem[]): LoopInfo[] {
   return unitLoops(items).map(({ key, loop }) => {
-    const variables = new Map<string, AnyVariableType>();
-    collectQuestions(loop.children as DesignItem[], variables);
     const [units, openUnits] = [effectiveLoopUnits(loop, false), effectiveLoopUnits(loop, true)];
-    return { key, loop, variables, units, openUnits, stops: stopsOf(loop.children) };
+    const experiments = loop.children.flatMap((item): [string, ExperimentVariable][] =>
+      item.type === "experiment" ? [[item.name, item.variable]] : [],
+    );
+    const variables = loopQuestions(loop.children);
+    return { key, loop, variables, units, openUnits, stops: stopsOf(loop.children), experiments };
   });
+}
+
+/** The questions of a loop's items (also in branches), by name: what a coder answers (not its Random groups). */
+function loopQuestions(children: readonly InLoopItem[]): Map<string, AnyVariableType> {
+  const variables = new Map<string, AnyVariableType>();
+  collectQuestions(children as DesignItem[], variables);
+  for (const [name, variable] of variables) if (variable.type === "experiment") variables.delete(name);
+  return variables;
 }
 
 /** A loop's stop items, each with the questions before it (also in branches). */
 function stopsOf(children: readonly InLoopItem[]): LoopStop[] {
-  return loopStops(children).map((item) => {
-    const above = new Map<string, AnyVariableType>();
-    collectQuestions(children.slice(0, children.indexOf(item)) as DesignItem[], above);
-    return { item, above: [...above.keys()] };
-  });
+  return loopStops(children).map((item) => ({
+    item,
+    above: [...loopQuestions(children.slice(0, children.indexOf(item))).keys()],
+  }));
 }
 
 /**

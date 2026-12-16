@@ -15,7 +15,7 @@ import { HttpError } from "../shared/http.js";
 import type { Coder } from "./types.js";
 import { finishedLoops, type LoopInfo } from "./designItems.js";
 import { type Deployed } from "./deployed.js";
-import { loadStops, stopGroup } from "./stops.js";
+import { countedFor, loadStops } from "./stops.js";
 import { fixedUnits, routeOf, routeQueues, testUnitsOf, testUnits, unitsChanged } from "./shares.js";
 import { getUnits, shownVersion } from "./coderUnit.js";
 import { assertOpen, endAtGold, goldEnd } from "./sessionEnd.js";
@@ -112,8 +112,9 @@ interface UnitAnswers {
 /**
  * A save point (contracts design/stop.ts): the coder reached a loop's stop
  * item `stop` with answers to every question above it. They are saved,
- * then its rule is checked over every coder's current answers (those of the
- * coder's group, with groups "own"): `stop` when the coder skips the rest.
+ * then its rule is checked over every coder's current answers (for the
+ * group, those of the coder's group; for me, the coder's): `stop` when the
+ * coder skips the rest.
  * A test unit never stops.
  */
 async function submitAtStop(
@@ -134,8 +135,8 @@ async function submitAtStop(
   const route = routeOf(d, coder, info);
   if (route && testUnits(route).some((s) => s.units.includes(unitId))) return {};
   const stops = await loadStops(d, d.store, unitId);
-  const group = item.scope?.groups === "own" ? stopGroup(d, coder.session) : null;
-  return stops?.holds({ loop: info.key, index: stop, item }, unitId, group) ? { stop: true } : {};
+  const counted = countedFor(d, item, coder);
+  return stops?.holds({ loop: info.key, index: stop, item }, unitId, counted) ? { stop: true } : {};
 }
 
 /**

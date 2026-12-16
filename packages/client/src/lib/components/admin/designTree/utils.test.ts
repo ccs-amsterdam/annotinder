@@ -40,6 +40,13 @@ describe("the tree's blocks and branches", () => {
     expect(insertableTypesAt(design, { into: "C2" })).toEqual(["question", "experiment", "branch", "end"]);
     expect(insertableTypesAt(design, { after: "a" })).toEqual(["question", "experiment", "branch", "end"]);
     expect(insertableTypesAt(design, { into: "B2" })).toEqual(["question", "experiment", "branch", "end"]);
-    expect(insertableTypesAt(design, { into: "L1" })).toEqual(["question", "layout", "branch", "end", "stop"]);
+    expect(insertableTypesAt(design, { into: "L1" })).toEqual([
+      "question",
+      "layout",
+      "branch",
+      "end",
+      "stop",
+      "experiment",
+    ]);
   });
 });

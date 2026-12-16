@@ -405,6 +405,24 @@ describe("format 1 designs", () => {
   });
 
   describe("format 9 to 10", () => {
+    it("a stop item's groups scope says for whom: all is everyone (the default), own the group", () => {
+      const stop = (scope?: object) => ({ type: "stop", reason: "done", when: [], ...(scope ? { scope } : {}) });
+      const design = {
+        items: [
+          {
+            type: "unit_loop",
+            id: "loop_1",
+            children: [stop({ groups: "own", blocks: "all" }), stop({ groups: "all" }), stop()],
+          },
+        ],
+      };
+      expect(upgradeDesign(design, 9).items).toEqual([
+        { type: "unit_loop", id: "loop_1", children: [stop({ blocks: "all", for: "group" }), stop(), stop()] },
+      ]);
+    });
+  });
+
+  describe("format 11 to 12", () => {
     it("drops the unit fields that were sets, keeping the data fields", () => {
       const units = {
         fields: [
@@ -415,13 +433,13 @@ describe("format 1 designs", () => {
           { name: "n", type: "number" },
         ],
       };
-      expect(upgradeDesign({ items: [], units }, 9).units).toEqual({
+      expect(upgradeDesign({ items: [], units }, 11).units).toEqual({
         fields: [
           { name: "text", type: "text" },
           { name: "n", type: "number" },
         ],
       });
-      expect(upgradeDesign({ items: [] }, 9)).toEqual({ items: [] });
+      expect(upgradeDesign({ items: [] }, 11)).toEqual({ items: [] });
     });
   });
 });

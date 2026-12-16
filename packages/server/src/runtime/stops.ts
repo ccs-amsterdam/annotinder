@@ -40,7 +40,7 @@ function stopVariables(d: StopDesign): string[] {
 }
 
 /**
- * A coder's group for a stop with groups "own": their groups in the group
+ * A coder's group for a stop for their group: their groups in the group
  * sets (`set=group`, comma separated; "" without group sets). The same in
  * every loop.
  */
@@ -48,14 +48,33 @@ export function stopGroup(d: StopDesign, session: Record<string, string>): strin
   return d.groupSets.map((set) => `${set}=${own(session, groupValueName(set)) ?? ""}`).join(",");
 }
 
+/** Whose answers count for a stop: every coder's (null), those of a group's coders, or one coder's. */
+export type Counted = null | { group: string } | { sessionId: number };
+
+/** Whose answers count for a stop item, for a coder (`scope.for`). */
+export function countedFor(
+  d: StopDesign,
+  item: StopItem,
+  coder: { sessionId: number; session: Record<string, string> },
+): Counted {
+  const whom = stopScope(item).for;
+  if (whom === "group") return { group: stopGroup(d, coder.session) };
+  return whom === "me" ? { sessionId: coder.sessionId } : null;
+}
+
+/** A coder who answered a unit: their session values and answers. */
+interface UnitCoder {
+  session: Record<string, string>;
+  answers: Record<string, VariableValue>;
+}
+
 /** Coders' answers to the stop questions, per unit, and what holds for them. */
 export class UnitStops {
   /** unitId -> sessionId -> their session values and answers. */
-  private byUnit = new Map<
-    number,
-    Map<number, { session: Record<string, string>; answers: Record<string, VariableValue> }>
-  >();
+  private byUnit = new Map<number, Map<number, UnitCoder>>();
   private readonly stops: DeployedStop[];
+  /** Loop key -> its place in the design. */
+  private readonly loopOrder: Map<string, number>;
   private cache = new Map<string, boolean>();
 
   constructor(
@@ -63,6 +82,7 @@ export class UnitStops {
     rows: StopAnswer[],
   ) {
     this.stops = deployedStops(d);
+    this.loopOrder = new Map([...d.loops.keys()].map((key, i) => [key, i]));
     for (const row of rows) {
       let unit = this.byUnit.get(row.unitId);
       if (!unit) this.byUnit.set(row.unitId, (unit = new Map()));
@@ -72,18 +92,24 @@ export class UnitStops {
     }
   }
 
-  /** Whether a stop holds for a unit, counting the coders of `group` (null: every coder). */
-  holds(stop: DeployedStop, unitId: number, group: string | null): boolean {
-    const key = `${stop.loop}/${stop.index}/${unitId}/${group ?? ""}/${group === null}`;
+  /** Whether a stop holds for a unit, counting the answers of `counted`. */
+  holds(stop: DeployedStop, unitId: number, counted: Counted): boolean {
+    const key = `${stop.loop}/${stop.index}/${unitId}/${JSON.stringify(counted)}`;
     let found = this.cache.get(key);
     if (found === undefined) {
-      const coders = [...(this.byUnit.get(unitId)?.values() ?? [])]
-        .filter((c) => group === null || stopGroup(this.d, c.session) === group)
-        .map((c) => c.answers);
+      const coders = [...(this.byUnit.get(unitId) ?? [])]
+        .filter(([sessionId, c]) => this.counts(counted, sessionId, c))
+        .map(([, c]) => c.answers);
       found = coders.length > 0 && stopHolds(stop.item, coders);
       this.cache.set(key, found);
     }
     return found;
+  }
+
+  private counts(counted: Counted, sessionId: number, coder: UnitCoder): boolean {
+    if (counted === null) return true;
+    if ("sessionId" in counted) return sessionId === counted.sessionId;
+    return stopGroup(this.d, coder.session) === counted.group;
   }
 
   /** The groups of the coders who answered a unit, for a stop's loop. */
@@ -95,36 +121,52 @@ export class UnitStops {
   /**
    * The stop that keeps a unit from a coder with these session values in a
    * loop, if any: one of the loop's, or of any loop with scope "all
-   * blocks"; with groups "own", holding for the coder's group. `session`
-   * null (the status): holding for any group.
+   * blocks"; for the group, holding for the coder's group. `session`
+   * null (the status): holding for any group. Stops for me are the
+   * coder's own (`skippedFor`).
    */
   stoppedIn(loop: string, unitId: number, session: Record<string, string> | null): DeployedStop | null {
     if (!this.byUnit.has(unitId)) return null;
     for (const stop of this.stops) {
       const scope = stopScope(stop.item);
-      if (stop.loop !== loop && scope.blocks !== "all") continue;
-      if (scope.groups === "all" ? this.holds(stop, unitId, null) : this.holdsForGroup(stop, unitId, session))
+      if (scope.for === "me" || (stop.loop !== loop && scope.blocks !== "all")) continue;
+      if (scope.for === "everyone" ? this.holds(stop, unitId, null) : this.holdsForGroup(stop, unitId, session))
         return stop;
     }
     return null;
   }
 
   private holdsForGroup(stop: DeployedStop, unitId: number, session: Record<string, string> | null): boolean {
-    if (session) return this.holds(stop, unitId, stopGroup(this.d, session));
-    return this.groups(stop, unitId).some((group) => this.holds(stop, unitId, group));
+    if (session) return this.holds(stop, unitId, { group: stopGroup(this.d, session) });
+    return this.groups(stop, unitId).some((group) => this.holds(stop, unitId, { group }));
+  }
+
+  /** Whether a stop for me in an earlier loop holds for the coder's own answers to a unit: they skip it in `loop`. */
+  skippedFor(loop: string, unitId: number, sessionId: number): boolean {
+    if (!this.byUnit.get(unitId)?.has(sessionId)) return false;
+    const at = this.loopOrder.get(loop) ?? -1;
+    return this.stops.some(
+      (stop) =>
+        stopScope(stop.item).for === "me" &&
+        (this.loopOrder.get(stop.loop) ?? Infinity) < at &&
+        this.holds(stop, unitId, { sessionId }),
+    );
   }
 
   /**
-   * Every stop that holds, per unit: a stop for all groups once, one for
-   * groups "own" once per group it holds for (the results).
+   * Every stop that holds, per unit: a stop for everyone once, one for the
+   * group once per group it holds for (the results). A stop for me is a
+   * coder's own: not listed.
    */
   all(): { unitId: number; loop: string; reason: string; group?: string }[] {
     return [...this.byUnit.keys()].flatMap((unitId) =>
       this.stops.flatMap((stop) => {
         const row = { unitId, loop: stop.loop, reason: stop.item.reason };
-        if (stopScope(stop.item).groups === "all") return this.holds(stop, unitId, null) ? [row] : [];
+        const whom = stopScope(stop.item).for;
+        if (whom === "me") return [];
+        if (whom === "everyone") return this.holds(stop, unitId, null) ? [row] : [];
         return this.groups(stop, unitId).flatMap((group) =>
-          this.holds(stop, unitId, group) ? [{ ...row, group }] : [],
+          this.holds(stop, unitId, { group }) ? [{ ...row, group }] : [],
         );
       }),
     );

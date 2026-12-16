@@ -379,9 +379,10 @@ units:
   loop has no setting for it. `effectiveLoopUnits(loop, openEnded)` resolves the loop's
   settings (`openEnded`: divided units without `unitsPerCoder.max`).
 
-**Order.** The coder's units come in the order of the first ordered
-group set of their groups (values with a position `a#1`), else of
-their coder set if it is ordered (own units), else the units' order; the
+**Order.** A set is ordered when its units have positions (`a#1`; all
+or none, as `putSetGroup` writes them). The coder's units come in the
+order of the first ordered set of: the loop's part, their groups (by
+group set name), their coder set (own units); else the units' order. The
 runtime's sets carry `ordered`. `order: random` shuffles them per coder
 (the same order on every reload). With divided units the queue's order
 applies instead (§6.3).
@@ -539,9 +540,11 @@ units within their group**).
 it: `{ question, agree: n }` (n coders gave the same answer; one
 categorical answer) or `{ question, value, coders: n }` (n coders answered
 that option). Its `reason` goes with the unit into the results. Scope:
-`blocks` `this` (default: the item's loop) or `all` (every loop); `groups`
-`all` (default: every coder's answers) or `own` (the answers of the
-coders in the same groups of a crowd's group sets, for that group only).
+`for` (for whom) `everyone` (default: every coder's answers), `group`
+(the answers of the coders in the same groups of a crowd's group sets,
+for that group only) or `me` (the coder's own answers: every rule
+`coders: 1`, no `blocks`); `blocks` `this` (default: the item's loop) or
+`all` (every loop).
 
 - **Never stored.** Whether a unit is stopped is worked out from the
   live answers to the stop questions whenever it is needed: picking, a
@@ -551,6 +554,10 @@ coders in the same groups of a crowd's group sets, for that group only).
   (`UnitPool.closed`), in every pool of the coder's own units: queues
   and fixed units alike. Coders who have it keep it. Test units ignore
   stops (`CoderUnitResponse.ignoresStops` where the design has any).
+- **For me.** A stop for me holding for the coder's own answers skips
+  the unit for that coder in every loop after the item's
+  (`UnitStops.skippedFor`), answered or not; nobody else's units change,
+  and the results export doesn't list it.
 - **A save point.** When the coder reaches a stop item whose rules count
   other coders' answers, the client posts the answers above it with
   `stop` (the item's number among the loop's stop items,
@@ -643,6 +650,12 @@ goes on with the condition. Coders screened out before one don't count.
   (`coder_sessions.condition_sources`: `link` or `drawn`), and is in the
   results (`<experiment>.assigned`).
 - Random groups never select units: a crowd's group sets do (§6.1).
+- **Per unit.** An experiment directly in a unit loop (only `draw:
+  "random"`, no `param`) gives each unit a coder gets a condition: drawn
+  when the server hands out the unit (`drawUnitConditions`, in `next` and
+  the unit of a loop), stored as an answer on the unit (`assigned`), sent
+  in the unit's `variables`. It is not a question of the loop (not needed
+  to finish it); the whole loop reads it as `$var.<name>`.
 
 The client can't overwrite assigned values.
 

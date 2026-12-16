@@ -260,8 +260,9 @@ async function walkSteps(
     } else if (node.type !== "session") {
       if (answers[node.name] !== undefined) visible[node.name] = answers[node.name];
       // Experiments are never asked: drawn by the server when the coder
-      // reaches them (an invisible step until then, StudyManager asks for the value).
-      if (node.type !== "experiment" || answers[node.name] === undefined) steps.push(node);
+      // reaches them (an invisible step until then, StudyManager asks for the
+      // value); in a unit loop, when it hands out the unit (its answers have it)
+      if (node.type !== "experiment" || (answers[node.name] === undefined && !unit)) steps.push(node);
     }
   }
   return false;
@@ -293,6 +294,19 @@ export async function computeLoopSteps(
   const out: Steps = { steps: [], visible: { ...coderAnswers }, layouts: [], stops: [] };
   await walkSteps(loop.children, unitAnswers, out.visible, ctx, { data: unit }, out, { current: null });
   return out;
+}
+
+/**
+ * A unit's values of the loop's Random groups, from its answers as the
+ * server sent them (drawn when it handed out the unit): the whole loop
+ * reads them, as `$var.<name>`.
+ */
+export function unitConditions(
+  loop: Pick<UnitLoopItem, "children">,
+  unitAnswers: Record<string, VariableValue>,
+): Record<string, VariableValue> {
+  const names = (loop.children as DesignItem[]).flatMap((item) => (item.type === "experiment" ? [item.name] : []));
+  return Object.fromEntries(names.filter((name) => unitAnswers[name] !== undefined).map((n) => [n, unitAnswers[n]!]));
 }
 
 /** The questions of a loop above one of its stop items (also in branches): what a save point answers. */

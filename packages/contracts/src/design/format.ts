@@ -20,10 +20,12 @@ import { z } from "zod";
  * groups never select units: those that linked groups to condition sets
  * are group sets of the units, read as `$coder.groups.<name>` (the
  * server's data step `0012_group_sets`). 9: the coder's pseudo-ID is
- * `$session.pseudo_id`. 10: sets are no unit fields (types `set`,
+ * `$session.pseudo_id`. 10: a stop item says for whom it stops the unit
+ * (`scope.for`: everyone, group, me; was `scope.groups`); Random groups can
+ * be in a unit block. 12: sets are no unit fields (types `set`,
  * `test_set` and `group` go): every unit field is data.
  */
-export const DESIGN_FORMAT_VERSION = 10;
+export const DESIGN_FORMAT_VERSION = 12;
 
 /**
  * The format of a design someone sends (a design version, a recipe): left

@@ -1,9 +1,11 @@
 import {
+  stopScope,
   supportsAgreement,
   supportsStopValue,
   type AnyVariableType,
   type DesignIssue,
   type DesignItem,
+  type StopFor,
   type StopItem,
   type StopRule,
 } from "@annotinder/contracts";
@@ -15,7 +17,8 @@ import { IssueList } from "../IssueList";
 import { issuesAt } from "../issues";
 
 // A "Stop this unit" item (contracts design/stop.ts): its reason, its rules
-// over the questions above it, and under More its scope.
+// over the questions above it, and under More its scope. For the coder
+// only (`for: "me"`), a rule is on the coder's own answer.
 
 type Question = { name: string; variable: AnyVariableType };
 
@@ -36,7 +39,8 @@ export function StopItemFields({
 }) {
   const set = (next: Partial<StopItem>) => onChange({ ...item, ...next } as DesignItem);
   const setRule = (index: number, rule: StopRule) => set({ when: item.when.map((r, i) => (i === index ? rule : r)) });
-  const usable = questions.filter((q) => supportsStopValue(q.variable) || supportsAgreement(q.variable));
+  const me = stopScope(item).for === "me";
+  const usable = questions.filter((q) => supportsStopValue(q.variable) || (!me && supportsAgreement(q.variable)));
   return (
     <div className="flex flex-col gap-4 border-t border-border/60 pt-4 text-xs">
       <p className="flex items-start gap-1.5 text-[11px] text-muted-foreground">
@@ -63,6 +67,7 @@ export function StopItemFields({
             key={i}
             rule={rule}
             questions={usable}
+            me={me}
             issues={issuesAt(issues, "when", i)}
             onChange={(next) => setRule(i, next)}
             onRemove={() => set({ when: item.when.filter((_, j) => j !== i) })}
@@ -80,21 +85,31 @@ export function StopItemFields({
             variant="outline"
             className="self-start"
             disabled={item.when.length >= 10}
-            onClick={() => set({ when: [...item.when, newRule(usable[0]!)] })}
+            onClick={() => set({ when: [...item.when, newRule(usable[0]!, me)] })}
           >
             Add a rule
           </Button>
         )}
       </fieldset>
-      <ScopeFields item={item} set={set} />
+      <ScopeFields item={item} questions={usable} set={set} />
     </div>
   );
 }
 
-/** A new rule on a question: coders agree on it if they can, else one coder answered its first option. */
-function newRule(question: Question): StopRule {
-  if (supportsAgreement(question.variable)) return { question: question.name, agree: 2 };
+/**
+ * A new rule on a question: coders agree on it if they can (not for the
+ * coder only, `me`), else one coder answered its first option.
+ */
+function newRule(question: Question, me: boolean): StopRule {
+  if (!me && supportsAgreement(question.variable)) return { question: question.name, agree: 2 };
   return { question: question.name, value: optionValues(question.variable)[0] ?? "", coders: 1 };
+}
+
+/** A rule for the coder only: on their own answer (an answered value, by 1 coder). */
+function ownRule(rule: StopRule, questions: Question[]): StopRule {
+  if ("value" in rule) return { ...rule, coders: 1 };
+  const question = questions.find((q) => q.name === rule.question);
+  return question ? newRule(question, true) : { question: rule.question, value: "", coders: 1 };
 }
 
 /** A question's option values (none for options from the unit's data). */
@@ -103,16 +118,18 @@ function optionValues(variable: AnyVariableType): (string | number)[] {
   return Array.isArray(options) ? options.map((o) => o.value) : [];
 }
 
-/** One rule: a question, and how many coders agree on it or gave an answer. */
+/** One rule: a question, and how many coders agree on it or gave an answer (for the coder only, `me`: the coder's answer). */
 function RuleRow({
   rule,
   questions,
+  me,
   issues,
   onChange,
   onRemove,
 }: {
   rule: StopRule;
   questions: Question[];
+  me: boolean;
   issues: DesignIssue[];
   onChange: (rule: StopRule) => void;
   onRemove: () => void;
@@ -131,29 +148,35 @@ function RuleRow({
   return (
     <div className="flex flex-col gap-1 rounded-md border border-border/60 p-2">
       <div className="flex flex-wrap items-center gap-1.5">
-        <Input
-          type="number"
-          min={kind === "agree" ? 2 : 1}
-          className="h-8 w-16 text-xs"
-          aria-label="Coders"
-          value={count}
-          onChange={(e) => setCount(Number(e.target.value) || 1)}
-        />
-        <select className={selectClass} aria-label="Rule" value={kind} onChange={(e) => setKind(e.target.value)}>
-          <option value="agree" disabled={question !== undefined && !supportsAgreement(question.variable)}>
-            coders give the same answer to
-          </option>
-          <option value="value" disabled={question !== undefined && !supportsStopValue(question.variable)}>
-            {count === 1 ? "coder answered" : "coders answered"}
-          </option>
-        </select>
+        {me ? (
+          <span>The coder answered</span>
+        ) : (
+          <>
+            <Input
+              type="number"
+              min={kind === "agree" ? 2 : 1}
+              className="h-8 w-16 text-xs"
+              aria-label="Coders"
+              value={count}
+              onChange={(e) => setCount(Number(e.target.value) || 1)}
+            />
+            <select className={selectClass} aria-label="Rule" value={kind} onChange={(e) => setKind(e.target.value)}>
+              <option value="agree" disabled={question !== undefined && !supportsAgreement(question.variable)}>
+                coders give the same answer to
+              </option>
+              <option value="value" disabled={question !== undefined && !supportsStopValue(question.variable)}>
+                {count === 1 ? "coder answered" : "coders answered"}
+              </option>
+            </select>
+          </>
+        )}
         <select
           className={selectClass}
           aria-label="Question"
           value={rule.question}
           onChange={(e) => {
             const next = questions.find((q) => q.name === e.target.value);
-            if (next) onChange(newRule(next));
+            if (next) onChange(newRule(next, me));
           }}
         >
           {!question && <option value={rule.question}>{rule.question || "(choose)"}</option>}
@@ -191,42 +214,64 @@ function RuleRow({
   );
 }
 
-/** Where the stop counts: this unit block or all, every coder or per group. */
-function ScopeFields({ item, set }: { item: StopItem; set: (next: Partial<StopItem>) => void }) {
+/**
+ * For whom the unit stops (everyone, the coder's group, the coder only),
+ * and in which unit blocks (not for the coder only: their later blocks).
+ * Switching to the coder only makes the rules about the coder's own answer.
+ */
+function ScopeFields({
+  item,
+  questions,
+  set,
+}: {
+  item: StopItem;
+  questions: Question[];
+  set: (next: Partial<StopItem>) => void;
+}) {
+  const scope = stopScope(item);
   const setScope = (next: NonNullable<StopItem["scope"]>) => {
-    const scope = { ...item.scope, ...next };
-    if (scope.blocks === "this") delete scope.blocks;
-    if (scope.groups === "all") delete scope.groups;
-    set({ scope: Object.keys(scope).length > 0 ? scope : undefined });
+    const changed = { ...item.scope, ...next };
+    if (changed.blocks === "this" || changed.for === "me") delete changed.blocks;
+    if (changed.for === "everyone") delete changed.for;
+    const when = changed.for === "me" ? item.when.map((rule) => ownRule(rule, questions)) : item.when;
+    set({ when, scope: Object.keys(changed).length > 0 ? changed : undefined });
   };
   return (
     <details className="flex flex-col gap-2" open={item.scope !== undefined}>
       <summary className="cursor-pointer font-semibold text-foreground">More</summary>
       <label className="mt-2 flex flex-col gap-1">
-        <span className="font-semibold">Stops the unit in</span>
+        <span className="font-semibold">For whom</span>
         <select
           className={selectClass}
-          value={item.scope?.blocks ?? "this"}
-          onChange={(e) => setScope({ blocks: e.target.value as "this" | "all" })}
+          value={scope.for}
+          onChange={(e) => setScope({ for: e.target.value as StopFor })}
         >
-          <option value="this">This unit block</option>
-          <option value="all">Every unit block</option>
+          <option value="everyone">Everyone</option>
+          <option value="group">The coder&apos;s group</option>
+          <option value="me">Only this coder</option>
         </select>
+        <span className="text-[11px] text-muted-foreground">{FOR_WHOM_HINT[scope.for]}</span>
       </label>
-      <label className="mt-2 flex flex-col gap-1">
-        <span className="font-semibold">Counts the answers of</span>
-        <select
-          className={selectClass}
-          value={item.scope?.groups ?? "all"}
-          onChange={(e) => setScope({ groups: e.target.value as "all" | "own" })}
-        >
-          <option value="all">Every coder</option>
-          <option value="own">The coder&apos;s own group (Random groups that give units)</option>
-        </select>
-        <span className="text-[11px] text-muted-foreground">
-          With the coder&apos;s own group, a unit stops for each group by itself.
-        </span>
-      </label>
+      {scope.for !== "me" && (
+        <label className="mt-2 flex flex-col gap-1">
+          <span className="font-semibold">Stops the unit in</span>
+          <select
+            className={selectClass}
+            value={scope.blocks}
+            onChange={(e) => setScope({ blocks: e.target.value as "this" | "all" })}
+          >
+            <option value="this">This unit block</option>
+            <option value="all">Every unit block</option>
+          </select>
+        </label>
+      )}
     </details>
   );
 }
+
+/** What each choice of for whom means. */
+const FOR_WHOM_HINT: Record<StopFor, string> = {
+  everyone: "Every coder's answers count; new coders don't get the unit.",
+  group: "Only the answers of the coders in the coder's group count; the unit stops for that group.",
+  me: "The coder's own answer counts; they skip the unit in their later unit blocks.",
+};
