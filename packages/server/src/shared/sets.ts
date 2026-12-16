@@ -8,6 +8,7 @@ import {
   roleColumnProblem,
   setKey,
   setsFromColumn,
+  TEST_SET,
   type SetGroupResponse,
   type UnitSet,
 } from "@annotinder/contracts";
@@ -32,6 +33,14 @@ import type { DeploymentSpec } from "../runtime/types.js";
 // order if its units have positions, else in the units' order. Two copies
 // (docs/architecture.md §8.4): the draft's, and the deployed (`live`) ones a
 // deploy copies from it.
+
+/** A column's sets (none when there is no such column). */
+export const columnSets = (groups: readonly SetGroupResponse[], column: string): UnitSet[] =>
+  groups.find((g) => g.name === column)?.sets ?? [];
+
+/** The test units: the units of the test sets. */
+export const testUnitIds = (groups: readonly SetGroupResponse[]): Set<number> =>
+  new Set(columnSets(groups, TEST_SET).flatMap((s) => s.unitIds));
 
 /** A column of the draft. */
 const draftGroup = (studyId: number, group: string) =>

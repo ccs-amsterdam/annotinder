@@ -1,19 +1,17 @@
 import {
   Assignment,
   CODER_SET,
-  TEST_SET,
   ownCodersPerUnit,
   type CoderUnitsAssign,
   type DistributeWay,
   type DistributionWrite,
-  type SetGroupResponse,
 } from "@annotinder/contracts";
 import type { Db } from "../db/index.js";
 import { lockUnits } from "../db/locks.js";
 import { draftDistribution, putDistribution } from "./distribution.js";
 import { HttpError } from "./http.js";
 import { coderUnits } from "./progress.js";
-import { listSetGroups, putSetGroup } from "./sets.js";
+import { columnSets, listSetGroups, putSetGroup, testUnitIds } from "./sets.js";
 import { whoCodes } from "./studies.js";
 import { signInCoders } from "./studyCoders.js";
 import { unitIds } from "./units.js";
@@ -21,14 +19,6 @@ import { unitIds } from "./units.js";
 // A team's units as the researchers assign them (contracts assignUnits.ts):
 // the per-coder changes of the Coders page, applied to the draft's coder
 // set, and what switching between assigning and dividing does to it.
-
-/** The units of a column of the draft's sets. */
-const columnSets = (groups: readonly SetGroupResponse[], column: string) =>
-  groups.find((g) => g.name === column)?.sets ?? [];
-
-/** The draft's test units. */
-const testUnitIds = (groups: readonly SetGroupResponse[]) =>
-  new Set(columnSets(groups, TEST_SET).flatMap((s) => s.unitIds));
 
 /** The draft's sets, and the units coders can be assigned: the draft's units that aren't test units. */
 async function draftUnits(db: Db, studyId: number) {

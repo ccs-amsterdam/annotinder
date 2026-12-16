@@ -73,7 +73,7 @@ export async function deploymentStatus(d: Deployed): Promise<DeploymentStatus> {
   };
 }
 
-/** The status rows: a source's units counted once per loop (shares overlap: `a;b`, test units), in the first row that has them. */
+/** The status rows: a source's units counted once per loop (a unit in two sets, test units), in the first row that has them. */
 function sourceRows(
   d: Deployed,
   found: Row[],
