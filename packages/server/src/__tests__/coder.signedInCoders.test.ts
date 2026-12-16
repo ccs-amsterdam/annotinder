@@ -610,6 +610,28 @@ describe("loop parts and the overlap", () => {
     await redeploy({ units: { overlap: "ignore" } });
     expect((await order("all")).sort()).toEqual(["unit-1", "unit-2", "unit-3"]);
   });
+
+  it("in the order of the first ordered set: the part's, then the coder set's, else the units' order", async () => {
+    await createSet("anna", ["unit-3", "unit-1", "unit-2"], "coder_set", true);
+    await createSet("bob", ["unit-3", "unit-1", "unit-2"], "coder_set", true);
+    await createSet("cleo", ["unit-3", "unit-1", "unit-2"], "coder_set");
+    await createSet("ordered", ["unit-2", "unit-3", "unit-1"], "part_set", true);
+    await createSet("plain", ["unit-2", "unit-3", "unit-1"], "part_set");
+    await redeploy({ units: { part: "ordered" } }, [coders]);
+    expect(await order("anna")).toEqual(["unit-2", "unit-3", "unit-1"]);
+    await redeploy({ units: { part: "plain" } }, [coders]);
+    expect(await order("bob")).toEqual(["unit-3", "unit-1", "unit-2"]);
+    expect(await order("cleo")).toEqual(["unit-1", "unit-2", "unit-3"]);
+  });
+
+  it("a part's order comes before a group's", async () => {
+    await createSet("g", ["unit-3", "unit-2", "unit-1"], "condition", true);
+    await createSet("ordered", ["unit-2", "unit-3", "unit-1"], "part_set", true);
+    await redeploy({ units: {} }, [crowdSession()]);
+    expect(await order("first")).toEqual(["unit-3", "unit-2", "unit-1"]);
+    await redeploy({ units: { part: "ordered" } }, [crowdSession()]);
+    expect(await order("second")).toEqual(["unit-2", "unit-3", "unit-1"]);
+  });
 });
 
 describe("routing by session values", () => {

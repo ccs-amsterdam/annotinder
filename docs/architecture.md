@@ -379,9 +379,10 @@ units:
   loop has no setting for it. `effectiveLoopUnits(loop, openEnded)` resolves the loop's
   settings (`openEnded`: divided units without `unitsPerCoder.max`).
 
-**Order.** The coder's units come in the order of the first ordered
-group set of their groups (values with a position `a#1`), else of
-their coder set if it is ordered (own units), else the units' order; the
+**Order.** A set is ordered when its units have positions (`a#1`; all
+or none, as `putSetGroup` writes them). The coder's units come in the
+order of the first ordered set of: the loop's part, their groups (by
+group set name), their coder set (own units); else the units' order. The
 runtime's sets carry `ordered`. `order: random` shuffles them per coder
 (the same order on every reload). With divided units the queue's order
 applies instead (§6.3).

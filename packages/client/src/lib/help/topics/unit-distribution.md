@@ -86,8 +86,10 @@ Under **Order** (folded) in the form of a unit block:
 **Random** is safer for most content analysis: fatigue and learning
 average out. **In set order** when order matters (a thread, easy to
 hard); set it with `#` in a role column (`anna#1`, `anna#2` in
-`coder_set`). Which order counts: the coder's group's (if its group set
-has one), else the coder set's (with their own units), else the upload order. With
+`coder_set`). A set has an order when all its units have a position.
+Which order counts: the block's part's (if its set has one), else the
+coder's group's, else the coder set's (with their own units), else the
+upload order. With
 **Automatically divide units**, its own [order](shared-queues.md#order-and-batches) applies instead.
 
 ## When coders run out

@@ -127,14 +127,25 @@ function groupUnits(d: Deployed, group: string): Set<number> | null {
 /**
  * A coder's units before the loop's part and test units: those of their
  * coder set (`coderSet`, else every unit), narrowed by their groups
- * (`groups`: per group set the coder's group). In order: the first ordered
- * set's (a group's before the coder's), else the units' order.
+ * (`groups`: per group set the coder's group). In the order of the first
+ * ordered set (docs/plans/units-as-data.md §8): the loop's part
+ * (`part`), then the coder's groups, then their coder set; else the
+ * units' order.
  */
-function shareUnits(d: Deployed, coderSet: string | undefined, groups: [string, string][]): number[] {
+function shareUnits(
+  d: Deployed,
+  coderSet: string | undefined,
+  groups: [string, string][],
+  part: string | undefined,
+): number[] {
   const members = coderSet === undefined ? null : new Set(unitsOf(d, coderSet));
   const allowed = groups.map(([set, group]) => groupMembers(d, set, group));
-  const groupSets = groups.map(([set, group]) => setKey(set, group));
-  const orderedBy = [...groupSets, ...(coderSet === undefined ? [] : [coderSet])].find((s) => d.ordered.has(s));
+  const candidates = [
+    ...(part === undefined ? [] : [setKey(PART_SET, part)]),
+    ...groups.map(([set, group]) => setKey(set, group)),
+    ...(coderSet === undefined ? [] : [coderSet]),
+  ];
+  const orderedBy = candidates.find((s) => d.ordered.has(s));
   const order = [...(orderedBy ? unitsOf(d, orderedBy) : []), ...unitsOf(d, ALL_UNITS_SET)];
   return [...new Set(order)].filter((id) => (!members || members.has(id)) && allowed.every((a) => a.has(id)));
 }
@@ -214,7 +225,7 @@ function shareOf(d: Deployed, coder: Coder, info: LoopInfo): Share | null {
   if (cached) return cached;
 
   const tests = allTestUnits(d);
-  const units = shareUnits(d, found.coderSet, found.groups).filter((id) => !tests.has(id));
+  const units = shareUnits(d, found.coderSet, found.groups, part).filter((id) => !tests.has(id));
   const assignment = coder.assignments[info.key];
   const share: Share = {
     key,

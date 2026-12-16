@@ -380,9 +380,9 @@ export async function signedInCoder(name: string, device = name) {
  * Adds a set to a column with a role, replacing a set of that name. Returns
  * its unit ids. A set of `coder_set` is a coder's, by name: added first as
  * a coder who signs in (with name@example.org, or the name if it is an
- * address), and named by their id.
+ * address), and named by their id. `ordered`: the units have positions, in this order.
  */
-export async function createSet(name: string, externalIds: string[], group: string) {
+export async function createSet(name: string, externalIds: string[], group: string, ordered = false) {
   if (group === "coder_set") await addCoders([{ name, email: name.includes("@") ? name : `${name}@example.org` }]);
   const setName = group === "coder_set" ? await coderId(name) : name;
   const ids = await Promise.all(externalIds.map(async (e) => (await unitByExternalId(e)).id));
@@ -394,7 +394,7 @@ export async function createSet(name: string, externalIds: string[], group: stri
   const res = await server.request(`/api/study/1/sets/${group}`, {
     method: "PUT",
     headers: adminHeaders,
-    body: JSON.stringify({ sets: [...sets, { name: setName, unitIds: ids }] }),
+    body: JSON.stringify({ sets: [...sets, { name: setName, unitIds: ids, ordered }] }),
   });
   expect(res.status, await res.clone().text()).toBe(200);
   return ids;
