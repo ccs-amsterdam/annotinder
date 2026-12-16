@@ -59,9 +59,11 @@ a002,Minister resigns,Morning Post,"The minister of finance stepped down after w
    and always text. No id column? Choose **Make random ids**: AnnoTinder
    adds an `id` column of random ids. We recommend your own ids: they link
    the coded units to your own data.
-3. Under **Columns to upload**, give each column you want a name under
-   **Upload as field**, or click **Use column names** (`Publication date`
-   becomes `publication_date`).
+3. Under **Columns to upload**, give each column you want a field under
+   **Upload as field**: a field the study has (the box completes it) or a
+   new name. Or click **Use column names** (`Publication date` becomes
+   `publication_date`). A column left empty isn't uploaded. Check each
+   column's **Type**.
 4. Check the preview and click **Upload … units**.
 
 Field names: letters, digits and `_`, not starting with a digit, at most

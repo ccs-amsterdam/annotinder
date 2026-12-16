@@ -75,7 +75,7 @@ A crowd chooses between **Everyone codes all units** and **Automatically divide 
 
 <!-- page: Coders, state: sets, mark: assign-units -->
 
-On the **Coders** page, add the coders by email address. In the coders table, **+** gives a coder units and **−** takes uncoded units away; **Distribute units** gives every unit its coders at once. **Save** keeps the changes.
+On the **Coders** page, add the coders by email address. In the coders table, **+** gives a coder units and **−** takes uncoded units away; **Distribute units over the selected coders** gives every unit its coders at once. **Save** keeps the changes.
 
 - The table at the top counts the units by their number of coders: unassigned, assigned and done.
 - **Coders per unit** above 1 lets you check how well coders agree.
@@ -130,6 +130,7 @@ The **Results** page shows how far coders are, and their answers.
 - **sessions.csv**: a row per coder session, with how it ended.
 - **coders.csv**: the coders, also those who haven't started.
 - **units.csv**: the units as coders saw them.
+- **sets.csv**: which units are in which set, such as each coder's.
 - **variables.csv**: each question's options and labels.
 - **timings.csv** and **devices.csv**: how long coders took, and on what device.
 - **README.txt**: what the columns mean.

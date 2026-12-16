@@ -12,7 +12,7 @@ import { EMPTY_SESSION, PublicInfoSchema, SessionSpecSchema } from "./design/ses
 export const RELEASE = "0.10.1";
 
 /**
- * The client a study ran on (docs/plans/design-viewer.md §1): the release,
+ * The client a study ran on (docs/api/researcher.md "listDeploymentVersions"): the release,
  * for people, and the commit, to be exact ("unknown" when the build didn't
  * say). Recorded per deployment.
  */
@@ -23,7 +23,7 @@ export type ClientVersion = z.infer<typeof ClientVersionSchema>;
 export const RESULTS_EXPORT_FORMAT_VERSION = 4;
 
 /**
- * A design file (`design.json`, docs/plans/design-viewer.md §1): a whole
+ * A design file (`design.json`, docs/api/researcher.md "listDeploymentVersions"): a whole
  * design version (public info, session, unit fields, items), with the format and the
  * client it ran on (a deployment's) or was exported from.
  */

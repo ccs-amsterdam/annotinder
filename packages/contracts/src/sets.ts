@@ -35,7 +35,10 @@ export const TEST_SET_TYPES = ["overlap", "practice", "check"] as const;
 export const TestSetTypeSchema = z.enum(TEST_SET_TYPES);
 export type TestSetType = z.infer<typeof TestSetTypeSchema>;
 
-/** A set's name: no `;` or `#`, and no spaces at its ends. */
+/**
+ * A set's name: no `;` or `#` (the Units table shows a unit's sets as
+ * `a;b`, `a#3` with a position), and no spaces at its ends.
+ */
 export const SetNameSchema = z
   .string()
   .min(1)
@@ -43,8 +46,9 @@ export const SetNameSchema = z
   .refine((s) => !/[;#]/.test(s) && s.trim() === s, "A set's name has no ; or #, and no spaces at its ends");
 
 /**
- * One set of a role column (a value): its units in order. `ordered`: the order was given
- * (positions); otherwise it is the units' order.
+ * One set of a set column (a role column or a group set): its units in
+ * order. `ordered`: the order was given (positions); otherwise it is the
+ * units' order.
  */
 export const UnitSetSchema = z.object({
   name: SetNameSchema,

@@ -23,7 +23,7 @@ sessions (§9) and response times (§10). Complements `architecture.md`.
 | **Device id** | A random secret the server gives a browser once, for all studies, in the httpOnly cookie `annotinder_device`. Never stored by the server | the browser |
 | **Device key** | SHA-256 of device id, deployment and the participant id from the link's URL (if any): the device's key to its session in one study. Only this is stored, so a device's sessions in different studies can't be linked. One per device of a session; a device that joined with the continue link has two (without and with the participant id), one row pointing at the other (`same_device_as`) | `session_devices` |
 | **Coder** | Someone who codes in a study: added by the researchers (by email address, a team), or made when someone opens the link (a crowd). A coder keeps how they came in (`joined_by`) | `coders` |
-| **Coder id** (`coder`) | Who the coder is: `$session.coder`, the results' `coder` column, the values of the units' `coder_set`. Random, 8 characters, per study, never changed, and saying nothing about the person. Not personal data, except in studies from before 0.10.0 (below) | `coders.coder`, `coder_sessions.coder` |
+| **Coder id** (`coder`) | Who the coder is: `$session.coder`, the results' `coder` column, the names of the coder set's sets (`coder_set`). Random, 8 characters, per study, never changed, and saying nothing about the person. Not personal data, except in studies from before 0.10.0 (below) | `coders.coder`, `coder_sessions.coder` |
 | **Pseudo-ID** | What the researchers see and download: a crowd's coder's participant id where it fits, else a readable id ("fast blue heron"), made with the coder; the researchers can change it. Unique per study. Not personal data, but see below | `coders.pseudo_id` |
 | **Name** | The name of a coder who signs in: optional, given by the researchers or, when they gave none, taken from the coder's login the first time they sign in. Not unique. Personal data | `coders.name` |
 | **Coder's email address** | The address a coder signs in with, and how researchers name the coder (in a column a coder set is made from). Given by the researchers, who can change it (§2). Personal data | `coders.email` |
@@ -46,7 +46,7 @@ of a coder who came by a link with a participant id is that participant id
 is personal data, and it shows wherever coder
 ids show: the results' `coder` column (also in `coders.csv` and
 `deleted_coders.csv`, whatever is chosen for the details), the API without
-`details`, the units' `coder_set`, `$session.coder`, the MCP endpoint's
+`details`, the coder set (`coder_set`), `$session.coder`, the MCP endpoint's
 `list_coders` and deploy issues, and the deletion log. Only coders made
 since have random ids. Sessions without a coder got a random id.
 
@@ -184,11 +184,11 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   gets an id and a pseudo-ID. A crowd has no coders to add (400). An address that another coder of the study
   has is refused (ignoring case), with the list. Add coders takes a line
   per coder: the cell that is an address, and optionally a name.
-- **The units' `coder_set` holds the ids of coders who sign in.** A coder set that
+- **The coder set (`coder_set`) holds the ids of coders who sign in.** A coder set that
   names anyone else is refused, listing the unknown ids (400
   `unknown_coders`). People write email addresses: a value of a column a coder set is made
   from is looked up as an email address (`coders.email`, ignoring case),
-  else an exact coder id, and stored by id. Unknown addresses are offered as new coders ("Add these
+  else an exact coder id, and stored by id; **Import assignments** takes email addresses only (its `email` column, ignoring case). Unknown addresses are offered as new coders ("Add these
   coders"). A recipe names its coders and its `coder_set` by email
   address; the study gets ids. The server never makes coders on the way.
 - **A crowd's session started by the link always has a coder.** With a participant

@@ -191,7 +191,8 @@ place in an ordered set; empty otherwise). Join `units.csv` on `unit_id`.
 unit now, the way the study gives out units: the unit is still in the
 study, it is in their coder set (when coders get their own units), and in
 their group of each group set (or in no group of it). Test units go to
-everyone. `false` means the sets changed after the coder coded the unit.
+everyone. `false` means the sets changed, or the unit left the study,
+after the coder coded it.
 
 ## devices.csv and display_changes.csv
 

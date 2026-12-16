@@ -9,9 +9,8 @@ import { MEDIA_KINDS, isMediaKind, mediaKindOfUrl, mediaUrl } from "./media.js";
  * upload (`fieldsOfUnits`) and checks later uploads against them
  * (`checkUnitData`); deleting all units resets them. Values are stored typed,
  * so `{{$unit.count > 40}}` compares numbers. `null` is an empty value of
- * any type.
- *
-    const misfit = valueMisfit(value, type);
+ * any type. Sets are not fields: they are made from a field's values and
+ * kept apart (sets.ts).
  *
  * A `list` field holds a list per unit (`ListItem`s: words, or options with
  * a label and optionally a value and colour), e.g. the topics a unit can be

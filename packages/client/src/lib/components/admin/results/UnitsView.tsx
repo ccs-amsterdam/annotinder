@@ -13,8 +13,8 @@ import { useCoderLabel } from "../coders/CoderNamesContext";
 const PAGE = 50;
 
 /**
- * Units two or more coders answered, most disagreement first (docs/plans/
- * results-viewer.md, "Units"); one opens as coders saw it, with every
+ * Units two or more coders answered, most disagreement first (docs/client.md
+ * §7, "Results"); one opens as coders saw it, with every
  * coder's answers.
  */
 export function UnitsView({

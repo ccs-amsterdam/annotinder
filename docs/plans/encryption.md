@@ -26,7 +26,8 @@ is open.
 
 - **Validation**: the server can only check that an answer is there, not
   that it fits the design.
-- **Agreement-based saturation** on encrypted variables: impossible.
+- **Stopping a unit when coders agree** (a stop item) on encrypted
+  answers: impossible.
 - **Settings on answers**: a coder's units depend on session values and
   experiments' conditions, which the server sets, so they stay possible. Loop
   settings that depend on coder answers (`question-loops.md` §5) would

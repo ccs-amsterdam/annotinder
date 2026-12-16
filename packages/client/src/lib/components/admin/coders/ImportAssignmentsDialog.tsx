@@ -15,7 +15,7 @@ const unknownText = (unknown: readonly string[]) =>
   `No coder of this study signs in with ${unknown.length === 1 ? "this address" : "these addresses"}: ${listedCoders(unknown)}. Add ${unknown.length === 1 ? "this coder" : "these coders"}, then import again.`;
 
 /**
- * "Import assignments" (docs/plans/units-as-data.md §4): a CSV file with
+ * "Import assignments" (docs/architecture.md §6.4): a CSV file with
  * `id`, `email` and optionally `order` replaces the draft's coder set.
  * Addresses without a coder can be added as coders here, as when making
  * the coder set from a column.

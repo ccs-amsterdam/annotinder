@@ -17,7 +17,7 @@ only while coding. Examples:
 
 ## 1. The item
 
-A new item type, the **question loop**, next to the unit loop:
+A new item type, the **question loop**, next to the unit block (`unit_loop`):
 
 ```json
 {
@@ -39,7 +39,7 @@ A new item type, the **question loop**, next to the unit loop:
   doesn't move answers to another value. Required; validation says so.
 - `focus` on questions inside can name the value (`$var.actor`), so a span
   is scrolled to and highlighted (`focus` today takes field and block ids).
-- It can sit inside a unit loop or outside it; question loops can't nest at
+- It can sit inside a unit block or outside it; question loops can't nest at
   first.
 
 ## 2. Storage and export
@@ -67,7 +67,7 @@ A new item type, the **question loop**, next to the unit loop:
 - Conditions inside the loop on the current value (e.g. only for actors of
   type "person"): should work with the existing condition language once
   `$var.<loop>` is in scope.
-- Distribution and gold units don't need to know about question loops.
+- Distribution and check units don't need to know about question loops.
 
 ## 5. Value loops and value branches
 
@@ -77,7 +77,7 @@ values**, not only over spans or answers.
 - **Value loop:** go through the items inside once per value of a list,
   e.g. the values of a column (`framing`: `control`, `experiment`), a fixed
   list (a few parties), or an earlier answer's values. Inside, items refer
-  to the current value (`$var.<loop name>.value`, as in §1). A unit loop
+  to the current value (`$var.<loop name>.value`, as in §1). A unit block
   inside a value loop could then filter its units by the value, which gives
   "every coder codes the units of each condition in turn" without copying
   the loop.
@@ -91,8 +91,8 @@ values**, not only over spans or answers.
 
 ### Settings that depend on a condition
 
-This is how per-group loop settings would work (a filter or crowd coding
-per group of coders, `architecture.md` §6.2): a loop setting itself
+This is how per-group loop settings would work (`../architecture.md`
+§6.2, "One `units` per loop"): a loop setting itself
 depends on a condition, e.g. practice units only for some coders:
 
 ```jsonc
@@ -105,6 +105,6 @@ The loop stays one loop (its answers one set of variables, its queue one
 queue); only the setting is on or off per coder. The condition is evaluated
 by the server on coder-level answers it already has (or on session values),
 so who gets what is decided where the units are handed out. Open: which
-settings may depend on a condition (practice and gold: clearly; a filter or
-criteria: that splits a shared queue, which needs care), and whether the
+settings may depend on a condition (practice and check: clearly; a part:
+that splits divided units, which needs care), and whether the
 condition is fixed once the coder starts the loop.

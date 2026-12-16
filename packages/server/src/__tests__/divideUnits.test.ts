@@ -4,7 +4,7 @@ import type { Db } from "../db/index.js";
 import { createApp } from "../app.js";
 import { emptyDb } from "./testDb.js";
 
-// The Units page as the set editor (docs/plans/units-as-data.md §4, §7):
+// The Units page as the set editor (docs/architecture.md §6.4):
 // the filter on the units' columns, dividing units over a column's sets
 // (shared/divideUnits.ts), and importing a team's assignments.
 

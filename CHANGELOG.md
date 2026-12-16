@@ -48,7 +48,7 @@ under one version.
   (`0011_coder_max_units`). A data step (`0006_divide_without_priority`)
   takes the order out of stored numbers of units that still need coders:
   random ones lose it, batches keep their batch size.
-- **Deployed designs are brought to format 9 at the start**; nothing needs
+- **Deployed designs are brought to format 12 at the start**; nothing needs
   a redeploy.
 - **A new limit, `signInCodersPerStudy`**, in plans and users' own limits:
   the most coders who sign in a study can have (added by its researchers).
@@ -71,32 +71,6 @@ under one version.
 
 ### For researchers
 
-#### Sets made from a column
-
-- **Every column of an uploaded file is data**, whatever its name. Sets
-  (coder set, part set, test set, group sets) are made from a column on
-  **Units** (**Create special set…** → **From a column**): each value
-  names a unit's sets (`x`, `["x","y"]`, `{"x": 1}` with a position).
-  After an upload with a column named like a set, the page offers this.
-- Uploading picks the id column from a list, with **Make random ids**.
-- **The Units page filters the units** by their columns (a value, a text
-  in it, a range of numbers), next to the sets.
-- **One dialog divides units**: **Distribute units over coders** (a
-  team), **Make groups** (a crowd) and **Split into parts**, in
-  **Create special set…** on **Units**. It takes all units, the selected
-  ones, the filter's or those without a value, optionally ordered by
-  columns (the sets keep that order) and stratified by columns (each
-  coder, group or part gets the same mix). It replaces the part set
-  panel, the random division in **Assign groups…** and the popover of
-  **Distribute units over the selected coders** on **Coders**, which
-  opens it too (the changes save at once; **+** and **−** stay a draft).
-- **Import assignments…** on **Coders** (a team that assigns its units):
-  a CSV file with `id`, `email` and optionally `order` replaces the coder
-  set; addresses without a coder can be added there.
-- The data download has `sets.csv` (a row per unit per set); set columns
-  leave `units.csv`. `annotations.csv` has `unit_assigned`: whether the
-  coder would get the unit now.
-
 #### A team or a crowd
 
 - **Making a study asks who its coders are**: **a team** (expert coders
@@ -104,7 +78,7 @@ under one version.
   the ones you add by email address; they sign in, and find the study on
   their **Code** page. A crowd takes part by the study's link, optionally
   with a participant id. The Coders page says it in one line ("Coders: a
-  team: coders sign in · Change in Settings").
+  team: coders sign in · Most coders and contact address in Settings").
 - **Copy a study** (the "⋯" menu of a study in the studies list): its
   design, its units or both, into a new study, which can be of the other
   kind. Coders, answers and settings stay with the original.
@@ -142,6 +116,9 @@ under one version.
   **Save**, shown as +n/−n; leaving the page asks to save them. Switching
   to **Automatically divide units** asks first, and keeps only the units
   each coder coded. The form **A set per coder** is gone.
+- **Import assignments…** on **Coders** (a team that assigns its units):
+  a CSV file with `id`, `email` and optionally `order` replaces the coder
+  set; addresses without a coder can be added there.
 - **Automatically divide units**: its numbers are on the Coders page,
   next to their progress (how many units have their least coders, and the
   most), each with a help icon, and can change while the study runs. It
@@ -149,8 +126,8 @@ under one version.
   selected coders their own most units (the **Max units** column). A
   deploy that finds the numbers wrong points to the Coders page.
 - **A crowd's Coders page asks three questions.** **Assign coders to
-  unit groups?**: import the groups with the units (a CSV column of type
-  group set) or divide the units into groups at random; each coder gets a
+  unit groups?**: make the groups from a column of the units or with
+  **Make groups** (**Assign groups…**); each coder gets a
   group in each group set at their first unit block, balanced by places,
   and codes its units. Several group sets can be balanced each on its own
   or by their combinations; a group filters the coders table; the design
@@ -160,14 +137,6 @@ under one version.
   participant id (a link without it doesn't work), or a single link.
 - **Random groups list every group, and never choose units**: unit groups
   do.
-- **Test units can be assigned at any time.** **Assign test units** (or
-  **Reassign test units**) on a team's Coders page, and **Create special
-  set…** → **Test set** on the Units page, take the units with the most
-  coders. A unit's menu on the Units page has **Kind…** (normal, units
-  everyone codes, practice or gold; also for the selected units) and, on
-  a practice or gold unit, **Right answers…**. For handing out, a test
-  unit is for all coders; one that becomes a normal unit keeps the coders
-  who coded it, also past the coders per unit.
 - **Units that still need coders go out in one random order, from a
   rolling batch.** A queue holds its units in one random order, the same
   for all coders. Coders get the least-coded units of the batch: the next
@@ -181,6 +150,41 @@ under one version.
   coded first. Without _at most_, _at least_ is the limit.
 - **Units that still need coders count every coding of a unit**, whoever
   made it and however they got the unit.
+
+#### Units and sets
+
+- **Every column of an uploaded file is data**, whatever its name
+  (`coder_set`, `answer_<question>` and the like are ordinary names).
+  Uploading picks the id column from a list, with **Make random ids**,
+  and per column a field the study has or a new one, with its type. A
+  column is suggested as a number only if every value reads back as
+  written (`007` stays text); a cell that starts with `[` or `{` is JSON.
+- **Sets are made from a column** on **Units** (**Create special set…**
+  → **From a column**): each value names a unit's sets (`x`,
+  `["x","y"]`, `{"x": 1}` with a position). Then the sets stand on their
+  own: changing one never changes the data, and the design reads no
+  sets. After an upload with a column named like a set, the page offers
+  this.
+- **The Units page filters the units** by their columns (a value, a text
+  in it, a range of numbers), next to the sets.
+- **One dialog divides units**: **Distribute units over coders** (a
+  team), **Make groups** (a crowd) and **Split into parts**, in
+  **Create special set…** on **Units**. It takes all units, the selected
+  ones, the filter's or those without a value, optionally ordered by
+  columns (the sets keep that order) and stratified by columns (each
+  coder, group or part gets the same mix). It replaces the part set
+  panel, the random division in **Assign groups…** and the popover of
+  **Distribute units over the selected coders** on **Coders**, which
+  opens it too (the changes save at once; **+** and **−** stay a draft).
+- **The order of a coder's units** comes from the first set with
+  positions: the part set, then the group sets, then the coder set; with
+  none, the units' order.
+- **A unit version holds the fields the design uses**: changing another
+  column makes no new version; a design that starts using a column makes
+  new versions of the units with a value in it.
+- The data download has `sets.csv` (a row per unit per set); set columns
+  leave `units.csv`. `annotations.csv` has `unit_assigned`: whether the
+  coder would get the unit now.
 
 #### The coders
 
@@ -214,7 +218,7 @@ under one version.
   for one, a long press on a phone) to block, unblock or delete them all
   at once from the bar above the table; Escape clears the selection.
 - **Giving a coder's units to other coders** takes a unit that is also in
-  other coders' sets (`anna;bob`) out of this coder's set only: the
+  other coders' sets out of this coder's set only: the
   others keep it, and the dialog says who ("Also in: bob").
 - **Recruiter page.** A crowd's study can have a read-only page for whoever
   recruits its participants (a panel company, a research assistant),
@@ -248,7 +252,7 @@ under one version.
   block of the same kind; blocks move whole. A block's condition (**Only
   for some coders**) is in its form. A unit block's **Units** lists the
   kinds of units the study has (normal, units everyone codes, practice,
-  gold), each ticked, and can be added before there are units. The
+  check), each ticked, and can be added before there are units. The
   selection only deletes.
 - **The same menus and selection in the design tree, the options of a
   question, the units and the links.** Each item, option, unit and link
@@ -263,8 +267,8 @@ under one version.
   "1 coder answered relevant = no", or both. It has a reason (kept in the
   results) and, under **More**, for whom (everyone, the coder's group, or
   only this coder: then the coder skips the unit in their later unit
-  blocks) and in which unit blocks (this one or all). When a coder gets to it, the answers so
-  far are saved; when the rules hold, the coder skips the rest of the
+  blocks) and in which unit blocks (this one or all). When a coder gets
+  to it, the answers so far are saved; when the rules hold, the coder skips the rest of the
   unit and new coders don't get it. A changed answer can bring a unit
   back. It replaces "until coders agree" in Units that still need
   coders: existing rules become stop items. Test units never stop. The
@@ -272,12 +276,6 @@ under one version.
 - **Random groups in a unit block** give each unit a coder gets a
   condition, drawn at random (by weight) when the coder gets it, and read
   as `$var.<name>` in that block.
-- **Practice units come before the coding units** unless the unit
-  block says otherwise. Existing unit blocks keep their placement.
-- **A gold check has its own end**: under **At 0: screened out**, a
-  message and where to send coders, as **End here** has them. A gold
-  check that named an end item gets that item's message and redirect;
-  the end item stays.
 - **Experiments: a URL parameter can set the condition** of an experiment
   drawn at random or balanced; a coder whose link carries no value is
   drawn one. "Condition from a URL parameter" as a way of drawing is gone:
@@ -307,24 +305,34 @@ under one version.
   study's link carries none, and stops on group sets the design reads but
   the units don't have, and on group sets or coder details in a team.
 
-#### Check units and right answers
+#### Test units and right answers
 
 - **Gold units are check units**, in the editor, the Units page, the
   results and the API.
+- **Test units can be assigned at any time.** **Assign test units** (or
+  **Reassign test units**) on a team's Coders page, and **Create special
+  set…** → **Test set** on the Units page, take the units with the most
+  coders. A unit's menu on the Units page has **Kind…** (normal, units
+  everyone codes, practice or check; also for the selected units) and, on
+  a practice or check unit, **Right answers…**. For handing out, a test
+  unit is for all coders; one that becomes a normal unit keeps the coders
+  who coded it, also past the coders per unit.
+- **Practice units come before the coding units** unless the unit
+  block says otherwise. Existing unit blocks keep their placement.
+- **A check has its own end**: under **At 0: screened out**, a message
+  and where to send coders, as **End here** has them. An upgraded gold check that
+  named an end item gets that item's message and redirect; the end item
+  stays.
 - **Right answers are in a column of any name**: a practice or check
   question names the column with its right answers. A practice question
   has its own message when wrong, a template that can use any unit value
   (e.g. `$unit.why`). Designs that used `answer_<question>` and
-  `feedback_<question>` keep those columns; the names are no longer
-  reserved on upload.
+  `feedback_<question>` keep those columns.
 - **Each annotation says the kind its unit had when the coder got it**:
   `unit_kind` in `annotations.csv` (`practice`, `check`, `overlap`,
   `none`), `unitKind` in the API.
 - **Deploying warns when the design shows a right-answer column**: coders
   would get it with every unit.
-- **A unit version holds the fields the design uses**: changing another
-  column makes no new version; a design that starts using a column makes
-  new versions of the units with a value in it.
 
 ### For coders
 
@@ -357,8 +365,9 @@ under one version.
 
 - **Sets are no unit fields**: the field types `set`, `test_set` and
   `group` are gone (designs drop such fields on upgrade), and a field may
-  have any name. `POST /study/:id/sets/:group/from-column` makes a set
-  column from a field. The results export has `unassigned.jsonl`.
+  have any name: `answer_` and `feedback_` are no longer reserved.
+  `POST /study/:id/sets/:group/from-column` makes a set column from a
+  field. A unit version holds only the fields the deployed design uses.
 - **Dividing units**: `POST /study/:id/sets/:group/divide`
   (`DivideUnitsSchema`) divides units over a column's sets or the coder
   set's coders; `GET /study/:id/units/page` takes `filter` (JSON,
@@ -390,7 +399,7 @@ under one version.
   switch of way rewrites the draft's coder set to the units each coder
   coded. `divide` has no `priority`: `batchSize` is optional (left out:
   one batch of all units). `divide` has no `until`: a `stop` item in a
-  unit block takes its place (design format 7). The deployment status has
+  unit block takes its place. The deployment status has
   `fullUnits` and `stoppedUnits` beside `completeUnits`.
 - **Assigning units**: `POST /study/:id/coders/assign` adds or takes away
   units per coder in the draft's coder set, all or none.
@@ -406,18 +415,25 @@ under one version.
   no `maxUses`: past a crowd's `maxCoders` its link answers 403
   `study_full` (`link_used_up` is gone). Sessions have `joinedBy`,
   `blocked`, `firstCompleted` and `conditionSources`.
-- **Group sets**: a unit field of type `group` (any name but the role
-  columns'), whose sets `PUT /study/:studyId/sets/:column` writes;
-  `condition_set` is gone. The coder's next units carry their `groups`.
+- **Group sets**: a set column of any name but the role columns'
+  (`PUT /study/:studyId/sets/:column`); `condition_set` is gone. The coder's next units carry their `groups`.
 - **Deploying**: the plan's `firstDeploy` is a boolean. New warning
   `participant_id_unset`; new errors `groups_unknown`,
   `groups_in_team` and `coder_details_in_team`, where `no_condition_set`
-  and `conditions_without_units` were.
+  and `conditions_without_units` were; new warning `answers_shown` (a
+  right-answer column the design shows).
 - **Recruiter page**: 409 `no_link_join` replaces `not_crowd`.
-- **Designs** are format 9: an experiment's `draw` is `random` or
-  `balanced`, with an optional `param`; `url_param` is gone. A gold
-  check's `health` has `message`, `redirectUrl` and `redirectSetting`
-  instead of `end`. The top level is a list of blocks: `coder_block`
+- **Designs** are format 12: an experiment's `draw` is `random` or
+  `balanced`, with an optional `param`; `url_param` is gone. Check units
+  replace gold units: a loop's `units.gold`, `goldCheck` and
+  `practiceCheck` are `check`, `checkAnswers` and `practiceAnswers`,
+  whose `questions` are `{ question, answer, message? }` (`answer`: the
+  right-answer column; `message`: a practice question's template), and
+  `test_set` takes `check` instead of `gold`. A check's `health` has
+  `message`, `redirectUrl` and `redirectSetting` instead of `end`. A
+  `stop` item's `scope` is `{ blocks, for }` (`for`: `everyone`, `group`
+  or `me`). An `experiment` can be directly in a `unit_loop` (per unit:
+  `draw: "random"` with weights). Unit fields have no set types. The top level is a list of blocks: `coder_block`
   (survey questions, Random groups, branches and end items, with an
   optional `label` and `condition`) and `unit_loop`. Random groups always
   list their groups and never select units: `selectsUnits` is gone, and
@@ -437,13 +453,16 @@ under one version.
   `coder_blocked`, with the researchers' message, except `GET /session`,
   `POST /quit`, the continue link, devices and `POST /deletion`.
   `GET /session` has `joinedBy`, `access`, `blockMessage`, `contactEmail`
-  and `goldEnd`. A gold unit that ends the session answers `goldEnd`
-  instead of `end`.
+  and `checkEnd`. A check unit that ends the session answers `checkEnd`
+  instead of `end`; the session's `ended` has `check`.
 - **Stop items while coding**: `POST /variables/unit` takes `stop` (the
   stop item's number in its unit block) with the answers above it: a
   save point, answered with `stop: true` when the coder skips the rest. A
-  test unit has `ignoresStops`. The results export (format 3) has
-  `stops.jsonl`.
+  test unit has `ignoresStops`.
+- **Answers** have `unitKind` (`practice`, `check`, `overlap`, `none`).
+  The results export is format 4: `stops.jsonl`, `unassigned.jsonl` (the
+  answers whose coder wouldn't get the unit now) and `unit_kind` in
+  `annotations.csv`.
 - **Limits**: `signInCodersPerStudy`. A researcher adding coders over a
   limit gets 403 `limit_reached`; someone opening a crowd's link 403
   `study_full`.
@@ -451,14 +470,6 @@ under one version.
   `create_study` takes `kind`; `list_coders` gives how each coder came in
   and whether they are blocked; `set_distribution` takes one way of the
   study's kind; `set_sets` also writes a crowd's group sets.
-
-- **Check units** (design format 11): a loop's `units.gold`,
-  `goldCheck` and `practiceCheck` are `check`, `checkAnswers` and
-  `practiceAnswers`, whose `questions` are `{ question, answer, message? }`
-  (`answer`: the right-answer column). `test_set` takes `check` instead of
-  `gold`; a session ended at a check has `ended.check`, the coder API
-  `checkEnd`. Older designs are converted. Answers have `unitKind`; the
-  results export is format 4 (`unit_kind` in `annotations.csv`).
 
 ## 0.10.1 (2026-12-07)
 

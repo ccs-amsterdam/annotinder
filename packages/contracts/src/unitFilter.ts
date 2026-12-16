@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-// A filter on the units' columns (the Units page, docs/plans/units-as-data.md
-// §7): conditions that must all hold, done by the server. `equals` compares
+// A filter on the units' columns (the Units page, docs/architecture.md
+// §6.4): conditions that must all hold, done by the server. `equals` compares
 // a value as text (`""`: no value), `contains` finds text in it (ignoring
 // case), `range` takes number values from `min` to `max` (both included).
 

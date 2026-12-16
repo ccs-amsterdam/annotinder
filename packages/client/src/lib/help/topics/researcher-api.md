@@ -91,6 +91,8 @@ curl -H "Authorization: Bearer $ANNOTINDER_KEY" https://annotinder.example.org/a
 | List fields                           | `GET /study/<id>/units/fields`                                                                                               |
 | List, replace or delete set columns   | `GET /study/<id>/sets`; `PUT`, `DELETE /study/<id>/sets/<column>`                                                            |
 | Make sets from a field                | `POST /study/<id>/sets/<column>/from-column` with `{ "column": "<field>" }`                                                  |
+| Divide units over sets or coders      | `POST /study/<id>/sets/<column>/divide` (as the Units page's dialog)                                                         |
+| Import a team's assignments           | `POST /study/<id>/coders/assignments` with `{ "rows": [{ "id": ..., "email": ..., "order": ... }] }`                         |
 | Save a design version                 | `POST /study/<id>/design` with `{ "items": [...], "note": ... }`                                                             |
 | Deploy (makes the links)              | `PUT /study/<id>/deployment` with `{ "designVersionId": ..., "units": true }`                                                |
 | What deploying would change; versions | `GET /study/<id>/deployment/pending`, `.../deployment/versions`                                                              |
@@ -155,8 +157,8 @@ name with AnnoTinder's unit ids (`id` from
 `GET /study/<id>/units`); `"ordered": true` keeps that order. A
 `coder_set`'s names are the coder ids of your coders who sign in: add them first
 with `POST /study/<id>/coders` and
-`{ "coders": [{ "name": "anna", "email": "anna@uni.nl" }, { "name": "bob" }] }`
-(the address is optional), which returns each coder with their new random
+`{ "coders": [{ "email": "anna@uni.nl", "name": "Anna" }, { "email": "bob@uni.nl" }] }`
+(the name is optional), which returns each coder with their new random
 `coder` id; a coder set that names anyone else is refused.
 `POST /study/<id>/sets/<column>/from-column` makes the sets from a field of
 the units instead, each value a set (as
